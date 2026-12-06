@@ -29,7 +29,7 @@ tracing  = { workspace = true }
 # `MoveFileExW`, so replacing an existing export is published through one
 # rename and reports its collision codes as themselves.
 [target.'cfg(windows)'.dependencies.windows]
-version = "0.62.2"
+version = "0.101.0"
 features = ["Win32_Storage_FileSystem"]
 
 [dev-dependencies]
