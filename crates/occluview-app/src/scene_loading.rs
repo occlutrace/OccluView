@@ -27,7 +27,6 @@ pub(crate) struct SceneLoadRequest {
     /// Content revision at the authorization boundary.
     pub(crate) content_revision_at_request: u64,
     pub(crate) dirty_at_request: bool,
-    /// Ordering stamp across queued requests.
     pub(crate) requested_at: Instant,
 }
 

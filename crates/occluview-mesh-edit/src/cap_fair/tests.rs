@@ -3,9 +3,7 @@
     use crate::cap_refine::{refine_cap, CapDomain, CapLevel};
     use crate::{EditVertex, GeneratedVertexPolicy};
 
-    /// A round rim of `rim_len` vertices at height zero, its refined cap, and
-    /// the support of a band of scan triangles from the rim out to the ring at
-    /// `outside(angle)`.
+    /// A round rim, its refined cap, and the scan support outside it.
     fn round_cap(
         rim_len: usize,
         radius: f32,
@@ -41,13 +39,10 @@
         (rim, cap, support)
     }
 
-    /// A tube cut square across: the scan reaches the rim straight up the wall.
-    /// The cap must rise and close over as a dome, with its middle well above
-    /// the rim.
     #[test]
     fn a_cut_tube_is_closed_by_a_dome_that_continues_its_wall() {
         let (radius, edge) = (4.0_f32, 0.2_f32);
-        let rim_len = 126; // edge ~0.2 mm, like the wall below it
+        let rim_len = 126; // wall-like edge length
         let (rim, cap, support) = round_cap(rim_len, radius, |angle| {
             Vec3::new(radius * angle.cos(), radius * angle.sin(), -edge)
         });
@@ -59,7 +54,6 @@
             top > radius * 0.3,
             "the cap rose {top:.2} mm over a {radius} mm tube: a lid, not a dome"
         );
-        // It rises from the rim: next to it the cap goes up the wall's way.
         let mut near_rim = 0;
         for point in &dome {
             let from_axis = point.truncate().length();
@@ -78,8 +72,6 @@
         );
     }
 
-    /// A flat sheet with a hole: the scan arrives level, and the cap stays in
-    /// the sheet.
     #[test]
     fn a_hole_in_a_flat_sheet_is_closed_flat() {
         let radius = 3.0_f32;
@@ -96,7 +88,6 @@
         assert!(flat.iter().all(|point| point.truncate().length() < radius));
     }
 
-    /// The shape does not depend on where the scan sits or how large it is.
     #[test]
     fn the_shape_is_the_same_far_from_the_origin_and_at_any_size() {
         let (rim, cap, support) = round_cap(48, 4.0, |angle| {
@@ -105,7 +96,7 @@
         let reference = shape_cap(&rim, &cap, &support, Continuity::Tangent);
         assert!(reference.iter().any(|point| point.z > 1.0));
 
-        // The same cap, moved and resized as a whole.
+        // Move and resize the whole cap.
         let placed = |scale: f32, offset: Vec3| {
             let place = |point: Vec3| point * scale + offset;
             let rim: Vec<Vec3> = rim.iter().map(|&point| place(point)).collect();

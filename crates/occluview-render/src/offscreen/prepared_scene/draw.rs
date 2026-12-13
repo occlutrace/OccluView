@@ -32,6 +32,7 @@ impl PreparedScene {
         self.draw_with_clip(renderer, rpass, camera_bg, fallback_texture_bg, clip_bg);
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_with_clip(
         &self,
         renderer: &Renderer,

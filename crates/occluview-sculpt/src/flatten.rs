@@ -1,8 +1,7 @@
 //! Flatten (Minus) dab displacement, shared by every sculpt session.
 //!
-//! Moves each selected vertex toward the selection plane along its normal by its
-//! weighted share of the signed distance, so a bump levels without sliding
-//! sideways. Selection, protection and undo belong to the calling session.
+//! Moves each selected vertex toward the plane along its normal by its weighted
+//! share of the signed distance. Selection, protection and undo belong to the caller.
 
 use glam::DVec3;
 
@@ -12,9 +11,8 @@ pub trait FlattenSurface {
     fn flatten_position(&self, vertex: u32) -> DVec3;
 }
 
-/// Displacement of one vertex toward the plane, scaled by
-/// `clamp(strength, 0, 1)` and `weight`; zero for a non-positive weight, a
-/// non-finite input, or a normal shorter than 1e-12 mm.
+/// Displacement toward the plane, scaled by `clamp(strength, 0, 1)` and `weight`;
+/// zero for a non-positive weight, a non-finite input, or a normal under 1e-12 mm.
 #[allow(clippy::too_many_arguments)]
 pub fn flatten_displacement<S: FlattenSurface>(
     surface: &S,

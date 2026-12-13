@@ -33,7 +33,6 @@ impl WorkspaceHistory {
         })?;
         Some(id)
     }
-    /// Mutate a pending payload in place; `false` if the id is missing or the type differs.
     pub(crate) fn update_pending<T: Any>(
         &mut self,
         id: HistoryCommandId,

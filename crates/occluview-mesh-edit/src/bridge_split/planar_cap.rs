@@ -1,8 +1,5 @@
-//! Planar cap triangulation for nested cut rims.
-//!
-//! Loops are projected onto the separator plane, grouped by containment, and
-//! each filled region is triangulated with its direct holes, so an outer rim
-//! with an inner void closes as a ring rather than a solid lid.
+//! Planar cap triangulation for nested cut rims: loops are projected onto the
+//! separator plane, grouped by containment, and filled with their direct holes.
 
 use earcutr::earcut;
 use glam::DVec3;
@@ -100,7 +97,7 @@ fn triangulate_regions_with_policy(
             .iter()
             .any(|rejected| bounds_overlap(outer_bounds, *rejected))
         {
-            // Skip any region that overlaps a rejected rim; never fill across it.
+            // Never fill across a rejected rim.
             continue;
         }
         let holes: Vec<usize> = parents
@@ -119,8 +116,7 @@ fn triangulate_regions_with_policy(
                 );
             }
             Err(error) if best_effort => {
-                // Best effort: skip a region that cannot triangulate, but never
-                // fill its inner void.
+                // Skip the region but leave its inner void unfilled.
                 let _ = error;
             }
             Err(error) => return Err(error),
@@ -174,9 +170,7 @@ fn project_loops(
     let mut rejected_bounds = Vec::new();
     for (source_loop_index, ring) in loops.iter().enumerate() {
         if rejected_geometry_flags.is_some_and(|flags| flags[source_loop_index]) {
-            // Rejected cycles and unordered bounds-only components constrain
-            // containment by their projected point bounds; neither is
-            // triangulated as a loop.
+            // Rejected loops still constrain containment by their point bounds.
             rejected_bounds.push(rejected_loop_bounds(mesh, ring, basis)?);
             continue;
         }

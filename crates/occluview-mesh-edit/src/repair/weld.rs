@@ -1,7 +1,6 @@
 //! Pass 1: weld duplicate vertices.
 //!
-//! Vertices weld only when position, color and UV all match; the lowest original
-//! index represents the run. No position changes and nothing is averaged.
+//! Equal position, color and UV weld; the lowest index represents the run.
 
 use glam::DVec3;
 
@@ -15,9 +14,8 @@ enum WeldKey {
     Quantized([u64; 3], [u8; 4], [u32; 2]),
 }
 
-/// Weld vertices whose position, color, and UV payload match. Position keys
-/// quantize by `weld_epsilon`, capped at `1e-3` of the bounding-box diagonal;
-/// `exact_only` requires bit-identical positions, with signed zero normalized.
+/// Weld vertices with matching position, color, and UV payload. Position keys
+/// quantize by `weld_epsilon`, capped at `1e-3` of the bounding-box diagonal.
 pub(super) fn merge_vertices(
     mesh: &mut MeshEditBuffers,
     weld_epsilon: f32,

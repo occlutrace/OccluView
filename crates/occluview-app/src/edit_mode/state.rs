@@ -1,7 +1,6 @@
 use occluview_core::SceneMeshId;
 
 /// App-level identity for an edit-session layer, stable across scene-index shifts.
-/// Applying a result to a stale layer target is rejected by this key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct LayerKey(u64);
 
@@ -21,8 +20,7 @@ impl LayerKey {
     }
 }
 
-/// Token attached to background edit work. A completion carrying a different
-/// token is rejected as stale.
+/// Token attached to background edit work; a stale completion is rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct EditSessionToken(u64);
 
@@ -37,7 +35,6 @@ impl EditSessionToken {
     }
 }
 
-/// Mesh edit operation names used by edit sessions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EditModeCommand {
     BridgeSplit,
@@ -49,12 +46,10 @@ pub(crate) enum EditModeCommand {
     CloseHoles,
     Sculpt,
     RepairMesh,
-    /// A layer pose changed: aligning, a hand drag, or a reset. The geometry
-    /// is untouched; only the placement moves.
+    /// A layer pose changed: aligning, a hand drag, or a reset.
     MoveLayer,
 }
 
-/// Result of attempting to finish a busy edit operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BusyFinish {
     Applied,
@@ -129,8 +124,7 @@ impl EditModeState {
         true
     }
 
-    /// Leaves the session. It does not restore the baseline or modify the scene;
-    /// callers own any scene restore.
+    /// Leaves the session without restoring the baseline or touching the scene.
     pub(crate) fn reset_inactive(&mut self) {
         *self = Self::Inactive;
     }
