@@ -21,8 +21,8 @@ pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatEr
     dispatch_by_kind_shaded(kind, bytes, crate::MeshShading::Reconstructed)
 }
 
-#[derive(Clone, Debug)]
 /// A decoded mesh with the detected format kind and unit policy.
+#[derive(Clone, Debug)]
 pub struct LoadedMesh {
     /// Mesh geometry including any attached texture.
     pub mesh: Mesh,
@@ -34,7 +34,8 @@ pub struct LoadedMesh {
 
 /// Dispatch bytes the caller already owns; `path` only locates companion images.
 /// # Errors
-/// Returns an error when dispatch fails or a companion image cannot be located.
+/// Returns an error when dispatch fails or the companion OBJ material uses a
+/// property this reader cannot preserve.
 pub fn dispatch_file_bytes_loaded_shaded_with_companions(
     path: &Path,
     bytes: &FileBytes,

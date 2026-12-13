@@ -22,8 +22,8 @@ pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("pt-BR", include_str!("../i18n/pt-BR.ftl")),
 ];
 
-#[must_use]
 /// Return the embedded Fluent source for `tag`, or `None` when the tag has none.
+#[must_use]
 pub fn embedded_source(tag: &str) -> Option<&'static str> {
     EMBEDDED_SOURCES
         .iter()
@@ -38,8 +38,8 @@ pub struct NumberFormat {
 }
 
 impl NumberFormat {
-    #[must_use]
     /// Return the decimal and grouping separators for `tag`.
+    #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         match tag {
             // Russian groups with a no-break space, French with the narrower one.
@@ -62,8 +62,8 @@ impl NumberFormat {
         }
     }
 
-    #[must_use]
     /// Render `value` with `fraction_digits` decimals and this format's separators.
+    #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
         let rendered = format!("{value:.fraction_digits$}");
         let (integer, fraction) = rendered.split_once('.').unwrap_or((rendered.as_str(), ""));
@@ -75,8 +75,8 @@ impl NumberFormat {
         out
     }
 
-    #[must_use]
     /// Render a whole number with this format's grouping separator.
+    #[must_use]
     pub fn grouped(&self, value: usize) -> String {
         self.group_digits(&value.to_string())
     }
@@ -131,8 +131,8 @@ impl Catalog {
         Ok(Self { tag, bundle })
     }
 
-    #[must_use]
     /// Build a catalog with no messages for the fallback tag.
+    #[must_use]
     pub fn empty_fallback() -> Self {
         let langid: LanguageIdentifier = tags::FALLBACK_TAG.parse().unwrap_or_default();
         Self {
@@ -141,14 +141,14 @@ impl Catalog {
         }
     }
 
-    #[must_use]
     /// Return the language tag the catalog was built for.
+    #[must_use]
     pub const fn tag(&self) -> &'static str {
         self.tag
     }
 
-    #[must_use]
     /// Return the separators for this catalog's tag.
+    #[must_use]
     pub fn number_format(&self) -> NumberFormat {
         NumberFormat::for_tag(self.tag)
     }
@@ -170,8 +170,8 @@ impl Catalog {
         errors.is_empty().then(|| value.into_owned())
     }
 
-    #[must_use]
     /// Format a message id with no arguments.
+    #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
         self.format(id, None)
     }
@@ -184,8 +184,8 @@ pub struct LocalizedCatalog {
 }
 
 impl LocalizedCatalog {
-    #[must_use]
     /// Build a catalog for the host's preferred locales.
+    #[must_use]
     pub fn for_system() -> Self {
         let preferred = sys_locale::get_locales().collect::<Vec<_>>();
         Self::for_tag(tags::resolve(&preferred))
@@ -219,8 +219,8 @@ fn build_or_fallback(tag: &'static str) -> Catalog {
     }
 }
 
-#[must_use]
 /// Build Fluent arguments from string key-value pairs.
+#[must_use]
 pub fn args<'a>(pairs: &[(&'a str, &'a str)]) -> FluentArgs<'a> {
     let mut result = FluentArgs::new();
     for (key, value) in pairs {
@@ -229,14 +229,14 @@ pub fn args<'a>(pairs: &[(&'a str, &'a str)]) -> FluentArgs<'a> {
     result
 }
 
-#[must_use]
 /// Wrap a count as a Fluent number, saturating at `i64::MAX`.
+#[must_use]
 pub fn count(value: usize) -> FluentValue<'static> {
     FluentValue::from(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
-#[must_use]
 /// Build Fluent arguments from string pairs plus numeric plural counts.
+#[must_use]
 pub fn plural_args<'a>(
     strings: &[(&'a str, &'a str)],
     numbers: &[(&'a str, usize)],

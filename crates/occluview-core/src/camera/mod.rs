@@ -23,21 +23,21 @@ pub const BBOX_FRAME_FILL: f32 = 0.7;
 /// Zoom-out ceiling in mm; keeps the projection matrix finite.
 pub(super) const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 /// Projection model used to render the camera.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraProjection {
     /// Parallel projection sized by `orthographic_height`.
     Orthographic,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq)]
 /// Orbit camera with a target, angles and clip planes.
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Camera {
-    /// Point at the centre of the view, in millimetres.
+    /// Point at the center of the view, in millimeters.
     pub target: Vec3,
-    /// Point the orbit rotates around, in millimetres.
+    /// Point the orbit rotates around, in millimeters.
     pub orbit_pivot: Vec3,
-    /// Eye distance from `target` along the view direction, in millimetres.
+    /// Eye distance from `target` along the view direction, in millimeters.
     pub distance: f32,
     /// Horizontal orbit angle in radians.
     pub yaw: f32,
@@ -47,13 +47,13 @@ pub struct Camera {
     pub orientation: Option<Quat>,
     /// Projection mode used to render the view.
     pub projection: CameraProjection,
-    /// Visible height of the orthographic view in millimetres.
+    /// Visible height of the orthographic view in millimeters.
     pub orthographic_height: f32,
     /// Vertical field of view in radians.
     pub fovy: f32,
-    /// Near clip distance in millimetres; orthographic `near` may be negative.
+    /// Near clip distance in millimeters; orthographic `near` may be negative.
     pub near: f32,
-    /// Far clip distance in millimetres.
+    /// Far clip distance in millimeters.
     pub far: f32,
 }
 
