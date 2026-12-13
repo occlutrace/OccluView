@@ -8,8 +8,11 @@ use super::clip::{ClipProvenance, LineageKey};
 use crate::topology::canonical_position_key;
 use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError};
 
+/// Exact position bits of a vertex, with `-0.0` folded to `+0.0`.
 type PositionKey = [u32; 3];
+/// Undirected cut segment between two positions.
 type CutEdge = (PositionKey, PositionKey);
+/// Neighbors of every position touched by a cut segment.
 type CutAdjacency = BTreeMap<PositionKey, BTreeSet<PositionKey>>;
 
 struct CutGraph {
@@ -153,7 +156,7 @@ fn collect_cut_scan(
 }
 
 #[cfg(test)]
-pub(crate) fn build_cut_loops(
+pub(in crate::bridge_split) fn build_cut_loops(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
 ) -> Result<Vec<Vec<usize>>, BridgeSplitError> {
@@ -213,7 +216,6 @@ fn build_cut_loops_internal(
     let mut visited = BTreeSet::new();
     let mut loops = Vec::new();
     for &start in outgoing.keys() {
-        // `start` came from these keys and `outgoing` is never mutated below.
         let first_successor = outgoing[&start];
         if visited.contains(&(start, first_successor)) {
             continue;
@@ -269,7 +271,7 @@ fn build_cut_loops_internal(
 
 /// Recover closed cycles plus bounds-only records for rejected components.
 #[cfg(test)]
-pub(super) fn build_closed_cut_loops(
+pub(in crate::bridge_split) fn build_closed_cut_loops(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
 ) -> Result<Vec<Vec<usize>>, BridgeSplitError> {
@@ -397,6 +399,7 @@ fn build_surface_cut_graph(
     })
 }
 
+/// `strict` turns an unresolved lineage into `DamagedCutRim`; otherwise the loop is returned with `cap_eligible` false.
 fn finish_lineage_loop(
     mesh: &MeshEditBuffers,
     vertices: Vec<usize>,
@@ -456,6 +459,7 @@ fn finish_lineage_loop(
     })
 }
 
+/// `strict` turns an unresolved lineage into `DamagedCutRim`; otherwise the loop is returned with `cap_eligible` false.
 fn reject_lineage_loop(
     vertices: &[usize],
     strict: bool,
