@@ -161,8 +161,8 @@ impl BrushMode {
     }
 }
 
-#[derive(Clone, Copy)]
 /// One brush dab and the parameters that shape it.
+#[derive(Clone, Copy)]
 pub struct Dab {
     /// Brush center in mesh-local millimetres.
     pub center: DVec3,
