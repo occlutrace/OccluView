@@ -1,22 +1,28 @@
 //! Operator-visible softened copy of a deviation map.
-//! Smoothing changes colours only; statistics and pass/fail use the raw map.
+//! Smoothing changes colors only; statistics and pass/fail use the raw map.
 
 use occluview_geometry::coincident_position_key;
 use rayon::prelude::*;
 
 use crate::{CancelFlag, DeviationMap, Soup, Validity};
 
-/// Neighbour-averaging passes; the radius follows local tessellation, not millimetres.
+/// Neighbor-averaging passes; each pass follows one triangle-edge ring, so the reach follows tessellation rather than millimeters.
 pub const DISPLAY_PASSES: usize = 3;
 
-/// Copy of `map` with each measured value averaged over triangle-edge neighbours,
+/// Copy of `map` with each measured value averaged over triangle-edge neighbors,
 /// [`DISPLAY_PASSES`] times, coincident positions welded; unmeasured values are kept.
+///
+/// This entry point passes a fresh, uncancelled flag; a cancelled internal pass
+/// falls back to the raw copy.
 #[must_use]
 pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
 }
 
-/// Softened copy; `None` when `cancel` fires.
+/// Softened copy of `map`, or `None` when `cancel` fires.
+///
+/// Returns a plain copy of `map` when its length does not match `moving` or the mesh
+/// is empty.
 #[must_use]
 pub fn display_map_cancellable(
     map: &DeviationMap,
@@ -81,8 +87,9 @@ struct PositionSites {
     vertex_site: Vec<u32>,
     values: Vec<f32>,
     measured: Vec<bool>,
-    /// Neighbour lists, flattened: site `i` owns `edges[offsets[i]..offsets[i+1]]`.
+    /// Start of each site's neighbor range in `edges`; `sites + 1` entries.
     offsets: Vec<usize>,
+    /// Neighbor site ids, grouped by site.
     edges: Vec<u32>,
 }
 
