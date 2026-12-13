@@ -1,7 +1,6 @@
 //! Ruler and wall-thickness measurement state.
 //!
-//! Geometry and state only. Anchors are world-space surface points, resolved
-//! into drawable segments by [`crate::measure::measure_ruler`].
+//! Geometry and state only; [`crate::measure::measure_ruler`] draws the segments.
 
 use glam::{Vec3, Vec3A};
 use occluview_core::SceneMesh;
@@ -11,15 +10,13 @@ use crate::measure::measure_ruler::{
     self, LinePlacement, Ruler, RulerEnd, RulerSegment,
 };
 
-/// Ignore intersections closer than this to the probe origin (mm), so the probe
-/// never reports the entry triangle's edge-neighbors as an "exit".
+/// Ignore hits closer than this to the probe origin (mm), so entry neighbours are
+/// not exits.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 
-/// Which measurement tool is armed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MeasureMode {
-    /// Two clicks on the surface; distance in millimeters between them. A
-    /// second click on a drawn ruler line ends the ruler on that line.
+    /// Two clicks on the surface; a click on a drawn ruler line ends it on that line.
     Ruler,
     /// One click on a shell; local wall thickness along the inward normal.
     Thickness,
@@ -37,25 +34,21 @@ pub(crate) struct RulerAnchorRef {
     pub(crate) endpoint: RulerEndpoint,
 }
 
-/// The outcome of one thickness probe.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum ThicknessReading {
     /// The inward ray crossed the opposite wall: the normal chord.
     Wall { exit: Vec3, thickness_mm: f32 },
-    /// No opposite wall along the inward normal (open scan).
     Open,
 }
 
-/// A placed thickness probe: the clicked entry point plus its reading.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ThicknessProbe {
     pub(crate) entry: Vec3,
     pub(crate) reading: ThicknessReading,
 }
 
-/// The measurement tool state: at most one armed mode, completed rulers, an
-/// optional pending first anchor, and the latest thickness probe (a new click
-/// re-probes, replacing the marker).
+/// At most one armed mode, the completed rulers, an optional pending anchor, and
+/// the latest probe.
 #[derive(Default)]
 pub(crate) struct MeasureTool {
     mode: Option<MeasureMode>,
@@ -64,7 +57,6 @@ pub(crate) struct MeasureTool {
     probe: Option<ThicknessProbe>,
     dragged_anchor: Option<RulerAnchorRef>,
     drag_start_measurement: Option<(usize, Ruler)>,
-    /// The dragged anchor's pointer has left its press point (latched).
     drag_moved: bool,
 }
 
@@ -77,9 +69,8 @@ impl MeasureTool {
         self.mode
     }
 
-    /// Arm `mode`. Switching tools keeps completed overlays (RMB clears them)
-    /// but drops a half-made ruler pair: a pending anchor must not bridge a
-    /// tool switch.
+    /// Arm `mode`, dropping a half-made pair; completed overlays stay until RMB
+    /// clears them.
     pub(crate) fn arm(&mut self, mode: MeasureMode) {
         self.mode = Some(mode);
         self.pending = None;
@@ -87,8 +78,7 @@ impl MeasureTool {
         self.drag_start_measurement = None;
     }
 
-    /// Exit the tool. The overlays go with it: once the tool is gone there is
-    /// no owner left to clear stale labels over a changing scene.
+    /// Exit the tool and drop its overlays.
     pub(crate) fn disarm(&mut self) {
         self.mode = None;
         self.pending = None;
@@ -98,9 +88,8 @@ impl MeasureTool {
         self.drag_start_measurement = None;
     }
 
-    /// Place a ruler anchor at a picked surface `point`. The first click of a
-    /// pair returns `None`; the second completes a measurement and returns its
-    /// distance in millimeters. Non-finite points are refused.
+    /// Place a ruler anchor at `point`; the second of a pair returns its length in mm.
+    /// Non-finite points are refused.
     pub(crate) fn place_ruler_point(&mut self, point: Vec3) -> Option<f64> {
         if !point.is_finite() {
             return None;
@@ -120,10 +109,8 @@ impl MeasureTool {
         }
     }
 
-    /// Complete the pending pair on the line of ruler `base`, as `placement`
-    /// says, returning its length in millimeters. Refused (the anchor stays
-    /// pending) when nothing is pending, `base` does not exist, or the place
-    /// along the line is not finite.
+    /// Complete the pending pair on the line of ruler `base`, returning its length in mm.
+    /// Refused when nothing is pending, `base` is missing, or the place is not finite.
     pub(crate) fn place_on_line(&mut self, base: usize, placement: LinePlacement) -> Option<f64> {
         if base >= self.rulers.len() || self.pending.is_none() {
             return None;
@@ -134,8 +121,7 @@ impl MeasureTool {
         self.ruler_distance_mm(self.rulers.len() - 1)
     }
 
-    /// What a click on ruler `base` would place right now: the ruler from the
-    /// pending anchor to its line, as `placement` says.
+    /// The ruler a click on `base` would place from the pending anchor.
     pub(crate) fn line_preview(
         &self,
         base: usize,
@@ -153,18 +139,16 @@ impl MeasureTool {
         ))
     }
 
-    /// Every completed ruler resolved to world-space endpoints, index-aligned
-    /// with the stored rulers.
+    /// Every completed ruler resolved to world endpoints, index-aligned with the stored
+    /// rulers.
     pub(crate) fn ruler_segments(&self) -> Vec<RulerSegment> {
         measure_ruler::resolve_rulers(&self.rulers)
     }
 
-    /// How many rulers are completed.
     pub(crate) fn ruler_count(&self) -> usize {
         self.rulers.len()
     }
 
-    /// One completed ruler resolved to world-space endpoints.
     pub(crate) fn ruler_segment(&self, ruler_index: usize) -> Option<RulerSegment> {
         self.ruler_segments().get(ruler_index).copied()
     }
@@ -175,7 +159,6 @@ impl MeasureTool {
             .map(RulerSegment::distance_mm)
     }
 
-    /// Replace the thickness probe (a repeated click re-probes).
     pub(crate) fn set_probe(&mut self, probe: ThicknessProbe) {
         self.probe = Some(probe);
     }
@@ -184,8 +167,7 @@ impl MeasureTool {
         self.probe = None;
     }
 
-    /// Start dragging a ruler end. An end on another ruler's line slides
-    /// along that line (see [`Self::update_line_end_drag`]).
+    /// Start dragging a ruler end; an end on another ruler's line slides along it.
     pub(crate) fn begin_ruler_drag(&mut self, anchor: RulerAnchorRef) -> bool {
         let Some(start) = self.rulers.get(anchor.ruler_index).copied() else {
             return false;
@@ -196,11 +178,9 @@ impl MeasureTool {
         true
     }
 
-    /// Whether the dragged anchor may follow the pointer yet. Latched: it starts
-    /// following once the pointer moves past the click tolerance and stays latched
-    /// until the drag ends, even back over the press point. Before that the anchor
-    /// stays put, so a press on an anchor drawn over nearer surface (the overlay
-    /// has no depth test) does not re-pick it onto that surface.
+    /// Whether the dragged anchor follows the pointer yet. Latched after the click
+    /// tolerance until the drag ends, so a press does not re-pick the anchor onto
+    /// nearer surface.
     pub(crate) fn ruler_drag_follows(&mut self, moved_past_click: bool) -> bool {
         self.drag_moved |= moved_past_click;
         self.drag_moved
@@ -210,9 +190,7 @@ impl MeasureTool {
         self.dragged_anchor
     }
 
-    /// The base ruler of the dragged end, when that end lies on another
-    /// ruler's line: the pointer then moves it along the line, not onto the
-    /// surface.
+    /// The base ruler of the dragged end when it lies on another ruler's line.
     pub(crate) fn dragged_line_end_base(&self) -> Option<usize> {
         let anchor = self.dragged_anchor?;
         if anchor.endpoint != RulerEndpoint::B {
@@ -224,8 +202,7 @@ impl MeasureTool {
         }
     }
 
-    /// Move the dragged end to the picked surface `point`. Refused for an end
-    /// on another ruler's line, which only moves along that line.
+    /// Move the dragged end to `point`; refused for an end on another ruler's line.
     pub(crate) fn update_ruler_drag(&mut self, point: Vec3) -> Option<f64> {
         if !point.is_finite() {
             return None;
@@ -240,8 +217,7 @@ impl MeasureTool {
         self.ruler_distance_mm(anchor.ruler_index)
     }
 
-    /// Move the dragged end that lies on another ruler's line to `placement`
-    /// on that same line.
+    /// Move the dragged line end to `placement` on its base line.
     pub(crate) fn update_line_end_drag(&mut self, placement: LinePlacement) -> Option<f64> {
         let base = self.dragged_line_end_base()?;
         let anchor = self.dragged_anchor?;
@@ -256,9 +232,8 @@ impl MeasureTool {
         self.drag_moved = false;
     }
 
-    /// Cancel only the live endpoint drag, restoring its original ruler while
-    /// keeping completed annotations, a pending first anchor, and the armed
-    /// measurement mode intact.
+    /// Cancel the live endpoint drag, restoring the original ruler and keeping
+    /// everything else.
     pub(crate) fn cancel_ruler_drag(&mut self) -> bool {
         self.dragged_anchor = None;
         self.drag_moved = false;
@@ -272,8 +247,7 @@ impl MeasureTool {
         })
     }
 
-    /// Drop every measurement overlay, keeping the tool armed (the RMB
-    /// gesture). Returns whether anything was actually cleared.
+    /// Drop every overlay, keeping the tool armed; returns whether anything was cleared.
     pub(crate) fn clear_measurements(&mut self) -> bool {
         let had = self.pending.is_some() || !self.rulers.is_empty() || self.probe.is_some();
         self.pending = None;
@@ -294,8 +268,8 @@ impl MeasureTool {
     }
 }
 
-/// The stored end for `placement` on the line of ruler `base`, or `None` for a
-/// place along the line that is not finite.
+/// The stored end for `placement` on the line of `base`, or `None` for a non-finite
+/// place.
 fn line_end(base: usize, placement: LinePlacement) -> Option<RulerEnd> {
     match placement {
         LinePlacement::At(t) => t.is_finite().then_some(RulerEnd::OnLine { base, t }),
@@ -303,8 +277,7 @@ fn line_end(base: usize, placement: LinePlacement) -> Option<RulerEnd> {
     }
 }
 
-/// `73.4°`: the angle between two rulers, one decimal. Non-finite input reads
-/// as `n/a`.
+/// `73.4°`: the angle to one decimal; non-finite reads `n/a`.
 pub(crate) fn format_angle(degrees: f64, number_format: NumberFormat) -> String {
     if degrees.is_finite() {
         format!("{}°", number_format.decimal(degrees, 1))
@@ -313,9 +286,8 @@ pub(crate) fn format_angle(degrees: f64, number_format: NumberFormat) -> String 
     }
 }
 
-/// Outcome of clicking a Measure toolbar entry: the next armed mode (clicking
-/// the active one toggles it off) and whether the cut tool must be disabled
-/// first. The viewport-owning tools are mutually exclusive.
+/// Next armed mode after clicking `clicked` (the active entry toggles off), and
+/// whether the cut tool must be disabled first.
 pub(crate) fn apply_menu_toggle(
     current: Option<MeasureMode>,
     cut_active: bool,
@@ -329,14 +301,13 @@ pub(crate) fn apply_menu_toggle(
     (next, next.is_some() && cut_active)
 }
 
-/// Whether the Measure toolbar entries are clickable: a pickable (visible,
-/// triangle) layer must exist and no edit session may own the pointer.
+/// Whether the Measure entries are clickable; needs a pickable layer and no edit
+/// session.
 pub(crate) fn measure_menu_enabled(has_pickable_layer: bool, edit_session_active: bool) -> bool {
     has_pickable_layer && !edit_session_active
 }
 
-/// `12.34 mm` labels (two decimals). Non-finite input (poisoned geometry)
-/// reads as `n/a`, never a `NaN mm` label.
+/// `12.34 mm`, two decimals; non-finite reads `n/a`.
 pub(crate) fn format_mm(mm: f64, number_format: NumberFormat) -> String {
     if mm.is_finite() {
         format!("{} mm", number_format.decimal(mm, 2))
@@ -345,8 +316,7 @@ pub(crate) fn format_mm(mm: f64, number_format: NumberFormat) -> String {
     }
 }
 
-/// A measurement readout in the operator's chosen unit. Non-finite input keeps
-/// the mm path's `n/a` label in both units.
+/// A length in the operator's chosen unit; non-finite reads `n/a`.
 pub(crate) fn format_length(
     mm: f64,
     unit: crate::app_settings::UnitDisplay,
@@ -364,13 +334,9 @@ pub(crate) fn format_length(
     }
 }
 
-/// Local wall thickness at a picked surface point of `entry`.
-///
-/// Casts a ray from `point` opposite the interpolated surface normal of
-/// triangle `triangle_index` (into the solid) against the same layer's
-/// triangles; the nearest exit intersection past the self-hit epsilon is the
-/// wall. Returns `None` when the surface normal is undeterminable
-/// (degenerate geometry), so the probe refuses instead of guessing.
+/// Wall thickness at `point` on triangle `triangle_index`, casting inward along
+/// the interpolated normal to the nearest exit. `None` when the normal is
+/// undeterminable.
 pub(crate) fn probe_wall_thickness(
     entry: &SceneMesh,
     triangle_index: usize,
@@ -394,8 +360,7 @@ pub(crate) fn probe_wall_thickness(
     })
 }
 
-/// The three world-space corners of an index triple, or `None` on a broken
-/// index (defensive; scene meshes validate indices on construction).
+/// The three world-space corners of an index triple, or `None` on a broken index.
 fn world_triangle(entry: &SceneMesh, tri: &[u32]) -> Option<[Vec3; 3]> {
     let vertices = entry.mesh.vertices();
     let mut out = [Vec3::ZERO; 3];
@@ -408,9 +373,8 @@ fn world_triangle(entry: &SceneMesh, tri: &[u32]) -> Option<[Vec3; 3]> {
     Some(out)
 }
 
-/// Interpolated world-space surface normal at `point` on the triangle, with a
-/// fallback ladder: barycentric vertex normals, then the geometric face
-/// normal, then `None` (degenerate: refuse rather than guess a direction).
+/// Interpolated world-space surface normal at `point`, falling back to the face
+/// normal; `None` when both are degenerate.
 fn surface_normal_at(
     entry: &SceneMesh,
     tri: &[u32],
@@ -434,9 +398,8 @@ fn surface_normal_at(
     (face.is_finite() && face.length_squared() > 0.5).then_some(face)
 }
 
-/// Barycentric weights of `point` in a triangle, clamped to the triangle and
-/// renormalized. A degenerate triangle yields equal thirds (the caller's
-/// face-normal fallback then decides whether the probe is possible at all).
+/// Barycentric weights of `point`, clamped and renormalized; a degenerate triangle
+/// yields equal thirds.
 fn barycentric_weights(point: Vec3, corner_a: Vec3, corner_b: Vec3, corner_c: Vec3) -> [f32; 3] {
     let edge0 = corner_b - corner_a;
     let edge1 = corner_c - corner_a;
@@ -460,18 +423,16 @@ fn barycentric_weights(point: Vec3, corner_a: Vec3, corner_b: Vec3, corner_c: Ve
     [weight_a / sum, weight_b / sum, weight_c / sum]
 }
 
-/// Nearest intersection along `direction` over the layer's own triangles, skipping
-/// the entry triangle and hits within `SELF_HIT_EPS_MM`. Returns the ray distance
-/// (thickness; `direction` is unit) and the exit point.
+/// Nearest exit along `direction` past the entry triangle and `SELF_HIT_EPS_MM`:
+/// distance and point.
 fn nearest_exit(
     entry: &SceneMesh,
     origin_triangle: usize,
     origin: Vec3,
     direction: Vec3,
 ) -> Option<(f32, Vec3)> {
-    // Recover the known entry plane before stepping in the BVH's local frame.
-    // A small world-space step can disappear at a large scene translation, and
-    // inverse-transform rounding can otherwise put the ray behind its entry wall.
+    // Step in the BVH's local frame; world-space rounding can put the ray behind its
+    // entry wall.
     let inverse = entry.transform.inverse();
     let local_direction = inverse.transform_vector3(direction);
     if !local_direction.is_finite() || local_direction.length_squared() <= f32::EPSILON {
@@ -649,9 +610,6 @@ mod tests {
         assert!(!tool.ruler_drag_follows(false), "each drag starts still");
     }
 
-    /// The pending anchor becomes the start of the ruler; its end is on the
-    /// base line, not on anything under the cursor, and the click places
-    /// exactly what was previewed.
     #[test]
     fn a_pending_anchor_ends_on_a_ruler_line_where_the_preview_showed() {
         for (placement, end, length) in [
@@ -706,8 +664,6 @@ mod tests {
         assert_eq!(tool.pending_anchor(), Some(Vec3::Y));
     }
 
-    /// The end on a line is a handle: it slides along the line, may become the
-    /// perpendicular and back, and never jumps onto the surface.
     #[test]
     fn an_end_on_a_line_slides_along_it_and_never_onto_the_surface() {
         let mut tool = MeasureTool::default();
@@ -809,9 +765,7 @@ mod tests {
         assert_eq!(format_mm(0.05, NumberFormat::for_tag("ru")), "0,05 mm");
     }
 
-    /// Cube corners + outward-wound faces spanning `[min, max]^3`, with smooth
-    /// outward corner normals (so the interpolated normal at a face center is
-    /// exactly the face axis).
+    /// Cube corners and outward-wound faces spanning `[min, max]^3`.
     fn cube_parts(min: f32, max: f32, offset: u32) -> (Vec<Vertex>, Vec<u32>) {
         let corner = |x: f32, y: f32, z: f32| {
             Vertex::at(Vec3::new(x, y, z)).with_normal(Vec3::new(x, y, z).normalize())
@@ -855,8 +809,7 @@ mod tests {
     #[test]
     fn thickness_probe_reads_the_known_shell_wall() {
         let scene = shell_scene();
-        // Face center: the corner normals cancel to a pure +X, so the chord is
-        // the exact 2 mm wall.
+        // Face centre: the corner normals cancel to +X, so the chord is the 2 mm wall.
         let hit = scene
             .pick_ray_hit(Vec3::new(20.0, 0.0, 0.0), -Vec3::X)
             .expect("outer face hit");
@@ -933,9 +886,7 @@ mod tests {
 
     #[test]
     fn degenerate_triangle_refuses_to_probe() {
-        // A zero-area triangle next to a real one: normal repair leaves its
-        // vertex normals unusable and the face normal is zero, so the probe
-        // must refuse (None), not guess a direction.
+        // Zero-area triangle: no usable normal, so the probe must refuse.
         let p = Vec3::new(4.0, 4.0, 4.0);
         let mesh = Mesh::new(
             Some("degenerate".into()),

@@ -11,37 +11,25 @@ use crate::ui::ui_theme;
 
 /// Height of the whole strip, frame included, in points.
 const BAR_HEIGHT: f32 = 42.0;
-/// Gap between the viewport's top edge and the bar.
 const BAR_TOP_INSET: f32 = 10.0;
-/// Height of the legend bar, in points.
 const LEGEND_HEIGHT: f32 = 10.0;
-/// Room under the ramp for the two numbers that name its ends.
 const LEGEND_LABEL_HEIGHT: f32 = 11.0;
 /// Narrowest ramp that can show both end labels without them meeting.
 const LEGEND_LABEL_MIN_WIDTH: f32 = 150.0;
-/// Narrowest the legend is allowed to get before the bar drops it.
 const LEGEND_MIN_WIDTH: f32 = 100.0;
-/// Widest the legend grows: past this the ramp reads as a ruler, not a scale.
 const LEGEND_MAX_WIDTH: f32 = 260.0;
-/// Samples drawn along the ramp. 96 keeps band edges off a visible step.
+/// Samples along the ramp; 96 keeps band edges off a visible step.
 const LEGEND_STEPS: usize = 96;
-/// Width of the two reading buttons.
 const MODE_BUTTON_WIDTH: f32 = 88.0;
-/// Width of the load slider, including its label.
 const SLIDER_WIDTH: f32 = 196.0;
 const LOAD_VALUE_WIDTH: f32 = 52.0;
-/// Height of one control row. Matches `align_panel`'s chip so the bar reads as
-/// the same family, and keeps the strip exactly `BAR_HEIGHT` tall.
+/// Height of one control row, matching `align_panel`'s chip.
 const CHIP_HEIGHT: f32 = 26.0;
-/// Width of the details button, reserved when the legend measures itself.
 const DETAILS_BUTTON_WIDTH: f32 = 92.0;
-/// Widest the bar grows, so it stays a strip on a wide monitor.
 const BAR_MAX_WIDTH: f32 = 940.0;
-/// Minimum room for the mode pair, load control, details and close actions.
 const BAR_SIDE_MIN_WIDTH: f32 = 520.0;
 const BAR_EDGE_INSET: f32 = 16.0;
 const BAR_LAYERS_GAP: f32 = 12.0;
-/// Width of the ✕ that closes the reading.
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
 /// Horizontal inner margin of `ui_theme::overlay_frame()`.
 const FRAME_PADDING_X: f32 = 10.0;
@@ -92,7 +80,6 @@ impl SceneContext<'_> {
         let rect = self.scene_contact_bar_rect(ctx, viewport_rect);
         let response = ui
             .scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                // Account for frame padding when laying out the strip.
                 let inner = rect.shrink2(egui::vec2(FRAME_PADDING_X, 0.0));
                 ui.set_width(inner.width());
                 ui.set_height(rect.height());
@@ -128,7 +115,6 @@ impl SceneContext<'_> {
 
         self.apply_contact_bar_request(ctx, request, load_mm, flatten);
 
-        // Consume pointer input while the bar is visible.
         let hovered = response.hovered();
 
         if self.tools.contacts.details_open() {
@@ -216,10 +202,8 @@ impl SceneContext<'_> {
     }
 }
 
-/// Values needed to paint the strip.
 struct StripView<'a> {
     locale: &'a crate::i18n::LocaleManager,
-    /// What the reading is called: which scan, against which.
     title: &'a str,
     mode: ContactMode,
     scale: ContactScale,
@@ -230,7 +214,6 @@ struct StripView<'a> {
     status: Option<ContactStatus>,
 }
 
-/// One row of controls, left to right, inside the bar's frame.
 fn paint_strip(
     ui: &mut egui::Ui,
     rect: egui::Rect,
@@ -245,7 +228,6 @@ fn paint_strip(
         paint_mode_pair(ui, locale, view.mode, request);
         ui_theme::vertical_divider(ui, CHIP_HEIGHT - 8.0);
 
-        // Keep the legend when the remaining width can show a usable ramp.
         let reserved = MODE_BUTTON_WIDTH * 2.0 + SLIDER_WIDTH + DETAILS_BUTTON_WIDTH + 78.0 + 24.0;
         let bar_width = rect.width() - FRAME_PADDING_X * 2.0;
         let legend_width = (bar_width - reserved).clamp(0.0, LEGEND_MAX_WIDTH);
@@ -254,7 +236,6 @@ fn paint_strip(
             ui.add_space(2.0);
         }
 
-        // Reserve the action group at the right edge.
         let actions_width = DETAILS_BUTTON_WIDTH
             + CLOSE_BUTTON_WIDTH
             + ui.spacing().item_spacing.x * 2.0
@@ -271,7 +252,6 @@ fn paint_strip(
         if view.busy {
             ui.add(egui::Spinner::new().size(14.0));
         }
-        // Show actionable status on the bar.
         if let Some(status) = view.status.filter(|status| {
             !matches!(
                 status,
@@ -342,9 +322,7 @@ fn paint_strip(
     });
 }
 
-/// Keep the horizontal reading beside Layers when it fits, otherwise put it
-/// below. Both overlays use this same Layers geometry, so a wider layer list
-/// cannot slide under the contact controls on a large window.
+/// Keep the bar beside Layers when it fits, otherwise below.
 #[cfg(test)]
 pub(crate) fn contact_bar_rect(viewport_rect: egui::Rect, layer_count: usize) -> egui::Rect {
     let layers = (layer_count > 0)
@@ -374,14 +352,12 @@ fn contact_bar_rect_avoiding_layers(
     egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, BAR_HEIGHT))
 }
 
-/// The reading's name and the mark that says what it is.
 fn paint_identity(ui: &mut egui::Ui, title: &str) {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
     crate::ui::icons::paint(ui.painter(), rect, AppIcon::Contacts, ui_theme::ThemeTokens::from_ui(ui).accent());
     response.on_hover_text(title);
 }
 
-/// The two reading modes, side by side.
 fn paint_mode_pair(
     ui: &mut egui::Ui,
     locale: &crate::i18n::LocaleManager,
@@ -405,7 +381,6 @@ fn paint_mode_pair(
     }
 }
 
-/// Load slider with its label and optional value field.
 fn paint_load(
     ui: &mut egui::Ui,
     locale: &crate::i18n::LocaleManager,
@@ -418,7 +393,6 @@ fn paint_load(
         egui::vec2(width, CHIP_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            // Label first, then the slider, matching every other settings row.
             let label = locale.tr(crate::i18n::message_id!("contact-load-label"));
             let label_response = ui.label(
                 egui::RichText::new(label.clone())
@@ -539,8 +513,7 @@ fn paint_legend(
         egui::StrokeKind::Inside,
     );
 
-    // Name both ends under the ramp when it is wide enough for them; a narrower
-    // ramp keeps the hover text and paints neither label.
+    // Narrow ramps keep the hover text and paint no end labels.
     if ramp.width() < LEGEND_LABEL_MIN_WIDTH {
         return;
     }
@@ -561,7 +534,6 @@ fn paint_legend(
     );
 }
 
-/// Screen rect the bar occupied this frame, if it was drawn.
 pub(in crate::app) fn occupied_contact_bar_rect(
     ctx: &egui::Context,
     scene_key: super::super::workspace::id::SceneKey,
@@ -569,7 +541,6 @@ pub(in crate::app) fn occupied_contact_bar_rect(
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_bar_occupied_rect", scene_key))))
 }
 
-/// Screen rect the details popover occupied this frame, if it was drawn.
 pub(in crate::app) fn contact_details_rect(
     ctx: &egui::Context,
     scene_key: super::super::workspace::id::SceneKey,
@@ -682,7 +653,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Picker for the layer a reading is measured against. Returns the operator's pick.
 fn paint_antagonist_picker(
     ui: &mut egui::Ui,
     candidates: &[(occluview_core::SceneMeshId, String)],
@@ -717,16 +687,12 @@ fn paint_antagonist_picker(
     pick
 }
 
-/// What the details popover reads from the reading.
 #[derive(Clone, Copy)]
 struct DetailsContent {
-    /// The numbers the last measurement found, if any.
     numbers: Option<ContactStats>,
-    /// The sentence the reading is showing, if any.
     sentence: Option<ContactStatus>,
 }
 
-/// Hover hint message for a status.
 fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
     match status {
         ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
@@ -748,16 +714,14 @@ fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
     }
 }
 
-/// The numbers the measurement found: contact area, patch count, deepest
-/// penetration, and the left/right balance.
+/// Contact area, patch count, deepest penetration, and left/right balance.
 fn paint_stats(
     ui: &mut egui::Ui,
     stats: ContactStats,
     locale: &crate::i18n::LocaleManager,
     unit: UnitDisplay,
 ) {
-    // Area stays in mm² because the measurement is specified in that unit. The
-    // depth is a length like the ruler's and follows the operator's preference.
+    // Area stays in mm²; depth follows the operator's unit preference.
     let depth_unit = match unit {
         UnitDisplay::Millimeters => occluview_contact::ContactLengthUnit::Millimeters,
         UnitDisplay::Inches => occluview_contact::ContactLengthUnit::Inches,
@@ -795,8 +759,7 @@ fn paint_stats(
                         .size(11.0)
                         .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
                 );
-                // "Area each side" is a mid-line split, not a contact count;
-                // this hover is where an operator finds that meaning.
+                // "Area each side" is a mid-line split, not a contact count.
                 if key == crate::i18n::message_id!("contact-stats-balance") {
                     label.on_hover_text(
                         locale.tr(crate::i18n::message_id!("contact-stats-balance-hover")),

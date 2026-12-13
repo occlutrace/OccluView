@@ -36,8 +36,7 @@ pub(super) const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
 /// Sheet guard: a quarter-turn ridge stays traversable, a reverse face does not.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
 impl SculptSession {
-    /// Apply one dab; returns every vertex whose position or display normal
-    /// changed, including the normal-only one-ring.
+    /// Apply one dab; returns vertices whose position or display normal changed.
     pub fn dab(&mut self, dab: &Dab) -> Vec<u32> {
         self.dab_dirty_triangles.clear();
         self.dab_added_parents.clear();
@@ -60,7 +59,6 @@ impl SculptSession {
         self.live_kin.radius = dab.radius as f32;
         self.live_kin.strength = dab.strength as f32;
         let region_len = region_points.len();
-        // Count a no-move dab separately from an empty region.
         match dab.mode {
             BrushMode::Smooth => self.dab_smooth(dab, &region_points),
             BrushMode::Deposit => self.dab_clay(dab, &region_points, facing, 1.0),
@@ -371,8 +369,7 @@ impl SculptSession {
         self.stamp_weight_at(point, dab) * self.sheet_share(point.group)
     }
 
-    /// Tip support on the connected footprint. Smoothing has no push direction,
-    /// so a fin normal must not erase a selected vertex's dose.
+    /// Tip support on the connected footprint; smoothing must not erase a vertex's dose.
     pub(super) fn stamp_weight_at(&self, point: SurfacePoint, dab: &Dab) -> f64 {
         let position = self.group_v(point.group);
         let f = if self.path_is_active() {

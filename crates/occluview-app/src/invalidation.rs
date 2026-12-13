@@ -1,15 +1,8 @@
 //! Typed render invalidation for the viewport.
-//!
-//! Three generations (frame, scene, overlay) feed four consumers: the next
-//! frame, the live and offscreen scenes, and the live and offscreen overlays.
-//! Each call site names the semantic cause; each consumer tracks its cursor.
+//! Three generations feed four consumers; each consumer tracks its cursor.
 
-/// Owner of redraw and cache-staleness state for the viewport.
-///
-/// Lives in the application state; the live and offscreen render paths query
-/// and consume their own cursors. `Copy` because it is a small generation
-/// snapshot. A scene change stales the live consumer even with no viewport
-/// attached; a later viewport then rebuilds.
+/// Redraw and cache-staleness state for the viewport.
+/// A scene change stales the live consumer even with no viewport attached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RenderInvalidation {
     frame: u64,
@@ -28,45 +21,36 @@ impl RenderInvalidation {
         Self::default()
     }
 
-    /// The camera moved (orbit, pan, zoom, retarget, refit). Uploaded
-    /// geometry is still valid; only the next frame must be painted.
+    /// The camera moved; uploaded geometry stays valid and only a repaint is needed.
     pub fn request_redraw(&mut self) {
         self.frame = self.frame.wrapping_add(1);
     }
 
     /// Tool overlays, dialogs, or panels changed presentation state.
-    /// Same cost as a camera move: repaint, no geometry work.
     pub fn overlay_tools_changed(&mut self) {
         self.request_redraw();
     }
 
-    /// The selection changed. Both overlay consumers must rebuild; the
-    /// prepared scenes are untouched.
+    /// The selection changed; both overlays rebuild, scenes stay untouched.
     pub fn selection_changed(&mut self) {
         self.frame = self.frame.wrapping_add(1);
         self.overlay = self.overlay.wrapping_add(1);
     }
 
-    /// Scene structure, geometry, or layer materials changed (load, layer
-    /// add/remove/reorder, mesh edit, sculpt commit, align, undo/redo).
-    /// Every consumer is stale.
+    /// Scene structure, geometry, or layer materials changed; every consumer is stale.
     pub fn scene_geometry_changed(&mut self) {
         self.frame = self.frame.wrapping_add(1);
         self.scene = self.scene.wrapping_add(1);
         self.overlay = self.overlay.wrapping_add(1);
     }
 
-    /// A mid-stroke sculpt densification replaced the layer's vertex array.
-    /// The uploaded geometry is the wrong size, so both prepared scenes must
-    /// be rebuilt — but the selection did not change, so the overlay stays.
+    /// Sculpt densification replaced the vertex array; scenes rebuild, the overlay stays.
     pub fn sculpt_topology_changed(&mut self) {
         self.frame = self.frame.wrapping_add(1);
         self.scene = self.scene.wrapping_add(1);
     }
 
-    /// The scene was cleared. Nothing is pending and no consumer is stale.
-    /// Cursors catch up to current generations so a later change is still
-    /// detected.
+    /// Clear pending work and bring all cursors up to current generations.
     pub fn reset(&mut self) {
         self.consumed_frame = self.frame;
         self.consumed_live_scene = self.scene;
@@ -75,64 +59,52 @@ impl RenderInvalidation {
         self.consumed_offscreen_overlay = self.overlay;
     }
 
-    /// Drop a pending frame without acting on it. Used while an open burst
-    /// still has queued files: the half-framed scene must not publish, but
-    /// the scene and overlay generations stay stale for the final load.
+    /// Drop the pending frame but leave scene and overlay generations stale.
     pub fn suppress_redraw(&mut self) {
         self.consumed_frame = self.frame;
     }
 
-    /// Whether a frame is pending.
     #[must_use]
     pub fn redraw_pending(&self) -> bool {
         self.consumed_frame != self.frame
     }
 
-    /// Mark the pending frame as dispatched.
     pub fn consume_redraw(&mut self) {
         self.consumed_frame = self.frame;
     }
 
-    /// Whether the live path must re-upload the scene.
     #[must_use]
     pub fn live_scene_stale(&self) -> bool {
         self.consumed_live_scene != self.scene
     }
 
-    /// Mark the live scene as re-uploaded.
     pub fn consume_live_scene(&mut self) {
         self.consumed_live_scene = self.scene;
     }
 
-    /// Whether the offscreen path must rebuild its prepared scene.
     #[must_use]
     pub fn offscreen_scene_stale(&self) -> bool {
         self.consumed_offscreen_scene != self.scene
     }
 
-    /// Mark the offscreen scene as rebuilt.
     pub fn consume_offscreen_scene(&mut self) {
         self.consumed_offscreen_scene = self.scene;
     }
 
-    /// Whether the live path must rebuild the selection overlay.
     #[must_use]
     pub fn live_overlay_stale(&self) -> bool {
         self.consumed_live_overlay != self.overlay
     }
 
-    /// Mark the live overlay as rebuilt.
     pub fn consume_live_overlay(&mut self) {
         self.consumed_live_overlay = self.overlay;
     }
 
-    /// Whether the offscreen path must rebuild the selection overlay.
     #[must_use]
     pub fn offscreen_overlay_stale(&self) -> bool {
         self.consumed_offscreen_overlay != self.overlay
     }
 
-    /// Mark the offscreen overlay as rebuilt.
     pub fn consume_offscreen_overlay(&mut self) {
         self.consumed_offscreen_overlay = self.overlay;
     }

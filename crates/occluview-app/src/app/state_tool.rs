@@ -1,17 +1,7 @@
 //! Tool-owned state: edit, sculpt, align, cut, bridge-split, measure, and the
-//! mesh-editor tab routing.
-//!
-//! Each tool owns its workflow state; `prepare_viewport_tool_entry` releases
-//! the previous viewport owner, consulting `editing_blocks_cut_view` before
-//! Cut View. `edit_mode` (selection/undo) lives in `DocumentState`; this owner
-//! coordinates exclusion and cancellation across controllers, it does not
-//! duplicate selection. Worker identity (sculpt session match, align
-//! generation) is checked at the tool boundary so stale background results
-//! are rejected, never applied.
-//!
-//! Mutation enters through `ToolState::new`, each tool's panel or workflow for
-//! its own controller, and root orchestration for cross-tool arbitration.
-//! Committed edits feed the document; invalidation requests feed the renderer.
+//! mesh-editor tab routing. Each tool owns its workflow state, and worker
+//! identity is checked at the tool boundary so stale results are rejected.
+//! Selection and undo live in `DocumentState`, not here.
 
 use super::{egui, SceneContext};
 use crate::align::align_state::AlignState;
@@ -33,8 +23,7 @@ pub(super) enum ViewportTool {
 }
 
 impl SceneContext<'_> {
-    /// Whether an open editing session, sculpt tool or alignment must stay as
-    /// it is, which rules out Cut View until they are finished or cancelled.
+    /// Whether an open editing session, sculpt tool or alignment rules out Cut View.
     fn editing_blocks_cut_view(&self) -> bool {
         self.document.edit_mode.has_active_session()
             || self.tools.sculpt.armed.is_some()
@@ -56,9 +45,7 @@ impl SceneContext<'_> {
             ctx.request_repaint();
             return false;
         }
-        // Cut View cannot share the viewport with an open editing session, and
-        // entering it must not end that session or drop its sculpt state behind
-        // the operator's back. Refuse, say why, and leave the session as it was.
+        // Cut View must not end an open editing session; refuse and leave it as is.
         if next == ViewportTool::Cut && self.editing_blocks_cut_view() {
             self.scene_ui.status_message = Some(
                 self.ui
@@ -120,8 +107,7 @@ impl SceneContext<'_> {
         if !self.prepare_viewport_tool_entry(ViewportTool::Edit, &ctx) {
             return false;
         }
-        // Teardown can remove alignment display state. Capture the settled
-        // document so Cancel never restores the previous tool's heatmap.
+        // Teardown drops alignment display state; capture it so Cancel keeps this document.
         let Some(scene) = self.document.scene.as_deref().cloned() else {
             return false;
         };
@@ -146,29 +132,20 @@ impl SceneContext<'_> {
 
 pub(super) struct ToolState {
     pub(super) cut_view: CutTool,
-    /// Bridge-separator controller and its world-fixed placement disc. Separate
-    /// from Cut View: it previews a mesh operation, not viewport clipping.
+    /// Bridge-separator controller; separate from Cut View, which clips.
     pub(super) bridge_split: BridgeSplitController,
     pub(super) bridge_split_disc: CutManipulator,
-    /// Passive Cut View panel driven by the Bridge Split disc; the disc remains
-    /// the single pose owner.
+    /// Passive Cut View panel driven by the Bridge Split disc, which owns the pose.
     pub(super) bridge_split_section: SectionView,
-    /// Viewport measurement tools (ruler + wall-thickness probe). Mutually
-    /// exclusive with `cut_view`; anchors are world-space and re-project every
-    /// frame.
+    /// Ruler and wall-thickness probe; mutually exclusive with `cut_view`.
     pub(super) measure: MeasureTool,
     /// Interactive sculpt-brush tool and active stroke state.
     pub(super) sculpt: SculptTool,
-    /// The Align Scans tool's whole state: tool, worker, settings, deviation
-    /// display, markings, drag, brush and session poses.
+    /// The Align Scans tool's whole state.
     pub(super) align: AlignState,
-    /// The occlusal contact reading: the pair it runs between, the law it is
-    /// read under, the load depth, the packed fields the viewport paints, and
-    /// its own worker. Independent of `align`: a reading runs over its own pair
-    /// and takes its roles as arguments, so nothing here can pick up whichever
-    /// scans the alignment happened to be looking at.
+    /// The occlusal contact reading: pair, law, load depth, packed fields and worker.
     pub(super) contacts: crate::contact::state::ContactState,
-    /// Which mesh-editor tab is showing (selection/repair vs sculpt).
+    /// Which mesh-editor tab is showing.
     pub(super) editor_tab: EditorTab,
 }
 

@@ -1,29 +1,21 @@
-//! Principal axes (PCA) of a point cloud: the eigenvectors of the covariance
-//! matrix of vertex positions, sorted by descending variance, plus the
-//! centroid they were computed about.
-//!
-//! The per-mesh frame anchors cut orientation to global shape rather than the
-//! hit triangle normal; the projected centroid-to-surface direction varies
-//! smoothly across an arch.
+//! Principal axes (PCA) of a point cloud: centroid plus the eigenvectors of the
+//! position covariance, sorted by descending variance. Cut orientation anchors
+//! to global shape rather than the hit triangle normal.
 
 use glam::Vec3;
 
-/// A point cloud's PCA centroid and its three orthonormal axes, sorted by
-/// descending variance: `axes[0]` is the direction of greatest spread,
-/// `axes[2]` the least. Right-handed (`axes[2] == axes[0].cross(axes[1])`).
+/// Three orthonormal axes sorted by descending variance, right-handed
+/// (`axes[2] == axes[0].cross(axes[1])`), with the centroid they were computed about.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PrincipalFrame {
-    /// Mean position of the points the frame was computed from.
+    /// Mean position of the points.
     pub centroid: Vec3,
-    /// `[greatest, middle, least]`-variance orthonormal axes.
+    /// Greatest, middle and least variance directions.
     pub axes: [Vec3; 3],
 }
 
-/// The [`PrincipalFrame`] of `points`.
-///
-/// `None` when fewer than 3 finite points are present, when the spread is
-/// degenerate (all points coincident, or every covariance eigenvalue below the
-/// numerical floor), or when an axis cannot be normalized.
+/// The [`PrincipalFrame`] of `points`. `None` with fewer than 3 finite points,
+/// a degenerate spread, or an axis that cannot be normalized.
 #[must_use]
 pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<PrincipalFrame> {
     let mut count: u64 = 0;
@@ -41,9 +33,7 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     #[allow(clippy::cast_precision_loss)]
     let centroid = centroid / count as f32;
 
-    // Covariance matrix in f64 (symmetric; only the upper triangle is
-    // accumulated). The corner differences are still f32, so this limits
-    // rounding in the accumulation, not in `p - centroid`.
+    // Covariance in f64; only the upper triangle is accumulated.
     let mut cov = [[0.0_f64; 3]; 3];
     let mut finite_count: u64 = 0;
     for p in points {
@@ -68,9 +58,7 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
 
     let (eigenvalues, eigenvectors) = jacobi_eigen_symmetric_3x3(cov)?;
 
-    // Every point coincident: the covariance matrix is all zeros, so Jacobi
-    // hands back the identity basis with zero eigenvalues, unrelated to any
-    // spread in the data. Return None instead of an arbitrary basis.
+    // All points coincident: Jacobi returns the identity basis, so reject it.
     let largest_eigenvalue = eigenvalues.iter().copied().fold(0.0_f64, f64::max);
     if largest_eigenvalue <= 1e-12 {
         return None;
@@ -83,8 +71,6 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    // f64 -> f32: eigenvector components of a normalized-ish direction, well
-    // within f32 range; only precision (not magnitude) is lost.
     #[allow(clippy::cast_possible_truncation)]
     let eigenvector_column = |i: usize| -> Vec3 {
         Vec3::new(
@@ -98,10 +84,8 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     if a0.length_squared() <= f32::EPSILON || a1_raw.length_squared() <= f32::EPSILON {
         return None;
     }
-    // Jacobi already gives orthogonal eigenvectors for a symmetric matrix;
-    // re-orthogonalize defensively against floating-point drift and derive
-    // the third axis via cross product for an exactly orthonormal,
-    // guaranteed-right-handed frame (never a reflection).
+    // Re-orthogonalize against drift; the cross product keeps the frame
+    // right-handed.
     let a1 = (a1_raw - a0 * a0.dot(a1_raw)).normalize_or_zero();
     if a1.length_squared() <= f32::EPSILON {
         return None;
@@ -116,21 +100,16 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     })
 }
 
-/// Hard sweep bound for [`jacobi_eigen_symmetric_3x3`]; a safety valve, since
-/// the off-diagonal tolerance converges first in practice.
+/// Hard sweep bound for [`jacobi_eigen_symmetric_3x3`].
 const JACOBI_MAX_SWEEPS: usize = 64;
-/// [`jacobi_eigen_symmetric_3x3`] convergence: stop once the sum of
-/// off-diagonal magnitudes is negligible, in mm^2 like the covariance entries.
+/// Off-diagonal sum counted as converged, in mm^2.
 const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
-/// [`jacobi_eigen_symmetric_3x3`]: skip a rotation for an already-negligible
-/// pair, avoiding a division by a near-zero pivot. Units: mm^2.
+/// Pair magnitude below which the rotation is skipped, in mm^2.
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
-/// Cyclic Jacobi eigenvalue algorithm for a symmetric 3x3 matrix (Golub & Van
-/// Loan's classical rotation method): every sweep rotates the fixed pairs
-/// (0,1), (0,2), (1,2) until the off-diagonal sum is below tolerance. Returns
-/// `(eigenvalues, eigenvectors)` where `eigenvectors[row][col]` is the `col`-th
-/// eigenvector's `row`-th component. `None` if any input entry is non-finite.
+/// Cyclic Jacobi eigenvalue solver for a symmetric 3x3 matrix. Returns
+/// `(eigenvalues, eigenvectors)` with `eigenvectors[row][col]`; `None` if any
+/// input entry is non-finite.
 #[allow(clippy::many_single_char_names)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {

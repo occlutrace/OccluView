@@ -1,35 +1,24 @@
-//! Robust finite-disc CSG fallback: a finite cylinder subtracted from a closed
-//! solid, leaving two logical parts. The native Manifold kernel is owned here
-//! behind the `robust-csg` feature.
+//! Robust finite-disc CSG fallback: a cylinder subtracted from a closed solid,
+//! leaving two parts. The native Manifold kernel sits behind `robust-csg`.
 
 use thiserror::Error;
 
-/// An indexed `f64` triangle mesh.
-///
-/// Closedness is checked by preparation, not by this type.
+/// An indexed `f64` triangle mesh. Closedness is checked by preparation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RobustMesh {
-    /// One position per vertex.
     pub positions: Vec<[f64; 3]>,
-    /// Triangle indices into [`Self::positions`].
     pub indices: Vec<u64>,
 }
 
-/// One logical output part from a robust separator operation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RobustMeshPart {
-    /// Output positions in the robust kernel's precision.
     pub positions: Vec<[f64; 3]>,
-    /// Triangle indices into [`Self::positions`].
     pub indices: Vec<u64>,
 }
 
-/// Physical component and cut-loop counts for one robust split.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RobustSplitReport {
-    /// Disconnected physical solids composed into Part A.
     pub part_a_physical_components: usize,
-    /// Disconnected physical solids composed into Part B.
     pub part_b_physical_components: usize,
     /// Separator boundary loops found on Part A, counted as boundary-edge components.
     pub part_a_cut_loops: usize,
@@ -40,55 +29,43 @@ pub struct RobustSplitReport {
 /// Two logical parts left after removing a finite cylindrical separator disc.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RobustSplit {
-    /// The part assigned to the positive side of the disc.
+    /// The part on the disc's positive side.
     pub part_a: RobustMeshPart,
-    /// The part assigned to the negative side of the disc.
+    /// The part on the disc's negative side.
     pub part_b: RobustMeshPart,
-    /// Physical-component and cut-loop counts of the result.
     pub report: RobustSplitReport,
 }
 
 /// Finite separator geometry in world space, in millimetres.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct SeparatorDisc {
-    /// Centre of the disc's middle plane.
     pub center: [f64; 3],
     /// Direction from Part B towards Part A; normalized by the split operations.
     pub normal: [f64; 3],
-    /// Material removed along the normal.
     pub kerf_mm: f64,
-    /// Disc radius in the perpendicular plane.
     pub radius_mm: f64,
 }
 
 /// Failure from the robust native CSG boundary.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum RobustCsgError {
-    /// Invalid input: malformed geometry, a count overflow, or a bad parameter.
     #[error("invalid robust CSG input: {reason}")]
     InvalidInput {
-        /// Explanation without geometry payload.
         reason: String,
     },
-    /// The native manifold kernel failed or returned malformed output.
     #[error("robust CSG kernel failed: {reason}")]
     Kernel {
-        /// Explanation without geometry payload.
         reason: String,
     },
-    /// The difference did not leave the required physical components.
     #[error("robust CSG did not yield the required physical components: {components}")]
     UnexpectedComponents {
-        /// Number of physical components returned by the difference.
         components: usize,
     },
-    /// The disc missed the solid or only touched it.
     #[error("separator disc misses the prepared solid or only touches it")]
     SeparatorMiss,
     /// A physical result component still crosses the kerf slab.
     #[error("physical result component {component} spans the separator kerf")]
     KerfSpanningComponent {
-        /// Result-component ordinal.
         component: usize,
     },
     /// A stored result intrudes into the finite separator volume.
@@ -97,15 +74,11 @@ pub enum RobustCsgError {
     /// An inward or mixed-winding shell was not accepted by the prepared-solid slice.
     #[error("inward shell {shell} is not supported by the robust prepared-solid slice: {reason}")]
     AmbiguousShellWinding {
-        /// Shell ordinal in the sorted shell list.
         shell: usize,
-        /// Explanation without geometry payload.
         reason: String,
     },
-    /// The placement matrix is not finite and invertible.
     #[error("invalid robust CSG placement transform: {reason}")]
     InvalidTransform {
-        /// Explanation without geometry payload.
         reason: String,
     },
 }
@@ -168,7 +141,6 @@ pub use prepared_solid::{prepare_robust_solid, PreparedRobustSolid};
 mod error_contract {
     use super::*;
 
-    /// Every `RobustCsgError` variant, so the match below stays exhaustive.
     fn variant_name(error: &RobustCsgError) -> &'static str {
         match error {
             RobustCsgError::InvalidInput { .. } => "InvalidInput",

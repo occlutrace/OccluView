@@ -1,40 +1,32 @@
-//! Shared measurement drawing: the ray look reused by the main-viewport
-//! measure overlay and the Section-panel ruler.
-//!
-//! Both surfaces draw the same primitives, so a wall-thickness chord reads
-//! identically over the 3D model and inside the section slice: a white halo
-//! under a hairline accent segment, a white-haloed anchor dot, a bare accent
-//! exit dot and a frosted `NN.NN mm` pill. All coordinates are already
-//! projected panel pixels; the caller owns the world-to-pixel mapping.
+//! Shared measurement drawing for the main-viewport measure overlay and the
+//! Section-panel ruler. Coordinates are projected panel pixels; the caller owns
+//! the world-to-pixel mapping.
 
 use eframe::egui;
 
 use crate::ui::ui_theme;
 
-/// Endpoint marker sizing (logical px, so DPI- and zoom-sane). Matched across
-/// both measuring surfaces so they read as one tool.
+/// Endpoint marker sizing in logical px, matched across both surfaces.
 pub(crate) const ANCHOR_HALO_PX: f32 = 4.5;
 pub(crate) const ANCHOR_DOT_PX: f32 = 2.75;
-/// Segment stroke: a hairline accent over a slightly wider white halo.
+/// Segment stroke: hairline accent over a wider white halo.
 const SEGMENT_STROKE_PX: f32 = 1.4;
 const SEGMENT_HALO_PX: f32 = 3.2;
-/// Label text size and how far the pill is lifted off its anchor point.
+/// Label text size; the pill sits [`LABEL_LIFT_PX`] above its anchor.
 const LABEL_TEXT_PX: f32 = 11.0;
 pub(crate) const LABEL_LIFT_PX: f32 = 14.0;
-/// Padding between a label's text and its pill edge.
+/// Padding between label text and pill edge.
 const LABEL_PAD: egui::Vec2 = egui::Vec2::new(4.0, 2.0);
-/// Clear space between a segment and a label placed beside it.
+/// Clearance between a segment and a label beside it.
 const LABEL_SIDE_GAP_PX: f32 = 6.0;
-/// Leg length of the right-angle mark at a perpendicular's foot.
+/// Leg length of the right-angle mark.
 const RIGHT_ANGLE_LEG_PX: f32 = 8.0;
-/// Radius of the arc that marks the angle where a ruler meets a line.
+/// Radius of the arc at a ruler's angle.
 const ANGLE_ARC_RADIUS_PX: f32 = 18.0;
-/// How far past the arc (or the right-angle mark) the angle's label centre
-/// sits, along the bisector.
+/// How far past the arc the angle label sits, along the bisector.
 const ANGLE_LABEL_GAP_PX: f32 = 16.0;
 
-/// Thin, precise measurement segment: a soft white halo under a hairline accent
-/// stroke so the line reads on both dark and light geometry.
+/// Thin measurement segment: white halo under a hairline accent.
 pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
     painter.line_segment(
         [a, b],
@@ -49,19 +41,18 @@ pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
     );
 }
 
-/// Endpoint anchor: white halo + accent dot (the primary end of a measurement).
+/// Primary endpoint: white halo plus accent dot.
 pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(pos, ANCHOR_HALO_PX, egui::Color32::WHITE);
     painter.circle_filled(pos, ANCHOR_DOT_PX, ui_theme::ThemeTokens::from_painter(painter).accent());
 }
 
-/// Bare accent dot for the far end of a thickness chord (the ray's exit point).
+/// Bare accent dot for a chord's exit point.
 pub(crate) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(pos, ANCHOR_DOT_PX, ui_theme::ThemeTokens::from_painter(painter).accent());
 }
 
-/// High-contrast label chip: frosted pill + hairline ring + ink text, centered
-/// on `anchor`.
+/// Frosted pill with hairline ring and ink text, centered on `anchor`.
 pub(crate) fn label_chip(
     painter: &egui::Painter,
     anchor: egui::Pos2,
@@ -90,9 +81,9 @@ pub(crate) fn label_chip(
     );
 }
 
-/// Center for a `size` label beside the midpoint of `a`-`b`, clear of the
-/// segment by [`LABEL_SIDE_GAP_PX`]. The label goes away from `away_from`;
-/// with none, right of the segment, or above it when the segment is horizontal.
+/// Center for a `size` label beside the midpoint of `a`-`b`, clear of it by
+/// [`LABEL_SIDE_GAP_PX`]. Places away from `away_from`; default right, or above
+/// when the segment is horizontal.
 fn label_center_beside(
     a: egui::Pos2,
     b: egui::Pos2,
@@ -104,19 +95,18 @@ fn label_center_beside(
         normalized_direction(b - a).map_or(egui::vec2(0.0, -1.0), |along| egui::vec2(-along.y, along.x));
     let flip = match away_from {
         Some(other) => (other - mid).dot(normal) > 0.0,
-        // A horizontal segment has a vertical normal: put the label above.
+        // Horizontal segment: label above.
         None if normal.x.abs() < 1.0e-3 => normal.y > 0.0,
         None => normal.x < 0.0,
     };
     if flip {
         normal = -normal;
     }
-    // Distance from the label's center to its edge along the normal.
     let half_extent = normal.x.abs() * size.x * 0.5 + normal.y.abs() * size.y * 0.5;
     mid + normal * (LABEL_SIDE_GAP_PX + half_extent)
 }
 
-/// [`label_chip`] placed beside a segment, see [`label_center_beside`].
+/// [`label_chip`] placed beside a segment.
 pub(crate) fn label_chip_beside(
     painter: &egui::Painter,
     a: egui::Pos2,
@@ -138,9 +128,8 @@ pub(crate) fn label_chip_beside(
     );
 }
 
-/// Right-angle mark at `corner` between two on-screen directions. The legs
-/// follow the projected directions, so the mark foreshortens with the view
-/// the same way the 3D angle does. Skipped when either direction collapses.
+/// Right-angle mark at `corner`; legs follow the projected directions. Skipped
+/// when either direction collapses.
 pub(crate) fn right_angle_mark(
     painter: &egui::Painter,
     corner: egui::Pos2,
@@ -168,9 +157,8 @@ pub(crate) fn right_angle_mark(
     ));
 }
 
-/// Arc at `corner` over the angle between two on-screen directions, drawn
-/// like the right-angle mark. Returns where the angle's label goes: past the
-/// arc on its bisector. Skipped (`None`) when either direction collapses.
+/// Arc at `corner` over the angle between two directions. Returns the label
+/// position past the arc; `None` when either direction collapses.
 pub(crate) fn angle_arc(
     painter: &egui::Painter,
     corner: egui::Pos2,

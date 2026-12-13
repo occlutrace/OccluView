@@ -5,19 +5,16 @@ use glam::DVec3;
 use super::system::{dot, FreeOperator};
 use super::*;
 
-/// A feasible position and the independent normal directions blocked by its
-/// active contacts. The owner supplies normals in the same frame as positions.
-/// Tangential degrees of freedom remain in the coupled fairing system.
+/// A feasible position and the normal directions its contacts block. The owner
+/// supplies normals in the same frame as positions.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
-    /// The feasible position of this control.
     pub position: DVec3,
     normals: [DVec3; 3],
     normal_count: usize,
 }
 
 impl FairingContact {
-    /// A control that blocks no normal direction.
     pub fn free(position: DVec3) -> Self {
         Self {
             position,
@@ -26,15 +23,14 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`. Ignored once three normals are held, and
-    /// when the new normal is nearly parallel to those already blocked.
+    /// Block motion along `normal`; ignored once three are held or it is
+    /// nearly parallel to one of them.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
         }
         let mut normal = normal;
-        // Reorthogonalize: almost parallel contacts must not leak normal
-        // motion through the projected preconditioner.
+        // Reorthogonalize so near-parallel contacts do not leak normal motion.
         for _ in 0..2 {
             normal = self.tangent(normal);
         }
@@ -54,28 +50,19 @@ impl FairingContact {
     }
 }
 
-/// Counters for one constrained fairing solve.
 #[derive(Default, Debug)]
 pub struct FairingContactStats {
-    /// Outer contact-projection iterations.
     pub outer_steps: usize,
-    /// Inner linear-system iterations.
     pub linear_steps: usize,
-    /// Line-search backtracks.
     pub backtracks: usize,
-    /// Projected residual at exit, millimetres.
     pub projected_residual_mm: f64,
 }
 
-/// Fair one selection subject to a caller-owned position constraint.
-/// Contact removes forbidden motion, not the vertex's remaining degrees of
-/// freedom. Revisit every row after its neighbours move so contact may slide
-/// or release. The matrix, mass, right-hand side and selection stay frozen;
-/// continuation solves the same fairing problem without applying another dose.
-///
-/// `constrain` receives `(vertex, original, proposed)` and returns the feasible
-/// `FairingContact`. A vertex the constraint does not touch must come back with
-/// its proposed position unchanged, so the unconstrained solve stays bit-exact.
+/// Fair one selection under a caller-owned position constraint; contact removes
+/// forbidden motion only. Every row is revisited after its neighbours move, so
+/// contact may slide or release.
+/// `constrain` gets `(vertex, original, proposed)`; an untouched vertex must
+/// return its proposed position unchanged.
 #[allow(clippy::too_many_arguments)]
 pub fn fair_selection_with_constraint<S, F>(
     surface: &S,
@@ -108,8 +95,7 @@ where
         let proposed = original + ((target - original) * weight);
         let accepted = constrain(vertex, original, proposed);
         if accepted.position == proposed {
-            // Preserve the unconstrained solve exactly, including its f64
-            // coordinate. Inverting an unchanged selection adds roundoff.
+            // Keep the unconstrained solve bit-exact; inverting adds roundoff.
             Some(FairingContact {
                 position: target,
                 ..accepted
@@ -136,8 +122,7 @@ where
         for (x, p) in job.x.iter_mut().zip(projected) {
             *x = p.position;
         }
-        // Contact has its own bounded continuation. Exhausting CG must not
-        // turn this operation into an isolated projection of each vertex.
+        // Contact has its own bounded continuation, not an isolated projection.
         stats = continue_active_set(
             &job.operator,
             &job.diagonal,
@@ -151,11 +136,9 @@ where
     stats
 }
 
-/// Active-set solution of the original quadratic. Exact contact queries are
-/// outside CG: each linear solve keeps only normal constraints, while all free
-/// and tangential coordinates remain coupled. The owner's next projection can
-/// change a normal or release a contact. No contact plane or active set
-/// survives the call; the resumable correction stays in the caller's scratch.
+/// Active-set solution of the original quadratic. Normal constraints stay
+/// outside CG; free and tangential coordinates remain coupled. No active set
+/// survives the call.
 fn continue_active_set<F>(
     operator: &FreeOperator,
     diagonal: &[f64],
@@ -182,8 +165,8 @@ where
         let mut settled = 0.0f64;
         for row in 0..positions.len() {
             residual[row] = rhs[row] - ax[row];
-            // The local quadratic minimizer decides the active set. Testing
-            // the current feasible position alone would never release contact.
+            // The local minimizer decides the active set; testing the position
+            // alone never releases contact.
             let Some(contact) = project(
                 row,
                 positions[row] + (residual[row] * (1.0 / diagonal[row])),
@@ -209,9 +192,8 @@ where
             );
             stats.linear_steps += steps;
         }
-        // Curved obstacles invalidate a frozen tangent plane away from its
-        // anchor. Reproject and accept only a decrease of the same quadratic.
-        // Backtracking changes the step, never the smoothing scale or RHS.
+        // Curved obstacles invalidate a frozen tangent plane; backtrack and
+        // accept only a decrease.
         let mut accepted = false;
         let mut fraction = 1.0;
         while fraction >= 1.0 / 1024.0 {
@@ -233,8 +215,7 @@ where
             fraction *= 0.5;
         }
         if !accepted {
-            // A projected gradient step globalizes the active-set method at
-            // changing contacts. It uses the same operator and exact projector.
+            // A projected gradient step globalizes at changing contacts.
             for (row, contact) in contacts.iter().enumerate() {
                 trial[row] = contact.position;
                 direction[row] = trial[row] - positions[row];
@@ -258,10 +239,8 @@ struct ContactSolveScratch {
 }
 
 impl ContactSolveScratch {
-    /// Symmetric Gauss-Seidel on P*A*P, not P*A^-1*P. Restricting only the
-    /// ends of an unconstrained inverse retains propagation through blocked
-    /// normal coordinates and is a poor preconditioner near held margins.
-    /// The triangular factors below stay in each row's tangent subspace.
+    /// Symmetric Gauss-Seidel on P*A*P, not P*A^-1*P; restricting only inverse
+    /// ends is a poor preconditioner near held margins.
     fn gauss_seidel_sweep(
         &mut self,
         operator: &FreeOperator,

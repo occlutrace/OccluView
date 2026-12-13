@@ -1,7 +1,5 @@
-//! Tests for the background align worker: index reuse, colouring, result
-//! fencing, and the fixtures those tests use.
-//!
-//! A `#[path]` child of `worker.rs`, so the tests reach its private items.
+//! Tests for the background align worker. A `#[path]` child of `worker.rs`, so
+//! the tests reach its private items.
 #![allow(
     clippy::expect_used,
     clippy::float_cmp,
@@ -38,13 +36,6 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     assert!(reused.query_control().is_none());
 }
 
-/// `local_only: true` drops the global feature seed and the radius ladder, so a
-/// start more than a couple of millimetres out keeps whatever surface it first
-/// touches and then fails the refinement gate. Measured on a real arch, the full
-/// search seats a start 8 mm out (seated fraction 0.998, trustworthy) while the
-/// local-only path reports 0.016 at 4 mm and refuses. The assertion is on the
-/// settings the app builds, because that is the value that decides whether the
-/// search runs at all.
 #[test]
 fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
     let settings = AlignSettings::default().search();
@@ -55,7 +46,6 @@ fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
          and the radius ladder, which is what made it stop finding a scan that \
          was more than a couple of millimetres out"
     );
-    // The operator's facing rule reaches the search unchanged.
     let inverted = AlignSettings {
         orientation: Orientation::Inverted,
         ..AlignSettings::default()
@@ -68,8 +58,7 @@ fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
     assert_eq!(inverted.profile, occluview_align::SearchProfile::Standard);
 }
 
-/// A map with one of everything: a hard negative, nominal, a hard positive,
-/// something past the scale, and an entry that was never measured.
+/// A map with one of each: negative, nominal, positive, past scale, unmeasured.
 fn map() -> DeviationMap {
     DeviationMap {
         signed_mm: vec![-0.9, -0.31, 0.0, 0.17, 0.42, 3.0, 0.0],
@@ -85,8 +74,7 @@ fn map() -> DeviationMap {
     }
 }
 
-/// The worker's parallel ramp must equal `deviation_colors`; the legend calls
-/// `ramp_color` for each step.
+/// The worker's parallel ramp must equal `deviation_colors`.
 #[test]
 fn colouring_in_parallel_matches_the_library() {
     let map = map();
@@ -139,9 +127,7 @@ fn key() -> MeasureKey {
     }
 }
 
-/// The reuse rule, stated as a test: a change that only repaints an
-/// existing measurement must key the same way, and a change that alters
-/// what is measured must not.
+/// A change that only repaints keeps the key; one that changes distances does not.
 #[test]
 fn only_the_settings_that_change_the_distances_change_the_key() {
     let base = key();
@@ -263,8 +249,7 @@ fn optimizer_inputs_invalidate_a_refined_match_but_display_inputs_do_not() {
     assert!(!fit_inputs_changed(base, display));
 }
 
-/// A 10 x 10 sheet on z = 0 with its outward normal along +Z: the surface a
-/// measurement is taken against.
+/// A 10 x 10 sheet on z = 0 with its normal along +Z.
 fn fixed_sheet() -> (Vec<f32>, Vec<u32>) {
     (
         vec![
@@ -277,8 +262,7 @@ fn fixed_sheet() -> (Vec<f32>, Vec<u32>) {
     )
 }
 
-/// A sheet tilted so it stands off the fixed one by 0 mm at one edge and
-/// `offset_mm` at the other, a real registration error, not a constant.
+/// A sheet standing off the fixed one by 0 to `offset_mm` millimetres.
 fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     const STEPS: usize = 20;
     let mut positions = Vec::new();
@@ -303,8 +287,7 @@ fn tilted_sheet(offset_mm: f32) -> (Vec<f32>, Vec<u32>) {
     (positions, indices)
 }
 
-/// End-to-end check on a 0.30 mm standoff: the map shows a transition, and every
-/// painted colour matches the nearest legend step.
+/// End to end at a 0.30 mm standoff: a transition the legend agrees with.
 #[test]
 fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
     use crate::align::align_overlay::legend_value_mm;
@@ -351,10 +334,6 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         summary.p95
     );
 
-    // The range the tool picks for itself, which is what the operator sees.
-    // The nominal band is set well inside the 0.30 mm standoff on purpose: a
-    // band as wide as the deviation is a legitimate way to get two colours, and
-    // this test is about the ramp between them.
     let ramp = RampSettings {
         min_mm: 0.0,
         scale_mm: suggested_scale_mm(&stats),
@@ -364,8 +343,6 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
     };
     let colors = color_map(&map, &ramp);
 
-    // A transition, not one flat colour: the nominal end has to read green and
-    // the far end hot, with the two clearly different.
     let nominal = colors[0];
     let farthest = colors
         .iter()
@@ -392,8 +369,6 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         distinct.len()
     );
 
-    // The legend has to describe the surface. For every measured vertex, the
-    // step of the legend bar nearest its distance must carry its colour.
     const STEPS: usize = 64;
     for (color, value) in colors.iter().zip(&map.signed_mm) {
         let (_, legend) = (0..STEPS)
@@ -422,8 +397,7 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
     }
 }
 
-/// Rank-deficient evidence is classed Ambiguous (unobservable motion) or Weak,
-/// never Probable or Verified, so the worker cannot authorize such a pose.
+/// Rank-deficient evidence stays Ambiguous or Weak, never Probable or Verified.
 #[test]
 fn worker_does_not_authorize_a_rank_deficient_refinement() {
     use occluview_align::Confidence;
@@ -445,9 +419,7 @@ fn worker_does_not_authorize_a_rank_deficient_refinement() {
     );
 }
 
-/// A display-only edit re-colours the map already measured; it does not
-/// re-measure the surface. The "heavy at" slider is meant to be free, and a
-/// re-measure would copy and pack megabytes on every notch.
+/// A display-only edit re-colours the cached map instead of re-measuring it.
 #[test]
 fn numeric_range_edits_recolour_the_cached_map() {
     let cancel = occluview_align::CancelFlag::new();
@@ -466,7 +438,6 @@ fn numeric_range_edits_recolour_the_cached_map() {
         .signed_mm
         .as_ptr();
 
-    // Change only the display range: the measurement key is untouched.
     job.settings.scale_mm *= 0.5;
     job.settings.min_display_mm = job.settings.scale_mm * 0.1;
 
@@ -487,8 +458,7 @@ fn numeric_range_edits_recolour_the_cached_map() {
     );
 }
 
-/// The cache is keyed by the measurement, not by the job kind alone: a
-/// different surface must not be coloured from the previous surface's map.
+/// The cache is keyed by the measurement, not by the job kind.
 #[test]
 fn a_recolour_is_refused_when_the_measurement_identity_changed() {
     let cancel = occluview_align::CancelFlag::new();
@@ -498,7 +468,6 @@ fn a_recolour_is_refused_when_the_measurement_identity_changed() {
     let _ = super::run_job(&job, &cancel, &mut cache);
     let before = cache.measured.as_ref().expect("cached").0.moving.1;
 
-    // A different moving geometry identity invalidates the cached map.
     job.measure_key.moving.1 = before + 1;
     let outcome = super::run_job(&job, &cancel, &mut cache);
     match outcome {
@@ -542,8 +511,7 @@ fn measure_job(generation: u64) -> super::AlignJob {
     }
 }
 
-/// A bumpy surface that spans all six rigid modes inside the default radius;
-/// the flat sheet is the negative control.
+/// A bumpy surface spanning all six rigid modes; the flat sheet is the control.
 fn observable_measure_job(generation: u64) -> super::AlignJob {
     use std::sync::Arc;
 
@@ -601,8 +569,7 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
     }
 }
 
-/// A line has enough vertices for a summary but is rank deficient, so the
-/// measurement is rejected.
+/// Enough vertices for a summary but rank deficient, so the measurement is rejected.
 fn line_measure_job(generation: u64) -> super::AlignJob {
     use std::sync::Arc;
 
@@ -655,8 +622,7 @@ fn worker_with_repaint() -> (super::AlignWorker, std::sync::mpsc::Receiver<()>) 
     (super::AlignWorker::spawn_with_repaint(ctx), receiver)
 }
 
-/// Wait for the worker's completion repaint, bounded so a wedged worker fails
-/// the test instead of hanging the suite.
+/// Wait for the worker's completion repaint, bounded at six seconds.
 fn harvest_one(
     worker: &super::AlignWorker,
     repaint_rx: &std::sync::mpsc::Receiver<()>,
@@ -690,8 +656,6 @@ fn harvest_quiet(
     }
 }
 
-/// The positive control. Without this the staleness test below could pass on a
-/// worker that simply never returns anything.
 #[test]
 fn a_job_of_the_current_generation_comes_back() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -709,8 +673,7 @@ fn a_job_of_the_current_generation_comes_back() {
     ));
 }
 
-/// Perform alignment fits the clicked pairs in closed form and returns a
-/// correction to the submitted placement.
+/// A point fit returns a correction to the submitted placement.
 #[test]
 fn a_point_fit_corrects_the_submitted_placement() {
     use glam::{Affine3A, DQuat, DVec3, Quat, Vec3};
@@ -721,8 +684,7 @@ fn a_point_fit_corrects_the_submitted_placement() {
         Quat::from_rotation_z(0.4),
         Vec3::new(3.0, -2.0, 1.0),
     );
-    // The correction that leaves only the scale: it undoes the placement's
-    // turn and shift.
+    // The correction undoes the placement's turn and shift, leaving the scale.
     let back = DQuat::from_rotation_z(-f64::from(0.4_f32));
     let correction = Rigid::new(back, -(back * DVec3::new(3.0, -2.0, 1.0)));
     let world = placed.as_daffine3();
@@ -769,9 +731,8 @@ fn a_point_fit_corrects_the_submitted_placement() {
     );
 }
 
-/// Publishing a result wakes the UI independently of the busy flag. The
-/// busy guard ends immediately after publication, which can race the frame's
-/// last `is_busy` check.
+/// Publishing wakes the UI independently of the busy flag, which can clear before
+/// the frame's last `is_busy` check.
 #[test]
 fn a_published_result_requests_a_ui_frame() {
     let ctx = egui::Context::default();
@@ -807,8 +768,7 @@ fn a_line_measurement_with_a_summary_is_rejected_as_unobservable() {
     ));
 }
 
-/// A poisoned queue must become an observable terminal failure instead of
-/// turning every later Align action into a silent no-op.
+/// A poisoned queue becomes an observable terminal failure.
 #[test]
 fn a_worker_lock_failure_is_observable() {
     let ctx = egui::Context::default();
@@ -837,14 +797,12 @@ fn a_worker_lock_failure_is_observable() {
     );
 }
 
-/// An overtaken refine result is dropped: applying it would add a history step
-/// for a pose the operator left.
+/// An overtaken refine result is dropped.
 #[test]
 fn a_result_from_an_abandoned_generation_is_dropped() {
     let (worker, repaint_rx) = worker_with_repaint();
     let generation = worker.generation();
     worker.submit(measure_job(generation));
-    // A hand drag or history step moves the generation on.
     let next = worker.bump_generation();
     assert!(next > generation, "the generation has to move");
     assert!(
@@ -853,9 +811,7 @@ fn a_result_from_an_abandoned_generation_is_dropped() {
     );
 }
 
-/// Abandoning also empties the queue, so a job that had not started yet does not
-/// start after the operator has moved on. And the worker still takes work
-/// afterwards; abandoning is not shutting down.
+/// Abandoning empties the queue, and the worker still takes work afterwards.
 #[test]
 fn abandoning_clears_work_that_had_not_started() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -875,8 +831,7 @@ fn abandoning_clears_work_that_had_not_started() {
     );
 }
 
-/// Measurements queued back to back collapse. Dragging a slider must not queue a
-/// hundred measurements of an arch.
+/// Measurements queued back to back collapse.
 #[test]
 fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -892,8 +847,7 @@ fn a_second_job_of_the_same_kind_replaces_the_one_still_queued() {
     );
 }
 
-/// A cancellation request can race a fast completion in the same generation;
-/// the request id is the latest-wins guard.
+/// The request id is the latest-wins guard when cancellation races a completion.
 #[test]
 fn an_older_same_generation_completion_is_not_applied() {
     let (worker, repaint_rx) = worker_with_repaint();
@@ -910,8 +864,7 @@ fn an_older_same_generation_completion_is_not_applied() {
     assert_eq!(completions[0].request_id, 2);
 }
 
-/// A cylinder: full rank, but weak along its axis, so `observability()` returns
-/// `Some`.
+/// A cylinder: full rank but weak along its axis, so `observability()` returns `Some`.
 fn cylinder_positions(radius: f32, length: f32, around: usize, along: usize) -> Vec<f32> {
     let mut positions = Vec::new();
     for ring in 0..along {
@@ -942,9 +895,7 @@ fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     indices
 }
 
-/// A cylinder slides along its axis with unchanged distances, so it is weakly
-/// observable. The map is still produced: observability is a warning about the
-/// measurement, not grounds to withhold it.
+/// A cylinder is weak along its axis but still measured: observability warns, it does not withhold.
 #[test]
 fn a_weakly_observable_surface_still_produces_its_map() {
     let cancel = occluview_align::CancelFlag::new();

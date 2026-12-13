@@ -1,7 +1,4 @@
 //! The colour laws: stops, gate, feather and slider.
-//!
-//! Each test asserts a property the operator reads the map by: exact stop
-//! colours, the far feather, warm-red ordering, and the slider's reach.
 
 #![allow(
     clippy::unwrap_used,
@@ -16,7 +13,6 @@ use occluview_contact::{
     ContactScale, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, SEARCH_RADIUS_MM, TIGHTNESS,
 };
 
-/// Every named stop reproduces the colour the law was written with.
 #[test]
 fn every_stop_reads_the_colour_it_was_written_with() {
     for law in [&TIGHTNESS, &CLINICAL] {
@@ -41,7 +37,6 @@ fn every_stop_reads_the_colour_it_was_written_with() {
     }
 }
 
-/// The feather ends at zero, is solid one fade below, and is halfway between.
 #[test]
 fn the_far_feather_runs_between_solid_and_nothing() {
     let scale = ContactScale::new(&CLINICAL, CLINICAL.load_mm);
@@ -60,8 +55,6 @@ fn the_far_feather_runs_between_solid_and_nothing() {
     assert_eq!(scale.paint_weight_at(f64::INFINITY), 0.0);
 }
 
-/// The gate covers everything the paint shows, and the far edge is inside the
-/// gate but invisible.
 #[test]
 fn the_gate_and_the_paint_agree_on_what_is_shown() {
     for (law, load) in [(&TIGHTNESS, TIGHTNESS.load_mm), (&CLINICAL, 0.2)] {
@@ -71,11 +64,7 @@ fn the_gate_and_the_paint_agree_on_what_is_shown() {
         let steps = 400;
         for step in 0..=steps {
             let value = far - (f64::from(step) / f64::from(steps)) * (far - deepest);
-            // The direction that matters: nothing is ever painted outside the
-            // map. The other direction cannot hold to the byte, because the last
-            // fraction of a micrometre of the feather rounds to an alpha of
-            // zero, so this asserts the paint is a subset of the gate, not that
-            // the gate is fully visible.
+            // Paint must stay a subset of the gate.
             if scale.color_at(value)[3] > 0 {
                 assert!(
                     scale.is_painted(value),
@@ -84,17 +73,11 @@ fn the_gate_and_the_paint_agree_on_what_is_shown() {
                 );
             }
         }
-        // Solid wherever the feather has not started, which is everything the
-        // mark itself is.
         assert_eq!(scale.color_at(far - law.far_fade_mm)[3], 255);
         assert!(scale.color_at(far - law.far_fade_mm / 2.0)[3] > 0);
-        // The far edge itself: covered by the map, invisible on the surface.
-        // A readout that excluded the value it is standing on would be worse
-        // than one that shows it, so the gate keeps the edge and the alpha does
-        // not.
+        // The far edge is covered but invisible.
         assert!(scale.is_painted(far));
         assert_eq!(scale.color_at(far), [0, 0, 0, 0]);
-        // Above the gate: nothing painted, nothing covered.
         assert_eq!(scale.color_at(far + 0.01), [0, 0, 0, 0]);
         assert!(!scale.is_painted(far + 0.01));
         assert!(!scale.is_painted(f64::NAN));
@@ -102,7 +85,6 @@ fn the_gate_and_the_paint_agree_on_what_is_shown() {
     }
 }
 
-/// Warmth must rise into the bite; red at the far end would ring every mark.
 #[test]
 fn red_rises_into_the_bite_and_never_comes_back_out() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
@@ -115,9 +97,7 @@ fn red_rises_into_the_bite_and_never_comes_back_out() {
         "the load depth is where red has arrived"
     );
 
-    // Strictly at the named stops, where the law makes its claim. Oklab takes
-    // the shortest perceptual path, so a few units of wobble is the mixing being
-    // right rather than the ramp being wrong.
+    // Oklab takes the shortest perceptual path, so a few units of wobble is expected.
     let mut previous: Option<i32> = None;
     for (mm, _) in TIGHTNESS.stops {
         if *mm > 0.0 || *mm < -TIGHTNESS.load_mm {
@@ -134,7 +114,6 @@ fn red_rises_into_the_bite_and_never_comes_back_out() {
     }
 }
 
-/// The paint ends by opacity, never by turning pale.
 #[test]
 fn the_paint_leaves_by_opacity_and_never_by_turning_pale() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
@@ -160,10 +139,6 @@ fn the_paint_leaves_by_opacity_and_never_by_turning_pale() {
     assert!(previous < 255, "the feather never actually faded");
 }
 
-/// Articulating paper leaves the rest of the tooth bare.
-///
-/// Paint the whole approach band and a case with a handful of real contacts
-/// reads as a field of colour with the marks lost inside it.
 #[test]
 fn articulating_paper_leaves_the_rest_of_the_tooth_bare() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
@@ -183,7 +158,6 @@ fn articulating_paper_leaves_the_rest_of_the_tooth_bare() {
     );
 }
 
-/// The slider moves the load depth and leaves the gap side fixed.
 #[test]
 fn the_slider_scales_penetration_stops_only() {
     for law in [&TIGHTNESS, &CLINICAL] {
@@ -214,10 +188,7 @@ fn the_slider_scales_penetration_stops_only() {
                     law.id
                 );
             } else {
-                // The penetration side scales with the slider until the ramp
-                // would ask for a depth the probe cannot reach; past that it
-                // clamps. A stop deeper than the reach paints nothing, so the
-                // clamp is what keeps every colour the ramp draws reachable.
+                // Penetration stops scale until the probe reach, then clamp.
                 let scaled = mm * (LOAD_MAX_MM / law.load_mm);
                 let expected = scaled.max(-SEARCH_RADIUS_MM);
                 assert!(
@@ -233,12 +204,10 @@ fn the_slider_scales_penetration_stops_only() {
                 );
             }
         }
-        // The touch line is a contact under both settings, at the same colour.
         assert_eq!(base.color_at(0.0), wide.color_at(0.0));
     }
 }
 
-/// Out-of-range slider requests are clamped, and a nonsense one falls back.
 #[test]
 fn the_load_depth_is_clamped_to_the_slider_range() {
     let law = &TIGHTNESS;
@@ -256,7 +225,6 @@ fn the_load_depth_is_clamped_to_the_slider_range() {
     assert_eq!(ContactScale::new(law, f64::INFINITY).load_mm(), law.load_mm);
 }
 
-/// Monotone in, monotone out: a deeper reading never reads cooler.
 #[test]
 fn a_deeper_reading_never_reads_cooler() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
@@ -265,7 +233,6 @@ fn a_deeper_reading_never_reads_cooler() {
         let value = -(f64::from(step) / 100.0);
         let here = warmth(scale.color_at(value));
         if let Some(earlier) = previous {
-            // A few units of wobble is the Oklab mix, not the ramp reversing.
             assert!(
                 here >= earlier - 12,
                 "warmth reversed at {value} mm: {here} after {earlier}"
@@ -275,16 +242,11 @@ fn a_deeper_reading_never_reads_cooler() {
     }
 }
 
-/// How red a colour reads, measured against its loudest rival channel.
-///
-/// Not red-minus-blue: that calls orange warmer than red, because orange has
-/// almost no blue in it. Measuring red against the strongest rival orders the
-/// whole blue-cyan-green-yellow-orange-red path the way an eye does.
+/// Redness measured against the strongest rival channel.
 fn warmth(colour: [u8; 4]) -> i32 {
     i32::from(colour[0]) - i32::from(colour[1]).max(i32::from(colour[2]))
 }
 
-/// The ramp never asks for a depth beyond the probe's reach.
 #[test]
 fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
     for law in [&TIGHTNESS, &CLINICAL] {

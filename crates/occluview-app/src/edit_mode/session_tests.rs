@@ -1,5 +1,5 @@
 #![allow(clippy::expect_used)]
-//! Session-lifecycle, sync re-arming, redo, and no-op controller tests.
+//! Session lifecycle, sync re-arming, redo and no-op controller tests.
 
 use super::*;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
@@ -106,7 +106,6 @@ fn begin_face_selection_captures_baseline_scene_once_per_session() {
     let mut controller = EditModeController::new(4, 1_000_000);
 
     assert!(controller.begin_face_selection(&layer, &scene));
-    // Cancel returns the captured baseline and closes the session.
     let Some(restored) = controller.cancel_edit_session() else {
         panic!("required test setup or expected result was missing");
     };
@@ -115,7 +114,6 @@ fn begin_face_selection_captures_baseline_scene_once_per_session() {
         restored.meshes()[0].mesh.triangle_count(),
         layer.mesh.triangle_count()
     );
-    // Session closed: a second cancel has no baseline to restore.
     assert!(controller.cancel_edit_session().is_none());
 }
 
@@ -168,11 +166,9 @@ fn finish_edit_session_keeps_undo_history_for_stepwise_undo() {
 
     controller.finish_edit_session();
 
-    // Done closes the session but keeps the undo stack for per-op undo.
     assert!(!controller.is_dirty());
     assert_eq!(controller.undo_len(), 1);
     assert_eq!(controller.undo_layer_id(), Some(layer.id()));
-    // Cancel is unavailable after Done: nothing to revert to.
     assert!(controller.cancel_edit_session().is_none());
     let restored = controller.undo_last_layer_edit(&current);
     assert!(restored.is_some());
@@ -189,8 +185,6 @@ fn cancel_edit_session_reverts_structural_edit_and_clears_history() {
     let mut controller = EditModeController::new(4, 1_000_000);
 
     assert!(controller.begin_face_selection(&scene.meshes()[layer_index], &scene));
-    // A structural edit pushes a full-scene undo snapshot and mutates the
-    // scene. Here the cut outcome is a newly appended layer.
     let Some(token) =
         controller.begin_scene_edit(&scene, layer_id, EditModeCommand::CutSelectionToNewLayer)
     else {
@@ -207,8 +201,6 @@ fn cancel_edit_session_reverts_structural_edit_and_clears_history() {
     let Some(restored) = controller.cancel_edit_session() else {
         panic!("required test setup or expected result was missing");
     };
-    // Cancel reverts to the pre-session baseline (one layer), dropping the
-    // structural addition regardless of the capped per-op snapshot stack.
     assert_eq!(restored.meshes().len(), 1);
     assert_eq!(restored.meshes()[0].id(), layer_id);
     assert!(!controller.is_dirty());
@@ -249,7 +241,6 @@ fn sync_to_scene_rearms_empty_selection_between_session_ops() {
     assert!(controller.begin_face_selection(&layer, &scene));
     assert!(controller.select_all_faces());
 
-    // First op: clears the selection and changes the layer topology.
     let Some(token) = controller.begin_layer_edit(&layer, EditModeCommand::DeleteSelectedFaces)
     else {
         panic!("required test setup or expected result was missing");
@@ -264,14 +255,11 @@ fn sync_to_scene_rearms_empty_selection_between_session_ops() {
     scene.meshes_mut()[layer_index].mesh = std::sync::Arc::new(single_triangle);
     controller.sync_to_scene(&scene);
 
-    // The session survives the op: an empty selection sized to the new
-    // topology is re-armed for the next op.
     assert_eq!(controller.selected_layer_id(), Some(layer_id));
     assert_eq!(controller.selected_face_count(), 0);
     assert!(controller.select_all_faces());
     assert_eq!(controller.selected_face_count(), 1);
 
-    // Second op in the same session works without re-entering edit mode.
     let current = scene.meshes()[layer_index].clone();
     let Some(token) = controller.begin_layer_edit(&current, EditModeCommand::CloseHoles) else {
         panic!("required test setup or expected result was missing");
@@ -299,7 +287,6 @@ fn redo_reapplies_undone_layer_edit_and_new_op_clears_redo() {
     edited.mesh = std::sync::Arc::new(after_mesh);
     let mut controller = EditModeController::new(4, 1_000_000);
 
-    // Op: snapshot "before", scene now holds "edited".
     let Some(token) = controller.begin_layer_edit(&layer, EditModeCommand::CloseHoles) else {
         panic!("required test setup or expected result was missing");
     };
@@ -308,7 +295,6 @@ fn redo_reapplies_undone_layer_edit_and_new_op_clears_redo() {
         BusyFinish::Applied
     );
 
-    // Undo back to "before", then redo forward to "edited".
     let Some(undone) = controller.undo_last_layer_edit(&edited) else {
         panic!("required test setup or expected result was missing");
     };
@@ -320,7 +306,6 @@ fn redo_reapplies_undone_layer_edit_and_new_op_clears_redo() {
     assert_eq!(redone.mesh.triangle_count(), 2);
     assert!(controller.is_dirty());
 
-    // A new op clears the redo chain.
     let Some(undone) = controller.undo_last_layer_edit(&redone) else {
         panic!("required test setup or expected result was missing");
     };
@@ -356,8 +341,6 @@ fn noop_finish_discards_snapshot_and_keeps_marks() {
     );
     controller.sync_to_scene(&scene);
 
-    // A content no-op leaves no phantom undo step, does not dirty the
-    // session, and keeps the operator's marks (topology unchanged).
     assert_eq!(controller.undo_len(), 0);
     assert!(!controller.is_dirty());
     assert_eq!(controller.selected_layer_id(), Some(layer.id()));
@@ -373,7 +356,6 @@ fn noop_finish_clears_busy_state() {
     let Some(token) = controller.begin_layer_edit(&layer, EditModeCommand::InvertNormals) else {
         panic!("required test setup or expected result was missing");
     };
-    // A leaked busy token would permanently disable the mesh-edit panel.
     assert!(controller.is_busy());
     assert_eq!(
         controller.finish_layer_edit_noop(token),
@@ -415,7 +397,6 @@ fn mixed_structural_and_layer_history_unwinds_in_order_and_cancel_reverts_all() 
     let mut controller = EditModeController::new(8, 10_000_000);
 
     assert!(controller.begin_face_selection(&layer, &scene));
-    // Layer snapshot first.
     let Some(token) = controller.begin_layer_edit(&layer, EditModeCommand::InvertNormals) else {
         panic!("required test setup or expected result was missing");
     };
@@ -423,8 +404,6 @@ fn mixed_structural_and_layer_history_unwinds_in_order_and_cancel_reverts_all() 
         controller.finish_layer_edit_success(token),
         BusyFinish::Applied
     );
-    // Then a structural op that spawns a layer. The product is inserted before
-    // the op finishes, so the post-op fingerprint covers it.
     let Some(token) =
         controller.begin_scene_edit(&scene, layer_id, EditModeCommand::CutSelectionToNewLayer)
     else {
@@ -437,7 +416,6 @@ fn mixed_structural_and_layer_history_unwinds_in_order_and_cancel_reverts_all() 
     );
     assert_eq!(controller.undo_len(), 2);
 
-    // Undo unwinds LIFO: the structural snapshot first, then the layer one.
     let step = controller.undo_last_scene_edit(&scene, layer_id);
     assert!(
         matches!(step, StructuralHistoryStep::Restored(_)),
@@ -486,8 +464,6 @@ fn oversized_snapshot_keeps_undo_redo_and_noop_does_not_displace_it() {
 
 #[test]
 fn append_preserves_active_session_and_undo_on_original_layer() {
-    // Begin on A, then append layer B (a second load). The session is keyed by
-    // SceneMeshId, so selection, dirty state, and undo still apply to A.
     let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
         panic!("required test setup or expected result was missing");
     };
@@ -500,7 +476,6 @@ fn append_preserves_active_session_and_undo_on_original_layer() {
     assert!(controller.begin_face_selection(&layer_a, &scene));
     assert!(controller.select_all_faces());
 
-    // A real edit on A records undo and dirties the session.
     let Some(token) = controller.begin_layer_edit(&layer_a, EditModeCommand::InvertNormals) else {
         panic!("required test setup or expected result was missing");
     };
@@ -509,7 +484,6 @@ fn append_preserves_active_session_and_undo_on_original_layer() {
         BusyFinish::Applied
     );
 
-    // Append B. A keeps its id and B gets a fresh unique id.
     let Some(mesh_b) = simple_triangle_mesh(Some("B")) else {
         panic!("required test setup or expected result was missing");
     };
@@ -520,7 +494,6 @@ fn append_preserves_active_session_and_undo_on_original_layer() {
     assert!(controller.is_dirty());
     assert_eq!(controller.undo_layer_id(), Some(id_a));
 
-    // The undo still applies to A specifically (id-keyed, not index-keyed).
     let current_a = scene.meshes()[index_a].clone();
     assert_eq!(
         controller.undo_last_layer_edit(&current_a).map(|l| l.id()),
@@ -530,9 +503,6 @@ fn append_preserves_active_session_and_undo_on_original_layer() {
 
 #[test]
 fn edit_on_other_layer_during_session_keeps_session_on_original() {
-    // Session active on A; a whole-mesh op runs on layer B. The global undo
-    // stack records B's edit (LIFO), but the session's selection and baseline
-    // stay anchored to A.
     let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
         panic!("required test setup or expected result was missing");
     };
@@ -551,7 +521,6 @@ fn edit_on_other_layer_during_session_keeps_session_on_original() {
     assert!(controller.begin_face_selection(&layer_a, &scene));
     assert!(controller.select_all_faces());
 
-    // Whole-mesh op on B (as the RMB "Invert normals" on another layer would).
     let Some(token) = controller.begin_layer_edit(&layer_b, EditModeCommand::InvertNormals) else {
         panic!("required test setup or expected result was missing");
     };
@@ -561,13 +530,10 @@ fn edit_on_other_layer_during_session_keeps_session_on_original() {
     );
     controller.sync_to_scene(&scene);
 
-    // The panel stays on A, and the most recent undo is B's edit: one global
-    // LIFO stack.
     assert_eq!(controller.selected_layer_id(), Some(id_a));
     assert_eq!(controller.undo_layer_id(), Some(id_b));
     assert!(controller.is_dirty());
 
-    // Cancel restores the pre-session baseline, which also predates B's edit.
     let Some(baseline) = controller.cancel_edit_session() else {
         panic!("required test setup or expected result was missing");
     };
@@ -586,25 +552,19 @@ fn begin_face_selection_arms_lasso_by_default_and_resets_between_sessions() {
     let layer = scene.meshes()[layer_index].clone();
     let mut controller = EditModeController::new(4, 1_000_000);
 
-    // Outside a session the camera keeps the primary click.
     assert!(!controller.lasso_armed());
 
-    // Opening an edit session arms the lasso so the first click drops an
-    // outline point instead of orbiting.
     assert!(controller.begin_face_selection(&layer, &scene));
     assert!(controller.lasso_armed());
 
-    // Mid-session the operator can switch to the marquee by disarming.
     assert!(controller.set_lasso_armed(false));
     assert!(!controller.lasso_armed());
 
-    // Done disarms; the next session re-arms regardless of the prior toggle.
     controller.finish_edit_session();
     assert!(!controller.lasso_armed());
     assert!(controller.begin_face_selection(&layer, &scene));
     assert!(controller.lasso_armed());
 
-    // Cancel behaves the same: re-opening re-arms the lasso.
     assert!(controller.set_lasso_armed(false));
     assert!(controller.cancel_edit_session().is_some());
     assert!(!controller.lasso_armed());
@@ -622,20 +582,16 @@ fn begin_face_selection_defaults_to_through_mesh_and_resets_between_sessions() {
     let layer = scene.meshes()[layer_index].clone();
     let mut controller = EditModeController::new(4, 1_000_000);
 
-    // Sessions open in Through mode: the lasso marks back faces too.
     assert!(controller.begin_face_selection(&layer, &scene));
     assert!(controller.through_mesh());
 
-    // Mid-session the operator can switch to surface mode.
     assert!(controller.set_through_mesh(false));
     assert!(!controller.through_mesh());
 
-    // Done ends the session; the next one forces Through again.
     controller.finish_edit_session();
     assert!(controller.begin_face_selection(&layer, &scene));
     assert!(controller.through_mesh());
 
-    // Cancel behaves the same: surface mid-session, cancel, re-open -> Through.
     assert!(controller.set_through_mesh(false));
     assert!(controller.cancel_edit_session().is_some());
     assert!(controller.begin_face_selection(&layer, &scene));
@@ -653,10 +609,7 @@ fn sync_to_scene_preserves_baseline_when_active_layer_disappears() {
     let mut controller = EditModeController::new(4, 1_000_000);
 
     assert!(controller.begin_face_selection(&layer, &scene));
-    // The first session cancels while its layer still exists.
     assert!(controller.cancel_edit_session().is_some());
-    // Re-open a session, then remove the layer: sync suspends the active
-    // target but preserves the original baseline so Cancel remains exact.
     assert!(controller.begin_face_selection(&layer, &scene));
     scene.remove(layer_index);
     controller.sync_to_scene(&scene);

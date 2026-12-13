@@ -17,7 +17,6 @@ pub trait FairingSurface {
     fn neighbors(&self, vertex: u32) -> &[u32];
 }
 
-/// Reusable row map and solver state, owned by the caller's session.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,
@@ -44,13 +43,10 @@ pub(super) struct FairingSystem {
 
 #[derive(Clone, Copy)]
 pub(super) enum FairingSolvePolicy {
-    /// Reorder and warm-start long-running shared jobs.
     General,
-    /// Preserve selection order and start each bounded solve at the current surface.
     Brush,
 }
 
-/// Free-row operator: held rows dropped, weights scaled by the diffusion time.
 pub(super) struct FreeOperator {
     pub(super) row_start: Vec<usize>,
     pub(super) column: Vec<usize>,
@@ -171,7 +167,6 @@ pub(crate) struct FairingSolveBounds {
     pub(crate) steps: usize,
 }
 
-/// Fair one selection with `bounds`, keeping input order and starting cold.
 pub(crate) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -209,8 +204,8 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(surface: &S, select
         })
 }
 
-/// Reverse breadth-first order per component, ties by (degree, vertex id).
-/// Deterministic; the order fixes the float summation order of the solve.
+/// Reverse breadth-first order per component, ties by (degree, vertex id);
+/// the order fixes the float summation order of the solve.
 pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -303,7 +298,6 @@ pub(super) fn build_system<S: FairingSurface + ?Sized>(
 ) -> Option<FairingSystem> {
     let count = selection.len();
     let vertex_count = surface.vertex_count();
-    // Remeshing changes the vertex count between dabs; keep untouched slots.
     for &vertex in &scratch.touched {
         if let Some(slot) = scratch.slot_of.get_mut(vertex as usize) {
             *slot = u32::MAX;

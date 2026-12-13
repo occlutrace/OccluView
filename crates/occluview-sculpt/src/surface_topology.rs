@@ -42,7 +42,7 @@ pub(crate) fn position_key(point: [f32; 3]) -> (u32, u32, u32) {
 /// A welded group and its distance from a dab centre.
 pub struct SurfacePoint {
     pub group: u32,
-    /// Millimetres.
+    /// Millimetres from the dab centre.
     pub distance: f64,
 }
 

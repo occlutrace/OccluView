@@ -19,10 +19,10 @@ pub(crate) use super::selection::{
 /// Which contact display law is active.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ContactMode {
-    /// Where the surfaces meet, coloured by how hard. The default.
+    /// Where surfaces meet, coloured by load. The default.
     #[default]
     Marks,
-    /// How close the antagonist is everywhere, load included.
+    /// How close the antagonist is everywhere.
     Approach,
 }
 
@@ -35,7 +35,6 @@ impl ContactMode {
         }
     }
 
-    /// Catalog key for the label on the mode button.
     pub(crate) fn label_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Marks => crate::i18n::message_id!("contact-mode-marks"),
@@ -43,7 +42,6 @@ impl ContactMode {
         }
     }
 
-    /// Catalog key for the one line explaining what the mode is for.
     pub(crate) fn hint_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Marks => crate::i18n::message_id!("contact-mode-marks-hint"),
@@ -51,20 +49,16 @@ impl ContactMode {
         }
     }
 
-    /// Both modes, in the order the panel offers them.
     pub(crate) const ALL: [Self; 2] = [Self::Marks, Self::Approach];
 }
 
 /// Which two scans a contact reading runs between.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactPair {
-    /// The scan wearing the marks.
     pub(crate) subject: SceneMeshId,
-    /// The scan it is measured against.
     pub(crate) antagonist: SceneMeshId,
 }
 
-/// A submitted contact measurement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactRequest {
     pub(crate) id: u64,
@@ -75,26 +69,19 @@ pub(crate) struct ContactRequest {
 /// What the panel is currently saying.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactStatus {
-    /// A job is in flight.
     Measuring,
-    /// The scene changed under a finished reading and it is being re-measured.
     Remeasuring,
-    /// Nothing in the scene can be measured against.
     NeedsAntagonist,
-    /// The scan wearing the marks is hidden or is not a surface any more, so
-    /// the reading is on hold.
+    /// The scan wearing the marks is hidden or is not a surface.
     SubjectUnusable,
     /// The surface the reading runs against is hidden or is not a surface.
     AntagonistUnusable,
-    /// Every vertex was outside the search radius: the two surfaces are simply
-    /// further apart than a contact reading reaches.
+    /// Every vertex was outside the search radius.
     NoOverlap,
-    /// The job produced nothing trustworthy.
     Failed(ContactFailure),
 }
 
 impl ContactStatus {
-    /// Catalog key for this status.
     pub(crate) fn key(self) -> crate::i18n::MessageId {
         match self {
             Self::Measuring => crate::i18n::message_id!("contact-status-measuring"),
@@ -117,45 +104,35 @@ impl ContactStatus {
 
 /// One layer's measured values and packed viewport texture.
 pub(crate) struct ContactLayerField {
-    /// The layer this field belongs to.
     pub(crate) layer: SceneMeshId,
-    /// Signed millimetres per vertex, in the layer's own vertex order.
+    /// Signed millimetres per vertex, in the layer's vertex order.
     pub(crate) signed_mm: Arc<Vec<f32>>,
-    /// The same field packed for the GPU.
     pub(crate) texels: Arc<ContactFieldTexels>,
-    /// Monotone identity of `texels`. Changes exactly when the field changes.
+    /// Monotone identity of `texels`.
     pub(crate) revision: u64,
 }
 
-/// The contact view: what it is showing, and how it is set.
+/// The contact view and how it is set.
 #[allow(clippy::struct_excessive_bools)]
 pub(crate) struct ContactState {
     pair: Option<ContactPair>,
     mode: ContactMode,
     load_mm: f64,
-    /// Whether each connected penetration patch is collapsed to its peak.
     flatten_patches: bool,
-    /// Whether the status on screen explains an unusable side rather than a
-    /// measurement. Cleared as soon as both sides are readable again.
+    /// Status explains an unusable side rather than a measurement.
     unusable_override: bool,
     status: Option<ContactStatus>,
-    /// The fields on screen, at most one per layer and never more than the two
-    /// participants.
+    /// Fields on screen, at most one per layer.
     fields: Vec<ContactLayerField>,
-    /// The keys the on-screen fields were measured from.
     measured: Option<ContactJobKeys>,
     in_flight: Option<ContactRequest>,
-    /// The keys of the last failed request.
     failed: Option<ContactJobKeys>,
-    /// Whether measurement is held while a scan is dragged by hand.
     held: bool,
-    /// What the last measurement found, for the panel's numbers.
     stats: Option<ContactStats>,
     worker: Option<ContactWorker>,
     /// Prepared worker arrays keyed by geometry and pose.
     pub(crate) geometry: AlignGeometry,
     next_revision: u64,
-    /// Whether the details popover is showing beside the bar.
     details_open: bool,
 }
 
@@ -183,17 +160,14 @@ impl Default for ContactState {
 }
 
 impl ContactState {
-    /// Which two scans the reading runs between, or `None` when it is closed.
     pub(crate) fn pair(&self) -> Option<ContactPair> {
         self.pair
     }
 
-    /// Whether a reading is on screen.
     pub(crate) fn is_open(&self) -> bool {
         self.pair.is_some()
     }
 
-    /// The reading currently shown.
     pub(crate) fn mode(&self) -> ContactMode {
         self.mode
     }
@@ -208,17 +182,14 @@ impl ContactState {
         self.flatten_patches
     }
 
-    /// The sentence the panel is showing.
     pub(crate) fn status(&self) -> Option<ContactStatus> {
         self.status
     }
 
-    /// The numbers the last measurement produced.
     pub(crate) fn stats(&self) -> Option<ContactStats> {
         self.stats
     }
 
-    /// The display scale for the active law and threshold.
     pub(crate) fn scale(&self) -> ContactScale {
         ContactScale::new(self.mode.law(), self.load_mm)
     }
@@ -228,7 +199,6 @@ impl ContactState {
         self.fields.iter().find(|field| field.layer == layer)
     }
 
-    /// The fields currently on screen.
     pub(crate) fn fields(&self) -> &[ContactLayerField] {
         &self.fields
     }
@@ -256,19 +226,12 @@ impl ContactState {
         self.pair.take()
     }
 
-    /// Replace the panel status without changing the reading.
     pub(crate) fn status_override(&mut self, status: ContactStatus) {
         self.status = Some(status);
         self.unusable_override = true;
     }
 
-    /// Drop an "unusable" override once both sides are readable. Returns whether
-    /// the status changed, so the caller can repaint.
-    ///
-    /// The override explains why nothing is being measured and is set on a frame
-    /// where a side was hidden. Nothing else clears it, so without this the bar
-    /// keeps saying a scan cannot be measured after the operator shows it again.
-    /// When it replaced a failure, the retry chip it hid never comes back.
+    /// Drop an unusable override once both sides are readable; returns whether the status changed.
     pub(crate) fn clear_unusable_override(&mut self) -> bool {
         if !self.unusable_override {
             return false;
@@ -291,13 +254,11 @@ impl ContactState {
         true
     }
 
-    /// Whether an "unusable" override is currently steering the status.
     #[cfg(test)]
     pub(crate) fn has_unusable_override(&self) -> bool {
         self.unusable_override
     }
 
-    /// Set the display threshold, returning whether it changed.
     pub(crate) fn set_load_mm(&mut self, load_mm: f64) -> bool {
         if !load_mm.is_finite() {
             return false;
@@ -308,7 +269,6 @@ impl ContactState {
         moved
     }
 
-    /// Switch display laws, returning whether the mode changed.
     pub(crate) fn set_mode(&mut self, mode: ContactMode) -> bool {
         if self.mode == mode {
             return false;
@@ -318,9 +278,7 @@ impl ContactState {
         true
     }
 
-    /// Read against a different layer. Returns whether the pair moved.
-    ///
-    /// Drops the measurement taken against the antagonist it replaces.
+    /// Read against a different layer; drops the old measurement. Returns whether the pair moved.
     pub(crate) fn set_antagonist(&mut self, antagonist: SceneMeshId) -> bool {
         let Some(pair) = self.pair.as_mut() else {
             return false;
@@ -336,7 +294,6 @@ impl ContactState {
         true
     }
 
-    /// Toggle the patch collapse. Returns whether it changed.
     pub(crate) fn set_flatten_patches(&mut self, flatten: bool) -> bool {
         if self.flatten_patches == flatten {
             return false;
@@ -346,19 +303,16 @@ impl ContactState {
         true
     }
 
-    /// Record a submitted job.
     pub(crate) fn mark_submitted(&mut self, request: ContactRequest, status: ContactStatus) {
         self.in_flight = Some(request);
         self.status = Some(status);
     }
 
-    /// Return the request currently awaiting a completion.
     #[cfg(test)]
     pub(crate) fn pending_request(&self) -> Option<ContactRequest> {
         self.in_flight
     }
 
-    /// Return the pending request when its identity and keys match.
     pub(crate) fn matching_request(
         &self,
         request_id: u64,
@@ -368,7 +322,6 @@ impl ContactState {
             .filter(|request| request.id == request_id && request.keys == keys)
     }
 
-    /// Whether `keys` needs a new measurement.
     pub(crate) fn needs_measurement(&self, keys: ContactJobKeys) -> bool {
         !self.held
             && self.measured != Some(keys)
@@ -376,9 +329,7 @@ impl ContactState {
             && self.failed != Some(keys)
     }
 
-    /// Store a completion if it answers the pending request and the pair is not
-    /// being dragged. A held completion is retired by the caller, so the settled
-    /// scene can submit a fresh measurement when the drag ends.
+    /// Store a completion if it answers the pending request and the pair is not held.
     pub(crate) fn store_measured(
         &mut self,
         request: ContactRequest,
@@ -400,7 +351,6 @@ impl ContactState {
         true
     }
 
-    /// Release a dropped completion and allow the scene to be measured again.
     pub(crate) fn mark_answer_dropped(&mut self, request_id: u64, keys: ContactJobKeys) {
         if self.matching_request(request_id, keys).is_none() {
             return;
@@ -411,8 +361,7 @@ impl ContactState {
         }
     }
 
-    /// Mark a request as failed with `failure`. Returns whether it matched the
-    /// pending request. A stale request is ignored.
+    /// Mark a request as failed; a stale request is ignored.
     pub(crate) fn mark_failed(
         &mut self,
         request_id: u64,
@@ -431,7 +380,6 @@ impl ContactState {
         true
     }
 
-    /// Mark a request as unavailable because its worker could not run.
     pub(crate) fn mark_unavailable(&mut self, keys: ContactJobKeys) {
         self.in_flight = None;
         self.fields.clear();
@@ -441,39 +389,32 @@ impl ContactState {
         self.status = Some(ContactStatus::Failed(ContactFailure::WorkerFailed));
     }
 
-    /// Take the next field revision number.
     pub(crate) fn take_revision(&mut self) -> u64 {
         self.next_revision = self.next_revision.wrapping_add(1);
         self.next_revision
     }
 
-    /// The keys currently on screen, if the fields describe the live scene.
     pub(crate) fn measured_keys(&self) -> Option<ContactJobKeys> {
         self.measured
     }
 
-    /// The keys of the request the viewer is waiting for, if any.
     pub(crate) fn in_flight_keys(&self) -> Option<ContactJobKeys> {
         self.in_flight.as_ref().map(|request| request.keys)
     }
 
-    /// Whether a measurement is queued or running.
     pub(crate) fn is_busy(&self) -> bool {
         self.in_flight.is_some() || self.worker.as_ref().is_some_and(ContactWorker::is_busy)
     }
 
-    /// Whether the details popover is open.
     pub(crate) fn details_open(&self) -> bool {
         self.details_open
     }
 
-    /// Toggle the details popover.
     pub(crate) fn toggle_details(&mut self) {
         self.details_open = !self.details_open;
     }
 
-    /// The worker, started on first use. A failed worker is replaced because its
-    /// thread has exited.
+    /// The worker, started on first use; a failed worker is replaced.
     pub(crate) fn worker_mut(&mut self) -> &mut ContactWorker {
         if self.worker.as_ref().is_some_and(ContactWorker::has_failed) {
             self.worker = None;
@@ -486,24 +427,20 @@ impl ContactState {
         self.worker = Some(worker);
     }
 
-    /// The worker, if one has been started.
     pub(crate) fn worker(&self) -> Option<&ContactWorker> {
         self.worker.as_ref()
     }
 
-    /// Drop measured fields while keeping the pair.
     pub(crate) fn drop_fields(&mut self) {
         self.fields.clear();
         self.measured = None;
         self.stats = None;
     }
 
-    /// Whether the panel should offer a retry.
     pub(crate) fn refused(&self) -> bool {
         matches!(self.status, Some(ContactStatus::Failed(_)))
     }
 
-    /// Hold measurement and clear fields while a scan is dragged.
     pub(crate) fn hold_for_drag(&mut self) {
         if self.held {
             return;
@@ -515,17 +452,14 @@ impl ContactState {
         }
     }
 
-    /// The drag ended; the next frame may measure again.
     pub(crate) fn resume_after_drag(&mut self) {
         self.held = false;
     }
 
-    /// Allow a new attempt for the current inputs.
     pub(crate) fn forget_failure(&mut self) {
         self.failed = None;
     }
 
-    /// Close a reading whose pair has left the scene and return affected layers.
     pub(crate) fn forget_missing(&mut self, scene: &Scene) -> Vec<SceneMeshId> {
         let Some(pair) = self.pair else {
             return Vec::new();

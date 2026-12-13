@@ -1,7 +1,5 @@
 //! Raise the running window when a second instance hands off a file.
-//!
-//! X11 uses a `_NET_ACTIVE_WINDOW` request; Wayland uses the launcher's
-//! xdg-activation token. File delivery lives in fallback.rs and unix.rs.
+//! X11 uses `_NET_ACTIVE_WINDOW`; Wayland uses the xdg-activation token.
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
@@ -14,16 +12,13 @@ use raw_window_handle::{RawDisplayHandle, RawWindowHandle};
 #[cfg(target_os = "linux")]
 use std::{ffi::c_void, ptr::NonNull};
 
-/// A handle to the running instance's top-level window, captured once at
-/// startup, that knows how to raise itself when a file is handed off.
+/// Top-level window handle captured at startup that can raise itself.
 #[derive(Default)]
 pub(crate) struct RaiseTarget {
-    /// The X11 window id, when the session is X11 and the handle was readable.
-    /// `None` when the raw X11 handle is unavailable.
+    /// X11 window id, when the session is X11.
     #[cfg(target_os = "linux")]
     x11_window: Option<u32>,
-    /// The existing Wayland surface plus the compositor's activation object.
-    /// It is initialized from eframe's raw handles while the window is live.
+    /// Wayland surface plus the compositor's activation object.
     #[cfg(target_os = "linux")]
     wayland: Option<WaylandActivator>,
 }
@@ -45,8 +40,7 @@ impl RaiseTarget {
             .ok()
             .map(|handle| handle.as_raw());
         let x11_window = raw_window.as_ref().and_then(|raw| match raw {
-            // An X11 window id is a 32-bit XID even though Xlib widens it
-            // to `c_ulong`; `try_from` keeps that explicit and portable.
+            // X11 window ids are 32-bit XIDs even though Xlib widens them to `c_ulong`.
             RawWindowHandle::Xlib(window) => u32::try_from(window.window).ok(),
             RawWindowHandle::Xcb(window) => Some(window.window.get()),
             _ => None,
@@ -83,8 +77,7 @@ impl RaiseTarget {
         Self::default()
     }
 
-    /// Try to raise the window using the forwarded activation token as
-    /// provenance. Returns `true` only after the platform request was sent.
+    /// Raise the window from the forwarded token; `true` once the platform request is sent.
     #[cfg(target_os = "linux")]
     pub(crate) fn try_activate(&self, token: Option<&str>) -> bool {
         if let Some(window) = self.x11_window {
@@ -118,7 +111,6 @@ impl RaiseTarget {
         }
     }
 
-    // Non-Linux builds have no compositor target.
     #[cfg(not(target_os = "linux"))]
     #[allow(clippy::unused_self)]
     pub(crate) fn try_activate(&self, _token: Option<&str>) -> bool {
@@ -126,9 +118,7 @@ impl RaiseTarget {
     }
 }
 
-/// Complete a launcher's startup-notification sequence when the launch came
-/// through X11. Wayland uses the xdg-activation token itself; it has no
-/// separate remove message.
+/// Finish an X11 startup-notification sequence; Wayland has no separate message.
 #[cfg(target_os = "linux")]
 pub(crate) fn complete_startup_notification(token: Option<&str>) {
     if let Some(token) = token.filter(|token| startup_id_timestamp(token).is_some()) {
@@ -144,7 +134,6 @@ pub(crate) fn complete_startup_notification(_token: Option<&str>) {}
 #[cfg(target_os = "linux")]
 struct WaylandActivator {
     connection: wayland_client::Connection,
-    // Keep the queue and registry alive for the lifetime of the bound global.
     _event_queue: wayland_client::EventQueue<WaylandActivationState>,
     _globals: wayland_client::globals::GlobalList,
     activation: wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1,
@@ -200,9 +189,8 @@ impl WaylandActivator {
         use wayland_client::Proxy;
         use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
 
-        // SAFETY: eframe/winit owns this connection. The system backend's
-        // foreign display mode borrows it and does not close or replace it on
-        // drop.
+        // SAFETY: eframe/winit owns this connection; the foreign display mode borrows
+        // it and does not close or replace it on drop.
         let backend = unsafe { Backend::from_foreign_display(display.as_ptr().cast()) };
         let connection = wayland_client::Connection::from_backend(backend);
         let (globals, event_queue) = registry_queue_init::<WaylandActivationState>(&connection)
@@ -213,8 +201,8 @@ impl WaylandActivator {
             .context("binding xdg_activation_v1")?;
 
         let surface_id =
-            // SAFETY: `surface` is the live winit Wayland surface; importing its
-            // id borrows the object without taking ownership.
+            // SAFETY: `surface` is the live winit Wayland surface; importing its id
+            // borrows it without taking ownership.
             unsafe { ObjectId::from_ptr(WlSurface::interface(), surface.as_ptr().cast()) }
                 .context("importing the eframe Wayland surface")?;
         let surface = WlSurface::from_id(&connection, surface_id)
@@ -238,9 +226,7 @@ impl WaylandActivator {
     }
 }
 
-/// Read the activation token from the environment. The second instance
-/// inherits it from the launcher; `XDG_ACTIVATION_TOKEN` is the Wayland carrier,
-/// `DESKTOP_STARTUP_ID` the X11 one.
+/// Read the inherited activation token from `XDG_ACTIVATION_TOKEN` or `DESKTOP_STARTUP_ID`.
 pub(crate) fn capture_activation_token() -> Option<String> {
     let names: &[&str] = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         &["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"]
@@ -259,8 +245,7 @@ pub(crate) fn capture_activation_token() -> Option<String> {
             }
         }
     }
-    // winit documents clearing both variables after reading them; otherwise a
-    // child process can accidentally reuse a one-shot activation token.
+    // Clear both after reading so a child process cannot reuse the one-shot token.
     std::env::remove_var("XDG_ACTIVATION_TOKEN");
     std::env::remove_var("DESKTOP_STARTUP_ID");
     token
@@ -275,8 +260,7 @@ fn startup_id_timestamp(token: &str) -> Option<u32> {
     if digits.is_empty() {
         return None;
     }
-    // Timestamps wrap at 32 bits (X server time is a CARD32); a value that does
-    // not fit is malformed, so ignore it and fall back to a pager request.
+    // Timestamps wrap at 32 bits, so a value that does not fit is malformed.
     digits.parse::<u32>().ok()
 }
 
@@ -297,9 +281,8 @@ fn x11_activate(window: u32, token: Option<&str>) -> anyhow::Result<()> {
         .reply()?
         .atom;
 
-    // Prefer a real user-interaction timestamp forwarded from the launcher
-    // (source 1); Mutter honors that. Without one, use a pager request
-    // (source 2), which Mutter/KWin honor unconditionally.
+    // Prefer the launcher's user-interaction timestamp (source 1); otherwise a pager
+    // request (source 2).
     let (source_indication, timestamp) = match token.and_then(startup_id_timestamp) {
         Some(timestamp) => (1u32, timestamp),
         None => (2u32, 0u32),
@@ -342,9 +325,7 @@ fn x11_remove_startup_notification(token: &str) -> anyhow::Result<()> {
         .atom;
     let startup_info = conn.intern_atom(false, b"_NET_STARTUP_INFO")?.reply()?.atom;
 
-    // Startup notification messages use a short-lived, unmapped X window as
-    // their message identity. The protocol permits destroying it immediately
-    // after the events are queued.
+    // Startup messages use a short-lived unmapped window as their identity.
     let message_window = conn.generate_id()?;
     conn.create_window(
         u8::try_from(COPY_FROM_PARENT)?,
@@ -407,7 +388,6 @@ mod tests {
 
     #[test]
     fn startup_id_timestamp_uses_last_time_marker() {
-        // Only the final _TIME marker is the real timestamp per the spec.
         assert_eq!(startup_id_timestamp("_TIME5/thing_TIME8"), Some(8));
     }
 
@@ -420,8 +400,6 @@ mod tests {
 
     #[test]
     fn raise_target_without_handle_does_not_activate() {
-        // The default target has no X11 window, so it must defer to the caller's
-        // fallback rather than claim it raised the window.
         let target = RaiseTarget::default();
         assert!(!target.try_activate(Some("occluview_TIME1")));
         assert!(!target.try_activate(None));

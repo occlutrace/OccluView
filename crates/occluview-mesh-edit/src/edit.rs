@@ -9,18 +9,18 @@ use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
 /// Result of applying a mesh edit to a core [`Mesh`].
 #[derive(Clone, Debug)]
 pub struct CoreMeshEditResult {
-    /// Edited mesh rebuilt with the source mesh metadata policy.
+    /// Edited mesh.
     pub mesh: Mesh,
-    /// Product-neutral operation report.
+    /// Operation report.
     pub report: MeshEditReport,
 }
 
 /// Result of running the one-click repair pipeline on a core [`Mesh`].
 #[derive(Clone, Debug)]
 pub struct CoreMeshRepairResult {
-    /// Repaired mesh rebuilt with the source mesh metadata policy.
+    /// Repaired mesh.
     pub mesh: Mesh,
-    /// Per-pass repair report.
+    /// Repair report.
     pub report: RepairReport,
 }
 
@@ -29,9 +29,7 @@ pub struct CoreMeshRepairResult {
 enum RebuildPolicy {
     /// Keep the source name only.
     Edit,
-    /// Preserve the source texture even when the buffers carry no UVs.
     PreserveTexture,
-    /// Keep the session's authored normals instead of repairing them.
     Sculpt,
 }
 
@@ -95,12 +93,8 @@ pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
     }
 }
 
-/// Rebuild a core mesh from editable buffers, using `source` as a template for
-/// preserved metadata such as the name and decoded texture.
-///
-/// # Errors
-/// Returns [`CoreError`] if triangle topology buffers contain invalid indices
-/// or an invalid index count.
+/// Rebuild a core mesh from editable buffers, taking preserved metadata from `source`.
+/// Invalid triangle indices become [`CoreError`].
 pub fn mesh_from_edit_buffers_like(
     source: &Mesh,
     buffers: MeshEditBuffers,
@@ -108,24 +102,16 @@ pub fn mesh_from_edit_buffers_like(
     mesh_from_edit_buffers_with_name(source, buffers, source.name().map(str::to_owned))
 }
 
-/// Live sculpt-session buffers for a whole-layer rebuild. Every sculpt kernel
-/// keeps source vertex order and appends new vertices.
+/// Live sculpt-session buffers for a whole-layer rebuild.
 pub trait SculptSessionBuffers {
-    /// Live vertex attributes, in the session's own vertex order.
+    /// Live vertex attributes in session order.
     fn sculpt_vertices(&self) -> &[EditVertex];
-    /// Live triangle indices into those vertices.
+    /// Live triangle indices.
     fn sculpt_indices(&self) -> &[u32];
 }
 
 /// Rebuild a core mesh from a live sculpt session after a dab changed topology.
-/// A dab can densify the surface under the brush, growing the vertex array and
-/// rewriting the triangle list, so [`Mesh::with_sculpted_vertices`] (which
-/// freezes `topology_id` because only positions move) does not apply. This mints
-/// a fresh `topology_id`, which tells a renderer to drop its exactly-sized GPU
-/// buffers and re-upload.
-///
-/// # Errors
-/// Returns [`CoreError`] if the session's buffers are not valid triangle data.
+/// Mints a fresh `topology_id`; invalid session buffers become [`CoreError`].
 pub fn mesh_from_sculpt_session_like<S: SculptSessionBuffers + ?Sized>(
     source: &Mesh,
     session: &S,
@@ -203,10 +189,7 @@ fn rebuild_mesh_from_edit_buffers(
 }
 
 /// Delete selected faces from a core mesh.
-///
-/// # Errors
-/// Returns [`CoreError`] for unsupported topology, invalid selection, malformed
-/// buffers, or an invalid rebuilt mesh.
+/// Any kernel failure becomes [`CoreError`].
 pub fn delete_selected_faces_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -218,10 +201,7 @@ pub fn delete_selected_faces_in_mesh(
 }
 
 /// Keep only selected faces from a core mesh.
-///
-/// # Errors
-/// Returns [`CoreError`] for unsupported topology, invalid selection, malformed
-/// buffers, or an invalid rebuilt mesh.
+/// Any kernel failure becomes [`CoreError`].
 pub fn crop_mesh_to_selected_faces(
     source: &Mesh,
     selection: &FaceSelection,
@@ -232,14 +212,8 @@ pub fn crop_mesh_to_selected_faces(
     })
 }
 
-/// Fill conservative boundary holes in a core mesh.
-///
-/// `None` selects every face; use [`fill_selected_holes_in_mesh`] when a selection
-/// is mandatory.
-///
-/// # Errors
-/// Returns [`CoreError`] for unsupported topology, malformed buffers, invalid
-/// selection, or an invalid rebuilt mesh.
+/// Fill conservative boundary holes in a core mesh; `None` selects every face.
+/// Any kernel failure becomes [`CoreError`].
 pub fn fill_holes_in_mesh(
     source: &Mesh,
     selection: Option<&FaceSelection>,
@@ -249,11 +223,7 @@ pub fn fill_holes_in_mesh(
 }
 
 /// Close only holes covered by an explicit face selection on a core mesh.
-/// Unlike [`fill_holes_in_mesh`], this has no whole-mesh fallback.
-///
-/// # Errors
-/// Returns [`CoreError`] for unsupported topology, malformed buffers, invalid
-/// selection, or an invalid rebuilt mesh.
+/// Any kernel failure becomes [`CoreError`].
 pub fn fill_selected_holes_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -265,10 +235,7 @@ pub fn fill_selected_holes_in_mesh(
 }
 
 /// Flip selected triangle winding, or the whole mesh when no selection is provided.
-///
-/// # Errors
-/// Returns [`CoreError`] for unsupported topology, malformed buffers, invalid
-/// selection, or an invalid rebuilt mesh.
+/// Any kernel failure becomes [`CoreError`].
 pub fn invert_mesh_orientation(
     source: &Mesh,
     selection: Option<&FaceSelection>,
@@ -276,16 +243,8 @@ pub fn invert_mesh_orientation(
     run_mesh_edit(source, |buffers| invert_orientation(buffers, selection))
 }
 
-/// Split a selected face mask into connected components on a core mesh.
-///
-/// Each component is its member triangle indices, ascending. Components are
-/// lists rather than full-length masks, so a fragmented selection stays
-/// O(selected) in memory instead of O(components × `triangle_count`);
-/// materialize one mask at a time.
-///
-/// # Errors
-/// Returns [`CoreError`] for unsupported topology, invalid selection, or
-/// malformed mesh data.
+/// Split a selected face mask into connected components of ascending triangle indices.
+/// Any kernel failure becomes [`CoreError`].
 pub fn selected_connected_components_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -294,15 +253,8 @@ pub fn selected_connected_components_in_mesh(
     selected_connected_components(&buffers, selection).map_err(mesh_edit_error_to_core)
 }
 
-/// Triangle indices of the connected component that owns `triangle_index` on a
-/// core mesh, ascending.
-///
-/// A soup STL is welded to its true topology first, so the result spans the
-/// whole clicked object, not one facet; out-of-range or faceless input gives
-/// `Ok(None)`.
-///
-/// # Errors
-/// Returns [`CoreError`] for point-cloud topology or malformed triangle data.
+/// Triangle indices of the connected component owning `triangle_index`, ascending.
+/// Out-of-range or faceless input gives `Ok(None)`; kernel failure becomes [`CoreError`].
 pub fn component_at_triangle_in_mesh(
     source: &Mesh,
     triangle_index: usize,
@@ -311,12 +263,8 @@ pub fn component_at_triangle_in_mesh(
     component_at_triangle(&buffers, triangle_index).map_err(mesh_edit_error_to_core)
 }
 
-/// Run the full mesh-repair pipeline (weld / degenerate / duplicate /
-/// non-manifold / orientation / debris / pinhole passes) on a core mesh.
-///
-/// # Errors
-/// Returns [`CoreError`] for unsupported topology, malformed buffers, invalid
-/// options, or an invalid rebuilt mesh.
+/// Run the full mesh-repair pipeline on a core mesh.
+/// Any kernel failure becomes [`CoreError`].
 pub fn repair_mesh_in_mesh(
     source: &Mesh,
     options: RepairOptions,

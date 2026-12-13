@@ -1,14 +1,8 @@
 #![forbid(unsafe_code)]
 
 //! Shared Fluent catalogs and locale resolution for the app and shell.
-//!
-//! [`EMBEDDED_SOURCES`] holds the catalogs compiled into the binary. A
-//! requested language resolves to a known tag; tags without an embedded
-//! catalog use English. A message missing from the active catalog also
-//! falls back to English, one message at a time.
-//!
-//! [`NumberFormat`] supplies the decimal and grouping separators of the
-//! active catalog for measurements and counts.
+//! A requested language resolves to a known tag; missing tags and messages
+//! fall back to English.
 
 pub mod tags;
 
@@ -18,7 +12,6 @@ use unic_langid::LanguageIdentifier;
 /// Embedded catalog tags, in load order.
 pub const EMBEDDED_TAGS: &[&str] = &["en", "ru", "de", "es", "fr", "it", "pt-BR"];
 
-/// Catalog tag and Fluent source pairs, in [`EMBEDDED_TAGS`] order.
 pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("en", include_str!("../i18n/en.ftl")),
     ("ru", include_str!("../i18n/ru.ftl")),
@@ -29,7 +22,6 @@ pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("pt-BR", include_str!("../i18n/pt-BR.ftl")),
 ];
 
-/// Return the embedded Fluent source for a canonical catalog tag.
 #[must_use]
 pub fn embedded_source(tag: &str) -> Option<&'static str> {
     EMBEDDED_SOURCES
@@ -37,11 +29,7 @@ pub fn embedded_source(tag: &str) -> Option<&'static str> {
         .find_map(|(known, source)| (*known == tag).then_some(*source))
 }
 
-/// Decimal and grouping separators a catalog writes.
-///
-/// Fluent's `NUMBER()` renders through `f64`, which always writes `.` and
-/// never groups, so the separators are applied here. Unknown tags use the
-/// English pair.
+/// Decimal and grouping separators; unknown tags use the English pair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NumberFormat {
     decimal: char,
@@ -49,12 +37,10 @@ pub struct NumberFormat {
 }
 
 impl NumberFormat {
-    /// Separators for a catalog tag.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         match tag {
-            // Russian groups with a no-break space, French with the narrower
-            // one; both keep a comma for the fraction.
+            // Russian groups with a no-break space, French with the narrower one.
             "ru" => Self {
                 decimal: ',',
                 grouping: '\u{00A0}',
@@ -74,8 +60,7 @@ impl NumberFormat {
         }
     }
 
-    /// Render `value` with exactly `fraction_digits` digits after this
-    /// format's decimal separator and its grouping in the integer part.
+    /// Render `value` with `fraction_digits` decimals and grouping.
     #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
         let rendered = format!("{value:.fraction_digits$}");
@@ -88,7 +73,6 @@ impl NumberFormat {
         out
     }
 
-    /// Group an integer's digits with this format's grouping separator.
     #[must_use]
     pub fn grouped(&self, value: usize) -> String {
         self.group_digits(&value.to_string())
@@ -114,7 +98,6 @@ impl NumberFormat {
     }
 }
 
-/// One compiled Fluent catalog.
 pub struct Catalog {
     tag: &'static str,
     bundle: FluentBundle<FluentResource>,
@@ -122,9 +105,8 @@ pub struct Catalog {
 
 impl Catalog {
     /// Build a catalog for an embedded tag.
-    ///
     /// # Errors
-    /// Returns an error if the tag is not embedded or its catalog cannot be parsed.
+    /// The tag is not embedded or its catalog cannot be parsed.
     pub fn build(tag: &'static str) -> Result<Self, String> {
         let source =
             embedded_source(tag).ok_or_else(|| format!("no embedded catalog for '{tag}'"))?;
@@ -132,9 +114,8 @@ impl Catalog {
     }
 
     /// Build a catalog from a Fluent source string.
-    ///
     /// # Errors
-    /// Returns an error if the tag is invalid or the source cannot be parsed.
+    /// The tag is invalid or the source cannot be parsed.
     pub fn from_source(tag: &'static str, source: &str) -> Result<Self, String> {
         let langid: LanguageIdentifier = tag.parse().map_err(|_| format!("bad tag '{tag}'"))?;
         let resource = FluentResource::try_new(source.to_owned())
@@ -146,7 +127,6 @@ impl Catalog {
         Ok(Self { tag, bundle })
     }
 
-    /// Create an empty English bundle for the broken-catalog fallback path.
     #[must_use]
     pub fn empty_fallback() -> Self {
         let langid: LanguageIdentifier = tags::FALLBACK_TAG.parse().unwrap_or_default();
@@ -156,13 +136,11 @@ impl Catalog {
         }
     }
 
-    /// The embedded tag this catalog was built from.
     #[must_use]
     pub const fn tag(&self) -> &'static str {
         self.tag
     }
 
-    /// The decimal and grouping separators this catalog's locale writes.
     #[must_use]
     pub fn number_format(&self) -> NumberFormat {
         NumberFormat::for_tag(self.tag)
@@ -185,7 +163,6 @@ impl Catalog {
         errors.is_empty().then(|| value.into_owned())
     }
 
-    /// Format a message id without arguments.
     #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
         self.format(id, None)
@@ -199,7 +176,6 @@ pub struct LocalizedCatalog {
 }
 
 impl LocalizedCatalog {
-    /// Build the catalog selected by the operating system's UI language list.
     #[must_use]
     pub fn for_system() -> Self {
         let preferred = sys_locale::get_locales().collect::<Vec<_>>();
@@ -234,7 +210,6 @@ fn build_or_fallback(tag: &'static str) -> Catalog {
     }
 }
 
-/// Build Fluent string arguments from key/value pairs.
 #[must_use]
 pub fn args<'a>(pairs: &[(&'a str, &'a str)]) -> FluentArgs<'a> {
     let mut result = FluentArgs::new();
@@ -250,7 +225,6 @@ pub fn count(value: usize) -> FluentValue<'static> {
     FluentValue::from(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
-/// Build Fluent arguments with string and plural-count values.
 #[must_use]
 pub fn plural_args<'a>(
     strings: &[(&'a str, &'a str)],

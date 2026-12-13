@@ -49,8 +49,6 @@ fn source_changed_error() -> ShellError {
     ShellError::Platform("preview source changed while loading".to_string())
 }
 
-/// Rewind and read the preview stream synchronously, with no handler
-/// borrow held.
 fn read_preview_stream(stream: &IStream) -> Result<StreamRead, ShellError> {
     stream::rewind(stream)
         .map_err(|_| ShellError::Platform("rewinding preview stream failed".to_string()))?;
@@ -66,13 +64,9 @@ pub(super) enum PreviewDragMode {
     Pan,
 }
 
-/// Explorer Preview Pane handler.
-///
-/// Unlike thumbnails, the preview path keeps a GPU-prepared scene resident
-/// after the first load. That allows resizes and pointer interaction to
-/// re-render the same file without reparsing or re-uploading the mesh payload.
-// Fields are `RefCell`/`Cell`, so the class is `!Sync` and must not advertise
-// a free-threaded marshaler; its state and window are apartment-affine.
+/// Explorer Preview Pane handler. Keeps a GPU-prepared scene resident so
+/// resizes and pointer input re-render without reparsing.
+// Cells make this `!Sync`, so it cannot use a free-threaded marshaler.
 #[implement(
     IPreviewHandler,
     IOleWindow,
@@ -92,9 +86,7 @@ pub struct PreviewHandler {
     pub(super) preview_bitmap: std::cell::RefCell<Option<HBITMAP>>,
     pub(super) preview_scene: std::cell::RefCell<Option<PreviewSceneState>>,
     rect: std::cell::RefCell<RECT>,
-    // An `Rc` snapshot lets a site query run without holding the RefCell
-    // across a reentrant `QueryInterface`, while keeping the COM reference
-    // alive until the last snapshot is dropped.
+    // An `Rc` snapshot keeps the COM reference alive across a reentrant query.
     site: std::cell::RefCell<Option<Rc<IUnknown>>>,
     site_generation: std::cell::Cell<u64>,
     pub(super) drag_mode: std::cell::Cell<PreviewDragMode>,
@@ -129,8 +121,7 @@ impl PreviewHandler {
             .initialize_path(path.clone(), path_extension(&path));
         self.oversize_stream_len.set(None);
         self.preview_scene.borrow_mut().take();
-        // Drop the retired COM reference only after the source borrow is gone;
-        // its Release can reenter Initialize/Unload.
+        // Release after the source borrow ends; it can reenter Initialize/Unload.
         drop(retired);
     }
 
@@ -151,9 +142,7 @@ impl PreviewHandler {
     }
 
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
-        // Capture this render's activation first: a reentrant Initialize/Unload
-        // inside a custom stream call advances the token, and the superseded
-        // render must not cache a placeholder or erase the newer scene.
+        // Capture activation first: a reentrant stream call can supersede it.
         let activation = self.source.borrow().token();
         let width = width.clamp(1, MAX_OFFSCREEN_EDGE);
         let height = height.clamp(1, MAX_OFFSCREEN_EDGE);
@@ -181,8 +170,7 @@ impl PreviewHandler {
                     return Err(e_fail());
                 }
                 tracing::warn!(?error, "preview render failed; returning placeholder");
-                // The renderer drops itself after a render error, so clear the scene
-                // and let the next paint reload against a fresh device.
+                // The renderer drops itself after an error, so clear the scene.
                 self.preview_scene.borrow_mut().take();
                 let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
                 let spec = ThumbnailSpec {
@@ -282,9 +270,7 @@ impl PreviewHandler {
         rendered
     }
 
-    /// Load the preview input synchronously on the COM apartment. Stream input
-    /// has no elapsed-time limit because the owned stream is never borrowed
-    /// through the handler.
+    /// Load the preview input synchronously on the COM apartment.
     pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -292,7 +278,7 @@ impl PreviewHandler {
 
         let mut activation = self.source.borrow().token();
         let source_path = self.source.borrow().path().map(PathBuf::from);
-        // Borrow ends here. The rest works on owned state so a custom IStream can reenter.
+        // The borrow ends here so a custom `IStream` can reenter.
         let pending = self.source.borrow_mut().take_pending_stream();
         let mut scene_state = None;
         let mut oversize = None;
@@ -332,9 +318,7 @@ impl PreviewHandler {
             ));
         }
 
-        // The owned stream (and its final COM Release) has left scope above.
-        // Fence again before installing a late parse result or oversize state; a
-        // custom Release can reenter Initialize/Unload.
+        // Fence again before installing a late result; Release can reenter.
         if !self.source.borrow().is_current(activation) {
             return Err(source_changed_error());
         }
@@ -425,10 +409,8 @@ impl PreviewHandler {
     pub(super) fn destroy_preview_window(&self) {
         let hwnd = self.preview_hwnd.replace(HWND::default());
         if !hwnd.0.is_null() {
-            // Clear `GWLP_USERDATA` unconditionally: `DestroyWindow` only works
-            // from the creating thread, and a surviving window must not hold a
-            // pointer to memory that is about to be freed. Clearing the slot is
-            // legal cross-thread and leaves a plain `DefWindowProcW` shell.
+            // Clear `GWLP_USERDATA` even if `DestroyWindow` fails, so a surviving
+            // window cannot hold a dangling pointer.
             // SAFETY: `hwnd` is a child window created by this object.
             unsafe {
                 windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0)
@@ -448,8 +430,7 @@ impl PreviewHandler {
         self.preview_scene.borrow_mut().take();
         self.drag_mode.set(PreviewDragMode::None);
         self.drag_moved.set(false);
-        // Drop the retired COM reference only after all handler state is
-        // cleared and the source borrow is gone; its Release can reenter.
+        // Release after all state is cleared; it can reenter.
         drop(retired);
     }
 
@@ -479,9 +460,8 @@ impl PreviewHandler {
             };
             match self.drag_mode.get() {
                 PreviewDragMode::Orbit => {
-                    // Raw pointer motion goes into the shared camera mapping
-                    // unchanged; the rendered buffer corrects the vertical
-                    // orientation when presented.
+                    // Raw motion maps to the shared camera; presentation corrects
+                    // the vertical orientation.
                     state.orbit_drag_delta(delta, size_px)
                 }
                 PreviewDragMode::Pan => state.pan_drag(delta, size_px),
@@ -541,11 +521,7 @@ impl PreviewHandler {
             if !memory_dc.0.is_null() {
                 // SAFETY: the bitmap handle is owned by this module.
                 let previous = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
-                // The DIB is rendered at the pane size clamped to
-                // MAX_OFFSCREEN_EDGE; blitting the raw pane size on a >2048 px
-                // pane would read past the bitmap and leave garbage rows. Blit
-                // exactly the bitmap extent; the remainder on those extreme
-                // panes is not painted.
+                // Blit only the bitmap extent; a larger pane would read past it.
                 let (width, height) = self.preview_size();
                 let blit_width = width.min(MAX_OFFSCREEN_EDGE);
                 let blit_height = height.min(MAX_OFFSCREEN_EDGE);
@@ -582,8 +558,7 @@ impl Default for PreviewHandler {
 
 impl Drop for PreviewHandler {
     fn drop(&mut self) {
-        // Unload may be skipped on an error path or by reentrancy, so Drop must
-        // still detach the window and free the last GDI bitmap itself.
+        // Unload can be skipped, so Drop must detach the window and free the bitmap.
         self.destroy_preview_window();
         ACTIVE_COM_OBJECTS.fetch_sub(1, Ordering::AcqRel);
     }

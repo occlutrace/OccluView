@@ -1,5 +1,4 @@
-//! Shared geometry constants and pure math for OccluView kernels.
-//! Depends on `glam` only, so any crate may use it without a cycle.
+//! Shared geometry constants and pure math; depends on `glam` only.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
@@ -15,8 +14,7 @@ pub use sculpt_field::{
 /// Triangle-surface queries: mesh view, nearest-surface index, cancellation flag.
 pub mod surface;
 
-/// Average a coincident-position normal run. A zero output means that member
-/// keeps its source direction.
+/// Average a coincident-position normal run; zero output keeps the source direction.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,

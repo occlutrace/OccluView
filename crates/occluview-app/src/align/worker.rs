@@ -78,8 +78,7 @@ impl AlignSettings {
         }
     }
 
-    /// Display range in millimetres, clamped to the working maximum; NaN falls back
-    /// to the default.
+    /// Display range in millimetres, clamped to the working maximum; NaN falls back to the default.
     pub(crate) fn display_limits(self) -> (f64, f64) {
         let scale_mm = if self.scale_mm.is_nan() {
             DISPLAY_MAX_MM
@@ -173,8 +172,7 @@ pub(crate) struct AlignJob {
     pub(crate) settings: AlignSettings,
 }
 
-/// Why a job produced nothing trustworthy. Domain data only; the panel renders
-/// the copy from the typed reason.
+/// Why a job produced nothing trustworthy; the panel renders the copy.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum AlignFailure {
     Fit(FitRejection),
@@ -192,16 +190,14 @@ pub(crate) enum AlignOutcome {
         correction: Rigid,
         rejected: Vec<u32>,
     },
-    /// A surface search finished, best pose first; each pose corrects the
-    /// submitted placement.
+    /// A surface search finished, best pose first, each correcting the submitted placement.
     Candidates(occluview_align::AlignmentSearchResult),
     InvalidInput(occluview_align::AlignmentInputError),
     Measured {
         colors: Vec<[u8; 4]>,
         stats: DeviationStats,
         seen: Option<Observability>,
-        /// Display scale the colours were painted at, in millimetres; the panel
-        /// adopts it for its legend.
+        /// Display scale the colours were painted at, in millimetres.
         scale_mm: f64,
     },
     Failed {
@@ -253,8 +249,7 @@ impl AlignWorker {
         Self::spawn_inner(None)
     }
 
-    /// Start a worker that wakes the UI when it publishes a result or fails. The
-    /// notification closes the idle loop race.
+    /// Start a worker that wakes the UI when it publishes a result or fails.
     pub(crate) fn spawn_with_repaint(repaint_ctx: egui::Context) -> Self {
         Self::spawn_inner(Some(repaint_ctx))
     }
@@ -337,8 +332,6 @@ impl AlignWorker {
     }
 
     /// Poison this worker's queue the way a panicking job does. Test-only.
-    ///
-    /// The real failure path is a panic inside the worker thread.
     #[cfg(test)]
     #[allow(clippy::expect_used, clippy::panic)]
     pub(crate) fn poison_queue_for_tests(&mut self) {
@@ -412,8 +405,7 @@ impl AlignWorker {
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
-    /// Whether a finished result is waiting for the UI to drain it. Separate from
-    /// `is_busy`, so an unapplied result does not read as computation.
+    /// Whether a finished result is waiting for the UI to drain it.
     pub(crate) fn has_pending_output(&self) -> bool {
         if let Ok(completions) = self.completions.lock() {
             !completions.is_empty()
@@ -423,14 +415,13 @@ impl AlignWorker {
         }
     }
 
-    /// Queue the newest job and cancel older queued or running requests; a stale
-    /// kind must not land after a newer one.
+    /// Queue the newest job and cancel older queued or running requests.
     pub(crate) fn submit(&self, mut job: AlignJob) -> bool {
         if self.has_failed() {
             return false;
         }
         // Hold queue then running, the order the worker uses, so a popped job's
-        // token is already visible here.
+        // token is visible here.
         let Ok(mut state) = self.queue.state.lock() else {
             mark_failed(&self.failed, "queue lock poisoned", None);
             return false;
@@ -524,8 +515,7 @@ fn run_worker(worker: &WorkerThread) {
             };
             *slot = Some(cancel.clone());
             drop(slot);
-            // Create the guard before releasing the queue lock so `is_busy` never
-            // sees neither queued work nor a running job.
+            // Create the guard before releasing the queue lock so `is_busy` sees it.
             (job, cancel, BusyGuard::new(&worker.busy))
         };
         let outcome = run_job(&job, &cancel, &mut cached);
@@ -557,8 +547,7 @@ fn run_worker(worker: &WorkerThread) {
     }
 }
 
-/// Record a terminal worker failure once and log the detail; the panel shows its
-/// own localized status.
+/// Record a terminal worker failure once and log the detail.
 fn mark_failed(failed: &AtomicBool, reason: &'static str, detail: Option<String>) {
     if !failed.swap(true, Ordering::AcqRel) {
         if let Some(detail) = detail {
@@ -569,8 +558,7 @@ fn mark_failed(failed: &AtomicBool, reason: &'static str, detail: Option<String>
     }
 }
 
-/// Panic-safe hold on the busy counter for the panel spinner and session-end
-/// check, created before a job runs.
+/// Panic-safe hold on the busy counter, created before a job runs.
 struct BusyGuard(Arc<AtomicU64>);
 
 impl BusyGuard {
@@ -603,8 +591,7 @@ struct WorkerCache {
     surface: Option<(SurfaceKey, SurfaceIndex)>,
     /// The last deviation map, and the measurement it belongs to.
     measured: Option<(MeasureKey, DeviationMap)>,
-    /// That map as painted, calmed of single-vertex noise, made once per
-    /// measurement.
+    /// That map as painted, calmed of single-vertex noise.
     shown: Option<(MeasureKey, DeviationMap)>,
     /// The last summary, and the measurement and tolerance it was taken at.
     summary: Option<(MeasureKey, u64, DeviationStats)>,
@@ -711,8 +698,7 @@ fn paint(
     stats: DeviationStats,
     seen: Option<Observability>,
 ) -> AlignOutcome {
-    // Refuse colours only when a summary exists and observability is `None`; a
-    // weak blind direction is a warning, not a rejection.
+    // Refuse colours only when a summary exists and observability is `None`.
     if stats.summary.is_some() && seen.is_none() {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MeasurementUnobservable,
@@ -776,9 +762,8 @@ fn surface_index<'a>(
     cached.as_ref().map(|(_, index)| index)
 }
 
-/// Fit the clicked pairs in closed form, with no surface search. Both point sets
-/// are fitted in world through the submitted placement, so the result corrects
-/// that placement.
+/// Fit the clicked pairs in closed form; both point sets are fitted in world
+/// through the submitted placement, so the result corrects that placement.
 fn align_from_pairs(job: &AlignJob, moving: Soup<'_>) -> AlignOutcome {
     if job.pairs.len() > MAX_PAIRS {
         return AlignOutcome::Failed {

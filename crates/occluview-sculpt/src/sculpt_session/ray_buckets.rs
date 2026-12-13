@@ -48,12 +48,10 @@ pub(super) struct TriBuckets {
     /// Cell edge length in millimetres; must be positive, else every span spills.
     pub(super) cell_size_mm: f64,
     pub(super) origin_mm: DVec3,
-    /// Bounds of occupied regular cells, maintained without rebinning the mesh.
     pub(super) min_cell: GridCell,
     pub(super) max_cell: GridCell,
     /// Per-axis count of occupied cells at each coordinate.
     pub(super) occupied_axes: [std::collections::BTreeMap<i32, usize>; 3],
-    /// Cell to the unsorted triangle ids that span it.
     pub(super) cell_triangles: crate::hash::FxHashMap<GridCell, Vec<u32>>,
     /// Per triangle, its regular cell span; `None` means it is scanned from `spilled_triangles`.
     pub(super) triangle_cells: Vec<Option<CellSpan>>,

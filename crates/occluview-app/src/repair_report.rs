@@ -1,8 +1,5 @@
-//! Post-repair report card.
-//!
-//! One line per non-zero repair pass with a gutter icon, an informational
-//! open-rim tail, and a positive headline when the mesh was already clean.
-//! Presentation only: every number comes read-only from [`RepairReport`].
+//! Post-repair report card: one line per non-zero repair pass, an open-rim tail,
+//! and a clean headline. Presentation only; every number comes from [`RepairReport`].
 
 use eframe::egui;
 use occluview_mesh_edit::RepairReport;
@@ -15,31 +12,23 @@ use crate::ui::ui_theme;
 /// Gutter glyph for a report line: removal, closed rim, or neutral fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LineIcon {
-    /// Something was deleted (slivers, duplicate/debris faces, unused verts).
     Removed,
-    /// A boundary rim was capped.
     Closed,
-    /// A topology repair with no natural editor glyph (weld / non-manifold /
-    /// bowtie / reorientation / flip).
+    /// A topology repair with no natural glyph.
     Fixed,
 }
 
 /// One rendered report line: a painted icon plus a finished human sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ReportLine {
-    /// Gutter glyph.
     pub(crate) icon: LineIcon,
-    /// "Verb N noun" with grouped digits and correct singular/plural.
     pub(crate) text: String,
 }
 
-/// One human line per non-zero pass, in pipeline order. Zero passes are
-/// suppressed, so an all-clean report yields an empty vector (the caller shows
-/// the clean headline instead).
+/// One line per non-zero pass, in pipeline order; a clean report yields none.
 #[must_use]
 pub(crate) fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine> {
-    // (icon, count, catalog key) in pipeline order. Zero counts are filtered
-    // out; digits over 999 are grouped in the catalog's separator.
+    // (icon, count, catalog key) in pipeline order; zero counts are dropped.
     let number_format = locale.number_format();
     let passes: [(LineIcon, usize, crate::i18n::MessageId); 10] = [
         (
@@ -107,8 +96,7 @@ pub(crate) fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec
         .collect()
 }
 
-/// Informational line for rims left open on purpose (the scan's natural
-/// boundary is not damage). `None` when every rim was closed or oversized-none.
+/// Informational line for rims left open; `None` when there are none.
 #[must_use]
 pub(crate) fn open_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<String> {
     let rims = report.open_rims_left;
@@ -121,8 +109,7 @@ pub(crate) fn open_rims_line(report: &RepairReport, locale: &LocaleManager) -> O
     })
 }
 
-/// Informational line for rims the fill pass refused because they were not
-/// simple closed loops. `None` when there were no such warnings.
+/// Informational line for rims the fill refused; `None` when there are none.
 #[must_use]
 pub(crate) fn skipped_rims_line(report: &RepairReport, locale: &LocaleManager) -> Option<String> {
     let count = report.warnings.len();
@@ -135,8 +122,7 @@ pub(crate) fn skipped_rims_line(report: &RepairReport, locale: &LocaleManager) -
     })
 }
 
-/// Per-pass dump for the clipboard: before/after counts and every pass,
-/// including zeros, in the active language.
+/// Clipboard dump: before/after counts and every pass, zeros included.
 #[must_use]
 #[cfg(test)]
 fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager) -> String {
@@ -247,16 +233,12 @@ fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager
 
 /// The card currently on screen.
 struct Card {
-    /// Layer the repair ran on (the card title).
     layer_label: String,
-    /// The kernel report, consumed read-only.
     report: RepairReport,
 }
 
-/// State machine for the post-repair report card: closed by default, opened by
-/// [`present`](RepairReportDialog::present) for either a repaired or an
-/// already-clean mesh, and persistent until the operator closes it (a fresh
-/// repair replaces the card, About-window style).
+/// Report card state: closed by default, persistent until closed, replaced by a
+/// fresh repair.
 #[derive(Default)]
 pub(crate) struct RepairReportDialog {
     card: Option<Card>,
@@ -299,9 +281,7 @@ fn repair_body_height(
 }
 
 impl RepairReportDialog {
-    /// Show the card for `report` on `layer_label`. Works for both a real
-    /// repair and a clean no-op; the body wording is derived from
-    /// [`RepairReport::changed_content`].
+    /// Show the card for `report` on `layer_label`.
     pub(crate) fn present(&mut self, layer_label: &str, report: RepairReport) {
         self.card = Some(Card {
             layer_label: layer_label.to_owned(),
@@ -309,13 +289,11 @@ impl RepairReportDialog {
         });
     }
 
-    /// Dismiss the card.
     pub(crate) fn close(&mut self) {
         self.card = None;
     }
 
-    /// Whether the card is in front of the operator. Escape and tool hotkeys
-    /// must see it, or they act on the tool behind the card.
+    /// Whether the card is in front of the operator.
     #[must_use]
     pub(crate) const fn is_open(&self) -> bool {
         self.card.is_some()
@@ -329,7 +307,7 @@ impl RepairReportDialog {
             .map(|card| !card.report.changed_content())
     }
 
-    /// Draw the card if open. Closing (X or the Close button) clears it.
+    /// Draw the card if open; closing clears it.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn ui(&mut self, ctx: &egui::Context, locale: &LocaleManager) {
         let Some(card) = self.card.as_ref() else {
@@ -380,8 +358,7 @@ impl RepairReportDialog {
             ui.separator();
             ui.add_space(6.0);
 
-            // A bare ScrollArea can inherit the modal's unconstrained height during
-            // sizing; this capped slot keeps long reports scrollable without a blank gap.
+            // A bare ScrollArea can inherit the modal's unconstrained height while sizing.
             let body_width = ui.available_width();
             ui.allocate_ui_with_layout(
                 egui::vec2(body_width, body_height),
@@ -445,7 +422,6 @@ impl RepairReportDialog {
     }
 }
 
-/// One report row: gutter glyph followed by the sentence, in body ink.
 fn line_row(ui: &mut egui::Ui, icon: LineIcon, text: &str) {
     ui.horizontal(|ui| {
         gutter_icon(ui, icon);
@@ -453,7 +429,6 @@ fn line_row(ui: &mut egui::Ui, icon: LineIcon, text: &str) {
     });
 }
 
-/// Allocate a fixed 16 px gutter cell and paint `icon` into it.
 fn gutter_icon(ui: &mut egui::Ui, icon: LineIcon) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
     let painter = ui.painter();
@@ -487,8 +462,7 @@ mod tests {
         manager
     }
 
-    /// Wireframe screenshots in every embedded locale. Solid fills are painted
-    /// shapes; magenta boxes are text extents.
+    /// Wireframe screenshots in every embedded locale.
     #[test]
     fn repair_card_wireframes_for_visual_review() {
         #![allow(clippy::expect_used)]
@@ -571,7 +545,6 @@ mod tests {
                 "Closed \u{2068}12\u{2069} pinholes",
             ]
         );
-        // Icons carry the right visual language: removals trash, holes close.
         assert_eq!(lines[0].icon, LineIcon::Fixed);
         assert_eq!(lines[1].icon, LineIcon::Removed);
         assert_eq!(lines[5].icon, LineIcon::Closed);
@@ -677,8 +650,7 @@ mod tests {
     #[test]
     fn copy_details_dumps_before_after_and_every_pass_including_zeros() {
         let details = copy_details("scan.stl", &multi_report(), &english());
-        // Interpolated variables carry Fluent bidi isolation marks by design; the
-        // dump keeps them like every other rendered message in the app.
+        // Interpolated values carry Fluent bidi isolation marks.
         assert!(
             details.contains("Repair report — \u{2068}scan.stl\u{2069}"),
             "{details}"
@@ -695,15 +667,12 @@ mod tests {
             ),
             "{details}"
         );
-        // A pass that did nothing still appears with a zero (full dump).
         assert!(details.contains("Reoriented triangles"));
         assert!(details.contains("Split bowtie vertices"));
         assert!(details.lines().any(|line| line.trim_end().ends_with(" 0")));
-        // Debris triangles ride along with their parts and are shown here.
         assert!(details.contains("Removed debris faces"));
     }
 
-    /// The dump follows the active language.
     #[test]
     fn copy_details_reaches_the_clipboard_in_the_active_language() {
         let details = copy_details("scan.stl", &multi_report(), &russian());
@@ -716,7 +685,6 @@ mod tests {
             "{details}"
         );
         assert!(!details.contains("Welded duplicate vertices"), "{details}");
-        // The counts keep their grouping in every language.
         assert!(details.contains("10\u{00A0}000"), "{details}");
     }
 
@@ -727,7 +695,6 @@ mod tests {
         assert!(!dialog.is_open());
         assert_eq!(dialog.showing_clean(), None);
 
-        // Repaired: lists fixes, stays open across a frame (persistent).
         dialog.present("scan.stl", multi_report());
         assert!(dialog.is_open());
         assert_eq!(dialog.showing_clean(), Some(false));
@@ -737,7 +704,6 @@ mod tests {
         .drop_without_applying_deltas();
         assert!(dialog.is_open());
 
-        // Clean: positive confirmation, still an open card.
         dialog.present("scan.stl", RepairReport::default());
         assert_eq!(dialog.showing_clean(), Some(true));
         ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -746,7 +712,6 @@ mod tests {
         .drop_without_applying_deltas();
         assert!(dialog.is_open());
 
-        // Close clears it; drawing while closed is a no-op.
         dialog.close();
         assert!(!dialog.is_open());
         ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -771,9 +736,7 @@ mod tests {
             |ui| dialog.ui(ui.ctx(), &english()),
         )
         .drop_without_applying_deltas();
-        // egui uses the first frame as a sizing pass for areas;
-        // the visible frame must be checked after that pass has positioned the
-        // measured card around the center anchor.
+        // egui sizes areas on the first frame; check the frame after it.
         ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(screen),

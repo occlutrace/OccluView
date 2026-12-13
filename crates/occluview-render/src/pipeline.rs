@@ -1,8 +1,6 @@
-//! Render pipeline: device + shader + pipeline + per-frame camera uniform.
+//! Mesh render pipeline: device, shaders, pipelines, camera uniform.
 //!
-//! [`Renderer`] owns the long-lived GPU state (bind group layout, render
-//! pipeline, camera uniform buffer). Per-frame you call [`Renderer::draw`]
-//! inside a render pass.
+//! [`Renderer`] owns long-lived GPU state; call [`Renderer::draw`] in a pass.
 
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
@@ -17,12 +15,10 @@ use std::sync::{
     Arc, Mutex,
 };
 
-/// Shared latch for the most recent wgpu uncaptured error.
-/// wgpu's default handler panics; the renderer records the message here instead.
+/// Shared latch for the latest wgpu error; the default handler panics.
 pub(crate) type GpuErrorLatch = Arc<Mutex<Option<String>>>;
 
-/// Record a wgpu error into the latch (called from the device error handler).
-/// A poisoned latch is ignored: recording an error must never itself panic.
+/// Record a wgpu error; a poisoned latch is ignored.
 pub(crate) fn record_gpu_error(latch: &GpuErrorLatch, message: String) {
     tracing::error!(gpu_error = %message, "wgpu reported an uncaptured GPU error");
     if let Ok(mut slot) = latch.lock() {
@@ -31,7 +27,6 @@ pub(crate) fn record_gpu_error(latch: &GpuErrorLatch, message: String) {
 }
 
 /// Record a GPU fault and mark the renderer failed.
-/// The message remains readable through the latch.
 pub(crate) fn record_gpu_fault(
     latch: &GpuErrorLatch,
     faulted: &std::sync::atomic::AtomicBool,
@@ -41,8 +36,7 @@ pub(crate) fn record_gpu_fault(
     record_gpu_error(latch, message);
 }
 
-/// Take and clear the latched error. Returns `None` when empty or poisoned;
-/// a poisoned latch must never block the UI poll.
+/// Take and clear the latched error; `None` when empty or poisoned.
 pub(crate) fn drain_gpu_error(latch: &GpuErrorLatch) -> Option<String> {
     latch.lock().ok().and_then(|mut slot| slot.take())
 }
@@ -121,32 +115,22 @@ pub struct Renderer {
     pub(crate) transparent_pipeline: wgpu::RenderPipeline,
     pub(crate) transparent_point_pipeline: wgpu::RenderPipeline,
     pub(crate) wireframe_pipeline: wgpu::RenderPipeline,
-    /// Cut-view ghost pipeline: re-draws the cut-away side translucent so a
-    /// cross-section never fully removes geometry from the main viewport.
+    /// Cut-view ghost: redraws the cut-away side translucent.
     pub(crate) ghost_pipeline: wgpu::RenderPipeline,
-    /// Additive display-only pass that leaves the Sculpt brush light on the
-    /// selected surface without re-drawing the mesh material.
+    /// Display-only pass for the Sculpt brush light.
     pub(crate) sculpt_feedback_pipeline: wgpu::RenderPipeline,
     /// Translucent cone/cylinder volume shown above the Sculpt contact patch.
     pub(crate) sculpt_tool_pipeline: wgpu::RenderPipeline,
     pub(crate) camera_layout: wgpu::BindGroupLayout,
     pub(crate) camera_buffer: wgpu::Buffer,
-    /// Layout for the per-mesh uniform (group 1): model matrix + tint +
-    /// opacity + `has_texture` flag.
     pub(crate) mesh_layout: wgpu::BindGroupLayout,
-    /// Layout for the texture + sampler (group 2).
     pub(crate) texture_layout: wgpu::BindGroupLayout,
-    /// Layout for the clip plane (group 3): `ClipPlane` uniform.
     pub(crate) clip_layout: wgpu::BindGroupLayout,
-    /// Layout for the display-only Sculpt brush uniform. Retained so a peer
-    /// renderer can create its own uniform buffer without rebuilding the
-    /// immutable pipeline layouts.
+    /// Sculpt brush uniform layout, shared with peer renderers.
     pub(crate) sculpt_brush_layout: wgpu::BindGroupLayout,
     /// Layout for the display-only Sculpt tool uniform, also shared by peers.
     pub(crate) sculpt_tool_layout: wgpu::BindGroupLayout,
-    /// The following buffers and atomics contain mutable per-renderer state.
-    /// `Renderer::new_peer` shares immutable pipeline/layout handles while
-    /// creating independent camera, Sculpt and viewport-size state.
+    /// Mutable per-renderer state; peers share only immutable handles.
     sculpt_brush_buffer: wgpu::Buffer,
     sculpt_brush_bind_group: wgpu::BindGroup,
     sculpt_tool_buffer: wgpu::Buffer,
@@ -163,28 +147,23 @@ pub struct Renderer {
     sculpt_tool_knife_index_count: u32,
     point_splat_viewport_width_bits: AtomicU32,
     point_splat_viewport_height_bits: AtomicU32,
-    /// Cached disabled clip-plane buffer + bind group. Bound at group 3 for
-    /// all draws that don't actually clip (thumbnails, plain renders) so the
-    /// shader's `clip.enabled == 0` branch runs. The buffer field is never
-    /// read; it is kept beside the bind group, hence `dead_code`.
+    /// Cached group-3 bind group for draws that do not clip; the buffer keeps it alive.
     #[allow(dead_code)]
     pub(crate) disabled_clip_buffer: wgpu::Buffer,
     pub(crate) disabled_clip_bind_group: wgpu::BindGroup,
     pub(crate) depth_format: wgpu::TextureFormat,
-    // --- Stencil capping pipelines ---
-    /// Pass 1: back faces increment stencil (cull Front, `color_write` none).
+    /// Pass 1: back faces increment stencil, no colour write.
     pub(crate) stencil_back_faces_pipeline: wgpu::RenderPipeline,
-    /// Pass 2: front faces decrement stencil (cull Back, `color_write` none).
+    /// Pass 2: front faces decrement stencil, no colour write.
     pub(crate) stencil_front_faces_pipeline: wgpu::RenderPipeline,
-    /// Pass 3: cap polygon, stencil test NotEqual(0), flat color.
+    /// Pass 3: cap polygon, stencil test NotEqual(0), flat colour.
     pub(crate) cap_pipeline: wgpu::RenderPipeline,
-    /// Cap uniform layout (group 1 of cap shader): a single vec4 color.
+    /// Cap uniform layout (group 1 of cap shader): a single vec4 colour.
     pub(crate) cap_uniform_layout: wgpu::BindGroupLayout,
     sample_count: u32,
     /// Most recent wgpu uncaptured error, recorded by the device error handler.
     pub(crate) gpu_error: GpuErrorLatch,
-    /// Whether GPU work must stay blocked after a device fault. Set by the
-    /// error handler and cleared by [`Renderer::clear_gpu_fault`].
+    /// Set by the error handler; cleared by [`Renderer::clear_gpu_fault`].
     pub(crate) gpu_faulted: Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -201,8 +180,7 @@ impl Renderer {
             .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&camera));
     }
 
-    /// Set the viewport that keeps point-cloud splats bounded in pixel units.
-    /// Takes effect on the next camera upload.
+    /// Set the viewport that bounds point-cloud splats in pixels.
     pub fn set_point_splat_viewport(&self, width_px: u32, height_px: u32) {
         let width = (width_px as f32).max(1.0);
         let height = (height_px as f32).max(1.0);
@@ -212,7 +190,6 @@ impl Renderer {
             .store(height.to_bits(), Ordering::Relaxed);
     }
 
-    /// Build the per-frame bind group binding the camera uniform at group 0.
     pub fn camera_bind_group(&self) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview camera bind group"),
@@ -224,9 +201,7 @@ impl Renderer {
         })
     }
 
-    /// Create a uniform buffer + bind group for a per-mesh [`GpuMeshUniform`]
-    /// (group 1). Callers write the uniform into the returned buffer via
-    /// `queue.write_buffer` before each frame.
+    /// Create a uniform buffer for a per-mesh [`GpuMeshUniform`].
     pub fn mesh_uniform_buffer(&self) -> wgpu::Buffer {
         self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview mesh uniform"),
@@ -236,7 +211,6 @@ impl Renderer {
         })
     }
 
-    /// Build the per-mesh bind group binding a uniform buffer at group 1.
     pub fn mesh_bind_group(&self, uniform_buffer: &wgpu::Buffer) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview mesh bind group"),
@@ -248,13 +222,8 @@ impl Renderer {
         })
     }
 
-    /// The texture bind group layout (group 2): a `texture_2d<f32>` at binding
-    /// 0, a `sampler` at binding 1, and the packed contact field at binding 2.
-    /// Exposed so callers can build bind groups against their own uploaded
-    /// textures. Every bind group built against it must supply all three
-    /// bindings: use [`crate::GpuContactMaterial`], [`crate::GpuTexture`], or
-    /// [`crate::GpuTexture::fallback`], each of which fills the field binding
-    /// with the inert sentinel texel when the layer paints no contacts.
+    /// The texture bind group layout (group 2): texture, sampler, contact field.
+    /// Every bind group built against it must supply all three bindings.
     pub fn texture_layout(&self) -> &wgpu::BindGroupLayout {
         &self.texture_layout
     }
@@ -265,8 +234,7 @@ impl Renderer {
         &self.mesh_layout
     }
 
-    /// Create a uniform buffer + bind group for a [`ClipPlane`] (group 3).
-    /// Caller writes the plane into the returned buffer before each frame.
+    /// Create a uniform buffer for a [`ClipPlane`].
     pub fn clip_uniform_buffer(&self) -> wgpu::Buffer {
         self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview clip plane uniform"),
@@ -276,7 +244,6 @@ impl Renderer {
         })
     }
 
-    /// Build the clip-plane bind group (group 3) bound to `uniform_buffer`.
     pub fn clip_bind_group(&self, uniform_buffer: &wgpu::Buffer) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview clip bind group"),
@@ -305,22 +272,14 @@ impl Renderer {
         &self.sculpt_brush_bind_group
     }
 
-    /// The cached disabled-clip bind group, bound at group 3 for draws that
-    /// don't clip (thumbnails, plain renders). Use this instead of building a
-    /// fresh group when `clip.enabled == 0`.
+    /// Cached group-3 bind group for draws that do not clip.
     pub fn disabled_clip_bind_group(&self) -> &wgpu::BindGroup {
         &self.disabled_clip_bind_group
     }
 
-    /// Issue the draw for one mesh inside a render pass. Caller has already
-    /// begun the pass against a color+depth view, set the camera, and will
-    /// submit the encoder. Picks the triangle or point pipeline by `kind`.
-    ///
-    /// `mesh_bg` is the per-mesh uniform bind group (group 1); `texture_bg`
-    /// is the texture+sampler bind group (group 2). For untextured meshes,
-    /// pass a 1×1 white fallback texture bind group. `clip_bg` (group 3) is
-    /// the clip-plane bind group. Pass `disabled_clip_bind_group()` for no
-    /// clipping.
+    /// Issue the draw for one mesh inside a render pass, picking the triangle
+    /// or point pipeline by `kind`. Pass `disabled_clip_bind_group()` in
+    /// `clip_bg` for no clipping.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
@@ -354,7 +313,6 @@ impl Renderer {
         );
     }
 
-    /// Issue a technical wireframe overlay draw for a triangle mesh.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_wireframe(
         &self,
@@ -374,7 +332,6 @@ impl Renderer {
     }
 
     /// Draw the cut-away side as a translucent ghost, after the opaque pass.
-    /// `clip_bg` is the same clip-plane bind group; the shader inverts the test.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_ghost(
         &self,
@@ -393,9 +350,7 @@ impl Renderer {
         mesh.draw(rpass, occluview_core::MeshKind::TriangleMesh);
     }
 
-    /// Tint only the Sculpt footprint over one already-rendered
-    /// triangle mesh. The caller chooses the target entry, so neighbouring
-    /// layers never receive the cursor by accident.
+    /// Tint the Sculpt footprint over one rendered triangle mesh.
     pub(crate) fn draw_sculpt_surface_feedback(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -411,11 +366,8 @@ impl Renderer {
             .draw(rpass, occluview_core::MeshKind::TriangleMesh);
     }
 
-    /// Draw the translucent Sculpt tool volume.
-    ///
-    /// It is depth-tested like any other solid, so the part of the volume behind
-    /// the scan's nearer surface is hidden, and it never writes depth, so it
-    /// cannot occlude a later draw or affect any authoritative picking result.
+    /// Draw the translucent Sculpt tool volume. It is depth-tested but never
+    /// writes depth, so it cannot occlude later draws.
     pub fn draw_sculpt_tool(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -451,9 +403,7 @@ impl Renderer {
         rpass.draw_indexed(0..index_count, 0, 0..1);
     }
 
-    /// Read the shape tag from the just-uploaded uniform without exposing the
-    /// mutable GPU buffer. The tag only chooses a static geometry buffer; the
-    /// shader remains the authority on visibility/material.
+    /// Shape tag from the last uploaded uniform.
     fn sculpt_tool_shape_tag(&self) -> u32 {
         self.sculpt_tool_shape.load(Ordering::Relaxed)
     }
@@ -490,25 +440,21 @@ impl Renderer {
         }
     }
 
-    /// The 2D texture edge this device actually accepts.
-    /// This can be smaller than the requested limit, so size textures from here.
+    /// The 2D texture edge this device accepts; may be below the request.
     #[must_use]
     pub fn granted_texture_dimension(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d
     }
 
-    /// Access the device (for buffer/texture creation by callers).
     pub fn device(&self) -> &wgpu::Device {
         &self.device
     }
 
-    /// Access the queue (for buffer writes by callers).
     pub fn queue(&self) -> &wgpu::Queue {
         &self.queue
     }
 
-    /// Submit staged queue writes and wait for that submission to complete.
-    /// Earlier work on the same queue completes before this returns.
+    /// Submit staged queue writes and wait for completion.
     ///
     /// # Errors
     /// Returns the device polling error if the queue cannot complete.
@@ -522,41 +468,31 @@ impl Renderer {
             .map(|_| ())
     }
 
-    /// Take the most recent wgpu uncaptured error, if any, clearing it.
-    ///
-    /// The app polls this once per frame and surfaces the message rather than
-    /// letting wgpu's default panic-and-abort handler take the process down.
-    /// Returns `None` if the latch is poisoned (a worker panicked mid-record);
-    /// a poisoned latch never blocks the UI.
+    /// Take and clear the latest wgpu error, if any. `None` when empty or
+    /// poisoned.
     pub fn take_gpu_error(&self) -> Option<String> {
         drain_gpu_error(&self.gpu_error)
     }
 
-    /// Whether this renderer must stop issuing GPU work after a device fault.
     #[must_use]
     pub fn is_gpu_faulted(&self) -> bool {
         self.gpu_faulted.load(Ordering::Acquire)
     }
 
-    /// Re-enable GPU work after an acknowledged graphics fault.
-    /// This clears the fault flag only, not the error latch. The next paint
-    /// either succeeds or raises the fault again.
+    /// Re-enable GPU work after an acknowledged fault; the error latch stays.
     pub fn clear_gpu_fault(&self) {
         self.gpu_faulted.store(false, Ordering::Release);
     }
 
-    /// Whether a fault is latched for the operator to see.
     #[must_use]
     pub fn is_gpu_error_pending(&self) -> bool {
         self.gpu_error.lock().is_ok_and(|slot| slot.is_some())
     }
 
-    /// Depth texture format used by this pipeline.
     pub fn depth_format(&self) -> wgpu::TextureFormat {
         self.depth_format
     }
 
-    /// Render-pass sample count expected by this renderer's pipelines.
     #[must_use]
     pub fn sample_count(&self) -> u32 {
         self.sample_count

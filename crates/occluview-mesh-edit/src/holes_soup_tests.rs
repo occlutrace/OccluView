@@ -1,11 +1,7 @@
-//! Close Holes on STL triangle soup.
-//!
-//! An STL loads as a triangle soup: every triangle owns its three corners, as
-//! the binary STL reader emits them, so in index space every edge is a boundary
-//! and the model reads as disconnected needles. Without welding first, cut-line
-//! healing treats each triangle as an isolated nick and deletes the whole mesh.
-//! These fixtures build a closed solid, explode it to soup, punch holes, and
-//! check counts, closure, determinism, and color seams.
+//! Close Holes on STL triangle soup: every triangle owns its corners, so every
+//! edge is a boundary until the mesh is welded. The fixtures build a closed
+//! solid, explode it to soup, punch holes, and check counts, closure,
+//! determinism and color seams.
 
 // Torus grid loops use i, j, u, v.
 #![allow(clippy::many_single_char_names)]
@@ -16,9 +12,7 @@ use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology};
 use glam::Vec3;
 use std::collections::HashSet;
 
-/// A closed, watertight, everywhere-curved torus as a welded indexed mesh. It
-/// wraps in both parameters, so the torus itself has no boundary. Every
-/// boundary in these fixtures is one a test introduces.
+/// Closed, watertight torus as a welded indexed mesh; it has no boundary.
 fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(nu * nv);
     for j in 0..nv {
@@ -48,8 +42,7 @@ fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
     }
 }
 
-/// Explode a welded mesh into an STL-style soup: one fresh vertex per triangle
-/// corner, sequential indices, no sharing.
+/// Explode a welded mesh into a soup: one vertex per corner, no sharing.
 fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(mesh.indices.len());
     let mut indices = Vec::with_capacity(mesh.indices.len());
@@ -64,8 +57,7 @@ fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
     }
 }
 
-/// Remove triangles whose centroid lands inside any hole ball. Operates on soup
-/// indices, leaving the surrounding rim as a genuine (curved) boundary loop.
+/// Remove triangles whose centroid lies inside a hole ball, leaving curved rims.
 fn punch_holes(mesh: &MeshEditBuffers, holes: &[(Vec3, f32)]) -> MeshEditBuffers {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -90,8 +82,7 @@ fn punch_holes(mesh: &MeshEditBuffers, holes: &[(Vec3, f32)]) -> MeshEditBuffers
     }
 }
 
-/// Count boundary half-edges (directed edges with no opposing twin). Zero means
-/// watertight.
+/// Count boundary half-edges; zero means watertight.
 fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
     let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
     for tri in mesh.indices.as_chunks::<3>().0 {
@@ -105,7 +96,7 @@ fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
         .count()
 }
 
-/// The production Close Holes button options (whole-mesh, healed cut line).
+/// Production Close Holes options.
 fn close_holes_options() -> MeshEditOptions {
     MeshEditOptions {
         compact_vertices: true,
@@ -114,7 +105,7 @@ fn close_holes_options() -> MeshEditOptions {
     }
 }
 
-/// A point on the torus surface at parameters (u, v) in turns.
+/// Point on the torus surface at parameters in turns.
 fn torus_point(big_r: f32, small_r: f32, u_turn: f32, v_turn: f32) -> Vec3 {
     let (u, v) = (
         u_turn * std::f32::consts::TAU,
@@ -124,18 +115,17 @@ fn torus_point(big_r: f32, small_r: f32, u_turn: f32, v_turn: f32) -> Vec3 {
     Vec3::new(ring * u.cos(), ring * u.sin(), small_r * v.sin())
 }
 
-/// A soup STL with punched holes must report accurate counts (no phantom
-/// "nicks", no deleted mesh) and close every curved rim watertight.
+/// A soup STL reports accurate counts and closes curved rims watertight.
 #[test]
 fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
     let (big_r, small_r) = (10.0_f32, 3.0_f32);
     let welded = torus(96, 48, big_r, small_r);
     let soup = explode_to_soup(&welded);
-    // Three holes on strongly curved parts of the tube (inner wall, top, outer).
+    // Holes on curved parts: inner wall, top shoulder, outer equator.
     let holes = [
-        (torus_point(big_r, small_r, 0.10, 0.50), 1.6_f32), // inner wall
-        (torus_point(big_r, small_r, 0.55, 0.25), 1.6),     // top shoulder
-        (torus_point(big_r, small_r, 0.80, 0.00), 1.6),     // outer equator
+        (torus_point(big_r, small_r, 0.10, 0.50), 1.6_f32),
+        (torus_point(big_r, small_r, 0.55, 0.25), 1.6),
+        (torus_point(big_r, small_r, 0.80, 0.00), 1.6),
     ];
     let punched = punch_holes(&soup, &holes);
     assert!(
@@ -146,7 +136,7 @@ fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
 
     let closed = fill_holes(&punched, None, close_holes_options()).expect("close holes");
 
-    // Soup duplicates are not cut-line damage and must not count as healed rims.
+    // Soup duplicates are not cut-line damage.
     assert_eq!(
         closed.report.healed_rims, 0,
         "soup duplicates must never be counted as healed nicks"
@@ -155,20 +145,17 @@ fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
         closed.report.skipped_damaged_rims, 0,
         "simple curved rims must not be refused as damaged"
     );
-    // The punched holes close.
     assert!(
         closed.report.filled_holes >= holes.len(),
         "every punched hole must close (got {})",
         closed.report.filled_holes
     );
-    // The mesh is not deleted: the body survives and gains caps.
     assert!(
         closed.report.output_triangles >= input_triangles,
         "the body must survive and gain caps, not be deleted (out {}, in {})",
         closed.report.output_triangles,
         input_triangles
     );
-    // Watertight result.
     assert_eq!(
         open_edge_count(&closed.mesh),
         0,
@@ -176,37 +163,30 @@ fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
     );
 }
 
-/// Welding soup recovers shared vertices and is idempotent: an already-welded
-/// mesh returns `None`, so re-entering the hole machinery cannot double-weld.
+/// Welding soup recovers shared vertices and is idempotent.
 #[test]
 fn soup_weld_recovers_topology_and_is_idempotent() {
     let welded = torus(40, 20, 10.0, 3.0);
     let soup = explode_to_soup(&welded);
-    // Soup: 3 corners per triangle, nothing shared.
     assert_eq!(soup.vertices.len(), soup.indices.len());
 
     let recovered = weld_soup_topology(&soup)
         .expect("weld ok")
         .expect("soup must weld");
-    // Triangle order and count are preserved (selection stays valid).
+    // Selection indices stay valid.
     assert_eq!(recovered.indices.len(), soup.indices.len());
-    // The distinct referenced vertex ids collapse back to the welded count.
     let distinct: HashSet<u32> = recovered.indices.iter().copied().collect();
     assert_eq!(
         distinct.len(),
         welded.vertices.len(),
         "welding soup recovers exactly the shared vertices"
     );
-    // The recovered mesh is closed again (torus has no boundary).
     assert_eq!(open_edge_count(&recovered), 0, "the torus re-closes");
 
-    // Idempotent: an already-welded mesh does not weld again.
     assert!(
         weld_soup_topology(&welded).expect("weld ok").is_none(),
         "a welded mesh must pass through unchanged (no double-weld)"
     );
-    // ...and welding the recovered soup a second time is also a no-op, because
-    // its referenced vertices are now the unique representatives.
     let recompacted = crate::delete_crop::crop_to_selected_faces(
         &recovered,
         &crate::FaceSelection::new(vec![true; recovered.triangle_count()]),
@@ -223,8 +203,7 @@ fn soup_weld_recovers_topology_and_is_idempotent() {
     );
 }
 
-/// Close Holes on soup is deterministic: the same input yields a byte-identical
-/// mesh and report twice.
+/// Close Holes on soup is deterministic.
 #[test]
 fn soup_close_holes_is_deterministic() {
     let (big_r, small_r) = (10.0_f32, 3.0_f32);
@@ -241,8 +220,7 @@ fn soup_close_holes_is_deterministic() {
     assert_eq!(a.report, b.report);
 }
 
-/// The mm-perimeter path also welds the soup first, so small curved holes
-/// close under the mm restraint.
+/// The mm-perimeter path welds the soup first and closes small curved holes.
 #[test]
 fn soup_close_holes_with_mm_limit_closes_small_curved_holes() {
     let (big_r, small_r) = (10.0_f32, 3.0_f32);
@@ -265,8 +243,7 @@ fn soup_close_holes_with_mm_limit_closes_small_curved_holes() {
     assert_eq!(open_edge_count(&closed.mesh), 0, "watertight");
 }
 
-/// Faces whose centroid lies within `radius` of `center`: the operator
-/// lassoing the socket region around a hole.
+/// Faces whose centroid lies within `radius` of `center`.
 fn select_faces_near(mesh: &MeshEditBuffers, center: Vec3, radius: f32) -> Vec<bool> {
     mesh.indices
         .as_chunks::<3>()
@@ -283,19 +260,16 @@ fn select_faces_near(mesh: &MeshEditBuffers, center: Vec3, radius: f32) -> Vec<b
         .collect()
 }
 
-/// A large hole across the inner wall closes through an explicit selection,
-/// which disables the border guard, so the rim is never refused as damaged.
+/// A large hole across the inner wall closes through an explicit selection.
 #[test]
 fn soup_strongly_curved_inner_wall_socket_closes_with_selection() {
     let (big_r, small_r) = (8.0_f32, 2.5_f32);
     let soup = explode_to_soup(&torus(160, 80, big_r, small_r));
-    // A wide cap straddling the inner wall (v ~ 0.5 turn) wraps around the
-    // tube's high-curvature crease, larger than half the tube radius.
+    // Wide cap over the inner wall's high-curvature crease.
     let center = torus_point(big_r, small_r, 0.30, 0.5);
     let punched = punch_holes(&soup, &[(center, 2.2_f32)]);
     assert!(open_edge_count(&punched) > 0, "the curved rim is open");
 
-    // Lasso the socket: every face within a ring around the hole.
     let selection = crate::FaceSelection::new(select_faces_near(&punched, center, 3.4));
     let closed = fill_holes(&punched, Some(&selection), close_holes_options()).expect("close");
     assert_eq!(
@@ -307,25 +281,20 @@ fn soup_strongly_curved_inner_wall_socket_closes_with_selection() {
         "the strongly curved socket must close (got {})",
         closed.report.filled_holes
     );
-    // A mark welds the faces it reaches and leaves the rest of the soup as it
-    // was read, so the surface is judged in its welded form.
+    // A mark welds only the faces it reaches; judge the welded form.
     let welded = weld_soup_topology(&closed.mesh)
         .expect("weld")
         .unwrap_or(closed.mesh);
     assert_eq!(open_edge_count(&welded), 0, "watertight after close");
 }
 
-/// Color seam (coincident positions, different colors) is fused during rim
-/// healing. The real hole closes, the seam ends closed, and no membrane walls
-/// grow along the seam.
+/// A color seam fuses during rim healing instead of growing membrane walls.
 #[test]
 fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
     let (nu, nv) = (48_usize, 24_usize);
     let (big_r, small_r) = (10.0_f32, 3.0_f32);
     let mut seamed = torus(nu, nv, big_r, small_r);
-    // Split one meridian (i == 0) into a color seam: duplicate its vertices
-    // with a red color and point the triangles on the i == nu-1 side at the
-    // duplicates. Positions are bit-identical; colors differ.
+    // Duplicate the i == 0 meridian in red; positions stay bit-identical.
     let base_count = seamed.vertices.len();
     let mut duplicate_of = vec![u32::MAX; base_count];
     for j in 0..nv {
@@ -335,11 +304,10 @@ fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
         duplicate_of[original as usize] = (seamed.vertices.len()) as u32;
         seamed.vertices.push(red);
     }
-    // Triangles of the last column (i == nu-1) reference i == 0 vertices
-    // through the wrap; re-point exactly those references at the duplicates.
+    // The last column reaches i == 0 through the wrap; point it at the copies.
     let triangle_count = seamed.indices.len() / 3;
     for t in 0..triangle_count {
-        // Two triangles per quad, j-major: quad (i, j) owns triangles 2q, 2q+1.
+        // Two triangles per quad, j-major.
         if (t / 2) % nu != nu - 1 {
             continue;
         }
@@ -355,7 +323,6 @@ fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
         open_edge_count(&seamed) > 0,
         "the color seam must read as an index-space slit"
     );
-    // Punch one real hole away from the seam.
     let punched = punch_holes(
         &seamed,
         &[(torus_point(big_r, small_r, 0.55, 0.25), 1.6_f32)],
@@ -374,8 +341,7 @@ fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
         0,
         "seam and hole both end closed — watertight output"
     );
-    // No phantom membranes: the only added geometry is the hole cap. A walled
-    // seam would add on the order of 2*nv extra triangles along the meridian.
+    // A walled seam would add about 2*nv triangles along the meridian.
     let added = closed
         .report
         .output_triangles

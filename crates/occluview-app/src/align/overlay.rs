@@ -1,8 +1,7 @@
-//! Painting for Align Scans: the clicked pairs and the deviation legend.
+//! Painting for Align Scans: clicked pairs and the deviation legend.
 //!
-//! Markers re-project through the live camera every frame from each point's
-//! **local** coordinates, so they stay welded to their surface after a fit
-//! moves a scan underneath them.
+//! Markers re-project from each point's local coordinates, so they stay on
+//! their surface after a fit moves a scan.
 
 use eframe::egui;
 use glam::Affine3A;
@@ -19,9 +18,7 @@ use crate::viewer::project_world_to_viewport;
 /// Radius of a numbered pair marker.
 const MARKER_RADIUS_PX: f32 = 6.0;
 
-/// Fill behind a marker's number, so a digit stays legible over any scan.
-/// Paired with the theme-aware ink: the pale light fill would wash out the
-/// pale dark-theme accent.
+/// Fill behind a marker's number, chosen to stay legible over any scan.
 fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
     if theme.is_dark() {
         egui::Color32::from_rgb(44, 49, 58)
@@ -30,19 +27,12 @@ fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
     }
 }
 
-/// Everything one paint pass needs.
 pub(crate) struct PairPaint<'a> {
-    /// The live camera the markers re-project through.
     pub(crate) camera: &'a Camera,
-    /// The viewport the markers land in.
     pub(crate) viewport_rect: egui::Rect,
-    /// The scene, for each layer's current pose.
     pub(crate) scene: &'a Scene,
-    /// The click model.
     pub(crate) tool: &'a AlignTool,
-    /// Pairs the last fit threw away.
     pub(crate) rejected: &'a [u32],
-    /// The cursor, for the rubber band to a half-placed point.
     pub(crate) hover: Option<egui::Pos2>,
 }
 
@@ -78,7 +68,6 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
             continue;
         };
         let outlier = u32::try_from(index).is_ok_and(|slot| rejected.contains(&slot));
-        // Rejected pairs stay visible in the error colour.
         let ink = if outlier {
             theme.danger()
         } else {
@@ -107,8 +96,7 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     }
 }
 
-/// Paint the ball a Ctrl-drag turns a scan on: the centre, which stays put,
-/// and the outline, inside which a drag tilts the scan and at which it rolls.
+/// Paint the ball a Ctrl-drag turns: centre plus the outline where a drag rolls the scan.
 pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f32) {
     painter.circle_stroke(
         centre,
@@ -118,8 +106,7 @@ pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radiu
     measure_draw::anchor_dot(painter, centre);
 }
 
-/// A head on the `from`→`to` line, set back far enough to clear the marker
-/// disc at the tip.
+/// A head on the `from`→`to` line, set back to clear the marker disc at the tip.
 fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: egui::Stroke) {
     /// Length of each barb, in pixels.
     const BARB_PX: f32 = 7.0;
@@ -144,7 +131,6 @@ fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: 
     }
 }
 
-/// One numbered marker.
 fn marker(
     painter: &egui::Painter,
     at: egui::Pos2,
@@ -163,16 +149,10 @@ fn marker(
     );
 }
 
-/// Steps the legend bar is drawn in. Enough that a continuous ramp reads
-/// smooth at the bar's width.
+/// Steps the legend bar is drawn in, enough to read smooth at its width.
 const LEGEND_STEPS: usize = 64;
 
-/// The deviation, in millimetres, the legend bar carries at `step` of `steps`.
-///
-/// The magnitude ramp has **no negative side**: it runs from its exact zero
-/// colour at the left to the selected absolute maximum at the right. The
-/// signed ramp is the diagnostic variant and runs `-scale` to
-/// `+scale`, so only it is swept across both signs.
+/// The deviation in millimetres at `step` of `steps`; only the signed ramp crosses zero.
 pub(crate) fn legend_value_mm(step: usize, steps: usize, mode: RampMode, scale_mm: f64) -> f64 {
     #[allow(clippy::cast_precision_loss)]
     let fraction = step as f64 / (steps.max(2) - 1) as f64;
@@ -202,15 +182,8 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
     }
 }
 
-/// The colour the legend bar carries at `step` of `steps`.
-///
-/// A zero display maximum is a real state of the operator's range control, and
-/// `ramp_color` answers it without dividing by the scale: exact zero keeps its
-/// own stop and every non-zero deviation is past the range. Sweeping a zero
-/// scale linearly would paint the whole bar as exact zero while the measured
-/// surface reads beyond it, so the two stops are painted directly here. The
-/// signed ramp has the same zero argument, with the sign choosing the stop. Any
-/// other scale is a linear sweep of the values the bar labels.
+/// The colour the bar carries at `step` of `steps`. A zero scale paints the
+/// ramp ends directly instead of sweeping.
 pub(crate) fn legend_color_at(
     step: usize,
     steps: usize,
@@ -225,9 +198,7 @@ pub(crate) fn legend_color_at(
                     f64::INFINITY
                 }
             }
-            // The signed bar runs cold to hot through nominal zero; with no
-            // range at all, the nominal stop keeps the exact-zero centre and
-            // the ends carry the two saturated sides.
+            // No range: the centre keeps exact zero and the ends saturate.
             RampMode::Signed => {
                 let centre = steps / 2;
                 match step.cmp(&centre) {
@@ -249,9 +220,7 @@ pub(crate) fn legend_color_at(
     occluview_align::ramp_color(value, ramp)
 }
 
-/// Paint the deviation legend: the colour ramp with the numeric bounds of the
-/// scale it was measured against, so a colour on screen can always be read as
-/// a number.
+/// Paint the deviation legend: the colour ramp with the numeric bounds of its scale.
 pub(crate) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,
@@ -267,8 +236,7 @@ pub(crate) fn paint_legend(
         min_mm: settings.min_display_mm,
         scale_mm: settings.scale_mm,
         tolerance_mm: settings.tolerance_mm,
-        // The legend is continuous like the map; a persisted band count must
-        // not make the two disagree.
+        // Continuous like the map; a persisted band count must not disagree.
         bands: None,
         mode: settings.ramp_mode,
     };
@@ -309,9 +277,7 @@ pub(crate) fn paint_legend(
     no_data_key(ui, locale);
 }
 
-/// The grey swatch with its name.
-///
-/// Grey marks a bridge present on one arch only; unlabelled it reads as a fault.
+/// The grey swatch with its name; grey means a bridge present on one arch only.
 fn no_data_key(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) {
     const SWATCH: f32 = 9.0;
 
@@ -335,4 +301,3 @@ fn no_data_key(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) {
 #[cfg(test)]
 #[path = "overlay_tests.rs"]
 mod tests;
-

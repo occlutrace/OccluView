@@ -3,18 +3,14 @@ use std::sync::atomic::{AtomicU64, AtomicU8};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Reason a controlled operation stopped before establishing an exact answer.
+/// Why a controlled operation stopped early.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GeometryStop {
-    /// Caller cancellation.
     Cancelled,
-    /// Wall allowance exhausted.
     Deadline,
-    /// Deterministic work allowance exhausted.
     WorkLimit,
-    /// Allocation or representation limit reached.
     ResourceLimit,
-    /// Finite source arithmetic exceeded the representable query frame.
+    /// Finite input arithmetic overflowed the query frame.
     Numerical,
 }
 
@@ -41,26 +37,19 @@ impl GeometryStop {
     }
 }
 
-/// Shared ceilings for a sequence of geometry operations. A control used by
-/// one thread in call order gives reproducible work-limit prefixes; sharing
-/// it across threads does not.
+/// Shared ceilings for a sequence of geometry operations.
+/// Work-limit prefixes are reproducible only on one thread in call order.
 #[derive(Clone, Copy, Debug)]
 pub struct GeometryLimits {
-    /// Total nearest calls.
     pub query_calls: u64,
-    /// Total triangle distance tests.
     pub triangle_tests: u64,
-    /// Triangle tests in one nearest call.
+    /// Triangle tests per nearest call.
     pub single_query_tests: u64,
-    /// Feature-neighbour and descriptor distance evaluations.
     pub point_pair_tests: u64,
-    /// Validation, topology, bucket and cell traversal operations.
+    /// Validation, topology, and cell traversal steps.
     pub operations: u64,
-    /// Additional resident allocations, conservatively accounted.
     pub memory_bytes: usize,
-    /// Maximum source triangle records to scan.
     pub input_triangles: usize,
-    /// Maximum source vertex records to scan.
     pub input_vertices: usize,
 }
 
@@ -79,20 +68,14 @@ impl Default for GeometryLimits {
     }
 }
 
-/// Snapshot of charged work and conservative resident allocation accounting.
+/// Charged work and resident-allocation snapshot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GeometryCounters {
-    /// Nearest calls begun.
     pub query_calls: u64,
-    /// Triangle distance tests begun.
     pub triangle_tests: u64,
-    /// Feature-neighbour/descriptor point-pair tests begun.
     pub point_pair_tests: u64,
-    /// Other bounded operations begun.
     pub operations: u64,
-    /// Currently reserved allocation bytes.
     pub memory_bytes: u64,
-    /// Largest simultaneous reservation.
     pub peak_memory_bytes: u64,
 }
 
@@ -112,10 +95,7 @@ struct ControlState {
     stopped: AtomicU8,
 }
 
-/// Product-neutral lifetime, work counters and fallible allocation admission.
-///
-/// Clones share counters. Serial calls have deterministic work-limit prefixes;
-/// cancellation and wall time may end at different prefixes under load.
+/// Product-neutral lifetime, work counters, and allocation admission; clones share counters.
 #[derive(Clone, Debug)]
 pub struct GeometryControl(
     Arc<ControlState>,
@@ -137,7 +117,6 @@ struct PointPairAllowance {
 }
 
 impl GeometryControl {
-    /// Start one shared lifetime with explicit wall and resource ceilings.
     pub fn new(cancel: CancelFlag, wall: Duration, limits: GeometryLimits) -> Self {
         Self::from_start(cancel, Instant::now(), wall, limits)
     }
@@ -169,13 +148,11 @@ impl GeometryControl {
         )
     }
 
-    /// Unlimited admission for existing non-registration consumers.
     pub fn unlimited() -> Self {
         Self::cancellable(CancelFlag::new())
     }
 
-    /// Preserve unrestricted work/allocation admission while allowing the
-    /// owning worker to cancel preprocessing through its existing flag.
+    /// Unlimited admission that still honours `cancel`.
     pub fn cancellable(cancel: CancelFlag) -> Self {
         Self::new(
             cancel,
@@ -193,12 +170,10 @@ impl GeometryControl {
         )
     }
 
-    /// The effective ceilings.
     pub fn limits(&self) -> GeometryLimits {
         self.0.limits
     }
 
-    /// Effective wall allowance, including the caller's existing lifetime.
     pub fn wall_limit(&self) -> Duration {
         self.0.wall
     }
@@ -226,12 +201,7 @@ impl GeometryControl {
         }
     }
 
-    /// Charge before scalar/topology/cell work. Cancellation and deterministic
-    /// limits are checked on every call; the wall clock is checked at most
-    /// 128 charged operations apart.
-    ///
-    /// # Errors
-    /// Returns the interruption reason without executing the rejected work.
+    /// Charge work before doing it; the wall clock is sampled at most 128 operations apart.
     pub fn charge_operations(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(local) = &self.2 {
             if self
@@ -251,11 +221,8 @@ impl GeometryControl {
         self.charge(&self.0.operations, self.0.limits.operations, count)
     }
 
-    /// Reserve an ordinary-work prefix without poisoning the parent's remaining
-    /// work. Clones and nested point-pair allowances share this stop. The
-    /// ceiling counts global operations since construction, so other work on
-    /// this control consumes it too. Cancellation, wall time and global limits
-    /// keep priority.
+    /// Reserve a work prefix that stops only this control's clones; the ceiling counts
+    /// global operations since construction.
     #[must_use]
     pub fn with_operation_allowance(&self, count: u64) -> Self {
         let ceiling = self
@@ -275,11 +242,8 @@ impl GeometryControl {
         )
     }
 
-    /// Create a local point-pair allowance while sharing global counters,
-    /// cancellation, deadline and resident memory. Exhausting this allowance
-    /// stops only its clones; the parent can continue independent work.
-    /// The count is also capped by the parent's unused point-pair budget at
-    /// creation; later parent work does not lower it.
+    /// Reserve a point-pair prefix that stops only its clones, capped at creation by
+    /// the parent's unused point-pair budget.
     #[must_use]
     pub fn with_point_pair_allowance(&self, count: u64) -> Self {
         let count = self.1.as_ref().map_or(count, |local| {
@@ -300,10 +264,7 @@ impl GeometryControl {
         )
     }
 
-    /// Charge distance/descriptor tests before evaluating point pairs.
-    ///
-    /// # Errors
-    /// Returns interruption without beginning rejected work.
+    /// Charge point-pair tests before evaluating them.
     pub fn charge_point_pairs(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
@@ -328,8 +289,7 @@ impl GeometryControl {
     }
     pub(super) fn triangle_test(&self, local: &mut u64) -> Result<(), GeometryStop> {
         if *local >= self.0.limits.single_query_tests {
-            // Per-call ceiling, not a verdict on the shared control: reporting it
-            // through the sticky stop would fail every later query on this surface.
+            // Per-call ceiling, not a shared stop: that would fail every later query.
             return Err(GeometryStop::WorkLimit);
         }
         self.charge(&self.0.triangles, self.0.limits.triangle_tests, 1)?;
@@ -384,11 +344,7 @@ impl GeometryControl {
         .then_some(GeometryStop::WorkLimit)
     }
 
-    /// Reserve conservative resident bytes before allocating; release them on drop.
-    ///
-    /// # Errors
-    /// Returns cancellation, deadline or resource exhaustion. No bytes are
-    /// admitted beyond the shared cap.
+    /// Reserve resident bytes until the returned guard drops; fails when a limit rejects them.
     pub fn reserve(&self, bytes: usize) -> Result<GeometryMemory, GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
@@ -410,14 +366,13 @@ impl GeometryControl {
     }
 }
 
-/// Reservation that lives as long as its associated geometry allocations.
+/// Resident-byte reservation held for as long as its geometry.
 #[derive(Debug)]
 pub struct GeometryMemory {
     control: GeometryControl,
     bytes: u64,
 }
 impl GeometryMemory {
-    /// Conservative bytes admitted by this reservation.
     pub fn bytes(&self) -> u64 {
         self.bytes
     }
@@ -439,45 +394,38 @@ impl Drop for GeometryMemory {
     }
 }
 
-/// Complete build, explicit interrupted build, or no usable triangles.
+/// Complete build, interrupted build, or no usable triangles.
 #[derive(Debug)]
 pub enum BuildOutcome<T> {
     /// All eligible triangles are indexed.
     Complete(T),
     /// A usable partial view, if available, with the reason it is incomplete.
     Partial {
-        /// Optional completed representative view.
         value: Option<T>,
-        /// Interruption reason.
         reason: GeometryStop,
     },
     /// No usable eligible surface.
     Empty,
 }
 
-/// Nearest query completeness is separate from a best-so-far hit.
+/// Nearest-query completeness, separate from a best-so-far hit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum QueryOutcome<T> {
     /// Exact nearest answer in radius, including proven absence.
     Complete(Option<T>),
     /// Search ended early; the hit is only an upper bound, never exact evidence.
     Interrupted {
-        /// Best point examined so far.
         best: Option<T>,
-        /// Interruption reason.
         reason: GeometryStop,
     },
 }
 
-/// Cooperative cancellation shared with a long-running geometry job.
-///
-/// Stages check the flag at bounded intervals and return completed work at the
-/// next checkpoint.
+/// Cooperative cancellation flag for a long-running geometry job; stages check it at
+/// bounded intervals.
 #[derive(Clone, Debug, Default)]
 pub struct CancelFlag(Arc<AtomicBool>);
 
 impl CancelFlag {
-    /// A fresh, uncancelled flag.
     #[must_use]
     pub fn new() -> Self {
         Self::default()

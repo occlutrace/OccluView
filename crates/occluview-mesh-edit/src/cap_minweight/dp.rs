@@ -3,15 +3,13 @@ use crate::cap_support::TakenTriangles;
 use glam::{Vec3, Vec4};
 use std::collections::HashSet;
 
-/// What a cover of part of a rim weighs (Liepa 2003).
+/// What a cover of part of a rim weighs.
 #[derive(Copy, Clone)]
 struct CoverWeight {
-    /// Cosine of the sharpest fold in the cover, between two of its triangles
-    /// or between one and the scan triangle across its rim edge: one where
-    /// everything goes straight on, minus one where a triangle lies back on
-    /// its neighbour.
+    /// Cosine of the sharpest fold in the cover, against its neighbours and the
+    /// scan triangles across the rim edges.
     straightness: f32,
-    /// Cover area in mm²; infinite for a cover that does not exist.
+    /// Cover area in mm²; infinite when no cover exists.
     area: f64,
 }
 
@@ -21,23 +19,16 @@ impl CoverWeight {
         area: f64::INFINITY,
     };
 
-    /// Whether this cover is the better one: the one that folds less, and of
-    /// two that fold alike the smaller. A cover that is not a number is never
-    /// the better one.
+    /// Better folds less; on equal folds, smaller area wins.
     fn beats(self, other: Self) -> bool {
-        // Exactly alike is the common case: the sharpest fold of a cover is
-        // one number, carried up unchanged through every part that holds it.
         #[allow(clippy::float_cmp)]
         let alike = self.straightness == other.straightness;
         self.straightness > other.straightness || (alike && self.area < other.area)
     }
 }
 
-/// The triangle across an edge, as a fold is taken against it: its unit
-/// normal with a zero behind it, or all zeros and a one where there is no
-/// triangle. The dot product with a triangle's doubled area vector and its
-/// length behind it is then that length times the cosine of the fold, and
-/// that length times one where nothing folds.
+/// Fold frame of the triangle across an edge: unit normal with a zero `w`, or
+/// `W` where there is no triangle.
 fn fold_frame(normal: Vec3) -> Vec4 {
     if normal == Vec3::ZERO {
         Vec4::W
@@ -46,8 +37,8 @@ fn fold_frame(normal: Vec3) -> Vec4 {
     }
 }
 
-/// The best covers of every part of a rim, `W[i][j]` at `i * n + j`, and the
-/// triangle each puts on the edge between its two end points.
+/// The best cover of every rim part, `W[i][j]` at `i * n + j`, and the triangle
+/// each puts on the edge between its endpoints.
 #[derive(Clone)]
 struct CoverTable {
     straightness: Vec<f32>,
@@ -56,8 +47,7 @@ struct CoverTable {
 }
 
 impl CoverTable {
-    /// Every part covered by nothing, with nothing across: the state of a
-    /// single edge.
+    /// State of a single edge: no cover, nothing across.
     fn edges(cells: usize) -> Self {
         Self {
             straightness: vec![1.0; cells],
@@ -74,13 +64,11 @@ impl CoverTable {
 }
 
 /// Triangulate rim `points` (ring order) at minimum weight, using none of
-/// `taken`. `rim_index` gives each point's index in the caller's rim space;
-/// `edges[i]` is the unit normal across the edge from point `i` to the next,
-/// zero when unknown; index `n - 1` closes the ring. Returns local-index
-/// triangles in the watertight winding convention `[i, j, k]` with
-/// `i < k < j`, matching the ear-clip's reversed-rim-edge emit order, or
-/// `None` when the rim is out of range or degenerate, or no cover avoids
-/// `taken`.
+/// `taken`. `edges[i]` is the unit normal across the edge from point `i` to the
+/// next, zero when unknown.
+///
+/// Returns local-index triangles in watertight winding `[i, j, k]`, or `None`
+/// when the rim is out of range or degenerate, or no cover avoids `taken`.
 pub(super) fn min_weight_triangulation(
     points: &[Vec3],
     rim_index: &[usize],
@@ -92,8 +80,7 @@ pub(super) fn min_weight_triangulation(
         return None;
     }
     let edge = |from: usize| -> Vec4 { edges.get(from).map_or(Vec4::W, |&edge| fold_frame(edge)) };
-    // The points of taken triangles: only a triangle on three of them needs
-    // looking up.
+    // Only a triple whose points are all in `taken` needs a lookup.
     let in_taken: Vec<bool> = {
         let corners: HashSet<usize> = taken.iter().flatten().copied().collect();
         rim_index
@@ -102,9 +89,8 @@ pub(super) fn min_weight_triangulation(
             .collect()
     };
 
-    // W[i][j], j > i, kept twice, by row and by column, so the inner loop
-    // reads both of its operands in step: `W[i][k]` along row `i` and
-    // `W[k][j]` along column `j`.
+    // Kept twice, by row and by column, so the inner loop reads both operands
+    // in step.
     let mut by_row = CoverTable::edges(n * n);
     for i in 0..(n - 1) {
         by_row.across[i * n + i + 1] = edge(i);
@@ -114,8 +100,7 @@ pub(super) fn min_weight_triangulation(
         by_column.across[(i + 1) * n + i] = by_row.across[i * n + i + 1];
     }
     let mut split = vec![0_usize; n * n];
-    // The last point and the first close the polygon: the triangle on that
-    // edge folds against whatever lies across it.
+    // The closing edge folds against whatever lies across it.
     let closing = edge(n - 1);
     for gap in 2..n {
         for i in 0..(n - gap) {
@@ -124,8 +109,7 @@ pub(super) fn min_weight_triangulation(
             let on_taken = in_taken[i] && in_taken[j];
             let (row, column) = (i * n, j * n);
             let mut best = CoverWeight::IMPOSSIBLE;
-            // The winner's doubled area vector, in the winding it is emitted
-            // with, `[i, j, k]`.
+            // The winner's doubled area vector, in emit winding `[i, j, k]`.
             let mut best_doubled = Vec3::ZERO;
             let mut best_k = 0;
             for k in (i + 1)..j {
@@ -142,8 +126,8 @@ pub(super) fn min_weight_triangulation(
                 }
                 let doubled = chord.cross(points[k] - points[i]);
                 let length = doubled.length();
-                // The triangle's own folds, each times `length`; a triangle
-                // with no area folds nowhere.
+                // The triangle's folds, each times `length`; zero area folds
+                // nowhere.
                 let facing = doubled.extend(length);
                 let mut fold = facing
                     .dot(by_row.across[row + k])
@@ -172,14 +156,14 @@ pub(super) fn min_weight_triangulation(
             split[row + j] = best_k;
         }
     }
-    // A complete cover must have positive area, even when an indexed seam
-    // requires individual zero-area connector faces.
+    // A complete cover needs positive area, even when an indexed seam forces
+    // zero-area connector faces.
     let whole = by_row.area[n - 1];
     if !whole.is_finite() || whole <= 0.0 {
         return None;
     }
 
-    // Reconstruct with an explicit stack (no recursion in the kernel).
+    // Explicit stack; the kernel takes no recursion.
     let mut triangles = Vec::with_capacity(n - 2);
     let mut stack = vec![(0_usize, n - 1)];
     while let Some((i, j)) = stack.pop() {
@@ -187,9 +171,8 @@ pub(super) fn min_weight_triangulation(
             continue;
         }
         let k = split[i * n + j];
-        // Watertight winding: [i, j, k] contains the reversed rim edges
-        // (k -> i when k = i + 1, j -> k when j = k + 1), the twin of the
-        // surrounding faces' directed boundary edges.
+        // [i, j, k] twins the reversed rim edges, matching the surrounding
+        // faces' directed boundary edges.
         triangles.push([i, j, k]);
         stack.push((i, k));
         stack.push((k, j));

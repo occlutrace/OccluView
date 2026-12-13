@@ -1,9 +1,6 @@
-//! The Align Scans window.
-//!
-//! The window uses the mesh-editor controls and derives scan roles from the
-//! points selected in the viewport.
-//!
-//! Two tabs: automatic point fit and refinement; optional manual pose drag.
+//! The Align Scans window: automatic point fit and refinement, plus optional
+//! manual pose drag. The window uses the mesh-editor controls and derives scan
+//! roles from the points selected in the viewport.
 
 pub(crate) mod brush;
 pub(crate) mod map;
@@ -18,27 +15,23 @@ use crate::align::align_worker::AlignSettings;
 use crate::ui::icons::AppIcon;
 use crate::{align::align_panel_map, ui::ui_theme};
 
-/// Fixed window width, matching the mesh editor so the two read as one family.
+/// Window width, matching the mesh editor.
 const WINDOW_WIDTH: f32 = 320.0;
-/// Height of the two big fit buttons.
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
 /// Height of a small labelled control.
 pub(crate) const CHIP_HEIGHT: f32 = 26.0;
-/// Corner radius shared by every control in the window.
+/// Corner radius shared by every window control.
 pub(crate) const CHIP_ROUNDING: f32 = 5.0;
 
 /// Pointer interactions exposed by the window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AlignTab {
-    /// Place matching points, fit roughly, then refine locally.
     #[default]
     Automatically,
-    /// Optionally adjust a scan's pose by hand.
     Manually,
 }
 
 impl AlignTab {
-    /// Catalog key rendering the localized tab label.
     fn label_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Automatically => crate::i18n::message_id!("align-tab-auto"),
@@ -50,27 +43,17 @@ impl AlignTab {
 /// What the operator asked for this frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AlignPanelAction {
-    /// Fit the clicked pairs.
     Align,
-    /// Seat the surfaces against each other.
     Refine,
     /// Undo the last click: the pending point first, then the pair.
     Back,
-    /// Turn the pair around: the scan that was staying put is the one that moves.
     SwapRoles,
-    /// Drop every arrow and both scan names, so a different pair can be picked.
     Clear,
-    /// Re-measure with the current settings.
     Measure,
-    /// Stop showing the map.
     HideMap,
-    /// Step back through the scene history.
     Undo,
-    /// Step forward through the scene history.
     Redo,
-    /// Put every scan back where it was and close.
     Cancel,
-    /// Keep the alignment and close.
     Done,
 }
 
@@ -78,38 +61,26 @@ pub(crate) enum AlignPanelAction {
 // These flags represent independent session facts.
 #[allow(clippy::struct_excessive_bools)]
 pub(crate) struct AlignPanelView<'a> {
-    /// The click model.
     pub(crate) tool: &'a AlignTool,
-    /// Visible scene layers, so the panel stays clear of Layers.
     pub(crate) layer_count: usize,
-    /// Live settings, edited in place.
     pub(crate) settings: &'a mut AlignSettings,
-    /// Which directions a hand drag may move in, edited in place.
     pub(crate) constraint: &'a mut DragConstraint,
-    /// Whether the Brush tool window is open, edited in place.
     pub(crate) excluding: &'a mut bool,
-    /// Set when a half-placed arrow has to go, because the operator left the
-    /// tab that places arrows.
     pub(crate) drop_pending: &'a mut bool,
     /// The last thing that happened, in a sentence.
     pub(crate) status: Option<&'a str>,
     /// Whether the geometry leaves the landed Best fit in doubt.
     pub(crate) fit_unsure: bool,
-    /// Whether a landed Best fit matching result authorizes a heatmap.
+    /// Whether a landed fit authorizes a heatmap.
     pub(crate) fit_ready: bool,
-    /// Which scan moves onto which, once both are named.
     pub(crate) roles: Option<crate::align::align_panel_roles::AlignRoles>,
-    /// Whether a job is in flight.
     pub(crate) busy: bool,
     /// Whether the worker stopped and cannot accept another job.
     pub(crate) worker_failed: bool,
     /// Whether anything has actually moved this session.
     pub(crate) moved: bool,
-    /// Whether the scene history has anything to step back to.
     pub(crate) can_undo: bool,
-    /// Whether the scene history has anything to step forward to.
     pub(crate) can_redo: bool,
-    /// The open tab, switched in place.
     pub(crate) tab: &'a mut AlignTab,
 }
 
@@ -148,8 +119,7 @@ pub(crate) fn show(
     action
 }
 
-/// A dragged panel can outlive a viewport resize. Move it only when its saved
-/// position would cover Layers or leave the available viewport.
+/// Whether a saved panel position would cover Layers or leave the viewport.
 fn panel_needs_reanchor(
     previous_rect: Option<egui::Rect>,
     viewport: egui::Rect,
@@ -164,8 +134,7 @@ fn panel_needs_reanchor(
     })
 }
 
-/// Put the window at the top right when there is room, and below Layers in a
-/// narrow viewport. The window remains draggable after its first appearance.
+/// Top right when there is room, else below Layers.
 fn panel_default_pos(viewport: egui::Rect, layer_count: usize) -> egui::Pos2 {
     let left = (viewport.right() - WINDOW_WIDTH - 16.0).max(viewport.left() + 8.0);
     let layers = crate::layers_overlay::layer_overlay_rect(viewport, layer_count);
@@ -185,11 +154,9 @@ fn body(
 ) -> Option<AlignPanelAction> {
     let enabled = !view.busy && !view.worker_failed;
     tab_strip(ui, view.tab, locale);
-    // The brush is available only on the automatic tab.
     if *view.tab != AlignTab::Automatically {
         *view.excluding = false;
     }
-    // Discard a pending point when leaving the tab that places points.
     *view.drop_pending = *view.tab != AlignTab::Automatically && view.tool.pending().is_some();
     ui.add_space(4.0);
 
@@ -210,7 +177,6 @@ fn body(
     action
 }
 
-/// The two-tab strip, sized so both halves are equally reachable.
 fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::LocaleManager) {
     ui.horizontal(|ui| {
         let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
@@ -300,7 +266,7 @@ fn automatically(
 }
 
 /// The Manually tab: the three drag constraints and the history buttons.
-// The six inputs are distinct UI state; a grouping struct would add nothing.
+// Six distinct UI inputs; a grouping struct would add nothing.
 #[expect(clippy::too_many_arguments)]
 fn manually(
     ui: &mut egui::Ui,
@@ -374,7 +340,6 @@ fn manually(
     action
 }
 
-/// What the tool is waiting for, in one line.
 fn prompt(ui: &mut egui::Ui, tool: &AlignTool, locale: &crate::i18n::LocaleManager) {
     let placed = tool.pairs().len();
     let text = if tool.moving_layer().is_none() {
@@ -394,7 +359,6 @@ fn prompt(ui: &mut egui::Ui, tool: &AlignTool, locale: &crate::i18n::LocaleManag
     ui.add_space(2.0);
 }
 
-/// Point-pair history controls and pair reset.
 fn back(
     ui: &mut egui::Ui,
     tool: &AlignTool,
@@ -440,8 +404,7 @@ fn back(
     action
 }
 
-/// One alignment sequence: points establish the rough pose; local surface
-/// matching then seats it. A scan already placed nearby may skip the first step.
+/// The two fit buttons: rough point fit, then local surface refinement.
 fn fits(
     ui: &mut egui::Ui,
     tool: &AlignTool,
@@ -449,7 +412,6 @@ fn fits(
     busy: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
-    // A refused control explains itself on hover.
     let refused = if busy {
         Some(locale.tr(crate::i18n::message_id!("align-fit-busy")))
     } else if !enabled {
@@ -508,7 +470,6 @@ fn fits(
     action
 }
 
-/// A short muted line of guidance.
 fn muted_line(ui: &mut egui::Ui, text: &str) {
     ui.label(
         egui::RichText::new(text)
@@ -517,7 +478,6 @@ fn muted_line(ui: &mut egui::Ui, text: &str) {
     );
 }
 
-/// The last thing that happened.
 fn status(ui: &mut egui::Ui, status: Option<&str>) {
     let Some(status) = status else {
         return;
@@ -531,8 +491,6 @@ fn status(ui: &mut egui::Ui, status: Option<&str>) {
 }
 
 /// Cancel and Done, the pair the mesh editor also ends on.
-///
-/// Cancel restores every scan to its pre-session pose.
 fn commit(
     ui: &mut egui::Ui,
     moved: bool,
@@ -545,8 +503,6 @@ fn commit(
     ui.horizontal(|ui| {
         let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
         if tall_button(ui, width, &locale.tr(crate::i18n::message_id!("align-commit-cancel")), false)
-            // Cancel states what it discards when a scan has moved. The restore
-            // is one undoable history step, so Ctrl+Z brings it back.
             .on_hover_text(if moved {
                 cancel_hint_moved.as_str()
             } else {
@@ -567,8 +523,6 @@ fn commit(
 }
 
 /// A compact control: optional glyph, then a label, on a rounded plate.
-///
-/// `active` paints the lit state used by toggles and selected modes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn chip(
     ui: &mut egui::Ui,
@@ -581,8 +535,7 @@ pub(crate) fn chip(
     chip_with_accessibility(ui, width, icon, label, label, enabled, active)
 }
 
-/// An icon-only chip keeps the compact visual layout while exposing the
-/// localized command name to AccessKit.
+/// An icon-only chip with a separate label for AccessKit.
 #[allow(clippy::too_many_arguments)]
 fn compact_icon_chip(
     ui: &mut egui::Ui,
@@ -604,9 +557,7 @@ fn compact_icon_chip(
 }
 
 #[allow(clippy::too_many_arguments)]
-// The visual label and semantic label intentionally remain separate: the
-// three constraint controls are compact icon chips, but never anonymous to a
-// keyboard or screen-reader user.
+// Visual and semantic labels stay separate so icon chips are never anonymous.
 fn chip_with_accessibility(
     ui: &mut egui::Ui,
     width: f32,
@@ -693,8 +644,7 @@ fn chip_with_accessibility(
     response
 }
 
-/// A full-width fit button: glyph, then label, at a size that says which of the
-/// two is the one that matters.
+/// A full-width fit button: glyph, then label.
 #[allow(clippy::too_many_arguments)]
 fn fit_button(
     ui: &mut egui::Ui,

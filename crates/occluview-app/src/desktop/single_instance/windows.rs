@@ -29,15 +29,8 @@ use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, OpenPro
 const PIPE_BUFFER_BYTES: u32 = 256 * 1024;
 const PIPE_WAIT_TIMEOUT_MS: u32 = 150;
 
-/// Base name only. `pipe_name_wide` appends a per-user suffix so two
-/// signed-in users never land on the same pipe.
 const PIPE_NAME: &str = "OccluTrace.OccluView.OpenRequests";
 
-/// The current user's SID in string form, e.g. `S-1-5-21-...-1001`.
-///
-/// Both the per-user pipe name and the pipe's DACL derive from this, and they
-/// have to agree. The name is only a convention, and another process can claim
-/// it first. The DACL is what keeps another user out.
 fn current_user_sid_string() -> Option<String> {
     let mut token = HANDLE::default();
     // SAFETY: `token` is an out-parameter this function owns and closes below.
@@ -57,11 +50,9 @@ fn read_token_user_sid(token: HANDLE) -> Option<String> {
     if needed == 0 {
         return None;
     }
-    // `TOKEN_USER` is 8-aligned and a `Vec<u8>` is not, so allocate as `u64`
-    // and round up. A byte vector here would be a misaligned struct read.
+    // `TOKEN_USER` is 8-aligned; a byte vector would be a misaligned read.
     let mut buffer = vec![0_u64; (needed as usize).div_ceil(size_of::<u64>())];
-    // SAFETY: `buffer` is at least `needed` bytes, 8-aligned, and writable for
-    // the duration of the call.
+    // SAFETY: `buffer` is at least `needed` bytes, 8-aligned, and writable for the call.
     unsafe {
         GetTokenInformation(
             token,
@@ -73,15 +64,12 @@ fn read_token_user_sid(token: HANDLE) -> Option<String> {
     }
     .ok()?;
 
-    // SAFETY: on success the buffer holds a TOKEN_USER, and it outlives the
-    // borrow. The SID pointer inside it stays valid for the same reason.
+    // SAFETY: on success the buffer holds a `TOKEN_USER` that outlives the borrow.
     let sid = unsafe { (*buffer.as_ptr().cast::<TOKEN_USER>()).User.Sid };
     let mut sid_text = windows::core::PWSTR::null();
-    // SAFETY: `sid` is a valid SID from the token; `sid_text` receives a
-    // LocalAlloc'd string that is freed below.
+    // SAFETY: `sid` is a valid token SID; `sid_text` receives a LocalAlloc'd string freed below.
     unsafe { ConvertSidToStringSidW(sid, &raw mut sid_text) }.ok()?;
-    // SAFETY: `sid_text` is the NUL-terminated string ConvertSidToStringSidW
-    // just produced.
+    // SAFETY: `sid_text` is the NUL-terminated string just produced.
     let owned = unsafe { sid_text.to_string() }.ok();
     // SAFETY: `sid_text` was allocated by ConvertSidToStringSidW.
     let _ = unsafe {
@@ -92,14 +80,9 @@ fn read_token_user_sid(token: HANDLE) -> Option<String> {
     owned
 }
 
-/// A short, stable per-user suffix for the pipe and mutex names.
-///
-/// `None` when the SID cannot be read; callers must then decline rather
-/// than share a predictable name with another process.
 fn user_sid_suffix() -> Option<String> {
     let sid = current_user_sid_string()?;
-    // FNV-1a, only to keep the object names short and free of SID punctuation.
-    // Not a security boundary; the DACL is.
+    // FNV-1a, only to keep the object names short; the DACL is the security boundary.
     let mut hash: u64 = 14_695_981_039_346_656_037;
     for byte in sid.as_bytes() {
         hash ^= u64::from(*byte);
@@ -108,20 +91,12 @@ fn user_sid_suffix() -> Option<String> {
     Some(format!("{hash:016x}"))
 }
 
-/// A descriptor granting only the current user access to the pipe. The
-/// returned `LocalAlloc` buffer is freed by the caller.
-///
-/// Without it the pipe inherits the process default DACL, which is not
-/// limited to this account. Other principals could read the hand-off scan
-/// paths, which in dental work can name the patient.
 fn owner_only_security_descriptor() -> Option<PSECURITY_DESCRIPTOR> {
     let sid = current_user_sid_string()?;
-    // D: a DACL. P: protected, so no inherited ACE widens it.
-    // (A;;GA;;;<sid>): generic-all to that SID, and to nothing else.
+    // D: a DACL; P: protected, so no inherited ACE widens it; GA to that SID only.
     let sddl = HSTRING::from(format!("D:P(A;;GA;;;{sid})"));
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
-    // SAFETY: `sddl` is a NUL-terminated wide string alive across the call, and
-    // `descriptor` receives a LocalAlloc'd buffer the caller frees.
+    // SAFETY: `sddl` is NUL-terminated and alive across the call; `descriptor` is freed by the caller.
     let converted = unsafe {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
             &sddl,
@@ -146,8 +121,6 @@ fn pipe_name_wide() -> Option<Vec<u16>> {
 }
 
 pub(super) fn acquire() -> Result<SingleInstance> {
-    // No SID, no per-user name (see `user_sid_suffix`). Behave as the first
-    // instance instead.
     let Some(name) = mutex_name() else {
         return Ok(SingleInstance {
             handle: None,
@@ -165,9 +138,7 @@ pub(super) fn acquire() -> Result<SingleInstance> {
     })
 }
 
-/// Consecutive listener failures before the pipe listener stops. A name held
-/// by another process fails permanently, so retrying only floods the log.
-/// Five tolerates a transient failure before the disk fallback takes over.
+/// Consecutive listener failures before the pipe listener stops and the disk fallback takes over.
 const MAX_CONSECUTIVE_PIPE_FAILURES: u32 = 5;
 
 pub(super) fn spawn_pipe_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx: egui::Context) {
@@ -207,8 +178,6 @@ pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
         return Ok(());
     }
 
-    // The request carries the paths of the scans being opened. With no
-    // per-user name to send them to, send them nowhere.
     let Some(pipe_wide) = pipe_name_wide() else {
         bail!("refusing to send an open request to a pipe name that is not per-user");
     };
@@ -219,7 +188,6 @@ pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
     }
 
     // Identification level stops the server impersonating this user.
-    //
     // SAFETY: Opening an existing named pipe with a valid constant path.
     let pipe = unsafe {
         CreateFileW(
@@ -264,9 +232,7 @@ fn serve_one_pipe_request() -> Result<Option<OpenRequest>> {
     };
     let pipe_name = PCWSTR(pipe_wide.as_ptr());
 
-    // Create the listening pipe with a name no other process can share and a
-    // DACL only the current user can connect through. Without the descriptor
-    // the default DACL reopens the shared-workstation exposure, so decline.
+    // Without an owner-only DACL the pipe inherits the process default, so decline.
     let Some(descriptor) = owner_only_security_descriptor() else {
         bail!("refusing to create the single-instance pipe without an owner-only DACL");
     };
@@ -277,9 +243,7 @@ fn serve_one_pipe_request() -> Result<Option<OpenRequest>> {
     };
     let attributes_ptr = Some(std::ptr::addr_of!(attributes));
 
-    // SAFETY: `pipe_name` is a NUL-terminated wide string, and `attributes`
-    // (when present) points at a live SECURITY_ATTRIBUTES whose descriptor
-    // outlives this call and is freed below.
+    // SAFETY: `pipe_name` is NUL-terminated; `attributes` points at a live struct freed below.
     let pipe = unsafe {
         CreateNamedPipeW(
             pipe_name,
@@ -292,16 +256,13 @@ fn serve_one_pipe_request() -> Result<Option<OpenRequest>> {
             attributes_ptr,
         )
     };
-    // SAFETY: the descriptor came from ConvertStringSecurityDescriptorToSecurityDescriptorW,
-    // which allocates with LocalAlloc, and CreateNamedPipeW has copied what it needs.
+    // SAFETY: LocalAlloc'd by the SDDL conversion; CreateNamedPipeW has copied what it needs.
     let _ = unsafe {
         windows::Win32::Foundation::LocalFree(Some(windows::Win32::Foundation::HLOCAL(
             descriptor.0,
         )))
     };
     if pipe.is_invalid() {
-        // Transient, or someone already holds the name. Report either; do not
-        // work around either.
         bail!("creating single-instance pipe failed (name already claimed?)");
     }
 

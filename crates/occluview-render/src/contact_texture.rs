@@ -2,10 +2,9 @@
 //!
 //! The field is one signed distance per vertex, in millimetres (positive gap,
 //! zero touch, negative penetration), packed as one f32 bit pattern per
-//! `Rgba8Unorm` texel and loaded by the vertex stage by vertex index. Group 2
-//! is shared with the scan's own material, so a layer without contacts binds an
-//! inert 1x1 field texel: the layout has three bindings and wgpu requires all of
-//! them. The colour ramp lives in `GpuMeshUniform`, not here.
+//! `Rgba8Unorm` texel and read by vertex index. A layer without contacts binds
+//! an inert 1x1 field so the three-binding layout stays complete. The colour
+//! ramp lives in `GpuMeshUniform`.
 
 use crate::pipeline::Renderer;
 use crate::texture::GpuTexture;
@@ -13,38 +12,24 @@ use crate::texture::GpuTexture;
 /// Bytes per texel of the packed field texture (`Rgba8Unorm`).
 const FIELD_TEXEL_BYTES: usize = 4;
 
-/// The value packed for a vertex with no opposing surface, in millimetres.
-///
-/// The kernel's sentinel is `+inf`, which must not reach a shader: `0 * inf` in
-/// an interpolated varying produces NaN, and a NaN alpha composites as black or
-/// nothing depending on the driver. 0.5 mm is past every law's paint edge (the
-/// widest is the clinical 0.2 mm), so a sentinel vertex stays unpainted through
-/// ordinary arithmetic.
+/// Distance packed for a vertex with no opposing surface, in millimetres.
+/// Replaces the kernel's `+inf` and sits past every law's paint edge.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
-/// A packed signed contact field, ready to upload: `field.width * field.height`
-/// texels of four bytes, each holding the little-endian bit pattern of one
-/// `f32` in millimetres.
+/// A packed signed contact field ready to upload: four bytes per `f32` texel.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactFieldTexels {
     /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
     pub rgba: Vec<u8>,
-    /// Texels per row. The shader turns a vertex index into `(index % width,
-    /// index / width)`, so this is the row stride, not the vertex count.
+    /// Row stride in texels; the shader addresses `(index % width, index / width)`.
     pub width: u32,
-    /// Texel rows. `width * height` may exceed the vertex count; the extra
-    /// texels are padding and are never addressed.
+    /// Texel rows; `width * height` may exceed the vertex count (padding).
     pub height: u32,
 }
 
 impl ContactFieldTexels {
-    /// Build a field from its packed bytes.
-    ///
-    /// Returns `None` when a dimension is zero, `rgba` is not exactly
-    /// `width * height * 4` bytes, or the size overflows `usize`. A short buffer
-    /// is not repaired: every texel after it would decode as some other vertex's
-    /// distance, painting a plausible but wrong reading, and a wrong measurement
-    /// is worse than an absent one.
+    /// Build a field from packed bytes. `None` unless both dimensions are
+    /// non-zero and `rgba` is exactly `width * height * 4` bytes.
     #[must_use]
     pub fn new(rgba: Vec<u8>, width: u32, height: u32) -> Option<Self> {
         if width == 0 || height == 0 {
@@ -62,11 +47,8 @@ impl ContactFieldTexels {
         })
     }
 
-    /// Packs one `f32` per vertex, in millimetres, into a field at most
-    /// `max_width` texels wide; the shader addresses it as
-    /// `(index % width, index / width)`. A partial last row is padded with the
-    /// sentinel and non-finite values are packed as the sentinel
-    /// (see [`FIELD_FAR_SENTINEL_MM`]).
+    /// Pack one millimetre value per vertex into rows at most `max_width` wide.
+    /// Pads a partial last row and stores non-finite values as the sentinel.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
         if values.is_empty() || max_width == 0 {
@@ -89,8 +71,6 @@ impl ContactFieldTexels {
     }
 
     /// The 1x1 sentinel field bound when a layer has no field.
-    /// The group-2 layout requires binding 2 even when `contact_map == 0`;
-    /// `textureLoad` is guarded by that flag in `mesh.wgsl`.
     #[must_use]
     pub fn inert() -> Self {
         Self {
@@ -101,16 +81,10 @@ impl ContactFieldTexels {
     }
 }
 
-/// The group-2 material for a layer that paints a contact field: the layer's
-/// base texture (or a 1x1 white fallback), a sampler, and the packed field.
-///
-/// The base must be the layer's own atlas so the ramp mixes over its texture.
-/// A white 1x1 for a textured layer would replace the scan with a pale shell
-/// while `has_texture`/`show_texture` still claim otherwise. The white base is
-/// only for a layer with no atlas, which is why `base_owned` is `Option`.
+/// Group-2 material for a layer that paints a contact field: base texture (or a
+/// white 1x1 fallback), sampler, and the packed field.
 pub struct GpuContactMaterial {
-    /// The 1x1 white base built here when the layer has no texture; `None`
-    /// when the layer's own atlas is bound.
+    /// The 1x1 white base built here when the layer has no texture.
     #[allow(dead_code)]
     base_owned: Option<WhiteBase>,
     #[allow(dead_code)]
@@ -124,22 +98,15 @@ pub struct GpuContactMaterial {
 struct WhiteBase {
     #[allow(dead_code)]
     texture: wgpu::Texture,
-    /// The bind group's binding 0 points here; kept alive with the texture.
     #[allow(dead_code)]
     view: wgpu::TextureView,
-    /// The bind group's binding 1 points here; kept alive with the texture.
     #[allow(dead_code)]
     sampler: wgpu::Sampler,
 }
 
 impl GpuContactMaterial {
-    /// Upload one packed field and build the group-2 bind group for it.
-    ///
-    /// `field.rgba` is written verbatim: it already holds the bytes the shader
-    /// decodes, so an upload is one copy with no per-texel work on the way.
-    ///
-    /// `base` is the layer's own uploaded texture, when it has one, bound at
-    /// binding 0 unchanged.
+    /// Upload one packed field and build the group-2 bind group. `field.rgba` is
+    /// copied verbatim; `base` is the layer's own texture, bound unchanged.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -219,9 +186,7 @@ fn build_bind_group(
     (field_texture, field_view, bind_group)
 }
 
-/// The 1x1 white base texture and sampler used when a layer has no atlas.
-/// Shared by [`crate::GpuTexture`], the offscreen fallback and this module so
-/// every group-2 bind site gets the same base and sampler.
+/// The shared 1x1 white base texture and sampler for a layer with no atlas.
 pub(crate) fn white_base(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -274,8 +239,6 @@ pub(crate) fn white_base(
 }
 
 /// The 1x1 sentinel field bound when a layer has no contact field.
-/// Wgpu requires every binding in the layout; the shader reads this texture
-/// only with `textureLoad`, never through the group's sampler.
 pub(crate) fn inert_field_texture(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -299,11 +262,8 @@ fn upload_field_texture(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        // `Rgba8Unorm`, not `Rgba8UnormSrgb`: the texels are not colours, they
-        // are the bytes of an `f32`, and any format conversion would corrupt
-        // them. It must also stay *filterable*, because wgpu rejects an
-        // `unfilterable-float` texture in a bind group that holds a filtering
-        // sampler, which group 2 does.
+        // Not sRGB: the texels are `f32` bytes, and the format must stay filterable
+        // because group 2 holds a filtering sampler.
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
@@ -337,7 +297,6 @@ mod tests {
 
     use super::*;
 
-    /// The shader decodes an `f32` from four bytes, so the packing must be exact.
     #[test]
     fn a_packed_value_survives_the_byte_pattern_round_trip() {
         let values = [
@@ -350,7 +309,6 @@ mod tests {
         ];
         let field = ContactFieldTexels::from_values(&values, 16).expect("a packed field");
 
-        // The width narrows to the value count, so six values are one row of six.
         assert_eq!((field.width, field.height), (6, 1));
         for (index, expected) in values.iter().enumerate() {
             let at = index * 4;
@@ -364,9 +322,6 @@ mod tests {
         }
     }
 
-    /// The last row is padded rather than ragged: the shader computes a texel
-    /// coordinate from a vertex index, so a short row would shift every vertex
-    /// after the first row and paint the wrong reading.
     #[test]
     fn a_ragged_last_row_is_padded_with_the_sentinel() {
         let field = ContactFieldTexels::from_values(&[-0.1, -0.2, -0.3, -0.4, -0.5], 4)
@@ -374,7 +329,6 @@ mod tests {
 
         assert_eq!((field.width, field.height), (4, 2));
         assert_eq!(field.rgba.len(), 8 * 4);
-        // Five values, eight texels: the last three are padding.
         for index in 5..8 {
             let at = index * 4;
             let decoded = f32::from_le_bytes([
@@ -387,7 +341,6 @@ mod tests {
         }
     }
 
-    /// A non-finite value is stored as the far sentinel, never as `inf` or `NaN`.
     #[test]
     fn a_non_finite_field_value_is_packed_as_the_far_sentinel() {
         let field = ContactFieldTexels::from_values(&[f32::INFINITY, f32::NAN, 0.02], 3)
@@ -413,8 +366,7 @@ mod tests {
         assert!(ContactFieldTexels::from_values(&[], 4).is_none());
     }
 
-    /// The sentinel must be past every law's paint edge, or an unreachable
-    /// vertex would show up as a contact on a bare surface.
+    /// Wider than any law's paint edge.
     const WIDEST_LAW_PAINT_FAR_MM: f32 = 0.2;
     const _: () = assert!(FIELD_FAR_SENTINEL_MM > WIDEST_LAW_PAINT_FAR_MM);
 

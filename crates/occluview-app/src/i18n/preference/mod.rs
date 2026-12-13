@@ -1,13 +1,6 @@
-//! Versioned atomic sidecar for the manual UI language preference.
-//!
-//! The preference lives outside `settings.json`: an old binary drops unknown
-//! JSON fields on rewrite, which would erase the language choice on
-//! downgrade. The sidecar survives installer updates and old rewrites and
-//! degrades to `Auto`/English on any corruption without touching the rest of
-//! `Settings`.
-//!
-//! Mirrors the `settings.json` persistence pattern: temp file, `sync_all`,
-//! rename, `.bak` preservation, retry-friendly `Result`.
+//! Versioned atomic sidecar for the manual UI language preference. It lives
+//! outside `settings.json`, which an older binary would rewrite without the
+//! field, and corruption degrades to `Auto` without touching `Settings`.
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -16,8 +9,7 @@ use std::path::Path;
 
 use super::tags;
 
-/// Sidecar file name, stored beside existing app state (never in the
-/// installation directory).
+/// Sidecar file name, stored in the state directory.
 pub(crate) const SIDECAR_FILE: &str = "ui-language-preference.json";
 /// Schema version of the sidecar document.
 pub(crate) const SIDECAR_SCHEMA_VERSION: u32 = 1;
@@ -25,17 +17,14 @@ pub(crate) const SIDECAR_SCHEMA_VERSION: u32 = 1;
 /// UI language preference: system-driven or an explicit canonical tag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum UiLanguagePreference {
-    /// Resolve from the OS preferred-language list at defined points
-    /// (cold launch, first launch after update, explicit apply action).
+    /// Resolve from the OS preferred-language list.
     Auto,
-    /// Manual choice. Always beats `Auto`. The tag is canonical BCP-47;
-    /// an unavailable catalog still renders English while the tag is kept.
+    /// Manual choice, canonical BCP-47; always beats `Auto`.
     Explicit(&'static str),
 }
 
 impl UiLanguagePreference {
-    /// The effective catalog tag for this preference given an `Auto`
-    /// resolution. `Explicit` wins unconditionally.
+    /// Catalog tag for this preference; `Explicit` wins.
     pub(crate) fn effective_tag(&self, auto_resolved: &'static str) -> &'static str {
         match self {
             Self::Auto => auto_resolved,
@@ -44,9 +33,7 @@ impl UiLanguagePreference {
     }
 }
 
-/// Machine-readable diagnostic code for sidecar problems. These codes are
-/// locale-invariant (safe for logs); the user-facing explanation shown in
-/// the UI is localized separately.
+/// Locale-invariant diagnostic code for sidecar problems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SidecarDiagnostic {
     /// File exists but is not valid JSON or has the wrong schema.
@@ -55,9 +42,7 @@ pub(crate) enum SidecarDiagnostic {
     InvalidValue,
     /// File could not be read (permissions, directory missing, ...).
     Unreadable,
-    /// File parses but carries a schema version other than the current one.
-    /// Left in place, never renamed away, so downgrade-then-upgrade still
-    /// finds the operator's choice.
+    /// Schema version other than the current one; the file is left in place.
     UnsupportedVersion,
 }
 
@@ -67,8 +52,7 @@ struct SidecarDocument {
     preference: String,
 }
 
-/// Load the preference from `state_dir`. Never panics; any problem falls
-/// back to `Auto` with a diagnostic, leaving other `Settings` intact.
+/// Load the preference; any problem falls back to `Auto` with a diagnostic.
 pub(crate) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDiagnostic>) {
     let path = state_dir.join(SIDECAR_FILE);
     let bytes = match std::fs::read(&path) {
@@ -102,9 +86,7 @@ pub(crate) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDia
     } else if let Some(tag) = tags::validate_explicit(value) {
         (UiLanguagePreference::Explicit(tag), None)
     } else if tags::canonicalize(value).is_some() {
-        // Well-formed BCP-47 with no catalog, most likely a newer binary's
-        // choice seen after a downgrade: keep the file so a later upgrade
-        // restores it, and run `Auto` this launch.
+        // Well-formed BCP-47 with no catalog: keep the file, run `Auto` now.
         (
             UiLanguagePreference::Auto,
             Some(SidecarDiagnostic::InvalidValue),
@@ -118,8 +100,7 @@ pub(crate) fn load(state_dir: &Path) -> (UiLanguagePreference, Option<SidecarDia
     }
 }
 
-/// Persist the preference atomically. Refuses to write an invalid explicit
-/// tag so a good file is never overwritten with a corrupt value.
+/// Persist the preference atomically; refuses an invalid explicit tag.
 pub(crate) fn save(state_dir: &Path, preference: &UiLanguagePreference) -> Result<()> {
     let value: &str = match preference {
         UiLanguagePreference::Auto => "auto",
@@ -154,12 +135,10 @@ pub(crate) fn save(state_dir: &Path, preference: &UiLanguagePreference) -> Resul
     Ok(())
 }
 
-/// Keep the corrupt file for diagnosis instead of letting the next save
-/// silently overwrite it. Failures here are non-fatal by design.
+/// Keep the corrupt file for diagnosis; failures here are non-fatal.
 fn quarantine_corrupt(path: &Path) {
     let backup = path.with_extension("json.bak");
-    // `rename` fails on Windows when the target exists; drop a stale
-    // backup first so quarantine never silently no-ops.
+    // `rename` fails on Windows when the target exists; drop the stale backup.
     let _ = std::fs::remove_file(&backup);
     let _ = std::fs::rename(path, &backup);
 }

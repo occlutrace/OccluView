@@ -3,14 +3,11 @@ use super::*;
 /// Which way a journal is replayed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ReplayDirection {
-    /// Undo: records run in reverse and each is taken back.
     Inverse,
-    /// Redo: records run in order and each is re-applied.
     Forward,
 }
 
-/// A sparse face overlay that validates the complete record before writing
-/// session state. Its storage grows with edited faces, not with mesh size.
+/// Sparse face overlay that validates a whole record before writing session state.
 struct ReplayState<'a> {
     faces: &'a [u32],
     face_overrides: crate::hash::FxHashMap<u32, [u32; 3]>,
@@ -232,10 +229,8 @@ impl TopoJournal {
 }
 
 impl SculptSession {
-    /// Apply one journal record in one direction, refusing on any mismatch.
-    /// Both directions of a replay share this dispatch, so a new event kind
-    /// needs an arm that handles both, and arms whose only difference is the
-    /// written value share one body.
+    /// Apply one journal record in one direction, refusing on any mismatch. A new
+    /// event kind needs an arm for both directions.
     #[allow(
         clippy::too_many_lines,
         reason = "one arm per record and direction; splitting it hides the pairing"
@@ -248,8 +243,7 @@ impl SculptSession {
     ) -> bool {
         match (event, direction) {
             (TopoEvent::AddedVert(index), ReplayDirection::Inverse) => {
-                // Vertex arrays truncate once below; the record only
-                // needs to be addressable.
+                // The vertex arrays truncate once below; the record only needs to exist.
                 journal.added_verts.get(index as usize).is_some()
             }
             (TopoEvent::AddedVert(index), ReplayDirection::Forward) => {
@@ -322,8 +316,7 @@ impl SculptSession {
                 self.ray_test_marks.push(0);
                 true
             }
-            // Both directions write back one of the two corner lists the record
-            // kept, so they share the lookup and the bounds check.
+            // Both directions write back one of the two recorded corner lists.
             (TopoEvent::Rewire(index), direction) => {
                 let Some(rewire) = journal.rewired.get(index as usize) else {
                     return false;
@@ -354,8 +347,7 @@ impl SculptSession {
                 if slot.removed > slot.last {
                     return false;
                 }
-                // Later events are already undone, so the prefix ends
-                // exactly where this collapse truncated it.
+                // Later events are undone, so the prefix ends where this collapse cut it.
                 if self.tris.len() / 3 != slot.last as usize {
                     return false;
                 }
@@ -398,9 +390,8 @@ impl SculptSession {
                 let Some(slot) = journal.collapsed.get(index as usize) else {
                     return false;
                 };
-                // The paired swap rewire already moved the tail face into the removed
-                // slot. This checks the tail still holds the recorded corners, then
-                // truncates the dense prefix; later appends reuse ids after it.
+                // The paired rewire moved the tail face into the removed slot; check
+                // the tail, then truncate the dense prefix.
                 if self.tris.len() / 3 != slot.last as usize + 1 {
                     return false;
                 }
@@ -430,8 +421,7 @@ impl SculptSession {
                 self.live_tris = slot.last;
                 true
             }
-            // Both directions resolve the same two ids before flipping the
-            // bitmap, so they share the lookups.
+            // Both directions resolve the same two ids before flipping the bitmap.
             (TopoEvent::Retire(index), direction) => {
                 let Some(&group) = journal.retired.get(index as usize) else {
                     return false;
@@ -441,9 +431,7 @@ impl SculptSession {
                 };
                 match direction {
                     ReplayDirection::Inverse => {
-                        // Grid entries persist through retirement (consumers
-                        // gate on the bitmap), so unretiring needs no grid write
-                        // here.
+                        // Grid entries persist through retirement; consumers gate on the bitmap.
                         if *retired {
                             *retired = false;
                             self.retired_groups = self.retired_groups.saturating_sub(1);
@@ -461,9 +449,8 @@ impl SculptSession {
         }
     }
 
-    /// Corners of every face the journal changes, plus retired groups, below
-    /// `limit`. Rebuilding their rows restores the adjacency the stroke
-    /// changed. Must run before appended vertices are truncated.
+    /// Groups of every face the journal changes, plus retired groups, below `limit`.
+    /// Must run before appended vertices are truncated.
     fn journal_corner_groups(&self, journal: &TopoJournal, limit: u32) -> Vec<u32> {
         let present = self.verts.len() / 3;
         let mut groups: Vec<u32> = Vec::new();
@@ -500,15 +487,11 @@ impl SculptSession {
         groups
     }
 
-    /// Undo one split-stroke: restore rewired corners, truncate every appended
-    /// tail, then rebuild the touched adjacency from the restored faces. The
-    /// brush grid drops appended groups before the arrays shrink; the ray grid
-    /// is reconciled last from the journal's changed triangle ids.
+    /// Undo one split-stroke: restore rewired corners, truncate the appended tail,
+    /// then rebuild the touched adjacency. Fails closed on any inconsistency.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_inverse(&mut self, journal: &TopoJournal) -> bool {
-        // Dense live prefix: the vec length is the live count. Collapse
-        // shrinks it below base+appended, so the live word (not the tail
-        // arithmetic) is the fail-closed expectation here.
+        // Dense live prefix: the vec length is the live count.
         if self.tris.len() / 3 != journal.live_tris as usize
             || self.topology.triangle_len() as usize != journal.live_tris as usize
             || self.face_origin.len() != journal.live_tris as usize
@@ -520,10 +503,8 @@ impl SculptSession {
         {
             return false;
         }
-        // Validate before replaying, against the current array length. A restored
-        // collapse corner goes through `topology.group_of`, which indexes the
-        // vertex-group map, so an unaddressable corner panics before later checks.
-        // Appended vertices are present; only a corner past the array is refused.
+        // Validate before replaying: a corner past the array would panic in
+        // `topology.group_of`.
         {
             let present = self.verts.len() / 3;
             let live_groups = self.topology.group_count();
@@ -550,16 +531,14 @@ impl SculptSession {
                 }
             }
         }
-        // Reverse chronological replay removes appended faces before
-        // restoring slots freed by earlier collapses.
+        // Reverse order removes appended faces before restoring collapsed slots.
         for event in journal.events.iter().rev() {
             if !self.apply_event(journal, *event, ReplayDirection::Inverse) {
                 return false;
             }
         }
         self.live_tris = journal.base_live_tris as u32;
-        // A journal that cannot restore every base face to base vertices is
-        // inconsistent; refusal, not a silent half-inverse.
+        // A base face left on an appended vertex means the journal is inconsistent.
         {
             let live_verts = journal.base_verts;
             for face in self.tris[..self.live_tris as usize * 3].as_chunks::<3>().0 {
@@ -606,8 +585,7 @@ impl SculptSession {
         self.ray_test_marks.truncate(journal.base_tris);
         self.face_origin.truncate(journal.base_tris);
         self.live_tris = journal.base_live_tris as u32;
-        // Restored tails reuse default stamps: bump every generation so a
-        // resurrected zero can never masquerade as a live stamp.
+        // Bump the generations so a restored zero cannot pass for a live stamp.
         self.next_tri_stamp();
         self.ray_test_epoch = self.ray_test_epoch.wrapping_add(1);
         if self.ray_test_epoch == 0 {
@@ -630,8 +608,7 @@ impl SculptSession {
     }
 
     /// Redo one split-stroke. The caller must have accepted the journal with
-    /// [`Self::topology_history_is_valid`]; replay itself does not re-check
-    /// corners and can panic on an unaddressable corner.
+    /// [`Self::topology_history_is_valid`]; an unaddressable corner can panic.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_forward(&mut self, journal: &TopoJournal) -> bool {
         if self.verts.len() / 3 != journal.base_verts
@@ -642,8 +619,7 @@ impl SculptSession {
         {
             return false;
         }
-        // Apply each operation in journal order. A collapse can free face ids
-        // that later appends reuse, and every record must have one event.
+        // Journal order matters: a collapse frees face ids that later appends reuse.
         for event in &journal.events {
             if !self.apply_event(journal, *event, ReplayDirection::Forward) {
                 return false;

@@ -1,6 +1,4 @@
-//! Shared manifold predicates, footprint edge selection, and operation and
-//! journal budgets for split, collapse and flip. Edits are validated on a
-//! virtual result before commit.
+//! Shared manifold predicates, footprint edge selection, and op budgets.
 
 use super::*;
 use crate::RemeshPolicy;
@@ -14,8 +12,7 @@ pub(super) use local_surface::LocalSurface;
 /// Smallest change a flip gate counts as progress.
 const FLIP_GATE_EPSILON: f64 = 1e-6;
 
-/// Directed boundary edges of a small face set, sorted. `None` when an edge is
-/// used twice in one direction or shared by more than two faces.
+/// Directed boundary edges of a small face set, sorted; `None` if not manifold.
 fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     let mut edges: Vec<((u32, u32), (u32, u32))> = Vec::with_capacity(raw.len() * 3);
     for &[a, b, c] in raw {
@@ -66,8 +63,7 @@ fn union_root(parent: &mut [usize], mut node: usize) -> usize {
     node
 }
 
-/// True when the link edges form one connected 1-manifold fan: no duplicate
-/// edge, degree at most 2, and 0 or 2 endpoints.
+/// True when the link edges form one connected 1-manifold fan.
 fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     let count = edges.len();
     if count == 0 {
@@ -174,9 +170,8 @@ impl SculptSession {
             .unwrap_or(true)
     }
 
-    /// The vertex-link law Apply enforces: the live incident faces of `v` must
-    /// form one cycle (interior) or one path (boundary). `substitute` maps a
-    /// group to its post-operation identity.
+    /// The vertex-link law: live incident faces of `v` must form one cycle or
+    /// path. `substitute` maps a group to its post-operation identity.
     fn link_is_manifold_after(
         &self,
         v: u32,
@@ -220,7 +215,7 @@ impl SculptSession {
         true
     }
 
-    /// Virtual result of collapsing `removed` into `survivor`: every affected
+    /// Virtual result of collapsing `removed` into `survivor`; every affected
     /// vertex's link must stay one cycle or path.
     fn collapse_result_is_manifold(&self, a: u32, b: u32) -> bool {
         let mut incident = self.topology.edge_triangles(a, b).to_vec();
@@ -256,8 +251,7 @@ impl SculptSession {
         true
     }
 
-    /// The shortest footprint edges, up to `cap`, shortest first with ties by
-    /// group id.
+    /// The shortest footprint edges, up to `cap`, ties by group id.
     fn footprint_edges(&mut self, region: &[SurfacePoint], cap: usize) -> Vec<(u32, u32)> {
         let inside_stamp = self.mark_region_groups(region);
         let mut edges: Vec<(f64, (u32, u32))> = Vec::new();
@@ -299,8 +293,7 @@ impl SculptSession {
         inside_stamp
     }
 
-    /// Whether the operation ceiling and both journal byte budgets still allow
-    /// an edit.
+    /// Whether the operation ceiling and both journal byte budgets allow an edit.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,
@@ -313,8 +306,7 @@ impl SculptSession {
                 < policy.max_journal_bytes_per_dab as u64
     }
 
-    /// Absolute operation ceiling for this stage; zero means the whole per-dab
-    /// budget.
+    /// Absolute operation ceiling; zero means the whole per-dab budget.
     pub(super) fn op_budget(&self, policy: &RemeshPolicy) -> usize {
         if self.op_stage_limit == 0 {
             policy.max_operations_per_dab
