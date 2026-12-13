@@ -29,7 +29,6 @@ pub(super) fn double_signed_area(uv: &[Vec2], triangle: [usize; 3]) -> f32 {
     (b - a).perp_dot(c - a)
 }
 
-/// Circumcircle classification; `Tie` means numerically cocircular.
 pub(super) enum CircleVerdict {
     Inside,
     Outside,

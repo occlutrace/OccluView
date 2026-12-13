@@ -34,9 +34,8 @@ impl PreparedScene {
         true
     }
 
-    /// Overwrite vertices at `touched` (strictly ascending, in range); contiguous ids are
-    /// coalesced, and above `SPARSE_WRITE_MAX_TOUCHED_VERTICES` the whole buffer is written.
-    /// Returns `false` when no entry matches, the count differs, or `touched` is bad.
+    /// Overwrite vertices at `touched` (strictly ascending); contiguous ids coalesce and above
+    /// `SPARSE_WRITE_MAX_TOUCHED_VERTICES` the whole buffer is written. `false` if no match or bad.
     pub fn write_entry_vertices_sparse(
         &self,
         renderer: &Renderer,

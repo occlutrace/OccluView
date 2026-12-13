@@ -13,13 +13,12 @@ pub(super) fn write_mesh<W: Write>(
     options: MeshWriteOptions,
     report: &mut MeshWriteReport,
 ) -> Result<(), FormatError> {
-    // PLY has no standard texture element, so bake the atlas into per-vertex RGBA.
+    // PLY has no texture element, so bake the atlas into per-vertex RGBA.
     let baked = baked_colors(mesh, &options);
     let plan = VertexPlan {
         colors: options.include_vertex_colors && (baked.is_some() || mesh.has_vertex_colors()),
         normals: options.include_normals,
-        // `s`/`t` are written whenever an atlas was not baked, including one that
-        // was rejected or excluded; a reader with no image then draws the scan white.
+        // Write `s`/`t` unless an atlas was baked, so a reader still gets coordinates.
         uvs: options.include_uvs && mesh.has_uvs() && baked.is_none(),
         baked: baked.as_deref(),
     };
@@ -32,27 +31,21 @@ pub(super) fn write_mesh<W: Write>(
     Ok(())
 }
 
-/// Vertex payload decided once so the header and the rows cannot disagree.
+/// Vertex payload decided once so header and rows cannot disagree.
 #[derive(Copy, Clone)]
 struct VertexPlan<'a> {
-    /// Write per-vertex RGBA.
     colors: bool,
-    /// Write per-vertex normals.
     normals: bool,
-    /// Write per-vertex `s`/`t`.
     uvs: bool,
-    /// Baked colours that replace the vertices' own, when an atlas was sampled.
     baked: Option<&'a [[u8; 4]]>,
 }
 
-/// Append warnings for the payloads this write omits.
 fn append_omission_warnings(
     mesh: &Mesh,
     options: &MeshWriteOptions,
     plan: VertexPlan<'_>,
     report: &mut MeshWriteReport,
 ) {
-    // The atlas colour replaces the mesh's own vertex colours.
     let colors_replaced = plan.baked.is_some() && mesh.has_vertex_colors();
     if mesh.has_vertex_colors() && (!options.include_vertex_colors || colors_replaced) {
         report.warn(MeshWriteWarning::VertexColorsNotWritten);

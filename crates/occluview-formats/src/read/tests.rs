@@ -1,7 +1,6 @@
 use super::*;
 use std::path::{Path, PathBuf};
 
-/// A minimal valid binary STL: 1 triangle in the XY plane, normal +Z.
 pub(crate) fn one_triangle_binary_stl() -> Vec<u8> {
     one_triangle_binary_stl_with_x_offset(0.0)
 }
@@ -10,22 +9,21 @@ fn one_triangle_binary_stl_with_x_offset(x_offset: f32) -> Vec<u8> {
     let tri: [f32; 12] = [
         0.0,
         0.0,
-        1.0, // normal
+        1.0,
         x_offset,
         0.0,
-        0.0, // v0
+        0.0,
         x_offset + 1.0,
         0.0,
-        0.0, // v1
+        0.0,
         x_offset,
         1.0,
-        0.0, // v2
+        0.0,
     ];
     occluview_core::test_support::binary_stl(&[tri])
 }
 
-/// A sparse file of the requested length: instant, and it still reports
-/// the size that a real oversized file would.
+/// A sparse file of `len` bytes; reports the size without allocating.
 fn sparse_file(directory: &Path, name: &str, len: u64) -> PathBuf {
     let path = directory.join(name);
     let file = std::fs::File::create(&path).expect("create");
@@ -48,8 +46,7 @@ fn a_file_above_the_limit_is_refused_before_it_is_read() {
     let directory = tempdir();
     let path = sparse_file(&directory, "huge.stl", 4096);
 
-    // `FileBytes` has no `Debug` on purpose: a byte buffer that can hold a
-    // whole scan must not be printable by accident.
+    // `FileBytes` has no `Debug` on purpose: a whole scan must not be printable.
     let Err(error) = read_file_bytes_with_limit(&path, 2048) else {
         panic!("a file above the limit must be refused");
     };
@@ -78,13 +75,9 @@ fn a_file_exactly_at_the_limit_is_read() {
 
 #[test]
 fn files_are_batched_by_byte_budget_and_parallelism() {
-    // Two at a time, and never more bytes than the budget in flight.
     assert_eq!(import_batches(&[1, 1, 1], 1024, 2), vec![0..2, 2..3]);
     assert_eq!(import_batches(&[600, 600, 1], 1024, 4), vec![0..1, 1..3]);
-    // A file larger than the budget parses alone rather than being dropped:
-    // the per-file limit is what decides whether it may be read at all.
     assert_eq!(import_batches(&[4096, 1], 1024, 4), vec![0..1, 1..2]);
-    // Exactly filling the budget keeps the batch together.
     assert_eq!(import_batches(&[512, 512], 1024, 4), vec![0..2]);
     assert_eq!(import_batches(&[512, 513], 1024, 4), vec![0..1, 1..2]);
     assert!(import_batches(&[], 1024, 2).is_empty());
@@ -93,7 +86,6 @@ fn files_are_batched_by_byte_budget_and_parallelism() {
 
 #[test]
 fn read_file_parses_owned_bytes() {
-    // Write a minimal binary STL and parse the owned snapshot.
     let bytes = one_triangle_binary_stl();
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("tri.stl");

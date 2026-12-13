@@ -25,7 +25,6 @@ fn bounded_capacity<T>(declared: usize, remaining_bytes: usize) -> usize {
 }
 
 /// Read an OFF file from raw bytes.
-///
 /// # Errors
 /// Signature, truncation, malformed data, import budget, or index/build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {

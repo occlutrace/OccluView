@@ -117,7 +117,6 @@ end_header\n";
         assert_eq!(ScalarType::Double.byte_size(), 8);
     }
 
-    /// The chunks of one image are concatenated across lines, in header order.
     #[test]
     fn texture_chunks_are_concatenated_in_order() {
         let mut texture = TextureComments::default();
@@ -131,9 +130,7 @@ end_header\n";
         assert!(!texture.encoded_too_long);
     }
 
-    /// A payload past the ceiling is refused while it is still being parsed, so
-    /// the reader never holds a second copy of a header it will reject. The
-    /// ceiling is a parameter so this can be checked without a large header.
+    /// The ceiling is a parameter so the limit is reachable without a large header.
     #[test]
     fn a_payload_past_the_ceiling_stops_accumulating() {
         let mut texture = TextureComments::default();
@@ -141,25 +138,21 @@ end_header\n";
         assert_eq!(texture.encoded.as_deref(), Some("QUJD"));
         assert!(!texture.encoded_too_long);
 
-        // The next chunk would take the payload to 8, which is exactly the
-        // ceiling and still acceptable.
+        // Exactly the ceiling is still accepted.
         read_comment("comment OccluViewTextureBase64 REVG", &mut texture, 8);
         assert_eq!(texture.encoded.as_deref(), Some("QUJDREVG"));
         assert!(!texture.encoded_too_long);
 
-        // One character more is refused, and the bytes already held are
-        // released rather than kept alongside the flag.
+        // One character more is refused and releases what was held.
         read_comment("comment OccluViewTextureBase64 R0hJ", &mut texture, 8);
         assert!(texture.encoded_too_long);
         assert_eq!(texture.encoded, None);
 
-        // Later chunks are not accumulated either.
         read_comment("comment OccluViewTextureBase64 SktM", &mut texture, 8);
         assert!(texture.encoded_too_long);
         assert_eq!(texture.encoded, None);
     }
 
-    /// The embedded texture keys are matched case-insensitively.
     #[test]
     fn the_embedded_keys_are_matched_case_insensitively() {
         let mut texture = TextureComments::default();
