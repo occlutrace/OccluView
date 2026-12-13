@@ -1,10 +1,10 @@
-//! Conservative confidence classes from independent geometric support and
-//! information (Gelfand et al. 2003). Cutoffs are engineering criteria, not
-//! probabilities or clinical certification.
+//! Confidence classes from independent geometric support and information
+//! (Gelfand et al. 2003). Cutoffs are engineering criteria, not probabilities or
+//! clinical certification.
 
 use crate::{
-    AlignmentCandidate, Completion, Confidence, EvidenceReason, InputCheck, Metric, MissingReason,
-    ResidualSummary, SearchProfile,
+    AlignmentCandidate, CandidateEvidence, Completion, Confidence, EvidenceReason, InputCheck,
+    Metric, MissingReason, ResidualSummary, SearchProfile,
 };
 
 fn finite_non_negative(metric: Metric<f64>) -> Option<f64> {
@@ -13,6 +13,7 @@ fn finite_non_negative(metric: Metric<f64>) -> Option<f64> {
         _ => None,
     }
 }
+
 fn valid_residual(metric: Metric<ResidualSummary>) -> Option<ResidualSummary> {
     match metric {
         Metric::Measured(v)
@@ -26,6 +27,7 @@ fn valid_residual(metric: Metric<ResidualSummary>) -> Option<ResidualSummary> {
         _ => None,
     }
 }
+
 fn push_reason(candidate: &mut AlignmentCandidate, evidence_reason: EvidenceReason) {
     if !candidate.reasons.contains(&evidence_reason) {
         candidate.reasons.push(evidence_reason);
@@ -40,7 +42,7 @@ pub(crate) struct Support {
 }
 
 impl Support {
-    pub(crate) fn from_evidence(evidence: &crate::CandidateEvidence) -> Option<Self> {
+    pub(crate) fn from_evidence(evidence: &CandidateEvidence) -> Option<Self> {
         let Metric::Measured(cells) = evidence.effective_cells else {
             return None;
         };

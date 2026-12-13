@@ -1,5 +1,7 @@
 //! Display color table and per-value color lookup; no statistics.
 
+use rayon::prelude::*;
+
 use super::{DeviationMap, DeviationStats, RampMode, RampSettings, Validity, NO_DATA_COLOR};
 
 /// Ramp stops: position as a fraction of the display scale, sRGB bytes.
@@ -20,8 +22,8 @@ pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
 #[must_use]
 pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
-        .iter()
-        .zip(&map.validity)
+        .par_iter()
+        .zip(map.validity.par_iter())
         .map(|(value, state)| {
             // Non-finite measured values are no data; paint them grey.
             if *state == Validity::Measured && value.is_finite() {
@@ -41,7 +43,7 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
 #[must_use]
 pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     let magnitude = value_mm.abs();
-    let beyond = if !value_mm.is_finite() {
+    let fraction = if !value_mm.is_finite() {
         1.0
     } else if ramp.scale_mm.is_finite() && ramp.scale_mm > 0.0 {
         let low = ramp.min_mm.max(0.0).min(ramp.scale_mm);
@@ -52,7 +54,7 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     } else {
         1.0
     };
-    let mut position = beyond;
+    let mut position = fraction;
     if let Some(bands) = ramp.bands.filter(|count| *count > 0) {
         let quantum = f64::from(bands);
         position = ((position * quantum).floor() / quantum).clamp(0.0, 1.0);

@@ -10,8 +10,6 @@ mod measure;
 mod ramp;
 mod stats;
 
-#[cfg(test)]
-use ramp::MAGNITUDE_RAMP;
 pub(crate) use measure::measured_hit_with_scratch;
 pub use measure::deviation;
 pub use ramp::{deviation_colors, ramp_color, suggested_scale_mm};

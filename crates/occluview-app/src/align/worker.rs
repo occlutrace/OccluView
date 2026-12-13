@@ -10,12 +10,11 @@ use std::thread::{self, JoinHandle};
 use eframe::egui;
 use glam::DVec3;
 use occluview_align::{
-    deviation, deviation_stats, display_map_cancellable, fit_pairs, observability, ramp_color,
-    CancelFlag, DeviationMap, DeviationSettings, DeviationStats, FitBounds, FitRejection,
-    Observability, Orientation, RampMode, RampSettings, Rigid, Soup, SurfaceIndex, Validity,
-    MAX_PAIRS, NO_DATA_COLOR,
+    deviation, deviation_colors, deviation_stats, display_map_cancellable, fit_pairs,
+    observability, CancelFlag, DeviationMap, DeviationSettings, DeviationStats, FitBounds,
+    FitRejection, Observability, Orientation, RampMode, RampSettings, Rigid, Soup, SurfaceIndex,
+    MAX_PAIRS,
 };
-use rayon::prelude::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 
 pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
 pub(crate) const DISPLAY_MIN_MM: f64 = 0.0;
@@ -670,25 +669,11 @@ fn paint(
     }
     let ramp = job.settings.ramp();
     AlignOutcome::Measured {
-        colors: color_map(map, &ramp),
+        colors: deviation_colors(map, &ramp),
         stats,
         seen,
         scale_mm: ramp.scale_mm,
     }
-}
-
-fn color_map(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
-    map.signed_mm
-        .par_iter()
-        .zip(map.validity.par_iter())
-        .map(|(value, state)| {
-            if *state == Validity::Measured && value.is_finite() {
-                ramp_color(f64::from(*value), ramp)
-            } else {
-                NO_DATA_COLOR
-            }
-        })
-        .collect()
 }
 
 fn surface_index<'a>(

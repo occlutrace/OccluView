@@ -4,6 +4,7 @@
 use super::{deviation, DeviationMap, DeviationSettings, Validity};
 use crate::{CancelFlag, Orientation, Rigid, Soup, SurfaceIndex};
 
+/// Zero deviation at the cool stop of the ramp table.
 pub(super) const ZERO_RGBA: [u8; 4] = [49, 111, 216, 255];
 /// At or beyond the display scale.
 pub(super) const HOT_RGBA: [u8; 4] = [222, 77, 57, 255];
@@ -61,7 +62,7 @@ pub(super) fn lifted(positions: &[f32], by: f32) -> Vec<f32> {
         .collect()
 }
 
-/// `count` vertices on a diagonal inside `sheet()`, enough to clear `MIN_MEASURED`.
+/// `count` points on a diagonal inside `sheet()`; callers pass at least `MIN_MEASURED` when they need a summary.
 pub(super) fn many_positions(count: usize) -> Vec<f32> {
     (0..count)
         .flat_map(|index| {
@@ -97,6 +98,7 @@ pub(super) fn map_of(
     )
 }
 
+/// A map in which `count` vertices are measured at 0.05 mm.
 pub(super) fn all_measured(count: u32) -> DeviationMap {
     let count = usize::try_from(count).unwrap_or(usize::MAX);
     DeviationMap {
@@ -125,6 +127,8 @@ pub(super) fn grid(x0: f32, y0: f32, nx: u32, ny: u32, step: f32) -> (Vec<f32>, 
     (positions, indices)
 }
 
+/// Measure a moving soup against a fixed soup with [`Orientation::Match`] and a
+/// 2 mm influence radius; the tuples carry an optional fixed mask.
 pub(super) fn map_against(
     fixed: (&[f32], &[u32], Option<&[u8]>),
     moving: (&[f32], &[u32]),
