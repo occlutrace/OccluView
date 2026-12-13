@@ -1,13 +1,14 @@
-//! Mesh data model.
+//! Mesh data model: vertices, triangle indices, an optional texture, and the
+//! lazily built bounds, principal frame and picking tree that travel with it.
 //!
-//! [`Mesh`] carries geometry from loaders through the scene graph to the
-//! renderer. GPU buffers, file parsing and normal repair live elsewhere.
+//! File parsing, GPU upload and rendering live in other crates. Triangle meshes
+//! built through [`Mesh::new`] get missing or flat normals repaired here in
+//! `normals`; point clouds keep the normals they arrived with.
 
 mod builder;
 mod bvh;
 mod memory;
 mod normals;
-pub use occluview_geometry::accumulate_smooth_normals;
 mod pick;
 mod principal_axis;
 mod sculpt;
@@ -23,6 +24,8 @@ use bvh::TriangleBvh;
 use glam::Vec3;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
+
+pub use occluview_geometry::accumulate_smooth_normals;
 
 pub use builder::MeshBuilder;
 pub use principal_axis::PrincipalFrame;

@@ -1,6 +1,7 @@
+use glam::{Vec2, Vec3};
+
 use super::*;
 use crate::Aabb;
-use glam::{Vec2, Vec3};
 
 fn cube_bbox() -> Aabb {
     Aabb::from_min_max(Vec3::new(-10.0, -10.0, -10.0), Vec3::new(10.0, 10.0, 10.0))
@@ -51,6 +52,9 @@ fn spread_multi_object_bbox() -> Aabb {
 
 mod clip;
 mod framing;
+mod input;
 mod orbit;
+mod orientation;
 mod pan;
+mod presets;
 mod zoom;
