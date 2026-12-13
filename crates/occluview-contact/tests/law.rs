@@ -2,8 +2,6 @@
 
 #![allow(clippy::float_cmp)]
 
-mod support;
-
 use occluview_contact::{
     ContactScale, CLINICAL, FIELD_FAR_SENTINEL_MM, LOAD_MAX_MM, LOAD_MIN_MM, SEARCH_RADIUS_MM,
     TIGHTNESS,
