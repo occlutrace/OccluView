@@ -147,6 +147,58 @@ fn axis_snap_after_cursor_zoom_keeps_the_stable_pivot_visually_planted() {
     );
 }
 
+#[test]
+fn orthographic_zoom_scales_view_height_without_dolly() {
+    let mut camera = Camera {
+        projection: CameraProjection::Orthographic,
+        distance: 200.0,
+        orthographic_height: 80.0,
+        near: 2.0,
+        far: 20_000.0,
+        ..Camera::default()
+    };
+
+    camera.zoom_by(0.5);
+
+    assert_eq!(camera.distance, 200.0);
+    assert!((camera.orthographic_height - 40.0).abs() < 1e-6);
+    assert_eq!(camera.near, 2.0);
+    assert_eq!(camera.far, 20_000.0);
+}
+
+#[test]
+fn sustained_zoom_out_never_bricks_the_camera() {
+    let mut camera = Camera::default();
+    let out = zoom_factor_from_scroll(-120.0);
+    for _ in 0..10_000 {
+        camera.zoom_by(out);
+    }
+    assert!(
+        camera.orthographic_height.is_finite(),
+        "height must stay finite: {}",
+        camera.orthographic_height
+    );
+
+    let inward = zoom_factor_from_scroll(120.0);
+    for _ in 0..10_000 {
+        camera.zoom_by(inward);
+    }
+    assert!(
+        camera.orthographic_height <= 1.0,
+        "zoom-in must recover after a deep zoom-out: {}",
+        camera.orthographic_height
+    );
+
+    camera.orthographic_height = f32::INFINITY;
+    camera.zoom_by(out);
+    assert!(camera.orthographic_height.is_finite());
+
+    camera.orthographic_height = f32::NAN;
+    let target_before = camera.target;
+    camera.pan_screen(Vec2::new(25.0, -12.0), Vec2::new(800.0, 600.0));
+    assert_eq!(camera.target, target_before);
+}
+
 fn view_plane_ndc(camera: &Camera, point: Vec3, viewport: Vec2) -> Vec2 {
     let forward = camera.view_direction();
     let up = camera.view_up();

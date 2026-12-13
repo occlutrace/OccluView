@@ -1,9 +1,12 @@
+//! Orbit gestures and the shared pivot rotation.
+
 use glam::{Quat, Vec2, Vec3};
 
 use super::{orientation::wrap_angle_rad, Camera};
 
 impl Camera {
-    /// Orbit around `orbit_pivot` by yaw/pitch deltas in radians.
+    /// Orbit around `orbit_pivot` by yaw/pitch deltas in radians; a non-finite
+    /// component leaves that angle unchanged.
     pub fn orbit_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
         let orientation_before = self.resolved_orientation();
         let mut yaw = self.yaw;
@@ -19,7 +22,8 @@ impl Camera {
         self.rotate_view_center_around_pivot(rotation);
     }
 
-    /// Orbit using the current viewport axes instead of fixed world axes.
+    /// Orbit using the current viewport axes instead of fixed world axes; the
+    /// deltas are in radians, and non-finite deltas are ignored.
     pub fn orbit_view_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
         if !yaw_delta.is_finite() || !pitch_delta.is_finite() {
             return;
@@ -47,8 +51,8 @@ impl Camera {
         self.sync_yaw_pitch_from_orientation();
     }
 
-    /// Arcball orbit from one normalized viewport point to another.
-    /// Points are in `[-1, 1]` screen space with +Y up; no pole clamp.
+    /// Arcball orbit between two points in normalized device coordinates
+    /// (`[-1, 1]`, +Y up); there is no pole clamp.
     pub fn orbit_trackball(&mut self, from_ndc: Vec2, to_ndc: Vec2) {
         if !from_ndc.is_finite() || !to_ndc.is_finite() {
             return;
@@ -87,6 +91,7 @@ impl Camera {
     }
 }
 
+/// Project an NDC point onto the trackball sphere; points off the sphere map to its rim.
 fn trackball_project(point: Vec2) -> Vec3 {
     let clamped = point.clamp(Vec2::splat(-1.35), Vec2::splat(1.35));
     let len_sq = clamped.length_squared();
