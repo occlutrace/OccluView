@@ -1,8 +1,5 @@
-//! Win32 right-click menu for the preview pane: Open (filesystem sources
-//! only), Fit view and Wireframe, with 16 px icons tinted to the system
-//! menu-text colour. A right-drag still orbits, so the menu opens only when
-//! the right button is released without movement. The menu model lives in
-//! `crate::preview_menu`.
+//! Win32 right-click menu for the preview pane; the model lives in `crate::preview_menu`.
+//! A right-drag orbits, so the menu opens only on release without movement.
 
 use super::window::window_owns_handler;
 use super::PreviewHandler;
@@ -26,12 +23,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     TPM_RETURNCMD, TPM_RIGHTBUTTON, TPM_TOPALIGN,
 };
 
-/// Base icon edge at 96 DPI; scaled up for high-DPI displays.
 const BASE_ICON_PX: u32 = 16;
 
 impl PreviewHandler {
-    /// Build and track the context menu at a client-space point, then run the
-    /// selected command. Best-effort: any failure leaves the preview untouched.
+    /// Track the context menu at a client-space point and run the chosen command.
     #[allow(clippy::too_many_lines)]
     pub(super) fn show_context_menu(&self, hwnd: HWND, client_point: POINT) {
         let wireframe_on = self
@@ -52,8 +47,7 @@ impl PreviewHandler {
             return;
         };
 
-        // Icon bitmaps are referenced (not copied) by the menu, so they must
-        // outlive TrackPopupMenuEx; free them only after the menu is gone.
+        // The menu references, not copies, these bitmaps; free them after the menu.
         let mut icons: Vec<HBITMAP> = Vec::new();
         let mut default_id: Option<u32> = None;
         for entry in PREVIEW_MENU_LAYOUT {
@@ -113,8 +107,7 @@ impl PreviewHandler {
                         cch: (label.len() - 1) as u32,
                         ..Default::default()
                     };
-                    // SAFETY: `menu` is live; `info`/`label` are valid for the
-                    // duration of this call, which copies the string internally.
+                    // SAFETY: `menu` is live; `info` and `label` outlive the call, which copies.
                     let _ = unsafe { InsertMenuItemW(menu, u32::MAX, true, &info) };
                 }
             }
@@ -132,8 +125,7 @@ impl PreviewHandler {
         let flags =
             TPM_RETURNCMD.0 | TPM_NONOTIFY.0 | TPM_LEFTALIGN.0 | TPM_TOPALIGN.0 | TPM_RIGHTBUTTON.0;
         let selection =
-            // SAFETY: modal tracking on our own menu/window; TPM_RETURNCMD returns
-            // the selected command id in the BOOL's numeric field.
+            // SAFETY: modal tracking on our own menu; TPM_RETURNCMD returns the id in BOOL.
             unsafe { TrackPopupMenuEx(menu, flags, screen_point.x, screen_point.y, hwnd, None) };
 
         // SAFETY: destroy the menu, then the app-owned icon bitmaps it referenced.
@@ -143,15 +135,13 @@ impl PreviewHandler {
             let _ = unsafe { DeleteObject(HGDIOBJ(bitmap.0)) };
         }
 
-        // The window callback holds a counted reference across the modal pump, so
-        // the handler stays alive; Unload can still destroy the window. Act only
-        // while the window still points at this handler.
+        // Unload can destroy the window during the modal pump; act only if it still
+        // points at this handler.
         if !window_owns_handler(hwnd, std::ptr::from_ref(self)) {
             return;
         }
 
-        // TPM_RETURNCMD packs the selected command id into the BOOL's i32; menu
-        // ids are always positive, and 0 means "nothing selected".
+        // TPM_RETURNCMD packs the id into the BOOL; menu ids are positive, 0 means none.
         let selected_id = u32::try_from(selection.0).unwrap_or(0);
         if selected_id != 0 {
             if let Some(command) = PreviewMenuCommand::from_id(selected_id) {
@@ -160,12 +150,10 @@ impl PreviewHandler {
         }
     }
 
-    /// Fit-view keyboard shortcut (`F`).
     pub(super) fn key_fit_view(&self, hwnd: HWND) {
         let _ = self.run_menu_command(hwnd, PreviewMenuCommand::FitView);
     }
 
-    /// Wireframe-toggle keyboard shortcut (`W`).
     pub(super) fn key_toggle_wireframe(&self, hwnd: HWND) {
         let _ = self.run_menu_command(hwnd, PreviewMenuCommand::ToggleWireframe);
     }
@@ -190,7 +178,6 @@ impl PreviewHandler {
         }
     }
 
-    /// Apply a mutation to the loaded scene and repaint if it changed anything.
     fn mutate_scene_and_repaint(
         &self,
         change: impl FnOnce(&mut PreviewSceneState) -> bool,
@@ -216,7 +203,6 @@ impl PreviewHandler {
     }
 }
 
-/// Icon edge in pixels for the given window's DPI.
 fn menu_icon_size_px(hwnd: HWND) -> u32 {
     // SAFETY: `hwnd` is our live preview window.
     let dpi = unsafe { GetDpiForWindow(hwnd) };
@@ -224,9 +210,7 @@ fn menu_icon_size_px(hwnd: HWND) -> u32 {
     ((BASE_ICON_PX * dpi) / 96).clamp(BASE_ICON_PX, 48)
 }
 
-/// Rasterise a glyph, tint it with the system menu-text colour, premultiply it,
-/// and hand back a 32bpp top-down `HBITMAP`. Returns a null handle on failure so
-/// the item still shows (just without an icon).
+/// Rasterise, tint and premultiply a glyph into a 32bpp top-down bitmap.
 fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
     let mask = icon.rasterize(size_px);
     // SAFETY: a pure system-colour query with no resources involved.
@@ -240,15 +224,14 @@ fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
     let mut bgra = vec![0u8; pixel_count * 4];
     for i in 0..pixel_count {
         let a = u32::from(mask[i * 4 + 3]);
-        bgra[i * 4] = ((cb * a) / 255) as u8; // premultiplied B
-        bgra[i * 4 + 1] = ((cg * a) / 255) as u8; // premultiplied G
-        bgra[i * 4 + 2] = ((cr * a) / 255) as u8; // premultiplied R
-        bgra[i * 4 + 3] = a as u8; // straight alpha
+        bgra[i * 4] = ((cb * a) / 255) as u8;
+        bgra[i * 4 + 1] = ((cg * a) / 255) as u8;
+        bgra[i * 4 + 2] = ((cr * a) / 255) as u8;
+        bgra[i * 4 + 3] = a as u8;
     }
     create_premultiplied_dib(size_px, size_px, &bgra).unwrap_or_default()
 }
 
-/// Forward to the shared DIB allocator with premultiplied BGRA bytes.
 fn create_premultiplied_dib(
     width: u32,
     height: u32,

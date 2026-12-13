@@ -1,9 +1,6 @@
-//! Rotation-invariant descriptions of the surface around each cloud point.
-//!
-//! FPFH angles (Rusu et al., ICRA 2009) at two radii, blended with neighbour
-//! histograms and shared between adjacent bins so a small angle change is a
-//! small change of description; stored as square roots so Euclidean distance
-//! is Hellinger.
+//! Rotation-invariant descriptions of the surface around each cloud point. FPFH
+//! angles (Rusu et al., ICRA 2009) at two radii, blended with neighbour
+//! histograms; stored as square roots so Euclidean distance is Hellinger.
 
 use super::cloud::Cloud;
 use super::solve::positive;
@@ -47,8 +44,7 @@ fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
     ])
 }
 
-/// Share `weight` between the two bins nearest to `value` in `0..1`. The
-/// first angle is periodic; the other two end at their limits.
+/// Share `weight` between the two bins nearest `value` in `0..1`.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -95,8 +91,8 @@ fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
         .collect()
 }
 
-/// One radius: every point's own histograms, then the blend with its
-/// neighbours' histograms, nearer neighbours counting more.
+/// One radius: each point's histograms blended with its neighbours', nearer
+/// neighbours counting more.
 fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SCALE]> {
     let near = neighbours(cloud, radius);
     let own: Vec<[f64; PER_SCALE]> = near
@@ -166,8 +162,8 @@ fn normalize(histogram: &mut [f64; PER_SCALE]) {
     }
 }
 
-/// Describe every point of the cloud at the given radii. `sign` is -1 when
-/// the surface is to be read facing the other way.
+/// Describe every point at the given radii. `sign` is -1 to read the surface
+/// facing the other way.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<Descriptor> {
     let mut out = vec![[0f32; DESCRIPTOR_LEN]; cloud.points.len()];
@@ -235,8 +231,8 @@ mod tests {
     #[test]
     fn a_moved_surface_keeps_its_descriptions() {
         let still = bumpy(DQuat::IDENTITY, DVec3::ZERO);
-        // A motion that maps the grid cells onto themselves keeps the cloud's
-        // points, so their descriptions must agree closely.
+        // A motion onto the grid cells themselves keeps the points, so their
+        // descriptions must agree closely.
         let moved = bumpy(
             DQuat::from_rotation_z(std::f64::consts::FRAC_PI_2),
             DVec3::new(100., 0., 0.),

@@ -7,9 +7,7 @@ use super::super::{
     WM_SIZE, WNDCLASSW, WPARAM,
 };
 
-/// Virtual-key code for the `F` (fit view) shortcut.
 const VK_F: u32 = 0x46;
-/// Virtual-key code for the `W` (wireframe toggle) shortcut.
 const VK_W: u32 = 0x57;
 use super::handler::PreviewDragMode;
 use super::PreviewHandler;
@@ -34,8 +32,7 @@ pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
     init.map_err(windows::core::Error::from_hresult)
 }
 
-/// The preview child wndproc. A panic may not unwind out of an
-/// `extern "system"` function, so `com_entry` turns one into `LRESULT(0)`.
+/// Preview child wndproc; `com_entry` turns a panic into `LRESULT(0)`.
 unsafe extern "system" fn preview_window_proc(
     hwnd: HWND,
     message: u32,
@@ -45,8 +42,7 @@ unsafe extern "system" fn preview_window_proc(
     com_entry(
         "preview_window_proc",
         || LRESULT(0),
-        // SAFETY: the closure runs on the same thread inside the same call;
-        // pointer parameters keep their validity contract.
+        // SAFETY: the closure runs in the same call; pointer parameters keep their contract.
         || unsafe { preview_window_proc_body(hwnd, message, wparam, lparam) },
     )
 }
@@ -64,8 +60,7 @@ unsafe fn preview_window_proc_body(
             if create.is_null() {
                 return LRESULT(0);
             }
-            // SAFETY: WM_NCCREATE passes a valid CREATESTRUCTW and the pointer
-            // was checked non-null above.
+            // SAFETY: WM_NCCREATE passes a valid CREATESTRUCTW, checked non-null above.
             let handler = unsafe { (*create).lpCreateParams };
             if handler.is_null() {
                 return LRESULT(0);
@@ -91,8 +86,7 @@ unsafe fn preview_window_proc_body(
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 let point = point_from_lparam(lparam);
                 handler.begin_drag(PreviewDragMode::Orbit, point);
-                // SAFETY: `hwnd` is the live preview child window; focus and
-                // capture both act on that window only.
+                // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
                 let _ = unsafe { SetKeyboardFocus(Some(hwnd)) };
                 // SAFETY: the capture is released on the thread that owns it.
                 unsafe { SetCapture(hwnd) };
@@ -103,8 +97,7 @@ unsafe fn preview_window_proc_body(
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 let point = point_from_lparam(lparam);
                 handler.begin_drag(PreviewDragMode::Pan, point);
-                // SAFETY: `hwnd` is the live preview child window; focus and
-                // capture both act on that window only.
+                // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
                 let _ = unsafe { SetKeyboardFocus(Some(hwnd)) };
                 // SAFETY: the capture is released on the thread that owns it.
                 unsafe { SetCapture(hwnd) };
@@ -122,8 +115,7 @@ unsafe fn preview_window_proc_body(
         WM_RBUTTONUP => {
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 let point = point_from_lparam(lparam);
-                // A right-*drag* was an orbit; only a stationary right-click
-                // opens the context menu, so RMB orbit semantics are preserved.
+                // A right drag orbits; only a stationary right-click opens the menu.
                 let dragged = handler.drag_moved.get();
                 handler.end_drag();
                 // SAFETY: the capture was set on this thread for this window.
@@ -193,9 +185,7 @@ unsafe fn preview_window_proc_body(
             }
         }
         WM_NCDESTROY => {
-            // Explorer may destroy this child with its parent. Clear both the
-            // handler's HWND cell and this window's back-pointer so a later
-            // Unload cannot act on a reused handle.
+            // Clear both back-pointers so a later Unload cannot act on a reused handle.
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 if handler.preview_hwnd.get() == hwnd {
                     handler.preview_hwnd.set(HWND::default());
@@ -208,15 +198,11 @@ unsafe fn preview_window_proc_body(
         }
         _ => {}
     }
-    // SAFETY: forwarding an unhandled message with this wndproc's own
-    // parameters.
+    // SAFETY: forwarding an unhandled message with this wndproc's own parameters.
     unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
 }
 
-/// Whether `hwnd` still carries `handler` as its back-pointer.
-///
-/// `TrackPopupMenuEx` pumps this apartment, so the handler may have been
-/// unloaded and detached while the menu was up. Only the pointer is compared.
+/// Whether `hwnd` still carries `handler` as its back-pointer. Only the pointer is compared.
 pub(super) fn window_owns_handler(hwnd: HWND, handler: *const PreviewHandler) -> bool {
     // SAFETY: reads the back-pointer slot this module sets at WM_NCCREATE.
     let stored = unsafe {
@@ -235,8 +221,7 @@ fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<Prev
     if ptr.is_null() {
         None
     } else {
-        // SAFETY: the slot names a live handler; Drop clears it before freeing
-        // the object. Upgrade before calling any code that can pump messages.
+        // SAFETY: the slot names a live handler; Drop clears it before freeing.
         let handler = unsafe { &*ptr };
         let interface = handler.owner.borrow().upgrade()?;
         windows::core::ComObject::cast_from(&interface).ok()

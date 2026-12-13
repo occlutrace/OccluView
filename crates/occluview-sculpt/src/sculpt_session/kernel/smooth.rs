@@ -1,24 +1,18 @@
-//! The Smooth brush: weighted implicit fairing of the brush footprint, with the
-//! painted one-ring held, per-group stroke travel capped relative to the local
-//! smoothing scale, and positions committed through the layer guard. Creases
-//! keep their full motion; live remesh separately preserves the resulting
-//! surface.
+//! The Smooth brush: weighted implicit fairing of the footprint, with the
+//! painted one-ring held and per-group stroke travel capped. Creases keep their
+//! full motion.
 
 use super::*;
 
 /// How far, as a fraction of its own length, a neighbour may sit off the tangent
-/// plane before the surface there counts as a crease. A flat or gently curved
-/// patch stays well under this; a 90-degree edge sits at one.
+/// plane before the surface counts as a crease.
 const CREASE_OFFSET_RATIO: f64 = 0.25;
 
-/// Cap on one group's travel in one stroke, as a multiple of the local smoothing
-/// scale and the group's brush falloff. The falloff-scaled cap feathers the
-/// correction to nothing at the rim instead of ending in a cliff against the
-/// held one-ring.
+/// Cap on one group's travel per stroke, as a multiple of the local smoothing
+/// scale and the group's falloff, which feathers the correction at the rim.
 const SMOOTH_STROKE_TRAVEL_SHARE: f64 = 2.0;
 
-/// Borrowed view of the live welded surface for the uniform operator: one
-/// vertex per welded group, neighbours borrowed from the topology.
+/// Borrowed view of the live welded surface, one vertex per welded group.
 struct GroupSurface<'a> {
     session: &'a SculptSession,
 }
@@ -75,8 +69,7 @@ impl SculptSession {
         }
 
         let mut selection: Vec<(u32, f64)> = Vec::with_capacity(weighted.len() * 3);
-        // Selection stamps are separate from `snapshot_stamp`, the per-dab
-        // position snapshot that `pre_group` reads.
+        // Distinct from `snapshot_stamp`, which `pre_group` reads.
         let generation = self.next_selection_stamp();
         for &(group, weight) in &weighted {
             self.selection_stamp[group as usize] = generation;
@@ -87,9 +80,8 @@ impl SculptSession {
             };
             selection.push((group, fair_share));
         }
-        // Hold one live ring around painted vertices so the brush rim does
-        // not truncate free vertices' fairing stencils. Open boundaries stay
-        // fixed; newly added ring vertices are not expanded again.
+        // Hold one live ring around painted vertices so the rim does not
+        // truncate their fairing stencils; open boundaries stay fixed.
         let painted_rows = selection.len();
         for index in 0..painted_rows {
             let group = selection[index].0;
@@ -116,8 +108,7 @@ impl SculptSession {
         );
         self.fairing_scratch = scratch;
 
-        // Smooth changes shape. Tangential motion belongs to live remesh;
-        // the common layer guard decides which field is safe to write.
+        // Smooth changes shape only; tangential motion belongs to live remesh.
         let travel_scale = SMOOTH_STROKE_TRAVEL_SHARE * feature_size_mm;
         let mut rim_bound_weight: crate::hash::FxHashMap<u32, f64> =
             crate::hash::FxHashMap::default();
@@ -135,8 +126,7 @@ impl SculptSession {
             } else {
                 here + normal * (target - here).dot(normal)
             };
-            // Near the rim the falloff shrinks the bound; past it the group is
-            // inert for this stroke.
+            // Near the rim the falloff shrinks the bound; past it the group is inert.
             let weight = rim_bound_weight.get(&group).copied().unwrap_or(1.0);
             let travelled = self
                 .smooth_stroke_travel
@@ -169,10 +159,7 @@ impl SculptSession {
     }
 
     /// Whether the surface bends off the tangent plane at `group` by more than
-    /// `CREASE_OFFSET_RATIO`. On a smooth patch the normal projection drops the
-    /// Laplacian's sliding in-plane part, which keeps a flat patch from drifting.
-    /// At a crease it drops a rim's descent, leaving a scan-marker post standing
-    /// over a well. A crease is shape, so it moves in full.
+    /// `CREASE_OFFSET_RATIO`. A crease moves in full.
     fn is_crease(&self, group: u32, here: DVec3, normal: DVec3) -> bool {
         self.topology.neighbors(group).iter().any(|&neighbor| {
             let offset = self.group_v(neighbor) - here;

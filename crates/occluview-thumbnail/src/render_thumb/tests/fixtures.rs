@@ -57,9 +57,7 @@ pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
     out
 }
 
-/// Binary STL of a continuously tessellated 30 mm square plane with at least
-/// `min_bytes`. Every triangle shares edges with its neighbours, so the
-/// thumbnail stays solidly filled after decimation and supersampling.
+/// Binary STL of a tessellated 30 mm plane with at least `min_bytes`; triangles share edges, so it stays solid.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     const SPAN_MM: f32 = 30.0;
@@ -101,8 +99,7 @@ pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// Binary STL UV sphere with at least `min_bytes`. Its filled-disc
-/// silhouette exposes any transparent pixel inside the disc.
+/// Binary STL UV sphere with at least `min_bytes`; its filled-disc silhouette exposes interior gaps.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     let triangle_target = (min_bytes.saturating_sub(84) / 50).max(8);
@@ -146,8 +143,7 @@ fn append_binary_stl_triangle(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f
     occluview_core::test_support::append_binary_stl_facet(out, [0.0, 0.0, 1.0], a, b, c);
 }
 
-/// Dense sphere plus one outlier at 1e6 mm on every axis; robust bounds
-/// must trim it and keep the bulk solid.
+/// Dense sphere plus one outlier at 1e6 mm on every axis.
 pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
     append_binary_stl_triangle(
@@ -159,8 +155,7 @@ pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<
     out
 }
 
-/// Dense sphere with NaN and infinite corners in about 0.2% of triangles;
-/// any triangle with a non-finite corner must be dropped whole.
+/// Dense sphere with NaN and infinite corners in about 0.2% of triangles.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8> {
     const HEADER: usize = 84;
@@ -169,7 +164,6 @@ pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8
     let mut out = dense_binary_stl_sphere(min_bytes);
     let count = u32::from_le_bytes(out[80..84].try_into().expect("stl count field")) as usize;
     let poison = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY];
-    // Poison one corner of ~1 in 500 triangles (~0.2%).
     for (nth, triangle_index) in (0..count).step_by(500).enumerate() {
         let corner_x = HEADER + triangle_index * RECORD + NORMAL_BYTES;
         out[corner_x..corner_x + 4].copy_from_slice(&poison[nth % poison.len()].to_le_bytes());
@@ -177,9 +171,7 @@ pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8
     out
 }
 
-/// A dense binary-STL sphere (mm-scale bulk) plus a few micro-scale (1e-3 mm)
-/// triangles and one far (1e6 mm) outlier, so the coordinate range spans
-/// 1e-3..1e6. Robust bounds must trim both extremes and frame the bulk.
+/// Dense sphere plus micro-scale (1e-3 mm) triangles and one far (1e6 mm) outlier.
 pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
     for _ in 0..8 {
@@ -199,10 +191,7 @@ pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8
     out
 }
 
-/// Binary STL of zero-area triangles along a line plus fully non-finite
-/// triangles; nothing here rasterizes, so the fast path must decline, the
-/// loader must reject it, and the entry point must return a placeholder,
-/// never a transparent tile, never a panic.
+/// Zero-area triangles along a line plus non-finite triangles; nothing rasterizes.
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     let mut out = vec![0u8; 84];
@@ -235,9 +224,7 @@ pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     out
 }
 
-/// A tessellated `side x side` OBJ grid plane (mm-scale) plus one far outlier
-/// triangle at 1e6 mm. Exercises the OBJ fast path's robust bounds and its
-/// non-finite / degenerate handling.
+/// A `side x side` OBJ grid plane plus one far outlier triangle at 1e6 mm.
 pub(super) fn obj_grid_surface_with_far_outlier(side: usize) -> Vec<u8> {
     let mut out = String::with_capacity(side * side * 24);
     let step = 20.0 / side as f32;
@@ -489,15 +476,13 @@ end_header
 "
 }
 
-/// Binary little-endian PLY point cloud with at least `min_bytes`, for the
-/// fast PLY surrogate.
+/// Binary little-endian PLY point cloud with at least `min_bytes`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     const ROW_BYTES: usize = (4 * 3) + 3; // x,y,z f32 + r,g,b uchar
     const HEADER_RESERVE: usize = 256;
 
-    // A little headroom on top of the exact row count needed so the header
-    // bytes never make the total undershoot `min_bytes`.
+    // Headroom so the header bytes never push the total under `min_bytes`.
     let vertex_count = min_bytes.div_ceil(ROW_BYTES).saturating_add(4_096).max(1);
     let mut out = Vec::with_capacity(HEADER_RESERVE + vertex_count * ROW_BYTES);
     out.extend_from_slice(b"ply\n");
@@ -525,16 +510,14 @@ pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// A binary `little_endian` PLY *surface* (a tessellated plane with a real
-/// `face` element) sized to at least `min_bytes` for surface thumbnail tests.
+/// Binary `little_endian` PLY surface with a real `face` element, at least `min_bytes`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_ply_surface_grid(min_bytes: usize) -> Vec<u8> {
     const VERTEX_ROW_BYTES: usize = (4 * 3) + 3; // x,y,z f32 + r,g,b uchar
     const FACE_ROW_BYTES: usize = 1 + (4 * 3); // count uchar + 3 int indices
     const HEADER_RESERVE: usize = 256;
 
-    // Two triangles per interior quad; grow the grid until the packed vertex +
-    // face bytes clear `min_bytes`.
+    // Two triangles per quad; grow until the packed bytes clear `min_bytes`.
     let mut side = 64usize;
     loop {
         let vertex_count = side * side;

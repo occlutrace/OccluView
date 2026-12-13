@@ -1,5 +1,4 @@
 //! Shared surface between two scans and how well it agrees.
-//! Probes with no counterpart are left out of the residuals; both directions are read.
 
 use super::seat::{pairs, seat, Meet, Probe, Schedule, Target};
 use super::solve::{eigen, positive, solve_symmetric};
@@ -23,7 +22,6 @@ const MIN_RADIUS_MM: f64 = 0.5;
 /// Directions below this share of the strongest are weak.
 const WEAK_SHARE: f64 = 1e-6;
 
-/// One probe of the common region under the read pose.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shared {
     pub at: DVec3,

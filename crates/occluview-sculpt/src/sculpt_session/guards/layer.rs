@@ -61,14 +61,9 @@ impl SculptSession {
         }
     }
 
-    /// Keep the local rollback field continuous over the moving footprint: a
-    /// constrained corner lowers its neighbours by at most one eighth per welded
-    /// edge, so an isolated zero cannot survive between full-dose vertices as the
-    /// thin peak the operator sees. The wave stops where a neighbour already
-    /// satisfies the ceiling; disconnected and distant safe parts keep full dose.
+    /// Taper the rollback field through the welded neighbours of `seeds`, lowering
+    /// each by at most one step. Disconnected and already-safe parts keep full dose.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
-        /// Fall of the rollback field per welded edge; constant across wave
-        /// counts.
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
 
         self.rollback_epoch = self.rollback_epoch.wrapping_add(1);
@@ -107,9 +102,7 @@ impl SculptSession {
         }
     }
 
-    /// Validate one simultaneous brush field against the surface immediately
-    /// before this dab. Deposit may stretch the opening tessellation; Smooth is
-    /// bounded by the live face it improves.
+    /// Whether the dab left `triangle` unsafe for `mode`.
     fn layer_triangle_is_unsafe(&self, triangle: u32, mode: BrushMode) -> bool {
         let Some(corners) = self.topology.triangle(triangle) else {
             return false;
@@ -130,14 +123,13 @@ impl SculptSession {
         let tolerance = area_roundoff_mm2(pre, now);
         match mode {
             BrushMode::Smooth | BrushMode::Relax => {
-                // Smooth may change the silhouette; it may not fold, tear or
-                // hide a face. The remesh that follows repairs thin faces.
+                // Smooth may change the silhouette but may not fold, tear or
+                // hide a face.
                 !Self::triangle_editable_after_move_measured(pre, now)
             }
             BrushMode::Deposit => {
-                // Repeated growth may elongate triangles until the remesh, so an
-                // opening-mesh quality limit is not an Add limit. Keep winding and
-                // paintable area, independent of the current camera.
+                // Growth may elongate triangles until the remesh, so this keeps
+                // winding and paintable area, not opening-mesh quality.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
                 if now.double_area + tolerance
@@ -149,8 +141,7 @@ impl SculptSession {
                     && now.double_area + 1e-18 < pre.double_area
             }
             BrushMode::Erode => {
-                // Removal compresses the remaining wall. Keep the live
-                // non-worsening rule, and the immutable shape floor only while
+                // Removal keeps the non-worsening rule and the shape floor while
                 // the pre-dab face still satisfies it.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
@@ -165,18 +156,15 @@ impl SculptSession {
                 false
             }
             BrushMode::Flatten => {
-                // Unreachable: dab_flatten writes positions directly. Fail closed
-                // if Flatten is ever routed through this commit: `debug_assert!` is
-                // a no-op in release, so the explicit `true` is the shipped answer.
+                // Flatten bypasses this path; fail closed if it is ever routed here.
                 debug_assert!(false, "Flatten bypasses commit_even_layer");
                 true
             }
         }
     }
 
-    /// Commit one continuous brush field with a local, edge-continuous safety
-    /// scale. Unsafe face corners back off together, and the reduction tapers
-    /// through their welded neighbours without scaling unrelated regions.
+    /// Commit one brush field, backing unsafe corners off with an edge-continuous
+    /// taper that leaves unrelated regions at full dose.
     #[allow(clippy::too_many_lines)]
     pub(in super::super) fn commit_even_layer(
         &mut self,
@@ -192,8 +180,8 @@ impl SculptSession {
         let mut groups = std::mem::take(&mut self.layer_groups);
         groups.clear();
         groups.extend(proposals.iter().map(|&(group, _)| group));
-        // The whole snapped region participates in continuity, including
-        // masked, zero-weight and rim groups; only proposals start at full dose.
+        // The whole snapped region participates in continuity; only proposals
+        // start at full dose.
         for &group in &self.dab_groups {
             self.rollback_factor[group as usize] = 0.0;
         }
@@ -229,9 +217,8 @@ impl SculptSession {
         }
 
         diag::bump(|diag| diag.rollback_resets += 1);
-        // Smooth searches for a smaller legal step by halving a rejected corner;
-        // material brushes zero it because their displacement is a hard constraint.
-        // The bounded taper and final identity rollback keep the acceptance law.
+        // Smooth halves a rejected corner and retries; material brushes zero it.
+        // The taper and final identity rollback keep the acceptance law.
         for _ in 0..MAX_ROLLBACK_WAVES {
             if unsafe_triangles.is_empty() {
                 break;
@@ -252,9 +239,7 @@ impl SculptSession {
                 }
             }
             if affected.is_empty() {
-                // No control of the rejecting faces is still moving, so another
-                // wave would repeat this one unchanged. Stop and let the
-                // commit below decide.
+                // Nothing is still moving, so another wave would repeat this one.
                 break;
             }
             self.taper_layer_factors(&affected);
@@ -262,8 +247,8 @@ impl SculptSession {
             self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
         }
         if !unsafe_triangles.is_empty() {
-            // Waves exhausted with controls still moving: zero every proposal so
-            // the rejecting faces return to exact identity.
+            // Waves exhausted: zero every proposal so rejecting faces return to
+            // exact identity.
             for &(group, _) in proposals {
                 self.rollback_factor[group as usize] = 0.0;
             }

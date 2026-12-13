@@ -1,18 +1,13 @@
 //! Camera-independent sheet axes for brush weights and displacement.
 //!
 //! The axis per group is fitted from the stroke-start normals under the pointer
-//! and refitted each dab. Add and Remove push along it, never along camera
-//! depth. Deposit, Erode, Flatten and Relax weights carry the sheet share;
-//! Smooth uses its tip falloff alone.
+//! and refitted each dab. Add and Remove push along it, never along camera depth.
 
 use super::*;
 
-/// Cosine at which the sheet share starts: 90 degrees off the axis.
 const SHEET_FULL_COS: f64 = 0.0;
-/// Cosine at which the sheet share reaches zero: 120 degrees off the axis.
 const SHEET_REVERSE_COS: f64 = -0.5;
 
-/// One point of a step's path spine and its local sheet axis.
 #[derive(Clone, Copy)]
 pub(super) struct SpineSample {
     point: DVec3,
@@ -20,7 +15,6 @@ pub(super) struct SpineSample {
 }
 
 impl SculptSession {
-    /// Assign this step's local sheet axes to its footprint groups.
     pub(super) fn assign_sheet_axes(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         self.sheet_axis_epoch = self.sheet_axis_epoch.wrapping_add(1);
         if self.sheet_axis_epoch == 0 {
@@ -102,7 +96,7 @@ impl SculptSession {
     }
 
     /// A remesh split inherits its parents' stroke-start normal, if both were
-    /// reached in this stroke epoch and their sum is nonzero.
+    /// reached in this stroke epoch.
     pub(super) fn inherit_stroke_normal(&mut self, group: u32, a: u32, b: u32) {
         let epoch = self.stroke_epoch;
         if self.stroke_normal_mark[a as usize] != epoch
@@ -121,7 +115,7 @@ impl SculptSession {
     }
 
     /// Share of the brush admitted on this sheet: 1 up to 90 degrees off the
-    /// axis, Hermite to 0 at 120 degrees, 0 beyond.
+    /// axis, 0 at 120 and beyond.
     pub(super) fn sheet_share(&self, group: u32) -> f64 {
         let normal = self.group_n(group);
         let axis = self.sheet_axis_of(group);
@@ -136,14 +130,12 @@ impl SculptSession {
         )
     }
 
-    /// Push direction at a footprint group, scaled by `facing` (-1 or 1), the
-    /// clicked side.
+    /// Push direction at a footprint group, scaled by the clicked side `facing`.
     pub(super) fn sheet_push(&self, group: u32, facing: f64) -> DVec3 {
         self.sheet_axis_of(group) * facing
     }
 
-    /// Axis under the pointer: the Flatten fallback plane normal and the
-    /// live-dab direction report.
+    /// Axis under the pointer, for the Flatten fallback plane and the direction report.
     pub(super) fn pointer_sheet_axis(&self) -> DVec3 {
         self.spine.last().map_or(DVec3::ZERO, |sample| sample.axis)
     }
@@ -163,10 +155,8 @@ impl SculptSession {
         }
     }
 
-    /// The sheet axis a brush should push along.
-    ///
-    /// A group whose slot this step assigned reads the slot. Any other group
-    /// transports the axis from the spine and falls back to its live normal.
+    /// The sheet axis a brush should push along. A group this step assigned reads
+    /// its slot; any other transports from the spine, falling back to its normal.
     pub(super) fn sheet_axis_of(&self, group: u32) -> DVec3 {
         let slot = group as usize;
         if self.sheet_axis_mark.get(slot) == Some(&self.sheet_axis_epoch) {
@@ -181,8 +171,8 @@ impl SculptSession {
         }
     }
 
-    /// Corner normals blended by barycentric weight at `point`, or the face
-    /// normal when they disagree. `None` for a degenerate face.
+    /// Corner normals blended at `point`, or the face normal when they disagree.
+    /// `None` for a degenerate face.
     fn shading_normal(&self, triangle: u32, point: DVec3) -> Option<DVec3> {
         let [a, b, c] = self.topology.triangle(triangle)?;
         let (pa, pb, pc) = (self.group_v(a), self.group_v(b), self.group_v(c));
@@ -207,8 +197,8 @@ impl SculptSession {
     }
 }
 
-/// Sheet axis at `position` from the nearest spine segment, blended along it;
-/// ties keep the earlier segment.
+/// Sheet axis from the nearest spine segment, blended along it; ties keep the
+/// earlier segment.
 fn spine_axis_at(spine: &[SpineSample], position: DVec3) -> DVec3 {
     match spine {
         [] => DVec3::ZERO,

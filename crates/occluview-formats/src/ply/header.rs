@@ -1,7 +1,4 @@
-//! PLY header parser.
-//!
-//! Produces a [`ParsedHeader`] for the ASCII and binary data readers. The header
-//! is UTF-8 text; a non-UTF-8 header is malformed.
+//! PLY header parser. Produces a [`ParsedHeader`] for the ASCII and binary readers.
 
 use crate::error::FormatError;
 use std::str::FromStr;
@@ -9,34 +6,21 @@ use std::str::FromStr;
 /// The data encoding declared by the `format` line.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Format {
-    /// `format ascii 1.0`
     Ascii,
-    /// `format binary_little_endian 1.0`
     BinaryLittleEndian,
-    /// `format binary_big_endian 1.0`
     BinaryBigEndian,
 }
 
-/// A scalar data type a property can have.
-///
-/// The PLY names are accepted, plus the intN/uintN/floatN aliases.
+/// A scalar data type a property can have, by PLY name or intN/uintN/floatN alias.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ScalarType {
-    /// `char`: 1-byte signed.
     Char,
-    /// `uchar`: 1-byte unsigned. (Vertex colors use this.)
     Uchar,
-    /// `short`: 2-byte signed.
     Short,
-    /// `ushort`: 2-byte unsigned.
     Ushort,
-    /// `int`: 4-byte signed.
     Int,
-    /// `uint`: 4-byte unsigned.
     Uint,
-    /// `float`: 4-byte IEEE.
     Float,
-    /// `double`: 8-byte IEEE.
     Double,
 }
 
@@ -74,27 +58,20 @@ impl FromStr for ScalarType {
 /// A single property declaration inside an element.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Property {
-    /// `property <type> <name>`, a single scalar.
+    /// `property <type> <name>`.
     Scalar {
-        /// The property's name (`x`, `red`, `nx`, …).
         name: String,
-        /// Declared scalar type.
         ty: ScalarType,
     },
-    /// `property list <count_ty> <elem_ty> <name>`, a variable-length list.
-    /// Faces use this for vertex indices.
+    /// `property list <count_ty> <elem_ty> <name>`; faces use it for indices.
     List {
-        /// The list's name (e.g. `vertex_indices`).
         name: String,
-        /// Scalar type encoding the per-row element count.
         count_ty: ScalarType,
-        /// Scalar type of each list element.
         elem_ty: ScalarType,
     },
 }
 
 impl Property {
-    /// The property's name (`x`, `red`, `vertex_indices`, …).
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
@@ -103,69 +80,49 @@ impl Property {
     }
 }
 
-/// One element block of the header (`element vertex N { properties }`).
+/// One element block of the header.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Element {
-    /// Element name (`vertex`, `face`, `edge`, …).
     pub name: String,
-    /// How many instances of this element are in the data section.
+    /// Instances of this element in the data section.
     pub count: usize,
-    /// Declared properties, in order.
     pub properties: Vec<Property>,
 }
 
 /// Texture information carried by `comment` and `obj_info` lines.
-///
-/// `TextureFile` names an image beside the file; `OccluViewTexture*` carries one
-/// inline. Current exports write neither, and both are still read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextureComments {
-    /// `Some(true)` for top-left origin, `Some(false)` for bottom-left, `None`
-    /// when the header declares nothing.
+    /// `None` when the header declares no origin.
     pub uv_top_left: Option<bool>,
-    /// The image file the header names, if it names one.
     pub file: Option<String>,
-    /// Declared payload format, lowercased (`png`, `jpeg`), when the header names one.
-    /// A value this build does not know is left undecoded rather than guessed:
-    /// an image the decoder mistakes for another format is worse than none.
+    /// Lowercased payload format, e.g. `png`.
     pub format: Option<String>,
-    /// The encoded image carried by the header itself.
     pub encoded: Option<String>,
-    /// Set when the accumulated base64 passed the reader's ceiling; the payload
-    /// is then refused undecoded and `encoded` is `None`.
+    /// Set when the payload exceeded the reader's ceiling.
     pub encoded_too_long: bool,
 }
 
 /// A fully parsed PLY header plus a view onto the data that follows.
 #[derive(Clone, Debug)]
 pub struct ParsedHeader<'a> {
-    /// Convert file UVs to the renderer's top-left image convention.
+    /// Convert file UVs to the renderer's top-left convention.
     pub flip_uv_v: bool,
-    /// Declared format.
     pub format: Format,
-    /// Elements in declaration order (typically `vertex` then `face`).
+    /// In declaration order.
     pub elements: Vec<Element>,
-    /// Texture the comments describe, if any.
     pub texture: TextureComments,
-    /// The raw bytes after `end_header\n`: the data section.
+    /// Bytes after `end_header`.
     pub data: &'a [u8],
-    /// Whether per-corner texture coordinates are read from the faces.
-    /// True from `parse`; a caller with no image sets it false.
+    /// `false` when the caller has no image to sample.
     pub keep_corner_uvs: bool,
 }
 
-/// Parse the PLY header from `bytes`. Returns the typed header and a slice of
-/// the remaining data bytes.
+/// Parse the PLY header from `bytes`.
 ///
 /// # Errors
-/// - [`FormatError::BadSignature`] if the file does not start with `ply`.
-/// - [`FormatError::Malformed`] for an unparseable header line.
-/// - [`FormatError::Truncated`] if `end_header` is never found.
+/// [`FormatError::BadSignature`], [`FormatError::Malformed`] or [`FormatError::Truncated`].
 pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
-    // The header is ASCII; the binary data section that follows `end_header`
-    // may contain arbitrary bytes (raw floats) and must not be validated as
-    // UTF-8. So: find the `end_header` line at the byte level first, split, and
-    // only then parse the header portion as UTF-8.
+    // Split at `end_header` first: the data section may contain arbitrary bytes.
 
     if !bytes.starts_with(b"ply") {
         return Err(FormatError::BadSignature {
@@ -174,14 +131,12 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         });
     }
 
-    // Scan for `end_header` at a line boundary; EOF also terminates it.
     let needle = b"\nend_header";
     let mut end_header_at: Option<usize> = None;
     let mut search_from = 0usize;
     while let Some(idx) = first_subslice(&bytes[search_from..], needle) {
         let abs = search_from + idx;
-        // Verify the line really is `end_header` (followed by \n or \r\n or EOF).
-        let line_start = abs + 1; // skip the leading \n byte
+        let line_start = abs + 1;
         let after_kw = line_start + "end_header".len();
         let terminator_ok = matches!(bytes.get(after_kw).copied(), None | Some(b'\n' | b'\r'));
         if terminator_ok {
@@ -216,7 +171,6 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     }
     let data = &bytes[data_start..];
 
-    // The header slice is UTF-8; the data section may be binary.
     let header_bytes = &bytes[..header_end_line];
     let header_text = std::str::from_utf8(header_bytes).map_err(|_| FormatError::Malformed {
         format: "PLY",
@@ -227,7 +181,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     let mut format: Option<Format> = None;
     let mut elements: Vec<Element> = Vec::new();
     let mut texture = TextureComments::default();
-    // Same ceiling the decoder applies, so a huge payload is refused before it is copied.
+    // Same ceiling the decoder applies, so the payload is refused before it is copied.
     let encoded_ceiling = super::max_encoded_bytes();
 
     for line in header_text.lines() {
@@ -268,8 +222,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         });
     }
 
-    // Earlier native exports used top-left coordinates, including their
-    // embedded image payloads. Standard external PLY files use bottom-left.
+    // Native exports use top-left, including embedded images; external PLY uses bottom-left.
     let flip_uv_v = !texture.uv_top_left.unwrap_or(texture.encoded.is_some());
     Ok(ParsedHeader {
         flip_uv_v,
@@ -281,14 +234,8 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     })
 }
 
-/// Record the texture keys of one `comment` (or `obj_info`) line.
-///
-/// Comments are free text, so unknown keys are ignored. The keyword match is
-/// case-insensitive because the convention is: `CloudCompare`'s source notes
-/// that `MeshLab` accepts only the CamelCase spelling, while other tools write
-/// `texturefile`.
+/// Record the texture keys of one `comment` or `obj_info` line.
 fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usize) {
-    // `comment TextureFile name.png`: the keyword is the second token.
     let mut tokens = line.split_whitespace();
     let _ = tokens.next();
     let Some(keyword) = tokens.next() else {
@@ -311,7 +258,6 @@ fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usiz
     {
         texture.uv_top_left = Some(true);
     } else if keyword.eq_ignore_ascii_case("texturefile") {
-        // A quoted name is the name: `comment TextureFile "atlas file.png"`.
         let name = rest.trim().trim_matches('"').trim();
         if !name.is_empty() {
             texture.file = Some(name.to_owned());
@@ -340,7 +286,6 @@ fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usiz
     }
 }
 
-/// Parse the `format <kind> <version>` line's kind token.
 fn parse_format_kind(rest: &str) -> Result<Format, FormatError> {
     let kind = rest
         .split_whitespace()
@@ -362,7 +307,6 @@ fn parse_format_kind(rest: &str) -> Result<Format, FormatError> {
     }
 }
 
-/// Parse the `element <name> <count>` line.
 fn parse_element_line(rest: &str) -> Result<Element, FormatError> {
     let mut parts = rest.split_whitespace();
     let name = parts
@@ -381,7 +325,6 @@ fn parse_element_line(rest: &str) -> Result<Element, FormatError> {
     })
 }
 
-/// Attach a parsed property to the last-declared element.
 fn push_property(elements: &mut [Element], rest: &str) -> Result<(), FormatError> {
     let elem = elements.last_mut().ok_or(FormatError::Malformed {
         format: "PLY",
@@ -400,7 +343,6 @@ fn malformed(reason: &str, ctx: &str) -> FormatError {
     }
 }
 
-/// Index of the first occurrence of `needle` in `hay`.
 fn first_subslice(hay: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || hay.len() < needle.len() {
         return None;
@@ -408,7 +350,6 @@ fn first_subslice(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
-/// Parse the remainder of a `property` line into a `Property`.
 fn parse_property(rest: &str) -> Result<Property, FormatError> {
     let mut tokens = rest.split_whitespace();
     let first = tokens.next().ok_or(FormatError::Malformed {

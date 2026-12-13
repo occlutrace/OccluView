@@ -1,6 +1,5 @@
-//! Align Scans: click routing, painting, and worker job submission.
-//! Heavy geometry runs in [`crate::align::align_worker`]; results are applied
-//! in [`results`].
+//! Align Scans: click routing, painting, and worker job submission; heavy
+//! geometry runs in [`crate::align::align_worker`], results apply in [`results`].
 
 pub(super) mod brush;
 pub(crate) mod display;
@@ -25,9 +24,7 @@ use crate::align::align_worker::{AlignJob, AlignJobKind, MeasureKey, SurfaceKey,
 use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
-    /// One frame of the tool: drain the worker, take the click, paint the
-    /// pairs, and run whatever the panel asked for. Returns whether the tool
-    /// consumed this frame's viewport input.
+    /// One frame of the tool; returns whether it consumed viewport input.
     pub(super) fn show_align_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -41,12 +38,9 @@ impl SceneContext<'_> {
         }
         self.forget_removed_align_layers();
 
-        // Escape leaves the tool, but never steals the key from a dialog.
         if !self.ui.modal_dialog_open()
             && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
-            // Escape is a close, and a close puts the scans back: a cancelled
-            // tool never keeps what it did.
             self.cancel_align_session(ctx);
             return false;
         }
@@ -74,8 +68,7 @@ impl SceneContext<'_> {
         if self.handle_align_brush_wheel(response, ctx) {
             return true;
         }
-        // Before the brush and the drag: a right-click is an undo whichever of
-        // them happens to be live, and neither of them wants the button.
+        // A right-click is an undo before the brush and the drag see it.
         if self.handle_align_undo_click(response, ctx) {
             return true;
         }
@@ -91,8 +84,7 @@ impl SceneContext<'_> {
         self.handle_align_click(response, ctx)
     }
 
-    /// Drop a pair whose layer has left the scene. Half a pair is not a pair,
-    /// and a stale layer id would send a fit at whatever inherited it.
+    /// Drop a pair whose layer has left the scene.
     fn forget_removed_align_layers(&mut self) {
         let Some(scene) = self.document.scene.as_ref() else {
             self.tools.align.tool.clear();
@@ -108,9 +100,7 @@ impl SceneContext<'_> {
         .collect();
         for layer in named {
             if !live.contains(&layer) {
-                // Revoke the fit, mask, target, outliers, and pending jobs of this layer.
-                // The mask and the rejection list index different things that are gone,
-                // and abandoned jobs go last so they cannot repopulate the status.
+                // Revoke the fit, mask, target, outliers and pending jobs of this layer.
                 self.tools.align.tool.forget_layer(layer);
                 self.tools.align.fitted = None;
                 self.tools.align.settings.show_deviation = false;
@@ -130,7 +120,6 @@ impl SceneContext<'_> {
             return;
         }
         self.tools.align.tool.arm();
-        // Remember each scan's starting pose for Cancel.
         self.tools.align.session_poses =
             self.document.scene.as_ref().map_or_else(Vec::new, |scene| {
                 scene
@@ -154,25 +143,19 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Disarm and drop all tool state; an open drag is committed first, so
-    /// the pose it made is one undo step. A skipped finish would leave a pose
-    /// no history describes and revive the stale gesture on the next arm.
+    /// Disarm and drop all tool state; an open drag is committed first.
     pub(super) fn disarm_align_tool(&mut self, ctx: &egui::Context) {
         self.finish_align_drag();
         self.reset_align_state_for_scene_clear();
         ctx.request_repaint();
     }
 
-    /// Clear every alignment claim before the scene is replaced. Shared by tool
-    /// teardown and the last-layer scene clear; the latter has no UI context,
-    /// but must still cancel jobs and remove overlays before a layer id is reused.
+    /// Clear every alignment claim before the scene is replaced.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
         self.clear_deviation_overlay();
         self.clear_align_mask();
         self.tools.align.fitted = None;
-        // Tens of megabytes of cached arrays belong to a session the operator
-        // has just left.
         self.tools.align.geometry.clear();
         self.tools.align.tool.disarm();
         if let Some(worker) = self.tools.align.worker.as_ref() {
@@ -184,12 +167,10 @@ impl SceneContext<'_> {
         self.tools.align.session_poses.clear();
         self.tools.align.brush.set_armed(false);
         self.tools.align.brush.reset_target();
-        // A new session starts on the default tab and drag constraint.
         self.tools.align.tab = crate::align::align_panel::AlignTab::default();
         self.tools.align.constraint = crate::align::align_drag::DragConstraint::default();
     }
 
-    /// The layer's display name as the operator named the file.
     pub(super) fn layer_display_name(&self, layer: SceneMeshId) -> Option<String> {
         let scene = self.document.scene.as_ref()?;
         let index = scene
@@ -204,12 +185,10 @@ impl SceneContext<'_> {
         ))
     }
 
-    /// Whether the tool owns the primary click this frame.
     pub(super) fn align_active(&self) -> bool {
         self.tools.align.tool.is_armed()
     }
 
-    /// Adopt the pair a two-layer scene implies.
     fn apply_implied_pair(&mut self) {
         let Some(scene) = self.document.scene.as_ref() else {
             return;
@@ -232,9 +211,7 @@ impl SceneContext<'_> {
         if !response.clicked_by(egui::PointerButton::Primary) {
             return false;
         }
-        // Arrows exist only on the Automatically tab. Without the return, a
-        // press too short to become a drag would start a pair on the tab with
-        // no arrows, and the panel only drops a half-placed point on the way out.
+        // Arrows exist only on the Automatically tab.
         if self.tools.align.tab != crate::align::align_panel::AlignTab::Automatically {
             return true;
         }
@@ -245,8 +222,7 @@ impl SceneContext<'_> {
             return false;
         };
         let Some(hit) = pick_scene_hit(&camera, response.rect, pointer, &scene) else {
-            // An off-mesh click still belongs to the armed tool: nothing behind
-            // it may act on it.
+            // An off-mesh click still belongs to the armed tool.
             return true;
         };
         let Some(entry) = scene.meshes().get(hit.layer_index) else {
@@ -265,8 +241,7 @@ impl SceneContext<'_> {
         let point = AlignPoint {
             layer: hit.layer_id,
             local: inverse.transform_point3(hit.point),
-            // `triangle_normal` is already local; transforming it again would
-            // double-apply the pose.
+            // `triangle_normal` is already local.
             normal: triangle_normal(entry, hit.triangle_index),
         };
 
@@ -309,7 +284,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Submit a fit over the clicked pairs.
     pub(super) fn run_align_fit(&mut self) {
         if self.tools.align.tool.pairs().len() > occluview_align::MAX_PAIRS {
             self.tools.align.status = Some(
@@ -326,12 +300,10 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Align, pairs);
     }
 
-    /// Submit an ICP refine from the current pose.
     pub(super) fn run_align_refine(&mut self) {
         self.submit_align_job(AlignJobKind::Refine, Vec::new());
     }
 
-    /// Submit a deviation measurement.
     pub(super) fn run_align_measure(&mut self) {
         if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
             return;
@@ -345,8 +317,7 @@ impl SceneContext<'_> {
             || (self.alignment_measurement_ready() && self.tools.align.settings.show_deviation)
     }
 
-    /// The clicked pairs: the moving half in its layer's local frame, the fixed
-    /// half in world, the frames each stage expects.
+    /// The clicked pairs in the frames each stage expects.
     fn align_world_pairs(&self) -> Vec<WorldPair> {
         let Some(scene) = self.document.scene.as_ref() else {
             return Vec::new();
@@ -375,9 +346,7 @@ impl SceneContext<'_> {
             .collect()
     }
 
-    /// Build and queue one job. Validation and snapshot assembly form one
-    /// transaction: splitting them would make mixed-generation inputs easier
-    /// to submit.
+    /// Build and queue one job.
     #[expect(clippy::too_many_lines)]
     fn submit_align_job(&mut self, kind: AlignJobKind, pairs: Vec<WorldPair>) {
         let Some(scene) = self.document.scene.clone() else {
@@ -386,8 +355,7 @@ impl SceneContext<'_> {
         if !self.align_measure_allowed(kind) {
             return;
         }
-        // `align_worker_mut` replaces a failed worker. One that still reports
-        // failure refuses this job.
+        // A worker that still reports failure refuses this job.
         let worker_alive = !self.align_worker_mut().has_failed();
         if !worker_alive {
             return;
@@ -434,28 +402,23 @@ impl SceneContext<'_> {
         let pose = rigid_pose.unwrap_or(Rigid::IDENTITY);
         let fit_key = self.current_fit_key();
 
-        // Geometry, not topology: a sculpt keeps the topology id and mints a
-        // fresh geometry id so geometry-derived caches can tell that the
-        // surface changed under them.
+        // Geometry, not topology: a sculpt mints a fresh geometry id so
+        // geometry-derived caches see that the surface changed.
         let markings = &self.tools.align.markings;
         let geometry = &mut self.tools.align.geometry;
         let mask_revision = markings.revision();
         let moving_key = (moving.mesh.geometry_id(), transform_key(moving.transform));
-        // The markings are part of the fixed surface's identity: masked
-        // triangles are left out of the index entirely, so a different set of
-        // markings is a different surface and must not reuse the built one.
+        // Markings are part of the fixed surface's identity.
         let fixed_key = SurfaceKey {
             geometry: fixed.mesh.geometry_id(),
             pose: transform_key(fixed.transform),
             markings: mask_revision,
         };
-        // `Arc` shares cached arrays, so a settings change does not rebuild them.
         let moving_positions = geometry.local_positions(moving);
         let moving_indices = geometry.indices(moving);
         let fixed_world_positions = geometry.world_positions(fixed);
         let fixed_indices = geometry.indices(fixed);
-        // A mask is used only when it was painted on this geometry and its length
-        // matches the vertex count; a stale one is not submitted.
+        // A mask is used only when painted on this geometry at this vertex count.
         let moving_marked = crate::align::align_markings::MaskIdentity {
             geometry: moving.mesh.geometry_id(),
             vertex_count: moving.mesh.vertices().len(),
@@ -464,7 +427,6 @@ impl SceneContext<'_> {
             geometry: fixed.mesh.geometry_id(),
             vertex_count: fixed.mesh.vertices().len(),
         };
-        // Stale marks are dropped, and the status reports it.
         let stale = [
             (AlignSide::Moving, moving_marked),
             (AlignSide::Fixed, fixed_marked),
@@ -512,13 +474,11 @@ impl SceneContext<'_> {
         self.ui.repaint_ctx.request_repaint();
         if kind != AlignJobKind::Measure {
             self.tools.align.pending_fit = fit_key;
-            // The previous heatmap belongs to the previous fit; keep the
-            // geometry but do not show an old map.
+            // The previous heatmap belongs to the previous fit.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
             self.tools.align.deviation_stats = None;
-            // Clear only a map overlay; the brush preview belongs to the
-            // markings, which still apply.
+            // Clear only a map overlay; the brush preview still applies.
             if self.tools.align.overlay == AlignOverlay::Map {
                 self.clear_deviation_overlay();
             }
@@ -548,7 +508,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Find a layer by identity.
 pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
     scene.meshes().iter().find(|entry| entry.id() == id)
 }
@@ -577,15 +536,12 @@ fn triangle_normal(entry: &SceneMesh, triangle: usize) -> Vec3 {
     }
 }
 
-/// Promote a stored position to double precision.
 fn to_dvec3(value: Vec3) -> DVec3 {
     DVec3::new(f64::from(value.x), f64::from(value.y), f64::from(value.z))
 }
 
-/// World form of a normal under a possibly scaled instance. A normal is a
-/// covector: inverse transpose preserves perpendicularity under non-uniform
-/// scale or shear. A singular transform yields zero, which the two-point fit
-/// refuses rather than inventing a direction.
+/// World form of a normal under a possibly scaled instance (inverse transpose);
+/// a singular transform yields zero.
 fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
     let world = Vec3::from(transform.matrix3.inverse().transpose() * Vec3A::from(local));
     world.normalize_or_zero()

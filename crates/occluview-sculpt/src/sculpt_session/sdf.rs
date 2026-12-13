@@ -191,7 +191,6 @@ impl WallProbe {
         )
     }
 
-    /// Triangles in one cell, or an empty slice outside the grid.
     fn cell_range(&self, x: i32, y: i32, z: i32) -> &[u32] {
         if x < 0
             || y < 0

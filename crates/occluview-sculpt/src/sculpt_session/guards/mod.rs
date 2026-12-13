@@ -1,8 +1,5 @@
-//! Live displacement and triangle safety. Clay, Smooth and Relax commit their
-//! field through `guards::layer`; Flatten writes positions directly and has no
-//! layer rollback. Cumulative shape, per-operation orientation and the
-//! opposing-wall Remove reserve are separate constraints on the same stored f32
-//! surface.
+//! Live displacement and triangle safety. Clay, Smooth and Relax commit through
+//! `guards::layer`; Flatten writes positions directly and has no layer rollback.
 
 use super::*;
 
@@ -11,28 +8,19 @@ mod step;
 mod triangle;
 
 /// Waves of the tapered rollback before the layer guard restores the whole dab.
-/// The reference stops at 8. More waves give the taper room to settle on a dense
-/// patch before the reset throws the footprint away. The taper slope does not
-/// depend on this number.
 const MAX_ROLLBACK_WAVES: usize = 24;
-/// Minimum area a face may keep: a fixed fraction of its parent face or the
-/// accepted session surface, never above its pre-dab area. The layer guard and
-/// remesh split, collapse and flip all read it.
+/// Fraction of its parent face or the session surface a face may keep.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
-/// One-sided GPU draw floor, compared against double area (mm squared). Live
-/// Smooth, Relax, Deposit and Erode apply it: a smaller face can disappear
-/// until pointer-up.
+/// One-sided GPU draw floor, against double area in mm squared.
 pub(crate) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
-/// Diagnostic threshold for counting an indexed face as edge-on in the live
-/// trace. It does not participate in any brush or safety decision.
+/// Cosine under which the live trace counts a face as edge-on. Diagnostic only.
 pub(crate) const EDGE_ON_COS: f64 = 0.15;
-/// Per-move approach floor on the current edge, independent of the material
-/// coordinates inherited from the opening surface. Remeshing changes edges.
+/// Per-move approach floor on the current edge.
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {
-    /// Pre-dab position of a group: the snapshot where stamped this dab,
-    /// otherwise the (unmoved) current position.
+    /// Pre-dab position of a group: the snapshot where this dab stamped it,
+    /// otherwise the current position.
     pub(super) fn pre_group(&self, group: u32) -> DVec3 {
         if self.snapshot_stamp[group as usize] == self.snapshot_generation {
             let p = self.pre_pos[group as usize];
@@ -42,9 +30,8 @@ impl SculptSession {
         }
     }
 
-    /// Clamp an Erode target to its share of the immutable opposing-wall
-    /// allowance. Each side receives half the measured material above the
-    /// donor's 0.8 mm floor. Improving a point or moving it outward is free.
+    /// Clamp an Erode target to its share of the opposing-wall allowance.
+    /// Improving a point or moving it outward is free.
     pub(super) fn guard_remove_wall(
         &mut self,
         group: u32,
@@ -87,8 +74,8 @@ impl SculptSession {
     }
 }
 
-/// Cross products use exact decoded f32 positions. A rigid translation can
-/// round their differences by an ulp; do not interpret that as new collapse.
+/// Rounding slack for f32 cross products, so a rigid translation is not read as
+/// new collapse.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

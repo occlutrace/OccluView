@@ -18,6 +18,7 @@ pub(crate) enum LineIcon {
     Fixed,
 }
 
+/// A painted icon plus its finished sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ReportLine {
     pub(crate) icon: LineIcon,

@@ -2,11 +2,8 @@
 //! sidecar, and update notice.
 //!
 //! Settings load once at startup and save on change; workers never mutate this
-//! state. `recent_files` / `last_export_dir` are workspace locations, not
-//! content; the content lives in [`DocumentState`](super::state_document::DocumentState).
-//! `update_notice` polls the release channel without blocking the frame;
-//! `sculpt_settings_dirty_since` debounces brush-preference writes to one fsync
-//! per settled drag.
+//! state. Document content lives in
+//! [`DocumentState`](super::state_document::DocumentState).
 
 use crate::app_files::{load_recent_files, save_recent_files};
 use crate::app_settings::{Settings, SettingsPersistence, RECENT_FILES_LIMIT};
@@ -16,25 +13,21 @@ use eframe::egui;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// How long the sculpt sliders must stay still before the debounced preference
-/// persist marks settings dirty (one fsync per settled drag, not per frame).
+/// How long the sculpt sliders must stay still before settings are marked dirty.
 const SCULPT_SETTINGS_PERSIST_DELAY: Duration = Duration::from_secs(1);
 
 pub(super) struct PersistenceState {
-    /// Operator preferences, loaded once at startup and saved on change.
     pub(super) settings: Settings,
     pub(super) settings_persistence: SettingsPersistence,
-    /// Retry state for the language sidecar, mirroring settings persistence.
-    /// The sidecar lives in its own file so an older binary rewriting
-    /// settings.json can never erase the language choice.
+    /// Retry state for the language sidecar, which has its own file.
     pub(super) language_persistence: SettingsPersistence,
     pub(super) recent_files: RecentFiles,
-    /// Unknown or unreadable on-disk history remains untouched until Clear Recent.
+    /// False while the on-disk history is unknown or unreadable; Clear Recent
+    /// sets it true.
     pub(super) recent_files_writable: bool,
     pub(super) last_export_dir: Option<PathBuf>,
     pub(super) update_notice: UpdateNotice,
-    /// When the sculpt sliders last changed; the debounced persist waits for
-    /// them to settle.
+    /// When the sculpt sliders last changed.
     pub(super) sculpt_settings_dirty_since: Option<Instant>,
 }
 
@@ -60,7 +53,6 @@ impl PersistenceState {
         }
     }
 
-    /// Construct persistence state without reading user preferences for tests.
     #[cfg(test)]
     pub(super) fn for_tests() -> Self {
         Self {
@@ -85,8 +77,7 @@ impl PersistenceState {
         save_recent_files(&self.recent_files, self.recent_files_writable);
     }
 
-    /// Clear is the explicit action that allows an unsupported stored recent
-    /// list to be replaced.
+    /// Clear is the explicit action that allows stored recent files to be replaced.
     pub(super) fn clear_recent_files(&mut self) {
         mark_recent_files_cleared(&mut self.recent_files, &mut self.recent_files_writable);
         self.save_recent_files();
@@ -109,8 +100,7 @@ impl PersistenceState {
         }
     }
 
-    /// Persist the language sidecar on the same rhythm as settings, through
-    /// its own file and retry state.
+    /// Persist the language sidecar on the settings rhythm, with its own retry state.
     pub(super) fn persist_language_if_due(
         &mut self,
         ctx: &egui::Context,
@@ -144,9 +134,7 @@ impl PersistenceState {
     }
 
     /// Mirror sculpt settings into preferences while "remember brush settings"
-    /// is on. The active normalized radius share is saved directly so tip
-    /// changes cannot quantize it through another tip's millimetre steps. The
-    /// persist is debounced because a drag changes values every frame.
+    /// is on. The persist is debounced because a drag changes values every frame.
     pub(super) fn sync_sculpt_preferences(
         &mut self,
         ctx: &egui::Context,
@@ -192,8 +180,7 @@ impl PersistenceState {
             self.sculpt_settings_dirty_since = Some(Instant::now());
             ctx.request_repaint_after(SCULPT_SETTINGS_PERSIST_DELAY);
         }
-        // Sample the latest values before flushing: closing can coincide with
-        // the first change, and the closing window will not run the timer.
+        // Sample the latest values before flushing; a closing window runs no timer.
         if self.sculpt_settings_dirty_since.is_some()
             && ctx.input(|i| i.viewport().close_requested())
         {

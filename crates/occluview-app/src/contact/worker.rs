@@ -13,66 +13,50 @@ use occluview_contact::{compute_contact_field, ContactDiagnostics, ContactSettin
 /// Inputs that determine a contact field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactJobKeys {
-    /// Geometry identity and pose of the layer wearing the marks.
+    /// Geometry identity and pose of the marked layer.
     pub(crate) subject: (u64, u64),
     /// Geometry identity and pose of the surface it is measured against.
     pub(crate) antagonist: (u64, u64),
-    /// Whether penetration patches are collapsed to their peak depth.
     pub(crate) flatten_patches: bool,
 }
 
 /// Why a contact field could not be produced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactFailure {
-    /// One of the two layers has no usable triangle surface.
     NoSurface,
     WorkerFailed,
 }
 
-/// One queued measurement.
 pub(crate) struct ContactJob {
-    /// Generation that scopes results; a result from another generation is stale.
+    /// Generation that scopes results; another generation's result is stale.
     pub(crate) generation: u64,
     pub(crate) request_id: u64,
-    /// What the measurement describes; echoed back with the result.
     pub(crate) keys: ContactJobKeys,
-    /// Subject vertex positions, posed into world, xyz triples.
+    /// World-space subject vertex positions, xyz triples.
     pub(crate) subject_positions: Arc<Vec<f32>>,
-    /// Subject triangle indices.
     pub(crate) subject_indices: Arc<Vec<u32>>,
-    /// Antagonist vertex positions, posed into world, xyz triples.
+    /// World-space antagonist vertex positions, xyz triples.
     pub(crate) antagonist_positions: Arc<Vec<f32>>,
-    /// Antagonist triangle indices.
     pub(crate) antagonist_indices: Arc<Vec<u32>>,
-    /// Search radius and the patch rule.
     pub(crate) settings: ContactSettings,
 }
 
-/// What a finished job produced.
 pub(crate) enum ContactOutcome {
     /// A field landed, one value per vertex on each side.
     Measured {
         /// Signed millimetres per subject vertex, in subject vertex order.
         subject_signed_mm: Vec<f32>,
-        /// Signed millimetres per antagonist vertex.
         antagonist_signed_mm: Vec<f32>,
-        /// Contact area, patch count, and the depth extremes.
         stats: ContactStats,
-        /// Counters and timings, for the log line.
         diagnostics: ContactDiagnostics,
     },
-    /// Nothing trustworthy came out, and this is why.
     Failed(ContactFailure),
 }
 
-/// A finished job, tagged with what it was measuring.
 pub(crate) struct ContactCompletion {
-    /// The generation the job belonged to.
     pub(crate) generation: u64,
     pub(crate) request_id: u64,
-    /// The keys the job was submitted for.
     pub(crate) keys: ContactJobKeys,
-    /// The result.
     pub(crate) outcome: ContactOutcome,
 }
 
@@ -86,7 +70,6 @@ struct JobQueue {
     wake: Condvar,
 }
 
-/// The worker handle the app holds.
 pub(crate) struct ContactWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<ContactCompletion>>>,
@@ -99,7 +82,6 @@ pub(crate) struct ContactWorker {
 }
 
 impl ContactWorker {
-    /// Start the worker thread.
     pub(crate) fn spawn() -> Self {
         Self::spawn_with(|queue, completions, running, busy, unusable| {
             thread::Builder::new()
@@ -167,7 +149,6 @@ impl ContactWorker {
         Self::spawn_with(|_, _, _, _, _| Err(std::io::Error::other("no thread for the test")))
     }
 
-    /// Test worker that panics once a job is queued, latching the failure.
     #[cfg(test)]
     #[allow(clippy::panic)]
     pub(crate) fn spawn_panicking() -> Self {
@@ -212,7 +193,7 @@ impl ContactWorker {
         }
     }
 
-    /// Move to a new generation, so every result still in flight is discarded.
+    /// Move to a new generation; results still in flight are discarded.
     pub(crate) fn bump_generation(&self) -> u64 {
         let Ok(mut state) = self.queue.state.lock() else {
             mark_unusable(&self.unusable, "contact queue lock poisoned");
@@ -254,12 +235,11 @@ impl ContactWorker {
         }
     }
 
-    /// The generation new jobs should carry.
     pub(crate) fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
 
-    /// Whether a job is queued or running. A failed worker is never busy.
+    /// Whether a job is queued or running; a failed worker is never busy.
     pub(crate) fn is_busy(&self) -> bool {
         if self.has_failed() {
             return false;
@@ -295,8 +275,7 @@ impl ContactWorker {
             mark_unusable(&self.unusable, "contact running-job lock poisoned");
             return None;
         };
-        // Queue lock is taken before the running-token lock, as in the worker.
-        // Holding the queue lock makes replace and cancel atomic.
+        // Queue lock first, as in the worker; it makes replace and cancel atomic.
         cancel_running(&running);
         let request_id = self.request_sequence.fetch_add(1, Ordering::SeqCst) + 1;
         job.request_id = request_id;
@@ -308,7 +287,6 @@ impl ContactWorker {
         Some(request_id)
     }
 
-    /// Return completions for the newest request in the current generation.
     #[must_use]
     pub(crate) fn drain(&self) -> Vec<ContactCompletion> {
         let current = self.generation();
@@ -350,8 +328,7 @@ impl Drop for ContactWorker {
     }
 }
 
-/// Panic-safe busy counter: the holder increments on construction and
-/// decrements on drop.
+/// Increments on construction and decrements on drop.
 struct BusyGuard(Arc<AtomicU64>);
 
 impl BusyGuard {
@@ -367,7 +344,6 @@ impl Drop for BusyGuard {
     }
 }
 
-/// Run the worker body and latch a terminal failure if it panics.
 fn run_guarded<F>(unusable: &Arc<AtomicBool>, body: F)
 where
     F: FnOnce(),
@@ -420,8 +396,7 @@ where
             let Some(job) = state.jobs.pop_front() else {
                 continue;
             };
-            // Deterministic test seam for the dequeue handoff; production passes
-            // an empty closure. The queue lock stays held until the running token
+            // Deterministic test seam; the queue lock stays held until the running token
             // and busy hold are both visible.
             after_dequeue();
             let cancel = CancelFlag::new();
@@ -458,8 +433,7 @@ where
     }
 }
 
-/// Cancel the token, if one is registered. Callers hold the running-token lock,
-/// and callers that also touch the queue take queue state first.
+/// Cancel the token if registered; callers hold the running-token lock.
 fn cancel_running(running: &Option<CancelFlag>) {
     if let Some(flag) = running {
         flag.cancel();
@@ -483,8 +457,7 @@ fn signal_waiters(queue: &JobQueue) {
     }
 }
 
-/// Run one job. Returns `Failed` when either layer lacks a triangle surface
-/// or the field shape does not match the input.
+/// Run one job; `Failed` when a layer lacks a surface.
 fn execute(job: &ContactJob, cancel: &CancelFlag) -> ContactOutcome {
     if !carries_triangle(&job.subject_positions, &job.subject_indices)
         || !carries_triangle(&job.antagonist_positions, &job.antagonist_indices)
@@ -529,7 +502,6 @@ fn mark_unusable(unusable: &AtomicBool, reason: &'static str) {
     }
 }
 
-/// Whether a layer carries at least one whole triangle to measure against.
 fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
     positions.len() >= 9 && positions.len().is_multiple_of(3) && indices.len() >= 3
 }

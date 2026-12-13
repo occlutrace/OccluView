@@ -1,5 +1,5 @@
-//! One scan as the search reads it: even clouds of its eligible surface at
-//! two spacings and, when they fit in memory, its triangles themselves.
+//! One scan as the search reads it: even clouds of its eligible surface, plus
+//! its triangles when memory allows.
 
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};
@@ -8,22 +8,16 @@ use crate::{MeshInput, RegionPolicy, SurfaceIndex};
 use glam::{DAffine3, DMat3, DVec3};
 use occluview_geometry::surface::{BuildOutcome, GeometryControl};
 
-/// Where and how finely the scans of one search are read.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Layout {
-    /// Work-frame origin: the area-weighted centre of the fixed scan.
     pub origin: DVec3,
-    /// Spacing of the fine cloud, in millimetres.
     pub fine_mm: f64,
-    /// Spacing of the coarse cloud, in millimetres.
     pub coarse_mm: f64,
     pub regions: RegionPolicy,
 }
 
-/// Eligible triangles of a mesh in world coordinates with `origin` taken off.
-/// `omitted` counts triangles that name a vertex the mesh does not have.
-/// Triangles dropped for an unreadable vertex or a trailing partial index
-/// group are not counted.
+/// Eligible triangles in world with `origin` subtracted. `omitted` counts
+/// out-of-range vertex ids only.
 fn world_triangles<'a>(
     mesh: MeshInput<'a>,
     regions: RegionPolicy,
@@ -70,7 +64,6 @@ fn authored_normal_matrix(matrix: DMat3) -> Option<DMat3> {
     inverse.is_finite().then_some(inverse)
 }
 
-/// Match the authored-normal convention and numerical fallback of SurfaceIndex.
 fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     let transformed = matrix * normal;
     let scale = transformed.abs().max_element();
@@ -81,7 +74,6 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     (normalized.is_finite() && normalized.length_squared() > 0.).then_some(normalized)
 }
 
-/// Area and area-weighted centre of the eligible surface, in world.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>, regions: RegionPolicy) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
     for ([first, second, third], _) in world_triangles(mesh, regions, DVec3::ZERO, &mut omitted, None) {
@@ -94,22 +86,19 @@ pub(super) fn area_and_centre(mesh: MeshInput<'_>, regions: RegionPolicy) -> (f6
     (area, centre)
 }
 
-/// One scan, read.
 pub(super) struct ReadScan {
     pub fine: Cloud,
     pub coarse: Cloud,
     pub area: f64,
-    /// Triangles left out for naming a vertex the mesh does not have.
-    /// Out-of-range ids only; other malformed triangles are dropped uncounted.
+    /// Triangles dropped for naming a missing vertex.
     pub omitted: usize,
     exact: Option<SurfaceIndex>,
-    /// Lifetime and memory admission of `exact` and of queries on it.
+    /// Memory and lifetime admission for `exact`.
     admission: GeometryControl,
 }
 
 impl ReadScan {
-    /// Read `mesh`. Its triangles are indexed when `admission` has room for
-    /// them and the clock allows; otherwise the clouds stand for them.
+    /// Read `mesh`, indexing triangles when `admission` allows.
     pub(super) fn read(mesh: MeshInput<'_>, layout: &Layout, admission: GeometryControl) -> Self {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
@@ -140,7 +129,6 @@ impl ReadScan {
         }
     }
 
-    /// The triangles themselves, when they were indexed.
     pub(super) fn indexed(&self) -> Option<Exact<'_>> {
         self.exact.as_ref().map(|index| Exact {
             index,
@@ -148,15 +136,13 @@ impl ReadScan {
         })
     }
 
-    /// Whether the triangles face one way across shared edges; unknown when
-    /// they were not indexed.
     pub(super) fn coherent(&self) -> Option<bool> {
         self.exact.as_ref().map(SurfaceIndex::orientation_coherent)
     }
 }
 
-/// At most `most` probes of a cloud at an even stride (one when `most` is zero),
-/// each standing on the source surface and carrying the area of `stride` points.
+/// At most `most` probes at an even stride, each carrying the area it skips.
+/// A `most` of zero still yields one probe.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
     #[allow(clippy::cast_precision_loss)]
@@ -173,8 +159,7 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
-/// The stride at which [`probes`] samples a cloud: at most `most` points,
-/// and one point when `most` is zero.
+/// Stride that keeps [`probes`] to at most `most` points.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }
@@ -219,10 +204,9 @@ mod tests {
 
     #[test]
     fn a_scan_is_read_in_the_work_frame_without_its_excluded_part() {
-        // Two unit right triangles; the second is excluded by its own vertex.
         let positions = [
-            0., 0., 0., 1., 0., 0., 0., 1., 0., //
-            5., 5., 5., 6., 5., 5., 5., 6., 5., //
+            0., 0., 0., 1., 0., 0., 0., 1., 0.,
+            5., 5., 5., 6., 5., 5., 5., 6., 5.,
         ];
         let indices = [0, 1, 2, 3, 4, 5, 0, 1, 99];
         let mask = [0, 0, 0, 1, 0, 0];
@@ -244,7 +228,6 @@ mod tests {
         assert_eq!(side.omitted, 1);
         assert!(side.indexed().is_some());
         for point in &side.fine.points {
-            // World x 10..11 less the origin's 1, world y 0..1 less 2.
             assert!((9.0..=10.0).contains(&point.position.x));
             assert!((-2.0..=-1.0).contains(&point.position.y));
             assert!((point.position.z + 3.).abs() < 1e-12);

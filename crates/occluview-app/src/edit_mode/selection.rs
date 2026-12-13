@@ -7,8 +7,7 @@ use super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
 #[cfg(test)]
 use super::selection_geometry::point_in_polygon_pts;
 
-/// Lasso or marquee region request. A triangle is marked when its screen
-/// footprint intersects the outline; surface mode also needs it front-facing.
+/// Lasso or marquee region request; surface mode also requires front-facing.
 #[derive(Clone, Debug)]
 pub(crate) struct ScreenPolygonSelectionRequest<'a> {
     pub(crate) viewport_rect: egui::Rect,
@@ -21,7 +20,6 @@ pub(crate) struct ScreenPolygonSelectionRequest<'a> {
 pub(crate) struct FaceSelectionState {
     layer_id: SceneMeshId,
     selected_faces: Vec<bool>,
-    /// Cached count of `true` entries.
     selected_count: usize,
 }
 
@@ -134,8 +132,8 @@ impl FaceSelectionState {
         true
     }
 
-    /// Region selection from a lasso or marquee polygon; `None` on a stale or
-    /// unselectable mesh. Returns whether any face changed.
+    /// Region selection from a lasso or marquee polygon; returns whether any
+    /// face changed.
     pub(super) fn select_screen_polygon(
         &mut self,
         scene: &Scene,
@@ -245,8 +243,7 @@ impl FaceSelectionState {
     }
 }
 
-/// Connected-component triangle indices from the welded-topology kernel;
-/// `None` on a point cloud, faceless mesh or bad index.
+/// Connected-component triangle indices from the welded-topology kernel.
 fn component_triangles(entry: &SceneMesh, triangle_index: usize) -> Option<Vec<usize>> {
     occluview_mesh_edit::component_at_triangle_in_mesh(&entry.mesh, triangle_index)
         .ok()
@@ -268,7 +265,6 @@ fn triangle_world_points(
     ])
 }
 
-/// Orthographic projection basis for one selection call.
 struct OrthoProjector {
     eye: Vec3,
     forward: Vec3,
@@ -356,7 +352,6 @@ impl OrthoProjector {
         screen.is_finite().then_some((screen, depth))
     }
 
-    /// Constant direction from the surface toward the camera.
     #[inline]
     fn toward_viewer(&self) -> Vec3 {
         -self.forward

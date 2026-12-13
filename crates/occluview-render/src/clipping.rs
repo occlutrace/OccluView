@@ -1,10 +1,8 @@
 //! Cross-section clipping for the cut view: points with
 //! `dot(p, normal) - distance < 0` are cut away, `enabled = 0` renders unclipped.
 //! `ClipPlane` is a 32-byte Pod uniform: group 3 binding 0 in the mesh pipeline,
-//! group 2 binding 0 in the sculpt pipelines.
-//!
-//! For a solid cap the renderer runs a stencil pass before the shaded draw; see
-//! `offscreen::Offscreen::render_with_cut_with_deadline`.
+//! group 2 binding 0 in the sculpt pipelines. The cap runs a stencil pass before
+//! the shaded draw; see `offscreen::Offscreen::render_with_cut_with_deadline`.
 
 use bytemuck::{Pod, Zeroable};
 

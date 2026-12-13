@@ -348,7 +348,6 @@ impl SceneContext<'_> {
         let plant_suppressed = lasso_owns_lmb && !self.tools.cut_view.is_planted();
         let primary_pressed = raw_pressed && !plant_suppressed && !probe_linked;
 
-        // Never steal Escape from an open dialog.
         let escape = !probe_linked
             && !self.ui.modal_dialog_open()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));

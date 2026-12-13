@@ -14,20 +14,13 @@ use occluview_formats::dispatch::{
 use occluview_formats::{FormatError, FormatKind};
 use std::path::Path;
 
-/// Thumbnail meshes keep the normals the file wrote.
-///
-/// Reconstructing normals is most of a read (135 ms of 172 ms for a 326 000
-/// triangle arch) and cannot be seen at 256 px: each triangle covers a tenth
-/// of a pixel and the two renders differ by a quarter of one step out of 255.
-/// The app still reconstructs; only the thumbnail skips it.
+/// Thumbnail meshes keep the normals the file wrote: reconstructing them costs
+/// most of a read and cannot be seen at 256 px.
 const THUMBNAIL_SHADING: occluview_formats::MeshShading = occluview_formats::MeshShading::AsWritten;
 
-// Files at or below THUMBNAIL_FULL_FIDELITY_FILE_BYTES use the canonical
-// reader; larger files use the decimating `fast_thumb` reader. The cutoffs
-// bound memory, not time: the canonical reader is faster at every size
-// measured (grid welding costs more than the parse), and a 186 MB scan holds
-// about 420 MB of vertices in a surrogate that hosts several files at once.
-// `crate::fidelity` owns the table and why STL differs from the preview.
+// Files at or below THUMBNAIL_FULL_FIDELITY_FILE_BYTES use the canonical reader;
+// larger files use the decimating `fast_thumb` reader. The cutoffs bound memory,
+// not time. `crate::fidelity` owns the table.
 
 fn reject_oversize_input(bytes: &[u8]) -> Result<(), ThumbnailError> {
     if bytes.len() > MAX_THUMBNAIL_INPUT_BYTES {
@@ -94,18 +87,14 @@ pub(super) fn thumbnail_format_kind_from_file_bytes(
     infer_thumbnail_format(Some(file_bytes.extension()), file_bytes.as_slice()).map_err(Into::into)
 }
 
-/// Pick the mesh to render, preferring the source appropriate for the file
-/// size but never returning unrenderable geometry. A blank result from one
-/// source falls back to the other; if neither has geometry, the full reader's
-/// error is surfaced, or an empty successful read becomes a corrupt-file
-/// error. The public entry point never returns a fully transparent bitmap.
+/// Pick the mesh to render, falling back to the other source when one yields no
+/// geometry. Never returns an unrenderable mesh.
 fn select_thumbnail_mesh(
     prefer_full: bool,
     full: impl FnOnce() -> Result<LoadedMesh, FormatError>,
     fast: impl FnOnce() -> Option<Mesh>,
 ) -> Result<Mesh, ThumbnailError> {
     if prefer_full {
-        // Trust the canonical reader; fall back if it fails or returns nothing renderable.
         match full() {
             Ok(loaded) if thumbnail_mesh_is_renderable(&loaded.mesh) => return Ok(loaded.mesh),
             full_result => {
@@ -122,7 +111,6 @@ fn select_thumbnail_mesh(
         }
     }
 
-    // Above the budget: fast surrogate first, then the full reader.
     if let Some(mesh) = fast() {
         if thumbnail_mesh_is_renderable(&mesh) {
             return Ok(mesh);
@@ -136,9 +124,7 @@ fn select_thumbnail_mesh(
     }
 }
 
-/// True if `mesh` will project to visible pixels: at least one vertex, a
-/// finite non-empty bounding box, and (for triangle meshes) one triangle
-/// with non-zero area. Point clouds only need spatial extent.
+/// True if `mesh` will project to visible pixels.
 fn thumbnail_mesh_is_renderable(mesh: &Mesh) -> bool {
     if mesh.vertices().is_empty() {
         return false;
@@ -151,8 +137,7 @@ fn thumbnail_mesh_is_renderable(mesh: &Mesh) -> bool {
     if mesh.is_point_cloud() {
         return extent.max_element() > 0.0;
     }
-    // A 2D bbox is not enough: an all-degenerate soup has a box and rasterizes
-    // to nothing. Stop at the first drawable triangle.
+    // A 2D bbox is not enough: an all-degenerate soup rasterizes to nothing.
     mesh_has_drawable_triangle(mesh)
 }
 
@@ -173,8 +158,7 @@ fn mesh_has_drawable_triangle(mesh: &Mesh) -> bool {
     false
 }
 
-/// The corrupt-file error for a recognized format with no renderable geometry.
-/// Its format name is real, never the `"thumbnail …"` policy sentinel.
+/// Corrupt-file error for a recognized format with no renderable geometry.
 fn non_renderable_thumbnail_error(kind: FormatKind) -> FormatError {
     let format = match kind {
         FormatKind::Stl => "STL",

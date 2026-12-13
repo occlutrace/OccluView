@@ -232,7 +232,6 @@ impl InputArbiter {
         PressResult::Begin(owner)
     }
 
-    /// Hover-driven input activates the pane under the pointer unless a gesture owns input.
     pub(crate) fn activate_under_pointer(&mut self, target: PaneTarget) -> ActivationResult {
         if self.capture.is_some() || self.pointer_is_suppressed() {
             return ActivationResult::IgnoredWhileInputFenced;
@@ -289,7 +288,6 @@ impl InputArbiter {
         owner
     }
 
-    /// Mark focused again; buttons already down cannot begin a gesture.
     pub(crate) fn focus_gained(&mut self, buttons: PointerButtons) {
         let regained_focus = !self.focused;
         self.focused = true;
@@ -298,7 +296,6 @@ impl InputArbiter {
         }
     }
 
-    /// Consume a primary release and finish the captured gesture.
     pub(crate) fn primary_released(&mut self) -> ReleaseResult {
         if self.suppress_primary_until_release {
             self.suppress_primary_until_release = false;

@@ -51,27 +51,19 @@ pub(crate) struct EditModeController {
     history: WorkspaceHistoryHandle,
     history_scope: Option<SceneKey>,
     selections: FaceSelectionSet,
-    /// Layer targeted by single-layer selection commands.
     active_layer_id: Option<SceneMeshId>,
     next_token: u64,
-    /// Primary selection gesture (marquee / lasso / object), mutually
-    /// exclusive. Defaults to Marquee, but a session opens on Lasso. See
-    /// `begin_face_selection`.
+    /// Primary selection gesture, mutually exclusive with the other modes.
     gesture: SelectGesture,
-    /// Lasso selection mode: false (default) = surface, only front-facing
-    /// triangles inside the outline; true = through-mesh, every enclosed face.
+    /// Lasso mode: surface when false, through-mesh when true.
     through_mesh: bool,
-    /// A workspace-owned checkpoint keeps this scene's baseline and journal
-    /// boundary until the user chooses Done or Cancel.
+    /// Workspace checkpoint held until Done or Cancel.
     edit_checkpoint: Option<EditCheckpointId>,
-    /// Session-wide dirty marker; survives switches between editable layers.
+    /// Dirty marker for the whole session.
     session_dirty: bool,
-    /// Layer the live edit session targets, which lets `sync_to_scene` re-arm
-    /// the selection after a topology change. Cleared on Done/Cancel. A
-    /// missing layer suspends the target but keeps the baseline Cancel restores.
+    /// Layer the live session targets; cleared on Done/Cancel.
     session_layer_id: Option<SceneMeshId>,
-    /// Whether the last edit stored its snapshot; a no-op must never discard
-    /// an unrelated earlier command when history is explicitly disabled.
+    /// Whether the last edit stored its snapshot.
     last_snapshot_stored: bool,
     pending_history_command: Option<HistoryCommandId>,
     session_start_failure: Option<EditSessionStartFailure>,
@@ -133,15 +125,12 @@ impl EditModeController {
         matches!(self.gesture, SelectGesture::Lasso)
     }
 
-    /// Whether the Object pick owns the primary click (a stationary click
-    /// selects a whole connected component).
+    /// Whether the Object pick owns the primary click.
     pub(crate) fn object_mode(&self) -> bool {
         matches!(self.gesture, SelectGesture::Object)
     }
 
-    /// Arm (`true`) or disarm the lasso capture. Arming switches to Lasso and so
-    /// disarms Object; disarming returns to the default Marquee gesture. Returns
-    /// true when the gesture actually changed.
+    /// Arm or disarm lasso capture. Returns true when the gesture changed.
     pub(crate) fn set_lasso_armed(&mut self, armed: bool) -> bool {
         self.set_gesture(if armed {
             SelectGesture::Lasso
@@ -150,9 +139,7 @@ impl EditModeController {
         })
     }
 
-    /// Arm (`true`) or disarm Object pick. Arming switches to Object and so
-    /// disarms the lasso; disarming returns to the default Marquee gesture.
-    /// Returns true when the gesture actually changed.
+    /// Arm or disarm Object pick. Returns true when the gesture changed.
     pub(crate) fn set_object_mode(&mut self, active: bool) -> bool {
         self.set_gesture(if active {
             SelectGesture::Object
@@ -161,8 +148,7 @@ impl EditModeController {
         })
     }
 
-    /// Switch the primary-gesture, reporting whether it changed. The single
-    /// choke point that keeps the three modes mutually exclusive.
+    /// Switch the primary gesture, returning whether it changed.
     fn set_gesture(&mut self, next: SelectGesture) -> bool {
         if self.gesture == next {
             return false;
@@ -176,8 +162,6 @@ impl EditModeController {
         self.through_mesh
     }
 
-    /// The layer a live edit session targets, for naming it in the open-guard
-    /// dialog. `None` when no session is open.
     pub(crate) fn session_layer_id(&self) -> Option<SceneMeshId> {
         self.session_layer_id
     }
@@ -221,9 +205,7 @@ impl EditModeController {
             .top_step(self.history_scope, direction)
     }
 
-    /// Move this controller to a fresh scene lifetime after Replace. Closing the
-    /// replaced scope releases its history and checkpoint before any command can
-    /// be recorded under the new epoch.
+    /// Move to a fresh scene lifetime after Replace.
     pub(crate) fn rebind_scene_scope(&mut self, new_key: SceneKey) {
         self.clear();
         self.history_scope = Some(new_key);

@@ -169,9 +169,8 @@ fn normalize_bridge_split_input_with_policy(
     .map_err(Into::into)
 }
 
-/// Apply a circular world-space separator disc to one locally stored mesh.
-/// Both parts come back in source-local coordinates, so callers keep their own
-/// transform. Errors cover singular transforms, kernel refusal, and bad output.
+/// Apply a circular separator disc to one locally stored mesh; both parts come
+/// back in source-local coordinates. Errors cover singular transforms and bad output.
 pub fn bridge_split_mesh_in_world(
     source: &Mesh,
     transform: Affine3A,

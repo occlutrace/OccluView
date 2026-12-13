@@ -834,7 +834,6 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
         state.open_stroke = Some(state.next_stroke_id);
     };
 
-    // A stroke that changed geometry with nothing recorded to undo back to.
     let mut session = session_for(&quad_mesh(Some("worker-test")).expect("test mesh"));
     session.dirty_stroke = true;
     session.stroke_start_mesh = None;

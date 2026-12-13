@@ -1,15 +1,6 @@
-//! Wavefront OBJ reader.
-//!
-//! Supported: `v` (position, plus optional integer or 0..=1 float RGB), `vn`,
-//! `vt`, `f` (1-based, negative relative, fan-triangulated) and `usemtl` (one
-//! used material across all faces; a second used material is refused, not
-//! flattened into one image). `g`, `o`, `s`, `mtllib`, `newmtl` and
-//! unknown directives are tolerated; `p` is not read, and a file with no faces
-//! becomes a point cloud of its `v` records.
-//!
-//! Out-of-range indices are [`FormatError::Core`] (`IndexOutOfRange`);
-//! malformed lines are [`FormatError::Malformed`]. `mtllib` is resolved by the
-//! path-aware companion loader, not here.
+//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f` and `usemtl`. A second used
+//! material is refused, not flattened. `p` is not read; a face-less file becomes
+//! a point cloud. `mtllib` is resolved by the companion loader.
 
 use crate::error::FormatError;
 use glam::Vec3;
@@ -20,14 +11,12 @@ mod parse;
 /// Read an OBJ from raw bytes.
 ///
 /// # Errors
-/// [`FormatError::Malformed`] for an unparseable line; [`FormatError::Core`]
-/// for a face index out of range.
+/// Malformed line, or a face index out of range.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
 /// Parse-time byte estimate for an OBJ input, excluding companion images.
-/// Non-UTF-8 input is charged as its own length.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return u64::try_from(bytes.len()).unwrap_or(u64::MAX);
@@ -89,7 +78,6 @@ pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
-    // OBJ is text; non-UTF-8 is refused with a clean error.
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "OBJ",
         offset: 0,
@@ -98,7 +86,6 @@ pub(crate) fn read_admitted(
 
     let mut positions: Vec<Vec3> = Vec::new();
     let mut normals: Vec<Vec3> = Vec::new();
-    // Colour per vertex, parallel to `positions`; white when the file wrote none.
     let mut colors: Vec<[u8; 4]> = Vec::new();
     let mut texcoords: Vec<[f32; 2]> = Vec::new();
     let mut builder = MeshBuilder::new()
@@ -109,7 +96,6 @@ pub(crate) fn read_admitted(
     let mut used_material: Option<Option<&str>> = None;
 
     for (line_no, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
-        // Strip comments: everything from the first '#'.
         let line = line.split('#').next().unwrap_or(line).trim();
         if line.is_empty() {
             continue;
@@ -136,8 +122,7 @@ pub(crate) fn read_admitted(
             "vt" => {
                 texcoords.push(parse::texcoord_line(&mut tokens, line_no, line)?);
             }
-            // Recognized directives that carry no geometry for v1; unknown
-            // ones fall through to `_`.
+            // Directives that carry no geometry.
             #[allow(clippy::match_same_arms)]
             "g" | "o" | "s" | "mtllib" | "newmtl" | "bevel" | "cstype" | "deg" | "curv"
             | "curv2" | "surf" | "parm" | "trim" | "hole" | "scrv" | "sp" | "end" | "con"
@@ -166,14 +151,11 @@ pub(crate) fn read_admitted(
                 };
                 parse::face_line(&mut tokens, &data, &mut builder, line_no, line)?;
             }
-            _ => {
-                // Unknown directive: tolerated (OBJ has a long vendor tail).
-            }
+            _ => {}
         }
     }
 
-    // Many point-cloud OBJ writers emit only `v` records, while others add a
-    // `p` record. Neither has face corners, so keep the positions explicitly.
+    // A face-less file keeps its `v` records as a point cloud.
     if !has_faces {
         for (index, position) in positions.iter().enumerate() {
             let mut vertex = occluview_core::Vertex::at(*position);

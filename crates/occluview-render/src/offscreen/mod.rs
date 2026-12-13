@@ -38,7 +38,6 @@ pub struct Offscreen {
 }
 
 impl Offscreen {
-    /// Refuse new work once the device has faulted.
     fn ensure_gpu_ready(&self) -> Result<(), RenderError> {
         if !self.renderer.is_gpu_faulted() {
             return Ok(());

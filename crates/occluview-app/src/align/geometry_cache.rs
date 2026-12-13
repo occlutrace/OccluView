@@ -187,3 +187,4 @@ impl PaintedVertexCache {
 #[cfg(test)]
 #[path = "geometry_cache_tests.rs"]
 mod tests;
+

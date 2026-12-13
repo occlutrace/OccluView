@@ -12,9 +12,8 @@ use super::{
     MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, PLATFORM, UPDATE_PUBKEYS,
 };
 
-/// Fetch and verify the manifest; `Ok(None)` when the running version is current
-/// or newer.
-/// Errors are network, signature, or manifest-shape failures; callers stay quiet.
+/// Fetch and verify the manifest; `Ok(None)` when current or newer. Errors are
+/// network, signature, or manifest-shape failures; callers stay quiet.
 pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>, UpdateError> {
     check_with(
         MANIFEST_URL,
@@ -67,7 +66,6 @@ pub fn check_with(
 
 /// Download the installer into `dest_dir`, verifying hash and signature before
 /// returning the final path. `progress` gets `(bytes_downloaded, total_bytes)`.
-/// Errors are network, I/O, hash, or signature failures.
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -133,8 +131,7 @@ pub(super) struct ArtifactVerification<'a> {
     pub(super) max_bytes: u64,
 }
 
-/// Stream the body into `temp_path`, verify hash and signature, and leave it for
-/// the caller to rename.
+/// Stream the body into `temp_path`, verify it, and leave it for the caller to rename.
 pub(super) fn stream_and_verify(
     response: ureq::http::Response<ureq::Body>,
     temp_path: &Path,
@@ -193,8 +190,7 @@ pub(super) fn stream_and_verify(
 }
 
 /// Create the download directory; on Unix refuse a symlink, a non-directory, or
-/// one other accounts can write. The verified installer waits here, so a
-/// writable directory would let another account swap it.
+/// one other accounts can write. The verified installer waits here.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
