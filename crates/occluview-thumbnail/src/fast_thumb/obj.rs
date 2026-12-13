@@ -35,7 +35,6 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         return sampled_obj_point_cloud(&source_vertices);
     }
 
-    // Triangulate every face and weld its corners onto a coarse grid.
     let (min, max) = obj_robust_bounds(&source_vertices);
     let mut cluster = SurfaceGridCluster::new("OBJ", min, max, CLUSTER_GRID_CELLS);
     let mut seen_faces = 0usize;
@@ -72,9 +71,7 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         seen_faces += 1;
     }
 
-    // No renderable surface: defer to the full reader rather than emit a point
-    // cloud for a surface file; loading.rs's renderability guard covers a blank
-    // full read.
+    // No renderable surface: defer to the full reader.
     if cluster.triangle_count() == 0 {
         return Err(FormatError::Deferred {
             format: "OBJ",
@@ -86,16 +83,14 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
     cluster.build()
 }
 
-/// Outlier-robust bounds for grid sizing over a strided sample of the parsed
-/// vertices; non-finite positions are skipped.
+/// Outlier-robust bounds over a strided sample; non-finite positions are skipped.
 fn obj_robust_bounds(source_vertices: &[Vertex]) -> (Vec3, Vec3) {
     let stride = sample_stride(source_vertices.len(), ROBUST_BOUNDS_SAMPLE_LIMIT);
     let mut sampler = RobustBoundsSampler::with_capacity(ROBUST_BOUNDS_SAMPLE_LIMIT);
     for vertex in source_vertices.iter().step_by(stride) {
         sampler.push(vertex.position);
     }
-    // An empty sample falls back to a point box. `SurfaceGridCluster::new`
-    // tolerates zero extent, and such a mesh emits no triangles and declines above.
+    // An empty sample becomes a point box; such a mesh emits no triangles and declines above.
     sampler.finish().unwrap_or((Vec3::ZERO, Vec3::ZERO))
 }
 

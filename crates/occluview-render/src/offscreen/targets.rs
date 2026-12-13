@@ -7,18 +7,14 @@ pub(super) struct RenderTargets<'a> {
     pub(super) depth: &'a TextureView,
 }
 
-/// The offscreen path's group-2 bind group: a 1x1 white base, its sampler, and
-/// the inert 1x1 contact-field texel. Same resources as
-/// [`crate::texture::GpuTexture::fallback`], without keeping the textures.
-/// The layout declares all three bindings, so binding 2 must be present even
-/// when `contact_map == 0` and the field is never read.
+/// Group-2 bind group: white base, sampler, and inert contact-field texel.
+/// The layout declares all three bindings, so binding 2 is always present.
 pub(super) fn make_fallback_texture_bind_group(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     renderer: &Renderer,
 ) -> wgpu::BindGroup {
-    // The returned textures are not kept: the bind group holds a
-    // reference to each view, and a view keeps its texture alive.
+    // The views keep their textures alive.
     let (_base_texture, tex_view, sampler) = white_base(device, queue);
     let (_field_texture, field_view) = inert_field_texture(device, queue);
     device.create_bind_group(&wgpu::BindGroupDescriptor {

@@ -1,6 +1,5 @@
 //! Windows resource embedding and i18n build checks for the `occluview` GUI binary.
 //! Shared VERSIONINFO and `rc.exe` helpers are `include!`d from `build/windows_resource_helpers.rs`.
-
 #![allow(clippy::print_stdout)]
 
 use fluent_syntax::ast::Entry;
@@ -18,7 +17,6 @@ mod versioninfo {
 }
 
 /// Fluent catalogs owned by `occluview-i18n`, relative to this crate's root.
-/// The app reads them here to build its key-parity gate and message-id macro.
 const CATALOGS: &str = "../occluview-i18n/i18n";
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -111,7 +109,7 @@ fn render_macro(ids: &BTreeSet<String>) -> String {
     )
 }
 
-// Top-level `key =` lines only: comments, continuations and select syntax never start at column zero with a key-shaped head.
+// Top-level `key =` lines only; comments, continuations and select syntax never match.
 fn check_i18n_key_parity(manifest_dir: &Path) -> Result<(), Box<dyn Error>> {
     let dir = manifest_dir.join(CATALOGS);
     let mut catalogs: Vec<(String, BTreeSet<String>)> = Vec::new();

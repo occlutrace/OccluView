@@ -69,8 +69,7 @@ pub(super) enum NativeSocketOutcome {
     Unconfirmed,
 }
 
-/// Negotiate support without sending paths, then require an acknowledgement
-/// after the native request has entered the primary's queue.
+/// Probe support, send the request, then require an acknowledgement.
 pub(super) fn send_native_socket_open_request(payload: &[u8]) -> NativeSocketOutcome {
     let Some(path) = socket_path() else {
         return NativeSocketOutcome::Unavailable;
@@ -179,10 +178,9 @@ fn bind_socket_listener() -> std::io::Result<UnixListener> {
     UnixListener::bind(path)
 }
 
-/// Read bound for socket peers, so a peer that connects and stays silent
-/// cannot wedge the listener thread.
+/// Read bound for socket peers, so a silent peer cannot wedge the listener.
 const SOCKET_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
-/// Bound native request and acknowledgement writes to an unresponsive peer.
+/// Write bound for native requests and acknowledgements.
 const SOCKET_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 fn handle_socket_open_request(

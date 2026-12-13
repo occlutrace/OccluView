@@ -49,8 +49,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Applies one source's unit decision as a single history step.
-/// Returns false when a piece cannot be converted or history cannot start.
+/// Applies one source's unit decision as a single history step; false on failure.
 fn confirm_source_units(
     document: &mut DocumentState,
     scene: &mut Scene,
@@ -58,8 +57,7 @@ fn confirm_source_units(
     clicked_layer_id: SceneMeshId,
     interpretation: SourceUnit,
 ) -> bool {
-    // A split keeps one import interpretation, so every piece is planned
-    // before history is taken; a failed conversion leaves nothing rescaled.
+    // One import interpretation per split: plan every piece before taking history.
     let desired_scale: f32 = match interpretation {
         SourceUnit::Meters => 1000.0,
         SourceUnit::Millimeters => 1.0,

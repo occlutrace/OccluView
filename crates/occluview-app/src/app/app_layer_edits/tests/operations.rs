@@ -83,9 +83,6 @@ fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() 
 
 #[test]
 fn undo_leaves_the_restored_layer_with_a_cached_bounding_box() {
-    // The sculpt undo baseline is built cold to keep 24 ms off the first dab.
-    // `Scene::bbox` costs 2.1 ms per call on a million-vertex layer when it is
-    // uncached, twice a frame; undo pays that walk once, on a click.
     let Some(mut scene) = scene_with_islands() else {
         panic!("required test setup or expected result was missing");
     };
@@ -285,7 +282,6 @@ fn selected_face_mesh_edit_refuses_whole_mesh_selection() {
         let Ok(apply) = apply else {
             panic!("required test setup or expected result was missing");
         };
-        // Refused: nothing changed, no undo step, not dirty.
         assert!(!apply.scene_changed);
         assert_eq!(scene.meshes().len(), 1);
         assert_eq!(scene.meshes()[0].mesh.triangle_count(), 2);
@@ -296,7 +292,6 @@ fn selected_face_mesh_edit_refuses_whole_mesh_selection() {
 
 #[test]
 fn whole_mesh_layer_noop_discards_snapshot_and_stays_clean() {
-    // Watertight tetrahedron: with no open rims, Close holes is a content no-op.
     let Some(mesh) = clean_tetrahedron() else {
         panic!("required test setup or expected result was missing");
     };
@@ -318,8 +313,6 @@ fn whole_mesh_layer_noop_discards_snapshot_and_stays_clean() {
         panic!("required test setup or expected result was missing");
     };
 
-    // Content no-op: the mesh is untouched and the caller finishes the op
-    // via the no-op path, which discards the pre-op snapshot.
     assert!(!apply.scene_changed);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
     let _ = edit_mode.finish_layer_edit_noop(token);
@@ -449,9 +442,6 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
 
 #[test]
 fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
-    // Undoing the cut after another layer was appended (a separate load) would
-    // delete that layer, so the undo is refused and the wrapper reports the
-    // "scene changed since" status.
     let Some(mut scene) = scene_with_two_triangles() else {
         panic!("required test setup or expected result was missing");
     };
@@ -478,7 +468,6 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
     assert_eq!(scene.meshes().len(), 2);
     edit_mode.sync_to_scene(&scene);
 
-    // The operator appends a fresh layer after the cut.
     let appended = Mesh::new(
         Some("appended".into()),
         vec![vertex(9.0, 0.0, 0.0), vertex(10.0, 0.0, 0.0), vertex(9.0, 1.0, 0.0)],
@@ -502,8 +491,7 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
         &mut edit_mode,
     );
 
-    // Refused: the scene keeps all three layers, and the structural snapshot is
-    // left on the stack (not popped) so the appended layer is never dropped.
+    // The snapshot stays on the stack, so the appended layer is never dropped.
     assert!(!undo.scene_changed);
     assert_eq!(scene.meshes().len(), 3);
     assert_eq!(scene.meshes()[2].id(), appended_id);

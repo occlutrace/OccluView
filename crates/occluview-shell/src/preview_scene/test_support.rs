@@ -39,25 +39,21 @@ pub(super) fn binary_stl_preview_smoke_mesh() -> Vec<u8> {
     ])
 }
 
-/// Vertically asymmetric fixture: a marker at +Y above a low blob.
 pub(super) fn binary_stl_marker_above_blob() -> Vec<u8> {
     binary_stl(&[
-        // Big low blob (two triangles forming a quad), world-bottom.
         [
             0.0, 0.0, 1.0, -2.0, -2.0, 0.0, 2.0, -2.0, 0.0, 2.0, -0.2, 0.0,
         ],
         [
             0.0, 0.0, 1.0, -2.0, -2.0, 0.0, 2.0, -0.2, 0.0, -2.0, -0.2, 0.0,
         ],
-        // Small marker triangle near +Y, world-top.
         [
             0.0, 0.0, 1.0, -0.25, 1.6, 0.0, 0.25, 1.6, 0.0, 0.0, 1.95, 0.0,
         ],
     ])
 }
 
-/// Row index (0 = top) of lit pixels in one vertical half of an RGBA frame.
-/// Returns `None` if that half has no lit pixel.
+/// Mean row (0 = top) of lit pixels in one vertical half; `None` if unlit.
 // Preview row indices stay below 2^24, so `usize -> f32` is exact here.
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn lit_centroid_row_in_half(

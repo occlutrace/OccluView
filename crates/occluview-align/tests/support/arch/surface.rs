@@ -75,8 +75,7 @@ pub fn band(spec: &ArchSpec, theta: f64, v: f64) -> (DVec3, DVec3, DVec3) {
     )
 }
 
-/// Point and its theta and r partial derivatives on the elliptical palate dome,
-/// in mm. The inner rim matches [`band`].
+/// Point and theta/r partials on the elliptical palate dome, in mm. The inner rim matches [`band`].
 pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
     let (rim, dt, _) = band(spec, theta, -spec.gum_half_width_mm);
     let z = r * rim.z - spec.palate_mm * (1. - r * r) + 0.6 * r * (1. - r) * (3. * theta).sin();
@@ -95,8 +94,8 @@ pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
     )
 }
 
-/// Unit normal at `uv` on region 0 (band) or 1 (palate). On the palate a
-/// negative second parameter is wrapped to 1; `spec.winding` flips the normal.
+/// Unit normal at `uv` on region 0 (band) or 1 (palate).
+/// On the palate a negative `v` wraps to 1; `spec.winding` flips the normal.
 pub fn analytic_normal(spec: &ArchSpec, uv: [f64; 2], region: u16) -> DVec3 {
     let mut uv = uv;
     if region == 1 && uv[1] < 0. {

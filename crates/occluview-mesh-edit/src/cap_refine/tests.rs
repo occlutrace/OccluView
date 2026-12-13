@@ -1,8 +1,6 @@
     use super::*;
     use std::collections::HashMap;
 
-    /// A folding rim's coarse fan densifies through 3D bisection and stays
-    /// manifold.
     #[test]
     fn spatial_refinement_densifies_a_coarse_membrane_and_stays_manifold() {
         let rim_len = 8usize;
@@ -17,7 +15,6 @@
                 ])
             })
             .collect();
-        // A coarse fan membrane: one hub at rim vertex 0.
         let membrane: Vec<[usize; 3]> = (1..rim_len - 1).map(|i| [0, i, i + 1]).collect();
 
         let cap = refine_cap(
@@ -72,9 +69,6 @@
         }
     }
 
-    /// Every level is the cap as one pass left it: its triangles name only the
-    /// vertices that existed then, and each generated vertex sits midway
-    /// between two earlier ones.
     #[test]
     fn levels_grow_from_the_rim_and_parents_precede_their_midpoints() {
         let rim_len = 24usize;

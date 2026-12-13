@@ -18,11 +18,8 @@ pub(super) enum MoveDirection {
     Redo,
 }
 
-/// A private draft for one document in a two-document transaction.
-///
-/// Both drafts are completed before either live document is replaced. Layer
-/// records are cloned, but each `SceneMesh` keeps the same `Arc<Mesh>`
-/// geometry.
+/// Draft of one document in a two-document transaction. Layer records are
+/// cloned; geometry stays shared.
 pub(super) struct DocumentDraft {
     pub(super) scene: Scene,
     pub(super) was_uninitialized: bool,

@@ -2,8 +2,7 @@ use crate::ShellError;
 use occluview_render::Offscreen;
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// Whether this build should request a hardware adapter. Tests use the
-/// software fallback so they do not depend on the host GPU.
+/// Tests use the software fallback so they do not depend on the host GPU.
 pub(crate) const fn should_prefer_hardware_offscreen() -> bool {
     !cfg!(test)
 }
@@ -28,8 +27,7 @@ fn hardware_offscreen_that_draws() -> Option<Offscreen> {
     None
 }
 
-/// One offscreen renderer per host process, shared across preview loads.
-/// Creation is serialized so concurrent callers reuse the same device.
+/// One offscreen renderer per process, created under this lock.
 static SHARED_SHELL_OFFSCREEN: OnceLock<Mutex<Option<Arc<Offscreen>>>> = OnceLock::new();
 
 fn shared_shell_offscreen_slot() -> &'static Mutex<Option<Arc<Offscreen>>> {
@@ -54,8 +52,7 @@ pub(crate) fn prewarm_shared_shell_offscreen() {
     let _ = shared_shell_offscreen();
 }
 
-/// Retire the shared renderer after a render on it failed. A replacement
-/// created concurrently is preserved.
+/// Retire the shared renderer after a failed render; a concurrent replacement is kept.
 pub(crate) fn discard_shared_shell_offscreen(sick: &Arc<Offscreen>) {
     let mut slot = shared_shell_offscreen_slot()
         .lock()

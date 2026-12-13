@@ -1,5 +1,4 @@
-//! Startup composition helpers behind the library boundary: argument parsing,
-//! file-extension reporting, and single-instance open-state decisions.
+//! Startup argument parsing and single-instance open-state helpers; no windowing or file I/O.
 
 use std::ffi::OsStr;
 use std::path::PathBuf;

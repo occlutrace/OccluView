@@ -85,7 +85,6 @@ fn extruded_u_bridge() -> Mesh {
         vertices.extend(outline.iter().map(|&[x, y]| Vertex::at(Vec3::new(x, y, z))));
     }
 
-    // The two face fans triangulate the concave U without crossing its opening.
     let face_triangles = [
         [1, 2, 3],
         [1, 3, 4],
@@ -466,8 +465,7 @@ fn source_mesh_is_unchanged_on_success_and_failure() {
 fn bridge_split_normalizes_redundant_degenerate_import_faces_before_cutting() {
     let source = textured_cube();
     let mut indices = source.indices().to_vec();
-    // Some dental exporters leave a zero-area bookkeeping triangle alongside
-    // an otherwise watertight surface. It must not make Bridge Split unusable.
+    // A zero-area bookkeeping triangle must not break Bridge Split.
     indices.extend([0, 0, 1]);
     let mut degenerate_source = Mesh::new(
         Some("Bridge with import residue".to_string()),

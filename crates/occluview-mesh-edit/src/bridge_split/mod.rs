@@ -1,9 +1,6 @@
-//! Separator-disc bridge splitting.
-//!
-//! [`operation`] is the entry point: `split_bridge` for closed solids, `split_bridge_surface`
-//! for open surfaces. [`validate`] owns input and request checks, [`clip`] cuts the mesh at the
-//! two kerf planes and records source lineage, [`rims`] walks the cut edges into loops, and
-//! [`cap`] triangulates those loops. All request lengths are millimetres.
+//! Separator-disc bridge splitting: [`split_bridge`] for closed solids and
+//! [`split_bridge_surface`] for open surfaces. Request lengths are millimetres.
+//! Geometry only; no UI or rendering.
 
 mod attributes;
 mod cap;

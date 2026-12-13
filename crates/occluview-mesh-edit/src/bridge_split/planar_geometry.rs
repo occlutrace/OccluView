@@ -39,8 +39,7 @@ fn point_on_segment(point: Point2, a: Point2, b: Point2) -> bool {
         && ap[0] * (point[0] - b[0]) + ap[1] * (point[1] - b[1]) <= 1.0e-10 * scale * scale
 }
 
-/// Whether two projected boundaries cross each other. Shares
-/// [`LOOP_SELF_INTERSECTION_PAIR_BUDGET`] with [`loop_self_intersects`].
+/// Whether two projected boundaries cross; shares the pair budget below.
 pub(super) fn loops_cross(left: &[Point2], right: &[Point2]) -> bool {
     let (left_len, right_len) = (left.len(), right.len());
     let mut pairs_left = LOOP_SELF_INTERSECTION_PAIR_BUDGET;
@@ -62,10 +61,8 @@ pub(super) fn loops_cross(left: &[Point2], right: &[Point2]) -> bool {
     false
 }
 
-/// Segment pairs either crossing test may compare. Both tests are quadratic and
-/// cut-rim length grows with scan triangle density inside the disc, with no
-/// ceiling, so a dense scan could stall the preview; exhaustion counts as a
-/// crossing, which refuses the cap instead of stalling.
+/// Segment-pair cap for the quadratic crossing tests. Exhaustion counts as a
+/// crossing, so a dense scan is refused instead of stalling.
 const LOOP_SELF_INTERSECTION_PAIR_BUDGET: u64 = 5_000_000;
 
 pub(super) fn loop_self_intersects(points: &[Point2]) -> bool {

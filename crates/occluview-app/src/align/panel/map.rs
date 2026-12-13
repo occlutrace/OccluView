@@ -1,5 +1,5 @@
-//! The heatmap block of the Align Scans window: one toggle, one legend and
-//! one absolute deviation range.
+//! The heatmap block of the Align Scans window: one toggle, one legend and one
+//! absolute deviation range.
 
 use eframe::egui;
 
@@ -16,9 +16,7 @@ pub(crate) fn show(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
-    // A persisted toggle must not show a map for a pose that was never refined
-    // this session. Application state owns the invariant. This boundary also
-    // guards stale settings loaded from disk.
+    // A persisted toggle must not show a map for a pose that was never refined.
     if !fit_ready {
         settings.show_deviation = false;
     }
@@ -31,7 +29,6 @@ pub(crate) fn show(
     action
 }
 
-/// The one control that decides whether the map is on screen at all.
 fn heatmap_toggle(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,

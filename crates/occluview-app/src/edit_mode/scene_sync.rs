@@ -1,5 +1,4 @@
-//! Reconcile canonical per-layer selections, state-machine targets, and undo
-//! history against the live scene.
+//! Reconcile edit-mode selections, state, and history with the live scene.
 
 use occluview_core::Scene;
 
@@ -15,8 +14,8 @@ impl EditModeController {
         self.sync_undo_to_scene(scene);
     }
 
-    /// Reconcile after a workspace transfer without clearing history; the
-    /// transfer itself owns the journal head.
+    /// Reconcile after a transfer without clearing history; the transfer owns
+    /// the journal head.
     pub(crate) fn sync_after_transfer(&mut self, scene: &Scene) {
         self.selections.sync_to_scene(scene);
         self.sync_active_layer(scene);
@@ -76,8 +75,8 @@ impl EditModeController {
             HistoryStepKind::LayerEdit { layer_id } | HistoryStepKind::SceneEdit { layer_id } => {
                 layer_id
             }
-            // A linked transfer intentionally leaves its layer absent from
-            // one of the participating scenes; the workspace owns its guard.
+            // A linked transfer leaves its layer absent from one scene; the
+            // workspace owns the guard.
             HistoryStepKind::Transfer => return,
         };
         let layer_exists = scene

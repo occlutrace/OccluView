@@ -24,8 +24,7 @@ impl SelectionOverlaySource {
     }
 }
 
-/// CPU-owned overlay scene. Its sources can be uploaded as one renderer scene
-/// when callers have selections for more than the currently active layer.
+/// CPU-owned overlay scene that uploads as one renderer scene.
 pub(super) struct SelectionOverlayScene {
     layers: Vec<SelectionOverlaySource>,
 }
@@ -50,7 +49,6 @@ pub(super) fn selection_overlay_for_scene(
     overlay_scene_for_selections(scene, selections)
 }
 
-/// Build one overlay scene from the supplied `(layer, selection)` pairs.
 pub(super) fn overlay_scene_for_selections<I>(
     scene: &Scene,
     selections: I,
@@ -67,8 +65,8 @@ where
     (!layers.is_empty()).then_some(SelectionOverlayScene { layers })
 }
 
-/// Returns `None` when nothing is selected, the layer is missing, hidden, or a
-/// point cloud, or the selection length does not match the triangle count.
+/// `None` for no selection, a missing or hidden layer, a point cloud, or a
+/// stale selection length.
 fn selection_overlay_for_layer(
     scene: &Scene,
     layer_id: SceneMeshId,

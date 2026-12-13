@@ -1,9 +1,5 @@
-//! Slicing the scene open and probing the section.
-//!
-//! [`cut_manipulator`] is the cut-disc gesture state machine, [`cut_geometry`]
-//! its pure math, [`cut_overlay`] its painting, and [`cut_tool`] the viewport
-//! adapter. [`section_view`] and [`cut_ruler`] draw the section;
-//! [`probe_section`] bridges the wall-thickness probe to that view.
+//! Cutting the scene open and probing the section.
+//! Child modules hold the gesture, geometry, overlay, ruler, view, and probe.
 
 pub(crate) mod cut_geometry;
 pub(crate) mod cut_manipulator;

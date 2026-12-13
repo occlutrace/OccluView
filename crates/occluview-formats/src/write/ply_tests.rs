@@ -1,6 +1,5 @@
 use super::*;
 
-/// An unknown declared texture format is not decoded on a guess.
 #[test]
 fn a_payload_with_an_unknown_format_is_not_decoded() {
     let header = "ply\nformat ascii 1.0\n\
@@ -18,8 +17,7 @@ fn a_payload_with_an_unknown_format_is_not_decoded() {
 }
 use crate::write::MeshWriteWarning;
 
-/// A textured export follows the scanner convention: colour on the
-/// vertices, one file, and no encoded image in the header.
+/// Textured export: colour on vertices, one file, no encoded image.
 #[test]
 fn an_exported_ply_carries_its_colour_on_the_vertices() {
     use occluview_core::{MeshTexture, Vertex};
@@ -99,11 +97,10 @@ fn an_exported_ply_carries_its_colour_on_the_vertices() {
     assert_eq!(read.vertices()[2].color, [0, 0, 255, 255]);
 }
 
-/// A PLY an earlier release wrote with an encoded image in its header still
-/// opens with that image: dropping the writer must not strand those files.
+/// A PLY whose header carries an encoded PNG still decodes to that image.
 #[test]
 fn a_legacy_embedded_ply_header_still_decodes_to_its_image() {
-    // A 1x1 opaque red PNG, the form the legacy writer embedded.
+    // 1x1 opaque red PNG.
     const RED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
     let header = format!(
         "ply\nformat ascii 1.0\n\
