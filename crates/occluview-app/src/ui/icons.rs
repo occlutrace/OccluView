@@ -1,5 +1,4 @@
 //! Shared Lucide icon renderer.
-//!
 //! SVGs are vendored under the ISC license and rasterized per egui context.
 
 use eframe::egui;
@@ -8,7 +7,6 @@ use std::collections::HashMap;
 /// Icons used by application controls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum AppIcon {
-    // Chrome / dialogs
     Open,
     Add,
     Settings,
@@ -22,7 +20,6 @@ pub(crate) enum AppIcon {
     Licenses,
     InstallUpdate,
     Export,
-    // Layers / context menu
     Palette,
     ScanColors,
     ScanColorsOff,
@@ -31,7 +28,6 @@ pub(crate) enum AppIcon {
     EditMesh,
     Repair,
     FlipNormals,
-    /// Occlusal contacts: where two surfaces meet, and how hard.
     Contacts,
     BridgeSplit,
     Wireframe,
@@ -40,15 +36,11 @@ pub(crate) enum AppIcon {
     EyeOff,
     FitView,
     SplitView,
-    // Measure toolbar
     Ruler,
     Thickness,
     Align,
-    /// A ruler meeting a line at any angle.
     AngleFree,
-    /// A ruler meeting a line at 90 degrees.
     AngleRight,
-    // Mesh editor cells
     Lasso,
     Object,
     SelectAll,
@@ -69,7 +61,6 @@ pub(crate) enum AppIcon {
     AlignRefine,
     Heatmap,
     MaskBrush,
-    /// Sculpt tip stamps: ball, knife, cylinder.
     TipBall,
     TipKnife,
     TipCylinder,
@@ -79,10 +70,7 @@ pub(crate) enum AppIcon {
 }
 
 impl AppIcon {
-    /// Every icon in the enum, in declaration order.
-    ///
-    /// Tests must iterate this instead of a hand-written list so a newly
-    /// added icon cannot be forgotten.
+    /// Every icon, in declaration order.
     #[cfg(test)]
     pub(crate) const ALL: [Self; 60] = [
         Self::Open,
@@ -218,9 +206,8 @@ impl AppIcon {
     }
 }
 
-/// Rasterize an icon to a straight-alpha RGBA image at `px` square, inked in
-/// `color`. Lucide draws with `stroke="currentColor"`, so recoloring is a
-/// text substitution before parsing.
+/// Rasterize an icon to straight-alpha RGBA at `px` square, inked in `color`.
+/// Lucide strokes use `currentColor`, replaced before parsing.
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
@@ -253,21 +240,17 @@ fn rasterize(icon: AppIcon, px: usize, color: egui::Color32) -> Option<egui::Col
                 *c = ((u16::from(*c) * 255) / a) as u8;
             }
         }
-        // The glyph is monochrome, so tinting its alpha by the ink's alpha is
-        // exact: semi-transparent inks (e.g. `accent().gamma_multiply(..)`)
-        // stay semi-transparent instead of rendering opaque.
+        // Monochrome glyph: tinting alpha by the ink's alpha keeps semi-transparent inks so.
         p[3] = ((a * tint_alpha) / 255) as u8;
     }
     Some(egui::ColorImage::from_rgba_unmultiplied([px, px], &rgba))
 }
 
-/// Parse an SVG using the version of usvg re-exported by resvg.
 fn usvg_tree(svg: &str) -> Option<resvg::usvg::Tree> {
     resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).ok()
 }
 
-/// Cache key: icon, physical pixel size, and full ink color (RGBA: two
-/// tints that share RGB but differ in alpha must not collide).
+/// Cache key: icon, pixel size and full ink colour including alpha.
 type TextureCacheKey = (AppIcon, u32, egui::Color32);
 
 #[derive(Clone, Default)]
@@ -275,8 +258,7 @@ struct TextureCache(HashMap<TextureCacheKey, egui::TextureHandle>);
 
 const TEXTURE_CACHE_ID: &str = "occluview-icon-textures";
 
-/// Texture for `icon` at `logical_size` points, inked in `color`, rasterized
-/// at the display's physical resolution, so it stays crisp on `HiDPI`.
+/// Cached texture for `icon` at `logical_size` points, rasterized at the display resolution.
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
@@ -301,8 +283,7 @@ pub(crate) fn texture(
     }
     let image = rasterize(icon, px, color)
         .unwrap_or_else(|| egui::ColorImage::filled([px, px], egui::Color32::TRANSPARENT));
-    // A repeated texture name would replace another tint's image under the
-    // same `TextureId`.
+    // Two tints must not share a texture name.
     let name = format!(
         "icon/{icon:?}/{px}/{:02x}{:02x}{:02x}{:02x}",
         color.r(),
@@ -319,8 +300,7 @@ pub(crate) fn texture(
     tex
 }
 
-/// Draw `icon` centered in `rect`, sized to the rect's smaller side, inked in
-/// `color`.
+/// Draw `icon` centered in `rect`, sized to its smaller side.
 pub(crate) fn paint(
     painter: &egui::Painter,
     rect: egui::Rect,

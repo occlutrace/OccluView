@@ -1,21 +1,11 @@
 //! Select the connected component (one object) that owns a picked triangle.
-//!
-//! Soup STL input is welded to shared topology first, so a click returns the
-//! whole object rather than a single facet.
 
 use super::{selected_connected_components, validate_face_edit_buffers, FaceSelection};
 use super::{MeshEditBuffers, MeshEditError};
 
-/// Return the ascending triangle indices of the connected component (object)
-/// that owns `triangle_index`, addressing the caller's original buffers.
-///
-/// Runs on welded topology, so STL soup returns its whole object, not one facet.
-/// `Ok(None)` when the index is out of range or the mesh has no triangles; never
-/// panics on degenerate or NaN geometry.
-///
-/// # Errors
-/// [`MeshEditError::UnsupportedPointCloud`] or [`MeshEditError::MalformedMesh`]
-/// from buffer validation.
+/// Ascending triangle indices of the object that owns `triangle_index`, in the
+/// caller's buffers. `Ok(None)` when the index is out of range or the mesh has
+/// no triangles.
 pub fn component_at_triangle(
     mesh: &MeshEditBuffers,
     triangle_index: usize,
@@ -27,8 +17,7 @@ pub fn component_at_triangle(
         return Ok(None);
     }
 
-    // A full selection makes the kernel return the true objects; locate the
-    // picked triangle by binary search in its ascending member list.
+    // Select everything so the kernel returns the true objects, then find the picking triangle.
     let selection = FaceSelection::new(vec![true; triangle_count]);
     let components = selected_connected_components(mesh, &selection)?;
     Ok(components
@@ -41,12 +30,9 @@ mod tests {
     use super::*;
     use crate::types::{EditVertex, MeshTopology};
 
-    /// Two independent quads as STL soup, far enough apart to share no corner.
     fn two_object_soup() -> MeshEditBuffers {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
-        // Each object is a quad (two edge-connected triangles) emitted as soup:
-        // six private vertices per object, sequential indices.
         for base_x in [0.0_f32, 100.0] {
             let quad = [
                 [base_x, 0.0, 0.0],
@@ -54,7 +40,6 @@ mod tests {
                 [base_x + 1.0, 1.0, 0.0],
                 [base_x, 1.0, 0.0],
             ];
-            // Triangle (0,1,2) and (0,2,3) share edge 0-2 -> one component.
             for corner in [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]] {
                 indices.push(vertices.len() as u32);
                 vertices.push(EditVertex::at(corner));
@@ -69,9 +54,6 @@ mod tests {
 
     #[test]
     fn picks_the_whole_object_not_confetti_and_not_the_neighbour() {
-        // Object A owns soup triangles 0,1; object B owns 2,3. Clicking any facet
-        // of A returns exactly A's two triangles, never one confetti facet and
-        // never a triangle of B.
         let mesh = two_object_soup();
         for picked in [0_usize, 1] {
             let component = component_at_triangle(&mesh, picked)
@@ -89,8 +71,6 @@ mod tests {
 
     #[test]
     fn single_object_returns_every_triangle() {
-        // A lone welded strip exploded to soup is one object: any pick returns
-        // the whole strip.
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
         let quad = [
@@ -123,8 +103,6 @@ mod tests {
 
     #[test]
     fn faceless_mesh_is_a_none_noop_not_a_panic() {
-        // A triangle-topology mesh with no indices (points only, e.g. a decimated
-        // scan reduced to vertices) has no components: `None`, no panic.
         let mesh = MeshEditBuffers {
             vertices: vec![EditVertex::at([0.0, 0.0, 0.0])],
             indices: Vec::new(),
@@ -160,7 +138,6 @@ mod tests {
 
     #[test]
     fn nan_and_degenerate_triangles_do_not_panic() {
-        // The NaN triangle is isolated: picking it resolves its own component.
         let nan = f32::NAN;
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
@@ -174,7 +151,6 @@ mod tests {
             indices.push(vertices.len() as u32);
             vertices.push(EditVertex::at(corner));
         }
-        // A separate, isolated triangle with a NaN coordinate.
         for corner in [[nan, 0.0, 0.0], [nan, 1.0, 0.0], [nan, 0.0, 1.0]] {
             indices.push(vertices.len() as u32);
             vertices.push(EditVertex::at(corner));
@@ -200,8 +176,7 @@ mod tests {
         );
     }
 
-    /// A square grid emitted as STL soup; shared grid points make the weld one
-    /// object.
+    /// A square grid emitted as STL soup, welding into one object.
     fn soup_grid(cells: u32) -> MeshEditBuffers {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
@@ -229,8 +204,6 @@ mod tests {
         }
     }
 
-    /// 500 x 500 cells give 500000 triangles and 1500000 soup vertices. Picking
-    /// any facet must resolve the whole welded object.
     #[test]
     fn component_pick_over_a_half_million_triangle_soup_returns_the_whole_object() {
         let cells = 500;

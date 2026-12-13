@@ -1,9 +1,5 @@
 //! Vertex-fan splitting: duplicate a vertex per incident face fan.
-//!
-//! Repair uses it to split bowtie vertices into manifold fans; hole filling uses
-//! it on boundary junctions so rims that meet at one vertex become simple loops.
-//! Only vertices are duplicated: positions, payloads and triangle count are
-//! unchanged.
+//! Used for bowtie vertices and boundary junctions; only vertices are duplicated.
 
 use std::collections::{HashMap, HashSet};
 
@@ -11,8 +7,6 @@ use crate::topology_analysis::vertex_fan_clusters;
 use crate::{MeshEditBuffers, MeshEditError};
 
 /// Append an exact copy of `vertex` and return its index.
-///
-/// # Panics
 /// Panics if `vertex` is out of range for `mesh.vertices`.
 pub(crate) fn push_duplicate_vertex(
     mesh: &mut MeshEditBuffers,
@@ -27,10 +21,8 @@ pub(crate) fn push_duplicate_vertex(
     Ok(duplicate)
 }
 
-/// Cluster `faces` (all incident to `vertex`) by shared edges through that
-/// vertex; the cluster containing the lowest triangle index keeps the original
-/// vertex, every other cluster gets a duplicated copy. `faces` must be sorted
-/// ascending. Returns whether the vertex was actually split.
+/// Cluster `faces` (all incident to `vertex`) by shared edges through that vertex.
+/// `faces` must be sorted ascending. Returns whether the vertex was actually split.
 pub(crate) fn split_vertex_fans(
     mesh: &mut MeshEditBuffers,
     vertex: u32,
@@ -59,20 +51,9 @@ pub(crate) fn split_vertex_fans(
     Ok(true)
 }
 
-/// Split every boundary-junction vertex per incident fan so adjacent rims that
-/// meet at a single vertex become independent simple loops. A junction has
-/// boundary in- or out-degree above one.
-///
-/// `frozen` names vertices to leave alone whatever their boundary looks like:
-/// where a mesh is a region cut out of a larger one, the faces missing around
-/// the cut are not a boundary of the surface.
-///
-/// Returns the rewritten mesh and the split count, or `None` when nothing
-/// pinches; a clean or already bowtie-split mesh passes through untouched, so
-/// the caller's downstream path stays byte-for-byte identical.
-///
-/// # Errors
-/// Returns [`MeshEditError`] only on index overflow while duplicating a vertex.
+/// Split each boundary-junction vertex per incident fan so rims that meet at one
+/// vertex become simple loops. `frozen` names vertices to leave alone. Returns the
+/// rewritten mesh and split count, or `None` when nothing pinches.
 pub(crate) fn split_boundary_pinch_vertices(
     mesh: &MeshEditBuffers,
     frozen: Option<&[bool]>,
@@ -86,9 +67,7 @@ pub(crate) fn split_boundary_pinch_vertices(
     }
 
     let mut work = mesh.clone();
-    // Sorted (vertex, triangle) incidence; runs of equal vertices are that
-    // vertex's incident faces in ascending triangle order (mirrors repair's
-    // bowtie sweep so the split is deterministic).
+    // Sorted incidence: runs of equal vertices give each vertex's faces in ascending order.
     let mut incidence: Vec<(u32, usize)> = Vec::with_capacity(work.indices.len());
     for (triangle, tri) in work.indices.as_chunks::<3>().0.iter().enumerate() {
         for &vertex in tri {
@@ -123,8 +102,7 @@ pub(crate) fn split_boundary_pinch_vertices(
     Ok(Some((work, split_count)))
 }
 
-/// Vertices whose boundary in- or out-degree exceeds one: two rims meet there,
-/// so the boundary walk cannot pick a unique successor and both rims stall.
+/// Vertices whose boundary in- or out-degree exceeds one: two rims meet there.
 fn boundary_junction_vertices(mesh: &MeshEditBuffers) -> HashSet<u32> {
     let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
     for tri in mesh.indices.as_chunks::<3>().0 {

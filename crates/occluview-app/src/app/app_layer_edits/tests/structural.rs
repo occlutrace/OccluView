@@ -1,12 +1,10 @@
-//! Structural-op tests: Separate/Cut single-pass correctness, the component
-//! cap, and a perf harness for Separate ("Divide") on fragmented selections.
+//! Structural-op tests: Separate/Cut, the component cap, and a Separate perf harness.
 #![allow(
     clippy::expect_used,
     clippy::print_stdout,
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
-    // Tint arrays are compared for exact inequality (a spawned part must not
-    // reuse the source tint); bit-exact float comparison is intentional here.
+    // Spawned parts must not reuse the source tint; exact float compare is intended.
     clippy::float_cmp
 )]
 
@@ -19,9 +17,7 @@ use glam::Vec3;
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
 
-/// Build a triangulated grid of `cols`x`rows` quads on a gentle paraboloid so
-/// vertex positions and normals carry real, distinct geometry.
-/// Vertices: `(cols + 1) * (rows + 1)`. Triangles: `2 * cols * rows`.
+/// Triangulated `cols`x`rows` quad grid on a gentle paraboloid.
 fn grid_mesh(cols: usize, rows: usize) -> Mesh {
     let mut vertices = Vec::with_capacity((cols + 1) * (rows + 1));
     for y in 0..=rows {
@@ -46,9 +42,7 @@ fn grid_mesh(cols: usize, rows: usize) -> Mesh {
     Mesh::new(Some("grid".into()), vertices, indices).expect("valid grid mesh")
 }
 
-/// Select every triangle in the even grid rows. Odd rows stay unselected and
-/// break vertical connectivity, so each selected row is its own connected
-/// component: this yields `rows.div_ceil(2)` components.
+/// Select the even grid rows; returns `rows.div_ceil(2)` components.
 fn even_row_strip_selection(cols: usize, rows: usize) -> (FaceSelection, usize) {
     let tris_per_row = 2 * cols;
     let mut mask = vec![false; tris_per_row * rows];
@@ -88,7 +82,7 @@ fn separate_directly(
     scene.meshes().len()
 }
 
-/// Guards against order-of-magnitude slowdowns, with headroom for CI variance.
+/// Ceiling well above the expected time, for CI variance.
 fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
     let ceiling = std::time::Duration::from_secs(10);
     assert!(
@@ -114,7 +108,6 @@ fn perf_separate_fragmented_half() {
     println!(
         "SEPARATE {tri_count} tris, {components} components -> {layers} layers in {elapsed:?}"
     );
-    // One layer per selected strip plus the remainder.
     assert_eq!(layers, components + 1);
     assert_perf_ceiling(elapsed, "perf_separate_fragmented_half");
 }
@@ -132,8 +125,7 @@ fn perf_label_1m() {
     let tris = mesh.triangle_count();
     let found = labelled.len();
     println!("LABEL {tris} tris -> {found} components (expected {components}) in {elapsed:?}");
-    // A labeller returning one component per triangle must fail here, not only
-    // print a wrong number.
+    // A label per triangle would fail here, not just print a wrong number.
     assert_eq!(found, components);
     assert_perf_ceiling(elapsed, "perf_label_1m");
 }
@@ -165,20 +157,15 @@ fn select_faces(scene: &Scene, edit_mode: &mut EditModeController, triangles: &[
 
 #[test]
 fn separate_two_strips_yields_two_layers_and_deterministic_order() {
-    // 4x1 grid: 8 triangles across 4 columns. Select columns 0 and 3 so the
-    // selection is two disconnected strips (columns 1-2 unselected between).
     let mesh = grid_mesh(4, 1);
     let mut scene = scene_with_mesh(mesh);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
-    // Column c owns triangles 2c and 2c+1.
     select_faces(&scene, &mut edit_mode, &[0, 1, 6, 7]);
 
     let request = request(&scene, LayerContextAction::SeparateSelectedComponents);
     let apply = apply_selection_action(&mut scene, request, &mut edit_mode)
         .expect("separate ok");
     assert!(apply.scene_changed && apply.structural_scene_change);
-    // Source keeps the remainder (columns 1-2 = 4 triangles) plus two new
-    // component layers of 2 triangles each, in ascending source order.
     assert_eq!(scene.meshes().len(), 3);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
     assert_eq!(scene.meshes()[1].mesh.triangle_count(), 2);
@@ -188,8 +175,6 @@ fn separate_two_strips_yields_two_layers_and_deterministic_order() {
 #[test]
 fn separate_preserves_vertex_attributes_on_components() {
     let mut mesh = grid_mesh(4, 1);
-    // Tag every vertex with a distinct color so the test can prove attributes
-    // carry through the single-pass remap unchanged.
     let colored: Vec<Vertex> = mesh
         .vertices()
         .iter()
@@ -211,15 +196,12 @@ fn separate_preserves_vertex_attributes_on_components() {
     assert!(apply.scene_changed);
     let component = &scene.meshes()[1].mesh;
     assert_eq!(component.triangle_count(), 2);
-    // Column 0 uses vertices 0,1,5,6 (indices a,b,c,d of the first quad). Every
-    // extracted vertex color must match one of the source colors, none reset.
     for vertex in component.vertices() {
         assert_ne!(vertex.color, [255, 255, 255, 255], "attributes were reset");
     }
 }
 
-/// `n` pairwise-disconnected triangles (no shared vertices), so a full selection
-/// yields exactly `n` connected components.
+/// `n` pairwise-disconnected triangles, so a full selection has `n` components.
 fn isolated_triangles_mesh(n: usize) -> Mesh {
     let mut vertices = Vec::with_capacity(n * 3);
     let mut indices = Vec::with_capacity(n * 3);
@@ -236,7 +218,6 @@ fn isolated_triangles_mesh(n: usize) -> Mesh {
 
 #[test]
 fn separate_refuses_selection_that_explodes_past_the_cap() {
-    // One more component than the cap allows -> no-op, no new layers.
     let count = MAX_SEPARATE_COMPONENTS + 1;
     let mut scene = scene_with_mesh(isolated_triangles_mesh(count));
     let mut edit_mode = EditModeController::new(4, usize::MAX);
@@ -260,14 +241,11 @@ fn separate_refuses_selection_that_explodes_past_the_cap() {
     assert!(!apply.scene_changed, "capped Separate must be a no-op");
     assert_eq!(scene.meshes().len(), 1, "no new layers were spawned");
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), count);
-    // The refusal discarded its pre-op snapshot: no undo step is recorded.
     assert_eq!(edit_mode.undo_layer_id(), None);
 }
 
 #[test]
 fn separate_at_cap_still_runs() {
-    // Exactly the cap is allowed. Build one extra triangle and leave it out of
-    // the selection so the source keeps a real (non-empty) remainder.
     let count = MAX_SEPARATE_COMPONENTS;
     let mut scene = scene_with_mesh(isolated_triangles_mesh(count + 1));
     let mut edit_mode = EditModeController::new(4, usize::MAX);
@@ -290,14 +268,12 @@ fn separate_at_cap_still_runs() {
     let apply = apply_separate_selected_components(&mut scene, context, &selection, &mut edit_mode)
         .expect("separate at cap ok");
     assert!(apply.scene_changed);
-    // Source remainder (1 triangle) + one layer per extracted component.
     assert_eq!(scene.meshes().len(), count + 1);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
 }
 
 #[test]
 fn delete_removes_only_selected_faces_and_keeps_a_clean_remainder() {
-    // 3x1 grid = 6 triangles. Delete the two triangles of the middle column.
     let mesh = grid_mesh(3, 1);
     let mut scene = scene_with_mesh(mesh);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
@@ -343,7 +319,6 @@ fn cut_moves_selection_to_a_new_layer_preserving_presentation() {
     let apply =
         apply_selection_action(&mut scene, request, &mut edit_mode).expect("cut ok");
     assert!(apply.scene_changed && apply.structural_scene_change);
-    // Source keeps the remainder; a new layer holds exactly the cut faces.
     assert_eq!(scene.meshes().len(), 2);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
     assert_eq!(scene.meshes()[1].mesh.triangle_count(), 2);
@@ -354,9 +329,6 @@ fn cut_moves_selection_to_a_new_layer_preserving_presentation() {
 #[test]
 #[ignore = "perf harness: run with --ignored --nocapture"]
 fn perf_separate_soup_500k() {
-    // A large STL-style soup model with a two-wall (fragmented) selection. This
-    // exercises the full executor Separate including the soup->shared-topology
-    // weld. It must stay interactive (sub-second).
     let (cols, rows) = (500, 500); // 500k triangles, 1.5M soup vertices
     let welded = grid_mesh(cols, rows);
     let soup = explode_mesh_to_soup(&welded);
@@ -398,10 +370,8 @@ fn perf_separate_1m() {
     assert_perf_ceiling(elapsed, "perf_separate_1m");
 }
 
-/// Expand a welded mesh into STL-style soup: three fresh vertices per triangle
-/// corner, sequential indices, nothing shared. Separate must weld this back to
-/// the true island count before splitting; without the weld it yields one part
-/// per triangle.
+/// Expand a mesh into STL-style soup: three fresh vertices per triangle.
+/// Separate must weld it back to the true island count before splitting.
 fn explode_mesh_to_soup(mesh: &Mesh) -> Mesh {
     let mut vertices = Vec::with_capacity(mesh.indices().len());
     let mut indices = Vec::with_capacity(mesh.indices().len());
@@ -414,10 +384,8 @@ fn explode_mesh_to_soup(mesh: &Mesh) -> Mesh {
 
 #[test]
 fn separate_soup_connected_patch_is_one_part_not_confetti() {
-    // Case (a): an open scan with one selected patch. The patch is two
-    // edge-connected triangles; as STL soup they share no vertex index, so
-    // index topology alone sees two islands. After the weld it is a single
-    // island: source remainder + exactly one extracted part.
+    // As soup the patch shares no vertex index, so index topology alone sees
+    // two islands; after the weld it is one.
     let soup = explode_mesh_to_soup(&grid_mesh(3, 1));
     let mut scene = scene_with_mesh(soup);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
@@ -438,7 +406,6 @@ fn separate_soup_connected_patch_is_one_part_not_confetti() {
 
 #[test]
 fn separate_soup_two_walls_become_two_parts_plus_one_remainder() {
-    // Two disjoint marked strips: remainder plus one layer per strip, each tint stepped.
     let soup = explode_mesh_to_soup(&grid_mesh(4, 1));
     let mut scene = scene_with_mesh(soup);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
@@ -456,7 +423,6 @@ fn separate_soup_two_walls_become_two_parts_plus_one_remainder() {
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4, "one remainder");
     assert_eq!(scene.meshes()[1].mesh.triangle_count(), 2);
     assert_eq!(scene.meshes()[2].mesh.triangle_count(), 2);
-    // Every spawned part steps the palette off the source tint (visible split).
     let source_tint = scene.meshes()[0].tint;
     for part in scene.meshes().iter().skip(1) {
         assert_ne!(part.tint, source_tint);
@@ -465,7 +431,6 @@ fn separate_soup_two_walls_become_two_parts_plus_one_remainder() {
 
 #[test]
 fn separate_remainder_stays_one_layer_even_when_the_cut_disconnects_it() {
-    // The remainder stays one layer even when removing the island disconnects it.
     let soup = explode_mesh_to_soup(&grid_mesh(3, 1));
     let mut scene = scene_with_mesh(soup);
     let mut edit_mode = EditModeController::new(4, usize::MAX);
@@ -494,7 +459,6 @@ fn separate_remainder_stays_one_layer_even_when_the_cut_disconnects_it() {
 
 #[test]
 fn separate_parts_get_distinct_tints_so_the_split_is_visible() {
-    // Every spawned part must step off the source tint so the split is visible.
     let mesh = grid_mesh(4, 4);
     let tris_per_row = 2 * 4;
     let mut mask = vec![false; mesh.triangle_count()];

@@ -26,15 +26,12 @@ pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 
 const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
 
-/// Fixed width shared by the layer and scene context menus, so the two read as
-/// one family. The elided file-name title and operator labels need this room.
-/// Pinning it stops egui wrapping a label into a letters-tall column at a
-/// screen edge.
+/// Fixed width shared by the layer and scene context menus, so egui never wraps
+/// a label into a tall column at a screen edge.
 pub(super) const CONTEXT_MENU_WIDTH: f32 = 244.0;
 
-/// Geometry currently used by the one shared Layers panel, including its
-/// saved collapsed state. Input hit testing must follow the same state as the
-/// painted panel so a collapsed header does not reserve invisible row space.
+/// Geometry of the shared Layers panel, following its saved collapsed state, so
+/// hit testing matches the painted panel.
 pub(crate) fn current_panel_rect(
     ctx: &egui::Context,
     viewport_rect: egui::Rect,
@@ -53,26 +50,25 @@ pub(crate) fn current_panel_rect(
 pub(crate) struct LayerOverlayChanges {
     pub(crate) context_request: Option<LayerContextRequest>,
     pub(crate) layer_edits: Vec<LayerRowChange>,
-    /// Generic layer focus used by workspace commands. This does not start or
-    /// retarget a mesh-edit session.
+    /// Generic layer focus used by workspace commands; does not start or retarget
+    /// a mesh-edit session.
     pub(crate) focused_layer_id: Option<SceneMeshId>,
     pub(crate) scene_action: Option<LayerOverlaySceneAction>,
     pub(crate) drag_started: Option<LayerDragSource>,
-    /// Rectangles are returned so the app can route drops onto explicit scene
-    /// tabs without making the overlay own workspace mutations.
+    /// Tab rectangles, so the app routes drops without the overlay owning
+    /// workspace mutations.
     pub(crate) scene_tab_rects: Vec<(u64, egui::Rect)>,
     pub(crate) scene_create_rect: Option<egui::Rect>,
 }
 
-/// A scene tab supplied by the workspace owner. The overlay only displays the
-/// name and opaque ID; it never looks up or mutates a scene.
+/// A scene tab supplied by the workspace owner; the overlay only displays its
+/// name and opaque ID.
 #[derive(Clone, Copy)]
 pub(crate) struct LayerSceneTab<'a> {
     pub(crate) id: u64,
     pub(crate) name: &'a str,
 }
 
-/// The optional scene switcher shown at the bottom of the shared Layers panel.
 #[derive(Clone, Copy)]
 pub(crate) struct LayerSceneTabs<'a> {
     pub(crate) scenes: &'a [LayerSceneTab<'a>],
@@ -80,7 +76,6 @@ pub(crate) struct LayerSceneTabs<'a> {
     pub(crate) can_create: bool,
 }
 
-/// Commands raised by the panel and interpreted by the workspace owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerOverlaySceneAction {
     Activate(u64),
@@ -95,10 +90,8 @@ pub(crate) enum LayerOverlaySceneAction {
     },
 }
 
-/// Source identity for a layer drag. The app tracks the pointer and decides
-/// which viewport or tab is the destination. The label and tint are captured
-/// here because only the row knows them, so the drag preview does not rebuild
-/// them from the source scene every frame.
+/// Source identity for a layer drag. The label and tint are captured here because
+/// only the row knows them.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LayerDragSource {
     pub(crate) scene_id: u64,
@@ -107,19 +100,14 @@ pub(crate) struct LayerDragSource {
     pub(crate) tint: [f32; 4],
 }
 
-/// What the layer rows and the viewport menu need to offer the contact reading.
-///
-/// Passed in rather than read from the scene: whether a reading can be opened
-/// depends on the other layers (it needs a second visible surface), and that
-/// rule lives with the contact feature, not with the overlay that draws rows.
+/// Contact state passed in rather than read from the scene: whether a reading can
+/// open depends on the other layers, which is the contact feature's rule.
 pub(crate) struct LayerContactRows<'a> {
-    /// Whether each layer currently wears contact marks, one entry per scene
-    /// layer. A shorter slice means "not marked". A reading paints both arches,
-    /// so both rows offer to close it: a single marked index would leave the
-    /// other offering a second reading on the same scans.
+    /// Whether each layer wears contact marks; a short slice means not marked. A
+    /// reading paints both arches, so both rows offer to close it.
     pub(crate) marked: &'a [bool],
-    /// Whether a contact reading can be opened, one entry per scene layer.
-    /// Shorter than the layer list means "not readable".
+    /// Whether a reading can be opened for each layer; a short slice means not
+    /// readable.
     pub(crate) readable: &'a [bool],
 }
 
@@ -164,7 +152,7 @@ pub(crate) fn show_panel(
                 .body_unindented(|ui| {
                     show_header_separator(ui, overlay_inner_width);
                     // The footer stays outside this scroll area even when the
-                    // layer list is long. Empty scenes still reserve one row.
+                    // list is long; empty scenes still reserve one row.
                     let rows_height =
                         (overlay_rect.height() - LAYER_OVERLAY_CHROME_HEIGHT_PX).max(0.0);
                     egui::ScrollArea::vertical()
@@ -336,8 +324,7 @@ fn show_scene_footer(
         }
     });
 
-    // The local UI owns the footer's height. Exact button rects let the app
-    // resolve drag destinations in the same frame and coordinate space.
+    // Exact button rects let the app resolve drag destinations in the same frame.
     changes
 }
 

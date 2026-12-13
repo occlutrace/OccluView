@@ -23,28 +23,24 @@ use std::time::{Duration, Instant};
 
 /// Load a local file through the shared reader and render a thumbnail.
 ///
-/// The filename supplies the extension hint that selects the container parser
-/// for formats without a unique signature. This path is preferred for Explorer
-/// `IInitializeWithFile` / `IInitializeWithItem` initialization.
+/// The filename supplies the extension hint for formats without a unique
+/// signature.
 ///
 /// # Errors
-/// Returns [`ThumbnailError::Format`] for unsupported/malformed inputs and
-/// [`ThumbnailError::Render`] for GPU/offscreen failures.
+/// [`ThumbnailError::Format`] for bad input, [`ThumbnailError::Render`] for GPU
+/// failure.
 pub fn render_thumbnail_file(path: &Path, spec: ThumbnailSpec) -> Result<Vec<u8>, ThumbnailError> {
     let metadata = cache::thumbnail_file_metadata(path)?;
     let mesh = load_thumbnail_mesh_from_file(path, metadata)?;
     rendering::render_mesh_thumbnail(mesh, spec, RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT))
 }
 
-/// Render a local file thumbnail or return the deterministic fallback
-/// placeholder.
+/// Render a local file thumbnail or return the fallback placeholder.
 #[must_use]
 pub fn render_thumbnail_file_or_placeholder(path: &Path, spec: ThumbnailSpec) -> Vec<u8> {
     render_thumbnail_file_or_placeholder_with_timeout(path, spec, DEFAULT_THUMBNAIL_TIMEOUT)
 }
 
-/// Render a local file with a bounded wait or return the deterministic
-/// placeholder.
 #[must_use]
 pub fn render_thumbnail_file_or_placeholder_with_timeout(
     path: &Path,
@@ -54,11 +50,10 @@ pub fn render_thumbnail_file_or_placeholder_with_timeout(
     try_render_thumbnail_file(path, spec, timeout).into_pixels_or_placeholder(spec)
 }
 
-/// Render a local file with a bounded wait, reporting transient failures
-/// instead of masking them as placeholder pixels.
+/// Render a local file with a bounded wait, reporting transient failures instead
+/// of masking them as placeholder pixels.
 ///
-/// Use this when the caller is Explorer's thumbnail cache; see
-/// [`ThumbnailAttempt`].
+/// Use this for Explorer's thumbnail cache.
 #[must_use]
 pub fn try_render_thumbnail_file(
     path: &Path,
@@ -79,8 +74,7 @@ pub fn try_render_thumbnail_file_with_request(
         return ThumbnailAttempt::TransientFailure;
     }
 
-    // Extension support is a deterministic path check; keep it outside the
-    // worker so unrelated files do not consume a lane.
+    // Keep the path check outside the worker so unrelated files take no lane.
     if !path_has_supported_thumbnail_extension(path) {
         tracing::warn!(
             extension = ?path.extension(),
@@ -130,8 +124,7 @@ fn render_file_thumbnail_worker(
             return;
         }
         Err(FileThumbnailPreflightError::NotAFile) => {
-            // A directory or pipe does not become a scan on retry. Opening a
-            // pipe with no writer would block the bounded worker.
+            // Opening a pipe with no writer would block the bounded worker.
             tracing::warn!(
                 extension = ?path.extension(),
                 "thumbnail path is not a regular file; returning placeholder"
@@ -203,8 +196,7 @@ fn render_file_thumbnail_worker(
     let content_key = cacheable_by_primary_bytes
         .then(|| thumbnail_file_content_key(&path, source.file_bytes().as_slice()));
 
-    // The preflight was path based. Re-check the held source and the path
-    // before a cache hit can answer.
+    // Re-check the held source and path before a cache hit can answer.
     if !thumbnail_file_source_matches(&path, &source, &plan.metadata) {
         tracing::warn!(
             extension = ?path.extension(),
@@ -307,8 +299,7 @@ fn thumbnail_file_source_matches(
     source: &occluview_formats::dispatch::OpenedFileBytes,
     expected: &ThumbnailFileMetadata,
 ) -> bool {
-    // Freshness compares length and timestamp, not filesystem identity, so a
-    // replacement can pass; the owned buffer keeps digest and parser input aligned.
+    // Freshness compares length and timestamp, not filesystem identity.
     source
         .current_metadata()
         .ok()
@@ -425,8 +416,7 @@ fn render_file_thumbnail_mesh_job(
     if let Some(progress) = &progress {
         let _ = progress.send(ThumbnailJobProgress::Prepared);
     }
-    // Free the parser's snapshot up to the file cap before waiting on renderer
-    // setup or GPU work.
+    // Free the snapshot before waiting on renderer setup or GPU work.
     drop(source);
     let result = rendering::render_mesh_thumbnail_with_adapter_policy(
         mesh,

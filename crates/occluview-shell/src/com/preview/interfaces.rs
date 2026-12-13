@@ -20,8 +20,7 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
                 }
                 // SAFETY: `prc` is a caller-owned RECT pointer valid for this call.
                 *self.this.rect.borrow_mut() = unsafe { *prc };
-                // `MoveWindow` delivers `WM_SIZE` synchronously on a size
-                // change, and that handler owns the re-render.
+                // `MoveWindow` delivers `WM_SIZE` synchronously; that handler re-renders.
                 self.this.resize_preview_window()?;
                 Ok(())
             },
@@ -117,8 +116,7 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
             "IObjectWithSite::SetSite",
             || Err(e_fail()),
             || {
-                // Take the incoming COM reference before the RefCell
-                // replacement. Null clears the site.
+                // Take the incoming COM reference before replacing the site.
                 let generation = self.this.site_generation.get().wrapping_add(1);
                 self.this.site_generation.set(generation);
                 let site = punksite.as_ref().cloned().map(Rc::new);
@@ -127,9 +125,7 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
                     return Err(e_fail());
                 }
                 let retired = self.this.site.replace(site);
-                // RefCell::replace released its internal borrow before
-                // returning; drop the retired Rc outside the borrow because
-                // its final Release can reenter GetSite/SetSite.
+                // Drop the retired Rc after the borrow; its Release can reenter.
                 drop(retired);
                 Ok(())
             },
@@ -148,9 +144,7 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
                 if riid.is_null() || ppvsite.is_null() {
                     return Err(e_pointer());
                 }
-                // Snapshot the Rc and end the RefCell borrow before calling
-                // the external site. The held Rc keeps the COM reference alive
-                // if the custom QueryInterface reenters SetSite.
+                // End the borrow before calling the external site, which can reenter.
                 let site = self.this.site.borrow().as_ref().map(Rc::clone);
                 let Some(site) = site else {
                     return Err(e_fail());
@@ -173,9 +167,7 @@ impl IInitializeWithStream_Impl for PreviewHandler_Impl {
             "preview IInitializeWithStream",
             || Err(e_fail()),
             || {
-                // Acquire our owned reference before evaluating the
-                // `borrow_mut()` receiver below. `Ref::ok` returns `&IStream`;
-                // AddRef must not run while the handler RefCell is borrowed.
+                // Acquire the owned reference before borrowing the handler.
                 let activation = self.this.source.borrow().token();
                 let stream = pstream.ok()?.clone();
                 let still_current = self.this.source.borrow().is_current(activation);
@@ -189,8 +181,7 @@ impl IInitializeWithStream_Impl for PreviewHandler_Impl {
                     .initialize_stream(stream);
                 self.this.preview_scene.borrow_mut().take();
                 self.this.oversize_stream_len.set(None);
-                // Drop the retired COM reference only after the source borrow
-                // is gone; its Release can reenter Initialize/Unload.
+                // Drop the retired reference after the borrow; Release can reenter.
                 drop(retired);
                 Ok(())
             },
@@ -204,10 +195,8 @@ impl IInitializeWithFile_Impl for PreviewHandler_Impl {
             "preview IInitializeWithFile",
             || Err(e_fail()),
             || {
-                // SAFETY: to_string() on a path with an unpaired surrogate
-                // returns E_FAIL, which would deny a preview to a file Explorer
-                // can otherwise open. Building a PathBuf from the wide string
-                // keeps every code unit.
+                // SAFETY: `to_string()` on an unpaired surrogate returns E_FAIL;
+                // the wide string keeps every code unit.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
                 Ok(())
@@ -227,8 +216,8 @@ impl IInitializeWithItem_Impl for PreviewHandler_Impl {
                 // SAFETY: `GetDisplayName(SIGDN_FILESYSPATH)` returns a CoTaskMem
                 // path.
                 let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
-                // SAFETY: GetDisplayName returned a live NUL-terminated path.
-                // Preserve every filename code unit before freeing its COM allocation.
+                // SAFETY: GetDisplayName returned a live NUL-terminated path;
+                // copy it before freeing the allocation.
                 let path = std::ffi::OsString::from_wide(unsafe { path_ptr.as_wide() });
                 // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
                 unsafe { CoTaskMemFree(Some(path_ptr.as_ptr().cast())) };

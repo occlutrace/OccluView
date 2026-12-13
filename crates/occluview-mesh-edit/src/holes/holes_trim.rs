@@ -3,8 +3,7 @@ use crate::holes_walk::DirectedEdgeOwners;
 use crate::MeshEditBuffers;
 use glam::Vec3;
 
-/// `mesh` without the `gone` faces (ascending), and `mark` brought in line
-/// with it.
+/// `mesh` without the `gone` faces (ascending); `mark` follows.
 pub(super) fn mesh_without_faces(
     mesh: &MeshEditBuffers,
     mark: &mut MarkedFaces,
@@ -47,24 +46,19 @@ pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
 pub(super) struct TrimmedRim {
     /// The rim's vertices in ring order, tooth tips left out.
     pub(super) vertices: Vec<usize>,
-    /// The rim's teeth, and the loose pieces in its hole, as triangles of the
-    /// mesh they were taken from.
+    /// The rim's teeth and the loose pieces in its hole, as original triangles.
     pub(super) removed_faces: Vec<usize>,
 }
 
-/// The rims about to be capped with their teeth off, and the mesh without
-/// those teeth and without the loose pieces in the rims' holes.
+/// The rims about to be capped, and the mesh with their teeth and debris gone.
 pub(super) struct TrimmedRims {
     pub(super) mesh: MeshEditBuffers,
     pub(super) rims: Vec<TrimmedRim>,
 }
 
 /// Take the teeth off the rims about to be capped and the loose pieces out of
-/// their holes. A tooth owns two rim edges in a row, so it hangs on the surface
-/// by its third edge and sticks into the hole. One round only: the faces behind
-/// the teeth are surface. Teeth of a held rim go whether marked or not. With
-/// `mark`, a rim on a loose piece inside another rim's hole is not capped. See
-/// [`debris_by_rim`].
+/// their holes, in one round. Teeth of a held rim go whether marked or not; a
+/// rim on a loose piece inside another rim's hole is not capped.
 pub(super) fn trim_rim_teeth(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -79,8 +73,7 @@ pub(super) fn trim_rim_teeth(
         .map(|(slot, rim)| {
             let rim_len = rim.len();
             let owner = |index: usize| owner_by_edge.owner(rim[index], rim[(index + 1) % rim_len]);
-            // The vertex after edge `index` is a tooth's tip when one face
-            // owns that edge and the next, and the face has surface behind it.
+            // A tip is one face owning two rim edges in a row, with surface behind it.
             let tip_of: Vec<Option<usize>> = (0..rim_len)
                 .map(|index| {
                     let face =
@@ -97,8 +90,8 @@ pub(super) fn trim_rim_teeth(
                 .as_ref()
                 .and_then(|debris| debris[slot].clone())
                 .unwrap_or_default();
-            // A rim needs three vertices left. When one face owns the whole
-            // rim every vertex reads as a tip and the rim is left as it is.
+            // A rim needs three vertices left; if one face owns the whole rim,
+            // leave it as it is.
             if rim_len - tips < 3 {
                 return TrimmedRim {
                     vertices: rim.to_vec(),
@@ -107,8 +100,6 @@ pub(super) fn trim_rim_teeth(
             }
             pieces.extend(tip_of.iter().flatten());
             TrimmedRim {
-                // The tips go; the test above required a surface edge behind
-                // each tooth.
                 vertices: (0..rim_len)
                     .filter(|&index| tip_of[(index + rim_len - 1) % rim_len].is_none())
                     .map(|index| rim[index])
@@ -147,11 +138,8 @@ pub(super) fn trim_rim_teeth(
     }
 }
 
-/// For each rim about to be capped, the faces of the loose pieces in its hole,
-/// or `None` for a rim that is itself on such a piece. A piece is loose when
-/// none of its faces reaches the region's edge. A loose piece inside another
-/// rim's box floats in that rim's hole: it goes with the cap of that hole and
-/// stays if the hole stays open.
+/// For each rim, the faces of loose pieces in its hole; `None` for a rim that is
+/// itself on such a piece. A piece is loose when no face reaches the region edge.
 fn debris_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -174,7 +162,7 @@ fn debris_by_rim(
             piece_of[joined] = lowest;
         }
     }
-    // Per piece, its box, and whether it is loose: it has faces, and the scan
+    // Per piece, its box and whether it is loose: it has faces and the scan
     // does not go on past any of them.
     let mut boxes = vec![(Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)); mesh.vertices.len()];
     let mut loose = vec![false; mesh.vertices.len()];
@@ -231,8 +219,7 @@ fn debris_by_rim(
     debris
 }
 
-/// Record that `dropped` (ascending) of the surviving triangles are gone:
-/// `kept` is over the `original` triangles the run started with.
+/// Record that `dropped` (ascending) of the surviving triangles are gone.
 pub(super) fn drop_triangles(kept: &mut Option<Vec<bool>>, original: usize, dropped: &[usize]) {
     if dropped.is_empty() {
         return;

@@ -1,6 +1,5 @@
 //! The reviewable search: the input is checked, the search runs, and every pose
-//! it returns is classed by its evidence. A finite request always yields at
-//! least one pose; unsupported poses return as `Weak` with the reasons.
+//! is classed by its evidence. A finite request always yields at least one pose.
 
 use crate::registration::{register, SearchResult};
 use crate::search_result::{
@@ -80,7 +79,6 @@ pub fn search_alignment(
     Ok(result)
 }
 
-/// The answer before any search: the placement as given, Weak.
 fn initial_result(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -227,8 +225,7 @@ fn scalar_count(input: &AlignmentInput<'_>) -> usize {
         .saturating_add(landmarks)
 }
 
-/// Check every supplied scalar, excluded geometry included; coverage is
-/// recorded when the clock or the caller ends the search early.
+/// Check every supplied scalar; coverage is recorded when the search ends early.
 fn validate(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -307,8 +304,7 @@ fn validate(
     Ok(None)
 }
 
-/// A seed with a unit rotation of fixed sign; zero becomes identity and is
-/// reported.
+/// A seed with a unit rotation of fixed sign; a zero rotation becomes identity.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     let max = q.into_iter().map(f64::abs).fold(0., f64::max);
