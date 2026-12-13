@@ -12,7 +12,7 @@
         }
     }
 
-    /// Closed UV sphere of `radius` about the origin.
+    /// Closed UV sphere about the origin.
     fn uv_sphere(radius: f64, nlat: usize, nlon: usize) -> (Vec<[f32; 3]>, Vec<u32>) {
         let mut pos = Vec::new();
         for a in 0..=nlat {
@@ -95,7 +95,7 @@
             .sqrt()
     }
 
-    /// Contour points lie on the plane to 1e-9 and on the input surface.
+    /// Contour points lie within 1e-9 of the plane and on the surface.
     #[test]
     fn contour_points_lie_on_the_plane_and_on_the_surface() {
         let (pos, idx) = uv_sphere(10.0, 40, 56);
@@ -113,13 +113,11 @@
             assert!(!result.polylines.is_empty(), "expected a contour for {n:?}");
             for line in &result.polylines {
                 for &p in &line.points {
-                    // On the plane, well inside the 1e-9 tolerance.
                     assert!(
                         (normal.dot(p) - offset).abs() <= 1.0e-9,
                         "off-plane: {}",
                         (normal.dot(p) - offset).abs()
                     );
-                    // On the surface (nearest triangle) to sub-micron in mm.
                     assert!(
                         nearest_surface_dist(p, &pos, &idx) < 1.0e-6,
                         "off-surface at {p:?}"
@@ -129,7 +127,6 @@
         }
     }
 
-    /// Coplanar faces emit no segments; crossing neighbours supply the edges.
     #[test]
     fn coplanar_face_on_the_plane_emits_nothing() {
         let pos = vec![
@@ -150,15 +147,13 @@
         let once = plane_section(&pos, &[0, 1, 2], plane);
         let twice = plane_section(&pos, &[0, 1, 2, 0, 1, 2], plane);
         assert_eq!(once.polylines.len(), 1);
-        // The doubled edge welds to the same two nodes; output stays bounded.
         assert!(twice.polylines.len() <= 1);
         for line in &twice.polylines {
             assert!(line.points.len() <= 2);
         }
     }
 
-    /// Coordinates spanning nine orders of magnitude (1e-3 to 1e6) stay on the
-    /// plane to an f32-scaled tolerance.
+    /// Coordinates from 1e-3 to 1e6 stay on the plane at an f32-scaled tolerance.
     #[test]
     fn giant_and_tiny_coordinates_stay_on_plane() {
         let (base, idx) = uv_sphere(1.0, 24, 32);
@@ -175,7 +170,6 @@
             assert!(!result.polylines.is_empty(), "no contour at scale {scale}");
             for line in &result.polylines {
                 for &p in &line.points {
-                    // Tolerance scales with coordinate magnitude (f32 input).
                     let tol = 1.0e-6 * f64::from(scale).max(1.0);
                     assert!(
                         (normal.dot(p) - offset).abs() <= tol,
@@ -187,7 +181,6 @@
         }
     }
 
-    /// Name every variant so the match stays exhaustive.
     fn variant_name(error: SectionError) -> &'static str {
         match error {
             SectionError::NonFinite => "NonFinite",

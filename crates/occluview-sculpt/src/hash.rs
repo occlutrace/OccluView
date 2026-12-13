@@ -1,16 +1,11 @@
-//! Deterministic hashing for the sculpt kernel's integer-keyed maps.
-//!
-//! A fixed-seed FxHash-style hash keeps map iteration identical between runs,
-//! so a remesh step stays reproducible.
+//! Fixed-seed FxHash for integer-keyed maps, so iteration order is reproducible.
 
 use std::hash::{BuildHasherDefault, Hasher};
 
-/// FxHash 64-bit multiplier; fixed so a key hashes the same in every run and
-/// target.
+/// FxHash 64-bit multiplier; fixed so keys hash alike on every target.
 const SEED: u64 = 0x51_7c_c1_b7_27_22_0a_95;
 
-/// Fixed multiply-xor hasher. `u64` arithmetic only, so 32-bit and 64-bit
-/// targets hash the same key to the same value.
+/// Multiply-xor hasher over `u64` words, identical on 32- and 64-bit targets.
 #[derive(Default, Clone)]
 pub struct FxHasher {
     hash: u64,
@@ -63,7 +58,6 @@ impl Hasher for FxHasher {
     }
 }
 
-/// Build hasher for the fixed scheme.
 pub type FxBuildHasher = BuildHasherDefault<FxHasher>;
 /// A map keyed by integers with a run-stable iteration order.
 pub type FxHashMap<K, V> = std::collections::HashMap<K, V, FxBuildHasher>;

@@ -1,8 +1,7 @@
 use super::DVec3;
 
-/// Interpolate two camera-clipped rays and return the point, unit direction and
-/// length of the visible segment between them. Inputs are millimetres along
-/// unit directions.
+/// Interpolate two camera-clipped rays; inputs are millimetres along unit
+/// directions. Returns the visible segment's origin, unit direction and length.
 pub(super) fn interpolate_visible_segment(
     start: (DVec3, DVec3, f64, f64),
     end: (DVec3, DVec3, f64, f64),
@@ -20,15 +19,11 @@ pub(super) fn interpolate_visible_segment(
     (origin, segment.normalize_or_zero(), segment.length())
 }
 
-/// Camera interval and visible mesh-local halfspaces. Invalid input fails closed.
-#[derive(Clone, Copy)]
 pub struct SculptRayConstraints<'a> {
-    /// Nearest permitted distance along the ray.
     pub near: f64,
-    /// Farthest permitted distance along the ray.
     pub far: f64,
-    /// Visible halfspaces in mesh-local coordinates. Each `[nx, ny, nz, d]`
-    /// contains points where `n·p + d >= 0`, using the renderer's keep-side sign.
+    /// Visible halfspaces in mesh-local coordinates: each `[nx, ny, nz, d]`
+    /// keeps points where `n·p + d >= 0`.
     pub clip_planes: &'a [[f64; 4]],
 }
 impl Default for SculptRayConstraints<'_> {
@@ -41,8 +36,7 @@ impl Default for SculptRayConstraints<'_> {
     }
 }
 impl SculptRayConstraints<'_> {
-    /// Fail-closed gate: finite origin, direction, near, far and clip planes,
-    /// with `0 <= near <= far` and a nonzero direction.
+    /// Fail-closed gate: all values finite, `0 <= near <= far`, nonzero direction.
     pub(super) fn valid(self, origin: DVec3, dir: DVec3) -> bool {
         [origin.x, origin.y, origin.z, dir.x, dir.y, dir.z]
             .iter()
