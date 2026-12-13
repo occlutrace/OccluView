@@ -1,15 +1,11 @@
-//! COM server root: the DLL exports (DllGetClassObject, DllCanUnloadNow),
-//! shared HRESULT helpers, and the panic boundary around every COM entry.
+//! COM server root: the DLL exports, shared HRESULT helpers, and the panic
+//! boundary around every COM entry.
 //!
-//! The thumbnail provider answers a broken or unsupported file with a
-//! placeholder bitmap, a stable verdict Explorer may cache; a transient miss
-//! (timeout, saturated queue, GPU fault, unreadable stream) becomes a failing
-//! HRESULT, because Explorer's thumbcache permanently stores any bitmap
-//! returned with S_OK. Argument and activation errors keep their specific
-//! HRESULT; other ABI errors return E_FAIL, and no panic crosses this boundary.
+//! A broken or unsupported file yields a placeholder bitmap Explorer may cache;
+//! a transient miss fails with an HRESULT, since the thumbcache keeps any bitmap
+//! returned with `S_OK`. No panic crosses this boundary.
 
-// FFI/COM glue: raw pointers, ABI casts, and windows::core::implement
-// vtable code. Exceptions are scoped to this module.
+// FFI/COM glue: raw pointers, ABI casts, and generated vtable code.
 #![allow(
     unsafe_code,
     clippy::missing_safety_doc,
@@ -18,9 +14,7 @@
     clippy::not_unsafe_ptr_arg_deref,
     clippy::ptr_as_ptr,
     clippy::borrow_as_ptr,
-    // `windows::core::implement` generates COM vtable adapters using these
-    // patterns. Keep the exception at the FFI boundary rather than weakening
-    // Clippy for the rest of the workspace.
+    // `windows::core::implement` vtable adapters need these lint exceptions.
     clippy::ref_as_ptr,
     clippy::inline_always,
     clippy::unnecessary_cast,
@@ -95,18 +89,12 @@ mod preview;
 
 use preview::{PreviewHandler, PreviewHandler_Impl};
 
-/// The OccluView thumbnail-provider CLSID.
-///
-/// The shell's `IThumbnailProvider` *category* CLSID is the well-known
-/// `{E357FCCD-A995-4576-B01F-234630154E96}`; entries under
-/// `HKCR\<ext>\ShellEx\{...}` point at this implementation CLSID via their
-/// default value.
+/// OccluView thumbnail-provider CLSID.
 pub const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}";
 
-/// The OccluView preview-handler CLSID.
+/// OccluView preview-handler CLSID.
 pub const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
 
-// The same two class IDs as the string constants above, in GUID form.
 const OCCLUVIEW_THUMBNAIL_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3045);
 const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3046);
 use crate::preview_canvas::center_square_on_canvas;
@@ -121,12 +109,9 @@ static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 
-/// Create the shared renderer when Explorer activates the class, so the first
-/// file request does not pay for device creation. The worker owns no COM
-/// callback, and each request keeps its own deadline while it waits.
+/// Warm the shared renderer so the first file request skips device creation.
 fn spawn_renderer_warmup(class: &GUID) {
-    // A warmup thread executes code in this DLL after `DllGetClassObject`
-    // returns. Keep the image mapped before it can exist.
+    // The warmup thread runs DLL code later; pin the module before it exists.
     if own_pinned_dll_module().is_err() {
         return;
     }
@@ -172,8 +157,7 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
                 }
                 let provider = PreviewHandler::new();
                 let unknown: IUnknown = provider.into();
-                // SAFETY: `riid` and `ppvobject` are COM-supplied; `query` follows
-                // the COM ABI contract for QueryInterface.
+                // SAFETY: `riid` and `ppvobject` are COM-supplied; `query` follows the ABI.
                 let hr = unsafe { unknown.query(riid, ppvobject) };
                 if hr.is_ok() {
                     Ok(())
@@ -194,36 +178,26 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
     }
 }
 
-/// `E_FAIL` as a `windows::core::Error`.
 fn e_fail() -> windows::core::Error {
     windows::core::Error::from_hresult(E_FAIL)
 }
 
-/// `E_POINTER` as a `windows::core::Error`.
 fn e_pointer() -> windows::core::Error {
     windows::core::Error::from_hresult(E_POINTER)
 }
 
-/// `E_NOTIMPL` as a `windows::core::Error`.
 fn e_notimpl() -> windows::core::Error {
     windows::core::Error::from_hresult(E_NOTIMPL)
 }
 
-/// `S_FALSE` as a `windows::core::Error` so COM returns the non-fatal "not
-/// handled" status instead of incorrectly claiming success.
+/// `S_FALSE` as an error, so COM returns the non-fatal "not handled" status.
 fn s_false() -> windows::core::Error {
     windows::core::Error::from_hresult(S_FALSE)
 }
 
 /// Run a COM entry body, converting a panic into `fallback`.
 ///
-/// The `#[implement]` vtable shims are `extern "system"`; a panic unwinding
-/// past that boundary aborts the whole process, even under the DLL's unwind
-/// profile, and in a shared surrogate it blanks every other file's thumbnail
-/// or preview. Catching at each entry keeps one request from taking the host
-/// down. `AssertUnwindSafe` is sound: a panicking request abandons only its
-/// own state, and the pool/gate statics recover poisoned locks by design
-/// (see `occluview-thumbnail`'s `lock_recover`).
+/// A panic unwinding past an `extern "system"` vtable shim aborts the process.
 pub(super) fn com_entry<T>(
     context: &'static str,
     fallback: impl FnOnce() -> T,
@@ -235,8 +209,7 @@ pub(super) fn com_entry<T>(
     })
 }
 
-/// `DllGetClassObject`: the COM runtime calls this when the CLSID is
-/// activated. Returns an `IClassFactory` for the requested shell class.
+/// `DllGetClassObject`: returns the class factory for the requested CLSID.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
     rclsid: *const std::ffi::c_void,
@@ -250,8 +223,7 @@ pub extern "system" fn DllGetClassObject(
             if ppv.is_null() || riid.is_null() || rclsid.is_null() {
                 return E_POINTER;
             }
-            // SAFETY: `rclsid` is supplied by COM and points to a GUID for the
-            // activation request.
+            // SAFETY: `rclsid` points to a GUID supplied by COM.
             let requested = unsafe { *(rclsid as *const GUID) };
             spawn_renderer_warmup(&requested);
             let factory: IUnknown = if requested == OCCLUVIEW_THUMBNAIL_GUID {
@@ -274,7 +246,6 @@ pub extern "system" fn DllGetClassObject(
     )
 }
 
-/// `DllCanUnloadNow`: the COM runtime asks whether this DLL can be unloaded.
 #[no_mangle]
 pub extern "system" fn DllCanUnloadNow() -> HRESULT {
     if ACTIVE_COM_OBJECTS.load(Ordering::Acquire) == 0 && SERVER_LOCKS.load(Ordering::Acquire) == 0

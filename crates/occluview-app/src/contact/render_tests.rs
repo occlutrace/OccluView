@@ -315,6 +315,8 @@ fn output_dir() -> PathBuf {
     dir
 }
 
+#[test]
+#[ignore = "separate manual contact acceptance; requires private fixtures and a GPU, see module docs"]
 fn a_pair_that_cannot_meet_paints_nothing() {
     let (id, upper, lower) = available_fixtures()
         .into_iter()

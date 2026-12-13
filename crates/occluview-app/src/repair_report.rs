@@ -18,12 +18,8 @@ pub(crate) enum LineIcon {
     Fixed,
 }
 
-/// One rendered report line: a painted icon plus a finished human sentence.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ReportLine {
-    pub(crate) icon: LineIcon,
-    pub(crate) text: String,
-}
+/// One line per non-zero pass, in pipeline order; a clean report yields none.
+#[must_use]
 
 /// One line per non-zero pass, in pipeline order; a clean report yields none.
 #[must_use]
@@ -237,8 +233,7 @@ struct Card {
     report: RepairReport,
 }
 
-/// Report card state: closed by default, persistent until closed, replaced by a
-/// fresh repair.
+/// Report card state, closed by default and persistent until closed.
 #[derive(Default)]
 pub(crate) struct RepairReportDialog {
     card: Option<Card>,
@@ -462,7 +457,6 @@ mod tests {
         manager
     }
 
-    /// Wireframe screenshots in every embedded locale.
     #[test]
     fn repair_card_wireframes_for_visual_review() {
         #![allow(clippy::expect_used)]

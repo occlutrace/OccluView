@@ -180,8 +180,8 @@ pub(super) struct GuardTriangle {
     pub(super) positions: [Vec3; 3],
 }
 
-/// Whether any cap triangle pierces another cap triangle or a surrounding one.
-/// Pairs sharing a vertex id are skipped.
+/// Whether any cap triangle pierces another or a surrounding one; shared-vertex
+/// pairs are skipped.
 pub(super) fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     let mut pierces = false;
     piercing_pairs(cap, surround, |_, _| {
@@ -198,7 +198,6 @@ fn piercing_pairs(
     surround: &[GuardTriangle],
     mut visit: impl FnMut(usize, usize) -> bool,
 ) {
-    // Entries below `cap.len()` are cap triangles.
     let cap_count = cap.len();
     let total = cap_count + surround.len();
     let triangle = |index: usize| -> &GuardTriangle {
@@ -220,8 +219,7 @@ fn piercing_pairs(
         bounds.push((lo, hi));
     }
 
-    // Sweep the widest world axis: a fixed axis degenerates on axis-aligned
-    // walls. The sort falls back to the index for determinism.
+    // Sweep the widest world axis; a fixed axis degenerates on axis-aligned walls.
     let extent = world_hi - world_lo;
     let axis = if extent.x >= extent.y && extent.x >= extent.z {
         0

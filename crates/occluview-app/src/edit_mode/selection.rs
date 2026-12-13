@@ -7,9 +7,8 @@ use super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
 #[cfg(test)]
 use super::selection_geometry::point_in_polygon_pts;
 
-/// Region selection request for a lasso or marquee outline. A triangle is
-/// marked when its screen footprint intersects the outline. With
-/// `through_mesh` false it must also face the camera; `unmark` clears instead.
+/// Lasso or marquee region request. A triangle is marked when its screen
+/// footprint intersects the outline; surface mode also needs it front-facing.
 #[derive(Clone, Debug)]
 pub(crate) struct ScreenPolygonSelectionRequest<'a> {
     pub(crate) viewport_rect: egui::Rect,
@@ -22,7 +21,7 @@ pub(crate) struct ScreenPolygonSelectionRequest<'a> {
 pub(crate) struct FaceSelectionState {
     layer_id: SceneMeshId,
     selected_faces: Vec<bool>,
-    /// Number of true entries in `selected_faces`, kept in step by every write.
+    /// Cached count of `true` entries.
     selected_count: usize,
 }
 
@@ -38,9 +37,7 @@ impl FaceSelectionState {
         })
     }
 
-    /// Click selection, dental CAD convention: a click marks the face
-    /// (accumulates into the highlight); with `unmark` (Shift) it un-marks
-    /// instead.
+    /// Click-select one face; `unmark` clears instead of accumulating.
     pub(super) fn select_scene_hit(
         &mut self,
         scene: &Scene,
@@ -61,8 +58,7 @@ impl FaceSelectionState {
         self.mark_face(hit.triangle_index, !unmark)
     }
 
-    /// Mark (or un-mark with Shift) the whole connected component under the
-    /// cursor. Same guards as `select_scene_hit`.
+    /// Select the whole connected component under the cursor.
     pub(super) fn select_component_hit(
         &mut self,
         scene: &Scene,
@@ -92,8 +88,7 @@ impl FaceSelectionState {
         self.selected_count
     }
 
-    /// Set one face and update the running count. False when the index is out
-    /// of range or the face already has that value.
+    /// Set one face and update the count; false when out of range or unchanged.
     fn write_face(&mut self, triangle_index: usize, selected: bool) -> bool {
         let Some(slot) = self.selected_faces.get_mut(triangle_index) else {
             return false;
@@ -139,9 +134,8 @@ impl FaceSelectionState {
         true
     }
 
-    /// Region selection from a lasso or marquee polygon. A triangle is marked
-    /// when its screen footprint intersects the outline; surface mode also
-    /// needs it to face the camera. Outlines accumulate; `unmark` clears.
+    /// Region selection from a lasso or marquee polygon; `None` on a stale or
+    /// unselectable mesh. Returns whether any face changed.
     pub(super) fn select_screen_polygon(
         &mut self,
         scene: &Scene,
@@ -171,12 +165,10 @@ impl FaceSelectionState {
         if polygon_bbox.width() <= f32::EPSILON || polygon_bbox.height() <= f32::EPSILON {
             return None;
         }
-        // Project the outline to f64 once and reuse it for every triangle.
+        // Project once; every triangle reuses it.
         let polygon_pts: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
 
-        // Build the ortho basis once: `toward_viewer` is the constant view
-        // direction; a triangle is front-facing when its geometric normal
-        // points along it.
+        // One basis per call; `toward_viewer` is the constant view direction.
         let projector = OrthoProjector::new(camera, request.viewport_rect)?;
         let toward_viewer = projector.toward_viewer();
         let mark = !request.unmark;
@@ -200,8 +192,7 @@ impl FaceSelectionState {
                 continue;
             }
 
-            // Skip triangles whose screen bbox misses the outline's bbox.
-            let mut triangle_bbox = egui::Rect::NOTHING;
+            let [a, b, c] = triangle_world_points(vertices, triangle, entry.transform)?; = egui::Rect::NOTHING;
             triangle_bbox.extend_with(screen_a);
             triangle_bbox.extend_with(screen_b);
             triangle_bbox.extend_with(screen_c);

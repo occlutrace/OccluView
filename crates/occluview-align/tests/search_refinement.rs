@@ -1,8 +1,6 @@
 //! Synthetic multiscale registration gates; no patient fixtures.
 //!
-//! Searches use a finite test wall limit; elapsed time is printed for diagnosis
-//! and never asserted. Completion is required, and cases also assert pose,
-//! probe, confidence and evidence properties. Cases are keyed by stable IDs.
+//! Elapsed time is printed for diagnosis, never asserted.
 #![allow(clippy::unwrap_used, clippy::print_stdout)]
 mod support;
 use glam::{DQuat, DVec3};
@@ -13,22 +11,19 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 
-/// Finite safety allowance for one test search, far above the production wall
-/// limit (10 s); settings and control both carry it and the search takes the
-/// lesser. This is a safety timeout, not a performance budget or a clinical
-/// tolerance, and the deadline is cooperative, not a hard bound.
+/// Safety wall for one test search, far above the production limit.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 struct Accuracy<'a> {
     id: &'a str,
     truth: Rigid,
-    /// Allowed pose error in `[degrees, millimetres]`.
+    /// Allowed pose error, `[degrees, millimetres]`.
     tolerance: [f64; 2],
     top1: bool,
 }
 struct Observation {
     result: occluview_align::AlignmentSearchResult,
-    /// Pose error in `[degrees, millimetres]`.
+    /// Pose error, `[degrees, millimetres]`.
     error: [f64; 2],
     /// Probe RMS error in millimetres.
     probe: f64,
@@ -59,8 +54,7 @@ fn observe_input(
     accuracy: &Accuracy<'_>,
     settings: &SearchSettings,
 ) -> Observation {
-    // Run one search at a time so concurrently running tests cannot multiply
-    // resident geometry. This is a memory admission, not a timing contract.
+    // One search at a time, so concurrent tests cannot multiply resident geometry.
     static ADMISSION: Mutex<()> = Mutex::new(());
     let settings = SearchSettings {
         wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
@@ -162,7 +156,6 @@ fn crop_case(
     }
     assert_eq!(passed, 2, "{id}: complete accuracy {passed}/2");
 }
-/// ID02: independent triangulation at 5 degrees / 3,-2,1 mm.
 #[test]
 fn small_rigid_offset_recovers() {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -176,7 +169,6 @@ fn small_rigid_offset_recovers() {
     let observation = observe(&moving, &fixed, &accuracy, &unsigned());
     assert!(observation.passes(&accuracy) && observation.probe <= 0.06);
 }
-/// ID04.
 #[test]
 fn thirty_percent_moving_crop() {
     crop_case(
@@ -187,7 +179,6 @@ fn thirty_percent_moving_crop() {
         operators::CropWindow::Centered,
     );
 }
-/// ID05.
 #[test]
 fn fifty_percent_moving_crop() {
     crop_case(
@@ -198,7 +189,6 @@ fn fifty_percent_moving_crop() {
         operators::CropWindow::Centered,
     );
 }
-/// ID06.
 #[test]
 fn seventy_percent_moving_crop() {
     crop_case(
@@ -209,7 +199,6 @@ fn seventy_percent_moving_crop() {
         operators::CropWindow::Centered,
     );
 }
-/// ID08: one-sided 30% crop.
 #[test]
 fn offset_crop_centroids_do_not_block() {
     crop_case(
@@ -220,7 +209,6 @@ fn offset_crop_centroids_do_not_block() {
         operators::CropWindow::OneSided,
     );
 }
-/// ID09: two islands; no component is discarded.
 #[test]
 fn disconnected_common_islands() {
     crop_case(
@@ -232,7 +220,6 @@ fn disconnected_common_islands() {
     );
 }
 
-/// ID07: three crop sizes, near and far.
 #[test]
 fn crop_roles_can_be_swapped() {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -276,7 +263,6 @@ fn crop_roles_can_be_swapped() {
     }
     assert_eq!(passed, 6, "complete role pairs {passed}/6");
 }
-/// ID10: smooth gum returns an uncertain finite geometric placement.
 #[test]
 fn smooth_crop_keeps_uncertain_pose() {
     let spec = arch::ArchSpec {
@@ -307,7 +293,6 @@ fn smooth_crop_keeps_uncertain_pose() {
         .all(|c| matches!(c.confidence, Confidence::Weak | Confidence::Ambiguous)));
     assert!(observation.result.completion == Completion::Complete && observation.probe <= 0.5);
 }
-/// ID11: exact 1:20 remesh, both roles.
 #[test]
 fn density_ratio_does_not_reweight() {
     let pair = operators::density_pair(&arch::ArchSpec::default());
@@ -355,17 +340,14 @@ fn noisy_corpus(sigma: f64, id: &str, tolerance: [f64; 2], top1: bool, rms: f64)
     println!("{id}: complete recall={passed}/20");
     assert!(passed >= 19, "{id}: {passed}/20");
 }
-/// ID12: 20 independent low-noise cases; deadlines remain in the denominator.
 #[test]
 fn low_noise_is_supported() {
     noisy_corpus(0.02, "ID12", [0.25, 0.05], true, 0.06);
 }
-/// ID13: 20 higher-noise cases.
 #[test]
 fn higher_noise_returns_probable() {
     noisy_corpus(0.06, "ID13", [0.5, 0.1], false, 0.12);
 }
-/// ID14: outliers replace 30% of area.
 #[test]
 fn outlier_area_is_trimmed() {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -428,23 +410,19 @@ fn shell_case(roles_swapped: bool, extent: bool) {
     }
     assert_eq!(passed, 2);
 }
-/// ID16.
 #[test]
 fn gum_intaglio_with_outer_teeth() {
     shell_case(false, false);
 }
-/// ID17.
 #[test]
 fn shell_and_gum_roles_swap() {
     shell_case(true, false);
 }
-/// ID18.
 #[test]
 fn outer_extent_tenfold() {
     shell_case(false, true);
 }
 
-/// ID19: intended intaglio selected explicitly; exterior is not fit evidence.
 #[test]
 fn intaglio_roi_disambiguates() {
     let spec = arch::ArchSpec {
@@ -479,7 +457,6 @@ fn intaglio_roi_disambiguates() {
     let observation = observe_input(&input, &moving, &accuracy, &settings);
     assert!(observation.passes(&accuracy) && observation.probe <= 0.08);
 }
-/// ID25 mesh: three null motions.
 #[test]
 fn same_plane_has_free_motion() {
     let plane = arch::plane();
@@ -501,7 +478,6 @@ fn same_plane_has_free_motion() {
         .all(|c| !matches!(c.confidence, Confidence::Verified | Confidence::Probable)));
     assert_eq!(observation.result.completion, Completion::Complete);
 }
-/// ID26 mesh: finite cylinder candidates; analytic nulls have a separate test.
 #[test]
 fn same_cylinder_has_free_motion() {
     let cylinder = arch::cylinder();
@@ -520,7 +496,6 @@ fn same_cylinder_has_free_motion() {
         .all(|c| c.confidence != Confidence::Verified));
     assert_eq!(observation.result.completion, Completion::Complete);
 }
-/// ID27 mesh: faceting is not counted as independent rotation evidence.
 #[test]
 fn same_sphere_has_free_rotations() {
     let sphere = arch::sphere();
@@ -569,17 +544,14 @@ fn scale_corpus(factor: f64, id: &str) {
     println!("{id} bounded rigid cases={unverified}/20");
     assert_eq!(unverified, 20);
 }
-/// ID29.
 #[test]
 fn physical_scale_is_not_fitted_away_factor110() {
     scale_corpus(1.1, "ID29-110");
 }
-/// ID29: 25.4x unit conflicts.
 #[test]
 fn physical_scale_is_not_fitted_away_factor254() {
     scale_corpus(25.4, "ID29-254");
 }
-/// ID30: fit the stable 80% ROI, preserving the independently known change.
 #[test]
 fn reference_fit_preserves_change() {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -622,7 +594,6 @@ fn reference_fit_preserves_change() {
     println!("ID30 changed-region oracle median_mm={median}");
     assert!(observation.passes(&accuracy) && median >= 0.8);
 }
-/// ID31: incoherent winding uses a geometric fallback without invented normals.
 #[test]
 fn mixed_winding_is_explained() {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
