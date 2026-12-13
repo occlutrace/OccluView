@@ -1,11 +1,9 @@
 //! Pass 1: weld duplicate vertices.
 //!
-//! STL-style soup stores each triangle's corners separately; welding restores
-//! shared connectivity. Dental formats duplicate a position with different
-//! colors/UVs on purpose, so the weld key
-//! includes color and UV bits — only full-attribute matches merge. The
-//! representative is the lowest-original-index member and survivors adopt its
-//! exact bits (no averaging, no vertex ever moves).
+//! The weld key is position plus color and UV bits; a position duplicated
+//! with different attributes stays split. The lowest original index of an
+//! equal-key run is the representative, and other references are re-pointed
+//! to it. No position changes and nothing is averaged.
 
 use glam::DVec3;
 
@@ -19,13 +17,12 @@ enum WeldKey {
     Quantized([u64; 3], [u8; 4], [u32; 2]),
 }
 
-/// Weld vertices whose position and full attribute payload match.
+/// Weld vertices whose position, color, and UV payload match.
 ///
-/// Sort-based grouping (serial): key every vertex, sort, scan equal-key runs.
-/// The default quantization step is `weld_epsilon` capped at `1e-3` of the
-/// mesh bounding-box diagonal. `exact_only` instead requires bit-identical
-/// positions (with signed zero normalized), avoiding speculative crack repair.
-pub(super) fn weld_duplicate_vertices(
+/// The position key is quantized with a step of `weld_epsilon`, capped at
+/// `1e-3` of the full vertex bounding-box diagonal. `exact_only` requires
+/// bit-identical positions instead, with signed zero normalized.
+pub(super) fn merge_vertices(
     mesh: &mut MeshEditBuffers,
     weld_epsilon: f32,
     exact_only: bool,
@@ -45,8 +42,8 @@ pub(super) fn weld_duplicate_vertices(
         .collect();
     keyed.sort_unstable();
 
-    // Equal-key runs; the run head (lowest original index — the index is the
-    // sort tiebreaker) is the representative every member maps onto.
+    // Equal-key runs; the run head (lowest original index, since the index is
+    // the sort tiebreaker) is the representative every member maps onto.
     let mut representative_of: Vec<usize> = (0..vertex_count).collect();
     let mut run_start = 0;
     for scan in 1..=keyed.len() {
@@ -123,9 +120,9 @@ fn weld_key(vertex: &EditVertex, epsilon: f64, exact_only: bool) -> WeldKey {
     }
     WeldKey::Quantized(
         [
-            lane_key(vertex.position[0], epsilon),
-            lane_key(vertex.position[1], epsilon),
-            lane_key(vertex.position[2], epsilon),
+            axis_key(vertex.position[0], epsilon),
+            axis_key(vertex.position[1], epsilon),
+            axis_key(vertex.position[2], epsilon),
         ],
         payload.0,
         payload.1,
@@ -140,42 +137,12 @@ fn exact_position_key(value: f32) -> u32 {
     }
 }
 
-/// Bits of a rounded grid coordinate, without saturating distant positions.
-fn lane_key(value: f32, epsilon: f64) -> u64 {
+/// Bit pattern of the rounded grid coordinate; distant positions stay distinct.
+fn axis_key(value: f32, epsilon: f64) -> u64 {
     if !value.is_finite() {
         return 0;
     }
     let scaled = (f64::from(value) / epsilon).round();
     // Adding positive zero canonicalizes a rounded negative zero as well.
     (scaled + 0.0).to_bits()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{repair_mesh, MeshTopology, RepairOptions};
-
-    #[test]
-    fn repair_weld_preserves_healthy_tetrahedra_at_tiny_scales() {
-        for scale in [1.0e-30_f32, 1.0e-20, 1.0e-10, 1.0] {
-            let source = MeshEditBuffers {
-                vertices: [
-                    [0.0, 0.0, 0.0],
-                    [scale, 0.0, 0.0],
-                    [0.0, scale, 0.0],
-                    [0.0, 0.0, scale],
-                ]
-                .map(EditVertex::at)
-                .to_vec(),
-                indices: vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
-                topology: MeshTopology::TriangleMesh,
-            };
-            let result = repair_mesh(&source, RepairOptions::default()).unwrap();
-            assert_eq!(
-                result.mesh, source,
-                "healthy tetrahedron must survive repair at scale {scale}"
-            );
-            assert!(!result.report.changed_content());
-        }
-    }
 }

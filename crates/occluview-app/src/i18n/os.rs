@@ -1,15 +1,14 @@
 //! OS locale source abstraction.
 //!
-//! Tests inject fixed lists through [`OsLocaleSource`], so resolution is
-//! hermetic (locale resolution must never depend on ambient CI locale).
-//! Production on Linux reads the gettext locale environment with documented
-//! precedence; other platforms use `sys-locale`.
+//! Resolution reads no ambient locale directly: sources are injected, so tests
+//! are hermetic. Linux reads the gettext environment; other platforms use
+//! `sys-locale`.
 
 /// A provider of the ordered OS preferred UI language list.
 pub(crate) trait OsLocaleSource {
     /// Ordered preferred languages, most-preferred first.
     /// Items may use any common shape (`ru-RU`, `ru_RU`, `ru`,
-    /// `LANGUAGE`-style `de:fr` lists — split before matching).
+    /// `LANGUAGE`-style `de:fr` lists, split before matching).
     fn preferred_languages(&self) -> Vec<String>;
 }
 

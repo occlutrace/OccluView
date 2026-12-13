@@ -1,17 +1,17 @@
 //! The operator-facing controls catalogue.
 //!
-//! This is data, not another input router. The handlers in the
-//! app remain the authority for behavior; this catalogue gives the Help
-//! surface and the viewport reminder one spelling for the controls they
-//! already expose.
+//! This is data, not another input router. The handlers in the app remain the
+//! authority for behavior; this catalogue gives the Help surface and the
+//! viewport reminder one spelling for the controls they already expose.
 
 use crate::app_settings::ScrollBehavior;
+use crate::i18n::LocaleManager;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct HintRow {
     pub(crate) gesture: &'static str,
-    /// Catalog key rendering the localized action. Gestures stay invariant
-    /// input vocabulary (physical keys and buttons, like shortcuts).
+    /// Catalog key rendering the localized action. `gesture` is a stable
+    /// lookup key: a physical input or a control name.
     pub(crate) key: crate::i18n::MessageId,
 }
 
@@ -307,8 +307,7 @@ const LAYERS_AND_EXPLORER_PREVIEW: &[HintRow] = &[
     },
 ];
 
-/// The occlusal contact reading: how to open one, what the one slider does, and
-/// which of the two readings answers which question.
+/// Contact-reading gestures.
 const CONTACTS: &[HintRow] = &[
     HintRow {
         gesture: "RMB on a layer",
@@ -375,7 +374,7 @@ pub(crate) const ALL_SECTIONS: &[HintSection] = &[
     },
 ];
 
-pub(crate) const fn contextual_line(
+pub(crate) const fn contextual_line_english(
     context: HintContext,
     _scroll_behavior: ScrollBehavior,
 ) -> &'static str {
@@ -453,10 +452,25 @@ const fn trackpad_scroll_action_key(scroll_behavior: ScrollBehavior) -> crate::i
     }
 }
 
+pub(crate) fn render_contextual_hint(
+    ui: &mut egui::Ui,
+    _rect: egui::Rect,
+    hint: ContextualHint,
+    ink: egui::Color32,
+    locale: &LocaleManager,
+) {
+    let line =
+        crate::i18n::platform_shortcut_text(contextual_line_english(hint.context, hint.scroll_behavior));
+    let localized = locale.text(contextual_line_key(hint.context, hint.scroll_behavior));
+    let response =
+        ui.add(egui::Label::new(egui::RichText::new(localized).color(ink).size(11.5)).truncate());
+    response.on_hover_text(line);
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        contextual_line, contextual_line_key, HintContext, ALL_SECTIONS, TRACKPAD_SCROLL_GESTURE,
+        contextual_line_english, contextual_line_key, HintContext, ALL_SECTIONS, TRACKPAD_SCROLL_GESTURE,
     };
     use crate::app_settings::ScrollBehavior;
 
@@ -486,7 +500,7 @@ mod tests {
                     catalog
                         .text(contextual_line_key(*context, behavior).as_str())
                         .as_deref(),
-                    Some(contextual_line(*context, behavior)),
+                    Some(contextual_line_english(*context, behavior)),
                     "{context:?} hint line drifted from its catalog entry"
                 );
             }
@@ -497,7 +511,7 @@ mod tests {
     fn registered_contexts_have_a_contextual_line() {
         for behavior in [ScrollBehavior::Pan, ScrollBehavior::Zoom] {
             for context in CONTEXTS_UNDER_TEST {
-                assert!(!contextual_line(*context, behavior).is_empty());
+                assert!(!contextual_line_english(*context, behavior).is_empty());
             }
         }
     }
@@ -525,7 +539,7 @@ mod tests {
             .expect("navigation hint line exists");
         assert_eq!(line.contains("Trackpad scroll pan"), macos);
         assert_eq!(
-            contextual_line(HintContext::Navigation, behavior).contains("Trackpad scroll pan"),
+            contextual_line_english(HintContext::Navigation, behavior).contains("Trackpad scroll pan"),
             macos
         );
     }

@@ -1,18 +1,17 @@
 //! The rigid pose shared by every registration stage.
 //!
-//! Kept in `f64`: vertices are `f32`, and composing many single-precision
-//! transforms drifts. A session's pose is a single [`Rigid`], converted to
-//! [`Affine3A`] only for rendering and baked into geometry only at export, so
-//! repeated fits accumulate no error.
+//! Kept in `f64` because vertices are `f32` and composed single-precision
+//! transforms drift. A pose becomes an [`Affine3A`] where the scene needs a
+//! single-precision transform, and is baked into geometry at export.
 
 use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Vec3};
 
 /// How far a basis column may stray from unit length, and how far two columns
 /// may stray from perpendicular, before [`Rigid::from_affine`] refuses the
-/// transform as non-rigid.
+/// transform as non-rigid. Unitless: relative length and cosine.
 const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 
-/// A rotation followed by a translation. No scale, ever.
+/// A rotation followed by a translation; no scale is stored.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rigid {
     /// Unit rotation quaternion.
@@ -72,8 +71,8 @@ impl Rigid {
         Self::new(rotation, -(rotation * self.translation))
     }
 
-    /// Whether every component is finite — the guard every stage checks before
-    /// letting a fit reach the scene.
+    /// Whether every component is finite. Callers check this before a fitted
+    /// pose leaves the search.
     #[must_use]
     pub fn is_finite(&self) -> bool {
         self.translation.is_finite()
@@ -84,6 +83,7 @@ impl Rigid {
     }
 
     /// The single-precision transform the renderer and the scene graph use.
+    /// Rounds to `f32`; a value outside the `f32` range becomes infinite.
     #[must_use]
     #[allow(clippy::cast_possible_truncation)]
     pub fn to_affine(&self) -> Affine3A {
@@ -100,9 +100,8 @@ impl Rigid {
     /// Read a pose back from a scene transform.
     ///
     /// Returns `None` when the transform carries scale, shear, a mirror, or a
-    /// non-finite value. This crate never silently absorbs a non-rigid
-    /// transform: dental scans are metric, and a scaled layer means the caller
-    /// has a unit problem to report, not a pose to fit.
+    /// non-finite value. The length and orthogonality checks use
+    /// [`ORTHONORMAL_TOLERANCE`].
     #[must_use]
     pub fn from_affine(transform: &Affine3A) -> Option<Self> {
         let basis: Mat3 = transform.matrix3.into();

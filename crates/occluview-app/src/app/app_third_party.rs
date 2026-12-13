@@ -7,14 +7,11 @@ use crate::ui::ui_theme;
 use std::sync::OnceLock;
 
 /// The attribution file the artifacts ship, embedded verbatim. `include_str!`
-/// ties the app's rebuild to regeneration, so this window and the installed
-/// file cannot disagree, and a missing file is a compile error.
+/// fails the build if it is missing and cannot drift from the installed copy.
 const THIRD_PARTY_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES.md");
 const NATIVE_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES-NATIVE.md");
 
-/// The notices split once into lines. A quarter-megabyte in one label would
-/// re-lay-out every frame; `show_rows` over pre-split lines paints only the
-/// visible slice.
+/// Notice lines split once; `show_rows` paints only the visible slice.
 fn notice_lines() -> &'static [&'static str] {
     static LINES: OnceLock<Vec<&'static str>> = OnceLock::new();
     LINES.get_or_init(|| {
@@ -27,7 +24,6 @@ fn notice_lines() -> &'static [&'static str] {
 }
 
 impl SceneContext<'_> {
-    // Canonical title "Third-party licenses".
     pub(super) fn show_third_party_window(&mut self, ctx: &egui::Context) {
         if self.ui.information_dialog != InformationDialog::ThirdPartyNotices {
             return;
@@ -54,20 +50,14 @@ impl SceneContext<'_> {
                     }
                 });
                 let lines = notice_lines();
-                // Measured from the same 11 pt font the rows paint with; the
-                // Monospace style's default height is taller, and show_rows
-                // anchors scrolling by the declared height, so a mismatch
-                // slides the text against the scrollbar and leaves a blank
-                // band at the bottom of a six-thousand-line document.
+                // Row height must match the 11 pt rows, or scrolling misaligns.
                 let row_height =
                     ui.fonts_mut(|fonts| fonts.row_height(&egui::FontId::monospace(11.0)));
                 egui::ScrollArea::both()
                     .max_height((ui.ctx().content_rect().height() - 180.0).clamp(48.0, 320.0))
                     .auto_shrink([false, false])
                     .show_rows(ui, row_height, lines.len(), |ui, rows| {
-                        // License texts are preformatted; wrapping them would
-                        // mangle the alignment the horizontal scrollbar exists
-                        // for.
+                        // Licence text is preformatted; do not wrap it.
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                         for line in &lines[rows] {
                             ui.label(

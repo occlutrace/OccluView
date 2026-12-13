@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Builds the arm64 release binaries and assembles an ad-hoc signed
+# OccluView.app bundle. Usage: build-app.sh [--no-build]
 set -euo pipefail
 
 build_release=1
@@ -83,12 +85,8 @@ for notice in LICENSE NOTICE THIRD-PARTY-NOTICES.md THIRD-PARTY-NOTICES-NATIVE.m
 done
 plutil -lint "$contents/Info.plist"
 
-# Seal the bundle with an ad-hoc signature. The linker signs each binary but
-# not the bundle, and Gatekeeper reports a downloaded bundle whose signature
-# covers no resources as damaged, with no way to open it; sealed, it asks the
-# operator to approve an unidentified developer instead. Nested code first:
-# codesign does not re-sign what a bundle contains. sign-and-notarize.sh
-# replaces this signature with the Developer ID one.
+# Seal the bundle ad-hoc so Gatekeeper lets the operator open it. Nested code
+# is signed first. sign-and-notarize.sh replaces this with the Developer ID one.
 codesign --force --sign - "$contents/Helpers/occluview-cli"
 codesign --force --sign - "$app_bundle"
 codesign --verify --deep --strict "$app_bundle"

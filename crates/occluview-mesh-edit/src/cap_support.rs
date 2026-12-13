@@ -8,8 +8,12 @@ use glam::Vec3;
 
 use super::cap_fair::RimSupport;
 use super::cap_guard::VertexTriangleIncidence;
-use super::cap_minweight::TakenTriangles;
 use super::MeshEditBuffers;
+
+/// The triangles a cap may not use, as ascending triples of rim-local indices:
+/// the ones the surface already has on the rim's own vertices. A cap triangle
+/// on one of them is its reverse twin.
+pub(super) type TakenTriangles = HashSet<[usize; 3]>;
 
 /// Number of surface rings outside the rim the guard checks a cap against.
 const GUARD_RING_DEPTH: usize = 2;

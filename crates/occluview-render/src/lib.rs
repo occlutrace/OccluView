@@ -1,38 +1,20 @@
 //! `occluview-render` - the wgpu renderer.
 //!
-//! Two consumers share this code: the live GUI (`occluview-app`) and the
-//! offscreen thumbnail renderer (`occluview-thumbnail`). They share the camera
-//! and the vertex layout, but the live path draws with multisampling into the
-//! window while the offscreen path draws without it into an `Rgba8Unorm`
-//! viewport-sized target, so the same mesh does not rasterize identically.
-//! What can also differ is the mesh: above the fidelity cutoffs in
-//! `occluview-thumbnail`, Explorer gets a decimated preview mesh through the
-//! offscreen path.
+//! Shared by the live GUI (`occluview-app`) and the offscreen thumbnail
+//! renderer (`occluview-thumbnail`): one camera, one vertex layout. The live
+//! path draws with multisampling into the window; the offscreen path draws
+//! into an `Rgba8Unorm` viewport-sized target. WGSL source lives in `shaders/`.
 //!
-//! ## Layout
-//!
-//! - [`camera`] - the GPU-side camera uniform (matches the WGSL `Camera`
-//!   struct byte-for-byte).
-//! - [`clipping`] - the clip plane and the cut-view spec the cut passes share.
-//! - [`contact_texture`] - the packed contact field a layer paints by (group 2),
-//!   with its ramp carried in the per-mesh uniform.
-//! - [`cut_camera`] - section and slice camera builders.
-//! - [`error`] - the renderer error type.
-//! - [`gpu`] - GPU mesh upload (vertex/index buffers) from `occluview_core::Mesh`.
-//! - [`mesh_uniform`] - the per-mesh uniform that carries the contact ramp.
-//! - [`offscreen`] - headless render-to-texture (thumbnails, golden tests).
-//! - [`pipeline`] - render pipeline creation (device + shader + layout).
-//! - [`sculpt_cursor`] - brush and tool uniforms plus the CPU field-parity call.
-//! - [`texture`] - GPU texture upload, fallback and box-down for oversized atlases.
-//!
-//! ## Status
-//!
-//! v1 pipeline: studio lighting, vertex colors, depth-tested indexed draws,
-//! and point-cloud draws. WGSL source in `shaders/mesh.wgsl`.
+//! - [`camera`], [`clipping`] - camera uniform, clip plane and cut-view spec.
+//! - [`contact_texture`], [`mesh_uniform`] - contact field and ramp uniforms.
+//! - [`cut_camera`], [`gpu`], [`texture`] - camera builders, mesh and texture
+//!   upload.
+//! - [`error`], [`pipeline`] - error type and pipeline creation.
+//! - [`offscreen`] - headless render-to-texture for thumbnails and previews.
+//! - [`sculpt_cursor`] - brush and tool uniforms, CPU field-parity call.
 
 #![forbid(unsafe_code)]
-// GPU buffer/texture sizes are usize->u64/u32 by nature; allow once at the
-// crate root rather than per-call-site.
+// GPU sizes cross usize, u64 and u32 by nature; the cast lints are allowed here.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -69,14 +51,9 @@ pub use offscreen::{
     SceneDrawEntry, SculptBufferUpdateStats, SculptFaceUpdate, SculptSurfaceFeedbackRequest,
     SculptTopologyDelta, SculptVertexUpdate, ThumbnailSpec, ViewportSpec,
 };
-pub use pipeline::live_depth_format;
-pub use pipeline::Renderer;
+pub use pipeline::{live_depth_format, Renderer};
 pub use sculpt_cursor::{
     sculpt_surface_light_intensity, sculpt_tool_length, SculptBrushUniform, SculptFeedbackStyle,
     SculptToolShape, SculptToolUniform,
 };
 pub use texture::GpuTexture;
-
-#[cfg(test)]
-#[path = "sculpt_cursor_tests.rs"]
-mod sculpt_cursor_tests;

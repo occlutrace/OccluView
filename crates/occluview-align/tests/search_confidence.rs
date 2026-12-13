@@ -1,4 +1,4 @@
-//! ID29 regression: incomplete evidence cannot certify a physical scale conflict.
+//! A physically scaled scan stays below `Probable` confidence.
 #![allow(clippy::unwrap_used)]
 mod support;
 use occluview_align::{Confidence, SearchControl, SearchSettings};

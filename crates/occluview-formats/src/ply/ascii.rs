@@ -1,110 +1,30 @@
 //! PLY ASCII data reader.
 //!
-//! Consumes the data section of a [`super::header::ParsedHeader`] (format =
-//! Ascii), reading `vertex` and `face` elements in declaration order. We honor
-//! the declared properties rather than hard-coding an order — dental scanners
-//! emit wildly different property sets.
+//! Reads the data section of a [`ParsedHeader`](super::header::ParsedHeader)
+//! whose `format` is [`Format::Ascii`](super::header::Format) and builds a
+//! [`Mesh`]. Vertex rows follow the declared properties (unknown names are
+//! skipped) and faces are fan-triangulated. A face element's `texcoord`
+//! lists are gathered in [`FaceTexCoords`].
 //!
-//! PLY colors are non-negative integers clamped to `[0, 255]`; the `i32 -> u8`
-//! narrowing is centralized here, so the corresponding clippy cast lint is
-//! allowed at module scope.
+//! Colors are clamped to `0..=255`. The `i64 -> u8` cast at the clamp is
+//! the module's only narrowing, which is why both cast lints are allowed.
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use super::header::{Element, ParsedHeader, Property, ScalarType};
-use super::FaceUvs;
+use super::FaceTexCoords;
 use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-/// Plan for how to read one vertex row, derived from the `vertex` element's
-/// declared properties. Each entry says "read a value of this type and route it
-/// to this field of `Vertex`".
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum FieldPlan {
-    /// Route to position component (index 0..3).
-    Position(usize),
-    /// Route to normal component (index 0..3).
-    Normal(usize),
-    /// Route to color channel (index 0..3 for r/g/b/a).
-    Color(usize),
-    /// Route to UV coordinate component (index 0..1).
-    Uv(usize),
-    /// Read but discard (unknown property like `confidence`).
-    Skip,
-    /// Consume a list with this count type; its element type is in the plan.
-    List(ScalarType),
-}
-
-impl FieldPlan {
-    /// Build a plan for a vertex element, refusing one that reads nothing.
-    ///
-    /// A row whose plan is empty consumes no input, so the reader would loop
-    /// `element.count` times without ever reaching the end of the file: a
-    /// header declaring `element vertex 18446744073709551615` and nothing else
-    /// is 68 bytes that ask for 660 GB of vertices, one allocation failure --
-    /// which aborts, uncatchably -- at a time. A vertex element with no scalar
-    /// property carries no coordinates either, so there is nothing to lose by
-    /// rejecting it outright.
-    pub(crate) fn plan_for_vertices(
-        element: &Element,
-        format: &'static str,
-    ) -> Result<Vec<(FieldPlan, ScalarType)>, FormatError> {
-        let plan = Self::plan_for(element);
-        if plan.iter().all(|(field, _)| matches!(field, Self::List(_))) && element.count > 0 {
-            return Err(FormatError::Malformed {
-                format,
-                offset: 0,
-                reason: format!(
-                    "vertex element declares {} rows and no scalar property to read them from",
-                    element.count
-                ),
-            });
-        }
-        Ok(plan)
-    }
-
-    /// Build a plan from a vertex element's property list.
-    pub(crate) fn plan_for(element: &Element) -> Vec<(FieldPlan, ScalarType)> {
-        element
-            .properties
-            .iter()
-            .map(|p| match p {
-                Property::Scalar { name, ty } => (route(name), *ty),
-                Property::List {
-                    count_ty, elem_ty, ..
-                } => (Self::List(*count_ty), *elem_ty),
-            })
-            .collect()
-    }
-}
-
-fn route(name: &str) -> FieldPlan {
-    match name {
-        "x" => FieldPlan::Position(0),
-        "y" => FieldPlan::Position(1),
-        "z" => FieldPlan::Position(2),
-        "nx" => FieldPlan::Normal(0),
-        "ny" => FieldPlan::Normal(1),
-        "nz" => FieldPlan::Normal(2),
-        "red" | "r" => FieldPlan::Color(0),
-        "green" | "g" => FieldPlan::Color(1),
-        "blue" | "b" => FieldPlan::Color(2),
-        "alpha" | "a" => FieldPlan::Color(3),
-        // UV property names. `s`/`t` are the common PLY UV names; `texture_u`/
-        // `texture_v` are used by some scanners. We avoid mapping bare `u`/`v`
-        // because they conflict with vertex-letter conventions in some files.
-        "s" | "texture_u" | "tu" => FieldPlan::Uv(0),
-        "t" | "texture_v" | "tv" => FieldPlan::Uv(1),
-        _ => FieldPlan::Skip,
-    }
-}
+use super::plan::FieldPlan;
 
 /// Read an ASCII PLY into a [`Mesh`].
 ///
 /// # Errors
-/// Returns [`FormatError::Malformed`] for an unparseable token, or
-/// [`FormatError::Truncated`] if the data section ends before all declared
-/// rows are read.
+/// Returns [`FormatError::Malformed`] for invalid UTF-8, an unparseable token,
+/// leftover data, or an element that cannot be read; [`FormatError::Truncated`]
+/// if the data section ends before all declared rows are read; and
+/// [`FormatError::Core`] if the mesh cannot be built.
 pub fn read(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
     read_shaded(parsed, crate::MeshShading::Reconstructed)
 }
@@ -136,17 +56,16 @@ pub fn read_shaded(
         builder_init.as_point_cloud()
     };
 
-    // Process elements in declaration order, consuming exactly `count` rows
-    // for each. The vertex element provides positions/normals/colors; the face
-    // element provides triangle indices.
-    // Faces carry the texture coordinates, so they are gathered as the face
-    // element is read and applied once every element has been consumed.
-    let mut uvs = FaceUvs::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
+    // Elements are processed in declaration order, consuming `count` rows each.
+    // A face element's `texcoord` lists are gathered in `FaceTexCoords` and applied
+    // after every element is read. Vertex `s`/`t` properties ride on the
+    // vertex itself.
+    let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
     for element in &parsed.elements {
         match element.name.as_str() {
             "vertex" => read_vertices(&mut tokens, element, &mut builder, parsed.flip_uv_v)?,
             "face" => read_faces(&mut tokens, element, &mut builder, &mut uvs)?,
-            // Unknown element types (edge, etc.) — skip their tokens.
+            // Unknown elements: scalar-only rows are skipped, a list is refused.
             other => skip_element(&mut tokens, element, other)?,
         }
     }
@@ -171,7 +90,7 @@ fn read_vertices<'a, I>(
 where
     I: Iterator<Item = &'a str>,
 {
-    let plan = FieldPlan::plan_for_vertices(element, "PLY (ascii)")?;
+    let plan = FieldPlan::checked_vertex_plan(element, "PLY (ascii)")?;
     let has_uvs = plan
         .iter()
         .any(|(field, _)| matches!(field, FieldPlan::Uv(_)));
@@ -179,7 +98,7 @@ where
         let mut fields = VertexFields::default();
         for (route, ty) in &plan {
             if matches!(route, FieldPlan::List(_)) {
-                let count = read_face_index(tokens)?;
+                let count = read_u32_token(tokens)?;
                 for _ in 0..count {
                     let tok = tokens.next().ok_or(FormatError::Truncated {
                         format: "PLY (ascii)",
@@ -232,16 +151,15 @@ impl Default for VertexFields {
         Self {
             position: [0.0; 3],
             normal: [0.0; 3],
-            // Default color is opaque white — matches Vertex's default.
+            // Default color is opaque white, matching Vertex's default.
             color: [255, 255, 255, 255],
             uv: [0.0, 0.0],
         }
     }
 }
 
-/// True if the normal field carries any non-zero component. We use this instead
-/// of `!= [0.0; 3]` to avoid a strict float-array comparison (`clippy::float_cmp`
-/// in array form) while preserving "no normal declared" detection.
+/// All-zero means the row declared no usable normal, the same test
+/// `binary.rs` applies, so the shading policy can fill one in.
 fn has_nonzero_normal(normal: &[f32; 3]) -> bool {
     normal.iter().any(|&n| n != 0.0)
 }
@@ -250,22 +168,20 @@ fn read_faces<'a, I>(
     tokens: &mut I,
     element: &Element,
     builder: &mut MeshBuilder,
-    uvs: &mut FaceUvs,
+    uvs: &mut FaceTexCoords,
 ) -> Result<(), FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
-    // Find the vertex-indices list property (by name). Faces may carry multiple
-    // list properties (real-world case: some intraoral scanners emit
-    // `property list uchar int vertex_indices` plus `property list uchar float
-    // texcoord`). We must consume every declared list per row or the next row's
-    // tokens get misaligned.
+    // Read `vertex_indices` by name. A face may carry further lists
+    // (`texcoord`, confidence), and every list must be consumed or the next
+    // row's tokens misalign.
     let Some(indices_prop_idx) = element
         .properties
         .iter()
         .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
     else {
-        // No vertex-indices list on this element — skip its tokens entirely.
+        // No geometry list: skip_element consumes scalar rows and refuses a list.
         return skip_element(tokens, element, "face");
     };
 
@@ -279,10 +195,8 @@ where
         .position(|p| matches!(p, Property::List { name, .. } if name == "texcoord"));
 
     for _ in 0..element.count {
-        // Walk every declared property in order, consuming tokens. The
-        // vertex_indices list becomes the face; a `texcoord` list becomes the
-        // corners' texture coordinates; every other list is consumed and
-        // discarded.
+        // Consume every declared property in order. Only vertex_indices and
+        // texcoord are kept.
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
@@ -305,11 +219,10 @@ where
             })?;
             let n = parse_index(count_tok)?;
             if i == indices_prop_idx {
-                // The geometry list. Read every corner, then fan-triangulate:
-                // the corners themselves are needed for the texture
-                // coordinates below, whatever the polygon's size.
+                // The geometry list. Read every corner before fan-triangulating:
+                // `FaceTexCoords` needs them whatever the polygon size.
                 for _ in 0..n {
-                    corners.push(read_face_index(tokens)?);
+                    corners.push(read_u32_token(tokens)?);
                 }
                 if n >= 3 {
                     let f0 = corners[0];
@@ -319,10 +232,10 @@ where
                 }
             } else if Some(i) == texcoord_prop_idx {
                 for _ in 0..n {
-                    coords.push(read_face_float(tokens, *elem_ty)?);
+                    coords.push(read_texcoord_token(tokens, *elem_ty)?);
                 }
             } else {
-                // Non-geometry list (confidence, …) — discard n values.
+                // Non-geometry list (confidence, ...): discard n values.
                 let _ = elem_ty;
                 for _ in 0..n {
                     if tokens.next().is_none() {
@@ -345,7 +258,7 @@ where
 }
 
 /// Read one texture-coordinate token.
-fn read_face_float<'a, I>(tokens: &mut I, ty: ScalarType) -> Result<f32, FormatError>
+fn read_texcoord_token<'a, I>(tokens: &mut I, ty: ScalarType) -> Result<f32, FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
@@ -371,7 +284,7 @@ where
 }
 
 /// Read one vertex-index token.
-fn read_face_index<'a, I>(tokens: &mut I) -> Result<u32, FormatError>
+fn read_u32_token<'a, I>(tokens: &mut I) -> Result<u32, FormatError>
 where
     I: Iterator<Item = &'a str>,
 {
@@ -387,10 +300,9 @@ fn skip_element<'a, I>(tokens: &mut I, element: &Element, name: &str) -> Result<
 where
     I: Iterator<Item = &'a str>,
 {
-    // We can't know how many tokens an unknown element consumes without its
-    // property layout. For scalar-only elements, it's count * properties.len();
-    // for list elements, it's variable. We support scalar-only skipping; if a
-    // list appears, we error (rare in practice for non-vertex/face elements).
+    // An unknown element can be skipped only when every property is scalar:
+    // the token count is then `count * properties.len()`. A list makes it
+    // variable, so such an element is refused.
     if element
         .properties
         .iter()
@@ -458,8 +370,7 @@ fn apply_scalar(
                     fields.color[i] = v.clamp(0, 255) as u8;
                 }
             } else {
-                // Geometry uses f32 internally; the integer parse above keeps
-                // fractional or nonnumeric values from masquerading as integers.
+                // Integer rows are validated as integers, then widened to f32.
                 let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
                     format: "PLY (ascii)",
                     offset: 0,
@@ -490,270 +401,4 @@ fn parse_index(tok: &str) -> Result<u32, FormatError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ply::header::{self, Format};
-
-    fn parse_full(text: &str) -> ParsedHeader<'_> {
-        let parsed = header::parse(text.as_bytes()).expect("header parses");
-        assert_eq!(parsed.format, Format::Ascii, "test fixture must be ASCII");
-        parsed
-    }
-
-    const COLORED_TRIANGLE: &str = "ply
-format ascii 1.0
-element vertex 3
-property float x
-property float y
-property float z
-property uchar red
-property uchar green
-property uchar blue
-element face 1
-property list uchar int vertex_indices
-end_header
-0 0 0 255 0 0
-1 0 0 0 255 0
-0 1 0 0 0 255
-3 0 1 2\n";
-    #[test]
-    fn a_face_element_before_the_vertices_keeps_its_coordinates() {
-        // Legal, if unusual: the corner indices arrive before the vertices they
-        // name. The coordinate table is sized from real vertices, so these
-        // corners have to wait rather than be dropped.
-        let text = "ply\nformat ascii 1.0\n\
-             element face 1\n\
-             property list uchar int vertex_indices\n\
-             property list uchar float texcoord\n\
-             element vertex 3\n\
-             property float x\nproperty float y\nproperty float z\n\
-             end_header\n\
-             3 0 1 2 6 0 1 1 1 0 0\n\
-             0 0 0\n1 0 0\n0 1 0\n";
-        let mesh = read_shaded(
-            &header::parse(text.as_bytes()).expect("header"),
-            crate::MeshShading::Reconstructed,
-        )
-        .expect("read");
-
-        assert!(mesh.has_uvs(), "the corners' coordinates were dropped");
-        assert_eq!(mesh.vertices()[0].uv, [0.0, 0.0]);
-        assert_eq!(mesh.vertices()[2].uv, [0.0, 1.0]);
-    }
-
-    #[test]
-    fn reads_colored_triangle() {
-        let parsed = parse_full(COLORED_TRIANGLE);
-        let mesh = read(&parsed).expect("valid");
-        assert_eq!(mesh.vertices().len(), 3);
-        assert_eq!(mesh.triangle_count(), 1);
-        assert!(mesh.has_vertex_colors());
-        assert_eq!(mesh.vertices()[0].color, [255, 0, 0, 255]);
-        assert_eq!(mesh.vertices()[1].color, [0, 255, 0, 255]);
-        assert_eq!(mesh.vertices()[2].color, [0, 0, 255, 255]);
-    }
-
-    #[test]
-    fn fan_triangulates_quads() {
-        let ply = "ply
-format ascii 1.0
-element vertex 4
-property float x
-property float y
-property float z
-element face 1
-property list uchar int vertex_indices
-end_header
-0 0 0
-1 0 0
-1 1 0
-0 1 0
-4 0 1 2 3\n";
-        let parsed = parse_full(ply);
-        let mesh = read(&parsed).expect("valid");
-        assert_eq!(mesh.triangle_count(), 2);
-    }
-
-    #[test]
-    fn skips_unknown_vertex_properties() {
-        // `confidence` is a non-standard property some scanners add.
-        let ply = "ply
-format ascii 1.0
-element vertex 1
-property float x
-property float y
-property float z
-property float confidence
-end_header
-1.0 2.0 3.0 0.9\n";
-        let parsed = parse_full(ply);
-        let mesh = read(&parsed).expect("valid");
-        assert_eq!(mesh.vertices().len(), 1);
-        assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
-    }
-
-    #[test]
-    fn reads_normals_when_present() {
-        let ply = "ply
-format ascii 1.0
-element vertex 1
-property float x
-property float y
-property float z
-property float nx
-property float ny
-property float nz
-end_header
-0 0 0 0 0 1\n";
-        let parsed = parse_full(ply);
-        let mesh = read(&parsed).expect("valid");
-        assert_eq!(mesh.vertices()[0].normal, [0.0, 0.0, 1.0]);
-    }
-
-    #[test]
-    fn vertices_without_colors_default_white() {
-        let ply = "ply
-format ascii 1.0
-element vertex 1
-property float x
-property float y
-property float z
-end_header
-0 0 0\n";
-        let parsed = parse_full(ply);
-        let mesh = read(&parsed).expect("valid");
-        assert!(!mesh.has_vertex_colors());
-        assert_eq!(mesh.vertices()[0].color, [255, 255, 255, 255]);
-    }
-
-    #[test]
-    fn face_with_texcoord_list_parses() {
-        // Real textured-scan layout: each face has two list properties -
-        // vertex_indices (the geometry) and texcoord (UV pairs). We must
-        // consume the texcoord list so the next face row parses correctly,
-        // instead of reading UV floats as vertex indices.
-        let ply = "ply
-format ascii 1.0
-element vertex 3
-property float x
-property float y
-property float z
-element face 2
-property list uchar int vertex_indices
-property list uchar float texcoord
-end_header
-0 0 0
-1 0 0
-0 1 0
-3 0 1 2 6 0.0 0.0 1.0 0.0 0.0 1.0
-3 0 1 2 6 0.0 0.0 1.0 0.0 0.0 1.0\n";
-        let parsed = parse_full(ply);
-        let mesh = read(&parsed).expect("multi-list face must parse");
-        assert_eq!(mesh.triangle_count(), 2);
-    }
-
-    #[test]
-    fn position_route_works() {
-        let mut fields = VertexFields::default();
-        apply_scalar(
-            "1.0",
-            ScalarType::Float,
-            FieldPlan::Position(0),
-            &mut fields,
-        )
-        .unwrap();
-        assert_eq!(fields.position[0], 1.0);
-    }
-
-    #[test]
-    fn color_clamps_out_of_range() {
-        let mut fields = VertexFields {
-            color: [0; 4],
-            ..VertexFields::default()
-        };
-        apply_scalar("300", ScalarType::Uchar, FieldPlan::Color(0), &mut fields).unwrap();
-        assert_eq!(fields.color[0], 255);
-    }
-
-    #[test]
-    fn uv_route_populates_uv_field() {
-        let mut fields = VertexFields::default();
-        apply_scalar("0.75", ScalarType::Float, FieldPlan::Uv(0), &mut fields).unwrap();
-        apply_scalar("0.25", ScalarType::Float, FieldPlan::Uv(1), &mut fields).unwrap();
-        assert_eq!(fields.uv, [0.75, 0.25]);
-    }
-
-    #[test]
-    fn ply_with_st_vertex_properties_reads_uvs() {
-        // A PLY with `s` and `t` float vertex properties.
-        let ply = b"ply
-format ascii 1.0
-element vertex 3
-property float x
-property float y
-property float z
-property float s
-property float t
-element face 1
-property list uchar uint vertex_indices
-end_header
-0 0 0 0.0 0.0
-1 0 0 1.0 0.0
-0 1 0 0.0 1.0
-3 0 1 2
-";
-        let mesh = crate::ply::read(ply).expect("PLY should parse");
-        assert!(mesh.has_uvs());
-        let vs = mesh.vertices();
-        assert_eq!(vs[0].uv, [0.0, 1.0]);
-        assert_eq!(vs[1].uv, [1.0, 1.0]);
-        assert_eq!(vs[2].uv, [0.0, 0.0]);
-    }
-
-    /// 68 bytes that, without the guard, ask for 660 GB of vertices.
-    ///
-    /// With an empty row plan the reader consumes no input, so the truncation
-    /// backstop -- the only thing between a declared count and the allocator --
-    /// is never reached. An allocation failure aborts the process; inside the
-    /// shell surrogate that takes every other thumbnail in the folder with it.
-    #[test]
-    fn a_vertex_element_with_no_properties_is_refused_not_allocated() {
-        for header in [
-            b"ply\nformat ascii 1.0\nelement vertex 18446744073709551615\nend_header\n".to_vec(),
-            b"ply\nformat binary_little_endian 1.0\nelement vertex 18446744073709551615\nend_header\n"
-                .to_vec(),
-        ] {
-            let started = std::time::Instant::now();
-            let error = crate::ply::read(&header).expect_err("a row that reads nothing is malformed");
-            assert!(
-                started.elapsed() < std::time::Duration::from_millis(250),
-                "the count must be refused, never walked: {error}"
-            );
-            assert!(
-                format!("{error}").contains("no scalar property"),
-                "unexpected refusal: {error}"
-            );
-        }
-    }
-
-    /// The guard must not reject a file that simply has no vertices.
-    #[test]
-    fn an_empty_vertex_element_still_reads() {
-        let ply = b"ply\nformat ascii 1.0\nelement vertex 0\nend_header\n";
-        let mesh = crate::ply::read(ply).expect("an empty scan is empty, not malformed");
-        assert_eq!(mesh.vertices().len(), 0);
-    }
-
-    #[test]
-    fn an_unknown_scalar_element_with_an_overflowing_token_count_is_malformed() {
-        let ply = b"ply\nformat ascii 1.0\nelement edge 18446744073709551615\nproperty float weight\nproperty float confidence\nend_header\n";
-
-        let error = crate::ply::read(ply)
-            .expect_err("an unknown element count must be rejected before it can overflow");
-
-        assert!(
-            format!("{error}").contains("too many values"),
-            "unexpected refusal: {error}"
-        );
-    }
-}
+mod tests;

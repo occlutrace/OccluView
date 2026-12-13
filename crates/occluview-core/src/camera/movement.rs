@@ -11,13 +11,12 @@ impl Camera {
         }
     }
 
-    /// Scale the camera distance and clip planes by a multiplicative factor.
+    /// Multiply the orthographic height by `scale`; non-positive or non-finite
+    /// factors are ignored.
     ///
-    /// The height is clamped on both sides: without the ceiling, a few hundred
-    /// zoom-out wheel notches overflow `orthographic_height` to infinity, the
-    /// GPU projection matrix turns NaN, and a subsequent pan NaN-poisons the
-    /// target — an unrecoverable blank viewport. The clamp also heals a camera
-    /// that already carries a non-finite height.
+    /// The height is clamped to `MIN_ORTHOGRAPHIC_HEIGHT_MM..=MAX_ORTHOGRAPHIC_HEIGHT_MM`
+    /// so the projection matrix stays finite; a non-finite height heals to the
+    /// ceiling on the next zoom, before a pan can spread it into the target.
     pub fn zoom_by(&mut self, scale: f32) {
         if !scale.is_finite() || scale <= 0.0 {
             return;
@@ -38,10 +37,7 @@ impl Camera {
     /// old and new view-plane offsets; the world point under the cursor then
     /// stays under it for both zoom-in and zoom-out.
     ///
-    /// The `!=` comparisons below test exact stored-value identity: they
-    /// report whether the clamped height changed at all, including sub-epsilon
-    /// clamp steps. An epsilon margin would misreport a real (tiny) change as
-    /// "unchanged".
+    /// Returns `true` when the clamped height changed.
     #[expect(
         clippy::float_cmp,
         reason = "exact stored orthographic_height identity, not a tolerance check"

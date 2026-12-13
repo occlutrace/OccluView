@@ -1,16 +1,24 @@
 #![forbid(unsafe_code)]
 
 //! Shared Fluent catalogs and locale resolution for the app and shell.
+//!
+//! [`EMBEDDED_SOURCES`] holds the catalogs compiled into the binary. A
+//! requested language resolves to a known tag; tags without an embedded
+//! catalog use English. A message missing from the active catalog also
+//! falls back to English, one message at a time.
+//!
+//! [`NumberFormat`] supplies the decimal and grouping separators of the
+//! active catalog for measurements and counts.
 
 pub mod tags;
 
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
 use unic_langid::LanguageIdentifier;
 
-/// Catalogs shipped with the app. The app and Explorer shell resolve these same files.
+/// Embedded catalog tags, in load order.
 pub const EMBEDDED_TAGS: &[&str] = &["en", "ru", "de", "es", "fr", "it", "pt-BR"];
 
-/// Fluent source shared by the app and shell, in [`EMBEDDED_TAGS`] order.
+/// Catalog tag and Fluent source pairs, in [`EMBEDDED_TAGS`] order.
 pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("en", include_str!("../i18n/en.ftl")),
     ("ru", include_str!("../i18n/ru.ftl")),
@@ -29,12 +37,11 @@ pub fn embedded_source(tag: &str) -> Option<&'static str> {
         .find_map(|(known, source)| (*known == tag).then_some(*source))
 }
 
-/// The decimal and grouping separators one catalog writes.
+/// Decimal and grouping separators a catalog writes.
 ///
-/// Fluent's `NUMBER()` builtin rounds through `f64`'s own `Display`, which
-/// always writes `.` and never groups, so the separators an operator expects
-/// live here. Any tag without an embedded catalog takes the English pair,
-/// matching the per-message English fallback.
+/// Fluent's `NUMBER()` renders through `f64`, which always writes `.` and
+/// never groups, so the separators are applied here. Unknown tags use the
+/// English pair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NumberFormat {
     decimal: char,
@@ -149,7 +156,7 @@ impl Catalog {
         }
     }
 
-    /// The embedded tag used to build this catalog.
+    /// The embedded tag this catalog was built from.
     #[must_use]
     pub const fn tag(&self) -> &'static str {
         self.tag
@@ -185,7 +192,7 @@ impl Catalog {
     }
 }
 
-/// A system-selected catalog with per-message English fallback.
+/// A resolved catalog with per-message English fallback.
 pub struct LocalizedCatalog {
     active: Catalog,
     english: Catalog,
@@ -237,7 +244,7 @@ pub fn args<'a>(pairs: &[(&'a str, &'a str)]) -> FluentArgs<'a> {
     result
 }
 
-/// Convert a count to a Fluent numeric value without wrapping.
+/// Convert a count to a Fluent numeric value, saturating at `i64::MAX`.
 #[must_use]
 pub fn count(value: usize) -> FluentValue<'static> {
     FluentValue::from(i64::try_from(value).unwrap_or(i64::MAX))

@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
-# Optional maintainer-run acceptance against a private, manifest-described
-# corpus. This script is deliberately not called by release-check or CI.
-#
+# Optional maintainer acceptance against a private corpus described by a manifest.
 # Usage:
 #   OCCLUVIEW_PRIVATE_MANIFEST=/private/acceptance.json \
 #   OCCLUVIEW_PRIVATE_CORPUS=/private/corpus \
 #     scripts/validate-release-private.sh
 #
-# The manifest contract is documented in
-# crates/occluview-align/tests/private-acceptance.md.
+# Manifest contract: crates/occluview-align/tests/private-acceptance.md.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd -P)"

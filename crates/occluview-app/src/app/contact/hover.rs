@@ -10,7 +10,7 @@ use crate::contact::state::{field_value_at, reading_of};
 use crate::ui::ui_theme;
 
 /// The chip's gap from the cursor, in points.
-const READOUT_OFFSET_PX: f32 = 14.0;
+const READOUT_OFFSET: f32 = 14.0;
 
 impl SceneContext<'_> {
     /// Show the measured contact value under the pointer.
@@ -61,7 +61,7 @@ impl SceneContext<'_> {
                 break;
             }
         }
-        let Some((_layer, reading)) = read else {
+        let Some((_, reading)) = read else {
             return;
         };
         let scale = self.tools.contacts.scale();
@@ -145,9 +145,9 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
     );
     // Place the chip right of the cursor if it fits, else left; clamp inside the
     // viewport so a reading near an edge never sits under the chrome.
-    let mut origin = egui::pos2(pointer.x + READOUT_OFFSET_PX, pointer.y - size.y / 2.0);
+    let mut origin = egui::pos2(pointer.x + READOUT_OFFSET, pointer.y - size.y / 2.0);
     if origin.x + size.x > viewport.right() - 4.0 {
-        origin.x = pointer.x - READOUT_OFFSET_PX - size.x;
+        origin.x = pointer.x - READOUT_OFFSET - size.x;
     }
     let max_x = (viewport.right() - size.x - 4.0).max(viewport.left() + 4.0);
     origin.x = origin.x.clamp(viewport.left() + 4.0, max_x);
@@ -172,7 +172,6 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
             painter.rect_filled(swatch, 1.5, accent);
             chip.left() + padding.x + swatch_width + swatch_gap
         }
-        // No swatch is shown outside the painted range.
         None => chip.left() + padding.x,
     };
     painter.galley(

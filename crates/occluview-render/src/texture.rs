@@ -5,12 +5,9 @@ use crate::contact_texture::{inert_field_texture, white_base};
 use crate::pipeline::Renderer;
 use occluview_core::MeshTexture;
 
-/// Box-filter `tex` down until both sides fit `limit`, or `None` if it already
-/// does.
+/// Box-filter `tex` by an integer factor until both sides fit `limit`.
 ///
-/// Integer factors only: a scan atlas is a photograph of a surface, and an
-/// integer box filter is both cheap and free of the ringing a resample would
-/// add to something a clinician reads colour from.
+/// Returns `None` when the texture already fits or `limit` is 0.
 fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     if limit == 0 || (tex.width <= limit && tex.height <= limit) {
         return None;
@@ -55,26 +52,21 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     Some(MeshTexture::new(width, height, rgba))
 }
 
-/// A texture resident on the GPU: the `wgpu::Texture`, its view, a sampler and
-/// the bind group (group 2) that binds them at bindings 0 and 1.
+/// A texture resident on the GPU: the texture, its view, a sampler and the
+/// group-2 bind group (binding 0 view, 1 sampler, 2 packed contact field).
+/// `view` and `sampler` are readable through [`Self::view`]/[`Self::sampler`].
 pub struct GpuTexture {
-    /// Owns the GPU memory; kept alive so the view and sampler stay valid.
     #[allow(dead_code)]
     pub(crate) texture: wgpu::Texture,
-    /// Kept alive so the bind group's view binding remains valid.
     #[allow(dead_code)]
     pub(crate) view: wgpu::TextureView,
-    /// Kept alive so the bind group's sampler binding remains valid.
     #[allow(dead_code)]
     pub(crate) sampler: wgpu::Sampler,
-    /// Kept alive so the bind group's *field* binding remains valid (the inert
-    /// 1×1 sentinel; a textured scan paints no contacts).
+    /// Inert 1x1 contact-field sentinel bound at group-2 binding 2.
     #[allow(dead_code)]
     pub(crate) contact_field: wgpu::Texture,
     #[allow(dead_code)]
     pub(crate) contact_field_view: wgpu::TextureView,
-    /// Bind group (group 2): binding 0 = view, binding 1 = sampler, binding 2 =
-    /// the packed contact field.
     pub bind_group: wgpu::BindGroup,
 }
 
@@ -90,12 +82,11 @@ impl GpuTexture {
         &self.sampler
     }
 
-    /// Build a 1x1 white texture used when a mesh has no material texture.
+    /// Build the 1x1 white fallback material for a mesh with no texture.
     ///
-    /// The mesh shader still requires a bound group-2 texture/sampler even
-    /// when `has_texture == 0`. This is the live path's fallback; the
-    /// offscreen path needs only the bind group and builds an identical 1x1
-    /// white one in `offscreen::helpers::make_fallback_texture_bind_group`.
+    /// The mesh shader requires a bound group-2 texture, sampler and field even
+    /// when `has_texture == 0`, so this material binds white and the inert
+    /// field.
     #[must_use]
     pub fn fallback(renderer: &Renderer, device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let (texture, view, sampler) = white_base(device, queue);
@@ -128,9 +119,9 @@ impl GpuTexture {
         }
     }
 
-    /// Upload a CPU-side [`MeshTexture`] to the GPU and build the group-2 bind
-    /// group. Uses linear filtering and clamp-to-edge wrapping — the sane
-    /// defaults for dental mesh textures.
+    /// Upload a CPU-side [`MeshTexture`] and build its group-2 bind group.
+    ///
+    /// Binds linear filtering with clamp-to-edge on all axes.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -138,10 +129,8 @@ impl GpuTexture {
         queue: &wgpu::Queue,
         tex: &MeshTexture,
     ) -> Self {
-        // A texture wider than the device allows cannot be created at all, and
-        // the readers accept up to 8192 while some devices stop at 2048. The
-        // scan is still worth drawing, so it is boxed down to fit rather than
-        // dropped -- a slightly softer atlas beats a blank window.
+        // A texture over the device limit is boxed down, not dropped: readers
+        // accept up to 8192 while some devices stop at 2048.
         let fitted = fit_to_device(tex, device.limits().max_texture_dimension_2d);
         let tex = fitted.as_ref().unwrap_or(tex);
 
@@ -155,26 +144,14 @@ impl GpuTexture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            // `Rgba8Unorm`, not `Rgba8UnormSrgb`.
-            //
-            // The whole pipeline writes into an `Rgba8Unorm` target and encodes
-            // nothing on the way out, so whatever the shader returns is what
-            // the display treats as sRGB. Vertex colours reach the shader as
-            // `byte / 255`, i.e. already in that space. An sRGB-typed texture
-            // would make `textureSample` decode to linear, and that value would
-            // then be written out as if it were sRGB -- the same nominal colour
-            // arriving darker through a texture than through a vertex.
-            //
-            // Same triangle, same light: sRGB 128 renders as 70 from an
-            // sRGB-typed texture against 129 from a vertex colour, and sRGB
-            // 200 as 159 against 198. That would put the textured formats (GLB
-            // and GLB, colour in a texture) and the open ones (PLY and OBJ,
-            // colour in vertices) on two different scales, in a viewer whose
-            // job includes judging colour.
+            // `Rgba8Unorm`, not `Rgba8UnormSrgb`: the pipeline writes into an
+            // `Rgba8Unorm` target and encodes nothing on output, so an sRGB-typed
+            // texture would decode to linear and then be written out as if sRGB.
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
+        // Rows are tightly packed at 4 bytes per pixel.
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &texture,
@@ -206,9 +183,7 @@ impl GpuTexture {
             ..Default::default()
         });
         // A textured scan paints no contacts, but the group-2 layout has three
-        // bindings and wgpu requires all of them, so the field binding carries
-        // the inert sentinel texel. A layer that *does* paint contacts is bound
-        // through `GpuContactMaterial` instead, which owns a real field.
+        // bindings, so binding 2 carries the inert sentinel.
         let (contact_field, contact_field_view) = inert_field_texture(device, queue);
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview mesh texture bind group"),
@@ -242,11 +217,7 @@ impl GpuTexture {
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
-    /// A texture the device cannot hold is boxed down, not dropped.
-    ///
-    /// The readers accept up to 8192 px and some devices stop at 2048, so a
-    /// scan with a 4096-pixel atlas would otherwise decode, pay for its memory
-    /// and then render nothing at all.
+    /// A texture over the device limit is boxed down, not dropped.
     #[test]
     fn an_oversized_texture_is_boxed_down_to_the_device_limit() {
         // 4x2 of two solid halves, so the average of each box is exact.

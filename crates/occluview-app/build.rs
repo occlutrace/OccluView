@@ -1,9 +1,5 @@
-//! Windows resource embedding for the `occluview.exe` GUI binary.
-//!
-//! The resource definitions stay local to this script; the SDK plumbing it shares
-//! with `crates/occluview-cli/build.rs` (the console binary) and
-//! `crates/occluview-shell/build.rs` (the Explorer DLL) lives in
-//! `build/windows_resource_helpers.rs` and is `include!`d below.
+//! Windows resource embedding and i18n build checks for the `occluview` GUI binary.
+//! Shared VERSIONINFO and `rc.exe` helpers are `include!`d from `build/windows_resource_helpers.rs`.
 
 #![allow(clippy::print_stdout)]
 
@@ -16,7 +12,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// VERSIONINFO helpers shared with the other two Windows build scripts.
+/// VERSIONINFO and `rc.exe` helpers shared with the other two Windows build scripts.
 mod versioninfo {
     include!("../../build/windows_resource_helpers.rs");
 }
@@ -33,10 +29,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={CATALOGS}");
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
-    // i18n contract gate: every `occluview-i18n/i18n/*.ftl` catalog must carry
-    // exactly the `en` key set. Test-time validation covers variables, variant
-    // names and plurals; this fails the BUILD on drift so a broken or
-    // half-added catalog never ships in any binary.
+    // Fail the build if any catalog's top-level keys differ from en.ftl.
     check_i18n_key_parity(&manifest_dir)?;
     generate_message_id_macro(&manifest_dir)?;
 
@@ -118,10 +111,7 @@ fn render_macro(ids: &BTreeSet<String>) -> String {
     )
 }
 
-/// Fail the build when any `occluview-i18n/i18n/*.ftl` catalog drifts from the
-/// `en` key set (missing/extra keys). Only top-level `key =` lines count:
-/// comments, indented continuations and select syntax never start at
-/// column zero with a key-shaped head.
+// Top-level `key =` lines only: comments, continuations and select syntax never start at column zero with a key-shaped head.
 fn check_i18n_key_parity(manifest_dir: &Path) -> Result<(), Box<dyn Error>> {
     let dir = manifest_dir.join(CATALOGS);
     let mut catalogs: Vec<(String, BTreeSet<String>)> = Vec::new();

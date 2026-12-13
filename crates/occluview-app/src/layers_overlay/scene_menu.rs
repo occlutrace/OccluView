@@ -1,9 +1,8 @@
 //! The scene context menu: what a right-click on empty viewport space offers.
 //!
-//! Kept short. Right-clicking a mesh already opens the layer menu, so
-//! this one only carries actions that belong to the whole scene — above all
-//! saving it, which is the only way an alignment survives the session. The
-//! viewer has no project file.
+//! Right-clicking a mesh opens the layer menu instead, so this menu carries
+//! only whole-scene actions, above all saving: the only way an alignment
+//! survives the session, since the viewer has no project file.
 
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
@@ -74,7 +73,7 @@ pub(crate) fn show_scene_context_menu(
     ];
 
     for (position, (icon, key, enabled, action)) in entries.into_iter().enumerate() {
-        // The saving pair and the view pair are different kinds of action.
+        // Save actions above, scene actions below.
         if position == 2 {
             ui.separator();
         }

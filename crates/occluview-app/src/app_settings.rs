@@ -1,4 +1,8 @@
-//! Persistent viewer preferences and their retry state.
+//! Persisted viewer preferences: the settings schema, its defaults and legacy
+//! migration, loading, save through a temporary file, and write-retry state.
+//!
+//! `Settings` is the whole document stored in `settings.json`. Unknown fields
+//! are ignored on load; fields no longer in the schema disappear on the next save.
 
 use anyhow::{Context as _, Result};
 use eframe::egui;
@@ -23,15 +27,13 @@ pub(crate) enum ViewportBackground {
 impl ViewportBackground {
     pub(crate) const OPTIONS: [Self; 3] = [Self::Gray, Self::White, Self::Dark];
 
-    /// Whether the clear color reads as dark. Overlays painted directly on the
-    /// render (scale bar) pick their ink by this — not by the chrome theme,
-    /// which is an independent setting.
+    /// Whether the clear color reads as dark. Overlays painted on the render
+    /// (scale bar) choose their ink by this, not by the chrome theme.
     pub(crate) const fn is_dark(self) -> bool {
         matches!(self, Self::Dark)
     }
 
-    /// The sRGB-encoded clear color, for UI surfaces painted around the render.
-    /// This is the source of truth for the preset's appearance.
+    /// The sRGB-encoded clear color, used by UI surfaces painted around the render.
     pub(crate) const fn srgb(self) -> egui::Color32 {
         match self {
             Self::Gray => egui::Color32::from_rgb(226, 230, 234),
@@ -40,8 +42,7 @@ impl ViewportBackground {
         }
     }
 
-    /// The clear color in the renderer's linear space, converted from the
-    /// sRGB intent so the two representations can never drift apart.
+    /// The clear color in the renderer's linear space, derived from `srgb`.
     pub(crate) fn linear(self) -> [f64; 4] {
         let color = self.srgb();
         [
@@ -132,16 +133,10 @@ impl ScrollBehavior {
     pub(crate) const OPTIONS: [Self; 2] = [Self::Pan, Self::Zoom];
 }
 
-/// Number of recent scenes the Open menu keeps.
-///
-/// Fixed rather than a preference: menu length has no clinical outcome, and the
-/// preferences panel holds choices that change what the operator sees on a
-/// scan.
+/// Number of recent scenes the Open menu keeps. Not a preference.
 pub(crate) const RECENT_FILES_LIMIT: usize = 8;
 
-/// The durable choices exposed by the preferences panel. Many independent
-/// toggles is the shape of a preferences document; collapsing them into enums
-/// would be the over-engineering here.
+/// The durable preferences written to `settings.json`.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -179,19 +174,16 @@ pub(crate) struct Settings {
     pub(crate) last_sculpt_tool: crate::sculpt::sculpt_tool::SculptToolKind,
     #[serde(deserialize_with = "deserialize_last_sculpt_tip")]
     pub(crate) last_sculpt_tip: crate::sculpt::sculpt_tool::SculptTip,
-    /// Compatibility snapshot of one normalized size choice, mapped into the
-    /// Ball, Knife and Cylinder physical ranges for the existing settings file.
+    /// Compatibility snapshot of one normalized size mapped to each tip's radius.
     #[serde(default = "default_sculpt_radii_mm")]
     pub(crate) sculpt_radii_mm: [f32; 3],
-    /// Exact normalized brush size. The millimetre array above remains the
-    /// migration fallback and a compatibility snapshot for older builds.
+    /// Exact normalized brush size; the millimetre array is the migration fallback.
     #[serde(deserialize_with = "deserialize_sculpt_radius_share")]
     pub(crate) sculpt_radius_share: Option<f32>,
     /// Add/Remove and Smooth strengths in kernel units.
     #[serde(default = "default_sculpt_strengths")]
     pub(crate) sculpt_strengths: [f32; 2],
-    /// Previous versions saved generic 1..100 sliders. Read them once for
-    /// migration, but never write the obsolete fields back out.
+    /// Legacy 1..100 sliders, read once for migration and never written.
     #[serde(default, rename = "sculpt_size", skip_serializing)]
     legacy_sculpt_size: Option<f32>,
     #[serde(default, rename = "sculpt_intensity", skip_serializing)]
@@ -309,9 +301,8 @@ impl Settings {
                 if size == LEGACY_SCULPT_SIZE_DEFAULT {
                     self.sculpt_radii_mm = default_sculpt_radii_mm();
                 } else {
-                    // Preserve the former linear mapping: slider 1..100 represented
-                    // 0.4..12 mm. Clamp that remembered physical radius to each
-                    // donor tip's actual catalog range.
+                    // Maps the legacy 1..100 slider to 0.4..12 mm, then clamps to
+                    // each tip's range.
                     let fraction = ((size - 1.0) / 99.0).clamp(0.0, 1.0);
                     let radius = 0.4 + fraction * (12.0 - 0.4);
                     self.sculpt_radii_mm = [
@@ -530,9 +521,7 @@ mod tests {
         let settings: Settings = serde_json::from_slice(legacy)?;
         let rewritten = serde_json::to_value(settings)?;
 
-        // The save format is not a stored preference: a document that carries
-        // the format fields loads without complaint and is rewritten without
-        // them.
+        // Obsolete export-format fields load without complaint, then disappear.
         assert!(rewritten.get("default_export_format").is_none());
         assert!(rewritten.get("fallback_export_format").is_none());
         assert!(rewritten.get("keep_source_export_format").is_none());
@@ -585,8 +574,8 @@ mod tests {
         Ok(())
     }
 
-    /// A settings document that carries obsolete export-format fields loads, and
-    /// those fields are dropped.
+    /// A settings document with obsolete export-format fields still loads, and
+    /// the rest of the document reads as its defaults.
     #[test]
     fn documents_with_obsolete_export_format_fields_load() -> Result<()> {
         for legacy in [

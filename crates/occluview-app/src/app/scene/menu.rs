@@ -9,8 +9,8 @@ use eframe::egui;
 use glam::Affine3A;
 
 impl SceneContext<'_> {
-    /// Whether the scene menu has anything to offer: any layer at all, and any
-    /// layer that has actually been moved.
+    /// Whether the scene has layers and whether any layer has a non-identity
+    /// pose.
     pub(in crate::app) fn scene_menu_state(&self) -> (bool, bool) {
         let Some(scene) = self.document.scene.as_ref() else {
             return (false, false);
@@ -102,7 +102,6 @@ mod tests {
     use glam::Vec3;
     use std::sync::Arc;
 
-    /// Reset Positions restores all poses and creates one undo step.
     #[test]
     fn resetting_positions_is_one_undoable_step() {
         let mut app = test_app("reset-positions");

@@ -4,7 +4,7 @@ use glam::Vec3;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
-/// Named camera presets exposed by the desktop viewer.
+/// Dental view presets.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
     /// Dental default, looking onto the occlusal plane.
@@ -74,7 +74,7 @@ impl CameraAxisView {
     }
 
     #[must_use]
-    const fn yaw_pitch(self) -> (f32, f32) {
+    const fn axis_yaw_pitch(self) -> (f32, f32) {
         match self {
             Self::PositiveX => (core::f32::consts::FRAC_PI_2, 0.0),
             Self::NegativeX => (-core::f32::consts::FRAC_PI_2, 0.0),
@@ -109,6 +109,8 @@ impl CameraPreset {
     }
 
     /// Build a camera that frames the provided bbox from this preset.
+    ///
+    /// An empty bbox returns `Camera::default()` unchanged.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {
@@ -149,7 +151,7 @@ impl Camera {
     /// Snap the camera rig to an exact axis-aligned view around the orbit pivot.
     pub fn snap_to_axis(&mut self, axis: CameraAxisView) {
         let orientation_before = self.resolved_orientation();
-        let (yaw, pitch) = axis.yaw_pitch();
+        let (yaw, pitch) = axis.axis_yaw_pitch();
         self.set_yaw_pitch(yaw, pitch);
         let rotation = self.resolved_orientation() * orientation_before.inverse();
         self.rotate_view_center_around_pivot(rotation);

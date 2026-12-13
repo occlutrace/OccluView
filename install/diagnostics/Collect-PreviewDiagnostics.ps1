@@ -1,3 +1,5 @@
+# Collects the current user's OccluView shell logs and registration snapshot
+# into a zip. Usage: .\Collect-PreviewDiagnostics.ps1 -DestinationDirectory <dir>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
@@ -8,8 +10,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-# No elevation is needed. The LocalLow log contains fixed enums only; the
-# snapshot below queries only OccluView's fixed registration identities.
+# No elevation: the only reads are OccluView's LocalLow logs and its own
+# registration keys.
 $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
 $diagnosticDirectory = Join-Path $localLow "OccluView\diagnostics"
 $eventLog = Join-Path $diagnosticDirectory "shell-events.jsonl"

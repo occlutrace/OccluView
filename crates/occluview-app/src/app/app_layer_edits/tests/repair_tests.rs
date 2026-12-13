@@ -1,19 +1,19 @@
 use super::*;
+use super::commit::{commit_scene, owners};
 
-fn english() -> crate::i18n::LocaleManager {
+fn test_locale() -> crate::i18n::LocaleManager {
     crate::i18n::LocaleManager::for_tests()
 }
 
-/// The same tetrahedron with one face duplicated — one defect for the
-/// duplicate-face pass, everything else already clean.
+/// A tetrahedron with one duplicated face, otherwise clean.
 fn dirty_tetrahedron() -> Option<Mesh> {
     Mesh::new(
         Some("dirty tetra".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(0.0, 0.0, 1.0),
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+            vertex(0.0, 0.0, 1.0),
         ],
         vec![0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2, 0, 2, 1],
     )
@@ -76,7 +76,7 @@ fn repair_layer_noop_pushes_no_undo_and_preserves_redo() {
     assert!(matches!(outcome, Ok(LayerRepairOutcome::Repaired(_))));
     let _ = edit_mode.finish_layer_edit_success(token);
     let undo_request = request(&scene, 0, LayerContextAction::UndoLastMeshEdit);
-    let undo = apply_layer_mesh_undo_action(&mut scene, undo_request, &mut edit_mode);
+    let undo = apply_layer_undo(&mut scene, undo_request, &mut edit_mode);
     assert!(undo.scene_changed);
     assert_eq!(edit_mode.undo_len(), 0);
     assert_eq!(edit_mode.redo_layer_id(), Some(dirty_layer_id));
@@ -132,18 +132,18 @@ fn repair_status_lines_report_only_what_happened() {
     // Already clean, no open rims.
     let clean = RepairReport::default();
     assert_eq!(
-        super::super::repair::clean_status("scan.stl", &clean, &english()),
+        super::super::repair::clean_mesh_status("scan.stl", &clean, &test_locale()),
         "Mesh is already clean: \u{2068}scan.stl\u{2069}"
     );
 
-    // Already clean, but the natural boundary stays open — say so.
+    // Already clean, but the natural boundary stays open: say so.
     let with_rims = RepairReport {
         open_rims_left: 2,
         ..RepairReport::default()
     };
-    // Embedded selects isolate twice (whole placeable + inner variable).
+    // Nested placeables produce nested isolation marks.
     assert_eq!(
-        super::super::repair::clean_status("scan.stl", &with_rims, &english()),
+        super::super::repair::clean_mesh_status("scan.stl", &with_rims, &test_locale()),
         "Mesh is already clean: \u{2068}scan.stl\u{2069}, \u{2068}\u{2068}2\u{2069} open rims left\u{2069}"
     );
     let one_rim = RepairReport {
@@ -151,13 +151,13 @@ fn repair_status_lines_report_only_what_happened() {
         ..RepairReport::default()
     };
     assert_eq!(
-        super::super::repair::clean_status("scan.stl", &one_rim, &english()),
+        super::super::repair::clean_mesh_status("scan.stl", &one_rim, &test_locale()),
         "Mesh is already clean: \u{2068}scan.stl\u{2069}, \u{2068}\u{2068}1\u{2069} open rim left\u{2069}"
     );
 
-    // Repaired: only non-zero counts appear, in pipeline order, with correct
-    // singular/plural, plus the skipped-rims tail when warnings exist.
-    // Interpolated numbers carry Fluent bidi isolation marks by design.
+    // Only non-zero counts appear, in pipeline order, with correct
+    // singular/plural and the skipped-rims tail when warnings exist;
+    // interpolated numbers carry Fluent bidi isolation marks.
     let multi = RepairReport {
         welded_vertices: 1240,
         removed_degenerate_triangles: 86,
@@ -171,7 +171,7 @@ fn repair_status_lines_report_only_what_happened() {
         ..RepairReport::default()
     };
     assert_eq!(
-        super::super::repair::repaired_status("scan.stl", &multi, &english()),
+        super::super::repair::repaired_status("scan.stl", &multi, &test_locale()),
         "Repaired \u{2068}scan.stl\u{2069}: \u{2068}welded \u{2068}1240\u{2069} vertices, removed \u{2068}86\u{2069} slivers, \u{2068}12\u{2069} duplicate faces, \
          fixed \u{2068}3\u{2069} non-manifold edges, split \u{2068}2\u{2069} bowties, reoriented \u{2068}154\u{2069} triangles, \
          dropped \u{2068}4\u{2069} debris parts, closed \u{2068}12\u{2069} pinholes, \u{2068}1\u{2069} rim skipped (non-simple)\u{2069}"
@@ -183,7 +183,31 @@ fn repair_status_lines_report_only_what_happened() {
         ..RepairReport::default()
     };
     assert_eq!(
-        super::super::repair::repaired_status("scan.stl", &single, &english()),
+        super::super::repair::repaired_status("scan.stl", &single, &test_locale()),
         "Repaired \u{2068}scan.stl\u{2069}: \u{2068}welded \u{2068}1\u{2069} vertex, closed \u{2068}1\u{2069} pinhole\u{2069}"
     );
+}
+
+#[test]
+fn repair_stale_index_resolves_without_touching_undo() {
+    use super::super::repair::{apply_layer_repair_action, LayerRepairOutcome};
+
+    let Some(scene) = commit_scene() else {
+        panic!("commit fixture builds");
+    };
+    let (document, _, _, _) = owners();
+    // Index past the end: the entry lookup misses and the outcome is stale.
+    let mut scene = scene;
+    let stale_request = LayerContextRequest {
+        index: 7,
+        layer_id: scene.meshes()[0].id(),
+        action: LayerContextAction::RepairMesh,
+    };
+    let outcome = apply_layer_repair_action(&mut scene, stale_request);
+    assert!(
+        matches!(outcome, Ok(LayerRepairOutcome::Stale)),
+        "a missing entry must resolve stale, never as an edit"
+    );
+    assert_eq!(document.edit_mode.undo_len(), 0);
+    assert!(!document.has_unsaved_mesh_edits());
 }

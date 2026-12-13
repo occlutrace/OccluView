@@ -1,12 +1,7 @@
-//! Raise the viewer through the compositor's activation protocol.
+//! Raise the running window when a second instance hands off a file.
 //!
-//! A plain `ViewportCommand::Focus` does not raise an already-running Linux
-//! window: X11 window managers require a valid
-//! `_NET_ACTIVE_WINDOW` request, while Wayland requires the launcher's
-//! `xdg-activation` token. eframe 0.29 exposes raw handles but not winit's
-//! `Window`, so this module uses the raw X11/Wayland surface only for the
-//! platform-specific activation request. File delivery remains in the
-//! single-instance IPC module.
+//! X11 uses a `_NET_ACTIVE_WINDOW` request; Wayland uses the launcher's
+//! xdg-activation token. File delivery lives in fallback.rs and unix.rs.
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
@@ -24,8 +19,7 @@ use std::{ffi::c_void, ptr::NonNull};
 #[derive(Default)]
 pub(crate) struct RaiseTarget {
     /// The X11 window id, when the session is X11 and the handle was readable.
-    /// `None` when the raw X11 handle is unavailable and on non-Linux
-    /// platforms.
+    /// `None` when the raw X11 handle is unavailable.
     #[cfg(target_os = "linux")]
     x11_window: Option<u32>,
     /// The existing Wayland surface plus the compositor's activation object.
@@ -35,8 +29,7 @@ pub(crate) struct RaiseTarget {
 }
 
 impl RaiseTarget {
-    /// Capture the raise target from eframe's creation context (or any pair of
-    /// window/display handle providers).
+    /// Capture the raise target from the window and display handle providers.
     #[cfg(target_os = "linux")]
     pub(crate) fn from_handles<W, D>(window_handle: &W, display_handle: &D) -> Self
     where
@@ -125,8 +118,7 @@ impl RaiseTarget {
         }
     }
 
-    // Same signature as the Linux path so call sites stay platform-free; the
-    // receiver is intentionally unused off Linux.
+    // Non-Linux builds have no compositor target.
     #[cfg(not(target_os = "linux"))]
     #[allow(clippy::unused_self)]
     pub(crate) fn try_activate(&self, _token: Option<&str>) -> bool {
@@ -246,11 +238,9 @@ impl WaylandActivator {
     }
 }
 
-/// Capture the window-activation token from this process's environment. The
-/// short-lived second instance inherits it from the launcher (file manager,
-/// terminal, or `.desktop` activation), so it carries the user-interaction
-/// provenance the running instance lacks. `XDG_ACTIVATION_TOKEN` is the Wayland
-/// carrier; `DESKTOP_STARTUP_ID` is the X11 one (and encodes an X timestamp).
+/// Read the activation token from the environment. The second instance
+/// inherits it from the launcher; `XDG_ACTIVATION_TOKEN` is the Wayland carrier,
+/// `DESKTOP_STARTUP_ID` the X11 one.
 pub(crate) fn capture_activation_token() -> Option<String> {
     let names: &[&str] = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         &["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"]
@@ -276,10 +266,7 @@ pub(crate) fn capture_activation_token() -> Option<String> {
     token
 }
 
-/// Extract the X server timestamp encoded in a `DESKTOP_STARTUP_ID`. The
-/// startup-notification spec appends `_TIME<timestamp>` to the id; that value is
-/// the X server time of the user action that launched us, which Mutter accepts
-/// as legitimate provenance for a source-`1` activation.
+/// Extract the X server timestamp after `_TIME` in a `DESKTOP_STARTUP_ID`.
 #[cfg(target_os = "linux")]
 fn startup_id_timestamp(token: &str) -> Option<u32> {
     let index = token.rfind("_TIME")?;

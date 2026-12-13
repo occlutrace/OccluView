@@ -1,12 +1,9 @@
-//! Telling Explorer that this build's file associations changed.
+//! Tell Explorer that this build's file associations changed.
 //!
-//! Type-name migration and `SHChangeNotify`, kept here rather than imported from
-//! `occluview-shell`. That crate is the COM surface -- thumbnail provider,
-//! preview handler, registration -- and the viewer needs only this one call;
-//! importing it would link all of it into the GUI binary.
+//! Type-name migration and `SHChangeNotify`, kept local so the GUI binary
+//! does not link the thumbnail provider and preview handler.
 
-// `SHChangeNotify` is the one shell FFI call the viewer makes; this
-// module-level allow is the crate gate's only relaxation here.
+// SHChangeNotify is this module's only shell FFI call.
 #![allow(unsafe_code)]
 
 /// Tell Explorer that file associations and shell handlers changed.
@@ -19,9 +16,9 @@ pub(crate) fn notify_shell_associations_changed() {
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
 }
 
-/// Existing per-user descriptions override the installer's machine-wide
-/// labels. Refresh owned keys in both views without changing UserChoice or
-/// creating registrations during uninstall.
+/// Refresh the owned type-name keys in HKCU and HKLM. Per-user descriptions
+/// override the installer's machine-wide labels, UserChoice is never touched,
+/// and no keys are created, including during uninstall.
 #[cfg(windows)]
 fn refresh_owned_type_names() {
     use windows::Win32::System::Registry::{
@@ -37,9 +34,8 @@ fn refresh_owned_type_names() {
                 labels.push((format!("{prefix}.{format}"), format!("{format} File"), true));
             }
         }
-        // Old releases used one shared ProgID for every format. It cannot
-        // name an individual format; retire its branded description while
-        // preserving the user's choice of application.
+        // The shared ProgID cannot name a format; retire its description, keep
+        // the user's app choice.
         labels.push(("OccluView.Mesh".into(), "3D Model".into(), true));
         labels.push((
             "Applications\\occluview.exe".into(),

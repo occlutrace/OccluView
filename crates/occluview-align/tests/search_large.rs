@@ -1,19 +1,9 @@
-//! Whole-scan search on million-triangle synthetic meshes: a correctness
-//! regression and a separate opt-in manual benchmark.
+//! Whole-scan search on synthetic meshes: a correctness check and an
+//! opt-in benchmark. The correctness case requires the true pose with
+//! `Verified` confidence; elapsed time is not asserted.
 //!
-//! The correctness case reads a few hundred thousand triangles on their exact
-//! surface and more than a million on an even triangle sample, and requires the
-//! true pose with `Verified` confidence. It runs under a finite safety
-//! allowance far above the production wall limit. The search checks that
-//! allowance cooperatively at its own checkpoints, so a stage that does not
-//! reach a checkpoint can still run past it; the allowance lowers the coupling
-//! between runner speed and the geometry assertion without guaranteeing a
-//! completion time. Elapsed time is not part of the correctness contract.
-//!
-//! `large_scan_search_benchmark` is the speed measurement. It is ignored by
-//! default and fails closed until the operator declares the machine, build and
-//! source identity the numbers are reported against, so a raw timing is never
-//! attributed to an undeclared baseline. It asserts no speed budget.
+//! The benchmark is ignored by default and fails closed until the machine,
+//! build and source identity are declared.
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,
@@ -23,14 +13,13 @@
 mod support;
 use glam::{DQuat, DVec3};
 use occluview_align::{
-    search_alignment, AlignmentInput, CancelFlag, Completion, Confidence, MeshInput, Rigid,
-    SearchControl, SearchSettings,
+    search_alignment, CancelFlag, Completion, Confidence, Rigid, SearchControl, SearchSettings,
 };
 use serde::Deserialize;
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
+use support::identity::request_sha256;
 use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 
 /// Corpus sizes for the large-mesh search, each with whether the search reads
@@ -38,24 +27,18 @@ use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 /// conservative resident estimate passes the mesh ceiling.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
 
-/// Finite safety allowance for one test search, applied to both the settings
-/// and the control; the search uses the lesser of the two.
-///
-/// This is a safety timeout, not a performance budget or a clinical tolerance.
-/// It is far above the production wall limit (10 s), so a slow shared runner is
-/// less likely to fail a correct search on the clock. The deadline is checked
-/// cooperatively, so it is not a hard bound on a stage that does not reach a
-/// checkpoint; work can exceed it before the next check. It is finite rather
-/// than infinite.
+/// Finite safety allowance for one test search, far above the production wall
+/// limit (10 s); settings and control both carry it and the search takes the
+/// lesser. This is a safety timeout, not a performance budget or a clinical
+/// tolerance, and the deadline is cooperative, not a hard bound.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
-/// Warmup searches discarded before each corpus size is measured. The search is
-/// deterministic, so warmup absorbs fixture and allocator first-touch cost.
+/// Discarded runs before measurement; they absorb first-touch fixture and
+/// allocator cost.
 const BENCH_WARMUP_RUNS: usize = 1;
 /// Measured repetitions per corpus size; every repetition is printed raw.
 const BENCH_REPETITIONS: usize = 5;
-/// The declared benchmark context; see [`large_scan_search_benchmark`] for the
-/// required JSON shape. The run fails closed while it is absent or malformed.
+/// Environment variable holding the declared benchmark context.
 const BENCH_CONTEXT_VAR: &str = "OCCLUVIEW_BENCH_CONTEXT";
 
 /// The truth displacement of the moving scan; search never receives it.
@@ -110,7 +93,7 @@ fn grow_to(mesh: &mut SyntheticMesh, least: usize) {
     }
 }
 
-/// Grow `fixed` to the requested corpus size and return the moving copy, its
+/// Grow `fixed` to the requested corpus size and return the moving mesh, its
 /// truth, and the independent probes that both runs read quality through.
 fn large_scan(least: usize, fixed: &mut SyntheticMesh) -> (SyntheticMesh, Rigid, Vec<DVec3>) {
     grow_to(fixed, least);
@@ -136,10 +119,7 @@ fn safety_control() -> SearchControl {
     SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE)
 }
 
-/// Scans of several hundred thousand triangles are read on their triangles
-/// and scans of more than a million on an even cloud of them; either way the
-/// search ends within its safety allowance at the true pose and says how it
-/// read. Elapsed time is not asserted.
+/// Search each corpus whole and require the true pose with `Verified` confidence.
 #[test]
 fn large_scans_are_searched_whole() {
     let mut fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -169,90 +149,7 @@ fn large_scans_are_searched_whole() {
     }
 }
 
-/// Length-prefixed update, so adjacent fields cannot be re-segmented into the
-/// same digest.
-fn update_len(hasher: &mut Sha256, value: u64) {
-    hasher.update(value.to_be_bytes());
-}
-
-/// Tagged, length-prefixed bytes.
-fn update_bytes(hasher: &mut Sha256, bytes: &[u8]) {
-    update_len(hasher, bytes.len() as u64);
-    hasher.update(bytes);
-}
-
-/// Length-prefixed `f64` run.
-fn update_f64(hasher: &mut Sha256, values: &[f64]) {
-    update_len(hasher, values.len() as u64);
-    for value in values {
-        hasher.update(value.to_le_bytes());
-    }
-}
-
-/// One mesh field of the solver request: authored pose, revision, mask, and the
-/// actual positions and indices the search reads.
-fn update_mesh(hasher: &mut Sha256, tag: &[u8], mesh: &MeshInput<'_>) {
-    update_bytes(hasher, tag);
-    update_f64(hasher, &mesh.world_from_local.to_cols_array());
-    update_len(hasher, mesh.revision);
-    match mesh.soup.mask {
-        Some(mask) => {
-            hasher.update([1_u8]);
-            update_bytes(hasher, mask);
-        }
-        None => hasher.update([0_u8]),
-    }
-    update_len(hasher, mesh.soup.positions.len() as u64);
-    for position in mesh.soup.positions {
-        hasher.update(position.to_le_bytes());
-    }
-    update_len(hasher, mesh.soup.indices.len() as u64);
-    for &index in mesh.soup.indices {
-        hasher.update(index.to_le_bytes());
-    }
-}
-
-/// Content identity of the complete solver request: both meshes with their
-/// authored poses, revisions and masks, plus landmarks and seeds. It is
-/// independent of any file or case name.
-fn request_sha256(input: &AlignmentInput<'_>) -> String {
-    let mut hasher = Sha256::new();
-    update_mesh(&mut hasher, b"moving", &input.moving);
-    update_mesh(&mut hasher, b"fixed", &input.fixed);
-    update_len(&mut hasher, input.landmarks.len() as u64);
-    for pair in input.landmarks {
-        update_f64(&mut hasher, &pair.moving_local.to_array());
-        update_f64(&mut hasher, &pair.fixed_local.to_array());
-        match pair.normals_local {
-            Some(normals) => {
-                hasher.update([1_u8]);
-                update_f64(&mut hasher, &normals[0].to_array());
-                update_f64(&mut hasher, &normals[1].to_array());
-            }
-            None => hasher.update([0_u8]),
-        }
-    }
-    update_len(&mut hasher, input.seeds.len() as u64);
-    for seed in input.seeds {
-        update_f64(&mut hasher, &seed.rotation.to_array());
-        update_f64(&mut hasher, &seed.translation.to_array());
-    }
-    hex_digest(&hasher.finalize())
-}
-
-/// Lowercase hexadecimal of a digest.
-fn hex_digest(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut encoded = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        encoded.push(char::from(HEX[usize::from(*byte >> 4)]));
-        encoded.push(char::from(HEX[usize::from(*byte & 0x0f)]));
-    }
-    encoded
-}
-
-/// Caller-declared host identity. CPU and RAM are operator-declared rather than
-/// probed.
+/// Caller-declared CPU and RAM; the process does not probe them.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BenchMachine {
@@ -260,8 +157,7 @@ struct BenchMachine {
     ram_bytes: u64,
 }
 
-/// Caller-declared build identity: the profile actually built, the toolchain,
-/// and the enabled features. `debug_assertions` is a separate derived fact.
+/// Caller-declared build profile, toolchain and enabled features.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BenchBuild {
@@ -278,7 +174,8 @@ struct BenchTarget {
     os: String,
 }
 
-/// The complete declared context; see [`large_scan_search_benchmark`].
+/// The complete declared context. The JSON object must contain exactly
+/// `machine`, `build`, `source_sha` and `target`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BenchContext {
@@ -288,8 +185,7 @@ struct BenchContext {
     target: BenchTarget,
 }
 
-/// A full lowercase 40-character git revision, which rejects placeholders and
-/// abbreviated revisions. The process cannot re-derive git identity.
+/// A full lowercase 40-character git revision.
 fn is_full_source_sha(value: &str) -> bool {
     value.len() == 40
         && value
@@ -389,32 +285,17 @@ fn print_benchmark_header(
     );
 }
 
-/// Manual, opt-in whole-scan benchmark on the same synthetic corpora as the
-/// correctness case.
+/// Manual whole-scan benchmark over the same corpora as the correctness test.
 ///
-/// Run it deliberately on the target machine, in the profile being reported:
+/// `OCCLUVIEW_BENCH_CONTEXT` declares `machine`, `build`, `source_sha` (40
+/// lowercase hex) and `target`; `read_context` enforces the exact shape.
 ///
 /// ```text
-/// OCCLUVIEW_BENCH_CONTEXT='{"machine":{"cpu":"AMD Ryzen 9 5950X","ram_bytes":17179869184},"build":{"profile":"release","toolchain":"1.98.0","features":[]},"source_sha":"0123456789abcdef0123456789abcdef01234567","target":{"arch":"x86_64","os":"linux"}}' \
-/// cargo test -p occluview-align --release --test search_large \
-///     -- --ignored --nocapture large_scan_search_benchmark
+/// cargo test -p occluview-align --release --test search_large -- --ignored --nocapture large_scan_search_benchmark
 /// ```
 ///
-/// The context is caller-declared and reported under `declared`: the machine
-/// CPU and RAM, the build profile, toolchain and features, the source SHA, and
-/// the target arch/os. The run fails closed before building any fixture when a
-/// field is missing, the source SHA is not a full lowercase 40-character
-/// revision, or the target arch/os disagree with the actual compile target.
-/// `debug_assertions`, the actual target, the backend, the available
-/// parallelism and the actual Rayon pool size are reported separately under
-/// `derived`; `debug_assertions` is not presented as the build profile.
-///
-/// The header also declares the corpus, the fixed [`BENCH_WARMUP_RUNS`] warmup
-/// and [`BENCH_REPETITIONS`] repetitions. Each repetition records raw wall time,
-/// work counters, the effective numerical settings and wall allowance, the
-/// algorithm version, threshold set and input revisions, and the independent
-/// probe quality. No speed budget is asserted: a threshold needs a recorded
-/// baseline, which this harness does not claim to have.
+/// Fails closed before any fixture on bad input; `declared` and `derived` print
+/// separately, `debug_assertions` is not the build profile, no speed budget.
 #[test]
 #[ignore = "manual perf benchmark: set OCCLUVIEW_BENCH_CONTEXT, then run with --ignored --nocapture"]
 fn large_scan_search_benchmark() {

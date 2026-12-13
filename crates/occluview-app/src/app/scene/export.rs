@@ -2,9 +2,9 @@
 
 use super::super::mesh_edit::export::{
     append_mesh_export_warnings, automatic_export_format, default_layer_export_directory,
-    default_layer_export_stem, format_for_payload, layer_export_file_dialog,
+    default_layer_export_stem, format_for_mesh_payload, layer_export_file_dialog,
     mesh_export_format_from_path, mesh_export_warning_summary, mesh_write_extension,
-    normalize_layer_export_path, representable_export_format,
+    normalize_layer_export_path, representable_export_format, unique_layer_export_paths,
 };
 use super::super::{AppErrorAction, AppErrorDialog, Scene, SceneContext};
 use crate::i18n::message_id;
@@ -14,20 +14,14 @@ use occluview_formats::write::{
     write_mesh_overwrite, write_mesh_to_new_file, MeshWriteFormat, MeshWriteOptions,
     MeshWriteReport,
 };
-use std::collections::HashSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-/// The format a merged scene is written as.
-///
-/// A merged scene has no single source format to keep, so the format follows
-/// what the merged geometry holds: PLY when there is colour, a texture or a
-/// mapping to carry, STL when it is geometry alone. A scene of point clouds is
-/// PLY rather than STL because the writer refuses a non-triangle mesh and the
-/// failure would land in the error dialog after the operator had already chosen
-/// a file name.
+/// The format a merged scene is written as: PLY when the payload needs colour,
+/// a texture or a mapping, and for any point cloud; STL only for a triangle
+/// mesh with nothing to lose.
 fn scene_export_format(mesh: &Mesh) -> MeshWriteFormat {
-    representable_export_format(format_for_payload(mesh), mesh)
+    representable_export_format(format_for_mesh_payload(mesh), mesh)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,9 +60,8 @@ fn merge_drops_visible_texture(scene: &Scene) -> bool {
 impl SceneContext<'_> {
     /// Write every visible layer, in its current pose, as one file.
     ///
-    /// A merged file carries geometry and vertex colours; a texture belongs to
-    /// one mesh and cannot survive the merge, so the status line says so
-    /// instead of letting the operator discover it later.
+    /// A merged file carries geometry and vertex colour. A texture belongs to
+    /// one mesh and is dropped from a merge; the status line says so.
     pub(in crate::app) fn save_scene_dialog(&mut self) {
         let ctx = self.ui.repaint_ctx.clone();
         if self.refuse_export_during_stroke(&ctx) {
@@ -100,21 +93,12 @@ impl SceneContext<'_> {
                 return;
             }
         };
-        // A merge of two textured scans cannot carry both images. One visible
-        // layer is not a merge: it is exported as itself, texture included.
         let dropped_texture = merge_drops_visible_texture(scene.as_ref());
 
-        // A merged scene has no single source format to keep, so the format
-        // follows what the merged geometry actually holds: PLY when there is
-        // colour, a texture or a mapping to carry, STL when it is geometry
-        // alone. It is clamped to one the geometry can be written as too: a
-        // scene of point clouds cannot become an STL.
         let default_format = scene_export_format(&mesh);
         let extension = mesh_write_extension(default_format);
         let mut dialog =
             layer_export_file_dialog(default_format).set_file_name(format!("scene.{extension}"));
-        // Index zero with the neighbour fallback resolves to the first layer
-        // that has a file, so a merged scene lands next to its scans.
         if let Some(directory) = default_layer_export_directory(
             &self.document.current_paths,
             0,
@@ -132,11 +116,8 @@ impl SceneContext<'_> {
             return;
         };
 
-        // Only the visible layers go into the file, so only their edits are on
-        // disk afterwards. Clearing the whole flag would also clear it for a
-        // hidden layer that was never written: the close guard would then read
-        // clean and the app would shut without asking, taking that layer's
-        // edits with it.
+        // Only the visible layers are written, so only their edits are marked
+        // saved; a hidden layer keeps its unsaved edits.
         let written: Vec<SceneMeshId> = scene
             .meshes()
             .iter()
@@ -186,8 +167,9 @@ impl SceneContext<'_> {
 
     /// Write every visible layer to its own file in a chosen folder, each in
     /// its current pose.
-    // This is one batch transaction so partial successes,
-    // warnings, dirty-state reconciliation, and the final error dialog agree.
+    ///
+    /// One batch: partial successes, warnings, unsaved-edit state and the final
+    /// error dialog are reported together.
     #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn save_each_layer_dialog(&mut self) {
         let ctx = self.ui.repaint_ctx.clone();
@@ -224,9 +206,8 @@ impl SceneContext<'_> {
         let specs: Vec<(String, MeshWriteFormat)> = visible
             .iter()
             .map(|(index, entry)| {
-                // Each layer's format is decided from that layer, and a point
-                // cloud is clamped off STL so the batch's proposed names stay
-                // writable instead of failing one layer into the error dialog.
+                // A point cloud is clamped off STL so every proposed name in
+                // the batch stays writable.
                 let format = representable_export_format(
                     automatic_export_format(&paths, *index, &entry.mesh),
                     &entry.mesh,
@@ -238,10 +219,8 @@ impl SceneContext<'_> {
             })
             .collect();
         let destinations = unique_layer_export_paths(&directory, &specs);
-        // A destination whose stem is not the layer's own was renamed to keep
-        // something already in the folder. Saying so is the difference between
-        // "your last export is still there" and an operator handing a mill the
-        // file they exported an hour ago.
+        // A destination whose stem is not the layer's own was renamed to avoid
+        // a file already in the folder; the status line reports the rename.
         let mut renamed = destinations
             .iter()
             .zip(&specs)
@@ -278,13 +257,12 @@ impl SceneContext<'_> {
         let failed = failures.len();
 
         if written > 0 {
-            // Even a partial batch is a real destination choice worth
-            // remembering for the next save dialog.
+            // Remember the folder even after a partial batch.
             self.persistence.last_export_dir = Some(directory.clone());
         }
         if !successful_layers.is_empty() {
-            // A partial batch is still precise: keep failed layers dirty, but
-            // do not make the operator export already-successful layers again.
+            // Keep failed layers dirty; do not make the operator export the
+            // successful ones again.
             self.document.forget_unsaved_edits(&successful_layers);
         }
         let dir_text = directory.display().to_string();
@@ -334,12 +312,9 @@ impl SceneContext<'_> {
     }
 }
 
-/// Write one batch layer without ever replacing an existing file.
-///
-/// The directory scan that creates the initial destination is only a friendly
-/// naming pass. Another process can create that name before this layer reaches
-/// the writer, so `create_new` remains the authority and a collision advances
-/// to the next numbered name.
+/// Write one batch layer without replacing an existing file. Another process
+/// can claim the planned name first, so `create_new` is the authority and a
+/// collision advances to the next numbered name.
 fn write_layer_export_new_with_retry(
     initial_path: &Path,
     directory: &Path,
@@ -375,73 +350,10 @@ fn export_path_already_exists(error: &occluview_formats::FormatError) -> bool {
     )
 }
 
-/// One destination per visible layer, initially guaranteed distinct.
-///
-/// The stem comes from the layer label, which is the source file's name. Two
-/// layers opened from different folders under the same file name — the norm
-/// when a case folder holds `upper.stl` beside another case's `upper.stl` —
-/// resolve to one path. The second write would truncate the first, nothing
-/// would report a failure, the batch would clear the unsaved-edit flag for
-/// both, and the close guard would then let the app exit without asking. A
-/// colliding name gains a ` (2)`, ` (3)` suffix instead.
-///
-/// Names already in the directory count as taken for the same reason. The
-/// operator chose a folder, not filenames, so nothing ever asks about
-/// overwriting, and the last export directory is likely to be chosen again.
-///
-/// Comparison is case-insensitive because the platforms this ships on treat
-/// `Upper.stl` and `upper.stl` as the same file.
-pub(in crate::app) fn unique_layer_export_paths(
-    directory: &Path,
-    layers: &[(String, MeshWriteFormat)],
-) -> Vec<PathBuf> {
-    let mut taken: HashSet<String> = existing_file_names(directory);
-    let mut destinations = Vec::with_capacity(layers.len());
-    for (stem, format) in layers {
-        let extension = mesh_write_extension(*format);
-        let mut candidate = format!("{stem}.{extension}");
-        let mut ordinal = 2usize;
-        while !taken.insert(candidate.to_lowercase()) {
-            candidate = format!("{stem} ({ordinal}).{extension}");
-            ordinal += 1;
-        }
-        destinations.push(directory.join(candidate));
-    }
-    destinations
-}
-
-/// The file names already in `directory`, lowercased.
-///
-/// An unreadable directory yields an empty set: the export that follows will
-/// fail on its own and say so, and refusing to name any destination here would
-/// turn a permissions problem into a batch that writes nothing and explains
-/// nothing.
-///
-/// One `read_dir` of the destination, on the thread that is about to write
-/// into it. On a lab archive share with tens of thousands of entries that is a
-/// pause before the first byte, which is the price of not overwriting what is
-/// already there.
-fn existing_file_names(directory: &Path) -> HashSet<String> {
-    let Ok(entries) = std::fs::read_dir(directory) else {
-        return HashSet::new();
-    };
-    entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .map(|name| name.to_lowercase())
-        .collect()
-}
-
 /// The layer's mesh with its scene transform baked into positions and normals.
 ///
-/// Export has to do this. A scan the operator aligned in the viewport carries
-/// its new orientation in the layer transform, not in its vertices, so writing
-/// the source mesh hands back a file in the *original* orientation and quietly
-/// throws the alignment away.
-///
-/// The bake runs in `f64`: the pose is accumulated in double precision while
-/// aligning, and narrowing it exactly once, here, is the point of keeping it
-/// there.
+/// The layer transform holds the alignment, so writing the source mesh would
+/// discard it. The bake runs in `f64` and narrows once at the end.
 pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     if entry.transform == Affine3A::IDENTITY {
         return (*entry.mesh).clone();
@@ -473,11 +385,8 @@ pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     if entry.mesh.is_point_cloud() {
         return Mesh::point_cloud(name, vertices);
     }
-    // The vertex count and the indices are unchanged, so this cannot fail for a
-    // mesh that already validated. If it ever does, the fallback must not be the
-    // source mesh: that would write the scan in its original position and
-    // report success, discarding the operator's alignment without notice. Keep
-    // the posed vertices and let the point-cloud form carry them.
+    // Vertex count and indices are unchanged, so validation cannot fail here.
+    // A failure keeps the posed vertices as a point cloud, not the source mesh.
     let Ok(mut posed) = Mesh::new(
         name.clone(),
         vertices.clone(),
@@ -493,10 +402,8 @@ pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
 
 /// Every visible layer merged into one mesh, each in its own pose.
 ///
-/// Returns `None` when nothing visible remains. Textures cannot be merged —
-/// one mesh carries one texture — so the caller says so before writing, except
-/// when a single layer is visible: that layer is exported as itself, with the
-/// texture it has.
+/// Returns `None` when nothing visible remains. A merge drops textures, one
+/// mesh carries one; a single visible layer is exported as itself.
 fn merged_scene_mesh(scene: &Scene) -> Result<Option<Mesh>, SceneMergeError> {
     let visible: Vec<&SceneMesh> = scene
         .meshes()
@@ -580,9 +487,6 @@ fn double_vec(value: [f32; 3]) -> DVec3 {
 mod tests {
     #![allow(clippy::expect_used, clippy::panic)]
 
-    /// A merged scene is written in a format its geometry and payload can both
-    /// be held by: STL only when there is no colour to lose, PLY otherwise, and
-    /// never STL for a point cloud the writer would refuse.
     #[test]
     fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() {
         use occluview_formats::write::MeshWriteFormat;

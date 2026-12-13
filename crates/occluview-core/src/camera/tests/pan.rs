@@ -1,0 +1,60 @@
+use super::*;
+
+#[test]
+fn pan_screen_moves_target_in_view_plane() {
+    let mut camera = Camera {
+        target: Vec3::ZERO,
+        distance: 100.0,
+        yaw: 0.0,
+        pitch: 0.0,
+        fovy: 60.0_f32.to_radians(),
+        projection: CameraProjection::Orthographic,
+        ..Camera::default()
+    };
+
+    camera.pan_screen(Vec2::new(40.0, 0.0), Vec2::new(400.0, 400.0));
+
+    assert!(camera.target.x < 0.0, "target={}", camera.target);
+    assert!(camera.target.y.abs() < 1e-6, "target={}", camera.target);
+    assert!(camera.target.z.abs() < 1e-6, "target={}", camera.target);
+}
+
+#[test]
+fn orthographic_pan_uses_view_height_not_camera_distance() {
+    let mut camera = Camera {
+        target: Vec3::ZERO,
+        distance: 1000.0,
+        yaw: 0.0,
+        pitch: 0.0,
+        orthographic_height: 40.0,
+        projection: CameraProjection::Orthographic,
+        ..Camera::default()
+    };
+
+    camera.pan_screen(Vec2::new(40.0, 0.0), Vec2::new(400.0, 400.0));
+
+    assert!(
+        (camera.target.x + 4.0).abs() < 1e-5,
+        "target={}",
+        camera.target
+    );
+    assert!(camera.target.y.abs() < 1e-6, "target={}", camera.target);
+    assert!(camera.target.z.abs() < 1e-6, "target={}", camera.target);
+}
+
+#[test]
+fn pan_screen_works_near_vertical_orbit() {
+    let mut camera = Camera {
+        target: Vec3::ZERO,
+        distance: 100.0,
+        yaw: 0.0,
+        pitch: core::f32::consts::FRAC_PI_2,
+        fovy: 60.0_f32.to_radians(),
+        ..Camera::default()
+    };
+
+    camera.pan_screen(Vec2::new(0.0, 40.0), Vec2::new(400.0, 400.0));
+
+    assert!(camera.target.is_finite(), "target={}", camera.target);
+    assert!(camera.target.length() > 0.1, "target={}", camera.target);
+}

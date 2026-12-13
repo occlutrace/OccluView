@@ -24,16 +24,17 @@ impl TopoJournal {
         };
         let u32_words =
             11 + rewired + added_tris + origins + collapsed + retired + events + material;
-        // 15 floats per appended vertex and 6 per material edit, 4 bytes each.
+        // One 32-bit word per f32: 15 per vertex, 6 per material edit.
         let f32_words = self.added_verts.len() * 15 + self.material.len() * 6;
         u32_words + f32_words
     }
 
-    /// Flat wire encoding: header counts, rewired triples, then appended
-    /// triangle triples, appended face origins, collapse removals, and retired
-    /// groups. The f32 companion carries appended vertex payloads. The header
-    /// keeps its row-count word, always zero: adjacency is derived from the
-    /// faces, never journaled.
+    /// Flat wire layout: an 11-word header, rewired triples (7 words each),
+    /// appended corner triples and origins, collapsed slots (10 words each),
+    /// retired group ids, the ordered event list (2 words each), then an
+    /// optional material section. Header word 4 is the row count, always zero:
+    /// adjacency is derived from the faces and never journaled. `encode_f32`
+    /// carries the appended vertex payloads.
     pub fn encode_u32(&self) -> Vec<u32> {
         if self.is_empty() {
             return Vec::new();
@@ -109,12 +110,10 @@ impl TopoJournal {
         out
     }
 
-    /// Encode only the records past `mark` as a standalone journal whose base
-    /// is `base`. The event list is filtered and re-indexed so the slice obeys
-    /// the same "every record is reachable once, in order" contract the full
-    /// journal does. Empty when the mark equals the current record count.
-    ///
-    /// A slice is the display mirror's instruction: faces and vertices.
+    /// Encode only the records past `mark` as a standalone journal based at
+    /// `base`. Event indexes are rebased onto the slice's own streams so the
+    /// slice keeps the full journal's "each record reachable once, in order"
+    /// contract. Empty when no record and no revision step is past `mark`.
     pub fn encode_slice_u32(
         &self,
         mark: &TopoSliceMark,
@@ -134,7 +133,7 @@ impl TopoJournal {
             return Vec::new();
         }
         let mut out = vec![
-            base.verts,
+            base.vertex_count,
             base.live_tris,
             base.groups,
             rewired as u32,
@@ -168,11 +167,9 @@ impl TopoJournal {
         }
         out.push(retired as u32);
         out.extend_from_slice(&self.retired[mark.retired.min(self.retired.len())..]);
-        // The ordered event list is what makes appends land in the slots a
-        // preceding collapse freed; the slice keeps that order and rebases
-        // each record index onto the slice's own streams. The mark names the
-        // list's own offset, so this walks only the slice's records.
-        let tail = &self.events[mark.events.min(self.events.len())..];
+        // Events stay chronological; each index is rebased by its kind's mark count.
+        // mark.events is this list's offset, so only the slice's records are walked.
+        let tail = &self.events[mark.event_offset.min(self.events.len())..];
         let count_at = out.len();
         out.push(0);
         let mut count = 0u32;
@@ -211,7 +208,6 @@ impl TopoJournal {
 
     /// Fail-closed decode: any truncation or count mismatch refuses the whole
     /// journal rather than applying half a topology.
-    // fail-closed decoding walks the wire layout in one pass.
     #[allow(clippy::too_many_lines)]
     pub fn decode(words: &[u32], floats: &[f32]) -> Option<TopoJournal> {
         if floats.iter().any(|value| !value.is_finite()) {
@@ -227,7 +223,7 @@ impl TopoJournal {
         if words[0].checked_add(words[5]).is_none() || base_groups.checked_add(words[5]).is_none() {
             return None;
         }
-        let (n_rewired, n_rows, n_added_v, n_added_t) = (
+        let (n_rewired, row_count, n_added_verts, n_added_tris) = (
             words[3] as usize,
             words[4] as usize,
             words[5] as usize,
@@ -264,16 +260,16 @@ impl TopoJournal {
             });
         }
         // Adjacency is derived from faces, so row payloads are unsupported.
-        if n_rows != 0 {
+        if row_count != 0 {
             return None;
         }
-        for _ in 0..n_added_t {
+        for _ in 0..n_added_tris {
             let corners = take(&mut cursor, 3)?;
             journal
                 .added_tris
                 .push([corners[0], corners[1], corners[2]]);
         }
-        for _ in 0..n_added_t {
+        for _ in 0..n_added_tris {
             journal.added_origins.push(*take(&mut cursor, 1)?.first()?);
         }
         let n_collapsed = take(&mut cursor, 1)?[0] as usize;
@@ -282,7 +278,7 @@ impl TopoJournal {
             if head[0] > head[1] {
                 return None;
             }
-            journal.collapsed.push(CollapsedSlot {
+            journal.collapsed.push(TopoCollapsedSlot {
                 removed: head[0],
                 last: head[1],
                 at_removed_corners: [head[2], head[3], head[4]],
@@ -300,8 +296,8 @@ impl TopoJournal {
                 journal.events.push(TopoEvent::decode(head[0], head[1])?);
             }
         } else if n_rewired > 0
-            || n_added_v > 0
-            || n_added_t > 0
+            || n_added_verts > 0
+            || n_added_tris > 0
             || n_collapsed > 0
             || n_retired > 0
         {
@@ -316,13 +312,11 @@ impl TopoJournal {
         } else {
             Vec::new()
         };
-        if cursor != words.len() || floats.len() != n_added_v * 15 + material_vertices.len() * 6 {
+        if cursor != words.len() || floats.len() != n_added_verts * 15 + material_vertices.len() * 6 {
             return None;
         }
-        // The event list must reach every record exactly once, in record
-        // order. A journal whose records are not all reachable by replay
-        // would redo a different mesh than the stroke produced, so it is
-        // refused instead of half-applied.
+        // Every record must be reachable exactly once, in record order, or the
+        // journal is refused.
         let mut next = [0u32; 5];
         for event in &journal.events {
             let (kind, index) = event.encode();
@@ -331,15 +325,15 @@ impl TopoJournal {
             }
             next[kind as usize] += 1;
         }
-        if next[TopoEvent::KIND_ADDED_VERT as usize] as usize != n_added_v
-            || next[TopoEvent::KIND_ADDED_TRI as usize] as usize != n_added_t
+        if next[TopoEvent::KIND_ADDED_VERT as usize] as usize != n_added_verts
+            || next[TopoEvent::KIND_ADDED_TRI as usize] as usize != n_added_tris
             || next[TopoEvent::KIND_REWIRE as usize] as usize != n_rewired
             || next[TopoEvent::KIND_COLLAPSE as usize] as usize != n_collapsed
             || next[TopoEvent::KIND_RETIRE as usize] as usize != n_retired
         {
             return None;
         }
-        for index in 0..n_added_v {
+        for index in 0..n_added_verts {
             let base = index * 15;
             let field = |offset: usize| floats[base + offset];
             journal.added_verts.push(TopoAddedVert {
@@ -360,7 +354,7 @@ impl TopoJournal {
                 },
             });
         }
-        let material_floats = &floats[n_added_v * 15..];
+        let material_floats = &floats[n_added_verts * 15..];
         for (index, &vertex) in material_vertices.iter().enumerate() {
             let value = &material_floats[index * 6..index * 6 + 6];
             if value.iter().any(|component| !component.is_finite()) {
@@ -492,7 +486,7 @@ mod tests {
             live_tris: 1,
             ..TopoJournal::default()
         };
-        journal.push_collapse(CollapsedSlot {
+        journal.push_collapse(TopoCollapsedSlot {
             removed: 2,
             last: 1,
             at_removed_corners: [0, 1, 2],

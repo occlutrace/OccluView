@@ -1,31 +1,25 @@
-//! Which side of the surface a point lies on, and where the surface ends.
+//! Pseudonormals and open-border flags for indexed triangles.
 //!
-//! The side is decided by the normal of the closest *feature*, not of whichever
-//! triangle carries the closest point: inside a face it is the face normal,
-//! along an edge the mean of the faces that share it, and at a vertex the
-//! corner-angle-weighted mean of the faces around it (the angle-weighted
-//! pseudonormal, Bærentzen & Aanæs, IEEE TVCG 2005). Signing with the face
-//! normal alone gets a point outside a sharp edge wrong whenever the face
-//! listed first in the file points away from it.
-//!
-//! The same adjacency marks the open border: an edge only one kept triangle
-//! uses, and the vertices on such edges. Triangles excluded from the index by
-//! a mask do not count, so the rim of a painted-out region is border as well.
-//! A zero-area triangle still counts: it joins its neighbours, it only has no
-//! normal to contribute.
+//! The side of the surface comes from the closest feature: face normal inside
+//! a face, mean of the faces on an edge, angle-weighted mean at a vertex
+//! (Bærentzen & Aanæs, IEEE TVCG 2005). An edge used by one kept triangle
+//! marks the open border, and masked triangles do not count. A zero-area
+//! connector still joins its neighbours and counts as an edge user, but
+//! contributes no normal.
 
 use std::collections::HashMap;
 
 use glam::{DVec3, Vec3};
 
-use super::surface_geometry::Feature;
-use super::{allocated_vec, GeometryControl, GeometryStop};
+use super::index::allocated_vec;
+use crate::ClosestTriangleFeature;
+use super::{GeometryControl, GeometryStop};
 
 /// Per-slot and per-vertex topology of the triangles an index kept.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
     /// Dense welded-vertex id of each corner, per slot.
-    pub(super) corners: Vec<[u32; 3]>,
+    pub(super) triangle_vertices: Vec<[u32; 3]>,
     /// Unit pseudonormal of each edge of each slot (edge `k` joins corner `k`
     /// to corner `k + 1`).
     pub(super) edge_normals: Vec<[Vec3; 3]>,
@@ -42,8 +36,12 @@ impl Topology {
     /// The outward normal to sign against at `feature` of `slot`, and whether
     /// that feature lies on the open border. Falls back to `face` wherever a
     /// pseudonormal is missing or collapsed (a vertex whose faces cancel).
-    pub(super) fn at(&self, slot: usize, feature: Feature, face: DVec3) -> (DVec3, bool) {
-        // The builder stores each pseudonormal as either a unit vector or zero.
+    pub(super) fn feature_normal(
+        &self,
+        slot: usize,
+        feature: ClosestTriangleFeature,
+        face: DVec3,
+    ) -> (DVec3, bool) {
         let usable = |normal: Vec3| {
             let normal = normal.as_dvec3();
             if normal.is_finite() && normal.length_squared() > 0.0 {
@@ -53,8 +51,8 @@ impl Topology {
             }
         };
         match feature {
-            Feature::Face => (face, false),
-            Feature::Edge(edge) => {
+            ClosestTriangleFeature::Face => (face, false),
+            ClosestTriangleFeature::Edge(edge) => {
                 let edge = usize::from(edge) % 3;
                 let normal = self
                     .edge_normals
@@ -66,9 +64,9 @@ impl Topology {
                     .is_some_and(|bits| bits & (1 << edge) != 0);
                 (normal, border)
             }
-            Feature::Corner(corner) => {
+            ClosestTriangleFeature::Corner(corner) => {
                 let Some(&vertex) = self
-                    .corners
+                    .triangle_vertices
                     .get(slot)
                     .map(|ids| &ids[usize::from(corner) % 3])
                 else {
@@ -93,17 +91,15 @@ struct EdgeUse {
     direction_sum: i32,
 }
 
-/// Collects triangles in source order and turns them into a [`Topology`].
-///
-/// Vertices are identified by the caller's welded key (equal positions share
-/// one id even in a soup that repeats every corner), and remapped to dense ids
-/// here so the per-vertex arrays are sized by distinct positions only.
+/// Collects kept and connector triangles in source order and remaps welded
+/// vertex ids to dense ids, so per-vertex arrays are sized by distinct
+/// positions even when the soup repeats every corner.
 #[derive(Default)]
 pub(super) struct TopologyBuilder {
-    dense: HashMap<usize, u32>,
+    dense_ids: HashMap<usize, u32>,
     edges: HashMap<(u32, u32), EdgeUse>,
     vertex_sums: Vec<DVec3>,
-    kept: Vec<[u32; 3]>,
+    triangle_ids: Vec<[u32; 3]>,
 }
 
 impl TopologyBuilder {
@@ -112,8 +108,8 @@ impl TopologyBuilder {
         triangles: usize,
         control: &GeometryControl,
     ) -> Result<Self, GeometryStop> {
-        let mut dense = HashMap::new();
-        dense
+        let mut dense_ids = HashMap::new();
+        dense_ids
             .try_reserve(vertices)
             .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
         let mut edges = HashMap::new();
@@ -121,16 +117,16 @@ impl TopologyBuilder {
             .try_reserve(triangles.saturating_mul(3))
             .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
         Ok(Self {
-            dense,
+            dense_ids,
             edges,
             vertex_sums: allocated_vec(vertices, control)?,
-            kept: allocated_vec(triangles, control)?,
+            triangle_ids: allocated_vec(triangles, control)?,
         })
     }
 
     fn id(&mut self, welded: usize) -> u32 {
         let next = u32::try_from(self.vertex_sums.len()).unwrap_or(u32::MAX);
-        let id = *self.dense.entry(welded).or_insert(next);
+        let id = *self.dense_ids.entry(welded).or_insert(next);
         if id == next {
             self.vertex_sums.push(DVec3::ZERO);
         }
@@ -190,7 +186,7 @@ impl TopologyBuilder {
                 }
             }
         }
-        self.kept.push(ids);
+        self.triangle_ids.push(ids);
         Ok(())
     }
 
@@ -202,10 +198,10 @@ impl TopologyBuilder {
             vertex_border.push(false);
             vertex_normals.push(sum.normalize_or_zero().as_vec3());
         }
-        let mut edge_normals = allocated_vec(self.kept.len(), control)?;
-        let mut edge_border = allocated_vec(self.kept.len(), control)?;
+        let mut edge_normals = allocated_vec(self.triangle_ids.len(), control)?;
+        let mut edge_border = allocated_vec(self.triangle_ids.len(), control)?;
         let mut orientation_coherent = true;
-        for &ids in &self.kept {
+        for &ids in &self.triangle_ids {
             let mut normals = [Vec3::ZERO; 3];
             let mut border = 0u8;
             for (edge, normal) in normals.iter_mut().enumerate() {
@@ -230,7 +226,7 @@ impl TopologyBuilder {
             edge_border.push(border);
         }
         Ok(Topology {
-            corners: self.kept,
+            triangle_vertices: self.triangle_ids,
             edge_normals,
             edge_border,
             vertex_normals,

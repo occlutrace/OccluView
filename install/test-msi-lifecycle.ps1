@@ -11,8 +11,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $supportedExtensions = @("stl", "ply", "obj", "glb", "off")
-# Extensions the installer may claim machine-wide: default ProgID, DefaultIcon
-# and the ShellEx handlers under both the bare key and SystemFileAssociations.
+# Extensions whose associations and ShellEx keys the installer owns machine-wide.
 $ownedExtensions = @("stl", "ply", "obj", "glb", "off")
 $offeredOnlyExtensions = @()
 $deferredExtensions = @("gltf", "3mf")
@@ -347,10 +346,8 @@ function Assert-NoInstalledProducts {
 }
 
 function Assert-InstalledExecutableStarts {
-    # `--version` exits before graphics/window setup. It still exercises the
-    # installed EXE's loader, architecture, static CRT and entry boundary, so
-    # a silent post-install process failure becomes a lifecycle failure with
-    # an exit code instead of being mistaken for a successful MSI.
+    # --version exits before graphics and window setup; this checks the installed
+    # loader and entry point without a desktop.
     $process = Start-Process -FilePath $appExe -ArgumentList @("--version") -Wait -PassThru
     if ($process.ExitCode -ne 0) {
         throw "Installed OccluView executable failed its --version smoke with exit code $($process.ExitCode)."
@@ -411,9 +408,7 @@ function Assert-InstalledRegistry {
             Assert-Equals (Get-RegistryDefault "$systemFileAssociationsPath\.$ext\ShellEx\$thumbnailCategory") $shellClsid "SystemFileAssociations .$ext thumbnail provider"
             Assert-Equals (Get-RegistryDefault "$systemFileAssociationsPath\.$ext\ShellEx\$previewCategory") $previewClsid "SystemFileAssociations .$ext preview handler"
         } elseif ($offeredOnlyExtensions -contains $ext) {
-            # A fresh install must leave unowned file associations alone.
-            # These are the exact values a DICOM viewer owns, so asserting we
-            # are not in them is asserting we did not take the extension.
+            # Offered-only extensions must stay unclaimed on a fresh install.
             Assert-RegistryDefaultNotEquals "HKLM:\Software\Classes\.$ext" $progid ".$ext extension ProgID"
             Assert-RegistryDefaultNotEquals "HKLM:\Software\Classes\.$ext\DefaultIcon" $defaultIcon ".$ext extension default icon"
             Assert-RegistryDefaultNotEquals "HKLM:\Software\Classes\.$ext\ShellEx\$thumbnailCategory" $shellClsid ".$ext thumbnail provider"
@@ -423,8 +418,7 @@ function Assert-InstalledRegistry {
         } else {
             throw "Extension .$ext is in neither the owned nor the offered-only list."
         }
-        # Offered on every supported extension: this is how a user reaches
-        # OccluView deliberately, and it takes nothing away from anyone.
+        # OpenWith entries are offered for every supported extension.
         Assert-Equals (Get-RegistryNamedValue "HKLM:\Software\Classes\.$ext\OpenWithProgids" $progid) "" ".$ext OpenWithProgids"
         Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\.$ext\OpenWithList\occluview.exe") "" ".$ext OpenWithList"
         Assert-Equals (Get-RegistryNamedValue "$applicationsPath\SupportedTypes" ".$ext") "" ".$ext Applications SupportedTypes"
@@ -447,9 +441,7 @@ function Assert-InstalledRegistry {
 }
 
 function Assert-LegacyPreviewHostRegistration {
-    # The pinned legacy MSI already used Windows' generic preview host. Keep
-    # this migration assertion narrow: it proves the old product starts on the
-    # same AppID without treating the Windows-owned key as ours.
+    # Legacy MSI migration must keep the generic Prevhost AppID.
     Assert-Equals (Get-RegistryNamedValue "HKLM:\Software\Classes\CLSID\$previewClsid" "AppID") $prevhostAppId "legacy preview CLSID AppID"
 }
 

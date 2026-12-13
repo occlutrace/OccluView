@@ -1,9 +1,8 @@
 //! GLB container splitter.
 //!
-//! GLB layout: 12-byte header (magic `glTF`, version `u32`, length `u32`)
-//! followed by chunks: each chunk = 4-byte length + 4-byte type + payload. The
-//! first chunk is JSON (type `0x4E4F_534A`), the optional second is BIN
-//! (`0x004E_4942`).
+//! GLB layout: 12-byte header (magic `glTF`, version, length) followed by
+//! chunks: each chunk = 4-byte length + 4-byte type + payload. The first chunk
+//! is JSON, the optional second is BIN.
 
 use super::error::malformed;
 use crate::error::FormatError;
@@ -17,9 +16,10 @@ const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 /// Split a GLB into its JSON document bytes and the optional BIN chunk.
 ///
 /// # Errors
-/// - [`FormatError::BadSignature`] if the magic isn't `glTF`.
-/// - [`FormatError::Malformed`] for a truncated header, wrong version, or
-///   missing JSON chunk.
+/// - [`FormatError::BadSignature`] if the data is shorter than 12 bytes or the
+///   magic isn't `glTF`.
+/// - [`FormatError::Malformed`] for a wrong version, a length that does not
+///   match the file, or a missing, duplicate, or misplaced chunk.
 /// - [`FormatError::Truncated`] if the declared total length or a chunk length
 ///   exceeds the actual bytes.
 pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
@@ -90,6 +90,7 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
                         "GLB contains a duplicate or misplaced JSON chunk",
                     ));
                 }
+                // JSON is owned by the caller; the BIN chunk stays borrowed.
                 json_chunk = Some(bytes[payload_start..payload_end].to_vec());
             }
             BIN_CHUNK_TYPE => {
@@ -99,8 +100,7 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
                 bin_chunk = Some(&bytes[payload_start..payload_end]);
             }
             _ => {
-                // Unknown chunk: tolerated per spec
-                // ("implementations SHOULD ignore unknown chunks").
+                // Unknown chunk types are ignored: the spec says clients SHOULD.
             }
         }
         // Padding belongs to the declared chunk length.
@@ -123,8 +123,6 @@ fn u32_from(b: &[u8]) -> u32 {
 }
 
 /// Build a minimal valid GLB from a JSON document and optional BIN chunk.
-/// Available under `cfg(test)` so the glTF reader's own tests can synthesize
-/// fixtures without re-implementing the chunk layout.
 #[cfg(test)]
 pub fn build_glb(json: &[u8], bin: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();

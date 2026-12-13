@@ -1,21 +1,14 @@
-//! Properties every reader has to hold, over inputs that actually parse.
+//! Properties every reader must hold over inputs that parse.
 //!
-//! The fuzz targets look for crashes; these look for a mesh that is internally
-//! inconsistent, which a fuzzer has no oracle for. An index past the end of the
-//! vertex array is not a crash in the reader -- it is a crash, or a silently
-//! wrong picture, somewhere downstream: the GPU upload, the BVH build, the
-//! duplicate-normal pass, all of which trust what the reader returned.
-//!
-//! The generators build well-formed containers with arbitrary contents, so the
-//! success path is exercised rather than the reject-everything path a stream of
-//! random bytes takes.
+//! A reader may reject input, but a mesh it returns must have in-range indices,
+//! finite attributes, and deterministic values.
 
-// The determinism property is bit-for-bit: two reads of the same bytes must
-// produce the same floats, not merely close ones.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
 use occluview_formats::dispatch::dispatch_by_extension;
 use proptest::prelude::*;
+
+mod support;
 
 mod non_finite_positions {
     use super::dispatch_by_extension;
@@ -145,7 +138,8 @@ mod non_finite_positions {
     }
 }
 
-/// A binary STL of `triangles` triangles with the given coordinates.
+/// A binary STL holding one triangle per twelve coordinates; a trailing
+/// partial group is ignored.
 fn binary_stl(coordinates: &[f32]) -> Vec<u8> {
     let triangles = coordinates.len() / 12;
     let mut bytes = vec![0u8; 80];
@@ -223,11 +217,8 @@ proptest! {
         }
     }
 
-    /// The same bytes read twice give the same mesh.
-    ///
-    /// The readers parallelise over triangles, and a parse that depends on
-    /// thread scheduling is a scan that changes between opening it and
-    /// exporting it.
+    /// The same bytes read twice give the same mesh, bit for bit, whatever the
+    /// thread scheduling.
     #[test]
     fn reading_the_same_bytes_twice_gives_the_same_mesh(
         coordinates in proptest::collection::vec(-1.0e3_f32..1.0e3, 12..=240),
@@ -245,7 +236,7 @@ proptest! {
         }
     }
 
-    /// And arbitrary bytes under any supported or retired extension must not panic.
+    /// Arbitrary bytes under any supported extension must not panic.
     #[test]
     fn arbitrary_bytes_under_any_extension_are_answered_not_survived(
         extension_choice in 0_usize..5,
@@ -313,13 +304,11 @@ mod byte_order_mark {
     }
 }
 
-/// A header that declares an enormous element count must still return.
+/// A header with an enormous element count must terminate.
 ///
-/// A reader that consumes no input per row turns a 68-byte file into an
-/// unbounded loop. That is worse than a crash for the Explorer thumbnail host:
-/// the process is not killed, it never finishes, and the preview never
-/// appears. The property is pinned as its own test rather than left to the
-/// fuzz lane's timeout.
+/// A reader that consumes no input per row would loop forever on a tiny file.
+/// In the Explorer thumbnail host that is a hang, not a crash: the process is
+/// never killed and the preview never appears.
 #[test]
 fn a_pathological_element_count_terminates_for_every_ply_variant() {
     let huge = "18446744073709551615";
@@ -346,211 +335,15 @@ fn a_pathological_element_count_terminates_for_every_ply_variant() {
 }
 
 mod seeded_round_trips {
-    use occluview_core::{Mesh, MeshTexture, Vertex};
-    use occluview_formats::{MeshShading, MeshWriteFormat, MeshWriteOptions};
-    use std::fmt::Write as _;
-    use std::io::Write as _;
-
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> [u8; 8] {
-            self.0 = self
-                .0
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1);
-            self.0.to_le_bytes()
-        }
-
-        fn fraction(&mut self) -> f32 {
-            let bytes = self.next();
-            f32::from(u16::from_le_bytes([bytes[4], bytes[5]]) & 0x7fff) / 32767.0
-        }
-    }
-
-    fn mesh(seed: u64) -> Mesh {
-        let mut rng = Rng(seed);
-        let scale = [1e-8, 1.0, 1e6][usize::from(rng.next()[4] % 3)];
-        let triangles = usize::from(rng.next()[4] % 4) + 1;
-        let mut vertices = Vec::new();
-        for _ in 0..triangles {
-            let origin = glam::Vec3::new(rng.fraction(), rng.fraction(), rng.fraction()) * scale;
-            for offset in [glam::Vec3::ZERO, glam::Vec3::X, glam::Vec3::Y] {
-                let color = rng.next();
-                vertices.push(
-                    Vertex::at(origin + offset * scale)
-                        .with_normal(glam::Vec3::Z)
-                        .with_color([color[3], color[4], color[5], 255])
-                        .with_uv([rng.fraction(), rng.fraction()]),
-                );
-            }
-        }
-        let indices = (0..u32::try_from(vertices.len()).expect("bounded vertices")).collect();
-        Mesh::new_for_preview(None, vertices, indices).expect("valid triangle soup")
-    }
-
-    fn ply(mesh: &Mesh, binary_big_endian: bool) -> Vec<u8> {
-        let encoding = if binary_big_endian {
-            "binary_big_endian"
-        } else {
-            "ascii"
-        };
-        let mut bytes = format!(
-            "ply\nformat {encoding} 1.0\nelement vertex {}\n\
-             property float x\nproperty float y\nproperty float z\n\
-             property float nx\nproperty float ny\nproperty float nz\n\
-             property uchar red\nproperty uchar green\nproperty uchar blue\nproperty uchar alpha\n\
-             property float s\nproperty float t\nelement face {}\n\
-             property list uchar int vertex_indices\nend_header\n",
-            mesh.vertices().len(),
-            mesh.triangle_count(),
-        )
-        .into_bytes();
-        for vertex in mesh.vertices() {
-            let mut text = String::new();
-            for value in vertex.position.into_iter().chain(vertex.normal) {
-                if binary_big_endian {
-                    bytes.extend_from_slice(&value.to_be_bytes());
-                } else {
-                    write!(text, "{value} ").expect("text");
-                }
-            }
-            if binary_big_endian {
-                bytes.extend_from_slice(&vertex.color);
-            } else {
-                for value in vertex.color {
-                    write!(text, "{value} ").expect("text");
-                }
-            }
-            for value in vertex.uv {
-                if binary_big_endian {
-                    bytes.extend_from_slice(&value.to_be_bytes());
-                } else {
-                    write!(text, "{value} ").expect("text");
-                }
-            }
-            if !binary_big_endian {
-                text.push('\n');
-                bytes.extend_from_slice(text.as_bytes());
-            }
-        }
-        for triangle in mesh.indices().as_chunks::<3>().0 {
-            if binary_big_endian {
-                bytes.push(3);
-                for index in triangle {
-                    bytes.extend_from_slice(&index.to_be_bytes());
-                }
-            } else {
-                bytes.extend_from_slice(
-                    format!("3 {} {} {}\n", triangle[0], triangle[1], triangle[2]).as_bytes(),
-                );
-            }
-        }
-        bytes
-    }
-
-    fn off(mesh: &Mesh, binary: bool) -> Vec<u8> {
-        let mut bytes = if binary {
-            b"OFF BINARY\n".to_vec()
-        } else {
-            b"OFF\n".to_vec()
-        };
-        if binary {
-            for count in [mesh.vertices().len(), mesh.triangle_count(), 0] {
-                bytes
-                    .extend_from_slice(&i32::try_from(count).expect("bounded count").to_le_bytes());
-            }
-        } else {
-            bytes.extend_from_slice(
-                format!("{} {} 0\n", mesh.vertices().len(), mesh.triangle_count()).as_bytes(),
-            );
-        }
-        for vertex in mesh.vertices() {
-            if binary {
-                for coordinate in vertex.position {
-                    bytes.extend_from_slice(&f64::from(coordinate).to_le_bytes());
-                }
-            } else {
-                bytes.extend_from_slice(
-                    format!(
-                        "{} {} {}\n",
-                        vertex.position[0], vertex.position[1], vertex.position[2]
-                    )
-                    .as_bytes(),
-                );
-            }
-        }
-        for triangle in mesh.indices().as_chunks::<3>().0 {
-            if binary {
-                bytes.extend_from_slice(&3_i32.to_le_bytes());
-                for index in triangle {
-                    bytes.extend_from_slice(&index.to_le_bytes());
-                }
-            } else {
-                bytes.extend_from_slice(
-                    format!("3 {} {} {}\n", triangle[0], triangle[1], triangle[2]).as_bytes(),
-                );
-            }
-        }
-        bytes
-    }
-
-    fn ascii_stl(mesh: &Mesh) -> Vec<u8> {
-        let mut text = String::from("solid mesh\n");
-        for triangle in mesh.indices().as_chunks::<3>().0 {
-            text.push_str("facet normal 0 0 1\nouter loop\n");
-            for index in triangle {
-                let p = mesh.vertices()[usize::try_from(*index).expect("index")].position;
-                writeln!(text, "vertex {} {} {}", p[0], p[1], p[2]).expect("text");
-            }
-            text.push_str("endloop\nendfacet\n");
-        }
-        text.push_str("endsolid mesh\n");
-        text.into_bytes()
-    }
-
-    fn files(mesh: &Mesh) -> Vec<(&'static str, Vec<u8>, bool)> {
-        let mut files = Vec::new();
-        for (extension, format) in [
-            ("stl", MeshWriteFormat::StlBinary),
-            ("ply", MeshWriteFormat::PlyBinaryLittleEndian),
-            ("obj", MeshWriteFormat::Obj),
-        ] {
-            let mut bytes = Vec::new();
-            occluview_formats::write_mesh(&mut bytes, mesh, format, MeshWriteOptions::default())
-                .expect("write mesh");
-            files.push((extension, bytes, extension != "stl"));
-        }
-        let mut textured = mesh.clone();
-        textured.set_texture(MeshTexture::white_1x1());
-        files.push((
-            "glb",
-            occluview_formats::write_textured_glb(&textured).expect("write GLB"),
-            true,
-        ));
-        files.extend([
-            ("stl", ascii_stl(mesh), false),
-            ("ply", ply(mesh, false), true),
-            ("ply", ply(mesh, true), true),
-            ("off", off(mesh, false), false),
-            ("off", off(mesh, true), false),
-        ]);
-        files
-    }
-
-    fn read(extension: &str, bytes: &[u8]) -> Result<Mesh, occluview_formats::FormatError> {
-        occluview_formats::dispatch::dispatch_by_extension_shaded(
-            extension,
-            bytes,
-            MeshShading::AsWritten,
-        )
-    }
+    use super::support::{files, read, seeded_mesh, EncodedSample, TestRng};
+    use occluview_core::MeshTexture;
+    use occluview_formats::{MeshWriteFormat, MeshWriteOptions};
 
     #[test]
     fn seeded_meshes_round_trip_through_every_writer_and_reader() {
         for seed in 1..=48 {
-            let source = mesh(seed);
-            for (extension, bytes, attributes) in files(&source) {
+            let source = seeded_mesh(seed);
+            for EncodedSample { extension, bytes, preserves_attributes } in files(&source) {
                 let restored = read(extension, &bytes).expect("read encoded mesh");
                 assert_eq!(
                     restored.indices(),
@@ -567,7 +360,7 @@ mod seeded_round_trips {
                             .all(|(a, b)| (*a - b).abs() <= 1e-6),
                         "{extension}, seed {seed}"
                     );
-                    if attributes {
+                    if preserves_attributes {
                         assert_eq!(a.color, b.color, "{extension}, seed {seed}");
                         assert!(
                             a.uv.iter()
@@ -588,11 +381,11 @@ mod seeded_round_trips {
     fn seeded_textures_survive_obj_materials_and_glb() {
         use image::ImageEncoder as _;
         for seed in 1..=16 {
-            let source = mesh(seed);
-            let mut rng = Rng(seed);
+            let source = seeded_mesh(seed);
+            let mut rng = TestRng(seed);
             let rgba: Vec<u8> = (0..4)
                 .flat_map(|_| {
-                    let color = rng.next();
+                    let color = rng.next_bytes();
                     [color[2], color[4], color[6], 255]
                 })
                 .collect();
@@ -641,9 +434,9 @@ mod seeded_round_trips {
     #[test]
     fn seeded_file_mutations_return_errors_or_consistent_meshes() {
         for seed in 1..=8 {
-            let source = mesh(seed);
-            let mut rng = Rng(seed);
-            for (extension, bytes, _) in files(&source) {
+            let source = seeded_mesh(seed);
+            let mut rng = TestRng(seed);
+            for EncodedSample { extension, bytes, .. } in files(&source) {
                 let mut mutations = Vec::new();
                 let mut cuts = vec![
                     0,
@@ -666,7 +459,7 @@ mod seeded_round_trips {
                 }
                 for _ in 0..24 {
                     let mut changed = bytes.clone();
-                    let random = rng.next();
+                    let random = rng.next_bytes();
                     let index =
                         usize::from(u16::from_le_bytes([random[3], random[4]])) % bytes.len();
                     changed[index] ^= 1 << (random[5] % 8);

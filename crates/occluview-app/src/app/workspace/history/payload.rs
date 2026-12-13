@@ -6,11 +6,15 @@ use super::{MemoryContribution, TransferRecord};
 
 pub(crate) trait HistoryPayload: Any {
     /// Separate exclusive metadata from shared immutable allocations. The
-    /// journal deduplicates shared allocations across commands/checkpoints.
+    /// journal deduplicates shared allocations across commands and checkpoints.
+    /// Every shared buffer a payload keeps must be declared here, or the ledger
+    /// undercounts.
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution;
 }
 
 impl dyn HistoryPayload {
+    // `Box<dyn HistoryPayload>` cannot call `Any`'s downcasts directly; cast up
+    // to `dyn Any` first.
     pub(super) fn downcast_ref<T: Any>(&self) -> Option<&T> {
         (self as &dyn Any).downcast_ref()
     }
@@ -29,20 +33,6 @@ impl HistoryPayload for TransferRecord {
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
         // Transfers retain identities/paths, not mesh buffers. Their preflight
         // supplies the metadata estimate before either scene is changed.
-        MemoryContribution::exclusive(declared_bytes)
-    }
-}
-
-#[cfg(test)]
-impl HistoryPayload for String {
-    fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
-        MemoryContribution::exclusive(declared_bytes)
-    }
-}
-
-#[cfg(test)]
-impl HistoryPayload for &'static str {
-    fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
-        MemoryContribution::exclusive(declared_bytes)
+        MemoryContribution::from_exclusive(declared_bytes)
     }
 }

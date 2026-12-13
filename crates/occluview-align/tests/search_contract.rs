@@ -33,7 +33,7 @@ fn proper(result: &AlignmentSearchResult) {
     }
 }
 
-/// ID32: unusable finite geometry always retains a Weak correction, no fake RMS.
+/// Unusable finite geometry keeps a Weak identity correction and no fake RMS.
 #[test]
 fn finite_empty_or_masked_returns_weak() {
     let empty = Soup {
@@ -75,8 +75,8 @@ fn finite_empty_or_masked_returns_weak() {
     }
 }
 
-/// ID33: every supplied numeric field, including excluded/trailing positions,
-/// is checked before surface queries. A partial pass is explicit.
+/// Every supplied numeric field, including excluded and trailing positions,
+/// is checked before any surface query. A partial pass is explicit.
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -313,9 +313,9 @@ fn unsupported_poses_are_weak_and_say_why() {
     proper(&result);
 }
 
-/// Independent negative controls exercise the public geometry path, in the
-/// neighbourhood of the placement and globally. Shapes that slide on one
-/// another and arches of different patients are never certified.
+/// Independent negative controls on the public geometry path, locally and
+/// globally: shapes that slide on one another and arches of different patients
+/// are never certified.
 #[test]
 fn negative_controls_remain_uncertified() {
     let shapes = [arch::plane(), arch::cylinder(), arch::sphere()];

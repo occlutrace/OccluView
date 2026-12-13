@@ -1,29 +1,17 @@
 use glam::{DVec3, Vec3};
 use occluview_geometry::{coincident_position_key, DUPLICATE_NORMAL_DOT, MAX_DUPLICATE_CLUSTERS};
 
-/// Squared sine of the smallest angle a facet may have and still contribute a
-/// normal. Scale-free: the test compares twice the facet's area against its own
-/// longest edge squared, so it means the same thing on a 10 mm arch and on a
-/// 10 um sliver.
-///
-/// Owned by `occluview-geometry` so this crate, `occluview-core` and
-/// `occluview-formats` apply one threshold on every load path.
+/// Defined in `occluview-geometry` and shared with the loader.
 pub use occluview_geometry::DEGENERATE_AREA_SIN;
 use std::collections::HashMap;
 
 use super::{validate_triangle_mesh_data, EditVertex, MeshEditError};
 
-/// Past this many vertices at one position, agreement is judged against the
-/// group's mean normal instead of against every other member.
-///
-/// Owned by `occluview-geometry`; core and this crate share the bound.
+/// Defined in `occluview-geometry`.
 pub use occluview_geometry::MAX_PAIRWISE_DUPLICATE_GROUP;
 
-/// Recompute every vertex normal from triangle winding.
-///
-/// This intentionally overwrites valid-looking stale normals. Constructors in
-/// downstream mesh types may only repair missing normals; edit kernels need a
-/// stronger operation after topology changes.
+/// Recompute every vertex normal from triangle winding, overwriting existing
+/// normals.
 ///
 /// # Errors
 /// Returns [`MeshEditError::MalformedMesh`] if indices are invalid.
@@ -50,12 +38,9 @@ pub fn recompute_all_normals(
         let b = Vec3::from_array(vertices[ib].position).as_dvec3();
         let c = Vec3::from_array(vertices[ic].position).as_dvec3();
         let face_normal = (b - a).cross(c - a);
-        // Relative to the facet's own edges, not an absolute epsilon. The
-        // cross product is twice an area — square millimetres — so comparing it
-        // against a dimensionless f32::EPSILON would drop every facet with edges
-        // under about 19 um. Lab scanners at 7 um point spacing produce those,
-        // and their vertices would fall through to the +Z fallback, speckling
-        // the shading on the finest regions of a scan.
+        // Relative to the facet's own edges, not an absolute epsilon: the squared
+        // cross product is in mm⁴, so a dimensionless epsilon would drop every
+        // facet with edges under about 19 um.
         let longest_edge_sq = (b - a)
             .length_squared()
             .max((c - b).length_squared())
@@ -84,15 +69,8 @@ pub fn recompute_all_normals(
     Ok(())
 }
 
-/// Average a large coincident group by clustering it, not by one global mean.
-///
-/// A single mean is right while the group points one way and wrong the moment
-/// it does not: K coincident vertices at a hard crease form two clusters ninety
-/// degrees apart, the mean lands on the bisector, both clusters agree with it
-/// to within sixty degrees, and the crease is welded flat. Members join the
-/// first cluster they agree with instead, so a coherent group forms one cluster
-/// and a crease keeps its two. Linear in the group for any bounded cluster
-/// count.
+/// Average one coincident group by direction clusters, so a hard crease keeps
+/// two normals instead of welding to its bisector.
 fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut [Vec3]) {
     let mut sums: Vec<Vec3> = Vec::new();
     let mut assigned: Vec<(usize, usize)> = Vec::with_capacity(indices.len());
@@ -127,13 +105,14 @@ fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut
     }
 }
 
-/// The duplicate-averaging pass alone, for tests that need to see it without
-/// the recompute above it replacing the normals first.
+/// Run only the duplicate-position averaging pass; the caller presets the
+/// normals.
 #[cfg(test)]
 pub(crate) fn smooth_duplicate_position_normals_for_tests(vertices: &mut [EditVertex]) {
     smooth_duplicate_position_normals(vertices);
 }
 
+/// Average normals within each coincident-position group.
 fn smooth_duplicate_position_normals(vertices: &mut [EditVertex]) {
     let mut groups: HashMap<[i32; 3], Vec<usize>> = HashMap::with_capacity(vertices.len());
     for (index, vertex) in vertices.iter().enumerate() {
@@ -157,8 +136,7 @@ fn smooth_duplicate_position_normals(vertices: &mut [EditVertex]) {
     let mut smoothed = source_normals.clone();
 
     for indices in groups.values().filter(|indices| indices.len() > 1) {
-        // Past the threshold the group is clustered instead, in one greedy
-        // pass. See `average_by_cluster` for why a single mean is wrong.
+        // Past the threshold the group is clustered instead, in one greedy pass.
         if indices.len() > MAX_PAIRWISE_DUPLICATE_GROUP {
             average_by_cluster(indices, &source_normals, &mut smoothed);
             continue;
@@ -218,9 +196,7 @@ mod shared_tolerance_tests {
 
     #[test]
     fn one_tolerance_decides_which_vertices_share_a_normal() {
-        // The seam described on `COINCIDENT_POSITION_EPS_MM`: two copies of
-        // the number and the same scan shades one way on open, another after
-        // any edit.
+        // The same scan must shade the same way open and after an edit.
         let origin = [0.0_f32, 0.0, 0.0];
         let inside = [COINCIDENT_POSITION_EPS_MM * 0.4, 0.0, 0.0];
         let outside = [COINCIDENT_POSITION_EPS_MM * 4.0, 0.0, 0.0];

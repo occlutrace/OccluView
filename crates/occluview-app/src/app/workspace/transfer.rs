@@ -1,8 +1,8 @@
-//! Atomic layer moves and their linked workspace history navigation.
+//! Atomic layer moves between scenes, linked to workspace history.
 //!
-//! The payload keeps `SceneMesh` values, which retain the original `Arc<Mesh>`.
-//! A transfer therefore moves layer ownership and metadata without copying the
-//! scan's vertices or texture buffers.
+//! The payload stores layer ids and metadata. Applying a transfer clones
+//! `SceneMesh` entries that share the original `Arc<Mesh>`, so no vertex or
+//! texture buffers are copied.
 
 mod apply;
 mod command;

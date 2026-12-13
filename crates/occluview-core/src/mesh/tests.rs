@@ -395,7 +395,7 @@ fn vertex_no_uv_is_not_detected() {
 #[test]
 fn vertex_layout_has_uv_appended() {
     // 36 bytes: position@0, normal@12, color@24, uv@28 ([f32;2] = 8 bytes
-    // after `color`) — no padding holes, all naturally aligned (max align = 4).
+    // after `color`), no padding holes, all naturally aligned (max align = 4).
     assert_eq!(size_of::<Vertex>(), 36);
     let sample = Vertex {
         position: [1.0, 2.0, 3.0],
@@ -488,8 +488,8 @@ fn a_texture_buffer_of_the_wrong_size_is_rejected() {
 #[test]
 #[should_panic(expected = "texture dimensions overflow RGBA8 byte length")]
 fn a_texture_with_overflowing_dimensions_is_rejected() {
-    // On 64-bit release, this product wraps to zero and used to accept the
-    // empty buffer. On 32-bit targets, the overflow occurs one multiply earlier.
+    // Overflowing dimensions must be refused, not wrapped. On 32-bit targets the
+    // overflow happens one multiply earlier than on 64-bit.
     drop(MeshTexture::new(1_u32 << 31, 1_u32 << 31, Vec::new()));
 }
 
@@ -513,12 +513,8 @@ fn arch_like_mesh() -> Mesh {
 
 #[test]
 fn the_cold_snapshot_keeps_the_principal_frame_and_loses_only_the_box() {
-    // The undo baseline is built cold to keep 24 ms off the first dab of a
-    // stroke. Two of the three caches it drops can be recovered on demand; the
-    // principal frame cannot, because `principal_frame_cached` is a plain
-    // getter and nothing recomputes it. A layer restored without one places
-    // cuts and bridge splits by the view-coupled fallback instead of its own
-    // arch axis, silently and for as long as the layer lives.
+    // The cold snapshot drops the box but keeps the principal frame, which
+    // cannot be recomputed.
     let mesh = arch_like_mesh();
     let frame = mesh
         .principal_frame_cached()
@@ -544,9 +540,6 @@ fn the_cold_snapshot_keeps_the_principal_frame_and_loses_only_the_box() {
 
 #[test]
 fn reading_the_box_caches_it() {
-    // The counterweight to the test above: the box is recoverable, and the
-    // undo path warms it once so a restored layer does not walk a million
-    // vertices twice a frame forever.
     let cold = arch_like_mesh()
         .with_sculpted_vertices_uncached(arch_like_mesh().vertices().to_vec())
         .expect("same vertex count");

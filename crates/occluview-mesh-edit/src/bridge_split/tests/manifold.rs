@@ -156,8 +156,8 @@ fn surface_split_keeps_lumen_open_for_coplanar_branch_and_caps_far_region() {
         .indices
         .extend(far_region.indices.into_iter().map(|index| index + far_offset));
 
-    // Read an actual inner-rim segment from the clipper so this fixture follows
-    // any source-triangle subdivision of the generated cut line.
+    // Take an inner-rim segment from the clipper so the fixture follows the
+    // current cut-line subdivision.
     let baseline = clip_bridge_surface_open(&source, request)
         .expect("baseline surface clip exposes the inner rim");
     let inner_segment = baseline

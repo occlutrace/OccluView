@@ -11,7 +11,6 @@ use crate::app::{egui, OccluViewApp};
 use crate::ui::icons::AppIcon;
 
 impl OccluViewApp {
-    // One header binds its title and view controls to the same pane.
     #[allow(clippy::too_many_lines)]
     pub(super) fn show_pane_header(
         &mut self,
@@ -22,16 +21,16 @@ impl OccluViewApp {
     ) {
         let rect = pane_header_rect(pane.frame);
         let is_active = self.workspace.input.active().scene == pane.key;
-        let split = matches!(layout, EffectiveLayout::SideBySide { .. });
+        let is_split = matches!(layout, EffectiveLayout::SideBySide { .. });
         ui.painter()
             .rect_filled(rect, 0.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).toolbar_fill());
-        let separator_y = rect.bottom() - if is_active && split { 1.0 } else { 0.5 };
+        let separator_y = rect.bottom() - if is_active && is_split { 1.0 } else { 0.5 };
         ui.painter().line_segment(
             [
                 pos2(rect.left(), separator_y),
                 pos2(rect.right(), separator_y),
             ],
-            if is_active && split {
+            if is_active && is_split {
                 egui::Stroke::new(2.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent())
             } else {
                 egui::Stroke::new(1.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).hairline())
@@ -44,7 +43,7 @@ impl OccluViewApp {
                 .max_rect(rect.shrink2(vec2(10.0, 2.0))),
             |ui| {
                 ui.horizontal_centered(|ui| {
-                    let has_action = split || self.workspace.scenes.len() > 1;
+                    let has_action = is_split || self.workspace.scenes.len() > 1;
                     let available_title_width =
                         (ui.available_width() - if has_action { 40.0 } else { 0.0 }).max(0.0);
                     let (title_rect, title) = ui.allocate_exact_size(
@@ -86,7 +85,7 @@ impl OccluViewApp {
                         galley,
                         ink,
                     );
-                    let title = title.on_hover_text(format!(
+                    let title_response = title.on_hover_text(format!(
                         "{}\n{}",
                         pane.name,
                         self.ui
@@ -94,25 +93,25 @@ impl OccluViewApp {
                             .tr(crate::i18n::message_id!("workspace-middle-close-hint"))
                     ));
                     crate::ui::accessibility::button(
-                        &title,
+                        &title_response,
                         &pane.name,
                         !modal_open,
                         Some(is_active),
                     );
-                    if title.has_focus() && !modal_open {
+                    if title_response.has_focus() && !modal_open {
                         ui.painter().rect_stroke(
-                            title.rect,
+                            title_response.rect,
                             3.0,
                             egui::Stroke::new(1.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent()),
                             egui::StrokeKind::Inside,
                         );
                     }
-                    if title.clicked_by(egui::PointerButton::Middle) && !modal_open {
+                    if title_response.clicked_by(egui::PointerButton::Middle) && !modal_open {
                         self.workspace
                             .commands
                             .push_back(WorkspaceCommand::CloseScene { scene: pane.key });
                     }
-                    if title.clicked() && !modal_open && !is_active {
+                    if title_response.clicked() && !modal_open && !is_active {
                         self.workspace
                             .commands
                             .push_back(WorkspaceCommand::Activate(PaneTarget {
@@ -121,7 +120,7 @@ impl OccluViewApp {
                             }));
                     }
 
-                    if split {
+                    if is_split {
                         let label = self
                             .ui
                             .locale

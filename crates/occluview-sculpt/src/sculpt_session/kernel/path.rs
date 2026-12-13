@@ -1,14 +1,12 @@
 //! One swept stroke step and the dose laws shared by each brush.
 //!
-//! A pointer call covers the short path from the previous step's end to the
-//! pointer (at most `step_reach`, see `stroke.rs`). The step builds one
-//! footprint along that path, deforms and remeshes once, and ends with the
-//! brush under the pointer instead of a backlog of dabs behind it.
+//! A pointer call covers the path from the previous step's end to the pointer
+//! (at most `step_reach`, see `stroke.rs`). The step builds one footprint along
+//! that path, deforms and remeshes once, and ends with the brush under the
+//! pointer instead of a backlog of dabs behind it.
 //!
-//! Brush dose is elapsed time, capped to one full interval by the caller.
-//! Each vertex takes the tip stamp averaged over the path, then receives its
-//! share of that call's dose. A still hand concentrates the dose under the
-//! pointer; a fast pass spreads it along the path.
+//! Brush dose is elapsed time, capped to one full interval by the caller; each
+//! vertex takes the tip stamp averaged over the path, then receives its share.
 
 use super::*;
 use crate::RemeshPolicy;
@@ -16,33 +14,9 @@ use crate::RemeshPolicy;
 /// Dab budgets one swept step may spend on its remesh. The travel bound keeps
 /// one step within four radii; this caps the denser knife trail's remesh work
 /// at sixteen dab-equivalents.
-const MAX_STEP_DAB_BUDGETS: f64 = 16.0;
+const MAX_STEP_DABS: f64 = 16.0;
 
-/// Per-dab share of Smooth and Relax at the requested strength.
-pub(super) fn smooth_rate(strength: f64) -> f64 {
-    (strength.clamp(0.0, 1.0) * 0.55).min(1.0)
-}
-
-/// Add/Remove material laid at the brush centre by one full-strength dab.
-pub(super) fn layer_depth(radius: f64, strength: f64) -> f64 {
-    (radius * 0.12 * strength.clamp(0.0, 1.0)).max(0.0)
-}
-
-/// The share of the way to its target a vertex has travelled after `dabs`
-/// dab-equivalents, each moving `strength` of the remaining way. One full dab
-/// gives exactly `strength`; a fractional weight gives the matching fraction
-/// of a dab. A full-strength brush keeps its falloff up to one dab.
-pub(super) fn compounded_share(dabs: f64, strength: f64) -> f64 {
-    if !(dabs > 0.0) || !(strength > 0.0) || !dabs.is_finite() {
-        return 0.0;
-    }
-    if strength >= 1.0 {
-        return dabs.min(1.0);
-    }
-    (1.0 - (1.0 - strength).powf(dabs)).clamp(0.0, 1.0)
-}
-
-fn segment_distance(point: DVec3, a: DVec3, b: DVec3) -> f64 {
+fn point_segment_distance(point: DVec3, a: DVec3, b: DVec3) -> f64 {
     let segment = b - a;
     let length_squared = segment.dot(segment);
     let t = if length_squared > 1e-24 {
@@ -54,14 +28,14 @@ fn segment_distance(point: DVec3, a: DVec3, b: DVec3) -> f64 {
 }
 
 impl SculptSession {
-    pub(super) fn path_active(&self) -> bool {
+    pub(super) fn path_is_active(&self) -> bool {
         self.dab_path.len() >= 2
     }
 
     /// Distance of `position` from the footprint's spine: the swept path, or
     /// the dab centre for a press or a hold.
     pub(super) fn support_distance(&self, position: DVec3, center: DVec3) -> f64 {
-        if self.path_active() {
+        if self.path_is_active() {
             self.path_distance(position)
         } else {
             (position - center).length()
@@ -83,12 +57,12 @@ impl SculptSession {
     /// How many dabs the current step stands for: its path in dab spacings,
     /// at least one, at most the step's budget cap. A press or a hold is one.
     pub(super) fn step_dabs(&self) -> usize {
-        if !self.path_active() || !(self.dab_path_spacing > 0.0) {
+        if !self.path_is_active() || !(self.dab_path_spacing > 0.0) {
             return 1;
         }
         (self.path_length() / self.dab_path_spacing)
             .ceil()
-            .clamp(1.0, MAX_STEP_DAB_BUDGETS) as usize
+            .clamp(1.0, MAX_STEP_DABS) as usize
     }
 
     pub(in crate::sculpt_session) fn path_length(&self) -> f64 {
@@ -102,7 +76,7 @@ impl SculptSession {
     pub(super) fn path_distance(&self, point: DVec3) -> f64 {
         self.dab_path
             .windows(2)
-            .map(|pair| segment_distance(point, pair[0].point, pair[1].point))
+            .map(|pair| point_segment_distance(point, pair[0].point, pair[1].point))
             .fold(f64::INFINITY, f64::min)
     }
 
@@ -123,9 +97,9 @@ impl SculptSession {
         }
     }
 
-    /// Every group within `radius` of the swept path, each once. A point that
-    /// close to a segment is within `radius` plus half the segment of one of
-    /// its ends, so one grid query per sample covers the whole footprint.
+    /// Candidate groups within reach of the swept path, each once. Every group
+    /// within `radius` is included, plus a half-longest-segment margin; the
+    /// caller applies the exact support distance.
     pub(super) fn path_candidates(&mut self, radius: f64, out: &mut Vec<u32>) {
         out.clear();
         let longest = self

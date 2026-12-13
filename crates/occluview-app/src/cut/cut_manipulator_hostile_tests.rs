@@ -1,10 +1,4 @@
-//! Adversarial state-machine tests for the interactive cut disc.
-//!
-//! These are hostile sequences aimed at the drag lifecycle, the Esc ladder,
-//! the follow/plant boundary, radius clamping, the kept-side freeze, and the
-//! follow-normal blend near a degenerate view. They complement the
-//! per-function unit tests inside `cut_manipulator` / `cut_geometry` by driving
-//! the *stateful* machine through multi-frame gestures.
+//! Multi-frame gesture tests for the cut-disc state machine.
 
 #![allow(clippy::float_cmp, clippy::expect_used, clippy::unnecessary_wraps)]
 
@@ -88,15 +82,13 @@ fn grab_center(m: &mut CutManipulator) {
     assert!(out.consumed_pointer, "grabbing a handle must consume");
 }
 
-// ── Drag-kind stability ────────────────────────────────────────────────────
+// Drag-kind stability
 
 #[test]
 fn ctrl_pressed_mid_translate_does_not_switch_to_tilt() {
     let mut m = planted();
     grab_center(&mut m); // Translate drag now active.
     let before = m.pose().expect("pose").plane_normal;
-    // Ctrl comes down mid-drag and the pointer moves: must stay a Translate
-    // (normal unchanged), never become a Tilt.
     m.update(&CutFrameInput {
         primary_down: true,
         ctrl: true,
@@ -117,8 +109,6 @@ fn ctrl_pressed_mid_translate_does_not_switch_to_tilt() {
 
 #[test]
 fn releasing_ctrl_mid_tilt_keeps_tilting() {
-    // Grab with Ctrl down => Tilt. Dropping Ctrl mid-gesture must not turn it
-    // into a translate.
     let mut m = planted();
     let out = m.update(&CutFrameInput {
         primary_pressed: true,
@@ -145,7 +135,7 @@ fn releasing_ctrl_mid_tilt_keeps_tilting() {
     );
 }
 
-// ── Wheel + flip during an active drag ─────────────────────────────────────
+// Wheel and flip during an active drag
 
 #[test]
 fn wheel_during_translate_scales_radius_and_keeps_translating() {
@@ -183,7 +173,7 @@ fn flip_during_drag_flips_side_without_disturbing_the_drag() {
     assert!(m.is_planted());
 }
 
-// ── Esc during a drag ──────────────────────────────────────────────────────
+// Esc during a drag
 
 #[test]
 fn esc_mid_drag_aborts_the_drag_and_unplants() {
@@ -200,7 +190,7 @@ fn esc_mid_drag_aborts_the_drag_and_unplants() {
     assert!(!out.exited);
     assert!(m.is_active() && !m.is_planted(), "now in follow, no disc");
     assert!(m.pose().is_none(), "follow pose cleared on unplant");
-    // A second Esc (still, defensively, with the button down) exits.
+    // A second Esc, button still down, exits.
     let out = m.update(&CutFrameInput {
         escape: true,
         primary_down: true,
@@ -210,12 +200,11 @@ fn esc_mid_drag_aborts_the_drag_and_unplants() {
     assert!(!m.is_active());
 }
 
-// ── Pointer leaving the window mid-drag ────────────────────────────────────
+// Pointer leaving the window mid-drag
 
 #[test]
 fn pointer_none_mid_translate_keeps_the_disc_planted_and_alive() {
-    // If the pointer report vanishes for a frame (focus blip) while the button
-    // is still down, the drag must not crash or unplant; it stays a live drag.
+    // Pointer report lost for a frame while the button is held.
     let mut m = planted();
     grab_center(&mut m);
     let out = m.update(&CutFrameInput {
@@ -236,7 +225,7 @@ fn pointer_none_mid_translate_keeps_the_disc_planted_and_alive() {
 fn button_release_ends_the_drag_cleanly() {
     let mut m = planted();
     grab_center(&mut m);
-    // One held-and-moved frame so there is a real committed displacement.
+    // One moved frame, giving a real displacement.
     m.update(&CutFrameInput {
         primary_down: true,
         ray_origin: Vec3::new(7.0, 0.0, 100.0),
@@ -244,9 +233,7 @@ fn button_release_ends_the_drag_cleanly() {
     });
     let moved = m.pose().expect("pose").center;
     assert!(moved.x > 1.0, "the held drag actually moved the disc");
-    // Release frame: the gesture is completing, so it still consumes the
-    // pointer this frame (nothing else should act on the up-edge) and clears
-    // the drag. The pose must not jump to the release-frame ray origin.
+    // The release frame still consumes the pointer and clears the drag.
     let out = m.update(&CutFrameInput {
         primary_down: false,
         ray_origin: Vec3::new(30.0, 0.0, 100.0),
@@ -280,12 +267,11 @@ fn button_release_ends_the_drag_cleanly() {
     );
 }
 
-// ── Plant gating ───────────────────────────────────────────────────────────
+// Plant gating
 
 #[test]
 fn press_off_viewport_never_plants() {
-    // Over the strip / a panel: over_viewport is false, so a press cannot plant
-    // even if a stale surface hit is present.
+    // Over the strip: over_viewport is false, with a stale surface hit.
     let mut m = CutManipulator::default();
     m.arm();
     let out = m.update(&CutFrameInput {
@@ -318,9 +304,7 @@ fn press_without_a_surface_hit_never_plants() {
 
 #[test]
 fn primary_down_without_pressed_does_not_plant() {
-    // The adapter suppresses `primary_pressed` when another gesture (armed
-    // lasso) owns LMB; the machine must then follow, not plant, even though the
-    // button is physically held.
+    // The adapter withholds the press edge while another gesture owns LMB.
     let mut m = CutManipulator::default();
     m.arm();
     let out = m.update(&CutFrameInput {
@@ -333,7 +317,7 @@ fn primary_down_without_pressed_does_not_plant() {
     assert!(m.pose().is_some(), "still following the surface");
 }
 
-// ── Radius clamp at both ends ──────────────────────────────────────────────
+// Radius clamp at both ends
 
 #[test]
 fn wheel_radius_clamps_hard_at_both_ends() {
@@ -355,12 +339,11 @@ fn wheel_radius_clamps_hard_at_both_ends() {
     assert_eq!(m.pose().expect("pose").radius_mm, MAX_DISC_RADIUS_MM);
 }
 
-// ── Kept-side freeze at plant ──────────────────────────────────────────────
+// Kept-side freeze at plant
 
 #[test]
 fn kept_side_freezes_at_plant_and_ignores_later_camera_moves() {
     // Plant with the eye on +X of an X-facing plane; keep_positive is frozen.
-    // Orbiting the camera to the other side must not flip the clip side.
     let mut m = CutManipulator::default();
     m.arm();
     m.update(&CutFrameInput {
@@ -371,8 +354,6 @@ fn kept_side_freezes_at_plant_and_ignores_later_camera_moves() {
         ..base()
     });
     let side_at_plant = m.clip(Vec3::new(50.0, 0.0, 0.0)).expect("clip").0;
-    // Evaluate the clip from the opposite eye: planted side must not depend on
-    // eye at all.
     let side_from_far_side = m.clip(Vec3::new(-50.0, 0.0, 0.0)).expect("clip").0;
     assert_eq!(
         side_at_plant, side_from_far_side,
@@ -382,8 +363,7 @@ fn kept_side_freezes_at_plant_and_ignores_later_camera_moves() {
 
 #[test]
 fn follow_side_tracks_the_camera_but_planted_does_not() {
-    // In follow mode the kept side follows the eye; the same disc planted keeps
-    // whatever side it had at plant.
+    // In follow mode the kept side follows the eye.
     let mut m = CutManipulator::default();
     m.arm();
     m.update(&CutFrameInput {
@@ -398,13 +378,11 @@ fn follow_side_tracks_the_camera_but_planted_does_not() {
     );
 }
 
-// ── Follow-normal blend near a degenerate view ─────────────────────────────
+// Follow-normal blend near a degenerate view
 
 #[test]
 fn follow_normal_blends_continuously_near_a_degenerate_surface_cross() {
-    // A view nearly along the surface normal degenerates the surface cross.
-    // Nearby samples either side of sin^2 = 1e-3 must give nearby normals
-    // rather than snapping between camera-right and the surface cross.
+    // A view nearly along the surface normal degenerates the cross product.
     let right = Vec3::new(0.0, 0.0, 1.0);
     let surface = Vec3::Y;
     let nearly_down = {
@@ -425,13 +403,11 @@ fn follow_normal_blends_continuously_near_a_degenerate_surface_cross() {
     );
 }
 
-// ── Temporal smoothing damps a sharp-edge flip-flop ────────────────────────
+// Temporal smoothing across a sharp edge
 
 #[test]
 fn smoothing_damps_a_normal_jump_across_a_sharp_edge() {
-    // Sweep the cursor so the raw surface normal jumps +X -> -X-ish (a scan
-    // edge). The blended follow normal must move gradually, never snap, and
-    // never oscillate frame to frame.
+    // Surface normal jumps across a scan edge.
     let mut m = CutManipulator::default();
     m.arm();
     // Settle on surface +Y (follow normal -X) so the filter has real state.
@@ -442,16 +418,14 @@ fn smoothing_damps_a_normal_jump_across_a_sharp_edge() {
         });
     }
     let n0 = m.pose().expect("pose").plane_normal;
-    // Cross a sharp edge: surface flips to +X (follow normal +Y), 90 deg away,
-    // for one frame.
+    // One frame across the edge: surface +X, 90 degrees away.
     m.update(&CutFrameInput {
         surface_hit: hit(Vec3::ZERO, Vec3::X),
         ..base()
     });
     let n1 = m.pose().expect("pose").plane_normal;
     let step1 = n0.distance(n1);
-    // Hold the new normal: second frame moves further in the same direction,
-    // and by no more than the first step (a damped approach, not a bounce).
+    // Second frame on the new normal: a damped step, not a bounce.
     m.update(&CutFrameInput {
         surface_hit: hit(Vec3::ZERO, Vec3::X),
         ..base()
@@ -466,7 +440,7 @@ fn smoothing_damps_a_normal_jump_across_a_sharp_edge() {
     assert!((n2.length() - 1.0).abs() < 1e-5, "stays unit length");
 }
 
-// ── Handle hit-test priority under Ctrl ────────────────────────────────────
+// Handle priority under Ctrl
 
 #[test]
 fn ctrl_press_anywhere_on_the_disc_begins_tilt_not_translate() {
@@ -495,13 +469,12 @@ fn ctrl_press_anywhere_on_the_disc_begins_tilt_not_translate() {
     assert_eq!(p.center, c0, "tilt keeps the center fixed");
 }
 
-// ── A miss on a planted disc leaves LMB free for other tools ───────────────
+// A miss leaves the pointer free
 
 #[test]
 fn press_that_misses_all_handles_does_not_consume() {
-    // The coexistence contract: a planted disc consumes only its own handle
-    // presses. A press well outside the disc must leave the pointer free (so
-    // lasso / marquee / face-pick / camera still work).
+    // A planted disc consumes only its own handle presses, so a press outside
+    // it stays free for lasso, face-pick and camera.
     let mut m = planted();
     let out = m.update(&CutFrameInput {
         primary_pressed: true,
@@ -516,7 +489,6 @@ fn press_that_misses_all_handles_does_not_consume() {
         "a miss must not steal the press from other tools"
     );
     assert!(m.is_planted(), "the disc stays planted, just not grabbed");
-    // And no drag is armed.
     let out2 = m.update(&CutFrameInput {
         primary_down: true,
         ray_origin: Vec3::new(99.0, 0.0, 100.0),
@@ -531,10 +503,10 @@ fn press_that_misses_all_handles_does_not_consume() {
     );
 }
 
-// ── View-locked planted disc: an RMB orbit sweeps the section ───────────────
+// World-fixed planted disc under an orbit
 
-/// Plant a disc off-target so an orbit sweeps both its center and its normal.
-/// Surface +Y, view -Z, camera-right +X => follow plane normal resolves to -X.
+/// Arm, plant a disc at x = 5 with surface +Y and view -Z, so the follow
+/// plane normal resolves to -X.
 fn planted_off_target() -> CutManipulator {
     let mut m = CutManipulator::default();
     m.arm();
@@ -555,9 +527,8 @@ fn planted_off_target() -> CutManipulator {
     m
 }
 
-/// A frame carrying a camera basis yawed +90° about world Y (an orbit): the
-/// basis (right, forward) rotates from (X, -Z) to (-Z, -X). A world-fixed
-/// planted disc must ignore this entirely.
+/// A camera basis rotated 90 degrees about world Y: right and forward go
+/// from (X, -Z) to (-Z, -X).
 fn orbited_frame() -> CutFrameInput {
     CutFrameInput {
         camera_right: Vec3::NEG_Z,
@@ -584,8 +555,7 @@ fn idle_frame_leaves_the_planted_disc_fixed() {
 
 #[test]
 fn orbit_does_not_move_the_world_fixed_disc() {
-    // Invariant: with a disc planted, orbiting the main-viewport camera must
-    // not sweep the section — the world pose stays put and nothing re-renders.
+    // Orbiting the camera must not sweep a planted section.
     let mut m = planted_off_target();
     let before = m.pose().expect("pose");
     let out = m.update(&orbited_frame());
@@ -608,9 +578,7 @@ fn orbit_does_not_move_the_world_fixed_disc() {
 
 #[test]
 fn handles_edit_the_disc_regardless_of_camera() {
-    // The disc is authored by its handles, not the camera. Even under an
-    // orbited basis (which the planted disc ignores) the center handle must
-    // still grab, drag, and hold its edit.
+    // Handles still grab and drag a planted disc under an orbited basis.
     let mut m = planted_off_target();
     m.update(&orbited_frame());
     let planted_center = m.pose().expect("pose").center;
@@ -636,7 +604,7 @@ fn handles_edit_the_disc_regardless_of_camera() {
         "the handle must move the center: {planted_center} -> {edited}"
     );
 
-    // Release and hold still: the edit must persist, not snap back.
+    // Release and hold still: the edit persists.
     m.update(&orbited_frame());
     let settled = m.pose().expect("pose").center;
     assert!(

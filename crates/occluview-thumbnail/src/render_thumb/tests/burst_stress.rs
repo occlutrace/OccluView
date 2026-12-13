@@ -82,15 +82,9 @@ fn concurrent_mixed_requests_each_yield_a_bitmap_never_nothing() {
 
 #[test]
 fn twenty_four_thread_mixed_burst_serves_the_queue_instead_of_dropping_it() {
-    // Requests beyond the pool size must not starve the whole burst: at least one
-    // has to come back with a render rather than every request hitting its
-    // deadline.
-    //
-    // The observable is how many jobs completed. This test used to bound the
-    // burst's wall-clock time instead, which fails on a loaded machine with no code
-    // change, and it repeated the per-file bitmap checks that
-    // `concurrent_mixed_requests_each_yield_a_bitmap_never_nothing` already
-    // makes for the same wrapper.
+    // Requests beyond the pool size must still be served: at least one request
+    // in the burst has to come back with a render, not a placeholder or a
+    // deadline miss.
     let spec = ThumbnailSpec {
         size_px: 96,
         ..Default::default()

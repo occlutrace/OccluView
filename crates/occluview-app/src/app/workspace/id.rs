@@ -12,7 +12,7 @@ macro_rules! define_id {
             /// First identity in a workspace's lifetime.
             pub(crate) const INITIAL: Self = Self(NonZeroU64::MIN);
 
-            /// Numeric representation for logs and compact serialization.
+            /// Numeric representation for logs, UI ids and tests.
             #[must_use]
             pub(crate) const fn get(self) -> u64 {
                 self.0.get()
@@ -117,8 +117,8 @@ impl IdAllocator {
         Self::take_next(&mut self.scene).map(SceneId)
     }
 
-    /// The scene identity `allocate_scene` would hand out next, without
-    /// consuming it. A drag preview names the scene a drop is about to create.
+    /// The `SceneId` that `allocate_scene_id` would return next, without
+    /// consuming it; a drag preview names the scene a drop is about to create.
     pub(crate) fn peek_scene_id(&self) -> Option<SceneId> {
         self.scene.map(SceneId)
     }

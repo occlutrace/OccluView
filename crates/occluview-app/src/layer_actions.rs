@@ -1,8 +1,6 @@
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-/// Model tints: the shades a single scan is read in. Muted on purpose — a
-/// surface is judged by its shading, and a saturated one hides the detail the
-/// shading is carrying.
+/// Model tints: warm neutrals for reading a scan's shading.
 pub(crate) const LAYER_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 10] = [
     (
         occluview_core::DEFAULT_UNTEXTURED_MESH_TINT,
@@ -46,22 +44,9 @@ pub(crate) const LAYER_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 10] = 
     ),
 ];
 
-/// Overlay tints: for telling two scans apart while they sit on top of each
-/// other, which the model shades above cannot do — they are neighbours on the
-/// same warm band by design, and one at 50% opacity over another reads as a
-/// third shade of the same colour.
-///
-/// Values are in the renderer's own space: a tint is multiplied into the
-/// shaded colour and nothing encodes on the way out, so what the swatch
-/// shows is what the viewport draws.
-///
-/// Ordered as usable pairs, strongest first. Cobalt against Tangerine is the
-/// first entry because blue against orange is the one strong opposition that
-/// survives red-green colour blindness — roughly one man in twelve — where
-/// Crimson against Lime does not. Slate is last and is the odd one out: a
-/// cool near-neutral for the scan meant to recede behind a coloured one —
-/// blue-leaning enough that even multiplied into the warm neutral material
-/// it still reads cool.
+/// Overlay tints: saturated colours for telling two scans apart. Values are
+/// multiplied into the shaded colour, so the swatch is what the viewport draws.
+/// Ordered as contrasting pairs, strongest first.
 pub(crate) const LAYER_OVERLAY_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 8] = [
     (
         [0.03, 0.15, 0.79, 1.0],
@@ -98,10 +83,6 @@ pub(crate) const LAYER_OVERLAY_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId)
 ];
 
 /// Every action the layer context menu can raise.
-///
-/// Every variant must be offered by a menu surface: a variant no menu can
-/// produce is a handler that never runs and a feature the product does not
-/// have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerContextAction {
     NextTint,
@@ -124,7 +105,7 @@ pub(crate) enum LayerContextAction {
     Contacts,
     /// Take the contact marks off this layer.
     HideContacts,
-    /// Explicit source-unit decisions; never generated from a size heuristic.
+    /// Explicit source-unit choice for this layer.
     ConfirmMillimeters,
     ConfirmMeters,
     Remove,
@@ -196,10 +177,7 @@ fn advance_layer_tint(scene: &mut Scene, index: usize) -> LayerContextApply {
     let Some(entry) = scene.meshes_mut().get_mut(index) else {
         return LayerContextApply::default();
     };
-    // Through the one gate every picked tint goes through, so a colour
-    // reached by cycling applies the same overrides as one picked from the
-    // popup; otherwise scan colours would multiply an overlay colour into mud
-    // depending on which UI path assigned it.
+    // Cycle through the same gate as a picked tint.
     apply_picked_tint(entry, next_layer_tint(entry.tint), true);
     LayerContextApply {
         scene_changed: true,
@@ -261,11 +239,7 @@ pub(crate) fn all_layer_tints() -> impl Iterator<Item = ([f32; 4], crate::i18n::
         .chain(LAYER_OVERLAY_TINT_PRESETS)
 }
 
-/// The next tint after `current`.
-///
-/// Walks the whole palette, overlay colours included, so stepping on from an
-/// overlay colour continues through the palette instead of dropping back to
-/// Stone IV.
+/// The next tint in the full palette, wrapping to the first.
 pub(crate) fn next_layer_tint(current: [f32; 4]) -> [f32; 4] {
     let tints: Vec<([f32; 4], crate::i18n::MessageId)> = all_layer_tints().collect();
     let current_index = tints
@@ -282,26 +256,8 @@ fn is_overlay_tint(tint: [f32; 4]) -> bool {
         .any(|(color, _)| tint_matches(*color, tint))
 }
 
-/// Put a tint the operator picked onto `entry`, overriding whatever would
-/// stop it being the colour they see.
-///
-/// `clicked` says the operator chose this tint just now, as opposed to the
-/// value merely riding along on an opacity drag or a visibility toggle. The
-/// overrides fire on a click even when the value has not changed: re-picking
-/// the current overlay colour after re-enabling scan colours is a request to
-/// see that colour again, and gating it on the value would make that a
-/// no-op with the swatch still highlighted as current.
-///
-/// The shader multiplies tint into whatever base the scan shows. On a scan
-/// that carries its own colours, an overlay colour times those colours is
-/// that scan darkened, so the override switches the colours off. On a scan
-/// that carries none, the base is white and tint times white is the swatch —
-/// nothing is switched off, and the common alignment case of two plain STLs
-/// renders the overlay colours exactly. The model shades never override
-/// colours either way: they are warm neutrals meant to sit under a scan's
-/// own colour, and throwing that colour away would be a surprise rather than
-/// a choice. Every override is display-only and comes back from the layer
-/// menu.
+/// Apply `tint` to `entry`. `clicked` marks a deliberate pick; a pick turns
+/// off texture and vertex colours so the chosen tint is what is drawn.
 pub(crate) fn apply_picked_tint(entry: &mut SceneMesh, tint: [f32; 4], clicked: bool) {
     let picked = clicked || !tint_matches(entry.tint, tint);
     if picked {
@@ -375,10 +331,7 @@ mod tests {
 
     #[test]
     fn an_overlay_colour_on_a_plain_scan_keeps_the_white_base() {
-        // A colourless scan's vertices are white, and white times tint is the
-        // swatch — switching colours off there would swap the exact colour
-        // for the warm neutral material darkening it. The common alignment
-        // case is two plain STLs, so this is the path that matters most.
+        // A colourless scan is white under the tint, so nothing needs overriding.
         let mut plain = SceneMesh::new(Mesh::empty());
         plain.show_vertex_colors = true;
 
@@ -392,10 +345,7 @@ mod tests {
 
     #[test]
     fn re_picking_the_current_overlay_colour_is_still_a_pick() {
-        // Pick Cobalt, re-enable scan colours from the menu, pick Cobalt
-        // again: the value has not changed, but the click is a request to see
-        // that colour again — gating on the value would make this a no-op
-        // with the swatch highlighted as current.
+        // A click asks to see the colour again even when the value is unchanged.
         let mut coloured = SceneMesh::new(coloured_mesh());
         apply_picked_tint(&mut coloured, LAYER_OVERLAY_TINT_PRESETS[0].0, true);
         coloured.show_vertex_colors = true;
@@ -410,9 +360,7 @@ mod tests {
 
     #[test]
     fn a_tint_riding_along_on_another_edit_overrides_nothing() {
-        // Every row interaction carries the tint value with it; only a swatch
-        // click may fire the overrides, or an opacity drag on an overlay-
-        // tinted scan would flip its colours off.
+        // Only a swatch click may fire the overrides.
         let mut coloured = SceneMesh::new(coloured_mesh());
         coloured.tint = LAYER_OVERLAY_TINT_PRESETS[0].0;
         coloured.show_vertex_colors = true;
@@ -424,10 +372,7 @@ mod tests {
 
     #[test]
     fn an_overlay_colour_wins_over_a_scan_that_carries_its_own_colour() {
-        // The overlay group exists so the scan reads as that one
-        // colour. The shader multiplies tint into whatever the scan already
-        // carries, so leaving a coloured scan's own colours on would hand back
-        // that scan darkened rather than the colour the operator picked.
+        // An overlay colour has to be the colour on screen, not the scan darkened.
         let mut coloured = SceneMesh::new(coloured_mesh());
         coloured.show_vertex_colors = true;
 
@@ -442,9 +387,7 @@ mod tests {
 
     #[test]
     fn a_model_shade_leaves_a_scan_its_own_colour() {
-        // The counterpart, and the reason the rule is not "any tint wins": the
-        // model shades are warm neutrals meant to sit under a scan's colour.
-        // Throwing that colour away would be a surprise, not a choice.
+        // Model shades are warm neutrals that sit under the scan's own colour.
         let mut coloured = SceneMesh::new(coloured_mesh());
         coloured.show_vertex_colors = true;
 
@@ -459,8 +402,7 @@ mod tests {
 
     #[test]
     fn cycling_the_tint_walks_the_overlay_colours_too() {
-        // Stepping on from the last shade of either group enters the other
-        // group, so both halves of the palette are reachable by cycling.
+        // Either group steps into the other, so cycling covers the whole palette.
         let last_model = LAYER_TINT_PRESETS[LAYER_TINT_PRESETS.len() - 1].0;
         assert!(tint_matches(
             next_layer_tint(last_model),

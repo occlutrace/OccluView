@@ -1,20 +1,13 @@
-//! Brush tip stamps — the shape of a dab, shared by every sculpt session.
+//! Brush tip stamps: the shape of a dab, shared by every sculpt session.
 //!
-//! A tip is geometry, not a falloff curve: it decides which vertices a dab
-//! reaches and with what share of the stroke. A mode (add / smooth / flatten)
-//! uses one tip (ball / knife / cylinder), so each tip has one shared footprint.
-//!
-//! The knife follows the supplied stroke bearing; a press with no valid
-//! bearing uses a narrow radial footprint instead of producing an empty dab.
-//! Sessions own everything around the stamp — selection, protection, undo,
-//! safety clamps — and only call into here for the per-vertex share.
+//! A tip is geometry, not a falloff curve: a mode uses one tip, so each tip
+//! has one footprint. Sessions own selection, protection, undo and safety
+//! clamps and call in here for the per-vertex share.
 
 use crate::{ball_weight, cylinder_weight, TipStamp, CYLINDER_PLATEAU, KNIFE_CROSS_RADIUS_SHARE};
 use glam::DVec3;
 
-/// Gauss-Legendre nodes and weights on [-1, 1]. Each stamp is smooth on the
-/// pieces the integral below is split into, so five points reproduce it far
-/// below any visible dose.
+/// Gauss-Legendre nodes and weights on [-1, 1], five-point rule.
 const GAUSS_NODES: [f64; 5] = [
     -0.906_179_845_938_664,
     -0.538_469_310_105_683,

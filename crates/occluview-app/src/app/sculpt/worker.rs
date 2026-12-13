@@ -5,7 +5,7 @@ use crate::sculpt::sculpt_worker::{SculptCompletion, SculptFailure, SculptUpdate
 use occluview_core::{Mesh, SceneMeshId};
 use std::sync::Arc;
 
-/// Outcome of one GPU upload attempt.
+/// Result of pushing one sculpt delta into the render targets.
 pub(in crate::app) enum SculptFlushOutcome {
     Applied,
     Deferred,
@@ -14,7 +14,7 @@ pub(in crate::app) enum SculptFlushOutcome {
     WorkerGone,
 }
 
-/// Resolve a worker failure through the localized error catalog.
+/// Map a worker failure to localized text.
 fn describe_sculpt_failure(locale: &crate::i18n::LocaleManager, failure: &SculptFailure) -> String {
     match failure {
         SculptFailure::WorkerPanicked { message } => locale.tr_with(
@@ -366,8 +366,7 @@ impl SceneContext<'_> {
                     .locale
                     .tr(crate::i18n::message_id!("sculpt-worker-unavailable")),
             );
-            // Without the worker there is no completion or Undo baseline. Drop
-            // the shadow and return to the committed scene.
+            // No worker means no completion and no Undo baseline, so drop the shadow.
             self.invalidate_sculpt_session_silent();
             ctx.request_repaint();
             return false;
@@ -426,7 +425,7 @@ impl SceneContext<'_> {
             return false;
         };
         drop(scene);
-        if self.commit_sculpt_scene(layer_id, sculpted, ctx) {
+        if self.apply_sculpt_mesh_to_scene(layer_id, sculpted, ctx) {
             // Later physical clicks captured while this stroke was finishing
             // still target the same layer and transform. Advance only their
             // topology fence, and only because this worker's own commit
@@ -466,7 +465,7 @@ impl SceneContext<'_> {
         }
     }
 
-    fn commit_sculpt_scene(
+    fn apply_sculpt_mesh_to_scene(
         &mut self,
         layer_id: SceneMeshId,
         mesh: Arc<Mesh>,
@@ -489,11 +488,10 @@ impl SceneContext<'_> {
         }
         self.document.edit_mode.sync_to_scene(&scene_arc);
         self.document.scene = Some(scene_arc);
-        // The committed mesh replaced the preview data; invalidate all scene
-        // consumers.
+        // The committed mesh replaced the preview data; invalidate all scene consumers.
         self.render.invalidation.scene_geometry_changed();
-        // The in-place mesh replacement invalidates alignment results measured
-        // on the previous surface.
+        // The in-place mesh replacement invalidates alignment results measured on the
+        // previous surface.
         self.invalidate_alignment_for_geometry_changes(&[layer_id]);
         if self.can_render_cut_view() {
             self.tools.cut_view.mark_dirty();

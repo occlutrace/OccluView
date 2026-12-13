@@ -58,18 +58,17 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Size the starting disc to the object: a fraction of its world bounding
-        // diagonal, floored at `DEFAULT_DISC_RADIUS_MM`, so a big arch gets a disc
-        // that usually already covers the connector instead of the tiny minimum.
+        // Start radius: 0.22 of the world bounding diagonal, floored at
+        // `DEFAULT_DISC_RADIUS_MM`.
         let object_radius = {
             let world_diagonal = entry.mesh.bbox_cached().size().length()
                 * crate::sculpt::sculpt_tool::mean_uniform_scale(&entry.transform);
             (0.22 * world_diagonal).max(crate::cut::cut_manipulator::DEFAULT_DISC_RADIUS_MM)
         };
 
-        // Align keeps its current poses when the operator switches tools. Close
-        // its transaction first so no open hand drag can keep claiming pointer
-        // events or add history after the separator disc has started.
+        // Switching tools keeps the Align pose: finish its transaction first so
+        // an open hand drag cannot claim pointer events or add history after the
+        // separator disc starts.
         if self.tools.align.tool.is_armed() {
             let ctx = self.ui.repaint_ctx.clone();
             self.finish_align_session(&ctx);
@@ -80,8 +79,8 @@ impl SceneContext<'_> {
         self.tools.bridge_split.start(entry);
         self.tools.bridge_split_disc.arm_with_radius(object_radius);
         // Warm the shared mesh BVH through the Bridge scheduler before the first
-        // preview is submitted. Completion requests a frame so the app polls any
-        // preview admitted after warming.
+        // preview. Completion requests a repaint so the app polls a preview
+        // admitted after the warm.
         let repaint = self.ui.repaint_ctx.clone();
         self.tools
             .bridge_split
@@ -134,7 +133,7 @@ impl SceneContext<'_> {
             return false;
         };
 
-        self.poll_bridge_split_result(entry, ctx);
+        self.poll_bridge_split_for_entry(entry, ctx);
         if self.consume_bridge_split_escape(ctx) {
             self.cancel_bridge_split(
                 &self
@@ -258,7 +257,7 @@ impl SceneContext<'_> {
             frame_context.scene,
             self.tools.bridge_split_section.section_plane(),
         );
-        let color_for = super::app_cut::contour_tint(frame_context.scene);
+        let color_for = super::disc_frame::contour_tint(frame_context.scene);
         if let Some(section) = section.as_deref() {
             crate::cut::cut_overlay::paint_section_contour(
                 ui.painter(),
@@ -356,7 +355,7 @@ impl SceneContext<'_> {
         false
     }
 
-    pub(super) fn poll_bridge_split_worker(&mut self, ctx: &egui::Context) {
+    pub(super) fn poll_bridge_split_for_scene(&mut self, ctx: &egui::Context) {
         let target = self
             .document
             .scene
@@ -369,7 +368,7 @@ impl SceneContext<'_> {
         }
     }
 
-    fn poll_bridge_split_result(&mut self, entry: &SceneMesh, ctx: &egui::Context) {
+    fn poll_bridge_split_for_entry(&mut self, entry: &SceneMesh, ctx: &egui::Context) {
         if self
             .tools
             .bridge_split
@@ -426,9 +425,7 @@ impl SceneContext<'_> {
             entry,
             viewport_rect,
         } = frame_context;
-        // Same question, same answer: see `OccluViewApp::viewport_pointer`.
-        // Not a second copy: the gizmo's avoid-rect has to come from the call
-        // that painted the gizmo, as the cut tool's own comment warns.
+        // Use the call that painted the gizmo so its avoid-rect matches it.
         let super::app_cut::ViewportPointer {
             pointer,
             over_section_panel,
@@ -442,9 +439,7 @@ impl SceneContext<'_> {
         let pointer = pointer.filter(|_| self.input_allowed);
         let over_viewport = over_viewport && self.input_allowed;
         let ctrl = ctx.input(|input| input.modifiers.command);
-        // The wheel scoping and the camera basis are the cut tool's, not a
-        // second copy of them: an operator meets one wheel gesture over one
-        // Section panel, whichever disc tool put it there.
+        // Reuse the cut tool's wheel scoping so one gesture drives one Section panel.
         let (wheel_notches, panel_zoom_notches) = if self.input_allowed {
             super::disc_frame::section_panel_wheel(ctx, over_section_panel, ctrl)
         } else {
@@ -496,7 +491,7 @@ impl SceneContext<'_> {
         let Some(preview) = self.tools.bridge_split.session().preview().cloned() else {
             return;
         };
-        let surface_result = !preview.result.report.parts_closed;
+        let parts_left_open = !preview.result.report.parts_closed;
         let Some(entry) = live_bridge_entry(scene, Some(preview.guard.target)) else {
             self.cancel_bridge_split(
                 &self
@@ -551,7 +546,7 @@ impl SceneContext<'_> {
         self.tools.bridge_split.cancel();
         self.tools.bridge_split_disc.disarm();
         self.tools.bridge_split_section.reset();
-        self.scene_ui.status_message = Some(if surface_result {
+        self.scene_ui.status_message = Some(if parts_left_open {
             self.ui
                 .locale
                 .tr(crate::i18n::message_id!("bridge-complete-surface"))
@@ -598,13 +593,9 @@ fn bridge_surface_sample(
     scene: &Scene,
     layer_id: SceneMeshId,
 ) -> Option<SurfaceSample> {
-    // The BVH is built on a background thread when the tool opens, precisely so
-    // the first hover does not freeze the UI on a large scan. That only holds if
-    // the pick waits for it: `pick_ray_local` reaches `OnceLock::get_or_init`,
-    // which blocks the calling thread until the build finishes, so picking here
-    // either performs the whole scan-sized build on the UI thread or stalls
-    // behind the warm. `Mesh::bvh_is_ready` answers without blocking, as on the
-    // sculpt path; the disc follows the cursor once the warm lands.
+    // The BVH warms off-thread at tool open so a large scan does not freeze the
+    // first hover. A cold `pick_ray_local` builds on this thread or blocks behind
+    // the warm, so sample only when non-blocking `bvh_is_ready` is true.
     if !scene
         .meshes()
         .iter()
@@ -616,11 +607,11 @@ fn bridge_surface_sample(
     let (origin, direction) = viewport_ray(camera, viewport_rect, pointer)?;
     let hit = scene.pick_layer_ray_hit(origin, direction, layer_id)?;
     let entry = scene.meshes().get(hit.layer_index)?;
-    let normal = super::app_cut::triangle_world_normal(entry, hit.triangle_index)?;
+    let normal = super::disc_frame::triangle_world_normal(entry, hit.triangle_index)?;
     Some(SurfaceSample {
         point: hit.point,
         normal,
-        arch_frame: super::app_cut::world_arch_frame(entry),
+        arch_frame: super::disc_frame::world_arch_frame(entry),
     })
 }
 
@@ -635,7 +626,7 @@ fn to_bridge_pose(
 }
 
 #[cfg(test)]
-mod transition_tests {
+mod tests {
     #![allow(clippy::expect_used)]
     use crate::app::align::drag::AlignDrag;
     use crate::app::app_test_support::{named_scene, test_app};
@@ -757,9 +748,9 @@ mod transition_tests {
         assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
     }
 
-    /// Switching from Align to Bridge Split commits its open pose as one edit;
-    /// switching back cancels only the separator preview and leaves Align as
-    /// the sole owner of its pointer gesture.
+    /// Switching from Align to Bridge Split commits the open Align pose as one
+    /// undo step; arming Align again cancels only the separator preview and
+    /// leaves that pose untouched.
     #[test]
     fn align_and_bridge_split_take_exclusive_turns() {
         let mut app = test_app("align-bridge-tool-exclusivity");

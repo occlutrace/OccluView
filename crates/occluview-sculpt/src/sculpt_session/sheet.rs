@@ -1,13 +1,15 @@
 //! Camera-independent sheet axes for brush weights and displacement.
 //!
-//! The pointer ray selects a point and which side the operator works from.
-//! The local surface, captured at first touch in a stroke, controls every
-//! brush's sheet support. Add and Remove use the smoothly transported axis
-//! along the step spine instead of camera depth.
+//! The axis per group is fitted from the stroke-start normals under the pointer
+//! and refitted each dab. Add and Remove push along it, never along camera
+//! depth. Deposit, Erode, Flatten and Relax weights carry the sheet share;
+//! Smooth uses its tip falloff alone.
 
 use super::*;
 
+/// Cosine at which the sheet share starts: 90 degrees off the axis.
 const SHEET_FULL_COS: f64 = 0.0;
+/// Cosine at which the sheet share reaches zero: 120 degrees off the axis.
 const SHEET_REVERSE_COS: f64 = -0.5;
 
 /// One point of a step's path spine and its local sheet axis.
@@ -18,7 +20,7 @@ pub(super) struct SpineSample {
 }
 
 impl SculptSession {
-    /// Assign stable local axes to this step's footprint.
+    /// Assign this step's local sheet axes to its footprint groups.
     pub(super) fn assign_sheet_axes(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         self.sheet_axis_epoch = self.sheet_axis_epoch.wrapping_add(1);
         if self.sheet_axis_epoch == 0 {
@@ -62,6 +64,7 @@ impl SculptSession {
                 if pointer.length_squared() > 0.25 && normal.dot(pointer) <= 0.0 {
                     continue;
                 }
+                // The axis vote always uses the ball profile, whatever the tip.
                 let share = crate::ball_weight((position - sample.point).length(), dab.radius);
                 if share > 0.0 && area.is_finite() && area > 0.0 {
                     sum += normal * (share * area);
@@ -98,7 +101,8 @@ impl SculptSession {
         normal
     }
 
-    /// A remesh split inherits its parents' stroke-start normal.
+    /// A remesh split inherits its parents' stroke-start normal, if both were
+    /// reached in this stroke epoch and their sum is nonzero.
     pub(super) fn inherit_stroke_normal(&mut self, group: u32, a: u32, b: u32) {
         let epoch = self.stroke_epoch;
         if self.stroke_normal_mark[a as usize] != epoch
@@ -116,8 +120,8 @@ impl SculptSession {
         }
     }
 
-    /// Share of the brush admitted on this sheet: full through a quarter turn
-    /// and smoothly zero at the reverse-sheet fold.
+    /// Share of the brush admitted on this sheet: 1 up to 90 degrees off the
+    /// axis, Hermite to 0 at 120 degrees, 0 beyond.
     pub(super) fn sheet_share(&self, group: u32) -> f64 {
         let normal = self.group_n(group);
         let axis = self.sheet_axis_of(group);
@@ -132,18 +136,20 @@ impl SculptSession {
         )
     }
 
-    /// Push direction at a footprint group, turned toward the clicked side.
+    /// Push direction at a footprint group, scaled by `facing` (-1 or 1), the
+    /// clicked side.
     pub(super) fn sheet_push(&self, group: u32, facing: f64) -> DVec3 {
         self.sheet_axis_of(group) * facing
     }
 
-    /// Axis under the pointer for live-dab diagnostics.
+    /// Axis under the pointer: the Flatten fallback plane normal and the
+    /// live-dab direction report.
     pub(super) fn pointer_sheet_axis(&self) -> DVec3 {
         self.spine.last().map_or(DVec3::ZERO, |sample| sample.axis)
     }
 
-    /// Invalidate geometry-derived state when a stroke or history operation
-    /// closes the step which produced it.
+    /// Invalidate geometry-derived state: at stroke start, stroke end and
+    /// history restore.
     pub(super) fn invalidate_sheet_state(&mut self, invalidate_stroke_normals: bool) {
         self.sheet_axis_epoch = self.sheet_axis_epoch.wrapping_add(1);
         if self.sheet_axis_epoch == 0 {
@@ -159,12 +165,8 @@ impl SculptSession {
 
     /// The sheet axis a brush should push along.
     ///
-    /// A group whose axis the current step assigned reads the stored slot. A
-    /// group the step never reached (a skirt group, or any group after history
-    /// moved the geometry) has no assignment to trust, so the axis is
-    /// transported from the stroke spine and falls back to the live group
-    /// normal. Reading the stored slot blindly there would push along a
-    /// direction measured for geometry that no longer sits in that place.
+    /// A group whose slot this step assigned reads the slot. Any other group
+    /// transports the axis from the spine and falls back to its live normal.
     pub(super) fn sheet_axis_of(&self, group: u32) -> DVec3 {
         let slot = group as usize;
         if self.sheet_axis_mark.get(slot) == Some(&self.sheet_axis_epoch) {
@@ -179,6 +181,8 @@ impl SculptSession {
         }
     }
 
+    /// Corner normals blended by barycentric weight at `point`, or the face
+    /// normal when they disagree. `None` for a degenerate face.
     fn shading_normal(&self, triangle: u32, point: DVec3) -> Option<DVec3> {
         let [a, b, c] = self.topology.triangle(triangle)?;
         let (pa, pb, pc) = (self.group_v(a), self.group_v(b), self.group_v(c));
@@ -203,6 +207,8 @@ impl SculptSession {
     }
 }
 
+/// Sheet axis at `position` from the nearest spine segment, blended along it;
+/// ties keep the earlier segment.
 fn spine_axis_at(spine: &[SpineSample], position: DVec3) -> DVec3 {
     match spine {
         [] => DVec3::ZERO,

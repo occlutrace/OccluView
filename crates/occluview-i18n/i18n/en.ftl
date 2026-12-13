@@ -1,8 +1,5 @@
-## OccluView English catalog — canonical source.
-## Every key here is contract: translations must mirror key/attribute/variable sets exactly.
-## House style (per humanizer review): Title Case feature names
-## ("Cut View", "Mesh Editing"); … ellipsis (never ...); straight
-## apostrophes; em dashes with spaces; no "please" in UI strings.
+## OccluView English catalog, canonical source.
+## Translations must mirror its keys, attributes and variables exactly.
 
 app-window-title = OccluView 3D Viewer
 align-panel-title = Align Scans
@@ -163,8 +160,7 @@ load-adding = { $count ->
 load-open-failed-start = Open failed: could not start loader
 load-add-failed-start = Add failed: could not start loader
 load-loader-failed-summary = The background scene loader could not be started.
-# A file larger than the viewer reads. The limit is in the message because
-# the operator's next step depends on how far over it they are.
+# File size limit; the message states both the file size and the limit.
 load-file-too-large = This file is { $size } GiB, which is above the { $limit } GiB the viewer reads in one piece
 load-memory-budget-exceeded = The current scene and these files need about { $size } GiB; the viewer's import limit is { $limit } GiB. Close layers or load fewer files.
 load-action-failed-open = Open failed: { $detail }
@@ -215,8 +211,7 @@ mesh-export-warnings = Export warnings: { $warnings }
 mesh-export-failed-title = Could not export layer
 mesh-export-failed-summary = Could not export layer: { $detail }
 
-## Repair card and toasts. `$count` drives the select, `$grouped` shows
-## thousands-grouped digits (a grouped string cannot plural-match).
+# $count drives the plural; $grouped is the thousands-grouped number.
 
 repair-title = Mesh Repair
 repair-clean-headline = Nothing to repair — mesh is clean
@@ -561,7 +556,7 @@ align-fit-busy = A fit is already running — the window unlocks when it lands
 align-status-measure-dropped = Measurement dropped — the marking brush owns the colours
 align-status-measure-unavailable = Measurement not applied — the scan changed; run Best fit matching again
 align-status-map-elsewhere = Heatmap removed: the pose can change here — run Best fit matching again to bring it back
-## Align result status lines. Clinical numbers arrive pre-formatted.
+## Align result status lines.
 
 align-status-measured = Heatmap updated
 align-status-aligned-points = Aligned on points
@@ -879,7 +874,7 @@ tint-color-magenta = Magenta
 tint-color-crimson = Crimson
 tint-color-slate = Slate
 
-## Status tail: brush, lasso, loading, GPU, align jobs.
+## Transient status messages: brush, lasso, loading, GPU, align jobs.
 brush-no-mesh = Click a point on each mesh first, then paint on either
 lasso-dropped = Lasso outline dropped
 lasso-needs-points = Lasso needs at least 3 points
@@ -893,8 +888,7 @@ align-job-refine = Refining…
 align-job-measure = Measuring…
 align-markings-dropped = Markings dropped — the scan's surface changed since they were painted
 
-## Worker-built align failures. The worker thread has no locale, so refusal
-## details arrive pre-formatted in positional `$a`/`$b` (documented per key).
+## Align failure messages built on the worker thread; details arrive pre-formatted.
 
 align-fail-no-surface-fixed = The fixed scan has no usable surface
 align-fail-no-surface-moving = The moving scan has no usable surface
@@ -911,13 +905,8 @@ align-reject-nonfinite = The selected point or surface is invalid
 align-status-stepped = Stepped through history
 align-status-moving-hand = Moving by hand
 
-# ---------------------------------------------------------------------------
-# Occlusal contacts: right-click a scan and read where it meets the scan it
-# bites against. One reading is articulating paper (marks only, coloured by
-# depth); the other is the approach map (how close, everywhere). One slider
-# moves the depth the ramp calls fully loaded, and it re-colours a measurement
-# already in hand rather than re-measuring.
-# ---------------------------------------------------------------------------
+# Occlusal contacts: right-click a scan to read where it meets its antagonist.
+# Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Show contacts
 layer-menu-hide-contacts = Hide contacts
 
@@ -1034,7 +1023,7 @@ workspace-stale-target = The scene or layer is no longer available.
 workspace-close-dialog = Close the open dialog first.
 workspace-import-cancelled = Pending imports were cancelled when their scene closed.
 
-# Applying a finished fit.
+## Align fit outcome messages.
 align-fit-outdated = The scans changed while matching ran — run it again
 align-fit-unsure = The match is uncertain — check it on the heatmap
 align-input-nonfinite = Invalid numeric input: { $field } at scalar { $index }.

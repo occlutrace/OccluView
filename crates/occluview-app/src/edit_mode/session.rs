@@ -2,8 +2,9 @@
 
 use occluview_core::{Scene, SceneMesh};
 
-use super::state::{EditModeState, LayerKey, SelectGesture};
-use super::undo_snapshot::scene_checkpoint_bytes;
+use super::gesture::SelectGesture;
+use super::state::{EditModeState, LayerKey};
+use super::undo_snapshot::checkpoint_bytes;
 use super::{EditModeController, EditSessionStartFailure};
 
 impl EditModeController {
@@ -21,7 +22,7 @@ impl EditModeController {
         }
         let starting_session = self.edit_checkpoint.is_none();
         self.active_layer_id = Some(layer.id());
-        let _ = self.state.start(LayerKey::from_scene_mesh_id(layer.id()));
+        let _ = self.state.begin_clean(LayerKey::from_scene_mesh_id(layer.id()));
 
         // Capture the pre-edit scene the first time a session opens, so Cancel
         // can revert every edit (including structural additions) in one step.
@@ -29,15 +30,15 @@ impl EditModeController {
             let checkpoint = self.history.borrow_mut().begin_edit_checkpoint(
                 self.history_scope,
                 scene.clone(),
-                scene_checkpoint_bytes(scene),
+                checkpoint_bytes(scene),
             );
             let Some(checkpoint) = checkpoint else {
                 self.session_start_failure =
                     Some(EditSessionStartFailure::HistoryCapacityUnavailable);
-                self.selections.clear();
+                self.selections.clear_all();
                 self.active_layer_id = None;
                 self.session_layer_id = None;
-                self.state.confirm_discard();
+                self.state.reset_inactive();
                 return false;
             };
             self.edit_checkpoint = Some(checkpoint);
@@ -49,10 +50,9 @@ impl EditModeController {
         true
     }
 
-    /// Confirm the edit session (Done). Edits are already applied to the live
-    /// scene; this closes the session and clears selection/tool state.
+    /// Close the session (Done); edits are already live.
     pub(crate) fn finish_edit_session(&mut self) {
-        self.selections.clear();
+        self.selections.clear_all();
         self.active_layer_id = None;
         if let Some(checkpoint_id) = self.edit_checkpoint.take() {
             self.history
@@ -62,7 +62,7 @@ impl EditModeController {
         self.session_dirty = false;
         self.session_layer_id = None;
         self.gesture = SelectGesture::default();
-        self.state.confirm_discard();
+        self.state.reset_inactive();
     }
 
     /// Revert the whole edit session (Cancel), returning the whole-scene
@@ -73,16 +73,16 @@ impl EditModeController {
             .history
             .borrow_mut()
             .cancel_edit_checkpoint(checkpoint_id)?;
-        self.selections.clear();
+        self.selections.clear_all();
         self.active_layer_id = None;
         self.session_layer_id = None;
         self.session_dirty = false;
         if let Some(command_id) = self.pending_history_command.take() {
             self.history.borrow_mut().discard_pending(command_id);
         }
-        self.last_undo_push_stored = false;
+        self.last_snapshot_stored = false;
         self.gesture = SelectGesture::default();
-        self.state.confirm_discard();
+        self.state.reset_inactive();
         Some(baseline)
     }
 
@@ -103,7 +103,7 @@ impl EditModeController {
     }
 
     pub(crate) fn clear(&mut self) {
-        self.state.confirm_discard();
+        self.state.reset_inactive();
         if let Some(checkpoint_id) = self.edit_checkpoint.take() {
             self.history
                 .borrow_mut()
@@ -113,12 +113,12 @@ impl EditModeController {
             self.history.borrow_mut().discard_pending(command_id);
         }
         self.history.borrow_mut().clear_scope(self.history_scope);
-        self.selections.clear();
+        self.selections.clear_all();
         self.active_layer_id = None;
         self.gesture = SelectGesture::default();
         self.session_dirty = false;
         self.session_layer_id = None;
-        self.last_undo_push_stored = false;
+        self.last_snapshot_stored = false;
         self.session_start_failure = None;
     }
 }

@@ -1,9 +1,5 @@
-//! Headless wireframes for the high-risk operator panels.
-//!
-//! These are the real production panels rendered through egui rather
-//! than hand-built mock layouts. The PNGs land in `target/i18n-shots/` for a
-//! human to inspect; this keeps screenshot review out of the runtime and out
-//! of tracked binary assets.
+//! Headless PNG wireframes of the operator panels, written to
+//! target/i18n-shots for human review.
 
 #![allow(clippy::expect_used)]
 
@@ -45,8 +41,7 @@ fn frame(name: &str, mut draw: impl FnMut(&egui::Context)) {
 }
 
 fn populated_align_tool() -> AlignTool {
-    // `SceneMeshId` is intentionally created by the scene entry, not by a
-    // test-only constructor. The panel only needs stable identities here.
+    // The panel only needs stable mesh identities.
     let ids = [
         SceneMesh::new(Mesh::empty()).id(),
         SceneMesh::new(Mesh::empty()).id(),

@@ -1,11 +1,9 @@
-use super::cursor::{sculpt_cursor_color, sculpt_cursor_linear_rgba};
+use super::cursor_style::{sculpt_cursor_color, sculpt_cursor_linear_rgba};
 use crate::sculpt::sculpt_kernel::BrushMode;
 use eframe::egui;
 
 #[test]
 fn cursor_palette_is_published_to_the_linear_gpu_uniform() {
-    // Every mode is washed 75 % toward white, so even the darkest ink
-    // (Smooth) leaves a pale mark that only tints the lit surface.
     let color = sculpt_cursor_linear_rgba(sculpt_cursor_color(BrushMode::Smooth));
     assert!((color[0] - 0.761).abs() < 0.002, "got {}", color[0]);
     assert!((color[1] - 0.764).abs() < 0.002, "got {}", color[1]);
@@ -13,7 +11,6 @@ fn cursor_palette_is_published_to_the_linear_gpu_uniform() {
     assert!((color[3] - 1.0).abs() < f32::EPSILON);
 }
 
-/// Channel indices ordered from smallest to largest.
 fn channel_order(color: [f32; 3]) -> [usize; 3] {
     let mut indices = [0, 1, 2];
     indices.sort_by(|left, right| color[*left].total_cmp(&color[*right]));
@@ -39,8 +36,7 @@ fn every_cursor_colour_is_washed_and_still_names_its_mode() {
                 washed[index]
             );
         }
-        // The hue survives: a washed colour keeps its token's channel order,
-        // so green still reads Add, red Remove and grey Smooth.
+        // The wash keeps the channel order, so the hue still names the mode.
         assert_eq!(
             channel_order([washed[0], washed[1], washed[2]]),
             channel_order(raw),

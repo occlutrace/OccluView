@@ -1,9 +1,7 @@
-//! Packing the field for the GPU: the bits have to come back out unchanged.
+//! Packing the field for the GPU.
 //!
-//! The renderer's vertex stage decodes each texel with shifts and a `bitcast`,
-//! so anything this crate does to a value on the way in is a reading the shader
-//! will paint. That makes the round trip an acceptance test rather than a
-//! formality.
+//! Every measured value must survive the round trip unchanged; a non-finite
+//! value becomes [`FIELD_FAR_SENTINEL_MM`].
 
 #![allow(
     clippy::unwrap_used,
@@ -92,7 +90,7 @@ fn an_empty_field_packs_one_sentinel_texel() {
 }
 
 /// The sentinel is finite, past every law's painted range, and inside the
-/// search radius — the three properties the packing depends on.
+/// search radius: the three properties the packing depends on.
 #[test]
 fn the_sentinel_is_a_value_no_law_paints_and_no_probe_stops_at() {
     assert!(FIELD_FAR_SENTINEL_MM.is_finite());

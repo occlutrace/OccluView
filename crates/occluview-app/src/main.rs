@@ -1,7 +1,5 @@
-//! `occluview` — the desktop viewer binary.
-//!
-//! Thin entry over the [`occluview_app`] library: platform attributes live
-//! here, everything else behind the library boundary.
+//! `occluview`: the desktop viewer binary. Platform attributes live here;
+//! everything else is behind the occluview_app library.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 

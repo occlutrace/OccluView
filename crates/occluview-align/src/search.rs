@@ -1,11 +1,10 @@
 //! The reviewable search: the input is checked, the search runs, and every
 //! pose it returns is classed by its evidence.
 //!
-//! A numerically finite request always yields at least one finite pose. A
-//! pose the evidence does not support is returned as Weak with the reasons;
-//! it is never withheld and never dressed up.
+//! A finite request always yields at least one finite pose. A pose the
+//! evidence does not support is returned as `Weak` with the reasons.
 
-use crate::registration::{register, Registration};
+use crate::registration::{register, SearchResult};
 use crate::search_result::{
     AlignmentCandidate, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
     CandidateEvidence, CandidateId, Completion, Confidence, EvidenceReason, FamilyEvidence,
@@ -66,7 +65,7 @@ pub fn search_alignment(
         (seeds, start)
     };
     let mut result = initial_result(input, &effective, start, reasons);
-    let unchecked = if too_large {
+    let unvalidated = if too_large {
         result.input_check = InputCheck::Partial {
             checked: 0,
             total: scalar_count(input),
@@ -75,7 +74,7 @@ pub fn search_alignment(
     } else {
         validate(input, &effective, control, &mut result)?
     };
-    if let Some(done) = unchecked {
+    if let Some(done) = unvalidated {
         result.completion = done;
         result.candidates[0]
             .reasons
@@ -86,7 +85,7 @@ pub fn search_alignment(
             ..*input
         };
         let registration = register(&request, &effective, control);
-        publish(registration, &effective, &mut result);
+        classify_candidates(registration, &effective, &mut result);
     }
     result.work.elapsed = control.elapsed();
     Ok(result)
@@ -133,8 +132,8 @@ fn initial_result(
 }
 
 /// Turn the search's poses into reviewable candidates and class each one.
-fn publish(
-    registration: Registration,
+fn classify_candidates(
+    registration: SearchResult,
     settings: &SearchSettings,
     result: &mut AlignmentSearchResult,
 ) {

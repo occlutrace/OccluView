@@ -436,9 +436,7 @@ fn a_layer_carries_an_optional_deviation_overlay() {
 
 #[test]
 fn an_overlay_remembers_whether_it_is_a_reading_or_paint() {
-    // The renderer draws a measurement and a paint differently, so the meaning
-    // travels with the colours; without it a brush marking would be shaded as
-    // a deviation map.
+    // The overlay kind travels with the colours.
     let colors = Arc::new(vec![[1u8, 2, 3, 255]; 3]);
     let painted = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
         .with_overlay(OverlayKind::Paint, Some(colors));

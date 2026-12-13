@@ -1,15 +1,12 @@
 //! Startup composition helpers behind the library boundary.
 //!
 //! Pure argument parsing, file-extension reporting, and single-instance
-//! open-state decisions. No windowing, GPU, or filesystem effects here, so
-//! tests can pin these contracts directly.
+//! open-state decisions. No windowing, GPU, or filesystem effects here.
 
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
 /// Parsed process arguments: launcher flags plus candidate file paths.
-// These booleans mirror the small, public launcher protocol and are clearer
-// as named flags than as a bitfield or an enum with precedence rules.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StartupArgs {
@@ -36,8 +33,7 @@ where
 {
     let mut parsed = StartupArgs::default();
     for arg in args {
-        // Match flags on the lossy view but keep the original bytes for file
-        // paths: a non-UTF8 scan name must survive verbatim on Unix.
+        // Flags are matched on the lossy string; file paths keep the original bytes.
         let os = arg.as_ref();
         match os.to_string_lossy().as_ref() {
             "--help" | "-h" => parsed.help = true,
@@ -56,9 +52,6 @@ pub fn parse_args() -> StartupArgs {
 }
 
 /// Distinct lowercase extensions of `files`, sorted.
-///
-/// Log/crash-report safe: describes the session shape (how many files of
-/// which kind) without carrying paths that may name a case.
 pub fn file_extensions(files: &[PathBuf]) -> Vec<String> {
     let mut extensions: Vec<String> = files
         .iter()
@@ -74,8 +67,7 @@ pub fn file_extensions(files: &[PathBuf]) -> Vec<String> {
 /// Whether an incoming single-instance open request appends to the current
 /// session instead of replacing it.
 ///
-/// Appending preserves operator context: anything already on screen, loading,
-/// or queued means the new paths join the queue.
+/// Append when a scene, an active load, or a queued load exists.
 pub fn should_append_incoming_open_state(
     has_scene: bool,
     has_active_load: bool,

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Validate built .deb packages: control metadata, payload paths, desktop and
+# MIME entries, and the installed binary's diagnostics run.
+# Usage: install/linux/check-deb.sh path/to/package.deb [...]
 set -euo pipefail
 
 if [[ "$#" -eq 0 ]]; then
@@ -115,7 +118,7 @@ for deb in "$@"; do
   grep -F "/usr/share/common-licenses/Apache-2.0" "$root/usr/share/doc/occluview/copyright" >/dev/null
   grep -F "THIRD-PARTY-NOTICES.md" "$root/usr/share/doc/occluview/copyright" >/dev/null
   grep -F "SIL OPEN FONT LICENSE" "$root/usr/share/doc/occluview/THIRD-PARTY-NOTICES.md" >/dev/null
-  # Verify notices for statically linked native components.
+  # Notices for the statically linked native components.
   for native in Manifold oneTBB Clipper2; do
     grep -F "$native" "$root/usr/share/doc/occluview/THIRD-PARTY-NOTICES-NATIVE.md" >/dev/null
   done
@@ -148,11 +151,8 @@ for deb in "$@"; do
   check_ldd "$root/usr/bin/occluview" "$tmp/occluview.ldd"
   check_ldd "$root/usr/bin/occluview-cli" "$tmp/occluview-cli.ldd"
 
-  # ldd cannot see wgpu/winit libraries loaded with dlopen. Exercise the
-  # installed binary's no-window diagnostics path so loader/device failures
-  # are captured in a report instead of looking like an unexplained exit. This
-  # is an entry smoke, not a GUI surface test: no adapter is required and the
-  # command may report an empty adapter list on a headless CI host.
+  # ldd misses dlopen-loaded wgpu/winit libraries; run --diagnostics so loader
+  # failures fail the check.
   runtime_state="$tmp/runtime-state"
   mkdir -p "$runtime_state"
   if ! env XDG_STATE_HOME="$runtime_state" "$root/usr/bin/occluview" --diagnostics \

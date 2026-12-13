@@ -1,15 +1,22 @@
-//! Painting the sculpt cursor.
+//! Painting the sculpt cursor: pose, colour, orientation and tool uniform.
+//!
+//! The pose follows the pointer hit on the live surface, keeps the latest pose
+//! while a publication is busy, and clears on a miss. Colour and height follow
+//! the armed brush mode and strength; the display axis eases toward the
+//! surface normal.
 
 use super::super::{egui, live_viewport, mesh_editor_overlay, SceneContext};
+use super::cursor_style::{
+    sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
+};
 use super::geometry::{orient_tool_axis, sculpt_face_normal};
+use super::input::modifier_flags;
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::sculpt_kernel::BrushMode;
 use crate::sculpt::sculpt_tool::SculptTip;
 use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
 use glam::{DVec3, Mat4, Quat, Vec3};
-use occluview_render::{
-    sculpt_tool_length, PreparedSceneTopology, SculptToolShape, SculptToolUniform,
-};
+use occluview_render::{PreparedSceneTopology, SculptToolShape, SculptToolUniform};
 
 #[derive(Clone, Copy)]
 struct CursorSurface {
@@ -42,7 +49,7 @@ impl SceneContext<'_> {
             self.publish_sculpt_cursor(None);
             return;
         }
-        // Match cursor ownership to the drag and wait for preparation to finish.
+        // Paint only while the pointer is inside the viewport that owns the drag.
         if !viewport_response.contains_pointer() {
             self.publish_sculpt_cursor(None);
             return;
@@ -125,18 +132,13 @@ impl SceneContext<'_> {
             self.publish_sculpt_cursor(None);
             return;
         }
-        let (shift, command) = ui.ctx().input(|input| {
-            (
-                input.modifiers.shift,
-                input.modifiers.ctrl || input.modifiers.command,
-            )
-        });
+        let (shift, command) = ui.ctx().input(|input| modifier_flags(input.modifiers));
         let tip = mesh_editor_overlay::sculpt_tip(ui.ctx(), self.scene_key);
         let radius_world = mesh_editor_overlay::sculpt_radius_mm(ui.ctx(), self.scene_key, tip);
         let strength_setting = mesh_editor_overlay::sculpt_strength(ui.ctx(), self.scene_key, kind);
         let mode = kind.brush_mode(shift, command);
         let color =
-            animate_sculpt_cursor_color(ui.ctx(), self.scene_key, sculpt_cursor_color(mode));
+            animate_color(ui.ctx(), self.scene_key, sculpt_cursor_color(mode));
         let strength = kind.dab_strength(strength_setting, shift);
         if mode == BrushMode::Remove && self.tools.sculpt.stroke.is_none() {
             if let Some(worker) = self.tools.sculpt.worker.as_ref().filter(|worker| {
@@ -148,7 +150,7 @@ impl SceneContext<'_> {
                 let _ = worker.try_prime_wall_region(center, radius_mm, 128);
             }
         }
-        let action = animate_sculpt_cursor_action(ui.ctx(), self.scene_key, mode);
+        let action = animate_action(ui.ctx(), self.scene_key, mode);
         let shape = match tip {
             SculptTip::Ball => SculptToolShape::Cone,
             SculptTip::Knife => SculptToolShape::Knife,
@@ -165,8 +167,8 @@ impl SceneContext<'_> {
             .map(|axis| entry.transform.transform_vector3(Vec3::from_array(axis)))
             .filter(|axis| axis.is_finite() && axis.length_squared() > f32::EPSILON)
             .map(Vec3::normalize);
-        let color_rgba = sculpt_cursor_body_rgba(color, strength);
-        let direction = animate_sculpt_cursor_axis(ui.ctx(), self.scene_key, hit.layer_id, normal);
+        let color_rgba = body_rgba(color, strength);
+        let direction = animate_axis(ui.ctx(), self.scene_key, hit.layer_id, normal);
         let base_rotation = Quat::from_rotation_arc(Vec3::Z, direction);
         let tool_rotation = if tip == SculptTip::Knife {
             let fallback_axis = camera
@@ -183,7 +185,7 @@ impl SceneContext<'_> {
         };
         let tool_width = radius_world;
         let target_height = sculpt_cursor_height(mode, strength, radius_world);
-        let tool_length = animate_sculpt_cursor_height(ui.ctx(), self.scene_key, target_height);
+        let tool_length = animate_height(ui.ctx(), self.scene_key, target_height);
         let tool_model = Mat4::from_scale_rotation_translation(
             Vec3::new(tool_width, radius_world, tool_length),
             tool_rotation,
@@ -195,8 +197,8 @@ impl SceneContext<'_> {
             tool: SculptToolUniform {
                 model: tool_model.to_cols_array(),
                 color: color_rgba,
-                // Strength changes the body's saturation. There is no second
-                // surface pass, ring, or material tint over the scan.
+                // Strength changes only the body's saturation. The shader adds
+                // the rim.
                 opacity: SCULPT_TOOL_OPACITY,
                 shape: shape as u32,
                 action,
@@ -228,52 +230,14 @@ impl SceneContext<'_> {
     }
 }
 
-/// Keep the four surface operations visually distinct.
+/// Seconds to blend the cursor height, colour and action animations.
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
-const SCULPT_IRON_HEIGHT_SHARE: f32 = 0.22;
 /// Source opacity of the translucent tool body. The fragment shader shapes it
 /// with the Fresnel rim and axial fade; strength changes the body's saturation.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
 
-pub(super) fn sculpt_cursor_color(mode: BrushMode) -> egui::Color32 {
-    match mode {
-        BrushMode::Add => egui::Color32::from_rgb(22, 136, 74),
-        BrushMode::Remove => egui::Color32::from_rgb(194, 58, 46),
-        BrushMode::Relax => egui::Color32::from_rgb(43, 102, 177),
-        BrushMode::Smooth => egui::Color32::from_rgb(60, 67, 72),
-    }
-}
-
-/// Brush colour for the surface footprint and the tool body, in linear space.
-///
-/// The UI ink colours are dark once converted to linear, and a surface light
-/// needs a pale tint so the tool colour does not erase the strength signal.
-/// Every brush colour is therefore washed a fixed share toward white, which is
-/// what keeps the footprint a pale mark on a bright surface instead of a
-/// saturated dark one that reads as damage.
-pub(super) fn sculpt_cursor_linear_rgba(color: egui::Color32) -> [f32; 4] {
-    /// Share of the way to white, in linear space.
-    const WHITE_WASH: f32 = 0.75;
-    let linear = egui::Rgba::from(color);
-    let washed = |channel: f32| channel + (1.0 - channel) * WHITE_WASH;
-    [
-        washed(linear.r()),
-        washed(linear.g()),
-        washed(linear.b()),
-        linear.a(),
-    ]
-}
-
-pub(super) fn sculpt_cursor_height(mode: BrushMode, strength: f32, radius: f32) -> f32 {
-    if matches!(mode, BrushMode::Add | BrushMode::Remove) {
-        sculpt_tool_length(strength) * radius.max(0.05)
-    } else {
-        (radius * SCULPT_IRON_HEIGHT_SHARE).max(0.05)
-    }
-}
-
-/// Keep the operation's hue while making the strength readable in the body.
-fn sculpt_cursor_body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
+/// Blend the washed body colour toward the full mode colour by strength.
+fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
     let low = sculpt_cursor_linear_rgba(color);
     let high = egui::Rgba::from(color).to_array();
     let saturation = strength.clamp(0.0, 1.0).sqrt();
@@ -285,9 +249,9 @@ fn sculpt_cursor_body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
     ]
 }
 
-/// Ease only the display axis, as in the shared CAD cursor. The contact point
-/// stays exact; a new layer or a turn beyond 50 degrees snaps to its surface.
-fn animate_sculpt_cursor_axis(
+/// Ease the display axis only. The contact point stays exact, and a new layer
+/// or a turn over 50 degrees snaps.
+fn animate_axis(
     context: &egui::Context,
     scene_key: SceneKey,
     layer: occluview_core::SceneMeshId,
@@ -322,7 +286,7 @@ fn animate_sculpt_cursor_axis(
     direction
 }
 
-fn animate_sculpt_cursor_height(context: &egui::Context, scene_key: SceneKey, target: f32) -> f32 {
+fn animate_height(context: &egui::Context, scene_key: SceneKey, target: f32) -> f32 {
     context.animate_value_with_time(
         egui::Id::new(("sculpt-cursor-height", scene_key)),
         target,
@@ -330,7 +294,7 @@ fn animate_sculpt_cursor_height(context: &egui::Context, scene_key: SceneKey, ta
     )
 }
 
-fn animate_sculpt_cursor_color(
+fn animate_color(
     context: &egui::Context,
     scene_key: SceneKey,
     target: egui::Color32,
@@ -354,7 +318,7 @@ fn animate_sculpt_cursor_color(
     egui::Rgba::from_rgba_unmultiplied(red, green, blue, 1.0).into()
 }
 
-fn animate_sculpt_cursor_action(
+fn animate_action(
     context: &egui::Context,
     scene_key: SceneKey,
     mode: BrushMode,
@@ -372,12 +336,4 @@ fn animate_sculpt_cursor_action(
             SCULPT_CURSOR_TRANSITION_SEC,
         ),
     ]
-}
-
-pub(super) fn sculpt_cursor_action(mode: BrushMode) -> [f32; 2] {
-    match mode {
-        BrushMode::Add => [0.0, 0.0],
-        BrushMode::Remove => [1.0, 0.0],
-        BrushMode::Relax | BrushMode::Smooth => [0.0, 1.0],
-    }
 }

@@ -1,8 +1,5 @@
-//! Mesh-edit round trips through the core-mesh adapter.
-//!
-//! These cover buffer conversion, the two rebuild normal policies, metadata
-//! preservation, and the error surface. The core mesh model's own
-//! construction, caching, and normal-repair tests stay in `occluview-core`.
+//! Round-trip tests for the core-mesh adapter: buffer conversion,
+//! rebuild normals, metadata, and errors.
 
 #![allow(
     clippy::unwrap_used,
@@ -215,8 +212,8 @@ fn core_delete_selected_faces_preserves_mesh_metadata_and_reports() {
 
 #[test]
 fn core_edit_drops_texture_when_surviving_uvs_are_all_zero() {
-    // Documented adapter behavior: [0,0] UVs mean "absent" for dental formats,
-    // so a texture with no surviving non-zero UVs is not re-attached.
+    // [0,0] UVs mean "absent" for dental formats: the texture is dropped only
+    // when no surviving vertex has a non-zero UV.
     let mut mesh = Mesh::new(
         Some("zero-uv".into()),
         vec![
@@ -289,11 +286,9 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
     assert_eq!(output.mesh.triangle_count(), 4);
 }
 
-/// A sculpt commit rebuilds the layer from the session's own buffers, so a
-/// stroke that remeshed keeps every row the display already showed: appended
-/// vertices, rows an edit left unreferenced, and the exact triangle list. A
-/// weld or a dropped row here would move the surface at the stroke's end,
-/// which is the tear this pins.
+/// A sculpt commit rebuilds from the session rows and indices: appended
+/// vertices, coincident and unreferenced rows and the exact triangle list all
+/// survive. A weld or a dropped row would move the surface at the stroke's end.
 #[test]
 fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
     let source = Mesh::new(
@@ -303,8 +298,7 @@ fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
     )
     .expect("valid source");
 
-    // Two coincident rows survive as two rows, which a positional weld would
-    // collapse, and the extra rows are unreferenced.
+    // Two extra rows: coincident with each other and unreferenced.
     let session = Session {
         vertices: vec![
             EditVertex::at([0.0, 0.0, 0.0]),

@@ -11,10 +11,9 @@ impl Camera {
 
     /// Stable up vector for the current view.
     ///
-    /// The viewer uses a free orbit: pitch is allowed to pass over the top and
-    /// bottom instead of hitting a hard stop. Near the vertical axes, world Y is
-    /// parallel to the view direction, so we switch to Z as the reference axis
-    /// to keep the view matrix, picking rays, and panning basis valid.
+    /// Near the vertical axes world Y is parallel to the view direction, so the
+    /// view basis supplies a valid up instead. Picking rays and panning use the
+    /// same basis. Falls back to world Y when the orientation is degenerate.
     #[must_use]
     pub fn view_up(self) -> Vec3 {
         self.view_basis()
@@ -49,6 +48,8 @@ impl Camera {
         self.orientation = Some(orientation_from_yaw_pitch(yaw, pitch));
     }
 
+    /// Rewrite yaw/pitch from the stored orientation, choosing the solution
+    /// nearest the current pitch.
     pub(super) fn sync_yaw_pitch_from_orientation(&mut self) {
         let eye_dir = (self.resolved_orientation() * Vec3::Z).normalize_or_zero();
         if eye_dir.length_squared() <= f32::EPSILON {
@@ -63,12 +64,12 @@ impl Camera {
     /// Position of the eye in world space.
     #[must_use]
     pub fn eye(self) -> Vec3 {
-        // Orbit: eye = target + distance * direction.
         let dir = (self.resolved_orientation() * Vec3::Z).normalize_or_zero();
         self.target + dir * self.distance
     }
 }
 
+/// Wrap an angle in radians into `[-π, π)`.
 pub(super) fn wrap_angle_rad(angle: f32) -> f32 {
     (angle + core::f32::consts::PI).rem_euclid(core::f32::consts::TAU) - core::f32::consts::PI
 }

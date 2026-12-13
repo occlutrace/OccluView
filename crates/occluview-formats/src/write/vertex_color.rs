@@ -1,20 +1,18 @@
-//! Bake an attached texture into per-vertex colour for the open formats.
+//! Bake an attached texture into per-vertex colour for PLY and OBJ.
 //!
-//! PLY and OBJ have no texture element (OBJ can only name an image beside the
-//! file, PLY cannot name one at all), so the colour travels on the vertices.
-//! The sampling rule lives here so both writers show the operator the same
-//! colours.
+//! Neither format has an embedded texture element: OBJ can only name an image
+//! beside the file, PLY cannot name one at all. Both writers bake the atlas
+//! into per-vertex colour through the shared rule below.
 
 use super::MeshWriteOptions;
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 
-/// Sample an attached atlas into one RGBA colour per vertex.
+/// Sample the attached atlas into one RGBA colour per vertex.
 ///
-/// Returns `None` when there is no atlas to bake, or when one cannot be used:
-/// the image needs UVs and faces to be sampled through, and a buffer whose
-/// length matches its dimensions. A `None` from an attached texture leaves the
-/// caller to report `MeshWriteWarning::TextureImageNotWritten` rather than
-/// passing silently.
+/// Returns `None` when colours or the texture are excluded, or when the mesh
+/// has no UVs/faces or the texture buffer does not match its dimensions.
+/// Callers report `MeshWriteWarning::TextureImageNotWritten` for an unusable
+/// attached texture.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<[u8; 4]>> {
     if !options.include_vertex_colors || !options.include_texture {
         return None;
@@ -37,26 +35,21 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     Some(
         mesh.vertices()
             .iter()
-            .map(|vertex| sample(texture, vertex.uv))
+            .map(|vertex| sample_bilinear(texture, vertex.uv))
             .collect(),
     )
 }
 
-/// Bilinear sample of `texture` at `uv`, matching how the viewer samples it.
-///
-/// The renderer binds the image with `ClampToEdge` and linear filtering, and
-/// samples it at the same `uv`, so the colour written here is the colour the
-/// operator was looking at. Normalized coordinates put `(0, 0)` on the texture's
-/// top-left edge and `(1, 1)` on its bottom-right edge; the half-texel shift
-/// turns that into texel-centre space, and the per-address clamp makes the
-/// edges return the edge texel, which is what a GPU sampler does. A non-finite
-/// coordinate has no texel, and returns opaque white.
+/// Bilinear sample at normalized `uv`, matching the viewer's linear
+/// `ClampToEdge` sampler. `(0, 0)` is the texture's top-left edge and `(1, 1)`
+/// its bottom-right; the half-texel shift maps that onto texel centres.
+/// Non-finite coordinates return opaque white.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
-pub(super) fn sample(texture: &MeshTexture, uv: [f32; 2]) -> [u8; 4] {
+pub(super) fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> [u8; 4] {
     if !uv[0].is_finite() || !uv[1].is_finite() {
         return [255, 255, 255, 255];
     }
@@ -67,21 +60,17 @@ pub(super) fn sample(texture: &MeshTexture, uv: [f32; 2]) -> [u8; 4] {
     }
     let x = f64::from(uv[0]) * width as f64 - 0.5;
     let y = f64::from(uv[1]) * height as f64 - 0.5;
-    // The floor and the fraction come from the raw coordinate. Each texel
-    // address is then clamped on its own, which is what the GPU's
-    // `ClampToEdge` does: a coordinate on the very edge resolves both addresses
-    // to the edge texel and returns it unchanged. Clamping the floor first and
-    // only then adding one would blend the edge texel with its neighbour along
-    // the whole border — a seam the viewer never showed.
+    // Floor and fraction come from the raw coordinate; each texel address is
+    // clamped on its own, as `ClampToEdge` does.
     let floor_x = x.floor();
     let floor_y = y.floor();
     let fx = x - floor_x;
     let fy = y - floor_y;
-    let edge = |value: f64, max: usize| -> usize { value.clamp(0.0, (max - 1) as f64) as usize };
-    let x0 = edge(floor_x, width);
-    let x1 = edge(floor_x + 1.0, width);
-    let y0 = edge(floor_y, height);
-    let y1 = edge(floor_y + 1.0, height);
+    let clamp_index = |value: f64, max: usize| -> usize { value.clamp(0.0, (max - 1) as f64) as usize };
+    let x0 = clamp_index(floor_x, width);
+    let x1 = clamp_index(floor_x + 1.0, width);
+    let y0 = clamp_index(floor_y, height);
+    let y1 = clamp_index(floor_y + 1.0, height);
     let texel = |ix: usize, iy: usize| -> [f64; 4] {
         let offset = (iy * width + ix) * 4;
         let pixel = &texture.rgba[offset..offset + 4];
@@ -104,3 +93,6 @@ pub(super) fn sample(texture: &MeshTexture, uv: [f32; 2]) -> [u8; 4] {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

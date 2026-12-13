@@ -35,21 +35,18 @@ impl SceneContext<'_> {
         let (repush_deviation, scene_rebuilt) = match live_viewport.lock() {
             Ok(mut viewport) => {
                 viewport.set_show_ghost(self.persistence.settings.show_cut_ghost);
-                let splat_viewport = self.render.live_viewport_px.unwrap_or_else(|| {
+                let scene_viewport_px = self.render.live_viewport_px.unwrap_or_else(|| {
                     [
                         u32::from(self.render.render_extent_px[0]),
                         u32::from(self.render.render_extent_px[1]),
                     ]
                 });
-                viewport.update_view(&gpu_cam, splat_viewport, clip_plane);
+                viewport.update_view(&gpu_cam, scene_viewport_px, clip_plane);
                 let mut rebuilt = false;
                 if self.render.invalidation.live_scene_stale() {
                     let sources = self.prepared_scene_sources(scene);
                     let updates = self.prepared_scene_updates(scene);
-                    // Only a real rebuild re-uploads the scan's own colours. A
-                    // uniform-only reconcile leaves the map on the GPU where it
-                    // was, so pushing it again would move thirty-four
-                    // megabytes to write what is already there.
+                    // Only a real rebuild re-uploads the scan's colours; a reconcile leaves them on the GPU.
                     rebuilt = viewport.sync_scene(&sources, &updates);
                     self.render.invalidation.consume_live_scene();
                 }
@@ -89,9 +86,7 @@ impl SceneContext<'_> {
             }
         }
         if repush_deviation {
-            // A push before the viewport has a prepared scene writes nowhere.
-            // Keep the request standing until one exists, or the very first
-            // measurement would come out in the scan's own colours.
+            // A push needs a prepared scene; keep the request pending until one exists.
             self.tools.align.deviation_push_pending = !self.push_deviation_colors();
         }
     }
@@ -105,22 +100,12 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Clear a latched graphics fault and try to draw again.
-    ///
-    /// Offered from the fault dialog. The flag exists so an unacknowledged
-    /// fault stops the frame loop from feeding a broken device; it is not a
-    /// verdict that the device is gone. A driver reset, a recovered eGPU, or a
-    /// rebuilt offscreen device can all leave this latch set on a working
-    /// renderer; without this retry the only recovery would be to close the
-    /// viewer and lose the scene.
-    ///
-    /// Nothing is repaired here: the next frame either paints or raises the
-    /// fault again, and a new message re-arms the dialog.
+    /// Clear the latched graphics fault and request a repaint. The latch means
+    /// "stop feeding a broken device", not "the device is gone": a driver reset
+    /// or recovered eGPU can leave it set on a working renderer, and this retry
+    /// is the only recovery the UI offers; the next frame draws or re-raises it.
     pub(in crate::app) fn retry_gpu_after_fault(&mut self, ctx: &egui::Context) {
-        // The offscreen latch is cleared first, whether or not a live viewport
-        // exists: without one the offscreen path is the viewport, and skipping
-        // it would make the only recovery the UI offers do nothing on the
-        // machine that needs it.
+        // Clear the offscreen latch first: without a live viewport it is the only viewport.
         self.render.offscreen_failed = false;
         self.render.offscreen_retry_after = None;
         if let Some(live_viewport) = self.render.live_viewport.as_ref() {
@@ -142,11 +127,8 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Poll the live viewport's GPU error latch once per frame. wgpu reports
-    /// draw/submit validation faults and device-lost events through the
-    /// installed handler instead of panicking; surface any message (status
-    /// line always, copyable dialog only when no other error is showing, so a
-    /// GPU that faults every frame cannot spam modal dialogs).
+    /// Surface the live viewport's GPU error once per frame: status line always,
+    /// dialog only when no other error is showing.
     pub(in crate::app) fn poll_gpu_errors(&mut self) -> bool {
         let Some(live_viewport) = self.render.live_viewport.as_ref() else {
             return false;

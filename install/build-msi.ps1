@@ -17,13 +17,8 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $cargoToml = Join-Path $repoRoot "Cargo.toml"
 $wxsPath = Join-Path $PSScriptRoot "occluview.wxs"
-# Explorer loads the shell extension independently from occluview.exe. Keep
-# the release DLL on the last source revision verified in Explorer while the
-# application remains on the current workspace and dependency graph.
-#
-# The revision lives in install/shell-pin.json, not here: the release records
-# that file's revision and the delta behind it (scripts/report-shell-pin.sh), so
-# a build script is the wrong place for the only copy of the fact.
+# The release shell DLL comes from the revision pinned in install/shell-pin.json;
+# the app is built from the current workspace.
 $shellPinPath = Join-Path $PSScriptRoot "shell-pin.json"
 if (-not (Test-Path $shellPinPath)) {
     throw "Missing shell pin contract: $shellPinPath"
@@ -62,10 +57,8 @@ function Set-ReferenceShellPackageVersion {
         [Parameter(Mandatory = $true)][string]$PackageVersion
     )
 
-    # This only changes the transient worktree's package metadata so Windows
-    # Installer sees the reference DLL as the same version as its MSI. The
-    # compiled shell code and its pinned dependency graph remain the exact
-    # working revision. Keep Cargo.lock synchronized and still build locked.
+    # Align the reference worktree's workspace version with the MSI version.
+    # Only package metadata changes; the pinned code stays locked.
     $referenceCargoToml = Join-Path $ReferenceRoot "Cargo.toml"
     $referenceCargoLock = Join-Path $ReferenceRoot "Cargo.lock"
     $toml = [IO.File]::ReadAllText($referenceCargoToml)
@@ -79,8 +72,7 @@ function Set-ReferenceShellPackageVersion {
         return
     }
 
-    # Read the pinned workspace before changing its version. Crate names and
-    # membership come from that tree, rather than an obsolete release's list.
+    # Crate names and workspace membership come from cargo metadata.
     $metadataText = (& cargo metadata --no-deps --format-version 1 --locked --manifest-path $referenceCargoToml) -join "`n"
     if ($LASTEXITCODE -ne 0) {
         throw "Could not read the reference shell workspace metadata."
@@ -230,10 +222,8 @@ function Find-DumpBin {
         return $command.Source
     }
 
-    # GitHub's Windows image has the native tools installed, but does not put
-    # their Visual Studio directory on PATH for a plain pwsh step. Locate the
-    # selected MSVC toolset through the supported Visual Studio Installer
-    # entry point instead of relying on a runner-specific PATH mutation.
+    # dumpbin is not on PATH on a stock Windows runner; find the toolset
+    # through vswhere.
     $programFilesX86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
     if (-not (Test-HasText $programFilesX86)) {
         return $null
@@ -379,10 +369,8 @@ $profileDir = switch ($Configuration) {
     "diagnostic" { "release-diagnostic-unwind" }
 }
 $isDiagnosticPackage = $Configuration -eq "diagnostic"
-# A diagnostic MSI is intentionally a non-release artifact. When built from
-# the manual workflow it is downloadable to repository readers from that run,
-# never published as a GitHub Release asset; package only remapped PDBs and
-# safe JSONL helpers, never patient data.
+# Diagnostic MSIs are support artifacts, never GitHub Release assets. They
+# package remapped PDBs and JSONL helpers, never patient data.
 $buildDir = Join-Path $repoRoot (Join-Path "target\$Target" $profileDir)
 $shellDllDestination = Join-Path $buildDir "occluview_shell.dll"
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
@@ -407,10 +395,8 @@ if (-not $SkipBuild) {
         "-p", "occluview-app",
         "--target", $Target
     )
-    # The shell DLL builds in its own unwind profile (see Cargo.toml): a
-    # panicking cdylib under panic=abort would kill Explorer's dllhost and
-    # blank every thumbnail in the folder. The desktop app uses the same
-    # unwind profile so its sculpt worker can report a panic and fail closed.
+    # The shell DLL is a cdylib. panic=abort would kill Explorer's dllhost, so
+    # it builds in an unwind profile like the app's sculpt worker.
     $shellCargoArgs = @(
         "build",
         "--locked",
@@ -440,9 +426,8 @@ if (-not $SkipBuild) {
         }
     }
     if ($Target -like "*-pc-windows-msvc") {
-        # The MSI runs occluview.exe as a custom action.  Link the MSVC CRT
-        # statically so a clean workstation never rolls the installation back
-        # before the action can report success.
+        # The MSI runs occluview.exe as a custom action; link the MSVC CRT
+        # statically so a clean workstation never rolls the installation back.
         $rustFlags += @("-C", "target-feature=+crt-static")
     }
     if ($rustFlags.Count -gt 0) {
@@ -462,17 +447,17 @@ if (-not $SkipBuild) {
             throw "Missing static-CRT CMake toolchain overlay: $staticCrtToolchain"
         }
 
-        # manifold-csg-sys invokes CMake itself and does not expose a runtime
-        # option. Feed it a toolchain overlay before its first project() call
-        # so its C++ archives use /MT just like the Rust payload.
+        # manifold-csg-sys runs CMake itself and exposes no runtime option. Feed
+        # it a toolchain overlay before its first project() call so it builds
+        # with /MT like the Rust payload.
         $previousCmakeToolchain = [Environment]::GetEnvironmentVariable("CMAKE_TOOLCHAIN_FILE")
         $previousBaseCmakeToolchain = [Environment]::GetEnvironmentVariable("OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE")
         $env:OCCLUVIEW_BASE_CMAKE_TOOLCHAIN_FILE = $previousCmakeToolchain
         $env:CMAKE_TOOLCHAIN_FILE = $staticCrtToolchain
 
-        # Cargo does not know that CMake's runtime setting changed. Rebuild
-        # only Manifold so an older /MD cache cannot be silently reused for an
-        # MSI that promises to be self-contained.
+        # Cargo does not know the CMake runtime setting changed, so drop the
+        # Manifold build cache before an /MD build is reused for a self-contained
+        # MSI.
         & cargo clean -p manifold-csg-sys
         if ($LASTEXITCODE -ne 0) {
             throw "cargo clean could not invalidate the Manifold CMake build"
@@ -491,10 +476,8 @@ if (-not $SkipBuild) {
             if ($LASTEXITCODE -ne 0) {
                 throw "The pinned working preview-shell revision $referenceShellRevision is unavailable locally. Fetch full history before building the MSI."
             }
-            # A rewritten clone makes a released commit look unreachable, so
-            # ancestry is reported by scripts/report-shell-pin.sh rather than
-            # enforced here: the pin is a tag target on the remote, and that is
-            # what the release records.
+            # A rewritten clone can hide the pin from cat-file; ancestry is
+            # reported by scripts/report-shell-pin.sh, not enforced here.
             $referenceParent = if (Test-HasText $env:RUNNER_TEMP) {
                 $env:RUNNER_TEMP
             } else {

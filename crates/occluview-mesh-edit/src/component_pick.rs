@@ -1,35 +1,21 @@
-//! Pick the connected component (one "object") under a triangle.
+//! Select the connected component (one object) that owns a picked triangle.
 //!
-//! A multi-part prosthesis saved in a CAD tool as one scene and exported to a
-//! single STL arrives as several disjoint solids fused into one triangle soup
-//! (every triangle owns private, unshared vertices). "Which object did I click?"
-//! is a connected-component query over the mesh's true topology, so — as
-//! [`selected_connected_components`] does for Separate — the soup is welded back
-//! to shared topology first (see `weld_soup_topology`). Without that weld every
-//! triangle is its own component and a click would select a single facet, never
-//! the whole object.
+//! Soup STL input is welded to shared topology first, so a click returns the
+//! whole object rather than a single facet.
 
 use super::{selected_connected_components, validate_face_edit_buffers, FaceSelection};
 use super::{MeshEditBuffers, MeshEditError};
 
-/// Return the triangle indices of the connected component (object) that owns
-/// `triangle_index`, in ascending order.
+/// Return the ascending triangle indices of the connected component (object)
+/// that owns `triangle_index`, addressing the caller's original buffers.
 ///
-/// Connectivity runs on welded topology (STL soup is recovered exactly — see
-/// [`selected_connected_components`]), so the returned indices span the whole
-/// object the picked facet belongs to, not just the one facet. Triangle order
-/// and count are preserved by the weld, so the indices address the caller's
-/// original buffers directly. Deterministic: the underlying grouping is
-/// sort-based and every component's member list is ascending.
-///
-/// Returns `Ok(None)` when there is nothing to pick — `triangle_index` is out of
-/// range, or the mesh has no triangles (a point cloud / faceless mesh is instead
-/// rejected up front by validation). Never panics on degenerate or NaN geometry.
+/// Runs on welded topology, so STL soup returns its whole object, not one facet.
+/// `Ok(None)` when the index is out of range or the mesh has no triangles; never
+/// panics on degenerate or NaN geometry.
 ///
 /// # Errors
-/// Returns [`MeshEditError::UnsupportedPointCloud`] for point-cloud topology and
-/// [`MeshEditError::MalformedMesh`] for malformed triangle data — the same
-/// contract as the sibling kernels.
+/// [`MeshEditError::UnsupportedPointCloud`] or [`MeshEditError::MalformedMesh`]
+/// from buffer validation.
 pub fn component_at_triangle(
     mesh: &MeshEditBuffers,
     triangle_index: usize,
@@ -41,10 +27,8 @@ pub fn component_at_triangle(
         return Ok(None);
     }
 
-    // Reuse the exact-bit weld + connectivity kernel: a full-true selection makes
-    // every triangle a candidate, so `selected_connected_components` returns the
-    // mesh's real objects. Each member list is ascending, so the picked triangle
-    // is located by binary search rather than a linear scan.
+    // A full selection makes the kernel return the true objects; locate the
+    // picked triangle by binary search in its ascending member list.
     let selection = FaceSelection::new(vec![true; triangle_count]);
     let components = selected_connected_components(mesh, &selection)?;
     Ok(components
@@ -57,9 +41,7 @@ mod tests {
     use super::*;
     use crate::types::{EditVertex, MeshTopology};
 
-    /// Two independent quads (four triangles each is overkill; two each is
-    /// enough) welded, then STL-exploded to soup: object A near the origin,
-    /// object B translated far along +x so the two never share a corner.
+    /// Two independent quads as STL soup, far enough apart to share no corner.
     fn two_object_soup() -> MeshEditBuffers {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
@@ -88,7 +70,7 @@ mod tests {
     #[test]
     fn picks_the_whole_object_not_confetti_and_not_the_neighbour() {
         // Object A owns soup triangles 0,1; object B owns 2,3. Clicking any facet
-        // of A returns exactly A's two triangles — never one confetti facet, and
+        // of A returns exactly A's two triangles, never one confetti facet and
         // never a triangle of B.
         let mesh = two_object_soup();
         for picked in [0_usize, 1] {
@@ -178,9 +160,7 @@ mod tests {
 
     #[test]
     fn nan_and_degenerate_triangles_do_not_panic() {
-        // One object A plus a NaN-carrying triangle: picking A must still return
-        // exactly A, and picking the NaN facet must return that facet's own
-        // component without panicking.
+        // The NaN triangle is isolated: picking it resolves its own component.
         let nan = f32::NAN;
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
@@ -220,9 +200,8 @@ mod tests {
         );
     }
 
-    /// A ~500k-triangle grid emitted as STL soup: every triangle's corners are
-    /// fresh vertices placed at the exact grid-point positions, so the exact-bit
-    /// weld recovers the whole grid as one connected object.
+    /// A square grid emitted as STL soup; shared grid points make the weld one
+    /// object.
     fn soup_grid(cells: u32) -> MeshEditBuffers {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();

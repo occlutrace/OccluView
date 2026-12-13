@@ -1,5 +1,4 @@
-# occluview-render — wgpu renderer. Depends on occluview-core only.
-# Used by both the live app and the offscreen thumbnail path.
+# wgpu renderer: mesh display with clipping, and offscreen thumbnails.
 [package]
 name = "occluview-render"
 description = "wgpu renderer for OccluView: mesh rendering, offscreen thumbnails."

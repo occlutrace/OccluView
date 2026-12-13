@@ -38,7 +38,7 @@ impl OccluViewApp {
         let mut destination = DocumentDraft::from_document(&destination_session.document);
 
         match direction {
-            MoveDirection::InitialForward | MoveDirection::Redo => {
+            MoveDirection::Apply | MoveDirection::Redo => {
                 move_forward(&mut source, &mut destination, record)?;
             }
             MoveDirection::Undo => {
@@ -70,10 +70,10 @@ impl OccluViewApp {
             destination.was_uninitialized = false;
         }
 
-        source.install(&mut source_session.document, false);
+        source.install_into(&mut source_session.document, false);
         let restore_destination_uninitialized =
             destination.was_uninitialized && record.auto_created_destination.is_none();
-        destination.install(
+        destination.install_into(
             &mut destination_session.document,
             restore_destination_uninitialized,
         );
@@ -111,7 +111,7 @@ fn move_forward(
     record: &TransferRecord,
 ) -> Result<(), String> {
     // Move the live layer state so Save and material changes made after the
-    // transfer remain intact when the user replays it.
+    // transfer remain intact when a user replays it.
     let mut positions = record
         .layers
         .iter()
@@ -280,7 +280,7 @@ fn available_focus(requested: Option<SceneMeshId>, scene: &Scene) -> Option<Scen
 }
 pub(super) fn opposite(direction: MoveDirection) -> MoveDirection {
     match direction {
-        MoveDirection::InitialForward | MoveDirection::Redo => MoveDirection::Undo,
+        MoveDirection::Apply | MoveDirection::Redo => MoveDirection::Undo,
         MoveDirection::Undo => MoveDirection::Redo,
     }
 }

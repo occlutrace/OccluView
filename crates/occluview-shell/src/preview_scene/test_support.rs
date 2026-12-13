@@ -39,8 +39,7 @@ pub(super) fn binary_stl_preview_smoke_mesh() -> Vec<u8> {
     ])
 }
 
-/// Vertically asymmetric fixture for orientation tests: a marker at +Y above
-/// a low blob. The `Front` preset lights both faces.
+/// Vertically asymmetric fixture: a marker at +Y above a low blob.
 pub(super) fn binary_stl_marker_above_blob() -> Vec<u8> {
     binary_stl(&[
         // Big low blob (two triangles forming a quad), world-bottom.
@@ -59,8 +58,7 @@ pub(super) fn binary_stl_marker_above_blob() -> Vec<u8> {
 
 /// Row index (0 = top) of lit pixels in one vertical half of an RGBA frame.
 /// Returns `None` if that half has no lit pixel.
-// Row indices are small preview dimensions (< 2^16), exactly representable in
-// f32, so the centroid cast is lossless in practice.
+// Preview row indices stay below 2^24, so `usize -> f32` is exact here.
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn lit_centroid_row_in_half(
     rgba: &[u8],

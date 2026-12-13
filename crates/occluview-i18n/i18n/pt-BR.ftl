@@ -1,7 +1,6 @@
-## OccluView Brazilian Portuguese catalog — DRAFT (machine draft, native review required).
-## Status: DRAFT. Requires native dental/CAD terminology review + visual UI review before APPROVED.
-## Contract: exact key/attribute/variable parity with en.ftl.
-## Never use this catalog for pt-PT or other Portuguese variants.
+## OccluView Brazilian Portuguese catalog.
+## Keys, attributes and variables must match en.ftl exactly.
+## Brazilian Portuguese only; pt-PT and other variants do not use this catalog.
 
 app-window-title = OccluView 3D Viewer
 align-panel-title = Alinhar escaneamentos
@@ -38,7 +37,7 @@ update-dismiss = Dispensar
 error-open-title = Não dá para abrir o arquivo
 error-add-title = Não dá para adicionar o arquivo
 
-## Help surface — DRAFT. Gesture names stay invariant by contract.
+## Help surface. Gesture names stay invariant by contract.
 
 help-title = Controles de teclado e mouse
 help-subtitle = A referência corresponde aos controles do OccluView.
@@ -117,7 +116,7 @@ help-hint-layers-preview-zoom-the-preview-model = Zoom do modelo
 help-hint-layers-preview-frame-the-preview-model = Enquadrar o modelo
 help-hint-layers-preview-toggle-preview-wireframe = Alternar o wireframe
 
-## Toolbar, empty state — DRAFT.
+## Toolbar, empty state.
 
 toolbar-open-label = Abrir
 toolbar-open-hint = Abrir arquivos 3D ({ $shortcut })
@@ -144,7 +143,7 @@ toolbar-settings-hint = Abrir preferências
 empty-open-file = Abrir um arquivo 3D
 empty-formats-hint = STL · PLY · OBJ · GLB · OFF — ou solte arquivos aqui
 
-## Loading and export — DRAFT.
+## Loading and export.
 
 load-queued = { $count ->
     [one] { $count } camada na fila
@@ -211,7 +210,7 @@ mesh-export-warnings = Avisos de exportação: { $warnings }
 mesh-export-failed-title = Não deu para exportar a camada
 mesh-export-failed-summary = Não deu para exportar a camada: { $detail }
 
-## Repair card and toasts — DRAFT.
+## Repair card and toasts.
 
 repair-title = Reparo de malhas
 repair-clean-headline = Nada para reparar — malha limpa
@@ -337,8 +336,7 @@ repair-edit-failed-title = Não deu para editar a camada
 repair-edit-failed-summary = Não deu para editar a camada: { $detail }
 edit-locked-status = { $status } (sem desfazer: snapshot grande demais)
 
-## Layers overlay, layer menu, scene menu — DRAFT.
-## Never use this catalog for pt-PT or other Portuguese variants.
+## Layers overlay, layer menu, scene menu.
 
 layers-title = Camadas
 layers-count = { $count ->
@@ -370,7 +368,7 @@ scene-menu-save-each = Salvar cada camada…
 scene-menu-reset = Redefinir posições
 scene-menu-fit = Enquadrar vista
 
-## Mesh editor palette — DRAFT.
+## Mesh editor palette.
 
 meshedit-tab-edit = Edição de malhas
 meshedit-tab-sculpt = Escultura
@@ -439,7 +437,7 @@ meshedit-session-cancel-hint = Descartar todas as edições da sessão
 meshedit-session-done = Concluir
 meshedit-session-done-hint = Aplicar e fechar o editor
 
-## Align Scans window — DRAFT.
+## Align Scans window.
 
 align-title = Alinhar escaneamentos
 align-tab-auto = Alinhar
@@ -486,7 +484,7 @@ align-commit-cancel-hint-clean = Fechar sem mudar nada
 align-commit-done = Concluir
 align-commit-done-hint = Manter o alinhamento e fechar — exporte para gravar
 
-## Deviation map — DRAFT.
+## Deviation map.
 
 align-map-heatmap = Mapa de calor
 align-map-heatmap-hint = Colorir um escaneamento pela distância ao outro
@@ -496,7 +494,7 @@ align-map-min = mín
 align-map-not-measured = não medido
 align-map-not-measured-hint = Nenhuma superfície do outro escaneamento ao alcance destes vértices. Dente ou ponte num só escaneamento: normal, não erro — nada para medir.
 
-## Align roles, brush, mask commands, align status lines — DRAFT.
+## Align roles, brush, mask commands, align status lines.
 
 align-pair-decided = { $moving } → { $fixed }
 align-pair-guessed = { $moving } → { $fixed } (palpite)
@@ -548,8 +546,8 @@ align-status-no-surface = Nuvem de pontos não tem superfície para parear
 align-status-now-other = Clique no ponto correspondente do outro
 align-status-moved = Ponto movido
 align-status-wrong-scan = Esse escaneamento não é do par — Limpe e recomece
-align-status-place-first = Posicione um ponto em cada escaneamento
 align-status-one-scan = Um dos escaneamentos
+align-status-place-first = Posicione um ponto em cada escaneamento
 align-status-scaled = Esse escaneamento tem escala aplicada, não alinhável
 align-status-pose-refused = Ajuste pronto, mas seu escaneamento sumiu
 align-status-worker-unavailable = O processo de alinhamento parou — reinicie a ferramenta
@@ -557,7 +555,7 @@ align-fit-busy = Já existe um ajuste em andamento — a janela libera quando el
 align-status-measure-dropped = Medição descartada — o pincel tem as cores
 align-status-measure-unavailable = Medição não aplicada — o escaneamento mudou; execute Best fit matching novamente
 align-status-map-elsewhere = Mapa de calor removido: aqui a pose pode mudar — execute o Ajuste fino novamente para trazê-lo de volta
-## Align result status lines — DRAFT.
+## Align result status lines.
 
 align-status-measured = Mapa de calor atualizado
 align-status-aligned-points = Alinhado por pontos
@@ -581,7 +579,7 @@ align-arrow-removed = { $n ->
 align-status-markings-changed = Marcas mudadas
 align-status-place-arrow-first = Posicione ao menos uma seta antes de marcar
 
-## Unsaved-work guards and error dialog buttons — DRAFT.
+## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Edição em curso
 guard-replace-headline-session = Há uma sessão ativa em { $layer }.
@@ -605,7 +603,7 @@ about-graphics = Gráficos: { $adapter }
 about-copy-details = Copiar detalhes do sistema
 about-details-copied = Copiado
 
-## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu — DRAFT.
+## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
 edit-select-faces-first = Selecione faces da malha antes
 edit-no-changes = Sem mudanças: { $layer }
@@ -649,23 +647,23 @@ holes-seg-partial = { $n ->
     [one] { $n } buraco só em parte dentro da seleção
    *[other] { $n } buracos só em parte dentro da seleção
 }
-batchedit-invert = Normais invertidas
 batchedit-delete = Seleção excluída
 batchedit-crop = Recorte na seleção
 batchedit-cut = Seleção cortada para nova camada
 batchedit-separate = Seleção separada
-batchedit-edited = Camada editada
-edit-applied-status = { $action }: { $layer }
-batchedit-status = { $label } em { $n ->
-    [one] { $n } camada visível
-   *[other] { $n } camadas visíveis
-}
+batchedit-invert = Normais invertidas
 batch-close-holes = Buracos internos fechados
 batch-delete = Seleção excluída
 batch-crop = Recorte na seleção
 batch-cut = Seleção cortada
 batch-separate = Seleção separada
 batch-edited = Seleção editada
+batchedit-edited = Camada editada
+edit-applied-status = { $action }: { $layer }
+batchedit-status = { $label } em { $n ->
+    [one] { $n } camada visível
+   *[other] { $n } camadas visíveis
+}
 
 select-covers-all = A seleção já cobre a malha toda: { $layer }
 select-covers-remove = A seleção cobre tudo — remova a camada: { $layer }
@@ -711,6 +709,20 @@ sculpt-selection-cleared = Seleção limpa
 sculpt-through-on = Seleção através
 sculpt-through-off = Seleção de superfície
 
+## Session close-outs and layer shortcuts.
+
+session-applied = Sessão aplicada
+session-reverted = Sessão revertida
+edit-session-busy = Termine ou cancele a sessão antes
+layers-none-hidden = Sem camadas ocultas para trazer
+layer-opaque-again = Opaco de novo: { $label }
+layer-translucent = Translúcido: { $label } (Shift+clique do meio restaura)
+layer-restored = Visível de novo: { $label }
+layer-hidden = Oculta: { $label } (Shift+Ctrl+clique do meio restaura)
+layer-unnamed = camada { $n }
+layer-removed = Camada removida: { $label }
+layer-face-selection = Seleção de faces: { $label }
+
 measure-distance = Distância: { $len }
 measure-perpendicular = Perpendicular: { $len }
 measure-to-line = Até a linha: { $len }, ângulo { $angle }
@@ -737,26 +749,7 @@ cut-empty = Sem interseção
 cut-footer-distance = Arrastar = deslocar · clique 2 pts = distância · direito limpa · roda = zoom
 cut-footer-thickness = Arrastar = deslocar · clique contorno = espessura · direito limpa · roda = zoom
 
-recent-clear = Limpar recentes
-
-scene-already-origin = Tudo já na posição original
-scene-positions-reset = Posições redefinidas (Ctrl+Z desfaz)
-
-## Session close-outs and layer shortcuts — DRAFT.
-
-session-applied = Sessão aplicada
-session-reverted = Sessão revertida
-edit-session-busy = Termine ou cancele a sessão antes
-layers-none-hidden = Sem camadas ocultas para trazer
-layer-opaque-again = Opaco de novo: { $label }
-layer-translucent = Translúcido: { $label } (Shift+clique do meio restaura)
-layer-restored = Visível de novo: { $label }
-layer-hidden = Oculta: { $label } (Shift+Ctrl+clique do meio restaura)
-layer-unnamed = camada { $n }
-layer-removed = Camada removida: { $label }
-layer-face-selection = Seleção de faces: { $label }
-
-## Bridge split panel and align session close-outs — DRAFT.
+## Bridge split panel and align session close-outs.
 
 bridge-panel-title = Dividir bridge
 bridge-mode-place = Posicione o disco
@@ -784,7 +777,12 @@ align-session-closed = Alinhamento fechado
 align-session-closed-running = Alinhamento fechado — um ajuste rodava e foi solto, tudo como visto
 align-session-kept = Alinhamento mantido — exporte para gravar
 
-## Settings panel, bridge split, render error, tint — DRAFT.
+recent-clear = Limpar recentes
+
+scene-already-origin = Tudo já na posição original
+scene-positions-reset = Posições redefinidas (Ctrl+Z desfaz)
+
+## Settings panel, bridge split, render error, tint.
 
 settings-header = Ajustes
 settings-section-files = Arquivos e exportação
@@ -808,13 +806,13 @@ settings-bg-white = Branco
 settings-bg-dark = Escuro
 settings-ghost = Fantasma do lado cortado
 settings-ghost-hint = Na vista de corte, mostrar o lado removido como fantasma
+settings-measurements = Medições
+settings-section-appearance = Aparência
 settings-theme = Tema
 settings-theme-light = Claro
 settings-theme-dark = Escuro
 settings-scale = Escala da interface
 settings-scale-hint = Escala tudo; 1.0 mantém o sistema
-settings-measurements = Medições
-settings-section-appearance = Aparência
 settings-section-mesh = Edição de malhas
 settings-remember-brush = Lembrar pincel
 settings-remember-brush-hint = Manter tamanho e força entre sessões
@@ -876,7 +874,7 @@ tint-color-magenta = Magenta
 tint-color-crimson = Carmesim
 tint-color-slate = Ardósia
 
-## Status tail: brush, lasso, loading, GPU, align jobs — DRAFT.
+## Status tail: brush, lasso, loading, GPU, align jobs.
 
 brush-no-mesh = Clique num ponto de cada malha, depois pinte
 lasso-dropped = Laço solto
@@ -891,7 +889,7 @@ align-job-refine = Refinando…
 align-job-measure = Medindo…
 align-markings-dropped = Marcas soltas — a superfície mudou depois
 
-## Worker-built align failures — DRAFT.
+## Worker-built align failures.
 
 align-fail-no-surface-fixed = O escaneamento fixo não tem superfície útil
 align-fail-no-surface-moving = O escaneamento móvel não tem superfície útil
@@ -908,11 +906,8 @@ align-reject-nonfinite = O ponto ou a superfície selecionados são inválidos
 align-status-stepped = Passos pelo histórico
 align-status-moving-hand = Movendo à mão
 
-## Contatos oclusais: clique com o botão direito em um escaneamento e veja onde
-## ele encontra o escaneamento antagonista. Uma leitura é o papel de articular
-## (apenas marcas, coloridas por profundidade), a outra o mapa de aproximação
-## (quão perto, em toda parte). Um controle move a profundidade que a escala lê
-## como carga total, e recolore um campo já medido em vez de medir de novo.
+# Occlusal contacts: right-click a scan to read where it meets its antagonist.
+# Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostrar contatos
 layer-menu-hide-contacts = Ocultar contatos
 
@@ -949,8 +944,17 @@ contact-status-measuring-hint = As duas superfícies estão sendo lidas uma cont
 contact-status-remeasuring = Medindo de novo…
 contact-status-remeasuring-hint = Um escaneamento se moveu, então as distâncias mudaram. O mapa está sendo lido novamente.
 contact-status-needs-second = Uma leitura de contatos precisa de um segundo escaneamento visível para medir
+contact-status-needs-second-hint = Abra o escaneamento antagonista ou mostre-o de novo e inicie a leitura
+contact-status-subject-unusable = O escaneamento desta leitura não pode ser medido agora
+contact-status-subject-unusable-hint = Mostre-o de novo ou deixe-o como malha de triângulos, e a leitura continua
+contact-status-antagonist-unusable = O escaneamento usado como referência não pode ser medido agora
+contact-status-antagonist-unusable-hint = Mostre-o de novo ou deixe-o como malha de triângulos, e a leitura continua
+contact-status-no-overlap = Os escaneamentos estão longe demais
+contact-status-no-overlap-hint = Nada em nenhuma das superfícies ficou ao alcance da leitura. Verifique se estão em oclusão.
 contact-status-no-surface = Um dos escaneamentos não tem superfície para medir
 contact-status-worker-failed = A medição não foi concluída
+contact-status-failed-hint = Leia novamente; se continuar falhando, o par talvez precise de reparo antes.
+contact-retry = Ler novamente
 
 contact-opened = Lendo contatos em { $label }
 contact-closed = Leitura de contatos encerrada
@@ -961,15 +965,6 @@ help-hint-contacts-read-the-contact-depth-under-the-cursor = Ler a profundidade 
 help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Mover a profundidade que a escala lê como carga total
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Alternar entre apenas marcas e toda a aproximação
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Fechar a leitura e retirar as marcas dos dois escaneamentos
-contact-retry = Ler novamente
-contact-status-subject-unusable = O escaneamento desta leitura não pode ser medido agora
-contact-status-subject-unusable-hint = Mostre-o de novo ou deixe-o como malha de triângulos, e a leitura continua
-contact-status-antagonist-unusable = O escaneamento usado como referência não pode ser medido agora
-contact-status-antagonist-unusable-hint = Mostre-o de novo ou deixe-o como malha de triângulos, e a leitura continua
-contact-status-no-overlap = Os escaneamentos estão longe demais
-contact-status-no-overlap-hint = Nada em nenhuma das superfícies ficou ao alcance da leitura. Verifique se estão em oclusão.
-contact-status-failed-hint = Leia novamente; se continuar falhando, o par talvez precise de reparo antes.
-contact-status-needs-second-hint = Abra o escaneamento antagonista ou mostre-o de novo e inicie a leitura
 contact-legend-gap = folga até { $mm } mm
 contact-stats-balance = Área por lado
 layer-menu-contacts-unavailable = Uma leitura de contatos precisa de duas malhas de triângulos visíveis — mostre ou abra antes o escaneamento antagonista
@@ -996,7 +991,7 @@ shell-preview-fit-view = Ajustar visualização
 shell-preview-wireframe = Estrutura de arame
 shell-preview-copy-image = Copiar imagem
 
-## Espaço de trabalho com duas cenas e movimentação de camadas.
+## Two-scene workspace and layer transfer.
 workspace-scene-name = Cena { $number }
 workspace-scenes = Cenas
 workspace-scene-new = Criar uma nova cena
@@ -1029,7 +1024,7 @@ workspace-stale-target = A cena ou camada não está mais disponível.
 workspace-close-dialog = Primeiro feche a caixa de diálogo aberta.
 workspace-import-cancelled = As importações pendentes foram canceladas ao fechar a cena.
 
-# Applying a finished fit.
+## Align fit outcome messages.
 align-fit-outdated = Os escaneamentos mudaram durante a correspondência — execute novamente
 align-fit-unsure = O ajuste é incerto — confira no mapa de calor
 align-input-nonfinite = Valor numérico inválido: { $field } na posição { $index }.

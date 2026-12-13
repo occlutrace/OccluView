@@ -9,29 +9,22 @@
 
 use glam::{DMat3, DQuat, DVec3};
 
+use crate::registration::horn::horn_quaternion;
 use crate::Rigid;
 
 /// The smallest number of pairs any fit accepts.
 const MIN_PAIRS: usize = 2;
 
-/// Maximum pair count admitted to manual fitting.
-///
-/// All supplied point and normal arrays share this bound. Pairwise distances
-/// allocate quadratic work, and outlier trimming refits
-/// successively smaller sets. The cap matches the search landmark allowance
-/// and is a resource limit, not a geometric threshold.
+/// Maximum pair count admitted to manual fitting. A resource limit, not a
+/// geometric threshold; all supplied point and normal arrays share this bound.
 pub const MAX_PAIRS: usize = 128;
 
 /// Below this fraction of the total spread, the points lie on a line and the
 /// rotation about that line is free.
 const COLLINEAR_FRACTION: f64 = 1e-6;
 
-/// The picks must also stand this far off their best-fit line (RMS, mm). The
-/// turn about that line is set by the click error divided by this spread: an
-/// arrow lands within about 0.3 mm of the intended point, so 2 mm holds the
-/// turn to roughly 8 degrees, inside what a surface refine starting from it
-/// recovers. Three cusps in a row, 0.1 mm off a line, turned the scan 56
-/// degrees on 0.05 mm of click noise while the fit reported 0.004 mm.
+/// Minimum RMS distance of the picks from their best-fit line, in mm. Below
+/// this the turn about the line is set by click noise instead of by the picks.
 const MIN_OFF_LINE_SPREAD_MM: f64 = 2.0;
 
 /// Accepted ratio of median fixed pair distances to median moving pair
@@ -40,9 +33,9 @@ const UNIT_RATIO_LOW: f64 = 0.5;
 /// Upper end of the accepted distance-ratio band.
 const UNIT_RATIO_HIGH: f64 = 2.0;
 
-/// A residual must exceed this many times the median and
+/// A residual must exceed this multiple of the leave-one-out RMS and
 /// [`TRIM_FLOOR_MM`] before trimming drops its pair.
-const TRIM_MEDIAN_FACTOR: f64 = 3.0;
+const TRIM_RMS_FACTOR: f64 = 3.0;
 
 /// Absolute residual floor for trimming, in millimetres.
 const TRIM_FLOOR_MM: f64 = 0.05;
@@ -59,10 +52,6 @@ const MIN_OVERLAP_MM: f64 = 1.0;
 /// vector always clears it on at least one axis.
 const WEAK_AXIS_SHARE: f64 = 0.5;
 
-/// Fixed cyclic Jacobi sweeps diagonalize the 4x4 Horn matrix; fixed power
-/// iterations find the dominant spread direction. The counts do not depend on
-/// convergence, so a result cannot drift between runs.
-const JACOBI_SWEEPS: usize = 24;
 /// Power iterations for the dominant spread direction.
 const POWER_ITERATIONS: usize = 32;
 
@@ -117,7 +106,7 @@ pub enum FitRejection {
         /// distance.
         ratio: f64,
     },
-    /// The fit does not leave the two scans on top of each other — a
+    /// The fit does not leave the two scans on top of each other: a
     /// mis-click, not a registration.
     Apart {
         /// How far apart the two scans end up, centre to centre, in
@@ -138,19 +127,18 @@ pub enum FitRejection {
     },
 }
 
-/// Every axis undetermined — the report for a configuration that constrains
+/// Every axis undetermined: the report for a configuration that constrains
 /// nothing at all.
 const ALL_AXES_WEAK: FitRejection = FitRejection::Degenerate {
     weak_axes: [true, true, true],
 };
 
-/// Bounds used by the overlap guard. Centres are stored in each mesh's own
-/// frame so the guard measures the transformed geometry rather than a pose's
-/// translation column.
+/// Bounds used by the overlap guard. Each centre is in its own mesh's frame,
+/// so the guard transforms the moving centre by the pose before comparing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FitBounds {
     /// Bounding-box centre of the moving mesh, in the moving layer's local
-    /// frame — the same frame the moving points are in.
+    /// frame, the same frame the moving points are in.
     pub moving_center: DVec3,
     /// Bounding-box diagonal of the moving mesh, in millimetres.
     pub moving_extent: f64,
@@ -166,7 +154,7 @@ impl FitBounds {
     ///
     /// Returns the transformed centre separation and the maximum separation
     /// allowed for the two bounding spheres to overlap.
-    fn miss(&self, rigid: &Rigid) -> Result<Option<(f64, f64)>, FitRejection> {
+    fn overlap_violation(&self, rigid: &Rigid) -> Result<Option<(f64, f64)>, FitRejection> {
         let separation = (rigid.apply(self.moving_center) - self.fixed_center).length();
         #[expect(
             clippy::manual_midpoint,
@@ -184,14 +172,10 @@ impl FitBounds {
 
 /// Fit `moving` onto `fixed`.
 ///
-/// `normals`, when supplied, are the clicked surface normals for each side and
-/// are used only in the two-pair case. `bounds` says where the two meshes are
-/// and how big they are; a fit that does not leave them overlapping is refused
-/// as [`FitRejection::Apart`].
-///
-/// A successful result is a placement candidate. Its pair residuals are
-/// diagnostics; surface refinement and its trust gate decide whether a pose
-/// may authorize a deviation map.
+/// `normals` supplies the clicked normals per side for the two-pair case;
+/// `bounds` gives the mesh positions and sizes, and an apart fit is refused.
+/// Pair residuals are diagnostics: surface refinement's trust gate decides
+/// whether the pose may authorize a deviation map.
 ///
 /// # Errors
 ///
@@ -243,7 +227,7 @@ pub fn fit_pairs(
     if moving.len() == MIN_PAIRS {
         let rigid = two_pair_frame(moving, fixed, normals)?;
         let residuals = residuals_of(&rigid, moving, fixed, &[0, 1]);
-        return finish(rigid, &residuals, Vec::new(), unit_ratio, bounds);
+        return complete_fit(rigid, &residuals, Vec::new(), unit_ratio, bounds);
     }
 
     let mut keep: Vec<usize> = (0..moving.len()).collect();
@@ -259,11 +243,11 @@ pub fn fit_pairs(
     }
     rejected.sort_unstable();
     let residuals = residuals_of(&rigid, moving, fixed, &keep);
-    finish(rigid, &residuals, rejected, unit_ratio, bounds)
+    complete_fit(rigid, &residuals, rejected, unit_ratio, bounds)
 }
 
 /// Apply the overlap guard and package the diagnostics.
-fn finish(
+fn complete_fit(
     rigid: Rigid,
     residuals: &[f64],
     rejected: Vec<u32>,
@@ -273,7 +257,7 @@ fn finish(
     if !rigid.is_finite() {
         return Err(FitRejection::NonFinite);
     }
-    if let Some((separation, allowed)) = bounds.miss(&rigid)? {
+    if let Some((separation, allowed)) = bounds.overlap_violation(&rigid)? {
         return Err(FitRejection::Apart {
             separation,
             allowed,
@@ -294,13 +278,11 @@ fn finish(
 
 /// Horn's closed-form fit over the pairs named by `keep`.
 ///
-/// The quaternion form can only ever produce a proper rotation, so a mirrored
-/// point set yields the best real rotation instead of a reflection that would
-/// silently turn a scan inside out.
+/// The quaternion form can only produce a proper rotation, so a mirrored point
+/// set yields the best real rotation.
 ///
-/// Degeneracy is tested on both sides. Collinear clicks leave rotation about
-/// the line undetermined.
-pub(crate) fn horn_fit(
+/// Collinear clicks leave rotation about the line undetermined.
+fn horn_fit(
     moving: &[DVec3],
     fixed: &[DVec3],
     keep: &[usize],
@@ -370,7 +352,7 @@ fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<
 }
 
 /// Unit direction of greatest spread, by power iteration from the strongest
-/// diagonal — deterministic, and enough for a rank test.
+/// diagonal: deterministic, and enough for a rank test.
 fn dominant_direction(spread: &DMat3) -> DVec3 {
     let diagonal = [
         spread.x_axis.x.abs(),
@@ -392,101 +374,6 @@ fn dominant_direction(spread: &DMat3) -> DVec3 {
         vector = next.normalize();
     }
     vector
-}
-
-/// The rotation carrying the moving points onto the fixed ones, as the
-/// eigenvector of the largest eigenvalue of Horn's symmetric 4x4 matrix.
-///
-/// The `sxx`/`sxy`/... names are Horn's own published symbols. Renaming them
-/// to satisfy a similarity lint would make the matrix below impossible to
-/// check line-by-line against the paper, which is the only way anyone verifies
-/// it.
-#[allow(clippy::similar_names)]
-pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
-    let entries = covariance.to_cols_array_2d();
-    let (sxx, sxy, sxz) = (entries[0][0], entries[1][0], entries[2][0]);
-    let (syx, syy, syz) = (entries[0][1], entries[1][1], entries[2][1]);
-    let (szx, szy, szz) = (entries[0][2], entries[1][2], entries[2][2]);
-    let matrix = [
-        [sxx + syy + szz, syz - szy, szx - sxz, sxy - syx],
-        [syz - szy, sxx - syy - szz, sxy + syx, szx + sxz],
-        [szx - sxz, sxy + syx, -sxx + syy - szz, syz + szy],
-        [sxy - syx, szx + sxz, syz + szy, -sxx - syy + szz],
-    ];
-    let [real, i, j, k] = dominant_eigenvector(matrix);
-    let quaternion = DQuat::from_xyzw(i, j, k, real);
-    if quaternion.length_squared() > 0.0 {
-        quaternion.normalize()
-    } else {
-        DQuat::IDENTITY
-    }
-}
-
-/// Eigenvector of the largest eigenvalue of a symmetric 4x4, by cyclic Jacobi.
-///
-/// The sweep is inherently index-paired — each rotation zeroes one specific
-/// off-diagonal entry `(row, column)` and then updates both that row and that
-/// column — so it is written with explicit indices rather than iterators.
-#[allow(clippy::needless_range_loop)]
-fn dominant_eigenvector(mut matrix: [[f64; 4]; 4]) -> [f64; 4] {
-    let mut basis = [[0.0f64; 4]; 4];
-    for (index, row) in basis.iter_mut().enumerate() {
-        row[index] = 1.0;
-    }
-    for _ in 0..JACOBI_SWEEPS {
-        let mut off_diagonal = 0.0;
-        for row in 0..4 {
-            for column in (row + 1)..4 {
-                off_diagonal += matrix[row][column] * matrix[row][column];
-            }
-        }
-        if off_diagonal <= f64::EPSILON {
-            break;
-        }
-        for row in 0..4 {
-            for column in (row + 1)..4 {
-                if matrix[row][column].abs() <= f64::MIN_POSITIVE {
-                    continue;
-                }
-                let theta =
-                    (matrix[column][column] - matrix[row][row]) / (2.0 * matrix[row][column]);
-                let sign = if theta >= 0.0 { 1.0 } else { -1.0 };
-                let tangent = sign / (theta.abs() + theta.mul_add(theta, 1.0).sqrt());
-                let cosine = 1.0 / tangent.mul_add(tangent, 1.0).sqrt();
-                let sine = tangent * cosine;
-                rotate_columns(&mut matrix, row, column, cosine, sine);
-                for index in 0..4 {
-                    let left = matrix[row][index];
-                    let right = matrix[column][index];
-                    matrix[row][index] = cosine * left - sine * right;
-                    matrix[column][index] = sine * left + cosine * right;
-                }
-                rotate_columns(&mut basis, row, column, cosine, sine);
-            }
-        }
-    }
-    let mut best = 0usize;
-    for index in 1..4 {
-        if matrix[index][index] > matrix[best][best] {
-            best = index;
-        }
-    }
-    [
-        basis[0][best],
-        basis[1][best],
-        basis[2][best],
-        basis[3][best],
-    ]
-}
-
-/// Apply one Jacobi rotation to a pair of columns.
-fn rotate_columns(matrix: &mut [[f64; 4]; 4], left: usize, right: usize, cosine: f64, sine: f64) {
-    for row in matrix {
-        let first = row[left];
-        let second = row[right];
-        row[left] = cosine * first - sine * second;
-        row[right] = sine * first + cosine * second;
-    }
 }
 
 /// The two-pair fit: a right-handed frame per side from the segment and the
@@ -516,13 +403,11 @@ fn two_pair_frame(
     {
         return Err(ALL_AXES_WEAK);
     }
-    // Each clicked normal gives the turn about the segment on its own. Both
-    // are measurements of one quantity: a single one carries its click's
-    // error into the pose unchecked, and a normal 2 degrees off turned the
-    // scan 14 degrees where it leant toward the segment.
+    // Both clicked normals estimate the same roll about the segment; averaging
+    // cuts the click error.
     let estimate = |index: usize| -> Option<DQuat> {
-        let moving_frame = frame_from(moving[0], moving[1], moving_normals[index]).ok()?;
-        let fixed_frame = frame_from(fixed[0], fixed[1], fixed_normals[index]).ok()?;
+        let moving_frame = frame_from_segment(moving[0], moving[1], moving_normals[index]).ok()?;
+        let fixed_frame = frame_from_segment(fixed[0], fixed[1], fixed_normals[index]).ok()?;
         Some(DQuat::from_mat3(&(fixed_frame * moving_frame.transpose())).normalize())
     };
     let rotation = match (estimate(0), estimate(1)) {
@@ -549,7 +434,7 @@ fn two_pair_frame(
 }
 
 /// A right-handed basis from a segment and a surface normal at its start.
-fn frame_from(start: DVec3, end: DVec3, normal: DVec3) -> Result<DMat3, FitRejection> {
+fn frame_from_segment(start: DVec3, end: DVec3, normal: DVec3) -> Result<DMat3, FitRejection> {
     let along = (end - start).normalize_or_zero();
     let unit_normal = normal.normalize_or_zero();
     if along.length_squared() <= 0.0 || unit_normal.length_squared() <= 0.0 {
@@ -593,15 +478,10 @@ fn residuals_of(rigid: &Rigid, moving: &[DVec3], fixed: &[DVec3], keep: &[usize]
         .collect()
 }
 
-/// Position within `keep` of the pair worth dropping, if any.
-///
-/// Leave-one-out: each pair in turn is left out, the rest are fitted, and the
-/// pair whose removal leaves the most self-consistent set is the candidate.
-/// It is dropped when the pose that set agrees on misses it by more than
-/// [`TRIM_MEDIAN_FACTOR`] times that set's own residual (and more than
-/// [`TRIM_FLOOR_MM`]). Judging the candidate by the fit that contains it
-/// cannot work with few pairs: one wrong arrow among four drags the fit until
-/// every residual looks alike, so the candidate stays in the set.
+/// Position within `keep` of the pair worth dropping. Each pair is left out
+/// in turn and the rest refitted; the candidate is dropped when the refit
+/// misses it by more than [`TRIM_RMS_FACTOR`] times that set's RMS residual
+/// and more than [`TRIM_FLOOR_MM`].
 fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<usize> {
     let mut best: Option<(usize, f64, f64)> = None;
     for position in 0..keep.len() {
@@ -626,15 +506,11 @@ fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<us
         }
     }
     let (position, rest_rms, miss) = best?;
-    (miss > TRIM_FLOOR_MM && miss > rest_rms * TRIM_MEDIAN_FACTOR).then_some(position)
+    (miss > TRIM_FLOOR_MM && miss > rest_rms * TRIM_RMS_FACTOR).then_some(position)
 }
 
 /// Median fixed pairwise distance over median moving pairwise distance.
-///
-/// Medians, not means: one grossly mis-clicked pair drags every mean it
-/// touches, and the gate then reports a unit problem for what is really one
-/// bad arrow — sending the operator to import scaling while the trimming
-/// loop that exists for exactly that click never runs.
+/// Medians, not means: one mis-clicked pair drags a mean and trips the gate.
 fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
     let mut moving_gaps = Vec::new();
     let mut fixed_gaps = Vec::new();
@@ -651,7 +527,8 @@ fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
     median(&mut fixed_gaps) / moving_median
 }
 
-/// Median of `values`, which are sorted in place. Zero when empty.
+/// Upper median (element at `len / 2`) of `values`, which is sorted in place.
+/// Zero when empty.
 fn median(values: &mut [f64]) -> f64 {
     if values.is_empty() {
         return 0.0;
@@ -659,3 +536,7 @@ fn median(values: &mut [f64]) -> f64 {
     values.sort_by(f64::total_cmp);
     values[values.len() / 2]
 }
+
+#[cfg(test)]
+#[path = "pairs_tests.rs"]
+mod tests;

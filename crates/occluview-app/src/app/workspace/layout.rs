@@ -1,11 +1,32 @@
 //! Pure geometry for one or two side-by-side scene panes.
 
+use super::commands::SplitSide;
 use super::id::PaneId;
 use eframe::egui::{pos2, vec2, Rect};
 
 const MIN_RATIO: f32 = 0.05;
 const MAX_RATIO: f32 = 0.95;
 const DEFAULT_RATIO: f32 = 0.5;
+/// Width fraction from each outer edge that creates a new scene on release;
+/// the middle fifth stays a cancellation where a layer can be dropped back.
+const EDGE_DROP_ZONE_FRACTION: f32 = 0.4;
+
+/// The band along one outer edge of the workspace that creates a scene on
+/// release. It spans `EDGE_DROP_ZONE_FRACTION` of the workspace width, so the
+/// middle stays a cancellation and a layer can still be dropped back.
+pub(super) fn edge_drop_band(workspace_rect: Rect, side: SplitSide) -> Rect {
+    let width = workspace_rect.width() * EDGE_DROP_ZONE_FRACTION;
+    match side {
+        SplitSide::Left => Rect::from_min_max(
+            workspace_rect.min,
+            pos2(workspace_rect.left() + width, workspace_rect.bottom()),
+        ),
+        SplitSide::Right => Rect::from_min_max(
+            pos2(workspace_rect.right() - width, workspace_rect.top()),
+            workspace_rect.max,
+        ),
+    }
+}
 
 /// Requested workspace arrangement. It is kept separately from the effective
 /// frame so a narrow window can show one pane without losing the split ratio.

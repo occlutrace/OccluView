@@ -142,10 +142,10 @@ pub enum BridgeSplitError {
 }
 
 #[cfg(test)]
-mod error_contract {
+mod tests {
     use super::*;
 
-    /// Names every variant so a new one cannot be added without a case here.
+    /// Exhaustive variant names for the operator-message test.
     fn mesh_edit_variant_name(error: &MeshEditError) -> &'static str {
         match error {
             MeshEditError::UnsupportedPointCloud => "UnsupportedPointCloud",
@@ -155,7 +155,7 @@ mod error_contract {
         }
     }
 
-    /// Names every variant so a new one cannot be added without a case here.
+    /// Exhaustive variant names for the operator-message test.
     fn bridge_split_variant_name(error: &BridgeSplitError) -> &'static str {
         match error {
             BridgeSplitError::Mesh(_) => "Mesh",

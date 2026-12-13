@@ -1,18 +1,15 @@
 //! Units of measure.
 //!
-//! OccluView works in **millimeters** internally. Most public APIs carry
-//! plain `f32` values in millimeters (e.g. `radius_mm`), with the unit
-//! carried in the name, not in the type. [`Millimeters`] is available where
-//! callers want the newtype, but it is not threaded through the codebase.
-//! Conversion from format-native units lives in `occluview-formats`.
+//! OccluView works in millimeters internally. Most public APIs carry plain
+//! `f32` values in millimeters (e.g. `radius_mm`), with the unit in the name.
+//! [`Millimeters`] is used where a unit-bearing type matters. Conversion from
+//! format-native units lives in `occluview-formats`.
 
 use core::fmt;
 use core::ops::{Add, Sub};
 
-/// A length expressed in millimeters — OccluView's canonical length unit.
-///
-/// Arithmetic works on the underlying value; multiplying two lengths to get an
-/// area is intentionally not provided (no dimension errors hiding in `f32`).
+/// A length in millimeters, OccluView's canonical unit. Add and subtract only;
+/// there is no `Mul`, so a length cannot be squared by accident.
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(transparent)]
 pub struct Millimeters(pub(crate) f32);
@@ -68,15 +65,13 @@ impl Sub for Millimeters {
 
 impl fmt::Display for Millimeters {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // 3 significant decimals in mm is ~micron precision — plenty for dental.
+        // Three decimal places in mm is micron precision.
         write!(f, "{:.3} mm", self.0)
     }
 }
 
-/// Unit semantics a source format declares (or fails to declare) for its
-/// coordinates. OccluView renders everything in [`Millimeters`]; this type
-/// records what the file *meant* so the import scale is explicit metadata
-/// instead of tribal knowledge.
+/// The unit a source format declares, or fails to declare. It is recorded as
+/// import metadata so the applied scale is explicit.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
     /// Coordinates are already millimeters.
@@ -90,11 +85,9 @@ pub enum SourceUnit {
 /// How much the [`UnitInterpretation::scale_to_mm`] factor can be trusted.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
-    /// The file declares its unit and we honor it.
+    /// The file declares its unit.
     Certain,
-    /// The format declares nothing; millimeters are assumed (v1 policy for
-    /// STL/OBJ/PLY/OFF — scanner exports in the wild are millimeter
-    /// numbers, and guessing otherwise would corrupt real cases).
+    /// The format declares nothing, so millimeters are assumed.
     AssumedMillimeters,
     /// The declaration and the observed data disagree in practice (glTF
     /// declares meters, but scanner exporters write millimeter numbers), so
@@ -114,14 +107,15 @@ pub enum UnitConfidence {
 pub struct UnitInterpretation {
     /// What the source format declares.
     pub declared: SourceUnit,
-    /// Multiply file coordinates by this to get millimeters.
+    /// Multiply file coordinates by this to get millimeters. Must be finite
+    /// and positive to be applied.
     pub scale_to_mm: f32,
     /// Whether the factor above is trustworthy.
     pub confidence: UnitConfidence,
 }
 
 impl UnitInterpretation {
-    /// Unitless formats read as millimeter numbers (v1 policy).
+    /// Unitless formats (STL, OBJ, PLY, OFF) are read as millimeters.
     #[inline]
     #[must_use]
     pub const fn assumed_millimeters() -> Self {
@@ -133,7 +127,7 @@ impl UnitInterpretation {
     }
 
     /// glTF declares meters, but scanner GLBs in practice carry millimeter
-    /// numbers, so v1 keeps coordinates unchanged and flags the layer
+    /// numbers, so coordinates are kept unchanged and the layer is flagged
     /// ambiguous instead of silently scaling either way.
     #[inline]
     #[must_use]

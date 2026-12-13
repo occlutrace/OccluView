@@ -7,10 +7,8 @@
 use super::*;
 
 impl SculptSession {
-    /// Grow every per-group slot by one. The vertex arrays (`verts`,
-    /// `normals`, `mask`, `stroke_mark`, `dirty_marks`, reference pair) are
-    /// extended by the caller beside this, so a missed vector traps loudly
-    /// here rather than as an index panic deep in a dab.
+    /// Grow every per-group slot by one. Callers must extend the vertex arrays
+    /// beside this call.
     pub(super) fn grow_group_slot(&mut self) {
         self.sheet_component.push(u32::MAX);
         self.group_retired.push(false);
@@ -72,21 +70,17 @@ impl SculptSession {
     }
 
     /// Incident and neighbor rows of `groups`, derived from the live faces.
-    ///
-    /// History replays faces only. Every group whose rows a stroke changed is
-    /// a corner of a face the stroke changed, so the caller names those
-    /// corners and this rebuilds exactly their rows from the restored faces.
-    /// One pass over the live faces: undo is a single action, and a pass is
-    /// simpler to trust than replaying thousands of row patches in order.
+    /// History replays faces only, so the caller names every group whose rows
+    /// the stroke changed.
     pub(super) fn rebuild_rows(&mut self, groups: &[u32]) {
         let group_count = self.topology.group_count();
         let stamp = self.next_selection_stamp();
-        let mut slot: crate::hash::FxHashMap<u32, usize> = crate::hash::FxHashMap::default();
+        let mut row_index: crate::hash::FxHashMap<u32, usize> = crate::hash::FxHashMap::default();
         let mut rows: Vec<Vec<u32>> = Vec::new();
         for &group in groups {
             if (group as usize) < group_count && self.selection_stamp[group as usize] != stamp {
                 self.selection_stamp[group as usize] = stamp;
-                slot.insert(group, rows.len());
+                row_index.insert(group, rows.len());
                 rows.push(Vec::new());
             }
         }
@@ -103,18 +97,18 @@ impl SculptSession {
                 {
                     continue;
                 }
-                if let Some(&at) = slot.get(&group) {
+                if let Some(&at) = row_index.get(&group) {
                     rows[at].push(triangle);
                 }
             }
         }
-        let mut members: Vec<u32> = Vec::with_capacity(rows.len());
-        for (&group, &at) in &slot {
-            members.push(group);
+        let mut touched_groups: Vec<u32> = Vec::with_capacity(rows.len());
+        for (&group, &at) in &row_index {
+            touched_groups.push(group);
             self.topology
                 .set_incident(group, std::mem::take(&mut rows[at]));
         }
-        members.sort_unstable();
-        Self::refresh_neighbor_rows(&mut self.topology, &members);
+        touched_groups.sort_unstable();
+        Self::refresh_neighbor_rows(&mut self.topology, &touched_groups);
     }
 }

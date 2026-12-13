@@ -5,7 +5,11 @@ use super::{
     flatten_positions, invalid_input, kernel_error, RobustCsgError, RobustMesh, RobustMeshPart,
 };
 
-pub(crate) fn validate_mesh(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
+/// Checks triangle count, finiteness and index range.
+///
+/// Degenerate triangles, open shells and non-manifold edges are rejected later
+/// by the prepared-solid path.
+pub(crate) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     if mesh.positions.is_empty() || mesh.indices.is_empty() || !mesh.indices.len().is_multiple_of(3)
     {
         return Err(invalid_input("mesh must contain indexed triangles"));
@@ -25,27 +29,34 @@ pub(crate) fn validate_mesh(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     Ok(())
 }
 
+/// Build a manifold from an indexed triangle mesh.
 pub(crate) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCsgError> {
-    validate_mesh(mesh)?;
+    validate_indexed_triangles(mesh)?;
     Manifold::from_mesh_f64(&flatten_positions(&mesh.positions), 3, &mesh.indices)
         .map_err(kernel_error)
 }
 
+/// Build a manifold from a closed shell, using caller-supplied bounds.
+///
+/// The bounds are taken on trust and are not checked against the positions.
 pub(crate) fn manifold_from_closed_shell(
     mesh: &RobustMesh,
-    minimum: [f64; 3],
-    maximum: [f64; 3],
+    bounds_min: [f64; 3],
+    bounds_max: [f64; 3],
 ) -> Result<Manifold, RobustCsgError> {
-    let extent = DVec3::from_array(maximum) - DVec3::from_array(minimum);
+    let extent = DVec3::from_array(bounds_max) - DVec3::from_array(bounds_min);
     let scale = extent.max_element();
     if !scale.is_finite() || scale <= 0.0 {
         return Err(invalid_input("closed shell has invalid bounds"));
     }
+    // Shells whose largest extent is below 1e-6 mm are built at unit scale and
+    // scaled back, because the kernel loses precision at that size; the result
+    // is not bit-identical to a direct build.
     if scale >= 1.0e-6 {
         return manifold_from_mesh(mesh);
     }
 
-    let center = (DVec3::from_array(minimum) + DVec3::from_array(maximum)) * 0.5;
+    let center = (DVec3::from_array(bounds_min) + DVec3::from_array(bounds_max)) * 0.5;
     let normalized = RobustMesh {
         positions: mesh
             .positions
@@ -61,7 +72,8 @@ pub(crate) fn manifold_from_closed_shell(
     Ok(manifold)
 }
 
-pub(crate) fn extract_part(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
+/// Positions and indices from kernel output; extra vertex properties are ignored.
+pub(crate) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {
         return Err(RobustCsgError::Kernel {

@@ -1,5 +1,6 @@
-// Windows startup FFI (modal message boxes and the process AppUserModelID):
-// this module-level allow is the crate gate's only relaxation here.
+//! Process entry, logging, graphics preflight, single-instance handoff,
+//! crash reports, and fatal-startup notices.
+// Unsafe code is confined to the Windows message box and AppUserModelID calls.
 #![allow(unsafe_code)]
 
 use crate::app;
@@ -34,32 +35,29 @@ use graphics::{
     validate_graphics_environment,
 };
 
-/// How many recent log lines to keep for the crash report. A short window is
-/// enough to see what led to a crash without bloating the report.
+/// Log lines kept in the crash-report ring buffer.
 const CRASH_LOG_CAPACITY: usize = 50;
-/// Keep the native startup breadcrumb file useful without allowing it to grow
-/// forever across many launches. Entries contain no case paths or payloads.
+/// Startup boundaries kept in `startup-journal.log` (metadata only, no paths).
 const STARTUP_JOURNAL_CAPACITY: usize = 64;
+/// Journal size above which it is trimmed to the last `STARTUP_JOURNAL_CAPACITY` lines.
 const STARTUP_JOURNAL_MAX_BYTES: u64 = 64 * 1024;
 const STARTUP_JOURNAL_FILE: &str = "startup-journal.log";
 const SCENE_LOAD_LOG_ENV: &str = "OCCLUVIEW_SCENE_LOAD_LOG";
 pub(crate) const MAX_RENDER_TEXTURE_DIMENSION: u32 = 8192;
 /// Binary entry behind the library boundary: install the panic hook, then run
-/// fallible startup and report failures instead of unwinding through `main`.
-///
-/// Never returns a `Result`: startup failures are written under `crashes/`,
-/// offered to the operator through the platform's own dialog or notification
-/// channel, and terminate with a failure status. Blocks running the event loop;
-/// `--version`, `--diagnostics`, and `--shell-refresh` exit first.
+/// startup. On failure writes a crash report (state directory, else the temp
+/// directory), shows a platform notice, and exits with status 1. Blocks in the
+/// event loop; `--help`, `--version`, `--diagnostics` and `--shell-refresh`
+/// return before it.
 pub fn main_entry() {
     append_startup_stage("entry");
     install_panic_hook();
     append_startup_stage("panic-hook-installed");
-    if let Err(error) = real_main() {
+    if let Err(error) = run_startup() {
         append_startup_stage("startup-failure");
         let details = format!("Startup failure\n\n{error:#}");
-        let report_path = write_crash_report("startup-failure", &details);
-        show_startup_fatal_message(report_path.as_deref(), &details);
+        let report_path = write_report("startup-failure", &details);
+        show_fatal_notice(report_path.as_deref(), &details);
         std::process::exit(1);
     }
     append_startup_stage("clean-exit");
@@ -67,8 +65,7 @@ pub fn main_entry() {
 
 fn initialize_logging() {
     let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    // Console output plus an in-memory ring buffer of the last few log lines,
-    // so a crash report can show what the app was doing right before it died.
+    // Console output; CrashLogLayer appends the last lines for crash reports.
     tracing_subscriber::registry()
         .with(env_filter)
         .with(
@@ -81,7 +78,7 @@ fn initialize_logging() {
         .init();
 }
 
-fn real_main() -> Result<()> {
+fn run_startup() -> Result<()> {
     initialize_logging();
     append_startup_stage("logging-ready");
 
@@ -111,10 +108,8 @@ fn real_main() -> Result<()> {
     }
     if args.diagnostics {
         append_startup_stage("diagnostics");
-        // Diagnostics must remain useful even when the operator is debugging
-        // the very environment override that normal startup rejects. Keep the
-        // validation error in the report instead of failing before a report
-        // can be written.
+        // --diagnostics must report even when the override under test would make
+        // normal startup fail, so the validation error goes into the report.
         let details = graphics_diagnostics_details(validate_graphics_environment());
         let report_path = require_report_path(write_report("graphics-diagnostics", &details))?;
         show_diagnostics_message(Some(&report_path));
@@ -122,10 +117,8 @@ fn real_main() -> Result<()> {
     }
     validate_graphics_environment()?;
 
-    // Shape, not identity. This line goes into the ring buffer that
-    // `write_crash_report` dumps to disk, and a dental scan's path is the case
-    // it belongs to. A crash report attached to a public issue must not carry
-    // patient identifiers.
+    // Shape, not identity: this line lands in the crash ring, and a scan path
+    // names the case it belongs to.
     tracing::info!(
         file_count = args.files.len(),
         formats = ?crate::file_extensions(&args.files),
@@ -134,11 +127,9 @@ fn real_main() -> Result<()> {
     let single_instance = single_instance::SingleInstance::acquire()?;
     if single_instance.is_secondary() {
         if !args.files.is_empty() {
-            // As the short-lived second instance we inherit the launcher's
-            // window-activation token (user-interaction provenance). Forward it
-            // with the paths so the running instance can raise itself past the
-            // desktop's focus-stealing prevention. See
-            // desktop/single_instance/activation.rs.
+            // The second instance forwards the launcher's activation token with
+            // the paths so the running viewer can claim focus (see
+            // single_instance/activation.rs).
             let request = single_instance::OpenRequest {
                 paths: args.files.clone(),
                 activation_token: single_instance::capture_activation_token(),
@@ -148,9 +139,7 @@ fn real_main() -> Result<()> {
         return Ok(());
     }
 
-    // The primary instance also inherits the launcher's activation token; the
-    // first startup load uses it to claim focus on X11 (see activation.rs).
-    // Capture it before eframe/winit runs so nothing consumes the env first.
+    // Capture the launcher's activation token before eframe/winit can read it.
     let startup_activation_token = single_instance::capture_activation_token();
 
     append_startup_stage("graphics-preflight");
@@ -160,34 +149,24 @@ fn real_main() -> Result<()> {
     let live_sample_count = graphics_preflight.live_sample_count;
     let native_options = native_options(&graphics_preflight);
 
-    // Finder hands a cold launch its documents before eframe calls the app
-    // creator below, so the handlers go in as the application finishes
-    // launching; the call in the creator only covers a failed observer.
-    single_instance::install_open_files_handler_at_launch();
+    // Finder delivers a cold launch's documents before the app creator runs, so
+    // install the handlers at launch; the creator call only covers a failed
+    // observer.
+    single_instance::install_open_files_at_launch();
 
     eframe::run_native(
         "OccluView 3D Viewer",
         native_options,
         Box::new(move |cc| {
-            single_instance::install_open_files_handler();
+            single_instance::install_open_files();
             append_startup_stage("window-ready");
-            // Capture both raw handles now so the open-file handoff can use
-            // the compositor's native activation protocol on Linux.
+            // Capture both raw handles now for the Linux open-file raise protocol.
             let raise_target = single_instance::RaiseTarget::from_handles(cc, cc);
-            // What actually reaches the offscreen fallback, traced rather than
-            // assumed: this closure runs only after eframe has built a device,
-            // because `WgpuWinitApp::init_run_state` calls `set_window(..)?`
-            // before `painter.render_state()`. An adapter or device failure
-            // aborts `run_native` and never gets here. That leaves one trigger,
-            // `with_shared_device_sample_count` failing on a device that
-            // already works -- a pipeline, shader or bind-group failure -- for
-            // which the fallback's cure is a second wgpu device building the
-            // same pipelines from the same shaders.
-            //
-            // The branch is not "no GPU" coverage; that case never arrives
-            // here. It runs the same overlay body as the live path (see
-            // `show_viewport_overlays`), so it stays current with the live
-            // viewport.
+            // This runs only after eframe has created a device: an adapter or
+            // device failure aborts `run_native` first. The reachable trigger is
+            // live viewport construction failing on an otherwise working device.
+            // The fallback draws the same overlays as the live path
+            // (`show_viewport_overlays`).
             if let Some(state) = cc.wgpu_render_state.as_ref() {
                 crate::desktop::system_info::note_graphics(&state.adapter.get_info());
             }
@@ -226,11 +205,10 @@ fn real_main() -> Result<()> {
 }
 
 /// `--version` for scripts and packaging checks, printed before the
-/// single-instance handshake so it never focuses a running viewer. On
-/// Windows this is a GUI-subsystem binary: with no console attached the line
-/// is discarded; it prints whenever stdout is piped or redirected, and always
-/// on Linux. Attaching a parent console would drag in Win32 console plumbing
-/// for one line.
+/// single-instance handshake so it never focuses a running viewer. On Windows
+/// this is a GUI-subsystem binary, so the line is discarded when no console is
+/// attached; it prints whenever stdout is piped or redirected, and always on
+/// Linux.
 #[allow(clippy::print_stdout)]
 fn print_version_line() {
     println!("occluview {}", env!("CARGO_PKG_VERSION"));
@@ -248,8 +226,8 @@ fn install_panic_hook() {
     std::panic::set_hook(Box::new(|panic_info| {
         append_startup_stage("panic");
         let details = format_panic_details(panic_info);
-        let report_path = write_crash_report("panic", &details);
-        show_startup_fatal_message(report_path.as_deref(), &details);
+        let report_path = write_report("panic", &details);
+        show_fatal_notice(report_path.as_deref(), &details);
     }));
 }
 
@@ -282,17 +260,12 @@ fn format_panic_details(panic_info: &std::panic::PanicHookInfo<'_>) -> String {
     )
 }
 
-fn write_crash_report(kind: &str, details: &str) -> Option<PathBuf> {
-    write_report(kind, details)
-}
-
 fn require_report_path(report_path: Option<PathBuf>) -> Result<PathBuf> {
     report_path.ok_or_else(|| anyhow::anyhow!("could not write the graphics diagnostics report"))
 }
 
-/// Write a diagnostic or crash report without overwriting a report created by
-/// another failure in the same clock tick. `create_new` also protects a report
-/// when two processes fail during the same nanosecond on a fast filesystem.
+/// Write a report with create_new, so a failure in the same tick cannot
+/// overwrite an earlier report.
 fn write_report(kind: &str, details: &str) -> Option<PathBuf> {
     let stamp_nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -380,10 +353,8 @@ fn startup_stage_line(stage: &str, stamp_nanos: u128, pid: u32) -> String {
     format!("{stamp_nanos} pid={pid} stage={safe_stage}")
 }
 
-/// Leave a tiny persistent breadcrumb at the last startup boundary. It is
-/// metadata only: native driver crashes can happen before Rust reaches the
-/// panic hook, but the next report can still say whether the process reached
-/// logging, graphics initialization, or the window callback.
+/// Record the last reached startup boundary in startup-journal.log, metadata
+/// only, so a native driver crash before the panic hook is still attributable.
 fn append_startup_stage(stage: &str) {
     let line = startup_stage_line(stage, unix_timestamp_nanos(), std::process::id());
     for path in startup_journal_paths() {
@@ -457,8 +428,9 @@ fn crash_log() -> &'static Mutex<VecDeque<String>> {
     LOG.get_or_init(|| Mutex::new(VecDeque::with_capacity(CRASH_LOG_CAPACITY)))
 }
 
-/// Seconds since process start, for relative timing in the crash log.
-fn process_uptime_secs() -> f32 {
+/// Seconds since the first captured log event, for relative timing in the crash
+/// log.
+fn seconds_since_first_log_event() -> f32 {
     static START: OnceLock<Instant> = OnceLock::new();
     START.get_or_init(Instant::now).elapsed().as_secs_f32()
 }
@@ -477,9 +449,8 @@ fn push_crash_log_line(line: String) {
     }
 }
 
-/// Render the ring buffer for inclusion in a crash report. Uses `try_lock` so a
-/// panic that fired while the ring lock was held (same thread) cannot deadlock
-/// the crash-report writer — a missing tail is acceptable; a hang is not.
+/// Ring contents for a crash report. try_lock keeps a panic that fired while
+/// holding the lock from deadlocking the report writer.
 fn recent_log_lines() -> String {
     match crash_log().try_lock() {
         Ok(ring) if !ring.is_empty() => {
@@ -508,7 +479,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for CrashLogLayer {
         event.record(&mut visitor);
         push_crash_log_line(format!(
             "[{:9.3}s] {:>5} {}:{}",
-            process_uptime_secs(),
+            seconds_since_first_log_event(),
             meta.level(),
             meta.target(),
             visitor.text
@@ -524,16 +495,14 @@ struct CrashLogVisitor {
     path_count: Option<String>,
 }
 
-/// A field value that names a location on disk. The crash ring is written to
-/// `crashes/` and shipped in support bundles, so a path-shaped value is masked
-/// before it is recorded: a scan's path names the case it belongs to.
+/// Field values that look like a path are masked before they reach the ring:
+/// a scan path names the case. The event message is recorded verbatim.
 fn is_path_shaped(rendered: &str) -> bool {
     let value = rendered.trim_matches('"');
     value.contains('/') || value.contains('\\')
 }
 
-/// Field names that name a case even without a separator, because a bare file
-/// name is already the scan's identifier.
+/// Field names that identify a case even without a separator (a bare file name).
 fn is_path_field_name(name: &str) -> bool {
     matches!(
         name,
@@ -575,7 +544,7 @@ impl tracing::field::Visit for CrashLogVisitor {
     }
 }
 
-/// An opt-in file sink records the path-free completion marker and input count.
+/// Opt-in file sink (OCCLUVIEW_SCENE_LOAD_LOG) for the path-free completion marker.
 struct SceneLoadLogLayer {
     file: Option<Mutex<std::fs::File>>,
 }
@@ -619,7 +588,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for SceneLoadLogLayer 
         let meta = event.metadata();
         let line = format!(
             "[{:9.3}s] {:>5} {}: scene load completed path_count={path_count}",
-            process_uptime_secs(),
+            seconds_since_first_log_event(),
             meta.level(),
             meta.target()
         );
@@ -643,19 +612,16 @@ fn crash_report_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-fn show_startup_fatal_message(report_path: Option<&Path>, details: &str) {
+fn show_fatal_notice(report_path: Option<&Path>, details: &str) {
     #[cfg(windows)]
     {
-        show_startup_fatal_message_box(report_path, details);
+        show_fatal_message_box(report_path, details);
     }
 
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        // A desktop launch has no console. Give the operator the full path,
-        // not just a filename they cannot locate, and put the same actionable
-        // value in the next startup breadcrumb if every dialog channel fails.
-        // The no-file state stays the machine-readable `none` sentinel, as in
-        // `show_diagnostics_message`.
+        // No console on a desktop launch: the notification carries the full
+        // report path. The no-file state stays the "none" sentinel.
         let report =
             report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
         tracing::error!(report, details, "OccluView could not continue");
@@ -672,9 +638,8 @@ fn show_startup_fatal_message(report_path: Option<&Path>, details: &str) {
 }
 
 fn show_diagnostics_message(report_path: Option<&Path>) {
-    // Keep the no-file state machine-readable. This sentinel is also handled
-    // by the Windows diagnostics dialog below; a prose fallback here would
-    // bypass the presentation-sink contract before the locale manager exists.
+    // The no-file state is the machine-readable "none" sentinel, also handled
+    // by the Windows dialog below.
     let report = report_path.map_or_else(|| "none".to_owned(), |path| path.display().to_string());
 
     #[cfg(windows)]
@@ -722,10 +687,8 @@ fn notify_desktop(title: &str, report: &str, urgency: &str) -> &'static str {
                 return channel;
             }
             Ok(false) => {
-                // The program ran and refused the message: `notify-send`
-                // exits non-zero when no notification daemon answers, which
-                // is the common case on a bare session. The list exists so the
-                // next channel is tried.
+                // The program ran and refused: try the next channel (notify-send
+                // exits non-zero when no notification daemon answers).
                 tracing::warn!(channel, "the desktop did not accept the notice");
             }
             Err(error) => {
@@ -733,10 +696,8 @@ fn notify_desktop(title: &str, report: &str, urgency: &str) -> &'static str {
             }
         }
     }
-    // Best effort only: the report and the non-zero exit status remain the
-    // authoritative support signals when no desktop notification service is
-    // installed or the process is launched outside a graphical session. Saying
-    // so in the journal is what stops a silent exit from reading as a crash.
+    // Best effort: the report path and the non-zero exit status are the
+    // remaining operator-visible signals.
     tracing::error!(
         "no desktop notification channel delivered the notice; the report path is the only operator-visible signal"
     );
@@ -777,18 +738,9 @@ fn notify_macos_dialog(title: &str, report: &str) {
     }
 }
 
-/// Run one notification program and report whether it delivered the message.
-///
-/// Waiting for the exit status is what separates "the message was shown" from
-/// "a binary with that name exists": `notify-send` succeeds only when a
-/// notification daemon answered it.
-///
-/// The wait is bounded. `zenity`, `kdialog`, and `xmessage` are modal dialogs
-/// that only return when dismissed, which is right for the message but wrong for
-/// the process: this runs on the fatal-startup path, where `main_entry` still
-/// owes the operator a non-zero exit status, and an unattended `xmessage` (a CI
-/// host, a kiosk, an unwatched `.desktop` launch) would otherwise keep a dead
-/// startup alive forever with no window.
+/// Run one notification program and wait, bounded by `NOTIFICATION_DISMISS_WAIT`.
+/// Returns `true` when the program succeeded or was still showing a dialog at
+/// the deadline, `false` when it exited non-zero.
 #[cfg(not(windows))]
 fn run_notification(program: &str, args: &[String]) -> std::io::Result<bool> {
     use std::time::Instant;
@@ -799,9 +751,8 @@ fn run_notification(program: &str, args: &[String]) -> std::io::Result<bool> {
         match child.try_wait()? {
             Some(status) => return Ok(status.success()),
             None if Instant::now() >= deadline => {
-                // The dialog is on screen and the operator can still read it;
-                // the process has said everything it can and must not block the
-                // exit status on a click that may never come.
+                // The dialog is on screen; the process must not block its exit
+                // status on a click that may never come.
                 tracing::warn!(
                     program,
                     "the notice is still open; leaving it on screen and continuing to exit"
@@ -813,27 +764,17 @@ fn run_notification(program: &str, args: &[String]) -> std::io::Result<bool> {
     }
 }
 
-/// How long a fatal-startup notice may hold the process open.
-///
-/// Long enough for a `notify-send` round trip or a dialog that appears at once;
-/// short enough that a hung startup is not mistaken for a slow one.
+/// How long a fatal-startup notice may keep the process alive (3 s).
 #[cfg(not(windows))]
 const NOTIFICATION_DISMISS_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// The notification channels tried, in the order they are attempted.
-///
-/// `notify-send` is the freedesktop one; `zenity` and `kdialog` are what a
-/// minimal desktop image tends to carry when no notification daemon answers;
-/// `xmessage` is the last X11-only modal fallback.
+/// Notification channels in attempt order: freedesktop service first, then
+/// X11-only modal fallbacks.
 #[cfg(all(not(windows), not(target_os = "macos")))]
 const NOTIFICATION_CHANNELS: [&str; 4] = ["notify-send", "zenity", "kdialog", "xmessage"];
 
-/// The command line for one notification channel.
-///
-/// The body carries the full report path and the title names the product, so a
-/// desktop dialog is actionable without the console a `.desktop` launch never
-/// has. Each channel's exit status is read by [`run_notification`], so a
-/// channel with no service behind it does not consume the message.
+/// Command line for one notification channel, `None` for an unknown name.
+/// `urgency` is honoured only by `notify-send`.
 #[cfg(all(not(windows), not(target_os = "macos")))]
 fn notification_command(
     channel: &str,
@@ -883,7 +824,7 @@ fn notification_command(
 }
 
 #[cfg(windows)]
-fn show_startup_fatal_message_box(report_path: Option<&Path>, details: &str) {
+fn show_fatal_message_box(report_path: Option<&Path>, details: &str) {
     use windows::core::HSTRING;
     use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 

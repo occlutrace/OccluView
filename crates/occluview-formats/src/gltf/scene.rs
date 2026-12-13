@@ -1,43 +1,34 @@
 use super::error::malformed;
-use super::json;
+use super::schema;
 use super::primitive::emit_primitive;
 use crate::error::FormatError;
 use glam::{Mat4, Quat, Vec3};
 use occluview_core::MeshBuilder;
 
-/// Which nodes a single document traversal has already entered.
+/// Nodes already entered by this traversal.
 ///
-/// glTF requires the node hierarchy to be a strict tree: a node has at most
-/// one parent and cycles are forbidden. Nothing in the file enforces that, and
-/// `children` comes straight out of attacker-controlled JSON, so a node that
-/// lists itself — or two nodes that list each other — would recurse until the
-/// stack is exhausted. A stack overflow is not a panic: it is a guard-page
-/// fault, so none of the `catch_unwind` barriers around the COM entry points
-/// can intercept it, and `.glb` is registered machine-wide for both the
-/// thumbnail provider and the preview handler. One crafted file in a folder
-/// would end the Explorer host and every thumbnail around it.
-///
-/// Refusing a second entry also bounds the diamond case, where no cycle exists
-/// but shared children multiply the traversal exponentially with depth.
+/// glTF requires a strict tree (one parent, no cycles), but nothing enforces
+/// it and `children` is attacker-controlled, so a self-listing or mutually
+/// listing pair recurses until the stack overflows: a guard-page fault, not a
+/// panic, so the `catch_unwind` barriers around the COM entry points cannot
+/// intercept it. `.glb` is registered machine-wide for thumbnails and preview,
+/// so one crafted file in a folder ends Explorer and every thumbnail around it.
+/// Refusing a second entry also bounds diamonds, where shared children multiply with depth.
 pub(super) struct VisitedNodes(Vec<bool>);
 
-/// How many levels of node hierarchy may nest.
+/// Maximum node-hierarchy depth, root at level 0.
 ///
-/// [`VisitedNodes`] bounds revisits, not depth. `0 -> 1 -> 2 -> ...` is a
-/// strict tree, passes that check, and recurses once per link: without a depth
-/// bound a 1.2 MB file of 60000 chained nodes aborts the CLI on its main
-/// thread, and the viewer parses on a spawned thread with the 2 MiB default,
-/// where 139 KB is enough. The overflow arrives the same way as above,
-/// uncatchable.
+/// [`VisitedNodes`] bounds revisits, not depth: a chain `0 -> 1 -> 2 -> ...` is
+/// a strict tree that passes the check and recurses once per link, so a 1.2 MB
+/// file of 60000 chained nodes aborts the CLI and 139 KB overflows the 2 MiB
+/// stack the viewer parses on; the overflow is uncatchable.
 ///
-/// The root sits at level 0, so 256 nodes may sit on one chain and the 257th
-/// is refused. Real exports nest a handful of levels. Measured from the
-/// function prologues the recursive frame is 1600 bytes unoptimised, so the
-/// worst case is around 400 KiB against the 2 MiB every thread here gets.
+/// 256 nodes may sit on one chain and the 257th is refused; real exports nest
+/// a handful of levels; a 1600-byte unoptimised frame puts the worst near 400 KiB.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {
-    pub(super) fn for_document(doc: &json::GltfDoc) -> Self {
+    pub(super) fn for_document(doc: &schema::Document) -> Self {
         Self(vec![false; doc.nodes.len()])
     }
 
@@ -50,35 +41,27 @@ impl VisitedNodes {
                 *seen = true;
                 Ok(())
             }
-            // Out of range is the caller's error to report with its own
-            // message; leave it to the lookup that follows.
+            // Out of range is left to the lookup that follows; the caller
+            // reports its own error.
             None => Ok(()),
         }
     }
 }
 
-/// Return the material index of the first primitive of the mesh referenced by
-/// `node_idx`, if any.
+/// Material index of the first primitive under `node_idx`, depth-first.
 ///
-/// Walks the same hierarchy as [`SceneWalk`] and is bounded the same way, with
-/// its own visit set: the two traversals are independent, and a graph that
-/// the walk already rejected never reaches this one.
-///
-/// `visited` spans every root of one read rather than one call. Allocating it
-/// per call costs one zeroed byte per node per root: a document of 500000
-/// rootless nodes -- 4.9 MB, no material anywhere, so every root is searched --
-/// takes 2.56 s that way and 0.09 s with the shared set. The thumbnail
-/// deadline is six seconds, and the lane is held for the whole of it.
+/// Bounded by [`MAX_NODE_DEPTH`] and marks nodes in `visited`; `visited` spans
+/// every root of one read.
 pub(super) fn first_primitive_material(
-    doc: &json::GltfDoc,
+    doc: &schema::Document,
     node_idx: usize,
     visited: &mut VisitedNodes,
 ) -> Option<usize> {
-    first_primitive_material_from(doc, node_idx, visited, 0)
+    search_primitive_material(doc, node_idx, visited, 0)
 }
 
-fn first_primitive_material_from(
-    doc: &json::GltfDoc,
+fn search_primitive_material(
+    doc: &schema::Document,
     node_idx: usize,
     visited: &mut VisitedNodes,
     depth: u32,
@@ -104,7 +87,7 @@ fn first_primitive_material_from(
         return Some(material);
     }
     for &child_idx in &node.children {
-        if let Some(material) = first_primitive_material_from(doc, child_idx, visited, depth + 1) {
+        if let Some(material) = search_primitive_material(doc, child_idx, visited, depth + 1) {
             return Some(material);
         }
     }
@@ -118,13 +101,12 @@ enum SceneMaterial {
     Assigned(usize),
 }
 
-/// One traversal of one document's node hierarchy.
+/// One traversal of a document: visit set, builder and material state.
 ///
-/// The visit set lives here rather than in a parameter so it spans every root
-/// of the scene: a node reached from two roots is the same violation as a
-/// cycle, and just as unbounded.
+/// The visit set spans every root; a node reached from two roots is as invalid
+/// as a cycle.
 pub(super) struct SceneWalk<'a> {
-    doc: &'a json::GltfDoc,
+    doc: &'a schema::Document,
     bin_chunk: &'a [u8],
     builder: &'a mut MeshBuilder,
     visited: VisitedNodes,
@@ -133,7 +115,7 @@ pub(super) struct SceneWalk<'a> {
 
 impl<'a> SceneWalk<'a> {
     pub(super) fn new(
-        doc: &'a json::GltfDoc,
+        doc: &'a schema::Document,
         bin_chunk: &'a [u8],
         builder: &'a mut MeshBuilder,
     ) -> Self {
@@ -148,7 +130,7 @@ impl<'a> SceneWalk<'a> {
     }
 
     /// Emit `node_idx` and everything under it, placed by `parent_transform`.
-    pub(super) fn node(
+    pub(super) fn emit_node(
         &mut self,
         node_idx: usize,
         parent_transform: Mat4,
@@ -156,6 +138,7 @@ impl<'a> SceneWalk<'a> {
         self.node_at_depth(node_idx, parent_transform, 0)
     }
 
+    /// Recursive body of `node`; `depth` is the level of `node_idx`.
     fn node_at_depth(
         &mut self,
         node_idx: usize,
@@ -202,7 +185,8 @@ impl<'a> SceneWalk<'a> {
     }
 }
 
-fn node_transform(node: &json::Node) -> Result<Mat4, FormatError> {
+/// Local transform from `matrix`, or from TRS. `matrix` wins when present.
+fn node_transform(node: &schema::Node) -> Result<Mat4, FormatError> {
     if let Some(matrix) = &node.matrix {
         let cols: [f32; 16] = matrix
             .as_slice()

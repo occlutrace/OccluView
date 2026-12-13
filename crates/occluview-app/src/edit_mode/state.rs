@@ -1,9 +1,7 @@
 use occluview_core::SceneMeshId;
 
-/// Stable app-level identity for a layer edit session.
-///
-/// Scene indices shift when layers are appended or removed; edit sessions use
-/// this key so applying a result can reject a stale layer target.
+/// App-level identity for an edit-session layer, stable across scene-index shifts.
+/// Applying a result to a stale layer target is rejected by this key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct LayerKey(u64);
 
@@ -13,7 +11,7 @@ impl LayerKey {
         Self(value)
     }
 
-    pub(crate) const fn from_scene_mesh_id(id: SceneMeshId) -> Self {
+    pub(super) const fn from_scene_mesh_id(id: SceneMeshId) -> Self {
         Self(id.get())
     }
 
@@ -23,28 +21,8 @@ impl LayerKey {
     }
 }
 
-/// Which primary-gesture the mesh editor's face selection is in. The three
-/// modes are mutually exclusive: only one gesture can own the primary click at a
-/// time. Surface/Through (front-facing vs. through-mesh) is an orthogonal flag
-/// that refines Marquee and Lasso; it does not apply to Object, because an
-/// object is a whole connected component regardless of which way its facets
-/// face.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum SelectGesture {
-    /// Default resting gesture: a primary drag sweeps a marquee rectangle and a
-    /// stationary primary click marks the single face under the cursor.
-    #[default]
-    Marquee,
-    /// Freehand lasso: primary presses/drag place an outline that marks every
-    /// triangle it encloses (the dental CAD "Mark triangles" semantics).
-    Lasso,
-    /// Object pick: a stationary primary click selects the whole connected
-    /// component (one object of a multi-object STL) under the cursor. A drag is
-    /// left to the camera.
-    Object,
-}
-
-/// Token attached to background edit work.
+/// Token attached to background edit work. A completion carrying a different
+/// token is rejected as stale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct EditSessionToken(u64);
 
@@ -59,7 +37,7 @@ impl EditSessionToken {
     }
 }
 
-/// Mesh edit operation names understood by app edit sessions.
+/// Mesh edit operation names used by edit sessions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EditModeCommand {
     BridgeSplit,
@@ -109,7 +87,8 @@ pub(crate) enum EditModeState {
 }
 
 impl EditModeState {
-    pub(crate) fn start(&mut self, layer: LayerKey) -> bool {
+    /// Enters a clean session on `layer`. Returns false while an op is busy.
+    pub(crate) fn begin_clean(&mut self, layer: LayerKey) -> bool {
         if matches!(self, Self::Busy { .. }) {
             return false;
         }
@@ -150,11 +129,13 @@ impl EditModeState {
         true
     }
 
-    pub(crate) fn confirm_discard(&mut self) {
+    /// Leaves the session. It does not restore the baseline or modify the scene;
+    /// callers own any scene restore.
+    pub(crate) fn reset_inactive(&mut self) {
         *self = Self::Inactive;
     }
 
-    pub(crate) fn begin_busy(&mut self, command: EditModeCommand, token: EditSessionToken) -> bool {
+    pub(super) fn begin_busy(&mut self, command: EditModeCommand, token: EditSessionToken) -> bool {
         let (layer, was_dirty) = match *self {
             Self::ActiveClean { layer } => (layer, false),
             Self::ActiveDirty { layer } => (layer, true),
@@ -169,7 +150,7 @@ impl EditModeState {
         true
     }
 
-    pub(crate) fn finish_busy_success(
+    pub(super) fn finish_busy_success(
         &mut self,
         token: EditSessionToken,
         dirty_after: bool,
@@ -196,7 +177,7 @@ impl EditModeState {
         BusyFinish::Applied
     }
 
-    pub(crate) fn finish_busy_error(
+    pub(super) fn finish_busy_error(
         &mut self,
         token: EditSessionToken,
         message: String,

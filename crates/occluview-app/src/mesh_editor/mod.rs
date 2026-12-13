@@ -1,9 +1,11 @@
-//! The mesh editor tool window (the dental CAD "3D Data Editor" workflow).
-//!
-//! `mesh_editor_overlay` owns the window shell and the action vocabulary, with
-//! `mesh_editor_groups` rendering its per-section controls and
-//! `mesh_editor_session` the shared status and commit bar; `mesh_editor_icons`
-//! draws the editor's own icon set.
+//! Mesh editor tool window: the window shell (`overlay`), the section controls
+//! and commit bar it declares (`overlay::sections`, `overlay::session`), and the
+//! editor's icon set (`icons`).
 
-pub(crate) mod mesh_editor_icons;
-pub(crate) mod mesh_editor_overlay;
+pub(crate) mod icons;
+pub(crate) mod overlay;
+mod settings;
+
+// Compatibility aliases so callers can keep the `mesh_editor_*` module names.
+pub(crate) use icons as mesh_editor_icons;
+pub(crate) use overlay as mesh_editor_overlay;

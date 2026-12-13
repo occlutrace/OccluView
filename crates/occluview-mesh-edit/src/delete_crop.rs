@@ -6,21 +6,29 @@ use super::{
     MeshEditOptions, MeshEditReport, MeshEditResult,
 };
 
+/// Which faces a filter keeps.
+#[derive(Clone, Copy)]
+enum FaceKeep {
+    /// Keep the selected faces.
+    Selected,
+    /// Keep the unselected faces.
+    Unselected,
+}
+
 /// Delete all selected faces from a triangle mesh.
 ///
-/// Selected triangles are removed. When `options.compact_vertices` is true, the
-/// output drops unreferenced vertices and remaps indices without welding
-/// same-position vertices.
+/// When `options.compact_vertices` is true, the output drops unreferenced
+/// vertices and remaps indices without welding same-position vertices.
 ///
 /// # Errors
-/// Returns typed validation errors for unsupported point clouds, malformed
-/// triangle data, selection length mismatches, or invalid options.
+/// Typed validation errors for point clouds, malformed triangles, selection
+/// length mismatch, or invalid options.
 pub fn delete_selected_faces(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
     options: MeshEditOptions,
 ) -> Result<MeshEditResult, MeshEditError> {
-    edit_faces(mesh, selection, options, false)
+    edit_faces(mesh, selection, options, FaceKeep::Unselected)
 }
 
 /// Keep only the selected faces from a triangle mesh.
@@ -29,21 +37,22 @@ pub fn delete_selected_faces(
 /// vertices and remaps indices without welding same-position vertices.
 ///
 /// # Errors
-/// Returns typed validation errors for unsupported point clouds, malformed
-/// triangle data, selection length mismatches, or invalid options.
+/// Typed validation errors for point clouds, malformed triangles, selection
+/// length mismatch, or invalid options.
 pub fn crop_to_selected_faces(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
     options: MeshEditOptions,
 ) -> Result<MeshEditResult, MeshEditError> {
-    edit_faces(mesh, selection, options, true)
+    edit_faces(mesh, selection, options, FaceKeep::Selected)
 }
 
+/// Shared face filter for delete and crop.
 fn edit_faces(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
     options: MeshEditOptions,
-    keep_selected: bool,
+    keep: FaceKeep,
 ) -> Result<MeshEditResult, MeshEditError> {
     let options = validate_mesh_edit_options(options)?;
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
@@ -58,7 +67,10 @@ fn edit_faces(
 
     for (triangle_index, triangle) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
         let selected = selection.as_slice()[triangle_index];
-        let keep_triangle = if keep_selected { selected } else { !selected };
+        let keep_triangle = match keep {
+            FaceKeep::Selected => selected,
+            FaceKeep::Unselected => !selected,
+        };
 
         if !keep_triangle {
             continue;

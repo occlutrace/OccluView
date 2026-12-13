@@ -3,7 +3,7 @@
 //! centroid they were computed about.
 //!
 //! The per-mesh frame anchors cut orientation to global shape rather than the
-//! hit triangle normal. The projected centroid-to-surface direction varies
+//! hit triangle normal; the projected centroid-to-surface direction varies
 //! smoothly across an arch.
 
 use glam::Vec3;
@@ -21,8 +21,9 @@ pub struct PrincipalFrame {
 
 /// The [`PrincipalFrame`] of `points`.
 ///
-/// `None` when fewer than 3 finite points are present, or the point cloud has
-/// no well-defined axis (every point coincident).
+/// `None` when fewer than 3 finite points are present, when the spread is
+/// degenerate (all points coincident, or every covariance eigenvalue below the
+/// numerical floor), or when an axis cannot be normalized.
 #[must_use]
 pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<PrincipalFrame> {
     let mut count: u64 = 0;
@@ -41,8 +42,8 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     let centroid = centroid / count as f32;
 
     // Covariance matrix in f64 (symmetric; only the upper triangle is
-    // accumulated) to avoid the catastrophic cancellation a large, far-from-
-    // origin point cloud would otherwise hit in f32.
+    // accumulated). The corner differences are still f32, so this limits
+    // rounding in the accumulation, not in `p - centroid`.
     let mut cov = [[0.0_f64; 3]; 3];
     let mut finite_count: u64 = 0;
     for p in points {
@@ -68,9 +69,8 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     let (eigenvalues, eigenvectors) = jacobi_eigen_symmetric_3x3(cov)?;
 
     // Every point coincident: the covariance matrix is all zeros, so Jacobi
-    // hands back the identity basis as "eigenvectors" with zero eigenvalues —
-    // a valid orthonormal frame with no actual relationship to the (nonexistent)
-    // spread of the data. Refuse it rather than returning an arbitrary axis.
+    // hands back the identity basis with zero eigenvalues, unrelated to any
+    // spread in the data. Return None instead of an arbitrary basis.
     let largest_eigenvalue = eigenvalues.iter().copied().fold(0.0_f64, f64::max);
     if largest_eigenvalue <= 1e-12 {
         return None;
@@ -86,15 +86,15 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     // f64 -> f32: eigenvector components of a normalized-ish direction, well
     // within f32 range; only precision (not magnitude) is lost.
     #[allow(clippy::cast_possible_truncation)]
-    let axis = |i: usize| -> Vec3 {
+    let eigenvector_column = |i: usize| -> Vec3 {
         Vec3::new(
             eigenvectors[0][i] as f32,
             eigenvectors[1][i] as f32,
             eigenvectors[2][i] as f32,
         )
     };
-    let a0 = axis(order[0]).normalize_or_zero();
-    let a1_raw = axis(order[1]).normalize_or_zero();
+    let a0 = eigenvector_column(order[0]).normalize_or_zero();
+    let a1_raw = eigenvector_column(order[1]).normalize_or_zero();
     if a0.length_squared() <= f32::EPSILON || a1_raw.length_squared() <= f32::EPSILON {
         return None;
     }
@@ -116,26 +116,21 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     })
 }
 
-/// Hard sweep bound for [`jacobi_eigen_symmetric_3x3`] (a safety valve; the
-/// off-diagonal tolerance below converges well before this in practice).
+/// Hard sweep bound for [`jacobi_eigen_symmetric_3x3`]; a safety valve, since
+/// the off-diagonal tolerance converges first in practice.
 const JACOBI_MAX_SWEEPS: usize = 64;
 /// [`jacobi_eigen_symmetric_3x3`] convergence: stop once the sum of
-/// off-diagonal magnitudes is negligible.
+/// off-diagonal magnitudes is negligible, in mm^2 like the covariance entries.
 const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
 /// [`jacobi_eigen_symmetric_3x3`]: skip a rotation for an already-negligible
-/// pair (avoids a division by a near-zero pivot).
+/// pair, avoiding a division by a near-zero pivot. Units: mm^2.
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
 /// Cyclic Jacobi eigenvalue algorithm for a symmetric 3x3 matrix (Golub & Van
-/// Loan's classical rotation method): repeatedly zero the largest off-
-/// diagonal pair until the matrix is diagonal to tolerance. Returns
-/// `(eigenvalues, eigenvectors)` where `eigenvectors[row][col]` is the
-/// `col`-th eigenvector's `row`-th component. `None` if any input entry is
-/// non-finite.
-///
-/// Single-letter names below (`a`, `v`, `p`, `q`, `c`, `s`, `t`) mirror the
-/// standard Jacobi-rotation reference notation, so the implementation stays
-/// checkable line-by-line against it.
+/// Loan's classical rotation method): every sweep rotates the fixed pairs
+/// (0,1), (0,2), (1,2) until the off-diagonal sum is below tolerance. Returns
+/// `(eigenvalues, eigenvectors)` where `eigenvectors[row][col]` is the `col`-th
+/// eigenvector's `row`-th component. `None` if any input entry is non-finite.
 #[allow(clippy::many_single_char_names)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {
@@ -197,199 +192,4 @@ fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn assert_unit_and_orthogonal(axes: [Vec3; 3]) {
-        for axis in axes {
-            assert!(
-                (axis.length() - 1.0).abs() < 1e-4,
-                "axis not unit length: {axis} ({})",
-                axis.length()
-            );
-        }
-        assert!(axes[0].dot(axes[1]).abs() < 1e-4);
-        assert!(axes[0].dot(axes[2]).abs() < 1e-4);
-        assert!(axes[1].dot(axes[2]).abs() < 1e-4);
-        // Right-handed: axes[2] must equal axes[0] x axes[1], not its negation.
-        let cross = axes[0].cross(axes[1]);
-        assert!(
-            cross.distance(axes[2]) < 1e-3,
-            "frame is not right-handed: cross={cross} axes[2]={}",
-            axes[2]
-        );
-    }
-
-    #[test]
-    fn elongated_cluster_reports_its_long_axis_first() {
-        // Points scattered mostly along X (a stand-in for a bridge span / arch
-        // long axis), with much smaller spread on Y and Z.
-        let points: Vec<Vec3> = (0..40)
-            .map(|i| {
-                #[allow(clippy::cast_precision_loss)]
-                let t = i as f32;
-                Vec3::new(
-                    t * 2.0 - 40.0,
-                    (t * 0.7).sin() * 0.3,
-                    (t * 1.3).cos() * 0.15,
-                )
-            })
-            .collect();
-        let axes = principal_frame(points.into_iter())
-            .expect("well-defined axes")
-            .axes;
-        assert_unit_and_orthogonal(axes);
-        assert!(
-            axes[0].x.abs() > 0.99,
-            "long axis should align with X: {}",
-            axes[0]
-        );
-    }
-
-    #[test]
-    fn arch_like_curved_point_cloud_still_yields_a_stable_span_axis() {
-        // A shallow U-shaped arc in the XZ plane (Y ~ vertical, tiny jitter) --
-        // closer to a real dental arch than a straight line. The long axis
-        // should still land close to the arc's overall left-right spread (X),
-        // not its (comparatively tiny) height.
-        let points: Vec<Vec3> = (0..60)
-            .map(|i| {
-                #[allow(clippy::cast_precision_loss)]
-                let t = i as f32 / 59.0; // 0..1
-                let angle = (t - 0.5) * std::f32::consts::PI * 0.6;
-                Vec3::new(
-                    angle.sin() * 30.0,
-                    (t * 11.0).sin() * 0.4,
-                    angle.cos() * 8.0,
-                )
-            })
-            .collect();
-        let axes = principal_frame(points.into_iter())
-            .expect("well-defined axes")
-            .axes;
-        assert_unit_and_orthogonal(axes);
-        assert!(
-            axes[0].y.abs() < 0.2,
-            "arch span axis should not tip into the vertical: {}",
-            axes[0]
-        );
-    }
-
-    #[test]
-    fn two_points_return_none() {
-        assert!(principal_frame([Vec3::ZERO, Vec3::X].into_iter()).is_none());
-    }
-
-    #[test]
-    fn every_point_coincident_returns_none() {
-        let points = vec![Vec3::new(5.0, 5.0, 5.0); 10];
-        assert!(principal_frame(points.into_iter()).is_none());
-    }
-
-    #[test]
-    fn non_finite_points_are_skipped_not_propagated() {
-        let mut points: Vec<Vec3> = (0..20)
-            .map(|i| {
-                #[allow(clippy::cast_precision_loss)]
-                Vec3::new(i as f32, 0.0, 0.0)
-            })
-            .collect();
-        points.push(Vec3::new(f32::NAN, f32::INFINITY, 0.0));
-        let axes = principal_frame(points.into_iter())
-            .expect("finite points still resolve axes")
-            .axes;
-        assert_unit_and_orthogonal(axes);
-        assert!(axes[0].x.abs() > 0.99);
-    }
-
-    #[test]
-    fn perfectly_symmetric_cube_corners_still_produce_a_valid_orthonormal_frame() {
-        // No unique long axis (all three extents equal), but the function
-        // must still return some valid orthonormal right-handed frame rather
-        // than degenerating.
-        let points = vec![
-            Vec3::new(-1.0, -1.0, -1.0),
-            Vec3::new(1.0, -1.0, -1.0),
-            Vec3::new(-1.0, 1.0, -1.0),
-            Vec3::new(1.0, 1.0, -1.0),
-            Vec3::new(-1.0, -1.0, 1.0),
-            Vec3::new(1.0, -1.0, 1.0),
-            Vec3::new(-1.0, 1.0, 1.0),
-            Vec3::new(1.0, 1.0, 1.0),
-        ];
-        let axes = principal_frame(points.into_iter())
-            .expect("cube corners are non-degenerate")
-            .axes;
-        assert_unit_and_orthogonal(axes);
-    }
-
-    #[test]
-    fn is_deterministic_across_repeated_calls() {
-        let points: Vec<Vec3> = (0..25)
-            .map(|i| {
-                #[allow(clippy::cast_precision_loss)]
-                let t = i as f32;
-                Vec3::new(t * 1.7, (t * 0.9).sin(), (t * 0.4).cos() * 2.0)
-            })
-            .collect();
-        let a = principal_frame(points.iter().copied()).expect("frame");
-        let b = principal_frame(points.iter().copied()).expect("frame");
-        assert_eq!(a, b);
-    }
-
-    #[test]
-    fn diagonal_covariance_recovers_axis_aligned_eigenvectors() {
-        // A point cloud whose covariance is exactly diagonal (axis-aligned
-        // spread): symmetric about the origin along each axis independently,
-        // with distinctly different variances so the ranking is unambiguous.
-        let mut points = Vec::new();
-        for &x in &[-3.0_f32, 3.0] {
-            for &y in &[-2.0_f32, 2.0] {
-                for &z in &[-1.0_f32, 1.0] {
-                    points.push(Vec3::new(x, y, z));
-                }
-            }
-        }
-        let axes = principal_frame(points.into_iter())
-            .expect("axis-aligned axes")
-            .axes;
-        assert_unit_and_orthogonal(axes);
-        assert!(axes[0].x.abs() > 0.99, "expected X first: {}", axes[0]);
-        assert!(axes[1].y.abs() > 0.99, "expected Y second: {}", axes[1]);
-        assert!(axes[2].z.abs() > 0.99, "expected Z third: {}", axes[2]);
-    }
-
-    #[test]
-    fn centroid_is_the_true_mean_of_the_points() {
-        let points = [
-            Vec3::new(2.0, 4.0, 6.0),
-            Vec3::new(4.0, 8.0, 10.0),
-            Vec3::new(6.0, 0.0, 2.0),
-        ];
-        let frame = principal_frame(points.into_iter()).expect("well-defined frame");
-        assert!(
-            frame.centroid.distance(Vec3::new(4.0, 4.0, 6.0)) < 1e-4,
-            "expected the mean of the three points: {}",
-            frame.centroid
-        );
-    }
-
-    #[test]
-    fn centroid_skips_non_finite_points_like_the_axes_do() {
-        let mut points: Vec<Vec3> = (0..20)
-            .map(|i| {
-                #[allow(clippy::cast_precision_loss)]
-                Vec3::new(i as f32, 0.0, 0.0)
-            })
-            .collect();
-        points.push(Vec3::new(f32::NAN, f32::INFINITY, 0.0));
-        let frame = principal_frame(points.into_iter()).expect("finite points still resolve");
-        // Mean of 0..=19 is 9.5; the non-finite point must not have polluted it.
-        assert!(
-            (frame.centroid.x - 9.5).abs() < 1e-4,
-            "non-finite point should not skew the centroid: {}",
-            frame.centroid
-        );
-        assert_eq!(frame.centroid.y, 0.0);
-    }
-}
+mod tests;

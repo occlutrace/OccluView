@@ -1,0 +1,134 @@
+use super::MeshBuilder;
+use crate::error::CoreError;
+use crate::mesh::Vertex;
+use glam::Vec3;
+
+/// The builder stops rather than allocate past what the file could justify.
+#[test]
+fn geometry_that_outgrows_its_file_is_refused_rather_than_allocated() {
+    let input_bytes = 1_000;
+    let mut builder = MeshBuilder::new().from_input_of(input_bytes);
+    // Well past the budget: every push beyond it is dropped.
+    for _ in 0..10_000 {
+        let index = builder.push_vertex(Vertex::at(Vec3::ZERO));
+        builder.push_triangle(index, index, index);
+    }
+    let error = builder.build().expect_err("the budget must be reported");
+    assert!(
+        matches!(error, CoreError::MeshOutgrewItsSource { .. }),
+        "unexpected error: {error}"
+    );
+}
+
+/// The budget leaves a real scan alone: the densest reaches 3.2.
+#[test]
+fn the_ratio_a_real_scan_reaches_is_well_inside_the_budget() {
+    let vertices = 1_000;
+    let input_bytes = vertices * 16;
+    let mut builder = MeshBuilder::new().from_input_of(input_bytes);
+    for _ in 0..vertices {
+        let index = builder.push_vertex(Vertex::at(Vec3::ZERO));
+        builder.push_triangle(index, index, index);
+    }
+    let mesh = builder.build().expect("a scan-shaped mesh fits");
+    assert_eq!(mesh.vertices().len(), vertices);
+    let realistic_ratio = 4;
+    assert!(
+        MeshBuilder::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE > realistic_ratio,
+        "the budget must sit above what a real scan reaches"
+    );
+}
+
+/// A builder with no declared source keeps building; the app assembles
+/// meshes that came from no file at all.
+#[test]
+fn a_builder_with_no_source_has_no_budget() {
+    let mut builder = MeshBuilder::new();
+    for _ in 0..10_000 {
+        builder.push_vertex(Vertex::at(Vec3::ZERO));
+    }
+    let mesh = builder.build().expect("no source, no ceiling");
+    assert_eq!(mesh.vertices().len(), 10_000);
+}
+
+fn corner_mesh() -> MeshBuilder {
+    let mut builder = MeshBuilder::new();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ONE] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.push_triangle(0, 1, 2);
+    builder.push_triangle(0, 2, 3);
+    builder
+}
+
+#[test]
+fn a_vertex_on_a_texture_seam_is_copied_once_per_coordinate() {
+    let mut builder = corner_mesh();
+    builder.set_corner_uvs(&[
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        [0.5, 0.5],
+        [0.0, 1.0],
+        [1.0, 1.0],
+    ]);
+    let mesh = builder.build().expect("valid mesh");
+    assert_eq!(mesh.triangle_count(), 2);
+    assert_eq!(mesh.vertices().len(), 5);
+    let at = |corner: usize| mesh.vertices()[mesh.indices()[corner] as usize];
+    assert_eq!((at(0).position, at(0).uv), ([0.0; 3], [0.0, 0.0]));
+    assert_eq!((at(3).position, at(3).uv), ([0.0; 3], [0.5, 0.5]));
+    assert_eq!(
+        mesh.indices()[2],
+        mesh.indices()[4],
+        "agreeing corners share"
+    );
+}
+
+#[test]
+fn two_corners_with_the_same_seam_coordinate_share_the_copy() {
+    let mut builder = MeshBuilder::new();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ONE] {
+        builder.push_vertex(Vertex::at(position));
+    }
+    builder.push_triangle(0, 1, 2);
+    builder.push_triangle(0, 2, 3);
+    builder.push_triangle(0, 3, 1);
+    builder.set_corner_uvs(&[
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        [0.5, 0.5],
+        [0.0, 1.0],
+        [1.0, 1.0],
+        [0.5, 0.5],
+        [1.0, 1.0],
+        [1.0, 0.0],
+    ]);
+    let mesh = builder.build().expect("valid mesh");
+    assert_eq!(mesh.vertices().len(), 5, "one copy of vertex 0, not two");
+    assert_eq!(mesh.indices()[3], mesh.indices()[6]);
+}
+
+#[test]
+fn signed_zero_is_not_a_seam() {
+    let mut builder = corner_mesh();
+    builder.set_corner_uvs(&[
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        [-0.0, -0.0],
+        [0.0, 1.0],
+        [1.0, 1.0],
+    ]);
+    assert_eq!(builder.build().expect("valid mesh").vertices().len(), 4);
+}
+
+#[test]
+fn a_list_out_of_step_with_the_indices_changes_nothing() {
+    let mut builder = corner_mesh();
+    builder.set_corner_uvs(&[[0.25, 0.25]; 5]);
+    let mesh = builder.build().expect("valid mesh");
+    assert_eq!(mesh.vertices().len(), 4);
+    assert!(mesh.vertices().iter().all(|vertex| vertex.uv == [0.0, 0.0]));
+}

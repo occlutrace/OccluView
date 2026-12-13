@@ -5,7 +5,7 @@ use super::workspace::layout::WorkspaceLayout;
 use super::{egui, OccluViewApp};
 use std::path::PathBuf;
 
-fn key(key: egui::Key) -> egui::Event {
+fn key_event(key: egui::Key) -> egui::Event {
     egui::Event::Key {
         key,
         physical_key: None,
@@ -24,7 +24,7 @@ fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     )
 }
 
-fn frame(
+fn run_frame(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
     events: Vec<egui::Event>,
@@ -85,20 +85,20 @@ fn viewport_right_click_menu_remains_visible_on_following_frames() {
     ctx.enable_accesskit();
     let mut app = app_with_viewport(&ctx);
     let point = egui::pos2(500.0, 400.0);
-    frame(&mut app, &ctx, vec![]);
-    frame(&mut app, &ctx, vec![egui::Event::PointerMoved(point)]);
-    frame(
+    run_frame(&mut app, &ctx, vec![]);
+    run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(point)]);
+    run_frame(
         &mut app,
         &ctx,
         vec![pointer_button(point, egui::PointerButton::Secondary, true)],
     );
-    frame(
+    run_frame(
         &mut app,
         &ctx,
         vec![pointer_button(point, egui::PointerButton::Secondary, false)],
     );
     assert!(egui::Popup::is_any_open(&ctx), "RMB must open its menu");
-    let output = frame(&mut app, &ctx, vec![]);
+    let output = run_frame(&mut app, &ctx, vec![]);
     let update = output
         .platform_output
         .accesskit_update
@@ -120,21 +120,21 @@ fn viewport_right_drag_orbits_and_does_not_open_a_menu() {
     let mut app = app_with_viewport(&ctx);
     let start = egui::pos2(500.0, 400.0);
     let end = egui::pos2(560.0, 430.0);
-    frame(&mut app, &ctx, vec![]);
-    frame(&mut app, &ctx, vec![egui::Event::PointerMoved(start)]);
+    run_frame(&mut app, &ctx, vec![]);
+    run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(start)]);
     let before = app.workspace.scenes[0].render.camera.expect("camera");
-    frame(
+    run_frame(
         &mut app,
         &ctx,
         vec![pointer_button(start, egui::PointerButton::Secondary, true)],
     );
-    frame(&mut app, &ctx, vec![egui::Event::PointerMoved(end)]);
+    run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(end)]);
     let after = app.workspace.scenes[0].render.camera.expect("camera");
     assert!(
         (after.yaw - before.yaw).abs() > f32::EPSILON,
         "RMB motion must reach the camera"
     );
-    frame(
+    run_frame(
         &mut app,
         &ctx,
         vec![pointer_button(end, egui::PointerButton::Secondary, false)],
@@ -156,10 +156,10 @@ fn viewport_right_click_layer_menu_toggles_the_picked_layer_wireframe() {
     let (point, _) =
         crate::viewer::project_world_to_viewport(&camera, canvas, glam::vec3(0.25, 0.25, 0.0))
             .expect("surface projects");
-    frame(&mut app, &ctx, vec![]);
-    frame(&mut app, &ctx, vec![egui::Event::PointerMoved(point)]);
+    run_frame(&mut app, &ctx, vec![]);
+    run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(point)]);
     for pressed in [true, false] {
-        frame(
+        run_frame(
             &mut app,
             &ctx,
             vec![pointer_button(
@@ -169,7 +169,7 @@ fn viewport_right_click_layer_menu_toggles_the_picked_layer_wireframe() {
             )],
         );
     }
-    let output = frame(&mut app, &ctx, vec![]);
+    let output = run_frame(&mut app, &ctx, vec![]);
     let update = output
         .platform_output
         .accesskit_update
@@ -185,7 +185,7 @@ fn viewport_right_click_layer_menu_toggles_the_picked_layer_wireframe() {
         .expect("picked layer offers a wireframe toggle");
     let toggle = accessible_center(toggle);
     for pressed in [true, false] {
-        frame(
+        run_frame(
             &mut app,
             &ctx,
             vec![
@@ -230,19 +230,19 @@ fn viewport_middle_drag_and_wheel_change_only_the_target_scene() {
         pixels: vec![128, 128, 128, 255],
         size_px: [1, 1],
     });
-    frame(&mut app, &ctx, vec![]);
+    run_frame(&mut app, &ctx, vec![]);
     let before_left = app.workspace.scenes[0].render.camera.expect("left");
     let before_right = app.workspace.scenes[1].render.camera.expect("right");
     let start = egui::pos2(850.0, 400.0);
-    frame(&mut app, &ctx, vec![egui::Event::PointerMoved(start)]);
-    frame(
+    run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(start)]);
+    run_frame(
         &mut app,
         &ctx,
         vec![pointer_button(start, egui::PointerButton::Middle, true)],
     );
     let end = egui::pos2(900.0, 440.0);
-    frame(&mut app, &ctx, vec![egui::Event::PointerMoved(end)]);
-    frame(
+    run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(end)]);
+    run_frame(
         &mut app,
         &ctx,
         vec![pointer_button(end, egui::PointerButton::Middle, false)],
@@ -255,7 +255,7 @@ fn viewport_middle_drag_and_wheel_change_only_the_target_scene() {
         app.workspace.scenes[1].render.camera.expect("right").target,
         before_right.target
     );
-    frame(
+    run_frame(
         &mut app,
         &ctx,
         vec![egui::Event::MouseWheel {
@@ -334,8 +334,8 @@ fn drop_prompt_keeps_long_names_in_bounds_and_queues_only_the_chosen_scene() {
     let long_name = "Upper arch ".repeat(12);
     app.workspace.scenes[0].name.clone_from(&long_name);
     app.workspace.pending_drop = Some(vec![PathBuf::from("queued.stl")]);
-    frame(&mut app, &ctx, vec![]);
-    let output = frame(&mut app, &ctx, vec![]);
+    run_frame(&mut app, &ctx, vec![]);
+    let output = run_frame(&mut app, &ctx, vec![]);
     let area = ctx
         .memory(|memory| memory.area_rect(egui::Id::new("workspace-drop-target-dialog")))
         .expect("drop dialog");
@@ -360,7 +360,7 @@ fn drop_prompt_keeps_long_names_in_bounds_and_queues_only_the_chosen_scene() {
         .expect("named scene choice");
     let point = accessible_center(bounds);
     for pressed in [true, false] {
-        frame(
+        run_frame(
             &mut app,
             &ctx,
             vec![
@@ -391,13 +391,13 @@ fn focused_divider_cancels_with_escape_and_defers_f6_until_release() {
         .expect("active scene")
         .queue_new_scene(SplitSide::Right);
     app.apply_workspace_commands(&ctx);
-    frame(&mut app, &ctx, vec![]);
-    frame(&mut app, &ctx, vec![]);
+    run_frame(&mut app, &ctx, vec![]);
+    run_frame(&mut app, &ctx, vec![]);
     let original_layout = app.workspace.layout;
     let original_active = app.workspace.active_id();
     let start = egui::pos2(500.0, 400.0);
     let end = egui::pos2(650.0, 400.0);
-    frame(
+    run_frame(
         &mut app,
         &ctx,
         vec![
@@ -411,17 +411,17 @@ fn focused_divider_cancels_with_escape_and_defers_f6_until_release() {
         ],
     );
     ctx.memory_mut(|memory| memory.request_focus(egui::Id::new("workspace-scene-divider")));
-    frame(
+    run_frame(
         &mut app,
         &ctx,
-        vec![egui::Event::PointerMoved(end), key(egui::Key::F6)],
+        vec![egui::Event::PointerMoved(end), key_event(egui::Key::F6)],
     );
     assert_ne!(app.workspace.layout, original_layout);
     assert_eq!(app.workspace.active_id(), original_active);
-    frame(&mut app, &ctx, vec![key(egui::Key::Escape)]);
+    run_frame(&mut app, &ctx, vec![key_event(egui::Key::Escape)]);
     assert_eq!(app.workspace.layout, original_layout);
     assert_eq!(app.workspace.active_id(), original_active);
-    frame(
+    run_frame(
         &mut app,
         &ctx,
         vec![egui::Event::PointerButton {

@@ -1,17 +1,24 @@
-//! Immutable reference-surface probe used by the Remove wall reserve.
+//! Triangle-grid ray caster for the Remove wall reserve.
 //!
-//! A small CSR triangle grid lets a ray walk only the cells between a sculpted
-//! point and its opposing wall. The probe is prepared once per session, then
-//! readings are memoized by group as the brush reaches them.
+//! A CSR cell grid over the session-opening mesh lets each cone ray visit only
+//! the cells it crosses. The session memoizes one median thickness per group.
 
 use glam::DVec3;
 
+/// Ray-origin lift along the ray, in mm, added back to the measured distance.
 const SELF_SKIN_MM: f64 = 0.02;
-const GOLDEN_ANGLE: f64 = 2.399_963_229_728_653;
+/// Golden angle in radians; spaces successive cone rays in azimuth.
+const GOLDEN_ANGLE_RAD: f64 = 2.399_963_229_728_653;
+/// Minimum cosine between a face normal and the inward ray for the hit to
+/// count as an opposing wall: 0.5, i.e. 60 degrees.
 const OPPOSING_WALL_COS: f64 = 0.5;
+/// Starting cell edge in mm; the constructor grows it to fit the cell budget.
 const PROBE_CELL_MM: f64 = 0.3;
+/// Maximum probe cell count; the cell edge grows until the grid fits.
 const MAX_PROBE_CELLS: f64 = 16_000_000.0;
 
+/// Finite bounds of the vertex buffer, or `(ZERO, ZERO)` when no vertex is
+/// finite.
 fn reference_bounds(verts: &[f32]) -> (DVec3, DVec3) {
     let mut lo = DVec3::splat(f64::INFINITY);
     let mut hi = DVec3::splat(f64::NEG_INFINITY);
@@ -29,7 +36,9 @@ fn reference_bounds(verts: &[f32]) -> (DVec3, DVec3) {
     }
 }
 
-fn ray_hit_signed(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<(f64, bool)> {
+/// Möller-Trumbore hit along a ray: distance `t` and `det < 0`, true when the
+/// ray runs along the face normal rather than against it.
+fn ray_hit_exit(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<(f64, bool)> {
     let e1 = b - a;
     let e2 = c - a;
     let p = dir.cross(e2);
@@ -53,21 +62,34 @@ fn ray_hit_signed(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Opti
 }
 
 /// Prepared ray caster over the immutable session-opening mesh.
-pub(crate) struct SdfProbe {
+pub(super) struct WallProbe {
+    /// Interleaved xyz vertex coordinates, millimetres.
     verts: Vec<f32>,
+    /// Triangle corner indices, three per face.
     tris: Vec<u32>,
+    /// Reading cap and per-ray reach, millimetres.
     max_mm: f64,
+    /// Cone ray count; at least 1.
     n_rays: usize,
-    cone: f64,
-    cell: f64,
-    lo: DVec3,
-    dims: (i32, i32, i32),
-    cell_off: Vec<u32>,
-    cell_tris: Vec<u32>,
+    /// Cone half-angle in radians.
+    cone_rad: f64,
+    /// Cell edge in mm, `PROBE_CELL_MM` or larger.
+    cell_size: f64,
+    /// Grid origin in mm, one cell below the mesh bounds.
+    origin: DVec3,
+    /// Cell counts along x, y and z.
+    dimensions: (i32, i32, i32),
+    /// CSR offsets into `cell_tris`, one entry per cell plus the end.
+    cell_offsets: Vec<u32>,
+    /// Triangle ids grouped by cell, ascending within each cell.
+    cell_triangles: Vec<u32>,
 }
 
-impl SdfProbe {
-    pub(crate) fn new(
+impl WallProbe {
+    /// Build the probe over the session-opening mesh. `max_mm` caps a reading
+    /// in millimetres, `cone_deg` is the cone half-angle; a negative `max_mm`
+    /// becomes 0 and a zero `n_rays` becomes 1.
+    pub(super) fn new(
         verts: Vec<f32>,
         tris: Vec<u32>,
         max_mm: f64,
@@ -86,8 +108,8 @@ impl SdfProbe {
         };
         let (mut lo, hi) = reference_bounds(&verts);
 
-        // Keep the dense lookup bounded on very large models; the DDA still
-        // traverses only cells crossed by each ray.
+        // Grow the cell until the grid fits the cell budget; each triangle
+        // still stamps every cell its bounding box covers.
         let span = hi - lo;
         let mut cell = PROBE_CELL_MM;
         while (span.x / cell + 3.0) * (span.y / cell + 3.0) * (span.z / cell + 3.0)
@@ -150,7 +172,7 @@ impl SdfProbe {
             counts[index + 1] += counts[index];
         }
         let mut cursor = counts.clone();
-        let mut cell_tris = vec![0u32; counts[cell_count] as usize];
+        let mut cell_triangles = vec![0u32; counts[cell_count] as usize];
         for triangle in 0..triangle_count {
             let Some((from, to)) = tri_span(triangle) else {
                 continue;
@@ -159,7 +181,7 @@ impl SdfProbe {
                 for y in from.1..=to.1 {
                     for z in from.2..=to.2 {
                         let slot = cell_index(x, y, z);
-                        cell_tris[cursor[slot] as usize] = triangle as u32;
+                        cell_triangles[cursor[slot] as usize] = triangle as u32;
                         cursor[slot] += 1;
                     }
                 }
@@ -170,12 +192,12 @@ impl SdfProbe {
             tris,
             max_mm: max_mm.max(0.0),
             n_rays: n_rays.max(1),
-            cone: cone_deg.to_radians(),
-            cell,
-            lo,
-            dims,
-            cell_off: counts,
-            cell_tris,
+            cone_rad: cone_deg.to_radians(),
+            cell_size: cell,
+            origin: lo,
+            dimensions: dims,
+            cell_offsets: counts,
+            cell_triangles,
         }
     }
 
@@ -188,23 +210,32 @@ impl SdfProbe {
         )
     }
 
+    /// Triangles in one cell, or an empty slice outside the grid.
     fn cell_range(&self, x: i32, y: i32, z: i32) -> &[u32] {
-        if x < 0 || y < 0 || z < 0 || x >= self.dims.0 || y >= self.dims.1 || z >= self.dims.2 {
+        if x < 0
+            || y < 0
+            || z < 0
+            || x >= self.dimensions.0
+            || y >= self.dimensions.1
+            || z >= self.dimensions.2
+        {
             return &[];
         }
-        let index =
-            (x as usize * self.dims.1 as usize + y as usize) * self.dims.2 as usize + z as usize;
-        &self.cell_tris[self.cell_off[index] as usize..self.cell_off[index + 1] as usize]
+        let index = (x as usize * self.dimensions.1 as usize + y as usize)
+            * self.dimensions.2 as usize
+            + z as usize;
+        &self.cell_triangles[self.cell_offsets[index] as usize..self.cell_offsets[index + 1] as usize]
     }
 
+    /// Direction of one cone ray and the cosine between it and `inward`.
     fn cone_ray(&self, inward: DVec3, u: DVec3, w: DVec3, ray: usize) -> (DVec3, f64) {
         let fraction = if self.n_rays > 1 {
             ray as f64 / (self.n_rays - 1) as f64
         } else {
             0.0
         };
-        let angle = self.cone * fraction.sqrt();
-        let azimuth = ray as f64 * GOLDEN_ANGLE;
+        let angle = self.cone_rad * fraction.sqrt();
+        let azimuth = ray as f64 * GOLDEN_ANGLE_RAD;
         let (sin, cos) = (angle.sin(), angle.cos());
         (
             inward * cos + u * (azimuth.cos() * sin) + w * (azimuth.sin() * sin),
@@ -212,23 +243,25 @@ impl SdfProbe {
         )
     }
 
+    /// Walk the grid along `dir` and return the nearest opposing-wall distance
+    /// within `reach`, or `None`.
     fn cast(&self, origin: DVec3, dir: DVec3, inward: DVec3, reach: f64) -> Option<f64> {
-        let rel = origin - self.lo;
+        let rel = origin - self.origin;
         let mut cell_at = (
-            (rel.x / self.cell).floor() as i32,
-            (rel.y / self.cell).floor() as i32,
-            (rel.z / self.cell).floor() as i32,
+            (rel.x / self.cell_size).floor() as i32,
+            (rel.y / self.cell_size).floor() as i32,
+            (rel.z / self.cell_size).floor() as i32,
         );
         let axis = |position: f64, direction: f64, index: i32| -> (i32, f64, f64) {
             if direction > 0.0 {
-                let boundary = (index + 1) as f64 * self.cell;
-                (1, (boundary - position) / direction, self.cell / direction)
+                let boundary = (index + 1) as f64 * self.cell_size;
+                (1, (boundary - position) / direction, self.cell_size / direction)
             } else if direction < 0.0 {
-                let boundary = index as f64 * self.cell;
+                let boundary = index as f64 * self.cell_size;
                 (
                     -1,
                     (boundary - position) / direction,
-                    -self.cell / direction,
+                    -self.cell_size / direction,
                 )
             } else {
                 (0, f64::INFINITY, f64::INFINITY)
@@ -248,7 +281,7 @@ impl SdfProbe {
                     self.point(self.tris[offset + 1] as usize),
                     self.point(self.tris[offset + 2] as usize),
                 );
-                if let Some((distance, exits)) = ray_hit_signed(origin, dir, a, b, c) {
+                if let Some((distance, exits)) = ray_hit_exit(origin, dir, a, b, c) {
                     if exits && distance < best {
                         best = distance;
                         let normal = (b - a).cross(c - a);
@@ -277,11 +310,11 @@ impl SdfProbe {
         (best <= reach && best_opposes).then_some(best)
     }
 
+    /// Orthonormal axes perpendicular to `inward` for the cone directions.
     fn cone_frame(inward: DVec3) -> (DVec3, DVec3) {
-        // Match the donor's `plane_basis`: its deterministic helper axis fixes
-        // the golden-angle ray coordinates. Any valid orthonormal frame
-        // rotates this finite eight-ray set and can change an irregular wall's
-        // median thickness.
+        // Match the donor's `plane_basis`: the helper axis fixes the golden-angle
+        // ray directions. Another orthonormal frame rotates the cone and can
+        // change an irregular wall's median thickness.
         let helper = if inward.x.abs() < 0.9 {
             DVec3::X
         } else {
@@ -292,9 +325,11 @@ impl SdfProbe {
         (u, w)
     }
 
-    /// Cone-median support thickness at a material position and normal. The
-    /// pose is explicit because live remesh can mint ids beyond this snapshot.
-    pub(crate) fn thickness_at_pose(&self, origin: DVec3, normal: DVec3) -> f32 {
+    /// Cone-median wall thickness at a material position and normal, in mm. A
+    /// zero-length normal returns `max_mm`; an even hit count takes the upper
+    /// median. Takes an explicit pose because remeshed ids can exceed the
+    /// opening snapshot.
+    pub(super) fn thickness_at_pose(&self, origin: DVec3, normal: DVec3) -> f32 {
         let length = normal.length();
         if length < 1e-12 {
             return self.max_mm as f32;
@@ -339,7 +374,7 @@ mod tests {
             };
             let expected_u = inward.cross(helper).normalize();
             let expected_w = inward.cross(expected_u).normalize();
-            let (u, w) = SdfProbe::cone_frame(inward);
+            let (u, w) = WallProbe::cone_frame(inward);
             assert_eq!(u, expected_u);
             assert_eq!(w, expected_w);
             assert!(u.dot(w).abs() < 1e-12);

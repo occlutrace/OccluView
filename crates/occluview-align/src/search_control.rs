@@ -39,10 +39,10 @@ impl SearchControl {
 
     /// Cancellation first, then the deadline: the lesser of this lifetime's
     /// allowance and `wall_limit`.
-    pub fn checkpoint(&self, wall_limit: Duration) -> Option<Completion> {
+    pub fn checkpoint(&self, caller_limit: Duration) -> Option<Completion> {
         if self.cancel.is_cancelled() {
             Some(Completion::Cancelled)
-        } else if self.started.elapsed() >= self.wall_limit.min(wall_limit) {
+        } else if self.started.elapsed() >= self.wall_limit.min(caller_limit) {
             Some(Completion::Deadline)
         } else {
             None

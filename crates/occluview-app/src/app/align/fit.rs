@@ -5,8 +5,6 @@
 //! the scene still matches the state the fit left behind.
 use super::super::SceneContext;
 use crate::align::align_state::FitKey;
-#[cfg(test)]
-use eframe::egui;
 use occluview_align::Rigid;
 
 impl SceneContext<'_> {
@@ -37,20 +35,21 @@ impl SceneContext<'_> {
 
     /// Move the moving scan by a fit's correction, as one undo step.
     ///
-    /// The correction is relative to the placement the job was submitted with,
-    /// so it is composed with that placement exactly once, and only while the
-    /// pair is still what the job saw. Returns whether the scan now sits in
-    /// the fitted pose; a refusal leaves the scene alone and says why.
+    /// The correction is composed with the submitted placement once, and only
+    /// while the pair still matches the snapshot. Consumes the pending fit key.
+    /// Returns whether the scan sits in the fitted pose; without a pending key
+    /// it returns false and does nothing, and a refusal leaves the scene alone
+    /// and sets the status.
     pub(in crate::app) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;
         };
-        let proper = correction.is_finite()
+        let rigid_motion = correction.is_finite()
             && (correction.rotation.length_squared() - 1.).abs() <= UNIT_ROTATION_TOLERANCE;
         let absolute = correction.to_affine() * key.transforms[0];
         let refusal = if self.current_fit_key().as_ref() != Some(&key) {
             Some(crate::i18n::message_id!("align-fit-outdated"))
-        } else if !proper || !absolute.is_finite() {
+        } else if !rigid_motion || !absolute.is_finite() {
             Some(crate::i18n::message_id!("align-reject-nonfinite"))
         } else if !self.commit_align_affine(absolute) {
             Some(crate::i18n::message_id!("align-status-pose-refused"))
@@ -71,31 +70,11 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(|fitted| self.current_fit_key().as_ref() == Some(&fitted.key))
     }
-
-    /// Deliver `outcome` as the result of a job submitted from the pair as it
-    /// stands now.
-    #[cfg(test)]
-    pub(in crate::app) fn land_fit_for_tests(
-        &mut self,
-        outcome: crate::align::align_worker::AlignOutcome,
-    ) {
-        self.tools.align.pending_fit = self.current_fit_key();
-        let worker = self.align_worker_mut();
-        worker.publish_for_tests(worker.generation(), outcome);
-        self.drain_align_worker(&egui::Context::default());
-    }
-
-    /// Declare the pair fitted where it stands, the way a landed Best fit does.
-    #[cfg(test)]
-    pub(in crate::app) fn mark_fitted_for_tests(&mut self) {
-        self.tools.align.fitted =
-            self.current_fit_key()
-                .map(|key| crate::align::align_state::FittedAlignment {
-                    key,
-                    confidence: occluview_align::Confidence::Weak,
-                });
-    }
 }
 
-/// How far a rotation's squared length may sit from one and still be applied.
+#[cfg(test)]
+mod test_support;
+
+/// How far a unit quaternion's squared length may sit from one and still be
+/// applied.
 const UNIT_ROTATION_TOLERANCE: f64 = 2e-12;

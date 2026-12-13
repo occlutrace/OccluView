@@ -36,8 +36,8 @@ const PIPE_NAME: &str = "OccluTrace.OccluView.OpenRequests";
 /// The current user's SID in string form, e.g. `S-1-5-21-...-1001`.
 ///
 /// Both the per-user pipe name and the pipe's DACL derive from this, and they
-/// have to agree. The name is only a convention; anything in the session can
-/// claim it first. The DACL is what keeps another user out.
+/// have to agree. The name is only a convention, and another process can claim
+/// it first. The DACL is what keeps another user out.
 fn current_user_sid_string() -> Option<String> {
     let mut token = HANDLE::default();
     // SAFETY: `token` is an out-parameter this function owns and closes below.
@@ -94,11 +94,8 @@ fn read_token_user_sid(token: HANDLE) -> Option<String> {
 
 /// A short, stable per-user suffix for the pipe and mutex names.
 ///
-/// `None` when the SID cannot be read, and callers must decline rather than
-/// substitute a fixed string. A predictable shared name is worse than no
-/// single-instance check at all: a squatter holding the mutex makes every
-/// launch believe it is the second instance and write its scan paths to the
-/// squatter before exiting.
+/// `None` when the SID cannot be read; callers must then decline rather
+/// than share a predictable name with another process.
 fn user_sid_suffix() -> Option<String> {
     let sid = current_user_sid_string()?;
     // FNV-1a, only to keep the object names short and free of SID punctuation.
@@ -111,14 +108,12 @@ fn user_sid_suffix() -> Option<String> {
     Some(format!("{hash:016x}"))
 }
 
-/// A security descriptor granting the current user full access and no other
-/// principal any access, for the listening end of the hand-off pipe.
+/// A descriptor granting only the current user access to the pipe. The
+/// returned `LocalAlloc` buffer is freed by the caller.
 ///
-/// The default DACL would let any signed-in user on a shared workstation (a
-/// clinic reception machine, for example) connect and read what travels over
-/// the pipe: a list of scan paths, which in dental work name the patient.
-///
-/// The returned descriptor is a `LocalAlloc`'d buffer the caller must free.
+/// Without it the pipe inherits the process default DACL, which is not
+/// limited to this account. Other principals could read the hand-off scan
+/// paths, which in dental work can name the patient.
 fn owner_only_security_descriptor() -> Option<PSECURITY_DESCRIPTOR> {
     let sid = current_user_sid_string()?;
     // D: a DACL. P: protected, so no inherited ACE widens it.
@@ -170,21 +165,16 @@ pub(super) fn acquire() -> Result<SingleInstance> {
     })
 }
 
-/// How many creates in a row may fail before the listener gives up.
-///
-/// `FILE_FLAG_FIRST_PIPE_INSTANCE` makes a claimed name fail permanently, so a
-/// squatted name never clears. Retrying it every 50 ms writes a warning each
-/// time and overwrites the whole 50-line crash-report ring in under three
-/// seconds, leaving the process with one repeated line for diagnostics. Five
-/// covers a transient failure; past that the disk fallback listener
-/// beside this one carries the hand-off.
+/// Consecutive listener failures before the pipe listener stops. A name held
+/// by another process fails permanently, so retrying only floods the log.
+/// Five tolerates a transient failure before the disk fallback takes over.
 const MAX_CONSECUTIVE_PIPE_FAILURES: u32 = 5;
 
 pub(super) fn spawn_pipe_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx: egui::Context) {
     thread::spawn(move || {
         let mut failures = 0_u32;
         loop {
-            match read_pipe_open_request() {
+            match serve_one_pipe_request() {
                 Ok(Some(request)) => {
                     failures = 0;
                     if sender.send(request).is_err() {
@@ -228,11 +218,7 @@ pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
         bail!("single-instance pipe was not ready");
     }
 
-    // SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION caps what the server end
-    // may do with this connection. The default is impersonation level, which
-    // lets whoever owns the other end call `ImpersonateNamedPipeClient` and act
-    // as this user. At identification level it learns who we are and no more,
-    // which is all a legitimate listener needs.
+    // Identification level stops the server impersonating this user.
     //
     // SAFETY: Opening an existing named pipe with a valid constant path.
     let pipe = unsafe {
@@ -272,25 +258,15 @@ pub(super) fn send_pipe_open_request(request: &OpenRequest) -> Result<()> {
     Ok(())
 }
 
-fn read_pipe_open_request() -> Result<Option<OpenRequest>> {
+fn serve_one_pipe_request() -> Result<Option<OpenRequest>> {
     let Some(pipe_wide) = pipe_name_wide() else {
         bail!("refusing to listen on a pipe name that is not per-user");
     };
     let pipe_name = PCWSTR(pipe_wide.as_ptr());
 
-    // Two things this listener must not do: share its name with a squatter,
-    // and accept a connection from another user.
-    //
-    // FILE_FLAG_FIRST_PIPE_INSTANCE makes the create fail if the name already
-    // exists, rather than quietly becoming a second instance beside whoever got
-    // there first. The DACL grants only the current user, so on a shared
-    // workstation another signed-in account cannot read the scan paths that
-    // travel over this pipe.
-    //
-    // No descriptor, no pipe: creating it with the default DACL would silently
-    // reopen the shared-workstation exposure this function prevents. The pipe
-    // is not the only hand-off path -- the disk fallback listener runs beside
-    // this one and carries the request.
+    // Create the listening pipe with a name no other process can share and a
+    // DACL only the current user can connect through. Without the descriptor
+    // the default DACL reopens the shared-workstation exposure, so decline.
     let Some(descriptor) = owner_only_security_descriptor() else {
         bail!("refusing to create the single-instance pipe without an owner-only DACL");
     };

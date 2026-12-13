@@ -3,10 +3,10 @@
 use super::super::{
     EditModeCommand, EditModeController, LayerContextAction, LayerContextApply, Scene,
 };
-use super::selection_ops::selected_face_edit_result;
-use super::structural::{
+use super::selection_ops::run_face_edit;
+use super::cut_separate::{
     clone_layer_with_mesh, cut_selection_meshes, split_selection_into_meshes,
-    structural_scene_apply, MAX_SEPARATE_COMPONENTS,
+    structural_apply, MAX_SEPARATE_COMPONENTS,
 };
 use super::whole_mesh::{
     close_holes_changes_content, close_holes_in_mesh, edit_command_for_layer_action,
@@ -98,15 +98,12 @@ impl PlannedEdit {
     }
 }
 
-/// Apply one selection operation to every visible, selected layer.
-///
-/// The canonical plan is read from the controller in scene order. All target
-/// validation and mesh construction happen before the scene-edit token is
-/// opened. After the single whole-scene snapshot is admitted, results are
-/// applied to a clone and swapped into the caller only after every layer has
-/// succeeded.
+/// Apply one selection operation to every visible, selected layer. The plan is
+/// read from the controller in scene order; validation and mesh construction run
+/// before the history token opens, and the plan is applied to a clone and
+/// swapped in only after every layer succeeds.
 #[cfg(test)]
-pub(crate) fn apply_visible_selected_face_mesh_edit_action(
+pub(crate) fn apply_visible_selected_face_mesh_edit_action_for_test(
     scene: &mut Scene,
     edit_mode: &mut EditModeController,
     action: LayerContextAction,
@@ -114,10 +111,8 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action(
     apply_visible_selected_face_mesh_edit_action_with_limit(scene, edit_mode, action, None)
 }
 
-/// Apply a Mesh Editor operation across the scene. Close Holes follows the
-/// same explicit-selection contract dental CAD software uses: only marked
-/// faces on visible layers enter the repair plan. An empty selection is a
-/// no-op; hidden layers never enter the plan.
+/// Apply a Mesh Editor operation across the scene: only marked faces on visible
+/// layers enter the plan; an empty selection is a no-op.
 pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
     scene: &mut Scene,
     edit_mode: &mut EditModeController,
@@ -171,8 +166,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
         }
     }
 
-    // Deleting the last layer would close the scene, which is not what a
-    // face deletion is for; that stays with the layer's own Remove.
+    // Refuse when the plan would empty the scene; closing the scene belongs to Remove.
     let removed = planned.iter().filter(|edit| !edit.keeps_layer()).count();
     if removed == scene.meshes().len() {
         return Ok(SelectionBatchOutcome::refused(
@@ -189,9 +183,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
     ))
 }
 
-/// What `action` does to one layer whose marked faces are `selection`, or why
-/// it does nothing to it. The mesh work happens here, before any history
-/// snapshot is taken.
+/// Plan the edit for one layer, or the refusal that leaves it untouched.
 fn plan_layer_edit(
     source: &occluview_core::SceneMesh,
     selection: &FaceSelection,
@@ -202,10 +194,7 @@ fn plan_layer_edit(
         return Ok(Err(SelectionBatchRefusal::NoSelection));
     }
     if selection.selected_count() == source.mesh.triangle_count() {
-        // A whole object marked and deleted is the object deleted: an Object
-        // pick on a scan that is one piece marks all of it, and leaving a
-        // layer with no triangles behind would only be a refusal with extra
-        // steps. The other three have nothing to do with a whole mesh.
+        // A fully marked Delete removes the layer; the other actions refuse a whole mesh.
         return Ok(if action == LayerContextAction::DeleteSelectedFaces {
             Ok(PlannedEdit::Remove { layer_id })
         } else {
@@ -216,7 +205,7 @@ fn plan_layer_edit(
         LayerContextAction::DeleteSelectedFaces | LayerContextAction::CropToSelectedFaces => {
             PlannedEdit::Replace {
                 layer_id,
-                mesh: selected_face_edit_result(&source.mesh, selection, action)?.mesh,
+                mesh: run_face_edit(&source.mesh, selection, action)?.mesh,
             }
         }
         LayerContextAction::CutSelectionToNewLayer => {
@@ -253,9 +242,8 @@ fn commit_selection_plan(
     command: EditModeCommand,
     planned: Vec<PlannedEdit>,
 ) -> SelectionBatchOutcome {
-    // History reaches a scene step through a layer that is in the scene on
-    // both sides of it, so a step that removes its own focus is filed under a
-    // layer that stays.
+    // A history step needs a layer present before and after it, so a plan that
+    // removes its focus records the step under a surviving layer.
     let stays = |id: SceneMeshId| {
         planned
             .iter()
@@ -300,7 +288,7 @@ fn commit_selection_plan(
     *scene = draft;
     SelectionBatchOutcome {
         removed_layers,
-        ..SelectionBatchOutcome::completed(structural_scene_apply(), Vec::new(), changed_layers)
+        ..SelectionBatchOutcome::completed(structural_apply(), Vec::new(), changed_layers)
     }
 }
 
@@ -384,7 +372,7 @@ fn apply_visible_close_holes(
     let _ = edit_mode.finish_scene_edit_success(token, &draft);
     *scene = draft;
     Ok(SelectionBatchOutcome::completed(
-        structural_scene_apply(),
+        structural_apply(),
         holes,
         changed_layers,
     ))

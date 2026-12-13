@@ -4,6 +4,8 @@ use super::{recent_scene_hover, recent_scene_label, PathBuf};
 use crate::desktop::recent_files::RecentFiles;
 use eframe::egui;
 
+/// Popup id; the -v1 suffix keeps this popup layout's egui state apart from
+/// older ids.
 const RECENT_FILES_POPUP_ID: &str = "recent-files-dropdown-v1";
 
 pub(super) fn recent_files_popup_id() -> egui::Id {
@@ -38,7 +40,6 @@ pub(super) fn show_recent_files_popup(
                 }
             }
             ui.separator();
-            // Canonical label "Clear recent".
             ui.button(locale.tr(crate::i18n::message_id!("recent-clear")))
                 .clicked()
                 .then_some(RecentFilesAction::Clear)

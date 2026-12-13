@@ -13,16 +13,16 @@ use occluview_core::{Scene, SceneMeshId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MoveDirection {
-    InitialForward,
+    Apply,
     Undo,
     Redo,
 }
 
 /// A private draft for one document in a two-document transaction.
 ///
-/// Both drafts are completed before either live document is replaced. The
-/// scene clone copies only the small layer records: each `SceneMesh` continues
-/// to refer to the same `Arc<Mesh>` geometry.
+/// Both drafts are completed before either live document is replaced. Layer
+/// records are cloned, but each `SceneMesh` keeps the same `Arc<Mesh>`
+/// geometry.
 pub(super) struct DocumentDraft {
     pub(super) scene: Scene,
     pub(super) was_uninitialized: bool,
@@ -39,14 +39,6 @@ pub(super) struct TransferIntent<'a> {
     pub(super) layers: &'a LayerIds,
     pub(super) active_before: SceneKey,
     pub(super) auto_created_destination: Option<AutoCreatedDestination>,
-}
-
-pub(super) struct HistoryNavigationRollback<'a> {
-    pub(super) history_id: u64,
-    pub(super) before: &'a TransferRecord,
-    pub(super) working: &'a TransferRecord,
-    pub(super) applied: MoveDirection,
-    pub(super) rekeyed: bool,
 }
 
 impl DocumentDraft {
@@ -73,7 +65,7 @@ impl DocumentDraft {
         }
     }
 
-    pub(super) fn install(self, document: &mut DocumentState, restore_uninitialized: bool) {
+    pub(super) fn install_into(self, document: &mut DocumentState, restore_uninitialized: bool) {
         let keep_none = restore_uninitialized && self.scene.meshes().is_empty();
         document.scene = if keep_none {
             None
@@ -117,19 +109,19 @@ impl OccluViewApp {
             .iter()
             .position(|scene| scene.key == destination)
             .ok_or_else(|| "The destination scene is no longer open.".to_owned())?;
-        let from = &self.workspace.scenes[source_index];
-        let to = &self.workspace.scenes[destination_index];
-        let source_scene = from
+        let source_session = &self.workspace.scenes[source_index];
+        let destination_session = &self.workspace.scenes[destination_index];
+        let source_scene = source_session
             .document
             .scene
             .as_deref()
             .ok_or_else(|| "The source scene has no layers to move.".to_owned())?;
         let source_paths = crate::app::scene::commit::reconcile_scene_paths(
             source_scene,
-            &from.document.current_paths,
+            &source_session.document.current_paths,
             source_scene,
         );
-        let destination_scene = to.document.scene.as_deref();
+        let destination_scene = destination_session.document.scene.as_deref();
         let destination_count = destination_scene.map_or(0, |scene| scene.meshes().len());
         let requested_ids: BTreeSet<_> = requested.as_slice().iter().copied().collect();
         if requested_ids.len() != requested.as_slice().len() {
@@ -147,7 +139,7 @@ impl OccluViewApp {
         }
         source_rows.sort_by_key(|(index, _)| *index);
 
-        let mut destination_hidden_index = to.document.hidden_layer_stack.len();
+        let mut destination_hidden_index = destination_session.document.hidden_layer_stack.len();
         let mut transfer_layers = Vec::with_capacity(source_rows.len());
         for (ordinal, (source_layer_index, layer)) in source_rows.into_iter().enumerate() {
             if destination_scene.is_some_and(|scene| {
@@ -160,7 +152,7 @@ impl OccluViewApp {
                     "The destination already contains one of the selected layers.".to_owned(),
                 );
             }
-            let source_hidden_stack_position = from
+            let source_hidden_stack_position = source_session
                 .document
                 .hidden_layer_stack
                 .iter()
@@ -189,9 +181,9 @@ impl OccluViewApp {
             destination,
             layers: transfer_layers,
             auto_created_destination,
-            destination_was_uninitialized: to.document.scene.is_none(),
-            source_focused_layer_before: from.document.focused_layer_id,
-            destination_focused_layer_before: to.document.focused_layer_id,
+            destination_was_uninitialized: destination_session.document.scene.is_none(),
+            source_focused_layer_before: source_session.document.focused_layer_id,
+            destination_focused_layer_before: destination_session.document.focused_layer_id,
             active_scene_before: active_before,
             active_scene_after: destination,
         })

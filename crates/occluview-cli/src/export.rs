@@ -12,7 +12,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// Load a mesh (STL loads as a triangle soup), run the whole-mesh Close Holes
-/// pipeline — the app's button path — and write the closed result.
+/// pipeline that the app's button uses, and write the closed result.
 ///
 /// Returns the kernel's edit report so the caller can print counts.
 pub(crate) fn close_holes_file(
@@ -23,19 +23,10 @@ pub(crate) fn close_holes_file(
     let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "close-holes")?;
 
-    // Mirror `app_layer_edits::whole_mesh::close_holes_options` exactly,
-    // including the branch, not just the fields it sets.
-    //
-    // The app omits `max_boundary_loop` when no mm limit was given, which leaves
-    // the kernel default (8192); setting `CLOSE_HOLES_EDGE_CEILING` (20000)
-    // there would close rims of 8193..20000 edges that the app's button reports
-    // as "Skipped (oversize)". The ceiling belongs only to the mm-limited
-    // branch: the perimeter limit is what makes a wider edge count acceptable,
-    // because the operator requested a bounded rim.
-    //
-    // The ceiling itself is the kernel's number, which the app button also uses:
-    // a copy here would pin it, because the selection gate takes the maximum of
-    // the two.
+    // Match the app's button: only the mm-limited branch raises
+    // `max_boundary_loop`; a whole-mesh fill reads it directly, so no limit keeps
+    // the kernel default (8192), and 20000 would close rims the app reports as
+    // "Skipped (oversize)". A copy would pin the selection gate's maximum.
     let options = match limit_mm {
         Some(limit_mm) => MeshEditOptions {
             compact_vertices: true,
@@ -109,12 +100,12 @@ pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat,
     Ok((format, report))
 }
 
-/// Collapse only adjacent copies of the final extension. Native save dialogs
-/// and shell integrations can append their selected filter to an already
-/// suffixed name (`scan.stl` -> `scan.stl.stl`). Keeping this normalization
-/// next to the CLI's format mapping makes every headless writer use the same
-/// output-path contract without changing intentional names such as
-/// `scan.stl.obj`.
+/// Collapse only adjacent copies of the final extension, so `scan.stl.stl`
+/// becomes `scan.stl`; `scan.stl.obj` keeps both.
+///
+/// Native save dialogs and shell integrations can append their selected filter
+/// to an already suffixed name. Every headless writer uses this function, so the
+/// output-path contract is shared.
 pub(crate) fn normalize_output_path(path: PathBuf) -> PathBuf {
     let Some(extension) = path.extension().map(OsStr::to_os_string) else {
         return path;
@@ -147,6 +138,10 @@ pub(crate) fn normalize_output_path(path: PathBuf) -> PathBuf {
     }
 }
 
+/// ASCII case-insensitive comparison of two OS strings.
+///
+/// Non-Unix targets compare lossy UTF-8, so two distinct non-UTF-8 names can
+/// compare equal there.
 fn os_str_ascii_case_equal(left: &OsStr, right: &OsStr) -> bool {
     #[cfg(unix)]
     {
@@ -160,9 +155,7 @@ fn os_str_ascii_case_equal(left: &OsStr, right: &OsStr) -> bool {
     }
 }
 
-/// Keep lossy writer conversions visible to CLI operators without polluting
-/// stdout, whose machine-readable output is already part of the command
-/// contract.
+/// Print non-fatal lossy-write warnings on stderr; stdout stays machine-readable.
 pub(crate) fn print_write_warnings(report: &MeshWriteReport) {
     for warning in &report.warnings {
         let message = match warning {
@@ -176,145 +169,4 @@ pub(crate) fn print_write_warnings(report: &MeshWriteReport) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use occluview_core::{Mesh, Vertex};
-    use std::fs;
-    use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    #[test]
-    fn output_extension_maps_to_supported_formats() {
-        assert_eq!(
-            ExportFormat::from_output_path(Path::new("scan.obj"), "convert").expect("obj"),
-            ExportFormat::Obj
-        );
-        assert_eq!(
-            ExportFormat::from_output_path(Path::new("scan.ply"), "convert").expect("ply"),
-            ExportFormat::Ply
-        );
-        assert_eq!(
-            ExportFormat::from_output_path(Path::new("scan.stl"), "convert").expect("stl"),
-            ExportFormat::Stl
-        );
-    }
-
-    /// The message has to name the command the operator typed. It used to say
-    /// `convert:` whatever the caller was, so `close-holes -o out.glb` reported an
-    /// error from a command that was not running.
-    #[test]
-    fn an_unsupported_output_names_the_calling_command() {
-        let message = ExportFormat::from_output_path(Path::new("scan.glb"), "convert")
-            .expect_err("glb export should not be supported yet")
-            .to_string();
-        assert!(message.starts_with("convert: "), "{message}");
-        assert!(message.contains("unsupported output format"), "{message}");
-
-        let message = ExportFormat::from_output_path(Path::new("scan.glb"), "close-holes")
-            .expect_err("glb export should not be supported yet")
-            .to_string();
-        assert!(message.starts_with("close-holes: "), "{message}");
-
-        let message = ExportFormat::from_output_path(Path::new("scan"), "close-holes")
-            .expect_err("an extension-less output cannot name a format")
-            .to_string();
-        assert!(message.starts_with("close-holes: "), "{message}");
-        assert!(message.contains("has no extension"), "{message}");
-    }
-
-    #[test]
-    fn convert_file_routes_through_writer_format_mapping() {
-        let input = temp_file("obj");
-        let output = temp_file("ply");
-        fs::write(
-            &input,
-            "o sample\n\
-             v 0 0 0 255 0 0\n\
-             v 1 0 0 0 255 0\n\
-             v 0 1 0 0 0 255\n\
-             vt 0 0\n\
-             vt 1 0\n\
-             vt 0 1\n\
-             vn 0 0 1\n\
-             vn 0 0 1\n\
-             vn 0 0 1\n\
-             f 1/1/1 2/2/2 3/3/3\n",
-        )
-        .expect("seed input obj");
-
-        let (format, report) = convert_file(&input, &output).expect("convert");
-        assert_eq!(format, ExportFormat::Ply);
-        assert!(
-            !report.warnings.contains(&MeshWriteWarning::UvsNotWritten),
-            "PLY carries the coordinates as per-vertex s/t, so a conversion must not              report them as dropped"
-        );
-        let written = fs::read(&output).expect("the exported ply");
-        let header_end = written
-            .windows(b"end_header\n".len())
-            .position(|window| window == b"end_header\n")
-            .expect("end header");
-        let header = String::from_utf8_lossy(&written[..header_end]);
-        assert!(header.contains("property float s\nproperty float t\n"));
-        assert!(output.exists());
-        let _ = fs::remove_file(input);
-        let _ = fs::remove_file(output);
-    }
-
-    #[test]
-    fn stl_export_rejects_point_clouds() {
-        let path = temp_file("stl");
-        let mesh = Mesh::point_cloud(
-            Some("cloud".to_string()),
-            vec![
-                Vertex::at(glam::Vec3::new(0.0, 0.0, 0.0)),
-                Vertex::at(glam::Vec3::new(1.0, 0.0, 0.0)),
-                Vertex::at(glam::Vec3::new(0.0, 1.0, 0.0)),
-            ],
-        );
-
-        let error = write_mesh_overwrite(
-            &path,
-            &mesh,
-            MeshWriteFormat::StlBinary,
-            MeshWriteOptions::default(),
-        )
-        .expect_err("point cloud to stl");
-        assert!(error.to_string().contains("triangle mesh"));
-        let _ = fs::remove_file(path);
-    }
-
-    #[test]
-    fn repeated_terminal_output_extension_is_collapsed_before_writing() {
-        assert_eq!(
-            normalize_output_path(PathBuf::from("case/scan.stl.stl")),
-            PathBuf::from("case/scan.stl")
-        );
-        assert_eq!(
-            normalize_output_path(PathBuf::from("case/scan.STL.StL")),
-            PathBuf::from("case/scan.StL")
-        );
-        assert_eq!(
-            normalize_output_path(PathBuf::from("case/scan.stl.obj")),
-            PathBuf::from("case/scan.stl.obj")
-        );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn repeated_terminal_extension_is_collapsed_for_non_utf8_names() {
-        use std::ffi::OsString;
-        use std::os::unix::ffi::{OsStrExt, OsStringExt};
-
-        let path = PathBuf::from(OsString::from_vec(b"scan\xff.stl.stl".to_vec()));
-        let normalized = normalize_output_path(path);
-
-        assert_eq!(normalized.as_os_str().as_bytes(), b"scan\xff.stl");
-    }
-
-    fn temp_file(extension: &str) -> PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |duration| duration.as_nanos());
-        std::env::temp_dir().join(format!("occluview-export-{unique}.{extension}"))
-    }
-}
+mod tests;

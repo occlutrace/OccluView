@@ -1,6 +1,5 @@
-## OccluView German catalog — DRAFT (machine draft, native review required).
-## Status: DRAFT. Requires native dental/CAD terminology review + visual UI review before APPROVED.
-## Contract: exact key/attribute/variable parity with en.ftl.
+## OccluView German catalog.
+## Keys, attributes and variables must match en.ftl exactly.
 
 app-window-title = OccluView 3D Viewer
 align-panel-title = Scans ausrichten
@@ -37,7 +36,7 @@ update-dismiss = Schließen
 error-open-title = Datei kann nicht geöffnet werden
 error-add-title = Datei kann nicht hinzugefügt werden
 
-## Help surface — DRAFT. Gesture names stay invariant by contract.
+## Help surface. Gesture names stay invariant by contract.
 
 help-title = Tastatur- und Maussteuerung
 help-subtitle = Die Referenz entspricht den derzeit in OccluView verfügbaren Steuerelementen.
@@ -116,7 +115,7 @@ help-hint-layers-preview-zoom-the-preview-model = Vorschaumodell zoomen
 help-hint-layers-preview-frame-the-preview-model = Vorschaumodell einpassen
 help-hint-layers-preview-toggle-preview-wireframe = Vorschau-Drahtgitter umschalten
 
-## Toolbar, empty state — DRAFT.
+## Toolbar, empty state.
 
 toolbar-open-label = Öffnen
 toolbar-open-hint = 3D-Dateien öffnen ({ $shortcut })
@@ -143,7 +142,7 @@ toolbar-settings-hint = Einstellungen öffnen
 empty-open-file = 3D-Datei öffnen
 empty-formats-hint = STL · PLY · OBJ · GLB · OFF — oder Dateien hierher ziehen
 
-## Loading and export — DRAFT.
+## Loading and export.
 
 load-queued = { $count ->
     [one] { $count } Ebene in Warteschlange
@@ -210,7 +209,7 @@ mesh-export-warnings = Exportwarnungen: { $warnings }
 mesh-export-failed-title = Ebene konnte nicht exportiert werden
 mesh-export-failed-summary = Ebene konnte nicht exportiert werden: { $detail }
 
-## Repair card and toasts — DRAFT.
+## Repair card and toasts.
 
 repair-title = Netzreparatur
 repair-clean-headline = Nichts zu reparieren — Netz ist sauber
@@ -336,7 +335,7 @@ repair-edit-failed-title = Ebene konnte nicht bearbeitet werden
 repair-edit-failed-summary = Ebene konnte nicht bearbeitet werden: { $detail }
 edit-locked-status = { $status } (nicht rückgängig: Snapshot zu groß)
 
-## Layers overlay, layer menu, scene menu — DRAFT.
+## Layers overlay, layer menu, scene menu.
 
 layers-title = Ebenen
 layers-count = { $count ->
@@ -368,7 +367,7 @@ scene-menu-save-each = Jede Ebene speichern…
 scene-menu-reset = Positionen zurücksetzen
 scene-menu-fit = Ansicht einpassen
 
-## Mesh editor palette — DRAFT.
+## Mesh editor palette.
 
 meshedit-tab-edit = Netzbearbeitung
 meshedit-tab-sculpt = Sculpting
@@ -437,7 +436,7 @@ meshedit-session-cancel-hint = Alle Änderungen der Sitzung verwerfen
 meshedit-session-done = Fertig
 meshedit-session-done-hint = Änderungen übernehmen und Editor schließen
 
-## Align Scans window — DRAFT.
+## Align Scans window.
 
 align-title = Scans ausrichten
 align-tab-auto = Ausrichten
@@ -484,7 +483,7 @@ align-commit-cancel-hint-clean = Schließen ohne etwas zu ändern
 align-commit-done = Fertig
 align-commit-done-hint = Ausrichtung behalten und schließen — Scan exportieren zum Speichern
 
-## Deviation map — DRAFT.
+## Deviation map.
 
 align-map-heatmap = Heatmap
 align-map-heatmap-hint = Einen Scan nach Abstand zum anderen einfärben
@@ -494,7 +493,7 @@ align-map-min = min
 align-map-not-measured = nicht gemessen
 align-map-not-measured-hint = Keine Oberfläche des anderen Scans in Reichweite dieser Vertices. Zahn oder Brücke nur auf einem Scan ist der übliche Grund, kein Fehler — dort gibt es nichts zu messen.
 
-## Align roles, brush, mask commands, align status lines — DRAFT.
+## Align roles, brush, mask commands, align status lines.
 
 align-pair-decided = { $moving } → { $fixed }
 align-pair-guessed = { $moving } → { $fixed } (Vermutung)
@@ -555,7 +554,7 @@ align-fit-busy = Eine Anpassung läuft bereits — das Fenster wird frei, sobald
 align-status-measure-dropped = Messung verworfen — Pinsel besitzt die Farben
 align-status-measure-unavailable = Messung nicht angewendet — Scan geändert; Best fit matching erneut ausführen
 align-status-map-elsewhere = Heatmap entfernt: hier kann sich die Lage ändern — Best-Fit-Matching erneut ausführen, um sie zurückzuholen
-## Align result status lines — DRAFT.
+## Align result status lines.
 
 align-status-measured = Heatmap aktualisiert
 align-status-aligned-points = Auf Punkten ausgerichtet
@@ -579,7 +578,7 @@ align-arrow-removed = { $n ->
 align-status-markings-changed = Markierungen geändert
 align-status-place-arrow-first = Erst mindestens einen Pfeil setzen, dann automatisch markieren
 
-## Unsaved-work guards and error dialog buttons — DRAFT.
+## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Bearbeitung läuft
 guard-replace-headline-session = Auf { $layer } läuft eine Bearbeitungssitzung.
@@ -603,7 +602,7 @@ about-graphics = Grafik: { $adapter }
 about-copy-details = Systemdetails kopieren
 about-details-copied = Kopiert
 
-## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu — DRAFT.
+## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
 edit-select-faces-first = Erst Netzflächen auswählen
 edit-no-changes = Keine Änderungen: { $layer }
@@ -709,7 +708,7 @@ sculpt-selection-cleared = Auswahl gelöscht
 sculpt-through-on = Netzdurchgreifende Auswahl
 sculpt-through-off = Oberflächenauswahl
 
-## Session close-outs and layer shortcuts. — DRAFT.
+## Session close-outs and layer shortcuts.
 session-applied = Netzbearbeitungssitzung übernommen
 session-reverted = Netzbearbeitungssitzung verworfen
 edit-session-busy = Erst Bearbeitungssitzung beenden oder abbrechen
@@ -748,24 +747,7 @@ cut-empty = Keine Schnittmenge
 cut-footer-distance = Ziehen = Schwenken · Klick 2 Pkte = Abstand · Rechtsklick löscht · Rad = Zoom
 cut-footer-thickness = Ziehen = Schwenken · Klick Kontur = Wandstärke · Rechtsklick löscht · Rad = Zoom
 
-## Worker-built align failures — DRAFT.
-
-align-fail-no-surface-fixed = Fixer Scan ohne brauchbare Oberfläche
-align-fail-no-surface-moving = Bewegter Scan ohne brauchbare Oberfläche
-align-fail-recolor = Messung vor dem Einfärben verworfen
-align-fail-unobservable = Die Oberfläche reicht für eine verlässliche Abweichungskarte nicht aus
-align-reject-toofew = Weitere Pfeilpaare setzen oder Scans näher platzieren
-align-reject-toomany = Höchstens 128 Pfeilpaare für die Ausrichtung verwenden
-align-reject-unpaired = Beide Seiten jedes Pfeilpaares vervollständigen
-align-reject-degenerate-plain = Matching-Punkte über die Fläche verteilen
-align-reject-unit = Scans verwenden unterschiedliche Einheiten
-align-reject-apart = Pfeilpaare prüfen und Scans näher platzieren
-align-reject-inconsistent = Die Pfeile widersprechen sich – prüfen, ob jeder Pfeil denselben Punkt auf beiden Scans verbindet
-align-reject-nonfinite = Ausgewählter Punkt oder Oberfläche ist ungültig
-align-status-stepped = Durch Historie gegangen
-align-status-moving-hand = Von Hand bewegt
-
-## Bridge split panel and align session close-outs — DRAFT.
+## Bridge split panel and align session close-outs.
 
 bridge-panel-title = Brückentrennung
 bridge-mode-place = Scheibe setzen
@@ -798,7 +780,7 @@ recent-clear = Zuletzt verwendete löschen
 scene-already-origin = Alle Ebenen bereits in Ausgangsposition
 scene-positions-reset = Ebenenpositionen zurückgesetzt (Strg+Z macht rückgängig)
 
-## Settings panel, bridge split, render error, tint — DRAFT.
+## Settings panel, bridge split, render error, tint.
 
 settings-header = Einstellungen
 settings-section-files = Dateien & Export
@@ -890,7 +872,7 @@ tint-color-magenta = Magenta
 tint-color-crimson = Karmesinrot
 tint-color-slate = Schiefer
 
-## Status tail: brush, lasso, loading, GPU, align jobs. — DRAFT.
+## Transient status messages: brush, lasso, loading, GPU, align jobs.
 brush-no-mesh = Je einen Punkt auf beiden Netzen anklicken, dann malen
 lasso-dropped = Lassokontur verworfen
 lasso-needs-points = Lasso braucht mindestens 3 Punkte
@@ -904,11 +886,25 @@ align-job-refine = Verfeinere…
 align-job-measure = Messe…
 align-markings-dropped = Markierungen verworfen — Scanoberfläche hat sich seitdem geändert
 
-## Okklusalkontakte: Rechtsklick auf einen Scan und lesen, wo er den Gegenscan
-## berührt. Die eine Lesart ist Artikulationspapier (nur Marken, nach Tiefe
-## gefärbt), die andere die Annäherungskarte (wie nah, überall). Ein Regler
-## verschiebt die Tiefe, ab der die Skala als voll belastet gilt, und färbt eine
-## bereits gemessene Karte neu, statt neu zu messen.
+## Worker-built align failures.
+
+align-fail-no-surface-fixed = Fixer Scan ohne brauchbare Oberfläche
+align-fail-no-surface-moving = Bewegter Scan ohne brauchbare Oberfläche
+align-fail-recolor = Messung vor dem Einfärben verworfen
+align-fail-unobservable = Die Oberfläche reicht für eine verlässliche Abweichungskarte nicht aus
+align-reject-toofew = Weitere Pfeilpaare setzen oder Scans näher platzieren
+align-reject-toomany = Höchstens 128 Pfeilpaare für die Ausrichtung verwenden
+align-reject-unpaired = Beide Seiten jedes Pfeilpaares vervollständigen
+align-reject-degenerate-plain = Matching-Punkte über die Fläche verteilen
+align-reject-unit = Scans verwenden unterschiedliche Einheiten
+align-reject-apart = Pfeilpaare prüfen und Scans näher platzieren
+align-reject-inconsistent = Die Pfeile widersprechen sich – prüfen, ob jeder Pfeil denselben Punkt auf beiden Scans verbindet
+align-reject-nonfinite = Ausgewählter Punkt oder Oberfläche ist ungültig
+align-status-stepped = Durch Historie gegangen
+align-status-moving-hand = Von Hand bewegt
+
+# Occlusal contacts: right-click a scan to read where it meets its antagonist.
+# Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Kontakte anzeigen
 layer-menu-hide-contacts = Kontakte ausblenden
 
@@ -945,8 +941,17 @@ contact-status-measuring-hint = Die beiden Flächen werden gegeneinander gelesen
 contact-status-remeasuring = Erneute Messung…
 contact-status-remeasuring-hint = Ein Scan hat sich bewegt, die Abstände haben sich geändert. Die Karte wird neu gelesen.
 contact-status-needs-second = Eine Kontaktlesung braucht einen zweiten sichtbaren Scan zum Messen
+contact-status-needs-second-hint = Den Gegenscan öffnen oder wieder einblenden und die Lesung starten
+contact-status-subject-unusable = Der Scan, um den es in dieser Lesung geht, lässt sich gerade nicht messen
+contact-status-subject-unusable-hint = Wieder einblenden oder als Dreiecksnetz belassen — die Lesung läuft weiter
+contact-status-antagonist-unusable = Der Scan, gegen den gemessen wird, lässt sich gerade nicht messen
+contact-status-antagonist-unusable-hint = Wieder einblenden oder als Dreiecksnetz belassen — die Lesung läuft weiter
+contact-status-no-overlap = Die Scans liegen zu weit auseinander
+contact-status-no-overlap-hint = Nichts auf beiden Flächen lag in Reichweite der Lesung. Prüfen, ob die Scans in Okklusion stehen.
 contact-status-no-surface = Einer der beiden Scans hat keine Fläche zum Messen
 contact-status-worker-failed = Die Messung wurde nicht abgeschlossen
+contact-status-failed-hint = Erneut lesen; scheitert es weiter, muss das Paar eventuell zuerst repariert werden.
+contact-retry = Erneut lesen
 
 contact-opened = Kontakte auf { $label } werden gelesen
 contact-closed = Kontaktlesung geschlossen
@@ -957,15 +962,6 @@ help-hint-contacts-read-the-contact-depth-under-the-cursor = Die Kontakttiefe un
 help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Die Tiefe verschieben, ab der die Skala voll belastet heißt
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Zwischen nur Marken und der ganzen Annäherung wechseln
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Die Lesung schließen und die Marken von beiden Scans nehmen
-contact-retry = Erneut lesen
-contact-status-subject-unusable = Der Scan, um den es in dieser Lesung geht, lässt sich gerade nicht messen
-contact-status-subject-unusable-hint = Wieder einblenden oder als Dreiecksnetz belassen — die Lesung läuft weiter
-contact-status-antagonist-unusable = Der Scan, gegen den gemessen wird, lässt sich gerade nicht messen
-contact-status-antagonist-unusable-hint = Wieder einblenden oder als Dreiecksnetz belassen — die Lesung läuft weiter
-contact-status-no-overlap = Die Scans liegen zu weit auseinander
-contact-status-no-overlap-hint = Nichts auf beiden Flächen lag in Reichweite der Lesung. Prüfen, ob die Scans in Okklusion stehen.
-contact-status-failed-hint = Erneut lesen; scheitert es weiter, muss das Paar eventuell zuerst repariert werden.
-contact-status-needs-second-hint = Den Gegenscan öffnen oder wieder einblenden und die Lesung starten
 contact-legend-gap = Abstand bis { $mm } mm
 contact-stats-balance = Fläche je Seite
 layer-menu-contacts-unavailable = Eine Kontaktlesung braucht zwei sichtbare Dreiecksnetze — zuerst den Gegenscan einblenden oder öffnen
@@ -992,7 +988,7 @@ shell-preview-fit-view = Ansicht einpassen
 shell-preview-wireframe = Drahtgitter
 shell-preview-copy-image = Bild kopieren
 
-## Zwei Szenen und Ebenen verschieben.
+## Two-scene workspace and layer transfer.
 workspace-scene-name = Szene { $number }
 workspace-scenes = Szenen
 workspace-scene-new = Neue Szene erstellen
@@ -1025,7 +1021,7 @@ workspace-stale-target = Die Szene oder Ebene ist nicht mehr verfügbar.
 workspace-close-dialog = Schließen Sie zuerst den geöffneten Dialog.
 workspace-import-cancelled = Ausstehende Importe wurden beim Schließen ihrer Szene abgebrochen.
 
-# Applying a finished fit.
+## Align fit outcome messages.
 align-fit-outdated = Die Scans haben sich während des Abgleichs geändert — bitte erneut starten
 align-fit-unsure = Der Abgleich ist unsicher — auf der Heatmap prüfen
 align-input-nonfinite = Ungültige Zahl: { $field } an Position { $index }.

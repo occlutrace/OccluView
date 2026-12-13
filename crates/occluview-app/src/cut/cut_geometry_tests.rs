@@ -1,5 +1,4 @@
-//! Tests for [`crate::cut::cut_geometry`]. A `#[path]` child module of
-//! `cut_geometry`, so private helpers stay reachable via `super::*`.
+//! Unit tests for the cut-disc geometry helpers.
 
 #![allow(clippy::float_cmp, clippy::expect_used)]
 use super::*;
@@ -80,11 +79,8 @@ fn follow_normal_changes_continuously_near_the_occlusal_view_without_an_arch_fra
 
 #[test]
 fn follow_normal_is_the_local_arch_tangent_at_the_hit_point() {
-    // At the arch's right extreme the spoke is +X and the occlusal axis
-    // is +Z, so the along-the-arch tangent -- and with it the disc's
-    // plane normal -- must be Y: the disc plane spans the occlusal axis
-    // and the spoke, standing upright and cutting radially across the
-    // arch. The (wildly different) surface-normal argument is irrelevant.
+    // Right extreme of the arch: spoke is +X, occlusal axis is +Z, so the
+    // tangent is Y. The surface-normal argument is deliberately unused.
     let frame = ArchFrame {
         centroid: Vec3::ZERO,
         axis0: Vec3::X,
@@ -106,11 +102,6 @@ fn follow_normal_is_the_local_arch_tangent_at_the_hit_point() {
 
 #[test]
 fn follow_normal_never_lays_the_disc_flat_at_the_side_of_the_arch() {
-    // From a facial or tilted view a view-coupled cross product drifts
-    // toward the vertical axis at the arch's sides, laying the disc flat to
-    // cut "top to bottom". With an arch frame the plane normal must stay in
-    // the arch plane (zero occlusal component) for every view direction: the
-    // disc always stands upright.
     let frame = ArchFrame {
         centroid: Vec3::ZERO,
         axis0: Vec3::X,
@@ -132,9 +123,6 @@ fn follow_normal_never_lays_the_disc_flat_at_the_side_of_the_arch() {
 
 #[test]
 fn follow_normal_with_an_arch_frame_is_immune_to_per_triangle_surface_noise() {
-    // As the cursor crosses triangles the local surface normal jumps
-    // around; with an arch frame available and the hit point fixed, the
-    // result must not move at all.
     let frame = ArchFrame {
         centroid: Vec3::ZERO,
         axis0: Vec3::Z,
@@ -161,10 +149,6 @@ fn follow_normal_with_an_arch_frame_is_immune_to_per_triangle_surface_noise() {
 
 #[test]
 fn follow_normal_stays_anatomically_planted_as_the_camera_orbits() {
-    // The cut orientation is a property of the surface point, not of the
-    // camera: orbiting to inspect the same spot from another angle must
-    // not re-tilt the disc (a view-coupled re-aim lays it flat at the
-    // arch's sides from a facial view).
     let frame = ArchFrame {
         centroid: Vec3::ZERO,
         axis0: Vec3::X,
@@ -193,9 +177,7 @@ fn follow_normal_falls_back_to_local_surface_when_no_arch_frame_is_available() {
     let real_point = Vec3::new(5.0, 0.0, 0.0); // off the centroid: a real direction exists
     let with_frame = follow_plane_normal(Some(frame), real_point, Vec3::Y, Vec3::NEG_Z, Vec3::X);
     let without_frame = follow_plane_normal(None, real_point, Vec3::Y, Vec3::NEG_Z, Vec3::X);
-    // Same inputs, but a point sitting exactly at the centroid has no
-    // well-defined local direction, and must behave like "no frame at
-    // all" rather than returning a zero vector.
+    // At the centroid there is no local direction; behave as if frameless.
     let at_centroid =
         follow_plane_normal(Some(frame), frame.centroid, Vec3::Y, Vec3::NEG_Z, Vec3::X);
     assert_eq!(at_centroid, without_frame);
@@ -207,10 +189,6 @@ fn follow_normal_falls_back_to_local_surface_when_no_arch_frame_is_available() {
 
 #[test]
 fn follow_normal_rotates_as_the_point_moves_around_a_curved_arch() {
-    // A circle in the axis0/axis1 plane stands in for a horseshoe arch's
-    // own curve; the local direction from the centroid through a point on
-    // it should track that point's own angle around the curve, not stay
-    // fixed for the whole mesh as a constant axis would.
     let frame = ArchFrame {
         centroid: Vec3::ZERO,
         axis0: Vec3::X,
@@ -235,7 +213,6 @@ fn follow_normal_rotates_as_the_point_moves_around_a_curved_arch() {
         "opposite sides of the arch should read opposite directions: {quarter_turn} / {opposite_quarter_turn}"
     );
 
-    // Continuity: a small step in angle must not snap/jitter the direction.
     let just_before = at_angle(40.0);
     let just_after = at_angle(45.0);
     assert!(
@@ -251,9 +228,8 @@ fn local_arch_normal_ignores_the_out_of_plane_component() {
         axis0: Vec3::X,
         axis1: Vec3::Y,
     };
-    // Offset mostly along Z (perpendicular to the arch plane -- e.g. the
-    // occlusal-gingival height) plus a bit along X: the result must still
-    // be pure X, ignoring the out-of-plane component entirely.
+    // Offset mostly along Z (perpendicular to the arch plane, e.g. the
+    // occlusal-gingival height) plus a bit along X: the result must be pure X.
     let point = Vec3::new(5.0, 0.0, 100.0);
     let n = local_arch_normal(frame, point).expect("well-defined direction");
     assert!(
@@ -432,30 +408,24 @@ fn xy(w: Vec3) -> Pos2 {
 
 #[test]
 fn snap_picks_the_true_nearest_segment_point_not_a_vertex() {
-    // Click hovers over the interior of the horizontal leg: the exact snap is
-    // the foot of the perpendicular (5, 0), not the nearer polyline vertex.
     let snapped = snap_to_contour(pos2(5.0, 1.0), l_segments(), xy, 8.0);
     let snapped = snapped.expect("within radius");
     assert!(
         (snapped - Vec3::new(5.0, 0.0, 0.0)).length() < 1e-4,
         "expected the exact perpendicular foot, got {snapped}"
     );
-    // The nearest vertex would be (0,0) or (10,0); the snap lands closer.
     assert!(snapped.distance(Vec3::new(0.0, 0.0, 0.0)) > 4.0);
 }
 
 #[test]
 fn snap_returns_none_when_no_segment_is_within_radius() {
-    // (5, 4) sits 4 px from the horizontal leg and 5 px from the vertical
-    // leg; a 3 px radius reaches neither, so placement stays free.
+    // 4 px and 5 px away from the two legs, outside a 3 px radius.
     assert!(snap_to_contour(pos2(5.0, 4.0), l_segments(), xy, 3.0).is_none());
 }
 
 #[test]
 fn snap_radius_is_panel_pixels_so_zoom_tightens_it() {
-    // Contour is the x = 0 line; the click is 5 world units off it. A uniform
-    // scale `s` (zoom) makes that a 5·s px gap. The 8 px radius catches it at
-    // s = 1 but not at s = 2 — the radius stays a true on-screen distance.
+    // A 2x zoom doubles the 5-unit gap past the 8 px radius.
     let line = [(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0))];
     let world_click = Vec3::new(5.0, 3.0, 0.0);
     for (scale, expect_snap) in [(1.0_f32, true), (2.0_f32, false)] {
@@ -476,7 +446,7 @@ fn snap_radius_is_panel_pixels_so_zoom_tightens_it() {
 
 #[test]
 fn closest_param_clamps_to_the_segment_ends() {
-    // Beyond `b`: clamps to t = 1. Before `a`: clamps to t = 0.
+    // Past either end clamps to t = 1 or t = 0.
     let (t_far, _) = closest_param_on_segment(pos2(20.0, 0.0), pos2(0.0, 0.0), pos2(10.0, 0.0));
     assert!((t_far - 1.0).abs() < 1e-6);
     let (t_near, _) = closest_param_on_segment(pos2(-5.0, 0.0), pos2(0.0, 0.0), pos2(10.0, 0.0));

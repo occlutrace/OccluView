@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::apply::opposite;
 use super::command::navigation_error_text;
-use super::record::{HistoryNavigationRollback, MoveDirection};
+use super::record::MoveDirection;
 use crate::app::workspace::history::{
     AutoCreatedDestination, HistoryDirection, HistoryStepKind, TransferRecord,
 };
@@ -12,6 +12,14 @@ use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 use occluview_core::SceneMeshId;
+
+pub(super) struct HistoryNavigationRollback<'a> {
+    pub(super) history_id: u64,
+    pub(super) before: &'a TransferRecord,
+    pub(super) working: &'a TransferRecord,
+    pub(super) applied: MoveDirection,
+    pub(super) rekeyed: bool,
+}
 
 impl OccluViewApp {
     /// Undo or redo the active scene's workspace journal head. Local mesh
@@ -168,7 +176,7 @@ impl OccluViewApp {
             self.workspace
                 .history
                 .borrow()
-                .validate_transfer_scene_key_replacement(history_id, record.destination, new_key)
+                .validate_destination_rekey(history_id, record.destination, new_key)
                 .map_err(|error| navigation_error_text(error, &self.ui.locale))?;
             Some(scene)
         } else {
@@ -187,10 +195,10 @@ impl OccluViewApp {
                 })?;
         }
 
-        let mut working_record = record.clone();
+        let mut applied_record = record.clone();
         if let Some(scene) = staged.as_ref() {
-            working_record.destination = scene.key;
-            working_record.active_scene_after = scene.key;
+            applied_record.destination = scene.key;
+            applied_record.active_scene_after = scene.key;
         }
 
         if let Some(scene) = staged.take() {
@@ -205,17 +213,17 @@ impl OccluViewApp {
             HistoryDirection::Undo => MoveDirection::Undo,
             HistoryDirection::Redo => MoveDirection::Redo,
         };
-        if let Err(error) = self.apply_transfer_transaction(&working_record, move_direction) {
+        if let Err(error) = self.apply_transfer_transaction(&applied_record, move_direction) {
             if recreate_destination {
                 self.workspace
                     .scenes
-                    .retain(|scene| scene.key != working_record.destination);
+                    .retain(|scene| scene.key != applied_record.destination);
             }
             return Err(error);
         }
 
-        let mut updated_record = working_record.clone();
-        if let Some(created) = updated_record.auto_created_destination.as_mut() {
+        let mut record_with_flags = applied_record.clone();
+        if let Some(created) = record_with_flags.auto_created_destination.as_mut() {
             if direction == HistoryDirection::Undo {
                 created.preserve_on_undo = should_retain_destination;
                 created.retained_after_undo = should_retain_destination;
@@ -229,18 +237,18 @@ impl OccluViewApp {
                 self.workspace
                     .history
                     .borrow_mut()
-                    .replace_transfer_scene_key(
+                    .replace_destination_key(
                         history_id,
                         record.destination,
-                        working_record.destination,
+                        applied_record.destination,
                     )
             };
             if let Err(error) = rekey_result {
                 let rollback =
-                    self.apply_transfer_transaction(&working_record, opposite(move_direction));
+                    self.apply_transfer_transaction(&applied_record, opposite(move_direction));
                 self.workspace
                     .scenes
-                    .retain(|scene| scene.key != working_record.destination);
+                    .retain(|scene| scene.key != applied_record.destination);
                 return Err(format!(
                     "{}; rollback: {}",
                     navigation_error_text(error, &self.ui.locale),
@@ -252,12 +260,12 @@ impl OccluViewApp {
             .workspace
             .history
             .borrow_mut()
-            .update_transfer_record(history_id, |stored| *stored = updated_record.clone());
+            .update_transfer_record(history_id, |stored| *stored = record_with_flags.clone());
         if !history_updated {
             self.rollback_history_navigation(HistoryNavigationRollback {
                 history_id,
                 before: &record,
-                working: &working_record,
+                working: &applied_record,
                 applied: move_direction,
                 rekeyed: recreate_destination,
             });
@@ -272,7 +280,7 @@ impl OccluViewApp {
             self.rollback_history_navigation(HistoryNavigationRollback {
                 history_id,
                 before: &record,
-                working: &working_record,
+                working: &applied_record,
                 applied: move_direction,
                 rekeyed: recreate_destination,
             });
@@ -299,15 +307,15 @@ impl OccluViewApp {
                     self.workspace.saved_split = Some(created.layout_with_destination);
                 }
             }
-            self.activate_scene(working_record.active_scene_after)?;
+            self.activate_scene(applied_record.active_scene_after)?;
         }
 
-        self.finish_transfer_scene_change(
+        self.resync_scenes_after_transfer(
             record.source,
-            working_record.destination,
+            applied_record.destination,
             match direction {
-                HistoryDirection::Undo => working_record.destination,
-                HistoryDirection::Redo => working_record.source,
+                HistoryDirection::Undo => applied_record.destination,
+                HistoryDirection::Redo => applied_record.source,
             },
             &record
                 .layers
@@ -324,7 +332,7 @@ impl OccluViewApp {
                 .workspace
                 .history
                 .borrow_mut()
-                .replace_transfer_scene_key(
+                .replace_destination_key(
                     rollback.history_id,
                     rollback.working.destination,
                     rollback.before.destination,
@@ -340,7 +348,7 @@ impl OccluViewApp {
                 *stored = rollback.before.clone();
             });
     }
-    pub(super) fn finish_transfer_scene_change(
+    pub(super) fn resync_scenes_after_transfer(
         &mut self,
         source: SceneKey,
         destination: SceneKey,

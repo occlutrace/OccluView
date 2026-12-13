@@ -2,8 +2,8 @@
 //!
 //! The MSI installs this DLL and can Authenticode-sign it, so its Properties
 //! page must name the product and version like the executables do. Only the
-//! resource script below is local; the SDK plumbing it shares with the other two
-//! build scripts — locating `rc.exe` and parsing the crate version — comes from
+//! resource script below is local; the SDK plumbing shared with the other two
+//! build scripts (locating `rc.exe`, parsing the crate version) comes from
 //! `build/windows_resource_helpers.rs`.
 
 #![allow(clippy::print_stdout)]

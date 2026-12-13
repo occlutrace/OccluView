@@ -1,17 +1,9 @@
-//! Ghost cut-view regression tests.
-//!
-//! Invariant: the cut view never removes geometry from the main viewport.
-//! The kept side draws opaque (unchanged) and the cut-away side is re-drawn as
-//! a faint translucent ghost. These tests render the main-viewport clip path
-//! (`render_prepared_viewport_with_clip_and_overlay`, which runs the ghost
-//! pass) and the small-slice hard-clip path (`render_prepared_scene_with_clip`)
-//! and assert:
-//!   * the kept side is pixel-for-pixel the same whether or not the ghost runs,
-//!   * the cut-away side is faint-but-present in the ghost render, and
-//!   * the cut-away side is background (fully removed) in the hard-clip render.
+//! Ghost cut view: the kept side is pixel-identical with and without the
+//! ghost pass, the cut-away side is faint in the ghost render and absent in
+//! the hard clip.
 
 // Pixel-grid math and fixture generation use casts and short vertex names.
-// All test-only, allowed crate-wide here.
+// All test-only, allowed for this file.
 #![allow(
     clippy::expect_used,
     clippy::cast_lossless,
@@ -94,11 +86,8 @@ fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
     b.build().expect("valid sphere mesh")
 }
 
-/// A UV sphere with texture coordinates and a white per-vertex color — the
-/// shape a textured dental scan takes: the real color lives in the texture, the
-/// vertex color is neutral white. The ghost pass must sample the texture, not
-/// the (white) vertex color, or a textured scan ghosts as a flat cool-white
-/// "normals" shell.
+/// A UV sphere with texture coordinates and a white per-vertex colour: the
+/// texture carries the real colour and the ghost pass must sample it.
 fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
     let mut b = MeshBuilder::new();
     let white = [255, 255, 255, 255];
@@ -129,7 +118,7 @@ fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
     b.build().expect("valid textured sphere mesh")
 }
 
-/// A 2x2 solid-color texture.
+/// A 2x2 solid-colour texture.
 fn solid_texture(rgba: [u8; 4]) -> MeshTexture {
     MeshTexture::new(2, 2, rgba.repeat(4))
 }
@@ -168,7 +157,7 @@ fn prepared_textured(offscreen: &Offscreen, mesh: &Mesh) -> PreparedScene {
     }])
 }
 
-/// Mean per-channel color (0..255) of a normalized rectangular patch.
+/// Mean per-channel colour (0..255) of a normalized rectangular patch.
 fn region_mean_rgb(pixels: &[u8], size: u16, x0: f32, x1: f32, y0: f32, y1: f32) -> [f32; 3] {
     let size = usize::from(size);
     let (xa, xb) = ((x0 * size as f32) as usize, (x1 * size as f32) as usize);
@@ -336,8 +325,7 @@ fn disabled_clip_skips_ghost_and_matches_plain_render() {
     );
 }
 
-/// The ghost pass must fade the textured surface rather than a flat shell.
-/// Two solid textures must produce different values on the cut-away side.
+/// The ghost fades the textured surface, so two textures give different values.
 #[test]
 fn textured_ghost_tracks_texture_not_flat_shell() {
     let _gpu = gpu_test_lock();
@@ -451,10 +439,8 @@ fn textured_cut_keeps_kept_side_identical() {
     );
 }
 
-/// A disabled clip through the ghost-capable path on a textured mesh must
-/// reproduce the plain render byte-for-byte — the armed-but-no-pose / cut-off
-/// state renders identically (`fs_ghost` draws nothing, `fs_main`'s textured
-/// path is unaffected by the ghost pass).
+/// A disabled clip through the ghost path reproduces the plain render
+/// byte-for-byte: `fs_ghost` draws nothing and the textured path is untouched.
 #[test]
 fn disabled_clip_on_textured_matches_plain() {
     let _gpu = gpu_test_lock();

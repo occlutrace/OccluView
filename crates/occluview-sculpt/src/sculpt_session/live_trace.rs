@@ -1,14 +1,7 @@
-//! Per-pointer-call evidence for the operator console.
-//!
-//! The pasteable stroke report only exists after pointer-up, so a hole that
-//! lives only while the button is down never appears there. This snapshot is
-//! packed onto every dab reply: flags, refusals, journal deltas, a footprint
-//! optional audit of the triangles the brush just touched, and the clay
-//! kinematics that actually moved vertices. The footprint audit runs only for
-//! explicit operator diagnostics; scalar production counters stay cheap. The
-//! live-topology words report the cycle each dab ran. Camera-back and edge-on
-//! counts remain useful because those faces stay indexed even when a one-sided
-//! draw hides them.
+//! Per-pointer-call evidence for the operator console: flags, refusal counters,
+//! journal deltas, an optional footprint report, and the brush kinematics that
+//! moved vertices, packed into a fixed wire record. The footprint report runs
+//! only when operator diagnostics are enabled.
 
 use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
@@ -29,8 +22,8 @@ impl LiveTrace {
     pub const FLOATS: usize = 24;
 }
 
-/// Native OccluView trace version, independent of the donor's Cut Engine
-/// version. Bump it when this crate's brush or remesh law changes.
+/// Version stamped into every live trace. Bump it when brush or remesh
+/// behaviour changes.
 pub const SCULPT_LIVE_KERNEL: u32 = 523;
 
 impl Default for LiveTrace {
@@ -50,14 +43,15 @@ pub(crate) struct LiveKinematics {
     pub mode: u32,
     pub radius: f32,
     pub strength: f32,
-    /// RESERVED. Never written: no code counts densify work for this wire any
-    /// more. The slot is kept so the published layout below stays stable for
-    /// the native decoder; always zero.
+    /// Always zero. Reserved wire slot, kept so the published layout stays
+    /// stable.
     pub pre_densify_ops: u32,
     pub remesh_ops: u32,
-    /// RESERVED. Never written; always zero. See `pre_densify_ops`.
+    /// Always zero. Reserved wire slot, kept so the published layout stays
+    /// stable.
     pub keep_restored: u32,
-    /// RESERVED. Never written; always zero. See `pre_densify_ops`.
+    /// Always zero. Reserved wire slot, kept so the published layout stays
+    /// stable.
     pub keep_candidates: u32,
     pub weighted: u32,
     pub proposals: u32,
@@ -70,11 +64,11 @@ pub(crate) struct LiveKinematics {
     pub facing: f32,
     pub amplitude: f32,
     pub gain: f32,
-    /// Sheet-share range/mean in legacy front-facing diagnostic slots.
+    /// Sheet-share minimum, maximum and mean, as fractions of full share.
     pub front_min: f32,
     pub front_max: f32,
     pub front_mean: f32,
-    /// Fraction of weighted groups with full sheet share, retained in its wire slot.
+    /// Fraction of weighted groups with full sheet share.
     pub toward_frac: f32,
     pub cx: f32,
     pub cy: f32,
@@ -112,6 +106,7 @@ impl SculptSession {
         let after = diag::peek();
         let delta = |now: u32, then: u32| now.saturating_sub(then);
         let kin = self.live_kin;
+        // Bits 5 and 10 remain reserved so published flag values keep their meaning.
         let mut flags = 0u32;
         if self.remesh_armed {
             flags |= 1;
@@ -125,16 +120,11 @@ impl SculptSession {
         if hit {
             flags |= 16;
         }
-        // Reserved slot: `keep_candidates` is never written, so bit 5 never
-        // sets. The branch stays so the published flag word keeps its meaning
-        // for the native decoder.
         if kin.keep_candidates > 0 {
             flags |= 32;
         }
-        // Bits 6 and 7 both report the live cycle: it splits (densify) and
-        // re-triangulates (remesh) in one pass, so a cycle that spent any
-        // operation sets both. Bit 6's old "preserve features" meaning is
-        // retired with the bend gate it named.
+        // Bits 7 and 8 both report a remesh cycle: densify and re-triangulate
+        // run in one pass, so either operation sets both.
         if kin.remesh_ops > 0 {
             flags |= 128;
             flags |= 256;
@@ -142,9 +132,6 @@ impl SculptSession {
         if kin.local_normal {
             flags |= 512;
         }
-        // Reserved slot: `keep_restored` is never written, so bit 10 never
-        // sets. The branch stays so the published flag word keeps its meaning
-        // for the native decoder.
         if kin.keep_restored > 0 {
             flags |= 1024;
         }
@@ -240,9 +227,8 @@ impl SculptSession {
         words[36] = kin.weighted;
         words[37] = kin.proposals;
         words[38] = self.vertex_count() as u32;
-        // Packed kernel identity. A consumer that also stamps its own engine
-        // version compares the two: a mismatch means it is reading claims from
-        // a different kernel than the one that produced them.
+        // Kernel identity, so a consumer can detect records produced by a
+        // different kernel.
         words[39] = SCULPT_LIVE_KERNEL;
         words[40] = (kin.target_mm * 1000.0).round().max(0.0) as u32;
         words[41] = (kin.toward_frac * 1000.0).round().clamp(0.0, 1000.0) as u32;
@@ -293,8 +279,8 @@ impl SculptSession {
         }
         let mut seen: HashSet<u32> = HashSet::default();
         let mut edges: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::default();
-        // Same draw floor live Smooth and Add refuse to create. A face four
-        // orders below a millimetre square is a hole on a one-sided rasterizer.
+        // Same draw floor Smooth and Add enforce: a face this small is a hole
+        // on a one-sided rasterizer.
         for &group in groups {
             if self
                 .group_retired
@@ -319,8 +305,8 @@ impl SculptSession {
                 let a = self.group_v(corners[0]);
                 let b = self.group_v(corners[1]);
                 let c = self.group_v(corners[2]);
-                let now_cross = (b - a).cross(c - a);
-                let double_area = now_cross.length();
+                let post_cross = (b - a).cross(c - a);
+                let double_area = post_cross.length();
                 out.smallest_area = out.smallest_area.min(double_area);
                 let (ab, bc, ca) = ((b - a).length(), (c - b).length(), (a - c).length());
                 let longest = ab.max(bc).max(ca);
@@ -342,14 +328,13 @@ impl SculptSession {
                     && double_area >= guards::LIVE_PAINTABLE_AREA
                 {
                     let view = view.normalize_or_zero();
-                    let now_signed = now_cross * facing;
-                    // Same toward test as clay: front has signed n·view < 0,
-                    // so -n·view is the covering amount. GPU FrontSide draws
-                    // the reverse as the red interior, and an edge-on face
-                    // as empty — both look like deleted triangles.
-                    let now_cam = -now_signed.dot(view);
-                    let now_cos = now_cam / double_area;
-                    if now_cam < 0.0 {
+                    let now_signed = post_cross * facing;
+                    // Front faces have signed n·view < 0, so -n·view is the
+                    // covering amount. GPU FrontSide draws the reverse and
+                    // edge-on faces as empty.
+                    let post_cam = -now_signed.dot(view);
+                    let now_cos = post_cam / double_area;
+                    if post_cam < 0.0 {
                         out.camera_back += 1;
                     } else if now_cos.abs() < guards::EDGE_ON_COS {
                         out.camera_edge += 1;
@@ -362,7 +347,7 @@ impl SculptSession {
                     if pre_geom > 1e-18 {
                         let pre_cam = -pre_cross.dot(view);
                         let pre_cos = pre_cam / pre_geom;
-                        let hidden_now = now_cam < 0.0 || now_cos.abs() < guards::EDGE_ON_COS;
+                        let hidden_now = post_cam < 0.0 || now_cos.abs() < guards::EDGE_ON_COS;
                         if pre_cos > guards::EDGE_ON_COS && hidden_now {
                             out.camera_hid += 1;
                         }

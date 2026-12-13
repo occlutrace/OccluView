@@ -1,17 +1,8 @@
-//! Right-click context menu for the Explorer preview pane.
-//!
-//! A stationary right-click inside the live 3D preview pops a native Win32 menu
-//! (built from the platform-agnostic model in [`crate::preview_menu`]) with:
-//! Open in the app (only for filesystem sources), Fit view and Wireframe. Each item carries a
-//! runtime-rasterised 16 px icon tinted to the system menu-text colour.
-//!
-//! A right-*drag* still orbits the camera (see `window.rs`): the menu only
-//! appears when the right button is released without movement, so this adds a
-//! capability without changing the existing mouse semantics.
-//!
-//! This whole module is `cfg(windows)` (it lives under `com`); the reusable
-//! logic — the menu inventory, the icon raster, and the menu dispatch —
-//! is factored into `crate::preview_menu`, which is unit tested on any host.
+//! Win32 right-click menu for the preview pane: Open (filesystem sources
+//! only), Fit view and Wireframe, with 16 px icons tinted to the system
+//! menu-text colour. A right-drag still orbits, so the menu opens only when
+//! the right button is released without movement. The menu model lives in
+//! `crate::preview_menu`.
 
 use super::window::window_owns_handler;
 use super::PreviewHandler;
@@ -21,23 +12,17 @@ use crate::preview_scene::PreviewSceneState;
 use occluview_i18n::LocalizedCatalog;
 use std::mem::size_of;
 use std::path::PathBuf;
-use windows::core::{w, HSTRING, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{HMODULE, HWND, POINT};
+use windows::core::PWSTR;
+use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, DeleteObject, GetSysColor, COLOR_MENUTEXT, HBITMAP, HGDIOBJ,
 };
 
-use windows::Win32::System::LibraryLoader::{
-    GetModuleFileNameW, GetModuleHandleExW, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-};
-
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreatePopupMenu, DestroyMenu, InsertMenuItemW, SetMenuDefaultItem, TrackPopupMenuEx,
     MENUITEMINFOW, MENU_ITEM_STATE, MFS_CHECKED, MFT_SEPARATOR, MFT_STRING, MIIM_BITMAP,
-    MIIM_FTYPE, MIIM_ID, MIIM_STATE, MIIM_STRING, SW_SHOWNORMAL, TPM_LEFTALIGN, TPM_NONOTIFY,
+    MIIM_FTYPE, MIIM_ID, MIIM_STATE, MIIM_STRING, TPM_LEFTALIGN, TPM_NONOTIFY,
     TPM_RETURNCMD, TPM_RIGHTBUTTON, TPM_TOPALIGN,
 };
 
@@ -88,8 +73,7 @@ impl PreviewHandler {
                 }
                 PreviewMenuEntry::Command(command) => {
                     let command = *command;
-                    // An attachment may be supplied as IStream, with no path
-                    // that the desktop application could open.
+                    // A stream attachment has no path the desktop application could open.
                     if (command == PreviewMenuCommand::Open && !can_open)
                         || (command != PreviewMenuCommand::Open && !has_scene)
                     {
@@ -155,12 +139,13 @@ impl PreviewHandler {
         // SAFETY: destroy the menu, then the app-owned icon bitmaps it referenced.
         let _ = unsafe { DestroyMenu(menu) };
         for bitmap in icons {
-            // SAFETY: each bitmap was created by this module and is no longer in use.
+            // SAFETY: each bitmap was created here; the menu is destroyed above.
             let _ = unsafe { DeleteObject(HGDIOBJ(bitmap.0)) };
         }
 
-        // The window callback holds a counted reference across the modal pump.
-        // Unload may still destroy the window, so refuse a command after that.
+        // The window callback holds a counted reference across the modal pump, so
+        // the handler stays alive; Unload can still destroy the window. Act only
+        // while the window still points at this handler.
         if !window_owns_handler(hwnd, std::ptr::from_ref(self)) {
             return;
         }
@@ -211,7 +196,7 @@ impl PreviewHandler {
         change: impl FnOnce(&mut PreviewSceneState) -> bool,
     ) -> windows::core::Result<()> {
         self.ensure_preview_scene_loaded()
-            .map_err(super::shell_error_to_hresult)?;
+            .map_err(super::handler::shell_error_to_hresult)?;
         let changed = {
             let mut scene = self.preview_scene.borrow_mut();
             scene.as_mut().is_some_and(change)
@@ -227,30 +212,7 @@ impl PreviewHandler {
             // Stream-only preview with no filesystem path: nothing to launch.
             return;
         };
-        let Some(exe) = resolve_app_exe() else {
-            tracing::warn!("could not resolve occluview.exe next to the shell DLL");
-            return;
-        };
-        // The app has no `--edit` verb: its argument parser treats an unknown
-        // argument as a file path, so a launch carries only the file.
-        let params = HSTRING::from(format!("\"{}\"", path.display()));
-        // SAFETY: all string pointers stay alive across this synchronous call.
-        let result = unsafe {
-            ShellExecuteW(
-                Some(hwnd),
-                w!("open"),
-                PCWSTR(exe.as_ptr()),
-                PCWSTR(params.as_ptr()),
-                PCWSTR::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-        if (result.0 as usize) <= 32 {
-            tracing::warn!(
-                code = result.0 as usize,
-                "ShellExecuteW failed to launch OccluView"
-            );
-        }
+        super::super::app_launch::launch_in_app(hwnd, &path);
     }
 }
 
@@ -286,47 +248,11 @@ fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
     create_premultiplied_dib(size_px, size_px, &bgra).unwrap_or_default()
 }
 
-/// Build a 32bpp top-down `HBITMAP` from premultiplied BGRA bytes.
-///
-/// The allocation, the header and the GDI leak guard live in one place; this
-/// path differs only in producing premultiplied bytes rather than swizzled
-/// ones. See `com::create_top_down_bgra_dib`.
+/// Forward to the shared DIB allocator with premultiplied BGRA bytes.
 fn create_premultiplied_dib(
     width: u32,
     height: u32,
     bgra: &[u8],
 ) -> windows::core::Result<HBITMAP> {
-    super::super::create_top_down_bgra_dib(width, height, bgra)
-}
-
-/// Resolve `occluview.exe` sitting next to this shell DLL.
-fn resolve_app_exe() -> Option<HSTRING> {
-    // An address inside our own mapped image, used to find the DLL's module.
-    // Typed as `u16` so it can become a `PCWSTR` (an opaque address here, never
-    // dereferenced) without an alignment-widening pointer cast.
-    static ANCHOR: u16 = 0;
-    let mut module = HMODULE::default();
-    let flags =
-        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-    let address = PCWSTR(core::ptr::addr_of!(ANCHOR));
-    // SAFETY: `address` lies within this DLL; `module` is a valid out-param.
-    unsafe { GetModuleHandleExW(flags, address, &mut module) }.ok()?;
-
-    let mut buffer = [0u16; 1024];
-    // SAFETY: `module` is our DLL handle; `buffer` is a valid write region.
-    let len = unsafe { GetModuleFileNameW(Some(module), &mut buffer) } as usize;
-    if len == 0 || len >= buffer.len() {
-        return None;
-    }
-    let dll_path = HSTRING::from_wide(&buffer[..len]);
-    sibling_file(&dll_path, crate::APP_EXE_NAME)
-}
-
-/// Replace the file name of `path` with `filename`, keeping the directory.
-fn sibling_file(path: &HSTRING, filename: &str) -> Option<HSTRING> {
-    let wide: &[u16] = path;
-    let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
-    let mut full: Vec<u16> = wide[..=sep].to_vec();
-    full.extend(filename.encode_utf16());
-    Some(HSTRING::from_wide(&full))
+    super::super::dib::create_top_down_bgra_dib(width, height, bgra)
 }

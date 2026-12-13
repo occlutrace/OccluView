@@ -6,19 +6,20 @@ use thiserror::Error;
 /// Errors raised by the renderer.
 #[derive(Debug, Error)]
 pub enum RenderError {
-    /// wgpu reported an error acquiring or presenting a surface.
+    /// A wgpu device-creation, buffer-map or readback operation failed. The
+    /// payload is diagnostic.
     #[error("wgpu surface error: {0}")]
     Surface(String),
 
-    /// A GPU readback did not complete before the liveness deadline.
+    /// A GPU readback did not finish before its deadline.
     ///
-    /// Doc note: this is the only variant that does not imply the graphics
-    /// stack is unusable. A deadline can pass on a loaded machine with a
-    /// perfectly healthy device, which is why the application retries it
-    /// instead of latching its offscreen path off for the rest of the session.
+    /// Not a device failure: a healthy device can miss a deadline on a loaded
+    /// machine, so callers may retry.
     #[error("offscreen GPU readback timed out after {timeout:?}")]
     ReadbackTimeout {
-        /// The finite wait that expired before the map callback arrived.
+        /// The requested wait, not elapsed time: `Duration::ZERO` means the
+        /// deadline had already passed and `Duration::MAX` marks an
+        /// unrepresentable deadline.
         timeout: Duration,
     },
 
@@ -29,7 +30,7 @@ pub enum RenderError {
 }
 
 #[cfg(test)]
-mod error_contract {
+mod tests {
     use super::*;
 
     /// Names every variant so a new one cannot be added without a case here.

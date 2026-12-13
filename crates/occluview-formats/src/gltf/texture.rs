@@ -1,18 +1,16 @@
 use super::error::malformed;
-use super::json;
+use super::schema;
 use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
 use occluview_core::MeshTexture;
 
-/// Resolve a material's base-color texture to a decoded [`MeshTexture`].
+/// Decode a material's base-colour texture: `pbrMetallicRoughness.baseColorTexture.index` →
+/// `textures[i].source` → `images[i].bufferView` (PNG or JPEG).
 ///
-/// glTF material → `pbrMetallicRoughness.baseColorTexture.index` →
-/// `textures[idx].source` → `images[source].bufferView` → decode PNG/JPEG.
-///
-/// Returns `None` when the material has no base-color texture. Unsupported
-/// color factors, coordinate transforms and external image sources are errors.
+/// `None` when the material has no base-colour texture. A non-default colour factor, a UV
+/// transform, an image with no bufferView or a buffer with a URI is an error.
 pub(super) fn resolve_material_texture(
-    doc: &json::GltfDoc,
+    doc: &schema::Document,
     material_idx: usize,
     bin_chunk: &[u8],
 ) -> Result<Option<MeshTexture>, FormatError> {
@@ -20,7 +18,6 @@ pub(super) fn resolve_material_texture(
         .materials
         .get(material_idx)
         .ok_or_else(|| malformed("material out of range"))?;
-    // materials are opaque serde_json::Value — dig into pbrMetallicRoughness.
     let Some(pbr) = material.get("pbrMetallicRoughness") else {
         return Ok(None);
     };
@@ -34,7 +31,7 @@ pub(super) fn resolve_material_texture(
         ));
     }
     let Some(base_color_tex) = pbr.get("baseColorTexture") else {
-        return Ok(None); // no texture on this material
+        return Ok(None);
     };
     if base_color_tex
         .get("texCoord")
@@ -64,7 +61,6 @@ pub(super) fn resolve_material_texture(
         .images
         .get(source)
         .ok_or_else(|| malformed("image out of range"))?;
-    // Only bufferView-embedded images are supported (external URI rejected).
     let bv_idx = image
         .buffer_view
         .ok_or_else(|| malformed("image has no bufferView (external URI unsupported)"))?;
@@ -102,7 +98,7 @@ pub(super) fn resolve_material_texture(
 mod tests {
     use super::*;
 
-    fn image_document() -> (json::GltfDoc, Vec<u8>) {
+    fn image_document() -> (schema::Document, Vec<u8>) {
         let png = crate::glb_writer::encode_png(&MeshTexture::new(1, 1, vec![255, 0, 0, 255]))
             .expect("PNG");
         let doc = serde_json::from_value(serde_json::json!({

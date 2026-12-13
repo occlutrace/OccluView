@@ -1,36 +1,29 @@
-//! What the Align Scans windows asked for, and what happens when they ask.
-//!
-//! `align` routes viewport clicks and worker jobs; this module owns the two
-//! windows — the panel and the Brush tool — and the actions they return.
+//! The Align Scans panel and Brush windows, and the actions they return.
 
 use eframe::egui;
 
 use super::super::SceneContext;
 use crate::align::align_panel::{AlignPanelAction, AlignTab};
-use crate::align::align_worker::{matching_inputs_changed, AlignWorker};
+use crate::align::align_worker::{fit_inputs_changed, AlignWorker};
 
 fn heatmap_is_authorized(tab: AlignTab, fit_ready: bool) -> bool {
     tab == AlignTab::Automatically && fit_ready
 }
 
-fn action_after_tab_change(
+fn action_for_tab(
     action: Option<AlignPanelAction>,
     tab_changed: bool,
 ) -> Option<AlignPanelAction> {
     (!tab_changed).then_some(action).flatten()
 }
 
-fn align_worker_needs_ui_poll(worker: Option<&AlignWorker>) -> bool {
+fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
     worker.is_some_and(|worker| worker.is_busy() || worker.has_pending_output())
 }
 
 impl SceneContext<'_> {
-    /// A stationary right-click takes the last point back.
-    ///
-    /// Undoing a half-placed pair stays on the geometry the operator is looking
-    /// at instead of requiring a trip to a button. A right-click that has
-    /// nothing to take back is left alone, so the scene menu still opens on
-    /// empty space.
+    /// A stationary right-click removes the last point; empty space is left for
+    /// the scene menu.
     pub(in crate::app) fn handle_align_undo_click(
         &mut self,
         response: &egui::Response,
@@ -56,7 +49,7 @@ impl SceneContext<'_> {
         {
             return false;
         }
-        if !self.take_align_arrow_back() {
+        if !self.undo_align_arrow() {
             return false;
         }
         ctx.request_repaint();
@@ -64,8 +57,7 @@ impl SceneContext<'_> {
     }
 
     /// Draw the panel and the Brush tool window, then run what they asked for.
-    // Keep panel state capture, window rendering, and action application in one
-    // ordered UI transaction; changing that order can submit stale settings.
+    // Capture, render, and apply in this order; swapping them can submit stale settings.
     #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn show_align_panel(
         &mut self,
@@ -78,10 +70,8 @@ impl SceneContext<'_> {
             .worker
             .as_ref()
             .is_some_and(AlignWorker::is_busy);
-        if align_worker_needs_ui_poll(self.tools.align.worker.as_ref()) {
-            // Completion is drained on this UI path. Keep repainting while the
-            // worker is active and if it publishes just after this frame's
-            // empty drain, so results do not wait for another operator input.
+        if worker_needs_poll(self.tools.align.worker.as_ref()) {
+            // Keep repainting while the worker runs or has an undrained result.
             ctx.request_repaint();
         }
         let worker_failed = self
@@ -95,8 +85,8 @@ impl SceneContext<'_> {
         let mut constraint = self.tools.align.constraint;
         let mut brush = self.tools.align.brush;
         let mut tab = self.tools.align.tab;
-        let mut excluding = brush.is_armed();
-        let was_excluding = excluding;
+        let mut brush_armed = brush.is_armed();
+        let brush_was_armed = brush_armed;
         let mut drop_pending = false;
         let moved = self.align_session_moved();
         let panel_roles = self.align_roles();
@@ -131,7 +121,7 @@ impl SceneContext<'_> {
                 can_undo: self.document.edit_mode.undo_layer_id().is_some(),
                 can_redo: self.document.edit_mode.redo_layer_id().is_some(),
                 constraint: &mut constraint,
-                excluding: &mut excluding,
+                excluding: &mut brush_armed,
                 drop_pending: &mut drop_pending,
                 tab: &mut tab,
             },
@@ -139,7 +129,7 @@ impl SceneContext<'_> {
         );
 
         let mut mask_command = None;
-        if excluding {
+        if brush_armed {
             match crate::align::align_panel_brush::show(
                 ctx,
                 egui::Id::new(self.scene_key),
@@ -154,11 +144,11 @@ impl SceneContext<'_> {
                 Some(crate::align::align_panel_brush::BrushPanelAction::Mask(command)) => {
                     mask_command = Some(command);
                 }
-                Some(crate::align::align_panel_brush::BrushPanelAction::Close) => excluding = false,
+                Some(crate::align::align_panel_brush::BrushPanelAction::Close) => brush_armed = false,
                 None => {}
             }
         }
-        brush.set_armed(excluding);
+        brush.set_armed(brush_armed);
 
         if drop_pending {
             self.tools.align.tool.back();
@@ -171,14 +161,10 @@ impl SceneContext<'_> {
         self.tools.align.settings = settings;
         self.tools.align.constraint = constraint;
         self.tools.align.brush = brush;
-        if matching_inputs_changed(previous_settings, settings) {
-            // A running job holds the settings snapshot it was submitted with,
-            // so its generation is dead the moment one of these inputs moves.
-            // Abandoning is therefore unconditional: gating it on the refined
-            // claim would let an orientation edit land inside a running Best
-            // fit, and that job would then arm the claim from inputs the
-            // operator has already changed. The user-facing "measure again"
-            // notice still waits for a fit that actually existed.
+        if fit_inputs_changed(previous_settings, settings) {
+            // A running job holds the snapshot it was submitted with, so its
+            // generation is dead the moment an input moves. Abandon unconditionally,
+            // or an orientation edit could land mid-fit and arm the claim from stale inputs.
             if self.tools.align.fitted.is_some() {
                 self.forget_align_fit(
                     &self
@@ -194,8 +180,8 @@ impl SceneContext<'_> {
         self.tools.align.tab = tab;
         // Opening and closing the brush changes what is on the surface: the
         // markings go up, and the scan's own colours come back.
-        if was_excluding != excluding {
-            self.refresh_align_region_preview();
+        if brush_was_armed != brush_armed {
+            self.refresh_marks_overlay();
         }
         if tab_changed {
             self.settle_align_tab_change();
@@ -204,25 +190,22 @@ impl SceneContext<'_> {
             self.apply_align_mask_command(command);
         }
 
-        match action_after_tab_change(action, tab_changed) {
+        match action_for_tab(action, tab_changed) {
             Some(AlignPanelAction::Align) => self.run_align_fit(),
             Some(AlignPanelAction::Refine) => self.run_align_refine(),
             Some(AlignPanelAction::Measure) => self.run_align_measure(),
             Some(AlignPanelAction::HideMap) => {
                 self.tools.align.settings.show_deviation = false;
-                // Only a measurement can be in flight here: the toggle is
-                // disabled while a fit runs. The fit itself stays valid, so
-                // the map can be switched back on without matching again.
+                // Hiding the map abandons measurements only; the fit stays valid.
                 self.abandon_align_jobs();
                 self.clear_deviation_overlay();
             }
             Some(AlignPanelAction::Back) => {
-                self.take_align_arrow_back();
+                self.undo_align_arrow();
             }
             Some(AlignPanelAction::SwapRoles) => self.swap_align_roles(),
             Some(AlignPanelAction::Clear) => self.clear_align_pair(),
-            // The invalidation lives inside the navigation itself, so the
-            // Ctrl+Z shortcut gets it too.
+            // History navigation performs its own invalidation, so Ctrl+Z shares it.
             Some(AlignPanelAction::Undo) => {
                 self.apply_history_navigation_now(false, ctx);
             }
@@ -276,14 +259,9 @@ impl SceneContext<'_> {
         self.tools.align.status = Some(named);
     }
 
-    /// Apply everything a moving-to-fixed swap owes.
-    ///
-    /// Two callers reach it: the panel button, which is the operator asking for
-    /// the swap, and the first point of a pair, which can quietly contradict
-    /// the arm-time guess. The markings belong to surfaces rather than roles,
-    /// and the Brush selects a physical surface, so both follow the swap. A map
-    /// is a measurement of one scan against the other in a particular order, so
-    /// it does not survive.
+    /// Apply a moving-to-fixed swap for both entry points, the panel button and
+    /// the first point of a pair. Markings and the brush follow the surface; the
+    /// map measured one direction and is forgotten.
     pub(in crate::app) fn adopt_swapped_roles(&mut self, reason: String) {
         self.tools.align.markings.swap_sides();
         self.tools.align.brush.swap_target();
@@ -311,7 +289,7 @@ impl SceneContext<'_> {
 
     /// The operator's dental CAD "Back": drop the half-placed point, else the
     /// last whole arrow.
-    fn take_align_arrow_back(&mut self) -> bool {
+    fn undo_align_arrow(&mut self) -> bool {
         if !self.tools.align.tool.back() {
             return false;
         }
@@ -334,7 +312,7 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{action_after_tab_change, align_worker_needs_ui_poll, heatmap_is_authorized};
+    use super::{action_for_tab, worker_needs_poll, heatmap_is_authorized};
     use crate::align::align_panel::{AlignPanelAction, AlignTab};
     use crate::align::align_worker::{AlignFailure, AlignOutcome, AlignWorker};
     use eframe::egui;
@@ -350,15 +328,15 @@ mod tests {
     #[test]
     fn a_tab_switch_discards_the_action_collected_for_the_previous_tab() {
         assert_eq!(
-            action_after_tab_change(Some(AlignPanelAction::Refine), true),
+            action_for_tab(Some(AlignPanelAction::Refine), true),
             None
         );
         assert_eq!(
-            action_after_tab_change(Some(AlignPanelAction::Measure), true),
+            action_for_tab(Some(AlignPanelAction::Measure), true),
             None
         );
         assert_eq!(
-            action_after_tab_change(Some(AlignPanelAction::Refine), false),
+            action_for_tab(Some(AlignPanelAction::Refine), false),
             Some(AlignPanelAction::Refine)
         );
     }
@@ -392,7 +370,7 @@ mod tests {
         assert!(scene.tools.align.tool.can_align());
         let generation = scene.align_worker_mut().generation();
         scene.tools.align.pending_fit = scene.current_fit_key();
-        assert!(scene.take_align_arrow_back());
+        assert!(scene.undo_align_arrow());
         assert_eq!(scene.tools.align.tool.pairs().len(), 1);
         scene.align_worker_mut().publish_for_tests(
             generation,
@@ -418,13 +396,11 @@ mod tests {
         Ok(())
     }
 
-    /// The worker can publish after this frame already drained an empty queue.
-    /// Such a result is no longer computationally busy, but it still needs one
-    /// UI frame or it will sit unapplied until the operator moves the mouse.
+    /// A result published after the drain still needs one UI frame to be applied.
     #[test]
     fn a_pending_completion_requests_the_idle_ui_poll() {
         let worker = AlignWorker::spawn();
-        assert!(!align_worker_needs_ui_poll(Some(&worker)));
+        assert!(!worker_needs_poll(Some(&worker)));
         let generation = worker.generation();
         worker.publish_for_tests(
             generation,
@@ -439,7 +415,7 @@ mod tests {
         ctx.set_request_repaint_callback(move |_| {
             let _ = sender.send(());
         });
-        if align_worker_needs_ui_poll(Some(&worker)) {
+        if worker_needs_poll(Some(&worker)) {
             ctx.request_repaint();
         }
         assert!(

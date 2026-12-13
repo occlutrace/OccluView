@@ -1,8 +1,5 @@
-// Display-only Sculpt surface tint.
-//
-// Kept in its own shader module so the ordinary mesh pipeline remains exactly
-// the material/depth path used by thumbnails, cut views, and every non-Sculpt
-// frame. The selected mesh is drawn a second time with only this tint field.
+// Display-only tint for the sculpt brush, drawn as a second pass over the
+// selected mesh.
 
 struct Camera {
     view: mat4x4<f32>,
@@ -13,6 +10,7 @@ struct Camera {
     point_viewport_height: f32,
 }
 
+// Matches the first fields of the mesh.wgsl uniform; this pass reads no further.
 struct MeshUniform {
     model: mat4x4<f32>,
     tint: vec4<f32>,
@@ -79,9 +77,8 @@ fn vs_main(in: VertexIn) -> VertexOut {
     return out;
 }
 
-// Blend toward the brush color over the rendered surface. A dark Smooth mark
-// remains visible on a light scan, where adding light would saturate. Only RGB
-// is written; the material's opacity and all pixels outside the stamp remain.
+// Blend the brush colour over the surface; only RGB is written, so the
+// material opacity and untouched pixels stay as they were.
 @fragment
 fn fs_sculpt_feedback(in: VertexOut) -> @location(0) vec4<f32> {
     if sculpt_brush.visible == 0u {

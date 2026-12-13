@@ -1,21 +1,15 @@
-//! UI-owned state: dialogs, transient presentation, notifications, and other
-//! UI-only state.
+//! UI-owned state: dialogs, transient presentation, and the status line.
 //!
-//! Owned invariants:
+//! `status_message*` is write-only presentation: domain code reports outcomes,
+//! and only `expire_status_message` decides what the operator still sees.
+//! Dialog flags gate input through `modal_dialog_open`; tools and hotkeys ask
+//! that predicate rather than enumerating dialogs. `repaint_ctx` is the egui
+//! handle for scheduling repaints; native window handles live in
+//! `PlatformState`.
 //!
-//! - `status_message*` is write-only presentation: domain code reports
-//!   outcomes, and only [`SceneUiState::expire_status_message`]
-//!   decides what the operator still sees.
-//! - Dialog flags (`close_guard_open`, `pending_replace_open`, `app_error`,
-//!   `information_dialog`) gate input through [`UiState::modal_dialog_open`];
-//!   tools and hotkeys ask the predicate, they do not enumerate dialogs.
-//! - `repaint_ctx` is the egui handle for scheduling repaints; native window
-//!   handles live in [`PlatformState`](super::state_platform::PlatformState).
-//!
-//! Permitted mutation entry points: [`UiState::new`] for bootstrap, dialog
-//! flows for their own flags, any domain for its status line. Cross-domain
-//! outputs: the modal predicate and the status line consumed by input
-//! routing and the panels.
+//! Mutation enters through `UiState::new`, dialog flows for their own flags,
+//! and any domain for its status line. The modal predicate and the status line
+//! are consumed by input routing and the panels.
 
 use super::egui;
 use super::information_dialog::InformationDialog;
@@ -29,10 +23,8 @@ pub(super) enum AppErrorAction {
     /// No recovery is offered; the dialog only reports.
     #[default]
     None,
-    /// The graphics fault latch may be cleared and drawing attempted again.
-    /// The driver may recover on its own (a device reset or an eGPU that came
-    /// back), and the alternative is asking the operator to restart the viewer
-    /// and lose the scene.
+    /// The graphics fault latch may be cleared and drawing retried; the driver
+    /// may recover on its own.
     RetryGraphics,
 }
 
@@ -44,7 +36,7 @@ pub(super) struct AppErrorDialog {
     pub(super) action: AppErrorAction,
 }
 
-fn information_route_is_blocked(
+fn information_blocked_by_foreground(
     close_guard_open: bool,
     pending_replace_open: bool,
     app_error_open: bool,
@@ -69,22 +61,13 @@ pub(super) struct UiState {
     pub(super) information_dialog: InformationDialog,
     /// Whether a popup was open at the start of this frame.
     ///
-    /// Read instead of asking egui live, because egui closes a popup on a
-    /// non-consuming read of Escape *inside* `Popup::show`, and every popup in
-    /// this app is drawn before the tool hotkeys and the tool Escape handlers
-    /// ask. By that point the popup has already removed itself from egui's open
-    /// set, so a live `Popup::is_any_open` would return false and the same
-    /// Escape would reach the tool behind the popup: one press would dismiss the
-    /// recent-files dropdown and run `cancel_align_session`. Snapshotted at the
-    /// top of the frame, before anything can close it, the answer describes the
-    /// frame the operator actually saw.
+    /// `Popup::show` reads Escape without consuming it and closes the popup, so
+    /// a live query at handler time would be false and Escape reaches the tool.
     pub(super) popup_open_at_frame_start: bool,
 
     pub(super) app_logo: Option<egui::TextureHandle>,
     pub(super) foreground_pulse_until: Option<Instant>,
     pub(super) viewport_orbit_cursor_grabbed: bool,
-    /// The empty-viewport card was clicked: open the native Open dialog once,
-    /// after the panel pass (the toolbar dispatches its dialog the same way).
     /// The close-guard dialog is on screen.
     pub(super) close_guard_open: bool,
     /// The operator explicitly chose to close without saving.
@@ -99,27 +82,28 @@ pub(super) struct PendingReplaceOpen {
     pub(super) scene_key: SceneKey,
     pub(super) paths: Vec<std::path::PathBuf>,
     pub(super) source: &'static str,
-    /// When this request was made.
-    ///
-    /// A parked open and a load already in flight can finish in either order, and
-    /// the doc on `pending_replace_open` promises "newest replace supersedes an
-    /// older parked one; the open is held, never dropped". This value is what
-    /// applies that rule: without it a finishing older load would overwrite the
-    /// parked newer request and clear the status, discarding the file the
-    /// operator asked for second, and answering the dialog would open the first.
+    /// When this request was made, so a finishing older load cannot overwrite a
+    /// newer parked request.
     pub(super) requested_at: Instant,
 }
 
 /// Presentation that belongs to one scene and survives focus changes.
 #[derive(Default)]
 pub(super) struct SceneUiState {
+    /// The empty-viewport card was clicked: open the native Open dialog once,
+    /// after the panel pass.
     pub(super) open_dialog_requested: bool,
     pub(super) status_message: Option<String>,
     pub(super) status_message_since: Option<Instant>,
     pub(super) status_message_snapshot: Option<String>,
     pub(super) repair_report: crate::repair_report::RepairReportDialog,
+    /// A secondary-button gesture has moved far enough to count as a drag, not
+    /// a click.
     pub(super) viewport_secondary_gesture_moved_since_press: bool,
+    /// The viewport response the context menu was requested on, and whether it
+    /// should open.
     pub(super) viewport_context_menu: Option<(egui::Response, bool)>,
+    /// Layer count the layers window was last grown for.
     pub(super) layers_window_layer_count: Option<usize>,
     tool_gate_state: Option<ToolGateState>,
     tool_gate_logged: bool,
@@ -234,9 +218,9 @@ impl UiState {
             // Any popup, read from the frame-start snapshot. The settings
             // popup is included by that term; the comment on the field explains
             // why a live query is too late.
-            settings_popup: self.popup_open_at_frame_start,
+            any_popup: self.popup_open_at_frame_start,
             information_dialog: self.information_dialog.is_open(),
-            repair_report: self.scene_report_open,
+            scene_report: self.scene_report_open,
         }
         .any()
     }
@@ -254,7 +238,7 @@ impl UiState {
         if self.workspace_modal_open {
             return true;
         }
-        information_route_is_blocked(
+        information_blocked_by_foreground(
             self.close_guard_open,
             self.pending_replace_open.is_some(),
             self.app_error.is_some(),
@@ -277,10 +261,10 @@ mod tests {
 
     #[test]
     fn information_route_yields_to_each_foreground_decision_dialog() {
-        assert!(!information_route_is_blocked(false, false, false));
-        assert!(information_route_is_blocked(true, false, false));
-        assert!(information_route_is_blocked(false, true, false));
-        assert!(information_route_is_blocked(false, false, true));
+        assert!(!information_blocked_by_foreground(false, false, false));
+        assert!(information_blocked_by_foreground(true, false, false));
+        assert!(information_blocked_by_foreground(false, true, false));
+        assert!(information_blocked_by_foreground(false, false, true));
     }
 
     #[test]

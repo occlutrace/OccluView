@@ -143,10 +143,10 @@ fn bowl_mesh() -> MeshEditBuffers {
         EditVertex::at([0.0, 0.0, 1.0]),
     ];
     let indices = vec![
-        4, 0, 1, //
-        4, 1, 2, //
-        4, 2, 3, //
-        4, 3, 0, //
+        4, 0, 1,
+        4, 1, 2,
+        4, 2, 3,
+        4, 3, 0,
     ];
     recompute_all_normals(&mut vertices, &indices).expect("seed normals");
     MeshEditBuffers {

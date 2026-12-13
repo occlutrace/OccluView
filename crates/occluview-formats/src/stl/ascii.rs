@@ -1,40 +1,29 @@
 //! ASCII STL reader.
 //!
-//! Grammar (whitespace-tolerant):
+//! Keywords are case-insensitive and separated by any ASCII whitespace. A
+//! missing trailing `endsolid` is tolerated at end of file; any other
+//! unexpected token is a malformed file.
+//!
 //! ```text
 //! solid <optional name>
 //!   facet normal nx ny nz
 //!     outer loop
-//!       vertex x y z
-//!       vertex x y z
-//!       vertex x y z
+//!       vertex x y z   (three per facet)
 //!     endloop
 //!   endfacet
-//!   ... more facets ...
 //! endsolid [<optional name>]
 //! ```
-//!
-//! We are lenient: case-insensitive keywords, any whitespace
-//! separation, optional `solid`/`endsolid` name, and we stop at the first
-//! token we can't make sense of, returning what we parsed so far on a hard EOF
-//! (some scanners forget the trailing `endsolid`).
 
 use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-/// Quick check: does `bytes` look like ASCII STL? Used by [`super::read`] to
-/// disambiguate before committing to the binary path.
-///
-/// Returns true iff the file begins with `solid` followed by whitespace *and*
-/// the first 512 bytes are printable ASCII / whitespace. Binary STL can also
-/// start with the bytes for "solid" by coincidence, but binary STL's body is
-/// raw floats — almost never all-printable — so this heuristic is reliable in
-/// practice. (False positives here just route to the ASCII reader, which will
-/// itself fail cleanly if the file is actually binary.)
+/// True when `bytes` starts with `solid` plus whitespace and its first 512
+/// bytes are printable ASCII or ASCII whitespace. Binary STL can carry the same
+/// text by chance, so this only selects the ASCII reader, which fails cleanly
+/// on real binary.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
-    // Match `solid` case-insensitively — some writers emit `SOLID`.
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
     if !prefix_ok {
         return false;
@@ -44,7 +33,6 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     if !sep_ok {
         return false;
     }
-    // Sample window; confirm it's printable text.
     let window = bytes.len().min(512);
     bytes[..window]
         .iter()
@@ -55,7 +43,7 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
 ///
 /// # Errors
 /// - [`FormatError::BadSignature`] if `bytes` does not start with `solid`.
-/// - [`FormatError::Malformed`] on a syntactically broken token sequence.
+/// - [`FormatError::Malformed`] on a non-UTF-8 file or a broken token sequence.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -79,7 +67,6 @@ pub(crate) fn read_admitted(
         reason: "file is not valid UTF-8".to_string(),
     })?;
 
-    // Accept any-case `solid` prefix; reject otherwise.
     let starts_solid = bytes
         .get(..5)
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"solid"));
@@ -96,7 +83,6 @@ pub(crate) fn read_admitted(
     let mut tokens = text.split_ascii_whitespace().peekable();
     let mut facets = 0_usize;
 
-    // Expect: solid [name]
     expect_keyword(&mut tokens, "solid")?;
     // Optional name (anything until the next `facet` or `endsolid`).
     while tokens.peek().is_some_and(|next| {
@@ -110,10 +96,10 @@ pub(crate) fn read_admitted(
             break;
         }
         if !kw.eq_ignore_ascii_case("facet") {
-            return Err(unexpected("facet or endsolid", kw));
+            return Err(unexpected_keyword("facet or endsolid", kw));
         }
-        tokens.next(); // consume `facet`
-                       // `normal nx ny nz` — but some writers emit `facet` then skip the normal.
+        tokens.next();
+        // Some writers emit `facet` and skip the normal.
         let normal = if tokens
             .peek()
             .is_some_and(|t| t.eq_ignore_ascii_case("normal"))
@@ -129,7 +115,6 @@ pub(crate) fn read_admitted(
         expect_keyword(&mut tokens, "outer")?;
         expect_keyword(&mut tokens, "loop")?;
 
-        // Three vertices.
         let mut verts = [Vec3::ZERO; 3];
         for v in &mut verts {
             expect_keyword(&mut tokens, "vertex")?;
@@ -185,7 +170,7 @@ where
 {
     match tokens.next() {
         Some(kw) if kw.eq_ignore_ascii_case(expected) => Ok(()),
-        Some(other) => Err(unexpected(expected, other)),
+        Some(other) => Err(unexpected_keyword(expected, other)),
         None => Err(FormatError::Truncated {
             format: "STL (ascii)",
             expected: 0,
@@ -217,7 +202,7 @@ where
     Ok(Vec3::new(x, y, z))
 }
 
-fn unexpected(expected: &str, got: &str) -> FormatError {
+fn unexpected_keyword(expected: &str, got: &str) -> FormatError {
     FormatError::Malformed {
         format: "STL (ascii)",
         offset: 0,
@@ -314,8 +299,6 @@ endsolid example\n";
 
     #[test]
     fn tolerates_missing_endsolid() {
-        // Some scanners forget the trailing `endsolid`. We should still parse
-        // the facets and return them.
         let no_end = "solid x
   facet normal 0 1 0
     outer loop

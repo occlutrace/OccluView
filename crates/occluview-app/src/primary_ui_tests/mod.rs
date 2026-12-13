@@ -34,7 +34,7 @@ pub(super) fn collect_rust_source_files(
     Ok(())
 }
 
-/// Read a platform descriptor from the repository root.
+/// Read a file relative to the crate root as text.
 pub(super) fn repo_file(relative_path: &str) -> String {
     let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     path.push(relative_path);

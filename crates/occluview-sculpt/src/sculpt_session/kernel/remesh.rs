@@ -1,12 +1,21 @@
-//! Local topology operators and their shared manifold predicates and budgets.
-//! The live cycle validates every edit before committing it and updates only
-//! affected adjacency rows. Split and collapse use the same target spacing.
+//! Module root for the local topology operators: the shared manifold
+//! predicates, the footprint edge selector, and the operation and journal
+//! budgets used by split, collapse and flip. Every edit is validated on a
+//! virtual result before commit, only the affected adjacency rows change, and
+//! split and collapse share one target spacing.
 
 use super::*;
 use crate::RemeshPolicy;
-/// Minimum min-triangle-quality gain for a flip to commit. Below this the
-/// diagonal is not bad enough to spend a revision on.
-const FLIP_QUALITY_EPSILON: f64 = 1e-6;
+
+mod collapse;
+mod flip;
+mod local_surface;
+mod spacing;
+pub(in crate::sculpt_session) use spacing::input_spacing_mm;
+pub(super) use local_surface::LocalSurface;
+/// Tolerance for the flip gates: a valence count or a triangle-quality ratio
+/// must move by more than this to count as a change.
+const FLIP_GATE_EPSILON: f64 = 1e-6;
 
 /// Directed boundary edges of a small face set, sorted. Opposite interior
 /// edges cancel; the remaining edges still meet untouched faces. `None` when
@@ -43,7 +52,7 @@ fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     Some(boundary)
 }
 
-/// A local remesh must keep the old directed boundary exactly.
+/// A local remesh must keep the directed boundary exactly.
 fn replacement_preserves_raw_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -> bool {
     matches!(
         (directed_raw_boundary(before), directed_raw_boundary(after)),
@@ -52,7 +61,7 @@ fn replacement_preserves_raw_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -
 }
 
 /// Link edges a vertex star holds without leaving the stack.
-const LINK_INLINE: usize = 32;
+const LINK_EDGES_INLINE_CAPACITY: usize = 32;
 
 /// Path-halving union-find root.
 fn union_root(parent: &mut [usize], mut node: usize) -> usize {
@@ -63,28 +72,22 @@ fn union_root(parent: &mut [usize], mut node: usize) -> usize {
     node
 }
 
-/// Exact link predicate for one vertex: its undirected link edges must form a
-/// single connected 1-manifold (a cycle for an interior vertex, a path for a
-/// boundary vertex), degree at most 2, with 0 or 2 endpoints, and no duplicate
-/// link edge. This is stronger than "common neighbours == opposite corners":
-/// it also rejects a shared link edge (a tunnel) and a disconnected fan.
-///
-/// A star is a handful of edges, and this runs for every vertex of every
-/// candidate merge and flip, so it works on sorted stack arrays: no map, no
-/// set, no allocation for an ordinary star.
+/// True when the link edges form one connected 1-manifold fan: no duplicate
+/// edge, vertex degree at most 2, and 0 or 2 endpoints. Uses stack arrays up
+/// to `LINK_INLINE` edges.
 fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     let count = edges.len();
     if count == 0 {
         return true;
     }
-    let mut inline_edges = [(0u32, 0u32); LINK_INLINE];
-    let mut inline_ends = [0u32; LINK_INLINE * 2];
-    let mut inline_parent = [0usize; LINK_INLINE * 2];
+    let mut inline_edges = [(0u32, 0u32); LINK_EDGES_INLINE_CAPACITY];
+    let mut inline_ends = [0u32; LINK_EDGES_INLINE_CAPACITY * 2];
+    let mut inline_parent = [0usize; LINK_EDGES_INLINE_CAPACITY * 2];
     let mut heap_edges: Vec<(u32, u32)>;
     let mut heap_ends: Vec<u32>;
     let mut heap_parent: Vec<usize>;
     let (canonical, ends, parent): (&mut [(u32, u32)], &mut [u32], &mut [usize]) =
-        if count <= LINK_INLINE {
+        if count <= LINK_EDGES_INLINE_CAPACITY {
             (
                 &mut inline_edges[..count],
                 &mut inline_ends[..count * 2],
@@ -148,18 +151,21 @@ fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     (1..vertices).all(|node| union_root(parent, node) == first)
 }
 
-// The quality law has one definition in the crate root; this alias keeps the
-// call sites here unchanged.
-use crate::triangle_quality_3d as tri_quality;
-
-mod collapse;
-mod flip;
-mod sizing;
-pub(in crate::sculpt_session) use sizing::input_spacing_mm;
-mod local_surface;
-pub(super) use local_surface::LocalSurface;
-
 impl SculptSession {
+    /// Largest distance, in millimetres, a live remesh edit may put between
+    /// the surface before and after it. A quarter of the target edge length,
+    /// kept between ten microns and a tenth of a millimetre.
+    pub(in crate::sculpt_session::kernel) fn tolerance_for_target_mm(target: f64) -> f64 {
+        (0.25 * target).clamp(0.010, 0.100)
+    }
+
+    /// The surface direction at an interior edge, the sum of its two face normals.
+    /// `None` when either face is missing, degenerate or opposed.
+    pub(super) fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
+        let sum = self.triangle_normal(face0)? + self.triangle_normal(face1)?;
+        (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
+    }
+
     /// An open fan has fewer incident faces than neighbors.
     pub(super) fn group_is_boundary(&self, group: u32) -> bool {
         self.topology.incident_triangles(group).len() < self.topology.neighbors(group).len()
@@ -171,22 +177,15 @@ impl SculptSession {
         (self.topology.group_count() as u32).saturating_sub(self.retired_groups)
     }
 
-    /// Whether a group still holds faces after the session's edits. A retired
-    /// group is gone, not merely hidden, and every loop that walks live
-    /// geometry asks this one question of it. Shared with the Smooth selection,
-    /// which must not hold a retired group as a Dirichlet anchor.
+    /// Whether a group still holds faces after this session's edits. Out-of-range
+    /// groups read as retired. Smooth must not use a retired group as a Dirichlet
+    /// anchor.
     pub(super) fn group_is_live(&self, group: u32) -> bool {
         !self
             .group_retired
             .get(group as usize)
             .copied()
             .unwrap_or(true)
-    }
-
-    /// Whether a group is a live, editable part of the surface: still holding
-    /// faces. Retired slots are excluded because they no longer carry geometry.
-    pub(super) fn group_is_editable(&self, group: u32) -> bool {
-        self.group_is_live(group)
     }
 
     /// The exact vertex-link law: the live incident faces of `v` must form a
@@ -263,8 +262,8 @@ impl SculptSession {
         vertices.dedup();
         let substitute = [(removed, survivor)];
         for &v in &vertices {
-            // A vertex's link is defined by all its live faces, so the slots
-            // must be its own incident set, not a union around the edge.
+            // A vertex's link is defined by all its live faces: its own
+            // incident set, extended with the removed star only for the survivor.
             let mut slots: Vec<u32> = self.topology.incident_triangles(v).to_vec();
             if v == survivor {
                 slots.extend_from_slice(self.topology.incident_triangles(removed));
@@ -278,54 +277,10 @@ impl SculptSession {
         true
     }
 
-    /// Virtual result of a flip `(a,b) -> (c,d)`: links of a,b,c,d must stay
-    /// single fans. The new diagonal must not already exist.
-    // the candidate quad and its two faces are one link question.
-    #[allow(clippy::too_many_arguments)]
-    fn flip_result_is_manifold(&self, a: u32, b: u32, c: u32, d: u32, t0: u32, t1: u32) -> bool {
-        if !self.topology.edge_triangles(c, d).is_empty()
-            || !self.topology.edge_triangles(d, c).is_empty()
-        {
-            return false;
-        }
-        let new_faces = [[c, d, b], [d, c, a]];
-        for &v in &[a, b, c, d] {
-            let mut edges: Vec<(u32, u32)> = Vec::new();
-            for &slot in self.topology.incident_triangles(v) {
-                if slot == t0 || slot == t1 {
-                    continue;
-                }
-                let Some(corners) = self.topology.triangle(slot) else {
-                    continue;
-                };
-                if !corners.contains(&v) {
-                    continue;
-                }
-                let others: Vec<u32> = corners.iter().copied().filter(|&g| g != v).collect();
-                if others.len() != 2 {
-                    return false;
-                }
-                edges.push((others[0], others[1]));
-            }
-            for face in &new_faces {
-                if face.contains(&v) {
-                    let others: Vec<u32> = face.iter().copied().filter(|&g| g != v).collect();
-                    if others.len() != 2 || others[0] == others[1] {
-                        return false;
-                    }
-                    edges.push((others[0], others[1]));
-                }
-            }
-            if !link_edges_are_one_fan(&edges) {
-                return false;
-            }
-        }
-        true
-    }
-
-    /// Shortest footprint edges, selected in linear time before sorting the cap.
+    /// The shortest footprint edges, up to `cap`, lowest length first with ties
+    /// by group id.
     fn footprint_edges(&mut self, region: &[SurfacePoint], cap: usize) -> Vec<(u32, u32)> {
-        let inside = self.mark_region_groups(region);
+        let inside_stamp = self.mark_region_groups(region);
         let mut edges: Vec<(f64, (u32, u32))> = Vec::new();
         for point in region {
             let group = point.group;
@@ -333,7 +288,7 @@ impl SculptSession {
             for &neighbor in self.topology.neighbors(group) {
                 // Each edge once: from its lower end inside the footprint, or
                 // from its only end inside it.
-                if neighbor < group && self.group_stamp[neighbor as usize] == inside {
+                if neighbor < group && self.group_stamp[neighbor as usize] == inside_stamp {
                     continue;
                 }
                 let edge = if group < neighbor {
@@ -362,15 +317,15 @@ impl SculptSession {
     /// Stamp every footprint group and return the stamp, so an edge walk can
     /// visit each edge once without a set.
     pub(super) fn mark_region_groups(&mut self, region: &[SurfacePoint]) -> u32 {
-        let inside = self.next_stamp();
+        let inside_stamp = self.next_stamp();
         for point in region {
-            self.group_stamp[point.group as usize] = inside;
+            self.group_stamp[point.group as usize] = inside_stamp;
         }
-        inside
+        inside_stamp
     }
 
-    /// Absolute `dab_topo_ops` ceiling for the current stage. `op_stage_limit
-    /// == 0` means the policy's whole per-dab budget (the live-dab path).
+    /// Whether the current stage may still edit: the operation ceiling and both
+    /// journal byte budgets allow it.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,
@@ -383,6 +338,8 @@ impl SculptSession {
                 < policy.max_journal_bytes_per_dab as u64
     }
 
+    /// The current stage's absolute operation ceiling; zero means the policy's
+    /// whole per-dab budget.
     pub(super) fn op_budget(&self, policy: &RemeshPolicy) -> usize {
         if self.op_stage_limit == 0 {
             policy.max_operations_per_dab
@@ -401,6 +358,7 @@ impl SculptSession {
         self.op_stage_limit = share.max(1);
     }
 
+    /// Restore the whole-dab operation budget.
     pub(super) fn end_op_stage(&mut self) {
         self.op_stage_base = 0;
         self.op_stage_limit = 0;

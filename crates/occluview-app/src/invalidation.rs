@@ -1,26 +1,15 @@
 //! Typed render invalidation for the viewport.
 //!
-//! Four GPU consumers share three underlying generations: the next frame,
-//! the prepared scenes (live and offscreen), and the selection overlay
-//! (live and offscreen). Call sites name the semantic cause of a change;
-//! each consumer tracks its own cursor, so one path consuming an update
-//! cannot hide it from the other path.
-//!
-//! Each cause carries its own cost: a camera-only change
-//! requests a repaint without touching uploaded geometry, a scene change
-//! rebuilds both prepared scenes and the overlay, and a mid-stroke sculpt
-//! topology change rebuilds the scenes while leaving the overlay alone.
+//! Three generations (frame, scene, overlay) feed four consumers: the next
+//! frame, the live and offscreen scenes, and the live and offscreen overlays.
+//! Each call site names the semantic cause; each consumer tracks its cursor.
 
 /// Owner of redraw and cache-staleness state for the viewport.
 ///
 /// Lives in the application state; the live and offscreen render paths query
 /// and consume their own cursors. `Copy` because it is a small generation
-/// snapshot, not a resource handle.
-///
-/// Staleness is unconditional: a scene change stales the live consumer even
-/// when no live viewport is attached. That is intentional — an unread cursor
-/// costs nothing, and a viewport attached later rebuilds instead of trusting
-/// an empty cache.
+/// snapshot. A scene change stales the live consumer even with no viewport
+/// attached; a later viewport then rebuilds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RenderInvalidation {
     frame: u64,

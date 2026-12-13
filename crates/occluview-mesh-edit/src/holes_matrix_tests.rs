@@ -1,8 +1,7 @@
-//! Scenario-matrix tests for hole filling: the textured-scan default-fill
-//! contract (close every interior hole, protect the scan border, report
-//! per reason), pinch/edge-sharing rim topologies, pinhole clusters,
-//! tiny rims, unwelded seams, attribute blending, and the dense-zigzag
-//! pathological rim that must never hang.
+//! Fill-holes scenario tests: the textured-scan default-fill contract (close
+//! every interior hole, protect the scan border, report per reason), pinch and
+//! edge-sharing rims, tiny rims, unwelded seams, pinholes, attribute blending,
+//! and a dense rim that must terminate.
 
 use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology, fill_holes};
 use glam::Vec3;
@@ -66,11 +65,9 @@ fn guard_off() -> MeshEditOptions {
 
 // textured scan
 
-/// Spherical shell with a huge natural border, four interior holes of ~3, 10,
-/// 25 and 60 mm perimeter, one extra hole sharing a pinch vertex with the
-/// border, and a genuinely non-simple (hourglass) island rim. This is the
-/// dental-scan shape used to pin close-holes behaviour to the convention
-/// operators expect.
+/// Spherical shell with a large natural border, four interior holes (~3, 10, 25,
+/// 60 mm perimeter), one border-pinch hole, and one hourglass island. Returns
+/// the mesh and the expected interior-hole count.
 fn textured_scan_shell() -> (MeshEditBuffers, usize) {
     let radius = 40.0_f32;
     let sectors = 220_usize;
@@ -130,7 +127,7 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
 
     // Pinch hole: the [a, c, b] triangle of an outermost-row cell has exactly
     // one vertex (c) on the border rim. Removing it leaves a 3-edge hole that
-    // touches the border loop at that single vertex — a boundary pinch.
+    // touches the border loop at that single vertex, a boundary pinch.
     let pinch_cell = (rings - 1, 200_usize);
 
     let mut indices = Vec::new();
@@ -170,7 +167,7 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
     }
 
     // Interior rims: the four punched holes, plus the border-pinch hole,
-    // plus one extra rim — the 60 mm staircase removal region touches itself
+    // plus one extra rim: the 60 mm staircase removal region touches itself
     // at a grid corner and pinch-splits into two loops (deterministic).
     let interior_holes = hole_centers.len() + 2;
     (tri_mesh(vertices, indices), interior_holes)
@@ -181,7 +178,7 @@ fn textured_scan_default_closes_all_interior_holes_and_protects_the_border() {
     let (mesh, interior_holes) = textured_scan_shell();
     let result = fill_holes(&mesh, None, MeshEditOptions::default()).expect("textured scan fill");
 
-    // Every interior hole closes — the 60 mm one included (no mm gate by
+    // Every interior hole closes, the 60 mm one included (no mm gate by
     // default). The scan border is the only protected rim; the hourglass
     // island is refused as damaged.
     assert_eq!(
@@ -200,9 +197,8 @@ fn textured_scan_default_closes_all_interior_holes_and_protects_the_border() {
     );
 
     // All remaining positive-length boundary edges belong to the border loop
-    // or the refused hourglass (4 edges): no interior hole edge survives. The
-    // capped pinch hole legitimately leaves one zero-length crack between the
-    // two junction copies.
+    // or the refused hourglass (4 edges). The capped pinch hole leaves one
+    // zero-length crack between the two junction copies.
     let sectors = 220;
     assert_eq!(
         positive_length_boundary_edges(&result.mesh),
@@ -241,7 +237,7 @@ fn textured_scan_optional_mm_restraint_still_limits_large_holes() {
     let result = fill_holes(&mesh, None, restrained).expect("restrained fill");
 
     // ~3 and ~10 mm holes close (plus the tiny border-pinch hole); ~25 and
-    // ~60 mm — and the corner fragment of the 60 mm region — are held back
+    // ~60 mm, and the corner fragment of the 60 mm region, are held back
     // by the operator's explicit mm restraint.
     assert_eq!(result.report.filled_holes, 3);
     assert_eq!(result.report.skipped_oversize_rims, 3);
@@ -309,7 +305,7 @@ fn two_holes_joined_through_a_shared_interior_edge_close_as_one() {
     for (x, y) in [(0u32, 1u32), (1, 2), (2, 3), (3, 0)] {
         indices.extend_from_slice(&[apex_a, x, y]);
     }
-    // Bowl B below (rim 1,0,5,4 — opposite traversal of the shared edge).
+    // Bowl B below (rim 1,0,5,4, opposite traversal of the shared edge).
     vertices.push(v([0.5, -0.5, 1.0]));
     let apex_b = 7;
     for (x, y) in [(1u32, 0u32), (0, 5), (5, 4), (4, 1)] {
@@ -416,9 +412,8 @@ fn unwelded_duplicate_position_seam_closes_watertight() {
     mesh.indices[slot] = duplicate;
 
     let result = fill_holes(&mesh, None, guard_off()).expect("soup fill");
-    // The rim walks as one valid 6-loop through the apex (the seam re-routes
-    // it), its planar projection self-overlaps, and the projection-free
-    // minimum-weight fallback closes it watertight.
+    // The rim walks as one valid 6-loop through the apex; its planar projection
+    // self-overlaps, so the projection-free minimum-weight fallback closes it.
     assert_eq!(result.report.filled_holes, 1, "seam slit closes");
     assert_eq!(result.report.skipped_damaged_rims, 0);
     assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
@@ -546,7 +541,7 @@ fn two_tone_rim_colors_blend_into_the_cap() {
 fn dense_zigzag_rim_terminates_quickly_and_reports_once() {
     // The hang-prone shape: a rim with thousands of tiny zigzag edges and
     // near-duplicate vertices, small in mm. Every stage must stay bounded:
-    // either the hole closes or it is refused with a warning — never a spin.
+    // either the hole closes or it is refused with a warning, never a spin.
     let n = 3000_usize;
     let mut vertices = Vec::new();
     for i in 0..n {
@@ -586,14 +581,9 @@ fn dense_zigzag_rim_terminates_quickly_and_reports_once() {
     );
 }
 
-/// A shell with exactly one rim: a dome closed at the bottom by a fan to a
-/// single apex, open at the top.
-///
-/// The border guard's ratio half is vacuous here — a rim is always at least
-/// half of itself — so the absolute anchor alone decides, and at half the
-/// bounding-box diagonal it would declare a routine socket "scan border" and
-/// refuse to close it. A molar socket is 25-35 mm of perimeter on a 65-75 mm arch,
-/// right on that line.
+/// Dome open at the top and closed by a fan at the bottom, so it has exactly
+/// one rim. The sole rim of a closed shell must be filled as a hole, not
+/// protected as a scan border.
 #[test]
 fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
     /// Latitude bands between the open rim and the closing apex.
@@ -604,10 +594,9 @@ fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
 
     let mut vertices = Vec::new();
     for ring in 0..RINGS {
-        // A modest polar opening on an almost-closed shell — the shape of a
-        // molar socket on an arch: 31 mm of rim on a 34 mm diagonal, comfortably
-        // over a half-the-diagonal threshold, which must not make it "scan
-        // border".
+        // A modest polar opening on an almost-closed shell: 31 mm of rim on a
+        // 34 mm diagonal, over the half-diagonal threshold, which must not make
+        // it a scan border.
         #[allow(clippy::cast_precision_loss)]
         let phi = std::f32::consts::FRAC_PI_6
             + (std::f32::consts::PI - std::f32::consts::FRAC_PI_6) * ring as f32 / RINGS as f32;
@@ -661,9 +650,8 @@ fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
     );
 }
 
-/// Rim healing deletes triangles, and the report counts them in
-/// `removed_triangles`, so `input - output` agrees with the report and an
-/// operator can see that geometry was dropped.
+/// Healing deletes triangles. The report must account for them in
+/// `removed_triangles`.
 #[test]
 fn healing_reports_the_triangles_it_actually_deleted() {
     // A small fan with one dangling needle hanging off its rim.
@@ -686,9 +674,8 @@ fn healing_reports_the_triangles_it_actually_deleted() {
 
     let filled = fill_holes(&mesh, None, options).expect("fill runs");
 
-    // The contract: whatever healing deleted has to be visible in the report.
-    // If the mesh came back smaller than it went in, `removed_triangles` is the
-    // only field that can explain it.
+    // Whatever healing deleted must show in the report: if the mesh shrank,
+    // `removed_triangles` is the only field that can explain it.
     let report = &filled.report;
     if report.output_triangles < report.input_triangles {
         assert!(

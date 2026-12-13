@@ -1,6 +1,6 @@
 use super::{
     header, sample_stride, FormatError, Mesh, MeshBuilder, PlyFormat, Property, ScalarType, Vertex,
-    FAST_POINT_TARGET,
+    FAST_POINT_CLOUD_TARGET,
 };
 
 pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
@@ -29,7 +29,7 @@ pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         });
     }
     let layout = PlyVertexLayout::from_properties(&vertex_element.properties)?;
-    let stride = sample_stride(vertex_element.count, FAST_POINT_TARGET);
+    let stride = sample_stride(vertex_element.count, FAST_POINT_CLOUD_TARGET);
     let mut builder = MeshBuilder::new()
         .with_name("PLY")
         .as_point_cloud()
@@ -190,13 +190,13 @@ fn parse_ply_ascii_color(
     let Some(blue) = layout.blue else {
         return Ok(None);
     };
-    let r = parse_ascii_color(tokens.get(red.property_index).copied())?;
-    let g = parse_ascii_color(tokens.get(green.property_index).copied())?;
-    let b = parse_ascii_color(tokens.get(blue.property_index).copied())?;
+    let r = parse_color_field(tokens.get(red.property_index).copied())?;
+    let g = parse_color_field(tokens.get(green.property_index).copied())?;
+    let b = parse_color_field(tokens.get(blue.property_index).copied())?;
     Ok(Some([r, g, b, 255]))
 }
 
-fn parse_ascii_color(token: Option<&str>) -> Result<u8, FormatError> {
+fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
     let Some(token) = token else {
         return Err(FormatError::Malformed {
             format: "PLY",

@@ -4,10 +4,8 @@ use glam::Vec3;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
-/// Camera elevation above the horizon for the occlusal default, in radians.
-///
-/// About 34°, deliberately short of the 90° that would look straight down the
-/// mesh's vertical axis.
+/// Camera elevation above the horizon for the occlusal fit, in radians (about
+/// 34 degrees).
 const OCCLUSAL_ELEVATION_RADIANS: f32 = 0.6;
 
 impl Default for Camera {
@@ -17,7 +15,7 @@ impl Default for Camera {
             orbit_pivot: Vec3::ZERO,
             distance: 100.0,
             yaw: 0.0,
-            // Looking slightly down from above — the occlusal bias.
+            // Looking down from above; the occlusal fit sets its own elevation.
             pitch: 1.0,
             orientation: None,
             projection: CameraProjection::Orthographic,
@@ -32,17 +30,10 @@ impl Default for Camera {
 impl Camera {
     /// Refit near/far planes around a visible scene box for the current view.
     ///
-    /// Orthographic CAD inspection should not clip close geometry just because
-    /// the target was panned or picked onto a surface, or because the eye
-    /// orbited close to a wide multi-object scene. We bracket the box along the
-    /// camera forward axis with a scene-proportional margin.
-    ///
-    /// Orthographic depth is **linear and uniform**, so the near plane may sit
-    /// *behind* the eye (a negative near). Near is not clamped to a positive
-    /// value: with a wide scene viewed from a close orbit radius the nearest
-    /// corners fall behind the eye (`min_depth < 0`), and such a clamp would
-    /// put a clip plane in front of the camera that hides every object whose
-    /// view-depth is smaller than it.
+    /// Orthographic depth is linear and uniform, so `near` may sit behind the
+    /// eye. It is not clamped positive: with a wide scene seen from a close
+    /// orbit the nearest corners fall behind the eye, and a positive clamp
+    /// would hide every object nearer than it.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() {
             return;
@@ -72,10 +63,8 @@ impl Camera {
         let padding = (bbox_radius * 0.35).max(1.0);
 
         match self.projection {
-            // Bracket the box symmetrically. `near` may be negative; clamping
-            // it would only clip the scene for the linear ortho depth. A
-            // perspective arm must clamp near > 0 instead (the match
-            // is exhaustive, so adding a variant forces that decision here).
+            // Orthographic depth is linear, so `near` may be negative. A
+            // perspective arm must clamp `near > 0` instead.
             CameraProjection::Orthographic => {
                 self.near = min_depth - padding;
                 self.far = (max_depth + padding).max(self.near + padding.max(10.0));
@@ -83,13 +72,9 @@ impl Camera {
         }
     }
 
-    /// Frame a bounding box with the **occlusal default** orientation.
-    ///
-    /// The camera is raised `OCCLUSAL_ELEVATION_RADIANS` — about 34° — above the
-    /// horizontal, so it looks at the occlusal plane obliquely rather than
-    /// straight down the mesh's vertical (Y) axis. For a dental arch lying in XZ
-    /// that plane is the chewing surface, and the bias is deliberate; for an
-    /// arbitrary mesh it remains a conservative default.
+    /// Frame a bounding box in the occlusal default orientation: the camera is
+    /// raised by `OCCLUSAL_ELEVATION_RADIANS` above the horizontal rather than
+    /// looking straight down Y.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
         if bbox.is_empty() {
@@ -99,18 +84,16 @@ impl Camera {
         let size = bbox.size();
         // Half-extent of the bbox in the occlusal (XZ) plane.
         let planar_half = 0.5_f32 * size.x.max(size.z);
-        // Vertical half-extent — keep the arch depth in view too.
+        // Vertical half-extent. Keeps the arch depth in view too.
         let vertical_half = 0.5_f32 * size.y;
         let radius = planar_half.hypot(vertical_half).max(1.0);
 
-        // Place the camera above, looking down at the occlusal plane at the
-        // occlusal bias rather than straight down.
         self.focus_on(center);
         self.set_yaw_pitch(0.0, OCCLUSAL_ELEVATION_RADIANS);
         self.projection = CameraProjection::Orthographic;
         self.fovy = fovy;
         self.orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
-        // Fit so the bbox radius fills ~70% of the half-FOV.
+        // Fit so the bbox radius fills `BBOX_FRAME_FILL` of the half-height.
         let half_fov = 0.5 * fovy;
         self.distance = if half_fov > 1e-5 {
             radius / half_fov.tan() / BBOX_FRAME_FILL

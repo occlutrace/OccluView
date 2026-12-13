@@ -1,0 +1,280 @@
+    use super::*;
+    use occluview_core::{MeshTexture, Vertex};
+
+    fn sample_point_cloud() -> Mesh {
+        let mut mesh = Mesh::point_cloud(
+            Some("cloud".to_string()),
+            vec![
+                Vertex::at(glam::Vec3::new(1.0, 2.0, 3.0))
+                    .with_normal(glam::Vec3::new(4.0, 5.0, 6.0))
+                    .with_color([11, 22, 33, 44])
+                    .with_uv([0.25, 0.75]),
+            ],
+        );
+        mesh.set_texture(MeshTexture::new(1, 1, vec![9, 8, 7, 6]));
+        mesh
+    }
+
+    /// A triangle whose three UVs land on three different texels of a 2x2
+    /// atlas, so a reordered or mirrored sample cannot pass by accident.
+    fn textured_triangle() -> Mesh {
+        let mut mesh = Mesh::new(
+            Some("arch".to_string()),
+            vec![
+                Vertex::at(glam::Vec3::ZERO).with_uv([0.25, 0.25]),
+                Vertex::at(glam::Vec3::X).with_uv([0.75, 0.25]),
+                Vertex::at(glam::Vec3::Y).with_uv([0.25, 0.75]),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("a triangle mesh");
+        mesh.set_texture(MeshTexture::new(
+            2,
+            2,
+            vec![
+                255, 0, 0, 255, // top-left, red
+                0, 255, 0, 255, // top-right, green
+                0, 0, 255, 255, // bottom-left, blue
+                255, 255, 0, 255, // bottom-right, yellow
+            ],
+        ));
+        mesh
+    }
+
+    /// A textured export is one file: colour on the vertices, no embedded
+    /// image.
+    #[test]
+    fn a_scan_texture_is_baked_into_per_vertex_colour() {
+        let mesh = textured_triangle();
+        let mut bytes = Vec::new();
+        let written = crate::write::write_mesh(
+            &mut bytes,
+            &mesh,
+            MeshWriteFormat::PlyBinaryLittleEndian,
+            MeshWriteOptions::default(),
+        )
+        .expect("write ply");
+
+        assert!(
+            !written
+                .warnings
+                .contains(&MeshWriteWarning::TextureImageNotWritten),
+            "the colour was written: {:?}",
+            written.warnings
+        );
+        let header_end = bytes
+            .windows(b"end_header\n".len())
+            .position(|window| window == b"end_header\n")
+            .expect("end header");
+        let header = String::from_utf8_lossy(&bytes[..header_end]);
+        assert!(
+            header.contains("property uchar red\nproperty uchar green\nproperty uchar blue\nproperty uchar alpha\n"),
+            "the colour is per vertex, the way a scanner writes it:\n{header}"
+        );
+        assert!(
+            !header.contains("OccluViewTexture"),
+            "no image may be encoded into the header:\n{header}"
+        );
+        assert!(
+            !header.contains("TextureFile"),
+            "nothing is written beside this file, so the header must not name an image"
+        );
+        // Once the colour is baked no image travels, so coordinates would point
+        // at nothing; a reader in that state draws the scan white.
+        assert!(
+            !header.contains("property float s"),
+            "no coordinates are written once the colour is baked:\n{header}"
+        );
+
+        // The colour each vertex samples is the colour the viewer showed.
+        let read = crate::ply::read(&bytes).expect("read back the exported ply");
+        assert!(read.has_vertex_colors(), "the colour came back on vertices");
+        assert!(read.texture().is_none(), "no phantom image is attached");
+        assert!(!read.has_uvs(), "no dangling coordinates are attached");
+        assert_eq!(read.vertices()[0].color, [255, 0, 0, 255]);
+        assert_eq!(read.vertices()[1].color, [0, 255, 0, 255]);
+        assert_eq!(read.vertices()[2].color, [0, 0, 255, 255]);
+    }
+
+    /// An atlas replaces real vertex colours; the loss is reported.
+    #[test]
+    fn replacing_real_vertex_colours_with_the_atlas_is_reported() {
+        let mut mesh = textured_triangle();
+        let mut vertices = mesh.vertices().to_vec();
+        vertices[0].color = [10, 20, 30, 255];
+        vertices[1].color = [40, 50, 60, 255];
+        vertices[2].color = [70, 80, 90, 255];
+        mesh =
+            Mesh::new(Some("arch".to_string()), vertices, vec![0, 1, 2]).expect("a triangle mesh");
+        mesh.set_texture(MeshTexture::new(
+            2,
+            2,
+            vec![
+                255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255,
+            ],
+        ));
+        assert!(mesh.has_vertex_colors() && mesh.texture().is_some());
+
+        let mut bytes = Vec::new();
+        let written = crate::write::write_mesh(
+            &mut bytes,
+            &mesh,
+            MeshWriteFormat::PlyBinaryLittleEndian,
+            MeshWriteOptions::default(),
+        )
+        .expect("write ply");
+
+        assert!(
+            written
+                .warnings
+                .contains(&MeshWriteWarning::VertexColorsNotWritten),
+            "the colours the atlas replaced must be reported: {:?}",
+            written.warnings
+        );
+        let read = crate::ply::read(&bytes).expect("read back");
+        assert_eq!(
+            read.vertices()[0].color,
+            [255, 0, 0, 255],
+            "the atlas colour is what was written"
+        );
+    }
+
+    /// With no atlas, the mesh's own colours are written unchanged.
+    #[test]
+    fn vertex_colours_alone_are_written_without_a_warning() {
+        let mut mesh = textured_triangle();
+        mesh.clear_texture();
+        let mut vertices = mesh.vertices().to_vec();
+        vertices[0].color = [10, 20, 30, 255];
+        mesh =
+            Mesh::new(Some("arch".to_string()), vertices, vec![0, 1, 2]).expect("a triangle mesh");
+        assert!(mesh.has_vertex_colors() && mesh.texture().is_none());
+
+        let mut bytes = Vec::new();
+        let written = crate::write::write_mesh(
+            &mut bytes,
+            &mesh,
+            MeshWriteFormat::PlyBinaryLittleEndian,
+            MeshWriteOptions::default(),
+        )
+        .expect("write ply");
+
+        assert!(
+            !written
+                .warnings
+                .contains(&MeshWriteWarning::VertexColorsNotWritten),
+            "nothing was lost: {:?}",
+            written.warnings
+        );
+        let read = crate::ply::read(&bytes).expect("read back");
+        assert_eq!(read.vertices()[0].color, [10, 20, 30, 255]);
+    }
+
+    /// Coordinates survive when the image does not.
+    #[test]
+    fn coordinates_survive_without_an_image() {
+        let mut mesh = textured_triangle();
+        mesh.clear_texture();
+        let mut bytes = Vec::new();
+        let written = crate::write::write_mesh(
+            &mut bytes,
+            &mesh,
+            MeshWriteFormat::PlyBinaryLittleEndian,
+            MeshWriteOptions::default(),
+        )
+        .expect("write ply");
+
+        assert!(!written.warnings.contains(&MeshWriteWarning::UvsNotWritten));
+        let header_end = bytes
+            .windows(b"end_header\n".len())
+            .position(|window| window == b"end_header\n")
+            .expect("end header");
+        let header = String::from_utf8_lossy(&bytes[..header_end]);
+        assert!(header.contains("property float s\nproperty float t\n"));
+        assert!(!header.contains("texcoord"));
+
+        let read = crate::ply::read(&bytes).expect("read back");
+        assert!(read.has_uvs());
+        assert_eq!(read.vertices()[2].uv, [0.25, 0.75]);
+    }
+
+    #[test]
+    fn preserves_vertex_color_bytes_and_reports_loss_warnings() {
+        let mesh = sample_point_cloud();
+        let mut bytes = Vec::new();
+        let written = crate::write::write_mesh(
+            &mut bytes,
+            &mesh,
+            MeshWriteFormat::PlyBinaryLittleEndian,
+            MeshWriteOptions::default(),
+        )
+        .expect("write ply");
+
+        assert_eq!(written.format, MeshWriteFormat::PlyBinaryLittleEndian);
+        assert_eq!(written.vertices, 1);
+        assert_eq!(written.triangles, 0);
+        // A point cloud has no faces for a texture to map through, so the image
+        // is dropped and said so. The coordinates themselves are not lost: they
+        // go out as per-vertex `s`/`t`.
+        assert!(
+            written
+                .warnings
+                .contains(&MeshWriteWarning::TextureImageNotWritten)
+        );
+        assert!(!written.warnings.contains(&MeshWriteWarning::UvsNotWritten));
+        assert!(
+            !written
+                .warnings
+                .contains(&MeshWriteWarning::VertexColorsNotWritten)
+        );
+
+        let header_end = bytes
+            .windows(b"end_header\n".len())
+            .position(|window| window == b"end_header\n")
+            .expect("end header")
+            + b"end_header\n".len();
+        let color_offset = header_end + 24;
+        assert_eq!(&bytes[color_offset..color_offset + 4], [11, 22, 33, 44]);
+    }
+
+    /// A texture whose pixel buffer disagrees with its dimensions is dropped with
+    /// a warning: sampling it would index past the end of the buffer.
+    #[test]
+    fn an_image_whose_pixels_disagree_with_its_size_is_not_baked() {
+        let mut mesh = textured_triangle();
+        mesh.set_texture(MeshTexture {
+            width: 4,
+            height: 4,
+            rgba: vec![0; 8],
+        });
+
+        let mut bytes = Vec::new();
+        let written = crate::write::write_mesh(
+            &mut bytes,
+            &mesh,
+            MeshWriteFormat::PlyBinaryLittleEndian,
+            MeshWriteOptions::default(),
+        )
+        .expect("write ply");
+
+        assert!(
+            written
+                .warnings
+                .contains(&MeshWriteWarning::TextureImageNotWritten),
+            "the operator has to be told the image was dropped"
+        );
+        let header_end = bytes
+            .windows(b"end_header\n".len())
+            .position(|window| window == b"end_header\n")
+            .expect("end header");
+        let header = String::from_utf8_lossy(&bytes[..header_end]);
+        assert!(
+            !header.contains("OccluViewTexture"),
+            "an unusable image must not be promised:\n{header}"
+        );
+        // The coordinates are still preserved for the next tool even though the
+        // image could not travel, so the mesh keeps its mapping.
+        assert!(!written.warnings.contains(&MeshWriteWarning::UvsNotWritten));
+        assert!(header.contains("property float s"));
+    }
+

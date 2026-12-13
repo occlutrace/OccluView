@@ -19,11 +19,8 @@ pub(super) const LIVE_SURFACE_FORMATS: [wgpu::TextureFormat; 4] = [
     wgpu::TextureFormat::Bgra8UnormSrgb,
 ];
 
-/// Graphics facts established before eframe creates the window.
-///
-/// `live_sample_count` is part of this value instead of a process-wide
-/// constant: eframe and the custom viewport must agree with the adapter that
-/// will actually render this startup.
+/// Graphics facts established before eframe creates the window, including the
+/// sample count eframe's pass and the custom viewport must share.
 #[derive(Clone, Debug)]
 pub(super) struct GraphicsPreflight {
     pub(super) adapters: Vec<AdapterIdentity>,
@@ -49,10 +46,9 @@ pub(super) fn native_options(preflight: &GraphicsPreflight) -> eframe::NativeOpt
         .clone()
         .unwrap_or_else(eframe::egui_wgpu::WgpuSetup::without_display_handle);
     if let eframe::egui_wgpu::WgpuSetup::CreateNew(create_new) = &mut wgpu_setup {
-        // eframe creates the adapter/device before it calls our app creator.
-        // Give it a descriptor derived from the selected adapter so a legacy
-        // GL implementation is not rejected for a texture limit it cannot
-        // support.
+        // eframe creates the adapter/device before it calls the app creator. The
+        // descriptor takes its limits from the selected adapter, so a legacy GL
+        // implementation is not rejected for a texture limit it cannot support.
         create_new.device_descriptor = Arc::new(device_descriptor_for_adapter);
         let power_preference = create_new.power_preference;
         let preflight = preflight.clone();
@@ -87,12 +83,8 @@ pub(super) fn native_graphics_profile() -> (wgpu::InstanceDescriptor, wgpu::Powe
     (create_new.instance_descriptor, create_new.power_preference)
 }
 
-/// Select the best adapter that can actually present to the desktop surface.
-/// The stock eframe selector stops at its first request-adapter result; a
-/// hybrid system can enumerate a software or headless adapter before the
-/// usable integrated GPU. Filtering surface capabilities and ranking the
-/// remaining adapters keeps that choice deterministic while preserving the
-/// configured power preference.
+/// Pick the best adapter that can present to the desktop surface, not eframe's
+/// first request result; the ranking honours the configured power preference.
 pub(super) fn select_native_adapter(
     adapters: &[wgpu::Adapter],
     surface: Option<&wgpu::Surface<'_>>,
@@ -116,9 +108,8 @@ pub(super) fn select_native_adapter(
             continue;
         }
         if !adapter_supports_live_sample_count(adapter, surface, preflight.live_sample_count) {
-            // Warned, not debugged: this skip is the one that can leave the
-            // selector with no adapter at all, and the default log filter would
-            // hide the reason from a support report otherwise.
+            // Warned, not debugged: this skip can leave the selector with no
+            // adapter, and the default filter would hide the reason.
             tracing::warn!(
                 adapter = %info.name,
                 backend = ?info.backend,
@@ -152,9 +143,7 @@ pub(super) fn select_native_adapter(
 }
 
 /// Check the exact formats eframe will use for this surface before allowing a
-/// multisampled startup. The preflight runs before a window exists, while this
-/// selector is the first point where the adapter's real surface format is
-/// available; keeping both checks closes that timing gap.
+/// multisampled startup, now that the adapter's real surface format is known.
 pub(super) fn adapter_supports_live_sample_count(
     adapter: &wgpu::Adapter,
     surface: Option<&wgpu::Surface<'_>>,
@@ -179,13 +168,8 @@ pub(super) fn adapter_supports_live_sample_count(
     })
 }
 
-/// Check the complete format contract used by the live egui render pass.
-///
-/// `sample_count_supported(1)` is true even for formats that
-/// cannot be render attachments, so checking the sample count alone lets an
-/// adapter pass preflight and fail later while eframe creates the swapchain or
-/// a custom pipeline. The live color target is also used by translucent
-/// pipelines, which requires the format's `BLENDABLE` feature.
+/// Check the complete format contract used by the live egui render pass. Sample
+/// count 1 passes even for non-attachment formats, and blending needs `BLENDABLE`.
 pub(super) fn format_supports_live_render(
     features: wgpu::TextureFormatFeatures,
     sample_count: u16,
@@ -260,7 +244,7 @@ impl AdapterIdentity {
     }
 }
 
-/// Conservative, window-free capability check used to choose the startup
+/// Conservative, window-free capability check for choosing the startup
 /// profile. The selector repeats the check against the exact surface format
 /// once the window exists.
 pub(super) fn adapter_supports_preflight_msaa_4(adapter: &wgpu::Adapter) -> bool {
@@ -303,16 +287,9 @@ pub(super) fn live_msaa_override(value: Option<&str>) -> Option<u16> {
     }
 }
 
-/// The live viewport sample count for the adapters the preflight proved usable.
-///
-/// The preflight runs before a window exists, so it cannot see which adapter
-/// can present the eventual desktop surface. A 4x choice based on one
-/// high-scoring adapter can therefore make a hybrid machine fail when the
-/// surface selector later lands on another adapter that only supports 1x.
-/// Keep 4x as the normal hardware path when every working candidate proved the
-/// same profile; otherwise choose the universally safe single-sample pass.
-/// This one value configures eframe's render pass and the custom viewport's
-/// pipelines together. An explicit operator override still wins outright.
+/// Choose the sample count for the adapters that passed preflight. Use 4x only
+/// when every candidate supports it, because the surface selector may pick any
+/// of them; an operator override wins.
 pub(super) fn live_sample_count_for(
     adapters: &[AdapterIdentity],
     _power_preference: wgpu::PowerPreference,
@@ -321,15 +298,8 @@ pub(super) fn live_sample_count_for(
     if let Some(count) = override_count {
         return count;
     }
-    // The selector may reject a higher-scoring adapter after it sees the
-    // surface. Since this function cannot inspect that surface yet, requiring
-    // the profile from every working candidate is the only default that never
-    // asks eframe for a pass the eventual adapter cannot satisfy.
-    //
-    // A hybrid machine that
-    // enumerates one device without 4x support renders the whole session at one
-    // sample, even when the device it actually presents on supports 4x. The
-    // operator override is the escape hatch in both directions.
+    // The selector may reject a higher-scoring adapter once it sees the surface,
+    // so the default requires 4x from every working candidate.
     let every_candidate_supports_msaa_4 =
         !adapters.is_empty() && adapters.iter().all(|adapter| adapter.supports_live_msaa_4);
     select_live_sample_count(every_candidate_supports_msaa_4)
@@ -449,10 +419,8 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
             override_env = %LIVE_MSAA_ENV,
             "live viewport sample count selected"
         );
-        // The old surface selector could only choose this same native GPU. Keep
-        // its already-created native device rather than loading the driver and
-        // requesting another device in a second instance. GL still needs the
-        // display handle eframe supplies; hybrid candidates retain selection.
+        // Reuse the proved native device when one GPU is present, so the driver
+        // is not loaded twice. GL still needs the display handle from eframe.
         let shared_setup = if can_reuse_preflight_devices(&identities) {
             let (_, adapter, device, queue) = &working_adapters[0];
             let info = adapter.get_info();
@@ -485,8 +453,9 @@ pub(super) fn preflight_graphics_devices() -> Result<GraphicsPreflight> {
 }
 
 /// One reported PCI device exposed once per backend can share its preferred
-/// device. Missing PCI identity, a second card, or duplicate backend entries
-/// retain eframe's surface-aware selection and its hybrid fallback.
+/// device. Several adapters must share a non-empty PCI id, vendor, device and
+/// type, with one entry per backend; otherwise eframe's surface-aware selection
+/// stays. A single adapter is reused even without a PCI id.
 pub(super) fn can_reuse_preflight_devices(adapters: &[AdapterIdentity]) -> bool {
     let Some(first) = adapters.first() else {
         return false;
@@ -542,15 +511,9 @@ pub(super) fn device_limits_for_backend(
     };
     wgpu::Limits {
         max_texture_dimension_2d: MAX_RENDER_TEXTURE_DIMENSION,
-        // `wgpu::Limits::default()` is the WebGPU default tier, whose
-        // `max_buffer_size` is 256 MiB. `or_worse_values_from` takes the
-        // per-field minimum, so a default request caps the live device at
-        // 256 MiB even on an adapter offering gigabytes, while a scan of three
-        // million triangles needs a 309 MiB vertex buffer. A refused allocation
-        // arrives at the fault handler, which latches: the viewport stops
-        // drawing and offers a Retry that re-runs the same failing allocation.
-        // Asking for the adapter's own number, as the offscreen path does,
-        // leaves the intersection unable to lower it.
+        // Take the buffer ceiling from the adapter: the default tier caps
+        // `max_buffer_size` at 256 MiB, and `or_worse_values_from` keeps the
+        // smaller value, so a large scan would fail its vertex upload.
         max_buffer_size: supported.max_buffer_size,
         ..base_limits
     }
@@ -670,10 +633,8 @@ pub(super) fn graphics_diagnostics_report() -> String {
         };
         let _ = writeln!(report, "  device_request: {device_status}");
     }
-    // Startup decides the count over the adapters whose device request
-    // succeeded, so the report has to use that same set. Printing it over every
-    // enumerated adapter would describe a startup that never happened on a
-    // machine where a broken driver enumerates and fails to create a device.
+    // Startup picks its count over adapters that created a device; the report
+    // uses the same set so it describes a startup that could have happened.
     let live_sample_count = live_sample_count_for(
         &working_identities,
         power_preference,

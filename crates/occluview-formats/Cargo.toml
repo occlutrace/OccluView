@@ -26,8 +26,8 @@ serde_json     = { workspace = true }
 image          = { workspace = true }
 tracing  = { workspace = true }
 
-# `MoveFileExW`, so replacing an existing export is published through one
-# rename and reports its collision codes as themselves.
+# `MoveFileExW` for overwrite export; create-new collisions keep
+# `ErrorKind::AlreadyExists`.
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
 features = ["Win32_Storage_FileSystem"]
@@ -37,14 +37,12 @@ zip = { workspace = true }
 occluview-core = { workspace = true, features = ["test-support"] }
 proptest = { workspace = true }
 tempfile = "3.27.0"
-# The production reader accepts only PNG/JPEG. Enable BMP in tests solely to
-# prove that the byte-level allowlist still refuses a valid, decodable BMP.
+# Production reads PNG/JPEG only; BMP is enabled in tests to prove that the
+# byte-level allowlist refuses a valid, decodable BMP.
 image = { workspace = true, features = ["bmp"] }
 
 [[example]]
 name = "smoke_real_files"
 path = "examples/smoke_real_files.rs"
 
-# NOTE: glTF/GLB is implemented here in pure Rust (see src/gltf/). 3MF is
-# deliberately deferred and the code says so at the dispatch point --
-# `FormatKind::deferred` in src/dispatch.rs. Each reader ships with tests.
+# 3MF is deferred: dispatch returns `FormatError::Deferred`.

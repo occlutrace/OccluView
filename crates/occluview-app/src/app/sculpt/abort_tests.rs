@@ -38,7 +38,7 @@ fn additive_stroke() -> BrushStroke {
     }
 }
 
-fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
+fn spawn_sculpt_worker(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     mesh.warm_bvh();
     let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
     SculptWorker::spawn(SculptSession {
@@ -56,7 +56,7 @@ fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     })
 }
 
-fn app_sculpting(name: &str, mesh: Mesh) -> (OccluViewApp, SceneMeshId) {
+fn sculpting_app(name: &str, mesh: Mesh) -> (OccluViewApp, SceneMeshId) {
     let mut app = test_app(name);
     let mut scene = Scene::new();
     let index = scene.add(SceneMesh::new(mesh));
@@ -128,7 +128,7 @@ fn lay_and_release_one_dab(
 
 fn start_stroke(app: &mut OccluViewApp, base: &Mesh) {
     let layer_id = layer_id_of(app);
-    app.workspace.scenes[0].tools.sculpt.worker = Some(worker_for(base, layer_id));
+    app.workspace.scenes[0].tools.sculpt.worker = Some(spawn_sculpt_worker(base, layer_id));
     app.workspace.scenes[0].tools.sculpt.stroke = Some(StrokeState {
         layer_id,
         last_pointer: [0.0, 0.0],
@@ -190,7 +190,7 @@ fn sculpt_shadow_len(app: &OccluViewApp) -> usize {
 
 #[test]
 fn aborting_a_densified_stroke_leaves_no_partial_geometry_in_the_document() {
-    let (mut app, layer_id) = app_sculpting(
+    let (mut app, layer_id) = sculpting_app(
         "sculpt-abort-after-densify",
         coarse_ridge_mesh().expect("ridge mesh"),
     );
@@ -254,7 +254,7 @@ fn aborting_a_densified_stroke_leaves_no_partial_geometry_in_the_document() {
 
 #[test]
 fn aborting_a_densified_second_stroke_keeps_the_first_stroke_result() {
-    let (mut app, layer_id) = app_sculpting(
+    let (mut app, layer_id) = sculpting_app(
         "sculpt-abort-keeps-first",
         coarse_ridge_mesh().expect("ridge mesh"),
     );
@@ -317,7 +317,7 @@ fn aborting_a_densified_second_stroke_keeps_the_first_stroke_result() {
 
 #[test]
 fn a_committed_densifying_stroke_keeps_its_geometry() {
-    let (mut app, layer_id) = app_sculpting(
+    let (mut app, layer_id) = sculpting_app(
         "sculpt-commit-after-densify",
         coarse_ridge_mesh().expect("ridge mesh"),
     );
@@ -353,7 +353,7 @@ fn a_committed_densifying_stroke_keeps_its_geometry() {
 
 #[test]
 fn undo_and_redo_a_committed_densifying_stroke() {
-    let (mut app, layer_id) = app_sculpting(
+    let (mut app, layer_id) = sculpting_app(
         "sculpt-undo-densify",
         coarse_ridge_mesh().expect("ridge mesh"),
     );
@@ -402,7 +402,7 @@ fn undo_and_redo_a_committed_densifying_stroke() {
 fn a_worker_failure_after_densification_leaves_no_partial_geometry() {
     use crate::sculpt::sculpt_worker::SculptFailure;
 
-    let (mut app, layer_id) = app_sculpting(
+    let (mut app, layer_id) = sculpting_app(
         "sculpt-failure-after-densify",
         coarse_ridge_mesh().expect("ridge mesh"),
     );

@@ -191,10 +191,7 @@ jobs:
         if: inputs.windows_configuration != 'diagnostic'
         shell: bash
         run: |
-          # The release DLL comes from a pinned revision while the viewer comes
-          # from this tree. The pin is a deliberate exception, so the release
-          # records it and the delta behind it instead of leaving it to a
-          # comment in a build script.
+          # The shell DLL is pinned. Record the revision and its delta with the release.
           bash scripts/report-shell-pin.sh dist/occluview-shell-revision.json
       - name: Write Windows checksums
         shell: pwsh
@@ -585,11 +582,8 @@ jobs:
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          # One explicit pattern per artifact: the action splits this list on
-          # commas and globs with brace expansion disabled, so a compact
-          # dist/*.{msi,zip,deb} matches nothing at all. The SBOM pattern is
-          # deliberately narrower than dist/*.json, which would also sweep
-          # latest.json, whose provenance is the minisign signature.
+          # One pattern per artifact: the action splits on commas and does not expand braces.
+          # SBOMs are narrower than dist/*.json, which would catch latest.json.
           subject-path: |
             dist/*.msi
             dist/*.zip

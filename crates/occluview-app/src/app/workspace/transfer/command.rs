@@ -3,16 +3,18 @@
 use super::apply::transfer_payload_bytes;
 use super::record::{MoveDirection, TransferIntent};
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
-use crate::app::workspace::history::{AutoCreatedDestination, HistoryError, NavigationError};
+use crate::app::workspace::history::{
+    AutoCreatedDestination, HistoryNavigateError, HistoryRecordError,
+};
 use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 
 impl OccluViewApp {
-    /// Move one or more layers to a live scene, or atomically create a peer
-    /// scene and move them there. The only fallible history operation is
-    /// reserved before either document changes.
+    /// Moves layers into an existing scene, or atomically creates a peer scene
+    /// and moves them there. The only fallible history operation is reserved
+    /// before either document changes.
     #[allow(clippy::too_many_lines)]
     pub(in crate::app) fn transfer_layers(
         &mut self,
@@ -98,12 +100,11 @@ impl OccluViewApp {
                 {
                     return Err("That scene identity is already in use.".to_owned());
                 }
-                let new_key = destination;
                 let name = self.ui.locale.tr_with(
                     crate::i18n::message_id!("workspace-scene-name"),
-                    &[("number", &new_key.id.get().to_string())],
+                    &[("number", &destination.id.get().to_string())],
                 );
-                let session = self.make_scene_session(new_key, pane, name.clone())?;
+                let session = self.make_scene_session(destination, pane, name.clone())?;
                 self.workspace
                     .scenes
                     .try_reserve(1)
@@ -120,7 +121,7 @@ impl OccluViewApp {
                     ratio: 0.5,
                 };
                 (
-                    new_key,
+                    destination,
                     Some(AutoCreatedDestination {
                         pane_id: pane,
                         name,
@@ -188,7 +189,7 @@ impl OccluViewApp {
             }
         };
 
-        let result = self.apply_transfer_transaction(&record, MoveDirection::InitialForward);
+        let result = self.apply_transfer_transaction(&record, MoveDirection::Apply);
         if let Err(error) = result {
             self.workspace
                 .history
@@ -211,8 +212,8 @@ impl OccluViewApp {
             .commit_transfer(history_id);
         if let Err(error) = commit_result {
             // The pending reservation made this commit infallible on the UI
-            // thread after preflight. Keep a defensive reverse path in case
-            // journal accounting changes later.
+            // thread after preflight. The reverse path below covers only a change
+            // in journal accounting.
             let rollback = self.apply_transfer_transaction(&record, MoveDirection::Undo);
             self.workspace
                 .history
@@ -228,10 +229,10 @@ impl OccluViewApp {
             ));
         }
 
-        // The destination was validated live before the content commit and
-        // there is no captured gesture, so activation is guaranteed here.
+        // The destination was validated before the content commit and no
+        // gesture is captured, so activation is guaranteed here.
         self.activate_scene(destination_key)?;
-        self.finish_transfer_scene_change(source, destination_key, source, layers.as_slice());
+        self.resync_scenes_after_transfer(source, destination_key, source, layers.as_slice());
         self.workspace_status(
             destination_key,
             self.ui.locale.tr_with(
@@ -302,8 +303,8 @@ impl OccluViewApp {
                     .tr(crate::i18n::message_id!("workspace-stale-target"))
             })?;
         match self.workspace.input.request_activation(target) {
-            crate::app::workspace::input::ActivationResult::DeferredUntilGestureEnds
-            | crate::app::workspace::input::ActivationResult::IgnoredWhileGestureCaptured => {
+            crate::app::workspace::input::ActivationResult::DeferredUntilInputIdle
+            | crate::app::workspace::input::ActivationResult::IgnoredWhileInputFenced => {
                 Err(self
                     .ui
                     .locale
@@ -335,33 +336,33 @@ impl OccluViewApp {
     }
 }
 
-fn history_error_text(error: HistoryError, locale: &crate::i18n::LocaleManager) -> String {
+fn history_error_text(error: HistoryRecordError, locale: &crate::i18n::LocaleManager) -> String {
     match error {
-        HistoryError::EditSessionActive(_) => {
+        HistoryRecordError::EditSessionActive(_) => {
             locale.tr(crate::i18n::message_id!("workspace-wait-edit"))
         }
-        HistoryError::BudgetExceeded => {
+        HistoryRecordError::BudgetExceeded => {
             locale.tr(crate::i18n::message_id!("workspace-history-budget"))
         }
-        HistoryError::EmptyTransfer => "Choose at least one layer to move.".to_owned(),
-        HistoryError::SameSceneTransfer => "Choose another scene for the layer.".to_owned(),
-        HistoryError::UnknownCommand(_) => {
+        HistoryRecordError::EmptyTransfer => "Choose at least one layer to move.".to_owned(),
+        HistoryRecordError::SameSceneTransfer => "Choose another scene for the layer.".to_owned(),
+        HistoryRecordError::UnknownCommand(_) => {
             locale.tr(crate::i18n::message_id!("workspace-stale-target"))
         }
     }
 }
 pub(super) fn navigation_error_text(
-    error: NavigationError,
+    error: HistoryNavigateError,
     locale: &crate::i18n::LocaleManager,
 ) -> String {
     match error {
-        NavigationError::EditSessionActive(_) => {
+        HistoryNavigateError::EditSessionActive(_) => {
             locale.tr(crate::i18n::message_id!("workspace-wait-edit"))
         }
-        NavigationError::SceneClosed(_) | NavigationError::UnknownCommand(_) => {
+        HistoryNavigateError::SceneClosed(_) | HistoryNavigateError::UnknownCommand(_) => {
             locale.tr(crate::i18n::message_id!("workspace-stale-target"))
         }
-        NavigationError::CommandNotAtHead(_) => {
+        HistoryNavigateError::CommandNotAtHead(_) => {
             locale.tr(crate::i18n::message_id!("workspace-history-order"))
         }
     }

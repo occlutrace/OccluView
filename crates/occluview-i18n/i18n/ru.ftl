@@ -1,6 +1,5 @@
-## OccluView Russian catalog — DRAFT (machine draft, native review required).
-## Status: DRAFT. Requires native dental/CAD terminology review + visual UI review before APPROVED.
-## Contract: exact key/attribute/variable parity with en.ftl.
+## OccluView Russian catalog.
+## Keys, attributes and variables must match en.ftl exactly, including plural categories.
 
 app-window-title = OccluView 3D Viewer
 align-panel-title = Сопоставление сканов
@@ -37,7 +36,7 @@ update-dismiss = Скрыть
 error-open-title = Не удаётся открыть файл
 error-add-title = Не удаётся добавить файл
 
-## Help surface — DRAFT. Gesture names stay invariant by contract.
+## Help surface. Gesture names stay invariant by contract.
 
 help-title = Управление с клавиатуры и мыши
 help-subtitle = Справка соответствует элементам управления, доступным в OccluView.
@@ -116,7 +115,7 @@ help-hint-layers-preview-zoom-the-preview-model = Масштаб модели п
 help-hint-layers-preview-frame-the-preview-model = Вписать модель предпросмотра
 help-hint-layers-preview-toggle-preview-wireframe = Переключить каркас предпросмотра
 
-## Toolbar, empty state — DRAFT.
+## Toolbar, empty state.
 
 toolbar-open-label = Открыть
 toolbar-open-hint = Открыть 3D-файлы ({ $shortcut })
@@ -143,7 +142,7 @@ toolbar-settings-hint = Открыть настройки
 empty-open-file = Открыть 3D-файл
 empty-formats-hint = STL · PLY · OBJ · GLB · OFF — или перетащите файлы сюда
 
-## Loading and export — DRAFT.
+## Loading and export.
 
 load-queued = { $count ->
     [one] В очереди { $count } слой
@@ -232,7 +231,7 @@ mesh-export-warnings = Предупреждения экспорта: { $warning
 mesh-export-failed-title = Не удалось экспортировать слой
 mesh-export-failed-summary = Не удалось экспортировать слой: { $detail }
 
-## Repair card and toasts — DRAFT.
+## Repair card and toasts.
 
 repair-title = Исправление сетки
 repair-clean-headline = Нечего исправлять — сетка чистая
@@ -406,7 +405,7 @@ repair-edit-failed-title = Не удалось изменить слой
 repair-edit-failed-summary = Не удалось изменить слой: { $detail }
 edit-locked-status = { $status } (без отмены: снимок слишком велик)
 
-## Layers overlay, layer menu, scene menu — DRAFT.
+## Layers overlay, layer menu, scene menu.
 
 layers-title = Слои
 layers-count = { $count ->
@@ -440,7 +439,7 @@ scene-menu-save-each = Сохранить каждый слой…
 scene-menu-reset = Сбросить позиции
 scene-menu-fit = Вписать вид
 
-## Mesh editor palette — DRAFT.
+## Mesh editor palette.
 
 meshedit-tab-edit = Редактирование сетки
 meshedit-tab-sculpt = Скульптинг
@@ -509,7 +508,7 @@ meshedit-session-cancel-hint = Отбросить все правки сесси
 meshedit-session-done = Готово
 meshedit-session-done-hint = Применить правки и закрыть редактор
 
-## Align Scans window — DRAFT.
+## Align Scans window.
 
 align-title = Сопоставление сканов
 align-tab-auto = Совмещение
@@ -558,7 +557,7 @@ align-commit-cancel-hint-clean = Закрыть ничего не меняя
 align-commit-done = Готово
 align-commit-done-hint = Сохранить сопоставление и закрыть — экспортируйте скан для записи на диск
 
-## Deviation map — DRAFT.
+## Deviation map.
 
 align-map-heatmap = Теплокарта
 align-map-heatmap-hint = Окрасить один скан по расстоянию до другого
@@ -568,7 +567,7 @@ align-map-min = мин
 align-map-not-measured = не измерено
 align-map-not-measured-hint = На другом скане нет поверхности в досягаемости этих вершин. Зуб или мост только на одном скане — обычная причина, и это не ошибка: измерять там нечего.
 
-## Align roles, brush, mask commands, align status lines — DRAFT.
+## Align roles, brush, mask commands, align status lines.
 
 align-pair-decided = { $moving } → { $fixed }
 align-pair-guessed = { $moving } → { $fixed } (предположение)
@@ -629,7 +628,7 @@ align-fit-busy = Совмещение уже идёт — окно разбло�
 align-status-measure-dropped = Измерение сброшено — цветами владеет кисть пометок
 align-status-measure-unavailable = Измерение не применено — скан изменился; снова выполните точное совмещение
 align-status-map-elsewhere = Теплокарта убрана: здесь поза может измениться — выполните точное совмещение ещё раз, чтобы вернуть её
-## Align result status lines — DRAFT.
+## Align result status lines.
 
 align-status-measured = Теплокарта обновлена
 align-status-aligned-points = Совмещено по точкам
@@ -655,7 +654,7 @@ align-arrow-removed = { $n ->
 align-status-markings-changed = Пометки изменены
 align-status-place-arrow-first = Поставьте хотя бы одну стрелку перед автопометкой
 
-## Unsaved-work guards and error dialog buttons — DRAFT.
+## Unsaved-work guards and error dialog buttons.
 
 guard-replace-title = Идёт редактирование
 guard-replace-headline-session = На слое { $layer } активна сессия редактирования.
@@ -679,7 +678,7 @@ about-graphics = Графика: { $adapter }
 about-copy-details = Скопировать сведения о системе
 about-details-copied = Скопировано
 
-## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu — DRAFT.
+## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
 edit-select-faces-first = Сначала выберите грани сетки
 edit-no-changes = Без изменений: { $layer }
@@ -803,7 +802,7 @@ sculpt-selection-cleared = Выбор снят
 sculpt-through-on = Выбор сквозь сетку
 sculpt-through-off = Выбор поверхности
 
-## Session close-outs and layer shortcuts. — DRAFT.
+## Session close-outs and layer shortcuts.
 session-applied = Сессия редактирования сетки применена
 session-reverted = Сессия редактирования сетки отменена
 edit-session-busy = Сначала завершите или отмените сессию редактирования
@@ -842,24 +841,7 @@ cut-empty = Нет пересечения
 cut-footer-distance = Перетаскивание = панорама · клик 2 т. = расстояние · ПКМ очистить · колесо = масштаб
 cut-footer-thickness = Перетаскивание = панорама · клик контур = толщина · ПКМ очистить · колесо = масштаб
 
-## Worker-built align failures — DRAFT.
-
-align-fail-no-surface-fixed = У неподвижного скана нет пригодной поверхности
-align-fail-no-surface-moving = У подвижного скана нет пригодной поверхности
-align-fail-recolor = Измерение сброшено до окраски
-align-fail-unobservable = Поверхность недостаточно наблюдаема для надёжной теплокарты
-align-reject-toofew = Поставьте больше пар стрелок или приблизьте сканы
-align-reject-toomany = Используйте не более 128 пар стрелок
-align-reject-unpaired = Завершите обе стороны каждой пары стрелок
-align-reject-degenerate-plain = Разнесите точки сопоставления по поверхности
-align-reject-unit = Сканы используют разные единицы измерения
-align-reject-apart = Проверьте пары стрелок и приблизьте сканы
-align-reject-inconsistent = Стрелки не согласуются — проверьте, что каждая соединяет одну и ту же точку на обоих сканах
-align-reject-nonfinite = Выбранная точка или поверхность недействительны
-align-status-stepped = Прошлись по истории
-align-status-moving-hand = Двигаем вручную
-
-## Bridge split panel and align session close-outs — DRAFT.
+## Bridge split panel and align session close-outs.
 
 bridge-panel-title = Разделение моста
 bridge-mode-place = Установите диск
@@ -892,7 +874,7 @@ recent-clear = Очистить недавние
 scene-already-origin = Все слои уже в исходной позиции
 scene-positions-reset = Позиции слоёв сброшены (Ctrl+Z отменяет)
 
-## Settings panel, bridge split, render error, tint — DRAFT.
+## Settings panel, bridge split, render error, tint.
 
 settings-header = Настройки
 settings-section-files = Файлы и экспорт
@@ -984,7 +966,7 @@ tint-color-magenta = Пурпурный
 tint-color-crimson = Малиновый
 tint-color-slate = Сланцевый
 
-## Status tail: brush, lasso, loading, GPU, align jobs. — DRAFT.
+## Transient status messages: brush, lasso, loading, GPU, align jobs.
 brush-no-mesh = Кликните по точке на каждой сетке, затем красьте на любой
 lasso-dropped = Контур лассо сброшен
 lasso-needs-points = Лассо нужно минимум 3 точки
@@ -998,11 +980,25 @@ align-job-refine = Уточнение…
 align-job-measure = Измерение…
 align-markings-dropped = Пометки сброшены — поверхность скана изменилась после закраски
 
-## Окклюзионные контакты: правый клик по скану — и видно, где он смыкается со
-## встречным сканом. Одно чтение — артикуляционная бумага (только отпечатки,
-## окрашенные по глубине), другое — карта сближения (насколько близко, везде).
-## Один ползунок задаёт глубину, которую шкала считает полной нагрузкой, и он
-## перекрашивает уже измеренное поле, а не измеряет заново.
+## Worker-built align failures.
+
+align-fail-no-surface-fixed = У неподвижного скана нет пригодной поверхности
+align-fail-no-surface-moving = У подвижного скана нет пригодной поверхности
+align-fail-recolor = Измерение сброшено до окраски
+align-fail-unobservable = Поверхность недостаточно наблюдаема для надёжной теплокарты
+align-reject-toofew = Поставьте больше пар стрелок или приблизьте сканы
+align-reject-toomany = Используйте не более 128 пар стрелок
+align-reject-unpaired = Завершите обе стороны каждой пары стрелок
+align-reject-degenerate-plain = Разнесите точки сопоставления по поверхности
+align-reject-unit = Сканы используют разные единицы измерения
+align-reject-apart = Проверьте пары стрелок и приблизьте сканы
+align-reject-inconsistent = Стрелки не согласуются — проверьте, что каждая соединяет одну и ту же точку на обоих сканах
+align-reject-nonfinite = Выбранная точка или поверхность недействительны
+align-status-stepped = Прошлись по истории
+align-status-moving-hand = Двигаем вручную
+
+# Occlusal contacts: right-click a scan to read where it meets its antagonist.
+# Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Показать контакты
 layer-menu-hide-contacts = Скрыть контакты
 
@@ -1039,8 +1035,17 @@ contact-status-measuring-hint = Поверхности читаются одна
 contact-status-remeasuring = Повторное измерение…
 contact-status-remeasuring-hint = Скан переместился, расстояния изменились. Карта читается заново.
 contact-status-needs-second = Для чтения контактов нужен второй видимый скан
+contact-status-needs-second-hint = Откройте встречный скан или покажите его снова и начните чтение
+contact-status-subject-unusable = Скан, о котором идёт чтение, сейчас нельзя измерить
+contact-status-subject-unusable-hint = Покажите его снова или оставьте полигональной сеткой — чтение возобновится
+contact-status-antagonist-unusable = Встречный скан, относительно которого идёт измерение, сейчас нельзя измерить
+contact-status-antagonist-unusable-hint = Покажите его снова или оставьте полигональной сеткой — чтение возобновится
+contact-status-no-overlap = Сканы слишком далеко друг от друга
+contact-status-no-overlap-hint = Ни одна из поверхностей не попала в зону чтения. Проверьте, что сканы стоят в окклюзии.
 contact-status-no-surface = У одного из сканов нет поверхности для измерения
 contact-status-worker-failed = Измерение не завершилось
+contact-status-failed-hint = Прочитать заново; если снова не удаётся, пару, возможно, нужно сначала отремонтировать.
+contact-retry = Прочитать заново
 
 contact-opened = Чтение контактов на { $label }
 contact-closed = Чтение контактов закрыто
@@ -1051,15 +1056,6 @@ help-hint-contacts-read-the-contact-depth-under-the-cursor = Прочитать 
 help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Сдвинуть глубину, которую шкала считает полной нагрузкой
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Переключить между только отпечатками и всей зоной сближения
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Закрыть чтение и снять отметки с обоих сканов
-contact-retry = Прочитать заново
-contact-status-subject-unusable = Скан, о котором идёт чтение, сейчас нельзя измерить
-contact-status-subject-unusable-hint = Покажите его снова или оставьте полигональной сеткой — чтение возобновится
-contact-status-antagonist-unusable = Встречный скан, относительно которого идёт измерение, сейчас нельзя измерить
-contact-status-antagonist-unusable-hint = Покажите его снова или оставьте полигональной сеткой — чтение возобновится
-contact-status-no-overlap = Сканы слишком далеко друг от друга
-contact-status-no-overlap-hint = Ни одна из поверхностей не попала в зону чтения. Проверьте, что сканы стоят в окклюзии.
-contact-status-failed-hint = Прочитать заново; если снова не удаётся, пару, возможно, нужно сначала отремонтировать.
-contact-status-needs-second-hint = Откройте встречный скан или покажите его снова и начните чтение
 contact-legend-gap = зазор до { $mm } мм
 contact-stats-balance = Площадь по сторонам
 layer-menu-contacts-unavailable = Для чтения контактов нужны два видимых полигональных скана — сначала покажите или откройте встречный
@@ -1086,7 +1082,7 @@ shell-preview-fit-view = Вписать в окно
 shell-preview-wireframe = Каркас
 shell-preview-copy-image = Копировать изображение
 
-## Две сцены и перенос слоёв.
+## Two-scene workspace and layer transfer.
 workspace-scene-name = Сцена { $number }
 workspace-scenes = Сцены
 workspace-scene-new = Создать новую сцену
@@ -1119,7 +1115,7 @@ workspace-stale-target = Сцена или слой больше недосту�
 workspace-close-dialog = Сначала закройте открытый диалог.
 workspace-import-cancelled = Ожидающие загрузки отменены: их сцена закрыта.
 
-# Applying a finished fit.
+## Align fit outcome messages.
 align-fit-outdated = Сканы изменились, пока шло сопоставление — запустите его ещё раз
 align-fit-unsure = Совмещение неуверенное — проверьте его по теплокарте
 align-input-nonfinite = Недопустимое число: { $field }, позиция { $index }.

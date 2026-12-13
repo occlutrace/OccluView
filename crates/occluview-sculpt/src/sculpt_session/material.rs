@@ -1,10 +1,6 @@
 //! Material coordinates: the point of the opening surface each live vertex
-//! stands for.
-//!
-//! The wall reserve and session-baseline guards measure vertices against this
-//! point. When remeshing slides a vertex along the surface without adding or
-//! removing material, the material point follows it. Otherwise tangential
-//! movement consumes wall reserve and can block later inward strokes.
+//! stands for. Wall-reserve and session-baseline guards measure vertices against
+//! this point, so remesh slides it with the vertex without consuming reserve.
 
 use super::kernel::topology_journal::{MaterialEdit, TopoJournal};
 use super::*;
@@ -33,12 +29,10 @@ fn plane_barycentric(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
 }
 
 impl SculptSession {
-    /// The material point under `target` when `group` moves there across its
-    /// current star: the live barycentric weights of `target` in the incident
-    /// face that holds it, applied to that face's material corners. This is the
-    /// piecewise-linear correspondence between the live and the opening
-    /// surface. The relaxation step clamp keeps a move inside the star; a
-    /// target just outside it takes the clamped weights of the nearest face.
+    /// The material point under `target` when `group` moves there: barycentric
+    /// weights of `target` in the star face that holds it, applied to that
+    /// face's material corners. A target outside the star uses the clamped
+    /// weights of the nearest face.
     pub(super) fn star_material(&self, group: u32, target: DVec3) -> Option<DVec3> {
         let mut best: Option<(f64, [u32; 3], [f64; 3])> = None;
         for &triangle in self.topology.incident_triangles(group) {

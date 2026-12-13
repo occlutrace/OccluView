@@ -1,27 +1,12 @@
-//! Pure decision logic for the armed mesh-edit lasso (the dental-CAD-style
-//! outline).
+//! Pure frame-to-event decision logic for the armed mesh-edit lasso.
 //!
-//! # Press-edge capture
+//! The lasso captures on the primary press edge because egui reports a click
+//! only when the pointer moves less than `max_click_dist` between press and
+//! release; a fast hand exceeds that and egui calls it a drag. Freehand points
+//! are sampled while the button stays held.
 //!
-//! egui only reports `Response::clicked()` when the pointer moved less than
-//! `InputOptions::max_click_dist` (6.0 px in egui 0.29) between the button press
-//! and its release — see `PointerState::begin_pass` /
-//! `could_any_button_be_click` in `egui/src/input_state/mod.rs`. A fast hand or
-//! a high-DPI mouse exceeds 6 px on almost every click, so egui reclassifies the
-//! gesture as a *drag* and never emits a click. A lasso driven by
-//! `response.clicked_by(Primary)` would lose most of its points.
-//!
-//! The lasso therefore captures on the primary **press** edge (which egui always
-//! reports), and additionally samples points while the button is held so a
-//! drag draws a smooth freehand outline. Both gestures — discrete click-click
-//! corners and press-and-drag freehand — are handled by the same machine and
-//! can be mixed freely.
-//!
-//! This module is free of egui side effects: it takes a snapshot
-//! of the current frame's pointer/keyboard facts plus the outline collected so
-//! far, and returns a single [`LassoEvent`]. The viewport adapter feeds it real
-//! egui input and applies the event. That keeps the decision logic exhaustively
-//! unit-testable without a live egui context.
+//! The machine has no egui side effects: it takes one frame's pointer and key
+//! facts and returns one [`LassoEvent`], so it is testable without a context.
 
 use eframe::egui::Pos2;
 
@@ -31,28 +16,19 @@ pub(crate) const MIN_LASSO_POINTS: usize = 3;
 /// Pressing this close (screen px) to the first point closes the outline.
 pub(crate) const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
 
-/// Freehand sampling / coincident-press dedup distance (screen px). While the
-/// button is held, a new sample is only taken once the cursor has travelled at
-/// least this far from the last captured point; the same threshold rejects a
-/// press that lands on top of the previous point (e.g. a double-click's second
-/// press).
+/// Minimum cursor travel before a freehand sample and for coincident-press dedup, in screen px.
 pub(crate) const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
 
 /// One frame's worth of the pointer/keyboard facts the machine needs, plus a
 /// summary of the outline collected so far. All geometry is in screen points.
-///
-/// This is a per-frame input snapshot, so the several independent booleans are
-/// inherent (each mirrors one egui edge/state), not a flags-struct smell.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LassoFrameInput {
-    /// Primary button went down this frame (`i.pointer.button_pressed`). This is
-    /// the always-reported edge the capture is built on.
+    /// Primary button went down this frame (`i.pointer.button_pressed`).
     pub pressed: bool,
     /// Primary button is currently held (`i.pointer.button_down`).
     pub down: bool,
-    /// egui classified a double-click this frame. A close trigger, but not a
-    /// reliable one on its own (it shares egui's move-distance limit).
+    /// egui classified a double-click this frame; one of the close triggers.
     pub double_clicked: bool,
     /// Enter was pressed this frame (explicit close).
     pub enter: bool,
@@ -62,8 +38,7 @@ pub(crate) struct LassoFrameInput {
     /// window/panel. Guards against a press on the mesh-editor window adding a
     /// stray point.
     pub over_viewport: bool,
-    /// Current pointer position (the press position on a press frame, otherwise
-    /// the live cursor).
+    /// Current pointer position: the press position on a press frame, else the cursor.
     pub pointer_pos: Option<Pos2>,
     /// First captured point, if an outline is in progress (the close handle).
     pub first_point: Option<Pos2>,
@@ -105,17 +80,15 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
         };
     }
 
-    // Explicit close gestures. Both require a real polygon; if there are too few
-    // points we refuse without discarding what the operator has drawn.
     if input.enter || input.double_clicked {
+        // Explicit close needs a real polygon; too few points is refused, leaving
+        // the outline the operator has drawn intact.
         if outline_active && input.point_count >= MIN_LASSO_POINTS {
             return LassoEvent::Close;
         }
         return LassoEvent::None;
     }
 
-    // Primary press: the dental-CAD point-placement edge. egui always reports
-    // this, so no input is lost regardless of how far the click travels.
     if input.pressed {
         if !input.over_viewport {
             // The press belongs to an egui window/panel, not the viewport.
@@ -133,8 +106,6 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
         {
             return LassoEvent::Close;
         }
-        // Otherwise place a vertex, skipping a press coincident with the last
-        // point (also absorbs the second press of a double-click).
         if point_is_new(pos, input.last_point) {
             return LassoEvent::AddPoint(pos);
         }
@@ -178,8 +149,6 @@ mod tests {
 
     #[test]
     fn fast_press_still_places_a_point_when_egui_would_drop_the_click() {
-        // Even if egui never reports a click (the pointer moved more than
-        // max_click_dist), a primary press over the viewport adds a point.
         let input = LassoFrameInput {
             pressed: true,
             down: true,
@@ -191,7 +160,6 @@ mod tests {
 
     #[test]
     fn click_click_makes_straight_segments() {
-        // A second press, far from the first, adds another corner.
         let input = LassoFrameInput {
             pressed: true,
             down: true,
@@ -214,7 +182,6 @@ mod tests {
 
     #[test]
     fn freehand_drag_ignores_tiny_movement() {
-        // Below FREEHAND_MIN_SPACING_PX from the last point: no new sample.
         let input = LassoFrameInput {
             pressed: false,
             down: true,
@@ -226,7 +193,6 @@ mod tests {
 
     #[test]
     fn coincident_press_is_deduped() {
-        // A press on top of the previous point (double-click's second press).
         let input = LassoFrameInput {
             pressed: true,
             down: true,
@@ -250,7 +216,6 @@ mod tests {
 
     #[test]
     fn press_near_first_point_adds_when_too_few_points() {
-        // Only two points so far: a press near the start extends, not closes.
         let points = [pos2(100.0, 100.0), pos2(200.0, 100.0)];
         let input = LassoFrameInput {
             pressed: true,
@@ -313,7 +278,6 @@ mod tests {
 
     #[test]
     fn press_over_an_egui_window_is_ignored() {
-        // over_viewport = false: the mesh-editor window owns the click.
         let input = LassoFrameInput {
             pressed: true,
             down: true,

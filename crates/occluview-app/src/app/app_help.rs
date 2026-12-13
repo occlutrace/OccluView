@@ -1,14 +1,11 @@
-//! Discoverable keyboard and pointer controls.
+//! Keyboard and pointer reference dialog and the contextual hint line.
 //!
-//! The Help surface is intentionally separate from the product-information
-//! dialogs: it is an operator reference, not a change to About, Settings, or
-//! any editing surface.
+//! An operator reference only: it does not alter About, Settings or any
+//! editing surface.
 
 use super::information_dialog::InformationDialog;
 use super::SceneContext;
-use crate::ui::interaction_hints::{
-    contextual_line, contextual_line_key, ContextualHint, HintContext, ALL_SECTIONS,
-};
+use crate::ui::interaction_hints::{HintContext, ALL_SECTIONS};
 
 use crate::ui::modal_surface::show_information_modal;
 use crate::ui::ui_theme;
@@ -52,7 +49,7 @@ impl SceneContext<'_> {
                 ui.add_space(6.0);
                 ui.separator();
                 ui.add_space(6.0);
-                draw_help_basics(
+                draw_help_rows(
                     ui,
                     &self.ui.locale,
                     self.persistence.settings.scroll_behavior,
@@ -78,8 +75,7 @@ impl SceneContext<'_> {
                 super::mesh_editor_overlay::EditorTab::Sculpt => HintContext::Sculpt,
             }
         } else if self.tools.contacts.is_open() {
-            // A reading is a tool the operator is in the middle of using, so its
-            // gestures replace the plain navigation reminder until it closes.
+            // While a reading is open, its gestures replace the navigation hint.
             HintContext::Contacts
         } else {
             HintContext::Navigation
@@ -88,7 +84,7 @@ impl SceneContext<'_> {
 }
 
 /// The quick reference uses the same gesture catalogue as the tool hints.
-fn draw_help_basics(
+fn draw_help_rows(
     ui: &mut egui::Ui,
     locale: &LocaleManager,
     scroll_behavior: crate::app_settings::ScrollBehavior,
@@ -161,21 +157,6 @@ fn draw_help_basics(
             },
         );
     }
-}
-
-pub(super) fn render_contextual_hint(
-    ui: &mut egui::Ui,
-    _rect: egui::Rect,
-    hint: ContextualHint,
-    ink: egui::Color32,
-    locale: &LocaleManager,
-) {
-    let line =
-        crate::i18n::platform_shortcut_text(contextual_line(hint.context, hint.scroll_behavior));
-    let localized = locale.text(contextual_line_key(hint.context, hint.scroll_behavior));
-    let response =
-        ui.add(egui::Label::new(egui::RichText::new(localized).color(ink).size(11.5)).truncate());
-    response.on_hover_text(line);
 }
 
 #[cfg(test)]

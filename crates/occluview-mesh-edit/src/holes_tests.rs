@@ -32,11 +32,9 @@ fn boundary_edge_count(indices: &[u32]) -> usize {
         .count()
 }
 
-/// Two square "bowls" (apex + 4-vertex rim, the standard dental-CAD hole
-/// shape) that share exactly one rim vertex (index 0). That shared vertex is
-/// a boundary junction:
-/// its boundary in/out degree is 2, so an unsplit walk dead-ends at it and
-/// both rims stay open.
+/// Two square bowls (apex over a four-vertex rim) sharing one rim vertex
+/// (index 0). Its boundary in- and out-degree are 2, so an unsplit walk
+/// dead-ends there and both rims stay open.
 fn two_bowls_sharing_a_pinch_vertex() -> MeshEditBuffers {
     let vertices = vec![
         EditVertex::at([0.0, 0.0, 0.0]),  // 0: P, the shared pinch vertex
@@ -93,9 +91,9 @@ fn adjacent_pinched_rims_both_close() {
     let (_, split_count) = split.expect("one pinch vertex split");
     assert_eq!(split_count, 1);
 
-    // End-to-end: both rims close and the result is watertight. The fixture
-    // is a bare pair of bowls whose rims are its only boundary, so the scan
-    // border guard is off — this test exercises the pinch machinery.
+    // End-to-end: both rims close watertight. The fixture's only boundary is
+    // its two rims, so the scan-border guard is off and the pinch machinery is
+    // what this test exercises.
     let options = MeshEditOptions {
         protect_scan_border: false,
         ..MeshEditOptions::default()
@@ -187,9 +185,7 @@ fn selection_respects_the_mm_perimeter_cap_when_enabled() {
 
 #[test]
 fn default_options_leave_mm_gating_off() {
-    // No mm cap set (kernel/repair default): a rim closes purely on edge count
-    // once the border guard is out of the picture, so callers that never opt
-    // into the mm restraint keep unbounded interior fills.
+    // No mm cap: a rim closes on edge count alone.
     let mesh = fan_mesh(16, 3.0); // ~18.7 mm perimeter, no cap -> still closes
     assert_eq!(MeshEditOptions::default().max_rim_perimeter_mm, None);
     let options = MeshEditOptions {
@@ -203,9 +199,9 @@ fn default_options_leave_mm_gating_off() {
 
 #[test]
 fn lone_triangle_rim_is_never_capped_with_its_reverse_twin() {
-    // A single free triangle's boundary is a 3-edge rim whose only cap is the
-    // triangle's own reverse twin — a zero-volume sliver that later cleanup
-    // removes, so filling it would churn forever. It must be refused.
+    // A lone triangle's boundary is a 3-edge rim whose only cap is its own
+    // reverse twin, a zero-volume sliver that cleanup removes. Filling it would
+    // churn forever, so it must be refused.
     let vertices = vec![
         EditVertex::at([0.0, 0.0, 0.0]),
         EditVertex::at([1.0, 0.0, 0.0]),

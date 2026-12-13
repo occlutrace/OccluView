@@ -2,8 +2,8 @@
 
 use super::journal::{EntryOwner, HistoryEntry, PendingReservation};
 use super::{
-    HistoryCommandId, HistoryDirection, HistoryError, HistoryStepKind, NavigationError, SceneKey,
-    TransferRecord, WorkspaceHistory,
+    HistoryCommandId, HistoryDirection, HistoryRecordError, HistoryStepKind, HistoryNavigateError,
+    SceneKey, TransferRecord, WorkspaceHistory,
 };
 
 impl WorkspaceHistory {
@@ -11,21 +11,21 @@ impl WorkspaceHistory {
         &mut self,
         record: TransferRecord,
         bytes: usize,
-    ) -> Result<HistoryCommandId, HistoryError> {
+    ) -> Result<HistoryCommandId, HistoryRecordError> {
         if record.source == record.destination {
-            return Err(HistoryError::SameSceneTransfer);
+            return Err(HistoryRecordError::SameSceneTransfer);
         }
         if record.layers.is_empty() {
-            return Err(HistoryError::EmptyTransfer);
+            return Err(HistoryRecordError::EmptyTransfer);
         }
         for scope in [record.source, record.destination] {
             if self.has_active_edit_checkpoint(scope) {
-                return Err(HistoryError::EditSessionActive(scope));
+                return Err(HistoryRecordError::EditSessionActive(scope));
             }
         }
         let eviction_plan = self
-            .plan_room(bytes, 1, None)
-            .ok_or(HistoryError::BudgetExceeded)?;
+            .evict_for(bytes, 1, None)
+            .ok_or(HistoryRecordError::BudgetExceeded)?;
         let id = self
             .reserve_transfer_pending(
                 PendingReservation {
@@ -37,33 +37,36 @@ impl WorkspaceHistory {
                 },
                 eviction_plan,
             )
-            .ok_or(HistoryError::BudgetExceeded)?;
+            .ok_or(HistoryRecordError::BudgetExceeded)?;
         Ok(id)
     }
     /// Call only after the caller has atomically changed both documents.
-    /// `validate_navigation` plus this commit provides a preflight/commit pair
-    /// for the UI-thread transaction; this method repeats every head check.
-    pub(crate) fn commit_transfer(&mut self, id: HistoryCommandId) -> Result<(), HistoryError> {
+    /// `validate_navigation` is the UI-thread preflight; this method rechecks
+    /// the edit-checkpoint guard before it mutates history.
+    pub(crate) fn commit_transfer(
+        &mut self,
+        id: HistoryCommandId,
+    ) -> Result<(), HistoryRecordError> {
         let pending = self
             .pending
             .get(&id)
-            .ok_or(HistoryError::UnknownCommand(id))?;
+            .ok_or(HistoryRecordError::UnknownCommand(id))?;
         if pending.kind != HistoryStepKind::Transfer || pending.participants.len() != 2 {
-            return Err(HistoryError::UnknownCommand(id));
+            return Err(HistoryRecordError::UnknownCommand(id));
         }
         let scopes = pending.participants.clone();
         let prepared_evictions = pending.eviction_plan.clone();
         for scope in &scopes {
             if self.has_active_edit_checkpoint(*scope) {
-                return Err(HistoryError::EditSessionActive(*scope));
+                return Err(HistoryRecordError::EditSessionActive(*scope));
             }
         }
-        // Recheck the prepared eviction plan before changing any history. A
-        // concurrent history change can alter the oldest safe command, so use
-        // a fresh plan only when the original no longer matches live state.
+        // Recheck the prepared eviction plan before changing any history; a
+        // concurrent change can alter the oldest safe command, so adopt the
+        // fresh plan only when it differs.
         let current_evictions = self
-            .plan_room(0, 0, None)
-            .ok_or(HistoryError::BudgetExceeded)?;
+            .evict_for(0, 0, None)
+            .ok_or(HistoryRecordError::BudgetExceeded)?;
         let evictions = if current_evictions == prepared_evictions {
             prepared_evictions
         } else {
@@ -73,18 +76,18 @@ impl WorkspaceHistory {
         let pending = self
             .pending
             .remove(&id)
-            .ok_or(HistoryError::UnknownCommand(id))?;
+            .ok_or(HistoryRecordError::UnknownCommand(id))?;
         for scope in &scopes {
             self.invalidate_redo_branch(Some(*scope));
         }
-        self.insert_committed(HistoryEntry {
+        self.record_committed(HistoryEntry {
             id: pending.id,
             participants: scopes.clone(),
             owner: EntryOwner::Transfer,
             kind: HistoryStepKind::Transfer,
             payload: pending.payload,
             bytes: pending.bytes,
-            applied: true,
+            on_undo_stack: true,
         });
         for scope in scopes {
             self.timelines
@@ -97,7 +100,7 @@ impl WorkspaceHistory {
         if self.entries.contains_key(&id) {
             Ok(())
         } else {
-            Err(HistoryError::BudgetExceeded)
+            Err(HistoryRecordError::BudgetExceeded)
         }
     }
     pub(crate) fn transfer_payload(&self, id: HistoryCommandId) -> Option<&TransferRecord> {
@@ -126,64 +129,64 @@ impl WorkspaceHistory {
     /// Check the narrow auto-created-pane Redo case before the caller mutates
     /// its workspace. The deleted destination's stable `SceneId` is reserved,
     /// but its fresh `SceneEpoch` prevents old async work from targeting it.
-    pub(crate) fn validate_transfer_scene_key_replacement(
+    pub(crate) fn validate_destination_rekey(
         &self,
         id: HistoryCommandId,
         old_key: SceneKey,
         new_key: SceneKey,
-    ) -> Result<(), NavigationError> {
+    ) -> Result<(), HistoryNavigateError> {
         if old_key == new_key || old_key.id != new_key.id {
-            return Err(NavigationError::CommandNotAtHead(id));
+            return Err(HistoryNavigateError::CommandNotAtHead(id));
         }
         self.validate_navigation(id, HistoryDirection::Redo)?;
         let entry = self
             .entries
             .get(&id)
-            .ok_or(NavigationError::UnknownCommand(id))?;
+            .ok_or(HistoryNavigateError::UnknownCommand(id))?;
         let record = entry
             .payload
             .downcast_ref::<TransferRecord>()
-            .ok_or(NavigationError::UnknownCommand(id))?;
+            .ok_or(HistoryNavigateError::UnknownCommand(id))?;
         let auto = record
             .auto_created_destination
             .as_ref()
-            .ok_or(NavigationError::CommandNotAtHead(id))?;
+            .ok_or(HistoryNavigateError::CommandNotAtHead(id))?;
         if record.destination != old_key || auto.preserve_on_undo || auto.retained_after_undo {
-            return Err(NavigationError::CommandNotAtHead(id));
+            return Err(HistoryNavigateError::CommandNotAtHead(id));
         }
         let old_timeline = self
             .timelines
             .get(&Some(old_key))
-            .ok_or(NavigationError::SceneClosed(old_key))?;
+            .ok_or(HistoryNavigateError::SceneClosed(old_key))?;
         if !old_timeline.undo.is_empty()
             || old_timeline.redo.len() != 1
             || old_timeline.redo.back() != Some(&id)
         {
-            return Err(NavigationError::CommandNotAtHead(id));
+            return Err(HistoryNavigateError::CommandNotAtHead(id));
         }
         if self.timelines.contains_key(&Some(new_key)) {
-            return Err(NavigationError::CommandNotAtHead(id));
+            return Err(HistoryNavigateError::CommandNotAtHead(id));
         }
         Ok(())
     }
-    /// Re-key an auto-created destination after the application has recreated
-    /// its `SceneSession`. No content or journal head changes here.
-    pub(crate) fn replace_transfer_scene_key(
+    /// Re-key an auto-created destination after its `SceneSession` is
+    /// recreated. Content and journal heads are unchanged.
+    pub(crate) fn replace_destination_key(
         &mut self,
         id: HistoryCommandId,
         old_key: SceneKey,
         new_key: SceneKey,
-    ) -> Result<(), NavigationError> {
-        self.validate_transfer_scene_key_replacement(id, old_key, new_key)?;
+    ) -> Result<(), HistoryNavigateError> {
+        self.validate_destination_rekey(id, old_key, new_key)?;
         let timeline = self
             .timelines
             .remove(&Some(old_key))
-            .ok_or(NavigationError::SceneClosed(old_key))?;
+            .ok_or(HistoryNavigateError::SceneClosed(old_key))?;
         self.timelines.insert(Some(new_key), timeline);
         let entry = self
             .entries
             .get_mut(&id)
-            .ok_or(NavigationError::UnknownCommand(id))?;
+            .ok_or(HistoryNavigateError::UnknownCommand(id))?;
         for participant in &mut entry.participants {
             if *participant == old_key {
                 *participant = new_key;
@@ -192,7 +195,7 @@ impl WorkspaceHistory {
         let record = entry
             .payload
             .downcast_mut::<TransferRecord>()
-            .ok_or(NavigationError::UnknownCommand(id))?;
+            .ok_or(HistoryNavigateError::UnknownCommand(id))?;
         record.destination = new_key;
         if record.active_scene_before == old_key {
             record.active_scene_before = new_key;
@@ -206,29 +209,29 @@ impl WorkspaceHistory {
         &self,
         id: HistoryCommandId,
         direction: HistoryDirection,
-    ) -> Result<(), NavigationError> {
+    ) -> Result<(), HistoryNavigateError> {
         let entry = self
             .entries
             .get(&id)
-            .ok_or(NavigationError::UnknownCommand(id))?;
-        if direction == HistoryDirection::Undo && !entry.applied
-            || direction == HistoryDirection::Redo && entry.applied
+            .ok_or(HistoryNavigateError::UnknownCommand(id))?;
+        if direction == HistoryDirection::Undo && !entry.on_undo_stack
+            || direction == HistoryDirection::Redo && entry.on_undo_stack
         {
-            return Err(NavigationError::CommandNotAtHead(id));
+            return Err(HistoryNavigateError::CommandNotAtHead(id));
         }
         for scope in &entry.participants {
             if self.has_active_edit_checkpoint(*scope) {
-                return Err(NavigationError::EditSessionActive(*scope));
+                return Err(HistoryNavigateError::EditSessionActive(*scope));
             }
             let Some(timeline) = self.timelines.get(&Some(*scope)) else {
-                return Err(NavigationError::SceneClosed(*scope));
+                return Err(HistoryNavigateError::SceneClosed(*scope));
             };
             let actual = match direction {
                 HistoryDirection::Undo => timeline.undo.back(),
                 HistoryDirection::Redo => timeline.redo.back(),
             };
             if actual != Some(&id) {
-                return Err(NavigationError::CommandNotAtHead(id));
+                return Err(HistoryNavigateError::CommandNotAtHead(id));
             }
         }
         Ok(())
@@ -237,19 +240,19 @@ impl WorkspaceHistory {
         &mut self,
         id: HistoryCommandId,
         direction: HistoryDirection,
-    ) -> Result<(), NavigationError> {
+    ) -> Result<(), HistoryNavigateError> {
         self.validate_navigation(id, direction)?;
         let participants = self
             .entries
             .get(&id)
-            .ok_or(NavigationError::UnknownCommand(id))?
+            .ok_or(HistoryNavigateError::UnknownCommand(id))?
             .participants
             .clone();
         for scope in participants {
             let timeline = self
                 .timelines
                 .get_mut(&Some(scope))
-                .ok_or(NavigationError::SceneClosed(scope))?;
+                .ok_or(HistoryNavigateError::SceneClosed(scope))?;
             match direction {
                 HistoryDirection::Undo => {
                     let popped = timeline.undo.pop_back();
@@ -266,8 +269,8 @@ impl WorkspaceHistory {
         let entry = self
             .entries
             .get_mut(&id)
-            .ok_or(NavigationError::UnknownCommand(id))?;
-        entry.applied = direction == HistoryDirection::Redo;
+            .ok_or(HistoryNavigateError::UnknownCommand(id))?;
+        entry.on_undo_stack = direction == HistoryDirection::Redo;
         Ok(())
     }
 }

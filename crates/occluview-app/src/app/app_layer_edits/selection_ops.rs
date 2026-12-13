@@ -9,8 +9,8 @@ use super::selection_batch::{
     apply_visible_selected_face_mesh_edit_action_with_limit, SelectionBatchOutcome,
     SelectionBatchRefusal,
 };
-use super::structural::{
-    apply_cut_selection_to_new_layer, apply_separate_selected_components, structural_scene_apply,
+use super::cut_separate::{
+    apply_cut_selection_to_new_layer, apply_separate_selected_components, structural_apply,
     MAX_SEPARATE_COMPONENTS,
 };
 use super::whole_mesh::{edit_command_for_layer_action, layer_edit_status};
@@ -99,7 +99,7 @@ pub(crate) fn selection_batch_status(
     )
 }
 
-pub(super) fn apply_selected_face_mesh_edit_action_with_status(
+pub(super) fn apply_selection_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
     paths: &[PathBuf],
@@ -129,8 +129,7 @@ pub(super) fn apply_selected_face_mesh_edit_action_with_status(
         return LayerContextApply::default();
     }
 
-    // Refuse an exploding Separate before begin_scene_edit clones the whole
-    // scene for the undo snapshot — the refusal needs no snapshot at all.
+    // Refuse an oversized Separate before the undo snapshot is taken.
     if request.action == LayerContextAction::SeparateSelectedComponents {
         if let Some(parts) = separate_component_overflow(scene, &request, &app.document.edit_mode) {
             app.scene_ui.status_message = Some(app.ui.locale.tr_with(
@@ -141,14 +140,13 @@ pub(super) fn apply_selected_face_mesh_edit_action_with_status(
         }
     }
 
-    // Cut/Separate spawn new layers that exist on no disk file yet; snapshot
-    // the pre-op ids so every spawned layer is also marked unsaved below.
+    // Spawned layers have no file yet; snapshot pre-op ids to mark them unsaved.
     let ids_before: Vec<_> = scene
         .meshes()
         .iter()
         .map(occluview_core::SceneMesh::id)
         .collect();
-    match apply_selected_face_mesh_edit_action(scene, request, &mut app.document.edit_mode) {
+    match apply_selection_action(scene, request, &mut app.document.edit_mode) {
         Ok(apply) => {
             if apply.scene_changed {
                 app.document.mark_mesh_edits_unsaved(request.layer_id);
@@ -163,7 +161,7 @@ pub(super) fn apply_selected_face_mesh_edit_action_with_status(
                         app.document.mark_mesh_edits_unsaved(id);
                     }
                 }
-                let status = layer_edit_status(&layer_label, request.action, None, &app.ui.locale);
+                let status = layer_edit_status(&layer_label, request.action, &app.ui.locale);
                 app.scene_ui.status_message = Some(with_undoable_note(
                     &app.document.edit_mode,
                     &app.ui.locale,
@@ -213,13 +211,9 @@ pub(super) fn apply_selected_face_mesh_edit_action_with_status(
     }
 }
 
-/// Run a menu selection action across every layer the operator marked.
-///
-/// This matches the Mesh Editor's own buttons: an action taken from the layer
-/// context menu applies to every marked layer, not only the layer the menu was
-/// opened on. The menu chooses which action runs; the visible selection plan
-/// decides what it runs on.
-pub(super) fn apply_visible_selection_action_with_status(
+/// Run a context-menu action on the layers the operator marked and are visible.
+/// Falls back to the single-layer path when no visible selection exists.
+pub(super) fn apply_visible_selection_batch_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
     paths: &[PathBuf],
@@ -234,10 +228,8 @@ pub(super) fn apply_visible_selection_action_with_status(
     }
     let plan = app.document.edit_mode.visible_selection_plan(scene);
     if plan.is_empty() {
-        // Not a multi-layer request after all: the menu may have been opened on
-        // a layer whose marks belong to the page the operator is not looking at.
-        // Fall back to the single-layer path so the refusal copy stays exact.
-        return apply_selected_face_mesh_edit_action_with_status(app, scene, paths, request);
+        // No visible marks: fall back to the single-layer path so refusal copy stays exact.
+        return apply_selection_action_with_status(app, scene, paths, request);
     }
     let ids_before: Vec<SceneMeshId> = scene
         .meshes()
@@ -306,7 +298,7 @@ pub(super) fn apply_visible_selection_action_with_status(
     }
 }
 
-pub(super) fn apply_selected_face_mesh_edit_action(
+pub(super) fn apply_selection_action(
     scene: &mut Scene,
     request: LayerContextRequest,
     edit_mode: &mut EditModeController,
@@ -342,9 +334,7 @@ pub(super) fn apply_selected_face_mesh_edit_action(
     if selection.selected_count() == 0 {
         return Ok(LayerContextApply::default());
     }
-    // A whole-mesh selection would leave an empty source mesh behind
-    // (delete/cut/separate) or change nothing (crop): refuse instead of
-    // producing a dead zero-triangle layer.
+    // A whole-mesh selection would leave an empty layer (delete/cut/separate) or change nothing (crop).
     if selection_covers_whole_mesh(scene, &request, edit_mode) {
         return Ok(LayerContextApply::default());
     }
@@ -417,7 +407,7 @@ fn apply_single_layer_selected_face_edit(
         return Ok(LayerContextApply::default());
     }
 
-    let edited = selected_face_edit_result(&entry.mesh, selection, action);
+    let edited = run_face_edit(&entry.mesh, selection, action);
     let edited = match edited {
         Ok(edited) => edited,
         Err(error) => {
@@ -426,14 +416,13 @@ fn apply_single_layer_selected_face_edit(
         }
     };
 
-    // Delete/Crop always change content: a non-empty, non-whole-mesh selection
-    // is guaranteed by the caller, so the edited mesh is always a real change.
+    // Callers guarantee a non-empty, non-whole-mesh selection, so this write is a real change.
     entry.mesh = Arc::new(edited.mesh);
     let _ = edit_mode.finish_layer_edit_success(context.token);
-    Ok(structural_scene_apply())
+    Ok(structural_apply())
 }
 
-pub(super) fn selected_face_edit_result(
+pub(super) fn run_face_edit(
     mesh: &occluview_core::Mesh,
     selection: &occluview_mesh_edit::FaceSelection,
     action: LayerContextAction,
@@ -455,11 +444,8 @@ pub(super) fn selected_face_edit_result(
                 ..MeshEditOptions::default()
             },
         ),
-        // Only the two face-edit actions above ever reach this adapter (the
-        // callers gate on exactly those). A different action here is an internal
-        // routing error: log it and fail the edit rather than abort the
-        // process (the build ships `panic = "abort"`, so an `unreachable!` would
-        // be a hard crash). Callers already surface this `Err` as a failed edit.
+        // Only the two face-edit actions reach this adapter; anything else is an internal routing error.
+        // Report it as a failed edit instead of panicking.
         other => {
             tracing::error!(?other, "non-face-edit action routed to face-edit adapter");
             Err(CoreError::Geometry(format!(
@@ -469,11 +455,8 @@ pub(super) fn selected_face_edit_result(
     }
 }
 
-/// When a Separate request is refused because its selection fragmented past the
-/// cap, the number of components to report in the status. Returns `None` for any
-/// other action or when the selection is within the cap. This labels the mesh
-/// only on the (rare) refusal path — a successful Separate never reaches it, so
-/// the hot path stays single-label.
+/// Number of connected components to report when Separate is refused for exceeding
+/// MAX_SEPARATE_COMPONENTS; None for other actions or when within the cap.
 fn separate_component_overflow(
     scene: &Scene,
     request: &LayerContextRequest,

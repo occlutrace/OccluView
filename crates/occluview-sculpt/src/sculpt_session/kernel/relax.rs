@@ -1,17 +1,18 @@
-//! Gentle, shape-preserving local smoothing: Ctrl+Shift while adding or
-//! removing material.
+//! Relax: two-pass normal-only local smoothing for the Relax brush mode,
+//! entered with Ctrl+Shift while adding or removing material.
 
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Pass gain of the bilaplacian pair: pull by λ, then push by λ.
+/// Pass gain of the two-pass normal relaxation; the second pass uses its
+/// negation.
 const RELAX_LAMBDA: f64 = 0.5;
 
-struct RelaxPass<'a> {
+struct RelaxStencil<'a> {
     gain: f64,
     here: DVec3,
-    first: &'a FxHashMap<u32, DVec3>,
-    second: &'a FxHashMap<u32, DVec3>,
+    primary: &'a FxHashMap<u32, DVec3>,
+    fallback: &'a FxHashMap<u32, DVec3>,
 }
 
 impl SculptSession {
@@ -29,7 +30,7 @@ impl SculptSession {
             return;
         }
 
-        let mut work: FxHashMap<u32, DVec3> = FxHashMap::default();
+        let mut start_positions: FxHashMap<u32, DVec3> = FxHashMap::default();
         let mut shares: Vec<(u32, f64, DVec3)> = Vec::with_capacity(weighted.len());
         for &(group, weight) in &weighted {
             if !self.group_is_live(group) || self.group_is_boundary(group) {
@@ -43,18 +44,18 @@ impl SculptSession {
             if !(share > 0.0) {
                 continue;
             }
-            work.insert(group, self.group_v(group));
+            start_positions.insert(group, self.group_v(group));
             shares.push((group, share, normal));
         }
-        let no_positions: FxHashMap<u32, DVec3> = FxHashMap::default();
+        let no_overrides: FxHashMap<u32, DVec3> = FxHashMap::default();
         let mut pulled: FxHashMap<u32, DVec3> = FxHashMap::default();
         for &(group, _, normal) in &shares {
-            let start = work[&group];
-            let pass = RelaxPass {
+            let start = start_positions[&group];
+            let pass = RelaxStencil {
                 gain: RELAX_LAMBDA,
                 here: start,
-                first: &work,
-                second: &no_positions,
+                primary: &start_positions,
+                fallback: &no_overrides,
             };
             if let Some(next) = self.relax_pass(group, normal, pass) {
                 pulled.insert(group, next);
@@ -64,13 +65,13 @@ impl SculptSession {
         let mut proposals = std::mem::take(&mut self.proposals);
         proposals.clear();
         for &(group, share, normal) in &shares {
-            let here = work[&group];
+            let here = start_positions[&group];
             let lifted = pulled.get(&group).copied().unwrap_or(here);
-            let pass = RelaxPass {
+            let pass = RelaxStencil {
                 gain: -RELAX_LAMBDA,
                 here: lifted,
-                first: &pulled,
-                second: &work,
+                primary: &pulled,
+                fallback: &start_positions,
             };
             let pushed = self.relax_pass(group, normal, pass).unwrap_or(lifted);
             let target = here + (pushed - here) * share;
@@ -84,10 +85,10 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// One normal-direction pass of `group` from `here` toward (positive
-    /// `gain`) or away from its one-ring centroid. Each neighbour is read from
-    /// `first`, then `second`, then the live surface.
-    fn relax_pass(&self, group: u32, normal: DVec3, pass: RelaxPass<'_>) -> Option<DVec3> {
+    /// One pass along `normal`: the signed normal projection of the one-ring
+    /// centroid offset, scaled by `gain`. Neighbours are read from `first`,
+    /// then `second`, then the live surface.
+    fn relax_pass(&self, group: u32, normal: DVec3, pass: RelaxStencil<'_>) -> Option<DVec3> {
         let mut mean = DVec3::ZERO;
         let mut count = 0usize;
         for &neighbor in self.topology.neighbors(group) {
@@ -95,9 +96,9 @@ impl SculptSession {
                 continue;
             }
             let position = pass
-                .first
+                .primary
                 .get(&neighbor)
-                .or_else(|| pass.second.get(&neighbor))
+                .or_else(|| pass.fallback.get(&neighbor))
                 .copied()
                 .unwrap_or_else(|| self.group_v(neighbor));
             mean += position;

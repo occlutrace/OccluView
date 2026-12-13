@@ -1,13 +1,11 @@
-//! Core error type.
+//! Errors from mesh construction and index validation.
 //!
-//! `occluview-core` is panic-free. Every fallible operation
-//! returns one of these variants. The variants stay narrow and well-named so the
-//! caller can react appropriately (e.g. a malformed file → user-visible message,
-//! not a crash).
+//! Variants stay narrow so callers can map them to messages. Absence-style
+//! results (no hit, no name) use `Option` instead.
 
 use thiserror::Error;
 
-/// Errors raised by `occluview-core`.
+/// Errors raised by `occluview-core` or by callers validating its products.
 #[derive(Debug, Error)]
 pub enum CoreError {
     /// A triangle index was outside the vertex array.
@@ -28,11 +26,13 @@ pub enum CoreError {
         index_count: usize,
     },
 
-    /// A geometry invariant was violated (degenerate triangle, NaN, etc.).
+    /// Free-form failure with a caller-facing message.
+    ///
+    /// The text is for users; callers must not parse it.
     #[error("geometry invariant violated: {0}")]
     Geometry(String),
 
-    /// The mesh grew past anything the file it came from could describe.
+    /// The built mesh is larger than the input file could describe.
     #[error(
         "mesh outgrew its source: {mesh_bytes} bytes of geometry from {input_bytes} bytes of file"
     )]
@@ -65,13 +65,8 @@ mod tests {
         let e = CoreError::IndexCountNotMultipleOfThree { index_count: 7 };
         assert!(format!("{e}").contains('7'));
     }
-}
 
-#[cfg(test)]
-mod error_contract {
-    use super::*;
-
-    /// Names every variant so a new one cannot be added without a case here.
+    /// Variant name; the exhaustive match keeps this list complete.
     fn variant_name(error: &CoreError) -> &'static str {
         match error {
             CoreError::IndexOutOfRange { .. } => "IndexOutOfRange",

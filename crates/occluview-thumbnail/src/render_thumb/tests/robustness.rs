@@ -203,7 +203,6 @@ fn all_degenerate_stl_never_returns_a_transparent_tile() {
     );
 }
 
-/// A named pipe with a supported extension is rejected without blocking.
 #[cfg(unix)]
 #[test]
 fn a_named_pipe_is_refused_rather_than_opened() {
@@ -246,7 +245,6 @@ fn a_named_pipe_is_refused_rather_than_opened() {
     let _ = fs::remove_dir(&dir);
 }
 
-/// A file that changes during loading is treated as transient.
 #[test]
 fn a_file_that_changed_since_it_was_measured_is_transient_not_corrupt() {
     let mut truncated = fixtures::binary_stl_cube();

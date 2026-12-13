@@ -1,13 +1,5 @@
-//! What colour a value ends up as on screen.
-//!
-//! The render target is `Rgba8Unorm` and nothing encodes on the way out of the
-//! shader, so whatever the shader returns is treated as sRGB. Every source of
-//! colour -- a texture, a vertex, a layer tint -- has to arrive in that same
-//! space. The two tests here say so: one nominal value must reach the screen
-//! the same way through a texture and through a vertex, and a layer tint must
-//! reach it as the number it holds.
-//!
-//! Each test isolates one color path and its expected channel values.
+//! Colour-space tests: a texture, a vertex colour and a layer tint must reach
+//! an unencoded `Rgba8Unorm` target unchanged.
 
 #![allow(clippy::expect_used)]
 
@@ -54,9 +46,6 @@ fn dark_thumbnail_spec() -> ThumbnailSpec {
     }
 }
 
-/// A textured-triangle golden test: validates the full texture pipeline
-/// (Vertex.uv -> WGSL sampler -> tint -> lighting) end-to-end on the software rasterizer. Uses
-/// a synthetic 2x2 checkerboard texture so the output is deterministic.
 fn textured_triangle_mesh() -> Mesh {
     // UV-mapped triangle covering UV space [0,0]-[1,1].
     let mut b = MeshBuilder::new();
@@ -79,7 +68,7 @@ fn textured_triangle_mesh() -> Mesh {
     b.build().expect("valid textured mesh")
 }
 
-/// A uniform 1x1 texture of a known RGBA color, for channel-order assertions.
+/// A uniform 1x1 texture of a known RGBA colour, for channel-order assertions.
 fn uniform_texture(rgba: [u8; 4]) -> MeshTexture {
     MeshTexture::new(1, 1, rgba.to_vec())
 }
@@ -123,13 +112,12 @@ fn render_uniform_textured(texture: &MeshTexture) -> Vec<u8> {
     .expect("render scene")
 }
 
-/// The render path preserves channel order for warm-white and blue textures.
-/// Upload uses `Rgba8Unorm` (deliberately not the sRGB-typed format, which would
-/// decode the stored bytes a second time), sampling uses `tex.rgb`, and readback
-/// only flips vertically.
+/// Channel order survives for warm-white and blue textures. Upload uses
+/// `Rgba8Unorm` and not an sRGB-typed format, which would decode the stored
+/// bytes twice. Sampling reads `tex.rgb`, and readback only flips vertically.
 #[test]
 fn textured_render_preserves_channel_order() {
-    // Warm white, the canonical dental enamel color (R >= G > B).
+    // Warm white dental enamel (R >= G > B).
     let warm = render_uniform_textured(&uniform_texture([250, 240, 225, 255]));
     let mut warm_lit = 0usize;
     let mut warm_ok = 0usize;
@@ -235,21 +223,12 @@ fn brightest_lit_pixel(pixels: &[u8]) -> Option<[u8; 4]> {
         .map(|px| [px[0], px[1], px[2], px[3]])
 }
 
-/// The tolerance is wide enough to ignore the lighting model's own difference
-/// between the two branches (about a dozen levels) and far too tight for a
-/// colour-space error, which is forty to eighty.
-/// The same nominal colour must reach the screen the same way whether it
-/// arrives in a texture or in a vertex.
+/// The same nominal colour must reach the screen the same way through a
+/// texture and through a vertex: both paths store the bytes unchanged.
 ///
-/// The render target is `Rgba8Unorm` and nothing encodes on the way out, so
-/// whatever the shader returns is treated as sRGB. Vertex colours arrive as
-/// `byte / 255`, already in that space. Typing the texture as sRGB would make
-/// `textureSample` decode to linear, and that value would then be written out
-/// as if it were sRGB: measured on this triangle, sRGB 128 comes out as 70
-/// through a texture against 129 through a vertex, and sRGB 200 as 159 against
-/// 198. That would be the textured formats (GLB -- colour in a texture)
-/// and the open ones (PLY, OBJ -- colour in vertices) disagreeing about the
-/// same physical colour, in a viewer that is used to judge colour.
+/// `TOLERANCE` (20) covers the lighting model's own difference between the two
+/// branches, about a dozen levels, and is far below a colour-space error, which
+/// is forty to eighty levels.
 #[test]
 fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
     const TOLERANCE: i32 = 20;
@@ -336,8 +315,7 @@ fn render_tinted_white(tint: [f32; 4]) -> Vec<u8> {
 ///
 /// The layer list draws a swatch beside the tint's name, and that swatch is
 /// the only place the colour is ever labelled. If the swatch applies a
-/// transfer function the renderer does not, the two disagree -- and they did,
-/// by seventy levels on the first preset in the palette.
+/// transfer function the renderer does not, the two disagree.
 #[test]
 fn a_layer_tint_reaches_the_screen_as_the_value_it_holds() {
     const TOLERANCE: f32 = 20.0;

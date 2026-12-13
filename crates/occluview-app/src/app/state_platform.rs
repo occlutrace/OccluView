@@ -1,27 +1,14 @@
-//! Platform-owned state: native handles, single-instance handoff, and shell
-//! integration.
+//! Platform-owned state: single-instance guard, open-request handoff, and window activation.
 //!
-//! Owned invariants:
-//!
-//! - `_single_instance` guards the process lifetime; dropping it releases
-//!   the primary claim.
-//! - `incoming_open_requests` carries second-instance file handoffs with
-//!   their activation tokens; [`PlatformState::take_open_requests`] drains
-//!   them without blocking the frame.
-//! - `pending_raise_token` keeps the most recent activation provenance until
-//!   a raise consumes it.
-//!
-//! Permitted mutation entry points: [`PlatformState::new`] for bootstrap,
-//! the open-request poll for arrivals. Cross-domain outputs: drained open
-//! requests feed the loading pipeline, the raise target feeds window
-//! activation.
+//! Dropping `_single_instance` releases the primary claim. Open requests are
+//! drained once per frame without blocking; `pending_raise_token` holds the
+//! latest activation provenance for the raise.
 
 use crate::desktop::single_instance;
 use eframe::egui;
 
-/// Everything the bootstrap hands the app about how this process was started:
-/// the single-instance guard, the window raise handle, and the launcher's
-/// activation token (focus provenance for the first load).
+/// Handles from bootstrap: single-instance guard, raise target, and launcher
+/// activation token.
 pub(crate) struct StartupHandles {
     pub(crate) single_instance: single_instance::SingleInstance,
     pub(crate) raise_target: single_instance::RaiseTarget,
@@ -32,11 +19,12 @@ pub(super) struct PlatformState {
     /// The process-wide primary claim; absent in headless tests.
     pub(super) _single_instance: Option<single_instance::SingleInstance>,
     pub(super) incoming_open_requests: single_instance::OpenRequestListener,
-    /// Raises the window on an open-file handoff through the native compositor
-    /// activation protocol. See activation.rs.
+    /// Raises the window for an open-file handoff through the native activation
+    /// protocol.
     pub(super) raise_target: single_instance::RaiseTarget,
-    /// Latest window-activation token forwarded by a second instance, used as
-    /// provenance for the raise. Cleared once the raise's attention pulse ends.
+    /// Latest window-activation token, used as provenance for the raise. Set
+    /// from the launcher at startup or forwarded by a second instance; cleared
+    /// after the raise or when its attention pulse ends.
     pub(super) pending_raise_token: Option<String>,
 }
 
@@ -63,14 +51,14 @@ impl PlatformState {
     }
 
     /// Drain second-instance open requests without blocking the frame.
-    pub(super) fn take_open_requests(&self) -> Vec<single_instance::OpenRequest> {
+    pub(super) fn drain_open_requests(&self) -> Vec<single_instance::OpenRequest> {
         self.incoming_open_requests.take_requests()
     }
 
     /// Keep the most recent forwarded activation token; it is the provenance
     /// the post-load raise uses.
     pub(super) fn remember_raise_token(&mut self, token: Option<String>) {
-        keep_latest_provenance(&mut self.pending_raise_token, token);
+        remember_token(&mut self.pending_raise_token, token);
     }
 
     /// Consume the pending activation provenance for a raise attempt.
@@ -79,12 +67,8 @@ impl PlatformState {
     }
 }
 
-/// Pure activation-provenance rule behind
-/// [`PlatformState::remember_raise_token`]: a forwarded token replaces the
-/// slot, an absent token leaves it untouched. Kept as a free function so the
-/// rule is testable without a real single-instance guard or an egui context;
-/// [`PlatformState::take_raise_token`] is [`Option::take`] on the same slot.
-fn keep_latest_provenance(slot: &mut Option<String>, token: Option<String>) {
+/// A forwarded token replaces the slot, and `None` leaves it untouched.
+fn remember_token(slot: &mut Option<String>, token: Option<String>) {
     if token.is_some() {
         *slot = token;
     }
@@ -92,7 +76,7 @@ fn keep_latest_provenance(slot: &mut Option<String>, token: Option<String>) {
 
 #[cfg(test)]
 mod tests {
-    use super::keep_latest_provenance;
+    use super::remember_token;
 
     #[test]
     fn raise_token_keeps_only_the_most_recent_provenance() {
@@ -100,10 +84,10 @@ mod tests {
         // plain slot, with no single-instance guard and no early return.
         let mut slot: Option<String> = None;
         assert!(slot.take().is_none());
-        keep_latest_provenance(&mut slot, None);
+        remember_token(&mut slot, None);
         assert!(slot.take().is_none());
-        keep_latest_provenance(&mut slot, Some("first".to_string()));
-        keep_latest_provenance(&mut slot, Some("second".to_string()));
+        remember_token(&mut slot, Some("first".to_string()));
+        remember_token(&mut slot, Some("second".to_string()));
         assert_eq!(slot.take().as_deref(), Some("second"));
         assert!(slot.take().is_none());
     }

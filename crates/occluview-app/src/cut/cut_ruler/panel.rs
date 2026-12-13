@@ -23,9 +23,7 @@ const SECTION_LINE_PX: f32 = 1.5;
 /// Magnet snap radius, in panel pixels (constant on screen regardless of zoom).
 const SNAP_RADIUS_PX: f32 = 8.0;
 
-/// The Section panel's display mode. `Lines` (the default) draws only the crisp
-/// plane∩mesh contour polylines on the panel's clean background; `Mesh` shows
-/// the shaded offscreen slice render.
+/// Whether the panel draws vector contours or the shaded slice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(crate) enum SectionDisplay {
     #[default]
@@ -33,9 +31,8 @@ pub(crate) enum SectionDisplay {
     Mesh,
 }
 
-/// The Section panel's measuring mode. `Distance` (the default) places two points
-/// and reports the straight-line distance; `Thickness` casts a one-click in-slice
-/// wall-thickness ray from the contour, sharing the main-viewport probe's look.
+/// The panel's measuring mode. `Distance` reports a two-point straight-line
+/// distance; `Thickness` casts a one-click in-slice wall-thickness ray.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(crate) enum SliceMeasureMode {
     #[default]
@@ -43,10 +40,10 @@ pub(crate) enum SliceMeasureMode {
     Thickness,
 }
 
-/// What the Section panel should render this frame. `texture` is consulted only
-/// in `Mesh` mode; `section` (the cached world-space contour) drives `Lines`
-/// drawing and magnet snapping in both modes; `color_for` tints each layer's
-/// contour to match the main-viewport overlay.
+/// What the panel draws this frame. `texture` is used only in `Mesh` mode;
+/// `section` is the cached world-space contour that drives `Lines` drawing and
+/// magnet snapping in both modes; `color_for` tints each layer to match the
+/// main-viewport overlay.
 pub(crate) struct SectionRender<'a, F> {
     pub(crate) mode: SectionDisplay,
     pub(crate) measure_mode: SliceMeasureMode,
@@ -56,9 +53,8 @@ pub(crate) struct SectionRender<'a, F> {
     pub(crate) color_for: F,
 }
 
-/// The Section panel's per-frame outcome: the (possibly toggled) header state,
-/// the in-plane pan to fold into the framing focus, and whether the pointer was
-/// consumed (so the disc/camera do not also react).
+/// Per-frame panel outcome: the resolved header state, the in-plane pan to fold
+/// into the framing focus, and whether the pointer was consumed.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SectionPanelOut {
     pub(crate) consumed: bool,
@@ -94,26 +90,18 @@ struct RulerPlacement<'a> {
     section: Option<&'a SceneSection>,
 }
 
-/// The docked Section-panel rectangle (bottom-right), or `None` if the viewport
-/// is too small to host it without crowding the chrome or the bottom-right
-/// orientation gizmo.
-///
-/// The panel adapts to the window instead of painting over the chrome: its
-/// image side shrinks from [`MAX_IMAGE_SIDE_PX`] until it would drop
-/// below [`MIN_IMAGE_SIDE_PX`], budgeting (vertically) the room needed to lift
-/// the bottom-right gizmo above it and (horizontally) the bottom-left status
-/// pill.
+/// The docked bottom-right panel rect, or `None` when the viewport cannot host
+/// it clear of the status pill and the axis triad. The image side shrinks from
+/// [`MAX_IMAGE_SIDE_PX`] toward [`MIN_IMAGE_SIDE_PX`] to fit; the panel hides
+/// rather than overlapping chrome.
 pub(crate) fn section_panel_rect(viewport_rect: egui::Rect) -> Option<egui::Rect> {
     let chrome_h = PANEL_HEADER_PX + PANEL_FOOTER_PX + PANEL_PAD_PX * 2.0;
-    // Vertical budget: keep enough room above the panel for the bottom-right
-    // gizmo to lift without leaving the viewport. The same footprint is passed
-    // to the painter and pointer adapter, so this cannot drift from what is
-    // painted.
+    // Vertical budget: room above the panel for the lifted bottom-right gizmo.
+    // The painter and pointer adapter both use this rect, so they cannot drift.
     let top_reserve = viewport_rect.top()
         + crate::viewer::axis_gizmo::AXIS_GIZMO_LIFT_RESERVE_PX.max(CHROME_GAP_PX);
-    // `top_reserve` already carries the viewport's top offset, so the budget
-    // must start at the viewport's bottom edge; using its height here would
-    // subtract the top offset a second time.
+    // `top_reserve` includes the viewport's top offset, so the budget starts at
+    // the bottom edge; using the height would subtract that offset twice.
     let side_by_height = viewport_rect.bottom() - PANEL_BOTTOM_GAP_PX - chrome_h - top_reserve;
     // Horizontal budget: never cover the bottom-left status pill (transient
     // messages must stay readable while cutting).
@@ -141,8 +129,7 @@ pub(crate) fn section_panel_rect(viewport_rect: egui::Rect) -> Option<egui::Rect
 }
 
 /// The square section-image sub-rect for a viewport, or `None` when the panel
-/// does not fit. Public so the in-panel zoom-at-cursor can map the pointer to a
-/// slice point with the same rect the panel image is painted into.
+/// does not fit. It is the rect the panel image is painted into.
 pub(crate) fn section_image_rect_for(viewport_rect: egui::Rect) -> Option<egui::Rect> {
     section_panel_rect(viewport_rect).map(section_image_rect)
 }
@@ -167,17 +154,8 @@ fn section_image_rect(panel_rect: egui::Rect) -> egui::Rect {
     )
 }
 
-/// Draw the docked bottom-right "Section" panel: a header with the Lines/Mesh
-/// display toggle and the magnet-snap toggle, the section content (crisp contour
-/// polylines in `Lines` mode, the shaded offscreen slice in `Mesh` mode), and the
-/// two-point measuring ruler. Inside the image: left-drag or right-drag pans;
-/// left-click places a measurement point (a third restarts), snapping to the
-/// nearest contour point when the magnet is on; right-click clears. Markers are
-/// anchored in section-plane millimeters and re-project as the disc scales, so
-/// lines, ruler, zoom and pan stay consistent.
+/// Draw the Section panel and handle its frame of pointer input.
 #[cfg(test)]
-// Six inherent inputs (ui/ctx + data + locale); a struct grouping them would
-// carry no meaning of its own.
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn show_section_panel<F>(
     ui: &mut egui::Ui,
@@ -201,9 +179,8 @@ where
     )
 }
 
-/// Draw the existing Section panel using the primary viewport's in-plane
-/// orientation. The same basis is used for drawing, picking, measuring, pan and
-/// zoom, so the panel never displays one orientation while interacting in another.
+/// Draw the Section panel using the primary viewport's in-plane orientation: the
+/// same basis drives drawing, picking, measuring, pan and zoom.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn show_section_panel_with_basis<F>(
     ui: &mut egui::Ui,
@@ -248,9 +225,8 @@ where
     out.pan_delta = gesture.pan_delta;
     out.panned = gesture.panned;
 
-    // In `Lines` mode the pan shifts the (vector) view immediately; in `Mesh`
-    // mode the texture is a raster that re-renders next frame, so keep the ruler
-    // pinned to the displayed texture by not shifting the draw map there.
+    // Lines mode pans the vector view this frame; Mesh mode paints a raster that
+    // re-renders next frame, so it keeps the draw map unshifted.
     let draw_cam = if matches!(render.mode, SectionDisplay::Lines) {
         SliceCam {
             focus: cam.focus + gesture.pan_delta,
@@ -283,8 +259,8 @@ where
     out
 }
 
-/// Paint the rounded panel background and the header hairline. The live distance
-/// is drawn on the ruler line itself ([`CutRuler::draw`]), not in the header.
+/// Paint the panel background and header hairline. The distance label is drawn by
+/// [`CutRuler::draw`], not here.
 fn draw_panel_frame(painter: &egui::Painter, panel_rect: egui::Rect) {
     painter.rect_filled(panel_rect, 8.0, ui_theme::ThemeTokens::from_painter(painter).panel_fill());
     painter.rect_stroke(
@@ -312,9 +288,8 @@ struct HeaderOut {
     command: SectionPanelCommand,
 }
 
-/// Draw the interactive header toggles — the Lines/Mesh display switch, the
-/// Dist/Thick measuring switch, and the magnet snap — returning their resolved
-/// state and whether the header owned the pointer.
+/// Draw the header toggles (Lines/Mesh, Dist/Thick, magnet snap) and return their
+/// resolved state plus whether the header owned the pointer.
 fn draw_section_header(
     ui: &mut egui::Ui,
     panel_rect: egui::Rect,
@@ -422,9 +397,8 @@ fn draw_close_button(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) -> 
     (close_hovered, close_clicked)
 }
 
-/// Handle one frame of pointer interaction inside the section image: pan on a
-/// left or right drag, place a (optionally snapped) measurement point on a left
-/// click, clear on a right click.
+/// Handle pointer interaction in the section image: drag pans, left-click places a
+/// point (optionally snapped), a near-static right-click clears.
 fn handle_panel_gesture(
     ui: &mut egui::Ui,
     image_rect: egui::Rect,
@@ -440,9 +414,8 @@ fn handle_panel_gesture(
     );
     let mut pan_delta = Vec3::ZERO;
     let mut panned = false;
-    // Park the RMB press position for the stationary-click test: by the time a
-    // click fires, `press_origin` is already cleared (egui wipes it on every
-    // release), so the release position must be compared against this.
+    // Park the RMB press position for the stationary-click test: egui clears
+    // `press_origin` on release, so compare the release against this.
     let rmb_press_id = ui.id().with("cut-section-ruler-rmb-press");
     if ui.input(|input| input.pointer.button_pressed(egui::PointerButton::Secondary)) {
         if let Some(press) = ui.input(|input| input.pointer.latest_pos()) {
@@ -456,9 +429,8 @@ fn handle_panel_gesture(
             panned = true;
         }
     } else if response.secondary_clicked() {
-        // RMB also pans this panel. Only a near-static right-click clears the
-        // ruler -- the same tolerance the viewport measure tool applies, so a
-        // short pan the platform reports as a click cannot wipe measurements.
+        // A near-static right-click within 3 px clears the ruler, so a pan
+        // reported as a click cannot wipe a measurement.
         const RMB_CLEAR_MAX_MOVE_PX: f32 = 3.0;
         let press = ui
             .ctx()
@@ -486,10 +458,9 @@ fn handle_panel_gesture(
     }
 }
 
-/// Apply one panel click for the active measuring mode: place a distance point
-/// (magnet-snapped when enabled), or cast a one-click in-slice wall-thickness ray
-/// from the contour. A thickness click that hits no opposite edge is a no-op —
-/// nothing is placed.
+/// Apply one click for the active mode: place a distance point (magnet-snapped
+/// when enabled), or cast a one-click in-slice wall-thickness ray. A thickness
+/// click that hits no opposite edge is a no-op.
 fn place_measurement(
     click: egui::Pos2,
     map: &SlicePlaneMap,

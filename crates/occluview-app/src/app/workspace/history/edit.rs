@@ -5,11 +5,12 @@ use std::collections::HashSet;
 
 use super::journal::{EntryOwner, HistoryEntry, PendingReservation};
 use super::{
-    HistoryCommandId, HistoryDirection, HistoryPayload, HistorySnapshot, HistoryStepInfo, HistoryStepKind,
-    SceneKey, WorkspaceHistory,
+    HistoryCommandId, HistoryDirection, HistoryPayload, HistoryStepInfo, HistoryStepKind,
+    PayloadSnapshot, SceneKey, WorkspaceHistory,
 };
 
 impl WorkspaceHistory {
+    /// Reserve a pending edit command; transfers are rejected.
     pub(crate) fn push_pending_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
@@ -33,6 +34,8 @@ impl WorkspaceHistory {
         })?;
         Some(id)
     }
+    /// Mutate a pending payload in place; `false` if the id is missing or the
+    /// payload type differs.
     pub(crate) fn update_pending<T: Any>(
         &mut self,
         id: HistoryCommandId,
@@ -48,6 +51,8 @@ impl WorkspaceHistory {
         self.recount_bytes();
         true
     }
+    /// Move a pending edit into the undo timeline; `false` if it is absent or a
+    /// transfer.
     pub(crate) fn commit_pending_edit(&mut self, id: HistoryCommandId) -> bool {
         let Some(pending) = self.pending.remove(&id) else {
             return false;
@@ -60,21 +65,22 @@ impl WorkspaceHistory {
                 return false;
             }
         };
-        self.invalidate_redo_for_edit(scope);
-        self.insert_committed(HistoryEntry {
+        self.invalidate_redo_before_edit(scope);
+        self.record_committed(HistoryEntry {
             id: pending.id,
             participants: Vec::new(),
             owner: pending.owner,
             kind: pending.kind,
             payload: pending.payload,
             bytes: pending.bytes,
-            applied: true,
+            on_undo_stack: true,
         });
         let timeline = self.timelines.entry(scope).or_default();
         timeline.undo.push_back(id);
         self.trim_to_budget_keep(Some(id));
         self.entries.contains_key(&id)
     }
+    /// Drop a pending command; `false` if it is absent.
     pub(crate) fn discard_pending(&mut self, id: HistoryCommandId) -> bool {
         let Some(_pending) = self.pending.remove(&id) else {
             return false;
@@ -82,6 +88,8 @@ impl WorkspaceHistory {
         self.recount_bytes();
         true
     }
+    /// Top of the undo/redo stack, or `None` when the scope is empty or the step
+    /// predates an open checkpoint.
     pub(crate) fn top_step(
         &self,
         scope: Option<SceneKey>,
@@ -109,15 +117,18 @@ impl WorkspaceHistory {
             participants,
         })
     }
+    /// Borrow the committed payload as `T`; `None` if the type differs.
     pub(crate) fn payload<T: Any>(&self, id: HistoryCommandId) -> Option<&T> {
         self.entries.get(&id)?.payload.downcast_ref::<T>()
     }
+    /// Swap the live value with the stored payload; `None` if the id is not at
+    /// the head.
     pub(crate) fn navigate_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
         direction: HistoryDirection,
         id: HistoryCommandId,
-        current: HistorySnapshot<T>,
+        current: PayloadSnapshot<T>,
     ) -> Option<T> {
         let step = self.top_step(scope, direction)?;
         if step.command_id != id
@@ -129,7 +140,7 @@ impl WorkspaceHistory {
         let snapshot = {
             let entry = self.entries.get_mut(&id)?;
             entry.bytes = current.bytes;
-            entry.applied = direction == HistoryDirection::Redo;
+            entry.on_undo_stack = direction == HistoryDirection::Redo;
             std::mem::replace(&mut entry.payload, Box::new(current.value))
         };
         let restored = *snapshot.downcast::<T>().ok()?;
@@ -147,6 +158,8 @@ impl WorkspaceHistory {
         self.trim_to_budget_keep(Some(id));
         Some(restored)
     }
+    /// Remove every entry and pending command owned by `scope`, then trim to
+    /// budget. `None` touches standalone commands only.
     pub(crate) fn clear_scope(&mut self, scope: Option<SceneKey>) {
         let ids = self
             .entries

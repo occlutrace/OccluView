@@ -1,25 +1,30 @@
-//! Viewport input and rendering integration for the sculpt brushes.
+//! Viewport sculpt input, brush state, and worker integration.
 
 #[cfg(test)]
 mod abort_tests;
 mod arming;
 #[cfg(test)]
-mod characterization_tests;
-#[cfg(test)]
-#[path = "commit_tests.rs"]
 mod commit_tests;
 mod cursor;
+mod cursor_style;
 #[cfg(test)]
 mod cursor_tests;
+#[cfg(test)]
+mod dispatch_tests;
 mod dispatch;
+#[cfg(test)]
+mod export_guard_tests;
 mod geometry;
 mod input;
 #[cfg(test)]
 mod lifecycle_tests;
+#[cfg(test)]
+mod ray_tests;
 mod samples;
 mod session;
-pub(super) mod stroke;
+mod stroke;
 #[cfg(test)]
-#[path = "tests.rs"]
-mod tests;
-pub(super) mod worker;
+mod wheel_tests;
+#[cfg(test)]
+mod wheel_settings_tests;
+mod worker;

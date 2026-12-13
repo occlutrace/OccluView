@@ -1,12 +1,12 @@
 use super::{
     sample_stride, FormatError, Mesh, MeshBuilder, Ordering, RobustBoundsSampler,
-    SurfaceGridCluster, Vec3, Vertex, FAST_CLUSTER_GRID, FAST_POINT_TARGET,
+    SurfaceGridCluster, Vec3, Vertex, CLUSTER_GRID_CELLS, FAST_POINT_CLOUD_TARGET,
     ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
 
 pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = String::from_utf8_lossy(bytes);
-    let (total_vertices, face_records) = obj_fast_counts(&text);
+    let (total_vertices, face_records) = obj_vertex_and_face_counts(&text);
     if total_vertices == 0 {
         return Err(FormatError::Malformed {
             format: "OBJ",
@@ -35,10 +35,9 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         return sampled_obj_point_cloud(&source_vertices);
     }
 
-    // Triangulate every face and weld its corners onto a coarse grid so the
-    // reduced surface stays solid.
+    // Triangulate every face and weld its corners onto a coarse grid.
     let (min, max) = obj_robust_bounds(&source_vertices);
-    let mut cluster = SurfaceGridCluster::new("OBJ", min, max, FAST_CLUSTER_GRID);
+    let mut cluster = SurfaceGridCluster::new("OBJ", min, max, CLUSTER_GRID_CELLS);
     let mut seen_faces = 0usize;
     let mut seen_vertices = 0usize;
 
@@ -73,11 +72,9 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
         seen_faces += 1;
     }
 
-    // Defer files whose faces do not produce a renderable surface instead of
-    // representing a surface file as a point cloud. The loader falls
-    // through to the full reader (mirroring how the surface-PLY fast path
-    // declines); loading.rs's renderability guard covers the case where the
-    // full reader is also blank.
+    // No renderable surface: defer to the full reader rather than emit a point
+    // cloud for a surface file; loading.rs's renderability guard covers a blank
+    // full read.
     if cluster.triangle_count() == 0 {
         return Err(FormatError::Deferred {
             format: "OBJ",
@@ -89,23 +86,20 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
     cluster.build()
 }
 
-/// Outlier-robust bounds for grid sizing, over a deterministic strided sample of
-/// the parsed source vertices. Non-finite positions are skipped and a few far
-/// outliers are trimmed (see [`RobustBoundsSampler`]) so they cannot inflate the
-/// grid and collapse the model into a couple of cells.
+/// Outlier-robust bounds for grid sizing over a strided sample of the parsed
+/// vertices; non-finite positions are skipped.
 fn obj_robust_bounds(source_vertices: &[Vertex]) -> (Vec3, Vec3) {
     let stride = sample_stride(source_vertices.len(), ROBUST_BOUNDS_SAMPLE_LIMIT);
     let mut sampler = RobustBoundsSampler::with_capacity(ROBUST_BOUNDS_SAMPLE_LIMIT);
     for vertex in source_vertices.iter().step_by(stride) {
         sampler.push(vertex.position);
     }
-    // `SurfaceGridCluster::new` tolerates an empty/degenerate box (zero-extent
-    // axes get a zero scale), so fall back to a point box when every sampled
-    // position was non-finite; such a mesh emits no triangles and declines above.
+    // An empty sample falls back to a point box. `SurfaceGridCluster::new`
+    // tolerates zero extent, and such a mesh emits no triangles and declines above.
     sampler.finish().unwrap_or((Vec3::ZERO, Vec3::ZERO))
 }
 
-fn obj_fast_counts(text: &str) -> (usize, usize) {
+fn obj_vertex_and_face_counts(text: &str) -> (usize, usize) {
     let mut vertices = 0usize;
     let mut faces = 0usize;
     for line in text.lines() {
@@ -162,7 +156,7 @@ fn obj_face_indices<'a>(
 }
 
 fn sampled_obj_point_cloud(source_vertices: &[Vertex]) -> Result<Mesh, FormatError> {
-    let stride = sample_stride(source_vertices.len(), FAST_POINT_TARGET);
+    let stride = sample_stride(source_vertices.len(), FAST_POINT_CLOUD_TARGET);
     let mut builder = MeshBuilder::new()
         .with_name("OBJ")
         .as_point_cloud()

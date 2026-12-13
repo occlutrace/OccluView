@@ -1,7 +1,8 @@
 use crate::app_settings::ScrollBehavior;
 use eframe::egui;
 
-/// Reconstruct the discrete wheel delta that egui 0.29 exposed on `InputState`.
+/// Sum raw wheel events into the discrete delta that egui 0.29 exposed on
+/// `InputState`, converting line and page units to pixels.
 pub(super) fn wheel_delta_from_events(
     events: &[egui::Event],
     line_scroll_speed: f32,
@@ -81,8 +82,8 @@ pub(super) fn take_raw_point_wheel_delta(ctx: &egui::Context) -> egui::Vec2 {
     })
 }
 
-/// Consume pixel-unit scroll only when the selected action pans the viewport.
-/// Zoom input stays in the raw event list for `raw_wheel_delta`.
+/// Consume pixel-unit scroll only when the selected action pans the viewport;
+/// otherwise the events stay in the raw list for `raw_wheel_delta`.
 pub(super) fn take_raw_point_wheel_delta_for_pan(
     ctx: &egui::Context,
     behavior: ScrollBehavior,

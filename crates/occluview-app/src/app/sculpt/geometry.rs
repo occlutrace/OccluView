@@ -1,8 +1,12 @@
 //! Hit testing and target resolution for the sculpt brushes.
+//!
+//! A pick resolves the pointer ray into the target layer's local frame and
+//! reports the worker's live normal when it has one. A busy publication is an
+//! error, not a miss. Only visible, non-empty triangle meshes can be targets.
 
 use super::super::{egui, SceneContext};
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
-use crate::sculpt::sculpt_tool::uniform_scene_scale;
+use crate::sculpt::sculpt_tool::uniform_scale_factor;
 use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
 use crate::viewer::viewport_ray;
 use glam::{Quat, Vec3};
@@ -15,7 +19,7 @@ impl SceneContext<'_> {
         viewport_rect: egui::Rect,
         pointer: egui::Pos2,
     ) -> Result<Option<(ScenePickHit, Option<Vec3>)>, SculptSurfaceQueryError> {
-        let query = || -> Option<Result<(ScenePickHit, Option<Vec3>), SculptSurfaceQueryError>> {
+        let resolve = || -> Option<Result<(ScenePickHit, Option<Vec3>), SculptSurfaceQueryError>> {
             let mut camera = self.render.camera?;
             let scene = self.document.scene.as_ref()?;
             let bounds = self.effective_scene_bbox(scene);
@@ -35,20 +39,21 @@ impl SceneContext<'_> {
                 worker.layer_id == layer_id && worker.topology_id == entry.mesh.topology_id()
             });
             let local_per_world = worker.map_or_else(
-                || Some(1.0 / uniform_scene_scale(&entry.transform)?),
+                || Some(1.0 / uniform_scale_factor(&entry.transform)?),
                 |w| Some(w.local_per_world),
             )?;
             let far_mm = (camera.far - camera.near) * local_per_world;
             let clip_plane = local_clip_plane(inverse, self.active_viewport_clip_plane(bounds));
-            let keep = |point| {
+            let in_visible_range = |point| {
                 local_ray_hit_is_visible(point, local_origin, local_direction, far_mm, clip_plane)
             };
-            // Preparation warms the shared tree off the UI thread.
+            // Preparation warms the shared tree off the UI thread; until it is
+            // ready, a pick without a worker is skipped.
             if worker.is_none() && !entry.mesh.bvh_is_ready() {
                 return None;
             }
             let (triangle_index, local_point, normal) = if let Some(worker) = worker {
-                match worker.pick_local_surface(local_origin, local_direction, keep) {
+                match worker.pick_local_surface(local_origin, local_direction, in_visible_range) {
                     Ok(Some((triangle, point, normal))) => (triangle, point, Some(normal)),
                     Ok(None) => return None,
                     Err(error) => return Some(Err(error)),
@@ -57,7 +62,7 @@ impl SceneContext<'_> {
                 let (triangle, point) =
                     entry
                         .mesh
-                        .pick_ray_local(local_origin, local_direction, keep)?;
+                        .pick_ray_local(local_origin, local_direction, in_visible_range)?;
                 (triangle, point, None)
             };
             let point = entry.transform.transform_point3(local_point);
@@ -77,7 +82,7 @@ impl SceneContext<'_> {
                     normal,
                 )))
         };
-        query().transpose()
+        resolve().transpose()
     }
 
     pub(super) fn sculpt_target_layer_id(
@@ -109,13 +114,13 @@ pub(super) fn sculpt_face_normal(
     scene: &occluview_core::Scene,
     hit: &ScenePickHit,
     camera: &occluview_core::Camera,
-    live_local_normal: Option<Vec3>,
+    worker_local_normal: Option<Vec3>,
 ) -> Option<Vec3> {
     let entry = scene.meshes().get(hit.layer_index)?;
     if entry.id() != hit.layer_id {
         return None;
     }
-    let local = live_local_normal.unwrap_or_else(|| {
+    let local = worker_local_normal.unwrap_or_else(|| {
         let base = hit.triangle_index.saturating_mul(3);
         let Some(indices) = entry.mesh.indices().get(base..base.saturating_add(3)) else {
             return Vec3::ZERO;
@@ -163,14 +168,15 @@ pub(super) fn sculpt_target(
     scene: &occluview_core::Scene,
     preferred: Option<SceneMeshId>,
 ) -> Option<(usize, SceneMeshId)> {
-    let valid = |entry: &occluview_core::SceneMesh| {
+    let is_sculptable = |entry: &occluview_core::SceneMesh| {
         entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
     };
-    // A session owns one layer even while that layer is hidden or unavailable.
+    // A hidden or unavailable session layer yields no target rather than
+    // falling back to another mesh.
     scene
         .meshes()
         .iter()
         .enumerate()
-        .find(|(_, entry)| preferred.is_none_or(|layer_id| entry.id() == layer_id) && valid(entry))
+        .find(|(_, entry)| preferred.is_none_or(|layer_id| entry.id() == layer_id) && is_sculptable(entry))
         .map(|(index, entry)| (index, entry.id()))
 }

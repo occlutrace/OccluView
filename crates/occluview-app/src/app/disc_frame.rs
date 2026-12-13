@@ -1,19 +1,73 @@
-//! The pointer-and-camera arithmetic both disc tools build a frame from.
+//! Pointer-and-camera arithmetic both disc tools build a frame from.
 //!
-//! Cut View and Bridge Split drive the same [`crate::cut::cut_manipulator`] with the
-//! same gestures over the same Section panel. Sharing this arithmetic keeps the
-//! two tools from disagreeing about what the wheel does over one panel.
+//! Cut View and Bridge Split drive the same [`crate::cut::cut_manipulator`] with
+//! the same gestures over the same Section panel.
 
 use super::app_cut::CUT_WHEEL_PX_PER_NOTCH;
-use super::egui;
+use super::{egui, Scene};
+use crate::cut::cut_manipulator::ArchFrame;
+use crate::cut::cut_overlay;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
-use glam::Vec3;
+use glam::{Vec3, Vec3A};
 
-/// Split a wheel event over the Section panel into disc-resize and slice-zoom
-/// notches, draining it so it never reaches the camera.
-///
-/// Both disc tools scope the wheel the same way: the same drain, the same
-/// division by [`CUT_WHEEL_PX_PER_NOTCH`], the same ctrl branch.
+/// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
+pub(super) fn contour_tint(
+    scene: &Scene,
+) -> impl Fn(occluview_core::SceneMeshId) -> egui::Color32 + '_ {
+    move |id| {
+        let tint = scene
+            .meshes()
+            .iter()
+            .find(|entry| entry.id() == id)
+            .map_or([0.55, 0.6, 0.68, 1.0], |entry| entry.tint);
+        cut_overlay::contour_color(tint)
+    }
+}
+
+pub(super) fn triangle_world_normal(
+    entry: &occluview_core::SceneMesh,
+    triangle_index: usize,
+) -> Option<Vec3> {
+    let base = triangle_index.checked_mul(3)?;
+    let tri = entry.mesh.indices().get(base..base + 3)?;
+    let vertices = entry.mesh.vertices();
+    let mut sum = Vec3::ZERO;
+    for &raw in tri {
+        let vertex = vertices.get(raw as usize)?;
+        sum += Vec3::from_array(vertex.normal);
+    }
+    let normal_matrix = entry.transform.matrix3.inverse().transpose();
+    let world = normal_matrix * Vec3A::from(sum);
+    Some(Vec3::from(world).normalize_or(Vec3::Y))
+}
+
+/// World-space principal-axis frame for the follow orientation shared by Cut
+/// View and Bridge Split: centroid is a point, axis0/axis1 are directions.
+/// Unknown or degenerate frames return None, which falls back to the disc's
+/// local normal (see [`crate::cut::cut_geometry::follow_plane_normal`]).
+pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<ArchFrame> {
+    let local = entry.mesh.principal_frame_cached()?;
+    let centroid = entry.transform.transform_point3(local.centroid);
+    let axis0 = entry
+        .transform
+        .transform_vector3(local.axes[0])
+        .normalize_or_zero();
+    let axis1 = entry
+        .transform
+        .transform_vector3(local.axes[1])
+        .normalize_or_zero();
+    if axis0.length_squared() <= f32::EPSILON || axis1.length_squared() <= f32::EPSILON {
+        return None;
+    }
+    Some(ArchFrame {
+        centroid,
+        axis0,
+        axis1,
+    })
+}
+
+/// Splits a wheel event over the Section panel into (resize, zoom) notches and
+/// drains it so the camera never sees it.
 pub(super) fn section_panel_wheel(
     ctx: &egui::Context,
     over_section_panel: bool,

@@ -4,9 +4,8 @@ use super::{EditVertex, MeshEditError};
 /// Copy surviving vertices into a new dense buffer without welding
 /// same-position vertices.
 ///
-/// This copies the full [`EditVertex`] payload so color and UV survive
-/// unchanged. Texture/image payloads are intentionally not part of this crate;
-/// adapters carry those through their own mesh APIs.
+/// Colour, normal, UV and position are copied verbatim; texture payloads are
+/// outside this crate.
 ///
 /// # Errors
 /// Returns [`MeshEditError::MalformedMesh`] if a survivor index is invalid.

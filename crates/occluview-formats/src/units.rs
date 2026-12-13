@@ -1,23 +1,20 @@
-//! Import-unit policy: which scale brings each format to millimeters.
+//! Import-unit policy: the scale that brings each format to millimeters.
 //!
-//! OccluView works in millimeters ([`Millimeters`][occluview_core::units::Millimeters]).
-//! Unitless formats (STL, OBJ, PLY, OFF) are read as millimeter numbers
-//! — that matches what scanner exporters write, and guessing otherwise would
-//! corrupt real cases. glTF declares meters, but scanner GLBs in practice
-//! carry millimeter numbers, so coordinates are kept as-is and the layer is
-//! flagged [`UnitConfidence::Ambiguous`][occluview_core::units::UnitConfidence]
-//! instead of being silently scaled either way. [`recommend_glb_scale`]
-//! suggests an interpretation from the bounding box for operator confirmation;
-//! the suggestion is never applied without one. The app keeps an unverified
-//! marker on the layer until its units are explicitly selected; transient
-//! load text does not confirm units.
+//! STL, PLY, OBJ and OFF are unitless and read as millimeter numbers; 3MF is
+//! mapped to assumed millimeters but has no reader in this build. glTF declares
+//! meters but scanner GLBs usually carry millimeter numbers, so the
+//! interpretation is [`UnitInterpretation::ambiguous_gltf`] and nothing is
+//! scaled silently.
+//!
+//! [`recommend_glb_scale`] offers a bounding-box interpretation for operator
+//! confirmation only; it is never applied without one. The app keeps an
+//! unverified marker on the layer until its units are explicitly selected;
+//! transient load text does not confirm units.
 
 use crate::probe::FormatKind;
 pub use occluview_core::units::UnitInterpretation;
 
-/// Import-unit interpretation for a detected format kind. Pure policy table:
-/// unitless formats assume millimeters, glTF stays ambiguous (meters declared,
-/// millimeter numbers observed).
+/// Unit interpretation for a detected format.
 #[inline]
 #[must_use]
 pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
@@ -31,16 +28,13 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
     }
 }
 
-/// Bounding-box-based scale suggestion for an ambiguous GLB layer.
+/// Bounding-box scale suggestion for an ambiguous GLB layer.
 ///
-/// `max_extent` is the largest bounding-box dimension in raw file units. A
-/// full dental arch spans roughly 50–150 mm (0.05–0.15 m); even a single
-/// crown is ~10 mm (0.01 m). Anything below one file unit is therefore
-/// almost certainly spec-compliant meters, anything above ten is almost
-/// certainly millimeter numbers. The middle band — and any degenerate box —
-/// stays [`GlbScaleRecommendation::Unclear`]: a wrong silent scale corrupts
-/// measurements, ruler, brush physics, and deviation maps, so unclear means
-/// "ask the operator", never "guess".
+/// `max_extent` is the largest bounding-box dimension in raw file units. A full
+/// arch spans about 0.05-0.15 m (50-150 mm) and a single crown about 0.01 m
+/// (10 mm); a positive extent below 1.0 is treated as meters, above 10.0 as
+/// millimeters, and the band between plus any non-positive or non-finite extent
+/// is [`GlbScaleRecommendation::Unclear`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
     /// Raw units read as meters: multiply coordinates by 1000.
@@ -52,7 +46,7 @@ pub enum GlbScaleRecommendation {
 }
 
 /// Suggest a GLB scale from the largest bounding-box dimension in raw file
-/// units. Advisory only — callers must not apply the result silently.
+/// units. Advisory only: callers must not apply the result silently.
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {
@@ -103,7 +97,7 @@ mod tests {
 
     #[test]
     fn tiny_boxes_recommend_meters() {
-        // Full arch in meters (~0.06–0.15) and a single crown (~0.01).
+        // Full arch in meters (~0.06-0.15) and a single crown (~0.01).
         assert_eq!(
             recommend_glb_scale(0.12),
             GlbScaleRecommendation::MetersToMillimeters
@@ -116,7 +110,7 @@ mod tests {
 
     #[test]
     fn large_boxes_keep_millimeters() {
-        // Full arch in millimeters (~50–150) and a single crown (~10+).
+        // Full arch in millimeters (~50-150) and a single crown (~10+).
         assert_eq!(
             recommend_glb_scale(80.0),
             GlbScaleRecommendation::KeepAsMillimeters

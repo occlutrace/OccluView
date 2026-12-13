@@ -1,0 +1,209 @@
+use super::*;
+
+#[test]
+fn batch_export_stem_prefers_the_source_name_and_removes_its_format_suffix() -> Result<()> {
+    let scene = exportable_scene()?;
+    let paths = vec![PathBuf::from("upper.stl")];
+    assert_eq!(
+        default_layer_export_stem(&paths, &scene, 0, MeshWriteFormat::StlBinary),
+        "upper"
+    );
+    let repeated = vec![PathBuf::from("upper.stl.stl")];
+    assert_eq!(
+        default_layer_export_stem(&repeated, &scene, 0, MeshWriteFormat::StlBinary),
+        "upper"
+    );
+    Ok(())
+}
+
+#[test]
+fn derived_layer_stem_uses_the_nearest_source_when_it_has_no_path() -> Result<()> {
+    let scene = exportable_scene()?;
+    let paths = vec![PathBuf::new(), PathBuf::from("/case/upper.obj")];
+    assert_eq!(
+        default_layer_export_stem(&paths, &scene, 0, MeshWriteFormat::Obj),
+        "upper"
+    );
+    Ok(())
+}
+
+#[test]
+fn generated_stems_avoid_windows_device_names() {
+    assert_eq!(sanitize_filename_stem("CON"), "_CON");
+    assert_eq!(sanitize_filename_stem("lpt1.final"), "_lpt1.final");
+    assert_eq!(sanitize_filename_stem("COM10"), "COM10");
+}
+
+#[test]
+fn export_status_can_carry_writer_warnings_without_dropping_the_success() {
+    let locale = crate::i18n::LocaleManager::for_tests();
+    let rendered =
+        append_mesh_export_warnings("Scene saved".to_owned(), Some("UVs not included"), &locale);
+
+    assert!(rendered.starts_with("Scene saved"));
+    assert!(rendered.contains("UVs not included"));
+}
+
+#[test]
+fn a_read_only_source_format_falls_to_what_the_scan_holds() -> Result<()> {
+    let scene = exportable_scene()?;
+    let plain = (*scene.meshes()[0].mesh).clone();
+    let paths = vec![PathBuf::from("source-scan.glb")];
+
+    // A geometry-only scan from a format with no writer becomes STL.
+    let format = automatic_export_format(&paths, 0, &plain);
+    assert_eq!(format, MeshWriteFormat::StlBinary);
+    assert_eq!(
+        default_layer_export_name(&paths, &scene, 0, format),
+        "encrypted-scan-edited.stl"
+    );
+
+    // The same scan with colour becomes PLY, under the same base name.
+    let mut coloured = plain;
+    coloured.set_texture(occluview_core::MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
+    let format = automatic_export_format(&paths, 0, &coloured);
+    assert_eq!(format, MeshWriteFormat::PlyBinaryLittleEndian);
+    assert_eq!(
+        default_layer_export_name(&paths, &scene, 0, format),
+        "encrypted-scan-edited.ply"
+    );
+    Ok(())
+}
+
+#[test]
+fn derived_layer_uses_its_neighbour_for_folder_and_format() {
+    let paths = vec![PathBuf::new(), PathBuf::from("/case/scans/upper.obj")];
+
+    let Ok(scene) = exportable_scene() else {
+        panic!("required test setup or expected result was missing");
+    };
+    let plain = (*scene.meshes()[0].mesh).clone();
+    assert_eq!(
+        automatic_export_format(&paths, 0, &plain),
+        MeshWriteFormat::Obj,
+        "a layer with no file of its own takes its neighbour's format"
+    );
+    assert_eq!(
+        export_directory_candidates(&paths, 0, None),
+        vec![PathBuf::from("/case/scans")]
+    );
+}
+
+#[test]
+fn export_directory_prefers_the_exact_layer_source() {
+    let paths = vec![
+        PathBuf::from("/case/upper/upper.stl"),
+        PathBuf::from("/case/lower/lower.ply"),
+    ];
+
+    assert_eq!(
+        export_directory_candidates(&paths, 1, None),
+        vec![PathBuf::from("/case/lower"), PathBuf::from("/case/upper")]
+    );
+    let Ok(scene) = exportable_scene() else {
+        panic!("required test setup or expected result was missing");
+    };
+    let plain = (*scene.meshes()[0].mesh).clone();
+    assert_eq!(
+        automatic_export_format(&paths, 1, &plain),
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        "the layer's own .ply is kept"
+    );
+}
+
+#[test]
+fn a_split_part_prefers_its_source_over_an_earlier_case() {
+    // Splits insert the new part right after its source layer, so with a
+    // second case open the backwards neighbour is the source scan, not
+    // whichever case sits first in the scene.
+    let paths = vec![
+        PathBuf::from("/other-case/scan.stl"),
+        PathBuf::from("/case/scans/bridge.stl"),
+        PathBuf::new(),
+    ];
+
+    assert_eq!(
+        export_directory_candidates(&paths, 2, None),
+        vec![PathBuf::from("/case/scans")]
+    );
+    let Ok(scene) = exportable_scene() else {
+        panic!("required test setup or expected result was missing");
+    };
+    let plain = (*scene.meshes()[0].mesh).clone();
+    assert_eq!(
+        automatic_export_format(&paths, 2, &plain),
+        MeshWriteFormat::StlBinary,
+        "the split part takes the source it descends from"
+    );
+}
+
+#[test]
+fn the_last_export_folder_backs_up_a_layer_with_no_sources_anywhere() {
+    let paths = vec![PathBuf::new()];
+
+    assert_eq!(
+        export_directory_candidates(&paths, 0, Some(Path::new("/exports/today"))),
+        vec![PathBuf::from("/exports/today")]
+    );
+    assert!(export_directory_candidates(&paths, 0, None).is_empty());
+}
+
+#[test]
+fn a_folder_that_no_longer_exists_is_passed_over() {
+    let vanished = PathBuf::from("/occluview-test-this-folder-does-not-exist");
+    let temp = std::env::temp_dir();
+
+    assert_eq!(
+        first_existing_directory(vec![vanished.clone(), temp.clone()]),
+        Some(temp)
+    );
+    assert_eq!(first_existing_directory(vec![vanished]), None);
+}
+
+#[test]
+fn export_without_an_extension_uses_the_source_format() {
+    assert_eq!(
+        normalize_layer_export_path(PathBuf::from("edited"), MeshWriteFormat::StlBinary),
+        PathBuf::from("edited.stl")
+    );
+    assert_eq!(
+        normalize_layer_export_path(PathBuf::from("edited.obj"), MeshWriteFormat::StlBinary),
+        PathBuf::from("edited.obj")
+    );
+}
+
+#[test]
+fn export_dialog_does_not_persist_repeated_terminal_extensions() {
+    assert_eq!(
+        normalize_layer_export_path(PathBuf::from("edited.stl.stl"), MeshWriteFormat::StlBinary),
+        PathBuf::from("edited.stl")
+    );
+    assert_eq!(
+        normalize_layer_export_path(PathBuf::from("edited.STL.StL"), MeshWriteFormat::StlBinary),
+        PathBuf::from("edited.StL")
+    );
+    assert_eq!(
+        normalize_layer_export_path(
+            PathBuf::from("case/edited.ply.ply.ply"),
+            MeshWriteFormat::PlyBinaryLittleEndian,
+        ),
+        PathBuf::from("case/edited.ply")
+    );
+    assert_eq!(
+        normalize_layer_export_path(PathBuf::from("edited.stl.obj"), MeshWriteFormat::StlBinary),
+        PathBuf::from("edited.stl.obj"),
+        "a different final format is an intentional filename, not a duplicate"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn export_dialog_collapses_repeated_extension_for_non_utf8_names() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+
+    let path = PathBuf::from(OsString::from_vec(b"edited\xff.stl.stl".to_vec()));
+    let normalized = normalize_layer_export_path(path, MeshWriteFormat::StlBinary);
+
+    assert_eq!(normalized.as_os_str().as_bytes(), b"edited\xff.stl");
+}

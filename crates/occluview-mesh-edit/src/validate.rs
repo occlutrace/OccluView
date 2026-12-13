@@ -45,7 +45,7 @@ pub fn validate_face_edit_buffers(
     validate_triangle_mesh_data(vertices, indices)
 }
 
-/// Validate a selection against a triangle count.
+/// Same validation as [`FaceSelection::validate_for_triangle_count`].
 ///
 /// # Errors
 /// Returns [`MeshEditError::InvalidSelectionLength`] on mismatch.
@@ -56,7 +56,7 @@ pub fn validate_selection_against_triangle_count(
     selection.validate_for_triangle_count(triangle_count)
 }
 
-/// Validate mesh edit options.
+/// Same validation as [`MeshEditOptions::validate`].
 ///
 /// # Errors
 /// Returns [`MeshEditError::InvalidOptions`] if an option is invalid.
@@ -66,7 +66,7 @@ pub fn validate_mesh_edit_options(
     options.validate()
 }
 
-/// Refuse invalid coordinates before a geometry-changing operation starts.
+/// Reject a non-finite position, naming the first offending vertex index.
 pub(super) fn validate_finite_positions(vertices: &[EditVertex]) -> Result<(), MeshEditError> {
     if let Some((index, _)) = vertices
         .iter()

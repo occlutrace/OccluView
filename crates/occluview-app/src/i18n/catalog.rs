@@ -2,13 +2,11 @@
 //! validation, and pseudo-localization.
 //!
 //! Catalogs live in `crates/occluview-i18n/i18n/*.ftl`, are compiled by the
-//! shared i18n crate, and are validated against `en` at test time:
-//! parse errors, junk, duplicate keys, key/attribute/variable drift, and
-//! unused keys all fail. At runtime a missing message, attribute, variable,
-//! or whole catalog degrades atomically to English for that message —
-//! never panic, never blank. A frame may mix languages on a partial
-//! catalog; the fallback is per message, and the impossible case (the
-//! key missing even in `en`) renders the diagnostic ⟦id⟧ marker.
+//! shared i18n crate, and are validated against `en` at test time. At runtime
+//! a missing message, attribute, variable, or whole catalog falls back to
+//! English for that message, without panicking or blanking. The fallback is
+//! per message, so a frame may mix languages; a key missing even in `en`
+//! renders the ⟦id⟧ marker.
 
 #[cfg(test)]
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -52,10 +50,8 @@ fn pseudo_source(source: &str) -> String {
         }
         let (prefix, body) = split_pseudo_prefix(line, in_placeable);
         out.push_str(prefix);
-        // `opened` restarts every line: text expands unless a placeable was
-        // opened (and not yet closed) on this line. The carried depth only
-        // tells whether we are inside a multiline select; it must not send
-        // a freshly reopened `{ $var }` down the expansion path.
+        // Text expands per line unless a placeable is open on that line; the
+        // carried depth only marks an open multiline select.
         let mut opened = false;
         let mut chunk = String::new();
         for ch in body.chars() {
@@ -151,11 +147,10 @@ struct ContractEntry {
     has_value: bool,
     attributes: BTreeSet<String>,
     variables: BTreeSet<String>,
-    /// One sorted variant-name set per select expression, in source
-    /// order, across the value and attributes. Non-`ru` catalogs must
-    /// mirror `en` exactly; `ru` must additionally carry one/few/many
-    /// wherever `en` selects on a count. A flat string where `en`
-    /// selects would silently drop pluralization.
+    /// One sorted variant-name set per select expression, in source order,
+    /// across the value and attributes. Non-`ru` catalogs mirror `en`; `ru`
+    /// must add one/few/many wherever `en` selects on a count, since a flat
+    /// string would silently drop pluralization.
     select_shapes: Vec<BTreeSet<String>>,
 }
 
@@ -338,9 +333,6 @@ fn select_shapes_match(tag: &str, base: &[BTreeSet<String>], entry: &[BTreeSet<S
 /// English key set for the tests that check every id the UI resolves
 /// exists in `en` (a missing one renders the ⟦id⟧ marker instead of
 /// failing loudly, so the test fails first).
-///
-/// Test-only helper: `expect` marks fixture bugs (a missing `en`
-/// baseline), the same convention as the `mod tests` allows below.
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 pub(crate) fn embedded_en_keys() -> BTreeSet<String> {
@@ -357,8 +349,8 @@ pub(crate) fn embedded_en_keys() -> BTreeSet<String> {
 }
 
 /// Validate every embedded catalog against `en`. Returns human-readable
-/// problems; empty means the contract holds. Fails on: parse errors, junk,
-/// duplicate keys, missing/extra keys, attribute drift, variable drift.
+/// problems; empty means the contract holds. Fails on parse errors, junk,
+/// duplicate keys, missing/extra keys, attribute drift, and variable drift.
 #[cfg(test)]
 pub(crate) fn validate_embedded() -> Vec<String> {
     let mut contracts: HashMap<&str, Contract> = HashMap::new();
@@ -534,7 +526,7 @@ mod tests {
             .format("about-version", Some(&args(&[("version", "1.1.1")])))
             .expect("formats");
         // Fluent isolates interpolated variables with bidi marks
-        // (U+2068/U+2069) by design — see the locale policy on RTL deferral.
+        // (U+2068/U+2069) by design; see the locale policy on RTL deferral.
         assert_eq!(rendered, "Version \u{2068}1.1.1\u{2069}");
     }
 
@@ -616,8 +608,8 @@ mod tests {
             for variable in &entry.variables {
                 format_args.set(variable.as_str(), FluentValue::from("0"));
             }
-            // Multiline selects bracket per variant line, so membership —
-            // not a leading bracket — proves expansion happened.
+            // Multiline selects bracket per variant line, so membership
+            // (not a leading bracket) proves expansion happened.
             match pseudo.format(key, Some(&format_args)) {
                 Some(rendered) if rendered.contains('⟦') => {}
                 other => failures.push(format!("{key}: {other:?}")),

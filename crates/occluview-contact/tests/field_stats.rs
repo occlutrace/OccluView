@@ -1,8 +1,7 @@
 //! What a reading counts: patches, contacts and area.
 //!
-//! These are the numbers the panel prints, so each one is asserted against a
-//! geometry whose answer is known by construction rather than against whatever
-//! the code happened to produce.
+//! These are the numbers the panel prints. Each test asserts a value known by
+//! construction from its geometry.
 
 #![allow(
     clippy::unwrap_used,
@@ -16,7 +15,7 @@
 mod support;
 
 use occluview_contact::ContactSettings;
-use support::{field, field_with, plate, quad, Mesh};
+use support::{bits, field, field_with, plate, quad, rotate_z_90, Mesh};
 
 /// One connected contact reads as one contact, and its area is the area of the
 /// surface that is touching.
@@ -113,9 +112,8 @@ fn nonfinite_vertex_positions_are_excluded_from_x_balance_center() {
 #[test]
 fn corner_area_and_x_split_follow_sampling_and_raw_orientation() {
     // A flat 10 x 10 mm subject and a 2 x 2 mm opposing plate define the same
-    // geometric contact region in both runs. Its exact projection area is
-    // 4 mm²; the plate sits at the documented inclusive 0.02 mm touch cutoff,
-    // so the threshold does not extend the region beyond the plate's edges.
+    // geometric contact region in both runs. Its exact projection area is 4 mm²,
+    // and the plate sits at the inclusive 0.02 mm touch cutoff.
     let coarse_subject = plate(5.0, 5.0, 1, 1, 0.0, false);
     let refined_subject = plate(5.0, 5.0, 10, 10, 0.0, false);
     let antagonist = quad(2.0, 4.0, 2.0, 4.0, -0.02, false);
@@ -147,32 +145,15 @@ fn corner_area_and_x_split_follow_sampling_and_raw_orientation() {
     assert!(
         (refined.stats.plus_x_area_mm2 - refined.stats.contact_area_mm2).abs() < 1e-9
     );
-    let rotate_90_ccw = |mesh: &Mesh| {
-        let points: Vec<[f64; 3]> = mesh
-            .positions
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|point| {
-                [
-                    -f64::from(point[1]),
-                    f64::from(point[0]),
-                    f64::from(point[2]),
-                ]
-            })
-            .collect();
-        Mesh::new(&points, &mesh.indices)
-    };
-    let rotated_subject = rotate_90_ccw(&refined_subject);
-    let rotated_antagonist = rotate_90_ccw(&antagonist);
+    let rotated_subject = rotate_z_90(&refined_subject);
+    let rotated_antagonist = rotate_z_90(&antagonist);
     let rotated = field(&rotated_subject, &rotated_antagonist);
     assert!((rotated.stats.contact_area_mm2 - refined.stats.contact_area_mm2).abs() < 1e-9);
     assert_eq!(rotated.stats.plus_x_area_mm2, 0.0);
     assert!((rotated.stats.minus_x_area_mm2 - rotated.stats.contact_area_mm2).abs() < 1e-9);
 }
 
-/// Flattening a patch collapses it to its peak depth, and leaves a lone vertex
-/// alone.
+/// Flattening a patch collapses it to its peak depth.
 #[test]
 fn flattening_collapses_a_patch_to_its_peak() {
     // A subject grid with half-millimetre spacing, so adjacent vertices chain
@@ -263,9 +244,4 @@ fn distinct(values: &[f32]) -> Vec<f64> {
     seen.sort_by(|left, right| left.partial_cmp(right).unwrap());
     seen.dedup_by(|left, right| (*left - *right).abs() < 1e-6);
     seen
-}
-
-/// The field vectors, as their exact bit patterns.
-fn bits(values: &[f32]) -> Vec<u32> {
-    values.iter().map(|value| value.to_bits()).collect()
 }

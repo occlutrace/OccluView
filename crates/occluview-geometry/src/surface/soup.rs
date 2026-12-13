@@ -8,6 +8,7 @@ pub struct Soup<'a> {
     /// Triangle indices into `positions`, three per triangle.
     pub indices: &'a [u32],
     /// Optional per-vertex exclusion mask; `None` means nothing is excluded.
+    /// A mask shorter than the vertex list leaves the rest included.
     pub mask: Option<&'a [u8]>,
 }
 
@@ -24,7 +25,8 @@ impl Soup<'_> {
         self.indices.len() / 3
     }
 
-    /// Whether `vertex` is excluded from matching by the mask.
+    /// Whether `vertex` is excluded from matching by the mask. A missing mask
+    /// or an out-of-range index is not excluded.
     #[must_use]
     pub fn is_excluded(&self, vertex: usize) -> bool {
         self.mask

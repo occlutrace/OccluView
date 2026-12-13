@@ -1,17 +1,14 @@
 use super::DVec3;
 
-type Cell = (i32, i32, i32);
-/// The inclusive cell range a triangle's bounding box covers. A triangle is
-/// stored in every cell of its range, so the range is its cell list.
-pub(super) type CellSpan = (Cell, Cell);
+type GridCell = (i32, i32, i32);
+/// Inclusive `(low, high)` grid-cell range covered by a triangle's AABB.
+pub(super) type CellSpan = (GridCell, GridCell);
 
-/// Maximum number of triangle-to-cell references stored by the ray index.
-/// This is an index-work budget, not an RSS estimate or a geometry limit:
-/// excess and unrepresentable triangles remain live in the exact-scan spill
-/// list.
+/// Maximum triangle-to-cell references kept in the ray index, a count, not
+/// bytes. Excess and unrepresentable spans stay live in the spill list.
 const MAX_BUCKET_REFERENCES: usize = 1 << 20;
 
-fn span_cells(span: CellSpan) -> impl Iterator<Item = Cell> {
+fn cells_in_span(span: CellSpan) -> impl Iterator<Item = GridCell> {
     let (first, last) = span;
     (first.0..=last.0).flat_map(move |x| {
         (first.1..=last.1).flat_map(move |y| (first.2..=last.2).map(move |z| (x, y, z)))
@@ -37,6 +34,8 @@ fn span_cell_count(span: CellSpan) -> Option<usize> {
     usize::try_from(cells).ok()
 }
 
+/// Grid coordinate of a point, or `None` when it is non-finite or outside the
+/// `i32` range.
 fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
     let coordinate = ((value - origin) / cell).floor();
     if !coordinate.is_finite()
@@ -49,23 +48,29 @@ fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
 }
 
 /// Triangle bucket grid for raycasts against the current deformed surface.
-/// Triangle AABBs stamp occupied cells up to a fixed reference budget; broad
-/// or unrepresentable AABBs are kept in `spilled_triangles` and ray-tested
-/// exactly. The triangle slot remains present in `triangle_cells` either way.
+/// AABBs stamp occupied cells up to `MAX_BUCKET_REFERENCES`; broad or
+/// unrepresentable ones stay live in `spilled_triangles` for exact tests. The
+/// triangle slot remains present in `triangle_cells` either way.
 pub(super) struct TriBuckets {
-    pub(super) cell: f64,
-    pub(super) lo: DVec3,
+    /// Cell edge length in millimetres; must be positive. A zero or negative
+    /// size makes every span with extent spill.
+    pub(super) cell_size_mm: f64,
+    /// Grid origin in millimetres; cell 0 starts here on each axis.
+    pub(super) origin_mm: DVec3,
     /// Bounds of occupied regular cells, maintained without rebinning the mesh.
-    pub(super) min_cell: Cell,
-    pub(super) max_cell: Cell,
+    pub(super) min_cell: GridCell,
+    pub(super) max_cell: GridCell,
+    /// Per-axis count of occupied cells at each coordinate.
     pub(super) occupied_axes: [std::collections::BTreeMap<i32, usize>; 3],
-    pub(super) map: crate::hash::FxHashMap<Cell, Vec<u32>>,
+    /// Cell to the unsorted triangle ids that span it.
+    pub(super) cell_triangles: crate::hash::FxHashMap<GridCell, Vec<u32>>,
     /// Per triangle, its regular cell span; `None` means it is exactly scanned
     /// from `spilled_triangles`.
     pub(super) triangle_cells: Vec<Option<CellSpan>>,
-    /// Ascending live triangle ids whose spans are not represented in `map`.
+    /// Ascending live triangle ids whose spans are not represented in
+    /// `cell_triangles`.
     pub(super) spilled_triangles: Vec<u32>,
-    /// Total number of triangle-to-cell references currently in `map`.
+    /// Total number of triangle-to-cell references currently in `cell_triangles`.
     bucket_references: usize,
     /// Test-only source counter for proving batch removal scans each affected
     /// bucket once, independent of the number of changed triangles.
@@ -74,6 +79,8 @@ pub(super) struct TriBuckets {
 }
 
 impl TriBuckets {
+    /// Build the index over one mesh. `cell` is the cell edge in millimetres
+    /// and must be positive; a zero or negative size spills every triangle.
     pub(super) fn build(verts: &[f32], tris: &[u32], cell: f64) -> TriBuckets {
         let mut lo = DVec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let v = |i: u32| {
@@ -85,12 +92,12 @@ impl TriBuckets {
             lo = lo.min(p);
         }
         let mut grid = TriBuckets {
-            cell,
-            lo,
+            cell_size_mm: cell,
+            origin_mm: lo,
             min_cell: (0, 0, 0),
             max_cell: (0, 0, 0),
             occupied_axes: Default::default(),
-            map: crate::hash::FxHashMap::default(),
+            cell_triangles: crate::hash::FxHashMap::default(),
             triangle_cells: Vec::with_capacity(tris.len() / 3),
             spilled_triangles: Vec::new(),
             bucket_references: 0,
@@ -101,7 +108,7 @@ impl TriBuckets {
         for (ti, _) in tris.as_chunks::<3>().0.iter().enumerate() {
             let triangle = ti as u32;
             let span = grid.span_of_triangle(verts, tris, triangle);
-            let indexed = grid.assign_triangle(triangle, span, &mut spilled);
+            let indexed = grid.try_index_triangle(triangle, span, &mut spilled);
             grid.triangle_cells.push(indexed);
         }
         grid.spilled_triangles = spilled;
@@ -135,14 +142,14 @@ impl TriBuckets {
         let high = a.max(b).max(c);
         Some((
             (
-                cell_coordinate(low.x, self.lo.x, self.cell)?,
-                cell_coordinate(low.y, self.lo.y, self.cell)?,
-                cell_coordinate(low.z, self.lo.z, self.cell)?,
+                cell_coordinate(low.x, self.origin_mm.x, self.cell_size_mm)?,
+                cell_coordinate(low.y, self.origin_mm.y, self.cell_size_mm)?,
+                cell_coordinate(low.z, self.origin_mm.z, self.cell_size_mm)?,
             ),
             (
-                cell_coordinate(high.x, self.lo.x, self.cell)?,
-                cell_coordinate(high.y, self.lo.y, self.cell)?,
-                cell_coordinate(high.z, self.lo.z, self.cell)?,
+                cell_coordinate(high.x, self.origin_mm.x, self.cell_size_mm)?,
+                cell_coordinate(high.y, self.origin_mm.y, self.cell_size_mm)?,
+                cell_coordinate(high.z, self.origin_mm.z, self.cell_size_mm)?,
             ),
         ))
     }
@@ -161,7 +168,7 @@ impl TriBuckets {
     }
 
     /// Count a cell becoming occupied or empty on the axis bounds.
-    fn note_occupancy(&mut self, cell: Cell, occupied: bool) {
+    fn note_occupancy(&mut self, cell: GridCell, occupied: bool) {
         for (axis, coordinate) in [cell.0, cell.1, cell.2].into_iter().enumerate() {
             if occupied {
                 *self.occupied_axes[axis].entry(coordinate).or_default() += 1;
@@ -177,13 +184,13 @@ impl TriBuckets {
     }
 
     fn add_triangle_to_buckets(&mut self, triangle: u32, span: CellSpan, references: usize) {
-        for cell in span_cells(span) {
+        for cell in cells_in_span(span) {
             let became_occupied = {
-                let entries = self.map.entry(cell).or_default();
+                let entries = self.cell_triangles.entry(cell).or_default();
                 let was_empty = entries.is_empty();
-                // IDs are unique within a cell, but updates can append an
-                // older ID after untouched faces. Ray hits resolve exact
-                // distance ties by ID, so bucket storage need not stay sorted.
+                // IDs are unique in a cell, but appends can put an older id
+                // after newer ones. Ray hits break exact-distance ties by id,
+                // so buckets need not stay sorted.
                 entries.push(triangle);
                 was_empty
             };
@@ -200,13 +207,13 @@ impl TriBuckets {
     /// Updates use sorted touched-id membership; drops select a dense tail.
     fn remove_triangles_from_cells(
         &mut self,
-        cells: &[Cell],
+        cells: &[GridCell],
         mut should_remove: impl FnMut(u32) -> bool,
     ) -> (usize, usize) {
         let mut removed_references = 0;
         let mut cell_passes = 0;
         for &cell in cells {
-            let became_empty = if let Some(entries) = self.map.get_mut(&cell) {
+            let became_empty = if let Some(entries) = self.cell_triangles.get_mut(&cell) {
                 cell_passes += 1;
                 let old_len = entries.len();
                 entries.retain(|&candidate| !should_remove(candidate));
@@ -216,7 +223,7 @@ impl TriBuckets {
                 false
             };
             if became_empty {
-                self.map.remove(&cell);
+                self.cell_triangles.remove(&cell);
                 self.note_occupancy(cell, false);
             }
         }
@@ -254,7 +261,7 @@ impl TriBuckets {
     /// Put a triangle into the regular index only when its checked span fits
     /// the remaining association budget. Otherwise retain its live slot in
     /// the exact-scan spill list.
-    fn assign_triangle(
+    fn try_index_triangle(
         &mut self,
         triangle: u32,
         candidate: Option<CellSpan>,
@@ -274,10 +281,11 @@ impl TriBuckets {
         Some(span)
     }
 
+    /// Re-stamp the spans of changed triangles, processing ids in ascending
+    /// order. Releasing the whole old batch first lets its new spans reuse
+    /// references freed by that batch; assignment order is stable when the
+    /// remaining budget is tight.
     pub(super) fn update_triangles(&mut self, verts: &[f32], tris: &[u32], triangles: &[u32]) {
-        // Process changed ids in ascending order. Releasing the entire old
-        // batch first lets its new spans reuse references freed by that batch;
-        // assignment order is stable when the remaining budget is tight.
         let mut touched = triangles.to_vec();
         touched.sort_unstable();
         touched.dedup();
@@ -299,7 +307,7 @@ impl TriBuckets {
             if let Some(span) = self.triangle_cells[triangle as usize].take() {
                 references += span_cell_count(span)
                     .expect("a regular ray span has a checked cell count");
-                affected_cells.extend(span_cells(span));
+                affected_cells.extend(cells_in_span(span));
             }
         }
         affected_cells.sort_unstable();
@@ -330,19 +338,16 @@ impl TriBuckets {
         });
         let mut spilled = Vec::new();
         for (triangle, next) in updates {
-            let indexed = self.assign_triangle(triangle, next, &mut spilled);
+            let indexed = self.try_index_triangle(triangle, next, &mut spilled);
             self.triangle_cells[triangle as usize] = indexed;
         }
         self.merge_spilled_triangles(&spilled);
         self.refresh_occupied_bounds();
     }
 
-    /// Index brand-new trailing triangles (densification appends). Reads the
-    /// already-extended index buffer; `first_new` is the first appended id.
-    /// Stops at `live_tris`: a topology undo truncates the live prefix but
-    /// leaves dead words in the allocated tail, and those stale triples can
-    /// name vertices the same undo already removed. Indexing them walks
-    /// `verts` out of bounds.
+    /// Index appended triangles in `first_new..live_tris`. The allocated tail
+    /// can hold stale triples naming vertices an undo removed; indexing those
+    /// walks `verts` out of bounds, so the tail is never read.
     pub(super) fn insert_triangles(
         &mut self,
         verts: &[f32],
@@ -355,7 +360,7 @@ impl TriBuckets {
         for index in first_new as usize..count {
             let triangle = index as u32;
             let span = self.span_of_triangle(verts, tris, triangle);
-            let indexed = self.assign_triangle(triangle, span, &mut spilled);
+            let indexed = self.try_index_triangle(triangle, span, &mut spilled);
             self.triangle_cells.push(indexed);
         }
         self.merge_spilled_triangles(&spilled);
@@ -376,7 +381,7 @@ impl TriBuckets {
             if let Some(span) = self.triangle_cells[index].take() {
                 references += span_cell_count(span)
                     .expect("a regular ray span has a checked cell count");
-                affected_cells.extend(span_cells(span));
+                affected_cells.extend(cells_in_span(span));
             }
         }
         affected_cells.sort_unstable();
@@ -397,8 +402,7 @@ impl TriBuckets {
 
     /// Reconcile the dense ray-grid prefix after topology history replay.
     /// The journal names every slot whose corners changed; only a size delta
-    /// may add or remove a trailing row. This keeps local undo proportional to
-    /// its journal instead of rebuilding every triangle in the case.
+    /// may add or remove a trailing row.
     pub(super) fn reconcile_history(
         &mut self,
         verts: &[f32],
@@ -451,7 +455,7 @@ mod tests {
         assert_eq!(grid.triangle_cells, vec![None]);
         assert_eq!(grid.spilled_triangles, vec![0]);
         assert_eq!(grid.bucket_references, 0);
-        assert!(grid.map.is_empty());
+        assert!(grid.cell_triangles.is_empty());
         assert_eq!(grid.min_cell, (0, 0, 0));
         assert_eq!(grid.max_cell, (0, 0, 0));
     }
@@ -463,7 +467,7 @@ mod tests {
 
         assert_eq!(grid.triangle_cells, vec![None]);
         assert_eq!(grid.spilled_triangles, vec![0]);
-        assert!(grid.map.is_empty());
+        assert!(grid.cell_triangles.is_empty());
         assert_eq!(
             span_cell_count(((i32::MIN, i32::MIN, i32::MIN), (i32::MAX, i32::MAX, i32::MAX))),
             None
@@ -484,7 +488,7 @@ mod tests {
         assert!(grid.triangle_cells[0].is_some());
         assert!(grid.spilled_triangles.is_empty());
         assert_eq!(grid.bucket_references, 4);
-        assert_eq!(grid.map.values().map(Vec::len).sum::<usize>(), 4);
+        assert_eq!(grid.cell_triangles.values().map(Vec::len).sum::<usize>(), 4);
 
         verts[3] = 20_000.0;
         verts[7] = 20_000.0;
@@ -492,7 +496,7 @@ mod tests {
         assert_eq!(grid.triangle_cells, vec![None]);
         assert_eq!(grid.spilled_triangles, vec![0]);
         assert_eq!(grid.bucket_references, 0);
-        assert!(grid.map.is_empty());
+        assert!(grid.cell_triangles.is_empty());
         assert_eq!(grid.min_cell, (0, 0, 0));
         assert_eq!(grid.max_cell, (0, 0, 0));
     }
@@ -509,8 +513,8 @@ mod tests {
         // per affected bucket, not one pass per face per bucket.
         assert_eq!(grid.last_batch_cell_passes, 4);
         assert_eq!(grid.bucket_references, 32 * 4);
-        assert_eq!(grid.map.len(), 4);
-        assert!(grid.map.values().all(|faces| faces.len() == 32));
+        assert_eq!(grid.cell_triangles.len(), 4);
+        assert!(grid.cell_triangles.values().all(|faces| faces.len() == 32));
     }
 
     #[test]
@@ -524,9 +528,9 @@ mod tests {
         assert_eq!(grid.last_batch_cell_passes, 4);
         assert_eq!(grid.triangle_cells.len(), 16);
         assert_eq!(grid.bucket_references, 16 * 4);
-        assert_eq!(grid.map.len(), 4);
+        assert_eq!(grid.cell_triangles.len(), 4);
         assert!(grid
-            .map
+            .cell_triangles
             .values()
             .all(|faces| faces == &(0..16).collect::<Vec<_>>()));
     }
@@ -543,7 +547,7 @@ mod tests {
         verts[7] = 1.5;
         grid.update_triangles(&verts, &tris, &[0]);
 
-        assert_eq!(grid.map.get(&(0, 0, 0)), Some(&vec![1, 0]));
+        assert_eq!(grid.cell_triangles.get(&(0, 0, 0)), Some(&vec![1, 0]));
         assert_eq!(grid.triangle_cells[0], Some(((0, 0, 0), (0, 0, 0))));
         assert_eq!(grid.bucket_references, 5);
     }
@@ -565,7 +569,7 @@ mod tests {
         assert_eq!(grid.triangle_cells.len(), 1);
         assert!(grid.spilled_triangles.is_empty());
         assert_eq!(grid.bucket_references, base_references);
-        assert!(grid.map.values().all(|triangles| triangles == &[0]));
+        assert!(grid.cell_triangles.values().all(|triangles| triangles == &[0]));
     }
 
     #[test]
@@ -588,7 +592,7 @@ mod tests {
         assert_eq!(grid.triangle_cells, vec![None]);
         assert_eq!(grid.spilled_triangles, vec![0]);
         assert_eq!(grid.bucket_references, 0);
-        assert!(grid.map.is_empty());
+        assert!(grid.cell_triangles.is_empty());
 
         // Redo restores a small surviving face and appends the broad face.
         verts[3] = 2.0;

@@ -71,7 +71,7 @@ impl FaceSelectionSet {
             return false;
         };
         selection
-            .select_scene_hit_component(scene, hit, unmark)
+            .select_component_hit(scene, hit, unmark)
             .is_some()
     }
 
@@ -235,7 +235,7 @@ impl FaceSelectionSet {
             .map(|(_, selection)| selection.to_face_selection())
     }
 
-    pub(super) fn clear(&mut self) {
+    pub(super) fn clear_all(&mut self) {
         self.entries.clear();
     }
 

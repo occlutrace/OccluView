@@ -8,6 +8,8 @@ use super::{
     EditCheckpointId, HistoryCommandId, HistoryPayload, HistoryStepKind, SceneKey, WorkspaceHistory,
 };
 
+/// A committed command. `bytes` is a caller estimate; `applied` means its
+/// snapshot is live on the undo side.
 pub(super) struct HistoryEntry {
     pub(super) id: HistoryCommandId,
     pub(super) participants: Vec<SceneKey>,
@@ -15,8 +17,10 @@ pub(super) struct HistoryEntry {
     pub(super) kind: HistoryStepKind,
     pub(super) payload: Box<dyn HistoryPayload>,
     pub(super) bytes: usize,
-    pub(super) applied: bool,
+    pub(super) on_undo_stack: bool,
 }
+/// A reserved command awaiting commit. A transfer carries the eviction plan
+/// calculated during preflight.
 pub(super) struct PendingEntry {
     pub(super) id: HistoryCommandId,
     pub(super) participants: Vec<SceneKey>,
@@ -36,6 +40,7 @@ pub(super) enum EntryOwner {
     Scene(SceneKey),
     Transfer,
 }
+/// Arguments for reserving a pending command.
 pub(super) struct PendingReservation<T> {
     pub(super) participants: Vec<SceneKey>,
     pub(super) owner: EntryOwner,
@@ -43,12 +48,14 @@ pub(super) struct PendingReservation<T> {
     pub(super) payload: T,
     pub(super) bytes: usize,
 }
+/// One scene's undo and redo stacks of command ids.
 #[derive(Clone, Default)]
 pub(super) struct SceneTimeline {
     pub(super) undo: VecDeque<HistoryCommandId>,
     /// Commands are appended as they are undone; the newest redo is at back.
     pub(super) redo: VecDeque<HistoryCommandId>,
 }
+/// Baseline and timeline heads captured when an Edit session opens.
 pub(super) struct EditCheckpoint {
     pub(super) scope: Option<SceneKey>,
     pub(super) baseline: Scene,
@@ -60,16 +67,15 @@ pub(super) struct EditCheckpoint {
     pub(super) redo_at_start: VecDeque<HistoryCommandId>,
     /// The pre-session redo branch stays parked until Done, so Cancel can
     /// restore it even after the first real edit commits.
-    pub(super) redo_displaced: bool,
+    pub(super) redo_parked: bool,
 }
 
 impl WorkspaceHistory {
     /// Whether this scene still owns history references besides `except`.
     ///
     /// Auto-created destinations must stay alive while another undo/redo
-    /// command still refers to their timeline. Checkpoint snapshots and
-    /// pending reservations also count because they can restore those
-    /// references later.
+    /// command still refers to their timeline. Checkpoint snapshots and pending
+    /// reservations also count because they can restore those references later.
     pub(crate) fn has_other_commands_for_scene(
         &self,
         scope: SceneKey,
@@ -142,7 +148,9 @@ impl WorkspaceHistory {
         self.recount_bytes();
         Some(id)
     }
-    pub(super) fn insert_committed(&mut self, entry: HistoryEntry) {
+    /// Store a committed entry; no budget check happens here. The caller trims
+    /// to the budget afterwards.
+    pub(super) fn record_committed(&mut self, entry: HistoryEntry) {
         self.entry_order.push_back(entry.id);
         self.entries.insert(entry.id, entry);
     }
@@ -166,6 +174,8 @@ impl WorkspaceHistory {
         }
         self.remove_commands_with_linked_prefixes(ids);
     }
+    /// Remove the given ids plus the linked prefix entries they depend on, then
+    /// recount bytes.
     pub(super) fn remove_commands_with_linked_prefixes(
         &mut self,
         remove: HashSet<HistoryCommandId>,
@@ -177,6 +187,9 @@ impl WorkspaceHistory {
         }
         self.recount_bytes();
     }
+    /// Extend `remove` with the earlier commands a candidate depends on. A
+    /// transfer sits in two timelines, so removing it also invalidates the
+    /// prefix behind it on either side.
     pub(super) fn collect_linked_prefixes(
         entries: &HashMap<HistoryCommandId, HistoryEntry>,
         timelines: &mut HashMap<Option<SceneKey>, SceneTimeline>,
@@ -191,13 +204,13 @@ impl WorkspaceHistory {
             if participants.len() < 2 {
                 continue;
             }
-            let applied = entry.applied;
+            let on_undo_stack = entry.on_undo_stack;
             for scope in participants {
                 let key = Some(scope);
                 let Some(timeline) = timelines.get(&key) else {
                     continue;
                 };
-                let matching_list = if applied {
+                let matching_list = if on_undo_stack {
                     &timeline.undo
                 } else {
                     &timeline.redo
@@ -214,7 +227,7 @@ impl WorkspaceHistory {
                 let Some(timeline) = timelines.get_mut(&key) else {
                     continue;
                 };
-                let list = if applied {
+                let list = if on_undo_stack {
                     &mut timeline.undo
                 } else {
                     &mut timeline.redo
@@ -229,7 +242,8 @@ impl WorkspaceHistory {
         }
         remove
     }
-    pub(super) fn remove_single_command(&mut self, id: HistoryCommandId) {
+    /// Remove one command from entries, checkpoints, timelines, and entry order.
+    fn remove_single_command(&mut self, id: HistoryCommandId) {
         if self.entries.remove(&id).is_some() {
             for checkpoint in self.checkpoints.values_mut() {
                 checkpoint.undo_at_start.retain(|entry_id| *entry_id != id);

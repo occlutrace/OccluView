@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::super::{egui, SceneContext};
 use super::stroke;
 use super::stroke::apply_sculpt_wheel_settings;
-use crate::sculpt::sculpt_tool::uniform_scene_scale;
+use crate::sculpt::sculpt_tool::uniform_scale_factor;
 use crate::sculpt::sculpt_worker::SculptWorker;
 use occluview_core::SceneMeshId;
 
@@ -22,7 +22,7 @@ impl SceneContext<'_> {
         if entry.id() != layer_id {
             return false;
         }
-        if uniform_scene_scale(&entry.transform).is_none() {
+        if uniform_scale_factor(&entry.transform).is_none() {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
@@ -76,7 +76,7 @@ impl SceneContext<'_> {
             } else if scene
                 .meshes()
                 .get(index)
-                .is_some_and(|entry| uniform_scene_scale(&entry.transform).is_none())
+                .is_some_and(|entry| uniform_scale_factor(&entry.transform).is_none())
             {
                 self.scene_ui.status_message = Some(
                     self.ui
@@ -143,7 +143,7 @@ impl SceneContext<'_> {
         }
     }
 
-    pub(in crate::app) fn invalidate_sculpt_session_silent(&mut self) {
+    pub(super) fn invalidate_sculpt_session_silent(&mut self) {
         self.document.unsaved_sculpt_stroke = false;
         // Cancel any worker prepared from the pre-edit scene as well as the
         // live GPU shadow. Otherwise a stale background result could become
@@ -152,10 +152,9 @@ impl SceneContext<'_> {
         self.render.invalidation.sculpt_topology_changed();
     }
 
-    /// Shift/Ctrl + wheel resizes / re-intensifies the brush instead of zooming.
-    /// Returns `true` when it consumed the wheel so the caller skips the zoom.
-    /// `over_viewport` gates it to the 3D view so a modified scroll over a panel
-    /// (Layers, the mesh-editor window) keeps its normal meaning.
+    /// Shift/Ctrl + wheel resizes or re-intensifies the brush instead of zooming.
+    /// Returns true when the wheel was consumed. The gate is the 3D view, so a
+    /// modified scroll over a panel keeps its normal meaning.
     pub(in crate::app) fn adjust_sculpt_brush_from_wheel(
         &mut self,
         ctx: &egui::Context,
@@ -170,13 +169,13 @@ impl SceneContext<'_> {
         if !over_viewport || !self.document.edit_mode.has_active_session() {
             return false;
         }
-        // Keep the existing camera-wheel behavior during a pointer gesture.
+        // Do not intercept the wheel during a pointer gesture.
         if self.tools.sculpt.stroke.is_some() || !self.tools.sculpt.pending_presses.is_empty() {
             return false;
         }
-        // A released stroke can still be draining its ordered Finish command.
-        // Consume modified wheel events during that interval without changing
-        // captured brush parameters or zooming the view under pending history.
+        // A released stroke may still be draining its Finish command; consume the
+        // wheel without changing captured brush parameters or zooming the view
+        // under pending history.
         if self.tools.sculpt.is_busy() {
             return stroke::has_sculpt_settings_wheel(ctx, self.scene_key);
         }

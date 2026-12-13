@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 use manifold_csg::Manifold;
 
-use super::native_mesh::{extract_part, manifold_from_mesh};
+use super::native_mesh::{manifold_from_mesh, part_from_manifold};
 use super::{
     invalid_input, kernel_error, position_bounds, prepare_robust_solid, PreparedRobustSolid,
     RobustCsgError, RobustMesh, RobustMeshPart, RobustSplit, RobustSplitReport, SeparatorDisc,
@@ -32,7 +32,7 @@ pub fn split_prepared_with_separator_disc(
 ) -> Result<RobustSplit, RobustCsgError> {
     validate_disc(disc)?;
     let sources = prepared.transformed_manifolds(transform)?;
-    let cutter = separator_cylinder(disc);
+    let cutter = separator_cutter(disc);
     let mut positive = Vec::new();
     let mut negative = Vec::new();
     let mut removed_any = false;
@@ -57,10 +57,10 @@ pub fn split_prepared_with_separator_disc(
         };
         for manifold in result.decompose() {
             manifold.status().map_err(kernel_error)?;
-            let part = extract_part(manifold)?;
+            let part = part_from_manifold(manifold)?;
             let (positive_loops, negative_loops, side) = if source_was_cut {
-                let positive_loops = cap_loop_count(&part, disc, 1.0);
-                let negative_loops = cap_loop_count(&part, disc, -1.0);
+                let positive_loops = cap_boundary_loop_count(&part, disc, 1.0);
+                let negative_loops = cap_boundary_loop_count(&part, disc, -1.0);
                 let side = classify_cut_component(
                     &part,
                     disc,
@@ -108,17 +108,16 @@ pub fn split_prepared_with_separator_disc(
         part_b_cut_loops: negative.iter().map(|component| component.cut_loops).sum(),
     };
     Ok(RobustSplit {
-        part_a: compose_physical_parts(&positive)?,
-        part_b: compose_physical_parts(&negative)?,
+        part_a: merge_physical_parts(&positive)?,
+        part_b: merge_physical_parts(&negative)?,
         report,
     })
 }
 
 /// Split one raw mesh with an identity placement.
 ///
-/// This compatibility wrapper performs preparation for each call. Interactive
-/// callers should cache [`PreparedRobustSolid`] and call
-/// [`split_prepared_with_separator_disc`].
+/// Preparation runs on every call. Reuse [`PreparedRobustSolid`] with
+/// [`split_prepared_with_separator_disc`] for repeated placements.
 ///
 /// # Errors
 /// Returns [`RobustCsgError`] when preparation or splitting fails.
@@ -130,24 +129,24 @@ pub fn split_with_separator_disc(
     split_prepared_with_separator_disc(&prepared, &identity_transform(), disc)
 }
 
-/// Rebuild a closed mesh after storage-position quantization.
+/// Rebuild a closed mesh after storage-position quantization and return its
+/// positions and indices.
 ///
 /// # Errors
-/// Returns [`RobustCsgError`] when the quantized mesh is not a valid closed
+/// Returns [`RobustCsgError`] if the mesh cannot be converted to a kernel
 /// manifold.
 pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, RobustCsgError> {
     let manifold = manifold_from_mesh(mesh)?;
-    extract_part(manifold)
+    part_from_manifold(manifold)
 }
 
-/// Verify that a closed result mesh does not enter the finite separator body.
-///
-/// `tolerance_mm` contracts the tested body on every boundary so storage
-/// quantization and exact cap contact are not mistaken for material overlap.
+/// Verify that a closed world-space result mesh does not enter the separator
+/// body. `tolerance_mm` shrinks the tested cylinder on its cap and lateral
+/// surfaces so quantization and exact cap contact are not read as overlap;
+/// any non-empty intersection is rejected.
 ///
 /// # Errors
-/// Returns [`RobustCsgError`] for malformed input or measurable overlap with
-/// the contracted separator volume.
+/// Returns [`RobustCsgError`] for malformed input or a rejected clearance.
 pub fn validate_separator_clearance(
     mesh: &RobustMesh,
     disc: SeparatorDisc,
@@ -165,7 +164,7 @@ pub fn validate_separator_clearance(
     }
 
     let result = manifold_from_mesh(mesh)?;
-    let contracted = separator_cylinder(SeparatorDisc {
+    let contracted = separator_cutter(SeparatorDisc {
         kerf_mm: disc.kerf_mm - tolerance_mm * 2.0,
         radius_mm: disc.radius_mm - tolerance_mm,
         ..disc
@@ -204,8 +203,7 @@ fn classify_cut_component(
     }
 
     // A cap-free component from an affected native solid is accepted only
-    // when it lies wholly on one side. Spanning the kerf after subtraction is
-    // an invalid result, even if cap provenance could not be recovered.
+    // when it lies wholly on one side; spanning the kerf is an invalid result.
     let (minimum, maximum) = projection_extent(part, disc);
     let half_kerf = disc.kerf_mm * 0.5;
     let tolerance = separator_extent_tolerance(disc);
@@ -232,7 +230,7 @@ fn classify_untouched_component(part: &RobustMeshPart, disc: SeparatorDisc) -> L
     }
 }
 
-fn compose_physical_parts(
+fn merge_physical_parts(
     components: &[PhysicalComponent],
 ) -> Result<RobustMeshPart, RobustCsgError> {
     let position_count = components.iter().try_fold(0_usize, |count, component| {
@@ -262,7 +260,7 @@ fn compose_physical_parts(
     Ok(RobustMeshPart { positions, indices })
 }
 
-fn cap_loop_count(part: &RobustMeshPart, disc: SeparatorDisc, side: f64) -> usize {
+fn cap_boundary_loop_count(part: &RobustMeshPart, disc: SeparatorDisc, side: f64) -> usize {
     let center = DVec3::from_array(disc.center);
     let normal = DVec3::from_array(disc.normal).normalize();
     let cap = side * disc.kerf_mm * 0.5;
@@ -384,7 +382,7 @@ fn validate_disc(disc: SeparatorDisc) -> Result<(), RobustCsgError> {
     Ok(())
 }
 
-fn separator_cylinder(disc: SeparatorDisc) -> Manifold {
+fn separator_cutter(disc: SeparatorDisc) -> Manifold {
     let normal = DVec3::from_array(disc.normal).normalize();
     let seed = if normal.x.abs() < 0.9 {
         DVec3::X
@@ -440,5 +438,4 @@ pub(crate) fn identity_transform() -> [f64; 12] {
 }
 
 #[cfg(test)]
-#[path = "disc_split_tests.rs"]
 mod tests;

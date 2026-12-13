@@ -131,10 +131,8 @@ fn fill_holes_interpolated_cap_is_watertight_and_manifold() {
     }
 }
 
-/// Interior valence stays bounded: the ear-clip fan must be regularized into a
-/// Delaunay-quality patch, not left as a high-valence hub of radiating sliver
-/// triangles (the "starburst" failure). Over this ~40-edge apex rim
-/// a surviving single-hub fan would spike a vertex to valence ~40.
+/// The interpolated cap must have no high-valence hub: an ear-clip fan would
+/// spike one vertex to roughly the rim's edge count.
 #[test]
 fn fill_holes_interpolated_cap_has_no_sliver_fan_hub() {
     let (mesh, selection, _radius) = sphere_cap_with_apex_hole();
@@ -157,8 +155,7 @@ fn fill_holes_interpolated_cap_has_no_sliver_fan_hub() {
             }
         }
     }
-    // Delaunay interior valence clusters around 6; a bounded ceiling proves no
-    // fan hub survived. (A raw ear-clip fan would spike to ~rim length.)
+    // Delaunay interiors stay near valence 6; 12 proves no fan hub survived.
     for (index, &deg) in valence.iter().enumerate().skip(input_vertices) {
         assert!(
             deg <= 12,
@@ -185,10 +182,8 @@ fn fill_holes_interpolated_cap_interpolates_rim_attributes() {
     }
 }
 
-/// A spherical cap (radius `r`) sampled on a theta/phi grid, with a round hole
-/// left open at the apex and the outer ring flagged so a selection can leave it
-/// open. The rim of the apex hole is a single planar ring — it carries no
-/// curvature on its own, so this exercises the support-band curvature fit.
+/// Spherical cap with an open apex hole and the outer ring unselected, so only
+/// the apex hole can fill.
 fn sphere_cap_with_apex_hole() -> (MeshEditBuffers, FaceSelection, f32) {
     let radius = 20.0_f32;
     let sectors = 40usize;
@@ -243,9 +238,8 @@ fn sphere_cap_with_apex_hole() -> (MeshEditBuffers, FaceSelection, f32) {
     (mesh, selection, radius)
 }
 
-/// The cap must follow the surrounding curvature, not drape a flat disk. A flat
-/// cap over this apex hole would sag ~1.1 mm below the sphere; the fitted cap
-/// keeps every generated vertex on the sphere to a tight tolerance.
+/// The cap must follow the surrounding curvature: a flat cap would sag ~1.1 mm
+/// below the sphere, while the fitted cap keeps generated vertices on it.
 #[test]
 fn fill_holes_interpolated_cap_follows_surrounding_curvature() {
     let (mesh, selection, radius) = sphere_cap_with_apex_hole();
@@ -270,10 +264,8 @@ fn fill_holes_interpolated_cap_follows_surrounding_curvature() {
     );
 }
 
-/// The seam between cap and surrounding surface must be smooth: the dihedral
-/// angle across every original rim edge stays well below a visible crease. This
-/// is the measurable form of "closed with a smooth surface based on the
-/// surrounding shape".
+/// The seam between cap and surface must be smooth: every original rim edge
+/// keeps a small dihedral angle.
 #[test]
 fn fill_holes_interpolated_cap_seam_is_smooth() {
     let (mesh, selection, _radius) = sphere_cap_with_apex_hole();
@@ -362,10 +354,8 @@ fn fill_holes_skips_loops_larger_than_the_conservative_limit() {
 
 #[test]
 fn fill_holes_refuses_non_simple_self_intersecting_rim() {
-    // A 4-vertex fan whose rim, in order 0->1->2->3, is an hourglass (the
-    // edges 0-1 and 2-3 cross): the loop is non-simple, so no valid planar cap
-    // exists. It is refused wholesale rather than emitted as a partial,
-    // non-watertight patch, reported as skipped, and nothing is added.
+    // The 0->1->2->3 rim crosses itself, so no planar cap exists and the rim is
+    // skipped.
     let mesh = MeshEditBuffers {
         vertices: vec![
             v([0.0, 0.0, 0.0]),
@@ -390,12 +380,9 @@ fn fill_holes_refuses_non_simple_self_intersecting_rim() {
 
 #[test]
 fn fill_holes_splits_and_closes_rims_sharing_a_pinch_vertex() {
-    // Bowtie: two triangles joined at a single vertex (2). The pinch is split
-    // so the rims are walked independently, but each rim here belongs to a
-    // lone triangle whose only cap is its own reverse twin — a zero-volume
-    // doubled sliver — so both fills are refused. Real adjacent pinched holes
-    // (surfaces, not lone triangles) close: see
-    // holes_tests::adjacent_pinched_rims_both_close.
+    // Two triangles joined at one vertex. The pinch is split, but each lone
+    // triangle's only cap would be a zero-volume doubled sliver, so both fills
+    // are refused.
     let mesh = MeshEditBuffers {
         vertices: vec![
             v([0.0, 0.0, 0.0]),
@@ -415,13 +402,9 @@ fn fill_holes_splits_and_closes_rims_sharing_a_pinch_vertex() {
     assert_eq!(result.report.warnings.len(), 2);
 }
 
-/// Filling holes on a large unwelded soup is refused, not attempted.
-///
-/// With healing off nothing welds, every triangle becomes its own three-edge
-/// rim, and the per-rim duplicate check scans all triangles: a 500k-triangle
-/// soup was still running after ten minutes. Every shipped caller asks for
-/// welding; `MeshEditOptions::default()` does not, so a default-options call
-/// on a soup takes this path.
+/// A large unwelded soup is refused instead of filled: with healing off every
+/// triangle is its own three-edge rim and the duplicate scan is effectively
+/// quadratic, so the call returns `InvalidOptions` immediately.
 #[test]
 fn a_large_unwelded_soup_is_refused_rather_than_filled() {
     let triangles = 25_000usize;
@@ -452,11 +435,8 @@ fn a_large_unwelded_soup_is_refused_rather_than_filled() {
         "expected the options to be named as the problem, got {error}"
     );
 
-    // Asking for the weld does not change the outcome here: this fixture puts
-    // every triangle at its own positions (x = i * 0.01), so the full-payload
-    // weld merges nothing and the buffers are still a soup. Welding is for a
-    // soup whose corners coincide, covered by
-    // `holes_soup_tests::soup_close_holes_reports_accurate_counts_and_closes_curved_rims`.
+    // Welding cannot help here: the fixture's corners are all distinct, so the
+    // buffers stay a soup.
     let options = MeshEditOptions {
         heal_boundary_rims: true,
         ..MeshEditOptions::default()

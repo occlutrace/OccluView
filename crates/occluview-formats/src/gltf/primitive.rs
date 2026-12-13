@@ -1,13 +1,15 @@
-use super::accessor::{read_color_f32, read_f32_vec3, read_indices, read_texcoord};
+use super::accessor::{read_color, read_f32_vec3, read_indices, read_texcoord};
 use super::error::malformed;
-use super::json;
+use super::schema;
 use crate::error::FormatError;
 use glam::{DMat4, Mat4, Vec3};
 use occluview_core::{MeshBuilder, Vertex};
 
+/// Emit one primitive into `builder`: push its vertex streams and triangles.
+/// Winding is reversed when the transform mirrors.
 pub(super) fn emit_primitive(
-    doc: &json::GltfDoc,
-    prim: &json::Primitive,
+    doc: &schema::Document,
+    prim: &schema::Primitive,
     transform: Mat4,
     bin_chunk: &[u8],
     builder: &mut MeshBuilder,
@@ -33,7 +35,7 @@ pub(super) fn emit_primitive(
     let colors = prim
         .attributes
         .color_0
-        .map(|i| read_color_f32(doc, i, bin_chunk))
+        .map(|i| read_color(doc, i, bin_chunk))
         .transpose()?;
     let uvs = prim
         .attributes
@@ -53,7 +55,7 @@ pub(super) fn emit_primitive(
             )));
         }
     }
-    let base = builder_push_vertices(
+    let base = push_vertices(
         VertexStreams {
             positions: &positions,
             normals: normals.as_deref(),
@@ -80,12 +82,8 @@ pub(super) fn emit_primitive(
         }
         for chunk in indices.as_chunks::<3>().0 {
             let (a, b, c) = (chunk[0], chunk[1], chunk[2]);
-            // A corner is arbitrary input, and `base + a` is unchecked: with
-            // the release profile's wrapped arithmetic a sentinel such as
-            // 0xFFFF_FFFF in the second primitive would alias a valid vertex
-            // and build a triangle from the wrong one without an error, because
-            // `Mesh::new` only sees the wrapped result. A debug build would
-            // panic instead, which ends the process under panic = "abort".
+            // Untrusted corners: `base + a` wraps in release and a sentinel
+            // could alias a valid vertex, so reject corners at or above the count.
             let limit = u32::try_from(vertex_count).unwrap_or(u32::MAX);
             if a >= limit || b >= limit || c >= limit {
                 return Err(malformed("index out of range for this primitive"));
@@ -108,8 +106,7 @@ pub(super) fn emit_primitive(
     Ok(())
 }
 
-/// Push `positions` (with optional matching normals/colors/uvs) and return the
-/// handle of the first pushed vertex, used as the index base.
+/// Per-vertex attribute streams; POSITION defines the vertex count.
 struct VertexStreams<'a> {
     positions: &'a [[f32; 3]],
     normals: Option<&'a [[f32; 3]]>,
@@ -117,7 +114,9 @@ struct VertexStreams<'a> {
     uvs: Option<&'a [[f32; 2]]>,
 }
 
-fn builder_push_vertices(
+/// Push every stream as vertices and return the handle of the first, the index
+/// base.
+fn push_vertices(
     streams: VertexStreams<'_>,
     transform: Mat4,
     builder: &mut MeshBuilder,
@@ -163,6 +162,7 @@ fn builder_push_vertices(
     Ok(first)
 }
 
+/// Inverse-transpose for normals. A singular matrix is used unchanged.
 fn normal_transform_for(transform: Mat4) -> DMat4 {
     let transform = transform.as_dmat4();
     if transform.determinant() == 0.0 {
@@ -180,7 +180,7 @@ mod tests {
     fn normals_survive_extreme_nonsingular_scales() {
         for scale in [1.0e-20, 1.0e20, f32::MIN_POSITIVE] {
             let mut builder = MeshBuilder::new();
-            builder_push_vertices(
+            push_vertices(
                 VertexStreams {
                     positions: &[[0.0, 0.0, 0.0]],
                     normals: Some(&[[1.0, 1.0, 0.0]]),
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn tiny_reflections_preserve_front_face_winding() {
-        let doc: json::GltfDoc = serde_json::from_value(serde_json::json!({
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
             "buffers": [{ "byteLength": 36 }],
             "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
             "accessors": [{
@@ -211,11 +211,11 @@ mod tests {
             }]
         }))
         .expect("a position stream");
-        let primitive = json::Primitive {
+        let primitive = schema::Primitive {
             targets: Vec::new(),
-            attributes: json::Attributes {
+            attributes: schema::VertexAttributes {
                 position: Some(0),
-                ..json::Attributes::default()
+                ..schema::VertexAttributes::default()
             },
             indices: None,
             mode: None,

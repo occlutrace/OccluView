@@ -97,22 +97,16 @@ impl SceneContext<'_> {
         self.document.unsaved_drag_pose = false;
     }
 
-    /// Begin, continue, or finish a hand drag. Returns whether the drag owns
-    /// this frame's pointer.
-    ///
-    /// Whatever layer the operator grabs is the one that moves — the fixed
-    /// scan included. This tool has no locked roles, and the map simply
-    /// recomputes afterwards.
+    /// Begin, continue, or finish a hand drag. Any layer under the press moves,
+    /// the fixed scan included. Returns whether the drag owns this frame.
     pub(in crate::app) fn handle_align_drag(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
     ) -> bool {
-        // Dragging a scan lives in the Manually tab, the way lab software
-        // splits it. In the Automatically tab a press is always a landmark:
-        // egui promotes a press to a drag after six pixels or eight tenths of a
-        // second, so without this gate a careful click on a cusp would move the
-        // scan instead of placing a point.
+        // Dragging exists only in the Manually tab. In the Automatically tab a
+        // press is a landmark: egui promotes a press to a drag after six pixels
+        // or 0.8 s, so a careful click on a cusp would move the scan instead.
         if self.tools.align.tab != crate::align::align_panel::AlignTab::Manually {
             return self.finish_align_drag();
         }
@@ -168,10 +162,9 @@ impl SceneContext<'_> {
         let Some(entry) = scene.meshes().get(hit.layer_index) else {
             return false;
         };
-        // Keep the clicked surface point in layer-local coordinates. Each Ctrl
-        // step resolves it through the live pose, so an earlier plain
-        // translation carries the grab with it. A pose that cannot be inverted
-        // leaves the centre, which the turn reads as a grab with no direction.
+        // Keep the pressed point in layer-local space; each Ctrl step resolves
+        // it through the live pose, so an earlier translation carries it. A
+        // pose that cannot be inverted leaves the centre, read as no direction.
         let inverse = entry.transform.inverse();
         let mapped = if inverse.is_finite() {
             inverse.transform_point3(hit.point)
@@ -228,9 +221,8 @@ impl SceneContext<'_> {
             return true;
         }
         if !self.tools.align.drag_pose_changed {
-            // A click on a surface is only a grab. Invalidate the old fit and
-            // announce movement when the first pointer segment actually changes
-            // the pose, not while the operator is still deciding what to do.
+            // The first segment that actually changes the pose starts the edit
+            // and clears the stale fit.
             self.forget_align_fit(&self.ui.locale.tr(message_id!("align-status-moving-hand")));
             if let Some(name) = self.layer_display_name(drag.layer) {
                 self.tools.align.status = Some(
@@ -246,13 +238,8 @@ impl SceneContext<'_> {
         true
     }
 
-    /// The world-space step one drag frame applies.
-    ///
-    /// Kept apart from the gesture handler so the pivot decision, the constraint
-    /// handling and the screen-to-world conversion are readable on their own and
-    /// the handler stays a state machine. `None` means the frame produced no
-    /// usable step (a rotation whose pivot could not be resolved), which is not
-    /// an error: the gesture continues and the pose is left alone.
+    /// World-space step for one drag frame. `None` means a rotation pivot could
+    /// not be resolved; the gesture continues and the pose is left unchanged.
     fn align_drag_step(
         &self,
         drag: AlignDrag,
@@ -287,10 +274,8 @@ impl SceneContext<'_> {
                 ),
             ));
         }
-        // The translation constraint chips do not enter here. They are labelled
-        // for movement, and a Ctrl-drag is a turn: letting a chip choose the
-        // axis made the same gesture behave differently depending on a chip
-        // about translation, and dropped the vertical component of the drag.
+        // A Ctrl-drag is a turn, so the translation constraint chips do not
+        // apply.
         let (grabbed, turn_frame) = self.align_turn_frame(drag, camera)?;
         let travel = crate::align::align_drag::screen_delta_to_world(
             motion,
@@ -367,20 +352,11 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Apply one drag step directly to the scene, without touching history.
+    /// Apply one drag step to the live scene without touching history.
     ///
-    /// History is written once at release: a drag is one operator gesture, and
-    /// filling the undo stack with a hundred per-frame steps would make Ctrl+Z
-    /// useless.
-    ///
-    /// The update goes through the material path, not the structural one. A
-    /// pose change is four rows of numbers; routing it through `set_scene` per
-    /// mouse-move frame would cancel the bridge-split session, invalidate the
-    /// sculpt session, and wipe every ruler measurement on screen mid-drag.
-    /// It also goes in place. A pose is a transform, and the commit path that
-    /// would carry it also rebuilds bookkeeping the drag would then have to
-    /// undo each frame; going in place keeps a mouse-move frame to the fields
-    /// it actually changes.
+    /// The pose changes in place through the material-change path so other live
+    /// sessions (bridge split, sculpt, rulers) survive; `finish_align_drag`
+    /// records the whole gesture as one undo step at release.
     pub(in crate::app) fn nudge_align_layer(&mut self, layer: SceneMeshId, step: Affine3A) {
         let started_at = self.tools.align.drag.map(|drag| drag.start);
         let Some(live) = self.document.live_scene_mut() else {
@@ -432,12 +408,9 @@ impl SceneContext<'_> {
         {
             entry.transform = drag.start;
         }
-        // Marked unsaved before the history step is attempted, because the pose
-        // is already in the live scene (`nudge_align_layer` put it there frame
-        // by frame). A moved scan is unsaved work: the viewer has no project
-        // file, so the pose is the work product. When the edit state machine is
-        // busy at the release frame this function returns without a history
-        // step, and the flag still lets the close guard ask before the app shuts.
+        // The live scene already holds the moved pose, so mark it unsaved before
+        // the history step is attempted; a busy edit state can still refuse the
+        // step.
         self.document.mark_mesh_edits_unsaved(drag.layer);
         let Some(token) = self.document.edit_mode.begin_scene_edit(
             &before,
@@ -459,9 +432,7 @@ impl SceneContext<'_> {
             .edit_mode
             .finish_scene_edit_success(token, &after);
         self.set_scene(after, false);
-        // The status names the scan and the distance. This tool moves whichever
-        // scan the operator grabbed, the fixed one included, so the status is
-        // where an operator who grabbed the wrong arch by accident finds out.
+        // The status names the scan and the distance moved.
         let moved_mm = f64::from((current.translation - drag.start.translation).length());
         let number_format = self.ui.locale.number_format();
         let name = self
@@ -480,9 +451,9 @@ impl SceneContext<'_> {
     }
 }
 
-/// Roll back just the in-progress manual pose drag after focus leaves the
-/// window. The Align session remains armed; unlike Escape this does not restore
-/// earlier, already completed moves from the session.
+/// Roll the in-progress manual pose drag back when focus leaves the window.
+/// The Align session stays armed; unlike Escape this does not restore earlier,
+/// already completed moves from the session.
 pub(in crate::app) fn rollback_align_drag(scene: &mut SceneContext<'_>) {
     let drag = scene.tools.align.drag.take();
     scene.discard_align_drag();

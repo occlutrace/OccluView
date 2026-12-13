@@ -84,10 +84,8 @@ fn compact_mode_remaps_indices_and_drops_orphan_vertices() {
 
     assert_eq!(result.mesh.vertices.len(), 3);
     assert_eq!(result.mesh.indices, vec![0, 1, 2]);
-    // The surviving order is source [1, 3, 2]. Every fixture vertex has its own
-    // position, uv and colour, so pinning all three for each slot leaves a wrong
-    // pick nothing to coincide with; slot 2 previously rested on a position check
-    // against source index 2 alone, which reads as a self-comparison.
+    // Slots follow source order [1, 3, 2]. Pin position, uv and color, so a
+    // wrong remap cannot match a slot by position alone.
     for (slot, source) in [(0usize, 1usize), (1, 3), (2, 2)] {
         assert_eq!(
             result.mesh.vertices[slot].position,
@@ -451,9 +449,7 @@ fn fill_holes_respects_selection_scoped_loop_gating() {
     assert_eq!(full.report.output_triangles, 6);
 }
 
-/// A pile of coincident vertices, each with its own incident triangle and
-/// assigned normal: the shape that used to make the duplicate-normal pass
-/// quadratic.
+/// Coincident vertices, each with its own incident triangle and normal.
 fn coincident_group_mesh(group: usize) -> (Vec<EditVertex>, Vec<u32>) {
     let mut vertices = Vec::with_capacity(group * 3);
     let mut indices = Vec::with_capacity(group * 3);
@@ -477,15 +473,8 @@ fn coincident_group_mesh(group: usize) -> (Vec<EditVertex>, Vec<u32>) {
     (vertices, indices)
 }
 
-/// A pile of coincident vertices must not make the duplicate-normal pass
-/// quadratic.
-///
-/// A file that loads quickly still brings the pile into the scene, and Repair,
-/// Close holes and Invert normals run this pass on the UI thread with no
-/// repaint, no progress and no cancel. What the pass *costs* is checked by
-/// `a_huge_coincident_vertex_group_stays_linear_perf_smoke`, which is ignored by
-/// default: a wall-clock threshold in the default run fails on a loaded machine
-/// with no code change.
+/// A large coincident vertex group must not make the duplicate-normal pass
+/// quadratic. Its cost is checked by the ignored wall-clock test below.
 #[test]
 fn a_huge_coincident_vertex_group_keeps_finite_normals() {
     let (mut vertices, indices) = coincident_group_mesh(20_000);
@@ -499,14 +488,11 @@ fn a_huge_coincident_vertex_group_keeps_finite_normals() {
     }
 }
 
-/// Wall-clock smoke for the quadratic regression. Ignored by default; run it
-/// deliberately with
+/// Wall-clock smoke test, ignored by default; run deliberately with
 /// `cargo test -p occluview-mesh-edit --lib -- --ignored stays_linear_perf_smoke`.
 ///
-/// Measured in the test profile at this group size: about 820 ms pairwise against
-/// about 16 ms once the group is clustered, so a 300 ms threshold sits between the
-/// two with room on either side. Those numbers are how the bound is checked;
-/// nothing in the default suite can check it.
+/// The 300 ms bound sits between the pairwise and clustered run times, so it
+/// only fails if the pass turns quadratic.
 #[test]
 #[ignore = "wall-clock smoke: run deliberately, on a quiet machine"]
 fn a_huge_coincident_vertex_group_stays_linear_perf_smoke() {
@@ -522,10 +508,8 @@ fn a_huge_coincident_vertex_group_stays_linear_perf_smoke() {
     );
 }
 
-/// A crease inside a coincident pile past the bounded threshold must survive.
-///
-/// As in `occluview-core`, judging the whole group against one mean puts that
-/// mean on the bisector of two clusters and welds both to it.
+/// A crease inside a coincident pile past the bounded threshold must survive
+/// the averaging pass.
 #[test]
 fn a_crease_survives_a_group_past_the_threshold_on_the_edit_path() {
     let group = 400usize;

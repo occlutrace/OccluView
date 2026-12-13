@@ -1,12 +1,5 @@
-//! Tests for the sensitivity measure.
-//!
-//! Two kinds of assertion. The first pins the sensitivities of surfaces whose
-//! sliding directions are known by inspection — a plane slides in its own plane
-//! and turns in it, a cylinder slides and turns about its axis, a sphere turns
-//! about anything. The second closes the loop: displace a fixture *along the
-//! direction the measure names as blindest*, measure the deviation that
-//! actually results, and require the reported bound to come back to the
-//! displacement that was applied.
+//! Tests for the sensitivity measure, on surfaces whose free directions are
+//! known, and for the hidden-displacement bound after a known blind-mode offset.
 #![allow(clippy::expect_used)]
 
 use glam::{DMat3, DQuat, DVec3};
@@ -69,10 +62,8 @@ fn a_cylinder_is_blind_to_the_axial_slide_and_the_axial_turn() {
     let seen = measure(&positions, &indices, Rigid::IDENTITY);
 
     assert!(seen.sensitivity[0] < 1e-3, "{:?}", seen.sensitivity);
-    // Not zero: a tessellated cylinder is a ninety-six-sided prism, and turning
-    // a prism about its axis does shear its facets a little. What must hold is
-    // the *gap* — the axial screw is an order of magnitude less visible than
-    // anything else the surface can do.
+    // The axial screw must be at least ten times less visible than any other
+    // mode.
     assert!(seen.sensitivity[1] < 0.05, "{:?}", seen.sensitivity);
     assert!(
         seen.sensitivity[2] > seen.sensitivity[1] * 10.0 && seen.sensitivity[2] > 0.5,
@@ -155,11 +146,8 @@ fn the_sensitivities_are_ordered_and_bounded() {
 fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() {
     /// Displacement applied, as an RMS over the surface, in millimetres.
     const APPLIED_MM: f64 = 0.10;
-    /// The estimate is first order, so at a finite offset it may miss either
-    /// way by a few percent — measured at 0.94 to 1.01 of the truth on real
-    /// arch scans across 0.02 to 0.30 mm. What must hold is that it lands near
-    /// the truth rather than near the roughly-half-of-it the raw statistic
-    /// reports.
+    /// The estimate is first order: it may miss by a few percent at a finite
+    /// offset, but must land near the truth, not near half of it.
     const LOW: f64 = 0.9;
     const HIGH: f64 = 1.25;
 
@@ -207,9 +195,7 @@ fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() 
     );
 }
 
-/// The same closing of the loop on a cylinder, where the blind mode is exact
-/// and the bound is therefore infinite — which is the correct answer, not a
-/// failure.
+/// The same closing of the loop on a cylinder, where the bound is infinite.
 #[test]
 fn a_free_slide_reports_an_unbounded_hidden_displacement() {
     let (positions, indices) = cylinder(5.0, 24.0, 96, 40);

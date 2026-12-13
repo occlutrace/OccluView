@@ -1,18 +1,12 @@
-//! The shipped update agent must refuse plain HTTP.
+//! The shipped updater must refuse a plain-HTTP manifest URL, including one
+//! reached by an HTTPS redirect. SECURITY.md promises two ordinary HTTPS GETs,
+//! but `ureq` follows redirects: an HTTPS host answering with an `http://`
+//! Location would be followed, inside the signature boundary but outside the
+//! promise made to the reader.
 //!
-//! SECURITY.md tells a reader the product makes two ordinary HTTPS GETs and
-//! nothing else. `ureq` follows redirects, so a legitimate HTTPS
-//! host answering with an `http://` Location would be followed down — inside the
-//! signature boundary, but outside the promise made to the reader.
-//!
-//! This must be an integration test. The agent is built with
-//! `.https_only(!cfg!(test))` in `src/lib.rs`, and `cfg!(test)` is true only
-//! inside the crate's own unit tests. An integration test links the crate as an
-//! ordinary dependency, so the flag is `https_only(true)` here: this drives the
-//! same agent a shipped build uses.
-//!
-//! The test opens a loopback HTTP listener, points the real `check_with` entry
-//! point at it, and asserts the request never arrives.
+//! This must be an integration test. `src/download.rs` builds the agent with
+//! `.https_only(!cfg!(test))`, false only in this crate's unit tests, so a
+//! linked copy builds `https_only(true)`, as the shipped binary does.
 
 #![allow(clippy::expect_used)]
 
@@ -29,9 +23,8 @@ fn observing_listener() -> (String, mpsc::Receiver<()>) {
     let (connected_tx, connected_rx) = mpsc::channel();
 
     std::thread::spawn(move || {
-        // Answer at most one connection with a minimal response, so a client
-        // that does connect is measured as "it connected" rather than timing
-        // out, and the assertion is about the refusal, not about latency.
+        // Record a connection if one arrives, then drain the stream, so the
+        // test can tell a refusal from a successful fetch.
         if let Ok((mut stream, _)) = listener.accept() {
             let _ = connected_tx.send(());
             let mut sink = Vec::new();
@@ -47,11 +40,10 @@ fn the_shipped_update_agent_refuses_to_reach_a_plain_http_manifest() {
     let (manifest_url, connected) = observing_listener();
     let signature_url = format!("{manifest_url}.minisig");
 
-    // An empty key list is irrelevant: the refusal has to happen at the
-    // transport, before any key or signature is consulted. If plain HTTP were
-    // allowed the fetch would succeed and the failure would instead be about
-    // verification, which is a different (and acceptable) error. The assertion
-    // that separates the two is whether a connection was opened at all.
+    // The refusal must happen at the transport, before any key or signature is
+    // consulted. If plain HTTP were allowed, an empty key list would make the
+    // failure one of verification, which is why a connection is what the test
+    // looks for.
     let outcome = check_with(&manifest_url, &signature_url, &[], "0.0.1");
 
     assert!(

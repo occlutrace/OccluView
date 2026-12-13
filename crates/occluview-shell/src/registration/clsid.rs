@@ -3,16 +3,13 @@ use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 use windows::core::{h, HSTRING};
 use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
 
-/// Static HSTRINGs via the `h!` macro (the macro yields `&'static HSTRING`).
 const FRIENDLY_NAME_H: &HSTRING = h!("OccluView Thumbnail Provider");
 const PREVIEW_FRIENDLY_NAME_H: &HSTRING = h!("OccluView Preview Handler");
-/// Shell extension handlers must use the Apartment threading model. Each
-/// instance stays bound to its owning COM apartment; separate instances may
-/// live in separate client apartments, so this registration does not serialize
-/// every activation of this CLSID. Keep shared state synchronized and expensive
-/// work bounded. Stream-backed `GetThumbnail` is synchronous at the COM
-/// boundary, and its request budget cannot interrupt an in-progress
-/// `IStream::Seek`, `Stat`, or `Read` call.
+/// Shell handlers must use the `Apartment` threading model: an instance stays
+/// bound to its creating apartment and separate instances may live in other
+/// client apartments, so registration does not serialize activations. Keep
+/// shared state synchronized and expensive work bounded; `GetThumbnail` is
+/// synchronous and its budget cannot interrupt `Seek`, `Stat`, or `Read`.
 const THREADING_MODEL_H: &HSTRING = h!("Apartment");
 const PREVHOST_APPID: &HSTRING = h!("{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}");
 const APPROVED_SHELL_EXTENSIONS_KEY: &str =
@@ -26,11 +23,9 @@ pub(super) fn register_clsid(dll_path: &HSTRING) -> windows::core::Result<()> {
         "CLSID\\{OCCLUVIEW_THUMBNAIL_CLSID}\\InprocServer32"
     ));
 
-    // Top-level CLSID entry: friendly name.
     let hk = create_key(&clsid_key)?;
     set_string(hk.raw(), None, FRIENDLY_NAME_H)?;
 
-    // InprocServer32: DLL path + ThreadingModel.
     let hk_inproc = create_key(&inproc_key)?;
     set_string(hk_inproc.raw(), None, dll_path)?;
     set_string(

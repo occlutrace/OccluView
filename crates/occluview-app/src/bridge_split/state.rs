@@ -6,9 +6,9 @@ use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitE
 pub(crate) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
 pub(crate) const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
-/// Bridge Split drives the same disc manipulator as Cut, so the radius bound is
-/// that manipulator's own constant rather than a second copy that could drift.
-pub(crate) const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 =
+/// Bridge Split drives the same disc manipulator as Cut, so it shares that
+/// radius bound.
+const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 =
     crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
 pub(crate) fn clamp_bridge_split_kerf_mm(value: f32) -> f32 {
@@ -26,7 +26,7 @@ pub(crate) struct BridgeSplitPose {
 }
 
 impl BridgeSplitPose {
-    fn request(self, kerf_mm: f32) -> BridgeSplitRequest {
+    fn to_request(self, kerf_mm: f32) -> BridgeSplitRequest {
         BridgeSplitRequest {
             center: self.center,
             normal: self.normal,
@@ -119,6 +119,8 @@ pub(crate) struct BridgeSplitSession {
     generation: u64,
     preview: Option<BridgeSplitPreview>,
     failure: Option<BridgeSplitToolError>,
+    /// Latched warm-BVH failure: blocks pose updates and kerf generation bumps
+    /// until a restart.
     warm_failure: bool,
 }
 
@@ -173,6 +175,8 @@ impl BridgeSplitSession {
         matches!(self.mode, BridgeSplitMode::PlantedReady) && self.preview.is_some()
     }
 
+    /// Begins a session on `target` with a new non-zero id and generation 0,
+    /// clearing the preview, failure and any latched warm failure.
     pub(crate) fn start(&mut self, target: BridgeSplitTarget) {
         self.session_id = next_nonzero_session_id(self.session_id);
         self.mode = BridgeSplitMode::Following;
@@ -268,7 +272,7 @@ impl BridgeSplitSession {
         if self.mode != BridgeSplitMode::PlantedPending {
             return None;
         }
-        self.pose.map(|pose| pose.request(self.kerf_mm))
+        self.pose.map(|pose| pose.to_request(self.kerf_mm))
     }
 
     pub(crate) fn apply_job_output(
@@ -310,6 +314,8 @@ impl BridgeSplitSession {
         true
     }
 
+    /// Records a warm-BVH failure and latches it: the session moves to `Failed`
+    /// and refuses pose updates and kerf generation bumps until `start`.
     pub(crate) fn apply_warm_failure(
         &mut self,
         live_target: Option<BridgeSplitTarget>,

@@ -1,9 +1,9 @@
 //! Single-window handoff for file-association launches.
 
-// This module tree is the per-platform handoff FFI boundary: named mutex and
-// pipe (Windows), Wayland activation (Linux), AppKit launch callbacks (macOS).
-// Each `unsafe` call carries its own SAFETY note; the rest of the crate stays
-// behind `#![deny(unsafe_code)]`.
+// This module tree is the per-platform handoff FFI boundary: Win32 mutex and
+// pipe, X11/Wayland activation, Unix socket and lock, AppKit callbacks. Each
+// unsafe block carries its own SAFETY note; the module opts in with
+// `#![allow(unsafe_code)]` under the crate's `#![deny(unsafe_code)]`.
 #![allow(unsafe_code)]
 
 use anyhow::{Context, Result};
@@ -31,28 +31,28 @@ pub(crate) use activation::{capture_activation_token, complete_startup_notificat
 
 /// Add the Finder document handlers as the application finishes launching.
 /// Call before the event loop runs. Nothing to do off macOS.
-pub(crate) fn install_open_files_handler_at_launch() {
+pub(crate) fn install_open_files_at_launch() {
     #[cfg(target_os = "macos")]
     macos_open_files::install_when_launching();
 }
 
 /// Add the Finder document handlers now, if the launch observer has not.
 /// Nothing to do off macOS.
-pub(crate) fn install_open_files_handler() {
+pub(crate) fn install_open_files() {
     #[cfg(target_os = "macos")]
     macos_open_files::install();
 }
 
 /// One file-open handoff from a second instance: the files to open plus, when
-/// available, the launcher's window-activation token (used to raise the running
-/// window past focus-stealing prevention). See `activation.rs`.
+/// available, the launcher's window-activation token for raising the running
+/// window past focus-stealing prevention. See `activation.rs`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct OpenRequest {
     pub(crate) paths: Vec<PathBuf>,
     pub(crate) activation_token: Option<String>,
 }
 
-const REQUEST_DIR: &str = "open-requests";
+const OPEN_REQUEST_DIR: &str = "open-requests";
 const FALLBACK_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const NATIVE_PATH_PEER_UNSUPPORTED: &str =
     "The running OccluView copy cannot accept native file paths. Close it and reopen the updated copy.";
@@ -131,9 +131,9 @@ fn write_native_path_open_request(request: &OpenRequest) -> Result<()> {
     let payload = protocol::serialize_request(request)
         .context("encoding native file paths for the single-instance handoff")?;
 
-    // The named-pipe protocol has no acceptance reply. Native paths use the
-    // acknowledged disk queue on Windows rather than reporting a successful
-    // write to a receiver that may not understand v3/v4.
+    // The named pipe has no acceptance reply, and an older receiver may not
+    // understand native-path (v3/v4) writes, so native paths use an acknowledged
+    // transport: the Unix socket where present, the disk queue elsewhere.
     #[cfg(all(not(windows), not(target_os = "macos")))]
     match unix::send_native_socket_open_request(&payload) {
         unix::NativeSocketOutcome::Accepted => return Ok(()),
@@ -156,10 +156,7 @@ fn write_native_path_open_request(request: &OpenRequest) -> Result<()> {
 
 pub(crate) struct OpenRequestListener {
     receiver: Receiver<OpenRequest>,
-    /// Liveness token for the disk fallback poller (`fallback.rs`). The
-    /// poller can only observe the receiver through a failed `send`, which
-    /// never happens while it is idle, so it watches this token instead to
-    /// stop its 20 Hz loop when the listener goes away.
+    /// Keeps the disk fallback poller alive; it stops when dropped.
     _listener_alive: std::sync::Arc<()>,
 }
 
@@ -169,10 +166,7 @@ impl OpenRequestListener {
         Self::for_tests_with_sender().0
     }
 
-    /// The test listener together with the sender that feeds it, so a test can
-    /// hand it a request the way the socket thread does. Without the sender a
-    /// test can only observe an empty listener, which proves nothing about the
-    /// event-driven path.
+    /// Test listener plus the sender that feeds it.
     #[cfg(test)]
     pub(crate) fn for_tests_with_sender() -> (Self, mpsc::Sender<OpenRequest>) {
         let (sender, receiver) = mpsc::channel();

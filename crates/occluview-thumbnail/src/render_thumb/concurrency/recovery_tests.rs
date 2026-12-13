@@ -16,8 +16,7 @@ mod poison_recovery_tests {
         }
     }
 
-    /// Panic while holding `mutex`'s guard, poisoning it, then hand the
-    /// (recovered) inner value back.
+    /// Panic while holding `mutex`'s guard, poisoning it.
     fn poison<T>(mutex: &Mutex<T>) {
         let _ = panic::catch_unwind(AssertUnwindSafe(|| {
             let _guard = mutex.lock().expect("fresh mutex is not poisoned");
@@ -43,9 +42,7 @@ mod poison_recovery_tests {
 
     #[test]
     fn shell_renderer_parallelism_stays_inside_the_process_budget() {
-        // Bounds, not exact values: this is named for a budget, and a tuning
-        // change from one renderer to two -- comfortably inside it -- should
-        // not have to edit a test about the budget.
+        // Bounds, not exact values: tuning inside the budget must not edit this test.
         let renderers = default_thumbnail_renderer_pool_size();
         assert!(
             (1..=2).contains(&renderers),
@@ -70,8 +67,7 @@ mod poison_recovery_tests {
             permit.is_some(),
             "a poisoned gate must still hand out permits"
         );
-        // Dropping the permit must release it despite the poison, so the single
-        // slot is reusable rather than leaked forever.
+        // Dropping the permit must release it despite the poison.
         drop(permit);
         let again = gate.acquire_timeout(Duration::from_millis(50));
         assert!(
@@ -127,14 +123,13 @@ mod poison_recovery_tests {
         // A poisoned pool must still create/serve a renderer instead of failing
         // every checkout for the rest of the process.
         let renderer = pool
-            .checkout_renderer_within(Duration::from_secs(20))
+            .checkout_renderer_within_budget(Duration::from_secs(20))
             .expect("a poisoned renderer pool must still serve a renderer");
         {
             let lease = ThumbnailRendererLease::new(&pool, renderer);
             drop(lease);
         }
-        // The returned renderer landed back in the idle set (return_renderer did
-        // not skip on poison), so it is reusable.
+        // The returned renderer is idle again, not leaked.
         let idle = lock_recover(&pool.state).idle.len();
         assert_eq!(
             idle, 1,
@@ -157,7 +152,7 @@ mod poison_recovery_tests {
 }
 
 mod bounded_worker_tests {
-    use super::super::{run_thumbnail_job_by, ThumbnailJobGate, ThumbnailJobOutcome};
+    use super::super::{run_thumbnail_job_with_permit, ThumbnailJobGate, ThumbnailJobOutcome};
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
@@ -170,7 +165,7 @@ mod bounded_worker_tests {
         let (read_started_tx, read_started_rx) = mpsc::channel();
         let (release_read_tx, release_read_rx) = mpsc::channel();
 
-        let outcome: ThumbnailJobOutcome<()> = run_thumbnail_job_by(
+        let outcome: ThumbnailJobOutcome<()> = run_thumbnail_job_with_permit(
             permit,
             Instant::now(),
             move |_progress| {
@@ -219,33 +214,26 @@ mod renderer_pool_recovery_tests {
         panic!("a driver reset during device creation");
     }
 
-    /// A create that fails gives its slot back -- the control for the
-    /// panicking case beside it.
     #[test]
     fn a_refused_create_leaves_the_pool_able_to_try_again() {
         let pool = ThumbnailRendererPool::with_create(1, refuses);
         for _ in 0..3 {
             assert!(
-                pool.checkout_renderer_within(Duration::from_millis(50))
+                pool.checkout_renderer_within_budget(Duration::from_millis(50))
                     .is_err(),
                 "the create refuses, so the checkout must too"
             );
         }
     }
 
-    /// A create that panics must give its slot back as well.
-    ///
-    /// It claims the slot before the device exists. An unwind past the
-    /// bookkeeping would leave the pool believing its one renderer is in use,
-    /// and every later request would wait for a renderer that is never coming
-    /// -- each holding a decode lane, so twelve of them are the whole folder.
+    /// A panicking create must return its slot so later checkouts still run.
     #[test]
     #[allow(clippy::expect_used)]
     fn a_panicking_create_leaves_the_pool_able_to_try_again() {
         let pool = ThumbnailRendererPool::with_create(1, panics);
         for attempt in 0..3 {
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                pool.checkout_renderer_within(Duration::from_millis(50))
+                pool.checkout_renderer_within_budget(Duration::from_millis(50))
             }));
             assert!(
                 outcome.is_err(),
@@ -266,7 +254,7 @@ mod renderer_pool_recovery_tests {
             state.total_renderers = 1;
         }
         let started = Instant::now();
-        let outcome = pool.checkout_renderer_within(Duration::from_millis(120));
+        let outcome = pool.checkout_renderer_within_budget(Duration::from_millis(120));
         assert!(outcome.is_err(), "the wait must expire, not block");
         let waited = started.elapsed();
         assert!(
@@ -275,17 +263,13 @@ mod renderer_pool_recovery_tests {
         );
     }
 
-    /// A render that panics must not park its device back in the pool.
-    ///
-    /// Whatever the renderer was doing, it did not finish; its device may be
-    /// lost or mid-command. Unwinding alone runs the lease's `Drop`, which
-    /// hands exactly that device to the next file in the folder.
+    /// A panicking render must retire its device, not park it for the next request.
     #[test]
     #[allow(clippy::expect_used)]
     fn a_panicking_render_retires_its_device_instead_of_reusing_it() {
         let _guard = occluview_core::test_support::acquire_render_test_guard("thumbnail");
         let pool = ThumbnailRendererPool::new(1);
-        let renderer = match pool.checkout_renderer_within(Duration::from_secs(20)) {
+        let renderer = match pool.checkout_renderer_within_budget(Duration::from_secs(20)) {
             Ok(renderer) => renderer,
             Err(ThumbnailError::Render(RenderError::NoAdapter)) => {
                 occluview_core::test_support::report_gpu_test_skip(
@@ -319,17 +303,12 @@ mod renderer_pool_recovery_tests {
 
 mod one_budget_tests {
     use super::super::{
-        run_thumbnail_job_with_deadline, ThumbnailJobGate, ThumbnailJobOutcome,
+        run_thumbnail_job_within, ThumbnailJobGate, ThumbnailJobOutcome,
         ThumbnailJobProgress,
     };
     use std::time::{Duration, Instant};
 
-    /// Waiting for a slot and then rendering must spend one budget, not two.
-    ///
-    /// If each took the caller's full timeout, a request could take twice
-    /// what was asked -- and under Explorer's Apartment
-    /// hosting every extraction serialises through one thread, so those
-    /// seconds are the whole folder's.
+    /// Slot wait and render must spend one request budget, not two.
     #[test]
     fn a_wait_for_a_slot_comes_out_of_the_request_budget() {
         let budget = Duration::from_millis(600);
@@ -351,7 +330,7 @@ mod one_budget_tests {
 
         let started = Instant::now();
         let outcome: ThumbnailJobOutcome<()> =
-            run_thumbnail_job_with_deadline(budget, |progress| {
+            run_thumbnail_job_within(budget, |progress| {
                 // The render must outlast the remaining request budget.
                 std::thread::sleep(Duration::from_millis(500));
                 let _ = progress.send(ThumbnailJobProgress::Finished(()));

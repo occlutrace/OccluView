@@ -215,10 +215,7 @@ fn file_backed_obj_around_800kb_falls_back_to_fast_surrogate_after_parser_failur
     };
     let pixels = render_thumbnail_file_or_placeholder(&path, spec);
     assert_ne!(pixels, placeholder_thumbnail(spec));
-    // This stress fixture scatters many sub-pixel triangles; at 256px it
-    // falls inside the supersampled size range (MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX),
-    // so such thin geometry legitimately antialiases to partial edge alpha
-    // rather than hard-opaque pixels.
+    // Many sub-pixel triangles antialias to partial alpha at 256px.
     assert_visible_thumbnail_pixels(&pixels, spec);
 
     let _ = fs::remove_file(path);
@@ -237,9 +234,6 @@ fn noisy_800kb_obj_stream_and_file_thumbnails_stay_real() {
 
     let stream_pixels = render_thumbnail_or_placeholder(None, &bytes, spec);
     assert_ne!(stream_pixels, placeholder_thumbnail(spec));
-    // See the comment above: this scattered-sub-pixel-triangle stress fixture
-    // supersamples at 256px, so only "visible" (not hard-opaque) coverage
-    // is guaranteed.
     assert_visible_thumbnail_pixels(&stream_pixels, spec);
 
     let path = fixtures::write_temp_fixture("obj", &bytes);
@@ -307,7 +301,7 @@ fn dense_large_stl_files_still_prefer_full_fidelity_parse() {
         size_px: 256,
         ..Default::default()
     };
-    // 100k triangles is ~5 MB, comfortably inside the 40 MB STL fidelity cutoff.
+    // 100k triangles is ~5 MB, inside the 40 MB thumbnail cutoff.
     let path = fixtures::write_temp_fixture("stl", &fixtures::dense_binary_stl_strip(100_000));
     let direct_pixels =
         render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
@@ -331,8 +325,8 @@ fn stl_files_above_the_fidelity_cutoff_use_fast_surrogate_policy() {
         size_px: 256,
         ..Default::default()
     };
-    // 900k triangles is ~43 MB, comfortably above the 40 MB STL fidelity cutoff,
-    // so the loader routes it through the fast (grid-clustered) surrogate.
+    // 900k triangles is ~43 MB, above the 40 MB thumbnail cutoff, so the loader
+    // uses the fast (grid-clustered) surrogate.
     let path = fixtures::write_temp_fixture("stl", &fixtures::dense_binary_stl_strip(900_000));
     let direct_pixels =
         render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
@@ -359,7 +353,7 @@ fn large_ply_streams_resurrect_fast_point_cloud_surrogate_and_render_non_black_p
         size_px: 256,
         ..Default::default()
     };
-    // 33 MB+, comfortably above the 4 MB PLY fidelity cutoff.
+    // 33 MB point grid; the fast PLY reader always produces a point cloud.
     let bytes = fixtures::large_binary_ply_point_grid(33 * 1024 * 1024);
     assert!(bytes.len() > 33 * 1024 * 1024);
 
@@ -392,7 +386,8 @@ fn large_ply_streams_resurrect_fast_point_cloud_surrogate_and_render_non_black_p
 
 #[test]
 fn large_surface_ply_above_cutoff_thumbnails_as_a_surface_not_points() {
-    // Surface PLYs above the fidelity cutoff still load as triangle meshes.
+    // The fast PLY reader declines surface PLYs, so the loader uses the full
+    // reader.
     let bytes = fixtures::large_binary_ply_surface_grid(6 * 1024 * 1024);
     assert!(bytes.len() > 6 * 1024 * 1024);
 
@@ -401,7 +396,6 @@ fn large_surface_ply_above_cutoff_thumbnails_as_a_surface_not_points() {
         "fast PLY reader must decline a surface PLY so the full reader renders a surface"
     );
 
-    // The thumbnail loader routes it to the full reader and gets a surface.
     let mesh = load_thumbnail_mesh_from_bytes_kind(FormatKind::Ply, &bytes)
         .expect("large surface PLY should load through the full reader");
     assert!(
@@ -413,7 +407,6 @@ fn large_surface_ply_above_cutoff_thumbnails_as_a_surface_not_points() {
         "the full reader kept the faces"
     );
 
-    // And it renders a visible thumbnail (a solid surface, not empty).
     let spec = ThumbnailSpec {
         size_px: 128,
         ..Default::default()
@@ -446,9 +439,8 @@ fn large_stl_file_and_ply_stream_render_through_the_public_thumbnail_entry_point
         LARGE_FIXTURE_RENDER_TIMEOUT,
     );
     assert_ne!(stl_pixels, placeholder_thumbnail(spec));
-    // A 20 MB tessellated plane is inside the STL fidelity budget, so it renders
-    // through the full reader as a solid surface with a hard-opaque interior —
-    // no stride-decimation speckle.
+    // 20 MB is inside the thumbnail cutoff, so the full reader renders a solid
+    // surface.
     assert_transparent_thumbnail_with_mesh_pixels(&stl_pixels, spec);
     let _ = fs::remove_file(stl_path);
 
@@ -499,9 +491,8 @@ fn fast_path_dense_surface_thumbnail_has_no_see_through_holes() {
 
 #[test]
 fn stl_above_the_fidelity_gate_thumbnails_solid_through_the_public_entry_point() {
-    // End-to-end: a dense sphere large enough to route past the 40 MB STL gate
-    // must still come back as a solid surface (no speckle) via the same
-    // file-backed entry point IInitializeWithFile/Item use.
+    // End-to-end: a 44 MB sphere is past the 40 MB thumbnail cutoff and must
+    // still render as a solid surface through the file entry point IInitializeWithFile/Item use.
     let spec = ThumbnailSpec {
         size_px: 256,
         ..Default::default()
@@ -535,13 +526,11 @@ fn malformed_stl_returns_format_error_without_panic() {
     assert!(matches!(res, Err(ThumbnailError::Format(_))));
 }
 
-/// A request for a thumbnail of no pixels answers, rather than dividing by it.
+/// A zero-size request must answer rather than divide by zero.
 ///
-/// The cache serves a smaller tile from a larger one when the sizes divide
-/// evenly, and must not ask that question of a zero. Explorer clamps the size before
-/// it ever reaches here, so this is the library's own contract rather than the
-/// shell's -- and the command-line tool aborts on a panic instead of
-/// unwinding, which turns a bad argument into a dead process.
+/// The cache divides a larger tile by a smaller one when the sizes divide
+/// evenly, and the CLI runs with panic=abort, so a panic kills the process.
+/// Explorer clamps the size before it reaches here; this is the library's contract.
 #[test]
 fn a_thumbnail_of_no_pixels_is_answered_not_divided_by() {
     let bytes = fixtures::binary_stl_cube();

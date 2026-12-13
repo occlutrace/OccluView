@@ -1,36 +1,15 @@
-//! OBJ reader.
+//! Wavefront OBJ reader.
 //!
-//! Wavefront OBJ is a common export from intraoral scanners and dental CAD
-//! software. The dental-relevant subset is small:
+//! Supported: `v` (position, plus optional integer or 0..=1 float RGB), `vn`,
+//! `vt`, `f` (1-based, negative relative, fan-triangulated) and `usemtl` (one
+//! used material across all faces; a second used material is refused, not
+//! flattened into one image). `g`, `o`, `s`, `mtllib`, `newmtl` and
+//! unknown directives are tolerated; `p` is not read, and a file with no faces
+//! becomes a point cloud of its `v` records.
 //!
-//! - `v x y z [r g b]` - vertex position, optionally followed by 3 integer
-//!   color channels in `0..=255` (a non-standard but widely-emitted extension;
-//!   dental CAD software and several scanners write it). We honor those colors.
-//! - `vt u [v]` - texture coordinate (parsed and attached to the matching vertex).
-//! - `vn x y z` - vertex normal (parsed and attached to the matching vertex).
-//! - `f a b c ...` - polygonal face; indices are 1-based, may carry
-//!   `/vt/vn` suffixes. We fan-triangulate polygons with `>3` corners.
-//! - `p a b ...` - point element; a file with vertices but no faces is loaded
-//!   as a point cloud, so an OBJ export of a point cloud keeps its geometry.
-//! - `usemtl` - all faces must share one material identity. Multiple face
-//!   materials are refused rather than flattened into one image.
-//! - `g`, `o`, `s`, `mtllib`, `#` - tolerated metadata directives.
-//!
-//! ## Robustness rules (from the real corpus)
-//!
-//! - **1-based indexing**, with negative (relative) indices per spec.
-//! - **Out-of-range indices are rejected** with `IndexOutOfRange` (the
-//!   `ripoint-face-index-oob` corpus validates this; `bad_small.obj` has
-//!   `f 1 4 3` with 3 vertices and must fail cleanly, never panic).
-//! - **Lenient on unknown directives** - we skip lines we don't recognize
-//!   rather than aborting. Dental CAD software's files carry many `#`
-//!   metadata comments.
-//! - **Vertex colors** are detected by counting tokens after `v`: 3 floats =
-//!   position only, 6 = position + RGB (ints 0..=255).
-//! - **No external file reads here**: `mtllib` is resolved after this parser
-//!   has produced the mesh, by the companion loader the path-aware entry points
-//!   call once the bytes are parsed (texture loading is a separate concern; v1
-//!   attaches vertex colors only).
+//! Out-of-range indices are [`FormatError::Core`] (`IndexOutOfRange`);
+//! malformed lines are [`FormatError::Malformed`]. `mtllib` is resolved by the
+//! path-aware companion loader, not here.
 
 use crate::error::FormatError;
 use glam::Vec3;
@@ -41,13 +20,14 @@ mod parse;
 /// Read an OBJ from raw bytes.
 ///
 /// # Errors
-/// - [`FormatError::Malformed`] for an unparseable line.
-/// - [`FormatError::Core`] (`IndexOutOfRange`) for a face referencing an
-///   out-of-range vertex (e.g. fuzz corpus `f 1 4 3` with 3 vertices).
+/// [`FormatError::Malformed`] for an unparseable line; [`FormatError::Core`]
+/// for a face index out of range.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
+/// Parse-time byte estimate for an OBJ input, excluding companion images.
+/// Non-UTF-8 input is charged as its own length.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return u64::try_from(bytes.len()).unwrap_or(u64::MAX);
@@ -109,7 +89,7 @@ pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
-    // OBJ is text; reject non-UTF-8 early with a clean error.
+    // OBJ is text; non-UTF-8 is refused with a clean error.
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "OBJ",
         offset: 0,
@@ -118,9 +98,8 @@ pub(crate) fn read_admitted(
 
     let mut positions: Vec<Vec3> = Vec::new();
     let mut normals: Vec<Vec3> = Vec::new();
-    // Parallel to positions; true where a vertex carries a color.
+    // Colour per vertex, parallel to `positions`; white when the file wrote none.
     let mut colors: Vec<[u8; 4]> = Vec::new();
-    // Texture coordinates (vt lines).
     let mut texcoords: Vec<[f32; 2]> = Vec::new();
     let mut builder = MeshBuilder::new()
         .with_name("OBJ")
@@ -130,8 +109,7 @@ pub(crate) fn read_admitted(
     let mut used_material: Option<Option<&str>> = None;
 
     for (line_no, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
-        // Strip comments: everything after the first '#' that is not in a
-        // quoted string. Dental CAD software's files are comment-heavy.
+        // Strip comments: everything from the first '#'.
         let line = line.split('#').next().unwrap_or(line).trim();
         if line.is_empty() {
             continue;
@@ -158,10 +136,8 @@ pub(crate) fn read_admitted(
             "vt" => {
                 texcoords.push(parse::texcoord_line(&mut tokens, line_no, line)?);
             }
-            // The directives below carry no geometry for v1.
-            // We list recognized-but-ignored directives explicitly (rather than
-            // folding them into `_`) so the source documents which OBJ features
-            // we have *chosen* to skip vs. which are genuinely unknown.
+            // Recognized directives that carry no geometry for v1; unknown
+            // ones fall through to `_`.
             #[allow(clippy::match_same_arms)]
             "g" | "o" | "s" | "mtllib" | "newmtl" | "bevel" | "cstype" | "deg" | "curv"
             | "curv2" | "surf" | "parm" | "trim" | "hole" | "scrv" | "sp" | "end" | "con"
@@ -182,7 +158,7 @@ pub(crate) fn read_admitted(
                 }
                 used_material = Some(active_material);
                 has_faces = true;
-                let data = parse::MeshData {
+                let data = parse::MeshArrays {
                     positions: &positions,
                     normals: &normals,
                     colors: &colors,
@@ -197,8 +173,7 @@ pub(crate) fn read_admitted(
     }
 
     // Many point-cloud OBJ writers emit only `v` records, while others add a
-    // `p` record. In either form there are no face corners for the normal OBJ
-    // path to materialize, so preserve the position payload explicitly.
+    // `p` record. Neither has face corners, so keep the positions explicitly.
     if !has_faces {
         for (index, position) in positions.iter().enumerate() {
             let mut vertex = occluview_core::Vertex::at(*position);
@@ -225,7 +200,7 @@ pub(crate) fn read_admitted(
 }
 
 #[cfg(test)]
-mod material_tests {
+mod tests {
     use super::*;
 
     #[test]

@@ -1,9 +1,13 @@
 //! Independent reference metrics. Plane information follows Gelfand et al.
 //! (2003), <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>;
 //! centered rotation columns are divided by physical RMS patch radius.
+//!
+//! Units are millimetres and degrees; derived scores and eigenvalues are
+//! unitless unless a function says otherwise.
 use glam::DVec3;
 use occluview_align::{AlignmentSearchResult, Rigid};
 
+/// Pose error as `[degrees, millimetres]`.
 pub fn pose_error(estimated: Rigid, truth: Rigid) -> [f64; 2] {
     [
         2. * estimated
@@ -16,6 +20,7 @@ pub fn pose_error(estimated: Rigid, truth: Rigid) -> [f64; 2] {
         estimated.translation.distance(truth.translation),
     ]
 }
+/// Probe error as `[rms, max]` in millimetres; empty input returns zeros.
 pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2] {
     let mut squared = 0.;
     let mut max = 0f64;
@@ -26,15 +31,18 @@ pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2]
     }
     [(squared / probes.len().max(1) as f64).sqrt(), max]
 }
+/// Whether any candidate is within `tolerance` in `[degrees, millimetres]`.
 pub fn top_k_recall(result: &AlignmentSearchResult, truth: Rigid, tolerance: [f64; 2]) -> bool {
     result.candidates.iter().any(|c| {
         let e = pose_error(c.pose, truth);
         e[0] <= tolerance[0] && e[1] <= tolerance[1]
     })
 }
+/// Absolute overlap-score difference divided by `smaller_area`.
 pub fn overlap_error(estimated: f64, truth: f64, smaller_area: f64) -> f64 {
     (estimated - truth).abs() / smaller_area
 }
+/// Smallest probe RMS in millimetres over the listed symmetries.
 pub fn symmetry_error(
     estimated: Rigid,
     truth: Rigid,
@@ -60,10 +68,14 @@ pub fn analytic_probes(spec: &super::arch::ArchSpec) -> Vec<DVec3> {
         .collect()
 }
 
+/// Eigenvalues of unweighted point/normal pairs, sorted ascending.
 pub fn information_eigenvalues(pairs: &[(DVec3, DVec3)]) -> [f64; 6] {
     weighted_information(&pairs.iter().map(|&(p, n)| (p, n, 1.)).collect::<Vec<_>>())
 }
 
+/// Information eigenvalues for area-weighted point/normal pairs, sorted
+/// ascending. Rotational and translational rows are coupled, so a position in
+/// the sorted list does not name a degree of freedom.
 #[expect(
     clippy::many_single_char_names,
     clippy::needless_range_loop,

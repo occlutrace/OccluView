@@ -1,18 +1,13 @@
 //! Topology-edit policy: the density laws a remesh obeys, its budgets, and the
 //! revision fence that tells a consumer the topology moved.
 //!
-//! Every number here is a law about edges and the surface under a brush —
-//! target spacing, split and collapse hysteresis, how many operations one dab
-//! may spend, how much journal it may write — and none of it knows what the
-//! surface is for.
-//!
-//! `TopologyRevision` lives here for the same reason: it is a fact about the
-//! mesh, and any consumer of a session has to be able to say that the topology
-//! changed without inventing its own counter.
+//! These values are density laws and work budgets for one dab's topology work;
+//! none depends on the operator. `TopologyRevision` is here because it
+//! describes the mesh, not the session.
 
-/// Fenced topology revision: one increment per topology-changing dab.
-/// Display, history, and Apply gate on exact equality with the base
-/// revision; a mismatch is a typed retryable fault, never a partial apply.
+/// Fenced topology revision: one increment per topology-changing dab; undo
+/// rewinds it to the journal's start. Consumers compare it against their base
+/// revision, and a mismatch means the topology moved since that base.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct TopologyRevision(pub u32);
 
@@ -24,9 +19,8 @@ impl TopologyRevision {
     }
 }
 
-/// One versioned policy for the whole dab: a single target edge length with
-/// hysteresis, plus latency guards. These numbers bound work per dab; they
-/// are not visual-quality metrics and never override the operator picture.
+/// One versioned policy for the whole dab: target spacing with hysteresis and
+/// per-dab work budgets.
 #[derive(Clone, Copy, Debug)]
 pub struct RemeshPolicy {
     /// Target edge length as a fraction of dab radius.
@@ -36,28 +30,25 @@ pub struct RemeshPolicy {
     /// Collapse below this multiple of the same target. A candidate also
     /// has to keep every surviving edge below the split threshold.
     pub collapse_hysteresis: f64,
-    /// Candidate edges scanned per dab.
+    /// Candidate edges admitted per dab's topology work.
     pub max_candidates_per_dab: usize,
     /// Committed operations per dab; exhaustion skips topology work while
     /// ordinary Smooth continues.
     pub max_operations_per_dab: usize,
-    /// Longest-edge split sweeps per densify call. Each sweep halves every
-    /// over-long edge still in the footprint.
+    /// Longest-edge split sweeps per densify call; each sweep splits the
+    /// longest candidates still in the footprint.
     pub max_densify_sweeps: usize,
     /// Journal bytes admitted per dab.
     pub max_journal_bytes_per_dab: usize,
     /// Journal bytes admitted per stroke; the stroke keeps its Smooth
     /// deformation while topology work stands down past this.
     pub max_journal_bytes_per_stroke: usize,
-    /// Net live vertex groups one stroke and the session may add. A merge
-    /// retires a group, so a remesh that splits and merges in turn spends
-    /// none of this; only surface that stays denser does.
+    /// Net live groups one stroke may add; merges refund what splits spend.
     pub max_added_groups_per_stroke: usize,
     /// Net live groups one session may add.
     pub max_added_groups_per_session: usize,
-    /// Optional cap on the target edge length, millimetres. A large Smooth
-    /// brush would otherwise coarsen (radius/6 of 8 mm is 1.3 mm); the cap
-    /// bounds live remesh spacing. None means uncapped.
+    /// Optional cap on the target edge length, millimetres; `None` means
+    /// uncapped.
     pub max_target_mm: Option<f64>,
 }
 
@@ -72,9 +63,8 @@ impl RemeshPolicy {
             max_operations_per_dab: 48,
             max_densify_sweeps: 3,
             max_journal_bytes_per_dab: 256 * 1024,
-            // A long pass over a dense seam spends thousands of merges, and
-            // the live remesh stands down once this is reached. The browser
-            // keeps 64 MB of sculpt undo, so one record may take half of it.
+            // 32 MiB: the stroke stands down its topology work before the
+            // journal starts to dominate the undo budget.
             max_journal_bytes_per_stroke: 32 * 1024 * 1024,
             max_added_groups_per_stroke: 50_000,
             max_added_groups_per_session: 100_000,
@@ -82,12 +72,9 @@ impl RemeshPolicy {
         }
     }
 
-    /// Target edge length for a dab radius; `None` rejects non-finite or
-    /// non-positive radii before any candidate work starts.
-    ///
-    /// This is the radius-derived HALF of the target. The session caps it by
-    /// the area-weighted spacing of the immutable opening surface (see
-    /// `SculptSession::target_mm`).
+    /// Target edge length for a dab radius, capped by `max_target_mm`; `None`
+    /// for a non-finite or non-positive radius. The session further caps it by
+    /// the opening surface's spacing.
     pub fn target_for_radius(&self, radius: f64) -> Option<f64> {
         if radius.is_finite() && radius > 0.0 {
             let target = radius * self.target_fraction_of_radius;

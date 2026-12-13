@@ -1,17 +1,9 @@
-//! Pure geometry bridging the wall-thickness probe and the Section view.
+//! Section-plane geometry for the wall-thickness probe.
 //!
-//! Two stateless, unit-tested pieces:
-//!   * [`disc_pose_through_chord`] — the cross-section plane through a probe
-//!     chord. Given a chord (entry -> exit through a wall), it builds a world
-//!     cut disc whose plane contains the chord, so the wall reads edge-on in the
-//!     section panel with the chord crossing it. Deterministic; safe on a
-//!     degenerate or non-finite chord (returns `None`, so the caller never
-//!     auto-plants).
-//!   * [`slice_wall_thickness`] / [`wall_thickness_2d`] — the one-click
-//!     in-slice probe. From a click on the section contour it casts a ray along
-//!     the local contour normal to the true nearest opposite segment (exact
-//!     segment intersection, not a vertex), reporting the in-slice wall
-//!     thickness. `None` when nothing is hit.
+//! [`disc_pose_through_chord`] builds the cut disc that contains a probe chord,
+//! so the wall reads edge-on in the section panel.
+//! [`slice_wall_thickness`] measures the in-slice wall by a ray cast along the
+//! contour normal to the exact nearest segment crossing, not a vertex.
 
 use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
 use glam::{Vec2, Vec3};
@@ -28,14 +20,14 @@ const RADIUS_PER_THICKNESS: f32 = 4.0;
 
 /// Build a world cut disc whose plane contains the probe chord `entry -> exit`.
 ///
-/// The plane normal is perpendicular to the chord (so the plane contains it and
-/// both endpoints lie on it), oriented deterministically: `chord x ref`, where
-/// `ref` is the world axis least parallel to the chord (a stable tie-break).
-/// The disc is centered on `entry` and sized from the wall thickness, capped by
-/// `scale_hint` (e.g. the mesh half-diagonal) so it never dwarfs the model.
+/// The normal is perpendicular to the chord, oriented deterministically:
+/// `chord x ref`, where `ref` is the world axis least parallel to the chord (a
+/// stable tie-break). The disc is centered on `entry` and sized from the chord
+/// length, capped by `scale_hint` (e.g. the mesh half-diagonal) so it never
+/// dwarfs the model.
 ///
-/// Returns `None` for a degenerate (zero-length) or non-finite chord — an Open
-/// reading has no exit and must never reach this path.
+/// Returns `None` for a degenerate or non-finite chord; an Open reading has no
+/// exit and must never reach this path.
 #[must_use]
 pub(crate) fn disc_pose_through_chord(
     entry: Vec3,
@@ -90,11 +82,10 @@ pub(crate) struct SliceProbe {
     pub(crate) thickness_mm: f32,
 }
 
-/// One-click in-slice wall probe in world space.
+/// One-click in-slice probe in world space: projects the click and the
+/// world-space `segments` into the section basis and runs [`wall_thickness_2d`].
 ///
-/// Projects the section-plane click and `segments` (world contour edges) into the
-/// plane's 2D basis, runs [`wall_thickness_2d`], and maps the result back to
-/// world. `None` when the click is off any segment or no opposite edge is hit.
+/// Returns `None` when nothing is hit.
 #[must_use]
 pub(crate) fn slice_wall_thickness(
     click_world: Vec3,
@@ -131,13 +122,8 @@ pub(crate) struct WallProbe2d {
     pub(crate) thickness_mm: f32,
 }
 
-/// Pure 2D one-click wall probe.
-///
-/// Snaps `click` to the nearest contour segment (the origin), then casts a ray
-/// along both segment-normal directions and keeps the nearest crossing with any
-/// other segment (exact ray-segment intersection). For a real wall the nearest
-/// crossing is the opposite face, so the reading is the local wall thickness.
-/// `None` when there is no segment to snap to or no opposite edge is hit.
+/// Snap `click` to the nearest segment and cast along its normal to the
+/// nearest other segment. `None` when there is no segment or no opposite edge.
 #[must_use]
 pub(crate) fn wall_thickness_2d(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<WallProbe2d> {
     let (origin_index, entry) = nearest_segment_point(click, segments)?;

@@ -77,8 +77,8 @@ impl OccluViewApp {
                 .divider_rect
                 .is_some_and(|divider| divider.expand(0.5).contains(pointer));
             let in_layers_panel =
-                self.pointer_over_layers_panel(ctx, pointer, frame.workspace_rect);
-            let in_workspace_chrome = self.pointer_over_workspace_chrome(pointer, frame.panes);
+                self.is_pointer_over_layers_panel(ctx, pointer, frame.workspace_rect);
+            let in_workspace_chrome = self.is_pointer_over_workspace_chrome(pointer, frame.panes);
             let over_noncentral_ui = ctx
                 .layer_id_at(pointer)
                 .is_some_and(|layer| layer != frame.central_layer);
@@ -170,8 +170,7 @@ impl OccluViewApp {
             }
         }
 
-        // Pointer ownership is established first so F6 during a press or drag
-        // waits for that gesture to finish instead of changing its target.
+        // Establish pointer ownership before F6 so a held gesture is not retargeted.
         if !ctx.text_edit_focused() {
             let forward =
                 ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F6));
@@ -182,7 +181,7 @@ impl OccluViewApp {
             }
         }
     }
-    pub(super) fn pointer_over_workspace_chrome(
+    pub(super) fn is_pointer_over_workspace_chrome(
         &self,
         pointer: egui::Pos2,
         panes: &[VisiblePane],
@@ -200,7 +199,7 @@ impl OccluViewApp {
                 .scene_create_rect
                 .is_some_and(|rect| rect.contains(pointer))
     }
-    pub(super) fn pointer_over_layers_panel(
+    pub(super) fn is_pointer_over_layers_panel(
         &self,
         ctx: &egui::Context,
         pointer: egui::Pos2,
@@ -333,7 +332,7 @@ impl OccluViewApp {
             pane: scene.pane,
         });
     }
-    pub(super) fn finish_pointer_input(&mut self, ctx: &egui::Context) {
+    pub(super) fn handle_pointer_releases(&mut self, ctx: &egui::Context) {
         let (buttons, primary_released, secondary_released, middle_released) = ctx.input(|input| {
             (
                 pointer_buttons(input),
@@ -391,9 +390,8 @@ fn pointer_buttons(input: &egui::InputState) -> PointerButtons {
 }
 
 /// Tool `Click` captures are left for their scene overlay's Escape handler
-/// (Cut and Bridge Split both have one). The workspace only consumes Escape
-/// for gestures whose transient state it can cancel, or a standalone layer
-/// drag with no competing tool capture.
+/// (Cut and Bridge Split both have one). The workspace consumes Escape only for
+/// gestures it can cancel, or for a standalone layer drag with no tool capture.
 pub(super) fn workspace_owns_escape(layer_drag_active: bool, owner: Option<GestureOwner>) -> bool {
     let owner_needs_cancel = owner.is_some_and(|owner| {
         matches!(

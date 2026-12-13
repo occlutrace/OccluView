@@ -1,3 +1,5 @@
+//! Shared fixtures for the bridge-split tests.
+
 use super::super::{BridgeSplitRequest, MeshEditBuffers};
 use crate::{EditVertex, MeshTopology};
 use glam::Vec3;
@@ -7,6 +9,7 @@ mod clip;
 mod hostile;
 mod manifold;
 mod preflight;
+mod rims;
 
 fn request() -> BridgeSplitRequest {
     BridgeSplitRequest {

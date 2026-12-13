@@ -1,4 +1,5 @@
 #![no_main]
+//! Fuzzes the product format surface plus the glTF reader that surface hides.
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

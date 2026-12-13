@@ -1,26 +1,11 @@
-//! Deterministic placeholder thumbnails for shell fallback paths.
+//! Deterministic fallback thumbnails for the shell.
 //!
-//! When a file cannot be turned into a real 3D preview — corrupt/truncated
-//! geometry, an unsupported payload, or a
-//! file over the thumbnail size budget — the shell still needs *a* bitmap.
-//! Returning nothing makes Explorer fall back to a generic/blank icon, and a
-//! failing exit code makes the freedesktop thumbnailer show a broken-image
-//! glyph. Both read to the user as "the thumbnails are broken".
+//! When a file cannot be rendered the shell still needs a bitmap, so this module
+//! draws a neutral, CPU-only studio cube on a transparent background.
+//! [`PlaceholderKind::Corrupt`] adds a "!" badge for a recognised format that
+//! failed to decode.
 //!
-//! Instead we draw a small, neutral, studio-shaded 3D cube: a quiet placeholder
-//! that reads as intentional and composites into Explorer's tile exactly like a
-//! real thumbnail (transparent background, opaque shaded body). Two variants:
-//!
-//! * [`PlaceholderKind::Plain`] — a clean cube. Used for content we chose not
-//!   to (or cannot) render: over-budget files, unsupported payloads, and render/setup timeouts.
-//! * [`PlaceholderKind::Corrupt`] — the same cube with a small "!" badge. Used
-//!   when a *recognized* format failed to decode (truncated / malformed / bad
-//!   signature), i.e. the file itself looks broken.
-//!
-//! The renderer is pure CPU: it never touches the GPU, filesystem, fonts, or
-//! platform APIs, so it is a safe last resort even when the GPU renderer itself
-//! is the thing that failed, and it is bit-for-bit deterministic for golden
-//! tests.
+//! The rasterizer never touches the GPU, filesystem, fonts, or platform APIs.
 
 // Placeholder rasterization is small integer/float pixel math; these casts are
 // intentional and bounded (0..=size, 0..=255), and the geometry uses the
@@ -39,31 +24,29 @@ use occluview_render::ThumbnailSpec;
 /// Which flavor of placeholder to draw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceholderKind {
-    /// A neutral shaded cube. Over-budget, unsupported, encrypted-without-key,
-    /// or timed-out inputs — nothing is wrong with the *file*, we just did not
-    /// render it.
+    /// A neutral cube for inputs that were not rendered: over-budget,
+    /// unsupported, or timed out. Nothing is wrong with the file.
     Plain,
-    /// The cube plus a small "!" badge — a recognized format failed to decode,
-    /// so the file content looks broken/corrupt.
+    /// The cube plus a "!" badge for a recognized format that failed to
+    /// decode; the file content looks broken.
     Corrupt,
 }
 
-/// Studio-shaded cube face colors (top brightest, then right, then left in
-/// shadow) and the badge palette. Neutral gray so the placeholder never reads
-/// as a real (warm-clay-tinted) rendered mesh.
+/// Cube face colors in shade order (top brightest, then right, then left) and
+/// the badge palette. Neutral gray so the placeholder never reads as a
+/// warm-clay rendered mesh.
 const FACE_TOP: [u8; 3] = [201, 206, 212];
 const FACE_RIGHT: [u8; 3] = [170, 176, 183];
 const FACE_LEFT: [u8; 3] = [140, 146, 153];
 const BADGE_DISC: [u8; 3] = [84, 90, 99];
 const BADGE_GLYPH: [u8; 3] = [228, 231, 235];
 
-/// Half-width of an isometric cube rhombus as a fraction of its "radius":
-/// `cos(30°)`. Kept as a constant so the hexagon stays a true iso cube.
+/// Half-width of the isometric cube rhombus as a fraction of its radius: `cos(30°)`.
 const SQRT3_OVER_2: f32 = 0.866_025_4;
 
-/// Supersampling factor for the placeholder rasterizer. 3×3 is enough to keep
-/// the cube's diagonal edges and the badge smooth at 256px while staying
-/// trivially cheap (placeholders must not do full-quality render work).
+/// Supersampling factor per axis; 3×3 smooths the cube and badge edges at
+/// 256 px while staying cheap, since a placeholder must not do full-quality
+/// render work.
 const SUPERSAMPLE: usize = 3;
 
 /// Build an opaque-body / transparent-background RGBA placeholder thumbnail.
@@ -223,7 +206,7 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
                         continue;
                     }
                     disc_hits += 1.0;
-                    if glyph_hit(dx, dy, br) {
+                    if glyph_covers(dx, dy, br) {
                         glyph_hits += 1.0;
                     }
                 }
@@ -236,9 +219,9 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
             // alpha over the existing pixel.
             let glyph_fraction = glyph_hits / disc_hits;
             let color = [
-                mix(BADGE_DISC[0], BADGE_GLYPH[0], glyph_fraction),
-                mix(BADGE_DISC[1], BADGE_GLYPH[1], glyph_fraction),
-                mix(BADGE_DISC[2], BADGE_GLYPH[2], glyph_fraction),
+                blend_channel(BADGE_DISC[0], BADGE_GLYPH[0], glyph_fraction),
+                blend_channel(BADGE_DISC[1], BADGE_GLYPH[1], glyph_fraction),
+                blend_channel(BADGE_DISC[2], BADGE_GLYPH[2], glyph_fraction),
             ];
             let alpha = disc_hits / sub_total;
             blend_over(pixels, (y * size + x) * 4, color, alpha);
@@ -248,14 +231,14 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
 
 /// Is the badge-local point `(dx, dy)` inside the "!" glyph? A rounded vertical
 /// stem plus a dot below it.
-fn glyph_hit(dx: f32, dy: f32, br: f32) -> bool {
+fn glyph_covers(dx: f32, dy: f32, br: f32) -> bool {
     let stem = dx.abs() <= br * 0.15 && dy >= -br * 0.52 && dy <= br * 0.14;
     let dot_dy = dy - br * 0.40;
     let dot = dx * dx + dot_dy * dot_dy <= (br * 0.17) * (br * 0.17);
     stem || dot
 }
 
-fn mix(from: u8, to: u8, t: f32) -> u8 {
+fn blend_channel(from: u8, to: u8, t: f32) -> u8 {
     let t = t.clamp(0.0, 1.0);
     (f32::from(from) * (1.0 - t) + f32::from(to) * t).round() as u8
 }

@@ -6,7 +6,6 @@ use windows::Win32::Storage::FileSystem::GetFileAttributesW;
 /// [`APP_EXE_NAME`]. Returns `None` if the file does not exist.
 pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {
     let wide: &[u16] = dll_path;
-    // Find the last path separator (backslash).
     let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
     let dir = &wide[..=sep];
     let exe_name: Vec<u16> = APP_EXE_NAME
@@ -16,7 +15,6 @@ pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {
     let mut full = dir.to_vec();
     full.extend_from_slice(&exe_name);
     let full = HSTRING::from_wide(&full[..full.len() - 1]);
-    // Existence check via GetFileAttributesW (avoid pulling std::fs for cfg).
     // SAFETY: full is a valid NUL-terminated wide path.
     let attrs = unsafe { GetFileAttributesW(PCWSTR(full.as_ptr())) };
     // INVALID_FILE_ATTRIBUTES == 0xFFFFFFFF (-1 as u32).
@@ -42,10 +40,8 @@ pub(super) fn path_exists(path: &HSTRING) -> bool {
     attrs != u32::MAX
 }
 
-/// Best-effort HSTRING → String for assembling registry command lines. Lossy
-/// on non-UTF-16 paths (uses replacement char), which is acceptable for the
-/// diagnostics/assembly path; the actual registration uses the original
-/// HSTRING bytes when it matters.
+/// Lossy `HSTRING` to `String` for registry command lines and diagnostics;
+/// registration writes the original `HSTRING` when it matters.
 pub(super) fn utf16_to_string(s: &HSTRING) -> String {
     s.to_string_lossy()
 }

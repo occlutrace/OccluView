@@ -1,13 +1,9 @@
-//! Shared vertex-fan splitting (bowtie / boundary-pinch resolution).
+//! Vertex-fan splitting: duplicate a vertex per incident face fan.
 //!
-//! A single vertex can be shared by two otherwise-disjoint face fans (a
-//! "bowtie" vertex) — the repair pipeline splits these so the mesh becomes
-//! edge-manifold, and hole filling splits the boundary-junction subset so two
-//! rims that meet at one vertex become independent simple loops that both fill.
-//!
-//! Both callers only duplicate vertices (exact payload copies, zero
-//! displacement) and re-point indices — no position ever moves and no triangle
-//! is dropped.
+//! Repair uses it to split bowtie vertices into manifold fans; hole filling uses
+//! it on boundary junctions so rims that meet at one vertex become simple loops.
+//! Only vertices are duplicated: positions, payloads and triangle count are
+//! unchanged.
 
 use std::collections::{HashMap, HashSet};
 
@@ -15,6 +11,9 @@ use crate::topology_analysis::vertex_fan_clusters;
 use crate::{MeshEditBuffers, MeshEditError};
 
 /// Append an exact copy of `vertex` and return its index.
+///
+/// # Panics
+/// Panics if `vertex` is out of range for `mesh.vertices`.
 pub(crate) fn push_duplicate_vertex(
     mesh: &mut MeshEditBuffers,
     vertex: u32,
@@ -30,8 +29,8 @@ pub(crate) fn push_duplicate_vertex(
 
 /// Cluster `faces` (all incident to `vertex`) by shared edges through that
 /// vertex; the cluster containing the lowest triangle index keeps the original
-/// vertex, every other cluster gets a duplicated copy. Returns whether the
-/// vertex was actually split (more than one cluster).
+/// vertex, every other cluster gets a duplicated copy. `faces` must be sorted
+/// ascending. Returns whether the vertex was actually split.
 pub(crate) fn split_vertex_fans(
     mesh: &mut MeshEditBuffers,
     vertex: u32,
@@ -61,18 +60,16 @@ pub(crate) fn split_vertex_fans(
 }
 
 /// Split every boundary-junction vertex per incident fan so adjacent rims that
-/// meet at a single vertex become independent simple loops. A boundary
-/// junction is a vertex whose boundary in- or out-degree exceeds one (two rims,
-/// or a pinch, pass through it).
+/// meet at a single vertex become independent simple loops. A junction has
+/// boundary in- or out-degree above one.
 ///
 /// `frozen` names vertices to leave alone whatever their boundary looks like:
 /// where a mesh is a region cut out of a larger one, the faces missing around
 /// the cut are not a boundary of the surface.
 ///
-/// Returns the rewritten mesh plus the number of vertices split, or `None` when
-/// nothing pinches: a clean/closed mesh — and any input already bowtie-split by
-/// the repair pipeline — passes through untouched, so the caller's downstream
-/// path stays byte-for-byte identical.
+/// Returns the rewritten mesh and the split count, or `None` when nothing
+/// pinches; a clean or already bowtie-split mesh passes through untouched, so
+/// the caller's downstream path stays byte-for-byte identical.
 ///
 /// # Errors
 /// Returns [`MeshEditError`] only on index overflow while duplicating a vertex.

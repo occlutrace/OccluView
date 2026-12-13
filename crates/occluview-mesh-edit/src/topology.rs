@@ -1,19 +1,13 @@
 //! Recover shared topology from STL-style triangle soups.
 //!
-//! Exact payload welding (position bits and color) restores exporter-authored
-//! shared corners without merging distinct points. Position-only welding serves
-//! the callers that compare geometry without attributes.
+//! Exact position-bits + color welding restores exporter-authored shared
+//! corners while keeping color-distinct points apart; position-only welding
+//! serves callers that compare geometry without attributes.
 
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 
-/// Full-payload weld key for soup recovery: exact position bits + color. STL
-/// and other soup formats write byte-identical coordinates for a shared
-/// corner, so an exact key merges exactly the true duplicates and can never
-/// fuse two genuinely distinct points. Normals are excluded: a shared corner
-/// carries a different per-face normal in each incident triangle, yet is the
-/// same topological vertex. Texture coordinates are excluded for the same
-/// reason: a texture seam copies a vertex once per coordinate, and the copies
-/// are one point of one surface.
+/// Weld key: exact position bits and sRGBA color. Normals and texture
+/// coordinates are excluded so copies at a shared corner or texture seam merge.
 type SoupWeldKey = ([u32; 3], [u8; 4]);
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -31,7 +25,7 @@ enum TopologyWeldKey {
 #[derive(Clone, Debug)]
 pub(crate) struct CanonicalTopology {
     indices: Vec<u32>,
-    merged_vertices: usize,
+    merged_vertex_count: usize,
 }
 
 impl CanonicalTopology {
@@ -39,8 +33,8 @@ impl CanonicalTopology {
         &self.indices
     }
 
-    pub(crate) fn merged_vertices(&self) -> usize {
-        self.merged_vertices
+    pub(crate) fn merged_vertex_count(&self) -> usize {
+        self.merged_vertex_count
     }
 }
 
@@ -48,7 +42,7 @@ impl CanonicalTopology {
 pub(crate) fn indexed_topology(mesh: &MeshEditBuffers) -> CanonicalTopology {
     CanonicalTopology {
         indices: mesh.indices.clone(),
-        merged_vertices: 0,
+        merged_vertex_count: 0,
     }
 }
 
@@ -56,6 +50,7 @@ fn soup_weld_key(vertex: &EditVertex) -> SoupWeldKey {
     (canonical_position_key(vertex.position), vertex.color)
 }
 
+/// Exact bit key for a position, with `-0.0` folded to `+0.0`.
 pub(crate) fn canonical_position_key(position: [f32; 3]) -> [u32; 3] {
     position.map(|component| {
         if component == 0.0 {
@@ -83,7 +78,7 @@ pub(crate) fn canonical_topology(
     if vertex_count == 0 {
         return Ok(CanonicalTopology {
             indices: mesh.indices.clone(),
-            merged_vertices: 0,
+            merged_vertex_count: 0,
         });
     }
 
@@ -96,7 +91,7 @@ pub(crate) fn canonical_topology(
     keyed.sort_unstable();
 
     let mut representative_of: Vec<usize> = (0..vertex_count).collect();
-    let mut merged_vertices = 0_usize;
+    let mut merged_vertex_count = 0_usize;
     let mut run_start = 0;
     for scan in 1..=keyed.len() {
         if scan != keyed.len() && keyed[scan].0 == keyed[run_start].0 {
@@ -106,7 +101,7 @@ pub(crate) fn canonical_topology(
         for entry in &keyed[run_start..scan] {
             if entry.1 != representative {
                 representative_of[entry.1] = representative;
-                merged_vertices += 1;
+                merged_vertex_count += 1;
             }
         }
         run_start = scan;
@@ -135,33 +130,21 @@ pub(crate) fn canonical_topology(
 
     Ok(CanonicalTopology {
         indices,
-        merged_vertices,
+        merged_vertex_count,
     })
 }
 
-/// Weld an STL-style triangle soup back to shared topology.
-///
-/// Exact position bits and colors form the weld key. Attributes remain in the
-/// key so distinct color-scan corners are not merged; texture coordinates are
-/// deliberately excluded.
-///
-/// Triangle order and count are preserved — only vertex ids are remapped — so a
-/// face selection keyed by triangle index stays valid on the returned buffers.
-/// Every original vertex is kept; callers may compact unreferenced duplicates.
-///
-/// Returns `Ok(None)` when nothing merges (an already-welded mesh), leaving the
-/// caller byte-for-byte unchanged. Deterministic: sort-based grouping with the
-/// lowest original id elected representative.
-///
-/// # Errors
-/// Returns [`MeshEditError::MalformedMesh`] if a representative id cannot be
-/// expressed as a `u32` (a representative is always at or below a referenced
-/// index, so this never fires for a validated mesh).
+/// Weld an STL-style triangle soup back to shared topology. `Ok(None)` when
+/// nothing merges; unreferenced-only merges return `Some` with unchanged
+/// indices. Triangle order, count and vertices survive, so a face selection
+/// keyed by triangle index stays valid; the lowest id in each group is
+/// representative. `MalformedMesh` for an out-of-range index on a non-empty
+/// mesh, or a representative id above `u32::MAX`.
 pub(crate) fn weld_soup_topology(
     mesh: &MeshEditBuffers,
 ) -> Result<Option<MeshEditBuffers>, MeshEditError> {
     let canonical = canonical_topology(mesh, TopologyWeldPolicy::FullPayload)?;
-    if canonical.merged_vertices() == 0 {
+    if canonical.merged_vertex_count() == 0 {
         return Ok(None);
     }
     Ok(Some(MeshEditBuffers {

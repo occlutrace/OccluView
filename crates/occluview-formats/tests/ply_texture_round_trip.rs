@@ -1,9 +1,7 @@
-//! A textured scan keeps its colour when it is exported as PLY.
+//! A textured scan keeps its colour when exported as PLY.
 //!
-//! PLY has no texture element, so the colour is baked into the vertices as
-//! RGBA, and nothing is written beside the file: one scan in, one scan out.
-//! This walks the whole chain — a textured GLB in, a PLY out, the same PLY read
-//! back — and checks that the colour arrives on the vertices it was sampled for.
+//! PLY has no texture element, so the image is baked into per-vertex RGBA and
+//! only one file is written.
 
 #![allow(clippy::expect_used, clippy::panic)]
 
@@ -27,8 +25,6 @@ fn textured_mesh() -> Mesh {
         vec![0, 1, 2, 0, 2, 3],
     )
     .expect("a quad mesh");
-    // Four pixels, one per corner, so a mirrored or reordered image cannot pass
-    // by accident.
     mesh.set_texture(MeshTexture::new(
         2,
         2,
@@ -100,7 +96,7 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
         "the colour must be per vertex, the way a scanner writes it:\n{header}"
     );
 
-    // And the same file, moved on its own, still opens with its colour.
+    // The same file read back on its own still carries its colour.
     let reopened = dispatch_by_extension("ply", &bytes)?;
     assert!(reopened.has_vertex_colors(), "the colour came back");
     assert!(
@@ -113,7 +109,7 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
         !header.contains("property float s"),
         "no dangling coordinates are written:\n{header}"
     );
-    // Each corner samples the texel the viewer would have shown it.
+    // Each corner holds the colour the viewer showed at that UV.
     assert_eq!(reopened.vertices()[0].color, [255, 0, 0, 255]);
     assert_eq!(reopened.vertices()[1].color, [0, 255, 0, 255]);
     assert_eq!(reopened.vertices()[2].color, [255, 255, 0, 255]);

@@ -58,10 +58,8 @@ impl LiveViewport {
         Ok(Self::from_renderer(renderer))
     }
 
-    /// Create a clean peer viewport using the source pane's shared device,
-    /// queue and immutable renderer pipelines. Per-view GPU uniforms and
-    /// clipping resources are newly allocated; no prepared scene or geometry
-    /// is copied from `self`.
+    /// Create a clean peer viewport on the source pane's shared device, queue
+    /// and pipelines. No prepared scene or geometry is copied from `self`.
     pub(super) fn new_peer(&self) -> Result<SharedLiveViewport, RenderError> {
         Ok(Self::from_renderer(self.renderer.new_peer()?))
     }
@@ -98,13 +96,9 @@ impl LiveViewport {
         self.show_ghost = show_ghost;
     }
 
-    /// `splat_viewport_px` is the viewport the callback actually paints into,
-    /// in physical pixels — not the clamped `render_extent_px`. The splat radius
-    /// is a pixel quantity (`ndc_radius = POINT_SPLAT_RADIUS_PX * 2 / viewport`),
-    /// so the clamped extent would draw every splat at
-    /// `radius * actual / clamped`: 5.25 px instead of 3.5 px on a 4K
-    /// fullscreen, and undersized in a window below the floor. The camera
-    /// projection uses the displayed canvas aspect independently of that extent.
+    /// `splat_viewport_px` must be the physical pixel size of the viewport the
+    /// callback paints, not the clamped render extent: the splat radius is a
+    /// pixel quantity.
     pub(super) fn update_view(
         &mut self,
         camera: &GpuCamera,
@@ -112,6 +106,7 @@ impl LiveViewport {
         clip_plane: ClipPlane,
     ) {
         if self.renderer.is_gpu_faulted() {
+            // Nothing is drawn while faulted; the clip buffer keeps its last contents.
             return;
         }
         self.renderer
@@ -123,12 +118,9 @@ impl LiveViewport {
             .write_buffer(&self.clip_buffer, 0, bytemuck::bytes_of(&clip_plane));
     }
 
-    /// Reconcile the GPU scene with the CPU one.
-    ///
-    /// Returns whether the vertex buffers were re-uploaded. A caller that
-    /// streams its own vertices into them — the deviation map — has to know:
-    /// a rebuild puts the scan's own colours back and erases the map, while a
-    /// uniform-only reconcile leaves it in place.
+    /// Reconcile the GPU scene with `sources`. Returns whether vertex buffers
+    /// were re-uploaded: a rebuild erases vertices a caller streams itself (the
+    /// deviation map), while a uniform-only reconcile leaves them in place.
     pub(super) fn sync_scene(
         &mut self,
         sources: &[PreparedSceneSource<'_>],
@@ -159,7 +151,7 @@ impl LiveViewport {
     }
 
     /// Push only the `touched` sculpted vertices into the matching prepared
-    /// entry — the hot per-dab path (see
+    /// entry. This is the hot per-dab path (see
     /// [`PreparedScene::write_entry_vertices_sparse`]).
     pub(super) fn write_scene_vertices_sparse(
         &self,
@@ -241,6 +233,8 @@ impl LiveViewport {
         self.sculpt_cursor = cursor;
     }
 
+    /// Drop the prepared scene, selection overlay and sculpt cursor. Renderer
+    /// resources stay allocated.
     pub(super) fn clear(&mut self) {
         self.prepared_scene = None;
         self.selection_overlay = None;

@@ -1,34 +1,12 @@
-//! The measurement: every vertex of one surface against the other surface.
+//! The measurement: every vertex of one surface against the other.
 //!
-//! # One probe, two directions
+//! Positive is the Euclidean gap in millimetres, zero is touch, negative is
+//! penetration onto the triangle normal, and [`NO_CONTACT_MM`] means nothing
+//! was in reach. An overlap below [`PENETRATION_EPS_MM`] reads as a gap.
 //!
-//! Each side is measured against the other, so a caller painting both arches
-//! (the case viewer does; a technician reads the bite from whichever side is
-//! facing them) has both fields from one call. The two indices are built one at
-//! a time and dropped before the next is built: a million-vertex scan pair
-//! holds two grids from the same memory budget, and the peak decides whether a
-//! laptop can finish this without running out of memory.
-//!
-//! # The value
-//!
-//! Positive is a gap to the opposing surface, zero is exact touch, negative is
-//! penetration depth, and [`NO_CONTACT_MM`] means nothing was inside reach. The
-//! positive gap is the Euclidean distance to the closest point. Negative
-//! penetration is the displacement projected onto that point's triangle
-//! normal. Near an edge, its magnitude can be smaller than the Euclidean
-//! distance; it is a local normal-depth estimate, not a signed distance field. A
-//! vertex that is *inside* the antagonist by less than
-//! [`PENETRATION_EPS_MM`](crate::PENETRATION_EPS_MM) reports the positive gap
-//! instead, because below a micrometre the sign is decided by scanner noise
-//! rather than by the bite.
-//!
-//! # Cancellation
-//!
-//! The flag is checked between sides and every
-//! [`CANCEL_CHECK_STRIDE`](crate::CANCEL_CHECK_STRIDE) vertices inside one, and
-//! a cancelled measurement returns what it had rather than nothing: the caller
-//! that cancelled is closing a panel, and the values it already paid for are
-//! the ones it is about to throw away anyway.
+//! One index exists at a time: the opposing index is dropped before the second
+//! is built. Cancellation is checked between sides and every
+//! [`CANCEL_CHECK_STRIDE`] vertices; a cancelled call returns partial values.
 
 use std::time::Instant;
 
@@ -44,34 +22,28 @@ use crate::{CANCEL_CHECK_STRIDE, NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIU
 pub struct ContactSettings {
     /// Farthest a vertex may look for the opposing surface, in millimetres.
     ///
-    /// Only the gap side: penetration is always searched to
-    /// [`SEARCH_RADIUS_MM`], because a penetration deeper than the requested
-    /// gap reach is the reading, not a miss. A non-finite or non-positive value
-    /// falls back to the default.
+    /// The gap side is gated at this value. Penetration is never searched to
+    /// less than [`SEARCH_RADIUS_MM`]; a larger value widens both sides. A
+    /// non-finite or non-positive value falls back to [`SEARCH_RADIUS_MM`].
     pub search_radius_mm: f64,
     /// Collapse each connected penetration patch to its peak depth.
     ///
-    /// Off by default, which is what the shipped case viewer runs with. On is
-    /// the right answer for a multi-hue ramp: without it the rim of an
-    /// interference paints every intermediate depth as a rainbow ring around
-    /// the saturated centre. Off retains the geometric depth variation inside a
-    /// mark; neither mode measures physical force.
+    /// Default false. True suits a multi-hue ramp, where intermediate depths
+    /// would otherwise paint a ring around the painted peak; false keeps the
+    /// depth variation inside a mark. Neither mode measures physical force.
     pub flatten_patches: bool,
 }
 
 impl Default for ContactSettings {
     fn default() -> Self {
         Self {
-            // The default gap reach is the penetration reach, so a plain
-            // measurement answers "how close is anything" over the whole band
-            // the tightness law can paint and then some.
             search_radius_mm: SEARCH_RADIUS_MM,
             flatten_patches: false,
         }
     }
 }
 
-/// What the measurement cost and how much of it landed.
+/// Cost and coverage of one measurement.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactDiagnostics {
     /// Wall time for the whole measurement, in milliseconds.
@@ -92,7 +64,7 @@ pub struct ContactDiagnostics {
     pub contacts: u32,
 }
 
-/// One measurement: both signed fields and what they counted.
+/// One measurement: both signed fields, contact statistics, and diagnostics.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactField {
     /// Signed millimetres per subject vertex, in subject vertex order.
@@ -107,11 +79,10 @@ pub struct ContactField {
 
 /// Measure `subject` against `antagonist`, both already posed into world space.
 ///
-/// Both are [`Soup`] — indexed triangles — and their normals come from winding
-/// rather than from imported vertex normals, so the sign describes the geometry
-/// on screen. The caller composes layer transforms itself, as the align job
-/// does: this crate never sees a layer, so it can never disagree with the
-/// renderer about where a scan is.
+/// Inputs are indexed triangles and normals come from winding, not from imported
+/// vertex normals, so the sign describes the geometry on screen. The caller
+/// composes layer transforms itself, as the align job does: this crate never
+/// sees a layer, so it cannot disagree with the renderer about where a scan is.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -132,10 +103,9 @@ pub fn compute_contact_field(
         if let Some(index) = SurfaceIndex::build(antagonist) {
             subject_signed_mm = probe(subject.positions, &index, settings.search_radius_mm, cancel);
         }
-        // The index of one side is dropped before the other is built: two
-        // grids from a million-vertex pair is the memory peak that decides
-        // whether this finishes on a laptop at all.
         if !cancel.is_cancelled() {
+            // The first index is dropped by now: holding two grids from a
+            // million-vertex pair is the memory peak that decides whether this fits on a laptop.
             if let Some(index) = SurfaceIndex::build(subject) {
                 antagonist_signed_mm = probe(
                     antagonist.positions,
@@ -155,11 +125,12 @@ pub fn compute_contact_field(
         );
     }
 
-    let stats = stats::compute(subject.positions, subject.indices, &subject_signed_mm);
-    diagnostics.subject_measured = measured(&subject_signed_mm);
-    diagnostics.antagonist_measured = measured(&antagonist_signed_mm);
-    diagnostics.subject_penetrating = penetrating(&subject_signed_mm);
-    diagnostics.antagonist_penetrating = penetrating(&antagonist_signed_mm);
+    let stats =
+        stats::compute_contact_stats(subject.positions, subject.indices, &subject_signed_mm);
+    diagnostics.subject_measured = measured_count(&subject_signed_mm);
+    diagnostics.antagonist_measured = measured_count(&antagonist_signed_mm);
+    diagnostics.subject_penetrating = penetrating_count(&subject_signed_mm);
+    diagnostics.antagonist_penetrating = penetrating_count(&antagonist_signed_mm);
     diagnostics.contacts = stats.contacts;
     diagnostics.worker_ms = started.elapsed().as_secs_f64() * 1000.0;
 
@@ -178,13 +149,13 @@ pub fn compute_contact_field(
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,
-    gap_reach_mm: f64,
+    search_radius_mm: f64,
     cancel: &CancelFlag,
 ) -> Vec<f32> {
     let vertex_count = positions.len() / 3;
     let mut values = vec![NO_CONTACT_MM; vertex_count];
-    let reach = search_reach(gap_reach_mm);
-    let gap_gate = gap_gate(gap_reach_mm);
+    let reach = search_reach(search_radius_mm);
+    let gap_gate = gap_gate(search_radius_mm);
     values
         .par_iter_mut()
         .enumerate()
@@ -215,11 +186,11 @@ fn probe(
 fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     let signed = delta.dot(normal);
     if signed < -f64::from(PENETRATION_EPS_MM) {
-        return to_f32(signed);
+        return narrow_to_f32(signed);
     }
     let gap = delta.length();
     if gap <= gap_gate_mm {
-        to_f32(gap)
+        narrow_to_f32(gap)
     } else {
         NO_CONTACT_MM
     }
@@ -227,33 +198,33 @@ fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
 
 /// The radius the spatial index is asked for.
 ///
-/// Never less than [`SEARCH_RADIUS_MM`]: the penetration direction has to reach
-/// past the deepest thing any law can paint, or a strong interference renders as
-/// a clean tooth in the middle of its own mark.
-fn search_reach(gap_reach_mm: f64) -> f64 {
-    if gap_reach_mm.is_finite() && gap_reach_mm > SEARCH_RADIUS_MM {
-        gap_reach_mm
+/// Never less than [`SEARCH_RADIUS_MM`]: penetration must reach past the deepest
+/// paintable depth, or a strong interference renders as a clean tooth in the
+/// middle of its own mark.
+fn search_reach(search_radius_mm: f64) -> f64 {
+    if search_radius_mm.is_finite() && search_radius_mm > SEARCH_RADIUS_MM {
+        search_radius_mm
     } else {
         SEARCH_RADIUS_MM
     }
 }
 
 /// The gate the gap side is reported through.
-fn gap_gate(gap_reach_mm: f64) -> f64 {
-    if gap_reach_mm.is_finite() && gap_reach_mm > 0.0 {
-        gap_reach_mm
+fn gap_gate(search_radius_mm: f64) -> f64 {
+    if search_radius_mm.is_finite() && search_radius_mm > 0.0 {
+        search_radius_mm
     } else {
         SEARCH_RADIUS_MM
     }
 }
 
 /// How many vertices carry a measurement.
-fn measured(values: &[f32]) -> u32 {
+fn measured_count(values: &[f32]) -> u32 {
     to_u32(values.iter().filter(|value| value.is_finite()).count())
 }
 
 /// How many vertices are measurably inside the opposing surface.
-fn penetrating(values: &[f32]) -> u32 {
+fn penetrating_count(values: &[f32]) -> u32 {
     to_u32(
         values
             .iter()
@@ -262,9 +233,10 @@ fn penetrating(values: &[f32]) -> u32 {
     )
 }
 
-/// A value narrowed for the field, saturating rather than producing infinity.
+/// A signed measurement narrowed to `f32` for the field. Out-of-range values
+/// become infinite.
 #[allow(clippy::cast_possible_truncation)]
-fn to_f32(value: f64) -> f32 {
+fn narrow_to_f32(value: f64) -> f32 {
     value as f32
 }
 

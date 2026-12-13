@@ -1,17 +1,16 @@
-//! Planar triangulation for separator caps, including nested cut rims.
+//! Planar cap triangulation for nested cut rims.
 //!
-//! A hollow crown, connector, or retained inner surface produces an outer
-//! cut loop and one or more inner loops on the same separator plane. Treating
-//! every loop as an independent filled polygon closes the wrong material. This
-//! module groups loops by containment and triangulates each filled region with
-//! its direct inner rims as holes.
+//! Loops are projected onto the separator plane, grouped by containment, and
+//! each filled region is triangulated with its direct holes, so an outer rim
+//! with an inner void closes as a ring rather than a solid lid.
 
 use earcutr::earcut;
 use glam::DVec3;
 
+use super::planar_geometry::{
+    loop_self_intersects, loops_cross, point_in_or_on_polygon, polygon_area, Point2,
+};
 use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError};
-
-type Point2 = [f64; 2];
 
 struct ProjectedLoop {
     source_loop_index: usize,
@@ -101,8 +100,7 @@ fn triangulate_regions_with_policy(
             .iter()
             .any(|rejected| bounds_overlap(outer_bounds, *rejected))
         {
-            // A damaged inner rim cannot be discarded into a solid lid.
-            // Only regions spatially independent of every rejected rim are safe.
+            // Skip any region that overlaps a rejected rim; never fill across it.
             continue;
         }
         let holes: Vec<usize> = parents
@@ -121,9 +119,8 @@ fn triangulate_regions_with_policy(
                 );
             }
             Err(error) if best_effort => {
-                // A natural surface border or a damaged nested contour must
-                // not discard an independent region. Skipping the complete
-                // parent region is safer than filling an inner void blindly.
+                // Best effort: skip a region that cannot triangulate, but never
+                // fill its inner void.
                 let _ = error;
             }
             Err(error) => return Err(error),
@@ -301,7 +298,7 @@ fn containment_parents(loops: &[ProjectedLoop]) -> Result<Vec<Option<usize>>, Br
     }
     for (child, parent) in parents.iter().enumerate() {
         if parent
-            .is_some_and(|parent| boundaries_intersect(&loops[child].points, &loops[parent].points))
+            .is_some_and(|parent| loops_cross(&loops[child].points, &loops[parent].points))
         {
             return Err(cap_failed("nested cut loops intersect or touch"));
         }
@@ -404,120 +401,6 @@ fn append_contour(
 ) {
     coordinates.extend(contour.points.iter().flat_map(|[x, y]| [*x, *y]));
     global_vertices.extend(contour.vertices.iter().copied());
-}
-
-fn polygon_area(points: &[Point2]) -> f64 {
-    points
-        .iter()
-        .enumerate()
-        .map(|(index, &point)| {
-            let next = points[(index + 1) % points.len()];
-            point[0] * next[1] - next[0] * point[1]
-        })
-        .sum::<f64>()
-        * 0.5
-}
-
-fn point_in_or_on_polygon(point: Point2, polygon: &[Point2]) -> bool {
-    let mut inside = false;
-    for index in 0..polygon.len() {
-        let a = polygon[index];
-        let b = polygon[(index + 1) % polygon.len()];
-        if point_on_segment(point, a, b) {
-            return true;
-        }
-        if (a[1] > point[1]) != (b[1] > point[1]) {
-            let crossing = (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0];
-            if point[0] < crossing {
-                inside = !inside;
-            }
-        }
-    }
-    inside
-}
-
-fn point_on_segment(point: Point2, a: Point2, b: Point2) -> bool {
-    let ab = [b[0] - a[0], b[1] - a[1]];
-    let ap = [point[0] - a[0], point[1] - a[1]];
-    let cross = ab[0] * ap[1] - ab[1] * ap[0];
-    let scale = ab[0].abs().max(ab[1].abs()).max(1.0);
-    cross.abs() <= 1.0e-10 * scale * scale
-        && ap[0] * (point[0] - b[0]) + ap[1] * (point[1] - b[1]) <= 1.0e-10 * scale * scale
-}
-
-/// Whether two projected boundaries cross each other.
-///
-/// Same quadratic shape as [`loop_self_intersects`] and the same budget: a
-/// boundary that cannot be verified inside the budget is reported as crossing,
-/// which refuses the cap rather than stalling on it.
-fn boundaries_intersect(left: &[Point2], right: &[Point2]) -> bool {
-    let (left_len, right_len) = (left.len(), right.len());
-    let mut pairs_left = LOOP_SELF_INTERSECTION_PAIR_BUDGET;
-    for left_index in 0..left_len {
-        let left_start = left[left_index];
-        let left_end = left[(left_index + 1) % left_len];
-        for right_index in 0..right_len {
-            if pairs_left == 0 {
-                return true;
-            }
-            pairs_left -= 1;
-            let right_start = right[right_index];
-            let right_end = right[(right_index + 1) % right_len];
-            if segments_intersect(left_start, left_end, right_start, right_end) {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-/// Segment pairs the self-crossing test may compare on one cut loop.
-///
-/// The test is quadratic and the cut rim scales with scan triangle density
-/// inside the disc, with no ceiling on its length, so a dense enough scan could
-/// stall the preview for minutes. Every other pass in this kernel is budgeted;
-/// a loop that exhausts the budget is reported as self-crossing, which refuses
-/// the cap deterministically instead of stalling on it.
-const LOOP_SELF_INTERSECTION_PAIR_BUDGET: u64 = 5_000_000;
-
-fn loop_self_intersects(points: &[Point2]) -> bool {
-    let len = points.len();
-    let mut pairs_left = LOOP_SELF_INTERSECTION_PAIR_BUDGET;
-    for left_index in 0..len {
-        let left_start = points[left_index];
-        let left_end = points[(left_index + 1) % len];
-        for right_index in (left_index + 1)..len {
-            if pairs_left == 0 {
-                return true;
-            }
-            pairs_left -= 1;
-            let right_start = points[right_index];
-            let right_end = points[(right_index + 1) % len];
-            let shares_endpoint =
-                (left_index + 1) % len == right_index || (right_index + 1) % len == left_index;
-            if !shares_endpoint && segments_intersect(left_start, left_end, right_start, right_end)
-            {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-fn segments_intersect(a: Point2, b: Point2, c: Point2, d: Point2) -> bool {
-    let ab = orientation(a, b, c);
-    let ab_d = orientation(a, b, d);
-    let cd_a = orientation(c, d, a);
-    let cd_b = orientation(c, d, b);
-    (ab.signum() != ab_d.signum() && cd_a.signum() != cd_b.signum())
-        || (ab.abs() <= 1.0e-10 && point_on_segment(c, a, b))
-        || (ab_d.abs() <= 1.0e-10 && point_on_segment(d, a, b))
-        || (cd_a.abs() <= 1.0e-10 && point_on_segment(a, c, d))
-        || (cd_b.abs() <= 1.0e-10 && point_on_segment(b, c, d))
-}
-
-fn orientation(a: Point2, b: Point2, c: Point2) -> f64 {
-    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 
 fn planar_tolerance(mesh: &MeshEditBuffers, loops: &[Vec<usize>]) -> f64 {

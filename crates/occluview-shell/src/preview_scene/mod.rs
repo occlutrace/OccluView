@@ -20,9 +20,8 @@ use std::sync::Arc;
 pub(crate) struct PreviewSceneState {
     pub(super) scene: Scene,
     pub(super) camera: Camera,
-    /// The process-shared renderer (see `offscreen_factory`): scene state
-    /// borrows the device but does not own its lifetime, so successive file
-    /// clicks reuse one device instead of re-creating wgpu per preview.
+    /// The process-shared renderer (see `offscreen_factory`): scene state holds
+    /// a shared handle, so successive preview loads reuse one device.
     pub(super) offscreen: Arc<Offscreen>,
     pub(super) prepared_scene: PreparedScene,
 }

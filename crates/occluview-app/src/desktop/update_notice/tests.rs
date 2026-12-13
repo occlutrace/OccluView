@@ -1,0 +1,101 @@
+use super::*;
+
+#[test]
+fn worker_poll_schedule_requests_a_bounded_wakeup() {
+    let ctx = egui::Context::default();
+    let (sender, receiver) = mpsc::channel();
+    ctx.set_request_repaint_callback(move |request| {
+        let _ = sender.send(request.delay);
+    });
+
+    schedule_worker_poll(&ctx);
+
+    let delay = receiver.recv_timeout(std::time::Duration::from_secs(1));
+    assert!(
+        delay.is_ok(),
+        "repaint callback receives the worker wakeup: {delay:?}"
+    );
+    let Ok(delay) = delay else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(
+        delay <= WORKER_POLL_INTERVAL,
+        "the backend may wake sooner, but worker polling must never wait longer: {delay:?}"
+    );
+}
+
+fn pending_manual_check() -> UpdateNotice {
+    let (sender, receiver) = mpsc::channel();
+    assert!(
+        sender.send(Ok(None)).is_ok(),
+        "the test receiver remains connected"
+    );
+    let mut notice = UpdateNotice::idle();
+    notice.check_status = UpdateCheckStatus::Checking;
+    notice.check_rx = Some(receiver);
+    notice
+}
+
+#[test]
+fn poll_finishes_a_manual_check_without_drawing() {
+    let ctx = egui::Context::default();
+    let mut notice = pending_manual_check();
+
+    notice.poll(&ctx);
+
+    assert_eq!(notice.check_status(), &UpdateCheckStatus::Current);
+    assert!(notice.check_rx.is_none());
+}
+
+#[test]
+fn poll_turns_disconnected_download_into_failure() {
+    let (sender, receiver) = mpsc::channel();
+    drop(sender);
+    let mut notice = UpdateNotice::idle();
+    notice.download_rx = Some(receiver);
+
+    notice.poll(&egui::Context::default());
+
+    assert!(matches!(notice.phase, Phase::Failed(_)));
+    assert!(notice.download_rx.is_none());
+}
+
+#[test]
+fn show_does_not_consume_worker_events() {
+    let ctx = egui::Context::default();
+    let mut notice = pending_manual_check();
+    let locale = crate::i18n::LocaleManager::for_tests();
+
+    ctx.run_ui(egui::RawInput::default(), |ui| {
+        notice.show(ui.ctx(), &locale, true);
+    })
+    .drop_without_applying_deltas();
+
+    assert_eq!(notice.check_status(), &UpdateCheckStatus::Checking);
+    assert!(notice.check_rx.is_some());
+    notice.poll(&ctx);
+    assert_eq!(notice.check_status(), &UpdateCheckStatus::Current);
+}
+
+#[test]
+fn a_failed_manual_check_remains_a_failure() {
+    let mut notice = UpdateNotice::idle();
+    notice.finish_check(Err("network unavailable".to_string()));
+
+    assert_eq!(
+        notice.check_status(),
+        &UpdateCheckStatus::Failed("network unavailable".to_string())
+    );
+}
+
+#[test]
+fn a_disconnected_download_worker_becomes_a_failure() {
+    let (sender, receiver) = mpsc::channel();
+    drop(sender);
+    let mut phase = Phase::Idle;
+
+    let outcome = drain_download_events(&mut phase, &receiver);
+
+    assert!(outcome.finished);
+    assert!(matches!(phase, Phase::Failed(_)));
+}

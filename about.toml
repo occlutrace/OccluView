@@ -2,11 +2,8 @@
 # Regenerate with scripts/gen-third-party.sh; CI fails when the committed
 # file is stale.
 #
-# `accepted` mirrors the deny.toml allow-list as a set; the order is a
-# cargo-about priority. MIT first resolves the dominant `MIT OR Apache-2.0`
-# crates to MIT, whose short per-crate texts carry the actual copyright
-# lines we must retain — and keeps the generated file at half the size of
-# an Apache-first ordering.
+# MIT first: most crates are "MIT OR Apache-2.0", and MIT's short texts carry
+# the copyright lines.
 accepted = [
     "MIT",
     "Apache-2.0",
@@ -39,15 +36,10 @@ workarounds = ["ring"]
 # attribute themselves.
 private = { ignore = true }
 
-# eframe's "default_fonts" ships Hack (MIT), Ubuntu-Light (Ubuntu-font-1.0), and
-# Noto Emoji (OFL-1.1); the font licenses require notice retention in
-# binary distributions. The crate keeps the texts under fonts/, where the
-# default LICENSE-file harvesting does not look, so each file is clarified
-# with a checksum pinning the epaint_default_fonts 0.36.1 contents. An egui
-# upgrade that changes them fails generation loudly — that is the drift
-# gate working, not a bug. The clarified expression deliberately picks the
-# MIT arm of the crate's `(MIT OR Apache-2.0)` choice so every license in
-# the expression has a hashed source file.
+# eframe ships Hack (MIT), Ubuntu-Light (Ubuntu-font-1.0) and Noto Emoji
+# (OFL-1.1) with texts under fonts/, outside default discovery; each file is
+# pinned by checksum to epaint_default_fonts 0.36.1. MIT is picked from the
+# crate's `(MIT OR Apache-2.0)` so every license has a hashed file.
 [epaint_default_fonts]
 accepted = ["OFL-1.1", "Ubuntu-font-1.0"]
 
@@ -69,9 +61,8 @@ path = "fonts/UFL.txt"
 license = "Ubuntu-font-1.0"
 checksum = "2f0015108d68627bd788d313f529c21ff4da2c2c42a5e1f3883acc83480f9002"
 
-# rfd includes a separate MIT notice for its Linux desktop portal identifier
-# module. Pin both the crate and module notices so discovery order cannot drop
-# either copyright text from the generated bundle.
+# rfd also carries a separate MIT notice for its Linux portal identifier; pin
+# both files so discovery order cannot drop either.
 [rfd.clarify]
 license = "MIT"
 

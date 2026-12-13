@@ -91,13 +91,9 @@ fn thumbnail_uniform_keeps_textured_mesh_colors_neutral() {
     assert_eq!(uniform.has_texture, 1);
 }
 
-/// A thumbnail keeps the normals the file wrote.
-///
-/// Reconstructing them -- welding by position, averaging across the run -- is
-/// what makes a faceted scan shade smoothly in the viewport, and it is most of
-/// the cost of reading the file. A cube's facet normals are exactly the case
-/// the reconstruction would replace, so if the loader still hands back
-/// axis-aligned normals, it did not pay for it.
+/// A thumbnail keeps the normals stored in the file.
+/// A cube's facet normals are axis aligned, so averaging across welded
+/// corners shows up immediately.
 #[test]
 fn the_thumbnail_loader_keeps_the_normals_the_file_wrote() {
     let bytes = fixtures::binary_stl_cube();

@@ -1,13 +1,12 @@
-//! BCP-47 canonicalization and `Auto` language resolution.
+//! BCP-47 canonicalization and preferred-language resolution.
 //!
-//! Pure logic over caller-provided preferred-language lists, so every rule
-//! is unit-testable without touching the OS.
+//! Inputs are caller-provided lists; no OS calls.
 
 /// Fallback tag: plain English, always available.
 pub const FALLBACK_TAG: &str = "en";
 
 /// Canonical tags the resolver may return.
-/// Only a subset is embedded — see [`crate::EMBEDDED_TAGS`].
+/// Only a subset is embedded (see [`crate::EMBEDDED_TAGS`]).
 /// Unavailable tags resolve here but render English (tag retained).
 pub const KNOWN_TAGS: &[&str] = &[
     "en", "ru", "de", "es", "fr", "it", "pt-BR", "zh-Hans", "ja", "ko",
@@ -29,10 +28,8 @@ pub fn canonicalize(raw: &str) -> Option<String> {
         .split(['-', '_'])
         .filter(|part| !part.is_empty())
         .collect();
-    // Drop extension/private-use tails at the first single-character
-    // subtag (`de-DE-u-co-phonebk` → `de-DE`): singletons open BCP-47
-    // extension sequences, never the language itself (min two letters).
-    // A leading singleton (`x-private`) truncates to nothing → `None`.
+    // Drop extension/private-use tails at the first singleton subtag
+    // (`de-DE-u-co-phonebk` → `de-DE`); a leading singleton truncates to nothing.
     if let Some(cut) = parts.iter().position(|part| part.len() == 1) {
         parts.truncate(cut);
     }
@@ -109,7 +106,7 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
             if region.is_some_and(|region| region.eq_ignore_ascii_case("BR")) {
                 Some("pt-BR")
             } else {
-                // Never substitute Brazilian Portuguese for Portugal/Angola.
+                // Only pt-BR is available; other Portuguese regions do not resolve.
                 None
             }
         }
@@ -121,8 +118,7 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
                 // Traditional never falls back to Simplified.
                 return None;
             }
-            // No script: only explicit Hans regions resolve. Hant regions,
-            // bare `zh`, and unknown regions never guess — try next item.
+            // Without a script only CN and SG resolve; everything else is None.
             match region.map(str::to_ascii_uppercase).as_deref() {
                 Some("CN" | "SG") => Some("zh-Hans"),
                 Some(_) | None => None,
@@ -134,11 +130,11 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
     }
 }
 
-/// Resolve an ordered OS preferred-language list to a canonical tag.
+/// Resolve an ordered preferred-language list to a catalog tag.
 ///
-/// Tries each item as exact catalog → approved base mapping, then the next
-/// item. Falls back to `en` only after the list is exhausted. Never uses
-/// IP/geolocation; never guesses regional equivalence.
+/// Tries each item as an exact catalog match, then an approved base mapping,
+/// then the next item. Falls back to `en` only after the list is exhausted.
+/// Never uses IP/geolocation and never guesses regional equivalence.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
         // Colon-separated `LANGUAGE`-style lists survive into any source;
@@ -165,8 +161,6 @@ pub fn validate_explicit(raw: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
-
     use super::*;
 
     #[test]

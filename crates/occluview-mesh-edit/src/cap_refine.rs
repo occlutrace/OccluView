@@ -1,30 +1,13 @@
-//! Cap refinement: interior vertices for a rim-only cap, at the rim's density.
+//! Cap refinement: interior vertices for a rim-only cap at the rim's edge density.
 //!
-//! A cap triangulated on its rim alone is a fan of long slivers with nothing
-//! inside to carry a shape. This pass densifies it until its edges match the
-//! rim's (Liepa 2003, with Rivara-style splitting): longest-interior-edge
-//! bisection of every edge longer than the local target edge scale, with
-//! Lawson flips between passes.
-//!
-//! Where the rim projects onto a plane without folding, the connectivity work
-//! is done in that plane, where a Delaunay triangulation is well defined and
-//! unique. This matters: refining an ear-clip fan in 3D and flipping toward
-//! "max-min angle" leaves a high-valence hub of radiating sliver triangles (a
-//! visible starburst). In 2D, iterating Lawson edge flips to convergence
-//! reaches the (constrained) Delaunay triangulation — bounded valence, no hub,
-//! no slivers. A rim whose projection folds has no such plane; its cap is
-//! refined on the triangulation's own 3D geometry, each flip judged in the
-//! tangent frame of its quad.
-//!
-//! The refinement decides connectivity only. A generated vertex is placed
-//! midway between the two it was split from, and the cap is recorded after
-//! every pass; `cap_fair` takes those levels and gives the cap its shape.
-//!
-//! Rim vertices are never moved and rim edges are never split, so the cap stays
-//! a drop-in watertight patch with no T-junctions.
+//! Over-long interior edges are bisected and Lawson-repaired, in the rim plane when
+//! its projection does not fold and in tangent frames otherwise. This decides
+//! connectivity only; `cap_fair` shapes the recorded levels. Rim vertices and rim
+//! edges are never moved or split, so the cap stays a drop-in watertight patch
+//! with no T-junctions.
 
 use super::cap_lawson::CapMesh;
-use super::cap_minweight::TakenTriangles;
+use super::cap_support::TakenTriangles;
 use super::{EditVertex, GeneratedVertexPolicy};
 use crate::numeric::{basis_from_normal, count_as_f32};
 use glam::{Vec2, Vec3};
@@ -33,18 +16,14 @@ use std::collections::BTreeSet;
 /// Liepa's density factor (√2): an interior edge is bisected while it is
 /// longer than this factor times the local target edge scale.
 const ALPHA: f32 = std::f32::consts::SQRT_2;
-/// Refinement rounds; each round bisects every over-long interior edge once,
-/// halving the worst edge, so the pass count needed is logarithmic in
-/// (cap diameter / target scale) — 16 covers every practical hole.
+/// Refinement rounds; each halves the worst edge, so the needed count is
+/// logarithmic in cap diameter / target scale.
 const MAX_REFINE_PASSES: usize = 16;
 /// Hard cap on generated vertices per hole, as a multiple of the rim length.
 /// Density is set by the rim edge scale; this is only a runaway safety valve.
 const MAX_GENERATED_PER_RIM: usize = 32;
-/// Absolute interior-vertex budget per hole. Rim-density refinement of a large
-/// hole needs `O(rim_len^2)` interior vertices. When the density estimate
-/// exceeds this budget, the target edge scale is raised so refinement
-/// terminates at a uniformly coarser (still even) sampling instead of
-/// exhausting the per-hole vertex budget.
+/// Interior-vertex budget per hole; above it the target scale is raised so
+/// refinement stops coarser.
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
 /// Where a cap's edges are measured and its flips judged.
@@ -105,7 +84,7 @@ pub(super) fn refine_cap(
         uv: (domain == CapDomain::Plane).then(|| project_to_rim_plane(&positions)),
         positions,
         scale: Vec::new(),
-        attrs: rim.to_vec(),
+        vertices: rim.to_vec(),
         parents: Vec::new(),
     };
     // Target edge scale per vertex: rim vertices average their two rim edges.
@@ -123,12 +102,9 @@ pub(super) fn refine_cap(
     patch.scale = scale;
     patch.rescale_for_budget(rim_len, &initial);
 
-    // A first Lawson repair turns the rim-only fan into the Delaunay
-    // triangulation of the rim before any splitting, so we densify a clean
-    // base. The edge→owner map built here stays live through every bisection
-    // and flip below (`CapMesh`), so each repair touches only rewritten edges
-    // instead of sweeping the whole cap.
-    let mut cap_mesh = CapMesh::avoiding(initial, taken.clone());
+    // Repair the rim-only fan to its Delaunay form before splitting; the edge
+    // map then stays live across passes.
+    let mut cap_mesh = CapMesh::with_taken(initial, taken.clone());
     let all_edges: BTreeSet<(usize, usize)> = cap_mesh.edges_sorted().into_iter().collect();
     patch.repair(&mut cap_mesh, all_edges);
     let mut levels = vec![CapLevel {
@@ -136,16 +112,9 @@ pub(super) fn refine_cap(
         triangles: cap_mesh.triangles().to_vec(),
     }];
 
-    // Density refinement by longest-interior-edge bisection (Rivara-style),
-    // with incremental Lawson repair between passes. Bisection is the
-    // sliver-proof choice: the rim-only base of a many-thousand-edge rim is a
-    // fan of long slivers that flips alone cannot fully regularize, and
-    // centroid (1:3) splits of slivers cascade — an 8000-edge rim runs
-    // straight to the runaway valve.
-    // Halving the longest edge attacks exactly the sliver axis, provably
-    // terminates (each split halves one edge, lengths are bounded below by
-    // the target scale), and the per-pass repairs restore Delaunay quality —
-    // seeded only by the edges the pass's splits actually rewrote.
+    // Density refinement by longest-interior-edge bisection (Rivara-style) with
+    // an incremental Lawson repair between passes. Bisection attacks the sliver
+    // axis and terminates at the target scale.
     for _ in 0..MAX_REFINE_PASSES {
         if !patch.bisect_pass(&mut cap_mesh, rim_len, policy) {
             break;
@@ -157,7 +126,7 @@ pub(super) fn refine_cap(
     }
 
     RefinedCap {
-        generated: patch.attrs.split_off(rim_len),
+        generated: patch.vertices.split_off(rim_len),
         parents: patch.parents,
         levels,
     }
@@ -210,7 +179,7 @@ struct CapPatch {
     positions: Vec<Vec3>,
     /// Target edge scale per vertex.
     scale: Vec<f32>,
-    attrs: Vec<EditVertex>,
+    vertices: Vec<EditVertex>,
     /// Parents of each generated vertex.
     parents: Vec<[usize; 2]>,
 }
@@ -239,18 +208,13 @@ impl CapPatch {
     fn repair(&self, cap_mesh: &mut CapMesh, suspects: BTreeSet<(usize, usize)>) {
         match &self.uv {
             Some(uv) => cap_mesh.lawson(uv, suspects),
-            None => cap_mesh.lawson_3d(&self.positions, suspects),
+            None => cap_mesh.lawson_in_space(&self.positions, suspects),
         }
     }
 
-    /// One bisection pass: every interior edge longer than `ALPHA` times its
-    /// local target scale is split at its midpoint with a conforming 2:4
-    /// rewrite of both owner triangles (edge→owner map updated in place), then
-    /// one incremental Lawson repair seeded by the rewritten edges. Returns
-    /// whether anything split. Rim edges (one owner) are never touched.
-    /// Deterministic: the edge snapshot is processed in sorted order, and
-    /// edges a split removed disappear from the live map, so stale snapshot
-    /// entries skip themselves.
+    /// One bisection pass over the live edge map, then one incremental Lawson
+    /// repair. Returns whether anything split. Rim edges are never touched.
+    /// Deterministic: snapshot order is sorted and removed edges fail the live lookup.
     fn bisect_pass(
         &mut self,
         cap_mesh: &mut CapMesh,
@@ -284,8 +248,8 @@ impl CapPatch {
                 let planar = (uv[u] + uv[v]) * 0.5;
                 uv.push(planar);
             }
-            self.attrs
-                .push(midpoint_vertex(midpoint, &self.attrs, [u, v], policy));
+            self.vertices
+                .push(midpoint_vertex(midpoint, &self.vertices, [u, v], policy));
             self.positions.push(midpoint);
             self.scale.push(target);
             self.parents.push([u, v]);
@@ -296,11 +260,10 @@ impl CapPatch {
         split_any
     }
 
-    /// Raise the target edge scale so the estimated interior vertex count
-    /// stays within [`CAP_INTERIOR_BUDGET`]. Refinement density is quadratic
-    /// in the rim length for round holes; without this, a 20 000-edge rim can
-    /// exceed the per-hole vertex budget. Rims small enough to fit the budget
-    /// (~250 edges for a round hole) are left byte-for-byte unchanged.
+    /// Raise the target edge scale so the estimated interior vertex count stays
+    /// within [`CAP_INTERIOR_BUDGET`]. Density is quadratic in rim length for
+    /// round holes, so a 20 000-edge rim would otherwise exceed the per-hole
+    /// budget. Rims that fit the budget keep their scale, byte-for-byte unchanged.
     fn rescale_for_budget(&mut self, rim_len: usize, initial: &[[usize; 3]]) {
         if rim_len < 3 {
             return;
@@ -371,132 +334,4 @@ fn midpoint_vertex(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashMap;
-
-    /// A coarse fan membrane over a small rim must densify through 3D
-    /// bisection, keep every edge's incidence exact (rim one owner, interior
-    /// two), produce only finite positions, and leave no degenerate triangle.
-    /// This is the path a rim whose projection folds takes.
-    #[test]
-    fn spatial_refinement_densifies_a_coarse_membrane_and_stays_manifold() {
-        let rim_len = 8usize;
-        let radius = 5.0_f32;
-        let rim: Vec<EditVertex> = (0..rim_len)
-            .map(|index| {
-                let theta = std::f32::consts::TAU * (index as f32) / (rim_len as f32);
-                EditVertex::at([
-                    radius * theta.cos(),
-                    radius * theta.sin(),
-                    0.4 * (2.0 * theta).sin(),
-                ])
-            })
-            .collect();
-        // A coarse fan membrane: one hub at rim vertex 0.
-        let membrane: Vec<[usize; 3]> = (1..rim_len - 1).map(|i| [0, i, i + 1]).collect();
-
-        let cap = refine_cap(
-            &rim,
-            membrane,
-            CapDomain::Space,
-            &TakenTriangles::new(),
-            GeneratedVertexPolicy::InterpolateBoundary,
-        );
-
-        assert!(
-            !cap.generated.is_empty(),
-            "a coarse fan over an 8-gon must densify"
-        );
-        assert!(
-            cap.generated
-                .iter()
-                .all(|vertex| vertex.position.iter().all(|c| c.is_finite())),
-            "generated positions stay finite"
-        );
-
-        let is_rim_edge = |u: usize, v: usize| {
-            u < rim_len && v < rim_len && ((u + 1) % rim_len == v || (v + 1) % rim_len == u)
-        };
-        let mut incidence: HashMap<(usize, usize), usize> = HashMap::new();
-        for &[a, b, c] in cap.triangles() {
-            for (u, v) in [(a, b), (b, c), (c, a)] {
-                *incidence.entry((u.min(v), u.max(v))).or_default() += 1;
-            }
-        }
-        for (&(u, v), &owners) in &incidence {
-            let expected = if is_rim_edge(u, v) { 1 } else { 2 };
-            assert_eq!(
-                owners, expected,
-                "edge ({u}, {v}): expected {expected} owners, got {owners}"
-            );
-        }
-
-        let position = |index: usize| -> Vec3 {
-            if index < rim_len {
-                Vec3::from_array(rim[index].position)
-            } else {
-                Vec3::from_array(cap.generated[index - rim_len].position)
-            }
-        };
-        for &[a, b, c] in cap.triangles() {
-            let (pa, pb, pc) = (position(a), position(b), position(c));
-            assert!(
-                (pb - pa).cross(pc - pa).length() > 1e-9,
-                "refinement left a degenerate cap triangle"
-            );
-        }
-    }
-
-    /// Every level is the cap as one pass left it: its triangles name only the
-    /// vertices that existed then, and each generated vertex sits midway
-    /// between two earlier ones. The shape solve walks the levels on that.
-    #[test]
-    fn levels_grow_from_the_rim_and_parents_precede_their_midpoints() {
-        let rim_len = 24usize;
-        let rim: Vec<EditVertex> = (0..rim_len)
-            .map(|index| {
-                let theta = std::f32::consts::TAU * (index as f32) / (rim_len as f32);
-                EditVertex::at([4.0 * theta.cos(), 4.0 * theta.sin(), 0.0])
-            })
-            .collect();
-        let fan: Vec<[usize; 3]> = (1..rim_len - 1).map(|i| [0, i + 1, i]).collect();
-        for domain in [CapDomain::Plane, CapDomain::Space] {
-            let cap = refine_cap(
-                &rim,
-                fan.clone(),
-                domain,
-                &TakenTriangles::new(),
-                GeneratedVertexPolicy::InterpolateBoundary,
-            );
-            assert_eq!(cap.levels[0].vertex_count, rim_len);
-            assert!(cap.levels.len() > 1, "{domain:?}: a 24-gon must densify");
-            assert_eq!(
-                cap.levels.last().map(|level| level.vertex_count),
-                Some(rim_len + cap.generated.len())
-            );
-            for pair in cap.levels.windows(2) {
-                assert!(pair[0].vertex_count < pair[1].vertex_count);
-            }
-            for level in &cap.levels {
-                assert!(level
-                    .triangles
-                    .iter()
-                    .flatten()
-                    .all(|&vertex| vertex < level.vertex_count));
-            }
-            let position = |index: usize| -> Vec3 {
-                if index < rim_len {
-                    Vec3::from_array(rim[index].position)
-                } else {
-                    Vec3::from_array(cap.generated[index - rim_len].position)
-                }
-            };
-            for (offset, &[a, b]) in cap.parents.iter().enumerate() {
-                let index = rim_len + offset;
-                assert!(a < index && b < index);
-                assert!(position(index).distance((position(a) + position(b)) * 0.5) < 1e-5);
-            }
-        }
-    }
-}
+mod tests;

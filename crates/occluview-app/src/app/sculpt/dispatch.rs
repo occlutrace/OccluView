@@ -1,4 +1,8 @@
 //! One frame of the sculpt pointer gesture.
+//!
+//! Raw pointer events are dispatched in order, then presses wait in a queue
+//! until a worker is quiescent. A held primary button repeats dabs at
+//! `HOLD_DAB_INTERVAL_SEC`; the release performs the final drain and commit.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -49,16 +53,20 @@ impl SceneContext<'_> {
                 previous_modifiers,
                 input.modifiers,
             );
-            let has_press_event = pointer_events
-                .iter()
-                .any(|event| matches!(event, SculptPointerEvent::PrimaryButton(_, true, _)));
-            // Synthetic input sources sometimes update PointerState
-            // without emitting a raw PointerButton event.
+            let has_press_event = pointer_events.iter().any(|event| {
+                matches!(event, SculptPointerEvent::PrimaryButton { pressed: true, .. })
+            });
+            // Synthetic input can move PointerState without a raw
+            // PointerButton event.
             if input.pointer.button_pressed(egui::PointerButton::Primary) && !has_press_event {
                 if let Some(position) = input.pointer.interact_pos() {
                     pointer_events.insert(
                         0,
-                        SculptPointerEvent::PrimaryButton(position, true, input.modifiers),
+                        SculptPointerEvent::PrimaryButton {
+                            pos: position,
+                            pressed: true,
+                            modifiers: input.modifiers,
+                        },
                     );
                 }
             }
@@ -73,11 +81,11 @@ impl SceneContext<'_> {
         self.tools.sculpt.pointer_modifiers = frame_modifiers;
         let viewport_pointer =
             pointer.filter(|point| self.viewport_press_owned(ctx, response, *point));
-        let dispatch = self.dispatch_sculpt_pointer_events(SculptPointerInput {
+        let dispatch = self.dispatch_pointer_events(SculptPointerInput {
             ctx,
             response,
             kind,
-            down,
+            primary_down: down,
             events: pointer_events,
         });
         let frame = SculptFrameState {
@@ -89,25 +97,25 @@ impl SceneContext<'_> {
             sampled_active_event: dispatch.sampled_active_event,
             pressed: dispatch.pressed,
         };
-        self.update_pending_sculpt_pointer(ctx, response, frame);
+        self.update_pending_pointer(ctx, response, frame);
 
         if frame.pressed && self.tools.sculpt.stroke.is_some() && !self.commit_sculpt_stroke(ctx) {
             return true;
         }
-        if self.process_next_pending_sculpt_press(ctx) {
+        if self.process_next_pending_press(ctx) {
             return true;
         }
-        self.finish_sculpt_frame(ctx, response, frame)
+        self.finish_frame(ctx, response, frame)
     }
 
-    fn update_pending_sculpt_pointer(
+    fn update_pending_pointer(
         &mut self,
         ctx: &egui::Context,
         response: &egui::Response,
         frame: SculptFrameState,
     ) {
         if frame.down && frame.viewport_pointer.is_none() {
-            self.break_pending_or_active_sculpt_path();
+            self.break_path();
         }
 
         // The press ray remains immutable; only the eventual endpoint follows
@@ -163,15 +171,15 @@ impl SceneContext<'_> {
         }
     }
 
-    fn process_next_pending_sculpt_press(&mut self, ctx: &egui::Context) -> bool {
+    fn process_next_pending_press(&mut self, ctx: &egui::Context) -> bool {
         let Some(pending) = self.tools.sculpt.pending_presses.pop_front() else {
             return false;
         };
-        self.start_pending_sculpt_press(ctx, pending);
+        self.start_pending_press(ctx, pending);
         true
     }
 
-    fn start_pending_sculpt_press(&mut self, ctx: &egui::Context, pending: PendingSculptPress) {
+    fn start_pending_press(&mut self, ctx: &egui::Context, pending: PendingSculptPress) {
         let Some(scene) = self.document.scene.as_ref() else {
             self.tools.sculpt.pending_presses.clear();
             return;
@@ -234,10 +242,10 @@ impl SceneContext<'_> {
             return;
         }
 
-        self.submit_pending_sculpt_start(ctx, pending);
+        self.submit_pending_start(ctx, pending);
     }
 
-    fn submit_pending_sculpt_start(&mut self, ctx: &egui::Context, pending: PendingSculptPress) {
+    fn submit_pending_start(&mut self, ctx: &egui::Context, pending: PendingSculptPress) {
         let start_step = pending.start_step.clone();
         let accepted = self
             .tools
@@ -280,18 +288,18 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    fn finish_sculpt_frame(
+    fn finish_frame(
         &mut self,
         ctx: &egui::Context,
         response: &egui::Response,
         frame: SculptFrameState,
     ) -> bool {
         if !frame.down {
-            return self.finish_released_sculpt_frame(ctx, response, frame);
+            return self.finish_released_frame(ctx, response, frame);
         }
         let Some(pointer) = frame.viewport_pointer else {
             if self.tools.sculpt.stroke.is_some() {
-                self.break_pending_or_active_sculpt_path();
+                self.break_path();
                 ctx.request_repaint();
                 return true;
             }
@@ -325,10 +333,10 @@ impl SceneContext<'_> {
             ctx.request_repaint();
             return true;
         }
-        self.submit_sculpt_hold_or_move(ctx, response, pointer, frame)
+        self.submit_hold_or_move(ctx, response, pointer, frame)
     }
 
-    fn submit_sculpt_hold_or_move(
+    fn submit_hold_or_move(
         &mut self,
         ctx: &egui::Context,
         response: &egui::Response,
@@ -379,7 +387,7 @@ impl SceneContext<'_> {
         true
     }
 
-    fn finish_released_sculpt_frame(
+    fn finish_released_frame(
         &mut self,
         ctx: &egui::Context,
         response: &egui::Response,
@@ -395,7 +403,8 @@ impl SceneContext<'_> {
             return false;
         };
         if release_pending {
-            // The physical release owns the final drain and its retry flag.
+            // The physical release performs the final drain and retries on
+            // failure.
             let _ = self.commit_sculpt_stroke(ctx);
             return true;
         }
@@ -422,28 +431,28 @@ impl SceneContext<'_> {
         true
     }
 
-    fn dispatch_sculpt_pointer_events(
+    fn dispatch_pointer_events(
         &mut self,
         input: SculptPointerInput<'_>,
     ) -> SculptDispatchResult {
-        let mut button_down_for_events = input.down;
+        let mut button_down = input.primary_down;
         for event in input.events.iter().rev() {
-            if let SculptPointerEvent::PrimaryButton(_, pressed, _) = event {
-                button_down_for_events = !pressed;
+            if let SculptPointerEvent::PrimaryButton { pressed, .. } = event {
+                button_down = !pressed;
             }
         }
         let mut state = SculptEventState {
-            button_down_for_events,
+            button_down,
             active_drag_sampling: self.tools.sculpt.stroke.is_some(),
             progress: SculptDispatchResult::default(),
         };
         for event in input.events.iter().copied() {
-            self.dispatch_sculpt_pointer_event(&input, event, &mut state);
+            self.dispatch_pointer_event(&input, event, &mut state);
         }
         state.progress
     }
 
-    fn dispatch_sculpt_pointer_event(
+    fn dispatch_pointer_event(
         &mut self,
         input: &SculptPointerInput<'_>,
         event: SculptPointerEvent,
@@ -451,18 +460,26 @@ impl SceneContext<'_> {
     ) {
         match event {
             SculptPointerEvent::Moved(point, modifiers) => {
-                self.handle_sculpt_pointer_move(input, point, modifiers, state);
+                self.handle_pointer_move(input, point, modifiers, state);
             }
-            SculptPointerEvent::PrimaryButton(point, true, modifiers) => {
-                self.handle_sculpt_primary_press(input, point, modifiers, state);
+            SculptPointerEvent::PrimaryButton {
+                pos: point,
+                pressed: true,
+                modifiers,
+            } => {
+                self.handle_pointer_press(input, point, modifiers, state);
             }
-            SculptPointerEvent::PrimaryButton(point, false, modifiers) => {
-                self.handle_sculpt_primary_release(input, point, modifiers, state);
+            SculptPointerEvent::PrimaryButton {
+                pos: point,
+                pressed: false,
+                modifiers,
+            } => {
+                self.handle_pointer_release(input, point, modifiers, state);
             }
         }
     }
 
-    fn handle_sculpt_pointer_move(
+    fn handle_pointer_move(
         &mut self,
         input: &SculptPointerInput<'_>,
         point: egui::Pos2,
@@ -470,7 +487,7 @@ impl SceneContext<'_> {
         state: &mut SculptEventState,
     ) {
         if !self.viewport_press_owned(input.ctx, input.response, point) {
-            self.break_pending_or_active_sculpt_path();
+            self.break_path();
             return;
         }
         let Some(index) = self
@@ -480,11 +497,11 @@ impl SceneContext<'_> {
             .iter()
             .rposition(|pending| !pending.released)
         else {
-            if state.button_down_for_events && state.active_drag_sampling {
+            if state.button_down && state.active_drag_sampling {
                 let sample =
                     SculptRaySample::new(input.response.rect, point, input.kind, modifiers, false);
                 state.progress.sampled_active_event =
-                    self.submit_active_sculpt_sample(input.ctx, sample, !input.down)
+                    self.submit_active_sculpt_sample(input.ctx, sample, !input.primary_down)
                         || state.progress.sampled_active_event;
             }
             return;
@@ -520,14 +537,14 @@ impl SceneContext<'_> {
         }
     }
 
-    fn handle_sculpt_primary_press(
+    fn handle_pointer_press(
         &mut self,
         input: &SculptPointerInput<'_>,
         point: egui::Pos2,
         modifiers: egui::Modifiers,
         state: &mut SculptEventState,
     ) {
-        state.button_down_for_events = true;
+        state.button_down = true;
         state.active_drag_sampling = false;
         if !self.viewport_press_owned(input.ctx, input.response, point) {
             return;
@@ -546,15 +563,15 @@ impl SceneContext<'_> {
         }
     }
 
-    fn handle_sculpt_primary_release(
+    fn handle_pointer_release(
         &mut self,
         input: &SculptPointerInput<'_>,
         point: egui::Pos2,
         modifiers: egui::Modifiers,
         state: &mut SculptEventState,
     ) {
-        let was_down = state.button_down_for_events;
-        state.button_down_for_events = false;
+        let was_down = state.button_down;
+        state.button_down = false;
         let Some(index) = self
             .tools
             .sculpt
@@ -575,7 +592,7 @@ impl SceneContext<'_> {
                         .submit_active_sculpt_sample(input.ctx, sample, true)
                         || state.progress.sampled_active_event;
                 } else {
-                    self.break_pending_or_active_sculpt_path();
+                    self.break_path();
                 }
             }
             state.active_drag_sampling = false;
@@ -613,7 +630,7 @@ impl SceneContext<'_> {
         state.active_drag_sampling = false;
     }
 
-    fn break_pending_or_active_sculpt_path(&mut self) {
+    fn break_path(&mut self) {
         if let Some(pending) = self
             .tools
             .sculpt

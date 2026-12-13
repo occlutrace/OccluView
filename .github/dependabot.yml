@@ -24,8 +24,7 @@ updates:
           - "major"
     ignore:
       - dependency-name: "image"
-        # Exclude automatic upgrades to 0.25.10 and newer until decoder-graph changes have
-        # malformed-input, golden-thumbnail, and allocation-bound coverage.
+        # Ignore image 0.25.10+ until decoder-graph, golden-thumbnail and allocation-bound coverage exists.
         versions: [">=0.25.10"]
 
   # The excluded fuzz crate has its own lockfile.

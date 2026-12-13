@@ -1,10 +1,8 @@
-//! The Ruler's options strip: how a ruler that ends on another ruler's line
-//! meets it.
+//! The Ruler options strip: how a ruler ending on another ruler's line meets it.
 //!
-//! The choice is a durable setting (also in Settings, beside the unit), shown
-//! here while the Ruler is armed so it can be changed where it is used. Shift
-//! held selects the other choice for as long as it is held, and the strip
-//! lights the choice that is live, so the operator sees what a click will do.
+//! The choice is the durable `ruler_line_angle` setting, also in Settings beside
+//! the unit, and shown here while the Ruler is armed. Shift held selects the
+//! other choice, and the strip lights the choice that is live.
 
 use super::{egui, SceneContext};
 use crate::app_settings::RulerLineAngle;

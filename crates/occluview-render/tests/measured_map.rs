@@ -62,9 +62,12 @@ fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     }
 }
 
-/// A shallow dome in one flat colour. Curvature is required: a flat triangle
-/// has uniform luminance under any lighting, so a shading claim built on one
-/// would pass whatever the shader did.
+/// A shallow dome in one uniform colour.
+///
+/// The curvature is required: a flat triangle has uniform luminance under any
+/// lighting, so a shading test built on one would pass whatever the shader did.
+/// The raised centre makes the normals, and therefore the shading, vary across
+/// the surface.
 fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     const RING: usize = 12;
     let mut builder = MeshBuilder::new();
@@ -96,11 +99,11 @@ fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
 fn ramped_dome_mesh(stops: &[[u8; 4]]) -> Mesh {
     const RING: usize = 24;
     let mut builder = MeshBuilder::new();
-    let at = |slot: usize| -> [u8; 4] { stops[slot * stops.len() / RING.max(1)] };
+    let colour_at_slot = |slot: usize| -> [u8; 4] { stops[slot * stops.len() / RING.max(1)] };
     let apex = builder.push_vertex(
         Vertex::at(Vec3::new(0.0, 0.0, 0.45))
             .with_normal(Vec3::Z)
-            .with_color(at(RING / 2)),
+            .with_color(colour_at_slot(RING / 2)),
     );
     let rim: Vec<u32> = (0..RING)
         .map(|step| {
@@ -110,7 +113,7 @@ fn ramped_dome_mesh(stops: &[[u8; 4]]) -> Mesh {
             builder.push_vertex(
                 Vertex::at(position)
                     .with_normal((position + Vec3::Z * 0.35).normalize())
-                    .with_color(at(step)),
+                    .with_color(colour_at_slot(step)),
             )
         })
         .collect();
@@ -125,8 +128,7 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let uniform = GpuMeshUniform {
         measured_map: 1,
-        // The tint a scan carries by default is warm stone. A measured map must
-        // ignore it: the ramp is the reading.
+        // The default scan tint is warm stone. A measured map must ignore it.
         ..identity_uniform([0.98, 0.90, 0.80, 1.0], 1.0)
     };
     let entries = [occluview_render::SceneDrawEntry {
@@ -143,18 +145,19 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
     .expect("render scene")
 }
 
-/// Deviation ramp endpoints as defined by `occluview-align`.
-const COLD_END: [u8; 4] = [49, 111, 216, 255];
-const HOT_END: [u8; 4] = [222, 77, 57, 255];
+/// The deviation ramp endpoints in this file. They mirror `occluview-align`;
+/// nothing checks that they stay equal.
+const DEVIATION_ZERO: [u8; 4] = [49, 111, 216, 255];
+const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];
 
 /// The colours that reach the screen are the colours that were uploaded.
 ///
-/// The shader may scale all channels by one shade factor, but must not tint or
-/// blend the measured color.
+/// The shader may scale all channels by one shade factor but must not tint or
+/// blend the measured colour.
 #[test]
 fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     let _gpu = gpu_test_lock();
-    for uploaded in [COLD_END, HOT_END, [24, 200, 64, 255]] {
+    for uploaded in [DEVIATION_ZERO, DEVIATION_MAX, [24, 200, 64, 255]] {
         let pixels = render_measured_dome(&colored_dome_mesh(uploaded));
         let mut covered = 0usize;
         for px in pixels.as_chunks::<4>().0 {
@@ -192,16 +195,16 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     }
 }
 
-/// A surface whose deviation sweeps the ramp must retain that transition.
+/// A surface whose deviation sweeps the ramp must keep the transition on screen.
 #[test]
 fn a_swept_deviation_arrives_on_screen_as_a_transition() {
     let _gpu = gpu_test_lock();
     let stops = [
-        COLD_END,
+        DEVIATION_ZERO,
         [88, 204, 229, 255],
         [109, 226, 108, 255],
         [233, 205, 91, 255],
-        HOT_END,
+        DEVIATION_MAX,
     ];
     let pixels = render_measured_dome(&ramped_dome_mesh(&stops));
 

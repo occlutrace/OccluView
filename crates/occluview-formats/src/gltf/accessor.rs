@@ -1,10 +1,10 @@
 use super::error::malformed;
-use super::json;
+use super::schema;
 use crate::error::FormatError;
 
 /// Read a FLOAT VEC3 accessor as `Vec<[f32; 3]>`.
 pub(super) fn read_f32_vec3(
-    doc: &json::GltfDoc,
+    doc: &schema::Document,
     acc_idx: usize,
     bin_chunk: &[u8],
 ) -> Result<Vec<[f32; 3]>, FormatError> {
@@ -18,10 +18,10 @@ pub(super) fn read_f32_vec3(
             acc.component_type
         )));
     }
-    if acc.type_ != "VEC3" {
-        return Err(malformed(&format!("VEC3 required, got type {}", acc.type_)));
+    if acc.element_type != "VEC3" {
+        return Err(malformed(&format!("VEC3 required, got type {}", acc.element_type)));
     }
-    let bytes = read_accessor_bytes(doc, acc_idx, 12, bin_chunk)?;
+    let bytes = read_accessor_elements(doc, acc_idx, 12, bin_chunk)?;
     let mut out = Vec::with_capacity(acc.count);
     for i in 0..acc.count {
         let off = i * 12;
@@ -36,7 +36,7 @@ pub(super) fn read_f32_vec3(
 /// Read a `TEXCOORD_0` accessor as `Vec<[f32; 2]>`. Supports FLOAT (5126)
 /// and normalized `UNSIGNED_BYTE` (5121) / `UNSIGNED_SHORT` (5123) VEC2.
 pub(super) fn read_texcoord(
-    doc: &json::GltfDoc,
+    doc: &schema::Document,
     acc_idx: usize,
     bin_chunk: &[u8],
 ) -> Result<Vec<[f32; 2]>, FormatError> {
@@ -44,17 +44,17 @@ pub(super) fn read_texcoord(
         .accessors
         .get(acc_idx)
         .ok_or_else(|| malformed("accessor out of range"))?;
-    if acc.type_ != "VEC2" {
+    if acc.element_type != "VEC2" {
         return Err(malformed(&format!(
             "VEC2 TEXCOORD_0 required, got type {}",
-            acc.type_
+            acc.element_type
         )));
     }
     let normalized = acc.normalized.unwrap_or(false);
     match acc.component_type {
         5126 => {
             // FLOAT VEC2.
-            let bytes = read_accessor_bytes(doc, acc_idx, 8, bin_chunk)?;
+            let bytes = read_accessor_elements(doc, acc_idx, 8, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
                 let off = i * 8;
@@ -66,7 +66,7 @@ pub(super) fn read_texcoord(
         }
         5121 => {
             // UNSIGNED_BYTE VEC2, optionally normalized.
-            let bytes = read_accessor_bytes(doc, acc_idx, 2, bin_chunk)?;
+            let bytes = read_accessor_elements(doc, acc_idx, 2, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
                 let off = i * 2;
@@ -88,7 +88,7 @@ pub(super) fn read_texcoord(
         }
         5123 => {
             // UNSIGNED_SHORT VEC2, optionally normalized.
-            let bytes = read_accessor_bytes(doc, acc_idx, 4, bin_chunk)?;
+            let bytes = read_accessor_elements(doc, acc_idx, 4, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
                 let off = i * 4;
@@ -114,14 +114,11 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// Read a `COLOR_0` accessor as `Vec<[u8; 4]>` (RGBA, normalized to `0..=255`).
-///
-/// Supports FLOAT (5126) VEC3/VEC4 (values `0.0..=1.0`) and `UNSIGNED_BYTE`
-/// (5121) VEC3/VEC4 (values `0..=255`; `normalized` is irrelevant since the
-/// byte is
-/// already what we store).
-pub(super) fn read_color_f32(
-    doc: &json::GltfDoc,
+/// `COLOR_0` as `Vec<[u8; 4]>` (RGBA, channels `0..=255`). FLOAT VEC3/VEC4
+/// values are scaled from `0.0..=1.0`; UNSIGNED_BYTE values are already
+/// `0..=255`, so `normalized` is ignored.
+pub(super) fn read_color(
+    doc: &schema::Document,
     acc_idx: usize,
     bin_chunk: &[u8],
 ) -> Result<Vec<[u8; 4]>, FormatError> {
@@ -129,7 +126,7 @@ pub(super) fn read_color_f32(
         .accessors
         .get(acc_idx)
         .ok_or_else(|| malformed("accessor out of range"))?;
-    let comp_per_elem: usize = match acc.type_.as_str() {
+    let comp_per_elem: usize = match acc.element_type.as_str() {
         "VEC3" => 3,
         "VEC4" => 4,
         other => {
@@ -142,7 +139,7 @@ pub(super) fn read_color_f32(
     match acc.component_type {
         5126 => {
             // FLOAT.
-            let bytes = read_accessor_bytes(doc, acc_idx, comp_per_elem * 4, bin_chunk)?;
+            let bytes = read_accessor_elements(doc, acc_idx, comp_per_elem * 4, bin_chunk)?;
             let to_u8 = |f: f32| (f.clamp(0.0, 1.0) * 255.0) as u8;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
@@ -160,8 +157,8 @@ pub(super) fn read_color_f32(
             Ok(out)
         }
         5121 => {
-            // UNSIGNED_BYTE: the raw byte is the 0..=255 channel we store.
-            let bytes = read_accessor_bytes(doc, acc_idx, comp_per_elem, bin_chunk)?;
+            // UNSIGNED_BYTE: the raw byte is the stored 0..=255 channel.
+            let bytes = read_accessor_elements(doc, acc_idx, comp_per_elem, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
                 let off = i * comp_per_elem;
@@ -186,7 +183,7 @@ pub(super) fn read_color_f32(
 /// Read an index accessor as `Vec<u32>`. Component types: 5125 (UINT),
 /// 5123 (USHORT), 5121 (UBYTE).
 pub(super) fn read_indices(
-    doc: &json::GltfDoc,
+    doc: &schema::Document,
     acc_idx: usize,
     bin_chunk: &[u8],
 ) -> Result<Vec<u32>, FormatError> {
@@ -194,15 +191,12 @@ pub(super) fn read_indices(
         .accessors
         .get(acc_idx)
         .ok_or_else(|| malformed("accessor out of range"))?;
-    // An index accessor must be SCALAR. Without this check a VEC3-declared
-    // accessor would be read at a 4-byte stride out of 12-byte elements,
-    // producing in-range garbage indices from the first component of every
-    // vector and building triangles from them with no error. Together with the
-    // component-type check below, this validates the accessor's shape.
-    if acc.type_ != "SCALAR" {
+    // An index accessor must be SCALAR; otherwise a 4-byte stride over 12-byte
+    // elements yields wrong indices.
+    if acc.element_type != "SCALAR" {
         return Err(malformed(&format!(
             "index accessor must be SCALAR, not {}",
-            acc.type_
+            acc.element_type
         )));
     }
     let bytes_per = match acc.component_type {
@@ -215,7 +209,7 @@ pub(super) fn read_indices(
             )))
         }
     };
-    let bytes = read_accessor_bytes(doc, acc_idx, bytes_per, bin_chunk)?;
+    let bytes = read_accessor_elements(doc, acc_idx, bytes_per, bin_chunk)?;
     let mut out = Vec::with_capacity(acc.count);
     for i in 0..acc.count {
         let off = i * bytes_per;
@@ -244,8 +238,8 @@ fn u32_at(b: &[u8]) -> u32 {
 
 /// Read `acc.count` elements of `bytes_per_elem` from the BIN chunk into a
 /// flat `Vec<u8>`, honoring buffer view offset/stride.
-fn read_accessor_bytes(
-    doc: &json::GltfDoc,
+fn read_accessor_elements(
+    doc: &schema::Document,
     acc_idx: usize,
     bytes_per_elem: usize,
     bin_chunk: &[u8],
@@ -262,9 +256,7 @@ fn read_accessor_bytes(
         .buffers
         .get(view.buffer)
         .ok_or_else(|| malformed("buffer out of range"))?;
-    // v1: only embedded GLB BIN chunk (buffer 0, no URI). External buffers are
-    // rejected upstream; if buffer.uri is Some, this is a .gltf we shouldn't
-    // have reached (read() takes only GLB). Defensive check:
+    // Only the embedded GLB BIN chunk is supported: buffer 0 with no URI.
     if view.buffer != 0 || doc.buffers.first().is_some_and(|b| b.uri.is_some()) {
         return Err(malformed(
             "external buffer URIs not supported in v1 (GLB only)",
@@ -342,9 +334,9 @@ fn f32_at(b: &[u8]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gltf::json;
+    use crate::gltf::schema;
 
-    fn accessor_document() -> json::GltfDoc {
+    fn accessor_document() -> schema::Document {
         serde_json::from_str(
             r#"{"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5126}],
                 "bufferViews":[{"buffer":0,"byteLength":36}],
@@ -420,7 +412,7 @@ mod tests {
         // A glTF whose accessor claims usize::MAX elements: `count * stride`
         // overflows. The reader must reject it as malformed, never panic (debug)
         // or wrap the bounds check and reserve gigabytes (release/Windows).
-        let doc: json::GltfDoc = serde_json::from_str(
+        let doc: schema::Document = serde_json::from_str(
             r#"{"asset":{"version":"2.0"},
                 "accessors":[{"bufferView":0,"count":18446744073709551615,"type":"VEC3","componentType":5126}],
                 "bufferViews":[{"buffer":0,"byteLength":36}],

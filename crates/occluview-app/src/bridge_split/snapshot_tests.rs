@@ -1,17 +1,16 @@
-//! What a bridge-split job is given, and when it is replaced.
+//! Snapshot handling for a bridge-split job.
 //!
-//! These tests cover the snapshot the worker receives: shared between submits,
-//! refreshed by a restart, and always the layer as it stands when the job is
-//! queued.
+//! Submits share one snapshot, a restart replaces it, and each job measures
+//! the layer as it stood when queued.
 
-use super::tests::{
+use super::test_fixtures::{
     poll_controller_until, poll_controller_until_job_started, sample_entry, sample_guard,
     sample_pose, sample_result, sample_target, submit_scene_entry,
 };
+use super::state::{next_nonzero_session_id, BridgeSplitGuard};
 use super::{
-    next_nonzero_session_id, BridgeSplitController, BridgeSplitGuard, BridgeSplitJobOutput,
-    BridgeSplitMode, BridgeSplitSession, BridgeSplitTarget, BridgeSplitWorker,
-    MAX_BRIDGE_SPLIT_KERF_MM,
+    BridgeSplitController, BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitSession,
+    BridgeSplitTarget, BridgeSplitWorker, MAX_BRIDGE_SPLIT_KERF_MM,
 };
 use glam::{Affine3A, Vec3};
 use occluview_core::Mesh;
@@ -68,8 +67,7 @@ fn submits_share_snapshot_until_direct_restart_replaces_it() {
         .plant(sample_pose(10.0))
         .unwrap_or(sample_guard(1, 0, target));
     assert!(submit_scene_entry(&mut controller, &entry));
-    // Shared geometry: a restart hands over the same `Arc`, so what is checked
-    // is that the worker gets the layer as it is now.
+    // Restart reuses the same mesh Arc; only the session id changes.
     let restarted_snapshot = started_rx.recv_timeout(timeout);
     assert!(matches!(
         &restarted_snapshot,
@@ -297,7 +295,6 @@ fn cancel_restart_same_target_rejects_prior_session_result() {
         poll_controller_until_job_started(&mut controller, target, &started_rx),
         Some(latest_guard)
     );
-    // As above; the session id checked earlier is what says this is a new job.
     let latest_snapshot = snapshot_rx.recv_timeout(timeout);
     assert!(matches!(
         &latest_snapshot,

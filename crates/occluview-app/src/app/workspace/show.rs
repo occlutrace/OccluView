@@ -3,7 +3,8 @@
 use eframe::egui::{pos2, Rect};
 
 use super::pane_geometry::{
-    divider_rect, pane_header_rect, pane_is_visible, reconcile_single_layout, PANE_HEADER_HEIGHT,
+    collapse_single_layout_to_active, divider_rect, pane_header_rect, pane_is_visible,
+    PANE_HEADER_HEIGHT,
 };
 use super::pointer::{VisiblePane, WorkspaceInputFrame};
 use crate::app::app_loading::native_drop_paths;
@@ -65,7 +66,7 @@ impl OccluViewApp {
         egui::CentralPanel::no_frame().show(root_ui, |ui| {
             let modal_open = self.ui.modal_dialog_open();
             self.handle_workspace_escape(&ctx, modal_open);
-            self.sync_single_layout_to_active();
+            self.ensure_single_layout_matches_active();
 
             let bounds = ui.max_rect();
             ui.painter().rect_filled(
@@ -100,7 +101,7 @@ impl OccluViewApp {
                     modal_open,
                 },
             );
-            if self.sync_single_layout_to_active() {
+            if self.ensure_single_layout_matches_active() {
                 effective = self.workspace.layout.effective_rects(
                     bounds,
                     self.workspace.input.active().pane,
@@ -146,10 +147,9 @@ impl OccluViewApp {
                 );
             }
 
-            // Layers belongs to the active document, but its one overlay uses
-            // the full shared work area rather than stealing half of a split.
-            // Its own popup must remain interactive; decision dialogs and
-            // window focus gate the controls as well as viewport gestures.
+            // Layers belongs to the active document but spans the shared work
+            // area rather than one pane. Its popup stays interactive; decision
+            // dialogs and window focus gate controls and viewport gestures.
             let layers_enabled = ctx.input(|input| input.focused) && !self.ui.command_dialog_open();
             ui.add_enabled_ui(layers_enabled, |ui| {
                 if let Some(mut scene) = self.active_context() {
@@ -162,8 +162,8 @@ impl OccluViewApp {
             self.show_divider(ui, effective, &ctx, modal_open);
             self.finish_layer_drag(&ctx, &input_frame);
             self.show_layer_drag_preview(ui, &input_frame);
-            self.finish_pointer_input(&ctx);
-            if self.sync_single_layout_to_active() {
+            self.handle_pointer_releases(&ctx);
+            if self.ensure_single_layout_matches_active() {
                 ctx.request_repaint();
             }
         });
@@ -197,8 +197,8 @@ impl OccluViewApp {
             })
             .collect()
     }
-    fn sync_single_layout_to_active(&mut self) -> bool {
-        reconcile_single_layout(
+    fn ensure_single_layout_matches_active(&mut self) -> bool {
+        collapse_single_layout_to_active(
             &mut self.workspace.layout,
             self.workspace.input.active().pane,
         )

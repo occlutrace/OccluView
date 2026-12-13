@@ -1,14 +1,9 @@
 //! Rotation-invariant descriptions of the surface around each cloud point.
 //!
-//! Rusu, Blodow and Beetz, Fast Point Feature Histograms (FPFH) for 3D
-//! Registration, ICRA 2009, <https://doi.org/10.1109/ROBOT.2009.5152473>:
-//! the three angles between a point's normal, a neighbour's normal and the
-//! line joining them are gathered into histograms, and each point's
-//! histograms are blended with those of its neighbours. Here the description
-//! is taken at two radii and joined, values are shared between adjacent bins
-//! so that a small change of angle is a small change of description, and the
-//! stored values are square roots, which makes the plain distance between two
-//! descriptions the Hellinger distance between their histograms.
+//! FPFH angles (Rusu et al., ICRA 2009) at two radii, blended with neighbour
+//! histograms and shared between adjacent bins so a small angle change is a
+//! small change of description; stored as square roots so Euclidean distance
+//! is Hellinger.
 
 use super::cloud::Cloud;
 use super::solve::positive;
@@ -18,13 +13,13 @@ use rayon::prelude::*;
 /// Bins per angle.
 const BINS: usize = 12;
 /// Values of one radius: three angles.
-const BLOCK: usize = 3 * BINS;
+const PER_SCALE: usize = 3 * BINS;
 /// Radii joined into one description.
 pub(super) const SCALES: usize = 2;
 /// Values of one description.
-pub(super) const SIZE: usize = BLOCK * SCALES;
+pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 
-pub(super) type Descriptor = [f32; SIZE];
+pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
 /// The three angles of one ordered pair, each mapped onto `0..1`.
 fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
@@ -61,8 +56,7 @@ fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
 )]
 fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     let last = (BINS - 1) as f64;
-    // Bin centres stand at half steps, so the place is taken half a bin up
-    // and stays above zero.
+    // Bin centres sit at half steps.
     let place = value.clamp(0., 1.) * BINS as f64 + 0.5;
     let low = place.floor();
     let share = place - low;
@@ -103,14 +97,14 @@ fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
 
 /// One radius: every point's own histograms, then the blend with its
 /// neighbours' histograms, nearer neighbours counting more.
-fn blended(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; BLOCK]> {
+fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SCALE]> {
     let near = neighbours(cloud, radius);
-    let own: Vec<[f64; BLOCK]> = near
+    let own: Vec<[f64; PER_SCALE]> = near
         .par_iter()
         .enumerate()
         .map(|(ordinal, found)| {
             let point = &cloud.points[ordinal];
-            let mut histogram = [0f64; BLOCK];
+            let mut histogram = [0f64; PER_SCALE];
             for &(other, _) in found {
                 let neighbour = &cloud.points[other as usize];
                 let Some(angles) = pair_angles(
@@ -137,7 +131,7 @@ fn blended(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; BLOCK]> {
     near.par_iter()
         .enumerate()
         .map(|(ordinal, found)| {
-            let mut histogram = [0f64; BLOCK];
+            let mut histogram = [0f64; PER_SCALE];
             let mut total = 0.;
             for &(other, distance) in found {
                 let weight = cloud.points[other as usize].area / (distance + cloud.spacing * 0.5);
@@ -161,7 +155,7 @@ fn blended(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; BLOCK]> {
 }
 
 /// Bring each angle's histogram to unit sum; an empty one stays empty.
-fn normalize(histogram: &mut [f64; BLOCK]) {
+fn normalize(histogram: &mut [f64; PER_SCALE]) {
     for angle in histogram.as_chunks_mut::<BINS>().0 {
         let sum: f64 = angle.iter().sum();
         if sum > 0. {
@@ -176,10 +170,10 @@ fn normalize(histogram: &mut [f64; BLOCK]) {
 /// the surface is to be read facing the other way.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<Descriptor> {
-    let mut out = vec![[0f32; SIZE]; cloud.points.len()];
+    let mut out = vec![[0f32; DESCRIPTOR_LEN]; cloud.points.len()];
     for (scale, radius) in radii.into_iter().enumerate() {
-        for (descriptor, histogram) in out.iter_mut().zip(blended(cloud, sign, radius)) {
-            for (value, bin) in descriptor[scale * BLOCK..(scale + 1) * BLOCK]
+        for (descriptor, histogram) in out.iter_mut().zip(blended_histograms(cloud, sign, radius)) {
+            for (value, bin) in descriptor[scale * PER_SCALE..(scale + 1) * PER_SCALE]
                 .iter_mut()
                 .zip(histogram)
             {
@@ -193,7 +187,7 @@ pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<De
 #[cfg(test)]
 mod tests {
     #![allow(clippy::cast_precision_loss)]
-    use super::super::cloud::Gather;
+    use super::super::cloud::CloudBuilder;
     use super::*;
     use glam::DQuat;
 
@@ -204,7 +198,7 @@ mod tests {
             let (x, y) = (i as f64 * 0.5, j as f64 * 0.5);
             turn * DVec3::new(x, y, height(x, y)) + shift
         };
-        let mut gather = Gather::new(1.);
+        let mut gather = CloudBuilder::new(1.);
         for i in 0..40 {
             for j in 0..40 {
                 gather.add_triangle([at(i, j), at(i + 1, j), at(i + 1, j + 1)]);

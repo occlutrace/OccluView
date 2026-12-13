@@ -1,11 +1,12 @@
 //! Deterministic hashing for the sculpt kernel's integer-keyed maps.
 //!
-//! The standard library's random state would reorder iteration between runs
-//! and make a remesh step non-reproducible, so every map keyed by a vertex,
-//! group or face id uses this fixed, seed-free hash.
+//! A fixed-seed FxHash-style hash keeps map iteration identical between runs,
+//! so a remesh step stays reproducible.
 
 use std::hash::{BuildHasherDefault, Hasher};
 
+/// FxHash 64-bit multiplier; fixed so a key hashes the same in every run and
+/// target.
 const SEED: u64 = 0x51_7c_c1_b7_27_22_0a_95;
 
 /// Fixed multiply-xor hasher. `u64` arithmetic only, so 32-bit and 64-bit
@@ -79,7 +80,6 @@ mod tests {
         map.insert((7, 9), 1);
         map.insert((9, 7), 2);
         assert_eq!(map.get(&(7, 9)), Some(&1));
-        // A usize and a u64 carrying the same value must hash equally.
         let mut a = FxHasher::default();
         a.write_usize(0xDEAD_BEEF);
         let mut b = FxHasher::default();

@@ -1,8 +1,5 @@
-# OccluView — Cargo workspace root.
-#
-# Workspace layering guidance is recorded in [workspace.metadata.layer-ranks],
-# from shared leaves upward. Keep dependencies directed toward lower-ranked
-# crates; no automated checker currently enforces this metadata.
+# OccluView Cargo workspace root. Layer ranks are advisory; keep dependencies
+# pointing down.
 #
 # License: Apache-2.0 (NOTICE + LICENSE).
 
@@ -26,9 +23,8 @@ members = [
 ]
 exclude = ["fuzz"]
 
-# `cargo check/test` without `--workspace` uses default-members. Keep the
-# cross-platform app and logic crates here; the Windows COM shell crate remains
-# opt-in unless the full workspace is requested.
+# `cargo check/test` without `--workspace` uses default-members. The Windows
+# COM shell crate stays opt-in unless the full workspace is requested.
 default-members = [
     "crates/occluview-mesh-edit",
     "crates/occluview-sculpt",
@@ -119,10 +115,8 @@ naga = { version = "=30.0.1", features = ["wgsl-in"] }
 # Async runtime for offscreen render in the GUI app.
 pollster   = "1.0.1"
 
-# Image encode/decode: PNG for golden tests + thumbnail output, JPEG for glTF
-# texture images (dental GLBs commonly embed JPEG textures). The manifest allows
-# versions below 0.25.11; Dependabot separately excludes automatic upgrades to
-# 0.25.10 and newer until decoder-graph coverage supports that change.
+# PNG for golden tests and thumbnails, JPEG for glTF textures. The range stays
+# below 0.25.11 until decoder coverage supports newer.
 image      = { version = ">=0.25.5, <0.25.11", default-features = false, features = ["png", "jpeg"] }
 
 # ZIP fixtures for recognized archive containers.
@@ -139,14 +133,13 @@ wgpu = "=30.0.1"             # pinned; bumps need tests
 egui    = "=0.36.1"
 eframe  = { version = "=0.36.1", default-features = false, features = ["accesskit", "wgpu", "default_fonts", "links"] }
 
-# Localization (OccluView i18n foundation). Pure-Rust Fluent stack:
-# named variables, per-locale plural/select, build-time validatable catalogs.
-# Licenses MIT/Apache-2.0 are in deny.toml allow-list; MSRV 1.56-1.67 < 1.98.
+# Fluent localization stack shared by app and shell: named variables, per-locale
+# plural/select, build-time validatable catalogs. Crates are MIT/Apache-2.0 (see
+# deny.toml) with MSRV 1.56-1.67, below the workspace 1.98.
 fluent-bundle = "0.16"
 unic-langid    = "0.9"
 sys-locale     = "0.3"
-# Test-only: catalog contract validation (AST walk), font-coverage
-# probing, headless UI wireframes. Same crates already in the tree.
+# Test-only: catalog validation, font coverage, headless wireframes.
 fluent-syntax        = "0.12"
 epaint_default_fonts = "0.36"
 skrifa               = "0.44"
@@ -164,7 +157,7 @@ wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 # Testing.
 proptest = "1.11.0"
 
-# Workspace lints — applied to every crate via `lints.workspace = true`.
+# Workspace lints: applied to every crate via `lints.workspace = true`.
 [workspace.lints.rust]
 # `rust_2018_idioms` is a group; specific lints below must override it, so set
 # the group priority to -1.
@@ -187,13 +180,14 @@ unimplemented     = "deny"
 dbg_macro         = "deny"
 print_stdout      = "deny"
 print_stderr      = "deny"
-# Sensible pedantic relaxations (override per-crate with justification).
+# Workspace-wide relaxations for pedantic naming and argument-passing lints.
 module_name_repetitions = { level = "allow", priority = 1 }
 must_use_candidate      = { level = "allow", priority = 1 }
 needless_pass_by_value  = { level = "allow", priority = 1 }
 
 [profile.release]
-# Strongly optimize command-line tools and any local release builds.
+# Default release for command-line tools and local builds. Panics abort here;
+# the shipped app and shell use release-unwind.
 opt-level = 3
 lto = "thin"
 codegen-units = 1
@@ -201,20 +195,15 @@ strip = "symbols"
 debug = false
 panic = "abort"
 
-# The shipped desktop app and Explorer shell use this profile. The viewer's
-# sculpt worker and the shell's COM boundaries both catch panics and turn them
-# into a typed failure/placeholder; that protection is unreachable in the
-# default abort profile. Unwinding alone is not the shell protection, though —
-# Rust also aborts when a panic reaches an extern "system" boundary, so the
-# shell still relies on catch_unwind at every COM entry (`com_entry`).
+# Shipped app and shell: unwinding lets the boundary guards catch a panic. The
+# shell still needs catch_unwind at every COM entry, because a panic reaching an
+# extern "system" boundary aborts anyway.
 [profile.release-unwind]
 inherits = "release"
 panic = "unwind"
 
-# Non-release diagnostic packages retain optimized code generation while
-# carrying PDBs. The desktop diagnostic app and Explorer-hosted shell DLL both
-# use the matching unwind profile below so their boundary guards can contain a
-# panic and leave a report instead of terminating the host/process.
+# Diagnostic packages keep optimized code and PDBs. The unwind variant keeps the
+# boundary guards active.
 [profile.release-diagnostic]
 inherits = "release"
 debug = 2

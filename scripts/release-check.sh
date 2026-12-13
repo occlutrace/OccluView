@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Local release metadata report. This does not run tests, require patient scans,
-# or authorize publication. Private Align acceptance is an independent,
-# optional maintainer action through validate-release-private.sh.
-#
-# Usage:
-#   scripts/release-check.sh
+# Prints local release metadata and writes dist/occluview-shell-revision.json.
+# Usage: scripts/release-check.sh
+# Runs no tests and publishes nothing.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

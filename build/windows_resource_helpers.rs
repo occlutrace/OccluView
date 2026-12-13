@@ -1,17 +1,6 @@
-// Helpers shared by the three Windows build scripts that embed VERSIONINFO.
-//
-// `occluview-app`, `occluview-cli` and `occluview-shell` each describe a different
-// binary — a GUI executable, a console executable and a DLL say different things
-// on their Properties pages — but locating the SDK's `rc.exe`, walking the SDK
-// directories and parsing the crate version into a `FILEVERSION` tuple are the
-// same work. Three copies of the version tuple are exactly what ships a
-// Properties page that disagrees with the installer, so the helpers live here
-// and each build script `include!`s this file into a private module.
-//
-// The header is plain comments rather than `//!` because an included file cannot
-// open with an inner doc comment.
-//
-// An including build script must sit two directories below the repository root.
+// Helpers shared by the Windows build scripts that embed VERSIONINFO.
+// Include from a build script two directories below the repository root, inside a
+// private module; an included file cannot start with an inner doc comment.
 
 use std::env;
 use std::fs;

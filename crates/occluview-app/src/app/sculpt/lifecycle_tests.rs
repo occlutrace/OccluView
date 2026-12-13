@@ -119,7 +119,7 @@ fn sculpt_press_on_another_layer_is_ignored_after_hiding_the_edit_target() {
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
 }
 
-fn app_with_a_live_stroke(name: &str) -> (OccluViewApp, SceneMeshId) {
+pub(super) fn app_with_a_live_stroke(name: &str) -> (OccluViewApp, SceneMeshId) {
     let mut app = test_app(name);
     let mesh = coarse_ridge_mesh().expect("ridge mesh");
     let mut scene = Scene::new();
@@ -249,7 +249,7 @@ fn wait_for_shadow_growth(app: &OccluViewApp, above: usize) -> usize {
 }
 
 /// Poll the worker until the app owes a live stroke nothing more.
-fn pump_sculpt_worker_until_idle(app: &mut OccluViewApp) {
+pub(super) fn pump_sculpt_worker_until_idle(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
@@ -280,7 +280,7 @@ fn pump_sculpt_worker_until_idle(app: &mut OccluViewApp) {
     }
 }
 
-fn sculpt_strength_wheel_frame(app: &mut OccluViewApp, ctx: &egui::Context, delta_y: f32) -> bool {
+pub(super) fn sculpt_strength_wheel_frame(app: &mut OccluViewApp, ctx: &egui::Context, delta_y: f32) -> bool {
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
     let center = viewport.center();
     let ctrl = egui::Modifiers {
@@ -350,7 +350,6 @@ fn topology_deltas_flush_before_sparse_writes_and_commit_at_finish() {
     let initial_topology = layer_mesh(&app, layer_id).topology_id();
     let initial_vertices = layer_mesh(&app, layer_id).vertices().len();
 
-    // A real densifying dab publishes a local topology patch.
     {
         let worker = app.workspace.scenes[0]
             .tools
@@ -398,7 +397,6 @@ fn topology_deltas_flush_before_sparse_writes_and_commit_at_finish() {
         .queue_sparse_for_tests(vec![0, 1, 2]);
     wait_for_topology_delta_and_sparse_update(&app);
 
-    // Poll until both local output types have reached the prepared scene.
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(60);
     while app.workspace.scenes[0]
@@ -644,80 +642,6 @@ fn a_stroke_that_ends_without_a_worker_does_not_latch_the_guards() {
         .sculpt_has_live_work());
 }
 
-/// An export started while a Sculpt stroke is still changing geometry must not
-/// write anything. The scene only advances to a stroke's result when its
-/// worker lands, so an export during the stroke would write the pre-stroke
-/// geometry and report success. All three export entry points read the same
-/// scene and must tell the operator to finish the stroke instead.
-#[test]
-fn every_export_path_refuses_while_a_stroke_is_in_flight() {
-    // The layer export path takes the scene directly.
-    let (mut app, layer_id) = app_with_a_live_stroke("export-during-stroke-layer");
-    let scene = app.workspace.scenes[0]
-        .document
-        .scene
-        .clone()
-        .expect("scene");
-    let paths = app.workspace.scenes[0].document.current_paths.clone();
-    let request = LayerContextRequest {
-        index: 0,
-        layer_id,
-        action: LayerContextAction::ExportLayer,
-    };
-    assert!(
-        !app.active_context()
-            .expect("live test scene")
-            .save_layer_export_dialog(scene.as_ref(), &paths, request),
-        "a layer export during a live stroke must be refused"
-    );
-    assert_eq!(
-        app.workspace.scenes[0]
-            .presentation
-            .status_message
-            .as_deref(),
-        Some(
-            app.ui
-                .locale
-                .text(crate::i18n::message_id!("edit-session-busy"))
-                .as_str()
-        ),
-        "and the operator must be told why"
-    );
-
-    // The two scene paths share the same guard.
-    let (mut app, _) = app_with_a_live_stroke("export-during-stroke-scene");
-    let ctx = app.ui.repaint_ctx.clone();
-    assert!(
-        app.active_context()
-            .expect("live test scene")
-            .refuse_export_during_stroke(&ctx),
-        "the scene paths must refuse the same way"
-    );
-    assert_eq!(
-        app.workspace.scenes[0]
-            .presentation
-            .status_message
-            .as_deref(),
-        Some(
-            app.ui
-                .locale
-                .text(crate::i18n::message_id!("edit-session-busy"))
-                .as_str()
-        )
-    );
-
-    // With no stroke in flight the guard is silent, so it cannot block the
-    // ordinary export path it is there to protect.
-    let (mut app, _) = app_with_a_live_stroke("export-during-stroke-idle");
-    app.workspace.scenes[0].tools.sculpt.stroke = None;
-    app.workspace.scenes[0].document.unsaved_sculpt_stroke = false;
-    let ctx = app.ui.repaint_ctx.clone();
-    assert!(!app
-        .active_context()
-        .expect("live test scene")
-        .refuse_export_during_stroke(&ctx));
-}
-
 /// A brush-mode switch during a drag commits the live display geometry as one
 /// undoable mesh edit.
 #[test]
@@ -768,9 +692,8 @@ fn switching_brush_mode_finishes_a_live_stroke_instead_of_aborting_it() {
     );
 }
 
-/// Turning the armed brush off ends the drag too, but the off-toggle must not
-/// drop a worker that still owes the released stroke's completion: dropping it
-/// discards the operator's geometry and leaves the busy guards latched.
+/// Disarming must keep the worker that still owes the released stroke's finish;
+/// dropping it discards geometry and latches the busy guards.
 #[test]
 fn toggling_off_does_not_drop_a_worker_with_a_queued_finish() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-toggle-off");
@@ -1033,7 +956,6 @@ fn a_finished_stroke_commits_before_a_later_live_topology_delta() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-topology-chain");
     let base_len = sculpt_shadow_len(&app);
 
-    // Stroke 1 densifies and is released.
     {
         let worker = app.workspace.scenes[0]
             .tools
@@ -1046,7 +968,6 @@ fn a_finished_stroke_commits_before_a_later_live_topology_delta() {
     }
     let after_first = wait_for_shadow_growth(&app, base_len);
 
-    // Stroke 2 densifies but remains open.
     {
         let worker = app.workspace.scenes[0]
             .tools
@@ -1122,7 +1043,6 @@ fn multiple_completions_commit_before_the_latest_live_delta() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-completion-chain");
     let mut shadow_len = sculpt_shadow_len(&app);
 
-    // Two released densifying strokes produce two ordered completions.
     for _ in 0..2 {
         {
             let worker = app.workspace.scenes[0]
@@ -1137,7 +1057,6 @@ fn multiple_completions_commit_before_the_latest_live_delta() {
         shadow_len = wait_for_shadow_growth(&app, shadow_len);
     }
     let committed_vertices = shadow_len;
-    // A third, still-open stroke remains in the live display.
     {
         let worker = app.workspace.scenes[0]
             .tools
@@ -1214,236 +1133,3 @@ fn entering_sculpt_restores_the_remembered_tool_without_auto_arming_at_startup()
     );
 }
 
-#[test]
-#[allow(
-    clippy::float_cmp,
-    reason = "The queued Finish must preserve the exact parameter, and an idle notch selects an exact catalog value."
-)]
-fn modified_wheel_waits_for_queued_finish_then_works_when_worker_is_idle() {
-    let (mut app, _) = app_with_a_live_stroke("sculpt-wheel-finish-boundary");
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    let worker = app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .worker
-        .as_ref()
-        .expect("prepared worker");
-    worker.set_queue_paused_for_tests(true);
-    assert!(worker.try_apply_ray_step(BrushRayStep {
-        origin: [0.0, 0.0, 20.0],
-        direction: [0.0, 0.0, -1.0],
-        near_mm: 0.0,
-        far_mm: 100.0,
-        clip_plane: None,
-        radius_mm: 2.0,
-        strength: 0.35,
-        mode: BrushMode::Add,
-        tip: SculptTip::Ball,
-        axis: None,
-        hold: false,
-        preserve_skirt: false,
-    }));
-
-    let ctx = app.ui.repaint_ctx.clone();
-    assert!(
-        app.active_context()
-            .expect("live test scene")
-            .commit_sculpt_stroke(&ctx),
-        "Finish is admitted behind the ray"
-    );
-    assert!(app.workspace.scenes[0].tools.sculpt.stroke.is_none());
-    assert!(app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .worker_has_pending_work());
-    assert!(
-        sculpt_strength_wheel_frame(&mut app, &ctx, 50.0),
-        "modified wheel remains owned while the released stroke drains"
-    );
-    assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
-            &ctx,
-            workspace::id::SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
-        SculptToolKind::AddRemove.default_strength(),
-        "pending Finish must not change captured brush parameters"
-    );
-
-    app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .worker
-        .as_ref()
-        .expect("worker")
-        .set_queue_paused_for_tests(false);
-    pump_sculpt_worker_until_idle(&mut app);
-    assert!(!app.workspace.scenes[0].tools.sculpt.is_busy());
-
-    assert!(sculpt_strength_wheel_frame(&mut app, &ctx, 50.0));
-    assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
-            &ctx,
-            workspace::id::SceneKey::INITIAL,
-            SculptToolKind::AddRemove
-        ),
-        0.45,
-        "the next idle notch changes the selected catalog strength"
-    );
-}
-
-#[test]
-fn a_pointer_click_creates_one_undo_unit_across_discard_passes() {
-    let (mut app, _) = app_with_a_live_stroke("sculpt-pointer-discard");
-    app.workspace.scenes[0].tools.sculpt.stroke = None;
-    app.workspace.scenes[0].document.unsaved_sculpt_stroke = false;
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0].render.camera = Some(Camera {
-        target: Vec3::new(0.0, 0.0, 4.0),
-        orientation: Some(glam::Quat::IDENTITY),
-        distance: 20.0,
-        orthographic_height: 20.0,
-        near: 0.0,
-        far: 100.0,
-        ..Camera::default()
-    });
-    app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .worker
-        .as_ref()
-        .expect("worker")
-        .set_queue_paused_for_tests(true);
-    let ctx = app.ui.repaint_ctx.clone();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-    let mut ownership = Vec::new();
-    let output = ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            events: vec![
-                egui::Event::PointerMoved(viewport.center()),
-                egui::Event::PointerButton {
-                    pos: viewport.center(),
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: egui::Modifiers::NONE,
-                },
-                egui::Event::PointerButton {
-                    pos: viewport.center(),
-                    button: egui::PointerButton::Primary,
-                    pressed: false,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            ownership.push(
-                app.active_context()
-                    .expect("live test scene")
-                    .handle_sculpt_drag(ui.ctx(), &response, false),
-            );
-            if ui.ctx().current_pass_index() == 0 {
-                ui.ctx().request_discard("exercise pointer replay");
-            }
-        },
-    );
-    assert_eq!(output.platform_output.num_completed_passes, 2);
-    output.drop_without_applying_deltas();
-    // Raw button events belong to the first pass; the next pass has no click.
-    assert_eq!(ownership, [true, false]);
-    assert!(
-        app.workspace.scenes[0]
-            .tools
-            .sculpt
-            .pending_presses
-            .is_empty(),
-        "replaying the frame must not enqueue another physical click"
-    );
-    app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .worker
-        .as_ref()
-        .expect("worker")
-        .set_queue_paused_for_tests(false);
-    pump_sculpt_worker_until_idle(&mut app);
-    assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 1);
-}
-
-#[test]
-fn a_held_brush_counts_frame_time_once_across_discard_passes() {
-    let (mut app, _) = app_with_a_live_stroke("sculpt-dwell-discard");
-    app.workspace.scenes[0].tools.sculpt.stroke = None;
-    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
-    app.workspace.scenes[0].render.camera = Some(Camera::default());
-    app.workspace.scenes[0]
-        .tools
-        .sculpt
-        .worker
-        .as_ref()
-        .expect("worker")
-        .set_queue_paused_for_tests(true);
-    let ctx = app.ui.repaint_ctx.clone();
-    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
-    ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            time: Some(0.0),
-            events: vec![
-                egui::Event::PointerMoved(viewport.center()),
-                egui::Event::PointerButton {
-                    pos: viewport.center(),
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            assert!(app
-                .active_context()
-                .expect("live test scene")
-                .handle_sculpt_drag(ui.ctx(), &response, false));
-        },
-    )
-    .drop_without_applying_deltas();
-    let mut first_pass_hold = None;
-    let output = ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(viewport),
-            time: Some(0.001),
-            predicted_dt: 0.001,
-            ..Default::default()
-        },
-        |ui| {
-            let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
-            assert!(app
-                .active_context()
-                .expect("live test scene")
-                .handle_sculpt_drag(ui.ctx(), &response, false));
-            let hold = app.workspace.scenes[0]
-                .tools
-                .sculpt
-                .stroke
-                .as_ref()
-                .expect("held stroke")
-                .hold_seconds;
-            if ui.ctx().current_pass_index() == 0 {
-                assert!(hold > 0.0, "the first pass must advance brush dwell");
-                first_pass_hold = Some(hold);
-                ui.ctx().request_discard("exercise dwell replay");
-            } else {
-                assert!(
-                    (hold - first_pass_hold.expect("first pass")).abs() < f32::EPSILON,
-                    "a repeated UI pass must not advance physical brush dwell"
-                );
-            }
-        },
-    );
-    assert_eq!(output.platform_output.num_completed_passes, 2);
-    output.drop_without_applying_deltas();
-}

@@ -1,11 +1,10 @@
-//! Interactive sculpting of the edit-mode mesh.
-//!
-//! `sculpt_kernel` adapts the app's brush contract to the `occluview-sculpt`
-//! kernel and mirrors the mesh attributes it does not carry. `sculpt_tool`
-//! holds the brush state the viewport drives, and `sculpt_worker` runs the
-//! kernel off the frame thread, with `sculpt_worker_loop` draining its command
-//! queue.
+//! Interactive sculpting of the edit-mode mesh: brush state, the
+//! `occluview-sculpt` adapter, and the off-frame worker.
 
-pub(crate) mod sculpt_kernel;
-pub(crate) mod sculpt_tool;
-pub(crate) mod sculpt_worker;
+pub(crate) mod kernel;
+pub(crate) mod tool;
+pub(crate) mod worker;
+
+pub(crate) use self::kernel as sculpt_kernel;
+pub(crate) use self::tool as sculpt_tool;
+pub(crate) use self::worker as sculpt_worker;

@@ -1,4 +1,8 @@
-//! Implicit shape smoothing. Live remesh separately preserves the resulting surface.
+//! The Smooth brush: weighted implicit fairing of the brush footprint, with the
+//! painted one-ring held, per-group stroke travel capped relative to the local
+//! smoothing scale, and positions committed through the layer guard. Creases
+//! keep their full motion; live remesh separately preserves the resulting
+//! surface.
 
 use super::*;
 
@@ -7,12 +11,10 @@ use super::*;
 /// patch stays well under this; a 90-degree edge sits at one.
 const CREASE_OFFSET_RATIO: f64 = 0.25;
 
-/// How far, as a multiple of the local smoothing scale and the group's brush
-/// falloff, one Smooth stroke may move a group from where the stroke began.
-/// Without it a held brush keeps converging the whole footprint to the local
-/// mean while the held one-ring stays put, so the correction ends in a hard
-/// cliff at the brush rim. The falloff-scaled cap makes that correction taper
-/// to nothing at the rim instead.
+/// Cap on one group's travel in one stroke, as a multiple of the local smoothing
+/// scale and the group's brush falloff. The falloff-scaled cap feathers the
+/// correction to nothing at the rim instead of ending in a cliff against the
+/// held one-ring.
 const SMOOTH_STROKE_TRAVEL_SHARE: f64 = 2.0;
 
 /// Borrowed view of the live welded surface for the uniform operator: one
@@ -49,7 +51,7 @@ impl SculptSession {
         Self::weigh_region_into(region, &mut weighted, |point| {
             self.stamp_weight_at(point, dab)
         });
-        let hit_n = self
+        let hit_normal = self
             .hit_triangle
             .and_then(|triangle| self.triangle_normal(triangle))
             .unwrap_or(DVec3::ZERO);
@@ -63,9 +65,9 @@ impl SculptSession {
         self.live_kin.vx = dab.view.x as f32;
         self.live_kin.vy = dab.view.y as f32;
         self.live_kin.vz = dab.view.z as f32;
-        self.live_kin.hn_x = hit_n.x as f32;
-        self.live_kin.hn_y = hit_n.y as f32;
-        self.live_kin.hn_z = hit_n.z as f32;
+        self.live_kin.hn_x = hit_normal.x as f32;
+        self.live_kin.hn_y = hit_normal.y as f32;
+        self.live_kin.hn_z = hit_normal.z as f32;
         let feature_size_mm = crate::smoothing_scale_mm(dab.radius, dab.strength);
         if weighted.is_empty() || !(feature_size_mm > 0.0) || !(self.dab_dose > 0.0) {
             self.weights = weighted;
@@ -73,17 +75,17 @@ impl SculptSession {
         }
 
         let mut selection: Vec<(u32, f64)> = Vec::with_capacity(weighted.len() * 3);
-        // Selection stamps are separate from `group_stamp`, the per-dab
-        // snapshot ledger read by `pre_group` and `moved_any`.
+        // Selection stamps are separate from `snapshot_stamp`, the per-dab
+        // position snapshot that `pre_group` reads.
         let generation = self.next_selection_stamp();
         for &(group, weight) in &weighted {
             self.selection_stamp[group as usize] = generation;
-            let share = if self.group_is_boundary(group) {
+            let fair_share = if self.group_is_boundary(group) {
                 0.0
             } else {
                 compounded_share(weight * self.dab_dose, rate)
             };
-            selection.push((group, share));
+            selection.push((group, fair_share));
         }
         // Hold one live ring around painted vertices so the brush rim does
         // not truncate free vertices' fairing stencils. Open boundaries stay
@@ -115,12 +117,12 @@ impl SculptSession {
         self.fairing_scratch = scratch;
 
         // Smooth changes shape. Tangential motion belongs to live remesh;
-        // the native common layer guard decides which field is safe to write.
-        // A crease is shape, so its full motion is kept (see `is_crease`).
+        // the common layer guard decides which field is safe to write.
         let travel_scale = SMOOTH_STROKE_TRAVEL_SHARE * feature_size_mm;
-        let mut falloff: crate::hash::FxHashMap<u32, f64> = crate::hash::FxHashMap::default();
+        let mut rim_bound_weight: crate::hash::FxHashMap<u32, f64> =
+            crate::hash::FxHashMap::default();
         for &(group, weight) in &weighted {
-            falloff.entry(group).or_insert(weight.clamp(0.0, 1.0));
+            rim_bound_weight.entry(group).or_insert(weight.clamp(0.0, 1.0));
         }
         let mut proposals = std::mem::take(&mut self.proposals);
         proposals.clear();
@@ -133,11 +135,9 @@ impl SculptSession {
             } else {
                 here + normal * (target - here).dot(normal)
             };
-            // Bound the whole stroke's travel per group. Near the footprint
-            // rim the falloff shrinks the bound, so the correction feathers to
-            // nothing there instead of converging to a cliff against the held
-            // one-ring. Past the bound the group is inert for this stroke.
-            let weight = falloff.get(&group).copied().unwrap_or(1.0);
+            // Near the rim the falloff shrinks the bound; past it the group is
+            // inert for this stroke.
+            let weight = rim_bound_weight.get(&group).copied().unwrap_or(1.0);
             let travelled = self
                 .smooth_stroke_travel
                 .get(group as usize)
@@ -157,9 +157,7 @@ impl SculptSession {
             }
         }
         self.commit_even_layer(&proposals, BrushMode::Smooth);
-        // The per-dab snapshot is still current here. Charge only committed
-        // motion: charging rejected proposals exhausted the stroke budget at
-        // constrained vertices and left immobile dots/strips among moving ones.
+        // Charge only committed motion, measured against the per-dab snapshot.
         for &(group, _) in &proposals {
             let moved = (self.group_v(group) - self.pre_group(group)).length();
             if let Some(slot) = self.smooth_stroke_travel.get_mut(group as usize) {
@@ -170,13 +168,11 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// Whether the surface bends sharply at `group`.
-    ///
-    /// On a smooth patch the uniform Laplacian's in-plane part is sliding: the
-    /// normal projection drops it, and that keeps a flat patch from drifting.
-    /// At a crease the same projection drops the descent of a rim, so a
-    /// scan-marker post keeps its top while its walls stand, and the surface
-    /// sinks into a well. A crease is shape, so it moves in full.
+    /// Whether the surface bends off the tangent plane at `group` by more than
+    /// `CREASE_OFFSET_RATIO`. On a smooth patch the normal projection drops the
+    /// Laplacian's sliding in-plane part, which keeps a flat patch from drifting.
+    /// At a crease it drops a rim's descent, leaving a scan-marker post standing
+    /// over a well. A crease is shape, so it moves in full.
     fn is_crease(&self, group: u32, here: DVec3, normal: DVec3) -> bool {
         self.topology.neighbors(group).iter().any(|&neighbor| {
             let offset = self.group_v(neighbor) - here;

@@ -16,16 +16,14 @@ pub struct Aabb {
 }
 
 impl Aabb {
-    /// Where a ray first meets this box, if it does.
+    /// Where a ray first meets this box, or `None` if it misses; a slab test.
+    /// A ray starting inside returns its own origin, so a click within the model
+    /// resolves to the click point. Both the viewport and the Explorer preview
+    /// use this for a click that misses every triangle, so the two agree; the
+    /// tests here cover the Windows-only preview.
     ///
-    /// Slab test. Answers "the operator clicked past the model, so what did
-    /// they mean" -- the fallback both the main viewport and the Explorer
-    /// preview use when a click misses every triangle. Both call this one
-    /// implementation so the two behave the same; the preview is Windows-only,
-    /// so sharing the code keeps its behaviour covered by the tests here.
-    ///
-    /// A ray starting inside the box returns its own origin, so a click from
-    /// within the model resolves to where the click was.
+    /// An empty box has no surface: an oblique ray returns `Some(origin)`.
+    /// Check [`Aabb::is_empty`] before calling this on a possibly empty box.
     #[must_use]
     pub fn ray_entry(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         let mut t_min = 0.0_f32;
@@ -125,10 +123,7 @@ impl Aabb {
         self.max - self.min
     }
 
-    /// Per-axis dimensions in millimeters.
-    ///
-    /// Returned as `(width, height, depth)` where each is a [`Millimeters`].
-    /// Useful for display ("38.2 × 22.1 × 18.7 mm") and the scale bar.
+    /// Per-axis dimensions in millimetres as `(width, height, depth)`.
     #[inline]
     #[must_use]
     pub fn dimensions_mm(self) -> [Millimeters; 3] {
@@ -136,7 +131,7 @@ impl Aabb {
         [Millimeters(s.x), Millimeters(s.y), Millimeters(s.z)]
     }
 
-    /// Half-diagonal length from the center — the radius of the tightest sphere.
+    /// Half-diagonal length from the center: the radius of the tightest sphere.
     #[inline]
     #[must_use]
     pub fn half_diagonal(self) -> f32 {
@@ -189,12 +184,6 @@ mod tests {
             b.half_diagonal()
         );
     }
-}
-
-#[cfg(test)]
-mod ray_entry_tests {
-    use super::Aabb;
-    use glam::Vec3;
 
     #[test]
     fn a_ray_from_outside_enters_at_the_near_face() {

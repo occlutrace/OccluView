@@ -1,20 +1,15 @@
-//! `DllRegisterServer` / `DllUnregisterServer` — COM self-registration.
+//! COM self-registration for `occluview_shell.dll`: `regsvr32` calls
+//! `DllRegisterServer` to write the Explorer thumbnail and preview
+//! registrations and the "Open with" ProgIDs, and `DllUnregisterServer` to
+//! remove them.
 //!
-//! `regsvr32 occluview_shell.dll` runs `DllRegisterServer`, which writes the
-//! registry entries that make Windows Explorer activate our thumbnail provider
-//! for each supported extension, and registers the "Open with" ProgID so the
-//! shell offers OccluView in the context menu. `DllUnregisterServer` (via
-//! `regsvr32 /u`) removes them.
-//!
-//! Registration mirrors the MSI layout: thumbnail provider CLSID, one
+//! Registration mirrors the MSI layout: the thumbnail and preview CLSIDs, one
 //! `ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}` entry per supported
-//! extension, and one per-format `MeshFile.<EXT>` ProgID with the shared
-//! 3D file icon, `ThumbnailCutoff`, `TypeOverlay`, and `shell\open\command`.
+//! extension, and one per-format `MeshFile.<EXT>` ProgID with the shared 3D
+//! file icon, `ThumbnailCutoff`, `TypeOverlay`, and `shell\open\command`.
 
-// Registry FFI is `unsafe` by definition; this module shares com.rs's gate
-// (the `cfg(windows)` lives on `pub mod registration;` in lib.rs). The
-// pedantic lints below are inherent to FFI/registry glue (raw pointer
-// derefs, casts across the ABI) and are relaxed here only.
+// Registry FFI needs raw pointers and ABI casts, so the FFI lints are relaxed
+// for this module only.
 #![allow(
     unsafe_code,
     clippy::missing_safety_doc,
@@ -48,20 +43,15 @@ use clsid::{
 use paths::app_exe_path;
 use registry::delete_tree;
 
-use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
+use crate::com::{own_module_handle, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 use crate::{APP_EXE_NAME, SUPPORTED_EXTENSIONS, owns_extension};
-use windows::Win32::Foundation::{E_FAIL, HMODULE, S_OK};
-use windows::Win32::System::LibraryLoader::{
-    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-    GetModuleFileNameW, GetModuleHandleExW,
-};
+use windows::Win32::Foundation::{E_FAIL, S_OK};
+use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
-use windows::core::{HRESULT, HSTRING, PCWSTR};
+use windows::core::{HRESULT, HSTRING};
 
-/// `regsvr32 occluview_shell.dll` calls this. Creates all registry entries.
-///
-/// Wrapped in `com_entry` like every other exported COM boundary: a panic
-/// unwinding out of an `extern "system"` fn aborts the calling process.
+/// `regsvr32` calls this. `com_entry` contains panics because unwinding out of
+/// an `extern "system"` fn aborts the process.
 #[no_mangle]
 pub extern "system" fn DllRegisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -93,13 +83,12 @@ pub extern "system" fn DllUnregisterServer() -> HRESULT {
     )
 }
 
-/// Write every registry entry. Idempotent — re-running over existing entries
-/// is a no-op (RegCreateKeyW opens existing keys).
+/// Write every registry entry. Idempotent: re-running over existing entries
+/// is a no-op (`RegCreateKeyW` opens existing keys).
 ///
-/// The "Open with" ProgID registration is only written when the app exe is
-/// found next to this DLL (same directory); otherwise it's skipped silently
-/// so the thumbnail registration still succeeds. The installer is expected
-/// to place both binaries together.
+/// ProgID registration is skipped when the app exe is not in the DLL's
+/// directory; thumbnail registration still succeeds. The installer places both
+/// binaries together.
 fn register_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path()?;
     register_clsid(&dll_path)?;
@@ -109,7 +98,6 @@ fn register_all() -> windows::core::Result<()> {
     let our_clsid = HSTRING::from(OCCLUVIEW_THUMBNAIL_CLSID);
     let preview_clsid = HSTRING::from(OCCLUVIEW_PREVIEW_CLSID);
     for &ext in SUPPORTED_EXTENSIONS {
-        // Register handlers only for currently supported, owned extensions.
         if !owns_extension(ext) {
             continue;
         }
@@ -120,11 +108,9 @@ fn register_all() -> windows::core::Result<()> {
     }
     if let Some(app_path) = app_exe_path(&dll_path) {
         for &ext in SUPPORTED_EXTENSIONS {
-            // The ProgID and the Open-with entries are opt-in surfaces: they
-            // put OccluView in the "Open with" list and give it the icon,
-            // thumbnail and preview once a user picks it. Those are safe for
-            // every supported extension. The extension fallback writes the
-            // machine-wide default ProgID, so it is not.
+            // ProgID and Open-with entries are safe for every extension; the
+            // machine-wide extension fallback is written only for owned
+            // extensions.
             register_progid(ext, &app_path)?;
             if owns_extension(ext) {
                 register_extension_fallback(ext, &app_path)?;
@@ -157,7 +143,7 @@ fn unregister_all() -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Each removal checks ownership before touching an existing handler.
+/// Best-effort removal: one missing key must not stop the remaining entries.
 fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>) {
     let _ = unregister_extension(ext);
     let _ = unregister_preview_extension(ext);
@@ -184,30 +170,10 @@ fn own_dll_path() -> windows::core::Result<HSTRING> {
     if n == 0 {
         return Err(windows::core::Error::from_thread());
     }
-    // `GetModuleFileNameW` truncates and returns `buf.len()` when the path does
-    // not fit, rather than failing. Treating that as success would write a
-    // truncated path into `InprocServer32`, and the class would then fail to
-    // load with no clue why. The context-menu helper already checks this; this
-    // is the same check at the registration entry point.
+    // `GetModuleFileNameW` returns `buf.len()` instead of failing when the path
+    // does not fit, so treat that as an error.
     if n as usize >= buf.len() {
         return Err(windows::core::Error::from_thread());
     }
     Ok(HSTRING::from_wide(&buf[..n as usize]))
-}
-
-fn own_module_handle() -> windows::core::Result<HMODULE> {
-    let mut module = HMODULE::default();
-    let flags =
-        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-    // SAFETY: With FROM_ADDRESS, lpmodulename is interpreted as an address
-    // inside the module. `DllRegisterServer` is exported from this DLL, and
-    // UNCHANGED_REFCOUNT avoids changing loader lifetime during registration.
-    unsafe {
-        GetModuleHandleExW(
-            flags,
-            PCWSTR(DllRegisterServer as *const () as *const u16),
-            &mut module,
-        )
-    }?;
-    Ok(module)
 }

@@ -5,13 +5,9 @@ use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
 use glam::Affine3A;
 use std::sync::Arc;
 
-/// What a layer's per-vertex display overlay means.
-///
-/// The overlay is one RGBA array either way, and the renderer has to branch on
-/// what it is: a measured map states a value the operator reads against a
-/// legend, while paint states a colour drawn over the surface's own material.
-/// Treating paint as a measurement would drop the tint and the texture, so
-/// the marked scan would read as a pale glossy shell.
+/// What a layer's per-vertex RGBA overlay means. The renderer draws a measured
+/// map at its own hue, opaque, without the tint; paint is mixed over the
+/// surface's own material by alpha.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayKind {
     /// A measured colour map: the RGB is the reading, drawn opaque, with the
@@ -20,7 +16,7 @@ pub enum OverlayKind {
     Measured,
     /// Paint over the surface's own material: the RGB is the paint colour and
     /// the alpha is the weight, so alpha 0 leaves the scan exactly as it
-    /// renders — own colour, texture and lighting included.
+    /// renders: its own colour, texture and lighting included.
     Paint,
 }
 
@@ -32,9 +28,7 @@ struct MeshOverlay {
 }
 
 /// Per-instance mesh entry in a scene.
-// Five independent display toggles (visibility, wireframe, orientation
-// diagnostic, vertex-color override, texture visibility) — orthogonal settings, not a
-// state machine an enum would simplify.
+// Five orthogonal display toggles, not a state machine.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
 pub struct SceneMesh {
@@ -46,10 +40,8 @@ pub struct SceneMesh {
     pub mesh: Arc<Mesh>,
     /// Per-instance transform (placement of this mesh in the scene).
     pub transform: Affine3A,
-    /// Display tint (0..1) in the renderer's own space: it is multiplied into
-    /// the shaded colour and nothing encodes on the way out, so the number
-    /// here is the number that reaches the screen. Textured/colored meshes
-    /// default to neutral white; untextured scans default to warm dental stone.
+    /// Display tint (0..1), multiplied into the shaded colour. White when the
+    /// mesh carries colour or texture; warm dental stone otherwise.
     pub tint: [f32; 4],
     /// Opacity 0..1, used for transparency / ghost arches.
     pub opacity: f32,
@@ -61,22 +53,16 @@ pub struct SceneMesh {
     /// renderer paints back-facing fragments of this layer solid red so
     /// inverted surfaces are unmistakable before "Invert normals".
     pub show_orientation: bool,
-    /// Whether the renderer shades this layer with its own vertex color /
-    /// texture (`true`, default) or a flat neutral material (`false`) — a
-    /// display-only toggle for colored scans; the underlying color/texture
-    /// data is untouched, so edits and exports keep the real colors.
+    /// Shade with the mesh's own vertex colours instead of a flat material.
+    /// Display only: edits and exports keep the real colours.
     pub show_vertex_colors: bool,
-    /// Whether an attached texture is sampled. This is separate from vertex
-    /// colors so Tint can show a neutral material without destroying texture
-    /// data or changing export behavior.
+    /// Sample the attached texture instead of the mesh's vertex colours. With
+    /// `show_vertex_colors` off the renderer draws the neutral material; the
+    /// texture data is kept either way.
     pub show_texture: bool,
-    /// Optional per-vertex overlay colours, one entry per mesh vertex, with
-    /// what they mean ([`OverlayKind`]).
-    ///
-    /// A **display overlay**, not mesh data: the renderer draws it over the
-    /// scan while `mesh` keeps every original colour and texture. Hiding it is
-    /// therefore free, and an export is unaffected by whether one happens to
-    /// be on screen.
+    /// Per-vertex display overlay, one entry per mesh vertex, with its meaning
+    /// ([`OverlayKind`]). Display only: `mesh` keeps every original colour and
+    /// texture, so exports never depend on it.
     overlay: Option<MeshOverlay>,
     /// Stable identity of the imported layer this entry was derived from.
     /// `None` means that this entry is itself a source layer. Structural
@@ -92,8 +78,8 @@ pub struct SceneMesh {
 }
 
 impl SceneMesh {
-    /// Construct an entry from a mesh, identity transform, sensible default
-    /// tint, opaque, visible.
+    /// Construct an entry with identity transform, the scan-appropriate default
+    /// tint, opaque and visible.
     #[inline]
     #[must_use]
     pub fn new(mesh: impl Into<Arc<Mesh>>) -> Self {
@@ -118,9 +104,7 @@ impl SceneMesh {
         }
     }
 
-    /// Record the import-unit interpretation for this layer. Layers built
-    /// programmatically (tests, synthetic scenes) keep the assumed-mm
-    /// default; file loaders overwrite it with the format policy.
+    /// Set import units and record the mesh bounds for later re-interpretation.
     #[inline]
     #[must_use]
     pub fn with_import_units(mut self, units: UnitInterpretation) -> Self {
@@ -136,7 +120,8 @@ impl SceneMesh {
         self.import_units
     }
 
-    /// Original local-space import bounds, independent of other scene layers.
+    /// Import bounds in the mesh's local frame. Falls back to the current mesh
+    /// bounds when no import units were recorded.
     #[must_use]
     pub fn import_bbox(&self) -> crate::Aabb {
         self.import_bbox.unwrap_or_else(|| self.mesh.bbox())
@@ -150,11 +135,14 @@ impl SceneMesh {
         self
     }
 
-    /// Apply an explicit interpretation to imported or operator-confirmed units.
-    /// Repeating the same choice is a no-op; a changed choice uses the ratio
-    /// to the scale already applied, rather than scaling source units twice.
-    /// Scaling acts in the mesh's local frame, preserving its authored placement.
-    /// The caller records the complete layer in Undo before invoking this.
+    /// Apply an explicit source unit and set `ConfirmedByOperator`. Returns
+    /// false if the layer is neither ambiguous nor operator-confirmed, the unit
+    /// is `Unitless`, the confirmed scale is repeated, or the scale or scaled
+    /// bounds are not finite.
+    ///
+    /// Otherwise the ratio to the scale already applied is applied in the
+    /// mesh's local frame, preserving the authored placement. Undo history must
+    /// hold the layer as it was before the change is committed.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(self.import_units.confidence,
@@ -264,7 +252,7 @@ impl SceneMesh {
         self.source_layer_id
     }
 
-    /// Identity used to carry file/export provenance through derived layers.
+    /// Identity that carries file/export provenance through derived layers.
     /// A top-level imported layer is its own source.
     #[inline]
     #[must_use]
@@ -288,7 +276,8 @@ impl SceneMesh {
         self
     }
 
-    /// Set the display tint, in the renderer's own space -- see the `tint` field.
+    /// Set the display tint, in the renderer's tint space. Not clamped; see the
+    /// `tint` field.
     #[inline]
     #[must_use]
     pub fn with_tint(mut self, tint: [f32; 4]) -> Self {
@@ -296,7 +285,7 @@ impl SceneMesh {
         self
     }
 
-    /// Set opacity 0..1.
+    /// Set opacity 0..1. Values outside the range are clamped.
     #[inline]
     #[must_use]
     pub fn with_opacity(mut self, opacity: f32) -> Self {
@@ -346,9 +335,9 @@ impl SceneMesh {
             show_orientation: self.show_orientation,
             show_vertex_colors: self.show_vertex_colors,
             show_texture: self.show_texture,
-            // Dropped: the overlay is indexed by the old vertices, so carrying
-            // it onto new geometry would paint whichever vertices happened to
-            // inherit those indices.
+            // Dropped: the overlay is indexed by the vertices being replaced,
+            // so carrying it onto new geometry would paint whichever vertices
+            // happened to inherit those indices.
             overlay: None,
             source_layer_id: self.source_layer_id,
             // Kept: same layer, same file provenance.

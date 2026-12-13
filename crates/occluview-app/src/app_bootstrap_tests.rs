@@ -237,10 +237,8 @@ fn adapter_identity(device_type: wgpu::DeviceType, supports_live_msaa_4: bool) -
     }
 }
 
-/// The pre-window policy cannot know which adapter will own the eventual
-/// surface, so 4x is enabled only when every working candidate can satisfy it.
-/// That preserves AA on a single capable GPU and avoids a hybrid-GPU startup
-/// dead end when the selector later lands on a 1x-only adapter.
+/// 4x is enabled only when every working candidate supports it, because the
+/// surface selector may pick any of them.
 #[test]
 fn live_sample_count_is_safe_across_all_preflight_candidates() {
     let power = wgpu::PowerPreference::HighPerformance;
@@ -306,9 +304,8 @@ fn live_sample_count_keeps_the_selector_first_tie() {
     );
 }
 
-/// An operator override is the only route in for a driver that rejects the
-/// multisampled pass: eframe builds that pass before the app exists, so there
-/// is nothing to retry inside one launch.
+/// The override is the only route in when a driver rejects the multisampled
+/// pass; eframe builds it before the app exists, so there is nothing to retry.
 #[test]
 fn the_msaa_environment_override_wins_over_adapter_capability() {
     assert_eq!(live_msaa_override(Some("1")), Some(1));
@@ -340,11 +337,9 @@ fn the_msaa_environment_override_wins_over_adapter_capability() {
     );
 }
 
-/// eframe derives the live pass depth format from these two window numbers,
-/// and the custom viewport builds its pipelines for the same sample count
-/// eframe is handed. Pinning the pair here is what connects the render crate's
-/// `Depth24PlusStencil8` declaration to the pass that actually exists: the
-/// render-side test draws into a pass it configures itself.
+/// eframe derives the live pass depth format from these two window numbers, and
+/// the custom viewport uses the same sample count. Pinning the pair ties the
+/// render crate's `Depth24PlusStencil8` declaration to the pass that exists.
 #[test]
 fn the_live_window_options_match_the_render_contract() {
     let preflight = GraphicsPreflight {
@@ -396,14 +391,8 @@ fn device_reuse_requires_one_unambiguous_native_gpu() {
     );
 }
 
-/// The device request must take its buffer ceiling from the adapter.
-///
-/// `wgpu::Limits::default()` is the WebGPU default tier, whose `max_buffer_size`
-/// is 256 MiB, and `or_worse_values_from` takes the per-field minimum - so a
-/// request built on the default tier would cap the live device at 256 MiB even
-/// on an adapter offering gigabytes. A large scan needs a bigger vertex buffer
-/// than that; the refused allocation would arrive at the fault handler, which
-/// latches, leaving a scan that renders as a thumbnail unopenable in the app.
+/// The device request must take its buffer ceiling from the adapter; the
+/// default tier caps it at 256 MiB, so a large scan would fail its vertex upload.
 #[test]
 fn the_device_request_takes_its_buffer_ceiling_from_the_adapter() {
     let generous = wgpu::Limits {
@@ -483,11 +472,7 @@ fn every_desktop_notification_channel_builds_a_usable_command() {
     );
 }
 
-/// The fatal-startup notice may not hold the process open. `zenity`, `kdialog`
-/// and `xmessage` are modal dialogs that only return when dismissed, and this
-/// runs on the path that still owes the operator a non-zero exit status: an
-/// unattended launch (CI, kiosk, an unwatched `.desktop` start) would leave
-/// a dead startup alive forever with no window.
+/// A notice may not hold the fatal-startup path open.
 #[cfg(not(windows))]
 #[test]
 fn a_fatal_notice_cannot_block_the_failure_exit() {
@@ -556,12 +541,8 @@ fn crash_report_includes_recent_log_lines() {
     );
 }
 
-/// `run_and_return` is what makes a fatal `run_native` failure an error we can
-/// report. With it false, eframe's wrapper exits the process itself with code 0
-/// and no return value, so every startup failure that happens after the window
-/// request - adapter selection in particular - would look like a clean exit with
-/// no window and no crash report. eframe defaults it to true; this pins our
-/// reliance on that default.
+/// `run_and_return` makes a fatal `run_native` failure reach `main_entry`
+/// instead of exiting 0.
 #[test]
 fn the_window_loop_must_return_fatal_errors_instead_of_exiting_silently() {
     let options = native_options(&GraphicsPreflight::default());
@@ -571,12 +552,7 @@ fn the_window_loop_must_return_fatal_errors_instead_of_exiting_silently() {
     );
 }
 
-/// A crash report is meant to be attached to a public issue, so it must carry
-/// the shape of the session and never the identity of a case.
-///
-/// The test feeds the real summariser a path that names a patient, and asserts
-/// the report tail contains neither the directory, the file stem, nor the full
-/// path. A dental scan's filename is the identifier.
+/// A crash report is public: it carries session shape, never a case name.
 #[test]
 fn a_crash_report_never_carries_a_scan_path() {
     // Built as strings so this test's own source does not contain a path that
@@ -619,9 +595,8 @@ fn a_crash_report_never_carries_a_scan_path() {
     );
 }
 
-/// The crash ring is attached to public issues and support bundles, so a
-/// tracing field that carries a path must be masked before the ring records
-/// it. The event is planted the way a future regression would write it.
+/// A tracing field that carries a path must be masked before the ring records
+/// it. The field is planted as a future event would write it.
 #[test]
 fn a_path_shaped_field_never_reaches_the_crash_buffer() {
     // Unique so a line from a parallel test cannot match, and separator-bearing
@@ -685,15 +660,7 @@ fn desktop_entry_value<'a>(desktop: &'a str, key: &str) -> Option<&'a str> {
     None
 }
 
-/// The identity the window is created with is the one the installed desktop
-/// entry is named after and declares back.
-///
-/// A Wayland compositor matches a window to its launcher entry by app id, and
-/// an X11 one by `StartupWMClass`. When the two drift -- a rename on either
-/// side -- the running viewer becomes a second unnamed icon and loses its name,
-/// its icon and its file associations. This asks the real viewport builder, the
-/// one `native_options` hands to eframe, which app id it produced, and needs no
-/// display to do it: a compositor is what matches the strings later.
+/// The window app id must match the installed desktop entry.
 #[cfg(target_os = "linux")]
 #[test]
 fn linux_window_identity_matches_desktop_metadata() {
@@ -711,13 +678,7 @@ fn linux_window_identity_matches_desktop_metadata() {
     );
 }
 
-/// The `AppStream` entry describes the same application the window creates.
-///
-/// The package installs `metainfo.xml` under the app id for software centres
-/// and for `appstreamcli validate`; its `<id>` is the name the catalogue files
-/// the product under and its `<launchable>` is the desktop entry a click has to
-/// open. An entry whose id or launchable drifts from the window's own identity
-/// names something that is not this binary.
+/// The window app id must match the AppStream id and launchable.
 #[cfg(target_os = "linux")]
 #[test]
 fn linux_window_identity_matches_the_installed_appstream_entry() {

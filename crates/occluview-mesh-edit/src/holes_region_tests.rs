@@ -8,7 +8,7 @@ use crate::{
 use glam::Vec3;
 use std::collections::{HashMap, HashSet};
 
-/// The production Close Holes options (healed cut line, compacted vertices).
+/// The Close Holes options: healed cut line, compacted vertices.
 fn close_holes_options() -> MeshEditOptions {
     MeshEditOptions {
         compact_vertices: true,
@@ -91,9 +91,9 @@ fn slot_and_mark(marked_to: usize) -> (MeshEditBuffers, FaceSelection) {
     (mesh, FaceSelection::new(mark))
 }
 
-/// A lasso over six tenths of a hole marks more than half of its rim, and the
-/// rest of the rim runs out of the mark. The hole is not what the operator
-/// selected: it stays open, and the report says a rim was only partly marked.
+/// A lasso over six tenths of a hole: more than half the rim is marked, but the
+/// rest of it runs out of the mark, so the hole stays open and the report says
+/// a rim was only partly marked.
 #[test]
 fn a_hole_that_runs_out_of_the_mark_stays_open() {
     let (mesh, mark) = slot_and_mark(36);
@@ -121,10 +121,8 @@ fn a_hole_the_mark_all_but_covers_closes() {
     assert_eq!(before - open_edges(&result.mesh), 2 * (40 + 4));
 }
 
-/// A mark is local and so is the work: on a scan that arrives as a soup, the
-/// faces the mark does not reach come back as they went in, corner for
-/// corner, instead of the whole scan being welded and its normals recomputed
-/// for one hole.
+/// Far from the mark, scan corners must come back unchanged: position, normal
+/// and triangle indices.
 #[test]
 fn faces_the_mark_does_not_reach_come_back_untouched() {
     let (welded, quads) = sheet(60, 40, |i, j| (8..12).contains(&i) && (8..12).contains(&j));
@@ -206,9 +204,9 @@ fn tube(sectors: usize, rings: usize, radius: f32, row_height: f32) -> MeshEditB
     }
 }
 
-/// A tooth cut square across is a tube of wall with an open top. Closing it
-/// has to carry the wall on: the cap rises from the rim the way the wall
-/// arrives and rounds over, with no crease at the seam and no flat lid.
+/// A tooth cut square across is a tube of wall with an open top. The cap rises
+/// from the rim the way the wall arrives and rounds over: no crease at the
+/// seam, no flat lid.
 #[test]
 fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
     let (sectors, rings, radius, row_height) = (96, 12, 4.0_f32, 0.26_f32);
@@ -256,7 +254,7 @@ fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
         );
     }
 
-    // No crease at the seam: across every edge of the old rim the wall and
+    // No crease at the seam: across every edge of the cut rim the wall and
     // the cap go on within a few degrees of each other.
     let normal = |triangle: &[u32]| {
         let [a, b, c] = [triangle[0], triangle[1], triangle[2]]
@@ -287,10 +285,8 @@ fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
     }
 }
 
-/// A lasso cut leaves a saw: faces that hang on the rim by one edge and stick
-/// into the hole. The cap does not wrap round them and does not lay a triangle
-/// back onto one; they go, the rim runs along their roots, and the hole
-/// closes with a cap that shares no triangle with the scan.
+/// Faces hanging on the rim by one edge are cut away with the cap, which
+/// shares no triangle with the scan. The rim runs along their roots.
 #[test]
 fn the_teeth_of_a_cut_line_go_with_the_cap() {
     // A hole whose left edge keeps the upper triangle of every other quad:
@@ -359,12 +355,9 @@ fn the_teeth_of_a_cut_line_go_with_the_cap() {
     }
 }
 
-/// A surface lasso marks the faces that look at the camera and leaves the
-/// walls of the hole it encloses, wherever on the rim they are and however
-/// far along the surface the nearest marked face is. Here the mark has the
-/// two ends of a long hole and none of its middle, twenty faces wide: the rim
-/// lies inside the mark's box and more than half of it is marked, so the hole
-/// is the mark's and closes.
+/// The mark covers both ends of a forty-quad-wide hole but none of its middle.
+/// The rim still lies inside the mark's box and more than half of it is
+/// marked, so the hole closes.
 #[test]
 fn a_hole_whose_unmarked_rim_lies_inside_the_marks_box_closes() {
     let (mesh, quads) = sheet(64, 24, |i, j| {
@@ -411,26 +404,32 @@ fn hole_with(extra: &[[u32; 3]], marked: bool) -> (MeshEditBuffers, FaceSelectio
 }
 
 /// Vertex of the 30 by 30 sheet at column `i`, row `j`.
-fn at(i: usize, j: usize) -> u32 {
+fn sheet_vertex(i: usize, j: usize) -> u32 {
     (j * 31 + i) as u32
 }
 
 /// The two triangles of the sheet's quad at column `i`, row `j`.
-fn quad(i: usize, j: usize) -> [[u32; 3]; 2] {
+fn sheet_quad(i: usize, j: usize) -> [[u32; 3]; 2] {
     [
-        [at(i, j), at(i + 1, j), at(i + 1, j + 1)],
-        [at(i, j), at(i + 1, j + 1), at(i, j + 1)],
+        [
+            sheet_vertex(i, j),
+            sheet_vertex(i + 1, j),
+            sheet_vertex(i + 1, j + 1),
+        ],
+        [
+            sheet_vertex(i, j),
+            sheet_vertex(i + 1, j + 1),
+            sheet_vertex(i, j + 1),
+        ],
     ]
 }
 
-/// Where a surface lasso cut a wall seen edge-on, a rag of faces is left
-/// hanging in the hole by one edge. The operator cannot mark it. It is part
-/// of the cut line: it goes, counted as one healed defect, and the hole closes
-/// along the rim it hung on.
+/// A rag of faces left hanging in the hole by one edge cannot be marked. It
+/// goes as one healed defect, and the hole closes along the rim it hung on.
 #[test]
 fn a_rag_the_cut_left_hanging_in_the_hole_goes() {
     // Two quads in a row, joined to the hole's left rim by one edge.
-    let rag = [quad(10, 14), quad(11, 14)].concat();
+    let rag = [sheet_quad(10, 14), sheet_quad(11, 14)].concat();
     let (mesh, mark, surface) = hole_with(&rag, false);
     let result = fill_selected_holes(
         &mesh,
@@ -457,9 +456,8 @@ fn a_rag_the_cut_left_hanging_in_the_hole_goes() {
     );
 }
 
-/// Unmarked surface that the mark's hole does not hold is not a rag, however
-/// much of its outline is open: the rest of a tube below a marked band has
-/// as many open edges as it has edges on the band, and stays.
+/// The unmarked rest of a tube below a marked band is not a rag: nothing is
+/// healed or removed, and its far end stays open.
 #[test]
 fn unmarked_surface_outside_the_hole_is_not_a_rag() {
     let (sectors, rings) = (48, 10);
@@ -479,13 +477,12 @@ fn unmarked_surface_outside_the_hole_is_not_a_rag() {
     );
 }
 
-/// A cut can leave a flake floating in the hole, joined to nothing. Capped
-/// along its own outline it would be a blister, and left alone it would stick
-/// out of the cap that closes the hole: it goes with that cap, marked or not.
+/// A flake floating in the hole, joined to nothing, goes with the cap whether
+/// it is marked or not. Capped alone it would be a blister.
 #[test]
 fn a_flake_floating_in_the_hole_goes_with_the_cap() {
     for marked in [true, false] {
-        let flake = quad(14, 14);
+        let flake = sheet_quad(14, 14);
         let (mesh, mark, surface) = hole_with(&flake, marked);
         let result = fill_selected_holes(
             &mesh,
@@ -512,14 +509,13 @@ fn a_flake_floating_in_the_hole_goes_with_the_cap() {
     }
 }
 
-/// The teeth of a rim the mark holds go with its cap whether they are marked
-/// or not: a surface lasso does not mark the ones that look away, nor the
-/// wall they hang on.
+/// Teeth of a rim the mark holds go with its cap whether they are marked or
+/// not: a surface lasso misses the ones that look away.
 #[test]
 fn teeth_the_mark_missed_go_with_the_cap() {
     let teeth: Vec<[u32; 3]> = (10..20)
         .step_by(2)
-        .map(|j| [at(10, j), at(11, j + 1), at(10, j + 1)])
+        .map(|j| [sheet_vertex(10, j), sheet_vertex(11, j + 1), sheet_vertex(10, j + 1)])
         .collect();
     let (mesh, mark, _) = hole_with(&teeth, false);
     // The column of the sheet the teeth hang on is not marked either.
@@ -581,11 +577,9 @@ fn cap_crease(before: &MeshEditBuffers, after: &MeshEditBuffers) -> (f32, usize)
     (worst, after.vertices.len() - before.vertices.len())
 }
 
-/// A slit cut more than half way round a tube: a rim of more than five
-/// hundred edges that no plane sees whole. A rim that long used to be split
-/// at a chord from end to end, straight through the tube, and covered in two
-/// halves that met in a crease along it. It is covered in one piece now,
-/// refined and shaped like a short one, and the cap goes on round the tube.
+/// A slit more than half way round a tube leaves a rim of over five hundred
+/// edges that no single plane sees whole. The cap must close it in one piece
+/// with no crease.
 #[test]
 fn a_rim_past_the_limit_of_the_cover_closes_without_a_crease() {
     let (sectors, rings, radius, row_height) = (480, 24, 5.0_f32, 0.065_f32);

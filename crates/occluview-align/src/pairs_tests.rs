@@ -33,7 +33,7 @@ fn spread() -> Vec<DVec3> {
     ]
 }
 
-/// Centre of a point set — where a mesh sitting on those points would be.
+/// Centre of a point set: where a mesh sitting on those points would be.
 fn centre(points: &[DVec3]) -> DVec3 {
     if points.is_empty() {
         return DVec3::ZERO;
@@ -43,8 +43,8 @@ fn centre(points: &[DVec3]) -> DVec3 {
     points.iter().fold(DVec3::ZERO, |sum, point| sum + *point) / count
 }
 
-/// A fit set up the way the worker sets one up: each mesh sitting on its own
-/// clicked points, both `extent` millimetres across.
+/// A fit with each mesh sitting on its own clicked points, both `extent`
+/// millimetres across.
 fn fit(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -241,12 +241,8 @@ fn a_fit_that_throws_the_scan_clear_of_its_partner_is_refused() {
 
 #[test]
 fn turning_a_scan_over_where_it_stands_is_not_a_runaway() {
-    // The case the runaway guard must accept, at full-arch scale: an 88 mm bounding-box
-    // diagonal whose vertices sit 71 mm from the file's own zero — the shape
-    // real exports take. The partner scan is the same arch 2.3 mm away, stored with the
-    // opposite occlusal convention — the ordinary difference between a scan
-    // written by one system and an .stl written by another. Nothing has to
-    // travel; the scan only has to turn over.
+    // Full-arch scale: an 88 mm extent whose content sits 71 mm from the file
+    // origin, with the partner 2.3 mm away under the opposite occlusal convention.
     const EXTENT: f64 = 88.23;
     let content = DVec3::new(3.0, -17.51, 68.53);
     let axis = content.cross(DVec3::X).normalize();
@@ -279,16 +275,8 @@ fn turning_a_scan_over_where_it_stands_is_not_a_runaway() {
 
 #[test]
 fn where_the_file_puts_its_zero_does_not_change_the_verdict() {
-    // A file's origin is the scanner's bookkeeping, not a fact about the
-    // patient, and nothing downstream may depend on it at any distance.
-    // Re-express the moving scan in a frame whose zero has been pushed away —
-    // the same two scans, the same registration, the same sizes — and the
-    // guard has to keep reaching the same conclusion.
-    //
-    // The distances are the ones the formats actually produce: on top of
-    // the geometry, the ~71 mm a full-arch STL routinely carries, and
-    // the hundreds of millimetres a surface carries when it is quoted in the
-    // patient coordinates of the volume it was lifted from.
+    // Re-expressing the moving scan with its zero pushed away must not change
+    // the verdict.
     const EXTENT: f64 = 88.23;
     let moving = spread();
     let fixed = posed(&moving);
@@ -518,12 +506,8 @@ fn collinear_fixed_clicks_are_refused_like_collinear_moving_ones() {
 
 #[test]
 fn one_wild_click_is_an_outlier_not_a_unit_problem() {
-    // A click on the wrong side of an arch lands ~60 mm off. Gating the unit
-    // check on mean pairwise distances would read that as "3x apart in size —
-    // probably different units" and send the operator to import scaling,
-    // while the trimming loop that exists for that click never runs.
-    // Seven clean anchors, so the fit cannot tilt far enough to absorb the
-    // wild click into everyone's residuals.
+    // Six clean anchors plus one wild click: the median ratio still passes,
+    // so trimming, not the unit gate, must remove it.
     let mut moving = spread();
     moving.extend([
         DVec3::new(3.0, 2.0, -4.0),

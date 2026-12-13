@@ -1,12 +1,12 @@
+//! Viewport axis triad and its snap targets.
+
 use eframe::egui;
 use glam::Vec3;
 use occluview_core::{Camera, CameraAxisView};
 
 use crate::app_settings::ViewportBackground;
 
-/// The gizmo is a small projected axis triad, not a second toolbar. Its
-/// footprint is larger than the painted arms so pointer routing
-/// and painting share one stable rectangle.
+/// Arm length in pixels; the footprint is larger so pointer routing and painting share one rectangle.
 const AXIS_GIZMO_ARM_PX: f32 = 36.0;
 const AXIS_GIZMO_FOOTPRINT_PX: f32 = 96.0;
 const AXIS_GIZMO_MARGIN_PX: f32 = 14.0;
@@ -35,7 +35,7 @@ struct AxisGizmoPalette {
     label: egui::Color32,
 }
 
-fn axis_gizmo_palette(background: ViewportBackground) -> AxisGizmoPalette {
+fn palette(background: ViewportBackground) -> AxisGizmoPalette {
     if background.is_dark() {
         AxisGizmoPalette {
             shadow: egui::Color32::from_black_alpha(180),
@@ -53,8 +53,7 @@ fn axis_gizmo_palette(background: ViewportBackground) -> AxisGizmoPalette {
     }
 }
 
-/// Inputs for [`paint_axis_gizmo`], bundled so the painter signature stays a
-/// single viewport context as overlay needs evolve.
+/// Everything the triad painter needs for one viewport.
 pub(crate) struct AxisGizmoInput<'a> {
     /// Where to paint; owns the painter used for the triad.
     pub(crate) ui: &'a egui::Ui,
@@ -70,9 +69,7 @@ pub(crate) struct AxisGizmoInput<'a> {
     pub(crate) background: ViewportBackground,
 }
 
-/// Paint the camera-facing axis triad and return a snap target only for a
-/// primary click near an axis endpoint. The viewport response remains the
-/// shared input surface; this painter owns no separate pointer stream.
+/// Paints the triad; returns the snapped axis for a primary click near an endpoint.
 pub(crate) fn paint_axis_gizmo(input: AxisGizmoInput<'_>) -> Option<CameraAxisView> {
     let AxisGizmoInput {
         ui,
@@ -90,7 +87,7 @@ pub(crate) fn paint_axis_gizmo(input: AxisGizmoInput<'_>) -> Option<CameraAxisVi
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
 
-    let palette = axis_gizmo_palette(background);
+    let palette = palette(background);
     let painter = ui.painter();
     markers.sort_by(|left, right| left.depth.total_cmp(&right.depth));
     for marker in &markers {
@@ -140,9 +137,7 @@ pub(crate) fn paint_axis_gizmo(input: AxisGizmoInput<'_>) -> Option<CameraAxisVi
             painter.circle_filled(marker.endpoint, if is_hovered { 3.5 } else { 2.5 }, color);
         }
 
-        // The positive ends carry the readable labels. Negative ends stay as
-        // quiet dots: labeling both ends makes standard views collide when
-        // two projected axes share a screen direction.
+        // Only positive ends carry labels; labelling both ends makes axes collide.
         if is_positive {
             painter.text(
                 marker.endpoint + direction * 7.0,
@@ -197,8 +192,7 @@ fn paint_arrowhead(
     ));
 }
 
-/// Project all six world-axis endpoints around the camera's current basis.
-/// Their screen positions therefore rotate continuously with the viewport.
+/// Projects the six world-axis endpoints around the camera's current basis.
 fn axis_gizmo_markers(
     camera: &Camera,
     viewport: egui::Rect,
@@ -223,8 +217,9 @@ fn axis_gizmo_markers(
     Some((center, markers))
 }
 
-/// Return the front-most axis endpoint under `pointer`. The centre and empty
-/// space remain decorative, so they cannot accidentally snap the camera.
+/// Returns the front-most axis endpoint under `pointer`.
+///
+/// The centre and empty space are not hit targets.
 fn axis_gizmo_hit(
     markers: &[AxisGizmoMarker],
     center: egui::Pos2,
@@ -239,7 +234,7 @@ fn axis_gizmo_hit(
         .filter(|_| pointer.distance(center) > AXIS_GIZMO_HIT_RADIUS_PX)
 }
 
-/// The painted footprint when the Section panel owns the bottom-right corner.
+/// Painted footprint of the triad, lifted when the Section panel owns the bottom-right corner.
 pub(crate) fn axis_gizmo_footprint_for(
     viewport: egui::Rect,
     avoid: Option<egui::Rect>,
@@ -304,8 +299,6 @@ mod tests {
         };
         let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(1200.0, 800.0));
         let gizmo = axis_gizmo_markers(&camera, viewport, None);
-        // The assert is the failure signal; the else arm is unreachable while
-        // it stands and keeps the test deny-clean without expect/unwrap.
         assert!(gizmo.is_some(), "camera basis should be valid");
         let Some((center, markers)) = gizmo else {
             panic!("required test setup or expected result was missing");
@@ -339,8 +332,8 @@ mod tests {
 
     #[test]
     fn axis_gizmo_palette_changes_with_the_viewport_background() {
-        let light = axis_gizmo_palette(ViewportBackground::White);
-        let dark = axis_gizmo_palette(ViewportBackground::Dark);
+        let light = palette(ViewportBackground::White);
+        let dark = palette(ViewportBackground::Dark);
 
         assert_ne!(light.hub_fill, dark.hub_fill);
         assert_ne!(light.label, dark.label);

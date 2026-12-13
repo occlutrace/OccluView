@@ -12,12 +12,9 @@ pub struct ScaleBar {
 }
 
 impl ScaleBar {
-    /// Pick a readable millimetre scale bar for a view at this scale.
+    /// Picks a scale bar about 120 px wide for this view scale.
     ///
-    /// Takes the scale itself rather than the scene's size, because the two are
-    /// only equal for one instant: right after Fit view. A bar derived from the
-    /// mesh's bounding box over the viewport width would keep describing the
-    /// load-time framing however far the operator zoomed.
+    /// `None` when `mm_per_px` is not a positive finite number.
     #[must_use]
     pub fn for_mm_per_px(mm_per_px: f32) -> Option<Self> {
         if !mm_per_px.is_finite() || mm_per_px <= 0.0 {
@@ -46,19 +43,19 @@ impl ScaleBar {
         match unit {
             crate::app_settings::UnitDisplay::Millimeters => {
                 let length = f64::from(self.length_mm);
-                let mm = number_format.decimal(length, length_precision(length, 0));
+                let mm = number_format.decimal(length, decimal_places(length, 0));
                 format!("{mm} mm")
             }
             crate::app_settings::UnitDisplay::Inches => {
                 let length = f64::from(self.length_mm) / 25.4;
-                let inches = number_format.decimal(length, length_precision(length, 2));
+                let inches = number_format.decimal(length, decimal_places(length, 2));
                 format!("{inches} in")
             }
         }
     }
 }
 
-fn length_precision(length: f64, minimum: usize) -> usize {
+fn decimal_places(length: f64, minimum: usize) -> usize {
     let mut digits = minimum;
     let mut scaled = length.abs();
     for _ in 0..minimum {
@@ -91,8 +88,6 @@ mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
     use super::*;
 
-    /// Zooming changes the bar: it follows the view scale, not the framing the
-    /// scene had when the file opened.
     #[test]
     fn a_closer_view_puts_fewer_millimetres_in_the_bar() {
         let wide = ScaleBar::for_mm_per_px(80.0 / 512.0).expect("a wide view");

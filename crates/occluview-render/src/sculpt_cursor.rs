@@ -21,6 +21,7 @@ pub const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
 /// Knife transverse reach quantized for the GPU's f32 field inputs.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
+const SEGMENTS: usize = 32;
 
 pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
     include_str!("../shaders/sculpt_field.wgsl"),
@@ -31,7 +32,7 @@ pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptToolShape {
-    /// Ball uses the full-radius profile.
+    /// Ball tip: full-radius cone profile.
     Cone = 0,
     /// Cylinder uses the full-radius straight profile.
     Cylinder = 1,
@@ -66,7 +67,7 @@ pub struct SculptBrushUniform {
     /// leaves the knife a narrow radial footprint.
     pub axis: [f32; 3],
     /// Brush tip stamp: `0` ball, `1` knife, `2` cylinder. Matches
-    /// `occluview_sculpt::TipStamp`.
+    /// `occluview_geometry::TipStamp`.
     pub tip: u32,
     /// Linear-sRGB display color. Alpha is reserved for the tool volume.
     pub color: [f32; 4],
@@ -80,7 +81,7 @@ pub struct SculptBrushUniform {
     pub knife_axis_min_length: f32,
     /// Footprint outline treatment.
     pub edge_style: u32,
-    /// Explicit scalar tail padding.
+    /// Tail padding to 96 bytes (6 x 16), matching the WGSL struct.
     pub padding_0: u32,
     /// Explicit scalar tail padding.
     pub padding_1: u32,
@@ -114,7 +115,8 @@ impl SculptBrushUniform {
     }
 }
 
-/// Evaluate the shared brush field for cursor geometry and field assertions.
+/// CPU mirror of the WGSL `sculpt_brush_field`, for parity tests.
+/// Returns 0 for a non-finite or non-positive radius.
 #[allow(clippy::cast_possible_truncation)]
 #[must_use]
 pub fn sculpt_footprint_field(
@@ -183,7 +185,7 @@ pub(crate) struct SculptToolVertex {
 }
 
 /// Vertex layout for the tool-volume shader.
-pub(crate) fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
+pub(crate) fn tool_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
         array_stride: size_of::<SculptToolVertex>() as u64,
         step_mode: wgpu::VertexStepMode::Vertex,
@@ -235,13 +237,12 @@ pub(crate) fn cylinder_geometry() -> (Vec<SculptToolVertex>, Vec<u32>) {
     (vertices, indices)
 }
 
-const SEGMENTS: usize = 32;
-
 fn ring_point(segment: usize) -> (f32, f32) {
     let angle = TAU * segment as f32 / SEGMENTS as f32;
     (angle.cos(), angle.sin())
 }
 
+/// Clamp to 0..=1; NaN and -inf map to 0, +inf to 1.
 fn normalized_strength(strength: f32) -> f32 {
     if strength.is_nan() {
         0.0
@@ -256,7 +257,8 @@ fn normalized_strength(strength: f32) -> f32 {
     }
 }
 
-/// Tool height, bounded against invalid UI input.
+/// Tool length as a multiple of the brush radius, in `0.65..=2.60`.
+/// NaN and -inf give `MIN`, +inf gives `MAX`.
 #[must_use]
 pub fn sculpt_tool_length(strength: f32) -> f32 {
     const MIN: f32 = 0.65;
@@ -264,9 +266,14 @@ pub fn sculpt_tool_length(strength: f32) -> f32 {
     MIN + (MAX - MIN) * normalized_strength(strength)
 }
 
-/// Low-power surface glow. The non-zero floor keeps the cursor
-/// visible at low force while the volume still communicates the main shape.
+/// Surface tint intensity in `0.035..=0.175`; the non-zero floor keeps the
+/// cursor visible at low strength.
 #[must_use]
 pub fn sculpt_surface_light_intensity(strength: f32) -> f32 {
     0.035 + 0.14 * normalized_strength(strength).powf(1.2)
 }
+
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod gpu_tests;

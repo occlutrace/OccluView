@@ -1,4 +1,8 @@
 //! Raw pointer input for one sculpt frame.
+//!
+//! Pointer positions are in viewport points. Each event carries the modifier
+//! state collected with it, and ray samples split modifiers into the shift and
+//! command flags the brushes read.
 
 use eframe::egui;
 
@@ -8,7 +12,11 @@ use glam::Affine3A;
 #[derive(Clone, Copy)]
 pub(super) enum SculptPointerEvent {
     Moved(egui::Pos2, egui::Modifiers),
-    PrimaryButton(egui::Pos2, bool, egui::Modifiers),
+    PrimaryButton {
+        pos: egui::Pos2,
+        pressed: bool,
+        modifiers: egui::Modifiers,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -29,15 +37,20 @@ impl SculptRaySample {
         modifiers: egui::Modifiers,
         hold: bool,
     ) -> Self {
+        let (shift, command) = modifier_flags(modifiers);
         Self {
             viewport_rect,
             pointer,
             kind,
-            shift: modifiers.shift,
-            command: modifiers.ctrl || modifiers.command,
+            shift,
+            command,
             hold,
         }
     }
+}
+
+pub(super) fn modifier_flags(modifiers: egui::Modifiers) -> (bool, bool) {
+    (modifiers.shift, modifiers.ctrl || modifiers.command)
 }
 
 #[derive(Clone, Copy)]
@@ -51,7 +64,7 @@ pub(super) struct SculptPointerInput<'a> {
     pub(super) ctx: &'a egui::Context,
     pub(super) response: &'a egui::Response,
     pub(super) kind: SculptToolKind,
-    pub(super) down: bool,
+    pub(super) primary_down: bool,
     pub(super) events: Vec<SculptPointerEvent>,
 }
 
@@ -73,7 +86,7 @@ pub(super) struct SculptFrameState {
 }
 
 pub(super) struct SculptEventState {
-    pub(super) button_down_for_events: bool,
+    pub(super) button_down: bool,
     pub(super) active_drag_sampling: bool,
     pub(super) progress: SculptDispatchResult,
 }
@@ -119,11 +132,11 @@ pub(super) fn collect_sculpt_pointer_events(
                 modifiers: button_modifiers,
             } => {
                 modifiers = *button_modifiers;
-                pointer_events.push(SculptPointerEvent::PrimaryButton(
-                    *pos,
-                    *pressed,
-                    *button_modifiers,
-                ));
+                pointer_events.push(SculptPointerEvent::PrimaryButton {
+                    pos: *pos,
+                    pressed: *pressed,
+                    modifiers: *button_modifiers,
+                });
             }
             _ => {}
         }

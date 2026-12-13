@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Builds OccluView.app and packs it into an unsigned disk image.
+# Usage: build-dmg.sh [--no-build]
 set -euo pipefail
 
 build_app=1

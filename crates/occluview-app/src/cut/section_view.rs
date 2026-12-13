@@ -1,8 +1,7 @@
-//! Reusable passive Section view: framing, ruler, panel controls, and texture.
+//! Passive Section view: framing, ruler, panel controls, and texture.
 //!
-//! A tool supplies a world-space disc pose and plane normal. This type owns no
-//! viewport gesture state, so Cut View and Bridge Split can share the same
-//! section UI without competing for the same pointer interaction.
+//! A tool supplies the world-space disc pose and plane normal; the panel owns
+//! no viewport gesture state.
 
 use crate::cut::cut_manipulator::{pose_moved, DiscPose};
 use crate::cut::cut_ruler::{
@@ -136,11 +135,8 @@ impl SectionView {
     pub(crate) fn sync(&mut self, frame: Option<SectionViewFrame>) -> bool {
         let changed = frames_moved(self.current_frame, frame)
             || (self.slice_ready && frames_moved(self.rendered_frame, frame));
-        // The operator's pan and zoom are dropped only when the plane moves, not
-        // when the disc changes size. The framing already follows the radius
-        // live — `posed_focus` reads it every frame — so resetting on a resize
-        // would discard a pan, and because the section wheel resizes the disc
-        // it would also cancel its own zoom on the next frame.
+        // Reset pan and zoom only when the plane moves; the framing follows the
+        // disc radius live, and the section wheel resizes the disc.
         let replanted = plane_moved(self.current_frame, frame);
         self.current_frame = frame;
         if let Some(frame) = frame {
@@ -483,10 +479,8 @@ impl SectionView {
     }
 }
 
-/// Whether the section plane is somewhere else — a new centre or a new facing.
-///
-/// Ignores the disc's radius: a wider disc cuts the same plane, so nothing the
-/// operator set up about where they are looking stops making sense.
+/// Whether the plane centre or facing changed. The disc radius is ignored:
+/// a wider disc cuts the same plane.
 fn plane_moved(lhs: Option<SectionViewFrame>, rhs: Option<SectionViewFrame>) -> bool {
     const POS_EPS: f32 = 1.0e-4;
     const NORMAL_EPS: f32 = 1.0e-5;

@@ -1,0 +1,96 @@
+#![allow(clippy::float_cmp)]
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+use super::*;
+
+#[test]
+fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    let colors = Arc::new(Vec::new());
+    let analyzed_layer = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()[0]
+        .clone()
+        .with_overlay(occluview_core::OverlayKind::Measured, Some(colors));
+    let mut source_scene = Scene::new();
+    source_scene.add(analyzed_layer);
+    app.workspace.scenes[0].document.scene = Some(Arc::new(source_scene));
+    app.workspace.scenes[0]
+        .tools
+        .measure
+        .place_ruler_point(Vec3::ZERO);
+    app.workspace.scenes[0]
+        .tools
+        .measure
+        .place_ruler_point(Vec3::X);
+
+    let destination = app.workspace.ids.allocate_scene().unwrap();
+    let pane = app.workspace.ids.allocate_pane_id().unwrap();
+    let mut destination_session = SceneSession::new(
+        destination,
+        pane,
+        "Destination".to_owned(),
+        None,
+        &app.workspace.history,
+    );
+    let mut destination_scene = Scene::new();
+    destination_scene.add(SceneMesh::new(Mesh::empty()));
+    destination_session.document.scene = Some(Arc::new(destination_scene));
+    destination_session
+        .tools
+        .measure
+        .place_ruler_point(Vec3::ZERO);
+    destination_session.tools.measure.place_ruler_point(Vec3::Y);
+    app.workspace.scenes.push(destination_session);
+    app.workspace.layout = WorkspaceLayout::SideBySide {
+        left: app.workspace.scenes[0].pane,
+        right: pane,
+        ratio: 0.5,
+    };
+
+    app.ui.popup_open_at_frame_start = true;
+    app.transfer_layers(
+        source,
+        TransferDestination::Existing(destination),
+        LayerIds::one(layer_id),
+    )
+    .unwrap();
+    assert_eq!(app.workspace.scenes[0].tools.measure.ruler_count(), 0);
+    assert_eq!(app.workspace.scenes[1].tools.measure.ruler_count(), 1);
+    assert_eq!(
+        app.workspace.scenes[1]
+            .document
+            .scene
+            .as_ref()
+            .unwrap()
+            .meshes()[1]
+            .overlay_kind(),
+        None
+    );
+
+    app.workspace.scenes[0]
+        .tools
+        .measure
+        .place_ruler_point(Vec3::ZERO);
+    app.workspace.scenes[0]
+        .tools
+        .measure
+        .place_ruler_point(Vec3::Z);
+    app.navigate_workspace_history(destination, HistoryDirection::Undo)
+        .unwrap();
+    assert_eq!(app.workspace.scenes[0].tools.measure.ruler_count(), 1);
+    assert_eq!(app.workspace.scenes[1].tools.measure.ruler_count(), 0);
+    assert_eq!(
+        app.workspace.scenes[0]
+            .document
+            .scene
+            .as_ref()
+            .unwrap()
+            .meshes()[0]
+            .overlay_kind(),
+        None
+    );
+}

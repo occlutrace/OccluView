@@ -1,3 +1,5 @@
+//! Application state, input, rendering and dialogs.
+
 use super::app_files::{recent_scene_hover, recent_scene_label};
 use super::cut::cut_tool::CutTool;
 use super::edit_mode::{EditModeCommand, EditModeController, ScreenPolygonSelectionRequest};
@@ -50,7 +52,6 @@ mod app_input;
 mod app_input_ownership_tests;
 pub(crate) mod app_layer_edits;
 mod app_layer_interaction;
-mod app_layer_units;
 mod app_load_errors;
 mod app_loading;
 #[cfg(test)]
@@ -87,6 +88,7 @@ mod state_tool;
 mod state_ui;
 pub(crate) mod workspace;
 
+// Imports that child modules reach through `super`.
 use app_layer_edits::{
     apply_last_mesh_edit_redo_with_status, apply_last_mesh_edit_undo_with_status,
     apply_layer_context_action_with_status,

@@ -583,7 +583,7 @@ fn layer_context_menu_rows_publish_names_roles_and_disabled_state() {
     ctx.enable_accesskit();
     let scene = app_test_support::named_scene("Upper arch", 0.0);
     let entry = &scene.meshes()[0];
-    let target = layers_overlay::LayerContextMenuTarget {
+    let target = layers_overlay::LayerMenuTarget {
         label: "Upper arch".to_owned(),
         index: 0,
         layer_id: entry.id(),
@@ -698,26 +698,4 @@ fn accessibility_names_follow_the_active_locale() {
 
     assert_role(&controls, "Открыть", "Button");
     assert_role(&controls, "Настройки", "Button");
-}
-
-#[test]
-fn layer_tint_palette_names_are_translated_in_all_embedded_locales() {
-    let expected = [
-        ("en", "Cobalt"),
-        ("de", "Kobalt"),
-        ("es", "Cobalto"),
-        ("fr", "Cobalt"),
-        ("it", "Cobalto"),
-        ("pt-BR", "Cobalto"),
-        ("ru", "Кобальт"),
-    ];
-    for (tag, value) in expected {
-        let mut locale = crate::i18n::LocaleManager::for_tests();
-        locale.set_preference(UiLanguagePreference::Explicit(tag));
-        assert_eq!(
-            locale.tr(crate::i18n::message_id!("tint-color-cobalt")),
-            value,
-            "locale {tag}"
-        );
-    }
 }

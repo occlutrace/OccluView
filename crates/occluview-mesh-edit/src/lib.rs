@@ -39,6 +39,7 @@ mod edit;
 mod error;
 mod holes;
 mod holes_cleanup;
+mod holes_earclip;
 mod holes_gate;
 mod holes_region;
 mod holes_walk;
@@ -53,7 +54,8 @@ mod repair;
 /// `robust-csg` feature builds the C++ kernel as part of this crate.
 #[cfg(feature = "robust-csg")]
 pub mod robust;
-mod scene_section;
+/// Scene section assembly over `occluview-core`'s scene graph.
+pub mod scene;
 mod section;
 mod topology;
 mod topology_analysis;
@@ -101,7 +103,7 @@ pub use normals::recompute_all_normals;
 pub use occluview_geometry::{COINCIDENT_POSITION_EPS_MM, coincident_position_key};
 pub use orientation::invert_orientation;
 pub use repair::{RepairOptions, RepairReport, RepairResult, repair_mesh};
-pub use scene_section::{LayerSection, SceneSection, SectionCache};
+pub use scene::{LayerSection, SceneSection, SectionCache};
 pub use section::{SectionError, SectionPlane, SectionPolyline, SectionResult, plane_section};
 pub use types::{
     EditVertex, FaceSelection, GeneratedVertexPolicy, MeshEditAttributePolicy, MeshEditBuffers,
@@ -116,9 +118,3 @@ pub use world_bridge_split::{
     bridge_split_mesh_in_world, bridge_split_prepared_mesh_in_world, normalize_bridge_split_input,
     prepare_bridge_split_source,
 };
-
-/// Scene section assembly over `occluview-core`'s scene graph.
-pub mod scene {
-    pub use crate::scene_section::{LayerSection, SceneSection, SectionCache};
-    pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
-}

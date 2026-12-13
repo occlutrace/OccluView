@@ -57,15 +57,9 @@ pub(super) fn dense_binary_stl_strip(triangle_count: u32) -> Vec<u8> {
     out
 }
 
-/// A binary STL of a continuously tessellated, roughly square 30mm x 30mm
-/// plane with at least `min_bytes` worth of triangles.
-///
-/// Unlike `dense_binary_stl_strip` (which packs isolated, gapped triangles
-/// into a fixed-width strip and becomes an unusably thin sliver at large
-/// triangle counts), every triangle here shares its edges with its
-/// neighbors, like a real dense scan surface. That keeps the projected
-/// thumbnail solidly filled - with real interior opaque coverage - even
-/// after fast-path decimation and 2x supersampling, at any size.
+/// Binary STL of a continuously tessellated 30 mm square plane with at least
+/// `min_bytes`. Every triangle shares edges with its neighbours, so the
+/// thumbnail stays solidly filled after decimation and supersampling.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     const SPAN_MM: f32 = 30.0;
@@ -107,10 +101,8 @@ pub(super) fn large_binary_stl_tessellated_plane(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// A dense binary-STL UV sphere of at least `min_bytes`. A sphere is the sharp
-/// speckle probe: its thumbnail silhouette is a filled disc, so any transparent
-/// pixel strictly inside the disc is a see-through hole — the speckled
-/// artifact that per-Nth-triangle striding produces on dense scans.
+/// Binary STL UV sphere with at least `min_bytes`. Its filled-disc
+/// silhouette exposes any transparent pixel inside the disc.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     let triangle_target = (min_bytes.saturating_sub(84) / 50).max(8);
@@ -154,12 +146,8 @@ fn append_binary_stl_triangle(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f
     occluview_core::test_support::append_binary_stl_facet(out, [0.0, 0.0, 1.0], a, b, c);
 }
 
-/// A dense binary-STL sphere plus one far outlier triangle parked at 1e6 mm on
-/// every axis. Without robust bounds, that lone outlier stretches the
-/// clustering grid so the whole real sphere welds into one or two cells, every
-/// triangle is culled as degenerate, and the fast path emits 0 triangles -> a
-/// fully transparent tile. Robust grid bounds must trim the outlier and keep
-/// the sphere solid.
+/// Dense sphere plus one outlier at 1e6 mm on every axis; robust bounds
+/// must trim it and keep the bulk solid.
 pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<u8> {
     let mut out = dense_binary_stl_sphere(min_bytes);
     append_binary_stl_triangle(
@@ -171,12 +159,8 @@ pub(super) fn dense_binary_stl_sphere_with_far_outlier(min_bytes: usize) -> Vec<
     out
 }
 
-/// A dense binary-STL sphere with ~0.2% of its triangle corners overwritten with
-/// NaN / +Inf / -Inf. The bounds pass skipped non-finite corners, but the
-/// clusterer still inserted them as cell representatives (a non-finite coord
-/// casts to cell 0 / the border cell), poisoning the output mesh bbox -> dead
-/// camera framing -> a blank tile for a 99.8%-valid scan. A triangle with any
-/// non-finite corner must be dropped whole.
+/// Dense sphere with NaN and infinite corners in about 0.2% of triangles;
+/// any triangle with a non-finite corner must be dropped whole.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn dense_binary_stl_sphere_with_nonfinite(min_bytes: usize) -> Vec<u8> {
     const HEADER: usize = 84;
@@ -215,10 +199,10 @@ pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8
     out
 }
 
-/// A wholly non-drawable binary STL: zero-area triangles (three coincident
-/// corners) scattered across a plane, plus some fully non-finite triangles.
-/// Nothing here rasterizes; the fast path must decline and the loader must
-/// surface a placeholder, never a transparent tile, and never panic.
+/// Binary STL of zero-area triangles along a line plus fully non-finite
+/// triangles; nothing here rasterizes, so the fast path must decline, the
+/// loader must reject it, and the entry point must return a placeholder,
+/// never a transparent tile, never a panic.
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     let mut out = vec![0u8; 84];
@@ -505,10 +489,8 @@ end_header
 "
 }
 
-/// A binary `little_endian` PLY point cloud (vertex element only, no faces)
-/// sized to at least `min_bytes`. Used to exercise the fast PLY thumbnail
-/// surrogate on inputs well above the fidelity cutoff without paying ASCII's
-/// text-formatting overhead for multi-megabyte fixtures.
+/// Binary little-endian PLY point cloud with at least `min_bytes`, for the
+/// fast PLY surrogate.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     const ROW_BYTES: usize = (4 * 3) + 3; // x,y,z f32 + r,g,b uchar

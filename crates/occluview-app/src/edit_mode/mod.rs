@@ -1,7 +1,13 @@
 #[cfg(test)]
 mod multi_layer_selection_tests;
+#[cfg(test)]
+mod controller_tests;
+mod gesture;
 mod scene_sync;
+#[cfg(test)]
+mod scene_sync_tests;
 mod selection;
+mod selection_geometry;
 mod selection_ops;
 mod selection_set;
 mod session;
@@ -11,9 +17,8 @@ mod session_multi_layer_tests;
 mod session_tests;
 pub(crate) mod state;
 #[cfg(test)]
-mod sync_tests;
-#[cfg(test)]
-mod tests;
+mod state_tests;
+mod undo;
 pub(crate) mod undo_snapshot;
 
 use crate::app::workspace::history::{
@@ -24,7 +29,8 @@ use crate::app::workspace::id::SceneKey;
 use occluview_core::SceneMeshId;
 pub(crate) use selection::ScreenPolygonSelectionRequest;
 use selection_set::FaceSelectionSet;
-pub(crate) use state::{EditModeCommand, EditModeState, EditSessionToken, SelectGesture};
+pub(crate) use gesture::SelectGesture;
+pub(crate) use state::{EditModeCommand, EditModeState, EditSessionToken};
 // History/session enums are consumed by tests across modules only.
 #[cfg(test)]
 pub(crate) use state::{BusyFinish, LayerKey};
@@ -48,10 +54,9 @@ pub(crate) struct EditModeController {
     /// Layer targeted by single-layer selection commands.
     active_layer_id: Option<SceneMeshId>,
     next_token: u64,
-    /// Which primary-gesture the selection is in (marquee / lasso / object).
-    /// Mutually exclusive: the three cannot be armed at once. Default
-    /// [`SelectGesture::Marquee`] leaves the camera free and single-face-clicks;
-    /// a session opens on Lasso (see `begin_face_selection`).
+    /// Primary selection gesture (marquee / lasso / object), mutually
+    /// exclusive. Defaults to Marquee, but a session opens on Lasso. See
+    /// `begin_face_selection`.
     gesture: SelectGesture,
     /// Lasso selection mode: false (default) = surface, only front-facing
     /// triangles inside the outline; true = through-mesh, every enclosed face.
@@ -59,18 +64,15 @@ pub(crate) struct EditModeController {
     /// A workspace-owned checkpoint keeps this scene's baseline and journal
     /// boundary until the user chooses Done or Cancel.
     edit_checkpoint: Option<EditCheckpointId>,
-    /// Session-wide dirty marker. The state machine tracks the target of the
-    /// current operation, while this survives switches between editable layers.
+    /// Session-wide dirty marker; survives switches between editable layers.
     session_dirty: bool,
-    /// Layer the live edit session targets. A topology-changing op invalidates
-    /// the selection mask (sync clears it), so this is what lets
-    /// `sync_to_scene` re-arm an empty selection afterwards and keep the
-    /// session panel open between ops. Cleared on Done/Cancel; a missing layer
-    /// suspends the target while preserving the session baseline for Cancel.
+    /// Layer the live edit session targets, which lets `sync_to_scene` re-arm
+    /// the selection after a topology change. Cleared on Done/Cancel. A
+    /// missing layer suspends the target but keeps the baseline Cancel restores.
     session_layer_id: Option<SceneMeshId>,
     /// Whether the last edit stored its snapshot; a no-op must never discard
     /// an unrelated earlier command when history is explicitly disabled.
-    last_undo_push_stored: bool,
+    last_snapshot_stored: bool,
     pending_history_command: Option<HistoryCommandId>,
     session_start_failure: Option<EditSessionStartFailure>,
 }
@@ -114,7 +116,7 @@ impl EditModeController {
             edit_checkpoint: None,
             session_dirty: false,
             session_layer_id: None,
-            last_undo_push_stored: false,
+            last_snapshot_stored: false,
             pending_history_command: None,
             session_start_failure: None,
         }
@@ -174,9 +176,8 @@ impl EditModeController {
         self.through_mesh
     }
 
-    /// The layer a live edit session targets, if any. Used by the open-guard
-    /// dialog to name what is at stake ("An edit session is active on `layer`").
-    /// A closed session that merely left unsaved edits behind reports `None`.
+    /// The layer a live edit session targets, for naming it in the open-guard
+    /// dialog. `None` when no session is open.
     pub(crate) fn session_layer_id(&self) -> Option<SceneMeshId> {
         self.session_layer_id
     }
@@ -220,9 +221,9 @@ impl EditModeController {
             .top_step(self.history_scope, direction)
     }
 
-    /// Move this controller to a fresh scene lifetime after Replace. Closing
-    /// the old scope releases its history/checkpoint before any command can be
-    /// recorded under the new epoch.
+    /// Move this controller to a fresh scene lifetime after Replace. Closing the
+    /// replaced scope releases its history and checkpoint before any command can
+    /// be recorded under the new epoch.
     pub(crate) fn rebind_scene_scope(&mut self, new_key: SceneKey) {
         self.clear();
         self.history_scope = Some(new_key);

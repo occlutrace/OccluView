@@ -1,3 +1,5 @@
+// Brush falloff field, shared by the sculpt shaders. `tip` codes: 0 = sphere,
+// 1 = knife, 2 = cylinder.
 fn sculpt_brush_field(
     tip: u32,
     offset: vec3<f32>,

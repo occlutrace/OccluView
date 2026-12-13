@@ -53,7 +53,6 @@ struct AccessorSchema {
 /// Encode one textured triangle mesh as a self-contained GLB 2.0 document.
 ///
 /// # Errors
-///
 /// Returns [`FormatError`] when the mesh cannot be represented by this writer.
 pub fn write_textured_glb(mesh: &Mesh) -> Result<Vec<u8>, FormatError> {
     let texture = validate_mesh(mesh)?;
@@ -308,9 +307,8 @@ fn validate_mesh(mesh: &Mesh) -> Result<&MeshTexture, FormatError> {
 }
 
 pub(crate) fn encode_png(texture: &MeshTexture) -> Result<Vec<u8>, FormatError> {
-    // The PNG encoder asserts on a buffer that does not match its dimensions,
-    // and this crate is built with panic = "abort": an export would take the
-    // viewer with it. Every caller gets an error instead.
+    // The PNG encoder panics on a buffer that does not match its dimensions;
+    // return an error instead.
     let expected = (texture.width as usize)
         .saturating_mul(texture.height as usize)
         .saturating_mul(4);
@@ -547,7 +545,6 @@ mod tests {
             .expect("index buffer view") as usize;
         assert_eq!(document["bufferViews"][index_view]["target"], 34963);
 
-        // glTF defines a PBR base-color texture's RGB channels as sRGB.
         assert_eq!(
             document["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"],
             0

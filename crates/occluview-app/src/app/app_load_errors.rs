@@ -7,12 +7,9 @@ fn gibibytes(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIBIBYTE
 }
 
-/// The sentence for a file above the import limit, in the operator's language.
-///
-/// The format error's own text is English and prints raw byte counts
-/// (`file is 2147483648 bytes, larger than the 1073741824 byte limit`), so it
-/// cannot be interpolated into a localized sentence. The numbers are stated in
-/// gibibytes to match the binary file limit.
+/// Summary for a file above the import limit. The format error's own text is
+/// English and prints raw byte counts, so this localized sentence formats its
+/// own GiB values.
 #[allow(clippy::cast_precision_loss)]
 fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Option<String> {
     let occluview_formats::FormatError::TooLarge { bytes, limit } =
@@ -57,6 +54,28 @@ pub(super) fn load_error_dialog(
         details: format!("{action} failed\n\nFiles:\n{files}\n\nError:\n{error:#}"),
         action: AppErrorAction::None,
     }
+}
+
+/// Replace the identifying path text of the given files in a load failure
+/// before it reaches the crash log.
+pub(super) fn redact_paths_from_failure(error: &anyhow::Error, paths: &[PathBuf]) -> String {
+    let mut text = format!("{error:#}");
+    let mut rendered: Vec<(String, &PathBuf)> = paths
+        .iter()
+        .map(|path| (path.display().to_string(), path))
+        .filter(|(path, _)| !path.is_empty())
+        .collect();
+    rendered.sort_by_key(|(path, _)| std::cmp::Reverse(path.len()));
+    for (path_text, path) in rendered {
+        let extension = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .map(str::to_ascii_lowercase)
+            .filter(|extension| occluview_formats::V1_OPEN_EXTENSIONS.contains(&extension.as_str()))
+            .unwrap_or_else(|| "file".to_owned());
+        text = text.replace(&path_text, &format!("<{extension}>"));
+    }
+    text
 }
 
 pub(super) fn load_failure_summary(

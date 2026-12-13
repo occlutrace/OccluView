@@ -1,4 +1,5 @@
-//! Align Scans session commit and rollback behavior.
+//! Align session commit and rollback.
+//! Cancel restores each scan's session pose as one undo step. Done keeps the poses.
 
 use eframe::egui;
 use occluview_core::SceneMeshId;
@@ -78,13 +79,9 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Enrol layers that arrived while the session is open, at the pose they
-    /// arrived with.
-    ///
-    /// The session records every scan's pose when it opens; a scan added later
-    /// had no entry, so Cancel left it wherever a fit had put it while
-    /// reporting that every scan was back. Called on every scene install; a
-    /// layer already enrolled keeps its original entry.
+    /// Enrol layers added while the session is open, at their arrival pose.
+    /// Existing entries keep the pose the session started from. Called on every
+    /// scene install; a layer enrolled here is one Cancel can restore.
     pub(in crate::app) fn enrol_align_arrivals(&mut self) {
         if !self.tools.align.tool.is_armed() {
             return;
@@ -112,14 +109,13 @@ impl SceneContext<'_> {
             .map(|(_, pose)| *pose)
     }
 
-    /// Put every layer back to the pose the session started from.
+    /// Restore every layer to its session pose as one undo step.
+    /// `None` when the edit controller refused the transaction, `Some(false)`
+    /// when nothing moved.
     ///
-    /// The restore is itself one history step. Without it the scene would change
-    /// under a history stack that still describes the discarded poses, and
-    /// Ctrl+Z after Cancel would resurrect work the operator has just discarded.
-    /// As one step, Ctrl+Z after Cancel puts the alignment back, which recovers
-    /// a Cancel made by mistake.
-    /// A refused scene edit leaves the session intact so restoration can retry.
+    /// One step, so Ctrl+Z after Cancel puts the alignment back, which recovers
+    /// a Cancel made by mistake. A refused edit leaves the session intact so
+    /// restoration can retry.
     fn restore_session_poses(&mut self) -> Option<bool> {
         if !self.align_session_moved() {
             return Some(false);

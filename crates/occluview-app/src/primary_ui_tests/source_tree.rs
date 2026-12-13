@@ -1,19 +1,11 @@
-//! Guards over the workspace source tree itself.
-//!
-//! A path that resolves on one machine, a tool session's scratch directory, or
-//! a scan named after its case makes a checkout unrunnable for everyone else
-//! and can publish patient data. These are repository contracts that no
-//! runtime test can see, so they are checked by reading the tracked sources.
+//! Repository contracts over the workspace Rust sources: no machine-specific
+//! paths and no patient case numbers.
 
 use super::*;
 use std::path::Path;
 
-/// Home-directory names that appear in this workspace on purpose.
-///
-/// Every one of them is a fixture standing in for "somebody's home", written
-/// so a reader can tell at a glance that no real machine is involved. A name
-/// outside this list in an absolute path is a path that only resolves on the
-/// machine it was written on.
+/// Home-directory names used by fixtures. Any other name after a home prefix
+/// is a private path.
 const FIXTURE_HOME_NAMES: &[&str] = &["clinic", "me", "operator", "user"];
 
 /// The absolute-path prefixes a home directory can follow, per platform.
@@ -38,18 +30,14 @@ fn segment_after(text: &str, offset: usize, prefix: &str) -> Option<String> {
     (!segment.is_empty()).then_some(segment)
 }
 
-/// True for a `/tmp` segment that looks like one tool run's scratch directory
-/// rather than a fixture: those carry both a dash and a digit
-/// (`/tmp/<tool>-1101`), while `/tmp/a.stl` and `/tmp/xdg-state` do not.
+/// True for a `/tmp` segment that looks like one tool run's scratch directory:
+/// a dash plus a digit, unlike `/tmp/a.stl` or `/tmp/xdg-state`.
 fn looks_like_a_session_scratchpad(segment: &str) -> bool {
     segment.contains('-') && segment.chars().any(|character| character.is_ascii_digit())
 }
 
-/// The `#<digits>` case numbers in `text`.
-///
-/// The private scan corpus names each file after its case
-/// (`upper_jaw_pretreatment_#148438659.stl`), so a source file carrying one has
-/// copied a patient identifier into the repository.
+/// The `#<digits>` case numbers in `text`. A case number is patient data even
+/// inside a string.
 fn case_numbers_in(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for (offset, _) in text.match_indices('#') {
@@ -66,11 +54,8 @@ fn case_numbers_in(text: &str) -> Vec<String> {
     found
 }
 
-/// Every private shape `text` contains, rendered as `path: token`.
-///
-/// The workspace guard calls this per tracked source file; the planted-string
-/// test calls it directly, so the rules are covered without writing a real
-/// private path into the repository.
+/// Every private path or case number in `text` or the file name, formatted as
+/// `path: token`.
 fn privacy_offenders(path: &Path, text: &str) -> Vec<String> {
     let mut offenders = Vec::new();
     for &prefix in HOME_PREFIXES {
@@ -112,12 +97,6 @@ fn is_guard_source(path: &Path) -> bool {
 
 #[test]
 fn no_source_file_carries_a_private_path_or_a_patient_identifier() {
-    // A fixture once carried a real home directory into a public repository,
-    // and diagnostic dumps wrote their PNGs into one tool session's scratch
-    // directory, which made those tests unrunnable for everyone including
-    // their author. Same mistake twice: a path that resolves on exactly one
-    // machine. The corpus filenames add a third: a case number is patient
-    // data even when it only appears in a string.
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let workspace_root = manifest_dir.parent().and_then(Path::parent);
     assert!(

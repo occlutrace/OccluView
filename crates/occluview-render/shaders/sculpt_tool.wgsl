@@ -1,8 +1,5 @@
-// Translucent, display-only Sculpt tool volume.
-//
-// The display geometry is an open cylinder. The vertex shader shapes it for
-// the active tip and modifier state; it never writes depth or participates in
-// picking or mesh editing.
+// Translucent display-only sculpt tool volume: an open cylinder shaped by the
+// active tip. It never writes depth and is not pickable.
 
 struct Camera {
     view: mat4x4<f32>,
@@ -13,11 +10,14 @@ struct Camera {
     point_viewport_height: f32,
 }
 
+// Field order and padding match the Rust mirror; `action` starts at offset 88.
 struct SculptToolUniform {
     model: mat4x4<f32>,
     color: vec4<f32>,
     opacity: f32,
+    // 0 = cone, 1 = cylinder, 2 = round.
     shape: u32,
+    // x = invert (0..1), y = flatten (0..1).
     action: vec2<f32>,
 }
 
@@ -105,9 +105,8 @@ fn fs_main(
     } else {
         view_dir = normalize(view_dir);
     }
-    // The body is a hollow glass shell: its brightness is the rim, not the
-    // surface. Fresnel drives both the colour and the alpha, and the ends fade
-    // so the contact point reads as the tool's tip rather than a cut cylinder.
+    // Hollow glass shell: fresnel drives colour and alpha, and the ends fade so
+    // the contact point reads as the tip.
     let fresnel = pow(1.0 - abs(dot(n, view_dir)), 1.35);
     let invert = clamp(tool.action.x, 0.0, 1.0);
     let far = mix(0.7, 0.84, invert);

@@ -1,18 +1,18 @@
-//! Bounded decoding for embedded PNG/JPEG textures.
+//! Bounded decoding for embedded PNG and JPEG textures.
 //!
-//! Format readers run both in the interactive app and the Explorer thumbnail
-//! host. A compressed raster can claim a huge decoded surface, so dimensions
-//! and RGBA allocation are validated before it becomes a mesh texture.
+//! Format readers run in the app and in the Explorer thumbnail host. Limits are
+//! applied before decode, so a compressed raster cannot claim a huge surface.
 
 use crate::error::FormatError;
 use image::GenericImageView;
 use occluview_core::MeshTexture;
 use std::io::Cursor;
 
-// One definition of the texture budget for every reader in the workspace,
-/// Largest accepted image edge in pixels.
+/// Largest accepted image edge, in pixels. Matches the app's render-texture
+/// limit (8192) but is owned here so format readers stay independent of the
+/// renderer.
 pub(crate) const MAX_TEXTURE_DIMENSION_PX: u32 = 8_192;
-/// Maximum decoded RGBA bytes for a single image.
+/// Maximum decoded RGBA bytes for one image; equals `MAX_TEXTURE_DIMENSION_PX² × 4`.
 pub(crate) const MAX_TEXTURE_RGBA_BYTES: u64 = 256 * 1024 * 1024;
 
 const EMBEDDED_RASTER_FORMAT_POLICY: &str =
@@ -101,7 +101,7 @@ fn texture_error(format: &'static str, reason: impl Into<String>) -> FormatError
 mod tests {
     use super::*;
 
-    /// A compact PNG whose decoded width exceeds the allocation limit.
+    /// A small PNG file with a width one over the accepted edge.
     fn over_wide_png(width: u32) -> Vec<u8> {
         use image::ImageEncoder as _;
         let mut bytes = Vec::new();
@@ -118,10 +118,8 @@ mod tests {
 
     #[test]
     fn a_header_claiming_more_than_the_pixel_limit_is_refused_before_decoding() {
-        // `validate_texture_dimensions` runs on an image that has already been
-        // decoded, so by the time it can complain the allocation has happened.
-        // The line that prevents the bomb is `reader.limits(limits)`, and this
-        // test fails without it.
+        // The dimension check runs after decode, so the limit that prevents the
+        // bomb is `reader.limits(limits)` before `decode`.
         let bomb = over_wide_png(MAX_TEXTURE_DIMENSION_PX + 808);
         assert!(
             bomb.len() < 4096,
@@ -150,8 +148,7 @@ mod tests {
     #[test]
     fn the_edge_and_byte_limits_bound_the_same_decoded_surface() {
         // 8192 x 8192 x 4 is exactly MAX_TEXTURE_RGBA_BYTES, so the two limits
-        // meet at the same image: the largest square that passes the edge test
-        // is also the largest surface the byte test allows.
+        // meet at the same image.
         assert!(validate_texture_dimensions(4_096, 4_096, "test").is_ok());
         assert!(validate_texture_dimensions(8_192, 8_192, "test").is_ok());
         assert_eq!(

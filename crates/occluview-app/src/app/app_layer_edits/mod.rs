@@ -1,17 +1,16 @@
-//! Layer-context mesh-edit orchestration: routes context/panel actions to the
-//! whole-mesh, selection-scoped, structural, and undo/redo executors.
+//! Layer-context action dispatch: routes whole-mesh, visible-selection,
+//! structural, repair and undo/redo requests, and holds the shared helpers.
 
 mod repair;
 mod selection_batch;
 mod selection_ops;
-mod structural;
+mod cut_separate;
 #[cfg(test)]
-pub(super) use structural::clone_layer_with_mesh;
-#[cfg(test)]
-mod structural_tests;
+pub(super) use cut_separate::clone_layer_with_mesh;
 #[cfg(test)]
 mod tests;
 mod undo_redo;
+mod units;
 pub(super) mod whole_mesh;
 
 pub(super) use undo_redo::{
@@ -28,13 +27,13 @@ use super::{
 use crate::edit_mode::{EditModeController, EditSessionStartFailure, EditSessionToken};
 use occluview_core::{CoreError, SceneMesh, SceneMeshId};
 use repair::apply_layer_repair_action_with_status;
-use selection_ops::apply_visible_selection_action_with_status;
+use selection_ops::apply_visible_selection_batch_with_status;
 pub(crate) use selection_ops::{selection_batch_status, SelectionActionOptions};
 
 #[cfg(test)]
-pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action;
+pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action_for_test;
 pub(crate) use selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
-use undo_redo::apply_layer_mesh_undo_action_with_status;
+use undo_redo::apply_layer_undo_with_status;
 use whole_mesh::apply_layer_mesh_edit_action_with_status;
 
 #[derive(Clone, Copy)]
@@ -77,7 +76,7 @@ pub(super) fn apply_layer_context_action_with_status(
     }
 
     if request.action == LayerContextAction::UndoLastMeshEdit {
-        return apply_layer_mesh_undo_action_with_status(app, scene, paths, request);
+        return apply_layer_undo_with_status(app, scene, paths, request);
     }
 
     if request.action == LayerContextAction::BridgeSplit {
@@ -97,12 +96,9 @@ pub(super) fn apply_layer_context_action_with_status(
             | LayerContextAction::CutSelectionToNewLayer
             | LayerContextAction::SeparateSelectedComponents
     ) {
-        // The operator marks faces with the Marquee or the Lasso, and those
-        // marks live on every visible layer they crossed. Running the action
-        // against only the layer the menu was opened on would leave the other
-        // marked layers untouched, so the action follows the same
-        // visible-selection plan the Mesh Editor's own buttons use.
-        return apply_visible_selection_action_with_status(app, scene, paths, request);
+        // Delete, Crop, Cut and Separate act on every visible layer that carries
+        // marked faces, matching the Mesh Editor buttons.
+        return apply_visible_selection_batch_with_status(app, scene, paths, request);
     }
 
     if matches!(
@@ -116,10 +112,8 @@ pub(super) fn apply_layer_context_action_with_status(
         return apply_layer_repair_action_with_status(app, scene, paths, request);
     }
 
-    // A contact reading is not a mesh edit: it measures the scene and paints
-    // the measurement. It is routed here because this is where a layer context
-    // action lands, and it must run before the edit-mode guard below decides
-    // anything about the mesh.
+    // Contacts measure and paint rather than edit the mesh, so they dispatch
+    // through the contact tool, not an edit session.
     if matches!(
         request.action,
         LayerContextAction::Contacts | LayerContextAction::HideContacts
@@ -170,14 +164,13 @@ fn begin_face_selection_with_status(
     let starting_session = !app.document.edit_mode.has_active_session();
     if app.begin_mesh_edit_session(entry.id()) {
         if switching_target {
-            // A lasso's screen points belong to its previous mesh. Do not let
-            // a layer-row context action carry that outline into a new target.
+            // A lasso's screen points belong to the previous mesh; switching
+            // targets clears them.
             app.document.mesh_selection_drag = None;
         }
         app.render.invalidation.selection_changed();
-        // Start the sculpt preparation while the operator is still choosing a
-        // mesh-editor action. This removes the one-time weld/adjacency wait
-        // from the first sculpt stroke without blocking the editor UI.
+        // Prearm the sculpt session while the operator chooses an action, so the
+        // first stroke does not wait for the weld and the editor UI stays responsive.
         app.prepare_armed_sculpt_session();
         app.scene_ui.status_message = Some(app.ui.locale.tr_with(
             crate::i18n::message_id!("layer-face-selection"),
@@ -204,9 +197,8 @@ fn begin_face_selection_with_status(
     }
 }
 
-/// Resolve a context-request's layer index+id against the live scene and
-/// build its display label — the lookup-check-label sequence shared by the
-/// layer-edit executors.
+/// Resolve a request's layer index and id against the live scene and build its
+/// display label.
 pub(super) fn resolve_layer<'s>(
     scene: &'s Scene,
     paths: &[PathBuf],
@@ -224,11 +216,10 @@ pub(super) fn resolve_layer<'s>(
 }
 
 /// Append the "not undoable" note when the last edit's pre-op snapshot was
-/// skipped (oversized) — the suffix shared by the mesh-edit status lines.
+/// skipped as oversized.
 ///
-/// Canonical English: "{status} (not undoable: snapshot too large)".
-/// One whole message (`edit-locked-status` with `$status` data) so no
-/// language freezes English word order around the note.
+/// Canonical English: "{status} (not undoable: snapshot too large)", sent as
+/// one `edit-locked-status` message so no language freezes English word order.
 pub(super) fn with_undoable_note(
     edit_mode: &EditModeController,
     locale: &crate::i18n::LocaleManager,
@@ -244,9 +235,7 @@ pub(super) fn with_undoable_note(
     }
 }
 
-/// What one token-based layer mesh-edit resolved to: the kernel verdict
-/// translated into document/undo/notification effects by
-/// [`commit_layer_edit`].
+/// Result of one token-based layer edit, consumed by [`commit_layer_edit`].
 pub(super) enum LayerEditResolution {
     /// Applied; `changed` selects the undoable commit (unsaved-tracked,
     /// undoability-noted status) from the content no-op (snapshot discarded,
@@ -259,8 +248,7 @@ pub(super) enum LayerEditResolution {
     },
 }
 
-/// The busy-session refusal shared by every token-based executor: no
-/// snapshot is taken, so there is nothing to finish.
+/// Refuse the edit because another session is busy.
 pub(super) fn refuse_busy_layer_edit(
     scene_ui: &mut SceneUiState,
     locale: &crate::i18n::LocaleManager,
@@ -270,12 +258,9 @@ pub(super) fn refuse_busy_layer_edit(
     LayerContextApply::default()
 }
 
-/// Apply one resolved layer edit: finish the edit session, track unsaved
-/// state, and notify — the document/undo/notification combination every
-/// token-based executor must otherwise remember. Status gains the
-/// undoability note from the edit state; failures open the copyable error
-/// dialog. Takes the affected owners, not the whole app, so the effects
-/// stay explicit and the boundary stays headless-testable.
+/// Commit one resolved layer edit: finish the session, mark the layer unsaved
+/// when content changed, set the status message, and open the error dialog on
+/// failure.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn commit_layer_edit(
     document: &mut DocumentState,

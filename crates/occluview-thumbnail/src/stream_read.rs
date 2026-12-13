@@ -1,7 +1,7 @@
 use std::time::Instant;
 
-#[derive(Debug, PartialEq, Eq)]
 /// Result of a bounded stream copy.
+#[derive(Debug, PartialEq, Eq)]
 pub enum StreamRead {
     /// The stream ended and returned all bytes successfully.
     Complete(Vec<u8>),
@@ -12,8 +12,7 @@ pub enum StreamRead {
     },
     /// A read failed, reported an invalid byte count, or had a zero chunk size.
     ReadFailed,
-    /// The caller's absolute request deadline elapsed before another bounded
-    /// shell-stream read could begin.
+    /// The request deadline elapsed before the next chunk read.
     TimedOut,
 }
 
@@ -30,14 +29,13 @@ pub struct StreamReadBounds {
     pub chunk_bytes: usize,
 }
 
-/// Read a stream in bounded chunks without exceeding `max_bytes`.
+/// Read at most `max_bytes` from the stream in `chunk_bytes` increments.
 ///
-/// `declared_len` is a *hint*, not a gate: `Some(len)` beyond the cap rejects
-/// up front (no wasted copy), while `None` means the source did not report a
-/// size — cloud placeholders and pipe-like shell streams legitimately `Stat`
-/// as zero — and the only correct answer is to read until EOF or the cap.
-/// Treating "unknown" as "infinite" would turn every size-silent stream into a
-/// permanent oversize placeholder.
+/// `declared_len` is only a hint: when it is over the cap the read is rejected
+/// before any copy; when it is `None` the stream is read to EOF. Cloud
+/// placeholder files and pipe-like shell streams legitimately `Stat` as zero,
+/// and treating unknown as infinite would turn them into permanent oversize
+/// placeholders.
 pub fn read_capped_stream(
     bounds: StreamReadBounds,
     read_chunk: impl FnMut(&mut [u8]) -> Result<usize, ()>,
@@ -45,12 +43,10 @@ pub fn read_capped_stream(
     read_capped_stream_inner(bounds, None, read_chunk)
 }
 
-/// Read a stream in bounded chunks until `deadline` expires.
+/// Read in bounded chunks until `deadline`.
 ///
-/// The caller owns the absolute budget. A synchronous COM `Read` that is
-/// already in progress cannot be safely cancelled, but this helper prevents a
-/// slow or cloud-backed stream from beginning another chunk after its request
-/// has expired.
+/// No new chunk starts after the deadline; a read already in progress cannot
+/// be cancelled.
 pub fn read_capped_stream_until(
     bounds: StreamReadBounds,
     deadline: Instant,
@@ -89,6 +85,8 @@ fn read_capped_stream_inner(
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
             return StreamRead::TimedOut;
         }
+        // The extra byte lets a read that crosses the cap be reported as
+        // OverCap instead of being silently truncated.
         let want = (bounds.max_bytes - buf.len())
             .saturating_add(1)
             .min(bounds.chunk_bytes);

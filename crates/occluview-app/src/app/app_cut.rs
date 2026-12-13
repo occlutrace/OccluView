@@ -1,14 +1,13 @@
-//! Cut View ownership, pointer routing, and viewport overlay handling.
-//!
-//! The thickness tool can plant a Cut View, so both workflows share the
-//! viewport ownership and section cache defined here.
+//! Cut View overlay, pointer ownership, and the section cache shared with
+//! Bridge Split and the thickness probe.
 
+use super::disc_frame::{contour_tint, triangle_world_normal, world_arch_frame};
 use super::{egui, pick_scene_hit, CutTool, Scene, SceneContext};
-use crate::cut::cut_manipulator::{ArchFrame, CutCursor, CutFrameInput, SurfaceSample};
+use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::cut_overlay;
 use crate::cut::section_view::SectionMainView;
 use crate::measure::measure_tool::{self, ThicknessProbe, ThicknessReading};
-use glam::{Vec3, Vec3A};
+use glam::Vec3;
 use occluview_mesh_edit::scene::SceneSection;
 use std::sync::Arc;
 
@@ -34,64 +33,6 @@ fn surface_sample(
         point: hit.point,
         normal,
         arch_frame: world_arch_frame(entry),
-    })
-}
-
-/// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
-pub(super) fn contour_tint(
-    scene: &Scene,
-) -> impl Fn(occluview_core::SceneMeshId) -> egui::Color32 + '_ {
-    move |id| {
-        let tint = scene
-            .meshes()
-            .iter()
-            .find(|entry| entry.id() == id)
-            .map_or([0.55, 0.6, 0.68, 1.0], |entry| entry.tint);
-        cut_overlay::contour_color(tint)
-    }
-}
-
-pub(super) fn triangle_world_normal(
-    entry: &occluview_core::SceneMesh,
-    triangle_index: usize,
-) -> Option<Vec3> {
-    let base = triangle_index.checked_mul(3)?;
-    let tri = entry.mesh.indices().get(base..base + 3)?;
-    let vertices = entry.mesh.vertices();
-    let mut sum = Vec3::ZERO;
-    for &raw in tri {
-        let vertex = vertices.get(raw as usize)?;
-        sum += Vec3::from_array(vertex.normal);
-    }
-    let normal_matrix = entry.transform.matrix3.inverse().transpose();
-    let world = normal_matrix * Vec3A::from(sum);
-    Some(Vec3::from(world).normalize_or(Vec3::Y))
-}
-
-/// The hit mesh's own principal-axis frame, transformed into world space.
-/// `centroid` is a point (needs the transform's translation), `axis0`/`axis1`
-/// are directions (only the linear part, no translation). Shared by Cut View
-/// and Bridge Split, both of which drive the same [`crate::cut::cut_manipulator`]
-/// follow orientation from it. `None` propagates through to the disc's
-/// local-normal fallback (see [`crate::cut::cut_geometry::follow_plane_normal`]).
-pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<ArchFrame> {
-    let local = entry.mesh.principal_frame_cached()?;
-    let centroid = entry.transform.transform_point3(local.centroid);
-    let axis0 = entry
-        .transform
-        .transform_vector3(local.axes[0])
-        .normalize_or_zero();
-    let axis1 = entry
-        .transform
-        .transform_vector3(local.axes[1])
-        .normalize_or_zero();
-    if axis0.length_squared() <= f32::EPSILON || axis1.length_squared() <= f32::EPSILON {
-        return None;
-    }
-    Some(ArchFrame {
-        centroid,
-        axis0,
-        axis1,
     })
 }
 
@@ -181,9 +122,8 @@ impl SceneContext<'_> {
             });
         let over_egui = pointer.is_some_and(|point| {
             layers_rect.contains(point)
-                // The contact bar draws on the Background layer, so the layer
-                // test above cannot see it: without this the cut disc takes the
-                // wheel through the bar and the slider never moves.
+                // The contact bar paints on Background, so it needs an explicit
+                // rect test.
                 || (self.tools.contacts.is_open()
                     && self.scene_contact_bar_rect(ctx, viewport_rect)
                     .contains(point))
@@ -212,10 +152,8 @@ impl SceneContext<'_> {
         viewport_rect: egui::Rect,
         ctx: &egui::Context,
     ) -> bool {
-        // Invariant: a probe-linked cut is owned by the measure tool. If the
-        // measure tool is gone (e.g. its toolbar toggle turned it off), the
-        // passive section has no owner left to drive or close it, so it closes
-        // with its tool — never orphaned.
+        // A probe-linked cut belongs to the measure tool; when that tool is gone,
+        // the passive section has no owner and closes with it.
         if self.tools.cut_view.is_probe_linked() && !self.tools.measure.is_active() {
             self.tools.cut_view.disable();
             self.render.invalidation.overlay_tools_changed();
@@ -246,7 +184,7 @@ impl SceneContext<'_> {
         let (update, hover_pos, panel_zoom_notches) = if self.input_allowed
             && !self.ui.modal_dialog_open()
         {
-            let (frame, wheel) = self.build_cut_frame_input(ctx, &camera, &scene, viewport_rect);
+            let (frame, wheel) = self.cut_frame_input(ctx, &camera, &scene, viewport_rect);
             (
                 self.tools.cut_view.update(&frame, frame.eye),
                 frame.pointer,
@@ -291,7 +229,7 @@ impl SceneContext<'_> {
         // Section contour (camera-independent, cached).
         let section = self.cut_section(&scene);
         // One per-layer contour tint, shared by the 3D overlay and the panel's
-        // Lines mode so their colors match exactly.
+        // Lines mode.
         let color_for = contour_tint(&scene);
         {
             let painter = ui.painter();
@@ -315,11 +253,7 @@ impl SceneContext<'_> {
             }
         }
 
-        // Responsiveness: render this frame's slice before painting the panel, so
-        // a plant/drag/orbit/zoom shows its fresh section with no frame of lag.
-        // `maybe_render_cut_view` consumes the dirty flag (`take_needs_render`),
-        // so this stays one slice render per frame — the top-of-loop pass then
-        // no-ops during an active cut. In Lines mode it no-ops (no GPU slice).
+        // Render this frame's slice before the panel; this consumes the dirty flag.
         self.maybe_render_cut_view(ctx);
         let panel = self.tools.cut_view.show_section_panel(
             ui,
@@ -403,7 +337,7 @@ impl SceneContext<'_> {
     /// Reads and consumes the scoped wheel and Esc/F keys. Returns the frame plus
     /// the plain-wheel notches to spend on the in-panel zoom-to-cursor (`0` when
     /// the wheel was not a plain scroll inside the Section panel).
-    fn build_cut_frame_input(
+    fn cut_frame_input(
         &self,
         ctx: &egui::Context,
         camera: &occluview_core::Camera,
@@ -413,14 +347,9 @@ impl SceneContext<'_> {
         let raw_pressed = ctx.input(|i| i.pointer.button_pressed(egui::PointerButton::Primary));
         let primary_down = ctx.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
         let ctrl = ctx.input(|i| i.modifiers.command);
-        // The disc only owns the *bare* viewport: never plant, slice or size
-        // it through an egui surface sitting over the scene.
-        //
-        // The docked Section panel owns its own pointer (measuring plus the
-        // disc-radius wheel) while it is on screen, and the axis gizmo needs an
-        // explicit footprint test because it paints on the Background layer --
-        // otherwise a follow-disc click on an axis marker both snaps the camera
-        // and plants a disc.
+        // The disc owns only the bare viewport: the Section panel and the axis
+        // gizmo need explicit rect tests. The gizmo paints on Background, so a
+        // click on an axis marker would otherwise snap the camera and plant a disc.
         let ViewportPointer {
             pointer,
             over_section_panel,
@@ -432,16 +361,11 @@ impl SceneContext<'_> {
             self.tools.cut_view.slice_visible(),
         );
 
-        // A probe-linked cut is passive: the measure tool owns the main-viewport
-        // pointer and the Esc/F keys, so the disc is not draggable, does not
-        // re-plant, and never consumes Escape here (Esc goes to the measure tool,
-        // which closes both). This is what lets the two tools coexist.
+        // A probe-linked cut is passive: measure owns the pointer and Esc/F keys.
         let probe_linked = self.tools.cut_view.is_probe_linked();
 
-        // An armed lasso outline owns primary clicks (the same placement
-        // convention dental CAD software uses); the follow-mode plant yields
-        // to it. A *planted* disc still owns its handle presses, so only the
-        // follow-mode plant is gated here.
+        // An armed lasso owns primary clicks, so only the follow-mode plant is
+        // suppressed.
         let lasso_owns_lmb =
             self.document.edit_mode.lasso_armed() && self.document.edit_mode.has_active_session();
         let plant_suppressed = lasso_owns_lmb && !self.tools.cut_view.is_planted();
@@ -456,11 +380,9 @@ impl SceneContext<'_> {
             && self.tools.cut_view.is_planted()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F));
 
-        // Wheel scoping: the wheel acts only inside the Section
-        // panel; over the bare viewport it stays camera zoom. Inside the panel,
-        // Ctrl+wheel resizes the disc (manipulator radius) and a plain wheel
-        // zooms the slice to the cursor. Drain the scroll in both cases so it
-        // never leaks to the camera in `handle_viewport_input`.
+        // Over the bare viewport the wheel stays camera zoom; inside the Section
+        // panel, Ctrl+wheel resizes the disc and plain wheel zooms the slice. Both
+        // are drained there so they never reach the camera.
         let (wheel_notches, panel_zoom_notches) =
             super::disc_frame::section_panel_wheel(ctx, over_section_panel, ctrl);
 
@@ -507,7 +429,7 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod viewport_ownership_tests {
+mod tests {
     #![allow(clippy::expect_used, clippy::float_cmp)]
 
     use super::*;

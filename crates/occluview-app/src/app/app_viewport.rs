@@ -114,7 +114,7 @@ pub(super) fn zoom_camera_from_wheel(
 
 /// The viewport commands one orbit-cursor lock state owes.
 ///
-/// Locking has to lock *and* hide together: hiding the cursor without grabbing
+/// Locking has to lock and hide together: hiding the cursor without grabbing
 /// it strands the pointer outside the window, and grabbing without hiding it
 /// leaves the pointer jumping at the window edge during an orbit.
 #[must_use]
@@ -211,13 +211,9 @@ impl SceneContext<'_> {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
 
-        // Any camera motion owns the gesture, including movement below egui's
-        // normal click/drag threshold. A truly stationary RMB opens the menu.
-        // A press frame may also carry the cursor movement that brought the
-        // pointer to the click location; it is not motion of the RMB gesture.
-        // A release frame with motion is the opposite edge case: the complete
-        // short drag can arrive in one egui frame and still must suppress the
-        // context menu.
+        // Any camera motion suppresses the context menu, including motion below
+        // egui's drag threshold. A press frame's motion is not part of the
+        // gesture; a release frame may carry a whole short drag.
         if sample.released && !sample.pressed && sample.motion.length_sq() > f32::EPSILON {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
         }
@@ -291,9 +287,7 @@ impl SceneContext<'_> {
         let pan_drag_active = viewport_pan_drag_active(ctx, response);
         let orbit_drag_active =
             self.update_viewport_orbit_gesture(ctx, response, pan_drag_active, secondary_pointer);
-        // Update the movement latch before handing the same release to egui's
-        // context-menu recognizer. Otherwise the first frame of a short RMB
-        // drag can still look stationary and open a menu while orbiting.
+        // Latch movement before egui's context-menu recogniser sees the release.
         self.handle_viewport_secondary_context_menu(ctx, response, secondary_pointer);
 
         // Modified middle clicks manage per-layer visibility and never fall
@@ -320,8 +314,9 @@ impl SceneContext<'_> {
         };
 
         // Modified wheel input changes brush settings only while Sculpt is
-        // idle. A live drag keeps the existing camera-wheel route; after
-        // release, the worker's Finish interval owns the modified wheel.
+        // idle. A live drag keeps the camera-wheel route; after release, the
+        // worker's Finish interval owns the wheel. Gated to the viewport, so a
+        // modified scroll over a panel keeps its own meaning.
         let sculpt_wheel_used = self.adjust_sculpt_brush_from_wheel(ctx, response);
 
         // An armed sculpt brush owns primary-button gestures ahead of mesh
@@ -346,12 +341,10 @@ impl SceneContext<'_> {
             return;
         }
 
-        // The single-click face pick belongs to the Edit Mesh tab's un-armed
-        // tool only: never on the Sculpt tab (the click is a dab) nor while the
-        // lasso is armed (the outline owns the gesture).
-        // A click the axis gizmo answered is a view change, not a pick. The
-        // gizmo markers sit over the model, so without this the same click
-        // would snap the camera and mark the facet behind the marker.
+        // Single-click face picks belong to the Edit Mesh tab's un-armed tool
+        // only: not on the Sculpt tab (the click is a dab), not while the lasso
+        // is armed (the outline owns it). An axis-gizmo click is a view change:
+        // the markers sit over the model, so it must not pick the facet behind.
         if self.tools.editor_tab == mesh_editor_overlay::EditorTab::EditMesh
             && !gizmo_click
             && !self.document.edit_mode.lasso_armed()
@@ -362,10 +355,6 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Shift/Ctrl + wheel resizes / re-intensifies an armed sculpt brush
-        // instead of zooming the camera; consume the wheel so the zoom below
-        // skips it this frame. Gated to the viewport (like the zoom) so a
-        // modified scroll over a panel keeps its own meaning.
         let Some(camera) = self.render.camera.as_mut() else {
             return;
         };
@@ -418,9 +407,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Start a mesh-selection marquee on an explicit primary drag. Lives with
-    /// the viewport input that gates it; the drag state itself is document
-    /// state consumed by the mesh editor.
+    /// Start a primary-drag selection marquee when an edit session is active.
     pub(super) fn begin_mesh_selection_drag(
         &mut self,
         ctx: &egui::Context,
@@ -546,10 +533,6 @@ mod tests {
         Ok(())
     }
 
-    /// Locking the orbit has to grab the pointer and hide it as one decision,
-    /// and releasing has to give both back. Separate branches for the two
-    /// commands could be swapped without any test noticing, which strands the
-    /// pointer outside the window after an orbit.
     #[test]
     fn the_orbit_cursor_lock_and_release_are_one_decision() {
         assert_eq!(

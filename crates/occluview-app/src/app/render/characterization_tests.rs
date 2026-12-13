@@ -21,6 +21,7 @@ fn consumer_wheel_section_drain_prevents_camera_zoom() {
     let mut camera = occluview_core::Camera::default();
     let initial_height = camera.orthographic_height;
     let mut section = None;
+    // Starts true so a closure that never runs fails the check below.
     let mut camera_changed = true;
 
     ctx.run_ui(input, |ui| {

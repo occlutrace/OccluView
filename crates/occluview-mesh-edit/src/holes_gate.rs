@@ -8,7 +8,7 @@ use glam::Vec3;
 use super::holes_region::MarkedFaces;
 use super::holes_walk::{
     split_loop_at_coincident_positions, vertex_position, walk_boundary_loop, BoundaryNextMap,
-    BoundaryOwners, BoundaryWalk,
+    DirectedEdgeOwners, BoundaryWalk,
 };
 use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
 use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
@@ -17,23 +17,20 @@ use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
 /// perimeter to count as scan border.
 const BORDER_RIM_RATIO: f64 = 0.5;
 
-/// Border guard: a rim must additionally reach this fraction of the mesh
-/// bounding-box diagonal — a small absolute rim is a hole, never a border,
-/// even when it happens to be the largest one (closed mesh with pinholes).
+/// Border guard: a rim must additionally reach this fraction of the referenced
+/// bounding-box diagonal: a small absolute rim is a hole, never a border, even
+/// when it happens to be the largest one (closed mesh with pinholes).
 const BORDER_BBOX_FRACTION: f64 = 0.5;
 
-/// Border guard, sole-rim case: with only one rim the ratio test carries no
-/// information (a rim is always at least half of itself), so the decision rests
-/// entirely on the absolute anchor — and half the diagonal is far too eager
-/// there. A scan border is the outline of an open sheet and runs close to the
-/// model's full extent; a molar socket on a closed model is 25-35 mm perimeter
-/// on a 65-75 mm arch, which a half-diagonal anchor declares "border" and
-/// refuses to fill. Requiring the full diagonal keeps a genuine open-sheet border out
-/// while letting a socket close.
+/// Border guard, sole-rim case: with one rim the ratio test is vacuous, so
+/// the diagonal anchor alone decides. Half the diagonal is too eager: a molar
+/// socket is 25-35 mm of perimeter on a 65-75 mm arch, far below the full
+/// diagonal, while an open-sheet border runs close to the model's extent.
+/// Requiring the full diagonal keeps that border out and lets a socket close.
 const SOLE_RIM_BBOX_FRACTION: f64 = 1.0;
 
 /// What a mark says about the vertices of the region cut out around it.
-pub(super) struct MarkedVertices {
+pub(super) struct MarkedCorners {
     /// Corners of marked faces: damage is reported where the operator pointed.
     pub(super) marked_corners: Vec<bool>,
     /// Corners of the faces at the region's edge. The surface goes on past
@@ -41,20 +38,17 @@ pub(super) struct MarkedVertices {
     pub(super) edge_corners: Vec<bool>,
 }
 
-/// Walk every boundary chain into loops (skipping already-visited starts),
-/// splitting merged pinch loops at coincident-position revisits, and pairing
-/// each loop with its mm perimeter. Failed / too-short chains are tallied as
-/// degenerate in `stats`.
-///
-/// With `marked` the mesh is the region around a mark, and a chain that does
-/// not close is damage only when it starts on a corner of a marked face and
-/// stays inside the region: a chain that runs to the region's edge is a rim
-/// that leaves the marked area, which the mark touches at most.
+/// Walk boundary chains into loops, split pinch loops at coincident positions,
+/// and pair each loop with its perimeter in mm. Open chains are tallied in
+/// `stats` as damage or partial, and too-short chains as damage. With `marked`,
+/// a chain counts as damage only when it starts on a marked corner and stays
+/// inside the region. One that reaches the region's edge is a rim the mark
+/// touches, counted in `skipped_partial`.
 pub(super) fn collect_boundary_loops(
     mesh: &MeshEditBuffers,
     next_boundary_vertex: &BoundaryNextMap,
     boundary_starts: &[usize],
-    marked: Option<&MarkedVertices>,
+    marked: Option<&MarkedCorners>,
     stats: &mut FillLoopStats,
 ) -> Result<Vec<(Vec<usize>, f64)>, MeshEditError> {
     let flagged = |flags: &[bool], vertex: usize| flags.get(vertex).copied().unwrap_or(false);
@@ -63,8 +57,8 @@ pub(super) fn collect_boundary_loops(
     // and per rim whether it has been counted as partly marked. A rim is
     // walked in stretches, the one that reaches the edge first and the ones
     // behind it as they run into it.
-    let mut leaving: HashMap<usize, usize> = HashMap::new();
-    let mut counted: Vec<bool> = Vec::new();
+    let mut rim_for_vertex: HashMap<usize, usize> = HashMap::new();
+    let mut rim_counted: Vec<bool> = Vec::new();
     let mut loops: Vec<(Vec<usize>, f64)> = Vec::new();
     for &start in boundary_starts {
         if visited.contains(&start) {
@@ -81,23 +75,23 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
                     marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
-                let rim = match leaving.get(&stopped_at) {
-                    Some(&rim) => Some(rim),
+                let rim_slot = match rim_for_vertex.get(&stopped_at) {
+                    Some(&rim_slot) => Some(rim_slot),
                     None if at_edge => {
-                        counted.push(false);
-                        Some(counted.len() - 1)
+                        rim_counted.push(false);
+                        Some(rim_counted.len() - 1)
                     }
                     None => None,
                 };
-                if let Some(rim) = rim {
+                if let Some(rim_slot) = rim_slot {
                     let touched = marked.is_some_and(|marked| {
                         path.iter()
                             .any(|&vertex| flagged(&marked.marked_corners, vertex))
                     });
-                    if touched && !std::mem::replace(&mut counted[rim], true) {
+                    if touched && !std::mem::replace(&mut rim_counted[rim_slot], true) {
                         stats.skipped_partial += 1;
                     }
-                    leaving.extend(path.into_iter().map(|vertex| (vertex, rim)));
+                    rim_for_vertex.extend(path.into_iter().map(|vertex| (vertex, rim_slot)));
                 } else if pointed_at {
                     // Non-simple / numerically stalled chain: not a fillable
                     // loop.
@@ -122,15 +116,10 @@ pub(super) fn collect_boundary_loops(
     Ok(loops)
 }
 
-/// The perimeter at or above which a rim counts as the scan's natural outer
-/// boundary: at least [`BORDER_RIM_RATIO`] of the largest rim's perimeter and
-/// at least [`BORDER_BBOX_FRACTION`] of the referenced bounding-box diagonal.
-/// The absolute anchor keeps a closed-but-pinholed mesh fillable: without it,
-/// the largest pinhole would masquerade as "the border" and stay open.
-///
-/// With a single rim the ratio half of that rule is vacuous — a rim is always
-/// at least half of itself — so the anchor alone decides, and it tightens to
-/// [`SOLE_RIM_BBOX_FRACTION`]. See that constant for why.
+/// Perimeter at or above which a rim is the scan's outer border: at least
+/// [`BORDER_RIM_RATIO`] of the largest rim's perimeter and
+/// [`BORDER_BBOX_FRACTION`] of the referenced bbox diagonal, or
+/// [`SOLE_RIM_BBOX_FRACTION`] of it when there is one rim.
 pub(super) fn border_perimeter_threshold(
     mesh: &MeshEditBuffers,
     loops: &[(Vec<usize>, f64)],
@@ -210,18 +199,12 @@ pub(super) enum RimHold {
     Untouched,
 }
 
-/// Whether the operator's mark holds a rim: at least half of the rim's faces
-/// are marked, and the rim lies inside the region the mark's box cuts out.
-///
-/// Half of the rim being explicitly marked is unambiguous intent, and it
-/// leaves room for the faces a lasso misses on a rim it encloses: the ones
-/// that look away from the camera in surface mode, wherever on the rim they
-/// are. A rim that runs out of the mark's box is not held however much of it
-/// is marked: the hole is then only partly inside the mark, and closing it
-/// would close what the operator did not select.
+/// Whether the mark holds a rim: at least half its rim edges are owned by
+/// marked faces (`2 * marked >= loop_len`, a tooth face can own two), and every
+/// owning face lies inside the mark's box.
 pub(super) fn rim_hold(
     boundary_loop: &[usize],
-    owner_by_edge: &BoundaryOwners,
+    owner_by_edge: &DirectedEdgeOwners,
     mark: &MarkedFaces,
 ) -> RimHold {
     let loop_len = boundary_loop.len();
@@ -259,46 +242,26 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
     Ok(perimeter)
 }
 
-/// Refuse a triangle soup whose corners are still not shared.
-///
-/// In index space every edge of every triangle reads as a boundary: each
-/// triangle becomes its own three-edge rim, and the duplicate check each rim
-/// runs scans all triangles. That is quadratic, and it does not finish -- a
-/// 500k-triangle soup was still running after ten minutes.
-///
-/// The test is whether the indices share vertices, and it is asked of the
-/// post-weld mesh. Two simpler keys give the wrong answer:
-///
-/// * The `heal_boundary_rims` flag: healing welds by full payload (position
-///   and colour/UV bits), so a soup whose coincident corners carry different
-///   payloads merges nothing, and the healing pass would classify all three
-///   edges of every triangle as an isolated nick and delete the whole mesh.
-///   Every OBJ is such a soup: the reader pushes one vertex per face corner and
-///   never dedups.
-/// * The vertex/index lengths cannot see the weld at all:
-///   `weld_soup_topology` clones the vertex array and remaps only the indices, so
-///   a soup has `vertices.len() == indices.len()` before and after a successful
-///   weld. Keying on lengths refuses every large soup, including the weldable
-///   binary-STL arch Close Holes exists to heal.
-///
-/// A welded surface points many corners at the same vertex; a soup gives every
-/// corner its own. Counting distinct referenced vertices separates the two at
-/// any size, and it costs one linear pass.
-pub(super) fn refuse_unweldable_soup(
-    mesh: &MeshEditBuffers,
-    triangles: usize,
-) -> Result<(), MeshEditError> {
-    /// Below this a quadratic pass is merely slow, and some fixtures rely on
-    /// filling small soups directly.
-    const SOUP_REFUSAL_TRIANGLES: usize = 20_000;
+/// Refuse a triangle soup whose corners are not shared: there every triangle is
+/// its own three-edge rim and the duplicate check is quadratic, so a large soup
+/// never finishes. Below `SOUP_MIN_TRIANGLES` soups fill directly; above, the
+/// test asks the post-weld mesh whether indices share vertices. The heal flag is
+/// no substitute: healing welds by full payload, so corners differing in colour
+/// or UV merge nothing and every triangle would be deleted as an isolated nick.
+/// Vertex or index lengths cannot see a weld (`weld_soup_topology` remaps only
+/// indices); counting distinct referenced vertices settles it in one pass.
+pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEditError> {
+    let triangles = mesh.triangle_count();
+    /// Small soups fill directly; the quadratic pass is only tolerated below
+    /// this triangle count.
+    const SOUP_MIN_TRIANGLES: usize = 20_000;
 
-    if triangles < SOUP_REFUSAL_TRIANGLES {
+    if triangles < SOUP_MIN_TRIANGLES {
         return Ok(());
     }
-    // Distinct referenced vertices. A closed triangle surface references about
-    // half as many vertices as it has triangles; a tangled patch references
-    // about one per triangle; a soup references one per corner, i.e. three per
-    // triangle. Comparing against the corner count is what tells them apart.
+    // Refuse when the mesh references at least half as many distinct vertices as
+    // it has corners (1.5 per triangle): a welded surface is near 0.5 and a soup
+    // is 3.
     let mut seen = vec![false; mesh.vertices.len()];
     let mut distinct = 0usize;
     for &index in &mesh.indices {

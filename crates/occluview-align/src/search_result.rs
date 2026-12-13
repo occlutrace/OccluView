@@ -1,8 +1,8 @@
-//! Reviewable registration results in physical millimetres.
+//! Result types for scan-to-scan registration, in millimetres.
 //!
-//! Candidate poses are corrections of the snapshotted authored moving frame.
-//! Acceptance composes `pose * A0` once. Missing evidence never denotes zero.
-//! Confidence describes geometric evidence, independently of operator acceptance.
+//! A pose is a rigid correction of the snapshotted moving frame; acceptance
+//! composes `pose * A0` once. Evidence that is absent is reported as missing,
+//! never as zero.
 
 use crate::{FitRejection, Rigid, Soup};
 use glam::{DAffine3, DVec3};
@@ -138,7 +138,7 @@ pub enum SeedOrigin {
     PrincipalFrame,
 }
 
-/// Stable family and proposal ordinals; never a random identifier.
+/// Stable family and proposal ordinals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CandidateId {
     /// Origin family ordinal.
@@ -210,8 +210,7 @@ pub struct ResidualSummary {
 }
 
 /// What one pose is worth. The common region is the surface of either scan
-/// that lies within half a millimetre of the other and faces the way the
-/// normal policy asks; absent quantities never become zero.
+/// within 0.5 mm of the other and facing the way the normal policy asks.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -259,8 +258,8 @@ pub struct CandidateEvidence {
     /// Common area of both directions, each place counted less the farther
     /// it stands off; the ranking objective.
     pub score: Metric<f64>,
-    /// Share by which the moving surface would have to grow to lie better on
-    /// the fixed one; two scans of one object read zero.
+    /// Fractional growth of the moving surface that would improve its fit;
+    /// zero for two scans of one object.
     pub size_trend: Metric<f64>,
     /// All evidence passes completed.
     pub verification_complete: bool,
@@ -292,7 +291,7 @@ pub enum RegionPolicy {
     ReferenceRoi,
 }
 
-/// What the caller may choose about a search.
+/// Caller choices for one search.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchSettings {
     /// Correspondence facing rule.
@@ -318,7 +317,8 @@ pub struct FamilyEvidence {
     pub retained: u32,
 }
 
-/// Completed work; elapsed time is excluded from determinism comparisons.
+/// Completed work. Elapsed is wall time and is not part of the deterministic
+/// result.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SearchWork {
     /// Motions examined and candidates returned, per origin.

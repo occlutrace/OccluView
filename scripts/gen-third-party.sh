@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
+# Regenerates THIRD-PARTY-NOTICES.md from Cargo.lock using cargo-about 0.8.4.
+# Run after any dependency change.
 set -euo pipefail
-# Regenerates THIRD-PARTY-NOTICES.md from Cargo.lock. CI regenerates and
-# fails on drift, so run this after any dependency change.
-# cargo-about 0.8.4 keeps local and CI notice generation byte-comparable with
-# THIRD-PARTY-NOTICES.md.
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 cargo about generate --workspace --all-features --locked --fail \
   about.hbs -o THIRD-PARTY-NOTICES.md
 
-# Normalize generated whitespace so CI produces a stable, patch-clean file.
+# Normalize whitespace so the output is stable.
 sed -i -e 's/\r$//' -e 's/[[:space:]]\+$//' THIRD-PARTY-NOTICES.md
 normalized_file="$(mktemp)"
 trap 'rm -f "$normalized_file"' EXIT
@@ -27,8 +25,7 @@ awk '
 mv "$normalized_file" THIRD-PARTY-NOTICES.md
 trap - EXIT
 
-# cargo-about traverses license groups in hash order. Canonicalize the overview,
-# crate lists, and full license sections so generation stays stable across hosts.
+# cargo-about emits license groups in hash order; sort them for stability.
 python3 - <<'PY'
 from pathlib import Path
 
@@ -73,8 +70,7 @@ canonical = "\n\n".join(["\n".join(prefix).rstrip(), *sorted(sections)]) + "\n"
 notice_path.write_text(canonical, encoding="utf-8")
 PY
 
-# The generation is only correct when the bundled fonts' notice-retention
-# licenses made it in and no first-party crate attributed itself.
+# Font licenses must be present and no first-party crate may appear in the notice.
 grep -q "SIL OPEN FONT LICENSE" THIRD-PARTY-NOTICES.md || {
   echo "OFL font license text missing from THIRD-PARTY-NOTICES.md" >&2
   exit 1

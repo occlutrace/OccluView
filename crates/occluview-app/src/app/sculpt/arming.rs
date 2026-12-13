@@ -1,6 +1,7 @@
 //! Arming and switching sculpt tools.
 
-use super::super::{egui, mesh_editor_overlay, SceneContext};
+use super::super::{egui, SceneContext};
+use crate::mesh_editor::mesh_editor_overlay::EditorTab;
 use crate::sculpt::sculpt_tool::SculptToolKind;
 
 impl SceneContext<'_> {
@@ -20,10 +21,10 @@ impl SceneContext<'_> {
                 }
             }
             // Arming a brush means the Sculpt tab: show it and drop selection.
-            self.tools.editor_tab = mesh_editor_overlay::EditorTab::Sculpt;
+            self.tools.editor_tab = EditorTab::Sculpt;
             self.document.mesh_selection_drag = None;
-            // Prepare the target off the UI thread. Sculpt remains the owner of
-            // the primary button while armed.
+            // Prepare the target off the UI thread. Sculpt keeps the primary
+            // button while armed.
             self.prepare_armed_sculpt_session();
         } else if !self.tools.sculpt.worker_has_pending_work() {
             // The worker owns a queued Finish until the next poll.
@@ -44,7 +45,6 @@ impl SceneContext<'_> {
                 .tr(crate::i18n::message_id!("sculpt-preparing")),
             None => self.ui.locale.tr(crate::i18n::message_id!("sculpt-off")),
         });
-        // Rebuild selection display data when Sculpt changes the visible mesh.
         self.render.invalidation.selection_changed();
         ctx.request_repaint();
     }
@@ -52,10 +52,9 @@ impl SceneContext<'_> {
     /// Switch the editor tab: Sculpt arms a brush, Edit Mesh drops it.
     pub(in crate::app) fn switch_editor_tab(
         &mut self,
-        tab: mesh_editor_overlay::EditorTab,
+        tab: EditorTab,
         ctx: &egui::Context,
     ) {
-        use mesh_editor_overlay::EditorTab;
         if self.tools.editor_tab == tab {
             return;
         }
@@ -98,7 +97,7 @@ impl SceneContext<'_> {
         false
     }
 
-    /// Arm a sculpt tool idempotently — the hotkey only turns a tool on.
+    /// Arm a sculpt tool idempotently; the hotkey only turns a tool on.
     fn arm_sculpt_tool(&mut self, kind: SculptToolKind, ctx: &egui::Context) {
         if self.tools.sculpt.armed != Some(kind) {
             self.toggle_sculpt_tool(kind, ctx);

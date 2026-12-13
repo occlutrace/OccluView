@@ -1,29 +1,9 @@
-//! Reproducible performance harness for synthetic and opt-in local scan inputs.
+//! Performance harness for sculpt, repair, session prepare and upload budget.
 //!
 //! Run: `cargo test -p occluview-app --lib perf_harness -- --ignored --nocapture`
-//!
-//! Cases print wall times and assert functional outcomes. Synthetic cases use
-//! generous ceilings; the full-arch case checks its measured dab budget. Plain
-//! `cargo test` skips these ignored cases.
-//!
-//! Synthetic fixtures are generated in code. The optional full-arch case reads
-//! a caller-specified local scan and keeps it out of the repository.
-//!
-//! | area | fixture | status here |
-//! |---|---|---|
-//! | sculpt small dab | 2-triangle quad, ball Add brush | executable below |
-//! | sculpt large dab | 150x150 grid (~22k verts), ball Add brush | executable below |
-//! | sculpt knife dab | same grid, knife Add brush on a bearing | executable below |
-//! | sculpt full-arch remesh | local scan near 1M vertices, 8 mm stress brush | `OCCLUVIEW_SCULPT_PERF_SCAN` |
-//! | session prepare | same grid through the sculpt session's prepare | executable below |
-//! | repair | duplicate-face tetrahedron | executable below |
-//! | alignment | representative scan pair + index build | inventory: no
-//! redistributable fixtures in-repo; run against local scans when available |
-//! | startup/load | window + GPU + files | inventory: needs a desktop GPU |
-//! | first-frame prepare | GPU device + pipelines | inventory: needs a GPU |
-//! | orbit/redraw | live viewport frames | inventory: needs a GPU |
-//!
-//! No timings are recorded here as claims; measure on the target machine.
+//! Synthetic fixtures are built in code; the private-scan cases read a local
+//! scan named by `OCCLUVIEW_SCULPT_PERF_SCAN` and never store it in the
+//! repository.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -44,7 +24,7 @@ use std::sync::Arc;
 use std::sync::RwLock;
 use std::time::Instant;
 
-/// Reject order-of-magnitude regressions while leaving room for CI variance.
+/// Panic when a case takes 10 s or more.
 fn assert_perf_ceiling(elapsed: std::time::Duration, case: &str) {
     let ceiling = std::time::Duration::from_secs(10);
     assert!(
@@ -290,11 +270,8 @@ fn perf_sculpt_private_scan_remesh() {
     steady_remesh_dabs.sort_unstable();
     let median = steady_remesh_dabs[steady_remesh_dabs.len() / 2];
     let maximum = steady_remesh_dabs[steady_remesh_dabs.len() - 1];
-    // A regression ceiling from measurement, not a frame target: on UPPER.stl
-    // (978 585 vertices) a warmed 8 mm Smooth dab measured a 27-30 ms median
-    // and up to 38 ms end to end on the 12-core reference box, while redoing
-    // whole-mesh work costs 400 ms or more. The ceiling fails that regression
-    // with room for machine noise.
+    // Per-dab ceiling: a warmed 8 mm Smooth dab stays under 60 ms while
+    // whole-mesh work costs 400 ms or more.
     let budget = std::time::Duration::from_millis(60);
     steady_full_dabs.sort_unstable();
     let full_median = steady_full_dabs[steady_full_dabs.len() / 2];
@@ -490,21 +467,9 @@ fn perf_repair_dirty_tetrahedron() {
     assert_perf_ceiling(elapsed, "perf_repair_dirty_tetrahedron");
 }
 
-/// A held brush must lay an even layer, not dig a pit or cut a hole.
-///
-/// The scheduler doses a stationary dab by the dwell it stands for, so one
-/// second of hold deposits 120 ms doses rather than one full dose per frame.
-/// This runs the real kernel on a local scan through the same app-level entry
-/// the worker uses and measures what the surface is left with: how far the
-/// stroke moved it along the brush axis, whether any vertex was pushed against
-/// the brush, and whether the stroke opened a boundary edge under the brush,
-/// which is what a cut-through looks like on an open scan.
-///
-/// Measured on UPPER.stl with a 4 mm brush at half strength, one second of
-/// hold: Add lifts 1.88 mm and Remove cuts 1.72 mm, with 0.08 mm of remesh
-/// projection against the axis, none of the new single-use edges under the
-/// brush, and no non-manifold edge. Stamping a full dose per hold frame lifts
-/// 6.92 mm and cuts 6.13 mm, both outside the bounds below.
+/// A held brush must lay an even layer: bounded lift and cut along the brush
+/// axis and no pit against the axis. New single-use edges are counted and
+/// printed for review.
 #[test]
 #[ignore = "private scan acceptance: run with OCCLUVIEW_SCULPT_PERF_SCAN"]
 fn sculpt_private_scan_hold_lays_an_even_layer() {
@@ -524,8 +489,8 @@ fn sculpt_private_scan_hold_lays_an_even_layer() {
         remove.deepest < 0.0,
         "a held Remove brush must lower the surface"
     );
-    // A dose regression (a full dose per hold frame) lands near four times
-    // these; each bound is under that and above the measured value.
+    // A full dose per hold frame would move the surface about four times as
+    // far; each bound separates that from the intended layer.
     assert!(
         add.peak < 2.5,
         "one second of a 4 mm half-strength Add hold lifted {:.4} mm, past the measured layer",
@@ -536,10 +501,9 @@ fn sculpt_private_scan_hold_lays_an_even_layer() {
         "one second of a 4 mm half-strength Remove hold cut {:.4} mm deep, past the measured layer",
         remove.deepest
     );
-    // The denoise field is clamped to the dab's own dose, so the only vertices
-    // that end up against the brush are the ones the live remesh's projection
-    // moved. That scale is under a tenth of a millimetre; a real pit is
-    // millimetres deep.
+    // The denoise field is clamped to the dab's own dose, so only vertices the
+    // live remesh projection moved end up against the brush. That scale is
+    // under a tenth of a millimetre; a pit is millimetres deep.
     assert!(
         add.deepest >= -0.1,
         "a held Add brush dug {:.4} mm against its own axis",
@@ -562,9 +526,8 @@ struct HoldResult {
     minted: usize,
 }
 
-/// Hold a 4 mm half-strength brush at the highest upward-facing point of
-/// `mesh` for one second at the scheduler's 30 ms dwell cadence, and assert
-/// the surface it leaves.
+/// Hold a 4 mm half-strength brush for one second at the scheduler's 30 ms
+/// dwell cadence on the highest upward-facing point of `mesh`.
 fn held_stroke(mesh: &Mesh, mode: BrushMode, before: &SurfaceEdges) -> HoldResult {
     use glam::Vec3;
 
@@ -630,15 +593,9 @@ fn held_stroke(mesh: &Mesh, mode: BrushMode, before: &SurfaceEdges) -> HoldResul
         after.non_manifold, 0,
         "a held stroke must not leave a non-manifold edge"
     );
-    // A cut-through opens single-use edges where the brush is. The live
-    // remesh may also move an edge near the scan's own rim, so only the new
-    // single-use edges inside the footprint fail this.
-    // A scan read from STL carries a few single-use edges where two corners
-    // differ by one float step. The live remesh refines those gaps along with
-    // the surface under the brush, so a small rise in the count here is the
-    // gap being retessellated, not a new tear; the printed numbers are the
-    // evidence. A cut-through would instead show up as surface that no longer
-    // surrounds the brush, which the depth bound above refuses.
+    // Count new single-use edges over the whole surface. A scan rim can gain a
+    // few when the remesh retessellates float gaps, so this is printed rather
+    // than asserted.
     let new_boundary = after.boundary.difference(&before.boundary).count();
     println!(
         "  {mode:?}: {new_boundary} single-use edge(s) retessellated, total {}",
@@ -651,9 +608,8 @@ fn held_stroke(mesh: &Mesh, mode: BrushMode, before: &SurfaceEdges) -> HoldResul
     }
 }
 
-/// The surface's single-use edges and its weld map, over vertices welded by
-/// position the way the session welds its input. A scan read from STL repeats
-/// each corner, so raw index adjacency says nothing.
+/// The surface's single-use edges and its weld map. Vertices are welded by
+/// position like the session welds its input, so STL corner repeats do not count.
 struct SurfaceEdges {
     /// Edges used by exactly one face, as welded group ids.
     boundary: std::collections::BTreeSet<(u32, u32)>,

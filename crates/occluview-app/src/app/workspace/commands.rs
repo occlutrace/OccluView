@@ -1,4 +1,8 @@
-//! Explicit, identity-scoped commands accepted by the workspace coordinator.
+//! Explicit commands accepted by the workspace coordinator.
+//!
+//! Scene and pane commands name their target and are validated against live
+//! keys before any mutation. Workspace-wide commands (retry graphics, set
+//! layout) need no identity.
 
 use super::id::{PaneId, SceneKey};
 use super::input::PaneTarget;
@@ -17,6 +21,7 @@ pub(crate) enum SplitSide {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TransferDestination {
     Existing(SceneKey),
+    /// Create a pane beside `scene` as part of the move.
     CreateBeside {
         scene: SceneKey,
         pane: PaneId,
@@ -40,9 +45,8 @@ impl LayerIds {
     }
 }
 
-/// Opaque drag data: geometry remains owned by its source scene until commit.
-/// The label and tint are display-only, captured when the drag starts so the
-/// ghost does not have to reach back into the source scene every frame.
+/// Opaque drag data; geometry stays with the source scene until commit. Label
+/// and tint are display-only snapshots taken at drag start.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LayerDragPayload {
     pub(crate) source: SceneKey,
@@ -51,9 +55,8 @@ pub(crate) struct LayerDragPayload {
     pub(crate) tint: [f32; 4],
 }
 
-/// Where a layer drag would land if the primary button were released now.
-/// The preview and the drop resolve this through the same function, so the
-/// highlight can never name a destination the release does not use.
+/// Where a drag would land if released now. Preview and drop use the same
+/// resolution.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LayerDropTarget {
     /// An existing scene tab in the workspace footer.
@@ -63,7 +66,7 @@ pub(crate) enum LayerDropTarget {
     /// An existing pane's canvas.
     Pane { key: SceneKey, rect: egui::Rect },
     /// The edge band that creates a pane on release.
-    Edge { side: SplitSide, rect: egui::Rect },
+    SplitEdge { side: SplitSide, rect: egui::Rect },
 }
 
 impl LayerDropTarget {
@@ -73,7 +76,7 @@ impl LayerDropTarget {
             Self::SceneTab { rect, .. }
             | Self::NewScene { rect }
             | Self::Pane { rect, .. }
-            | Self::Edge { rect, .. } => rect,
+            | Self::SplitEdge { rect, .. } => rect,
         }
     }
 }
@@ -81,26 +84,34 @@ impl LayerDropTarget {
 /// One user intent. The coordinator validates live keys and commits mutations.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum WorkspaceCommand {
+    /// Clear the graphics fault latch in every scene and retry drawing.
     RetryGraphics,
+    /// Create `scene` in a new pane split beside `anchor`.
     CreateScene {
         anchor: SceneKey,
         scene: SceneKey,
         pane: PaneId,
         side: SplitSide,
     },
+    /// Focus the pane holding `target`.
     Activate(PaneTarget),
+    /// Switch the workspace layout.
     SetLayout(WorkspaceLayout),
+    /// Request a scene close, subject to the unsaved-edit guard.
     CloseScene {
         scene: SceneKey,
     },
+    /// Move `layers`, ordered and non-empty, from `source` to `destination`.
     Transfer {
         source: SceneKey,
         destination: TransferDestination,
         layers: LayerIds,
     },
+    /// Undo the newest step on the scene's timeline.
     Undo {
         scene: SceneKey,
     },
+    /// Redo the next step on the scene's timeline.
     Redo {
         scene: SceneKey,
     },

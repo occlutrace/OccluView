@@ -1,3 +1,6 @@
+# Windows Shell thumbnail provider smoke test. Builds STL, PLY and OBJ
+# fixtures and compares provider bitmaps across init routes.
+# Usage: .\test-thumbnail-provider.ps1 [-SamplePath <file>] [-Sizes 16,32,96]
 [CmdletBinding()]
 param(
     [string]$SamplePath = "",
@@ -84,8 +87,7 @@ function New-TruncatedStl {
 function New-GarbageStl {
     param([Parameter(Mandatory = $true)][string]$Directory)
 
-    # Deterministic non-STL bytes under an .stl name: a recognized extension
-    # with unparseable content, distinct from the truncated fixture.
+    # Deterministic non-STL bytes under an .stl name.
     $path = Join-Path $Directory "occluview-thumbnail-garbage.stl"
     $bytes = New-Object byte[] 256
     for ($i = 0; $i -lt $bytes.Length; $i++) {
@@ -1074,10 +1076,8 @@ function Assert-TruncatedStreamFallsBackToPlaceholder {
         [Parameter(Mandatory = $true)][int]$Size
     )
 
-    # Implementation-independent placeholder contract (the exact art may
-    # evolve): a corrupt stream must yield a non-empty, deterministic bitmap
-    # that differs from a real render, and two DIFFERENT corrupt files must
-    # yield the SAME placeholder art.
+    # A corrupt stream must yield a non-empty placeholder that is deterministic,
+    # identical for any corrupt file, and different from a real render.
     $truncated = New-TruncatedStl -Directory $Directory
     $garbage = New-GarbageStl -Directory $Directory
     $first = [OccluViewShellThumbnailSmoke]::ProbeDirectFromStream($thumbnailProviderClsid, $truncated, $Size)

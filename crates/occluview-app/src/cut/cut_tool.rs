@@ -1,7 +1,8 @@
-//! Viewport-integrated Cut View tool: placement, clipping, and section view.
+//! Cut View tool: placement, clipping, and section view.
 //!
-//! The reusable section panel lives in [`crate::cut::section_view`]. Keeping it out
-//! of this type lets another tool own placement while presenting the same slice.
+//! Owns the cut manipulator and forwards viewport input to it. The reusable
+//! Section panel lives in [`crate::cut::section_view`], so another tool can own
+//! placement while presenting the same slice.
 
 use crate::cut::cut_manipulator::{CutFrameInput, CutManipulator, CutUpdate, DiscPose};
 use crate::cut::probe_section::SliceProbe;
@@ -15,9 +16,8 @@ use occluview_mesh_edit::scene::{SceneSection, SectionPlane};
 use occluview_render::{ClipPlane, CutViewSpec};
 
 const CUT_PREVIEW_RENDER_SIZE_PX: u16 = 512;
-/// Gingiva-warm pink #E84C4B, as sRGB fractions — the same value as
-/// [`occluview_render::CutViewSpec`]'s default, and for the same reason: the
-/// render target is gamma space and nothing encodes on the way out.
+/// Gingiva-warm pink #E84C4B as sRGB fractions, matching the renderer default.
+/// The render target is gamma space, so the values are written unencoded.
 const CAP_COLOR: [f32; 4] = [0.910, 0.298, 0.294, 1.0];
 
 #[derive(Default)]
@@ -152,12 +152,9 @@ impl CutTool {
         self.section.slice_basis()
     }
 
-    /// Zoom the section window, and take the disc with it.
-    ///
-    /// The two are one gesture: scroll in the section window and the disc in the
-    /// 3D view resizes to match. The disc is what the window is looking at, so
-    /// they move opposite ways — magnify the section and the disc narrows onto
-    /// the detail, pull back and it opens out.
+    /// Zoom the section window and take the disc with it: magnifying the
+    /// section narrows the disc onto the detail, pulling back opens it out, and
+    /// the point under the pointer stays fixed.
     pub(crate) fn zoom_slice_at_cursor(
         &mut self,
         viewport_rect: egui::Rect,
@@ -201,12 +198,9 @@ impl CutTool {
         Some(CutViewSpec {
             plane: ClipPlane::new(normal.to_array(), distance),
             cap_color: CAP_COLOR,
-            // `true` is the hollow (discard-only) cut: the cross-section shows
-            // the ghost of the cut-away side and the section panel's contour,
-            // not a filled cap. The stencil cap path in the renderer
-            // (`show_hollow: false`) is not reachable from the viewer; only the
-            // renderer's golden-image tests exercise it. Set this to `false` to
-            // reach the cap passes.
+            // Hollow cut: fragment discard only, no stencil cap. The stencil
+            // cap path (`show_hollow: false`) is unreachable from the viewer;
+            // only the renderer's golden-image tests exercise it.
             show_hollow: true,
         })
     }

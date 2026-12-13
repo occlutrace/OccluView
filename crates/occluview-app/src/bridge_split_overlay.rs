@@ -100,6 +100,7 @@ pub(crate) fn show_panel(
             if response.changed() {
                 action = Some(BridgeSplitPanelAction::SetKerfMm(kerf));
             }
+            // The panel edits diameter; the session stores radius in millimetres.
             let mut diameter_mm = state.disc_radius_mm * 2.0;
             let size_response = ui.add_enabled(
                 !matches!(state.mode, BridgeSplitMode::PlantedPending),

@@ -1,14 +1,12 @@
-//! The frames the align path hands the fit.
+//! Click and pair assembly for the align tool, exercised through egui.
 //!
-//! Two frames are in play at once and must not be mixed. A clicked point and
-//! its surface normal are stored in the layer's own coordinates; the fixed half
-//! is handed to the fit in world coordinates. A normal is a covector, so its
-//! world form is the inverse transpose of the instance transform: under a
-//! non-uniform scale the direct vector transform points somewhere else, and the
-//! two-point fit is solved from those directions.
+//! Two frames must not be mixed: a clicked point and its normal stay in the
+//! layer's local frame; the fixed half reaches the fit in world coordinates.
+//! A normal is a covector, so its world form is the inverse transpose of the
+//! instance transform, and under a non-uniform scale the direct transform
+//! points elsewhere.
 //!
-//! A `#[path]` child module of `align/mod.rs`, so it drives the real click and
-//! pair-assembly path instead of a copy of it.
+//! A `#[path]` child of `align/mod.rs`, driving the real click and pair path.
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
 
 use super::*;
@@ -112,8 +110,8 @@ fn assert_same_direction(actual: Vec3, expected: Vec3, what: &str) {
     assert!(delta.length() < 1.0e-5, "{what}: got {actual:?}");
 }
 
-/// The geometric normal of triangle 0, computed from the mesh's own vertices —
-/// the reference the click path has to reproduce, not a value it produced.
+/// The geometric normal of triangle 0 from the mesh's own vertices.
+/// The click path must reproduce this value.
 fn local_triangle_normal(entry: &SceneMesh) -> Vec3 {
     let indices = entry.mesh.indices();
     let vertices = entry.mesh.vertices();
@@ -123,9 +121,8 @@ fn local_triangle_normal(entry: &SceneMesh) -> Vec3 {
         .normalize()
 }
 
-/// A non-uniformly scaled instance is the case that separates a correct normal
-/// transform from a wrong one: 45 degrees across a 2:1 stretch reaches the
-/// world as a different direction, not merely a different length.
+/// The fixed normal of a scaled instance reaches the fit as the inverse
+/// transpose of its instance transform, not as a direct vector transform.
 #[test]
 fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
     let mut app = test_app("align-fixed-normal-frame");
@@ -179,10 +176,8 @@ fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
     );
 }
 
-/// The click stores the hit in the layer's local frame. A transform that is not
-/// the identity makes the two frames disagree about the normal's direction, so
-/// a click path that inverse-transforms the already-local normal lands on the
-/// world direction instead and this test sees it.
+/// The click stores the hit and normal in the layer's local frame under a
+/// half-turn about x, where world and local normals disagree.
 #[test]
 fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
     let mut app = test_app("align-click-normal-frame");
@@ -287,10 +282,7 @@ fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
     );
 }
 
-/// Removing a scan the tool has paired must revoke the fit measured against it.
-/// The pair names a layer that no longer exists, and a refined-match claim or a
-/// heatmap about a departed scan would keep describing geometry the operator
-/// cannot see.
+/// Removing a paired layer revokes the fitted match and its outlier marks.
 #[test]
 fn removing_a_named_layer_revokes_refined_authority() {
     use crate::app::app_test_support::named_scene;
@@ -362,9 +354,8 @@ fn accepted_point_fit_requests_a_repaint_for_the_idle_loop() {
     let mut app = test_app("align-accepted-job-repaints");
     let ctx = app.ui.repaint_ctx.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
-    // Install the integration callback before anything requests a repaint.
-    // egui suppresses duplicate callbacks while a repaint is already pending;
-    // registering it after arm_align_tool's repaint tests the wrong contract.
+    // Install the callback before any repaint is requested; egui drops
+    // duplicate callbacks while one is pending.
     ctx.set_request_repaint_callback(move |_| {
         let _ = sender.send(());
     });
@@ -373,8 +364,7 @@ fn accepted_point_fit_requests_a_repaint_for_the_idle_loop() {
     let lower_id = scene.meshes()[0].id();
     let upper_id = push_named_layer(&mut scene, "upper", 5.0);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    // Set up the alignment model directly: arm_align_tool also repaints, so
-    // calling it here would leave the idle-loop callback already scheduled.
+    // Set up the model directly: arming also repaints.
     app.workspace.scenes[0].tools.align.tool.arm();
     app.workspace.scenes[0]
         .tools

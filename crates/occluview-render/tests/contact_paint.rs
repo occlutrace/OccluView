@@ -1,20 +1,6 @@
-//! End-to-end tests for the occlusal contact paint path.
-//!
-//! A contact reading is a false-colour measurement, and three things decide
-//! whether it can be read at all: the ramp's colour reaches the screen at the
-//! colour the law gives it, the surface outside the painted band is left
-//! exactly as it was, and the edge between the two is a fade rather than a
-//! contour line. The first two tests assert their columns against a colour
-//! written out by hand below, derived from the law's own stop values rather than
-//! from the shader's arithmetic — a test that re-derived the production formula
-//! could only ever agree with it. The third uploads the table `occluview-contact`
-//! compiles and compares the pixels with what that crate's CPU evaluates from the
-//! same table, which is the agreement the panel and the legend depend on.
-//!
-//! The field is a signed distance per vertex, so the fixture is a quad whose
-//! four corner values put all three zones on screen at once: a fully painted
-//! left end (clamped to the load stop), a feather in the middle, and bare scan
-//! at the right end.
+//! End-to-end tests for the occlusal contact paint path: the stop colour
+//! reaches the screen, the bare surface is untouched, the edge is a fade, and
+//! the compiled ramp matches `ContactScale::color_at`.
 
 #![allow(clippy::expect_used)]
 
@@ -60,27 +46,20 @@ const BARE_PX: usize = 59;
 /// Row sampled. The field depends only on x, so any covered row would do.
 const SAMPLE_ROW: usize = HEIGHT / 2;
 
-// ---------------------------------------------------------------------------
-// The ramp's stops, as the CPU law writes them.
-//
-// `occluview_contact::TIGHTNESS` carries these two stops; the Oklab triples are
-// the sRGB hex values converted through the standard sRGB -> linear -> Oklab
-// transform (the ported reference is `packages/viewer/src/contact/scale.ts`).
-// They are written out here rather than imported: the renderer is a lower layer
-// than the metrology crate and must not depend on it, and a literal computed by
-// hand is the only thing that can catch a wrong matrix constant in the shader.
-// ---------------------------------------------------------------------------
+// Ramp stops written out by hand from `occluview_contact::TIGHTNESS` so the
+// shader is checked against an independent derivation. The render library is a
+// lower layer than the metrology crate and must not depend on it.
 
-/// Touch line, `#1d4ed8` at 0.00 mm — the lightest contact there is.
+/// Touch line, `#1d4ed8` at 0.00 mm, the lightest contact there is.
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];
 /// Expected sRGB of `TOUCH_STOP_OKLAB`, which the shader must arrive at.
 const TOUCH_STOP_SRGB: [u8; 3] = [29, 78, 216];
 
-/// Load, `#ef3e36` at -0.22 mm — red starts here, and nowhere earlier.
+/// Load, `#ef3e36` at -0.22 mm: red starts here and nowhere earlier.
 const LOAD_STOP_OKLAB: [f32; 4] = [-0.22, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 /// Expected sRGB of `LOAD_STOP_OKLAB`.
 const LOAD_STOP_SRGB: [u8; 3] = [239, 62, 54];
-/// The load stop with its depth moved — what dragging "heavy at" produces.
+/// The load stop with its depth moved: what dragging "heavy at" produces.
 const TIGHTENED_LOAD_STOP_OKLAB: [f32; 4] = [-0.10, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
@@ -140,8 +119,8 @@ fn packed_field(values: &[f32]) -> Arc<ContactFieldTexels> {
 
 /// The signed field a fragment at column `x` interpolates to.
 ///
-/// Computed from the quad's own gradient — the orthographic frame maps world x
-/// straight onto NDC x, and the varying is linear in world x — never from the
+/// Computed from the quad's own gradient: the orthographic frame maps world x
+/// straight onto NDC x, and the varying is linear in world x. Never from the
 /// shader.
 fn field_at_column(x: usize) -> f32 {
     #[allow(clippy::cast_precision_loss)]
@@ -152,12 +131,9 @@ fn field_at_column(x: usize) -> f32 {
 
 /// A uniform that paints `stops`.
 ///
-/// A reading does not set the measured-map flag. That flag makes a layer skip
-/// its tint and its lighting so a ramp keeps its own hue, and a contact reading
-/// uses it for nothing: the paint is mixed over the finished surface instead,
-/// so a scan keeps the treatment the operator gave it and only the marks
-/// change. The fixture builds the uniform the way the app does, so the test
-/// exercises the path the viewer takes.
+/// The measured-map flag stays off: a measured map skips the tint and reduces
+/// the lighting for the whole layer, while contact paint mixes into the base
+/// colour so the unmarked surface keeps the treatment the operator gave it.
 fn contact_uniform(stops: &[[f32; 4]]) -> GpuMeshUniform {
     let mut uniform = GpuMeshUniform::identity();
     let copied = uniform.set_contact_paint(4, PAINT_FAR_MM, FAR_FADE_MM, stops);
@@ -208,23 +184,8 @@ fn channel_gap(left: [u8; 3], right: [u8; 3]) -> i32 {
         .expect("three channels")
 }
 
-/// The stop colour, painted at full strength and then lit like the tooth it
-/// sits on.
-///
-/// The mark is painted into the base colour, so the studio light and the clay
-/// specular act on it exactly as they act on the enamel around it, as in the
-/// reference viewer this port came from. A mark mixed over an already-lit
-/// surface cannot take a highlight at all and reads as a flat sticker.
-///
-/// A lit pixel is therefore not "the stop colour under one scalar": it is
-/// `stop * shade + highlight`, and the highlight is additive in linear space,
-/// so it adds a different number of 8-bit sRGB units to a bright channel than
-/// to a dark one. That is not a hue shift; it is the signature of a specular
-/// term, and it is bounded by the highlight's own magnitude.
-///
-/// What must hold, because it is the contract of a false-colour map, is the
-/// hue: an operator reads a mark by matching its colour against the
-/// legend, so the relative order of the three channels may not change.
+/// The stop colour under the scene's shading: compare shade and hue, not one
+/// scalar, because the specular is additive in linear space.
 fn assert_stop_colour(actual: [u8; 3], expected: [u8; 3], what: &str) {
     let dominant = (0..3)
         .max_by_key(|channel| expected[*channel])
@@ -245,12 +206,10 @@ fn assert_stop_colour(actual: [u8; 3], expected: [u8; 3], what: &str) {
              {shade:.3} plus a highlight — the shader changed the ramp's colour"
         );
     }
-    // The hue is the contract. The highlight is dimmer than any of these stops,
-    // so it may brighten a mark but it may not reorder its channels: the moment
-    // the stop's channel order changes, an operator reading the legend is being
-    // told the wrong depth. Only channels the stop itself separates are ordered:
-    // a stop whose green and blue are both 20 has no order to keep there, and
-    // the one-unit specular lift on one of the pair is not a hue.
+    // The hue is the contract: the highlight is dimmer than these stops, so it
+    // may brighten a mark but not reorder its channels, or the legend tells the
+    // operator the wrong depth. Only channels the stop itself separates are
+    // ordered; a one-unit specular lift on an equal pair is not a hue.
     for outer in 0..3 {
         for inner in 0..3 {
             if expected[outer] <= expected[inner].saturating_add(9) {
@@ -354,10 +313,6 @@ fn a_contact_field_paints_the_stop_colour_and_leaves_the_rest_bare() {
 
 /// Moving the load stop repaints the surface from the uniform alone, and the
 /// field is re-uploaded only when the caller says it changed.
-///
-/// This is the whole shape of the operator's slider: one number in the ramp
-/// table, one uniform write, and the packed field — megabytes on a real scan —
-/// untouched.
 #[test]
 fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
     let _gpu = gpu_test_lock();
@@ -375,8 +330,7 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
 
     let before = render(&offscreen, &scene);
     let mid = pixel(&before, MID_RAMP_PX, SAMPLE_ROW);
-    // An interpolated stop is not the stop itself: this is what makes the
-    // tightening below observable at all.
+    // The mid-ramp column interpolates, so the tightening below is observable.
     assert!(
         channel_gap(mid, LOAD_STOP_SRGB) > 8,
         "the mid-ramp column must interpolate between the stops, not clamp to the load stop: \
@@ -410,9 +364,8 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
         "the tightened load stop clamps the mid-ramp depth",
     );
 
-    // A different field under the same revision is ignored: the caller's token
-    // is the promise about the bytes, and honouring it is what keeps a per-frame
-    // re-derivation from re-uploading the field every frame.
+    // A different field under the same revision is ignored: the revision is the
+    // promise about the bytes.
     let cleared = packed_field(&[0.5; 4]);
     assert!(
         scene.update(
@@ -434,7 +387,7 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
         "a field published under the revision already bound must not be re-uploaded"
     );
 
-    // A new revision does upload, and the cleared field paints nothing.
+    // A new revision uploads. The cleared field paints nothing.
     assert!(
         scene.update(
             offscreen.renderer(),
@@ -460,19 +413,12 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
     );
 }
 
-/// The compiled stop table paints the colour the CPU reads.
-///
-/// `occluview-contact` compiles a law's stops into the fixed-size payload the
-/// shader reads, and evaluates the same payload on the CPU for the panel, the
-/// hover readout and the legend. Nothing in the type system connects the two
-/// evaluations, so this test uploads the compiled table the way the app does,
-/// paints it through the real shader, and compares every fully painted column
+/// The compiled stop table paints the colour the CPU reads: `occluview-contact`
+/// compiles a law's stops into the payload the shader reads and evaluates the
+/// same payload on the CPU for the panel, hover readout and legend. Nothing in
+/// the type system connects the two, so this test uploads the table as the app
+/// does, paints it through the real shader, and compares every opaque column
 /// against [`ContactScale::color_at`].
-///
-/// The frame below full weight is left to the test above. `color_at` returns the
-/// paint weight as its alpha, so a column is compared only where that weight is
-/// opaque: below it the shader mixes the mark with the bare surface and the CPU
-/// colour is not what the pixel should be.
 #[test]
 fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
     let _gpu = gpu_test_lock();
@@ -487,6 +433,7 @@ fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
             let table = scale.stop_table();
             let stops = &table.stops[..table.count as usize];
             let mut uniform = GpuMeshUniform::identity();
+            // `ramp[2]` and `ramp[3]` are the two gap edges.
             let copied =
                 uniform.set_contact_paint(field_width, table.ramp[2], table.ramp[3], stops);
             assert_eq!(
@@ -513,6 +460,7 @@ fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
                     continue;
                 }
                 let cpu = scale.color_at(value);
+                // Alpha is the paint weight, so only opaque columns compare.
                 if cpu[3] != u8::MAX {
                     continue;
                 }

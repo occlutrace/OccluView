@@ -1,4 +1,5 @@
-//! Stroke records and exact reversible session state.
+//! Stroke records and the undo and redo entry points that restore positions and
+//! replay or invert the topology journal.
 
 use super::*;
 use crate::hash::FxHashSet as HashSet;
@@ -34,13 +35,9 @@ impl SculptSession {
         self.invalidate_sheet_state(false);
     }
 
-    /// Close the stroke: publish the record the pointer-up path needs.
-    ///
-    /// There is no heal here. Every dab already ran its own cycle of the
-    /// isotropic loop on the live surface, so the mesh the operator sees at
-    /// release is the mesh the kernel holds — nothing is left to repair, and
-    /// releasing the button cannot change the geometry. All this does is
-    /// capture both sides of the stroke in one sorted vertex order for undo.
+    /// Close the stroke and return its undo record: moved vertices with before
+    /// and after positions, display normals, the topology journal, and the dab
+    /// diagnostics.
     pub fn end_stroke(&mut self) -> StrokeRecord {
         self.finish_stroke_record()
     }
@@ -52,8 +49,8 @@ impl SculptSession {
         let count = self.stroke_indices.len();
         let stroke_indices = std::mem::take(&mut self.stroke_indices);
         let stroke_positions = std::mem::take(&mut self.stroke_positions);
-        // A vertex a rolled-back cycle truncated is no longer addressable; its
-        // undo slot must be dropped rather than read past the live array.
+        // A vertex a rolled-back cycle truncated is not addressable; its undo
+        // slot must be dropped rather than read past the live array.
         let live_verts = self.verts.len() / 3;
         let mut order: Vec<u32> = (0..count as u32)
             .filter(|&slot| (stroke_indices[slot as usize] as usize) < live_verts)
@@ -74,11 +71,8 @@ impl SculptSession {
             normal_values.extend_from_slice(&self.display_normals[offset..offset + 3]);
         }
         normal_indices.extend_from_slice(&indices);
-        // Every topology change already reached the display inside the dab
-        // that made it: `after_dab_maintenance` refreshes the rewired corners
-        // and returns them in that dab's dirty list, so the close has no extra
-        // normal scope to publish. It only carries the normals of the vertices
-        // this stroke moved.
+        // Rewired corners were refreshed inside the dab that rewired them; the
+        // close only carries the moved vertices' normals.
         let mut journal = std::mem::take(&mut self.topo_journal);
         journal.next_revision = self.topo_revision.0;
         self.seal_material_edits(&mut journal);
@@ -106,12 +100,9 @@ impl SculptSession {
         Some(self.restore_inner(indices, positions))
     }
 
-    /// Undo (`redo = false`) or redo (`redo = true`) one stroke with its
-    /// topology journal. A topology mismatch (stale record) fails closed
-    /// with `None` so the caller faults the session instead of diverging
-    /// from the display mesh. Rewired corners join the normal scope even
-    /// when their positions did not move, so a pure rewire still refreshes
-    /// display normals.
+    /// Replay (`redo`) or invert one stroke with `journal`. Returns `None` on a
+    /// stale revision or a topology mismatch, before any write. Rewired corners
+    /// join the normal scope even when their positions did not move.
     pub fn restore_topo(
         &mut self,
         indices: &[u32],
@@ -127,10 +118,8 @@ impl SculptSession {
         if !position_history_is_valid(indices, positions, present) {
             return None;
         }
-        // Revision fencing: undo expects the session at the journal's end
-        // state, redo at its start state. Anything else is a stale record
-        // and fails closed instead of partially mutating the session.
-        // Position-only strokes carry no journal and skip fencing.
+        // Undo expects the journal end revision, redo its start revision; a
+        // mismatch fails closed. Position-only strokes carry no journal.
         if !journal.is_empty() {
             let expected = if redo {
                 journal.base_revision
@@ -187,8 +176,8 @@ impl SculptSession {
         Some(self.restore_inner(&kept_indices, &kept_positions))
     }
 
-    /// Rewind the fenced revision after a history operation: undo returns
-    /// to the journal's start revision, redo advances to its end.
+    /// Rewind the fenced revision after a history operation: undo returns to
+    /// the journal's start revision, redo advances to its end.
     fn rewind_revision(&mut self, journal: &TopoJournal, redo: bool) {
         self.topo_revision = TopologyRevision(if redo {
             journal.next_revision
@@ -197,10 +186,8 @@ impl SculptSession {
         });
     }
 
-    /// Incremental position write-back shared by undo paths: only the
-    /// touched region's ray buckets, brush grid cells, normals, and step
-    /// budgets, then return every vertex whose position or display normal may
-    /// have changed.
+    /// Write positions back for the touched region, update ray buckets, grid
+    /// cells, budgets and normals, and return the dirty vertices.
     fn restore_inner(&mut self, indices: &[u32], positions: &[f32]) -> Vec<u32> {
         // Affected groups, deduped.
         let generation = self.next_stamp();

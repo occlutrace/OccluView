@@ -1,16 +1,16 @@
-//! Shared mesh export writers.
-//!
-//! The writer contract is intentionally smaller than the reader surface: only
-//! the export formats used by the CLI go through here, and each writer reports
-//! lossy conversions explicitly via [`MeshWriteWarning`].
+//! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
+//! Shared preflight rejects meshes the requested writer cannot represent;
+//! each writer appends [`MeshWriteWarning`]s for payloads it drops.
 
 mod file;
 mod obj;
 mod ply;
+mod publish;
 mod stl;
 mod vertex_color;
 
-pub use file::{resolve_overwrite_destination, write_mesh_overwrite, write_mesh_to_new_file};
+pub use file::{write_mesh_overwrite, write_mesh_to_new_file};
+pub use publish::resolve_overwrite_destination;
 
 use crate::error::FormatError;
 use occluview_core::{Mesh, MeshKind};
@@ -37,9 +37,7 @@ impl MeshWriteFormat {
     }
 }
 
-/// Options that control which optional mesh payloads are written.
-// Four independent yes/no choices rather than a state: each one is a property
-// of the requested export, so a struct of flags models them directly.
+/// Optional payloads to include in the export.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteOptions {
@@ -68,8 +66,8 @@ impl Default for MeshWriteOptions {
 /// Non-fatal export warnings emitted by the writer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteWarning {
-    /// The mesh's own per-vertex colors were present but not written, either
-    /// because colors were excluded or because an atlas was baked over them.
+    /// The mesh's own per-vertex colors were present but not written: excluded
+    /// by the options, replaced by a baked atlas, or unsupported by the format.
     VertexColorsNotWritten,
     /// UVs were present but not written.
     UvsNotWritten,
@@ -84,7 +82,7 @@ pub enum MeshWriteWarning {
 pub struct MeshWriteReport {
     /// The format that was written.
     pub format: MeshWriteFormat,
-    /// Number of vertices emitted.
+    /// Number of vertices in the source mesh.
     pub vertices: usize,
     /// Number of triangles emitted.
     pub triangles: usize,
@@ -145,14 +143,9 @@ fn write_mesh_unchecked<W: Write>(
     Ok(report)
 }
 
-/// Reject a mesh the requested format cannot represent, before any file is
-/// touched.
-///
-/// `File::create` truncates, so a rejection discovered inside the writer would
-/// leave the destination at zero bytes: exporting a point-cloud layer as `.stl`
-/// over an existing scan would destroy that scan and return an error. The only
-/// such rejection is STL's, and it depends on the mesh kind alone, so it can be
-/// answered before opening anything.
+/// Reject a mesh the requested format cannot represent before writing starts:
+/// shared geometry validity plus STL's triangle-mesh requirement. STL still
+/// checks its triangle count and PLY its i32 index range.
 fn ensure_format_can_represent(
     mesh: &Mesh,
     format: MeshWriteFormat,
@@ -218,44 +211,5 @@ pub(super) fn write_i32_le(writer: &mut impl Write, value: i32) -> Result<(), Fo
     Ok(())
 }
 
-pub(super) fn mesh_vertex_position(mesh: &Mesh, index: u32) -> Result<glam::Vec3, FormatError> {
-    let vertex = mesh
-        .vertices()
-        .get(index as usize)
-        .ok_or_else(|| FormatError::Malformed {
-            format: "mesh export",
-            offset: 0,
-            reason: format!("mesh index {index} out of range during export"),
-        })?;
-    Ok(glam::Vec3::from_array(vertex.position))
-}
-
-pub(super) fn triangle_normal(a: glam::Vec3, b: glam::Vec3, c: glam::Vec3) -> glam::Vec3 {
-    let a = a.as_dvec3();
-    let normal = (b.as_dvec3() - a).cross(c.as_dvec3() - a);
-    if normal.is_finite() && normal.length_squared() > 0.0 {
-        normal.normalize().as_vec3()
-    } else {
-        glam::Vec3::Z
-    }
-}
-
-pub(super) fn sanitize_obj_name(name: &str) -> String {
-    let trimmed = name.trim();
-    if trimmed.is_empty() {
-        return "OccluViewExport".to_string();
-    }
-    trimmed
-        .chars()
-        .map(|ch| if ch.is_control() { '_' } else { ch })
-        .collect()
-}
-
-/// Format an OBJ coordinate with enough digits to recover the original f32.
-pub(super) struct FmtF32(pub(super) f32);
-
-impl std::fmt::Display for FmtF32 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(&self.0, f)
-    }
-}
+#[cfg(test)]
+mod ply_tests;

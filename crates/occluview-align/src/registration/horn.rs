@@ -1,0 +1,95 @@
+use glam::{DMat3, DQuat};
+
+/// Fixed cyclic Jacobi sweeps diagonalize the 4x4 Horn matrix; fixed power
+/// iterations find the dominant spread direction. The counts do not depend on
+/// convergence, so a result cannot drift between runs.
+const HORN_SWEEPS: usize = 24;
+
+/// The rotation carrying the moving points onto the fixed ones, as the
+/// eigenvector of the largest eigenvalue of Horn's symmetric 4x4 matrix.
+///
+/// The `sxx`/`sxy`/... names are Horn's published symbols; the matrix is
+/// checked line-by-line against his paper.
+#[allow(clippy::similar_names)]
+pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
+    let entries = covariance.to_cols_array_2d();
+    let (sxx, sxy, sxz) = (entries[0][0], entries[1][0], entries[2][0]);
+    let (syx, syy, syz) = (entries[0][1], entries[1][1], entries[2][1]);
+    let (szx, szy, szz) = (entries[0][2], entries[1][2], entries[2][2]);
+    let matrix = [
+        [sxx + syy + szz, syz - szy, szx - sxz, sxy - syx],
+        [syz - szy, sxx - syy - szz, sxy + syx, szx + sxz],
+        [szx - sxz, sxy + syx, -sxx + syy - szz, syz + szy],
+        [sxy - syx, szx + sxz, syz + szy, -sxx - syy + szz],
+    ];
+    let [real, i, j, k] = dominant_eigenvector(matrix);
+    let quaternion = DQuat::from_xyzw(i, j, k, real);
+    if quaternion.length_squared() > 0.0 {
+        quaternion.normalize()
+    } else {
+        DQuat::IDENTITY
+    }
+}
+
+/// Eigenvector of the largest eigenvalue of a symmetric 4x4, by cyclic Jacobi.
+#[allow(clippy::needless_range_loop)]
+fn dominant_eigenvector(mut matrix: [[f64; 4]; 4]) -> [f64; 4] {
+    let mut basis = [[0.0f64; 4]; 4];
+    for (index, row) in basis.iter_mut().enumerate() {
+        row[index] = 1.0;
+    }
+    for _ in 0..HORN_SWEEPS {
+        let mut off_diagonal = 0.0;
+        for row in 0..4 {
+            for column in (row + 1)..4 {
+                off_diagonal += matrix[row][column] * matrix[row][column];
+            }
+        }
+        if off_diagonal <= f64::EPSILON {
+            break;
+        }
+        for row in 0..4 {
+            for column in (row + 1)..4 {
+                if matrix[row][column].abs() <= f64::MIN_POSITIVE {
+                    continue;
+                }
+                let theta =
+                    (matrix[column][column] - matrix[row][row]) / (2.0 * matrix[row][column]);
+                let sign = if theta >= 0.0 { 1.0 } else { -1.0 };
+                let tangent = sign / (theta.abs() + theta.mul_add(theta, 1.0).sqrt());
+                let cosine = 1.0 / tangent.mul_add(tangent, 1.0).sqrt();
+                let sine = tangent * cosine;
+                rotate_columns(&mut matrix, row, column, cosine, sine);
+                for index in 0..4 {
+                    let left = matrix[row][index];
+                    let right = matrix[column][index];
+                    matrix[row][index] = cosine * left - sine * right;
+                    matrix[column][index] = sine * left + cosine * right;
+                }
+                rotate_columns(&mut basis, row, column, cosine, sine);
+            }
+        }
+    }
+    let mut best = 0usize;
+    for index in 1..4 {
+        if matrix[index][index] > matrix[best][best] {
+            best = index;
+        }
+    }
+    [
+        basis[0][best],
+        basis[1][best],
+        basis[2][best],
+        basis[3][best],
+    ]
+}
+
+/// Apply one Jacobi rotation to a pair of columns.
+fn rotate_columns(matrix: &mut [[f64; 4]; 4], left: usize, right: usize, cosine: f64, sine: f64) {
+    for row in matrix {
+        let first = row[left];
+        let second = row[right];
+        row[left] = cosine * first - sine * second;
+        row[right] = sine * first + cosine * second;
+    }
+}

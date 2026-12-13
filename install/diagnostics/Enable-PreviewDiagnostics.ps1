@@ -1,11 +1,12 @@
+# Enables per-user OccluView shell event logging.
+# Usage: .\Enable-PreviewDiagnostics.ps1
 [CmdletBinding()]
 param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-# This switch is intentionally per-user. The diagnostic MSI only makes this
-# helper available; it never enables logging while running elevated.
+# Per-user only. The diagnostic MSI never enables logging while elevated.
 $diagnosticKey = "HKCU:\Software\OccluTrace\OccluView\Diagnostics"
 New-Item -Path $diagnosticKey -Force | Out-Null
 New-ItemProperty `

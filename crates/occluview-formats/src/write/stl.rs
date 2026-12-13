@@ -1,6 +1,5 @@
 use super::{
-    mesh_vertex_position, triangle_normal, write_f32_le, MeshWriteFormat, MeshWriteOptions,
-    MeshWriteReport, MeshWriteWarning,
+    write_f32_le, MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning,
 };
 use crate::error::FormatError;
 use occluview_core::{Mesh, MeshKind};
@@ -12,9 +11,9 @@ pub(super) fn write_mesh<W: Write>(
     _options: MeshWriteOptions,
     report: &mut MeshWriteReport,
 ) -> Result<(), FormatError> {
-    // Defence in depth: the public entry points reject a point cloud before
-    // the destination is touched, so a report is never produced for this case.
-    // Reporting a warning here would describe a conversion that did not happen.
+    // Guard direct calls too; the public entry points reject point clouds before
+    // any write. Keep this ahead of the warning block: a rejected export must
+    // not claim a lossy conversion it never performed.
     if mesh.kind() != MeshKind::TriangleMesh {
         return Err(FormatError::Malformed {
             format: MeshWriteFormat::StlBinary.label(),
@@ -68,6 +67,30 @@ pub(super) fn write_mesh<W: Write>(
     }
 
     Ok(())
+}
+
+pub(super) fn mesh_vertex_position(mesh: &Mesh, index: u32) -> Result<glam::Vec3, FormatError> {
+    let vertex = mesh
+        .vertices()
+        .get(index as usize)
+        .ok_or_else(|| FormatError::Malformed {
+            format: "mesh export",
+            offset: 0,
+            reason: format!("mesh index {index} out of range during export"),
+        })?;
+    Ok(glam::Vec3::from_array(vertex.position))
+}
+
+/// Facet normal from three corners. A degenerate or non-finite triangle
+/// returns +Z.
+pub(super) fn triangle_normal(a: glam::Vec3, b: glam::Vec3, c: glam::Vec3) -> glam::Vec3 {
+    let a = a.as_dvec3();
+    let normal = (b.as_dvec3() - a).cross(c.as_dvec3() - a);
+    if normal.is_finite() && normal.length_squared() > 0.0 {
+        normal.normalize().as_vec3()
+    } else {
+        glam::Vec3::Z
+    }
 }
 
 #[cfg(test)]

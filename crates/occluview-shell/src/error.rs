@@ -3,15 +3,9 @@
 use thiserror::Error;
 
 /// Errors raised by the shell extension.
-///
-/// What Windows sees depends on the surface that raised one. The thumbnail
-/// provider answers a transient failure with a failure `HRESULT` rather than a
-/// bitmap, because Explorer's thumbcache stores any bitmap answered with `S_OK`
-/// and a "busy right now" placeholder would freeze into the file's icon; a
-/// deterministic verdict, such as an over-budget or undecodable file, is a
-/// placeholder the shell may cache (`com::thumbnail_provider` documents both).
-/// The preview pane draws a placeholder. Neither surface propagates a panic
-/// across the COM boundary.
+/// A transient thumbnail failure becomes an error HRESULT so Explorer does not
+/// cache it; deterministic failures may return a placeholder bitmap. No surface
+/// lets a panic cross the COM boundary.
 #[derive(Debug, Error)]
 pub enum ShellError {
     /// The file did not match any supported format.
@@ -22,9 +16,9 @@ pub enum ShellError {
     #[error(transparent)]
     Render(#[from] occluview_render::RenderError),
 
-    /// A Windows API call failed inside the COM layer.
+    /// A Win32 call, file operation, or preview-state check failed.
     #[error("win32 error: {0}")]
-    Win32(String),
+    Platform(String),
 }
 
 impl From<occluview_thumbnail::ThumbnailError> for ShellError {
@@ -45,7 +39,7 @@ mod error_contract {
         match error {
             ShellError::Format(_) => "Format",
             ShellError::Render(_) => "Render",
-            ShellError::Win32(_) => "Win32",
+            ShellError::Platform(_) => "Win32",
         }
     }
 
@@ -56,7 +50,7 @@ mod error_contract {
                 extension: "xyz".to_string(),
             }),
             ShellError::Render(occluview_render::RenderError::NoAdapter),
-            ShellError::Win32("the shell call failed".to_string()),
+            ShellError::Platform("the shell call failed".to_string()),
         ];
         for variant in &variants {
             assert!(!variant_name(variant).is_empty());

@@ -1,3 +1,5 @@
+//! Scene load request, queue and policy types shared by the loader and the app.
+
 use crate::app::workspace::id::SceneKey;
 use anyhow::Result;
 use occluview_core::Scene;
@@ -43,12 +45,8 @@ pub(crate) struct PendingSceneLoad {
     /// Authorization state carried through the queue and decoder.
     pub(crate) content_revision_at_request: u64,
     pub(crate) dirty_at_request: bool,
-    /// When this request was made.
-    ///
-    /// The load's own start time, which is already an `Instant`. A load that
-    /// finishes after a newer request was parked compares it against the
-    /// parking's stamp and recognises that it is the older one, so it cannot
-    /// overwrite the newer parking and drop the operator's last request.
+    /// When this request was made. A load finishing after a newer request was
+    /// parked uses this stamp to recognise itself as the older one.
     pub(crate) requested_at: Instant,
 }
 
@@ -59,8 +57,8 @@ pub(crate) struct DecodedSceneLoad {
     pub(crate) result: Result<Scene>,
 }
 
-/// A Replace authorization cannot cover edits made while queued or decoding.
-/// Reconfirm only when those edits are still at risk of being discarded.
+/// Whether a Replace result still needs reconfirmation. Its authorization
+/// cannot cover edits made while queued or decoding.
 pub(crate) fn replace_result_requires_guard(
     authorized_revision: u64,
     current_revision: u64,

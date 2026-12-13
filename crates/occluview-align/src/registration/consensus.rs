@@ -1,14 +1,9 @@
 //! Motions on which many look-alike pairs agree.
 //!
-//! A rigid motion keeps the distance between two points and the angles
-//! between their normals and the line joining them (the point-pair features
-//! of Drost et al., CVPR 2010, <https://doi.org/10.1109/CVPR.2010.5540108>).
-//! Two pairs that keep all of these may belong to one motion; two that do not
-//! cannot. Pairs that belong to the true motion all agree with one another,
-//! while wrong pairs agree only by chance, so a true pair shares many agreeing
-//! partners with each of its partners. That second-order count (Chen et al.,
-//! SC2-PCR, CVPR 2022, <https://doi.org/10.1109/CVPR52688.2022.01287>) picks
-//! the seeds and their supporters here. Nothing is drawn at random.
+//! A pair's length and normal angles are rigid-motion invariants; pairs of
+//! the true motion agree with each other, so shared-partner counts rank the
+//! seeds (point-pair features, Drost et al. 2010; SC2-PCR, Chen et al. 2022).
+//! Nothing is drawn at random.
 
 use super::solve::rigid_from_pairs;
 use crate::Rigid;
@@ -68,12 +63,12 @@ fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
 }
 
 /// Which pairs agree with which, one bit per ordered pair of pairs.
-struct Agreement {
+struct AgreementBits {
     words: usize,
     bits: Vec<u64>,
 }
 
-impl Agreement {
+impl AgreementBits {
     fn new(pairs: &[Pairing], spacing: f64) -> Self {
         let words = pairs.len().div_ceil(64).max(1);
         let mut bits = vec![0u64; pairs.len() * words];
@@ -124,17 +119,16 @@ pub(super) fn consensus(
     if pairs.len() < 3 || stop() {
         return Vec::new();
     }
-    let agreement = Agreement::new(pairs, spacing);
-    // Seeds in the order of their agreeing partners. Among the best of them
-    // the order is refined by how strongly each is embedded among pairs that
-    // agree with one another: the number of agreeing triples it belongs to.
-    let partners: Vec<u32> = (0..pairs.len())
+    let agreement = AgreementBits::new(pairs, spacing);
+    // Rank seeds by partner count, then refine the best by their agreeing
+    // triples.
+    let partner_counts: Vec<u32> = (0..pairs.len())
         .map(|i| agreement.row(i).iter().map(|word| word.count_ones()).sum())
         .collect();
     let mut seeds: Vec<usize> = (0..pairs.len()).collect();
-    seeds.sort_by(|&a, &b| partners[b].cmp(&partners[a]).then(a.cmp(&b)));
+    seeds.sort_by(|&a, &b| partner_counts[b].cmp(&partner_counts[a]).then(a.cmp(&b)));
     let leading = seeds.len().min(LEADING);
-    let embedded: Vec<u64> = seeds[..leading]
+    let triple_support: Vec<u64> = seeds[..leading]
         .par_iter()
         .map(|&i| {
             agreement
@@ -144,14 +138,14 @@ pub(super) fn consensus(
         })
         .collect();
     let mut order: Vec<usize> = (0..leading).collect();
-    order.sort_by(|&a, &b| embedded[b].cmp(&embedded[a]).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| triple_support[b].cmp(&triple_support[a]).then(a.cmp(&b)));
     let led: Vec<usize> = order.iter().map(|&slot| seeds[slot]).collect();
     seeds[..leading].copy_from_slice(&led);
     let mut taken = vec![false; pairs.len()];
     let mut found: Vec<Hypothesis> = Vec::new();
     let follow = FOLLOW * spacing;
     for seed in seeds {
-        if found.len() >= limit || partners[seed] < MIN_PARTNERS || stop() {
+        if found.len() >= limit || partner_counts[seed] < MIN_PARTNERS || stop() {
             break;
         }
         if taken[seed] {

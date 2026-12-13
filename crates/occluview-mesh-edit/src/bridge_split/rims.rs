@@ -18,7 +18,7 @@ struct CutGraph {
     has_lineage: bool,
 }
 
-/// Which reading of a cut rim the caller wants.
+/// How a cut rim is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CutPolicy {
     /// Refuse a segment that collapsed to a geometric point, an opposing
@@ -35,8 +35,8 @@ struct CutScan {
     /// The lowest vertex index seen at each geometric position, so a walk can
     /// name a position by a vertex that exists in the mesh.
     representative: BTreeMap<PositionKey, usize>,
-    /// Segments as generated, in the direction the caller listed them. The
-    /// recovery path canonicalises this set afterwards.
+    /// Segments in the direction the caller listed them; the recovery path
+    /// canonicalizes this set afterwards.
     directed: BTreeSet<CutEdge>,
     lineage_representatives: BTreeMap<PositionKey, BTreeMap<LineageKey, usize>>,
     ambiguous_positions: BTreeSet<PositionKey>,
@@ -56,12 +56,8 @@ pub(crate) struct CutLoop {
     pub(crate) bounds_only: bool,
 }
 
-/// Read the cut edges against the mesh once.
-///
-/// Both walkers need the same three things — the vertex range check, the
-/// canonical position key and the lowest-index representative — and they were
-/// built twice. Only the treatment of a collapsed segment differs, which is what
-/// [`CutPolicy`] selects.
+/// Read `cut_edges` against `mesh` once for both walkers. `policy` selects
+/// whether a collapsed segment is refused or skipped.
 fn collect_cut_scan(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -79,7 +75,7 @@ fn collect_cut_scan(
     let mut ambiguous_positions = BTreeSet::new();
     let mut ambiguous_edges = BTreeSet::new();
     let mut edge_lineages = BTreeMap::<CutEdge, (LineageKey, LineageKey)>::new();
-    if provenance.is_some_and(|provenance| provenance.cut_edge_lineages.len() != cut_edges.len()) {
+    if provenance.is_some_and(|source| source.cut_edge_lineages.len() != cut_edges.len()) {
         return Err(MeshEditError::MalformedMesh {
             reason: "cut edge lineage count does not match generated cut edges".to_string(),
         }
@@ -115,8 +111,8 @@ fn collect_cut_scan(
             .and_modify(|index| *index = (*index).min(to as usize))
             .or_insert(to as usize);
         directed.insert((from_key, to_key));
-        if let Some(provenance) = provenance {
-            let [from_lineage, to_lineage] = provenance.cut_edge_lineages[edge_index];
+        if let Some(source) = provenance {
+            let [from_lineage, to_lineage] = source.cut_edge_lineages[edge_index];
             for (position, vertex_index, lineage) in [
                 (from_key, from as usize, from_lineage),
                 (to_key, to as usize, to_lineage),
@@ -128,9 +124,7 @@ fn collect_cut_scan(
                     .entry(position)
                     .or_insert_with(BTreeMap::new)
                     .entry(lineage.key)
-                    .and_modify(|representative| {
-                        *representative = (*representative).min(vertex_index)
-                    })
+                    .and_modify(|lowest| *lowest = (*lowest).min(vertex_index))
                     .or_insert(vertex_index);
             }
             let edge = ordered_edge(from_key, to_key);
@@ -220,8 +214,8 @@ fn build_cut_loops_internal(
     let mut loops = Vec::new();
     for &start in outgoing.keys() {
         // `start` came from these keys and `outgoing` is never mutated below.
-        let first_next = outgoing[&start];
-        if visited.contains(&(start, first_next)) {
+        let first_successor = outgoing[&start];
+        if visited.contains(&(start, first_successor)) {
             continue;
         }
         let mut ring = Vec::new();
@@ -273,18 +267,11 @@ fn build_cut_loops_internal(
     Ok(loops)
 }
 
-/// Recover complete closed components and conservative bounds for rejected ones.
-///
-/// An open scan can legitimately produce a cut path that terminates at its
-/// natural border. That path is not safe to cap, but its bounds must remain
-/// available so a containing rim is not filled across an unknown void. This
-/// recovery path therefore splits the graph into connected components and
-/// returns simple cycles alongside bounds-only records for open or branching
-/// components. The strict [`build_cut_loops`] path remains in use for
-/// closed-solid splitting, where silently dropping any generated edge would
-/// hide a topology defect.
+/// Recovers simple closed cycles and bounds-only records for rejected
+/// components. Open or branching components stay bounds-only so a containing
+/// rim is never filled across an unknown void.
 #[cfg(test)]
-pub(crate) fn build_closed_cut_loops(
+pub(super) fn build_closed_cut_loops(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
 ) -> Result<Vec<Vec<usize>>, BridgeSplitError> {
@@ -453,14 +440,14 @@ fn finish_lineage_loop(
                 "cut rim has ambiguous source lineage at a vertex",
             );
         }
-        let Some((&lineage, &representative)) = candidates.iter().next() else {
+        let Some((&lineage, &lowest)) = candidates.iter().next() else {
             return reject_lineage_loop(
                 &vertices,
                 strict,
                 "cut rim has no source lineage at a vertex",
             );
         };
-        representative_vertices.push(representative);
+        representative_vertices.push(lowest);
         lineages.push(Some(lineage));
     }
     Ok(CutLoop {
@@ -603,48 +590,5 @@ fn walk_closed_component(
 fn damaged(reason: &str) -> BridgeSplitError {
     BridgeSplitError::DamagedCutRim {
         reason: reason.to_string(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::build_closed_cut_loops;
-    use crate::{EditVertex, MeshEditBuffers, MeshTopology};
-
-    #[test]
-    fn surface_recovery_keeps_a_closed_cycle_when_another_path_hits_a_border() {
-        let mesh = MeshEditBuffers {
-            vertices: vec![
-                EditVertex::at([0.0, 0.0, 0.0]),
-                EditVertex::at([1.0, 0.0, 0.0]),
-                EditVertex::at([1.0, 1.0, 0.0]),
-                EditVertex::at([0.0, 1.0, 0.0]),
-                EditVertex::at([3.0, 0.0, 0.0]),
-                EditVertex::at([4.0, 0.0, 0.0]),
-            ],
-            indices: Vec::new(),
-            topology: MeshTopology::TriangleMesh,
-        };
-        let loops = build_closed_cut_loops(&mesh, &[[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]])
-            .expect("the complete cycle is recoverable");
-
-        assert_eq!(loops.len(), 1);
-        assert_eq!(loops[0].len(), 4);
-    }
-
-    #[test]
-    fn surface_recovery_does_not_cap_a_branching_component() {
-        let mesh = MeshEditBuffers {
-            vertices: vec![
-                EditVertex::at([0.0, 0.0, 0.0]),
-                EditVertex::at([1.0, 0.0, 0.0]),
-                EditVertex::at([1.0, 1.0, 0.0]),
-                EditVertex::at([0.0, 1.0, 0.0]),
-                EditVertex::at([0.5, 0.5, 0.0]),
-            ],
-            indices: Vec::new(),
-            topology: MeshTopology::TriangleMesh,
-        };
-        assert!(build_closed_cut_loops(&mesh, &[[0, 1], [1, 2], [2, 3], [3, 0], [0, 4],]).is_err());
     }
 }

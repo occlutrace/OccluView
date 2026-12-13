@@ -1,0 +1,129 @@
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
+use super::*;
+
+fn unique_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-i18n-test-{}-{}",
+        name,
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    dir
+}
+
+#[test]
+fn absent_sidecar_means_auto_without_diagnostic() {
+    let dir = unique_dir("absent");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn roundtrip_auto_and_explicit() {
+    let dir = unique_dir("roundtrip");
+    save(&dir, &UiLanguagePreference::Auto).expect("save auto");
+    assert_eq!(load(&dir).0, UiLanguagePreference::Auto);
+    save(&dir, &UiLanguagePreference::Explicit("ru")).expect("save ru");
+    assert_eq!(load(&dir).0, UiLanguagePreference::Explicit("ru"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn malformed_and_invalid_files_fall_back_to_auto_with_diagnostic() {
+    let dir = unique_dir("malformed");
+    std::fs::write(dir.join(SIDECAR_FILE), b"{not json").expect("write");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::Malformed));
+
+    std::fs::write(
+        dir.join(SIDECAR_FILE),
+        r#"{"version":1,"preference":"pt-PT"}"#,
+    )
+    .expect("write");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::InvalidValue));
+
+    std::fs::write(
+        dir.join(SIDECAR_FILE),
+        r#"{"version":99,"preference":"auto"}"#,
+    )
+    .expect("write");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::UnsupportedVersion));
+    // A newer schema is left in place for a future upgrade to find.
+    assert!(
+        dir.join(SIDECAR_FILE).is_file(),
+        "unsupported version must not be renamed away"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn wellformed_unknown_tag_stays_for_future_upgrade() {
+    // Canonical BCP-47 but no catalog (newer binary's choice seen
+    // after a downgrade): run `Auto` now, leave the file in place so
+    // a later upgrade restores the choice.
+    let dir = unique_dir("future-tag");
+    let body = r#"{"version":1,"preference":"pt-PT"}"#;
+    std::fs::write(dir.join(SIDECAR_FILE), body).expect("write");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::InvalidValue));
+    assert_eq!(
+        std::fs::read(dir.join(SIDECAR_FILE)).expect("read"),
+        body.as_bytes()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn garbage_is_quarantined_even_over_stale_backup() {
+    // Malformed content is renamed to `.bak`; a stale backup
+    // never blocks quarantine (Windows `rename` semantics).
+    let dir = unique_dir("quarantine");
+    std::fs::write(dir.join("ui-language-preference.json.bak"), b"stale").expect("write");
+    std::fs::write(dir.join(SIDECAR_FILE), b"{not json").expect("write");
+    let (preference, diagnostic) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Auto);
+    assert_eq!(diagnostic, Some(SidecarDiagnostic::Malformed));
+    assert!(!dir.join(SIDECAR_FILE).exists());
+    assert_eq!(
+        std::fs::read(dir.join("ui-language-preference.json.bak")).expect("read"),
+        b"{not json"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn save_refuses_invalid_tag_and_keeps_good_file() {
+    let dir = unique_dir("refuse");
+    save(&dir, &UiLanguagePreference::Explicit("de")).expect("save de");
+    let before = std::fs::read(dir.join(SIDECAR_FILE)).expect("read");
+    assert!(save(&dir, &UiLanguagePreference::Explicit("xx")).is_err());
+    let after = std::fs::read(dir.join(SIDECAR_FILE)).expect("read");
+    assert_eq!(before, after);
+    assert_eq!(load(&dir).0, UiLanguagePreference::Explicit("de"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn explicit_unavailable_catalog_is_kept_but_renders_english() {
+    // `ja` is known but not embedded: the tag survives, the manager
+    // (tested in mod.rs) renders English for it.
+    let dir = unique_dir("unavailable");
+    save(&dir, &UiLanguagePreference::Explicit("ja")).expect("save ja");
+    let (preference, _) = load(&dir);
+    assert_eq!(preference, UiLanguagePreference::Explicit("ja"));
+    assert_eq!(preference.effective_tag("de"), "ja");
+    assert_eq!(UiLanguagePreference::Auto.effective_tag("de"), "de");
+    let _ = std::fs::remove_dir_all(&dir);
+}

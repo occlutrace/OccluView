@@ -1,9 +1,6 @@
-//! Desktop integration around the viewer.
-//!
-//! The single-instance handoff, the Windows shell surfaces (Jump List,
-//! association refresh), the recent-file list, the per-user state paths, and
-//! the update notice. `startup` and `app_bootstrap` stay at the crate root:
-//! they are the composition root, not one desktop concern.
+//! Desktop integration: shell surfaces, recent files, per-user state paths,
+//! single-instance handoff, and the update notice. `startup` and `app_bootstrap`
+//! stay at the crate root: they are the composition root.
 
 pub(crate) mod app_paths;
 #[cfg(windows)]

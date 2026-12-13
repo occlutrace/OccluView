@@ -1,20 +1,14 @@
 use super::*;
-use std::fmt::Write as _;
 
-fn assert_vec3_close(actual: [f32; 3], expected: [f32; 3]) {
-    for (a, e) in actual.into_iter().zip(expected) {
-        assert!(
-            (a - e).abs() < 1.0e-5,
-            "expected {expected:?}, got {actual:?}"
-        );
-    }
-}
+use super::admission::{decoded_element_bytes, DecodedChannel, estimate_peak_bytes_with_limit};
 
-/// Build a minimal GLB: one triangle, FLOAT VEC3 positions + UINT indices.
-fn one_triangle_glb() -> Vec<u8> {
-    let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
-    glb::build_glb(json, &bin)
-}
+#[cfg(test)]
+mod fixtures;
+
+use fixtures::{
+    assert_vec3_close, assert_whitelist_rejection, chain_glb, one_triangle_glb, solid_raster,
+    textured_triangle_glb, two_primitive_glb_with_index,
+};
 
 #[test]
 fn incompatible_glb_materials_are_refused() {
@@ -158,72 +152,6 @@ fn mirrored_nodes_preserve_front_face_winding() {
     }
 }
 
-/// Build one textured triangle with its raster embedded in the GLB BIN chunk.
-/// `declared_mime` deliberately remains separate from the bytes so callers can
-/// verify that input policy is based on the raster signature, not metadata.
-fn textured_triangle_glb(raster: &[u8], declared_mime: &str) -> Vec<u8> {
-    let position_start = 0usize;
-    let uv_start = position_start + 36;
-    let index_start = uv_start + 24;
-    // glTF bufferViews begin on four-byte boundaries. The two padding bytes
-    // between U16 indices and the image are intentionally not part of a view.
-    let image_start = 68usize;
-    let total = image_start + raster.len();
-    let json = format!(
-        r#"{{"asset":{{"version":"2.0"}},
-"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
-"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"indices":2,"material":0}}]}}],
-"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
-"textures":[{{"source":0}}],"images":[{{"bufferView":3,"mimeType":"{declared_mime}"}}],
-"accessors":[{{"bufferView":0,"count":3,"type":"VEC3","componentType":5126}},
-             {{"bufferView":1,"count":3,"type":"VEC2","componentType":5126}},
-             {{"bufferView":2,"count":3,"type":"SCALAR","componentType":5123}}],
-"bufferViews":[{{"buffer":0,"byteOffset":{position_start},"byteLength":36}},
-               {{"buffer":0,"byteOffset":{uv_start},"byteLength":24}},
-               {{"buffer":0,"byteOffset":{index_start},"byteLength":6}},
-               {{"buffer":0,"byteOffset":{image_start},"byteLength":{image_len}}}],
-"buffers":[{{"byteLength":{total}}}]}}"#,
-        image_len = raster.len(),
-    );
-    let mut bin = Vec::with_capacity(total);
-    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
-        for component in position {
-            bin.extend_from_slice(&component.to_le_bytes());
-        }
-    }
-    for uv in [[0.0_f32, 0.0], [1.0, 0.0], [0.0, 1.0]] {
-        for component in uv {
-            bin.extend_from_slice(&component.to_le_bytes());
-        }
-    }
-    for index in [0_u16, 1, 2] {
-        bin.extend_from_slice(&index.to_le_bytes());
-    }
-    bin.resize(image_start, 0);
-    bin.extend_from_slice(raster);
-    assert_eq!(bin.len(), total);
-    glb::build_glb(json.as_bytes(), &bin)
-}
-
-fn solid_raster(format: image::ImageFormat) -> Vec<u8> {
-    let image = image::RgbaImage::from_raw(1, 1, vec![255, 0, 0, 255]).expect("image dims");
-    let mut output = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgba8(image)
-        .write_to(&mut output, format)
-        .expect("encode test raster");
-    output.into_inner()
-}
-
-fn assert_whitelist_rejection(result: Result<Mesh, FormatError>) {
-    let Err(FormatError::Malformed { reason, .. }) = result else {
-        unreachable!("non-PNG/JPEG texture must be rejected, got {result:?}");
-    };
-    assert!(
-        reason.contains("only PNG and JPEG are accepted"),
-        "the rejection must be the raster allowlist, not a decoder accident: {reason}"
-    );
-}
-
 #[test]
 fn reads_minimal_triangle() {
     let bytes = one_triangle_glb();
@@ -266,10 +194,7 @@ fn handles_non_indexed_primitive() {
     assert_eq!(mesh.triangle_count(), 1);
 }
 
-/// Index values must round-trip, not just the index count. A reader that
-/// zeroes every index still reports the right triangle count while producing
-/// degenerate `(0,0,0)` triangles and empty renders, so this test uses
-/// non-trivial index values and compares them.
+/// Index values must round-trip, not only the index count.
 #[test]
 fn index_values_round_trip_exactly() {
     // 6 vertices, 2 triangles with indices (1,4,2) and (5,0,3).
@@ -435,12 +360,9 @@ fn malformed_bmp_magic_is_rejected_by_whitelist_before_decode() {
     assert_whitelist_rejection(read(&textured_triangle_glb(b"BM", "image/png")));
 }
 
-/// A parent whose own mesh carries no primitives must not hide the material of
-/// the child below it.
-///
-/// A node whose mesh has an empty primitive list must not end the whole
-/// search: exporters write an empty group node above the geometry, and the
-/// scan would otherwise load untextured with no error.
+/// A node whose mesh has an empty primitive list must not stop the search for
+/// a child material: exporters write an empty group node above the geometry,
+/// and the scan would otherwise load untextured with no error.
 #[test]
 fn an_empty_parent_mesh_does_not_hide_the_child_material() {
     let png_bytes: Vec<u8> = {
@@ -687,9 +609,9 @@ fn rejects_index_count_not_divisible_by_three() {
     assert!(matches!(err, FormatError::Malformed { .. }));
 }
 
-/// A node that lists itself as a child. Without the visit set this recurses
-/// until the stack is exhausted — a guard-page fault, not a panic, so nothing
-/// in the process can catch it.
+/// A node that lists itself as a child must be refused, not recursed into:
+/// without the visit set the recursion exhausts the stack, a guard-page fault
+/// that no `catch_unwind` can see.
 #[test]
 fn rejects_a_node_that_is_its_own_child() {
     let json = br#"{"asset":{"version":"2.0"},
@@ -720,7 +642,7 @@ fn rejects_a_node_that_is_its_own_child() {
     );
 }
 
-/// Two nodes that list each other — the same cycle one step removed.
+/// Two nodes that list each other.
 #[test]
 fn rejects_a_two_node_cycle() {
     let json = br#"{"asset":{"version":"2.0"},
@@ -747,8 +669,7 @@ fn rejects_a_two_node_cycle() {
     assert!(read(&glb::build_glb(json, &bin)).is_err());
 }
 
-/// The guard must not reject an ordinary hierarchy: a parent with two
-/// distinct children is what a real scanner export looks like.
+/// A parent with two distinct children is accepted.
 #[test]
 fn accepts_a_parent_with_two_distinct_children() {
     let json = br#"{"asset":{"version":"2.0"},
@@ -780,30 +701,9 @@ fn accepts_a_parent_with_two_distinct_children() {
     assert_eq!(mesh.triangle_count(), 2);
 }
 
-/// A chain of nodes, each the single child of the one before it.
-///
-/// Legal glTF: no node is entered twice, so the visit set that stops cycles
-/// has nothing to say about it. Only the depth bound does.
-fn chain_glb(depth: usize) -> Vec<u8> {
-    let mut nodes = String::new();
-    for index in 0..depth {
-        if index > 0 {
-            nodes.push(',');
-        }
-        if index + 1 < depth {
-            let _ = write!(nodes, "{{\"children\":[{}]}}", index + 1);
-        } else {
-            nodes.push_str("{}");
-        }
-    }
-    let json = format!(
-        "{{\"asset\":{{\"version\":\"2.0\"}},\"scenes\":[{{\"nodes\":[0]}}],\"nodes\":[{nodes}]}}"
-    );
-    glb::build_glb(json.as_bytes(), &[])
-}
-
 #[test]
 fn rejects_a_node_chain_deeper_than_the_bound() {
+    // A chain far past the depth bound must be refused without stack overflow.
     // 60000 chained nodes is a 1.2 MB file that would abort the process
     // outright: a stack overflow is a guard-page fault, so neither the
     // catch_unwind in the Explorer host nor the one around the load thread can
@@ -826,7 +726,7 @@ fn rejects_a_chain_one_node_past_the_bound() {
 
 #[test]
 fn accepts_a_chain_within_the_bound() {
-    // The other half: a bound that rejects everything is safe and useless.
+    // The bound itself is still accepted.
     let depth = usize::try_from(scene::MAX_NODE_DEPTH).expect("bound fits");
     let mesh = read(&chain_glb(depth)).expect("a chain within the bound is legal glTF");
     assert_eq!(
@@ -839,10 +739,9 @@ fn accepts_a_chain_within_the_bound() {
 #[test]
 fn an_index_sentinel_cannot_wrap_onto_a_valid_vertex() {
     // `base + a` is unchecked and this profile wraps: with a second primitive
-    // the sentinel 0xFFFF_FFFF would alias the vertex just before `base`, so
-    // `Mesh::new` would see a plausible index and build the triangle from the
-    // wrong vertex with no error. The first primitive cannot show this,
-    // because its base is zero.
+    // the sentinel 0xFFFF_FFFF would alias the vertex before `base`, so
+    // `Mesh::new` would build the triangle from the wrong vertex with no error.
+    // The first primitive cannot show this because its base is zero.
     let glb = two_primitive_glb_with_index(0xFFFF_FFFF);
     let error = read(&glb).expect_err("an out-of-range corner is malformed");
     assert!(
@@ -851,35 +750,10 @@ fn an_index_sentinel_cannot_wrap_onto_a_valid_vertex() {
     );
 }
 
-/// Two one-triangle primitives sharing a position accessor, where the second
-/// primitive's index accessor carries `corner` as its first corner.
-fn two_primitive_glb_with_index(corner: u32) -> Vec<u8> {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1},
-                          {"attributes":{"POSITION":0},"indices":1}]}],
-"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-             {"bufferView":1,"count":3,"type":"SCALAR","componentType":5125}],
-"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":12}],
-"buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    bin.extend_from_slice(&corner.to_le_bytes());
-    bin.extend_from_slice(&1u32.to_le_bytes());
-    bin.extend_from_slice(&2u32.to_le_bytes());
-    glb::build_glb(json, &bin)
-}
-
 /// The estimate counts what the reader decodes, not what the file stores, and
-/// these five numbers are that contract.
-///
-/// The colour is the one that looks wrong and is not: `read_color_f32` decodes a
-/// `FLOAT` `VEC4` into `[u8; 4]`, so four bytes is the decoded element and the
-/// sixteen bytes it arrived in are counted by `source_bytes`. Changing a decoded
-/// type has to move its number here, which is the point of the test.
+/// these five numbers are that contract. Color decodes to `[u8; 4]` from a
+/// 12- or 16-byte FLOAT source or a 3- or 4-byte UNSIGNED_BYTE source; changing
+/// a decoded type has to move its number here.
 #[test]
 fn the_estimate_counts_decoded_elements_not_source_strides() {
     assert_eq!(decoded_element_bytes(DecodedChannel::Position), 12);
@@ -903,9 +777,9 @@ fn the_estimate_covers_the_fixture_it_admits() {
     );
 }
 
-/// Compact node records expand into a much larger typed `Vec<Node>` than
-/// their JSON bytes suggest. Keep the regression small and inject a budget so
-/// the preflight proves that it charges those records before parsing GltfDoc.
+/// Compact node records expand into a much larger typed `Vec<Node>` than their
+/// JSON bytes suggest, so the preflight must charge them before `Document`
+/// deserialization.
 #[test]
 fn node_records_are_admitted_before_typed_document_deserialization() {
     const TEST_BUDGET: u64 = 16 * 1024;

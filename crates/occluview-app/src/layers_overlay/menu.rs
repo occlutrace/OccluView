@@ -10,10 +10,10 @@ use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 /// Everything the layer context menu needs about one layer. Shared by the
 /// layers-overlay rows and the viewport right-click menu so both surface the
 /// same action set through the same plumbing.
-// Five independent display/state flags, not a state machine — see SceneMesh.
+// Five independent display/state flags, not a state machine, see SceneMesh.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone)]
-pub(crate) struct LayerContextMenuTarget {
+pub(crate) struct LayerMenuTarget {
     /// Display label (file/mesh name) shown as the menu title so the operator
     /// knows which piece the click landed on.
     pub(crate) label: String,
@@ -32,13 +32,13 @@ pub(crate) struct LayerContextMenuTarget {
     pub(crate) show_texture: bool,
     /// Whether this layer currently wears occlusal-contact marks.
     pub(crate) contacts: bool,
-    /// Whether a contact reading can be opened on this layer at all: it needs a
+    /// Whether a contact reading can be opened on this layer: it needs a
     /// visible triangle surface and a second visible surface to measure
     /// against. A reading that needs two surfaces must not be an option that
     /// can only explain why it did nothing.
     pub(crate) can_read_contacts: bool,
-    /// Whether the layer actually carries vertex colors or a texture — the
-    /// toggle is a no-op (and stays disabled) on a plain uncolored scan.
+    /// Whether the layer actually carries vertex colors or a texture. On a
+    /// plain uncolored scan the toggle is a no-op and stays disabled.
     pub(crate) has_color_data: bool,
     pub(crate) has_texture: bool,
     /// Raw import extent when this layer's units still need an explicit choice.
@@ -49,7 +49,7 @@ pub(crate) struct LayerContextMenuTarget {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn attach_layer_context_menu(
     response: egui::Response,
-    target: &LayerContextMenuTarget,
+    target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
     scene_tabs: Option<&LayerSceneTabs<'_>>,
     scene_action: &mut Option<LayerOverlaySceneAction>,
@@ -105,19 +105,16 @@ fn show_layer_transfer_action(
 /// and the viewport right-click menu.
 pub(crate) fn show_layer_context_menu(
     ui: &mut egui::Ui,
-    target: &LayerContextMenuTarget,
+    target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) {
-    // Pin the menu width: without this, egui lays the menu out inside
-    // whatever sliver of screen is left of the click point, wrapping every
-    // label into a letters-tall column at the viewport edge.
+    // Pin the width so a menu opened at a screen edge does not wrap labels.
     ui.set_min_width(CONTEXT_MENU_WIDTH);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.spacing_mut().item_spacing.y = 2.0;
-    // Which piece did the click land on? The file name, middle-elided so a long
-    // name still fits (and keeps its extension). Essential once Separate/Cut
-    // spawn several coincident parts.
+    // Title: the clicked layer's file name, middle-elided so a long name still
+    // fits. Essential once Separate/Cut spawn several coincident parts.
     menu_title(ui, &target.label);
     ui.separator();
     if let Some(extent) = target.unverified_units_extent {
@@ -135,7 +132,7 @@ pub(crate) fn show_layer_context_menu(
 
 fn show_unit_actions(
     ui: &mut egui::Ui,
-    target: &LayerContextMenuTarget,
+    target: &LayerMenuTarget,
     extent: f32,
     request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
@@ -171,14 +168,14 @@ fn show_unit_actions(
 
 fn show_material_actions(
     ui: &mut egui::Ui,
-    target: &LayerContextMenuTarget,
+    target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) {
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::Palette,
             crate::i18n::message_id!("layer-menu-next-tint"),
             true,
@@ -201,7 +198,7 @@ fn show_material_actions(
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             colors_icon,
             colors_key,
             target.has_color_data,
@@ -226,7 +223,7 @@ fn show_material_actions(
         layer_menu_button(
             ui,
             target,
-            LayerMenuButton::new(
+            MenuButton::new(
                 texture_icon,
                 texture_key,
                 true,
@@ -241,14 +238,14 @@ fn show_material_actions(
 
 fn show_mesh_edit_actions(
     ui: &mut egui::Ui,
-    target: &LayerContextMenuTarget,
+    target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) {
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::EditMesh,
             crate::i18n::message_id!("layer-menu-mesh-editing"),
             target.face_editable,
@@ -260,7 +257,7 @@ fn show_mesh_edit_actions(
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::BridgeSplit,
             crate::i18n::message_id!("layer-menu-split-bridge"),
             target.visible && target.face_editable,
@@ -272,7 +269,7 @@ fn show_mesh_edit_actions(
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::Repair,
             crate::i18n::message_id!("layer-menu-repair"),
             target.face_editable,
@@ -284,7 +281,7 @@ fn show_mesh_edit_actions(
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::FlipNormals,
             crate::i18n::message_id!("layer-menu-flip-normals"),
             target.face_editable,
@@ -296,7 +293,7 @@ fn show_mesh_edit_actions(
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::Export,
             crate::i18n::message_id!("layer-menu-export"),
             target.can_export,
@@ -308,11 +305,10 @@ fn show_mesh_edit_actions(
 }
 
 /// The occlusal contact reading, offered before the destructive entries so a
-/// measurement sits with the other read-only actions rather than next to
-/// Remove.
+/// measurement sits with the other read-only actions, not next to Remove.
 fn show_contact_actions(
     ui: &mut egui::Ui,
-    target: &LayerContextMenuTarget,
+    target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) {
@@ -320,7 +316,7 @@ fn show_contact_actions(
         layer_menu_button(
             ui,
             target,
-            LayerMenuButton::new(
+            MenuButton::new(
                 AppIcon::Contacts,
                 crate::i18n::message_id!("layer-menu-hide-contacts"),
                 true,
@@ -332,15 +328,11 @@ fn show_contact_actions(
         );
         return;
     }
-    // The entry is offered but disabled rather than hidden: an operator who
-    // right-clicks a lone scan is asking whether contacts exist here at all, and
-    // a greyed line that explains itself answers that better than a menu that
-    // drops the entry. `menu_item` paints no tooltip, so the reason goes
-    // on the row response.
+    // Offered disabled rather than hidden; the reason goes on the response.
     let response = layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::Contacts,
             crate::i18n::message_id!("layer-menu-contacts"),
             target.can_read_contacts,
@@ -357,7 +349,7 @@ fn show_contact_actions(
 
 fn show_layer_actions(
     ui: &mut egui::Ui,
-    target: &LayerContextMenuTarget,
+    target: &LayerMenuTarget,
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) {
@@ -369,7 +361,7 @@ fn show_layer_actions(
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::Wireframe,
             wireframe_key,
             true,
@@ -382,7 +374,7 @@ fn show_layer_actions(
     layer_menu_button(
         ui,
         target,
-        LayerMenuButton::new(
+        MenuButton::new(
             AppIcon::Trash,
             crate::i18n::message_id!("layer-menu-remove"),
             true,
@@ -393,7 +385,7 @@ fn show_layer_actions(
     );
 }
 
-struct LayerMenuButton {
+struct MenuButton {
     icon: AppIcon,
     /// Catalog key rendering the localized label.
     key: crate::i18n::MessageId,
@@ -402,7 +394,7 @@ struct LayerMenuButton {
     selected: Option<bool>,
 }
 
-impl LayerMenuButton {
+impl MenuButton {
     const fn new(
         icon: AppIcon,
         key: crate::i18n::MessageId,
@@ -426,8 +418,8 @@ impl LayerMenuButton {
 
 fn layer_menu_button(
     ui: &mut egui::Ui,
-    target: &LayerContextMenuTarget,
-    button: LayerMenuButton,
+    target: &LayerMenuTarget,
+    button: MenuButton,
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) -> egui::Response {
@@ -449,10 +441,9 @@ fn layer_menu_button(
     response
 }
 
-/// One custom-rendered context-menu row: a vector glyph in a fixed left gutter,
-/// then the label, over a rounded hover wash that matches the editor cells.
-/// Fully painted (not an `egui::Button`) so every item aligns on the same gutter
-/// and carries an icon. Returns the row `Response`.
+/// One custom-painted context-menu row: a vector glyph in a fixed left gutter,
+/// then the label. Fully painted rather than an `egui::Button` so every row
+/// aligns on the same gutter and carries an icon.
 pub(super) fn menu_item(
     ui: &mut egui::Ui,
     icon: AppIcon,
@@ -517,7 +508,7 @@ fn menu_title(ui: &mut egui::Ui, label: &str) {
     let font = egui::FontId::proportional(10.5);
     let budget = ui.available_width();
     // Context is a cheap Arc; cloning it lets the measure closure avoid
-    // borrowing `ui` while we lay out candidate strings.
+    // borrowing `ui` while candidate strings are laid out.
     let ctx = ui.ctx().clone();
     let measure = {
         let font = font.clone();
@@ -534,9 +525,7 @@ fn menu_title(ui: &mut egui::Ui, label: &str) {
     ui.label(egui::RichText::new(title).weak().size(10.5));
 }
 
-/// Reduce a label that may be a path to just its file name; leave a plain mesh
-/// name untouched. The menu title should name the file the operator clicked,
-/// not its whole directory chain.
+/// Reduce a path-like label to its file name.
 fn menu_title_name(label: &str) -> &str {
     label
         .rsplit(['/', '\\'])
@@ -545,12 +534,9 @@ fn menu_title_name(label: &str) -> &str {
         .unwrap_or(label)
 }
 
-/// Middle-elide `text` to fit `max_width` (measured by `measure`, in px),
-/// keeping a leading prefix and a trailing suffix — so a file extension stays
-/// visible — joined by a single '…'. Returns `text` unchanged when it already
-/// fits. egui has no middle-ellipsis, so this binary-searches the largest number
-/// of original characters that still fit, biasing the extra kept character to
-/// the tail so the extension survives.
+/// Middle-elide `text` to fit `max_width` px, keeping a leading prefix and a
+/// trailing suffix joined by '…'. When the kept character count is odd, the
+/// extra one goes to the tail, so a file extension stays visible.
 fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
     const ELLIPSIS: char = '…';
     if measure(text) <= max_width {
@@ -569,7 +555,7 @@ fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> St
         let tail: String = chars[n - back..].iter().collect();
         format!("{head}{ELLIPSIS}{tail}")
     };
-    // Largest count of original chars we can keep (0..=n-1) and still fit. Width
+    // Largest count of original chars that still fits (0..=n-1). Width
     // grows monotonically with `keep`, so a binary search is exact.
     let mut lo = 0usize;
     let mut hi = n - 1;

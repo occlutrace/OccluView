@@ -37,9 +37,7 @@ flamegraph.svg
 *.log
 node_modules/
 
-# Private scan corpus and case-identified scan files. The corpus lives outside
-# the repository, so a clone has to learn these masks here rather than from a
-# machine-local exclude file.
+# Private scan corpus and case-identified scans.
 /preop/
 *#[0-9]*.stl
 

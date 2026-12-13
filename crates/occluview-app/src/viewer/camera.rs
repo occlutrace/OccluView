@@ -1,10 +1,14 @@
+//! Camera framing and matrix helpers for the viewer.
+
 use glam::{Mat4, Vec3};
 use occluview_core::{Camera, Scene};
 
-const CAMERA_FOVY_RAD: f32 = 45.0_f32.to_radians();
+/// Vertical field of view, used only to choose the fit distance; the
+/// orthographic projection ignores it.
+const FRAME_HALF_ANGLE_RAD: f32 = 45.0_f32.to_radians();
 
 pub(crate) fn home_camera_for_scene(scene: &Scene) -> Camera {
-    Camera::default().frame_occlusal(scene.bbox(), CAMERA_FOVY_RAD)
+    Camera::default().frame_occlusal(scene.bbox(), FRAME_HALF_ANGLE_RAD)
 }
 
 pub(crate) fn build_view_matrix(cam: &Camera) -> Mat4 {

@@ -1,127 +1,6 @@
-/// A payload whose declared format this build does not know is left alone
-/// rather than decoded on a guess.
-#[test]
-fn a_payload_with_an_unknown_format_is_not_decoded() {
-    let header = "ply\nformat ascii 1.0\n\
-             comment OccluViewTextureFormat webp\n\
-             comment OccluViewTextureBase64 aGVsbG8=\n\
-             element vertex 3\n\
-             property float x\nproperty float y\nproperty float z\n\
-             property float s\nproperty float t\n\
-             end_header\n0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n";
-    let mesh = crate::ply::read(header.as_bytes()).expect("the mesh still reads");
-    assert!(
-        mesh.texture().is_none(),
-        "an unknown payload is not decoded"
-    );
-}
-use crate::write::{write_mesh, MeshWriteWarning};
-
-/// A textured export follows the scanner convention: colour on the
-/// vertices, one file, and no encoded image in the header.
-#[test]
-fn an_exported_ply_carries_its_colour_on_the_vertices() {
-    use occluview_core::{MeshTexture, Vertex};
-
-    let mut mesh = Mesh::new(
-        Some("arch".to_string()),
-        vec![
-            Vertex::at(glam::Vec3::ZERO).with_uv([0.25, 0.25]),
-            Vertex::at(glam::Vec3::X).with_uv([0.75, 0.25]),
-            Vertex::at(glam::Vec3::Y).with_uv([0.25, 0.75]),
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("a triangle mesh");
-    mesh.set_texture(MeshTexture::new(
-        2,
-        2,
-        vec![
-            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255,
-        ],
-    ));
-
-    let directory = tempfile::tempdir().expect("temp directory");
-    let path = directory.path().join("upper-edited.ply");
-    let report = write_mesh_to_new_file(
-        &path,
-        &mesh,
-        MeshWriteFormat::PlyBinaryLittleEndian,
-        MeshWriteOptions::default(),
-    )
-    .expect("write the export");
-
-    assert!(
-        !report
-            .warnings
-            .contains(&MeshWriteWarning::TextureImageNotWritten),
-        "the colour was written: {:?}",
-        report.warnings
-    );
-    let entries: Vec<String> = std::fs::read_dir(directory.path())
-        .expect("read the folder")
-        .filter_map(Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect();
-    assert_eq!(
-        entries,
-        vec!["upper-edited.ply".to_string()],
-        "an export must leave exactly one file behind, found {entries:?}"
-    );
-
-    let bytes = std::fs::read(&path).expect("the exported ply");
-    let header_end = bytes
-        .windows(b"end_header\n".len())
-        .position(|window| window == b"end_header\n")
-        .expect("end header");
-    let header = String::from_utf8_lossy(&bytes[..header_end]);
-    assert!(
-        !header.contains("TextureFile"),
-        "no image sits beside this file, so nothing may name one:\n{header}"
-    );
-    assert!(
-        !header.contains("OccluViewTexture"),
-        "no image may be encoded into the header:\n{header}"
-    );
-    assert!(
-        header.contains(
-            "property uchar red\nproperty uchar green\nproperty uchar blue\nproperty uchar alpha\n"
-        ),
-        "the colour is per vertex:\n{header}"
-    );
-
-    let read = crate::ply::read(&bytes).expect("read the export back");
-    assert!(read.has_vertex_colors(), "the colour came back");
-    assert!(read.texture().is_none(), "no phantom image is attached");
-    assert_eq!(read.vertices()[0].color, [255, 0, 0, 255]);
-    assert_eq!(read.vertices()[1].color, [0, 255, 0, 255]);
-    assert_eq!(read.vertices()[2].color, [0, 0, 255, 255]);
-}
-
-/// A PLY an earlier release wrote with an encoded image in its header still
-/// opens with that image: dropping the writer must not strand those files.
-#[test]
-fn a_legacy_embedded_ply_header_still_decodes_to_its_image() {
-    // A 1x1 opaque red PNG, the form the legacy writer embedded.
-    const RED_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
-    let header = format!(
-        "ply\nformat ascii 1.0\n\
-             comment OccluViewTextureFormat png\n\
-             comment OccluViewTextureWidth 1\n\
-             comment OccluViewTextureHeight 1\n\
-             comment OccluViewTextureBase64 {RED_PNG}\n\
-             element vertex 3\n\
-             property float x\nproperty float y\nproperty float z\n\
-             property float s\nproperty float t\n\
-             end_header\n0 0 0 0 1\n1 0 0 1 1\n0 1 0 0 0\n"
-    );
-    let mesh = crate::ply::read(header.as_bytes()).expect("the legacy file still reads");
-    let texture = mesh.texture().expect("the legacy image decodes");
-    assert_eq!((texture.width, texture.height), (1, 1));
-    assert_eq!(texture.rgba, vec![255, 0, 0, 255]);
-}
 
 use super::*;
+use crate::write::write_mesh;
 use occluview_core::test_support::colored_uv_triangle_mesh;
 use occluview_core::{Mesh, Vertex};
 use tempfile::NamedTempFile;
@@ -249,10 +128,8 @@ fn new_file_collision_leaves_the_existing_export_and_no_temp_behind() {
     );
 
     let error = result.expect_err("create-new export must reject collisions");
-    // The batch exporter retries the next numbered name when it sees this
-    // kind. On Windows the collision is only detectable at publish time,
-    // inside `MoveFileExW`, so the classification has to survive the Win32
-    // error conversion there.
+    // A create-new collision must stay `AlreadyExists` for the batch retry; on
+    // Windows it surfaces inside `MoveFileExW`, so the conversion must preserve it.
     assert!(
         matches!(
             &error,
@@ -267,10 +144,8 @@ fn new_file_collision_leaves_the_existing_export_and_no_temp_behind() {
         .all(|entry| { !entry.file_name().to_string_lossy().contains(".occluview-") }));
 }
 
-/// Case folders are often symlinks into a lab archive. The publish step is
-/// a rename, and rename replaces the link itself, so an operator overwriting
-/// `CASE/upper.ply` would get a success message while the archive copy kept
-/// the previous geometry.
+// Case folders are often symlinks. A rename would replace the link and leave
+// the archive copy stale.
 #[cfg(unix)]
 #[test]
 fn overwriting_a_symlink_updates_its_target_and_keeps_the_link() {
@@ -313,11 +188,8 @@ fn overwriting_a_symlink_updates_its_target_and_keeps_the_link() {
     );
 }
 
-/// Some filesystems cannot hard-link at all. The fallback has to keep the
-/// contract that matters there: an existing destination is never replaced,
-/// and a collision is still reported as such so the batch exporter can
-/// advance to the next numbered name. The fallback never runs on Windows,
-/// which has its own no-replace publish path.
+// Without hard links an existing destination is still never replaced, and a
+// collision still reports AlreadyExists.
 #[cfg(not(windows))]
 #[test]
 fn a_publish_without_link_support_still_never_replaces_a_destination() {
@@ -351,13 +223,12 @@ fn a_publish_without_link_support_still_never_replaces_a_destination() {
     );
 }
 
-/// The fallback must not swallow a real collision: the batch exporter has
-/// to see `AlreadyExists` to advance to the next numbered name, while every
-/// other link failure means the filesystem cannot link at all.
+// Only AlreadyExists means the fallback is not needed; every other link error
+// means the filesystem cannot link.
 #[cfg(not(windows))]
 #[test]
 fn a_link_collision_stays_classified_and_other_failures_fall_back() {
-    assert!(!linkless_publish_required(&std::io::Error::new(
+    assert!(!should_publish_by_copy(&std::io::Error::new(
         std::io::ErrorKind::AlreadyExists,
         "a file with that name exists",
     )));
@@ -367,16 +238,14 @@ fn a_link_collision_stays_classified_and_other_failures_fall_back() {
         std::io::ErrorKind::Other,
     ] {
         assert!(
-            linkless_publish_required(&std::io::Error::new(kind, "link unavailable")),
+            should_publish_by_copy(&std::io::Error::new(kind, "link unavailable")),
             "{kind:?} means the filesystem could not link, so the fallback applies"
         );
     }
 }
 
-/// A chain that never reaches a regular file must fail the export instead
-/// of renaming onto a link: the rename would replace the link inode and
-/// leave the file it pointed at with the previous geometry, which the
-/// symlink resolution exists to prevent. The link is left unchanged.
+// A chain that never reaches a regular file must fail, or the rename would
+// replace the link inode.
 #[cfg(unix)]
 #[test]
 fn an_unresolvable_link_chain_fails_instead_of_replacing_the_link() {
@@ -414,9 +283,7 @@ fn an_unresolvable_link_chain_fails_instead_of_replacing_the_link() {
 
 #[test]
 fn a_rejected_export_leaves_the_destination_untouched() {
-    // A PLY point cloud is a loadable layer, so "export this layer as .stl
-    // over an existing scan" is an ordinary action, and the rejection has
-    // to land before `File::create` truncates.
+    // An STL export over an existing scan must fail before the file is truncated.
     let file = NamedTempFile::new().expect("temp file");
     let seed = b"an existing scan the operator still needs";
     std::fs::write(file.path(), seed).expect("seed destination");

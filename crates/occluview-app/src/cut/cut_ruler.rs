@@ -1,6 +1,4 @@
 //! In-slice measuring ruler and the docked Section panel.
-//!
-//! Geometry stays in `model`; panel layout, input, and drawing stay in `panel`.
 
 mod model;
 mod panel;

@@ -1,5 +1,4 @@
 use super::app_guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
-use super::app_help::render_contextual_hint;
 use super::app_recent_popup::RecentFilesAction;
 use super::information_dialog::InformationDialog;
 use super::settings::panel::{settings_popup_id, show_settings_toolbar_toggle};
@@ -10,6 +9,7 @@ use crate::measure::measure_overlay::{toolbar_toggle, toolbar_toggle_width, Tool
 use crate::measure::measure_tool::{self, MeasureMode};
 use crate::ui::icons::AppIcon;
 use crate::ui::interaction_hints::ContextualHint;
+use crate::ui::interaction_hints::render_contextual_hint;
 use crate::ui::ui_theme;
 use eframe::egui;
 
@@ -76,9 +76,7 @@ impl SceneContext<'_> {
         }
         // The only wired file shortcut, which the Open tooltip names.
         let open_shortcut = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::O);
-        // Plain-letter tool hotkeys, mirrored in each button's tooltip. Guarded
-        // by the modal check below so a dialog never leaks keystrokes into a
-        // tool toggle behind it.
+        // Plain-letter toolbar hotkeys, ignored while a modal dialog is open.
         let cut_shortcut = egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::C);
         let ruler_shortcut = egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::M);
         let thickness_shortcut = egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::T);
@@ -113,18 +111,17 @@ impl SceneContext<'_> {
                 toggle_edit_mesh = true;
             }
         }
-        // F1 opens the keyboard and mouse reference, the help key desktop apps
-        // share; the toolbar has no Help button.
+        // F1 opens the keyboard and mouse reference; the toolbar has no Help
+        // button, so that width goes to the tools.
         let mut open_shortcuts = false;
         if !self.ui.modal_dialog_open() && !ctx.egui_wants_keyboard_input() {
             open_shortcuts =
                 ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F1));
         }
         let mut do_add = false;
-        // Ctrl+O obeys the same gate as every other shortcut above. Outside it,
-        // the native dialog would open on top of an information modal and, with
-        // unsaved edits, park an open behind a guard window that the modal
-        // layer leaves dimmed and unclickable until the modal is closed.
+        // Ctrl+O obeys the same gate as every other shortcut: without it the
+        // native dialog opens over an information modal and, with unsaved edits,
+        // parks an open behind a guard the modal layer leaves unclickable.
         let mut do_open = !self.ui.modal_dialog_open()
             && !ctx.egui_wants_keyboard_input()
             && ctx.input_mut(|input| input.consume_shortcut(&open_shortcut));
@@ -147,7 +144,6 @@ impl SceneContext<'_> {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     let compact = self.toolbar_needs_compact(ui);
 
-                    // Shortcut glyphs interpolate as catalog variables and stay invariant.
                     let open_shortcut_text = ui.ctx().format_shortcut(&open_shortcut);
                     let open_hint = self.ui.locale.tr_with(
                         crate::i18n::message_id!("toolbar-open-hint"),
@@ -173,7 +169,7 @@ impl SceneContext<'_> {
                     }
                     // Recent files use a chevron popup attached to Open.
                     let can_show_recent = !self.persistence.recent_files.is_empty()
-                        || !self.persistence.may_write_recent;
+                        || !self.persistence.recent_files_writable;
                     ui.add_enabled_ui(can_show_recent, |ui| {
                         let (rect, response) =
                             ui.allocate_exact_size(egui::vec2(18.0, 22.0), egui::Sense::click());
@@ -375,9 +371,8 @@ impl SceneContext<'_> {
                     }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // No Help button here: the keyboard and mouse reference
-                        // lives in Settings, on F1, and behind the viewport's
-                        // own hint line, so the toolbar width goes to the tools.
+                        // Help stays reachable from Settings, F1 and the viewport
+                        // hint line; the toolbar keeps that width for tools.
                         let response = show_settings_toolbar_toggle(
                             ui,
                             !self.ui.close_guard_open,
@@ -396,10 +391,8 @@ impl SceneContext<'_> {
             *self.preserve_on_transfer_undo = true;
         }
 
-        // The Edit button and its E hotkey share one entry path. Opening while
-        // the editor is already open is the toggle's business, not this
-        // button's: a second session over a live one would discard the first
-        // one's selection.
+        // The Edit button and its E hotkey share one entry path; a second
+        // session over a live one would discard the first one's selection.
         if toggle_edit_mesh {
             let edit_active = self.document.edit_mode.has_active_session();
             let first_layer = self.document.scene.as_ref().and_then(|scene| {
@@ -427,8 +420,7 @@ impl SceneContext<'_> {
 
         if toggle_align {
             if self.align_active() {
-                // Turning the tool off is a close, and a close reverts. Done,
-                // inside the window, is what keeps an alignment.
+                // Disabling Align reverts the pending alignment; Done commits it.
                 self.cancel_align_session(&ctx);
             } else {
                 self.arm_align_tool(&ctx);
@@ -562,9 +554,8 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Guard an incoming replace open (parked in `pending_replace_open`) while a
-    /// live edit session is dirty or unsaved edits exist. Mirrors the
-    /// close-guard wording: "Save…" writes each edited layer then opens,
+    /// Ask how to handle unsaved edits before opening the parked paths. Save
+    /// writes each edited layer, then opens, matching the close guard's labels.
     pub(super) fn guard_pending_replace_open(&mut self, ctx: &egui::Context) {
         if self.ui.pending_replace_open.is_none() {
             return;
@@ -662,17 +653,16 @@ impl SceneContext<'_> {
                     }
                 }
                 // A cancelled export dialog or a failed write keeps the open
-                // parked so the operator can retry — never open on top of edits
+                // parked so the operator can retry. Never open on top of edits
                 // they believe are saved.
                 super::mesh_edit::export::SaveEditedLayersOutcome::Aborted => {}
             }
         }
     }
 
-    /// Human label for the layer a live edit session targets, for the open
-    /// guard message. `None` when no session is active (the guard fired only on
-    /// unsaved edits left by a closed session) or the layer has since left the
-    /// scene.
+    /// Human label for the live session's layer, for the open guard message.
+    /// `None` when no session is active (the guard can fire on unsaved edits
+    /// left by a closed session) or when the layer has left the scene.
     fn active_session_layer_label(&self) -> Option<String> {
         let id = self.document.edit_mode.session_layer_id()?;
         let scene = self.document.scene.as_ref()?;

@@ -1,10 +1,9 @@
 //! Slicing the scene open and probing the section.
 //!
-//! The interactive cut disc: `cut_manipulator` is its gesture state machine,
-//! `cut_geometry` the stateless geometry under it, `cut_overlay` paints it, and
-//! `cut_tool` adapts it to the viewport. `section_view` and `cut_ruler` render
-//! the resulting section with its in-slice ruler, and `probe_section` bridges
-//! the wall-thickness probe to that view.
+//! [`cut_manipulator`] is the cut-disc gesture state machine, [`cut_geometry`]
+//! its pure math, [`cut_overlay`] its painting, and [`cut_tool`] the viewport
+//! adapter. [`section_view`] and [`cut_ruler`] draw the section;
+//! [`probe_section`] bridges the wall-thickness probe to that view.
 
 pub(crate) mod cut_geometry;
 pub(crate) mod cut_manipulator;

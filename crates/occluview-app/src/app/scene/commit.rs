@@ -48,8 +48,8 @@ pub(in crate::app) fn reconcile_scene_paths(
 }
 
 impl DocumentState {
-    /// [`reconcile_scene_paths`], with the source path of a layer that leaves
-    /// kept for the history step that brings the same layer back.
+    /// Reconcile paths and remember the path of each layer this edit drops, so
+    /// a later history step that restores it keeps its file.
     fn reconcile_paths_across_history(&mut self, old_scene: &Scene, draft: &Scene) -> Vec<PathBuf> {
         for (entry, path) in old_scene.meshes().iter().zip(&self.current_paths) {
             let leaves = !draft.meshes().iter().any(|kept| kept.id() == entry.id());
@@ -81,6 +81,9 @@ impl DocumentState {
 }
 
 impl SceneContext<'_> {
+    /// Install the draft as the live scene (or clear the scene when the draft is
+    /// empty) and request a repaint. The shared tail of every structural mesh-edit
+    /// commit path.
     pub(in crate::app) fn commit_structural_scene(
         &mut self,
         previous_scene: Option<&Scene>,
@@ -112,7 +115,7 @@ mod tests {
     use glam::Vec3;
     use occluview_core::{Mesh, SceneMesh, Vertex};
 
-    fn v(x: f32, y: f32, z: f32) -> Vertex {
+    fn vertex(x: f32, y: f32, z: f32) -> Vertex {
         Vertex::at(Vec3::new(x, y, z))
     }
 
@@ -120,7 +123,7 @@ mod tests {
     fn named_layer(name: &str) -> SceneMesh {
         let mesh = Mesh::new(
             Some(name.to_string()),
-            vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+            vec![vertex(0.0, 0.0, 0.0), vertex(1.0, 0.0, 0.0), vertex(0.0, 1.0, 0.0)],
             vec![0, 1, 2],
         )
         .expect("the fixture's fixed triangle list is a valid mesh");

@@ -1,10 +1,10 @@
 use super::color::color32_from_tint;
 use super::layout::{
-    layer_name_width, LAYER_ROW_ACTION_GAP_PX, LAYER_ROW_CONTROL_HEIGHT_PX, LAYER_ROW_EYE_WIDTH_PX,
+    layer_name_width, LAYER_ROW_REMOVE_GAP_PX, LAYER_ROW_CONTROL_HEIGHT_PX, LAYER_ROW_EYE_WIDTH_PX,
     LAYER_ROW_GAP_PX, LAYER_ROW_HEIGHT_PX, LAYER_ROW_REMOVE_WIDTH_PX, LAYER_ROW_SLIDER_WIDTH_PX,
     LAYER_ROW_TINT_WIDTH_PX,
 };
-use super::menu::{attach_layer_context_menu, LayerContextMenuTarget};
+use super::menu::{attach_layer_context_menu, LayerMenuTarget};
 use super::{LayerOverlaySceneAction, LayerSceneTabs};
 use crate::layer_actions::{
     tint_matches, LayerContextAction, LayerContextRequest, LAYER_OVERLAY_TINT_PRESETS,
@@ -14,7 +14,7 @@ use crate::ui::ui_theme;
 use eframe::egui;
 use occluview_core::SceneMeshId;
 
-pub(super) struct LayerRowView<'a> {
+pub(super) struct LayerRowIds<'a> {
     pub(super) index: usize,
     pub(super) layer_id: SceneMeshId,
     pub(super) label: &'a str,
@@ -32,10 +32,10 @@ pub(super) struct LayerRowInteraction {
     pub(super) drag_started: bool,
 }
 
-// Five independent display/state flags, not a state machine — see SceneMesh.
+// Five independent display/state flags, not a state machine, see SceneMesh.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy)]
-pub(super) struct LayerRowState {
+pub(super) struct LayerRowView {
     pub(super) visible: bool,
     pub(super) opacity: f32,
     pub(super) tint: [f32; 4],
@@ -59,22 +59,20 @@ pub(crate) struct LayerRowChange {
     pub(crate) visible: bool,
     pub(crate) opacity: f32,
     pub(crate) tint: [f32; 4],
-    /// Whether the tint value comes from a swatch click this frame, rather
-    /// than riding along on an opacity drag or a visibility toggle. The
-    /// apply side keys its colour overrides on this, so re-picking the
-    /// current colour still counts as picking it.
+    /// Whether the tint value comes from a swatch click this frame, rather than
+    /// riding along on an opacity drag or a visibility toggle. The apply side
+    /// keys its colour overrides on this, so re-picking the current colour
+    /// still counts as picking it.
     pub(crate) tint_clicked: bool,
 }
 
 #[allow(clippy::too_many_lines)]
-// Six inherent inputs (ui/ctx + data + locale); a struct grouping them would
-// carry no meaning of its own.
 #[expect(clippy::too_many_arguments)]
 pub(super) fn show_layer_row(
     ui: &mut egui::Ui,
     row_width: f32,
-    state: LayerRowState,
-    view: LayerRowView<'_>,
+    state: LayerRowView,
+    view: LayerRowIds<'_>,
     context_request: &mut Option<LayerContextRequest>,
     scene_tabs: Option<&LayerSceneTabs<'_>>,
     scene_action: &mut Option<LayerOverlaySceneAction>,
@@ -118,7 +116,7 @@ pub(super) fn show_layer_row(
             .rect_filled(row_rect, 5.0, ui_theme::ThemeTokens::from_ui(ui).row_hover_fill());
     }
 
-    let target = |visible: bool| LayerContextMenuTarget {
+    let menu_target = |visible: bool| LayerMenuTarget {
         label: view.label.to_string(),
         index: view.index,
         layer_id: view.layer_id,
@@ -194,7 +192,7 @@ pub(super) fn show_layer_row(
             }
             attach_layer_context_menu(
                 eye_response,
-                &target(visible),
+                &menu_target(visible),
                 context_request,
                 scene_tabs,
                 scene_action,
@@ -256,7 +254,7 @@ pub(super) fn show_layer_row(
             };
             attach_layer_context_menu(
                 label_response,
-                &target(visible),
+                &menu_target(visible),
                 context_request,
                 scene_tabs,
                 scene_action,
@@ -295,7 +293,7 @@ pub(super) fn show_layer_row(
             changed |= slider_response.changed();
             attach_layer_context_menu(
                 slider_response,
-                &target(visible),
+                &menu_target(visible),
                 context_request,
                 scene_tabs,
                 scene_action,
@@ -304,9 +302,7 @@ pub(super) fn show_layer_row(
 
             ui.add_space(LAYER_ROW_GAP_PX);
 
-            // Tint swatch + palette popup. The swatch is a real button, so
-            // it eats its own presses: it carries the context menu itself
-            // rather than relying on the row around it.
+            // The swatch is a button, so it carries its own context menu.
             let (swatch_changed, swatch_response) =
                 tint_swatch(ui, &view, visible, &mut tint, locale);
             if swatch_changed {
@@ -315,14 +311,14 @@ pub(super) fn show_layer_row(
             }
             attach_layer_context_menu(
                 swatch_response,
-                &target(visible),
+                &menu_target(visible),
                 context_request,
                 scene_tabs,
                 scene_action,
                 locale,
             );
 
-            ui.add_space(LAYER_ROW_ACTION_GAP_PX);
+            ui.add_space(LAYER_ROW_REMOVE_GAP_PX);
 
             // Remove.
             let (remove_rect, remove_response) = ui.allocate_exact_size(
@@ -356,7 +352,7 @@ pub(super) fn show_layer_row(
             }
             attach_layer_context_menu(
                 remove_response,
-                &target(visible),
+                &menu_target(visible),
                 context_request,
                 scene_tabs,
                 scene_action,
@@ -366,7 +362,7 @@ pub(super) fn show_layer_row(
     );
     attach_layer_context_menu(
         row_hit,
-        &target(visible),
+        &menu_target(visible),
         context_request,
         scene_tabs,
         scene_action,
@@ -387,17 +383,17 @@ pub(super) fn show_layer_row(
 }
 
 /// How tall the tint palette popup may get before it scrolls. Enough for the
-/// model shades and the first overlay colours at once, so the two groups are
-/// visibly two groups without the list reaching the bottom of the window.
+/// model shades and the first overlay colours at once, so both groups are
+/// visible without the list reaching the bottom of the window.
 const TINT_PALETTE_MAX_HEIGHT_PX: f32 = 300.0;
 
 /// A color swatch that opens a small named palette popup. Selecting a preset
-/// sets the tint directly (a real color choice), rather than blind-cycling.
-/// Returns whether a preset was picked, plus the swatch response so the caller
-/// can attach the shared context menu (the button swallows its own presses).
+/// sets the tint directly, a real color choice rather than blind-cycling.
+/// Returns whether a preset was picked plus the swatch response, so the caller
+/// can attach the shared context menu: the button swallows its own presses.
 fn tint_swatch(
     ui: &mut egui::Ui,
-    view: &LayerRowView<'_>,
+    view: &LayerRowIds<'_>,
     enabled: bool,
     tint: &mut [f32; 4],
     locale: &crate::i18n::LocaleManager,
@@ -431,17 +427,14 @@ fn tint_swatch(
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.set_min_width(170.0);
-            // Bounded and scrolling: the palette is two groups long, and a
-            // popup opening off a layer row near the bottom of the window would
-            // otherwise run past the edge and put its last colours out of
-            // reach.
+            // Bounded and scrolling, so a row near the window edge stays usable.
             egui::ScrollArea::vertical()
                 .max_height(TINT_PALETTE_MAX_HEIGHT_PX)
                 .show(ui, |ui| {
                     // Two headed groups rather than one long list: the model shades
-                    // are neighbours on one warm band, so two scans wearing any two of
-                    // them are still hard to tell apart where they overlap, which is
-                    // where an alignment needs them told apart.
+                    // are close neighbours, so two scans wearing them are hard to
+                    // tell apart where they overlap, which is where an alignment
+                    // needs them told apart.
                     for (heading_key, presets) in [
                         (
                             crate::i18n::message_id!("tint-group-model"),
@@ -458,6 +451,8 @@ fn tint_swatch(
                                 .size(10.5),
                         );
                         for &(color, label_key) in presets {
+                            // Uses the apply side's bit-for-bit comparison, so the
+                            // highlight cannot name a colour the apply refuses.
                             let is_current = tint_matches(color, *tint);
                             let label = locale.tr(label_key);
                             let entry = ui
@@ -490,8 +485,3 @@ fn tint_swatch(
         });
     (changed, response)
 }
-
-// The current-swatch highlight and the apply side's override gate read the
-// same bit-for-bit comparison (`layer_actions::tint_matches`); a separate copy
-// here could drift and make the popup highlight a colour the apply refuses to
-// treat as current.

@@ -1,16 +1,16 @@
-//! Uniform-grid spatial index over surface-group positions, for the brush
-//! radius query a freeform dab needs: built once, cell size
-//! matched to the brush radius on a deliberate size change, kept exact during
-//! strokes by O(touched) relocation instead of any per-dab rebuild.
+//! Uniform-grid spatial index over surface-group positions for brush-radius
+//! queries: built once, cell size matched to the brush radius on a deliberate
+//! size change, and kept exact during strokes by `O(touched)` relocation rather
+//! than any per-dab rebuild.
 
 use crate::hash::FxHashMap;
 use glam::DVec3;
 
 type CellKey = (i32, i32, i32);
 
-/// Grid resolution as a fraction of the mesh's bounding-box diagonal
-/// a few-millimeter brush on a dental arch still visits only a handful of cells
-/// per query.
+/// Cell size as a fraction of the mesh's bounding-box diagonal (96 cells
+/// across). A few-millimetre brush on a dental arch reaches only a handful of
+/// cells per query.
 const CELLS_ACROSS_DIAGONAL: f64 = 96.0;
 
 /// Largest per-axis cell reach a radius query scans before falling back to a
@@ -99,8 +99,8 @@ impl GroupGrid {
         self.origin
     }
 
-    /// The index owns membership. A caller cannot strand a group by supplying
-    /// an old position after several moves in the same transaction.
+    /// Caller positions are advisory: membership is keyed on the stored key, so
+    /// repeated moves in one transaction cannot strand a group.
     pub(super) fn relocate(&mut self, group: u32, to: DVec3) {
         let key = cell_key(to, self.origin, self.cell_size);
         if self.keys[group as usize] == key {
@@ -115,9 +115,8 @@ impl GroupGrid {
 
     fn remove(&mut self, group: u32) {
         let key = self.keys[group as usize];
-        // The index owns membership, so an entry without a bucket is a broken
-        // invariant: report it in a debug build and leave the key alone in a
-        // release build rather than creating a second row for the group.
+        // A missing bucket is a broken invariant; release keeps the old key
+        // instead of adding a second row.
         debug_assert!(self.cells.contains_key(&key), "indexed group has a bucket");
         let Some(bucket) = self.cells.get_mut(&key) else {
             return;
@@ -150,10 +149,9 @@ impl GroupGrid {
         self.keys.truncate(from_group as usize);
     }
 
-    /// Every group id within `radius` of `center` by cell coverage — a
-    /// conservative superset; callers filter by exact distance. Deterministic
-    /// for a fixed update sequence: fixed `(dx, dy, dz)` scan order and
-    /// deterministic swap-removal within each cell.
+    /// Every group id in cells covering `radius` around `center`: a conservative
+    /// superset. Callers dedupe or distance-filter. Deterministic for a fixed
+    /// update sequence by fixed scan order and swap removal.
     pub(super) fn query_radius(&self, center: DVec3, radius: f64, found: &mut Vec<u32>) {
         found.clear();
         if !(radius.is_finite() && radius > 0.0) {

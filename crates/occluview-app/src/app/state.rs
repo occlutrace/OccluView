@@ -1,4 +1,4 @@
-//! The root coordinates independent scene owners through explicit borrowed contexts.
+//! Application root state and the borrowed per-scene context used by scene operations.
 
 use super::information_dialog::InformationDialog;
 use super::state_document::DocumentState;
@@ -15,7 +15,7 @@ use super::{egui, home_camera_for_scene, CutTool, PathBuf};
 use crate::live_viewport::SharedLiveViewport;
 use std::collections::VecDeque;
 
-fn ui_scale_zoom_is_allowed(ctx: &egui::Context) -> bool {
+fn zoom_change_is_allowed(ctx: &egui::Context) -> bool {
     !ctx.input(|input| input.pointer.any_down())
 }
 
@@ -69,11 +69,12 @@ pub(crate) struct OccluViewApp {
     pub(super) platform: PlatformState,
 }
 
-/// A single scene's operations borrow their exact owner and shared services.
-/// No scene is installed into an active global slot to render or process work.
+/// A single scene's operations borrow their exact owner and shared services;
+/// no scene is installed into an active global slot to render or process work.
+/// Built by `OccluViewApp::scene_context`.
 pub(crate) struct SceneContext<'a> {
     pub(super) scene_key: SceneKey,
-    pub(super) lifetime_epoch: &'a mut SceneEpoch,
+    pub(super) key_epoch: &'a mut SceneEpoch,
     pub(super) preserve_on_transfer_undo: &'a mut bool,
     pub(super) document: &'a mut DocumentState,
     pub(super) render: &'a mut RenderState,
@@ -90,7 +91,7 @@ pub(crate) struct SceneContext<'a> {
     pub(super) scene_create_rect: &'a mut Option<egui::Rect>,
     pub(super) workspace_rect: Option<egui::Rect>,
     pub(super) scene_summaries: Vec<SceneSummary>,
-    pub(super) retained_scene_bytes: usize,
+    pub(super) workspace_retained_bytes: usize,
     pub(super) append_blocked_scene_keys: Vec<SceneKey>,
     pub(super) active_layer_count: usize,
     pub(super) is_active: bool,
@@ -190,7 +191,7 @@ impl OccluViewApp {
             .find(|scene| scene.key == key)?;
         Some(SceneContext {
             scene_key: scene.key,
-            lifetime_epoch: &mut scene.key.epoch,
+            key_epoch: &mut scene.key.epoch,
             preserve_on_transfer_undo: &mut scene.preserve_on_transfer_undo,
             document: &mut scene.document,
             render: &mut scene.render,
@@ -207,7 +208,7 @@ impl OccluViewApp {
             scene_create_rect: &mut self.workspace.scene_create_rect,
             workspace_rect: None,
             scene_summaries: summaries,
-            retained_scene_bytes,
+            workspace_retained_bytes: retained_scene_bytes,
             append_blocked_scene_keys,
             active_layer_count,
             is_active,
@@ -236,7 +237,8 @@ impl OccluViewApp {
 }
 
 impl SceneContext<'_> {
-    /// Edit hotkeys, refused while a dialog is up.
+    /// Edit hotkeys, refused while a dialog, a focused text field or the bridge
+    /// tool owns input.
     ///
     /// The callee is named `_unguarded` rather than `_impl` because it skips
     /// the dialog check: a direct call from a neighbouring module could delete
@@ -244,8 +246,7 @@ impl SceneContext<'_> {
     /// changing what "Save" then writes. The name makes such a call a visible
     /// choice.
     pub(super) fn handle_edit_shortcuts(&mut self, ctx: &egui::Context) {
-        // The bridge tool owns the scene while it is armed, which is not a
-        // dialog and so is not part of the shared predicate.
+        // The bridge tool also blocks edit hotkeys; it is not a modal dialog.
         if !self.input_allowed
             || self.ui.modal_dialog_open()
             || ctx.egui_wants_keyboard_input()
@@ -281,7 +282,7 @@ impl SceneContext<'_> {
             .is_some_and(|scene| CutTool::can_render_bbox(scene.bbox()))
     }
 
-    /// Whether any layer can take a measurement pick (visible triangles).
+    /// Whether the scene has a visible layer that is not a point cloud.
     pub(super) fn has_measurable_layer(&self) -> bool {
         self.document.scene.as_ref().is_some_and(|scene| {
             scene
@@ -291,9 +292,9 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Render the information route that was active at the start of this UI
-    /// pass. A selection inside About therefore replaces it on the following
-    /// frame instead of briefly stacking two modal backdrops.
+    /// Draw the one active information route. The route is read once here, so a
+    /// choice made inside About opens its target on the next frame instead of
+    /// stacking two modal backdrops.
     pub(super) fn show_information_dialog(&mut self, ctx: &egui::Context) {
         if self.ui.foreground_dialog_open() {
             return;
@@ -317,18 +318,18 @@ impl eframe::App for OccluViewApp {
         self.persistence.persist_settings_if_due(ctx);
         let preference = self.ui.locale.snapshot().preference.clone();
         self.persistence.persist_language_if_due(ctx, &preference);
-        SceneContext::schedule_linux_open_request_repaint(ctx);
+        SceneContext::request_open_repaint(ctx);
         self.loader.reap_retired(&self.workspace.keys());
         for key in self.workspace.keys() {
             if let Some(mut scene) = self.scene_context(key) {
                 scene.scene_ui.expire_status_message(ctx);
-                scene.process_scene_loads(ctx);
+                scene.poll_scene_load(ctx);
                 scene.poll_sculpt_preparation(ctx);
                 scene.poll_sculpt_worker(ctx);
                 scene.settle_sculpt_work_marker();
                 scene.drain_align_worker(ctx);
                 scene.drain_contacts_worker(ctx);
-                scene.poll_bridge_split_worker(ctx);
+                scene.poll_bridge_split_for_scene(ctx);
             }
         }
         if let Some(active) = self.workspace.scene(self.workspace.active_id()) {
@@ -354,7 +355,7 @@ impl eframe::App for OccluViewApp {
         ui.style_mut().interaction.selectable_labels = false;
         ui.style_mut().interaction.multi_widget_text_select = false;
         let target_ui_scale = self.persistence.settings.ui_scale();
-        if ui_scale_zoom_is_allowed(&ctx) && (ctx.zoom_factor() - target_ui_scale).abs() > 1e-3 {
+        if zoom_change_is_allowed(&ctx) && (ctx.zoom_factor() - target_ui_scale).abs() > 1e-3 {
             ctx.set_zoom_factor(target_ui_scale);
         }
         self.ui.popup_open_at_frame_start = egui::Popup::is_any_open(&ctx);
@@ -395,16 +396,16 @@ impl eframe::App for OccluViewApp {
         for scene in &mut self.workspace.scenes {
             scene.presentation.repair_report.ui(&ctx, &self.ui.locale);
         }
-        let mut can_install = true;
+        let mut install_allowed = true;
         for key in self.workspace.keys() {
             if let Some(scene) = self.scene_context(key) {
-                can_install &= !scene.document.close_needs_guard()
+                install_allowed &= !scene.document.close_needs_guard()
                     && !scene.sculpt_has_live_work();
             }
         }
         self.persistence
             .update_notice
-            .show(&ctx, &self.ui.locale, can_install);
+            .show(&ctx, &self.ui.locale, install_allowed);
         self.show_workspace_close_guard(&ctx);
         if let Some(key) = self
             .ui

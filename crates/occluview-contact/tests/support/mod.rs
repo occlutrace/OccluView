@@ -1,9 +1,5 @@
-//! Meshes the contact tests are built from.
-//!
-//! Only what the tests need: flat plates, compositions of them, and the
-//! plumbing that turns a pair into a field. Anything richer would hide the
-//! geometry a test is actually asserting about, and these tests are about
-//! geometry and signs.
+//! Meshes and field helpers for the contact tests: flat plates, their
+//! compositions, and the plumbing that turns a pair into a field.
 
 // Every contact integration test includes this module and uses a different
 // subset of the fixtures, so the unused-item lint fires per test binary.
@@ -64,9 +60,7 @@ impl Mesh {
 /// A flat plate in the xy plane, `cells_x` by `cells_y` quads on a half-extent.
 ///
 /// Wound so the triangle normal points at +z; `flip` reverses it.
-// Two half-extents, two cell counts, a height and a winding: six numbers that
-// are each a different axis of the same rectangle, and bundling them would name
-// the bundle rather than the geometry the tests assert about.
+// Six independent geometry parameters; the threshold is five in clippy.toml.
 #[allow(clippy::too_many_arguments)]
 pub fn plate(
     half_x: f64,
@@ -105,8 +99,7 @@ pub fn plate(
 }
 
 /// One quad: two triangles spanning `[x0, x1] × [y0, y1]` at height `z_mm`.
-// Four corners and a height is four numbers and a height; bundling them would
-// name the bundle rather than the geometry the tests are about.
+// Six independent geometry parameters; the threshold is five in clippy.toml.
 #[allow(clippy::too_many_arguments)]
 pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
     let points = [
@@ -182,4 +175,26 @@ fn to_f32(value: f64) -> f32 {
 #[allow(clippy::cast_precision_loss)]
 fn to_f64(value: usize) -> f64 {
     value as f64
+}
+
+/// The field vectors, as their exact bit patterns.
+pub fn bits(values: &[f32]) -> Vec<u32> {
+    values.iter().map(|value| value.to_bits()).collect()
+}
+
+pub fn rotate_z_90(mesh: &Mesh) -> Mesh {
+    let points: Vec<[f64; 3]> = mesh
+        .positions
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|point| {
+            [
+                -f64::from(point[1]),
+                f64::from(point[0]),
+                f64::from(point[2]),
+            ]
+        })
+        .collect();
+    Mesh::new(&points, &mesh.indices)
 }

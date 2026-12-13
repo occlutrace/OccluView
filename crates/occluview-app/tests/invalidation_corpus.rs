@@ -1,15 +1,7 @@
-//! Deterministic render-invalidation corpus.
+//! Scripted render-invalidation sessions for the live and offscreen consumers.
 //!
-//! Schema: a scripted session of [`RenderInvalidation`] causes with the exact
-//! consumer visibility expected after each step, covering interleaved live /
-//! offscreen consumption, burst suppression, sculpt topology changes, and a
-//! mid-session reset. All fixtures are synthetic; no meshes, GPU, or timing.
-//!
-//! Commands:
-//!   cargo test -p occluview-app --test `invalidation_corpus` --locked
-//!
-//! There are no wall-clock assertions: correctness is exact generation
-//! comparison, and the scripted step count is asserted deterministically.
+//! The fixtures are synthetic and the step count is asserted, so there are no
+//! wall-clock assertions.
 
 use occluview_app::invalidation::RenderInvalidation;
 
@@ -27,11 +19,8 @@ fn assert_all_clean(state: &RenderInvalidation, step: &str) {
     );
 }
 
-/// A full synthetic live session: load, orbit, select, sculpt stroke with
-/// densification, burst load, clear. Only the live cursors advance; the
-/// offscreen cursor stays behind from the load, proving one path cannot hide
-/// an update from the other. Mirrors `render_pending_frame` dispatching to
-/// the live path every frame while a live viewport is attached.
+/// Live session: every consumer sees each change exactly once; the offscreen
+/// cursor stays behind until its own path consumes the load.
 #[test]
 fn live_session_keeps_each_consumer_exact() {
     let mut state = RenderInvalidation::new();
@@ -49,8 +38,6 @@ fn live_session_keeps_each_consumer_exact() {
     steps += 1;
 
     // Frame 2: camera orbit repaints without touching uploaded geometry.
-    // The live consumer is fresh; the offscreen cursor is still behind from
-    // the load because that path has not run — and must not be hidden.
     state.request_redraw();
     steps += 1;
     assert!(state.redraw_pending());

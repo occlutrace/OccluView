@@ -1,21 +1,17 @@
 //! Tool-owned state: edit, sculpt, align, cut, bridge-split, measure, and the
-//! mesh-editor tab routing between them.
+//! mesh-editor tab routing.
 //!
-//! Owned invariants:
+//! Each tool owns its workflow state; `prepare_viewport_tool_entry` releases
+//! the previous viewport owner, consulting `editing_blocks_cut_view` before
+//! Cut View. `edit_mode` (selection/undo) lives in `DocumentState`; this owner
+//! coordinates exclusion and cancellation across controllers, it does not
+//! duplicate selection. Worker identity (sculpt session match, align
+//! generation) is checked at the tool boundary so stale background results
+//! are rejected, never applied.
 //!
-//! - Each tool owns its workflow state. Viewport tool entry releases competing
-//!   gestures through [`super::SceneContext::prepare_viewport_tool_entry`].
-//! - `edit_mode` (selection/undo) lives in [`DocumentState`](super::state_document::DocumentState);
-//!   this owner coordinates exclusion and cancellation across controllers,
-//!   it does not duplicate selection.
-//! - Worker identity (sculpt session match, align generation) is checked at
-//!   the tool boundary so stale background results are rejected, never
-//!   applied.
-//!
-//! Permitted mutation entry points: [`ToolState::new`] for bootstrap, each
-//! tool's panel/workflow for its own controller, root orchestration for
-//! cross-tool arbitration. Cross-domain outputs: committed edits feed the
-//! document, invalidation requests feed the renderer.
+//! Mutation enters through `ToolState::new`, each tool's panel or workflow for
+//! its own controller, and root orchestration for cross-tool arbitration.
+//! Committed edits feed the document; invalidation requests feed the renderer.
 
 use super::{egui, SceneContext};
 use crate::align::align_state::AlignState;
@@ -150,13 +146,12 @@ impl SceneContext<'_> {
 
 pub(super) struct ToolState {
     pub(super) cut_view: CutTool,
-    /// Bridge-separator controller and its world-fixed placement disc. Kept
-    /// separate from Cut View: one previews a structural mesh operation, the
-    /// other only changes viewport clipping.
+    /// Bridge-separator controller and its world-fixed placement disc. Separate
+    /// from Cut View: it previews a mesh operation, not viewport clipping.
     pub(super) bridge_split: BridgeSplitController,
     pub(super) bridge_split_disc: CutManipulator,
-    /// Passive Cut View panel driven by the Bridge Split disc. It owns no
-    /// placement interaction, so the bridge tool remains the single pose owner.
+    /// Passive Cut View panel driven by the Bridge Split disc; the disc remains
+    /// the single pose owner.
     pub(super) bridge_split_section: SectionView,
     /// Viewport measurement tools (ruler + wall-thickness probe). Mutually
     /// exclusive with `cut_view`; anchors are world-space and re-project every
@@ -165,14 +160,13 @@ pub(super) struct ToolState {
     /// Interactive sculpt-brush tool and active stroke state.
     pub(super) sculpt: SculptTool,
     /// The Align Scans tool's whole state: tool, worker, settings, deviation
-    /// display, markings, drag, brush and session poses. One struct so the app
-    /// carries a single `align` field instead of eighteen loose ones.
+    /// display, markings, drag, brush and session poses.
     pub(super) align: AlignState,
     /// The occlusal contact reading: the pair it runs between, the law it is
     /// read under, the load depth, the packed fields the viewport paints, and
-    /// its own worker. Independent of `align`: a reading runs over
-    /// its own pair and takes its roles as arguments, so nothing here can pick
-    /// up whichever scans the alignment happened to be looking at.
+    /// its own worker. Independent of `align`: a reading runs over its own pair
+    /// and takes its roles as arguments, so nothing here can pick up whichever
+    /// scans the alignment happened to be looking at.
     pub(super) contacts: crate::contact::state::ContactState,
     /// Which mesh-editor tab is showing (selection/repair vs sculpt).
     pub(super) editor_tab: EditorTab,

@@ -1,12 +1,11 @@
 //! Seating a moving surface on a fixed one from a nearby start.
 //!
 //! Each round pairs every moving point with the nearest fixed surface within
-//! a reach, weighs the pair by how far the point stands off that surface
-//! (Tukey's biweight, so a point with no counterpart has no say), and takes
-//! the point-to-plane step. The reach narrows from round to round: a wide
-//! reach finds the basin, a narrow one keeps only the surface both scans
-//! share. Sums are taken in point order, so a result does not depend on how
-//! the pairing was spread over threads.
+//! the reach, weighs the pair by its standoff (Tukey's biweight, so a point
+//! with no counterpart has no say) and takes the point-to-plane step. Each
+//! reach holds for a group of rounds, and the reaches narrow: a wide one finds
+//! the basin, a narrow one keeps only the surface both scans share. Sums run
+//! in point order, so thread spread does not change the result.
 
 use super::cloud::Cloud;
 use super::solve::PlaneSystem;
@@ -180,7 +179,7 @@ struct Round {
 }
 
 impl Round {
-    fn of(found: &[Option<Pair>]) -> Self {
+    fn from_pairs(found: &[Option<Pair>]) -> Self {
         let (mut pivot, mut total, mut pairs) = (DVec3::ZERO, 0., 0usize);
         for (at, _, _, weight) in found.iter().flatten() {
             total += weight;
@@ -265,8 +264,8 @@ pub(super) fn seat<T: Target>(
     seated
 }
 
-/// One round: the next pose, and how far the round carried a point at the
-/// rim of the paired surface.
+/// One round: the next pose, and the rotation's travel at the weighted RMS
+/// radius plus the pivot's travel.
 fn advance<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -277,7 +276,7 @@ fn advance<T: Target>(
     if let Some(ended) = (schedule.stop)() {
         return Err(ended);
     }
-    let found = Round::of(&pairs(probes, target, pose, reach, schedule.meet));
+    let found = Round::from_pairs(&pairs(probes, target, pose, reach, schedule.meet));
     // A round cut short by the clock has read only some of the points.
     if let Some(ended) = (schedule.stop)() {
         return Err(ended);
@@ -297,7 +296,7 @@ fn advance<T: Target>(
 
 #[cfg(test)]
 mod tests {
-    use super::super::cloud::Gather;
+    use super::super::cloud::CloudBuilder;
     use super::*;
     use glam::DQuat;
 
@@ -308,7 +307,7 @@ mod tests {
             let (x, y) = (i as f64 * 0.25, j as f64 * 0.25);
             DVec3::new(x, y, height(x, y))
         };
-        let mut gather = Gather::new(spacing);
+        let mut gather = CloudBuilder::new(spacing);
         for i in 0..80 {
             for j in 0..80 {
                 gather.add_triangle([at(i, j), at(i + 1, j), at(i + 1, j + 1)]);

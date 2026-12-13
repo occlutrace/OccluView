@@ -33,8 +33,8 @@ pub struct CoreBridgeSplitResult {
 
 /// One cached Bridge Split source plus its optional native prepared solid.
 ///
-/// Cloning this value is cheap: mesh data and native CSG state are shared by
-/// `Arc`. Disc movement never rebuilds or mutates the source topology.
+/// Cloning shares the mesh and native CSG state through `Arc`. Disc movement
+/// never rebuilds or mutates the source topology.
 #[derive(Clone, Debug)]
 pub struct PreparedBridgeSplitSource {
     source: Arc<Mesh>,
@@ -43,19 +43,18 @@ pub struct PreparedBridgeSplitSource {
 }
 
 /// Core adaptation failures retain kernel causes for the app error surface.
+/// Reasons carry no mesh payload data or source geometry.
 #[derive(Debug, Error)]
 pub enum CoreBridgeSplitError {
     /// Scene placement cannot be inverted or contains non-finite values.
     #[error("invalid layer transform: {reason}")]
     InvalidTransform {
-        /// Stable explanation without mesh payload data.
         reason: String,
     },
 
     /// A coordinate could not be represented safely by the mesh buffers.
     #[error("bridge split transform conversion failed: {reason}")]
     Conversion {
-        /// Stable explanation without mesh payload data.
         reason: String,
     },
 
@@ -70,21 +69,15 @@ pub enum CoreBridgeSplitError {
     /// The optional robust CSG fallback could not produce two valid parts.
     #[error("bridge split robust CSG fallback failed: {reason}")]
     RobustCsg {
-        /// Stable technical cause for diagnostics, without source geometry.
         reason: String,
     },
 }
 
 /// Prepare and cache all placement-independent Bridge Split work.
 ///
-/// Plain CAD meshes first attempt lossless native multi-shell preparation, so
-/// overlapping crown shells and valid detached solids are not mistaken for
-/// disposable debris. Import normalization remains available for bounded
-/// exporter residue and for attribute-preserving meshes.
-///
-/// # Errors
-/// Returns [`CoreBridgeSplitError`] when neither lossless preparation nor the
-/// bounded import-normalization policy can produce a valid source.
+/// Tries lossless native multi-shell preparation when the input has no vertex
+/// attributes, then bounded import normalization. A source that normalizes to
+/// neither is returned unchanged for the explicit surface-split fallback.
 pub fn prepare_bridge_split_source(
     source: Arc<Mesh>,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
@@ -99,12 +92,9 @@ pub fn prepare_bridge_split_source(
 
         let source = match normalize_bridge_split_input_with_policy(&source, true) {
             Ok(normalized) => normalized.map_or(source, Arc::new),
-            // An open surface is a valid renderable input for the explicit
-            // surface-split fallback. Do not force it through the closed-solid
-            // repair contract just to create a misleading preflight error.
-            // Repair can also fail while inspecting importer residue. That is
-            // still a reason to try the non-destructive surface path, not a
-            // reason to make the whole tool unavailable.
+            // An open or unrepairable surface is still valid surface-split
+            // input, so preparation failures fall through to the fallback
+            // instead of failing here.
             Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
             Err(error) => return Err(error),
         };
@@ -139,18 +129,16 @@ fn normalized_source(source: Arc<Mesh>) -> Result<Arc<Mesh>, CoreBridgeSplitErro
     normalize_bridge_split_input(&source).map(|normalized| normalized.map_or(source, Arc::new))
 }
 
-/// Prepare an imported mesh for one Bridge Split session.
+/// Prepare one imported mesh for a Bridge Split session.
 ///
-/// Healthy input returns `Ok(None)` and stays on the direct path. When the
-/// shared repair pipeline can remove only bounded face-level importer residue,
-/// this returns `Ok(Some(mesh))` containing a separate normalized copy. Closed
-/// components are never removed by size. Structural surgery, unresolved rims,
-/// and failed post-repair validation retain the original typed input failure
-/// instead of silently changing the restoration.
+/// Healthy input returns `Ok(None)`; bounded face-level importer residue
+/// returns `Ok(Some(mesh))` as a separate copy. Closed components are never
+/// removed by size.
 ///
 /// # Errors
-/// Returns [`CoreBridgeSplitError`] when the source is not a safely
-/// normalizable closed bridge mesh.
+/// Returns the original input error when bounded repair or re-validation
+/// cannot make the source valid, or a geometry error when small-rim filling
+/// fails.
 pub fn normalize_bridge_split_input(source: &Mesh) -> Result<Option<Mesh>, CoreBridgeSplitError> {
     normalize_bridge_split_input_with_policy(source, false)
 }
@@ -281,9 +269,7 @@ fn bridge_split_mesh_fast(
         let local_position = DVec3::from_array(vertex.position.map(f64::from));
         let relative_world = affine.transform_point3(local_position) - center;
         vertex.position = finite_vec3(relative_world, "world-relative position")?;
-        // Normals are derived from the transformed geometry by the split
-        // kernel. Do not let stale/NaN importer normals poison the world-space
-        // adapter before the kernel gets a chance to repair them.
+        // Normals come from the split kernel; stale importer normals are ignored.
         vertex.normal = [0.0; 3];
     }
     if reflected {
@@ -338,8 +324,6 @@ fn bridge_split_mesh_surface(
         let local_position = DVec3::from_array(vertex.position.map(f64::from));
         let relative_world = affine.transform_point3(local_position) - center;
         vertex.position = finite_vec3(relative_world, "world-relative surface position")?;
-        // See the fast closed-solid path above: normals are reconstructed from
-        // the world-space triangle winding inside the split kernel.
         vertex.normal = [0.0; 3];
     }
     if reflected {

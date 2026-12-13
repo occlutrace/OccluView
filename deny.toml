@@ -1,5 +1,5 @@
 # cargo-deny configuration: license, advisory, and dependency checks.
-# Run locally: `cargo deny check`. CI runs the same.
+# Run locally: `cargo deny check`. The manual verification workflow runs the same.
 
 [graph]
 all-features = true
@@ -13,8 +13,7 @@ targets = [
 
 [advisories]
 unmaintained = "workspace"
-# A yank is the fastest signal the ecosystem has that a release is bad. Warning
-# about one and building anyway wastes it.
+# Deny yanked releases instead of only warning about them.
 yanked = "deny"
 ignore = []
 
@@ -35,7 +34,6 @@ allow = [
     # the updater's HTTPS): a permissive data license, not a code license.
     "CDLA-Permissive-2.0",
 ]
-# Keep the license allow-list tight; CI runs cargo-deny on every push.
 # Confidence threshold for license detection.
 confidence-threshold = 0.93
 exceptions = [
@@ -43,23 +41,22 @@ exceptions = [
 ]
 
 [[licenses.clarify]]
-# wgpu / wgpu-hal sometimes need explicit clarification.
+# wgpu sometimes needs an explicit SPDX expression.
 name = "wgpu"
 version = "*"
 expression = "MIT OR Apache-2.0"
 license-files = []
 
 [bans]
-# One version per crate by default — duplicates must be justified.
+# One version per crate by default. Duplicates must be justified.
 multiple-versions = "deny"
 multiple-versions-include-dev = true
-# Deny wildcard dependencies (we want reproducible builds).
+# Deny wildcard dependencies for reproducible builds.
 wildcards = "deny"
 # Internal path dependencies carry no version requirement (every crate is
 # publish = false), which the wildcard ban would otherwise flag.
 allow-wildcard-paths = true
 highlight = "all"
-# Keep exact exceptions for dependency-version constraints with no workspace fix.
 allow = []
 deny = []
 skip-tree = []

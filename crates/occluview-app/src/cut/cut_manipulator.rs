@@ -4,11 +4,10 @@
 //! click plants it; body drag translates, Ctrl-drag tilts, and the rim adjusts
 //! depth. The wheel changes its radius.
 //!
-//! The state machine holds no egui context and does no rendering: the viewport
-//! maps input into [`CutFrameInput`] and applies the returned [`CutUpdate`], and
-//! pure geometry helpers live in [`crate::cut::cut_geometry`]. It does carry egui's
-//! [`Pos2`] for the pointer and screen-space fields the viewport hands it, which
-//! is what keeps the disc under the cursor.
+//! The viewport maps input into [`CutFrameInput`] and applies the returned
+//! [`CutUpdate`]; pure geometry helpers live in [`crate::cut::cut_geometry`].
+//! This module carries screen-space pointer fields from the viewport and does
+//! no rendering.
 
 use crate::cut::cut_geometry::{
     apply_drag, begin_drag, camera_keep_side, follow_plane_normal, hover_cursor, scale_radius,
@@ -57,7 +56,7 @@ pub(crate) struct DiscPose {
     pub(crate) radius_mm: f32,
 }
 
-/// Principal-axis frame used to derive a stable local arch direction.
+/// Principal-axis frame for a stable local arch direction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ArchFrame {
     /// PCA centroid, world space.
@@ -75,10 +74,8 @@ pub(crate) struct SurfaceSample {
     pub(crate) point: Vec3,
     /// Raw (unsmoothed) averaged world surface normal at the hit triangle.
     pub(crate) normal: Vec3,
-    /// The hit mesh's own principal-axis frame, in world space. `None` for a
-    /// point cloud or a mesh too small to have a well-defined frame, in which
-    /// case the disc falls back to the local surface-normal-driven
-    /// orientation.
+    /// The hit mesh's principal-axis frame, in world space; `None` for a point
+    /// cloud or a mesh too small to define one.
     pub(crate) arch_frame: Option<ArchFrame>,
 }
 
@@ -409,9 +406,7 @@ impl CutManipulator {
                 smoothed_normal: None,
             };
         }
-        // World-fixed: the planted pose stays put on the model. The main-viewport
-        // camera orbits freely without touching it — only the disc
-        // handles, F, and Ctrl+wheel re-author the cut.
+        // The planted pose is world-fixed; camera motion does not touch it.
         let mut pose = prev_pose;
         if input.flip {
             keep_positive = !keep_positive;
@@ -458,7 +453,8 @@ impl CutManipulator {
     }
 }
 
-/// Whether two poses differ enough to warrant a re-render.
+/// Whether two poses differ enough to warrant a re-render. `NORMAL_EPS` on the
+/// normal dot product is about 0.26 degrees of tilt.
 pub(crate) fn pose_moved(a: &DiscPose, b: &DiscPose) -> bool {
     const POS_EPS: f32 = 1.0e-4;
     const NORMAL_EPS: f32 = 1.0e-5;
@@ -472,7 +468,6 @@ mod tests {
     #![allow(clippy::float_cmp, clippy::expect_used, clippy::unnecessary_wraps)]
     use super::*;
 
-    /// Magnifying the section narrows the disc; pulling back opens it.
     #[test]
     fn magnifying_the_section_narrows_the_disc() {
         let into = radius_after_slice_zoom(8.0, 1.0, 1.15);
@@ -504,7 +499,6 @@ mod tests {
         );
     }
 
-    /// A notch in and a notch back out lands where it started.
     #[test]
     fn the_disc_returns_to_where_it_was() {
         let there = radius_after_slice_zoom(8.0, 1.0, 1.15);
@@ -512,8 +506,8 @@ mod tests {
         assert!((back - 8.0).abs() < 1e-4, "came back to {back}, not 8");
     }
 
-    /// It never leaves the range the wheel on the disc itself can reach, and
-    /// hostile numbers leave the radius alone rather than producing a NaN disc.
+    /// The radius stays inside the wheel range; non-finite inputs do not
+    /// invent a finite radius.
     #[test]
     fn the_disc_stays_inside_its_own_limits() {
         assert!(

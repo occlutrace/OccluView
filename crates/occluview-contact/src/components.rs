@@ -1,118 +1,24 @@
 //! Connected components over 3D points: patches, marks, and contacts.
 //!
-//! Two questions in this crate are the same question. "Which penetration depth
-//! belongs to which mark" and "how many contacts does this bite have" are both
-//! "chain the points that are close enough to belong together, and count the
-//! chains". One implementation answers both, so a mark can never be one thing
-//! for the colour and another for the count.
+//! Points join when a chain of hops, each at most the radius, links them. The
+//! grouping is distance-based, not mesh-topological: a coarse scan still forms
+//! one patch, while two cusps that touch at a single vertex stay separate marks.
 //!
-//! The chain is distance-based rather than mesh-topological. Two vertices join
-//! when a chain of hops each no longer than the radius links them, which means
-//! a coarse scan — where neighbouring vertices can be a millimetre apart —
-//! still forms one patch, while two cusps that merely touch at a single vertex
-//! stay separate marks.
-//!
-//! Points are partitioned by their spatial bounds. Every partition fits inside
-//! the chaining radius, and neighbouring partitions are joined only after an
-//! exact distance test. Source coordinates stay floating point throughout;
-//! translating a scan cannot saturate an integer grid and fuse distant marks.
+//! Points are bucketed by spatial bounds and neighbouring buckets are joined only
+//! after an exact distance test. Coordinates stay f64 in source space, so no
+//! integer grid can saturate and fuse distant marks.
 
 use std::collections::HashMap;
 
 use glam::DVec3;
 
-/// Chaining radius for per-patch penetration flattening, in millimetres.
-///
-/// Big enough to bridge the speckle holes inside one spot, small enough not to
-/// fuse neighbouring cusps. Not the same number as the contact cluster radius
-/// (3.0 mm, `stats`) or the touch gate (0.02 mm): the three answer different
-/// questions, and unifying them would change one reading to fix another.
-pub(crate) const FLATTEN_RADIUS_MM: f64 = 0.75;
-
-/// Collapse every connected penetration patch to its peak depth.
-///
-/// A multi-hue ramp needs this: the rim of an interference passes through every
-/// intermediate depth and paints a rainbow bullseye around the saturated
-/// centre. A single-hue ramp does not — there the flattening only destroys the
-/// force distribution inside a mark, which is the reading the operator wants.
-/// So the caller that owns the colour law decides, and this function does what
-/// it is told rather than guessing.
-pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f32]) {
-    let mut members: Vec<usize> = Vec::new();
-    for (index, value) in signed_mm.iter().enumerate() {
-        if value.is_finite() && *value < -super::PENETRATION_EPS_MM {
-            members.push(index);
-        }
-    }
-    if members.len() < 2 {
-        return;
-    }
-
-    let Some(points) = points_of(positions, &members) else {
-        return;
-    };
-    let (labels, patch_count) = connected_components(&points, FLATTEN_RADIUS_MM);
-
-    let mut peaks = vec![f32::INFINITY; patch_count];
-    for (slot, vertex) in members.iter().enumerate() {
-        let Some(label) = labels.get(slot) else {
-            continue;
-        };
-        let Some(value) = signed_mm.get(*vertex) else {
-            continue;
-        };
-        if let Some(peak) = peaks.get_mut(*label) {
-            if *value < *peak {
-                *peak = *value;
-            }
-        }
-    }
-    for (slot, vertex) in members.iter().enumerate() {
-        let Some(label) = labels.get(slot) else {
-            continue;
-        };
-        let Some(peak) = peaks.get(*label) else {
-            continue;
-        };
-        if let Some(value) = signed_mm.get_mut(*vertex) {
-            *value = *peak;
-        }
-    }
-}
-
-/// The vertex positions named by `members`, or `None` when one lies outside the
-/// position buffer or is not finite.
-///
-/// A non-finite position aborts the whole pass rather than being skipped: the
-/// spatial comparisons would be undefined, and fusing unrelated points would
-/// move a mark's peak depth onto a different part of the tooth. Leaving the field untouched is the safe failure.
-fn points_of(positions: &[f32], members: &[usize]) -> Option<Vec<DVec3>> {
-    let mut points = Vec::with_capacity(members.len());
-    for vertex in members {
-        let offset = vertex.checked_mul(3)?;
-        let point = DVec3::new(
-            f64::from(*positions.get(offset)?),
-            f64::from(*positions.get(offset + 1)?),
-            f64::from(*positions.get(offset + 2)?),
-        );
-        if !point.is_finite() {
-            return None;
-        }
-        points.push(point);
-    }
-    Some(points)
-}
+pub(crate) use crate::flatten::flatten_penetration_patches;
 
 /// Connected components of `points` under `radius_mm`, one label per point.
 ///
-/// Two points belong to the same component when a chain of hops no longer than
-/// the radius links them. Each spatial partition fits inside that radius;
-/// partition pairs whose bounds are close enough receive exact distance tests.
-///
-/// Deterministic: labels are handed out in point order, and the union pass
-/// partitions with stable point-index tie breaks, so the same points produce the same
-/// labels and the same count regardless of how the caller parallelised the work
-/// that produced them.
+/// Labels follow point order with the lowest cell index as root, so equal input
+/// gives equal labels and count. A non-finite or non-positive radius, or any
+/// non-finite point, makes every point its own component.
 pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usize>, usize) {
     let count = points.len();
     if count == 0 {
@@ -121,17 +27,18 @@ pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usi
     if !radius_mm.is_finite() || radius_mm <= 0.0 || points.iter().any(|point| !point.is_finite()) {
         return ((0..count).collect(), count);
     }
-    let mut members: Vec<usize> = (0..count).collect();
+    let mut indices: Vec<usize> = (0..count).collect();
     let mut cells = Vec::new();
     let mut cell_of_point = vec![0; count];
     let tree = ComponentTree::build(
         points,
-        &mut members,
+        &mut indices,
         radius_mm,
         &mut cells,
         &mut cell_of_point,
     );
     let mut parent: Vec<usize> = (0..cells.len()).collect();
+    // Self-join over the tree: each unordered pair of leaf cells is tested once.
     tree.join_neighbors(
         &tree,
         &mut ComponentLinks {
@@ -181,24 +88,24 @@ struct ComponentTree {
 impl ComponentTree {
     fn build(
         points: &[DVec3],
-        members: &mut [usize],
+        indices: &mut [usize],
         radius: f64,
         cells: &mut Vec<Vec<usize>>,
         cell_of_point: &mut [usize],
     ) -> Self {
-        let mut low = points[members[0]];
+        let mut low = points[indices[0]];
         let mut high = low;
-        for &member in members.iter().skip(1) {
+        for &member in indices.iter().skip(1) {
             low = low.min(points[member]);
             high = high.max(points[member]);
         }
         let extent = high - low;
-        if members.len() == 1 || within_radius(extent, radius) {
+        if indices.len() == 1 || within_radius(extent, radius) {
             let cell = cells.len();
-            for &member in members.iter() {
+            for &member in indices.iter() {
                 cell_of_point[member] = cell;
             }
-            cells.push(members.to_vec());
+            cells.push(indices.to_vec());
             return Self {
                 low,
                 high,
@@ -213,13 +120,13 @@ impl ComponentTree {
         } else {
             2
         };
-        let middle = members.len() / 2;
-        members.select_nth_unstable_by(middle, |left, right| {
+        let middle = indices.len() / 2;
+        indices.select_nth_unstable_by(middle, |left, right| {
             points[*left][axis]
                 .total_cmp(&points[*right][axis])
                 .then(left.cmp(right))
         });
-        let (left, right) = members.split_at_mut(middle);
+        let (left, right) = indices.split_at_mut(middle);
         let children = Box::new((
             Self::build(points, left, radius, cells, cell_of_point),
             Self::build(points, right, radius, cells, cell_of_point),
@@ -316,6 +223,7 @@ mod tests {
 
     #[test]
     fn spatial_partition_labels_match_the_distance_graph() {
+        // Deterministic scatter from fixed primes, so the points avoid a lattice.
         let points: Vec<_> = (0..96u32)
             .map(|n| {
                 DVec3::new(

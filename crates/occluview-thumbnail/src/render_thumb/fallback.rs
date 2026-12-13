@@ -5,11 +5,11 @@ use crate::ThumbnailError;
 use occluview_formats::FormatError;
 use occluview_render::ThumbnailSpec;
 
-use super::cache::oversize_input_error;
+use super::cache::input_too_large_error;
 
 /// Return the policy placeholder for an input that exceeds the size ceiling.
 pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> Vec<u8> {
-    let error = oversize_input_error(byte_len);
+    let error = input_too_large_error(byte_len);
     tracing::warn!(
         ?error,
         byte_len,
@@ -19,11 +19,9 @@ pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> V
     placeholder_thumbnail(spec)
 }
 
-/// Pick the placeholder flavor for a thumbnail failure.
-///
-/// A *recognized* format that fails to decode gets the corrupt badge. Inputs
-/// that are unsupported, deferred, over policy, I/O failures, or render
-/// failures remain a quiet cube because retrying may still make them usable.
+/// Placeholder flavor for a thumbnail failure: a recognized format that fails
+/// to decode gets the corrupt badge; unsupported, deferred, over-policy, I/O,
+/// and render failures stay the plain cube, not a corruption claim.
 pub(super) fn placeholder_kind_for_error(error: &ThumbnailError) -> PlaceholderKind {
     match error {
         ThumbnailError::Format(format_error) => match format_error {

@@ -6,7 +6,8 @@ static NEXT_SCENE_MESH_ID: AtomicU64 = AtomicU64::new(1);
 ///
 /// Scene indices are transient UI positions. This id is created with the layer
 /// and survives clone/remove/append operations so edit sessions can reject
-/// stale results without binding to a shifting index.
+/// stale results without binding to a shifting index. Ids start at 1 and are
+/// process-local; they are not persisted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SceneMeshId(u64);
 

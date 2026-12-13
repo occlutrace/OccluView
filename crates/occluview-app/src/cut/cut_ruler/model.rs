@@ -1,17 +1,8 @@
 //! In-slice measuring ruler for the Section panel.
 //!
-//! The slice window is an orthographic projection along the cut-plane normal, so
-//! a panel pixel maps to an exact section-plane point in millimeters. This
-//! module owns:
-//!   * [`SliceCam`] — the slice camera facts captured at render time,
-//!   * [`SlicePlaneMap`] — the pure panel-pixel <-> world-mm mapping (`f64`),
-//!   * [`CutRuler`] — a two-point measurement whose markers are anchored in
-//!     **world** (section-plane) coordinates so they stay put while the disc
-//!     scales/zooms and re-project each frame, and clear when the plane changes.
-//!
-//! The mapping matches the render exactly through the shared [`SliceBasis`], so
-//! a marker sits on the geometry it was clicked on even while the main camera
-//! rotates.
+//! An orthographic slice maps panel pixels to section-plane millimetres.
+//! [`SlicePlaneMap`] is that pure `f64` mapping; [`CutRuler`] anchors a
+//! two-point distance or a wall-thickness reading in world coordinates.
 
 use eframe::egui;
 use glam::Vec3;
@@ -20,17 +11,16 @@ use crate::{
     cut::probe_section::SliceProbe, measure::measure_draw, measure::measure_tool, ui::ui_theme,
 };
 
-/// Two planes are "the same section" when their normals and offsets agree within
-/// these tolerances; a larger change is a different section and discards the
-/// ruler.
+/// Normal and offset tolerance for "the same section". The normal test uses the
+/// dot product, not an angle.
 const PLANE_NORMAL_EPS: f32 = 1.0e-3;
 const PLANE_DISTANCE_EPS: f32 = 1.0e-3;
 
-/// The slice camera facts captured when the offscreen slice was rendered —
-/// enough to map panel pixels to section-plane millimeters exactly as drawn.
+/// The slice camera facts: the section image's framing, enough to map panel
+/// pixels to section-plane millimetres exactly as drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceCam {
-    /// Disc center (world) the slice is framed on — the panel-image center.
+    /// Disc center (world) the slice is framed on; the panel-image center.
     pub(crate) focus: Vec3,
     /// Section-plane normal (world, unit). The view looks along it.
     pub(crate) normal: Vec3,
@@ -46,9 +36,7 @@ impl SliceCam {
     }
 }
 
-/// Orthonormal screen axes for a section image. The basis is supplied by the
-/// main viewport so vector contours, raster slices, ruler points, pan and zoom
-/// all use one coordinate system.
+/// Orthonormal screen axes of the section image.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceBasis {
     pub(crate) right: Vec3,
@@ -67,9 +55,8 @@ impl SliceBasis {
         Self { right, up }
     }
 
-    /// Build a basis from projected main-camera axes, with a normal-based
-    /// fallback for the singular case where both hints are parallel to the
-    /// section plane normal.
+    /// Build a basis from projected camera axes, falling back to the section
+    /// normal when both hints are parallel to it.
     pub(crate) fn from_view_axes(normal: Vec3, right_hint: Vec3, up_hint: Vec3) -> Self {
         let normal = normal.normalize_or(Vec3::Y);
         let projected_right = right_hint - normal * right_hint.dot(normal);
@@ -94,10 +81,9 @@ impl SliceBasis {
     }
 }
 
-/// Pure mapping between the panel image rect and the section plane, in `f64`.
-///
-/// The panel image spans `[-half_extent, half_extent]` world mm on each axis of
-/// the plane's `(right, up)` basis, centered on `focus`.
+/// Panel-pixel to section-plane mapping, in `f64`: the image spans
+/// `[-half_extent, half_extent]` mm on the plane's `(right, up)` axes, centered
+/// on `focus`.
 pub(crate) struct SlicePlaneMap {
     focus: Vec3,
     right: Vec3,
@@ -125,9 +111,8 @@ impl SlicePlaneMap {
         }
     }
 
-    /// Panel pixel (absolute egui coords) -> world point on the section plane.
-    /// The mm mapping runs in `f64`; the final world point narrows to `f32`
-    /// (world geometry is `f32` — narrowing a small mm coordinate is exact here).
+    /// Panel pixel to section-plane point; mm math in `f64`, result narrowed to
+    /// `f32`.
     #[allow(clippy::cast_possible_truncation)]
     pub(crate) fn panel_to_world(&self, pos: egui::Pos2) -> Vec3 {
         let w = f64::from(self.image_rect.width().max(1.0));
@@ -139,17 +124,13 @@ impl SlicePlaneMap {
         self.focus + self.right * (a as f32) + self.up * (b as f32)
     }
 
-    /// The in-plane world offset to add to the framing focus so the section
-    /// point currently under `pointer` follows a drag of `drag_delta` panel
-    /// pixels — i.e. the grab-and-move pan of a normal 3D window. Because both
-    /// mapped points lie on the section plane, their difference is in-plane, so
-    /// the plane offset (`normal · focus`) never changes and the mm mapping stays
-    /// exact under any pan.
+    /// In-plane offset that keeps the section point under `pointer` following a
+    /// drag of `drag_delta` pixels.
     pub(crate) fn pan_delta_for_drag(&self, pointer: egui::Pos2, drag_delta: egui::Vec2) -> Vec3 {
         self.panel_to_world(pointer - drag_delta) - self.panel_to_world(pointer)
     }
 
-    /// World point on the section plane -> panel pixel (absolute egui coords).
+    /// World point on the section plane to panel pixel (absolute egui coords).
     #[allow(clippy::cast_possible_truncation)]
     pub(crate) fn world_to_panel(&self, world: Vec3) -> egui::Pos2 {
         let d = world - self.focus;
@@ -165,14 +146,9 @@ impl SlicePlaneMap {
         )
     }
 
-    /// Zoom-to-cursor: given the current slice framing (`focus`, `half_extent`)
-    /// and a target `half_ratio` (`new_half / old_half`, `< 1` magnifies),
-    /// return the `(new_focus, new_half)` that keeps the section point currently
-    /// under `cursor` fixed at the same panel pixel. Pure and testable — the
-    /// classic zoom-to-point math for an orthographic slice camera.
-    ///
-    /// The new focus stays on the section plane: it moves only along the plane's
-    /// `(right, up)` basis, so `normal · focus` (the plane offset) is unchanged.
+    /// Zoom-to-cursor: `(new_focus, new_half)` keeps the point under `cursor` at
+    /// the same pixel. `half_ratio = new_half / old_half`; `< 1` magnifies. The
+    /// new focus stays on the plane.
     #[cfg(test)]
     #[must_use]
     #[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
@@ -194,8 +170,7 @@ impl SlicePlaneMap {
         )
     }
 
-    /// Oriented zoom-to-cursor variant used by the live Section panel when its
-    /// basis follows the primary camera.
+    /// Zoom-to-cursor with an explicit screen basis.
     #[must_use]
     #[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
     pub(crate) fn zoom_focus_at_cursor_with_basis(
@@ -230,9 +205,7 @@ impl SlicePlaneMap {
     }
 }
 
-/// One in-slice wall-thickness measurement (the probe-linked seed and the
-/// panel's one-click probe), anchored in world section-plane coordinates like
-/// the two-point ruler.
+/// One wall-thickness reading, anchored in world coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ThicknessMark {
     entry: Vec3,
@@ -240,10 +213,9 @@ struct ThicknessMark {
     thickness_mm: f32,
 }
 
-/// An in-slice measurement: either a two-point distance (anchors) or a one-click
-/// wall thickness. Both anchor in world (section-plane) coordinates so they track
-/// the geometry as the disc scales, and are dropped when the section plane
-/// changes (a new plane means a different cross-section).
+/// Section-plane measurement: a two-point distance or a one-click wall
+/// thickness. Both anchor in world coordinates and are dropped when the plane
+/// changes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct CutRuler {
     anchors: Vec<Vec3>,
@@ -252,9 +224,8 @@ pub(crate) struct CutRuler {
 }
 
 impl CutRuler {
-    /// Drop the measurement when the live plane differs from the one it was
-    /// placed against. Cheap; call once per frame with the current slice camera
-    /// before drawing.
+    /// Clear the measurement when the live plane differs from the placed plane.
+    /// Cheap; call once per frame with the current slice camera before drawing.
     pub(crate) fn sync_plane(&mut self, cam: SliceCam) {
         let live = cam.plane_signature();
         let stale = self.plane.is_some_and(|(n, d)| {
@@ -265,9 +236,8 @@ impl CutRuler {
         }
     }
 
-    /// Place a distance point at `world` (already on the section plane),
-    /// remembering the plane it belongs to. A third placement starts fresh; any
-    /// thickness reading is replaced.
+    /// Place a distance point at `world` on the section plane. A third point
+    /// starts over; any thickness reading is dropped.
     pub(crate) fn place(&mut self, world: Vec3, cam: SliceCam) {
         self.thickness = None;
         if self.anchors.len() >= 2 {
@@ -277,9 +247,8 @@ impl CutRuler {
         self.plane = Some(cam.plane_signature());
     }
 
-    /// Set the one-click wall-thickness reading (world `entry`/`exit` on the
-    /// section plane), replacing any distance points. Shared by the panel probe
-    /// and the probe-linked seed.
+    /// Set the one-click wall thickness from world `entry`/`exit` and drop any
+    /// distance points.
     pub(crate) fn set_thickness(
         &mut self,
         entry: Vec3,
@@ -309,7 +278,7 @@ impl CutRuler {
         &self.anchors
     }
 
-    /// The wall-thickness reading in mm, if a thickness measurement is set.
+    /// The wall-thickness reading in mm, if set.
     #[cfg(test)]
     pub(crate) fn thickness_reading_mm(&self) -> Option<f32> {
         self.thickness.map(|t| t.thickness_mm)
@@ -324,6 +293,7 @@ impl CutRuler {
         }
     }
 
+    /// The thickness reading as a probe sample.
     pub(crate) fn thickness_probe(&self) -> Option<SliceProbe> {
         self.thickness.map(|mark| SliceProbe {
             entry: mark.entry,
@@ -333,8 +303,7 @@ impl CutRuler {
     }
 
     /// Draw the current measurement through `map` (so it scales with zoom/pan),
-    /// using the shared measure-draw "ray" look so the panel reads identically to
-    /// the main-viewport thickness probe.
+    /// using the shared measure-draw look of the viewport thickness probe.
     pub(crate) fn draw(
         &self,
         painter: &egui::Painter,

@@ -1,34 +1,23 @@
-//! `occluview-app` — the desktop viewer application behind a library boundary.
+//! `occluview-app`: the desktop viewer library behind the `occluview` binary.
+//! `main.rs` holds only platform attributes and calls [`main_entry`]; the
+//! module graph, startup order, single-instance handoff and panic boundary
+//! live here, so composition is testable without parsing the binary source.
 //!
-//! The `occluview` binary entry point (`main.rs`) holds only platform
-//! attributes and delegates to [`main_entry`]. The real module graph,
-//! bootstrap/composition, startup ordering, panic boundary, update behavior,
-//! single-instance handoff, and platform cfgs live here, so composition is
-//! testable without parsing the binary source.
+//! Opens the files named on the CLI through `occluview-formats` and draws the
+//! scene through the shared `occluview-render` wgpu pipeline. The viewport
+//! uses a live eframe/wgpu callback when available; the offscreen path stays
+//! for thumbnails, cut-view previews and fallback.
 //!
-//! Native desktop app for Windows and Linux.
-//!
-//! ## Shape of the application
-//!
-//! Opens one or more files from the CLI args via `occluview-formats` and draws
-//! the scene through the shared `occluview-render` wgpu pipeline. The main
-//! viewport uses a live eframe/wgpu callback when available, with the offscreen
-//! path kept for thumbnails, cut-view previews, and fallback.
-//!
-//! Everything above that sits in the `mod` list below: `app` and `viewer` hold
-//! the application state and the viewport, `scene_loading` brings files in,
-//! `align` registers one scan onto another, `edit_mode` and `sculpt` change
-//! geometry, `cut` slices and probes it, `measure` measures it, `layer_*`
-//! and `mesh_editor` drive the panels, `ui` holds the shared theme, icons,
-//! chrome and accessibility layer, and `desktop` handles the single-instance
-//! handoff, shell surfaces, recent files and update notice around all of it.
+//! Native desktop app for Windows and Linux. `app` and `viewer` hold the
+//! application state and viewport; `scene_loading`, `align`, `edit_mode`,
+//! `sculpt`, `cut` and `measure` change or inspect the model; `layer_*`,
+//! `mesh_editor` and `ui` drive the panels and chrome; `desktop` owns the
+//! single-instance handoff, shell surfaces, recent files and update notice.
 
 // Test setup failures must fail the test instead of passing through an early return.
 #![cfg_attr(test, allow(clippy::panic))]
-// The platform FFI modules (`app_bootstrap`, `desktop::single_instance`,
-// `desktop::jump_list`, `desktop::shell_refresh`) opt in with their own
-// `#![allow(unsafe_code)]`; everything else in the crate must stay
-// unsafe-free.
+// Platform FFI modules opt in with their own `#![allow(unsafe_code)]`; the rest
+// of the crate stays unsafe-free.
 #![deny(unsafe_code)]
 
 pub mod invalidation;

@@ -8,11 +8,15 @@ use super::journal::EditCheckpoint;
 use super::{EditCheckpointId, SceneKey, WorkspaceHistory};
 
 impl WorkspaceHistory {
+    /// Whether an Edit checkpoint is open for the given scene.
     pub(crate) fn has_active_edit_checkpoint(&self, scope: SceneKey) -> bool {
         self.checkpoints
             .values()
             .any(|checkpoint| checkpoint.scope == Some(scope))
     }
+    /// Open a checkpoint at `baseline`. `None` if `scope` already has one or an
+    /// id is exhausted. `first_session_command` records the command id the
+    /// session starts from; the two id spaces advance independently.
     pub(crate) fn begin_edit_checkpoint(
         &mut self,
         scope: Option<SceneKey>,
@@ -43,7 +47,7 @@ impl WorkspaceHistory {
                 first_session_command,
                 undo_at_start,
                 redo_at_start,
-                redo_displaced: false,
+                redo_parked: false,
             },
         );
         self.recount_bytes();
@@ -55,7 +59,7 @@ impl WorkspaceHistory {
         let Some(checkpoint) = self.checkpoints.remove(&checkpoint_id) else {
             return false;
         };
-        if checkpoint.redo_displaced {
+        if checkpoint.redo_parked {
             self.remove_commands_with_linked_prefixes(
                 checkpoint.redo_at_start.iter().copied().collect(),
             );
@@ -63,9 +67,9 @@ impl WorkspaceHistory {
         self.trim_to_budget();
         true
     }
-    /// Cancel restores the exact scene captured on entry and restores the
-    /// surviving pre-session undo/redo heads. Geometry remains available even
-    /// when older commands expired under the memory target.
+    /// Cancel restores the exact scene captured on entry and the surviving
+    /// pre-session undo/redo heads. Geometry remains available even when older
+    /// commands expired under the memory target.
     pub(crate) fn cancel_edit_checkpoint(
         &mut self,
         checkpoint_id: EditCheckpointId,
@@ -97,7 +101,10 @@ impl WorkspaceHistory {
         self.trim_to_budget();
         Some(checkpoint.baseline)
     }
-    pub(super) fn invalidate_redo_for_edit(&mut self, scope: Option<SceneKey>) {
+    /// Park the pre-session redo branch on the first session edit; later edits
+    /// discard the redo branch. Without a checkpoint this only invalidates the
+    /// branch.
+    pub(super) fn invalidate_redo_before_edit(&mut self, scope: Option<SceneKey>) {
         let checkpoint_id = self
             .checkpoints
             .iter()
@@ -109,8 +116,8 @@ impl WorkspaceHistory {
         let Some(checkpoint) = self.checkpoints.get_mut(&checkpoint_id) else {
             return;
         };
-        if !checkpoint.redo_displaced {
-            checkpoint.redo_displaced = true;
+        if !checkpoint.redo_parked {
+            checkpoint.redo_parked = true;
             if let Some(timeline) = self.timelines.get_mut(&scope) {
                 // At the first committed session edit, every visible redo is
                 // from the pre-session branch. Park it; Done discards it and

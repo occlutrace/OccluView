@@ -1,6 +1,5 @@
-use super::{
-    apply_preview_to_scene, BridgeSplitSceneApplyError, BridgeSplitSceneResult, BridgeSplitTarget,
-};
+use super::scene_apply::{BridgeSplitSceneApplyError, BridgeSplitSceneResult};
+use super::{apply_preview_to_scene, BridgeSplitTarget};
 use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController, StructuralHistoryStep};
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Scene, SceneMesh, UnitInterpretation, Vertex};

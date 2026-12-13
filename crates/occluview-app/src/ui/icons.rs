@@ -147,8 +147,7 @@ impl AppIcon {
         Self::MovePlane,
     ];
 
-    /// The SVG for this icon: vendored Lucide or an OccluView glyph, drawn on
-    /// the same grid and stroke, including the angle and split-view controls.
+    /// SVG bytes for this icon, on the shared Lucide grid and stroke.
     fn svg(self) -> &'static [u8] {
         macro_rules! lucide {
             ($file:literal) => {
@@ -255,7 +254,7 @@ fn rasterize(icon: AppIcon, px: usize, color: egui::Color32) -> Option<egui::Col
             }
         }
         // The glyph is monochrome, so tinting its alpha by the ink's alpha is
-        // exact — semi-transparent inks (e.g. `accent().gamma_multiply(..)`)
+        // exact: semi-transparent inks (e.g. `accent().gamma_multiply(..)`)
         // stay semi-transparent instead of rendering opaque.
         p[3] = ((a * tint_alpha) / 255) as u8;
     }
@@ -267,7 +266,7 @@ fn usvg_tree(svg: &str) -> Option<resvg::usvg::Tree> {
     resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).ok()
 }
 
-/// Cache key: icon, physical pixel size, and full ink color (RGBA — two
+/// Cache key: icon, physical pixel size, and full ink color (RGBA: two
 /// tints that share RGB but differ in alpha must not collide).
 type TextureCacheKey = (AppIcon, u32, egui::Color32);
 
@@ -302,9 +301,8 @@ pub(crate) fn texture(
     }
     let image = rasterize(icon, px, color)
         .unwrap_or_else(|| egui::ColorImage::filled([px, px], egui::Color32::TRANSPARENT));
-    // The name must distinguish ink colors: `load_texture` with a repeated
-    // name replaces the image under the same TextureId, which would corrupt
-    // the cache-hit path for a second tint of the same icon and size.
+    // A repeated texture name would replace another tint's image under the
+    // same `TextureId`.
     let name = format!(
         "icon/{icon:?}/{px}/{:02x}{:02x}{:02x}{:02x}",
         color.r(),
@@ -322,7 +320,7 @@ pub(crate) fn texture(
 }
 
 /// Draw `icon` centered in `rect`, sized to the rect's smaller side, inked in
-/// `color`. The painter-based twin of `image()`.
+/// `color`.
 pub(crate) fn paint(
     painter: &egui::Painter,
     rect: egui::Rect,

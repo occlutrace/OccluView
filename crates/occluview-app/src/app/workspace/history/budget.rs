@@ -15,6 +15,8 @@ enum SharedAllocation {
     Overlay(usize),
 }
 
+/// Estimated history memory: exclusive bytes plus shared allocations counted
+/// once.
 #[derive(Default)]
 pub(crate) struct MemoryContribution {
     exclusive_bytes: usize,
@@ -154,18 +156,22 @@ fn scene_allocations(scene: &Scene, memory: &mut MemoryContribution) {
 }
 
 impl MemoryContribution {
-    pub(crate) fn exclusive(bytes: usize) -> Self {
+    /// Exclusive bytes only: no shared mesh or overlay buffers.
+    pub(crate) fn from_exclusive(bytes: usize) -> Self {
         Self { exclusive_bytes: bytes, ..Self::default() }
     }
 
+    /// Memory for one layer: its struct plus mesh and overlay buffers shared
+    /// through `Arc`.
     pub(crate) fn layer(layer: &SceneMesh) -> Self {
-        let mut memory = Self::exclusive(size_of::<SceneMesh>());
+        let mut memory = Self::from_exclusive(size_of::<SceneMesh>());
         scene_mesh_allocations(layer, &mut memory);
         memory
     }
 
+    /// Memory for a whole scene plus `guard_capacity` mesh-id slots.
     pub(crate) fn scene(scene: &Scene, guard_capacity: usize) -> Self {
-        let mut memory = Self::exclusive(
+        let mut memory = Self::from_exclusive(
             size_of::<Scene>()
                 .saturating_add(scene.meshes().len().saturating_mul(size_of::<SceneMesh>()))
                 .saturating_add(guard_capacity.saturating_mul(size_of::<SceneMeshId>())),
@@ -180,12 +186,15 @@ fn payload_memory(payload: &dyn HistoryPayload, declared_bytes: usize) -> Memory
 }
 
 impl WorkspaceHistory {
+    /// Lower the count and byte budgets, then evict to the new budget.
     pub(crate) fn constrain_limits(&mut self, max_count: usize, max_bytes: usize) {
         self.max_count = self.max_count.min(max_count);
         self.max_bytes = self.max_bytes.min(max_bytes);
         self.trim_to_budget();
     }
 
+    /// Recompute `used_bytes` from the current checkpoints, entries and pending
+    /// commands.
     pub(super) fn recount_bytes(&mut self) {
         self.used_bytes = MemoryLedger::for_history(self, false).used_bytes;
     }
@@ -193,17 +202,17 @@ impl WorkspaceHistory {
     /// Plan eviction in one memory-ledger pass. Shared mesh and overlay buffers
     /// are released only when the final retained snapshot stops referencing them.
     /// Pending edits and Cancel baselines remain owned until their transaction resolves.
-    pub(super) fn plan_room(
+    pub(super) fn evict_for(
         &self,
         add_bytes: usize,
         add_count: usize,
         exclude: Option<HistoryCommandId>,
     ) -> Option<Vec<HistoryCommandId>> {
-        self.plan_room_with_bytes(add_bytes, add_count, exclude)
+        self.evict_for_bytes(add_bytes, add_count, exclude)
             .map(|(plan, _)| plan)
     }
 
-    fn plan_room_with_bytes(
+    fn evict_for_bytes(
         &self,
         add_bytes: usize,
         add_count: usize,
@@ -276,6 +285,8 @@ impl WorkspaceHistory {
         }
     }
 
+    /// Timeline map for eviction planning, with pre-session redo branches
+    /// re-inserted ahead of any redo recorded during the session.
     pub(super) fn eviction_timelines(
         &self,
     ) -> HashMap<Option<super::SceneKey>, super::journal::SceneTimeline> {
@@ -283,7 +294,7 @@ impl WorkspaceHistory {
         for checkpoint in self
             .checkpoints
             .values()
-            .filter(|checkpoint| checkpoint.redo_displaced)
+            .filter(|checkpoint| checkpoint.redo_parked)
         {
             let timeline = timelines.entry(checkpoint.scope).or_default();
             let mut redo = checkpoint.redo_at_start.clone();
@@ -299,8 +310,10 @@ impl WorkspaceHistory {
         timelines
     }
 
+    /// Evict to the budgets while keeping `keep` and its linked prefix. An empty
+    /// plan adopts the ledger total without removing anything.
     pub(super) fn trim_to_budget_keep(&mut self, keep: Option<HistoryCommandId>) {
-        if let Some((plan, retained_bytes)) = self.plan_room_with_bytes(0, 0, keep) {
+        if let Some((plan, retained_bytes)) = self.evict_for_bytes(0, 0, keep) {
             if !plan.is_empty() {
                 self.remove_commands_with_linked_prefixes(plan.into_iter().collect());
             } else {
@@ -309,6 +322,7 @@ impl WorkspaceHistory {
         }
     }
 
+    /// Evict to the budgets, keeping the newest command as the protected head.
     pub(super) fn trim_to_budget(&mut self) {
         self.trim_to_budget_keep(self.entry_order.back().copied());
     }

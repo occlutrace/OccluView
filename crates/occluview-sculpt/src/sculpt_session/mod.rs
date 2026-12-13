@@ -1,10 +1,9 @@
-//! The complete mutable sculpt session and its safety policy.
+//! Mutable sculpt session over one mesh: brush topology, current-surface
+//! raycast, sparse undo, anti-inversion rollback and thin-wall reserve.
 //!
-//! The session owns its brush topology, current-surface raycast, sparse undo,
-//! anti-inversion rollback and thin-wall reserve. The operators it shares with
-//! the rest of the crate — fairing, tip stamps, the flatten projector, the
-//! knot clamp, tangential respace — live outside it, so a session owns
-//! budgets, undo and guards, never the math.
+//! Declares the brush vocabulary (`BrushMode`, `Dab`, `DabDiagnostics`,
+//! `StrokePathResult`), the `SculptSession` state and the geometry helpers its
+//! sibling modules share.
 
 use glam::DVec3;
 use std::cmp::Ordering;
@@ -33,13 +32,11 @@ mod sheet;
 #[cfg(feature = "parallel")]
 pub(crate) use kernel::PAR_FLOOR;
 use ray_buckets::TriBuckets;
-use sdf::SdfProbe;
+use sdf::WallProbe;
 use sheet::SpineSample;
-/// The counters live in a thread-local block rather than on the session: the
-/// per-vertex clamp runs inside immutable-borrow regions (`clamp_step_at`
-/// takes `&self`) and the parallel build needs the session itself to stay
-/// `Sync`. A session lives on one worker thread, so the block is exactly as
-/// session-scoped as the stroke it describes.
+/// Counters are thread-local: the per-vertex clamp runs under `&self` and the
+/// parallel build requires `SculptSession: Sync`. One session lives on one
+/// worker thread.
 pub(super) mod diag {
     use super::DabDiagnostics;
     use std::cell::Cell;
@@ -79,16 +76,8 @@ pub(super) mod diag {
     }
 }
 
-/// Why a stroke's dabs did or did not move the surface, as counters.
-///
-/// A pure displacement changes neither the face nor the vertex count, so a
-/// report built from those counts cannot separate "the kernel refused this
-/// dab" from "the display did not show what the kernel moved". These fields
-/// answer that from one pasted line: which refusal fired and how often.
-///
-/// Three slots are RESERVED: no code writes them. Two stay zero and
-/// `gain_min_permille` keeps its 1000 permille default; they exist only so the
-/// published wire order stays stable.
+/// Per-stroke dab counters. Slots 4, 5 and 7 are reserved for wire
+/// compatibility: no dab writes them, and `encode` keeps their positions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DabDiagnostics {
     /// No seed triangle for the dab (stale pick, ray left the surface).
@@ -99,15 +88,13 @@ pub struct DabDiagnostics {
     pub clamp_zero: u32,
     /// Vertices whose move the per-vertex budget truncated.
     pub clamp_truncated: u32,
-    /// RESERVED. Never written: the anti-inversion gain no longer scales a
-    /// dose, so nothing produces this count. Always zero; the slot is kept so
-    /// the wire order does not shift.
+    /// RESERVED. Always zero; kept so the wire order does not shift.
     pub gain_scaled_dabs: u32,
-    /// RESERVED. Never written; stays at its default of 1000 permille.
+    /// RESERVED. Never written; `new` sets 1000, derived `Default` sets 0.
     pub gain_min_permille: u32,
     /// Dabs whose anti-inversion waves pulled moved vertices back.
     pub rollback_resets: u32,
-    /// RESERVED. Never written; always zero. See `gain_scaled_dabs`.
+    /// RESERVED. Never written; always zero.
     pub already_unsafe_dabs: u32,
     /// Dabs that committed no movement, including dabs whose weights are zero.
     /// This reports the operator's "the brush does nothing" symptom separately
@@ -135,10 +122,8 @@ impl DabDiagnostics {
         }
     }
 
-    /// Flat wire order, shared with the operator report.
-    ///
-    /// Slots 4, 5 and 7 are reserved legacy values a consumer must ignore.
-    /// Slot 5 retains the minimum-gain reset value of 1000.
+    /// Flat wire order shared with the operator report. Slots 4, 5 and 7 are
+    /// reserved and must be ignored; `new` writes 1000 into slot 5.
     pub fn encode(self) -> [u32; 10] {
         [
             self.seed_missing,
@@ -178,13 +163,8 @@ pub enum BrushMode {
     Erode = 1,
     /// Explicit local relaxation, a few passes per dab.
     Smooth = 2,
-    /// Level toward the selection plane.
-    ///
-    /// The reference kernel leaves 3 unassigned; this kernel implements it and
-    /// keeps the decoder, but the current viewer UI does not expose the mode.
-    /// A payload never crosses between the two kernels, so the discriminant is
-    /// only read by this crate's own encoder and decoder, which both name the
-    /// same thing.
+    /// Level toward the selection plane. Discriminant 3 is stable on the wire;
+    /// the viewer UI does not expose it.
     Flatten = 3,
     /// Gently even small surface detail while preserving the broad form.
     Relax = 4,
@@ -290,10 +270,9 @@ pub struct StrokePathResult {
     pub live: LiveTrace,
 }
 
-// The tip stamp owns the production falloff profile; the laws below are the
-// session's own shaping rules.
-/// Hermite smoothstep ramping 0→1 as `t` goes 0→`edge`, then held at 1 — the
-/// clay auto-smooth plateau weight.
+/// Hermite smoothstep from 0 to 1 as `t` goes 0 to `edge`, then 1. `edge` and
+/// `t` share the caller's units; a non-positive `edge` returns 1 for positive
+/// `t`.
 fn smoothstep(edge: f64, t: f64) -> f64 {
     if edge <= 0.0 {
         return if t > 0.0 { 1.0 } else { 0.0 };
@@ -302,10 +281,8 @@ fn smoothstep(edge: f64, t: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Which way "front" points for this dab, decided ONCE from the triangle the
-/// ray hit. The operator sculpts the sheet they clicked, whichever way its
-/// triangles happen to be wound; the reverse side of a thin wall keeps its
-/// opposite normals and stays culled either way.
+/// Sign that makes "front" face the camera for this dab, decided once from the
+/// hit triangle so both sides of a thin wall use the clicked side.
 fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
     match sheet {
         Some(normal) if normal.dot(view) > 0.0 => -1.0,
@@ -332,10 +309,8 @@ fn triangle_quality(points: [DVec3; 3], double_area: f64) -> f64 {
     }
 }
 
-/// Match the coordinates that `set_v` actually stores before running any
-/// geometry invariant. WebAssembly exposes f32 buffers, so accepting an f64
-/// candidate and rounding only during commit can put the stored triangle on
-/// the opposite side of a quality threshold.
+/// Round a candidate position to the f32 coordinates `set_v` stores before
+/// checking a geometry invariant against it.
 fn stored_position(position: DVec3) -> DVec3 {
     DVec3::new(
         position.x as f32 as f64,
@@ -345,7 +320,7 @@ fn stored_position(position: DVec3) -> DVec3 {
 }
 
 /// Möller–Trumbore, front and back faces; returns t along the ray.
-fn ray_tri(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
+fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
     let e1 = b - a;
     let e2 = c - a;
     let pv = dir.cross(e2);
@@ -376,17 +351,14 @@ fn ray_tri(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64>
 pub struct SculptSession {
     /// Live vertex positions, interleaved xyz in millimetres.
     pub verts: Vec<f32>,
-    /// Each vertex's material coordinate: the point of the surface accepted at
-    /// session start that the vertex stands for. Safety is measured from that
-    /// surface, never from the result of the previous stroke. A brush move
-    /// leaves the point where it is; a remesh slide or merge carries it along
-    /// the opening surface (see `material.rs`).
+    /// Material coordinate each vertex stands for, fixed at session start. Safety
+    /// is measured from this surface; remesh carries the point along.
     reference_verts: Vec<f32>,
     /// Frozen geometry for opposing-wall probes. `reference_verts` can follow
     /// a remeshed material point; this snapshot is the session-opening shell.
     opening_verts: Vec<f32>,
     opening_tris: Vec<u32>,
-    wall_probe: Option<SdfProbe>,
+    wall_probe: Option<WallProbe>,
     /// Memoized opposing-wall thickness and the material pose each reading
     /// belongs to. NaN means the group has not been probed yet.
     reference_wall_mm: Vec<f32>,
@@ -432,11 +404,9 @@ pub struct SculptSession {
     /// group to the opposite edge over its incident triangles (1 mm when it
     /// has none), refreshed for the touched region after each dab.
     step_budget: Vec<f32>,
-    /// Total distance Smooth has moved each group since the current stroke
-    /// began, in mm. A held brush stops once a group has travelled its
-    /// falloff-scaled share of the local smoothing scale, so the fairing
-    /// cannot converge the whole footprint to a plateau and leave the held
-    /// one-ring standing as a hard scarp.
+    /// Distance Smooth has moved each group this stroke, in mm. A held brush
+    /// stops once a group reaches its falloff-scaled share of the local
+    /// smoothing scale, so the fairing cannot leave a hard scarp at the rim.
     smooth_stroke_travel: Vec<f32>,
     /// Current stroke's undo record, stamp-deduped per vertex: parallel
     /// index/position arrays in first-touched order.
@@ -498,14 +468,10 @@ pub struct SculptSession {
     budget_scratch: Vec<f32>,
     /// Dabs of brush time the current call stands for.
     dab_dose: f64,
-    /// Welded groups the session opened with. The per-stroke growth ceiling
-    /// resets on every `start_stroke`, so it cannot bound a SESSION; this is the
-    /// baseline the session-wide ceiling measures against.
+    /// Welded group count at session start; baseline for the session growth ceiling.
     session_base_groups: u32,
-    /// Group slots a merge retired, session-wide. Slots are never reused, so
-    /// the live surface is the slot count less these, and that is what the
-    /// growth ceilings measure: a remesh that splits and merges in turn adds
-    /// slots without adding surface.
+    /// Group slots retired by merges, session-wide. Slots are never reused; the
+    /// growth ceilings measure live groups, not slots.
     retired_groups: u32,
     /// `retired_groups` when the current stroke started.
     stroke_retired_base: u32,
@@ -523,18 +489,14 @@ pub struct SculptSession {
     /// dab, never persisted.
     preserve_skirt: bool,
     normal_scope: Vec<u32>,
-    /// Approximate Voronoi (1/3 incident) area per group, kept fresh for the
-    /// touched region — weighs the clay brush normal so a denser-tessellated
-    /// side cannot bias the build direction, and is the mass-matrix diagonal
-    /// the implicit Smooth solve reads.
+    /// Approximate (1/3 incident) area per group, refreshed for touched groups.
+    /// Weights the clay normal and forms the Smooth mass-matrix diagonal.
     group_area: Vec<f32>,
     /// Reused sparse-system storage for the Smooth dab's cotangent solve, so a
     /// stroke does not reallocate its rows, columns and preconditioner on every
     /// dab.
     fairing_scratch: crate::FairingScratch,
-    /// Per-group along-push dose for the clay denoise, indexed by group, plus
-    /// the pass buffer it is updated through. Held on the session so a stroke
-    /// does not reallocate them per dab.
+    /// Per-group clay denoise dose and its pass buffer, reused across dabs.
     denoise_amount: Vec<f64>,
     denoise_pass: Vec<(u32, f64)>,
     /// This stroke's topology journal: appended ids, rewired faces, merges
@@ -545,10 +507,8 @@ pub struct SculptSession {
     /// Journal lengths when the current dab started its topology work. The
     /// single revision increment per dab compares against them.
     dab_topo_mark: (usize, usize, usize, usize),
-    /// Live faces occupy a dense prefix of `tris`/`topology.triangles` at
-    /// all times: collapse swap-deletes into the prefix and truncates the
-    /// vec, so the vec length is the live count and the display mirror,
-    /// ray buckets, and undo checks share one discipline.
+    /// Live face count. Live faces occupy a dense prefix of `tris` and
+    /// `topology.triangles`; collapse truncates both to this length.
     live_tris: u32,
     /// Accepted face slot each live raw triangle descends from. Splits
     /// inherit the parent origin, swap-delete carries origins with content,
@@ -563,26 +523,20 @@ pub struct SculptSession {
     /// (coincident with the survivor) and compact only in Apply; every
     /// group-space consumer gates on this bitmap plus the cleared rows.
     group_retired: Vec<bool>,
-    /// Fenced topology revision: one increment per dab that commits a
-    /// topology operation. The display publish path carries it; a response
-    /// that does not follow the last applied revision is a typed fault,
-    /// never a partial apply.
+    /// Fenced topology revision: one increment per dab that commits a topology
+    /// operation. Callers compare it across an apply to detect a change.
     topo_revision: TopologyRevision,
-    /// Stroke/session topology journal byte totals for the policy
-    /// budgets. Exceeded budgets stand topology down (Smooth continues);
-    /// they never refuse a case or drop a finished stroke.
+    /// Encoded size of this stroke's topology journal in bytes as of the last
+    /// dab; the next dab's delta is measured against it.
     stroke_topo_bytes: u64,
-    /// Last dab's journal cost, used as the next dab's budget estimate.
-    /// False once any budget trips; topology work skips while set.
+    /// True while this stroke's topology journal is under the per-stroke byte
+    /// budget; topology work skips while it is false.
     topo_budget_open: bool,
-    /// shared per-dab budget. Split, collapse, and flip draw from the
-    /// same counter; exhaustion skips topology work while Smooth continues.
+    /// Shared per-dab topology operation counter; split, collapse and flip all
+    /// draw from it. Exhaustion skips topology work while Smooth continues.
     dab_topo_ops: usize,
-    /// Per-stage share of `dab_topo_ops`: split, flip and collapse each get a
-    /// slice so no stage can starve the others. `op_stage_limit == 0` means
-    /// "use the whole policy budget" (the live-dab path). The pair is
-    /// `op_stage_base + op_stage_limit`, so a stage is bounded relative to
-    /// what earlier stages already spent, not to zero.
+    /// Per-stage ceiling: `op_stage_base + op_stage_limit`, capped by the policy
+    /// budget. A zero limit means the whole policy budget (the live-dab path).
     op_stage_base: usize,
     op_stage_limit: usize,
     /// Topology repair runs only while a stroke is open, so each change has a
@@ -590,9 +544,8 @@ pub struct SculptSession {
     remesh_armed: bool,
     /// Per-pointer-call clay/remesh evidence packed onto the dab reply.
     live_kin: LiveKinematics,
-    /// The footprint soup audit is diagnostic work, not a geometry guard. It
-    /// stays off on the production pointer path unless the browser explicitly
-    /// asks for the detailed live console.
+    /// Enables the allocation-heavy footprint report for a caller that asks for
+    /// it; it never changes a geometry verdict. Default off.
     live_trace_audit: bool,
     /// Groups whose faces this dab rewires without moving their positions.
     /// They join the normal and ray refresh explicitly because maintenance

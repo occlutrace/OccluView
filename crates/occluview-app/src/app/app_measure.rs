@@ -12,9 +12,8 @@ use occluview_core::ScenePickHit;
 impl SceneContext<'_> {
     /// Advance the armed measurement tool one frame: keep the tool-exclusivity
     /// invariants, route Esc and stationary clicks, and paint the overlays.
-    /// Returns whether the pointer was consumed (mirrors the cut overlay's
-    /// contract in `show_central_panel`); drags always fall through so the
-    /// camera keeps orbit/pan/zoom while a measure tool is armed.
+    /// Returns whether the pointer was consumed, the same contract as the cut
+    /// overlay; drags fall through so the camera keeps orbit, pan and zoom.
     pub(super) fn show_measure_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -27,9 +26,8 @@ impl SceneContext<'_> {
         }
         // Invariants: an edit session owns LMB (marquee/lasso), an interactive
         // cut owns the viewport, and a closed scene has nothing to measure. A
-        // probe-linked cut is the exception: it was opened by this very tool and
-        // is passive, so the marker and the section coexist. The tool stands down
-        // instead of fighting the others.
+        // probe-linked cut is exempt because this tool opened it and it is
+        // passive, so the marker and the section coexist.
         if self.document.edit_mode.has_active_session()
             || (self.tools.cut_view.is_active() && !self.tools.cut_view.is_probe_linked())
             || self.document.scene.is_none()
@@ -39,9 +37,9 @@ impl SceneContext<'_> {
             ctx.request_repaint();
             return false;
         }
-        // Esc exits the tool (and drops its overlays, incl. the probe-linked cut
-        // view it opened) — but never steal Escape from an open dialog (same rule
-        // as the cut ladder).
+        // Esc exits the tool, dropping the overlays it opened (including the
+        // probe-linked cut view), but never steals Escape from an open dialog
+        // (the same rule as the cut ladder).
         if !self.ui.modal_dialog_open()
             && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
@@ -93,9 +91,8 @@ impl SceneContext<'_> {
         consumed
     }
 
-    /// Disarm the measure tool and, if the cut view was opened by its probe,
-    /// close that too — one gesture (Esc / the strip Close) dismisses everything
-    /// the thickness probe put on screen.
+    /// Disarm the measure tool and close the cut view its probe opened: one
+    /// gesture dismisses everything the thickness probe put on screen.
     pub(super) fn disarm_measure_and_probe_cut(&mut self) {
         self.tools.measure.disarm();
         if self.tools.cut_view.is_probe_linked() {
@@ -132,12 +129,11 @@ impl SceneContext<'_> {
     }
 
     /// Route the frame's stationary clicks: LMB on the model places a ruler
-    /// anchor or probes thickness (off-mesh clicks do nothing — no floating
+    /// anchor or probes thickness (off-mesh clicks do nothing, no floating
     /// air-points, except an end on another ruler's line, which is in the air
     /// by design); RMB clears every measurement, and a stationary RMB with
-    /// nothing left to clear falls through to the shared scene menu, so
-    /// saving stays reachable while the tool is up. Click detection is egui's
-    /// press+release-without-drag, so a drag still orbits.
+    /// nothing left to clear falls through to the shared scene menu. Click
+    /// detection is press plus release without drag, so a drag still orbits.
     fn handle_measure_pointer(
         &mut self,
         response: &egui::Response,
@@ -178,13 +174,9 @@ impl SceneContext<'_> {
             }
         }
         if response.secondary_clicked() {
-            // RMB is also the orbit button. Only a truly stationary right-click
-            // clears: `viewport_secondary_gesture_moved_since_press` is armed by
-            // any pointer motion during the press (including sub-threshold
-            // motion the platform may classify as a click), which is the
-            // "Thickness exits on rotation" guard. Note `press_origin()`
-            // cannot be used here — egui wipes it on every release, so on the
-            // click frame it is always None.
+            // Only a stationary right-click clears: any motion during the press sets
+            // viewport_secondary_gesture_moved_since_press, so a rotation does not exit Thickness.
+            // press_origin() is cleared on release and cannot be used here.
             if self.scene_ui.viewport_secondary_gesture_moved_since_press {
                 return false;
             }
@@ -196,7 +188,7 @@ impl SceneContext<'_> {
                         .tr(crate::i18n::message_id!("measure-cleared")),
                 );
             }
-            // Clearing the measurement also closes the cut view it drove — the
+            // Clearing the measurement also closes the cut view it drove: the
             // section reflects the current probe or nothing at all.
             let probe_linked = self.tools.cut_view.is_probe_linked();
             if probe_linked {
@@ -214,11 +206,10 @@ impl SceneContext<'_> {
         let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) else {
             return false;
         };
-        // A click on a drawn ruler line, with an anchor pending, ends the
-        // ruler on that line; the end is not on the surface, so it takes
-        // precedence over whatever mesh lies under the line.
+        // A click on a drawn ruler line with an anchor pending ends the ruler
+        // there, before whatever mesh lies under the line.
         if self.tools.measure.mode() == Some(MeasureMode::Ruler) {
-            if let Some((base, placement)) = measure_overlay::line_target(
+            if let Some((base, placement)) = measure_overlay::ruler_line_target(
                 &camera,
                 response.rect,
                 &self.tools.measure,
@@ -241,11 +232,10 @@ impl SceneContext<'_> {
         true
     }
 
-    /// One frame of a ruler-end drag: once the pointer has moved past the click
-    /// tolerance, the end follows the surface under the pointer, or, for an
-    /// end on another ruler's line, the place on that line under the pointer
-    /// (the foot of the perpendicular while Shift is held). The drag ends on
-    /// release.
+    /// One frame of a ruler-end drag: once the pointer moves past the click
+    /// tolerance, the end follows the surface under the pointer or, on another
+    /// ruler's line, the point on that line under the pointer (the foot of the
+    /// perpendicular while Shift is held). Release ends the drag.
     fn continue_ruler_drag(
         &mut self,
         response: &egui::Response,
@@ -396,13 +386,12 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Open (or re-aim) the probe-linked Cut View from a thickness reading.
-    ///
-    /// A `Wall` reading with a buildable cross-section plane plants a world-fixed
-    /// disc whose plane contains the entry->exit chord, so the wall reads edge-on
-    /// in the Section panel with the same measurement. An `Open` reading (or a
-    /// degenerate chord that cannot be sectioned) plants nothing and closes any
-    /// cut view this probe flow had opened: there is nothing to section.
+    /// Open or re-aim the probe-linked Cut View from a thickness reading. A `Wall`
+    /// reading with a buildable cross-section plane plants a world-fixed disc
+    /// whose plane contains the entry-to-exit chord, so the wall reads edge-on in
+    /// the Section panel with the same measurement; an `Open` reading, or a
+    /// degenerate chord that cannot be sectioned, plants nothing and closes any
+    /// probe-linked cut this flow opened.
     fn drive_probe_cut_view(&mut self, scene: &Scene, probe: &ThicknessProbe) {
         let planned = if let ThicknessReading::Wall { exit, thickness_mm } = probe.reading {
             let scale_hint = scene.bbox().half_diagonal();

@@ -1,4 +1,4 @@
-# occluview-app - the GUI binary (egui + wgpu).
+# occluview-app: the GUI crate (egui + wgpu).
 [package]
 name = "occluview-app"
 description = "Native desktop dental 3D viewer for inspecting, aligning, editing, repairing, and exporting scan meshes."
@@ -21,8 +21,7 @@ path = "src/lib.rs"
 name = "occluview"
 path = "src/main.rs"
 
-# Cross-platform deps usable on any host. Linux builds run the same egui/wgpu
-# viewer as Windows; Windows shell integration remains in the target block.
+# Dependencies used on every host; target-specific blocks follow.
 [dependencies]
 occluview-align = { workspace = true }
 occluview-contact = { workspace = true }
@@ -53,10 +52,8 @@ serde_json        = { workspace = true }
 fluent-bundle     = { workspace = true }
 unic-langid       = { workspace = true }
 sys-locale        = { workspace = true }
-# Read the top-level window handle for the single-instance file handoff (used
-# to raise the running window). The X11-specific raise lives behind a Linux
-# target dep (x11rb); this crate only provides the handle type, so it stays
-# cross-platform. See `src/desktop/single_instance/activation.rs`.
+# Main-window handle for the single-instance file handoff; see
+# src/desktop/single_instance/activation.rs.
 raw-window-handle = "0.6.2"
 
 # Catalog identifiers compile against the English Fluent catalog.
@@ -71,28 +68,20 @@ epaint_default_fonts = { workspace = true }
 skrifa               = { workspace = true }
 roxmltree             = { workspace = true }
 
-# Linux-only: send `_NET_ACTIVE_WINDOW` ourselves to raise the window past WM
-# focus-stealing prevention on the file handoff. See activation.rs.
+# Linux window raise for the file handoff; see activation.rs.
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb             = "0.13.2"
 wayland-client    = { workspace = true }
 wayland-protocols = { workspace = true }
 
-# Finder document-open callbacks extend the existing winit AppKit delegate
-# without replacing the delegate that owns the event loop.
+# macOS Finder document-open callbacks.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.4"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSApplication", "NSResponder"] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSNotification", "NSObject", "NSString", "NSURL", "NSPathUtilities"] }
 
-# Windows integration, scoped to the app's Windows modules: the single-instance
-# named pipe and its per-user DACL (Security, Security::Authorization,
-# System::Pipes, System::Threading, Storage::FileSystem with the System::IO
-# overlapped type its pipe calls take, Foundation), Jump List publishing
-# through shell COM (System::Com, System::Com::StructuredStorage,
-# System::Variant, UI::Shell, UI::Shell::Common, UI::Shell::PropertiesSystem,
-# Storage::EnhancedStorage) and the startup failure dialogs
-# (UI::WindowsAndMessaging).
+# Windows: single-instance pipe, Explorer type names in the registry,
+# jump-list publishing through shell COM, startup failure dialogs.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",

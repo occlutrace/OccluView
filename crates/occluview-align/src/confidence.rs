@@ -1,23 +1,22 @@
-//! Conservative geometric classes using independent support and information.
+//! Conservative confidence classes from independent geometric support and
+//! information (Gelfand et al. 2003).
 //!
-//! Gelfand et al. (2003),
-//! <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>, motivates
-//! exposing weak motion directions. The physical cutoffs and precedence here
-//! are engineering criteria; they are neither probabilities nor clinical
-//! certification. Missing or interrupted evidence cannot satisfy a cutoff.
+//! The cutoffs are engineering criteria, not probabilities or clinical
+//! certification. Missing or interrupted evidence never satisfies the
+//! Verified cutoffs.
 
 use crate::{
     AlignmentCandidate, Completion, Confidence, EvidenceReason, InputCheck, Metric, MissingReason,
     ResidualSummary, SearchProfile,
 };
 
-fn number(metric: Metric<f64>) -> Option<f64> {
+fn finite_non_negative(metric: Metric<f64>) -> Option<f64> {
     match metric {
         Metric::Measured(v) if v.is_finite() && v >= 0. => Some(v),
         _ => None,
     }
 }
-fn residual(metric: Metric<ResidualSummary>) -> Option<ResidualSummary> {
+fn valid_residual(metric: Metric<ResidualSummary>) -> Option<ResidualSummary> {
     match metric {
         Metric::Measured(v)
             if [v.median, v.rms, v.p95]
@@ -30,9 +29,9 @@ fn residual(metric: Metric<ResidualSummary>) -> Option<ResidualSummary> {
         _ => None,
     }
 }
-fn reason(candidate: &mut AlignmentCandidate, reason: EvidenceReason) {
-    if !candidate.reasons.contains(&reason) {
-        candidate.reasons.push(reason);
+fn push_reason(candidate: &mut AlignmentCandidate, evidence_reason: EvidenceReason) {
+    if !candidate.reasons.contains(&evidence_reason) {
+        candidate.reasons.push(evidence_reason);
     }
 }
 
@@ -45,20 +44,20 @@ pub(crate) struct Support {
 }
 
 impl Support {
-    /// Absent while any of its measurements is missing.
-    pub(crate) fn of(e: &crate::CandidateEvidence) -> Option<Self> {
-        let Metric::Measured(cells) = e.effective_cells else {
+    /// All four measures present and valid, else `None`.
+    pub(crate) fn from_evidence(evidence: &crate::CandidateEvidence) -> Option<Self> {
+        let Metric::Measured(cells) = evidence.effective_cells else {
             return None;
         };
         Some(Self {
-            overlap: number(e.overlap_smaller).filter(|v| *v <= 1.)?,
-            area: number(e.common_area_mm2)?,
+            overlap: finite_non_negative(evidence.overlap_smaller).filter(|v| *v <= 1.)?,
+            area: finite_non_negative(evidence.common_area_mm2)?,
             cells,
-            residual: residual(e.euclidean_mm)?,
+            residual: valid_residual(evidence.euclidean_mm)?,
         })
     }
 
-    /// Enough tight common surface for the pose to be more than Weak.
+    /// Cutoff for a pose that can exceed Weak; registration also uses it to skip jackknife drift.
     pub(crate) fn sufficient(&self) -> bool {
         self.overlap >= 0.20
             && self.area >= 25.
@@ -69,9 +68,9 @@ impl Support {
     }
 }
 
-/// Classify independent evidence with Weak taking precedence over unsupported
-/// symmetry claims. Acceptance and optimization termination are irrelevant.
-/// Interrupted verification is Weak; incomplete global work is never Verified.
+/// Set the confidence class from independent evidence. Weak takes precedence
+/// over unsupported symmetry claims; acceptance and refinement termination do
+/// not affect it, and incomplete global work never yields Verified.
 #[expect(
     clippy::too_many_lines,
     reason = "explicit ordered confidence clauses with distinct missing-evidence semantics"
@@ -84,7 +83,7 @@ pub(crate) fn classify_candidate(
 ) {
     candidate.confidence = Confidence::Weak;
     if input != InputCheck::Complete {
-        reason(candidate, EvidenceReason::UnvalidatedInput);
+        push_reason(candidate, EvidenceReason::UnvalidatedInput);
         return;
     }
     if candidate
@@ -94,21 +93,21 @@ pub(crate) fn classify_candidate(
     {
         return;
     }
-    let e = &candidate.evidence;
-    let Some(support) = Support::of(e).filter(Support::sufficient) else {
-        reason(candidate, EvidenceReason::InsufficientSupport);
+    let evidence = &candidate.evidence;
+    let Some(support) = Support::from_evidence(evidence).filter(Support::sufficient) else {
+        push_reason(candidate, EvidenceReason::InsufficientSupport);
         return;
     };
-    if !e.holdout_complete {
+    if !evidence.holdout_complete {
         return;
     }
     let Support {
         overlap,
         area,
         cells,
-        residual: r,
+        residual,
     } = support;
-    let lambda = match e.info_eigenvalues {
+    let smallest_eigenvalue = match evidence.info_eigenvalues {
         Metric::Measured(values)
             if values.into_iter().all(|v| v.is_finite() && v >= 0.)
                 && values.windows(2).all(|pair| pair[0] <= pair[1]) =>
@@ -118,61 +117,61 @@ pub(crate) fn classify_candidate(
         Metric::Missing(MissingReason::Degenerate) => None,
         _ => return,
     };
-    if lambda.is_none_or(|v| v < 0.0001) {
+    if smallest_eigenvalue.is_none_or(|v| v < 0.0001) {
         candidate.confidence = Confidence::Ambiguous;
-        reason(candidate, EvidenceReason::UnobservableMotion);
+        push_reason(candidate, EvidenceReason::UnobservableMotion);
         return;
     }
-    let gap = number(e.rival_gap).filter(|v| *v <= 1.);
+    let gap = finite_non_negative(evidence.rival_gap).filter(|v| *v <= 1.);
     if gap.is_some_and(|v| v < 0.15) {
         candidate.confidence = Confidence::Ambiguous;
-        reason(candidate, EvidenceReason::CloseRival);
+        push_reason(candidate, EvidenceReason::CloseRival);
         return;
     }
-    let drift = match e.jackknife_mm_deg {
+    let drift = match evidence.jackknife_mm_deg {
         Metric::Measured(d) if d.into_iter().all(|v| v.is_finite() && v >= 0.) => d,
         _ => return,
     };
     if drift[0] > 0.30 || drift[1] > 1. {
         candidate.confidence = Confidence::Ambiguous;
-        reason(candidate, EvidenceReason::UnobservableMotion);
+        push_reason(candidate, EvidenceReason::UnobservableMotion);
         return;
     }
-    let Some(inlier) = number(e.inlier_ratio).filter(|v| *v <= 1.) else {
+    let Some(inlier) = finite_non_negative(evidence.inlier_ratio).filter(|v| *v <= 1.) else {
         return;
     };
-    let Some(orientation) = number(e.orientation_fraction).filter(|v| *v <= 1.) else {
-        reason(candidate, EvidenceReason::MissingNormals);
+    let Some(orientation) = finite_non_negative(evidence.orientation_fraction).filter(|v| *v <= 1.) else {
+        push_reason(candidate, EvidenceReason::MissingNormals);
         return;
     };
-    let Some(reciprocal) = number(e.reciprocal_fraction).filter(|v| *v <= 1.) else {
+    let Some(reciprocal) = finite_non_negative(evidence.reciprocal_fraction).filter(|v| *v <= 1.) else {
         return;
     };
-    let Some(holdout) = number(e.holdout_ratio) else {
+    let Some(holdout) = finite_non_negative(evidence.holdout_ratio) else {
         return;
     };
     // A scan whose own triangles face both ways says nothing about how the
     // two surfaces face each other.
-    let facing_known = !candidate.reasons.contains(&EvidenceReason::MissingNormals);
-    if orientation < 0.75 && facing_known {
-        reason(candidate, EvidenceReason::PolicyConflict);
+    let normals_known = !candidate.reasons.contains(&EvidenceReason::MissingNormals);
+    if orientation < 0.75 && normals_known {
+        push_reason(candidate, EvidenceReason::PolicyConflict);
         return;
     }
-    if inlier < 0.70 || reciprocal < 0.70 || holdout > 1.75 || !e.jackknife_complete {
+    if inlier < 0.70 || reciprocal < 0.70 || holdout > 1.75 || !evidence.jackknife_complete {
         return;
     }
     let verified = completion == Completion::Complete
         && profile != SearchProfile::Local
-        && e.verification_complete
-        && e.rival_probes_complete
+        && evidence.verification_complete
+        && evidence.rival_probes_complete
         && overlap >= 0.60
         && area >= 100.
         && cells >= 128
-        && r.median <= 0.05
-        && r.rms <= 0.08
-        && r.p95 <= 0.15
+        && residual.median <= 0.05
+        && residual.rms <= 0.08
+        && residual.p95 <= 0.15
         && inlier >= 0.90
-        && lambda.is_some_and(|v| v >= 0.002)
+        && smallest_eigenvalue.is_some_and(|v| v >= 0.002)
         && orientation >= 0.90
         && reciprocal >= 0.90
         && gap.is_some_and(|v| v >= 0.15)
@@ -184,11 +183,11 @@ pub(crate) fn classify_candidate(
     } else {
         Confidence::Probable
     };
-    if !verified && (gap.is_none() || !e.rival_probes_complete || profile == SearchProfile::Local) {
-        reason(candidate, EvidenceReason::UniquenessNotEstablished);
+    if !verified && (gap.is_none() || !evidence.rival_probes_complete || profile == SearchProfile::Local) {
+        push_reason(candidate, EvidenceReason::UniquenessNotEstablished);
     }
     if completion != Completion::Complete {
-        reason(candidate, EvidenceReason::BudgetExhausted);
+        push_reason(candidate, EvidenceReason::BudgetExhausted);
     }
 }
 
@@ -197,8 +196,7 @@ mod tests {
     use super::*;
     use crate::{CandidateEvidence, CandidateId, RefinementTermination, Rigid, SeedOrigin};
 
-    // Clause-isolation fixture only; the geometry behind the evidence is
-    // exercised by the synthetic registration integration tests.
+    // Evidence that satisfies every Verified cutoff; each test changes one field per case.
     fn clause_fixture() -> AlignmentCandidate {
         AlignmentCandidate {
             id: CandidateId {

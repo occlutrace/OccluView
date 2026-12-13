@@ -15,11 +15,10 @@ fn discard_lasso_outline(drag: &mut Option<MeshSelectionDrag>) -> bool {
     }
 }
 
-const TRANSLUCENT_OPACITY: f32 = 0.35;
+const TRANSLUCENT_LAYER_OPACITY: f32 = 0.35;
 
-/// Ceiling for the automatic window growth, so a pathological layer count on
-/// a small monitor does not ask the platform for an ever-taller window. The
-/// compositor clamps to the monitor anyway; this keeps the request sane.
+/// Ceiling for automatic window growth, so a large layer count on a small
+/// monitor does not request an ever-taller window.
 const LAYER_WINDOW_MAX_HEIGHT_PX: f32 = 1200.0;
 
 impl SceneContext<'_> {
@@ -37,15 +36,9 @@ impl SceneContext<'_> {
         )
     }
 
-    /// Grow the OS window so the Layers panel fits every layer without
-    /// scrolling.
-    ///
-    /// Fires only when the layer count changes and only ever grows: the panel
-    /// stretches with the viewport for free, so a deficit means the operator
-    /// added more layers than the current window shows. A manual shrink is
-    /// never fought again until the count changes, and the in-panel scrollbar
-    /// stays as the fallback for tiny screens (and Wayland compositors, which
-    /// may ignore the programmatic resize).
+    /// Grow the window when the layer count changes and the panel does not fit,
+    /// and only ever grow: a manual shrink is respected, and the in-panel
+    /// scrollbar remains the fallback where a compositor ignores the resize.
     fn grow_window_for_layers(
         &mut self,
         ctx: &egui::Context,
@@ -63,9 +56,8 @@ impl SceneContext<'_> {
             self.scene_ui.layers_window_layer_count = Some(layer_count);
             return;
         }
-        // A maximized/fullscreen window shrinks back out of its state if a
-        // programmatic size arrives; the operator's window state wins, and the
-        // in-panel scrollbar covers the difference.
+        // A programmatic size would drop a maximized or fullscreen window out of
+        // its state, so the operator's window state wins.
         let viewport_info = ctx.input(|input| input.viewport().clone());
         if viewport_info.maximized == Some(true) || viewport_info.fullscreen == Some(true) {
             self.scene_ui.layers_window_layer_count = Some(layer_count);
@@ -118,10 +110,9 @@ impl SceneContext<'_> {
         let paths = self.document.current_paths.clone();
         let active_layer_id = self.document.edit_mode.selected_layer_id();
         let focused_layer_id = self.document.focused_layer_id;
-        // The active scene can be in the right pane while this shared panel is
-        // anchored at the workspace's left edge. Widen only this overlay's
-        // clip; the caller's viewport clipping is restored before other tools
-        // are drawn.
+        // The active scene can be in the right pane while the shared panel sits
+        // at the workspace's left edge, so widen only this overlay's clip and
+        // restore the caller's clipping before other tools draw.
         let viewport_clip = ui.clip_rect();
         ui.set_clip_rect(viewport_clip.union(panel_rect));
         let changes = {
@@ -130,7 +121,7 @@ impl SceneContext<'_> {
                 self.grow_window_for_layers(ctx, panel_rect, scene_ref.meshes().len());
             }
             let (marked, readable) = self.contact_rows(scene_ref);
-            layers_overlay::show(
+            layers_overlay::show_panel(
                 ui,
                 panel_rect,
                 scene_ref,
@@ -147,7 +138,7 @@ impl SceneContext<'_> {
         };
         ui.set_clip_rect(viewport_clip);
         // Hand over the scene handle before material edits run.
-        self.apply_layer_overlay_changes_for_scene(scene, &paths, changes, ctx);
+        self.apply_layer_overlay_changes_to_scene(scene, &paths, changes, ctx);
     }
 
     pub(super) fn apply_layer_overlay_changes(
@@ -157,11 +148,11 @@ impl SceneContext<'_> {
         changes: LayerOverlayChanges,
         ctx: &egui::Context,
     ) {
-        self.apply_layer_overlay_changes_for_scene(Some(scene), paths, changes, ctx);
+        self.apply_layer_overlay_changes_to_scene(Some(scene), paths, changes, ctx);
     }
 
     #[allow(clippy::too_many_lines)]
-    fn apply_layer_overlay_changes_for_scene(
+    fn apply_layer_overlay_changes_to_scene(
         &mut self,
         scene: Option<Arc<Scene>>,
         paths: &[PathBuf],
@@ -214,9 +205,9 @@ impl SceneContext<'_> {
             }
         }
 
-        // A context-menu item is still a valid direct widget action while its
-        // menu is open, and `modal_dialog_open()` deliberately includes every
-        // popup. Modal windows already own the input layer above these widgets.
+        // A context-menu item stays a valid widget action while its menu is
+        // open, even though `modal_dialog_open()` includes every popup; modal
+        // windows own the input layer above these widgets.
         if self.is_active {
             if let Some(action) = changes.scene_action {
                 match action {
@@ -282,20 +273,10 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Structural edits remain synchronous and may be expensive on large meshes.
-        //
-        // A contact action takes its own path first and never builds a draft: it
-        // measures the scene and may clear an align overlay, and clearing that
-        // overlay edits the document's live scene in place. `live_scene_mut`
-        // asserts in debug that it holds the only `Arc<Scene>`, and `scene` is a
-        // second handle held by the caller (the layer menu and the viewport
-        // right-click menu both pass one), so with that handle alive a normal
-        // gesture — Layers or right-click -> Contacts while a Best-fit heatmap
-        // is up — would trip the assertion in a debug build, and in release the
-        // document would copy the scene and the caller's handle would go stale
-        // for the rest of the action. The draft below must therefore not be
-        // built for this case, and the borrowed scene has to be gone before the
-        // action runs.
+        // Contact actions and EditMesh can clear an align overlay in the live
+        // scene, so their draft is built and `scene` dropped before the action
+        // runs: `live_scene_mut` then holds the only `Arc` (a second handle
+        // would assert in debug and, in release, leave the caller's copy stale).
         if let Some(request) = changes.context_request {
             if matches!(
                 request.action,
@@ -303,10 +284,8 @@ impl SceneContext<'_> {
                     | crate::layer_actions::LayerContextAction::HideContacts
                     | crate::layer_actions::LayerContextAction::EditMesh
             ) {
-                // The draft is a copy of the scene, so it carries the layers the
-                // action needs while being no handle on the live one. Dropping
-                // `scene` first is what leaves `live_scene_mut` holding the only
-                // `Arc` when the clear runs.
+                // The draft carries the layers the action needs without holding
+                // a scene handle; dropping `scene` first leaves one `Arc`.
                 let mut draft = scene.as_ref().clone();
                 drop(scene);
                 super::apply_layer_context_action_with_status(self, &mut draft, paths, request);
@@ -411,9 +390,8 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Keep one restore history for every visibility owner, not only the
-    /// Ctrl+Middle shortcut. Layer-row toggles therefore participate in the
-    /// same Shift+Ctrl restore stack.
+    /// One restore history for every visibility owner, so layer-row toggles feed
+    /// the same Shift+Ctrl restore stack as the middle-click shortcut.
     fn remember_visibility_changes(&mut self, before: &Scene, after: &Scene) {
         for entry in after.meshes() {
             let previous = before
@@ -438,9 +416,8 @@ impl SceneContext<'_> {
             .retain(|id| after.meshes().iter().any(|entry| entry.id() == *id));
     }
 
-    /// Egui id under which the last right-clicked viewport layer target is
-    /// stashed so the context menu can outlive the single click frame. Scene
-    /// identity is part of the key so two panes never share a latent target.
+    /// Egui id for the last right-clicked viewport layer target, so the menu
+    /// outlives the click frame; the scene key keeps two panes apart.
     fn viewport_menu_target_id(&self) -> egui::Id {
         egui::Id::new(("occluview_viewport_layer_menu_target", self.scene_key))
     }
@@ -450,7 +427,7 @@ impl SceneContext<'_> {
     fn pick_viewport_menu_target(
         &self,
         response: &egui::Response,
-    ) -> Option<layers_overlay::LayerContextMenuTarget> {
+    ) -> Option<layers_overlay::LayerMenuTarget> {
         let camera = self.render.camera?;
         let scene = self.document.scene.as_ref()?;
         let pointer = response.interact_pointer_pos()?;
@@ -459,7 +436,7 @@ impl SceneContext<'_> {
         if entry.id() != hit.layer_id {
             return None;
         }
-        Some(layers_overlay::LayerContextMenuTarget {
+        Some(layers_overlay::LayerMenuTarget {
             label: layers_overlay::layer_label(
                 &self.document.current_paths,
                 entry,
@@ -479,9 +456,8 @@ impl SceneContext<'_> {
             unverified_units_extent: (entry.import_units().confidence
                 == occluview_core::UnitConfidence::Ambiguous)
                 .then(|| entry.import_bbox().size().max_element()),
-            // Both participants wear the marks, so both are where the reading
-            // is: the layer row already offers to close it on either, and the
-            // viewport menu must not disagree with the row beside it.
+            // Both participants wear the marks, so the row already offers to
+            // close the reading on either; the menu must not disagree.
             contacts: self.tools.contacts.pair().is_some_and(|pair| {
                 pair.subject == hit.layer_id || pair.antagonist == hit.layer_id
             }),
@@ -489,17 +465,13 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Which layer wears contact marks, and which layers a reading can be opened
-    /// on — the two facts the layer rows and the viewport menu need.
-    ///
-    /// Computed once per frame from the live scene rather than stored beside the
-    /// reading: readability depends on the other layers (a reading needs a
-    /// second visible surface), so a stored copy would go stale the moment a
-    /// scan was hidden or removed.
+    /// Which layer wears contact marks and which layers a reading can be opened
+    /// on: the two facts the layer rows and viewport menu need. Readability
+    /// needs a second visible surface, so a stored copy would go stale as soon
+    /// as a scan was hidden or removed; both are recomputed every frame.
     pub(super) fn contact_rows(&self, scene: &Scene) -> (Vec<bool>, Vec<bool>) {
-        // Which layers the menu offers to close on. A reading paints both arches,
-        // so either participant can take the marks down — `HideContacts` closes
-        // the pair whichever row raised it.
+        // A reading paints both arches, so either participant can take the marks
+        // down; `HideContacts` closes the pair whichever row raised it.
         let pair = self.tools.contacts.pair();
         let marked = scene
             .meshes()
@@ -526,10 +498,8 @@ impl SceneContext<'_> {
         if self.tools.bridge_split_active() {
             return;
         }
-        // A stationary RMB first abandons an in-progress outline, then opens
-        // the same layer menu. One click therefore never leaves stale lasso
-        // state behind or forces the operator to right-click twice to switch
-        // the editable mesh. RMB-drag orbit remains untouched.
+        // A stationary RMB first drops an in-progress outline, then opens the
+        // layer menu, so one click cannot leave stale lasso state behind.
         if response.secondary_clicked()
             && discard_lasso_outline(&mut self.document.mesh_selection_drag)
         {
@@ -545,7 +515,7 @@ impl SceneContext<'_> {
                     data.insert_temp(menu_id, target);
                 }
                 None => {
-                    data.remove::<layers_overlay::LayerContextMenuTarget>(menu_id);
+                    data.remove::<layers_overlay::LayerMenuTarget>(menu_id);
                 }
             });
             self.scene_ui.viewport_context_menu = Some((response.clone(), true));
@@ -567,7 +537,7 @@ impl SceneContext<'_> {
         // Validate identity each time the menu is drawn, including frames
         // where popup ownership has blocked viewport input.
         let stored =
-            ctx.data(|data| data.get_temp::<layers_overlay::LayerContextMenuTarget>(menu_id));
+            ctx.data(|data| data.get_temp::<layers_overlay::LayerMenuTarget>(menu_id));
         if let Some(target) = &stored {
             let still_valid = self
                 .document
@@ -576,17 +546,16 @@ impl SceneContext<'_> {
                 .and_then(|scene| scene.meshes().get(target.index))
                 .is_some_and(|entry| entry.id() == target.layer_id);
             if !still_valid {
-                ctx.data_mut(|data| data.remove::<layers_overlay::LayerContextMenuTarget>(menu_id));
+                ctx.data_mut(|data| data.remove::<layers_overlay::LayerMenuTarget>(menu_id));
             }
         }
 
         let target =
-            ctx.data(|data| data.get_temp::<layers_overlay::LayerContextMenuTarget>(menu_id));
+            ctx.data(|data| data.get_temp::<layers_overlay::LayerMenuTarget>(menu_id));
         let mut request = None;
         let mut scene_request = None;
-        // Empty space is not "no menu": the scene itself has actions, and one
-        // of them — saving — is the only way a moved scan survives the session,
-        // because the viewer has no project file.
+        // Empty space still gets a menu: the scene's save is the only way a
+        // moved scan survives the session, since the viewer has no project file.
         let (has_layers, any_moved) = self.scene_menu_state();
         egui::Popup::context_menu(&response)
             .open_memory(open_requested.then_some(egui::SetOpenCommand::Bool(true)))
@@ -636,9 +605,8 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Ctrl+MiddleClick: hide the layer under the cursor. The same visibility
-    /// history is also fed by the Layers panel, so Shift+Ctrl restore is not
-    /// tied to one input path.
+    /// Ctrl+MiddleClick: hide the layer under the cursor; the Layers panel feeds
+    /// the same visibility history.
     pub(super) fn hide_layer_under_cursor(
         &mut self,
         response: &egui::Response,
@@ -685,8 +653,7 @@ impl SceneContext<'_> {
     }
 
     /// Shift+MiddleClick: toggle the layer under the cursor between opaque and
-    /// a translucent inspection state, remembering its previous opacity so a
-    /// second toggle restores what the operator had.
+    /// translucent, remembering the opacity the next toggle restores.
     pub(super) fn toggle_layer_translucency_under_cursor(
         &mut self,
         response: &egui::Response,
@@ -732,7 +699,7 @@ impl SceneContext<'_> {
             self.document
                 .translucent_layer_restore
                 .insert(hit.layer_id, entry.opacity);
-            entry.opacity = TRANSLUCENT_OPACITY;
+            entry.opacity = TRANSLUCENT_LAYER_OPACITY;
             self.scene_ui.status_message = Some(self.ui.locale.tr_with(
                 crate::i18n::message_id!("layer-translucent"),
                 &[("label", &label)],
@@ -742,8 +709,8 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Shift+Ctrl+MiddleClick: unhide the most recently hidden layer from any
-    /// visibility control that is still in the scene and still hidden.
+    /// Shift+Ctrl+MiddleClick: unhide the most recently hidden layer that is
+    /// still in the scene and still hidden.
     pub(super) fn restore_last_hidden_layer(&mut self, ctx: &egui::Context) {
         if self.tools.bridge_split_active() {
             return;
@@ -802,12 +769,9 @@ mod tests {
     #![allow(clippy::expect_used)]
     use super::{discard_lasso_outline, egui, MeshSelectionDrag};
 
-    /// Both arches of a reading must offer to close it.
-    ///
-    /// A reading paints both participants, so a row that wears marks must say
-    /// so or its menu offers to open a *second* reading on the same two scans
-    /// while the first is still up. The rows are built from the pair, not from
-    /// its subject: one "marked index" could only ever name one of the two.
+    /// Both arches of a reading must offer to close it: a row that wears marks
+    /// must say so, or its menu opens a second reading on the same two scans.
+    /// The rows come from the pair, so one marked index could not name both.
     #[test]
     fn a_reading_marks_both_of_its_arches() {
         use crate::app::app_test_support::{push_named_layer, test_app};

@@ -1,6 +1,8 @@
 use super::DVec3;
 
-/// Interpolate camera near/far endpoints, then derive this segment's length.
+/// Interpolate two camera-clipped rays and return the point, unit direction and
+/// length of the visible segment between them. Inputs are millimetres along
+/// unit directions.
 pub(super) fn interpolate_visible_segment(
     start: (DVec3, DVec3, f64, f64),
     end: (DVec3, DVec3, f64, f64),
@@ -39,6 +41,8 @@ impl Default for SculptRayConstraints<'_> {
     }
 }
 impl SculptRayConstraints<'_> {
+    /// Fail-closed gate: finite origin, direction, near, far and clip planes,
+    /// with `0 <= near <= far` and a nonzero direction.
     pub(super) fn valid(self, origin: DVec3, dir: DVec3) -> bool {
         [origin.x, origin.y, origin.z, dir.x, dir.y, dir.z]
             .iter()
@@ -55,6 +59,7 @@ impl SculptRayConstraints<'_> {
                     && DVec3::new(p[0], p[1], p[2]).length() > 0.0
             })
     }
+    /// Point satisfies every clip halfspace. `near` and `far` are not checked.
     pub(super) fn contains(self, p: DVec3) -> bool {
         self.clip_planes
             .iter()

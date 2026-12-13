@@ -120,18 +120,15 @@ fn slice_cam() -> SliceCam {
     }
 }
 
-/// Hovering the surface in cut mode re-renders the follow disc's slice. With a
-/// fresh egui texture id per render, egui-wgpu 0.29 frees (destroys) the
-/// dropped predecessor before submit and `Queue::submit` fails with "texture
-/// ... has been destroyed". The preview therefore reuses one texture id.
+/// A slice preview must reuse one texture id across pose changes; a new id per
+/// render frees a painted texture before submit.
 #[test]
 fn slice_preview_reuses_one_texture_id_across_pose_changes() {
     let ctx = egui::Context::default();
     let eye = Vec3::new(0.0, 0.0, 100.0);
     let mut tool = CutTool::default();
     tool.enable();
-    // This test covers the Mesh-mode offscreen texture lifecycle;
-    // Lines mode (the default) has no texture to keep alive.
+    // Mesh mode owns the offscreen texture; Lines has none to keep alive.
     tool.section.set_display_mode(SectionDisplay::Mesh);
 
     // First hover + slice render.
@@ -151,7 +148,7 @@ fn slice_preview_reuses_one_texture_id_across_pose_changes() {
         "the handle survives the pose change (stable id, no free)"
     );
 
-    // Re-render the slice for the new pose: same id, so no texture-`free`.
+    // Re-render the slice for the new pose: same id, so nothing is freed.
     tool.store_slice(&ctx, slice_image(), slice_cam());
     let second_id = tool.section.texture_id().expect("slice texture");
     assert_eq!(
@@ -161,12 +158,7 @@ fn slice_preview_reuses_one_texture_id_across_pose_changes() {
     assert!(tool.slice_visible());
 }
 
-/// Frame-boundary invariant that egui-wgpu turns into the crash: a texture id
-/// a frame paints must not be in that frame's `textures_delta.free`. egui-wgpu
-/// 0.29 destroys freed textures after recording the frame's draws but before
-/// `queue.submit`, so a painted-and-freed id is destroyed mid-flight. Driving
-/// the persistent-handle pattern through a real egui frame, the painted slice
-/// id is never freed.
+/// A texture painted this frame must not appear in `textures_delta.free`.
 #[test]
 fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
     use egui::epaint::Primitive;
@@ -185,9 +177,8 @@ fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
     let ctx = egui::Context::default();
     let mut handle: Option<egui::TextureHandle> = None;
 
-    // Two frames, each mirroring the app's per-frame slice lifecycle: update
-    // the persistent texture in place, paint it, then a second in-frame render
-    // updates it again in place — never reallocating.
+    // Two frames that mirror the app's slice lifecycle: update the texture in
+    // place, paint it, then update it again in place.
     for _ in 0..2 {
         let out = ctx.run_ui(egui::RawInput::default(), |ui| {
             match handle.as_mut() {
@@ -204,8 +195,7 @@ fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
             }
             let id = handle.as_ref().expect("handle").id();
             ui.image((id, egui::vec2(4.0, 4.0)));
-            // Second render pass (mirrors the post-input render-pending
-            // pass): update in place, do not reallocate.
+            // Second render pass: update in place, do not reallocate.
             handle
                 .as_mut()
                 .expect("handle")
@@ -224,8 +214,8 @@ fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
 
 /// Control for the invariant test above: a fresh `load_texture` per render,
 /// dropping the just-painted handle, does put the painted id into this frame's
-/// `textures_delta.free` — the condition egui-wgpu destroys before submit. If
-/// this stops reproducing, the invariant test is vacuous.
+/// `textures_delta.free`. If this stops reproducing, the invariant test is
+/// vacuous.
 #[test]
 fn load_texture_per_render_frees_the_painted_id_in_frame() {
     use egui::epaint::Primitive;
@@ -346,17 +336,15 @@ fn probe_plant_is_world_fixed_seeds_the_thickness_and_keeps_the_main_view_whole(
     );
     assert!(tool.is_active() && tool.is_planted() && tool.is_probe_linked());
     assert_eq!(tool.pose().expect("pose"), pose);
-    // Additional view, not a slice of the main model: the viewport clip stays
-    // off so the 3D model (and its thickness marker) stays whole.
+    // Additional view, not a slice of the main model: the clip stays off so the
+    // 3D model and its thickness marker stay whole.
     assert_eq!(tool.viewport_clip_plane(bbox()).enabled, 0);
-    // The section panel shows straight from the live pose (Lines default) and
-    // carries the same wall reading.
+    // The panel shows from the live pose and carries the same wall reading.
     assert!(tool.slice_visible());
     assert_eq!(tool.section.ruler().thickness_reading_mm(), Some(2.0));
     assert_eq!(tool.section.measure_mode(), SliceMeasureMode::Thickness);
 
-    // An orbit (any camera basis) must not move the planted probe disc, and
-    // the seeded measurement survives idle frames.
+    // An orbit must not move the planted probe disc or its reading.
     let eye = Vec3::new(0.0, 0.0, 100.0);
     let out = tool.update(&frame(None, false), eye);
     assert!(!out.pose_changed, "orbit must not sweep the probe section");
@@ -379,8 +367,6 @@ fn a_new_probe_re_aims_the_same_disc() {
             thickness_mm: 2.0,
         },
     );
-    // A second probe re-plants to the new plane and replaces the reading —
-    // re-planting to the new probe is the intended behavior.
     let repose = DiscPose {
         center: Vec3::new(-4.0, 1.0, 3.0),
         plane_normal: Vec3::X,
@@ -407,14 +393,12 @@ fn plane_change_resets_pan_and_clears_the_ruler() {
     let eye = Vec3::new(0.0, 0.0, 100.0);
     tool.update(&hover(Vec3::ZERO), eye);
 
-    // Measure on the current section plane, and pretend the user panned.
     let cam = tool.section.live_cam().expect("live cam on the first pose");
     tool.section.ruler_mut().place(cam.focus, cam);
     tool.section.ruler_mut().place(cam.focus + Vec3::Y, cam);
     assert!(tool.section.ruler().distance_mm().is_some());
     tool.section.set_pan(Vec3::new(2.0, -1.0, 0.5));
 
-    // Move the follow disc to a different section plane.
     tool.update(&hover(Vec3::new(5.0, 3.0, 0.0)), eye);
     assert_eq!(
         tool.section.pan(),

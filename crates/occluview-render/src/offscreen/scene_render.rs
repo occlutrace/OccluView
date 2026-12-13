@@ -1,7 +1,8 @@
 use super::{
-    helpers::{
+    readback::padded_bytes_per_row,
+    targets::{
         extent, extent_rect, make_color_target, make_color_target_extent, make_depth_target,
-        make_depth_target_extent, padded_bytes_per_row, RenderTargets,
+        make_depth_target_extent,
     },
     Offscreen, PreparedScene, PreparedSceneClipRequest, PreparedViewportClipRequest,
     PreparedViewportRequest, RenderDeadline, SceneDrawEntry, ThumbnailSpec, ViewportSpec,
@@ -19,8 +20,7 @@ impl Offscreen {
     /// returns only after its first bitmap exists and has been painted.
     ///
     /// # Errors
-    ///
-    /// Returns `RenderError::Surface` on device loss or buffer-map failure.
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure.
     #[allow(clippy::unused_async)]
     pub async fn render_prepared_viewport(
         &self,
@@ -38,6 +38,9 @@ impl Offscreen {
     }
 
     /// Render a multi-mesh scene offscreen.
+    ///
+    /// Each entry is uploaded for this one call and drawn with the opaque
+    /// pipeline; `opacity` below 1 is written but not blended.
     ///
     /// # Errors
     /// - [`RenderError::Surface`] on device loss or buffer-map failure.
@@ -69,14 +72,14 @@ impl Offscreen {
 
         let mut uploaded: Vec<(GpuMesh, wgpu::Buffer, wgpu::BindGroup, MeshKind)> =
             Vec::with_capacity(entries.len());
-        let mut tex_bgs: Vec<Option<&wgpu::BindGroup>> = Vec::with_capacity(entries.len());
+        let mut texture_bind_groups: Vec<Option<&wgpu::BindGroup>> = Vec::with_capacity(entries.len());
         for entry in entries {
             let gpu_mesh = GpuMesh::upload(device, queue, entry.mesh);
-            let uniform_buf = self.renderer.mesh_uniform_buffer();
-            queue.write_buffer(&uniform_buf, 0, bytemuck::bytes_of(entry.uniform));
-            let mesh_bg = self.renderer.mesh_bind_group(&uniform_buf);
-            tex_bgs.push(entry.texture.map(|texture| &texture.bind_group));
-            uploaded.push((gpu_mesh, uniform_buf, mesh_bg, entry.mesh.kind()));
+            let uniform_buffer = self.renderer.mesh_uniform_buffer();
+            queue.write_buffer(&uniform_buffer, 0, bytemuck::bytes_of(entry.uniform));
+            let mesh_bg = self.renderer.mesh_bind_group(&uniform_buffer);
+            texture_bind_groups.push(entry.texture.map(|texture| &texture.bind_group));
+            uploaded.push((gpu_mesh, uniform_buffer, mesh_bg, entry.mesh.kind()));
         }
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -115,7 +118,7 @@ impl Offscreen {
         });
         let clip_bg = self.renderer.disabled_clip_bind_group();
         for (index, (gpu_mesh, _, mesh_bg, kind)) in uploaded.iter().enumerate() {
-            let tex_bg = tex_bgs[index].unwrap_or(&self.texture_bind_group);
+            let tex_bg = texture_bind_groups[index].unwrap_or(&self.texture_bind_group);
             self.renderer.draw(
                 &mut rpass, &camera_bg, mesh_bg, tex_bg, clip_bg, gpu_mesh, *kind,
             );
@@ -400,8 +403,11 @@ impl Offscreen {
         self.read_back_extent(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render an already-uploaded scene and optional overlay into a
-    /// rectangular app viewport with an active clipping plane.
+    /// Render an already-uploaded scene, optional overlay, and, when
+    /// `show_ghost` is set, the cut-away ghost into a rectangular viewport.
+    ///
+    /// The ghost draws after the scene and overlay in the same pass. It is
+    /// depth-tested against the kept side and writes no depth.
     ///
     /// # Errors
     /// - [`RenderError::Surface`] on device loss or buffer-map failure.
@@ -493,10 +499,8 @@ impl Offscreen {
                 &clip_bg,
             );
         }
-        // Main-viewport cut view: fade the cut-away side instead of deleting it.
-        // (The small slice preview, `render_prepared_scene_with_clip`, keeps its
-        // hard clip and never calls this.) The preference gate mirrors the live
-        // viewport's ghost toggle.
+        // Cut-view invariant: fade the cut-away side, never delete it.
+        // `show_ghost` mirrors the live viewport's ghost toggle.
         if show_ghost {
             scene.draw_ghost_side(
                 &self.renderer,
@@ -535,59 +539,5 @@ impl Offscreen {
         queue.submit(std::iter::once(encoder.finish()));
 
         self.read_back_extent(&output_buffer, padded, spec.size_px, deadline)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn encode_pass(
-        &self,
-        encoder: &mut wgpu::CommandEncoder,
-        targets: &RenderTargets<'_>,
-        camera_bg: &wgpu::BindGroup,
-        mesh_bg: &wgpu::BindGroup,
-        texture_bg: &wgpu::BindGroup,
-        mesh: &GpuMesh,
-        kind: MeshKind,
-        background: [f64; 4],
-    ) {
-        let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("occluview offscreen pass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: targets.color,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: background[0],
-                        g: background[1],
-                        b: background[2],
-                        a: background[3],
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: targets.depth,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(0),
-                    store: wgpu::StoreOp::Store,
-                }),
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        self.renderer.draw(
-            &mut rpass,
-            camera_bg,
-            mesh_bg,
-            texture_bg,
-            self.renderer.disabled_clip_bind_group(),
-            mesh,
-            kind,
-        );
     }
 }

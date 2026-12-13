@@ -13,6 +13,8 @@ use super::{
 use crate::edit::mesh_edit_buffers_from_mesh;
 use occluview_core::{Mesh, Vertex};
 
+/// Only plain position meshes qualify: vertex attributes cannot survive the
+/// native kernel.
 pub(super) fn supports(source: &Mesh) -> bool {
     !source.has_vertex_colors() && !source.has_uvs() && source.texture().is_none()
 }
@@ -54,6 +56,8 @@ pub(super) fn split(
         affine,
         request,
     );
+    // Only restoration failures can be helped by re-storing at f32 precision;
+    // other errors would be reproduced identically.
     if !matches!(&direct, Err(CoreBridgeSplitError::Conversion { .. })) {
         return direct;
     }
@@ -117,6 +121,8 @@ fn core_result_from_robust_parts(
             part_b_triangles: part_b.triangle_count(),
             kerf_mm: request.kerf_mm,
             disc_radius_mm: request.disc_radius_mm,
+            // The robust kernel reports no required radius, so the selected
+            // radius is the only value available here.
             required_disc_radius_mm: request.disc_radius_mm,
             part_a_cut_loops: cut_loops[0],
             part_b_cut_loops: cut_loops[1],
@@ -225,6 +231,7 @@ fn mesh_from_robust_part(
         .map_err(CoreBridgeSplitError::from)
 }
 
+/// Column-major 4x3 layout: three basis columns followed by the translation.
 fn affine_transform(affine: DAffine3) -> [f64; 12] {
     let matrix = affine.matrix3;
     let translation = affine.translation;

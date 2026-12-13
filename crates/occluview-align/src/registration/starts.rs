@@ -13,12 +13,13 @@ use crate::{
 use glam::{DMat3, DQuat, DVec3};
 
 /// Radii of the two descriptions, in cloud spacings.
-const DESCRIBE: [f64; 2] = [3.5, 7.];
-/// Points of each side that ask for their look-alike, most look-alike pairs
-/// taken to the consensus, and motions taken from it.
-const ASKED: usize = 4_000;
-const PAIRS: usize = 6_000;
-const MOTIONS: usize = 12;
+const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
+/// Points of each side that ask for a look-alike.
+const ASKED_PER_SIDE: usize = 4_000;
+/// Look-alike pairs taken to the consensus.
+const MATCH_LIMIT: usize = 6_000;
+/// Motions taken from the consensus.
+const MOTION_LIMIT: usize = 12;
 /// Probes over which two poses are compared.
 const COMPARED: usize = 512;
 
@@ -31,8 +32,8 @@ pub(super) struct Start {
     pub proposal: u32,
     /// -1 when the surfaces are to meet facing opposite ways.
     pub sign: f64,
-    /// Given by the operator or the current placement: seated whatever its
-    /// first support.
+    /// Given by the operator or the current placement; kept past `most` unless
+    /// it duplicates a kept start.
     pub given: bool,
     /// Common area under the pose, as last read.
     pub support: f64,
@@ -45,7 +46,7 @@ pub(super) struct Starts(pub Vec<Start>);
 
 impl Starts {
     pub(super) fn add(&mut self, pose: Rigid, origin: SeedOrigin, sign: f64) {
-        let proposal = self.count(origin);
+        let proposal = self.next_proposal(origin);
         self.0.push(Start {
             pose,
             origin,
@@ -58,13 +59,14 @@ impl Starts {
     }
 
     /// Starts of one origin.
-    pub(super) fn count(&self, origin: SeedOrigin) -> u32 {
+    pub(super) fn next_proposal(&self, origin: SeedOrigin) -> u32 {
         let count = self.0.iter().filter(|start| start.origin == origin).count();
         u32::try_from(count).unwrap_or(u32::MAX)
     }
 }
 
-/// Root mean square distance between where two poses put the probes.
+/// Root mean square distance between where two poses put the probes; zero
+/// when `probes` is empty.
 pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     let stride = probes.len().div_ceil(COMPARED).max(1);
     let (mut sum, mut count) = (0., 0.);
@@ -82,7 +84,7 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
 }
 
 /// Keep the best supported `most` starts that are more than `same` apart,
-/// and every given one.
+/// plus every given start that is not a twin of a kept one.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -151,7 +153,7 @@ pub(super) struct Described<'a> {
 impl<'a> Described<'a> {
     /// `sign` is -1 when the surface is to be read facing the other way.
     pub(super) fn new(cloud: &'a Cloud, sign: f64) -> Self {
-        let radii = DESCRIBE.map(|spacings| spacings * cloud.spacing);
+        let radii = DESCRIBE_SPACINGS.map(|spacings| spacings * cloud.spacing);
         Self {
             cloud,
             descriptions: describe(cloud, sign, radii),
@@ -160,8 +162,8 @@ impl<'a> Described<'a> {
 }
 
 /// Motions on which look-alike places of the two clouds agree. `sign` is -1
-/// when the surfaces are to meet facing opposite ways; `stop` is asked
-/// between the stages.
+/// when the surfaces are to meet facing opposite ways; `stop` is polled around
+/// the descriptor match and between consensus seeds.
 pub(super) fn look_alike(
     moving: &Cloud,
     fixed: &Described<'_>,
@@ -172,7 +174,7 @@ pub(super) fn look_alike(
     if stop() {
         return Vec::new();
     }
-    let matches = match_descriptions(&moving.descriptions, &fixed.descriptions, ASKED, PAIRS);
+    let matches = match_descriptions(&moving.descriptions, &fixed.descriptions, ASKED_PER_SIDE, MATCH_LIMIT);
     let pairs: Vec<Pairing> = matches
         .iter()
         .map(|found| {
@@ -191,7 +193,7 @@ pub(super) fn look_alike(
     if stop() {
         return Vec::new();
     }
-    consensus(&pairs, fixed.cloud.spacing, MOTIONS, stop)
+    consensus(&pairs, fixed.cloud.spacing, MOTION_LIMIT, stop)
 }
 
 /// The operator's landmarks as a motion in the work frame, or why they give
@@ -255,7 +257,7 @@ pub(super) fn landmark(
 
 #[cfg(test)]
 mod tests {
-    use super::super::cloud::Gather;
+    use super::super::cloud::CloudBuilder;
     use super::*;
 
     fn probes(count: u32) -> Vec<Probe> {
@@ -307,7 +309,7 @@ mod tests {
         let numbers: Vec<u32> = starts.0.iter().map(|start| start.proposal).collect();
         assert_eq!(numbers, [0, 0, 1]);
         assert!(starts.0[0].given && !starts.0[1].given);
-        assert_eq!(starts.count(SeedOrigin::FeatureSame), 2);
+        assert_eq!(starts.next_proposal(SeedOrigin::FeatureSame), 2);
     }
 
     #[test]
@@ -318,7 +320,7 @@ mod tests {
             DVec3::new(7., -4., 2.),
         );
         let cloud = |pose: Rigid| {
-            let mut gather = Gather::new(1.);
+            let mut gather = CloudBuilder::new(1.);
             let size = DVec3::new(12., 6., 2.);
             for axis in 0..3 {
                 let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);

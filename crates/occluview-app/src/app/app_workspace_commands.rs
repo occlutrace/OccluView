@@ -467,11 +467,7 @@ impl SceneContext<'_> {
         });
     }
 
-    /// The Scenes toolbar control: one icon-led toggle and a two-item menu.
-    ///
-    /// The pane headers already carry the single/split view toggles and the
-    /// layer rows and their context menu carry every move, so the menu keeps
-    /// only the two actions that have no other home.
+    /// Scenes toolbar toggle and its menu: new scene, close scene.
     pub(super) fn show_scenes_menu(&mut self, ui: &mut egui::Ui, compact: bool) {
         let label = self
             .ui
@@ -673,9 +669,7 @@ mod tests {
         next.drop_without_applying_deltas();
     }
 
-    /// The window-close guard, driven through the production path. A test-only
-    /// copy of this guard used to live in `app_dialogs`, so a regression here was
-    /// invisible to the test that claimed to cover it.
+    /// Drives the window-close guard through the production path.
     #[test]
     fn a_window_close_with_unsaved_edits_is_cancelled_by_the_guard() {
         let mut app = test_app("window-close-guard");

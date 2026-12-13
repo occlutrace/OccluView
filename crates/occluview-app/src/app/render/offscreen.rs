@@ -4,7 +4,7 @@ use super::super::{
     AppErrorDialog, Context, CutTool, GpuCamera, Instant, Offscreen, RenderedFrame, Result, Scene,
     SceneContext, ThumbnailSpec, ViewportSpec,
 };
-use super::scene::transformed_bbox;
+use super::frame::transformed_bbox;
 use anyhow::Error;
 use occluview_core::Aabb;
 pub(in crate::app) use occluview_render::RenderError;
@@ -14,50 +14,31 @@ use occluview_render::{
 };
 use std::time::Duration;
 
-const APP_OFFSCREEN_INITIALIZATION_TIMEOUT: Duration = Duration::from_secs(8);
+const OFFSCREEN_INITIALIZATION_TIMEOUT: Duration = Duration::from_secs(8);
 /// Maximum wait for one offscreen frame readback.
-pub(in crate::app) const APP_OFFSCREEN_RENDER_TIMEOUT: Duration = Duration::from_secs(2);
+pub(in crate::app) const OFFSCREEN_RENDER_TIMEOUT: Duration = Duration::from_secs(2);
 /// Delay before retrying a readback timeout from a healthy graphics stack.
 pub(in crate::app) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
 
-/// Whether an offscreen failure means the graphics stack itself is unusable.
-///
-/// A readback deadline is not that: it measures how long this process was
-/// willing to wait, and the deadline is a liveness bound rather than a device
-/// verdict. The application's own timeout doc says as much. Treating it as
-/// terminal would latch the whole offscreen path off for the rest of the
-/// session: the section panel would keep showing the previous plane and, with
-/// no live viewport, the viewport would stop repainting entirely, on a machine
-/// whose GPU is fine, with no dialog or control that could clear it.
+/// Readback deadlines are retryable; surface and adapter failures are terminal.
 fn terminal_offscreen_render_error(error: &RenderError) -> bool {
     matches!(error, RenderError::Surface(_) | RenderError::NoAdapter)
 }
 
-/// Whether this failure can be retried at all. Only a healthy stack retried
-/// after a deadline is worth another attempt; the caller backs off so a retry
-/// cannot become a repaint storm.
+/// Only a readback deadline is retried.
 fn retryable_offscreen_render_error(error: &RenderError) -> bool {
     matches!(error, RenderError::ReadbackTimeout { .. })
 }
 
 impl SceneContext<'_> {
-    /// Whether a selection overlay may be drawn over the current scene.
-    ///
-    /// Sculpt streams a display-only worker shadow into the prepared scene
-    /// while the document remains at its last committed mesh. The selection
-    /// overlay has its own GPU geometry and cannot safely follow that shadow
-    /// sparsely, so hiding it during Sculpt is safer than showing stale faces.
-    /// The mode transition and the sculpt commit invalidate it for a rebuild.
+    /// Whether the selection overlay may draw. A Sculpt worker shadow cannot be
+    /// followed sparsely, so the overlay is hidden whenever Sculpt is armed or
+    /// stroking; mode changes and sculpt commits invalidate it for a rebuild.
     pub(in crate::app) fn selection_overlay_visible(&self) -> bool {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
     }
 
-    /// Bounds for the pixels currently shown by the renderer.
-    ///
-    /// During an active Sculpt stroke the prepared GPU scene contains the
-    /// worker shadow, while `Scene::bbox()` still describes the committed
-    /// mesh. Replacing only the worker layer's local bounds keeps Cut View,
-    /// clipping and camera framing from lagging behind a large displacement.
+    /// Scene bounds for what the renderer shows, using the Sculpt worker shadow for its layer.
     pub(in crate::app) fn effective_scene_bbox(&self, scene: &Scene) -> Aabb {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return scene.bbox();
@@ -98,18 +79,9 @@ impl SceneContext<'_> {
             Ok(frame) => frame,
             Err(e) => {
                 tracing::error!(error = ?e, "offscreen render failed");
-                self.note_offscreen_failure_anyhow(&e);
+                self.note_render_failure(&e);
                 let terminal = self.render.offscreen_failed;
-                // A retryable failure is transient by definition: report it in
-                // the status line and keep the reason where the operator can
-                // find it, but do not raise the modal. On a machine that misses
-                // the deadline repeatedly, one dialog per attempt would bury the
-                // viewport and offer no way out. The terminal case does raise the
-                // modal, because the offscreen path is the only viewport there
-                // and the operator would otherwise get a blank area with no
-                // explanation — and it carries the retry action, which clears
-                // this latch, so the dialog is a way out rather than a full
-                // stop.
+                // Retryable failures get the status line only; a terminal failure also opens the retry dialog.
                 if terminal {
                     self.ui.app_error = Some(AppErrorDialog {
                         title: self
@@ -121,13 +93,7 @@ impl SceneContext<'_> {
                             .locale
                             .tr(crate::i18n::message_id!("render-failed-summary")),
                         details: format!("Render failed\n\n{e:#}"),
-                        // Retryable here: on a machine where the offscreen path
-                        // is the viewport, this dialog is the only surface the
-                        // operator sees, and `AppErrorAction::None` would leave
-                        // the latch unreachable from the UI.
-                        // `retry_gpu_after_fault` clears the offscreen latch
-                        // (and the live one when there is a live viewport), so
-                        // the button acts on both paths.
+                        // The retry button must reach the offscreen latch: here it may be the only viewport.
                         action: AppErrorAction::RetryGraphics,
                     });
                 }
@@ -144,16 +110,10 @@ impl SceneContext<'_> {
             [usize::from(spec.size_px[0]), usize::from(spec.size_px[1])],
             &pixels,
         );
-        // Reuse one persistent egui texture id: update it in place with
-        // `TextureHandle::set` (a texture-`set` delta) rather than
-        // `Context::load_texture` (a fresh id whose previous handle, dropped
-        // here, emits a texture-`free`). egui-wgpu 0.29 runs `free_texture` —
-        // which calls `wgpu::Texture::destroy` — after recording this frame's
-        // draws but before `queue.submit`. The second render-pending pass
-        // (see `state.rs`) re-renders the viewport image *after* the central
-        // panel already painted it, so a fresh id would destroy the just-painted
-        // texture mid-frame and `Queue::submit` fails validation ("texture ...
-        // has been destroyed"). A stable id never frees a painted texture.
+        // Keep one texture id, updated in place with `TextureHandle::set`: a
+        // fresh `load_texture` id drops the handle it replaces, which egui-wgpu
+        // frees after recording this frame's draws but before `queue.submit`, so
+        // the second viewport pass (see `state.rs`) would submit a destroyed texture.
         if let Some(frame) = self.render.rendered.as_mut() {
             frame.texture.set(color_image, egui::TextureOptions::LINEAR);
             frame.pixels = pixels;
@@ -238,7 +198,7 @@ impl SceneContext<'_> {
         let restore_deviation = self.align_overlay_is_up();
         if let Err(e) = self.ensure_offscreen() {
             tracing::error!(error = ?e, "section-view offscreen init failed");
-            self.note_offscreen_failure_anyhow(&e);
+            self.note_render_failure(&e);
             return None;
         }
         let offscreen = self.render.offscreen.as_ref()?;
@@ -302,7 +262,7 @@ impl SceneContext<'_> {
                     camera: &camera,
                     clip: &plane,
                     spec,
-                    deadline: RenderDeadline::after(APP_OFFSCREEN_RENDER_TIMEOUT),
+                    deadline: RenderDeadline::after(OFFSCREEN_RENDER_TIMEOUT),
                 },
             )) {
                 Ok(p) => p,
@@ -360,11 +320,7 @@ impl SceneContext<'_> {
 
     pub(in crate::app) fn ensure_offscreen(&mut self) -> Result<()> {
         if !self.offscreen_available() {
-            // Typed, because the caller classifies the failure by its cause. A
-            // bare string would fall through to the conservative "cannot
-            // classify" branch and latch the path off permanently — turning the
-            // deferral into the state it exists to avoid, on the first frame
-            // that arrives inside the wait.
+            // Typed so the caller can classify this deferral as retryable.
             return Err(Error::new(RenderError::ReadbackTimeout {
                 timeout: OFFSCREEN_RETRY_DELAY,
             })
@@ -379,7 +335,7 @@ impl SceneContext<'_> {
             self.render.offscreen = Some(
                 pollster::block_on(Offscreen::new_with_adapter_policy(
                     AdapterPolicy::HardwareThenFallback,
-                    RenderDeadline::after(APP_OFFSCREEN_INITIALIZATION_TIMEOUT),
+                    RenderDeadline::after(OFFSCREEN_INITIALIZATION_TIMEOUT),
                 ))
                 .context("initializing offscreen")?,
             );
@@ -387,8 +343,7 @@ impl SceneContext<'_> {
         Ok(())
     }
 
-    // Scene preparation, overlay restoration, and readback share one frame
-    // boundary; extracting them independently risks returning a mixed frame.
+    // Preparation, overlay restore and readback share one frame boundary.
     #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn render_scene_pixels(&mut self) -> Result<(ViewportSpec, Vec<u8>)> {
         if self.render.camera.is_none() {
@@ -496,7 +451,7 @@ impl SceneContext<'_> {
                         clip: &clip_plane,
                         spec,
                         show_ghost: self.persistence.settings.show_cut_ghost,
-                        deadline: RenderDeadline::after(APP_OFFSCREEN_RENDER_TIMEOUT),
+                        deadline: RenderDeadline::after(OFFSCREEN_RENDER_TIMEOUT),
                     },
                 ),
             )
@@ -508,7 +463,7 @@ impl SceneContext<'_> {
                         overlay: selection_overlay,
                         camera: &gpu_cam,
                         spec,
-                        deadline: RenderDeadline::after(APP_OFFSCREEN_RENDER_TIMEOUT),
+                        deadline: RenderDeadline::after(OFFSCREEN_RENDER_TIMEOUT),
                     },
                 ),
             )
@@ -517,18 +472,9 @@ impl SceneContext<'_> {
         Ok((spec, pixels))
     }
 
-    /// Consume the redraw that triggered a failed fallback render and decide
-    /// what the path owes next.
-    ///
-    /// Keeping the request pending would make egui call the same failed submit
-    /// forever, hiding the original cause behind a repaint storm and burning a
-    /// CPU core, so a failure always consumes the redraw. What differs is what
-    /// happens after: a broken graphics stack latches the path off until the
-    /// operator restarts, while a missed readback deadline only defers the next
-    /// attempt. Latching a deadline off for the session would leave the section
-    /// panel showing a previous plane and, with no live viewport, stop the
-    /// viewport repainting at all, on hardware never shown to be broken.
-    pub(in crate::app) fn note_offscreen_failure_anyhow(&mut self, error: &Error) {
+    /// Record a failed render: consume the redraw, then either latch the path off
+    /// or set a retry deadline.
+    pub(in crate::app) fn note_render_failure(&mut self, error: &Error) {
         if let Some(render_error) = error
             .chain()
             .find_map(|cause| cause.downcast_ref::<RenderError>())
@@ -543,10 +489,7 @@ impl SceneContext<'_> {
         self.render.offscreen_retry_after = None;
     }
 
-    /// Whether the offscreen path is allowed to run right now.
-    ///
-    /// A terminal failure keeps it off; a deferred retry waits out its delay so
-    /// a loaded machine cannot be asked to fail on every repaint.
+    /// Whether the offscreen path may run: no terminal failure and no pending retry delay.
     pub(in crate::app) fn offscreen_available(&self) -> bool {
         if self.render.offscreen_failed {
             return false;
@@ -569,13 +512,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Replay the display-only deviation colours into the prepared offscreen
-    /// vertex buffer. The live viewport has an equivalent sparse/full upload
-    /// path, but the fallback renderer keeps its own prepared scene and would
-    /// otherwise upload the scan's original colours whenever it rebuilt.
-    ///
-    /// The CPU mesh remains untouched: only the cached GPU vertices are
-    /// rewritten, and clearing a map writes the original vertices back once.
+    /// Replay deviation colours into the prepared offscreen buffers; the CPU mesh is untouched.
+    /// Clearing a map writes the original vertices back once.
     pub(in crate::app) fn push_deviation_colors_offscreen(&self) -> bool {
         let (Some(scene), Some(offscreen), Some(prepared)) = (
             self.document.scene.clone(),

@@ -1,11 +1,9 @@
-//! What a pose is worth: how much surface the two scans share under it and
-//! how well that surface agrees.
+//! What a pose is worth: shared surface and how well that surface agrees.
 //!
-//! A reading takes every probe of one scan to the other scan's surface. The
-//! surface within half a millimetre that faces the right way is the common
-//! region; the rest of either scan has no counterpart and is left out of the
-//! residuals instead of being counted as error. Both directions are read, so
-//! surface that only one scan has cannot hide in either.
+//! Each probe is taken to the other scan's surface; only surface within
+//! `COMMON_MM` facing the right way is common. Surface with no counterpart
+//! is left out of the residuals rather than counted as error, and both
+//! directions are read.
 
 use super::seat::{pairs, seat, Meet, Probe, Schedule, Target};
 use super::solve::{eigen, positive, solve_symmetric};
@@ -57,13 +55,13 @@ pub(super) struct Reading {
     pub score: f64,
     /// Occupied one-millimetre cells of the common region.
     pub cells: u32,
-    pub shared: Vec<Shared>,
+    pub correspondences: Vec<Shared>,
 }
 
 /// Read `probes` under `pose` against `target`. `trained` tells which probes
 /// seated the pose.
 #[allow(clippy::cast_possible_truncation)]
-pub(super) fn read<T: Target>(
+pub(super) fn read_pose<T: Target>(
     probes: &[Probe],
     trained: &(dyn Fn(usize) -> bool + Sync),
     target: &T,
@@ -104,7 +102,7 @@ pub(super) fn read<T: Target>(
             at.y.floor() as i64,
             at.z.floor() as i64,
         ]);
-        reading.shared.push(Shared {
+        reading.correspondences.push(Shared {
             at,
             normal,
             distance,
@@ -117,7 +115,7 @@ pub(super) fn read<T: Target>(
 }
 
 /// Area-weighted median, root mean square and 95th percentile of distances.
-fn summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<ResidualSummary> {
+fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<ResidualSummary> {
     let mut values: Vec<(f64, f64)> = shared.map(|s| (s.distance, s.area)).collect();
     values.sort_by(|a, b| a.0.total_cmp(&b.0));
     let total: f64 = values.iter().map(|v| v.1).sum();
@@ -145,12 +143,11 @@ fn summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<ResidualSumma
 /// Which motions the common region holds and which it lets slide: the
 /// area-weighted mean of the plane constraints of its probes, rotations taken
 /// about the region's centre and scaled by its radius, as rising eigenvalues
-/// with their vectors (Gelfand et al., Geometrically Stable Sampling for the
-/// ICP Algorithm, 3DIM 2003, <https://doi.org/10.1109/IM.2003.1240258>).
+/// with their vectors.
 pub(super) struct Hold {
     pub values: [f64; 6],
     pub vectors: [[f64; 6]; 6],
-    pub weak: Vec<[f64; 6]>,
+    pub weak_twists: Vec<[f64; 6]>,
     pub centre: DVec3,
 }
 
@@ -198,16 +195,15 @@ pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
     Some(Hold {
         values,
         vectors,
-        weak,
+        weak_twists: weak,
         centre,
     })
 }
 
-/// How much the moving surface would have to grow, as a share of its size,
-/// to lie better on the fixed one around `pose`: the size term of a
-/// point-to-plane step that may also turn and shift. Two scans of one object
-/// read zero; a scan in other units or of a deformed object does not, and no
-/// rigid pose removes that. Absent when the surfaces do not determine it.
+/// Share by which the moving surface would have to grow to fit the fixed
+/// surface around `pose`. Two scans of one object read zero; a scan in other
+/// units or of a deformed object does not, and no rigid pose removes that.
+/// `None` when the surface does not determine it.
 pub(super) fn size_trend<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -305,7 +301,7 @@ pub(super) fn left_out_drift<T: Target>(
 
 /// Join the two directions into the evidence of one pose. `areas` are the
 /// eligible areas of the moving and the fixed scan.
-pub(super) fn join(forward: &Reading, backward: &Reading, areas: [f64; 2]) -> CandidateEvidence {
+pub(super) fn combine_readings(forward: &Reading, backward: &Reading, areas: [f64; 2]) -> CandidateEvidence {
     let mut evidence = CandidateEvidence {
         eligible_area_mm2: Metric::Measured(areas),
         coverage_02: Metric::Measured([forward.seated / areas[0], backward.seated / areas[1]]),
@@ -318,9 +314,9 @@ pub(super) fn join(forward: &Reading, backward: &Reading, areas: [f64; 2]) -> Ca
     evidence.common_area_mm2 = Metric::Measured(common);
     evidence.overlap_smaller = Metric::Measured((common / smaller).min(1.));
     evidence.effective_cells = Metric::Measured(forward.cells.min(backward.cells));
-    let both = || forward.shared.iter().chain(&backward.shared);
+    let both = || forward.correspondences.iter().chain(&backward.correspondences);
     let missing = Metric::Missing(MissingReason::NoSupport);
-    evidence.euclidean_mm = summary(both()).map_or(missing, Metric::Measured);
+    evidence.euclidean_mm = residual_summary(both()).map_or(missing, Metric::Measured);
     let (near, shared) = (
         forward.near + backward.near,
         forward.common + backward.common,
@@ -334,16 +330,16 @@ pub(super) fn join(forward: &Reading, backward: &Reading, areas: [f64; 2]) -> Ca
             Metric::Measured(common / forward.common.max(backward.common));
     }
     // Probes that seated the pose against probes that did not.
-    let rms = |trained: bool| summary(both().filter(|s| s.trained == trained)).map(|s| s.rms);
+    let rms = |trained: bool| residual_summary(both().filter(|s| s.trained == trained)).map(|s| s.rms);
     if let (Some(training), Some(holdout)) = (rms(true), rms(false)) {
         evidence.holdout_ratio = Metric::Measured(holdout / training.max(0.02));
         evidence.holdout_complete = true;
     }
-    match hold(&forward.shared) {
+    match hold(&forward.correspondences) {
         Some(held) => {
             evidence.info_eigenvalues = Metric::Measured(held.values);
             evidence.info_eigenvectors = Metric::Measured(held.vectors);
-            evidence.weak_twists = held.weak;
+            evidence.weak_twists = held.weak_twists;
         }
         None => evidence.info_eigenvalues = Metric::Missing(MissingReason::Degenerate),
     }
@@ -353,7 +349,7 @@ pub(super) fn join(forward: &Reading, backward: &Reading, areas: [f64; 2]) -> Ca
 #[cfg(test)]
 mod tests {
     #![allow(clippy::panic)]
-    use super::super::cloud::{Cloud, Gather};
+    use super::super::cloud::{Cloud, CloudBuilder};
     use super::*;
 
     const SAME: Meet = Meet {
@@ -362,7 +358,7 @@ mod tests {
     };
 
     fn sheet(width: f64, lift: impl Fn(f64, f64) -> f64) -> Cloud {
-        let mut gather = Gather::new(0.25);
+        let mut gather = CloudBuilder::new(0.25);
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let steps = (width / 0.25) as usize;
         let at = |i: usize, j: usize| {
@@ -396,15 +392,15 @@ mod tests {
         let bumps = |x: f64, y: f64| (x * 0.8).sin() + (y * 0.5).cos();
         let whole = sheet(20., bumps);
         let half = sheet(10., bumps);
-        let forward = read(
+        let forward = read_pose(
             &probes(&half),
             &|i| i % 2 == 0,
             &whole,
             Rigid::IDENTITY,
             SAME,
         );
-        let backward = read(&probes(&whole), &|_| false, &half, Rigid::IDENTITY, SAME);
-        let evidence = join(&forward, &backward, [half.area(), whole.area()]);
+        let backward = read_pose(&probes(&whole), &|_| false, &half, Rigid::IDENTITY, SAME);
+        let evidence = combine_readings(&forward, &backward, [half.area(), whole.area()]);
         let Metric::Measured(overlap) = evidence.overlap_smaller else {
             panic!("overlap is measured");
         };
@@ -430,19 +426,19 @@ mod tests {
     #[test]
     fn a_flat_sheet_lets_three_motions_slide() {
         let flat = sheet(10., |_, _| 0.);
-        let reading = read(&probes(&flat), &|_| true, &flat, Rigid::IDENTITY, SAME);
-        let held = hold(&reading.shared).unwrap();
-        assert_eq!(held.weak.len(), 3, "{:?}", held.values);
+        let reading = read_pose(&probes(&flat), &|_| true, &flat, Rigid::IDENTITY, SAME);
+        let held = hold(&reading.correspondences).unwrap();
+        assert_eq!(held.weak_twists.len(), 3, "{:?}", held.values);
     }
 
     #[test]
     fn a_lifted_sheet_shares_nothing_beyond_the_common_distance() {
         let flat = sheet(10., |_, _| 0.);
         let lifted = Rigid::new(glam::DQuat::IDENTITY, DVec3::new(0., 0., 0.8));
-        let reading = read(&probes(&flat), &|_| true, &flat, lifted, SAME);
+        let reading = read_pose(&probes(&flat), &|_| true, &flat, lifted, SAME);
         assert_eq!(reading.common, 0.);
         let seated = Rigid::new(glam::DQuat::IDENTITY, DVec3::new(0., 0., 0.1));
-        let reading = read(&probes(&flat), &|_| true, &flat, seated, SAME);
+        let reading = read_pose(&probes(&flat), &|_| true, &flat, seated, SAME);
         assert!(reading.seated > 0.9 * reading.queried);
     }
 }

@@ -2,10 +2,8 @@
 
 use thiserror::Error;
 
-/// Errors raised by a format reader.
-///
-/// Variants are narrow and carry context (offset, reason) so the caller can
-/// show a useful message and we can write targeted fuzz tests.
+/// The error type of every reader. Each variant renders a message for the
+/// load-failure dialog; none names an internal crate.
 #[derive(Debug, Error)]
 pub enum FormatError {
     /// The first bytes did not match the format's signature / magic.
@@ -17,7 +15,7 @@ pub enum FormatError {
         offset: usize,
     },
 
-    /// The file was truncated — fewer bytes than the header promised.
+    /// Fewer bytes than the declared length.
     #[error("truncated {format} file: expected {expected} bytes, got {got}")]
     Truncated {
         /// The format that was being read.
@@ -40,6 +38,8 @@ pub enum FormatError {
     },
 
     /// A path inside an archive (glTF-GLB / 3MF) tried to escape the file's dir.
+    ///
+    /// No reader in this build constructs this; it exists for archive readers.
     #[error("unsafe path in {format}: {path} attempts directory traversal")]
     UnsafePath {
         /// The format that was being read.
@@ -48,13 +48,7 @@ pub enum FormatError {
         path: String,
     },
 
-    /// The file is larger than this build reads.
-    ///
-    /// An unbounded read is a resource attack whether or not anyone meant it:
-    /// the viewer holds the whole file in memory before parsing it, and a
-    /// folder dropped on the window parses several files at once. The limit is
-    /// far above any real scan (see `MAX_IMPORT_BYTES`), so reaching it means
-    /// the file is not a scan this viewer should open.
+    /// The input is `bytes` long, above the per-file limit `limit` in bytes.
     #[error("file is {bytes} bytes, larger than the {limit} byte limit this build reads")]
     TooLarge {
         /// Size of the file that was refused.
@@ -81,14 +75,10 @@ pub enum FormatError {
         extension: String,
     },
 
-    /// The format was recognized, but this build does not read it.
+    /// A format this build recognizes but does not read.
     ///
-    /// Several situations arrive here and one message has to fit all of them: a
-    /// fast thumbnail path handing back to the full reader, a `.gltf` (JSON) file that the GLB
-    /// reader declines so the caller exports it as `.glb` instead, and a 3MF
-    /// container that has no reader at all. "Not enabled yet" fits the first
-    /// but would tell the others that their file type is unsupported, which is
-    /// wrong, so the reason is always a sentence the operator can act on.
+    /// `format` is the family name; `reason` explains the refusal for the
+    /// load-failure dialog (for example, export as `.glb`).
     #[error("{format} was recognized but not read: {reason}")]
     Deferred {
         /// The recognized format family.

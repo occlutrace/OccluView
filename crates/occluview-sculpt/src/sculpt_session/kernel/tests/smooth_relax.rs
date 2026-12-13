@@ -1,0 +1,166 @@
+use super::fixtures::*;
+use super::super::*;
+
+#[test]
+fn smooth_keeps_an_irregular_planar_fan_in_place() {
+    let verts = vec![
+        0.2, 0.1, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0,
+    ];
+    let mut session = SculptSession::new(verts.clone(), vec![0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1])
+        .expect("valid mesh fixture");
+    session.start_stroke();
+    select_all(&mut session);
+    let region = session.region_points.clone();
+    session.dab_smooth(
+        &Dab {
+            center: DVec3::ZERO,
+            radius: 2.0,
+            strength: 0.5,
+            view: DVec3::new(0.0, 0.0, -1.0),
+            mode: BrushMode::Smooth,
+        },
+        &region,
+    );
+    assert!(session.live_kin.weighted > 0, "exercise the shape solve");
+    assert_eq!(session.verts, verts, "spacing changes belong to remesh");
+}
+
+#[test]
+fn gentle_relax_moves_a_cusp_far_less_than_smooth() {
+    let center = grid_vertex(6, 0, 0);
+    let mut smooth = grid_session(6, 0.5, 2.0);
+    let mut relax = grid_session(6, 0.5, 2.0);
+    let smooth_start = smooth.group_v(smooth.topology.group_of(center));
+    let relax_start = relax.group_v(relax.topology.group_of(center));
+    let smooth_dab = centered_dab(2.5, BrushMode::Smooth, 1.0);
+    let relax_dab = centered_dab(2.5, BrushMode::Relax, 1.0);
+    for _ in 0..8 {
+        let _ = smooth.dab(&smooth_dab);
+        let _ = relax.dab(&relax_dab);
+    }
+    let smooth_move = (smooth.group_v(smooth.topology.group_of(center)) - smooth_start).length();
+    let relax_move = (relax.group_v(relax.topology.group_of(center)) - relax_start).length();
+    assert!(smooth_move > 0.05, "Smooth moved the cusp {smooth_move} mm");
+    // Relax removes fine grain but keeps much more of the cusp than Smooth.
+    assert!(
+        relax_move < smooth_move * 0.5,
+        "Relax moved the cusp {relax_move} mm; Smooth moved it {smooth_move} mm"
+    );
+}
+
+#[test]
+fn single_relax_step_applies_one_bilaplacian_pair() {
+    let mut session = grid_session(1, 1.0, 0.1);
+    let center = grid_vertex(1, 0, 0);
+    let before = session.v(center);
+    let dab = Dab {
+        center: before,
+        ..centered_dab(3.0, BrushMode::Relax, 1.0)
+    };
+    let _ = session.dab(&dab);
+    // The only interior vertex moves; its boundary neighbours stay at z=0.
+    // One full brush interval applies 0.55 of the 0.25 residual left by the
+    // +1/2, -1/2 pair.
+    let expected_z = before.z * (1.0 - 0.55 * 0.25);
+    let after = session.v(center);
+    assert!((after.z - expected_z).abs() < 1e-8);
+    assert_eq!(after.x, before.x);
+    assert_eq!(after.y, before.y);
+    for vertex in 0..session.vertex_count() as u32 {
+        if vertex != center {
+            assert_eq!(session.v(vertex).z, 0.0);
+        }
+    }
+}
+
+#[test]
+fn long_low_strength_relax_reduces_a_cusp_with_a_bounded_swept_stamp() {
+    let center = grid_vertex(8, 0, 0);
+    let radius = 2.5;
+    // A long traveled step carries one capped time interval; its average stamp
+    // stays at or below one rather than multiplying dose by travel length.
+    let strength = 0.35;
+    let mut session = grid_session(8, 0.5, 1.5);
+    session.start_stroke();
+    let first = session.dab_at_ray(
+        DVec3::new(-1.5, 0.0, 4.0),
+        -DVec3::Z,
+        radius,
+        strength,
+        BrushMode::Relax,
+        false,
+    );
+    assert!(first.complete && first.hit.is_some());
+    let before = session.group_v(session.topology.group_of(center)).z;
+
+    let swept = session.dab_at_ray(
+        DVec3::new(1.5, 0.0, 4.0),
+        -DVec3::Z,
+        radius,
+        strength,
+        BrushMode::Relax,
+        false,
+    );
+    assert!(swept.complete && swept.hit.is_some());
+    let peak_stamp_weight = session
+        .weights
+        .iter()
+        .map(|&(_, weight)| weight)
+        .fold(0.0, f64::max);
+    assert!(
+        peak_stamp_weight > 0.0 && peak_stamp_weight <= 1.0 + 1e-12,
+        "fixture must exercise a bounded swept mean stamp, got {peak_stamp_weight}"
+    );
+    let after = session.group_v(session.topology.group_of(center)).z;
+    assert!(
+        after < before,
+        "swept Relax did not reduce the central cusp"
+    );
+}
+
+#[test]
+fn smooth_reduces_the_curvature_of_a_synthetic_spike() {
+    let center = grid_vertex(6, 0, 0);
+    let mut session = grid_session(6, 0.5, 2.0);
+    let before = center_curvature(&session, center).abs();
+    let dab = centered_dab(2.5, BrushMode::Smooth, 1.0);
+    // Eighteen dabs are about three and a half passes of a 2.5 mm ball, so
+    // this is three and a half fairing solves at full strength, not eighteen.
+    for _ in 0..18 {
+        assert!(!session.dab(&dab).is_empty());
+    }
+    let after = center_curvature(&session, center).abs();
+    assert!(
+        after < before * 0.90,
+        "curvature changed from {before} to {after}"
+    );
+}
+
+#[test]
+fn smooth_and_relax_have_a_shared_full_time_rate() {
+    let center = grid_vertex(6, 0, 0);
+    for mode in [BrushMode::Smooth, BrushMode::Relax] {
+        let mut partial_session = grid_session(6, 0.5, 1.5);
+        let mut full_session = grid_session(6, 0.5, 1.5);
+        partial_session.remesh_armed = false;
+        full_session.remesh_armed = false;
+        let dab = centered_dab(2.5, mode, 0.4);
+        partial_session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS * 0.5);
+        full_session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+        let _ = partial_session.dab(&dab);
+        let _ = full_session.dab(&dab);
+        let partial = partial_session
+            .group_v(partial_session.topology.group_of(center))
+            .z;
+        let full = full_session
+            .group_v(full_session.topology.group_of(center))
+            .z;
+        assert!(
+            full < partial && partial < 1.5,
+            "{mode:?} must scale with time"
+        );
+        assert!((full_session.live_kin.gain - 0.22).abs() < 1e-7);
+        assert!((partial_session.live_kin.gain - 0.11).abs() < 1e-7);
+    }
+}
+

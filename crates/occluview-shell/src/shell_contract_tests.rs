@@ -259,10 +259,8 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
     }
 }
 
-/// The installer's icon entries and the crate's declared list are two independent
-/// facts, so they can disagree — which is the assertion's whole value. While
-/// `DEDICATED_FILE_ICON_EXTENSIONS` aliased `SUPPORTED_EXTENSIONS` it could not
-/// fail.
+/// The installer's icon entries and this crate's declared list are
+/// independent, so the test detects drift between them.
 #[test]
 fn the_shipped_icon_entries_match_the_declared_icon_list() {
     let source = repo_file("install/occluview.wxs");
@@ -343,14 +341,14 @@ fn linux_mime_metadata_preserves_supported_types() {
 #[test]
 fn diagnostic_events_keep_a_fixed_privacy_safe_shape() {
     use crate::shell_diagnostics::{
-        ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticEvent,
+        ShellDiagnosticAdapter, Component, ShellDiagnosticEvent,
         ShellDiagnosticEventInput, ShellDiagnosticOutcome, ShellDiagnosticProcess,
         ShellDiagnosticStage,
     };
 
     let event = ShellDiagnosticEvent::normal(
         ShellDiagnosticEventInput {
-            component: ShellDiagnosticComponent::Preview,
+            component: Component::Preview,
             stage: ShellDiagnosticStage::BitmapPublish,
             adapter: ShellDiagnosticAdapter::Hardware,
             elapsed_ms: 18,

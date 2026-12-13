@@ -1,12 +1,7 @@
-//! Pack a rendered frame into a packed `CF_DIB` payload for the clipboard.
+//! Pack a rendered frame into a packed CF_DIB payload for the clipboard.
 //!
-//! `SetClipboardData(CF_DIB, ...)` wants a single memory block: a
-//! `BITMAPINFOHEADER` immediately followed by the pixel bits (no file header).
-//! We emit the most broadly pasteable variant — 32bpp `BI_RGB`, **bottom-up**
-//! (positive `biHeight`), opaque — which Word, Chrome, Paint, Snip, and chat
-//! apps all accept. The byte layout is the risky part, so it lives here as a
-//! pure function unit tested on any host; the Windows layer only allocates an
-//! `HGLOBAL` and copies these bytes into it.
+//! SetClipboardData(CF_DIB, ..) takes one block: a BITMAPINFOHEADER followed by
+//! bottom-up 32bpp BI_RGB pixels.
 
 // The header packs a fixed 40-byte layout plus preview-pane dimensions into the
 // integer widths `BITMAPINFOHEADER` mandates; all values are small and bounded.
@@ -37,7 +32,7 @@ pub(crate) fn pack_clipboard_dib(rgba_top_down: &[u8], width: u32, height: u32) 
     dib[14..16].copy_from_slice(&32u16.to_le_bytes()); // biBitCount
     dib[16..20].copy_from_slice(&0u32.to_le_bytes()); // biCompression = BI_RGB
     dib[20..24].copy_from_slice(&(image_bytes as u32).to_le_bytes()); // biSizeImage
-                                                                      // biXPelsPerMeter / biYPelsPerMeter / biClrUsed / biClrImportant stay 0.
+    // biXPelsPerMeter / biYPelsPerMeter / biClrUsed / biClrImportant stay 0.
 
     // Pixels: bottom-up rows, RGBA -> BGRA, forced opaque.
     for row in 0..h {

@@ -1,17 +1,19 @@
-//! Compact triangle BVH for ray picking. The tree is built lazily and cached on
-//! immutable meshes; sculpt commits create a new mesh and cache.
+//! Lazy triangle BVH for mesh-local ray picking, cached on `Mesh` and refitted
+//! to new vertex positions after a sculpt stroke.
 
-// Triangle/vertex counts never approach u32::MAX, so the index casts here are
-// exact; the ray-math functions genuinely want short local names.
+// Triangle ordinals are u32 by construction (`order`), so the count casts below
+// are exact; a/b/c and u/v are the usual ray-math names.
 #![allow(clippy::cast_possible_truncation, clippy::many_single_char_names)]
 
 use super::{LiveRayPick, Vertex};
 use glam::Vec3;
 use rayon::prelude::*;
 
-/// Triangles per leaf. Small enough that a leaf test is cheap, large enough to
-/// keep the tree shallow.
-const LEAF_MAX: usize = 8;
+/// Maximum triangles per leaf; nodes above it are split. Changing the value
+/// changes the tree shape and can change which of two equidistant hits wins.
+const MAX_TRIANGLES_PER_LEAF: usize = 8;
+
+const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 /// One triangle hit in mesh-local space.
 pub(crate) struct BvhHit {
@@ -57,11 +59,13 @@ impl TriangleBvh {
         u64::try_from(node_bytes.saturating_add(order_bytes)).unwrap_or(u64::MAX)
     }
 
-    pub(crate) fn estimated_peak_memory_bytes_for_triangle_count(triangle_count: usize) -> u64 {
+    /// Upper bound on bytes held during [`TriangleBvh::build`] for
+    /// `triangle_count` triangles.
+    pub(crate) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
         let node_capacity = triangle_count.max(1).saturating_mul(2);
         let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
         let order_bytes = triangle_count.saturating_mul(size_of::<u32>());
-        let bounds_bytes = triangle_count.saturating_mul(size_of::<TriBounds>());
+        let bounds_bytes = triangle_count.saturating_mul(size_of::<TriangleBounds>());
         u64::try_from(node_bytes)
             .unwrap_or(u64::MAX)
             .saturating_add(u64::try_from(order_bytes).unwrap_or(u64::MAX))
@@ -69,18 +73,18 @@ impl TriangleBvh {
     }
 
     /// Build over `indices` (triangle list) and `vertices` (local positions).
+    ///
+    /// Indices must be in range; `Mesh` validates the shape before calling.
     pub(crate) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
-        // Per-triangle bounds + centroid, in parallel — the embarrassingly
-        // parallel part of the build.
-        let bounds: Vec<TriBounds> = (0..triangle_count)
+        let bounds: Vec<TriangleBounds> = (0..triangle_count)
             .into_par_iter()
             .map(|triangle| {
                 let base = triangle * 3;
-                let a = position(vertices, indices[base]);
-                let b = position(vertices, indices[base + 1]);
-                let c = position(vertices, indices[base + 2]);
-                TriBounds {
+                let a = vertex_position(vertices, indices[base]);
+                let b = vertex_position(vertices, indices[base + 1]);
+                let c = vertex_position(vertices, indices[base + 2]);
+                TriangleBounds {
                     min: a.min(b).min(c),
                     max: a.max(b).max(c),
                     centroid: (a + b + c) / 3.0,
@@ -96,11 +100,11 @@ impl TriangleBvh {
         Self { nodes, order }
     }
 
-    /// Recompute only the node bounds after vertex positions changed while
-    /// triangle topology stayed the same. Sculpt commits use this instead of
-    /// throwing away the acceleration structure and rebuilding/sorting every
-    /// triangle. The tree shape and leaf order remain valid; only the boxes
-    /// need to follow the edited vertices.
+    /// Recompute node bounds from the current `vertices` after positions moved
+    /// and topology did not. Tree shape and leaf order stay valid.
+    ///
+    /// Children must be refitted before parents: node indices are allocated
+    /// parent-first (see `build_recursive`), so a reverse sweep does this.
     pub(crate) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];
@@ -113,9 +117,9 @@ impl TriangleBvh {
                     let Some(corners) = indices.get(base..base + 3) else {
                         continue;
                     };
-                    let a = position(vertices, corners[0]);
-                    let b = position(vertices, corners[1]);
-                    let c = position(vertices, corners[2]);
+                    let a = vertex_position(vertices, corners[0]);
+                    let b = vertex_position(vertices, corners[1]);
+                    let c = vertex_position(vertices, corners[2]);
                     let triangle_min = a.min(b).min(c);
                     let triangle_max = a.max(b).max(c);
                     bounds = Some(match bounds {
@@ -149,7 +153,7 @@ impl TriangleBvh {
     where
         K: Fn(Vec3) -> bool,
     {
-        self.pick_excluding(
+        self.pick_unchanged(
             DirtyVertexRay {
                 vertices,
                 indices,
@@ -159,7 +163,7 @@ impl TriangleBvh {
         )
     }
 
-    fn pick_excluding<K>(&self, ray: DirtyVertexRay<'_>, keep: K) -> Option<BvhHit>
+    fn pick_unchanged<K>(&self, ray: DirtyVertexRay<'_>, keep: K) -> Option<BvhHit>
     where
         K: Fn(Vec3) -> bool,
     {
@@ -168,19 +172,19 @@ impl TriangleBvh {
             return None;
         }
         let inv_dir = Vec3::new(
-            safe_inv(direction.x),
-            safe_inv(direction.y),
-            safe_inv(direction.z),
+            finite_inverse(direction.x),
+            finite_inverse(direction.y),
+            finite_inverse(direction.z),
         );
 
         let mut best: Option<BvhHit> = None;
-        let mut stack = [0u32; 64];
+        let mut stack = [0u32; MAX_TRAVERSAL_DEPTH];
         let mut depth = 1usize;
         stack[0] = 0;
         while depth > 0 {
             depth -= 1;
             let node = self.nodes[stack[depth] as usize];
-            let Some(entry) = ray_aabb(ray.query.origin, inv_dir, node.min, node.max) else {
+            let Some(entry) = ray_box_entry(ray.query.origin, inv_dir, node.min, node.max) else {
                 continue;
             };
             if best.as_ref().is_some_and(|hit| entry > hit.distance) {
@@ -208,9 +212,9 @@ impl TriangleBvh {
                     {
                         continue;
                     }
-                    let a = position(ray.vertices, corners[0]);
-                    let b = position(ray.vertices, corners[1]);
-                    let c = position(ray.vertices, corners[2]);
+                    let a = vertex_position(ray.vertices, corners[0]);
+                    let b = vertex_position(ray.vertices, corners[1]);
+                    let c = vertex_position(ray.vertices, corners[2]);
                     if let Some((distance, point)) =
                         ray_triangle(ray.query.origin, direction, a, b, c)
                     {
@@ -233,10 +237,9 @@ impl TriangleBvh {
         best
     }
 
-    /// Pick using a live vertex array while keeping the tree built for the
-    /// original topology. Unchanged triangles still use the logarithmic tree;
-    /// triangles whose vertices moved are checked directly because their new
-    /// positions may have left the old node bounds.
+    /// Pick with a live vertex array while the tree still covers the original
+    /// topology. Unchanged triangles use the tree; moved ones are checked
+    /// directly, since their new positions may have left their node bounds.
     pub(crate) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
@@ -245,7 +248,7 @@ impl TriangleBvh {
     where
         K: Fn(Vec3) -> bool,
     {
-        let mut best = self.pick_excluding(ray, &keep);
+        let mut best = self.pick_unchanged(ray, &keep);
         let direction = ray.query.direction.normalize_or_zero();
         if direction.length_squared() <= f32::EPSILON {
             return best;
@@ -263,9 +266,9 @@ impl TriangleBvh {
             {
                 continue;
             }
-            let a = position(ray.vertices, corners[0]);
-            let b = position(ray.vertices, corners[1]);
-            let c = position(ray.vertices, corners[2]);
+            let a = vertex_position(ray.vertices, corners[0]);
+            let b = vertex_position(ray.vertices, corners[1]);
+            let c = vertex_position(ray.vertices, corners[2]);
             let Some((distance, point)) = ray_triangle(ray.query.origin, direction, a, b, c) else {
                 continue;
             };
@@ -281,7 +284,7 @@ impl TriangleBvh {
     }
 }
 
-struct TriBounds {
+struct TriangleBounds {
     min: Vec3,
     max: Vec3,
     centroid: Vec3,
@@ -291,7 +294,7 @@ struct TriBounds {
 fn build_recursive(
     nodes: &mut Vec<Node>,
     order: &mut [u32],
-    bounds: &[TriBounds],
+    bounds: &[TriangleBounds],
     start: usize,
     end: usize,
 ) -> u32 {
@@ -315,7 +318,7 @@ fn build_recursive(
     }
 
     let count = end - start;
-    if count <= LEAF_MAX {
+    if count <= MAX_TRIANGLES_PER_LEAF {
         nodes[node_index as usize] = Node {
             min,
             max,
@@ -352,7 +355,7 @@ fn build_recursive(
     node_index
 }
 
-fn position(vertices: &[Vertex], raw: u32) -> Vec3 {
+fn vertex_position(vertices: &[Vertex], raw: u32) -> Vec3 {
     Vec3::from_array(vertices[raw as usize].position)
 }
 
@@ -361,20 +364,20 @@ fn position(vertices: &[Vertex], raw: u32) -> Vec3 {
 /// would make `0 · ∞ = NaN` in the slab test whenever a box face lies exactly on
 /// the ray origin's coordinate, silently dropping that node (and any hit inside
 /// it). A huge finite reciprocal keeps the slab math correct and NaN-free.
-fn safe_inv(value: f32) -> f32 {
-    const HUGE: f32 = 1.0e30;
+fn finite_inverse(value: f32) -> f32 {
+    const NEAR_ZERO_RECIPROCAL: f32 = 1.0e30;
     if value.abs() > f32::EPSILON {
         1.0 / value
     } else if value.is_sign_negative() {
-        -HUGE
+        -NEAR_ZERO_RECIPROCAL
     } else {
-        HUGE
+        NEAR_ZERO_RECIPROCAL
     }
 }
 
 /// Ray-AABB slab test: the entry `t` (clamped to 0 if the origin is inside), or
-/// `None` on a miss.
-fn ray_aabb(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
+/// `None` on a miss. `inv_dir` comes from `safe_inv` and is finite.
+fn ray_box_entry(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
     let t0 = (min - origin) * inv_dir;
     let t1 = (max - origin) * inv_dir;
     let tmin = t0.min(t1);

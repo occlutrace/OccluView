@@ -390,7 +390,7 @@ enum BurstExpectation {
     ExactPlaceholder(Vec<u8>),
 }
 
-/// Mixed file- and stream-backed requests resolve concurrently.
+// Every request in the burst returns its real bitmap or its exact placeholder.
 #[test]
 fn mixed_format_burst_resolves_every_verdict_concurrently() {
     let spec = ThumbnailSpec {
@@ -514,7 +514,7 @@ fn assert_burst_verdict(
     }
 }
 
-/// Deferred format support uses the existing transient thumbnail contract.
+/// A deferred format is a transient failure.
 #[test]
 fn an_unsupported_package_is_transient() {
     let spec = ThumbnailSpec {

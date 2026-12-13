@@ -1,4 +1,6 @@
 //! Viewport integration for the mesh editor and the layer export dialogs.
 
-pub(super) mod editor;
+mod editor;
 pub(super) mod export;
+mod selection_gestures;
+mod shortcuts;

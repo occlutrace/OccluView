@@ -1,26 +1,17 @@
 //! Post-cap self-intersection guard.
 //!
-//! A cap over a strongly curved or badly damaged rim can poke through itself
-//! or nearby surface, or lie flat on a triangle the surface already has
-//! (mesh-repair tools generally refuse such caps). This module answers one
-//! question: does a candidate cap run into itself or the surface around its
-//! rim?
-//!
-//! Test model: segment-vs-triangle piercing between triangles that share no
-//! vertex id, evaluated in `f64`. Pairs sharing a vertex (cap fans around rim
-//! vertices, seam adjacency) legitimately touch and are skipped; strict
-//! interior epsilons keep exact edge/edge contact between duplicated-position
-//! vertices from counting as damage. Coplanar overlap without piercing is out
-//! of scope (it is not resolvable at f32 scan precision anyway).
-//!
-//! Broad phase: sweep along the widest AABB axis, and reject by full AABB
-//! overlap — deterministic and allocation-light.
+//! Answers whether a candidate cap pierces itself or the surface around its
+//! rim, or uses a triangle the surface already has. Pairs sharing a vertex
+//! id are skipped. Strict interior epsilons keep exact edge/edge contact
+//! between duplicated-position seam vertices (same position, distinct ids)
+//! from counting as damage, and contact must be strictly interior in `f64`
+//! to count. Coplanar overlap without piercing is out of scope.
 
 use std::collections::HashSet;
 
 use glam::{DVec3, Vec3};
 
-use super::cap_minweight::TakenTriangles;
+use super::cap_support::TakenTriangles;
 use super::MeshEditBuffers;
 
 /// Strict-interior margin for the segment parameter and barycentrics: contact
@@ -102,9 +93,9 @@ pub(super) fn candidate_pierces(
     cap_pierces(&cap, &surround)
 }
 
-/// The triangles of the candidate cap that pierce the cap or the surface
-/// within two rings of its rim, as places in its triangle list, ascending.
-/// None for a cap [`candidate_pierces`] passes.
+/// The cap triangles that pierce the cap or the surface within two rings of
+/// its rim, as indices into its triangle list, ascending and deduplicated.
+/// Empty when [`candidate_pierces`] is false.
 pub(super) fn piercing_cap_triangles(
     mesh: &MeshEditBuffers,
     incidence: &VertexTriangleIncidence,
@@ -190,12 +181,9 @@ fn guard_triangles(
     (cap, surround)
 }
 
-/// Whether the cap lays a triangle onto one the surface already has: a
-/// `taken` triangle, which for a cap is the scan triangle's reverse twin. The
-/// two enclose nothing and the seam between them is a fold flat on itself. It
-/// happens where a rim's planar triangulation is inside out, at a tooth of the
-/// cut line that reads as a notch.
-pub(super) fn cap_doubles_surface(triangles: &[[usize; 3]], taken: &TakenTriangles) -> bool {
+/// Whether the cap uses a triangle the surface already has: any cap triangle,
+/// compared as a sorted triple, is in `taken`. Winding is ignored.
+pub(super) fn cap_duplicates_surface(triangles: &[[usize; 3]], taken: &TakenTriangles) -> bool {
     !taken.is_empty()
         && triangles.iter().any(|&triangle| {
             let mut triple = triangle;

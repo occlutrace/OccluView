@@ -1,6 +1,6 @@
 use super::{
-    AutoCreatedDestination, HistoryDirection, HistorySnapshot, HistoryStepKind, NavigationError,
-    TransferRecord, TransferredLayer, WorkspaceHistory,
+    AutoCreatedDestination, HistoryDirection, HistoryPayload, HistorySnapshot, HistoryStepKind,
+    HistoryNavigateError, MemoryContribution, TransferRecord, TransferredLayer, WorkspaceHistory,
 };
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::layout::WorkspaceLayout;
@@ -199,7 +199,7 @@ fn transfer_requires_both_timeline_heads_and_new_work_invalidates_both_redo_bran
     let destination_edit = layer_edit(&mut history, destination, "destination before");
     assert_eq!(
         history.validate_navigation(transfer, HistoryDirection::Undo),
-        Err(NavigationError::CommandNotAtHead(transfer))
+        Err(HistoryNavigateError::CommandNotAtHead(transfer))
     );
     let Some(_) = history.navigate_edit(
         Some(destination),
@@ -455,7 +455,7 @@ fn auto_created_destination_redo_rekeys_to_a_fresh_scene_epoch() {
         Ok(())
     );
     assert_eq!(
-        history.validate_transfer_scene_key_replacement(
+        history.validate_destination_rekey(
             transfer,
             removed_destination,
             recreated_destination
@@ -463,7 +463,7 @@ fn auto_created_destination_redo_rekeys_to_a_fresh_scene_epoch() {
         Ok(())
     );
     assert_eq!(
-        history.replace_transfer_scene_key(transfer, removed_destination, recreated_destination),
+        history.replace_destination_key(transfer, removed_destination, recreated_destination),
         Ok(())
     );
     let Some(record) = history.transfer_payload(transfer) else {
@@ -492,7 +492,7 @@ fn closing_a_participant_discards_transfer_prefix_but_keeps_later_neighbor_work(
     history.close_scope(Some(closed_scene));
     assert!(matches!(
         history.validate_navigation(transfer, HistoryDirection::Undo),
-        Err(NavigationError::UnknownCommand(_))
+        Err(HistoryNavigateError::UnknownCommand(_))
     ));
     assert_eq!(
         history
@@ -502,10 +502,9 @@ fn closing_a_participant_discards_transfer_prefix_but_keeps_later_neighbor_work(
     );
 }
 
-/// A payload declares which allocations it shares. The journal deduplicates
-/// those against a live Edit checkpoint baseline that already owns the same
-/// mesh: the second reference adds only the snapshot's exclusive metadata, so
-/// Cancel keeps its geometry and the same vertices are never counted twice.
+/// A payload declares which allocations it shares: a mesh shared with the live
+/// checkpoint baseline is counted once, only the snapshot's exclusive metadata
+/// is added, and Cancel keeps its geometry.
 #[test]
 fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
     use crate::edit_mode::undo_snapshot::MeshEditUndoSnapshot;
@@ -539,4 +538,19 @@ fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
         std::mem::size_of::<SceneMesh>(),
         "the shared mesh is counted once across the checkpoint and the command"
     );
+}
+
+// Test payloads; production callers cannot name these impls outside tests.
+#[cfg(test)]
+impl HistoryPayload for String {
+    fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
+        MemoryContribution::from_exclusive(declared_bytes)
+    }
+}
+
+#[cfg(test)]
+impl HistoryPayload for &'static str {
+    fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {
+        MemoryContribution::from_exclusive(declared_bytes)
+    }
 }

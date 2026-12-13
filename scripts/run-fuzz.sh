@@ -3,17 +3,9 @@
 #
 # Usage: scripts/run-fuzz.sh <target> <seconds> <max-len>
 #
-# Two things this wrapper exists to get right:
-#
-#   * cargo-fuzz resolves `<cwd>/fuzz/Cargo.toml`, so it must be invoked from
-#     the repository root. Running it with `working-directory: fuzz` makes it
-#     look for `fuzz/fuzz/Cargo.toml` and fail before building anything.
-#   * libFuzzer writes into the FIRST corpus directory and only reads the rest.
-#     `fuzz/corpus/<target>` is the writable, cached one; `fuzz/seeds/<target>`
-#     is tracked in git and must stay untouched.
-#   * The toolchain is named explicitly. cargo-fuzz needs nightly, and this
-#     repository pins 1.98.0 in `rust-toolchain.toml`, which wins over whatever
-#     a CI step set as the default.
+# Runs from the repository root because cargo-fuzz resolves fuzz/Cargo.toml there.
+# libFuzzer writes to the first corpus directory; fuzz/seeds stays read-only.
+# cargo-fuzz needs nightly, selected explicitly because rust-toolchain.toml pins 1.98.0.
 set -euo pipefail
 
 target="${1:?usage: run-fuzz.sh <target> <seconds> <max-len>}"

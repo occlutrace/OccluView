@@ -20,20 +20,16 @@ pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Reads a stream synchronously, with the normal shell size cap but no
-/// elapsed-time budget. Preview Pane uses this during `DoPreview`; `Stat`
-/// and `Read` can block without a deadline. The caller's preceding `Seek`
-/// is also synchronous and unbounded.
+/// Read a stream synchronously under the normal size cap, with no elapsed-time budget.
 pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
     read_inner(stream, None)
 }
 
-/// Reads the stream into a byte buffer under the caller's absolute budget.
+/// Read a stream into a byte buffer under the caller's absolute budget.
 ///
 /// The budget is checked before `Stat` and between read chunks; it cannot
-/// interrupt a synchronous `Stat` or `Read` already in progress. Use
-/// [`rewind_and_read_until`] when the caller also needs a deadline check
-/// before the preceding `Seek`.
+/// interrupt a synchronous `Stat` or `Read`. [`rewind_and_read_until`] also
+/// checks before `Seek`.
 pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
     if Instant::now() >= deadline {
         return Ok(StreamRead::TimedOut);
@@ -41,7 +37,7 @@ pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::
     read_inner(stream, Some(deadline))
 }
 
-/// Rewinds and reads a stream under the caller's absolute request budget.
+/// Rewind and read a stream under the caller's absolute request budget.
 ///
 /// The budget is checked before `Seek` here, again before `Stat` through
 /// [`read_until`], and between read chunks. A synchronous `Seek`, `Stat`, or

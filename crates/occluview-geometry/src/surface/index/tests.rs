@@ -1,0 +1,190 @@
+//! Tests for the nearest-surface index. The accelerated walk must return
+//! exactly what a full triangle scan returns, tie-break included.
+
+#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+
+mod control;
+mod exactness;
+mod masking;
+mod memory;
+mod support;
+
+use super::SurfaceIndex;
+use super::Soup;
+use glam::DVec3;
+use support::*;
+
+#[test]
+fn widely_separated_small_triangles_keep_a_bounded_surface_grid() {
+    let positions = [
+        0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0e30, 0.0, 0.0, 1.0e30, 1.0, 0.0, 1.0e30,
+        0.0, 1.0,
+    ];
+    let indices = [0, 1, 2, 3, 4, 5];
+    let index = SurfaceIndex::build(Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: None,
+    })
+    .expect("two finite triangles");
+    assert_eq!(index.triangle_count(), 2);
+    let hit = index
+        .nearest(DVec3::new(0.1, 0.25, 0.25), 1.0)
+        .expect("near triangle");
+    assert_eq!(hit.triangle, 0);
+    assert!((hit.point - DVec3::new(0.0, 0.25, 0.25)).length() < 1.0e-12);
+}
+
+#[test]
+fn surface_area_counts_only_unmasked_non_degenerate_triangles() {
+    let (positions, indices) = plane(8, 1.0);
+    let whole = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    assert!((whole.surface_area_mm2() - 64.0).abs() < 1e-9);
+
+    let mut mask = vec![0; positions.len() / 3];
+    for (vertex, excluded) in mask.iter_mut().enumerate() {
+        if positions[vertex * 3] < 4.0 {
+            *excluded = 1;
+        }
+    }
+    let masked = SurfaceIndex::build(Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: Some(&mask),
+    })
+    .unwrap();
+    assert!((masked.surface_area_mm2() - 32.0).abs() < 1e-9);
+
+    let mut with_degenerate = positions.clone();
+    let degenerate_vertex = u32::try_from(with_degenerate.len() / 3).unwrap();
+    with_degenerate.extend_from_slice(&[100.0, 100.0, 0.0, 101.0, 100.0, 0.0, 102.0, 100.0, 0.0]);
+    let mut with_degenerate_indices = indices;
+    with_degenerate_indices.extend_from_slice(&[
+        degenerate_vertex,
+        degenerate_vertex + 1,
+        degenerate_vertex + 2,
+    ]);
+    let degenerate = SurfaceIndex::build(soup(&with_degenerate, &with_degenerate_indices)).unwrap();
+    assert!((degenerate.surface_area_mm2() - 64.0).abs() < 1e-9);
+}
+
+#[test]
+fn nothing_is_returned_beyond_the_radius() {
+    let (positions, indices) = plane(4, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    assert!(index.nearest(DVec3::new(2.0, 2.0, 50.0), 1.0).is_none());
+}
+
+#[test]
+fn build_refuses_empty_and_degenerate_input() {
+    assert!(SurfaceIndex::build(soup(&[], &[])).is_none());
+    let positions = [0.0; 9];
+    let indices = [0, 1, 2];
+    assert!(SurfaceIndex::build(soup(&positions, &indices)).is_none());
+}
+
+#[test]
+fn build_ignores_out_of_range_and_non_finite_triangles() {
+    let (mut positions, mut indices) = plane(4, 1.0);
+    indices.extend_from_slice(&[9999, 10000, 10001]);
+    let base = u32::try_from(positions.len() / 3).unwrap();
+    positions.extend_from_slice(&[f32::NAN, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0]);
+    indices.extend_from_slice(&[base, base + 1, base + 2]);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    assert!(index.nearest(DVec3::new(1.5, 1.5, 1.0), 5.0).is_some());
+}
+
+#[test]
+fn duplicated_triangle_soup_vertices_still_form_connected_components() {
+    // Binary STL stores three fresh vertex records per facet. Adjacent facets
+    // therefore share positions, not vertex ids; component discovery must weld
+    // those exact positions before choosing a coarse Best Fit hypothesis.
+    let positions = vec![
+        0.0, 0.0, 0.0, // first triangle
+        1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, // adjacent triangle, all ids duplicated
+        1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 10.0, 0.0, 0.0, // isolated triangle
+        11.0, 0.0, 0.0, 10.0, 1.0, 0.0,
+    ];
+    let indices: Vec<u32> = (0..9).collect();
+    let index = SurfaceIndex::build(soup(&positions, &indices)).expect("usable soup");
+
+    assert_eq!(
+        index.component_bounds().len(),
+        2,
+        "adjacent STL facets must not become separate pseudo-components"
+    );
+}
+
+#[test]
+fn representative_surface_samples_are_bounded_and_keep_normals() {
+    let (positions, indices) = plane(4, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+
+    let samples = index.representative_samples(2);
+
+    assert_eq!(samples.len(), 2);
+    assert!(samples
+        .iter()
+        .all(|sample| sample.normal.dot(DVec3::Z) > 0.99));
+    assert!(samples
+        .iter()
+        .all(|sample| sample.point.x >= 0.0 && sample.point.x <= 4.0));
+}
+
+#[test]
+fn representative_samples_keep_component_ids_after_spatial_reordering() {
+    // The spatial index reorders components by cell, so the component tag must
+    // follow the same permutation or global Best Fit seeds inherit the wrong
+    // ambiguity identity.
+    let positions = vec![
+        100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0, // far
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, // near
+    ];
+    let indices = vec![0, 1, 2, 3, 4, 5];
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let samples = index.representative_samples(2);
+
+    assert_eq!(index.component_bounds().len(), 2);
+    for sample in samples {
+        let (low, high) = index.component_bounds()[sample.component];
+        assert!(
+            sample.point.x >= low.x - 1e-9 && sample.point.x <= high.x + 1e-9,
+            "sample at x={} was tagged as component {} with bounds {low:?}..{high:?}",
+            sample.point.x,
+            sample.component,
+        );
+    }
+}
+
+#[test]
+fn the_cell_size_follows_triangle_size() {
+    let (coarse_positions, coarse_indices) = plane(4, 4.0);
+    let (fine_positions, fine_indices) = plane(32, 0.25);
+    let coarse = SurfaceIndex::build(soup(&coarse_positions, &coarse_indices)).unwrap();
+    let fine = SurfaceIndex::build(soup(&fine_positions, &fine_indices)).unwrap();
+    assert!(
+        coarse.cell_size() > fine.cell_size() * 4.0,
+        "coarse {} vs fine {}",
+        coarse.cell_size(),
+        fine.cell_size()
+    );
+    assert!(coarse.nearest(DVec3::new(6.0, 6.0, 1.0), 10.0).is_some());
+    assert!(fine.nearest(DVec3::new(4.0, 4.0, 1.0), 10.0).is_some());
+}
+
+#[test]
+fn repeated_builds_answer_identically() {
+    let (positions, indices) = plane(16, 0.5);
+    let first = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let second = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    for k in 0..50 {
+        let q = DVec3::new(f64::from(k) * 0.17, f64::from(k) * 0.09, 0.4);
+        let a = first.nearest(q, 5.0);
+        let b = second.nearest(q, 5.0);
+        assert_eq!(a.map(|hit| hit.triangle), b.map(|hit| hit.triangle));
+        assert_eq!(
+            a.map(|hit| hit.point.to_array()),
+            b.map(|hit| hit.point.to_array())
+        );
+    }
+}

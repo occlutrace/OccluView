@@ -1,13 +1,13 @@
-//! One-click Repair mesh executor: runs the full occluview-mesh-edit repair
-//! pipeline (weld / slivers / duplicates / non-manifold / orientation /
-//! debris / pinholes) on a whole layer as one undo step. A content no-op leaves
-//! the mesh untouched, and a per-pass status line reports only what happened.
+//! Whole-layer Repair: runs the mesh-edit repair pipeline (weld, slivers,
+//! duplicates, non-manifold, orientation, debris, pinholes) as one undo step,
+//! reports per-pass counts, and on a content no-op leaves the mesh untouched
+//! with no undo step.
 
 use super::super::{
     EditModeCommand, LayerContextApply, LayerContextRequest, PathBuf, Scene, SceneContext,
 };
 use super::resolve_layer;
-use super::structural::structural_scene_apply;
+use super::cut_separate::structural_apply;
 use occluview_core::CoreError;
 use occluview_mesh_edit::{repair_mesh_in_mesh, RepairOptions, RepairReport};
 use std::sync::Arc;
@@ -39,8 +39,7 @@ pub(super) fn apply_layer_repair_action_with_status(
         return super::refuse_busy_layer_edit(app.scene_ui, &app.ui.locale);
     };
 
-    // Repair is a whole-mesh operation by design (like Keep Largest Island):
-    // any live face selection is ignored, the pipeline decides what is damage.
+    // Repair always runs on the whole layer; the live face selection is ignored.
     match apply_layer_repair_action(scene, request) {
         Ok(LayerRepairOutcome::Repaired(report)) => {
             let status = repaired_status(&layer_label, &report, &app.ui.locale);
@@ -56,16 +55,14 @@ pub(super) fn apply_layer_repair_action_with_status(
                     status,
                 },
             );
-            // The toast above is the summary; the card is the detail: one
-            // readable line per non-zero pass, kept open until the operator
-            // dismisses it.
+            // Show the per-pass report card next to the toast; it stays until dismissed.
             app.scene_ui.repair_report.present(&layer_label, report);
-            structural_scene_apply()
+            structural_apply()
         }
         Ok(LayerRepairOutcome::Clean(report)) => {
-            // Content no-op: mesh untouched, snapshot discarded, session not
-            // dirtied, but the operator is still told about open rims left.
-            let status = clean_status(&layer_label, &report, &app.ui.locale);
+            // A content no-op keeps the mesh, discards the snapshot and does not
+            // dirty the session; the card still reports leftover open rims.
+            let status = clean_mesh_status(&layer_label, &report, &app.ui.locale);
             super::commit_layer_edit(
                 app.document,
                 app.scene_ui,
@@ -78,9 +75,7 @@ pub(super) fn apply_layer_repair_action_with_status(
                     status,
                 },
             );
-            // Positive confirmation, matching the convention dental CAD
-            // software uses: a clean scan still gets a card ("Nothing to
-            // repair — mesh is clean"), not silence.
+            // A clean scan still gets a card, not silence.
             app.scene_ui.repair_report.present(&layer_label, report);
             LayerContextApply::default()
         }
@@ -103,9 +98,9 @@ pub(super) fn apply_layer_repair_action_with_status(
     }
 }
 
-/// Run the repair pipeline against the live scene entry. The kernel's
-/// `changed_content` verdict decides between a real edit and a content no-op,
-/// so a clean mesh is never replaced (and never re-uploaded to the GPU).
+/// Run the repair pipeline on the live scene entry; the kernel's
+/// `changed_content` verdict separates a real edit from a content no-op, so a
+/// clean mesh is never replaced or re-uploaded to the GPU.
 pub(super) fn apply_layer_repair_action(
     scene: &mut Scene,
     request: LayerContextRequest,
@@ -147,10 +142,8 @@ pub(super) fn repaired_status(
     )
 }
 
-/// Status for a mesh the pipeline had nothing to fix on. Open rims larger
-/// than the pinhole cap are the scan's natural boundary: informational, but
-/// still reported to the operator.
-pub(super) fn clean_status(
+/// Status for a clean mesh; open rims are reported as informational.
+pub(super) fn clean_mesh_status(
     layer_label: &str,
     report: &RepairReport,
     locale: &crate::i18n::LocaleManager,

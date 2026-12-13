@@ -1,9 +1,7 @@
 //! Windows Jump List item model.
 //!
-//! The publisher beside it is Windows-only; this module is not, so the
-//! recent-scene to shell-link contract -- the titles, the argument quoting --
-//! can be tested on any platform. Off Windows nothing calls it, which is why
-//! the dead-code lint is answered here rather than at each item.
+//! Platform independent, so titles and argument quoting are testable off
+//! Windows; nothing calls it there.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use crate::desktop::recent_files::{RecentEntry, RecentFiles};
@@ -11,7 +9,7 @@ use std::path::Path;
 
 /// A custom Jump List destination for one recent scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct JumpListItem {
+pub(crate) struct JumpListItem {
     /// Text shown in the Jump List.
     pub title: String,
     /// Multi-line full-path tooltip.
@@ -23,7 +21,7 @@ pub struct JumpListItem {
 impl RecentFiles {
     /// Build custom Jump List items from the app-owned recent-scene list.
     #[must_use]
-    pub fn jump_list_items(&self, limit: usize) -> Vec<JumpListItem> {
+    pub(crate) fn jump_list_items(&self, limit: usize) -> Vec<JumpListItem> {
         self.entries()
             .iter()
             .take(limit)
@@ -42,7 +40,7 @@ fn jump_list_item(entry: &RecentEntry) -> Option<JumpListItem> {
             .map(|path| path.display().to_string())
             .collect::<Vec<_>>()
             .join("\n"),
-        arguments: windows_command_line_for_paths(entry.paths()),
+        arguments: command_line_for_paths(entry.paths()),
     })
 }
 
@@ -68,7 +66,7 @@ fn display_file_name(path: &Path) -> String {
     }
 }
 
-fn windows_command_line_for_paths(paths: &[std::path::PathBuf]) -> Vec<u16> {
+fn command_line_for_paths(paths: &[std::path::PathBuf]) -> Vec<u16> {
     windows_command_line_for_wide_paths(paths.iter().map(|path| path_to_wide(path)))
 }
 
@@ -92,7 +90,7 @@ fn path_to_wide(path: &Path) -> Vec<u16> {
 
 #[cfg(not(windows))]
 fn path_to_wide(path: &Path) -> Vec<u16> {
-    // Model-only hosts encode portable Unicode paths to the Windows ABI's wide form.
+    // Non-Windows hosts encode Unicode paths to UTF-16 for the model.
     path.as_os_str().to_string_lossy().encode_utf16().collect()
 }
 

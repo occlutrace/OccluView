@@ -1,39 +1,28 @@
-//! Textures that sit beside a mesh file.
+//! Companion images for a mesh file: the picture an OBJ names through
+//! `mtllib`/`map_Kd`, or the one a PLY names in a `TextureFile` comment.
 //!
-//! OBJ reaches its image through `mtllib` and a `map_Kd` line; PLY names one in
-//! a `comment TextureFile` line. Neither format holds the image in the file
-//! itself, which is why a file from another program arrives with a companion
-//! the reader has to find, and why OccluView's own exports bake the colour into
-//! the vertices rather than writing a second file.
-//!
-//! The reader itself takes bytes and nothing else, on purpose: a file another
-//! process is replacing mid-import must not change what was parsed. Finding a
-//! companion is therefore a separate step, done by the path-aware entry points
-//! in [`crate::dispatch`]. A missing image leaves the mesh available; an
-//! unsupported material interpretation returns an explicit error.
+//! [`find`] looks it up beside the mesh and decodes it; [`attach`] applies it.
+//! The format readers take bytes only, so a file replaced mid-import cannot
+//! change what was parsed; lookup is a separate path-aware step in
+//! [`crate::dispatch`]. A missing image leaves the mesh usable; an OBJ material
+//! whose diffuse appearance this build cannot represent is an error.
 
 use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
 use occluview_core::{Mesh, MeshTexture};
 use std::path::{Path, PathBuf};
 
-/// Largest material library read.
+/// Largest material library read, in bytes.
 ///
-/// A material library is a few lines of text. One that is larger is not a
-/// material library, and the cap keeps a crafted `mtllib` from asking for an
-/// arbitrary read.
+/// A material library is a few lines of text; the cap stops a crafted
+/// `mtllib` from asking for an arbitrary read.
 const MAX_MATERIAL_LIBRARY_BYTES: u64 = 1 << 20;
 
-/// Largest companion image read.
-///
-/// The decoder bounds the *decoded* surface; this bounds the read, so a file
-/// that claims to be an atlas cannot pull gigabytes through the import.
+/// Largest companion image read, in bytes. The decoder bounds the decoded
+/// surface; this bounds the file read.
 pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
 
-/// Image extensions tried when a mesh names no image but sits beside one.
-///
-/// Matched case-insensitively, because a scanner writes `scan.JPG` as readily
-/// as `scan.jpg` and both name the same picture.
+/// Image extensions tried when a mesh names no image. Matched case-insensitively.
 const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
 /// Find and decode the texture this mesh file points at beside itself.
@@ -60,8 +49,8 @@ pub(crate) fn find(
 /// Attach the texture [`find`] returned.
 ///
 /// A mesh that already carries a texture keeps it: a GLB holds its own
-/// image, and nothing beside the file overrides it. Without UVs an atlas would
-/// paint the whole layer with a single texel.
+/// image, and nothing beside the file overrides it. A mesh with no non-zero UV
+/// would paint one texel over the whole layer, so it is skipped too.
 pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
     if mesh.texture().is_some() || !mesh.has_uvs() {
         return;
@@ -92,20 +81,16 @@ fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>
                 return Ok(None);
             };
             match header.texture.file.as_deref() {
-                Some(name) => inside(directory, directory, name),
+                Some(name) => confined_path(directory, directory, name),
                 None => same_stem_image(path, directory),
             }
         }
-        LocateKind::None => None,
+        LocateKind::NoLookup => None,
     })
 }
 
-/// Which companion lookup a mesh file is entitled to.
-///
-/// The choice follows the format the reader actually used, not the extension
-/// on the name: a `.stl` that is really a PLY must find the image its own
-/// `TextureFile` comment names, which is the case the magic-first probe exists
-/// for.
+/// Which companion lookup a probed format gets. Keyed on the probed format,
+/// not the extension, so a mislabelled PLY still finds its image.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LocateKind {
     /// An OBJ, which names its image through `mtllib`/`map_Kd`.
@@ -113,7 +98,7 @@ pub(crate) enum LocateKind {
     /// A PLY, which may name it in a `comment TextureFile` line.
     Ply,
     /// Neither: this format has no companion lookup.
-    None,
+    NoLookup,
 }
 
 impl LocateKind {
@@ -122,20 +107,18 @@ impl LocateKind {
         match kind {
             crate::probe::FormatKind::Obj => Self::Obj,
             crate::probe::FormatKind::Ply => Self::Ply,
-            _ => Self::None,
+            _ => Self::NoLookup,
         }
     }
 }
 
-/// The used material's image, or the first atlas for legacy OBJs without usemtl.
-///
-/// An OBJ may name several libraries, and a library may carry several
-/// materials of which only some have an image. Stopping at the first value
-/// found loses the texture whenever that value is the one without a file.
+/// The image of the material the first face uses; for an OBJ with no `usemtl`,
+/// the first library section that names an existing image. Libraries and
+/// sections are read in file order.
 fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let used = used_face_material(obj);
     for library in directives(obj, "mtllib") {
-        let Some(library) = inside(directory, directory, &library) else {
+        let Some(library) = confined_path(directory, directory, &library) else {
             continue;
         };
         let Ok(text) =
@@ -164,7 +147,7 @@ fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, Forma
             let image = lines
                 .iter()
                 .flat_map(|line| directives(line.as_bytes(), "map_Kd"))
-                .find_map(|image| inside(directory, library.parent()?, &image));
+                .find_map(|image| confined_path(directory, library.parent()?, &image));
             if used.is_some() || image.is_some() {
                 validate_material_properties(&lines)?;
             }
@@ -183,7 +166,10 @@ fn unsupported_material(property: &str) -> FormatError {
     }
 }
 
-/// Validate the selected section before attaching an atlas from that section.
+/// Validate the values this reader interprets in the selected MTL section:
+/// white `Kd`, opaque `d` and `Tr`, an identity `map_Kd`, and no `map_d`.
+/// A value it cannot represent returns `Deferred`; other properties are
+/// ignored.
 fn validate_material_properties(lines: &[&str]) -> Result<(), FormatError> {
     for line in lines {
         let tokens: Vec<_> = without_inline_comment(line)
@@ -267,14 +253,11 @@ fn used_face_material(obj: &[u8]) -> Option<String> {
     current
 }
 
-/// Every value of `keyword` in a text file, in the order they appear.
+/// Values of `keyword` in an OBJ or MTL file, in file order.
 ///
-/// OBJ and MTL are line-oriented and lenient: leading whitespace, tabs and
-/// trailing comments all occur in files from scanners. A value is everything
-/// after the keyword, minus a trailing comment and surrounding quotes. Options
-/// that precede a file name in `map_Kd` (`-s`, `-o`, `-clamp`) are dropped, and
-/// a file name containing spaces survives because only the leading option
-/// tokens are removed.
+/// Leading whitespace, a trailing `#` comment and surrounding quotes are
+/// accepted. Leading `-` options are removed. Whitespace inside a value is
+/// collapsed to single spaces, so a name with repeated spaces will not match.
 fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let Some(text) = std::str::from_utf8(bytes).ok() else {
@@ -301,11 +284,9 @@ fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
     values
 }
 
-/// Drop the options that may precede a `map_Kd` file name.
-///
-/// Vector options take one to three numeric components; other known options
-/// have fixed arity. The remaining tokens form the filename, including spaces.
-/// An unknown option is dropped on its own.
+/// Remove the leading `-` options and their arguments from a `map_Kd` file
+/// name. Vector options take up to three numbers, other known options have
+/// fixed arity; an unknown one is dropped alone.
 fn strip_options(tokens: &mut Vec<&str>) {
     loop {
         let Some(option) = tokens.first().copied() else {
@@ -342,13 +323,10 @@ fn strip_options(tokens: &mut Vec<&str>) {
     }
 }
 
-/// Resolve a name against its source folder, confined to the mesh folder.
-///
-/// A name that climbs out of that folder is refused. The mesh came from
-/// somewhere — a lab partner, a download — and a line inside it must not be
-/// able to read an arbitrary file from the operator's disk, whatever the
-/// program that wrote it intended.
-fn inside(root: &Path, directory: &Path, name: &str) -> Option<PathBuf> {
+/// Resolve `name` against `directory` and refuse anything that lands outside
+/// `root`, whether by `..` or through a symlink. A component that differs only
+/// in case, as in a Windows export, is matched by reading the directory.
+fn confined_path(root: &Path, directory: &Path, name: &str) -> Option<PathBuf> {
     // Windows separators in a file written on Windows.
     let name = name.replace('\\', "/");
     let root = root.canonicalize().ok()?;
@@ -408,9 +386,9 @@ fn inside(root: &Path, directory: &Path, name: &str) -> Option<PathBuf> {
 fn same_stem_image(path: &Path, directory: &Path) -> Option<PathBuf> {
     let stem = path.file_stem()?.to_string_lossy().to_lowercase();
     let entries = std::fs::read_dir(directory).ok()?;
-    // Case-insensitive over the directory rather than over a fixed list:
-    // `scan.PNG`, `scan.JPG` and `scan.JPEG` name the same picture as their
-    // lower-case spellings, and a fixed list always misses one of them.
+    // Compare every entry's lower-cased name, so `scan.PNG` and `scan.JPG`
+    // match `scan` regardless of case; only the extensions in
+    // `SAME_STEM_EXTENSIONS` count.
     let mut found: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
@@ -433,7 +411,7 @@ fn same_stem_image(path: &Path, directory: &Path) -> Option<PathBuf> {
         return None;
     }
     let candidate = found.pop()?;
-    inside(directory, directory, candidate.file_name()?.to_str()?)
+    confined_path(directory, directory, candidate.file_name()?.to_str()?)
 }
 
 /// A hash inside a filename (case numbers often use it) is not a comment.
@@ -677,7 +655,7 @@ mod tests {
         .expect("a triangle")
     }
 
-    fn directory(name: &str) -> PathBuf {
+    fn temp_dir_for(name: &str) -> PathBuf {
         let path = std::env::temp_dir().join(format!(
             "occluview-companion-{name}-{}-{:?}",
             std::process::id(),
@@ -690,7 +668,7 @@ mod tests {
 
     #[test]
     fn an_obj_gets_the_image_its_material_library_names() {
-        let directory = directory("mtl");
+        let directory = temp_dir_for("mtl");
         std::fs::write(directory.join("scan.png"), textured_png()).expect("the image");
         std::fs::write(directory.join("scan.mtl"), "newmtl scan\nmap_Kd scan.png\n")
             .expect("the material library");
@@ -710,7 +688,7 @@ mod tests {
 
     #[test]
     fn an_obj_without_a_usable_library_gets_the_image_beside_it() {
-        let directory = directory("same-stem");
+        let directory = temp_dir_for("same-stem");
         std::fs::write(directory.join("scan.tif"), textured_png()).expect("the image");
         let obj = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
         let path = directory.join("scan.obj");
@@ -751,7 +729,7 @@ mod tests {
 
     #[test]
     fn a_seamed_ply_is_split_only_when_its_picture_is_beside_it() {
-        let directory = directory("ply-seams");
+        let directory = temp_dir_for("ply-seams");
         let path = directory.join("scan.ply");
         std::fs::write(&path, seamed_ply("atlas.png")).expect("the ply");
 
@@ -783,7 +761,7 @@ mod tests {
 
     #[test]
     fn a_ply_gets_the_image_its_header_names() {
-        let directory = directory("ply");
+        let directory = temp_dir_for("ply");
         std::fs::write(directory.join("atlas.png"), textured_png()).expect("the image");
         let mut header = String::from(
             "ply\nformat ascii 1.0\ncomment TextureFile atlas.png\nelement vertex 3\n\
@@ -810,7 +788,7 @@ mod tests {
     fn a_mesh_without_coordinates_is_not_given_an_image() {
         // Every fragment would sample one texel: the layer would render as a
         // single flat colour and lose the tint it had.
-        let directory = directory("no-uvs");
+        let directory = temp_dir_for("no-uvs");
         std::fs::write(directory.join("scan.png"), textured_png()).expect("the image");
         let obj = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
         let path = directory.join("scan.obj");
@@ -841,7 +819,7 @@ mod tests {
     fn the_first_library_with_an_image_wins() {
         // The first material has no image, the second one does, and the OBJ
         // names both libraries: the texture is in the second of each.
-        let directory = directory("several");
+        let directory = temp_dir_for("several");
         std::fs::write(directory.join("atlas.png"), textured_png()).expect("the image");
         std::fs::write(directory.join("first.mtl"), "newmtl a\nKd 1 1 1\n")
             .expect("the first library");
@@ -866,7 +844,7 @@ mod tests {
 
     #[test]
     fn an_image_outside_the_mesh_folder_is_refused() {
-        let directory = directory("escape");
+        let directory = temp_dir_for("escape");
         let elsewhere = directory.join("elsewhere");
         std::fs::create_dir_all(&elsewhere).expect("a folder");
         std::fs::write(elsewhere.join("secret.png"), textured_png()).expect("the image");
@@ -891,7 +869,7 @@ mod tests {
 
     #[test]
     fn a_missing_or_unreadable_image_is_not_an_error() {
-        let directory = directory("missing");
+        let directory = temp_dir_for("missing");
         let obj = b"mtllib scan.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
         std::fs::write(directory.join("scan.mtl"), "newmtl scan\nmap_Kd gone.png\n")
             .expect("the material library");

@@ -3,8 +3,8 @@ use super::MeshEditError;
 /// A product-neutral vertex payload used by mesh-edit kernels.
 ///
 /// Adapters must copy the complete payload for surviving vertices. Kernels
-/// must not weld vertices just because positions match: dental formats often
-/// duplicate a position with different UVs, colors, or normals.
+/// must not weld vertices by position alone: formats duplicate a position with
+/// different UVs, colors, or normals.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub struct EditVertex {
     /// Position in the caller's canonical units/frame.
@@ -82,37 +82,31 @@ impl Default for MeshEditAttributePolicy {
 }
 
 /// Options shared by mesh edit kernels.
-// Not `Eq`: `max_rim_perimeter_mm` carries an `f32`.
+// No `Eq`: `max_rim_perimeter_mm` is an `f32`.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct MeshEditOptions {
     /// Whether operations may drop unreferenced vertices.
     pub compact_vertices: bool,
-    /// Maximum boundary loop length (edge count) for conservative hole filling.
-    /// This stays a hard safety ceiling even when `max_rim_perimeter_mm` is set.
+    /// Maximum boundary loop length (edge count). Without a selection this is
+    /// the hard ceiling for every rim; a selection raises it to at least
+    /// `CLOSE_HOLES_EDGE_CEILING`. Defaults to 8192.
     pub max_boundary_loop: usize,
     /// Attribute policy for generated vertices.
     pub attribute_policy: MeshEditAttributePolicy,
-    /// Optional cap on a boundary rim's perimeter, in mesh units (mm).
-    /// An explicit limit applies to both whole-mesh and selected hole filling.
-    /// `None` means no perimeter restraint; `protect_scan_border` independently
-    /// protects natural scan borders during whole-mesh filling.
+    /// Optional cap on a boundary rim's perimeter, in millimetres. An explicit
+    /// limit applies to both whole-mesh and selected hole filling. `None` means
+    /// no perimeter restraint; `protect_scan_border` independently protects
+    /// natural scan borders during whole-mesh filling.
     pub max_rim_perimeter_mm: Option<f32>,
-    /// Whole-mesh (unselected) fill only: protect the scan's natural outer
-    /// boundary. A rim is treated as scan border when its perimeter is both
-    /// at least half of the largest rim's perimeter and at least half of the
-    /// referenced-vertex bounding-box diagonal; when the mesh has a single rim
-    /// the diagonal anchor alone decides and it requires the full diagonal.
-    /// Border rims stay open (reported per
-    /// [`MeshEditReport::skipped_border_rims`]) while every other rim closes
-    /// regardless of size. Repair-style callers that only ever cap pinholes
+    /// Whole-mesh (unselected) fill only: leave the scan's natural outer
+    /// boundary open; such rims are reported in `skipped_border_rims`. All
+    /// other rims close, bounded by `max_boundary_loop` and
+    /// `max_rim_perimeter_mm`. Repair-style callers that only cap pinholes
     /// switch this off.
     pub protect_scan_border: bool,
-    /// Hole filling only: heal the cut line before the boundary walk. When on,
-    /// dangling needle/lone triangles are dropped to a fixpoint and
-    /// near-coincident boundary vertices are welded, so a jagged lasso cut (a
-    /// digitally extracted tooth) yields clean simple rims that cap instead of
-    /// dozens of "damaged" nick loops. The Close Holes path enables it; the
-    /// repair pipeline leaves it off, so repair output does not depend on it.
+    /// Hole filling only: heal the cut line (dangling needle/lone triangles,
+    /// near-coincident boundary vertices) before the boundary walk, so a jagged
+    /// cut yields simple rims. Close Holes enables it; repair leaves it off.
     pub heal_boundary_rims: bool,
 }
 
@@ -235,17 +229,17 @@ pub struct MeshEditReport {
     /// Hole filling: rims left open by the edge-count ceiling or the optional
     /// mm perimeter restraint.
     pub skipped_oversize_rims: usize,
-    /// Hole filling: rims refused as damaged — non-simple, numerically
+    /// Hole filling: rims refused as damaged: non-simple, numerically
     /// stalled, or a cap that would pierce itself or nearby surface.
     pub skipped_damaged_rims: usize,
-    /// Hole filling: rims a face selection touches but does not hold — fewer
-    /// than half of their faces are selected, or part of them runs out of the
-    /// selected area. They stay open as requested, without a warning; the
-    /// count lets a caller say why. Zero without a selection.
+    /// Hole filling: rims a face selection touches but does not hold: fewer
+    /// than half of the faces along the rim are selected, or part of the rim
+    /// runs outside the selected area. They stay open as requested, without a
+    /// warning. Zero without a selection.
     pub skipped_partial_rims: usize,
-    /// Hole filling: cut-line defects healed by the pre-cleaning pass before
-    /// capping — dangling needle/lone triangles dropped plus near-coincident
-    /// boundary vertices welded. Zero unless `heal_boundary_rims` is enabled.
+    /// Hole filling: cut-line defects healed before capping (dropped dangling
+    /// needle/lone triangles plus welded near-coincident boundary vertices).
+    /// Zero unless `heal_boundary_rims` is enabled.
     pub healed_rims: usize,
     /// Non-fatal warnings. For hole filling this stays one entry per loop
     /// skipped as border, oversize or damaged; those three `skipped_*`

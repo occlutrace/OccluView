@@ -1,8 +1,4 @@
-# occluview-mesh-edit — mesh editing: the product-neutral geometry kernel, the
-# adapter that runs it on `occluview-core` meshes, and the optional native CSG
-# fallback.
-# Layering: depends on occluview-core (rank 1); the `robust` module owns the
-# native Manifold dependency directly behind the `robust-csg` feature.
+# Geometry kernel and core-mesh adapter; see the crate docs for layering.
 [package]
 name = "occluview-mesh-edit"
 description = "Mesh editing for OccluView: a product-neutral geometry kernel plus the adapter that runs it on core meshes."

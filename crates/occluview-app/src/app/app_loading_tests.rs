@@ -199,7 +199,7 @@ fn a_completed_load_stays_with_its_captured_scene_after_focus_changes() {
 
     app.scene_context(first_key)
         .expect("first scene")
-        .process_scene_loads(&egui::Context::default());
+        .poll_scene_load(&egui::Context::default());
     assert!(app.loader.active_for(second_key));
     assert_eq!(
         app.workspace.scenes[0]
@@ -215,7 +215,7 @@ fn a_completed_load_stays_with_its_captured_scene_after_focus_changes() {
 
     app.scene_context(second_key)
         .expect("second scene")
-        .process_scene_loads(&egui::Context::default());
+        .poll_scene_load(&egui::Context::default());
     assert_eq!(
         app.workspace.scenes[1]
             .document
@@ -311,8 +311,8 @@ fn successful_guarded_replace_rebinds_later_appends_without_reordering_other_sce
         .pending_replace_open
         .take()
         .expect("guarded Replace");
-    // Model the operator choosing Discard in the guard. The request timestamp
-    // remains the original acceptance time, before both queued Appends.
+    // Stands in for Discard: the request keeps its original acceptance time,
+    // before both queued Appends.
     first.document.edit_mode.clear();
     first.replace_paths_confirmed(
         &pending_open.paths,
@@ -459,7 +459,7 @@ fn decoded_append_waits_until_a_pending_mesh_edit_finishes() {
     );
     target.loader.install_active(pending);
 
-    target.process_scene_loads(&egui::Context::default());
+    target.poll_scene_load(&egui::Context::default());
 
     assert_eq!(
         target
@@ -481,7 +481,7 @@ fn decoded_append_waits_until_a_pending_mesh_edit_finishes() {
         target.document.edit_mode.finish_layer_edit_success(token),
         BusyFinish::Applied
     );
-    target.process_scene_loads(&egui::Context::default());
+    target.poll_scene_load(&egui::Context::default());
 
     assert_eq!(
         target
@@ -618,7 +618,7 @@ fn superseded_replace_drops_its_result_and_keeps_other_scene_work_queued() {
     );
     assert_eq!(target.loader.queued_len(), 2);
 
-    target.process_scene_loads(&egui::Context::default());
+    target.poll_scene_load(&egui::Context::default());
 
     assert_eq!(
         scene_names_for_context(&target),
@@ -1188,15 +1188,13 @@ fn an_append_does_not_discard_a_held_drag_pose_it_carries_forward() {
     );
 }
 
-/// A same-scene Replace supersedes old queued work but leaves other targets
-/// untouched. This protects a scene-specific guard from opening an earlier
-/// request after the operator chooses a newer file.
+/// A same-scene Replace drops older queued requests for that scene; other scenes keep theirs.
 #[test]
 fn a_parked_request_supersedes_replaces_already_in_the_queue() {
     let mut app = test_app("parked-supersedes-queued");
     let mut target = app.active_context().expect("test scene");
     target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    // An older Replace is queued behind a decode.
+    // An older Replace for this scene is already queued.
     target.loader.enqueue(SceneLoadRequest {
         scene_key: target.scene_key,
         paths: vec![PathBuf::from("/cases/older.stl")],
@@ -1206,8 +1204,6 @@ fn a_parked_request_supersedes_replaces_already_in_the_queue() {
         dirty_at_request: false,
         requested_at: Instant::now(),
     });
-    // …and the operator now asks for a newer file while an edit session is open,
-    // which is what parks the request.
     target
         .document
         .edit_mode

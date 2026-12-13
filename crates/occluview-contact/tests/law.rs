@@ -1,10 +1,7 @@
-//! The colour laws: the stops, the gate, the feather, and the slider.
+//! The colour laws: stops, gate, feather and slider.
 //!
-//! Each assertion is a property the operator reads the map by, and each is a
-//! mistake that is easy to make and hard to see afterwards: red at the far end
-//! rings every mark, a wide paint band drowns the marks, a feather that turns
-//! pale reads as a lighting artefact, and one slider that moves both the touch
-//! gate and the load depth makes both numbers unattributable.
+//! Each test asserts a property the operator reads the map by: exact stop
+//! colours, the far feather, warm-red ordering, and the slider's reach.
 
 #![allow(
     clippy::unwrap_used,
@@ -20,9 +17,6 @@ use occluview_contact::{
 };
 
 /// Every named stop reproduces the colour the law was written with.
-///
-/// A typo in the conversion matrices shows up here: these hexes are the design
-/// table, and the evaluator has to land on them exactly.
 #[test]
 fn every_stop_reads_the_colour_it_was_written_with() {
     for law in [&TIGHTNESS, &CLINICAL] {
@@ -66,13 +60,8 @@ fn the_far_feather_runs_between_solid_and_nothing() {
     assert_eq!(scale.paint_weight_at(f64::INFINITY), 0.0);
 }
 
-/// The gate and the paint agree everywhere except the single point where the
-/// feather has just reached zero.
-///
-/// `is_painted` is the reach of the map — what the hover readout is allowed to
-/// report and what the panel counts — while alpha is what is visible. A value
-/// exactly at the far edge is inside the map and invisible, which is what makes
-/// a contact at the edge of the band readable rather than a one-pixel gap.
+/// The gate covers everything the paint shows, and the far edge is inside the
+/// gate but invisible.
 #[test]
 fn the_gate_and_the_paint_agree_on_what_is_shown() {
     for (law, load) in [(&TIGHTNESS, TIGHTNESS.load_mm), (&CLINICAL, 0.2)] {
@@ -83,10 +72,10 @@ fn the_gate_and_the_paint_agree_on_what_is_shown() {
         for step in 0..=steps {
             let value = far - (f64::from(step) / f64::from(steps)) * (far - deepest);
             // The direction that matters: nothing is ever painted outside the
-            // map. The other direction cannot hold to the byte — the last
+            // map. The other direction cannot hold to the byte, because the last
             // fraction of a micrometre of the feather rounds to an alpha of
-            // zero — so what is asserted is that the paint is a subset of the
-            // gate, not that the gate is fully visible.
+            // zero, so this asserts the paint is a subset of the gate, not that
+            // the gate is fully visible.
             if scale.color_at(value)[3] > 0 {
                 assert!(
                     scale.is_painted(value),
@@ -113,12 +102,7 @@ fn the_gate_and_the_paint_agree_on_what_is_shown() {
     }
 }
 
-/// Red must sit on the load side and nowhere earlier.
-///
-/// Red at the far end would put a red ring around every mark, because a tooth
-/// curves away from a contact within half a millimetre and the geometry then
-/// guarantees the ring. So warmth has to rise the whole way into the bite, from
-/// the lightest contact there is to where the law says red has arrived.
+/// Warmth must rise into the bite; red at the far end would ring every mark.
 #[test]
 fn red_rises_into_the_bite_and_never_comes_back_out() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
@@ -131,10 +115,9 @@ fn red_rises_into_the_bite_and_never_comes_back_out() {
         "the load depth is where red has arrived"
     );
 
-    // Strictly at the named stops, which is where the law makes its claim.
-    // Oklab takes the shortest perceptual path between two stops, not the
-    // shortest path in this test's crude scalar, so a few units of wobble is
-    // the mixing being right rather than the ramp being wrong.
+    // Strictly at the named stops, where the law makes its claim. Oklab takes
+    // the shortest perceptual path, so a few units of wobble is the mixing being
+    // right rather than the ramp being wrong.
     let mut previous: Option<i32> = None;
     for (mm, _) in TIGHTNESS.stops {
         if *mm > 0.0 || *mm < -TIGHTNESS.load_mm {
@@ -200,12 +183,7 @@ fn articulating_paper_leaves_the_rest_of_the_tooth_bare() {
     );
 }
 
-/// The slider moves the load depth and nothing else.
-///
-/// It must not move the gap side: that side is about measurement noise, not
-/// about load, and a slider that stretched both would change what counts as
-/// touching at the same time as what counts as heavy — after which no reading
-/// on screen could be attributed to either.
+/// The slider moves the load depth and leaves the gap side fixed.
 #[test]
 fn the_slider_scales_penetration_stops_only() {
     for law in [&TIGHTNESS, &CLINICAL] {
@@ -287,10 +265,7 @@ fn a_deeper_reading_never_reads_cooler() {
         let value = -(f64::from(step) / 100.0);
         let here = warmth(scale.color_at(value));
         if let Some(earlier) = previous {
-            // Oklab takes the shortest perceptual path between two stops, not
-            // the shortest path in this test's crude scalar, so a few units of
-            // wobble is the mixing being right rather than the ramp going the
-            // wrong way.
+            // A few units of wobble is the Oklab mix, not the ramp reversing.
             assert!(
                 here >= earlier - 12,
                 "warmth reversed at {value} mm: {here} after {earlier}"
@@ -309,14 +284,7 @@ fn warmth(colour: [u8; 4]) -> i32 {
     i32::from(colour[0]) - i32::from(colour[1]).max(i32::from(colour[2]))
 }
 
-/// The ramp must never demand a depth the probe cannot reach.
-///
-/// The "heavy at" slider scales every penetration stop by `load / law.load_mm`,
-/// so uncapped, the top of its range would put the deepest stop at 1.36 mm
-/// (TIGHTNESS) or 1.75 mm (CLINICAL), while a vertex deeper than
-/// `SEARCH_RADIUS_MM` inside the antagonist finds no surface at all. Such stops
-/// would paint nothing — the field reports `NO_CONTACT_MM` and the mark has a
-/// bare-tooth hole in it — and the legend would name depths no reading can show.
+/// The ramp never asks for a depth beyond the probe's reach.
 #[test]
 fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
     for law in [&TIGHTNESS, &CLINICAL] {

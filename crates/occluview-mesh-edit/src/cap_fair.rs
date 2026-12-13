@@ -1,32 +1,11 @@
 //! Cap shape: the surface that carries the scan across a hole.
 //!
-//! The refined cap from `cap_refine` is flat between its rim vertices. This
-//! module moves its interior onto the thin plate that leaves the rim the way
-//! the scan arrives at it (Liepa 2003, "Filling Holes in Meshes"): the surface
-//! that bends least, where bending is measured at every edge of the cap and at
-//! every rim edge, whose hinge has the cap on one side and the scan on the
-//! other. A cut tooth is closed by a dome that rises along its walls, a socket
-//! in the gum by a surface that goes on as the gum does, and neither gets a
-//! crease at the seam or a flat lid.
-//!
-//! Two things make that solve converge, where a fixed number of sweeps over
-//! the finished cap moves little more than the ring next to the rim:
-//!
-//! * Bending is the quadratic hinge energy of Bergou et al. 2006 ("A Quadratic
-//!   Bending Model for Inextensible Surfaces"), with the angles of the flat cap
-//!   and of the scan triangles at the rim. It is zero exactly where two
-//!   triangles go straight on, whatever their shape. A lasso cut leaves a rim
-//!   of teeth and notches, and on a coarse cap a rim vertex has cap neighbors
-//!   many times further away than its scan neighbors; a Laplacian taken at
-//!   the rim's vertices reads both as curvature and wrinkles the cap to match.
-//! * The cap is shaped coarse to fine, on the levels its refinement went
-//!   through. Each level starts from the one below, so a sweep only ever has
-//!   to settle detail at the scale of its own edges, which is what a sweep is
-//!   quick at.
-//!
-//! Every sweep moves each interior vertex to the minimum of the energy along
-//! its own coordinates, so the energy never rises and no step size is tuned.
-//! Order is fixed, so the result is deterministic.
+//! A refined cap is piecewise planar; this module moves its interior onto
+//! the thin plate that continues the scan across the rim (Liepa 2003,
+//! "Filling Holes in Meshes"), by coordinate descent on the quadratic
+//! hinge bending energy of Bergou et al. (2006). The levels run coarse to
+//! fine, a sweep never raises the energy, and vertex order is fixed, so the
+//! result is deterministic.
 
 use super::cap_refine::RefinedCap;
 use crate::numeric::count_as_f32;
@@ -34,11 +13,11 @@ use glam::Vec3;
 
 /// Hard bound on sweeps per level (safety valve; tolerance exits earlier).
 const MAX_FAIR_SWEEPS: usize = 160;
-/// Convergence: stop when no vertex moved more than this fraction of the
-/// cap's bounding-sphere-ish scale during a sweep.
+/// Convergence: stop when the largest vertex move in a sweep is below this
+/// fraction of [`cap_scale`].
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
-/// Largest cotangent a corner contributes. A sliver's cotangent runs to
-/// infinity as it flattens; past this it says nothing about the surface.
+/// Cotangents are clamped to ±this. A sliver's cotangent runs to infinity
+/// as it flattens, and past this it says nothing about the surface.
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
 /// What the scan adds to the hinge at one rim edge: its side of the hinge,
@@ -56,7 +35,7 @@ impl RimSupport {
     /// The support of the scan triangle `(from, to, apex)` across the rim edge
     /// `from..to`.
     pub(super) fn across(from: Vec3, to: Vec3, apex: Vec3) -> Self {
-        Face::at([from, to, apex]).map_or_else(Self::default, |face| Self {
+        CotangentFrame::at([from, to, apex]).map_or_else(Self::default, |face| Self {
             conormal: face.cotangents[0] * (apex - to) + face.cotangents[1] * (apex - from),
             area: face.area,
         })
@@ -64,12 +43,12 @@ impl RimSupport {
 }
 
 /// Cotangents of a triangle's three angles and its area.
-struct Face {
+struct CotangentFrame {
     cotangents: [f32; 3],
     area: f32,
 }
 
-impl Face {
+impl CotangentFrame {
     /// `None` for a triangle with no area or no finite corners: a rim can
     /// carry two vertices at one position, and such a triangle has no angles.
     fn at(points: [Vec3; 3]) -> Option<Self> {
@@ -99,9 +78,8 @@ pub(super) enum Continuity {
     /// The cap leaves the rim in the direction the scan arrives: the rim's
     /// hinges count.
     Tangent,
-    /// The cap only shares the rim, free to turn on it: a soap film. It stays
-    /// inside the rim's hull, so it is the shape to fall back on where the
-    /// tangent one would run into the scan.
+    /// The cap only shares the rim and turns freely on it: no scan hinge. Used
+    /// where the tangent surface would run into the scan.
     Position,
 }
 
@@ -116,8 +94,7 @@ pub(super) fn shape_cap(
 ) -> Vec<Vec3> {
     let rim_len = rim.len();
     // Work around the rim's centroid, in units of the cap's size: the sums
-    // below then neither cancel on a cap far from the origin nor overflow on
-    // one of any size.
+    // below then do not cancel on a cap far from the origin.
     let mut origin = Vec3::ZERO;
     for &point in rim {
         origin += point;
@@ -180,10 +157,10 @@ struct Side {
     apex: usize,
 }
 
-/// The hinges of one level of a cap: for every edge with a triangle on both
-/// sides, how far the two are from going straight on, as a weighted sum of
-/// their four corners. Read off the flat cap once and fixed while the level
-/// is shaped.
+/// The hinges of one cap level: for every interior edge and every rim edge
+/// with scan support, the weighted sum of corner positions that measures how
+/// far the two sides are from going straight on. Built once from the flat cap
+/// and held fixed while the level is shaped.
 struct LevelHinges {
     rim_len: usize,
     /// What a hinge's bend counts for: three over the area of its triangles.
@@ -205,13 +182,13 @@ impl LevelHinges {
         support: &[RimSupport],
     ) -> Self {
         let count = flat.len();
-        let faces: Vec<Option<Face>> = triangles
+        let faces: Vec<Option<CotangentFrame>> = triangles
             .iter()
             .map(|triangle| {
                 triangle
                     .iter()
                     .all(|&vertex| vertex < count)
-                    .then(|| Face::at(triangle.map(|vertex| flat[vertex])))
+                    .then(|| CotangentFrame::at(triangle.map(|vertex| flat[vertex])))
                     .flatten()
             })
             .collect();
@@ -373,160 +350,4 @@ fn cap_scale(positions: &[Vec3]) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cap_minweight::TakenTriangles;
-    use crate::cap_refine::{refine_cap, CapDomain, CapLevel};
-    use crate::{EditVertex, GeneratedVertexPolicy};
-
-    /// A round rim of `rim_len` vertices at height zero, its refined cap, and
-    /// the support of a band of scan triangles from the rim out to the ring at
-    /// `outside(angle)`.
-    fn round_cap(
-        rim_len: usize,
-        radius: f32,
-        outside: impl Fn(f32) -> Vec3,
-    ) -> (Vec<Vec3>, RefinedCap, Vec<RimSupport>) {
-        let angle =
-            |index: usize| std::f32::consts::TAU * ((index % rim_len) as f32) / (rim_len as f32);
-        let on_rim = |index: usize| {
-            Vec3::new(
-                radius * angle(index).cos(),
-                radius * angle(index).sin(),
-                0.0,
-            )
-        };
-        let rim: Vec<Vec3> = (0..rim_len).map(on_rim).collect();
-        let vertices: Vec<EditVertex> = rim
-            .iter()
-            .map(|point| EditVertex::at(point.to_array()))
-            .collect();
-        let fan: Vec<[usize; 3]> = (1..rim_len - 1).map(|i| [0, i, i + 1]).collect();
-        let cap = refine_cap(
-            &vertices,
-            fan,
-            CapDomain::Plane,
-            &TakenTriangles::new(),
-            GeneratedVertexPolicy::InterpolateBoundary,
-        );
-        let support = (0..rim_len)
-            .map(|index| {
-                RimSupport::across(on_rim(index), on_rim(index + 1), outside(angle(index + 1)))
-            })
-            .collect();
-        (rim, cap, support)
-    }
-
-    /// A tube cut square across: the scan arrives at the rim straight up the
-    /// wall. The cap has to go on up and close over, a dome, and its middle
-    /// has to stand well above the rim. A fixed number of sweeps over the
-    /// finished cap leaves this a lid with a rounded edge.
-    #[test]
-    fn a_cut_tube_is_closed_by_a_dome_that_continues_its_wall() {
-        let (radius, edge) = (4.0_f32, 0.2_f32);
-        let rim_len = 126; // edge ~0.2 mm, like the wall below it
-        let (rim, cap, support) = round_cap(rim_len, radius, |angle| {
-            Vec3::new(radius * angle.cos(), radius * angle.sin(), -edge)
-        });
-        assert!(cap.generated.len() > 1_000, "{}", cap.generated.len());
-
-        let dome = shape_cap(&rim, &cap, &support, Continuity::Tangent);
-        let top = dome.iter().map(|point| point.z).fold(f32::MIN, f32::max);
-        assert!(
-            top > radius * 0.3,
-            "the cap rose {top:.2} mm over a {radius} mm tube: a lid, not a dome"
-        );
-        // It rises from the rim: next to it the cap goes up the wall's way.
-        let mut near_rim = 0;
-        for point in &dome {
-            let from_axis = point.truncate().length();
-            if from_axis > radius - 1.5 * edge {
-                near_rim += 1;
-                assert!(point.z > 0.0, "the cap dips at the rim: {point:?}");
-                assert!(from_axis < radius + edge, "the cap bulges out: {point:?}");
-            }
-        }
-        assert!(near_rim > rim_len / 2);
-
-        let film = shape_cap(&rim, &cap, &support, Continuity::Position);
-        assert!(
-            film.iter().all(|point| point.z.abs() < 1e-3),
-            "a soap film over a flat rim is flat"
-        );
-    }
-
-    /// A flat sheet with a hole: the scan arrives level, and the cap stays in
-    /// the sheet.
-    #[test]
-    fn a_hole_in_a_flat_sheet_is_closed_flat() {
-        let radius = 3.0_f32;
-        let (rim, cap, support) = round_cap(64, radius, |angle| {
-            Vec3::new(
-                (radius + 0.3) * angle.cos(),
-                (radius + 0.3) * angle.sin(),
-                0.0,
-            )
-        });
-        let flat = shape_cap(&rim, &cap, &support, Continuity::Tangent);
-        assert!(!flat.is_empty());
-        assert!(flat.iter().all(|point| point.z.abs() < 1e-3));
-        assert!(flat.iter().all(|point| point.truncate().length() < radius));
-    }
-
-    /// The shape does not depend on where the scan sits or how large it is.
-    #[test]
-    fn the_shape_is_the_same_far_from_the_origin_and_at_any_size() {
-        let (rim, cap, support) = round_cap(48, 4.0, |angle| {
-            Vec3::new(4.0 * angle.cos(), 4.0 * angle.sin(), -0.4)
-        });
-        let reference = shape_cap(&rim, &cap, &support, Continuity::Tangent);
-        assert!(reference.iter().any(|point| point.z > 1.0));
-
-        // The same cap, moved and resized as a whole.
-        let placed = |scale: f32, offset: Vec3| {
-            let place = |point: Vec3| point * scale + offset;
-            let rim: Vec<Vec3> = rim.iter().map(|&point| place(point)).collect();
-            let support: Vec<RimSupport> = support
-                .iter()
-                .map(|support| RimSupport {
-                    conormal: support.conormal * scale,
-                    area: support.area * scale * scale,
-                })
-                .collect();
-            let cap = RefinedCap {
-                generated: cap
-                    .generated
-                    .iter()
-                    .map(|vertex| {
-                        EditVertex::at(place(Vec3::from_array(vertex.position)).to_array())
-                    })
-                    .collect(),
-                parents: cap.parents.clone(),
-                levels: cap
-                    .levels
-                    .iter()
-                    .map(|level| CapLevel {
-                        vertex_count: level.vertex_count,
-                        triangles: level.triangles.clone(),
-                    })
-                    .collect(),
-            };
-            shape_cap(&rim, &cap, &support, Continuity::Tangent)
-        };
-        for (scale, offset) in [
-            (1.0_f32, Vec3::new(250.0, -180.0, 90.0)),
-            (1.0e-6, Vec3::ZERO),
-            (1.0e6, Vec3::ZERO),
-        ] {
-            let moved = placed(scale, offset);
-            assert_eq!(reference.len(), moved.len());
-            for (a, b) in reference.iter().zip(&moved) {
-                let back = (*b - offset) / scale;
-                assert!(
-                    a.distance(back) < 2e-3,
-                    "at scale {scale}, offset {offset:?}: {a:?} vs {back:?}"
-                );
-            }
-        }
-    }
-}
+mod tests;

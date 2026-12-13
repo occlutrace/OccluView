@@ -18,7 +18,7 @@ impl SelectionOverlaySource {
             uniform: self.uniform,
             visible: true,
             wireframe: true,
-            // A selection overlay is a display aid, never a measurement.
+            // Display aid, never used for measurement.
             contact: None,
         }
     }
@@ -47,14 +47,11 @@ pub(super) fn selection_overlay_for_scene(
         .visible_selection_plan(scene)
         .into_iter()
         .map(|entry| (entry.layer_id, entry.selection));
-    selection_overlay_scene_for_selections(scene, selections)
+    overlay_scene_for_selections(scene, selections)
 }
 
-/// Build one CPU overlay scene from all supplied layer selections.
-///
-/// The function accepts selections directly instead of reaching into edit-mode
-/// state, which keeps it pure and lets a caller pass any number of layers.
-pub(super) fn selection_overlay_scene_for_selections<I>(
+/// Build one overlay scene from the supplied `(layer, selection)` pairs.
+pub(super) fn overlay_scene_for_selections<I>(
     scene: &Scene,
     selections: I,
 ) -> Option<SelectionOverlayScene>
@@ -70,6 +67,8 @@ where
     (!layers.is_empty()).then_some(SelectionOverlayScene { layers })
 }
 
+/// Returns `None` when nothing is selected, the layer is missing, hidden, or a
+/// point cloud, or the selection length does not match the triangle count.
 fn selection_overlay_for_layer(
     scene: &Scene,
     layer_id: SceneMeshId,
@@ -235,7 +234,7 @@ mod tests {
             .iter()
             .map(|entry| (entry.id(), FaceSelection::new(vec![true])));
 
-        let overlay = selection_overlay_scene_for_selections(&scene, selections)
+        let overlay = overlay_scene_for_selections(&scene, selections)
             .expect("selected layers should create an overlay scene");
 
         let sources = overlay.prepared_sources();

@@ -3,7 +3,7 @@ use glam::{Quat, Vec2, Vec3};
 use super::{orientation::wrap_angle_rad, Camera};
 
 impl Camera {
-    /// Orbit the camera rig around the stable pivot by yaw/pitch deltas in radians.
+    /// Orbit around `orbit_pivot` by yaw/pitch deltas in radians.
     pub fn orbit_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
         let orientation_before = self.resolved_orientation();
         let mut yaw = self.yaw;
@@ -21,8 +21,8 @@ impl Camera {
 
     /// Orbit using the current viewport axes instead of fixed world axes.
     ///
-    /// This keeps horizontal drags effective from top/bottom views where a
-    /// world-Y yaw degenerates into gimbal-like behavior.
+    /// This keeps horizontal drags effective from top/bottom views, where a
+    /// world-Y yaw would be degenerate.
     pub fn orbit_view_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
         if !yaw_delta.is_finite() || !pitch_delta.is_finite() {
             return;

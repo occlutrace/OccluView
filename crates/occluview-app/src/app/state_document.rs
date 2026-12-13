@@ -1,27 +1,16 @@
-//! Document-owned state: scene content, selection, unsaved tracking, and the
-//! load pipeline that mutates them.
+//! Document-owned scene state: current scene, selection, unsaved tracking, and the load pipeline.
 //!
-//! Owned invariants:
-//!
-//! - `scene` is the single authoritative content handle; in-place edits go
-//!   through [`DocumentState::live_scene_mut`] (borrowed scene) or
-//!   [`taken_scene_mut`] (take-edit-restore in the sculpt worker), so a second
-//!   live handle — a reader that would not see the edit — fails a test instead
-//!   of passing silently.
-//! - `unsaved_edit_layer_ids` names exactly the layers whose in-scene mesh
-//!   differs from disk; every applied mesh edit and its undo/redo routes
-//!   through [`DocumentState::mark_mesh_edits_unsaved`].
-//! - `unsaved_drag_pose` tracks an open Align drag separately from committed
-//!   edits, so returning to the starting pose cannot clear earlier work.
-//! - `unsaved_sculpt_stroke` tracks a live Sculpt stroke until its result is
-//!   committed or discarded.
-//! - `edit_mode` owns selection and undo/redo; structural swaps re-sync it.
-//! - Imports are scheduled by the workspace and carry a scene lifetime key;
-//!   camera-reset decisions stay with their target document.
-//!
-//! Permitted mutation entry points: [`DocumentState::new`] for bootstrap,
-//! scene-commit and layer-edit helpers for content, the loading pipeline for
-//! arrivals. Cross-domain outputs: committed scenes feed the render mirrors,
+//! `scene` is the only content handle; in-place edits go through
+//! `DocumentState::live_scene_mut` or `taken_scene_mut`, so a second handle
+//! fails a test instead of passing silently. `unsaved_edit_layer_ids`
+//! is written by every applied mesh edit and its undo/redo. `unsaved_drag_pose`
+//! tracks an open Align drag separately from committed edits, so returning to
+//! the starting pose cannot clear earlier work; `unsaved_sculpt_stroke` tracks a
+//! live Sculpt stroke until its result is committed or discarded. `edit_mode`
+//! owns selection and undo/redo; structural swaps re-sync it. Imports carry a
+//! scene lifetime key; camera-reset decisions stay with the target document.
+//! Mutation enters through `DocumentState::new`, scene-commit and layer-edit
+//! helpers, or the loading pipeline. Committed scenes feed the render mirrors;
 //! undo entries feed the UI.
 
 use super::egui;
@@ -42,17 +31,14 @@ pub(super) struct DocumentState {
     /// Bumped when committed scene content or unsaved mesh edits change.
     pub(super) content_revision: u64,
     pub(super) edit_mode: EditModeController,
-    /// Layers carrying unsaved edits: the in-scene mesh differs from what was
-    /// loaded from disk. Written by every applied mesh-edit and its undo/redo,
-    /// cleared per layer when that layer is written out, and entirely when the
-    /// scene is replaced or closed. The close-without-saving guard and the save
-    /// flow both read it, through [`Self::has_unsaved_mesh_edits`].
+    /// Layers whose in-memory mesh differs from disk; written by applied edits
+    /// and undo/redo, read by save and close guards.
     pub(super) unsaved_edit_layer_ids: std::collections::BTreeSet<SceneMeshId>,
-    /// Layers hidden via Ctrl+MiddleClick, in hide order. Shift+Ctrl+Middle
-    /// restores the most recently hidden one (LIFO).
+    /// Layers hidden via Ctrl+MiddleClick in hide order; Shift+Ctrl+Middle
+    /// restores the most recent one.
     pub(super) hidden_layer_stack: Vec<SceneMeshId>,
-    /// Original opacity of layers made translucent via Shift+MiddleClick, so a
-    /// second toggle restores the original value.
+    /// Original opacity of layers made translucent via Shift+MiddleClick,
+    /// restored on a second toggle.
     pub(super) translucent_layer_restore: std::collections::HashMap<SceneMeshId, f32>,
     pub(super) mesh_selection_drag: Option<MeshSelectionDrag>,
     pub(super) load_queue_camera_reset: LoadQueueCameraReset,
@@ -62,18 +48,18 @@ pub(super) struct DocumentState {
     pub(super) unsaved_sculpt_stroke: bool,
 }
 
-/// Document metadata is checkpointed with the Edit scene baseline. Structural
-/// edits can remove source paths and dirty flags that Cancel must restore.
+/// Document metadata checkpointed with the Edit scene baseline, so Cancel can
+/// restore paths and dirty flags.
 struct EditMetadata {
     paths: Vec<std::path::PathBuf>,
-    dirty: std::collections::BTreeSet<SceneMeshId>,
-    hidden: Vec<SceneMeshId>,
-    translucent: std::collections::HashMap<SceneMeshId, f32>,
+    dirty_layer_ids: std::collections::BTreeSet<SceneMeshId>,
+    hidden_layer_ids: Vec<SceneMeshId>,
+    translucent_layer_opacity: std::collections::HashMap<SceneMeshId, f32>,
     focused: Option<SceneMeshId>,
 }
 
-/// In-progress mesh selection drag. Rectangle drags (default) track an origin
-/// and current corner; an armed lasso collects the freehand outline points.
+/// In-progress mesh selection drag: a rectangle with origin and current corner,
+/// or a lasso outline.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum MeshSelectionDrag {
     Rect {
@@ -86,8 +72,7 @@ pub(super) enum MeshSelectionDrag {
 }
 
 impl MeshSelectionDrag {
-    /// Axis-aligned extent of the drag (the rectangle for `Rect`, the bounding
-    /// box of the collected outline for `Lasso`).
+    /// Axis-aligned extent of the drag: the rectangle, or the bounding box of the lasso outline.
     pub(super) fn rect(&self) -> egui::Rect {
         match self {
             Self::Rect { origin, current } => egui::Rect::from_two_pos(*origin, *current),
@@ -180,7 +165,7 @@ impl DocumentState {
         self.unsaved_edit_layer_ids.insert(layer_id);
     }
 
-    /// Whether committed edits or an open Align drag need saving.
+    /// Whether committed edits, an open Align drag, or a sculpt stroke need saving.
     pub(super) fn has_unsaved_mesh_edits(&self) -> bool {
         !self.unsaved_edit_layer_ids.is_empty()
             || self.unsaved_drag_pose
@@ -188,15 +173,13 @@ impl DocumentState {
     }
 
     /// Whether replacing the scene now would discard work that is still only
-    /// in memory. This is the dirty side of the replacement guard: an active
-    /// edit session, an edit that has not been saved, or an unsaved drag or
-    /// sculpt stroke all count.
+    /// in memory.
     pub(super) fn replacement_needs_guard(&self) -> bool {
         self.edit_mode.has_active_session() || self.has_unsaved_mesh_edits()
     }
 
-    /// Committed edits use the per-layer save state. Edit-mode dirtiness
-    /// only represents additional unsaved work while its checkpoint is live.
+    /// Committed edits use the per-layer save state; edit-mode dirtiness counts
+    /// only while its checkpoint is live.
     pub(super) fn close_needs_guard(&self) -> bool {
         self.has_unsaved_mesh_edits()
             || (self.edit_mode.has_active_session() && self.edit_mode.is_dirty())
@@ -207,7 +190,7 @@ impl DocumentState {
     /// accepted it. `replace_result_requires_guard` stays the pure revision
     /// contract; this owns the document-side active-session and dirty checks
     /// that are the same at dispatch and completion.
-    pub(super) fn replace_requires_guard(
+    pub(super) fn replace_request_requires_guard(
         &self,
         content_revision_at_request: u64,
         dirty_at_request: bool,
@@ -263,8 +246,7 @@ impl DocumentState {
         self.scene.take()
     }
 
-    /// Drop scene content and its per-layer unsaved tracking after the
-    /// departing handle has been released.
+    /// Drops scene content and its per-layer unsaved tracking after the departing handle is released.
     pub(super) fn clear_scene_content(&mut self) {
         self.unsaved_sculpt_stroke = false;
         self.clear_unsaved_mesh_edits();
@@ -287,9 +269,7 @@ impl DocumentState {
         self.edit_mode.clear();
     }
 
-    /// Forget the unsaved-edit tracking for the layers just written to disk.
-    ///
-    /// Clear only layers included in the save operation.
+    /// Forgets unsaved tracking for the layers just written to disk.
     pub(super) fn forget_unsaved_edits(&mut self, layers: &[SceneMeshId]) {
         for layer in layers {
             self.unsaved_edit_layer_ids.remove(layer);
@@ -305,9 +285,9 @@ impl DocumentState {
         if self.edit_metadata.is_none() {
             self.edit_metadata = Some(EditMetadata {
                 paths: self.current_paths.clone(),
-                dirty: self.unsaved_edit_layer_ids.clone(),
-                hidden: self.hidden_layer_stack.clone(),
-                translucent: self.translucent_layer_restore.clone(),
+                dirty_layer_ids: self.unsaved_edit_layer_ids.clone(),
+                hidden_layer_ids: self.hidden_layer_stack.clone(),
+                translucent_layer_opacity: self.translucent_layer_restore.clone(),
                 focused: self.focused_layer_id,
             });
         }
@@ -316,9 +296,9 @@ impl DocumentState {
     pub(super) fn restore_edit_metadata(&mut self) {
         if let Some(metadata) = self.edit_metadata.take() {
             self.current_paths = metadata.paths;
-            self.unsaved_edit_layer_ids = metadata.dirty;
-            self.hidden_layer_stack = metadata.hidden;
-            self.translucent_layer_restore = metadata.translucent;
+            self.unsaved_edit_layer_ids = metadata.dirty_layer_ids;
+            self.hidden_layer_stack = metadata.hidden_layer_ids;
+            self.translucent_layer_restore = metadata.translucent_layer_opacity;
             self.focused_layer_id = metadata.focused;
         }
     }

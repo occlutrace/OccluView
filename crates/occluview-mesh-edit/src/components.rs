@@ -3,33 +3,16 @@ use super::{
     validate_selection_against_triangle_count, FaceSelection, MeshEditBuffers, MeshEditError,
 };
 
-/// Split the selected triangles into connected components.
+/// Split selected triangles into edge-connected components.
 ///
-/// Connectivity is derived from shared undirected edges. STL and other soup
-/// formats are welded first (exact position/color bits; see
-/// `weld_soup_topology`). Triangles touching only at one vertex remain
-/// separate components. Components are returned in deterministic order by their
-/// lowest triangle index in the source mesh, and each component's member list is
-/// ascending.
-///
-/// The weld only remaps vertex ids; triangle order and count are preserved, so
-/// the returned member lists are indices into the caller's original mesh and
-/// stay valid for it. The weld is a no-op (no allocation of new buffers) on an
-/// already-welded mesh.
-///
-/// Each component is a list of its member triangle indices, not a full-length
-/// mask: a fragmented selection can yield many components, and a per-component
-/// `vec![bool; triangle_count]` would cost O(components × `triangle_count`)
-/// memory. The consumer materializes one mask at a time.
-///
-/// Grouping runs in near-linear time: each selected triangle's three edges are
-/// emitted once, sorted, and triangles sharing an edge key are merged with a
-/// union-find, avoiding the per-edge hashing and `Vec` allocation of an
-/// edge→triangle `HashMap<_, Vec<_>>`.
+/// Soup input is welded first; triangles joined only at a vertex stay separate.
+/// Components are ordered by their lowest triangle index and each member list is
+/// ascending. Members are lists, not full masks, so a fragmented selection costs
+/// O(selected) memory. Triangle order and count survive the weld.
 ///
 /// # Errors
-/// Returns typed validation errors for unsupported point clouds, malformed
-/// triangle data, or selection length mismatches.
+/// Returns typed errors for point clouds, malformed triangles, or a selection
+/// whose length does not match the triangle count.
 pub fn selected_connected_components(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
@@ -42,17 +25,13 @@ pub fn selected_connected_components(
         return Ok(Vec::new());
     }
 
-    // Recover shared topology before connectivity so an STL soup does not read as
-    // one component per triangle. Triangle order/count are preserved, so the
-    // dense selection indices below are unaffected and the returned member lists
-    // stay valid for the caller's original buffers. `None` => already welded.
+    // Weld first; triangle order and count are preserved.
     let welded = weld_soup_topology(mesh)?;
     let indices: &[u32] = welded
         .as_ref()
         .map_or(mesh.indices.as_slice(), |w| &w.indices);
 
-    // Dense-index the selected triangles so the union-find only sizes to the
-    // selection, not the whole mesh.
+    // Dense-index the selection so the union-find sizes to it, not the mesh.
     let dense: Vec<usize> = selection
         .as_slice()
         .iter()
@@ -103,9 +82,8 @@ fn union_shared_edges(
     Ok(())
 }
 
-/// Bucket dense triangles by their union-find root. Because `dense` is ascending
-/// and iterated in order, each component's member list comes out ascending and
-/// components come out ordered by their lowest source-triangle index.
+/// Bucket dense triangles by union-find root; ascending iteration keeps members
+/// and components ordered.
 fn group_by_root(dense: &[usize], union_find: &mut UnionFind) -> Vec<Vec<usize>> {
     let mut root_slot = vec![usize::MAX; dense.len()];
     let mut components: Vec<Vec<usize>> = Vec::new();
@@ -130,8 +108,7 @@ fn packed_edge_key(a: u32, b: u32) -> u64 {
     (u64::from(lo) << 32) | u64::from(hi)
 }
 
-/// Disjoint-set forest with path halving and union by size — near-linear
-/// connectivity without recursion (kernel forbids panics/unsafe).
+/// Disjoint-set forest with path halving and union by size.
 struct UnionFind {
     parent: Vec<usize>,
     size: Vec<usize>,
@@ -293,9 +270,7 @@ mod tests {
         assert!(components.is_empty());
     }
 
-    /// Explode a welded mesh into STL-style soup: three fresh vertices per
-    /// triangle corner, sequential indices, nothing shared. Byte-for-byte the
-    /// topology a binary STL reader produces.
+    /// Explode a welded mesh into STL soup: three fresh vertices per corner.
     fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
         let mut vertices = Vec::with_capacity(mesh.indices.len());
         let mut indices = Vec::with_capacity(mesh.indices.len());
@@ -354,7 +329,7 @@ mod tests {
         // A partially welded mesh (some corners shared, some duplicated) still
         // welds to the true island count. Build a welded strip, then duplicate
         // one triangle's corners so the buffer is neither pure soup nor pure
-        // welded — connectivity must still see one island.
+        // welded; connectivity must still see one island.
         let welded = grid(4, 1);
         let mut mesh = welded.clone();
         // Duplicate the corners of triangle 0 as fresh vertices, repointing it.

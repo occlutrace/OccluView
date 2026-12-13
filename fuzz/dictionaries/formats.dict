@@ -1,8 +1,6 @@
 # Tokens libFuzzer inserts verbatim while mutating. Only \xNN, \\ and \" are
-# valid escapes here -- a bare \n makes libFuzzer refuse the whole file.
-# Tokens libFuzzer inserts verbatim while mutating. Without them a random
-# mutation almost never produces a valid header, so the budget is spent
-# rediscovering the first few bytes of each reader instead of its arithmetic.
+# valid escapes here. A bare \n makes libFuzzer reject the whole file.
+# Header tokens keep the budget on parser arithmetic, not magic-byte search.
 
 # STL
 "solid "

@@ -1,5 +1,4 @@
-# Pinned toolchain for reproducible builds across all contributors and CI.
-# Bumps need green CI on all platforms.
+# Pinned Rust toolchain for reproducible local and CI builds.
 [toolchain]
 channel = "1.98.0"
 components = ["rustfmt", "clippy", "rust-src"]

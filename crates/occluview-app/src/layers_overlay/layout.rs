@@ -12,13 +12,13 @@ pub(super) const LAYER_ROW_SLIDER_WIDTH_PX: f32 = 96.0;
 pub(super) const LAYER_ROW_TINT_WIDTH_PX: f32 = 18.0;
 pub(super) const LAYER_ROW_REMOVE_WIDTH_PX: f32 = 18.0;
 // The destructive remove control gets a wider gap than the ordinary columns.
-pub(super) const LAYER_ROW_ACTION_GAP_PX: f32 = 6.0;
+pub(super) const LAYER_ROW_REMOVE_GAP_PX: f32 = 6.0;
 pub(super) const LAYER_ROW_CONTROL_WIDTH_PX: f32 = LAYER_ROW_EYE_WIDTH_PX
     + LAYER_ROW_SLIDER_WIDTH_PX
     + LAYER_ROW_TINT_WIDTH_PX
     + LAYER_ROW_REMOVE_WIDTH_PX
     + LAYER_ROW_GAP_PX * 3.0
-    + LAYER_ROW_ACTION_GAP_PX;
+    + LAYER_ROW_REMOVE_GAP_PX;
 
 /// The overlay's fixed chrome: frame margins, heading, and scene footer. The
 /// row list gets only the remaining height, so it cannot cover the footer.
@@ -28,21 +28,21 @@ pub(crate) const LAYER_OVERLAY_CHROME_HEIGHT_PX: f32 =
 pub(crate) const LAYER_OVERLAY_TOP_OFFSET_PX: f32 = 14.0;
 /// Height kept clear at the bottom of the viewport when the panel stretches
 /// to its maximum: the scale-bar band (40 px), the gap above it, and the
-/// status pill — all bottom-left, under the panel's own corner.
+/// status pill.
 pub(crate) const LAYER_OVERLAY_BOTTOM_RESERVE_PX: f32 = 82.0;
 
 /// Full height the panel wants to show `layer_count` rows without scrolling.
-/// Derived from the layer count alone — never from the current viewport — so
-/// the window-growth hint in the app layer can be computed from it directly.
+/// Derived from the layer count alone, never from the current viewport, so the
+/// app's window-growth hint can use it directly.
 pub(crate) fn layer_overlay_desired_height(layer_count: usize) -> f32 {
     #[allow(clippy::cast_precision_loss)]
     let rows = layer_count.max(1) as f32;
     LAYER_OVERLAY_CHROME_HEIGHT_PX + LAYER_ROW_HEIGHT_PX * rows
 }
 
-/// The panel sizes itself to its content: it grows one row per layer until it
-/// reaches the space between the viewport's top edge and the bottom overlay
-/// band, and only then scrolls. The app grows the OS window past that point.
+/// The panel sizes to its content: one row per layer until it reaches the space
+/// between the viewport's top edge and the bottom overlay band, then it
+/// scrolls. The app grows the OS window past that point.
 pub(crate) fn layer_overlay_rect(viewport_rect: egui::Rect, layer_count: usize) -> egui::Rect {
     layer_overlay_rect_for_state(viewport_rect, layer_count, true)
 }
@@ -212,7 +212,7 @@ mod tests {
             row_gap >= 6.0,
             "compact rows still need enough horizontal air between controls"
         );
-        let action_gap = std::hint::black_box(LAYER_ROW_ACTION_GAP_PX);
+        let action_gap = std::hint::black_box(LAYER_ROW_REMOVE_GAP_PX);
         assert!(
             action_gap >= 4.0,
             "remove action needs a distinct gap from the tint swatch"

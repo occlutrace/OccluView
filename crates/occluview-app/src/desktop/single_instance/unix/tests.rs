@@ -1,0 +1,237 @@
+use super::*;
+
+#[test]
+fn socket_probe_gets_a_fixed_path_free_ack_without_queueing() {
+    let pair = UnixStream::pair();
+    assert!(pair.is_ok());
+    let Ok((mut client, server)) = pair else {
+        panic!("Unix stream pair setup failed");
+    };
+    let (sender, receiver) = mpsc::channel();
+    let context = egui::Context::default();
+    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+
+    assert!(client.write_all(&CAPABILITY_PROBE).is_ok());
+    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
+    let mut response = [0u8; CAPABILITY_ACK.len()];
+    assert!(client.read_exact(&mut response).is_ok());
+    assert_eq!(&response, CAPABILITY_ACK);
+    assert!(matches!(handler.join(), Ok(Ok(true))));
+    assert!(receiver.try_recv().is_err(), "a capability probe queues no paths");
+}
+
+#[cfg(unix)]
+#[test]
+fn native_socket_ack_follows_queue_delivery() {
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+
+    let native_path = PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/scan-\xff.stl".to_vec()));
+    let request = OpenRequest {
+        paths: vec![native_path.clone()],
+        activation_token: None,
+    };
+    let payload = serialize_request(&request);
+    assert!(payload.is_ok());
+    let Ok(payload) = payload else {
+        panic!("required test setup or expected result was missing");
+    };
+    let pair = UnixStream::pair();
+    assert!(pair.is_ok());
+    let Ok((mut client, server)) = pair else {
+        panic!("Unix stream pair setup failed");
+    };
+    let (sender, receiver) = mpsc::channel();
+    let context = egui::Context::default();
+    let handler = thread::spawn(move || handle_socket_open_request(server, &sender, &context));
+
+    assert!(client.write_all(&payload).is_ok());
+    assert!(client.shutdown(std::net::Shutdown::Write).is_ok());
+    let queued = receiver.recv_timeout(std::time::Duration::from_secs(1));
+    assert!(queued.is_ok(), "the request must enter the queue before its ack");
+    let Ok(queued) = queued else {
+        panic!("native request was not queued");
+    };
+    assert_eq!(queued.paths[0].as_os_str().as_bytes(), native_path.as_os_str().as_bytes());
+    let mut response = [0u8; OPEN_REQUEST_ACK.len()];
+    assert!(client.read_exact(&mut response).is_ok());
+    assert_eq!(&response, OPEN_REQUEST_ACK);
+    assert!(matches!(handler.join(), Ok(Ok(true))));
+}
+
+#[cfg(unix)]
+#[test]
+fn queued_native_request_repaints_when_disconnected_peer_rejects_ack() {
+    use std::os::unix::ffi::OsStringExt;
+
+    let request = OpenRequest {
+        paths: vec![PathBuf::from(std::ffi::OsString::from_vec(
+            b"/tmp/disconnected-\xff.stl".to_vec(),
+        ))],
+        activation_token: None,
+    };
+    let payload = serialize_request(&request);
+    assert!(payload.is_ok());
+    let Ok(payload) = payload else {
+        panic!("required test setup or expected result was missing");
+    };
+    let pair = UnixStream::pair();
+    assert!(pair.is_ok());
+    let Ok((mut client, server)) = pair else {
+        panic!("Unix stream pair setup failed");
+    };
+    let (sender, receiver) = mpsc::channel();
+    let repaint_context = egui::Context::default();
+    let handler_context = repaint_context.clone();
+    let handler = thread::spawn(move || {
+        handle_socket_open_request(server, &sender, &handler_context)
+    });
+
+    assert!(client.write_all(&payload).is_ok());
+    assert!(client.shutdown(std::net::Shutdown::Both).is_ok());
+    drop(client);
+
+    let result = handler.join();
+    assert!(matches!(result, Ok(Err(_))), "the disconnected peer rejects the ACK");
+    let queued = receiver.try_recv();
+    assert!(queued.is_ok(), "the accepted request stays queued");
+    assert!(repaint_context.has_requested_repaint());
+}
+
+#[test]
+fn an_unpublished_pid_cannot_create_a_second_primary() {
+    let path =
+        std::env::temp_dir().join(format!("occluview-unpublished-lock-{}", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let owner = std::fs::OpenOptions::new()
+        .create_new(true)
+        .read(true)
+        .write(true)
+        .open(&path);
+    assert!(owner.is_ok());
+    let Ok(owner) = owner else {
+        panic!("lock setup failed")
+    };
+    assert!(owner.try_lock().is_ok());
+    let contender = acquire_lock_file(path.clone());
+    assert!(contender.is_ok());
+    let Ok(contender) = contender else {
+        panic!("acquisition failed")
+    };
+    assert!(
+        contender.is_secondary(),
+        "the primary owns the file before publishing its PID"
+    );
+    drop(contender);
+    drop(owner);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn lock_file_contents_cannot_override_kernel_ownership() {
+    let path = std::env::temp_dir().join(format!("occluview-lock-pid-{}", std::process::id()));
+    for text in ["", "not-a-pid", "0", "42\n"] {
+        assert!(std::fs::write(&path, text).is_ok());
+        let instance = acquire_lock_file(path.clone());
+        assert!(instance.is_ok());
+        let Ok(instance) = instance else {
+            panic!("acquisition failed")
+        };
+        assert!(!instance.is_secondary());
+        assert_eq!(
+            std::fs::read_to_string(&path).ok(),
+            Some(format!("{}\n", std::process::id()))
+        );
+        drop(instance);
+    }
+    let _ = std::fs::remove_file(path);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_current_pid_without_kernel_ownership_does_not_block_startup() {
+    let path =
+        std::env::temp_dir().join(format!("occluview-current-pid-{}", std::process::id()));
+    assert!(std::fs::write(&path, std::process::id().to_string()).is_ok());
+    let instance = acquire_lock_file(path.clone());
+    assert!(instance.is_ok());
+    let Ok(instance) = instance else {
+        panic!("acquisition failed")
+    };
+    assert!(!instance.is_secondary());
+    drop(instance);
+    let _ = std::fs::remove_file(path);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn stale_lock_file_is_replaced_by_new_primary() {
+    let path = std::env::temp_dir()
+        .join(format!("occluview-stale-lock-{}", std::process::id()))
+        .join(LOCK_FILE_NAME);
+    let parent = path.parent().map(Path::to_path_buf);
+    assert!(parent.is_some(), "lock path should have parent");
+    let Some(parent) = parent else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(std::fs::create_dir_all(&parent).is_ok());
+    assert!(std::fs::write(&path, u32::MAX.to_string()).is_ok());
+
+    let instance = acquire_lock_file(path.clone());
+    assert!(instance.is_ok(), "stale lock should be replaced");
+    let Ok(instance) = instance else {
+        panic!("required test setup or expected result was missing");
+    };
+
+    assert!(!instance.is_secondary());
+    assert_eq!(
+        std::fs::read_to_string(&path).ok(),
+        Some(format!("{}\n", std::process::id()))
+    );
+    drop(instance);
+    assert!(
+        path.exists(),
+        "keep the stable inode after releasing ownership"
+    );
+    let restarted = acquire_lock_file(path.clone());
+    assert!(restarted.is_ok());
+    let Ok(restarted) = restarted else {
+        panic!("restart failed")
+    };
+    assert!(!restarted.is_secondary());
+    drop(restarted);
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_dir(parent);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn live_lock_file_is_treated_as_secondary() {
+    let path = std::env::temp_dir()
+        .join(format!("occluview-live-lock-{}", std::process::id()))
+        .join(LOCK_FILE_NAME);
+    let parent = path.parent().map(Path::to_path_buf);
+    assert!(parent.is_some(), "lock path should have parent");
+    let Some(parent) = parent else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert!(std::fs::create_dir_all(&parent).is_ok());
+    let primary = acquire_lock_file(path.clone());
+    assert!(primary.is_ok());
+    let Ok(primary) = primary else {
+        panic!("primary acquisition failed")
+    };
+    assert!(!primary.is_secondary());
+
+    let instance = acquire_lock_file(path.clone());
+    assert!(instance.is_ok(), "live lock should be secondary");
+    let Ok(instance) = instance else {
+        panic!("required test setup or expected result was missing");
+    };
+
+    assert!(instance.is_secondary());
+    assert!(path.exists());
+    drop(instance);
+    drop(primary);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir(parent);
+}

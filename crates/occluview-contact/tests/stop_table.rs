@@ -1,19 +1,12 @@
-//! The compiled stop table: the shape the shader reads, and the slider.
+//! The compiled stop table the shader reads.
 //!
-//! `occluview-contact` compiles a law's stops into a fixed-size payload for the
-//! GPU and evaluates the same payload on the CPU for the panel, the hover readout
-//! and the legend. That the two evaluations agree is asserted in
-//! `occluview-render`'s `contact_paint` test, which uploads this table, paints it
-//! through the real shader, and reads the pixels back; a copy of the shader's
-//! arithmetic written in Rust could only agree with itself.
-//!
-//! What is left here needs no GPU: the payload's shape and the slider's reach.
+//! Shape, slot count, descending order and the gap slot are asserted here;
+//! CPU/GPU agreement is checked against the real shader in `occluview-render`.
 
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
 use occluview_contact::{ContactScale, LOAD_MAX_MM, MAX_CONTACT_STOPS, TIGHTNESS};
 
-/// The GPU payload is the shader's shape, not a copy of the CPU evaluator.
 #[test]
 fn the_table_is_the_shape_the_shader_reads() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
@@ -36,13 +29,11 @@ fn the_table_is_the_shape_the_shader_reads() {
             pair[1][0]
         );
     }
-    // The gap slot is the caller's: this crate cannot know the field texture's
-    // row length, and a wrong length is a wrong vertex, so it is left empty
-    // rather than guessed.
+    // The gap slot is reserved and stays empty: the field texture's row length
+    // lives in the renderer's own uniform, and a wrong length is a wrong vertex,
+    // so it is not guessed here.
     assert_eq!(table.gap, [0.0, 0.0]);
-    // The ramp restates the stops' ends and the law's gate in the 32-bit payload
-    // the shader reads. A payload that disagrees with itself here would misstate
-    // the surface to whoever reads it next.
+    // The ramp restates the stops' ends and the law's gate.
     let far = table.stops[0][0];
     let deepest = table.stops[table.count as usize - 1][0];
     assert!(

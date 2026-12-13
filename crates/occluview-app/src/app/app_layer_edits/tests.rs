@@ -3,17 +3,17 @@
 use super::super::{
     egui, EditModeCommand, LayerContextAction, LayerContextApply, LayerContextRequest, Scene,
 };
-use super::apply_visible_selected_face_mesh_edit_action;
+use super::apply_visible_selected_face_mesh_edit_action_for_test;
 use super::repair::{apply_layer_repair_action, LayerRepairOutcome};
-use super::selection_ops::apply_selected_face_mesh_edit_action;
-use super::undo_redo::apply_layer_mesh_undo_action;
+use super::selection_ops::apply_selection_action;
+use super::undo_redo::apply_layer_undo;
 use super::whole_mesh::apply_layer_mesh_edit_action;
 use crate::edit_mode::EditModeController;
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, Vertex};
 use occluview_mesh_edit::FaceSelection;
 
-fn v(x: f32, y: f32, z: f32) -> Vertex {
+fn vertex(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))
 }
 
@@ -21,13 +21,13 @@ fn scene_with_islands() -> Option<Scene> {
     let mesh = Mesh::new(
         Some("scan".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(1.0, 1.0, 0.0),
-            v(4.0, 0.0, 0.0),
-            v(5.0, 0.0, 0.0),
-            v(4.0, 1.0, 0.0),
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+            vertex(1.0, 1.0, 0.0),
+            vertex(4.0, 0.0, 0.0),
+            vertex(5.0, 0.0, 0.0),
+            vertex(4.0, 1.0, 0.0),
         ],
         vec![0, 1, 2, 1, 3, 2, 4, 5, 6],
     );
@@ -50,12 +50,12 @@ fn scene_with_two_triangles() -> Option<Scene> {
     let mesh = Mesh::new(
         Some("scan".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(2.0, 0.0, 0.0),
-            v(3.0, 0.0, 0.0),
-            v(2.0, 1.0, 0.0),
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+            vertex(2.0, 0.0, 0.0),
+            vertex(3.0, 0.0, 0.0),
+            vertex(2.0, 1.0, 0.0),
         ],
         vec![0, 1, 2, 3, 4, 5],
     )
@@ -92,10 +92,10 @@ fn clean_tetrahedron() -> Option<Mesh> {
     Mesh::new(
         Some("tetra".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(0.0, 0.0, 1.0),
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+            vertex(0.0, 0.0, 1.0),
         ],
         vec![0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2],
     )
@@ -106,12 +106,12 @@ fn batch_scene_with_two_layers() -> Option<Scene> {
     let mesh_a = Mesh::new(
         Some("A".into()),
         vec![
-            v(0.0, 0.0, 0.0),
-            v(1.0, 0.0, 0.0),
-            v(0.0, 1.0, 0.0),
-            v(2.0, 0.0, 0.0),
-            v(3.0, 0.0, 0.0),
-            v(2.0, 1.0, 0.0),
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+            vertex(2.0, 0.0, 0.0),
+            vertex(3.0, 0.0, 0.0),
+            vertex(2.0, 1.0, 0.0),
         ],
         vec![0, 1, 2, 3, 4, 5],
     )
@@ -119,12 +119,12 @@ fn batch_scene_with_two_layers() -> Option<Scene> {
     let mesh_b = Mesh::new(
         Some("B".into()),
         vec![
-            v(0.0, 0.0, 1.0),
-            v(1.0, 0.0, 1.0),
-            v(0.0, 1.0, 1.0),
-            v(2.0, 0.0, 1.0),
-            v(3.0, 0.0, 1.0),
-            v(2.0, 1.0, 1.0),
+            vertex(0.0, 0.0, 1.0),
+            vertex(1.0, 0.0, 1.0),
+            vertex(0.0, 1.0, 1.0),
+            vertex(2.0, 0.0, 1.0),
+            vertex(3.0, 0.0, 1.0),
+            vertex(2.0, 1.0, 1.0),
         ],
         vec![0, 1, 2, 3, 4, 5],
     )
@@ -170,7 +170,7 @@ fn apply_batch(
     edit_mode: &mut EditModeController,
     action: LayerContextAction,
 ) -> Option<LayerContextApply> {
-    let result = apply_visible_selected_face_mesh_edit_action(scene, edit_mode, action);
+    let result = apply_visible_selected_face_mesh_edit_action_for_test(scene, edit_mode, action);
     assert!(result.is_ok(), "visible batch edit failed: {result:?}");
     result.ok().map(|outcome| outcome.apply)
 }
@@ -225,9 +225,7 @@ fn visible_selection_batch_skips_hidden_layer_byte_for_byte() {
     assert_eq!(format!("{:?}", scene.meshes()[1]), hidden_before);
 }
 
-/// Crop, Cut and Separate have nothing to do with a whole mesh, and a refusal
-/// on one layer leaves the others alone. Delete is not in this list: a whole
-/// mesh marked for deletion is removed.
+/// Crop, Cut and Separate refuse a whole-mesh selection; Delete does not.
 #[test]
 fn visible_selection_batch_refuses_whole_selection_without_touching_other_layers() {
     for action in [
@@ -428,64 +426,11 @@ fn visible_selection_batch_cut_and_separate_keep_deterministic_source_order() {
     );
 }
 
-mod commit_tests;
-
-#[test]
-fn visible_selection_context_action_refuses_stale_request() {
-    use super::apply_layer_context_action_with_status;
-    use crate::app::OccluViewApp;
-    use std::sync::Arc;
-
-    for action in [
-        LayerContextAction::DeleteSelectedFaces,
-        LayerContextAction::CropToSelectedFaces,
-        LayerContextAction::CutSelectionToNewLayer,
-        LayerContextAction::SeparateSelectedComponents,
-    ] {
-        for missing_index in [false, true] {
-            let Some(mut scene) = batch_scene_with_two_layers() else {
-                panic!("valid scene");
-            };
-            let before = batch_scene_signature(&scene);
-            let mut app = OccluViewApp::new_for_tests(egui::Context::default());
-            let Some(mut context) = app.active_context() else {
-                panic!("active scene");
-            };
-            context.document.scene = Some(Arc::new(scene.clone()));
-            select_batch_faces(&scene, &mut context.document.edit_mode, 0);
-            let stale_request = LayerContextRequest {
-                index: if missing_index {
-                    scene.meshes().len()
-                } else {
-                    0
-                },
-                layer_id: SceneMesh::new(Mesh::empty()).id(),
-                action,
-            };
-
-            let apply = apply_layer_context_action_with_status(
-                &mut context,
-                &mut scene,
-                &[],
-                stale_request,
-            );
-
-            assert!(!apply.scene_changed, "stale {action:?} must be ignored");
-            assert_eq!(batch_scene_signature(&scene), before);
-            assert_eq!(context.document.edit_mode.undo_len(), 0);
-            assert!(!context.document.has_unsaved_mesh_edits());
-            assert_eq!(
-                context
-                    .document
-                    .edit_mode
-                    .visible_selected_face_count(&scene),
-                2
-            );
-        }
-    }
-}
+mod commit;
+mod context;
 
 mod holes;
 mod operations;
+mod structural;
 #[path = "tests/repair_tests.rs"]
 mod repair_tests;

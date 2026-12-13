@@ -1,11 +1,9 @@
+//! Opt-in, privacy-safe lifecycle diagnostics for the Windows shell hosts.
+//! Events carry only fixed fields (stable enums, elapsed time, event timestamp,
+//! process id). A support bundle must never collect scan names, paths, mesh
+//! data, driver strings, or error text from a dental workstation.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
 #![cfg_attr(test, allow(dead_code))]
-
-//! Privacy-safe, opt-in lifecycle diagnostics for the Windows Shell hosts.
-//!
-//! These events intentionally contain only stable enums and elapsed time. A
-//! support bundle must never collect scan names, paths, mesh data, raw driver
-//! strings, or arbitrary error text from a dental workstation.
 
 use crate::ShellError;
 use occluview_render::RenderError;
@@ -44,12 +42,12 @@ const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 /// Which independent Windows shell component emitted the event.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ShellDiagnosticComponent {
+pub(crate) enum Component {
     Preview,
     Thumbnail,
 }
 
-impl ShellDiagnosticComponent {
+impl Component {
     const fn as_str(self) -> &'static str {
         match self {
             Self::Preview => "preview",
@@ -107,7 +105,7 @@ impl ShellDiagnosticOutcome {
     }
 }
 
-/// Adapter class, deliberately excluding a GPU name, driver, or identifiers.
+/// Adapter class, excluding a GPU name, driver, or identifiers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ShellDiagnosticAdapter {
     NotObserved,
@@ -154,7 +152,7 @@ impl ShellDiagnosticErrorClass {
 pub(crate) struct ShellDiagnosticEvent {
     timestamp_unix_ms: u128,
     process_id: u32,
-    component: ShellDiagnosticComponent,
+    component: Component,
     stage: ShellDiagnosticStage,
     outcome: ShellDiagnosticOutcome,
     adapter: ShellDiagnosticAdapter,
@@ -165,7 +163,7 @@ pub(crate) struct ShellDiagnosticEvent {
 /// Stable event fields supplied by the shell callback.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ShellDiagnosticEventInput {
-    pub(crate) component: ShellDiagnosticComponent,
+    pub(crate) component: Component,
     pub(crate) stage: ShellDiagnosticStage,
     pub(crate) adapter: ShellDiagnosticAdapter,
     pub(crate) elapsed_ms: u64,
@@ -245,7 +243,7 @@ const fn error_class_for_shell_error(error: &ShellError) -> ShellDiagnosticError
         }
         ShellError::Render(_) => ShellDiagnosticErrorClass::Renderer,
         ShellError::Format(_) => ShellDiagnosticErrorClass::Format,
-        ShellError::Win32(_) => ShellDiagnosticErrorClass::Windows,
+        ShellError::Platform(_) => ShellDiagnosticErrorClass::Windows,
     }
 }
 
@@ -279,10 +277,7 @@ static DIAGNOSTIC_SENDER: OnceLock<mpsc::SyncSender<ShellDiagnosticEvent>> = Onc
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 static DIAGNOSTIC_WRITER_INIT: OnceLock<Mutex<()>> = OnceLock::new();
 
-/// Initialize the opt-in writer before an activation can report events.
-///
-/// This runs only in the diagnostic DLL. The production customer package
-/// omits both its registry check and its file-I/O code.
+/// Starts the background writer when diagnostics are enabled.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn prepare_shell_diagnostics() {
     let _ = diagnostic_sender();
@@ -290,14 +285,14 @@ pub(crate) fn prepare_shell_diagnostics() {
 
 /// Queue a fixed normal lifecycle event without I/O on the COM callback.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
-pub(crate) fn record_shell_event(
-    component: ShellDiagnosticComponent,
+pub(crate) fn record_event(
+    component: Component,
     stage: ShellDiagnosticStage,
     outcome: ShellDiagnosticOutcome,
     adapter: ShellDiagnosticAdapter,
     elapsed_ms: u64,
 ) {
-    record_event(ShellDiagnosticEvent::normal(
+    enqueue_diagnostic_event(ShellDiagnosticEvent::normal(
         ShellDiagnosticEventInput {
             component,
             stage,
@@ -313,7 +308,7 @@ pub(crate) fn record_shell_event(
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_error(
     error: &ShellError,
-    component: ShellDiagnosticComponent,
+    component: Component,
     stage: ShellDiagnosticStage,
     adapter: ShellDiagnosticAdapter,
     elapsed_ms: u64,
@@ -330,13 +325,13 @@ pub(crate) fn record_shell_error(
 /// Queue a fixed failure category when no Rust `ShellError` exists.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_failure(
-    component: ShellDiagnosticComponent,
+    component: Component,
     stage: ShellDiagnosticStage,
     adapter: ShellDiagnosticAdapter,
     error_class: ShellDiagnosticErrorClass,
     elapsed_ms: u64,
 ) {
-    record_event(ShellDiagnosticEvent::failure(
+    enqueue_diagnostic_event(ShellDiagnosticEvent::failure(
         ShellDiagnosticEventInput {
             component,
             stage,
@@ -349,7 +344,7 @@ pub(crate) fn record_shell_failure(
 }
 
 #[cfg(all(windows, feature = "diagnostic-logs"))]
-fn record_event(event: ShellDiagnosticEvent) {
+fn enqueue_diagnostic_event(event: ShellDiagnosticEvent) {
     if let Some(sender) = DIAGNOSTIC_SENDER.get() {
         let _ = sender.try_send(event);
     }
@@ -369,8 +364,8 @@ fn diagnostic_sender() -> Option<&'static mpsc::SyncSender<ShellDiagnosticEvent>
         return Some(sender);
     }
 
-    // The worker holds code in this COM DLL after the activation returns, so
-    // pin the module before creating it. Failed initialization stays retryable.
+    // The writer thread outlives the activation, so pin the DLL module before
+    // spawning it; a failed start may be retried.
     crate::com::own_pinned_dll_module().ok()?;
     let (sender, receiver) = mpsc::sync_channel(DIAGNOSTIC_QUEUE_CAPACITY);
     std::thread::Builder::new()
@@ -392,9 +387,8 @@ fn diagnostic_writer_init_mutex() -> &'static Mutex<()> {
 
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 fn write_shell_event(event: ShellDiagnosticEvent) {
-    // The transport outlives registry changes in a running Explorer host.
-    // Recheck on the writer so disabling diagnostics also discards queued
-    // events without adding registry I/O to COM callbacks.
+    // Recheck the switch here so disabling diagnostics also discards queued
+    // events.
     if !diagnostics_opt_in() {
         return;
     }
@@ -509,7 +503,7 @@ mod tests {
         });
         let event = ShellDiagnosticEvent::failure(
             ShellDiagnosticEventInput {
-                component: ShellDiagnosticComponent::Preview,
+                component: Component::Preview,
                 stage: ShellDiagnosticStage::Render,
                 adapter: ShellDiagnosticAdapter::Fallback,
                 elapsed_ms: 2000,
@@ -544,7 +538,7 @@ mod tests {
         std::fs::write(&log, vec![b'x'; seed_len]).expect("seed bounded diagnostic log");
         let event = ShellDiagnosticEvent::normal(
             ShellDiagnosticEventInput {
-                component: ShellDiagnosticComponent::Thumbnail,
+                component: Component::Thumbnail,
                 stage: ShellDiagnosticStage::ComReturn,
                 adapter: ShellDiagnosticAdapter::NotObserved,
                 elapsed_ms: 1,

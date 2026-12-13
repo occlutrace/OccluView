@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Builds OccluView.app and wraps it in an unsigned installer package.
+# Usage: build-pkg.sh [--no-build]
 set -euo pipefail
 
 build_app=1

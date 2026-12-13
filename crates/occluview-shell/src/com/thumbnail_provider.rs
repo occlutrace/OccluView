@@ -1,7 +1,7 @@
 //! The `IThumbnailProvider` COM class.
 //!
-//! The shared COM plumbing — HRESULT helpers, `com_entry`, the DLL exports,
-//! the GDI bitmap conversion — lives in the parent module; this file owns the
+//! The shared COM plumbing (HRESULT helpers, `com_entry`, the DLL exports,
+//! the GDI bitmap conversion) lives in the parent module; this file owns the
 //! provider's state machine from `Initialize` through `GetThumbnail`.
 
 use super::{
@@ -12,27 +12,26 @@ use super::{
     IThumbnailProvider_Impl, IUnknown, Interface, MAX_OFFSCREEN_EDGE, Ordering, PCWSTR, PathBuf,
     Ref, SIGDN_FILESYSPATH, StreamRead, ThumbnailAttempt, ThumbnailRenderRequest, ThumbnailSpec,
     WTS_ALPHATYPE, WTSAT_ARGB, com_entry, e_fail, e_pointer, implement, path_extension,
-    pixels_to_hbitmap, reserve_thumbnail_stream_job_for_request,
+    reserve_thumbnail_stream_job_for_request,
     try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
 };
+use super::dib::pixels_to_hbitmap;
 use super::{placeholder_for_oversize_input, stream};
 use crate::deferred_source::SourceToken;
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
-    ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticErrorClass,
+    ShellDiagnosticAdapter, Component, ShellDiagnosticErrorClass,
     ShellDiagnosticOutcome, ShellDiagnosticStage, elapsed_ms_since, prepare_shell_diagnostics,
-    record_shell_event, record_shell_failure,
+    record_event, record_shell_failure,
 };
 use std::os::windows::ffi::OsStringExt;
 use std::panic::catch_unwind;
 #[cfg(feature = "diagnostic-logs")]
 use std::time::Instant;
 
-/// The COM class. Holds the bytes read from the shell-provided stream between
+/// The COM class. Holds the bytes read from the shell stream between
 /// `Initialize` and `GetThumbnail`.
-// `Agile = false` for the same reason as the preview handler: the fields below
-// are `RefCell`/`Cell`, so the class is `!Sync` and must not advertise a
-// free-threaded marshaler. See the note on `PreviewHandler`.
+// Not agile: the fields are RefCell/Cell, so the type is !Sync.
 #[implement(
     IThumbnailProvider,
     IInitializeWithFile,
@@ -42,15 +41,18 @@ use std::time::Instant;
     Agile = false
 )]
 pub struct ThumbnailProvider {
-    /// The bytes of the file, captured eagerly for file-backed paths or
-    /// loaded lazily from a shell stream at `GetThumbnail` time.
+    /// Stream bytes read at `GetThumbnail` time; empty for file-backed paths.
     bytes: std::cell::RefCell<Arc<[u8]>>,
     /// File-backed vs stream-backed activation is tracked lazily until first render.
     source: std::cell::RefCell<DeferredSource<IStream>>,
-    /// Set when Explorer handed us a stream larger than the shell size cap.
+    /// Set when Explorer supplied a stream larger than the shell size cap.
     oversize_stream_len: std::cell::Cell<Option<usize>>,
 }
 
+/// Clears the captured stream bytes on drop while its activation is current.
+///
+/// A custom `IStream` can reenter this handler on the same apartment, so a
+/// guard from an older activation must not erase bytes the newer one installed.
 struct ThumbnailStreamBytesGuard<'a> {
     bytes: &'a std::cell::RefCell<Arc<[u8]>>,
     source: &'a std::cell::RefCell<DeferredSource<IStream>>,
@@ -73,9 +75,7 @@ impl<'a> ThumbnailStreamBytesGuard<'a> {
 
 impl Drop for ThumbnailStreamBytesGuard<'_> {
     fn drop(&mut self) {
-        // A custom `IStream` can reenter this handler on the same apartment.
-        // If that happened, this guard belongs to the old activation and must
-        // not erase bytes installed by the newer one.
+        // Only the activation that installed these bytes may clear them.
         let still_current = self
             .source
             .try_borrow()
@@ -116,22 +116,12 @@ impl Default for ThumbnailProvider {
 }
 
 impl ThumbnailProvider {
-    /// Render at `size` px (square, clamped to 1..=2048) and return the HBITMAP.
-    ///
-    /// The ceiling matches the renderer's `downlevel_defaults` texture limit
-    /// (`max_texture_dimension_2d = 2048`). Explorer's documented cache
-    /// request cap is 1024, but high-DPI extra-large views can ask for the
-    /// bigger cache buckets; when the request exceeds the ceiling the shell
-    /// scales our smaller bitmap per the `GetThumbnail` contract ("the Shell
-    /// draws the returned bitmap at this size or smaller").
-    ///
-    /// A transient pipeline failure becomes an error HRESULT here, never a
-    /// bitmap: Explorer's thumbcache permanently stores any bitmap returned
-    /// with `S_OK`, keyed only by the file's modification time, so a "busy
-    /// right now" placeholder would freeze into the file's icon until the file
-    /// itself changes. A failed extraction shows the format icon for this
-    /// browse and stays eligible for re-extraction — usually served instantly
-    /// from the process cache the background worker populated meanwhile.
+    /// Render at `size` px (square, clamped to 1..=2048) and return an `HBITMAP`.
+    /// The ceiling is the renderer's `max_texture_dimension_2d`; larger requests
+    /// are returned at 2048 and the shell rescales per the `GetThumbnail` contract.
+    /// Explorer normally asks for at most 1024, but high-DPI views can ask more.
+    /// A failure returns an error HRESULT rather than a bitmap, because Explorer's
+    /// thumbcache stores any bitmap answered with S_OK.
     fn render_to_hbitmap(
         &self,
         size: u32,
@@ -147,8 +137,8 @@ impl ThumbnailProvider {
                 let bitmap = pixels_to_hbitmap(&pixels, u32::from(size_px), u32::from(size_px));
                 #[cfg(feature = "diagnostic-logs")]
                 if bitmap.is_ok() {
-                    record_shell_event(
-                        ShellDiagnosticComponent::Thumbnail,
+                    record_event(
+                        Component::Thumbnail,
                         ShellDiagnosticStage::BitmapPublish,
                         ShellDiagnosticOutcome::Completed,
                         ShellDiagnosticAdapter::NotObserved,
@@ -156,7 +146,7 @@ impl ThumbnailProvider {
                     );
                 } else {
                     record_shell_failure(
-                        ShellDiagnosticComponent::Thumbnail,
+                        Component::Thumbnail,
                         ShellDiagnosticStage::BitmapPublish,
                         ShellDiagnosticAdapter::NotObserved,
                         ShellDiagnosticErrorClass::Windows,
@@ -168,7 +158,7 @@ impl ThumbnailProvider {
             ThumbnailAttempt::TransientFailure => {
                 #[cfg(feature = "diagnostic-logs")]
                 record_shell_failure(
-                    ShellDiagnosticComponent::Thumbnail,
+                    Component::Thumbnail,
                     ShellDiagnosticStage::Render,
                     ShellDiagnosticAdapter::NotObserved,
                     ShellDiagnosticErrorClass::Transient,
@@ -179,16 +169,9 @@ impl ThumbnailProvider {
         }
     }
 
-    /// Produce the verdict for this request: cacheable pixels of exactly
-    /// `spec.size_px` (a real render or a deterministic placeholder), or a
-    /// transient failure the COM layer reports as an error.
-    ///
-    /// This matters for a *folder* of files, not just one file. A panic
-    /// escaping this COM method unwinds across the `extern "system"` ABI —
-    /// which Rust turns into an immediate abort of the whole `dllhost`
-    /// surrogate regardless of panic profile — and one bad file would blank
-    /// the thumbnails of every *other* file the same surrogate is servicing.
-    /// Catching here keeps each request isolated.
+    /// Cacheable pixels of exactly `spec.size_px`, or a transient failure.
+    /// A panic must not unwind across the `extern "system"` boundary: one bad file
+    /// would abort the host process and blank every other thumbnail.
     fn thumbnail_attempt(&self, spec: ThumbnailSpec) -> ThumbnailAttempt {
         let produced = catch_unwind(AssertUnwindSafe(|| self.render_attempt(spec)));
         let attempt = produced.unwrap_or_else(|_panic| {
@@ -230,9 +213,7 @@ impl ThumbnailProvider {
         if let Some(path) = source_path {
             return try_render_thumbnail_file_with_request(&path, spec, request);
         }
-        // The guard and the loader share this activation token. A reentrant
-        // Initialize/Unload revokes it, so the old request cannot install its
-        // bytes over the newer activation.
+        // The guard and the loader share this activation token.
         let activation = self.source.borrow().token();
         let _stream_bytes_guard =
             ThumbnailStreamBytesGuard::new(&self.bytes, &self.source, activation);
@@ -246,11 +227,7 @@ impl ThumbnailProvider {
         let bytes = match self.ensure_stream_bytes(request, activation) {
             Ok(Some(bytes)) => bytes,
             Ok(None) => {
-                // The stream was already consumed (a repeat GetThumbnail on an
-                // exhausted instance), it failed mid-read, or this activation
-                // was revoked while the external stream call ran. None says
-                // anything about the file's content, so fail rather than hand
-                // the cache a stand-in bitmap.
+                // No verdict is available for this request.
                 tracing::warn!(
                     "shell stream unavailable for this request; reporting transient failure"
                 );
@@ -265,10 +242,7 @@ impl ThumbnailProvider {
             }
         };
 
-        // The owned stream is retired when `ensure_stream_bytes` returns. A
-        // custom `IStream::Release` can reenter Initialize/Unload there, so
-        // fence again before consuming oversize state or rendering the old
-        // activation's bytes.
+        // A stream Release can reenter Initialize/Unload, so fence again.
         if !self.source.borrow().is_current(activation) {
             return ThumbnailAttempt::TransientFailure;
         }
@@ -278,8 +252,7 @@ impl ThumbnailProvider {
             try_render_thumbnail_shared_with_reservation(ext, bytes, spec, reservation)
         };
 
-        // No shell stream reference is dropped after this point, but keep the
-        // fence explicit before returning a cacheable bitmap to the caller.
+        // The caller may cache this bitmap, so the activation must still be current.
         if !self.source.borrow().is_current(activation) {
             return ThumbnailAttempt::TransientFailure;
         }
@@ -288,14 +261,10 @@ impl ThumbnailProvider {
 
     /// Read the pending shell stream into shared bytes.
     ///
-    /// `Ok(Some(bytes))` is a complete copy; `Ok(None)` means no bytes are
-    /// available and no deterministic verdict applies (stream consumed, the
-    /// read failed partway, or the activation was revoked before the result
-    /// could be installed) — except the over-cap case, which sets
-    /// `oversize_stream_len` and returns empty bytes for the caller's
-    /// deterministic oversize placeholder. The caller must recheck the
-    /// activation token after this returns: the local stream's final COM
-    /// `Release` can reenter Initialize/Unload.
+    /// `Ok(None)` means no bytes and no deterministic verdict: consumed, read
+    /// failed, or activation revoked. Over-cap input sets `oversize_stream_len` and
+    /// returns empty bytes. Recheck the activation; the final COM `Release` can
+    /// reenter Initialize/Unload.
     fn ensure_stream_bytes(
         &self,
         request: ThumbnailRenderRequest,
@@ -309,10 +278,8 @@ impl ThumbnailProvider {
             return Ok(Some(cached));
         }
 
-        // Move the stream and its extension out under a short borrow, then let
-        // that borrow end before any external COM Seek/Stat/Read. Releasing
-        // the handler borrow is what lets a custom stream reenter Initialize
-        // or Unload without a RefCell panic.
+        // Move the stream out under a short borrow and end it before any external
+        // COM call, so a reentrant Initialize/Unload cannot panic the RefCell.
         let pending = self.source.borrow_mut().take_pending_stream();
         let Some((stream, _extension, taken_activation)) = pending else {
             return Ok(None);
@@ -323,9 +290,7 @@ impl ThumbnailProvider {
 
         let stream_result = stream::rewind_and_read_until(&stream, request.response_deadline());
 
-        // A reentrant activation may have completed while the external calls
-        // were running. Check the fence before installing bytes or oversize
-        // state for the old activation.
+        // A reentrant activation may have completed during the external calls.
         if !self.source.borrow().is_current(activation) {
             return Ok(None);
         }
@@ -356,15 +321,15 @@ impl ThumbnailProvider {
             .borrow_mut()
             .initialize_path(path.clone(), path_extension(&path));
         self.oversize_stream_len.set(None);
-        // Drop the retired COM reference only after the source borrow is gone;
-        // its Release can reenter Initialize/Unload.
+        // Drop the retired COM reference after the source borrow ends; its
+        // Release can reenter Initialize/Unload.
         drop(retired);
     }
 }
 
 impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
-    /// Explorer calls this after `Initialize`. `cx` is the max square edge in
-    /// pixels; we render exactly that size.
+    /// Explorer calls this after `Initialize`. `cx` is the requested max square
+    /// edge in pixels; the render is clamped to `MAX_OFFSCREEN_EDGE`.
     fn GetThumbnail(
         &self,
         cx: u32,
@@ -380,8 +345,8 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 #[cfg(feature = "diagnostic-logs")]
                 prepare_shell_diagnostics();
                 #[cfg(feature = "diagnostic-logs")]
-                record_shell_event(
-                    ShellDiagnosticComponent::Thumbnail,
+                record_event(
+                    Component::Thumbnail,
                     ShellDiagnosticStage::Activation,
                     ShellDiagnosticOutcome::Started,
                     ShellDiagnosticAdapter::NotObserved,
@@ -390,7 +355,7 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 if phbmp.is_null() || pdwalpha.is_null() {
                     #[cfg(feature = "diagnostic-logs")]
                     record_shell_failure(
-                        ShellDiagnosticComponent::Thumbnail,
+                        Component::Thumbnail,
                         ShellDiagnosticStage::ComReturn,
                         ShellDiagnosticAdapter::NotObserved,
                         ShellDiagnosticErrorClass::Windows,
@@ -412,8 +377,8 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 }
                 #[cfg(feature = "diagnostic-logs")]
                 if result.is_ok() {
-                    record_shell_event(
-                        ShellDiagnosticComponent::Thumbnail,
+                    record_event(
+                        Component::Thumbnail,
                         ShellDiagnosticStage::ComReturn,
                         ShellDiagnosticOutcome::Completed,
                         ShellDiagnosticAdapter::NotObserved,
@@ -421,7 +386,7 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                     );
                 } else {
                     record_shell_failure(
-                        ShellDiagnosticComponent::Thumbnail,
+                        Component::Thumbnail,
                         ShellDiagnosticStage::ComReturn,
                         ShellDiagnosticAdapter::NotObserved,
                         ShellDiagnosticErrorClass::Transient,
@@ -442,9 +407,8 @@ impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
             "thumbnail IInitializeWithStream",
             || Err(e_fail()),
             || {
-                // Acquire our owned reference before evaluating the
-                // `borrow_mut()` receiver below. `Ref::ok` returns `&IStream`;
-                // AddRef must not run while the handler RefCell is borrowed.
+                // Token first, AddRef second, mutable borrow third: no RefCell
+                // is held across `Ref::ok`.
                 let activation = self.this.source.borrow().token();
                 let stream = pstream.ok()?.clone();
                 let still_current = self.this.source.borrow().is_current(activation);
@@ -454,8 +418,8 @@ impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
                 let retired = self.this.source.borrow_mut().initialize_stream(stream);
                 *self.this.bytes.borrow_mut() = Arc::<[u8]>::from([]);
                 self.this.oversize_stream_len.set(None);
-                // Drop the retired COM reference only after the source borrow
-                // is gone; its Release can reenter Initialize/Unload.
+                // Drop the retired COM reference after the source borrow ends;
+                // its Release can reenter Initialize/Unload.
                 drop(retired);
                 Ok(())
             },
@@ -485,7 +449,7 @@ impl IInitializeWithFile_Impl for ThumbnailProvider_Impl {
 }
 
 impl IInitializeWithItem_Impl for ThumbnailProvider_Impl {
-    /// Called by the shell with an item. This gives us a filesystem path on
+    /// Called by the shell with an item. This supplies a filesystem path on
     /// Explorer code paths that do not use `IInitializeWithFile`, which
     /// preserves the extension hint used by format detection.
     fn Initialize(&self, psi: Ref<'_, IShellItem>, _grfmode: u32) -> windows::core::Result<()> {
@@ -547,8 +511,8 @@ impl IClassFactory_Impl for ThumbnailProvider_Impl {
     }
 
     fn LockServer(&self, _flock: BOOL) -> windows::core::Result<()> {
-        // No-op: the surrogate manages the process lifetime; we don't need a
-        // server lock count for correctness.
+        // No-op: this factory does not add to the server lock count, so
+        // `DllCanUnloadNow` ignores a lock on the thumbnail class.
         Ok(())
     }
 }

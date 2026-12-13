@@ -1,7 +1,6 @@
 //! Shared UI tokens for OccluView chrome.
 //!
-//! Each token set is derived from the egui context that owns the UI being
-//! painted. Separate windows and test contexts therefore keep their own theme.
+//! Theme tokens derived from the egui context that owns the UI being painted.
 
 use crate::app_settings::ThemePreference;
 use eframe::egui;
@@ -36,8 +35,7 @@ impl ThemeTokens {
         if self.dark { dark } else { light }
     }
 
-    /// Accent for active state, selection, and links: dark slate on light
-    /// chrome, pale slate on dark chrome (the light value would vanish against it).
+    /// Accent for active state, selection, and links.
     pub(crate) fn accent(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgb(54, 60, 68),
@@ -143,10 +141,8 @@ impl ThemeTokens {
     }
 }
 
-/// Ink for the scale bar and axis-gizmo overlays that sit directly on the 3D
-/// render (not on chrome panels). Chosen by the *viewport background* — an
-/// independent setting — not by the chrome theme: a dark chrome theme over the
-/// default gray render still needs dark ink.
+/// Ink for overlays painted on the 3D render, chosen by the viewport
+/// background, not the chrome theme.
 pub(crate) fn viewport_ink(viewport_is_dark: bool) -> egui::Color32 {
     if viewport_is_dark {
         egui::Color32::from_rgb(236, 240, 246)
@@ -189,7 +185,7 @@ pub(crate) fn overlay_frame(theme: ThemeTokens) -> egui::Frame {
         .inner_margin(egui::Margin::symmetric(10, 8))
 }
 
-/// Opaque surface for dialogs and tool windows; scene colours must not tint text.
+/// Opaque frame for dialogs and tool windows; scene colours must not tint text.
 pub(crate) fn window_frame(theme: ThemeTokens) -> egui::Frame {
     egui::Frame::NONE
         .fill(theme.pick(
@@ -266,10 +262,7 @@ pub(crate) fn primary_button(theme: ThemeTokens, label: &str) -> egui::Button<'_
         .min_size(egui::vec2(80.0, 32.0))
 }
 
-/// A hairline between two groups of toolbar-weight controls.
-///
-/// Shared by the app toolbar and the contact bar so two rows of the same kind of
-/// control are separated the same way instead of each inventing its own gap.
+/// Hairline between two groups of toolbar-weight controls.
 pub(crate) fn vertical_divider(ui: &mut egui::Ui, height: f32) {
     let theme = ThemeTokens::from_ui(ui);
     ui.add_space(6.0);
@@ -282,8 +275,92 @@ pub(crate) fn vertical_divider(ui: &mut egui::Ui, height: f32) {
     ui.add_space(6.0);
 }
 
-/// Fixed toolbar height.
+/// Height of the top toolbar band, in pixels.
 pub(crate) const MENUBAR_HEIGHT_PX: f32 = 34.0;
+
+/// Neutral surfaces, hairline borders, one accent, and soft corners for the
+/// whole app.
+pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
+    use crate::ui::ui_theme::ThemeTokens;
+
+    let tokens = ThemeTokens::from_preference(theme);
+    let dark = theme == ThemePreference::Dark;
+    let mut visuals = if dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
+    let accent = tokens.accent();
+    if dark {
+        visuals.window_fill = egui::Color32::from_rgb(24, 27, 32);
+        visuals.panel_fill = egui::Color32::from_rgb(28, 31, 37);
+        visuals.faint_bg_color = egui::Color32::from_rgb(36, 40, 47);
+        visuals.extreme_bg_color = egui::Color32::from_rgb(20, 22, 26);
+        visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(36, 40, 47);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(36, 40, 47);
+    } else {
+        visuals.window_fill = egui::Color32::from_rgb(250, 251, 252);
+        visuals.panel_fill = egui::Color32::from_rgb(243, 245, 248);
+        visuals.faint_bg_color = egui::Color32::from_rgb(236, 239, 243);
+        visuals.extreme_bg_color = egui::Color32::from_rgb(255, 255, 255);
+        visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(236, 239, 243);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(236, 239, 243);
+    }
+    visuals.window_corner_radius = egui::CornerRadius::same(10);
+    visuals.menu_corner_radius = egui::CornerRadius::same(8);
+    visuals.window_stroke = egui::Stroke::new(1.0_f32, tokens.panel_stroke());
+    visuals.window_shadow = crate::ui::ui_theme::panel_shadow();
+    visuals.popup_shadow = egui::epaint::Shadow {
+        offset: [0, 3],
+        blur: 12,
+        spread: 0,
+        color: egui::Color32::from_black_alpha(38),
+    };
+    visuals.selection.bg_fill = accent.gamma_multiply(0.28);
+    visuals.selection.stroke = egui::Stroke::new(1.0_f32, accent);
+    visuals.hyperlink_color = accent;
+    // Platform defaults can leave light-theme text white; override with the
+    // theme ink.
+    visuals.override_text_color = Some(tokens.text());
+
+    // Static text and disabled chrome.
+    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0_f32, tokens.text());
+    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, tokens.hairline());
+
+    // Resting interactive controls.
+    visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, tokens.hairline());
+    visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0_f32, tokens.text());
+    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(4);
+
+    // Hover: light accent wash and hairline.
+    visuals.widgets.hovered.weak_bg_fill = accent.gamma_multiply(0.12);
+    visuals.widgets.hovered.bg_fill = accent.gamma_multiply(0.12);
+    visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, accent.gamma_multiply(0.55));
+    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0_f32, tokens.text());
+    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(4);
+
+    // Active and pressed: solid accent.
+    visuals.widgets.active.weak_bg_fill = accent;
+    visuals.widgets.active.bg_fill = accent;
+    visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0_f32, accent);
+    visuals.widgets.active.fg_stroke = egui::Stroke::new(
+        1.0_f32,
+        if dark {
+            egui::Color32::from_rgb(20, 22, 26)
+        } else {
+            egui::Color32::WHITE
+        },
+    );
+    visuals.widgets.active.corner_radius = egui::CornerRadius::same(4);
+
+    // Open menus use the resting palette.
+    visuals.widgets.open.weak_bg_fill = accent.gamma_multiply(0.12);
+    visuals.widgets.open.bg_fill = accent.gamma_multiply(0.12);
+    visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0_f32, tokens.hairline());
+    visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0_f32, tokens.text());
+
+    visuals
+}
 
 #[cfg(test)]
 mod tests {

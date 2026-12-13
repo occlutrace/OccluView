@@ -1,18 +1,13 @@
 //! Reading a value off the surface: what a hover reports, and how the readout
 //! is spelled.
 //!
-//! A colour map without a number is a picture. The operator points at a mark to
-//! find out how deep it is, and the answer has to be in the units a technician
-//! writes: micrometres below a millimetre, millimetres above it. `82 µm` reads;
-//! `0.08 mm` does not.
-//!
-//! The value under the pointer is interpolated from the three corners of the
-//! triangle it landed on, exactly as the GPU interpolates the field before it
-//! looks the colour up. Reading a corner instead would report a number up to
-//! one vertex spacing away from the mark the operator is pointing at, and the
-//! colour under the pointer and the number beside it would disagree.
+//! Readings are spelled with a unit: micrometres below 0.9995 mm and
+//! millimetres at or above it, or inches when the operator chose them. The
+//! value under the pointer is the barycentric blend of the triangle's corners,
+//! the same field the shader looks its colour up from, so the number and the
+//! pixels agree.
 
-use crate::{lut::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
+use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
 /// Which side of touch a reading sits on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,11 +28,8 @@ pub struct ContactReading {
 }
 
 impl ContactReading {
-    /// The reading at a signed field value, or `None` when nothing was measured.
-    ///
-    /// A vertex that found no opposing surface has no reading to report. It is
-    /// not rounded to zero and not marked as a deep contact: the operator is
-    /// told the number is missing instead of being handed a plausible one.
+    /// The reading at a signed field value, or `None` when the value is not finite
+    /// (no surface found, or a corrupt buffer).
     pub fn from_signed_mm(signed_mm: f32) -> Option<Self> {
         if !signed_mm.is_finite() {
             return None;
@@ -50,7 +42,7 @@ impl ContactReading {
             })
         } else {
             // A sub-micron interference reads as touch, the same dead-band the
-            // field itself applies — the reading and the pixels agree.
+            // field applies, so the readout and the pixels agree.
             Some(Self {
                 kind: ContactReadingKind::Gap,
                 magnitude_mm,
@@ -59,63 +51,14 @@ impl ContactReading {
     }
 }
 
-/// A distance from touch, spelled the way a technician writes it.
-///
-/// Micrometres below a millimetre, millimetres above it, and never a bare
-/// number: a reading that is not told its unit will be read in one.
-pub fn format_contact_value(magnitude_mm: f64) -> String {
-    if !magnitude_mm.is_finite() {
-        return "-- µm".to_owned();
-    }
-    if magnitude_mm < 0.9995 {
-        format!("{} µm", (magnitude_mm * 1000.0).round())
-    } else {
-        format!("{magnitude_mm:.2} mm")
-    }
-}
-
-/// The same reading in the operator's chosen length unit.
-///
-/// The contact readout follows `UnitDisplay::Inches` like the ruler, the
-/// thickness probe and the scale bar, so an operator working in inches reads
-/// every measurement in the same unit.
-#[must_use]
-pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> String {
-    match unit {
-        ContactLengthUnit::Millimeters => format_contact_value(magnitude_mm),
-        ContactLengthUnit::Inches => {
-            if !magnitude_mm.is_finite() {
-                return "-- in".to_owned();
-            }
-            format!("{:.4} in", magnitude_mm / 25.4)
-        }
-    }
-}
-
-/// Which length unit a contact reading is shown in.
-///
-/// Mirrors the app's `UnitDisplay` without depending on the app crate: this
-/// crate is the measurement layer, and the app maps its preference onto this.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ContactLengthUnit {
-    /// Millimetres (or micrometres for a sub-millimetre gap).
-    #[default]
-    Millimeters,
-    /// Inches.
-    Inches,
-}
-
 /// The signed field value at a point inside a triangle, or `None` when nothing
 /// there was measured.
 ///
-/// `barycentric` are the three corner weights the ray hit reported, in the same
-/// order as the triangle's indices. A corner with no measurement enters the
-/// blend as the finite far sentinel rather than as infinity, so one unmeasured
-/// corner cannot poison the whole triangle with a NaN: near the edge of a
-/// contact the accurate answer is a value between "measured here" and "nothing
-/// found nearby", and that is what the paint shows too. A triangle whose
-/// corners were all unmeasured has no reading at all and says so, rather than
-/// reporting the sentinel as if it were a distance.
+/// `barycentric` are the three corner weights from the ray hit, in triangle
+/// index order; the blend divides by the weight sum, so normalisation is not
+/// required. An unmeasured corner enters the blend as `FIELD_FAR_SENTINEL_MM`
+/// instead of infinity, so one missing corner cannot produce a NaN. A triangle
+/// with no measured corner returns `None`.
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],
@@ -152,12 +95,10 @@ pub fn interpolate_field_at_triangle(
     Some(to_f32(blended))
 }
 
-/// Whether a value is the "no opposing surface" sentinel.
+/// Whether a value is unmeasured: infinite or NaN.
 ///
-/// A NaN counts as no contact too: it is what a hostile or corrupt buffer
-/// produces, and it must read as "not measured" rather than as zero. Exposed so
-/// a caller never has to compare a float for equality itself; the crate owns
-/// the spelling of "nothing here".
+/// `NO_CONTACT_MM` is the field's spelling. `FIELD_FAR_SENTINEL_MM` (0.5) is the
+/// packed stand-in and is not reported as unmeasured here.
 pub fn is_no_contact(signed_mm: f32) -> bool {
     !signed_mm.is_finite()
 }

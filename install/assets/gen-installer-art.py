@@ -42,9 +42,8 @@ LOGO_SRC = os.path.join(
     HERE, "..", "..", "crates", "occluview-app", "assets", "windows", "occluview.png"
 )
 
-# Brand palette (strict / open-source, near-white surfaces) ------------------
-# The near-white surfaces use the logo tile's exact interior colour (#FCFCFB)
-# so the cropped ring mark composites with no visible tile seam.
+# Brand palette. Near-white surfaces match the logo tile interior (#FCFCFB)
+# so the cropped ring mark composites without a seam.
 BANNER_BG = (252, 252, 251)   # #FCFCFB  banner background (== logo tile)
 SIDEBAR_BG = (252, 252, 251)  # #FCFCFB  dialog sidebar band (== logo tile)
 PANEL_BG = (255, 255, 255)    # #FFFFFF  dialog right text panel
@@ -122,7 +121,7 @@ def logo_mark(logo, height, bg):
         min(logo.height, maxy + pad),
     )
     crop = logo.crop(box)
-    # square it so the ring is not distorted
+    # Square the crop so the ring is not distorted.
     side = max(crop.width, crop.height)
     sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     sq.alpha_composite(crop, ((side - crop.width) // 2, (side - crop.height) // 2))
@@ -188,7 +187,7 @@ def build_dialog(logo):
     d.rectangle([0, 0, SIDEBAR_W - 1, DIALOG_H], fill=SIDEBAR_BG)
     d.line([(SIDEBAR_W, 0), (SIDEBAR_W, DIALOG_H)], fill=HAIRLINE, width=1)
 
-    # Faint ring watermark near the sidebar bottom (subtle, ~5% opacity).
+    # Faint ring watermark tucked under the sidebar bottom edge (~5% opacity).
     wm_size = 150
     ink = logo_ink(logo).resize((wm_size, wm_size), Image.LANCZOS)
     faded = Image.new("RGBA", ink.size, (0, 0, 0, 0))
@@ -215,7 +214,7 @@ def build_dialog(logo):
     tx = (SIDEBAR_W - (tb[2] - tb[0])) // 2 - tb[0]
     d.text((tx, 138), text, font=wm_font, fill=WORDMARK)
 
-    # Small, weak tagline (wrap to two centred lines to fit the sidebar).
+    # Small, muted tagline on three centred lines.
     tag_font = font_regular(11)
     lines = ["Advanced dental CAD", "Mesh Repair", "Mesh Editing"]
     ty = 170

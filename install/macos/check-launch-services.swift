@@ -1,3 +1,7 @@
+// Checks that LaunchServices resolves each document type and filename extension
+// declared by OccluView.app to the app. Run on a Mac with the app installed:
+//   check-launch-services.swift /path/to/OccluView.app
+
 import AppKit
 import Foundation
 import UniformTypeIdentifiers

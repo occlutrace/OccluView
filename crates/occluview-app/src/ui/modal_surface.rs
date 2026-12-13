@@ -1,11 +1,8 @@
-//! Stable centered modal surfaces shared by product-information and result
-//! dialogs.
+//! Centered modal card for product-information and result dialogs.
 //!
-//! The egui `Modal` container keeps its full-screen backdrop inside the same
-//! measured `Area` as the card. That is a poor fit for content-sized dialogs:
-//! the backdrop becomes part of the next sizing pass and can make the card
-//! visibly resize forever. This module keeps the backdrop and card separate
-//! while preserving `ModalResponse` close and Escape semantics.
+//! The backdrop lives in its own `Area` so its size never feeds back into the
+//! card's measured dimensions. The returned `ModalResponse` keeps egui's
+//! backdrop-click and Escape close semantics.
 
 use crate::ui::ui_theme;
 use eframe::egui;
@@ -31,9 +28,6 @@ pub(crate) fn show_information_modal<T>(
     });
     let any_popup_open = egui::Popup::is_any_open(ctx);
 
-    // Keep the backdrop out of the card's measured Area. Putting a full-screen
-    // child next to content-sized rows makes egui feed the backdrop dimensions
-    // back into the card on the next frame.
     let backdrop_id = id.with("backdrop");
     let backdrop_response = egui::Area::new(backdrop_id)
         .order(egui::Order::Foreground)
@@ -60,9 +54,7 @@ pub(crate) fn show_information_modal<T>(
         .inner;
     crate::ui::accessibility::button(&backdrop_response, close_label, true, None);
 
-    // Retire an expanded cached card after a layout change. Its width follows
-    // the dialog, never a scroll viewport or one of the two scene panes.
-    // A naturally tall card must not force an invisible sizing pass forever.
+    // A cached area wider than the preferred card needs one sizing pass to shrink.
     let needs_sizing_pass = ctx.memory(|memory| {
         memory
             .area_rect(id)
@@ -89,10 +81,8 @@ pub(crate) fn show_information_modal<T>(
             |ui| {
                 frame
                     .show(ui, |ui| {
-                        // Dialog content sits on our explicit window surface,
-                        // so plain labels must use the matching chrome ink
-                        // even when the active button ink is tuned for an
-                        // accent fill.
+                        // Content sits on the window surface, so labels use the theme
+                        // ink, not button ink.
                         ui.visuals_mut().override_text_color =
                             Some(ui_theme::ThemeTokens::from_context(ctx).text());
                         ui.set_width((preferred_size.x - 40.0).max(0.0));

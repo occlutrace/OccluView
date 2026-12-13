@@ -1,22 +1,12 @@
-//! Shape-preserving influence band outside a brush selection, shared by sessions.
+//! Shape-preserving influence band outside a brush selection.
 //!
-//! A dab that ends at the selection rim steps: full motion inside, none
-//! outside, with a crease along the edge loop. The Ctrl-style answer is a
-//! blend band N rings wide where the preserved share of the original shape
-//! rises from 0 at the rim to 1 where the surface is fully held. The band is
-//! an alpha FIELD, not a mesh edit — the session multiplies its own proposal
-//! by (1 − alpha) — so this module measures ring distance and shapes the ramp
-//! and owns nothing else.
-//!
-//! The ramp is a smoothstep, not linear: zero slope at both ends meets full
-//! motion and full hold without a crease, the same reason a levelling stamp
-//! blends its rim instead of stepping it.
+//! Callers multiply their motion by 1.0 - preserve_alpha(...): 0 at the
+//! selection rim means full motion, 1 means the original shape is held. This
+//! module only measures ring distance and shapes the ramp.
 
-/// Blend width in rings when the operator does not name one. One ring is no
-/// blend at all — the ramp has nowhere to go and the crease it exists to
-/// remove stays. Past a handful the brush stops answering the hand, because
-/// the band reaches further than the dab's mechanical influence. Three spans
-/// the fairing's own single held rim with room to breathe on each side.
+/// Blend width in rings used by the sculpt session: 3. One ring leaves the
+/// crease the ramp exists to remove; a much wider band reaches past the dab's
+/// mechanical influence.
 pub const DEFAULT_PRESERVE_RINGS: usize = 3;
 
 /// Preserved share of the original shape `rings_out` rings outside the

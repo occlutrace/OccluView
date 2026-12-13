@@ -38,7 +38,7 @@ fn mesh_edit_layer_action_rejects_point_cloud_without_mutating_scene() {
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(Mesh::point_cloud(
         Some("cloud".into()),
-        vec![v(0.0, 0.0, 0.0)],
+        vec![vertex(0.0, 0.0, 0.0)],
     )));
 
     let action = request(&scene, 0, LayerContextAction::InvertNormals);
@@ -83,17 +83,14 @@ fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() 
 
 #[test]
 fn undo_leaves_the_restored_layer_with_a_cached_bounding_box() {
-    // The mesh the sculpt session keeps as its undo baseline is built cold, to
-    // keep 24 ms off the first dab of a stroke. `Scene::bbox` is read twice a
-    // frame and falls back to walking every vertex when the box is not cached
-    // -- 2.1 ms a call on a million-vertex layer, for as long as that layer
-    // lives. Undo is a click, so the walk is paid there instead.
+    // The sculpt undo baseline is built cold to keep 24 ms off the first dab.
+    // `Scene::bbox` costs 2.1 ms per call on a million-vertex layer when it is
+    // uncached, twice a frame; undo pays that walk once, on a click.
     let Some(mut scene) = scene_with_islands() else {
         panic!("required test setup or expected result was missing");
     };
 
-    // Make the layer cold before the edit, so the snapshot the history keeps
-    // is the cold one and the undo restores it.
+    // Start cold so the snapshot the history keeps is the uncached one.
     let vertices = scene.meshes()[0].mesh.vertices().to_vec();
     let Some(cold) = scene.meshes()[0]
         .mesh
@@ -115,7 +112,7 @@ fn undo_leaves_the_restored_layer_with_a_cached_bounding_box() {
     assert!(apply.is_ok(), "mesh edit should succeed");
     let _ = edit_mode.finish_layer_edit_success(token);
 
-    let apply = apply_layer_mesh_undo_action(
+    let apply = apply_layer_undo(
         &mut scene,
         LayerContextRequest {
             action: LayerContextAction::UndoLastMeshEdit,
@@ -165,7 +162,7 @@ fn undo_layer_mesh_edit_restores_geometry_and_keeps_current_display_state() {
     scene.meshes_mut()[0].visible = false;
     scene.meshes_mut()[0].wireframe = false;
 
-    let apply = apply_layer_mesh_undo_action(
+    let apply = apply_layer_undo(
         &mut scene,
         LayerContextRequest {
             action: LayerContextAction::UndoLastMeshEdit,
@@ -202,7 +199,7 @@ fn undo_layer_mesh_edit_ignores_stale_layer_identity_without_popping_history() {
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
     let before_triangle_count = scene.meshes()[0].mesh.triangle_count();
 
-    let apply = apply_layer_mesh_undo_action(
+    let apply = apply_layer_undo(
         &mut scene,
         LayerContextRequest {
             index: 0,
@@ -243,7 +240,7 @@ fn selected_face_mesh_edit_deletes_selection_and_records_undo() {
     let before_opacity = scene.meshes()[0].opacity;
     let before_wireframe = scene.meshes()[0].wireframe;
     let request = request(&scene, 0, LayerContextAction::DeleteSelectedFaces);
-    let apply = apply_selected_face_mesh_edit_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
 
     assert!(apply.is_ok(), "delete selected faces should succeed");
     let Ok(apply) = apply else {
@@ -261,8 +258,7 @@ fn selected_face_mesh_edit_deletes_selection_and_records_undo() {
     );
     assert_eq!(scene.meshes()[0].wireframe, before_wireframe);
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
-    // Product flow runs sync after the scene change: the stale mask (sized
-    // for the pre-op topology) is cleared there, not by the op itself.
+    // The op leaves the pre-op selection mask in place; the caller syncs it.
     edit_mode.sync_to_scene(&scene);
     assert_eq!(edit_mode.selected_layer_id(), None);
 }
@@ -284,7 +280,7 @@ fn selected_face_mesh_edit_refuses_whole_mesh_selection() {
         LayerContextAction::SeparateSelectedComponents,
     ] {
         let request = request(&scene, 0, action);
-        let apply = apply_selected_face_mesh_edit_action(&mut scene, request, &mut edit_mode);
+        let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
         assert!(apply.is_ok(), "whole-mesh refusal must not error");
         let Ok(apply) = apply else {
             panic!("required test setup or expected result was missing");
@@ -350,7 +346,7 @@ fn selected_face_mesh_edit_crops_to_selection_and_ignores_stale_layer() {
     ));
 
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
-    let stale = apply_selected_face_mesh_edit_action(
+    let stale = apply_selection_action(
         &mut scene,
         LayerContextRequest {
             index: 0,
@@ -368,7 +364,7 @@ fn selected_face_mesh_edit_crops_to_selection_and_ignores_stale_layer() {
     assert_eq!(edit_mode.selected_layer_id(), Some(layer_id));
 
     let request = request(&scene, 0, LayerContextAction::CropToSelectedFaces);
-    let apply = apply_selected_face_mesh_edit_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
 
     assert!(apply.is_ok(), "crop selected faces should succeed");
     let Ok(apply) = apply else {
@@ -378,8 +374,6 @@ fn selected_face_mesh_edit_crops_to_selection_and_ignores_stale_layer() {
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
     assert_eq!(scene.meshes()[0].mesh.indices(), &[0, 1, 2]);
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
-    // Product flow runs sync after the scene change: the stale mask (sized
-    // for the pre-op topology) is cleared there, not by the op itself.
     edit_mode.sync_to_scene(&scene);
     assert_eq!(edit_mode.selected_layer_id(), None);
 }
@@ -408,7 +402,7 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     let before_wireframe = scene.meshes()[0].wireframe;
 
     let request = request(&scene, 0, LayerContextAction::CutSelectionToNewLayer);
-    let apply = apply_selected_face_mesh_edit_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
 
     assert!(apply.is_ok(), "cut selected faces should succeed");
     let Ok(apply) = apply else {
@@ -422,9 +416,7 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     assert_eq!(scene.meshes()[0].transform, before_transform);
     assert_eq!(scene.meshes()[1].transform, before_transform);
     assert_same_color(scene.meshes()[0].tint, before_tint);
-    // The extracted layer is coincident with where it sat in the source; with
-    // the source tint the cut would be invisible on screen, so it steps the
-    // palette (dental CAD software shows a divide by color).
+    // A coincident part in the source tint is invisible, so it steps the palette.
     assert_same_color(
         scene.meshes()[1].tint,
         crate::layer_actions::next_layer_tint(before_tint),
@@ -435,12 +427,10 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
     );
     assert_eq!(scene.meshes()[1].wireframe, before_wireframe);
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
-    // Product flow runs sync after the scene change: the stale mask (sized
-    // for the pre-op topology) is cleared there, not by the op itself.
     edit_mode.sync_to_scene(&scene);
     assert_eq!(edit_mode.selected_layer_id(), None);
 
-    let undo = apply_layer_mesh_undo_action(
+    let undo = apply_layer_undo(
         &mut scene,
         LayerContextRequest {
             index: 0,
@@ -459,11 +449,9 @@ fn selected_face_mesh_cut_creates_new_layer_and_scene_undo_restores_structure() 
 
 #[test]
 fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
-    // Scenario 6: cut spawns a new layer, then the operator appends another
-    // layer (a separate load). Undoing the cut would restore the pre-cut
-    // whole-scene snapshot and delete the appended layer, so it is refused:
-    // the scene is left untouched (the wrapper reports the "scene changed
-    // since" status).
+    // Undoing the cut after another layer was appended (a separate load) would
+    // delete that layer, so the undo is refused and the wrapper reports the
+    // "scene changed since" status.
     let Some(mut scene) = scene_with_two_triangles() else {
         panic!("required test setup or expected result was missing");
     };
@@ -481,7 +469,7 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
     ));
 
     let request = request(&scene, 0, LayerContextAction::CutSelectionToNewLayer);
-    let apply = apply_selected_face_mesh_edit_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
     assert!(apply.is_ok(), "cut should succeed");
     let Ok(apply) = apply else {
         panic!("required test setup or expected result was missing");
@@ -493,7 +481,7 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
     // The operator appends a fresh layer after the cut.
     let appended = Mesh::new(
         Some("appended".into()),
-        vec![v(9.0, 0.0, 0.0), v(10.0, 0.0, 0.0), v(9.0, 1.0, 0.0)],
+        vec![vertex(9.0, 0.0, 0.0), vertex(10.0, 0.0, 0.0), vertex(9.0, 1.0, 0.0)],
         vec![0, 1, 2],
     );
     assert!(appended.is_ok(), "appended mesh should build");
@@ -504,7 +492,7 @@ fn structural_undo_is_refused_when_a_layer_is_appended_after_the_cut() {
     edit_mode.sync_to_scene(&scene);
     let appended_id = scene.meshes()[2].id();
 
-    let undo = apply_layer_mesh_undo_action(
+    let undo = apply_layer_undo(
         &mut scene,
         LayerContextRequest {
             index: 0,
@@ -556,7 +544,7 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     let before_tint = scene.meshes()[0].tint;
 
     let request = request(&scene, 0, LayerContextAction::SeparateSelectedComponents);
-    let apply = apply_selected_face_mesh_edit_action(&mut scene, request, &mut edit_mode);
+    let apply = apply_selection_action(&mut scene, request, &mut edit_mode);
 
     assert!(apply.is_ok(), "separate selected components should succeed");
     let Ok(apply) = apply else {
@@ -578,12 +566,10 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
         crate::layer_actions::next_layer_tint(first_part_tint),
     );
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
-    // Product flow runs sync after the scene change: the stale mask (sized
-    // for the pre-op topology) is cleared there, not by the op itself.
     edit_mode.sync_to_scene(&scene);
     assert_eq!(edit_mode.selected_layer_id(), None);
 
-    let undo = apply_layer_mesh_undo_action(
+    let undo = apply_layer_undo(
         &mut scene,
         LayerContextRequest {
             index: 0,
@@ -598,69 +584,4 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     assert_eq!(scene.meshes().len(), 1);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 3);
     assert_eq!(scene.meshes()[0].id(), layer_id);
-}
-
-#[test]
-fn selection_context_refuses_hidden_or_replaced_mesh() {
-    use super::super::apply_layer_context_action_with_status;
-    use crate::app::OccluViewApp;
-    use std::sync::Arc;
-
-    for action in [
-        LayerContextAction::DeleteSelectedFaces,
-        LayerContextAction::CropToSelectedFaces,
-        LayerContextAction::CutSelectionToNewLayer,
-        LayerContextAction::SeparateSelectedComponents,
-    ] {
-        for hide_layer in [true, false] {
-            let Some(mut scene) = scene_with_two_triangles() else {
-                panic!("valid scene");
-            };
-            let mut app = OccluViewApp::new_for_tests(egui::Context::default());
-            let Some(mut context) = app.active_context() else {
-                panic!("active scene");
-            };
-            assert!(context.document.edit_mode.select_face_hit(
-                &scene,
-                ScenePickHit {
-                    layer_index: 0,
-                    layer_id: scene.meshes()[0].id(),
-                    triangle_index: 0,
-                    point: Vec3::ZERO,
-                    distance: 1.0,
-                },
-            ));
-            if hide_layer {
-                scene.meshes_mut()[0].visible = false;
-            } else {
-                let old = &scene.meshes()[0].mesh;
-                let Ok(replacement) =
-                    Mesh::new(None, old.vertices().to_vec(), old.indices().to_vec())
-                else {
-                    panic!("replacement with the same face count");
-                };
-                assert_ne!(replacement.topology_id(), old.topology_id());
-                scene.meshes_mut()[0].mesh = Arc::new(replacement);
-            }
-            assert!(context
-                .document
-                .edit_mode
-                .visible_selection_plan(&scene)
-                .is_empty());
-            let before = scene.meshes()[0].mesh.clone();
-            let request = request(&scene, 0, action);
-
-            let apply =
-                apply_layer_context_action_with_status(&mut context, &mut scene, &[], request);
-
-            assert!(
-                !apply.scene_changed,
-                "{action:?} must use the live visible selection plan"
-            );
-            assert!(Arc::ptr_eq(&before, &scene.meshes()[0].mesh));
-            assert_eq!(scene.meshes().len(), 1);
-            assert_eq!(context.document.edit_mode.undo_len(), 0);
-            assert!(!context.document.has_unsaved_mesh_edits());
-        }
-    }
 }

@@ -12,7 +12,7 @@ use occluview_render::ClipPlane;
 const WHEEL_NOTCH_PX: f32 = 40.0;
 const WHEEL_GESTURE_GAP_SEC: f64 = 0.3;
 
-pub(in crate::app) fn has_sculpt_settings_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
+pub(super) fn has_sculpt_settings_wheel(ctx: &egui::Context, scene_key: SceneKey) -> bool {
     collect_sculpt_wheel_notches(ctx, scene_key).0
 }
 
@@ -24,7 +24,7 @@ struct SculptWheelAccumulator {
     frame_owned: bool,
 }
 
-pub(in crate::app) fn apply_sculpt_wheel_settings(
+pub(super) fn apply_sculpt_wheel_settings(
     ctx: &egui::Context,
     scene_key: SceneKey,
     kind: Option<SculptToolKind>,
@@ -33,7 +33,7 @@ pub(in crate::app) fn apply_sculpt_wheel_settings(
     if !consumed {
         return false;
     }
-    for (ctrl, direction) in notches {
+    for WheelNotch { ctrl, direction } in notches {
         // Ctrl changes strength; Shift changes size. Ctrl takes priority.
         if ctrl {
             let kind = kind.unwrap_or(SculptToolKind::AddRemove);
@@ -54,9 +54,13 @@ pub(in crate::app) fn apply_sculpt_wheel_settings(
     true
 }
 
-/// Claim and translate modified wheel input at most once per egui frame.
-/// Egui can rerun UI code in another pass for the same frame; the cached
-/// ownership result keeps that replay from changing the brush or reaching zoom.
+struct WheelNotch {
+    ctrl: bool,
+    direction: f32,
+}
+
+/// Claim and translate modified wheel input once per egui frame so a UI replay
+/// cannot change the brush or reach zoom.
 #[allow(
     clippy::float_cmp,
     reason = "Wheel zero is a protocol sentinel; any nonzero sub-notch travel accumulates."
@@ -64,7 +68,7 @@ pub(in crate::app) fn apply_sculpt_wheel_settings(
 fn collect_sculpt_wheel_notches(
     ctx: &egui::Context,
     scene_key: SceneKey,
-) -> (bool, Vec<(bool, f32)>) {
+) -> (bool, Vec<WheelNotch>) {
     let frame = ctx.cumulative_frame_nr();
     let (events, now) = ctx.input(|input| (input.raw.events.clone(), input.time));
     ctx.data_mut(|data| {
@@ -134,7 +138,7 @@ fn collect_sculpt_wheel_notches(
                 }
             };
             if let Some(direction) = direction {
-                notches.push((ctrl, direction));
+                notches.push(WheelNotch { ctrl, direction });
             }
         }
         accumulator.frame_owned = consumed;
@@ -146,23 +150,27 @@ fn collect_sculpt_wheel_notches(
 /// Construct the exact local ray and visible interval the kernel will use.
 /// Clip coefficients are transformed as a plane covector, so the keep side
 /// remains unchanged under the layer's rigid or uniform-scale transform.
-pub(in crate::app) struct LocalBrushRayInput<'a> {
-    pub(in crate::app) camera: &'a Camera,
-    pub(in crate::app) viewport_rect: egui::Rect,
-    pub(in crate::app) pointer: egui::Pos2,
-    pub(in crate::app) world_to_local: Affine3A,
-    pub(in crate::app) local_per_world: f32,
-    pub(in crate::app) clip_plane: ClipPlane,
-    pub(in crate::app) kind: SculptToolKind,
-    pub(in crate::app) tip: SculptTip,
-    pub(in crate::app) shift: bool,
-    pub(in crate::app) command: bool,
-    pub(in crate::app) radius_world_mm: f32,
-    pub(in crate::app) strength: f32,
-    pub(in crate::app) hold: bool,
+pub(super) struct LocalBrushRayInput<'a> {
+    pub(super) camera: &'a Camera,
+    pub(super) viewport_rect: egui::Rect,
+    pub(super) pointer: egui::Pos2,
+    pub(super) world_to_local: Affine3A,
+    pub(super) local_per_world: f32,
+    pub(super) clip_plane: ClipPlane,
+    pub(super) brush: BrushSettings,
 }
 
-pub(in crate::app) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<BrushRayStep> {
+pub(super) struct BrushSettings {
+    pub(super) kind: SculptToolKind,
+    pub(super) tip: SculptTip,
+    pub(super) shift: bool,
+    pub(super) command: bool,
+    pub(super) radius_world_mm: f32,
+    pub(super) strength: f32,
+    pub(super) hold: bool,
+}
+
+pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<BrushRayStep> {
     let LocalBrushRayInput {
         camera,
         viewport_rect,
@@ -170,6 +178,9 @@ pub(in crate::app) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Opt
         world_to_local,
         local_per_world,
         clip_plane,
+        brush,
+    } = input;
+    let BrushSettings {
         kind,
         tip,
         shift,
@@ -177,7 +188,7 @@ pub(in crate::app) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Opt
         radius_world_mm,
         strength,
         hold,
-    } = input;
+    } = brush;
     if !camera.near.is_finite()
         || !camera.far.is_finite()
         || camera.far < camera.near
@@ -237,7 +248,7 @@ pub(in crate::app) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Opt
     })
 }
 
-pub(in crate::app) fn local_clip_plane(
+pub(super) fn local_clip_plane(
     world_to_local: Affine3A,
     clip_plane: ClipPlane,
 ) -> Option<[f64; 4]> {
@@ -260,7 +271,7 @@ pub(in crate::app) fn local_clip_plane(
     })
 }
 
-pub(in crate::app) fn local_ray_hit_is_visible(
+pub(super) fn local_ray_hit_is_visible(
     point: Vec3,
     origin: Vec3,
     direction: Vec3,
@@ -342,141 +353,6 @@ fn localize_visible_ray(
 }
 
 #[cfg(test)]
-mod tests {
-    // Fixtures and exact binary-representable ray values must fail closed.
-    #![allow(clippy::expect_used, clippy::float_cmp)]
-    use super::*;
-    use glam::Quat;
-    use occluview_core::{Mesh, Vertex};
+#[path = "stroke_tests.rs"]
+mod stroke_tests;
 
-    fn transformed_camera() -> Camera {
-        Camera {
-            target: Vec3::ZERO,
-            distance: 10.0,
-            orientation: Some(Quat::IDENTITY),
-            near: -5.0,
-            far: 15.0,
-            orthographic_height: 20.0,
-            ..Camera::default()
-        }
-    }
-
-    #[test]
-    fn negative_near_ray_keeps_the_visible_interval_after_layer_transform() {
-        let camera = transformed_camera();
-        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
-        let local_to_world = Affine3A::from_scale_rotation_translation(
-            Vec3::splat(2.0),
-            Quat::IDENTITY,
-            Vec3::new(3.0, -4.0, 2.0),
-        );
-        let step = local_brush_ray_step(LocalBrushRayInput {
-            camera: &camera,
-            viewport_rect: viewport,
-            pointer: viewport.center(),
-            world_to_local: local_to_world.inverse(),
-            local_per_world: 0.5,
-            clip_plane: ClipPlane::disabled(),
-            kind: SculptToolKind::AddRemove,
-            tip: SculptTip::Ball,
-            shift: false,
-            command: false,
-            radius_world_mm: 0.75,
-            strength: 0.35,
-            hold: false,
-        })
-        .expect("the camera's visible ray spans behind and ahead of its eye");
-
-        assert_eq!(step.near_mm, 0.0);
-        assert_eq!(step.far_mm, 10.0);
-        assert!((step.origin[0] + 1.5).abs() < 1e-5);
-        assert!((step.origin[1] - 2.0).abs() < 1e-5);
-        assert!((step.origin[2] - 6.5).abs() < 1e-5);
-        assert_eq!(step.direction, [0.0, 0.0, -1.0]);
-        assert_eq!(step.radius_mm, 0.375);
-        let clip = local_clip_plane(
-            local_to_world.inverse(),
-            ClipPlane::new([0.0, 0.0, 1.0], 9.0),
-        )
-        .expect("an enabled plane must localize");
-        assert_eq!(clip, [0.0, 0.0, 2.0, -7.0]);
-        assert!(local_ray_hit_is_visible(
-            Vec3::new(-1.5, 2.0, 3.5),
-            Vec3::from_array(step.origin),
-            Vec3::from_array(step.direction),
-            step.far_mm,
-            Some(clip),
-        ));
-        assert!(!local_ray_hit_is_visible(
-            Vec3::new(-1.5, 2.0, 2.5),
-            Vec3::from_array(step.origin),
-            Vec3::from_array(step.direction),
-            step.far_mm,
-            Some(clip),
-        ));
-        assert!(!local_ray_hit_is_visible(
-            Vec3::new(-1.5, 2.0, -4.0),
-            Vec3::from_array(step.origin),
-            Vec3::from_array(step.direction),
-            step.far_mm,
-            None,
-        ));
-    }
-
-    #[test]
-    fn clipped_front_triangle_does_not_hide_the_visible_back_hit() {
-        let mesh = Mesh::new(
-            None,
-            vec![
-                Vertex::at(Vec3::new(-1.0, -1.0, 2.0)),
-                Vertex::at(Vec3::new(1.0, -1.0, 2.0)),
-                Vertex::at(Vec3::new(1.0, 1.0, 2.0)),
-                Vertex::at(Vec3::new(-1.0, 1.0, 2.0)),
-                Vertex::at(Vec3::new(-1.0, -1.0, 0.0)),
-                Vertex::at(Vec3::new(1.0, -1.0, 0.0)),
-                Vertex::at(Vec3::new(1.0, 1.0, 0.0)),
-                Vertex::at(Vec3::new(-1.0, 1.0, 0.0)),
-            ],
-            vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
-        )
-        .expect("two stacked quads form a pickable mesh");
-        let origin = Vec3::new(0.0, 0.0, 4.0);
-        let direction = -Vec3::Z;
-        let clip = local_clip_plane(Affine3A::IDENTITY, ClipPlane::new([0.0, 0.0, -1.0], -1.0));
-        let keep = |point| local_ray_hit_is_visible(point, origin, direction, 10.0, clip);
-
-        let (triangle, point) = mesh
-            .pick_ray_local(origin, direction, keep)
-            .expect("BVH traversal must continue after rejecting the clipped front");
-        assert!(triangle >= 2);
-        assert_eq!(point, Vec3::ZERO);
-    }
-
-    #[test]
-    fn ctrl_preserves_skirt_except_when_add_remove_resolves_to_relax() {
-        let camera = transformed_camera();
-        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
-        let step = |shift, command| {
-            local_brush_ray_step(LocalBrushRayInput {
-                camera: &camera,
-                viewport_rect: viewport,
-                pointer: viewport.center(),
-                world_to_local: Affine3A::IDENTITY,
-                local_per_world: 1.0,
-                clip_plane: ClipPlane::default(),
-                kind: SculptToolKind::AddRemove,
-                tip: SculptTip::Ball,
-                shift,
-                command,
-                radius_world_mm: 0.75,
-                strength: 0.35,
-                hold: false,
-            })
-            .expect("the pointer ray is valid")
-        };
-        assert!(step(false, true).preserve_skirt);
-        let relax = step(true, true);
-        assert_eq!(relax.mode, crate::sculpt::sculpt_kernel::BrushMode::Relax);
-        assert!(!relax.preserve_skirt);
-    }
-}

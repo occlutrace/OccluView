@@ -17,16 +17,14 @@ pub(crate) fn load_recent_files(limit: usize) -> LoadedRecentFiles {
     };
     match std::fs::read_to_string(&path) {
         Ok(stored) => decode_recent_files(limit, &stored),
-        // A first run has no file, which is not a failure. Anything else is:
-        // a failed read must not be replaced by an empty list on the next save.
+        // A missing file is a first run, not a failure.
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => LoadedRecentFiles {
             recent_files: RecentFiles::new(limit),
             may_write_recent: true,
         },
         Err(error) => {
-            // The kind, never the path: a scan's name must not reach the crash
-            // report, and the recent list is nothing but scan paths. Keep the
-            // file read-only until Clear Recent makes replacement explicit.
+            // Log the error kind only; the list holds scan paths. Keep the file
+            // read-only until Clear Recent makes replacement explicit.
             tracing::warn!(
                 kind = ?error.kind(),
                 "could not read the recent files list"

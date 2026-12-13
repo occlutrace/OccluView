@@ -46,16 +46,15 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Invalidate a fit when one of the two selected surfaces is replaced.
+    /// Invalidate the fit when either selected layer's mesh is replaced in place.
     ///
     /// The structural mesh edits (repair, close holes, crop, cut, separate, a
-    /// bridge-split commit, a cancelled mesh-edit session) all rebuild a scene
-    /// draft and pass through `set_scene`, which already forgets the fit. The
-    /// live sculpt commit is the one path that swaps the layer's mesh in place
-    /// instead, so it has to ask here. The map and the refined claim both
-    /// describe the surface that was measured; once that surface is a different
-    /// mesh, neither is true any more. Both roles count, because the deviation
-    /// is a property of the pair.
+    /// bridge-split commit, a cancelled mesh-edit session) rebuild a scene draft
+    /// and pass through `set_scene`, which already forgets the fit. The live
+    /// sculpt commit is the one path that swaps the layer's mesh in place, so it
+    /// has to ask here. The map and the refined claim describe the measured
+    /// surface; once that surface is a different mesh, neither is true any more.
+    /// Both roles count, because the deviation is a property of the pair.
     pub(in crate::app) fn invalidate_alignment_for_geometry_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -82,10 +81,8 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(AlignWorker::has_failed);
         if worker_failed {
-            // A worker failure is terminal for this session. Do not leave a
-            // map claiming that the last pose was refined when no future
-            // measurement can validate it. Region markings remain intact:
-            // they are operator input, not worker output.
+            // A failed worker ends the fit for this session. Markings are
+            // operator input, so they stay.
             self.tools.align.fitted = None;
             self.tools.align.pending_fit = None;
             self.tools.align.settings.show_deviation = false;
@@ -111,8 +108,8 @@ impl SceneContext<'_> {
             return;
         }
         for completion in completions {
-            // Re-read the generation for each completion because applying one
-            // result can invalidate the remaining jobs.
+            // Re-read the generation per completion: applying one result can
+            // invalidate the remaining jobs.
             let current = self
                 .tools
                 .align
@@ -137,8 +134,8 @@ impl SceneContext<'_> {
                 if !self.apply_fit_correction(correction) {
                     return;
                 }
-                // A point fit changes the pose and invalidates any previous
-                // map; Best fit matching performs the next measurement.
+                // A point fit moves the pose and drops the previous map. Best
+                // fit matching measures next.
                 self.forget_align_fit(
                     &self
                         .ui
@@ -177,9 +174,8 @@ impl SceneContext<'_> {
             AlignOutcome::Failed { rejection } => {
                 self.tools.align.pending_fit = None;
                 if matches!(rejection, AlignFailure::MeasurementUnobservable) {
-                    // The old map, if any, belongs to a measurement whose
-                    // geometry did not expose enough rigid motion. It must not
-                    // remain visible while the concise refusal is shown.
+                    // The map belongs to a measurement this refusal has
+                    // invalidated.
                     self.tools.align.settings.show_deviation = false;
                     self.clear_deviation_overlay();
                 }
@@ -194,11 +190,9 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Seat the moving scan in the best pose a search found and show how well
-    /// it fits.
-    ///
-    /// The search ranks its poses, so the first one is the answer; the operator
-    /// judges it on the heatmap that follows and undoes it if it is wrong.
+    /// Seat the moving scan in the best pose the search found and show how well
+    /// it fits. The first candidate wins. The operator judges it on the heatmap
+    /// and can undo it.
     fn apply_best_fit(&mut self, found: &occluview_align::AlignmentSearchResult) {
         let Some(best) = found.candidates.first() else {
             self.tools.align.pending_fit = None;
@@ -207,8 +201,8 @@ impl SceneContext<'_> {
         if !self.apply_fit_correction(best.pose) {
             return;
         }
-        // The commit rebuilds the scene and takes every derived claim down with
-        // it, so the fit is recorded only now, against the pose that landed.
+        // The commit drops derived claims, so record the fit only now, against
+        // the pose that landed.
         self.tools.align.fitted =
             self.current_fit_key()
                 .map(|key| crate::align::align_state::FittedAlignment {
@@ -220,9 +214,7 @@ impl SceneContext<'_> {
                 .locale
                 .tr(crate::i18n::message_id!("align-status-refined")),
         );
-        // An open contact reading owns the per-surface colouring, and the two
-        // overlays describe different measurements, so a landed fit closes the
-        // reading before its own map goes up.
+        // A landed fit closes the open contact reading before its own map goes up.
         if self.tools.contacts.is_open() {
             let ctx = self.ui.repaint_ctx.clone();
             self.close_contacts(&ctx);
@@ -231,9 +223,7 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Apply one landed measurement: adopt its display scale, paint the
-    /// deviation colours, and report the summary. Separate from
-    /// `apply_align_outcome` so each outcome arm stays readable.
+    /// Adopt the measurement's scale, paint its colours, and report the summary.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
@@ -241,15 +231,12 @@ impl SceneContext<'_> {
         seen: Option<occluview_align::Observability>,
         scale_mm: f64,
     ) {
-        // A measurement can finish after the operator hides the map or after
-        // the pose/mask that authorized it became stale. Generation normally
-        // drops that completion, but this boundary also owns the invariant so
-        // no late result can resurrect a hidden or unrefined overlay.
+        // A late result must not resurrect a hidden or unauthorized map.
         if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
             return;
         }
-        // The brush owns the per-vertex colour channel while it is open.
-        // (The caller repaints after every outcome, so no repaint here.)
+        // The brush owns the per-vertex colour channel while it is open, and
+        // the caller repaints after every outcome.
         if self.tools.align.brush.is_armed() {
             self.tools.align.status = Some(
                 self.ui
@@ -264,7 +251,7 @@ impl SceneContext<'_> {
         let Some(_summary) = stats.summary else {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
-            self.tools.align.stats = Some(stats);
+            self.tools.align.deviation_stats = Some(stats);
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -285,12 +272,11 @@ impl SceneContext<'_> {
             );
             return;
         }
-        self.tools.align.stats = Some(stats);
+        self.tools.align.deviation_stats = Some(stats);
         if !self.apply_deviation_colors(colors) {
-            // A generation mismatch should normally discard this completion,
-            // but the layer can still disappear between the worker snapshot
-            // and this UI poll. Never leave a refined/visible claim behind a
-            // measurement that could not be attached to the current mesh.
+            // A generation mismatch should normally discard this completion, but
+            // the layer can vanish between the worker snapshot and this poll. Never
+            // leave a refined or visible claim behind a measurement that did not attach.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -310,9 +296,8 @@ impl SceneContext<'_> {
 
     /// Measure again after a pose change, but only if the map is on screen.
     pub(in crate::app) fn measure_if_shown(&mut self) {
-        // Not while the brush is open. The markings and the map are both
-        // per-vertex colours on the same layer, so a measurement landing here
-        // would take the operator's own paint off the surface mid-stroke.
+        // Not while the brush is open: the markings and the map share the
+        // layer's per-vertex colours.
         if self.tools.align.brush.is_armed() {
             return;
         }
@@ -324,11 +309,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drop a map that the scan just moved out from under, and abandon whatever
-    /// the worker is still computing about the pose that map described.
-    ///
-    /// Showing a stale map is worse than showing none: the colours describe a
-    /// pose that no longer exists. The operator re-measures when they are ready.
+    /// Drop the map and any jobs for the pose it described.
     pub(in crate::app) fn invalidate_deviation_map(&mut self, reason: &str) {
         // Cancel work based on the previous pose before clearing its map.
         self.abandon_align_jobs();
@@ -347,11 +328,7 @@ impl SceneContext<'_> {
         ));
     }
 
-    /// Throw away every alignment job in flight, queued, or already finished and
-    /// waiting to be picked up.
-    ///
-    /// Cheap: it moves a counter and empties two small lists. Nothing here waits
-    /// on the worker thread.
+    /// Discard pending and finished align jobs without waiting on the worker.
     pub(in crate::app) fn abandon_align_jobs(&mut self) {
         self.tools.align.pending_fit = None;
         if let Some(worker) = self.tools.align.worker.as_ref() {
@@ -359,24 +336,17 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Settle everything a tab switch leaves behind.
-    ///
-    /// The map and ghosted layer belong to the Automatically tab; returning to
-    /// it restores controls only and requires a new Best fit matching result.
+    /// Commit the open drag, revoke the fit in both directions, and clear
+    /// tab-owned overlays.
     pub(in crate::app) fn settle_align_tab_change(&mut self) {
         // Commit any open drag before changing which tab owns pointer input.
         self.finish_align_drag();
         self.abandon_align_drag();
         self.abandon_align_jobs();
-        // Manual mode changes the pose without a Best fit result. Both tab
-        // directions therefore revoke the old authority: returning to
-        // Automatically must start with the map off and require a new refined
-        // match; role inference alone is not a measurement.
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
-        // Do not key cleanup only off the enum: a partial update can leave the
-        // colour cache or the faded companion alive after the enum has already
-        // been reset. Every derived visual belongs to the old tab/session.
+        // A partial update can leave a colour cache or faded companion alive
+        // after the enum itself has been reset.
         let had_derived_overlay = self.tools.align.overlay != AlignOverlay::Nothing
             || self.align_overlay_is_up()
             || !self.tools.align.ghosted.is_empty();
@@ -392,12 +362,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Write a new pose onto the moving layer, as one undo step. Returns whether
-    /// the pose actually reached the scene.
-    ///
-    /// It can fail to: the layer may have left the scene while the job ran, and
-    /// another tool may hold the edit state machine. The caller has to know,
-    /// because it is about to tell the operator the scan was aligned.
+    /// Commit the pose as one undo step. Returns false if the layer left or
+    /// history is busy.
     pub(in crate::app) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
@@ -416,10 +382,8 @@ impl SceneContext<'_> {
             super::mutation::PoseMutation::Changed(next) => next,
         };
         self.set_scene(next, false);
-        // An aligned scan is unsaved work, as a hand-dragged one is. The viewer
-        // has no project file, so the pose is the work product, and the close
-        // guard reads this one flag. Without it the app would close without
-        // asking and the alignment would be lost, along with every earlier fit.
+        // The pose is the work product and the close guard reads this flag,
+        // so an aligned scan counts as unsaved work.
         self.document.mark_mesh_edits_unsaved(moving_id);
         true
     }
@@ -429,14 +393,11 @@ impl SceneContext<'_> {
         self.commit_align_affine(pose.to_affine())
     }
 
-    /// Forget the last fit: its outlier marks, its map, and anything the worker
-    /// is still computing about it.
-    ///
-    /// Called where the pose stops being the one the fit produced — a hand drag,
-    /// a step through history. The red "ignored as an outlier" marks index pairs
-    /// by position and describe one particular fit, so they cannot outlive it:
-    /// left up after a Ctrl+Z they would mark pairs as rejected by a fit that
-    /// has been undone.
+    /// Forget the fit: outlier marks, map, and in-flight jobs. Called where the
+    /// pose stops being the one the fit produced, such as a hand drag or a step
+    /// through history. The red "ignored as an outlier" marks index pairs by
+    /// position and describe one particular fit, so they cannot outlive it:
+    /// after a Ctrl+Z they would mark pairs rejected by a fit that is undone.
     pub(in crate::app) fn forget_align_fit(&mut self, reason: &str) {
         self.tools.align.rejected.clear();
         self.invalidate_deviation_map(reason);
@@ -458,7 +419,7 @@ fn align_failure_parts(failure: AlignFailure) -> (crate::i18n::MessageId, String
             String::new(),
             String::new(),
         ),
-        AlignFailure::MeasurementDropped => (
+        AlignFailure::MeasurementUnavailable => (
             crate::i18n::message_id!("align-fail-recolor"),
             String::new(),
             String::new(),
@@ -492,13 +453,11 @@ fn fit_rejection_parts(rejection: FitRejection) -> (crate::i18n::MessageId, Stri
 }
 
 impl SceneContext<'_> {
-    /// The Align worker, replacing one that has died.
-    ///
-    /// `AlignWorker::submit` refuses every job once the thread has failed, and
-    /// an align worker can fail on a panic inside the refinement. Without a
-    /// replacement Align would stay dead for the rest of the session: the tool
-    /// armed, Best fit pressed, and no job ever running. The contact worker
-    /// respawns the same way.
+    /// The align worker, replaced when its thread has failed. `AlignWorker::submit`
+    /// refuses every job once the thread has failed, and a worker can fail on a
+    /// panic inside the refinement. Without a replacement, Align would stay dead
+    /// for the rest of the session: armed, Best fit pressed, no job ever running.
+    /// The contact worker respawns the same way.
     pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
         if self
             .tools
@@ -523,6 +482,14 @@ impl SceneContext<'_> {
 mod authority_tests;
 
 #[cfg(test)]
+#[path = "session_tests.rs"]
+mod session_tests;
+
+#[cfg(test)]
+#[path = "pose_tests.rs"]
+mod pose_tests;
+
+#[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
@@ -540,7 +507,7 @@ mod tests {
                 "align-fail-no-surface-fixed",
             ),
             (
-                super::AlignFailure::MeasurementDropped,
+                super::AlignFailure::MeasurementUnavailable,
                 "align-fail-recolor",
             ),
             (
@@ -664,8 +631,7 @@ mod tests {
         );
     }
 
-    /// Switching back to the automatic tab restores controls only. It must not
-    /// submit a measurement merely because the arm-time role guess survived.
+    /// Only a change in one of the selected layers affects the pair.
     #[test]
     fn change_invalidation_is_scoped_to_the_selected_pair() {
         use super::change_affects_pair;

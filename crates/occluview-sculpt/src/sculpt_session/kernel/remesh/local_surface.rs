@@ -1,20 +1,12 @@
-//! The surface a remesh edit must stay on, read from the edit's own
-//! neighbourhood.
-//!
-//! A live edit rewrites the faces around one edge or one vertex, and the
-//! surface it has to preserve is exactly those faces before the edit. The
-//! checks here therefore read a patch of at most two vertex stars. Building a
-//! search tree over the whole footprint on every dab answered the same
-//! question with thousands of tree queries, the largest single cost of a dab.
+//! The surface a live remesh edit must stay on, read from the edit's own
+//! neighbourhood: the faces around one or two vertices, sampled before the
+//! edit. The checks read at most two vertex stars.
 
 use super::*;
 use occluview_geometry::closest_point_on_triangle;
 
-/// Faces around one or two vertices, at their positions before an edit.
-///
-/// Fixed capacity on the stack: two stars of an ordinary surface hold far
-/// fewer faces, and an edit around a vertex of extreme valence is refused
-/// rather than allocated for.
+/// Faces around one or two vertices at their positions before an edit. Fixed
+/// capacity; a patch that would exceed it is refused, not grown.
 pub(in crate::sculpt_session::kernel) struct LocalSurface {
     faces: [(u32, [DVec3; 3]); Self::CAPACITY],
     len: usize,
@@ -48,14 +40,14 @@ impl LocalSurface {
         true
     }
 
-    fn faces(&self) -> &[(u32, [DVec3; 3])] {
+    fn filled(&self) -> &[(u32, [DVec3; 3])] {
         &self.faces[..self.len]
     }
 
     /// Closest point of the patch to `point`, with its distance.
     pub(in crate::sculpt_session::kernel) fn nearest(&self, point: DVec3) -> Option<(DVec3, f64)> {
         let mut best: Option<(DVec3, f64)> = None;
-        for &(_, [a, b, c]) in self.faces() {
+        for &(_, [a, b, c]) in self.filled() {
             let candidate = closest_point_on_triangle(point, a, b, c);
             let distance = (candidate - point).length();
             if distance.is_finite() && best.is_none_or(|(_, nearest)| distance < nearest) {
@@ -66,9 +58,8 @@ impl LocalSurface {
     }
 
     /// Whether `point` lies within `tolerance` of the patch. The face named by
-    /// `hint` is tried first: a sample taken on an edited face almost always
-    /// lies on that face's own old position, so most queries end after one
-    /// test.
+    /// `hint` is tried first, since a sample on an edited face usually lies on
+    /// its old position.
     pub(in crate::sculpt_session::kernel) fn within(
         &self,
         point: DVec3,
@@ -80,13 +71,13 @@ impl LocalSurface {
                 <= tolerance
         };
         if let Some(hint) = hint {
-            if let Some(&(_, corners)) = self.faces().iter().find(|(face, _)| *face == hint) {
+            if let Some(&(_, corners)) = self.filled().iter().find(|(face, _)| *face == hint) {
                 if close(corners) {
                     return true;
                 }
             }
         }
-        self.faces()
+        self.filled()
             .iter()
             .any(|&(face, corners)| Some(face) != hint && close(corners))
     }
@@ -113,15 +104,8 @@ impl LocalSurface {
 }
 
 impl SculptSession {
-    /// Largest distance, in millimetres, a live remesh edit may put between
-    /// the surface before and after it. A quarter of the target edge length,
-    /// kept between ten microns and a tenth of a millimetre.
-    pub(in crate::sculpt_session::kernel) fn remesh_tolerance_mm(target: f64) -> f64 {
-        (0.25 * target).clamp(0.010, 0.100)
-    }
-
     /// The live faces around `groups`, each once, at their current positions.
-    /// `None` when the patch would exceed its fixed capacity.
+    /// `None` when a face is missing from the topology or the patch is full.
     pub(in crate::sculpt_session::kernel) fn local_surface(
         &self,
         groups: &[u32],
@@ -130,6 +114,9 @@ impl SculptSession {
         self.fill_local_surface(groups, &mut patch).then_some(patch)
     }
 
+    /// Refill `patch` with every live face around `groups`, each once, at
+    /// current positions. False when a face is missing from the topology or the
+    /// patch is full.
     pub(in crate::sculpt_session::kernel) fn fill_local_surface(
         &self,
         groups: &[u32],
@@ -138,7 +125,7 @@ impl SculptSession {
         patch.clear();
         for &group in groups {
             for &face in self.topology.incident_triangles(group) {
-                if patch.faces().iter().any(|(seen, _)| *seen == face) {
+                if patch.filled().iter().any(|(seen, _)| *seen == face) {
                     continue;
                 }
                 let Some(corners) = self.topology.triangle(face) else {

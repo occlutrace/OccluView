@@ -1,14 +1,16 @@
-//! Incremental brush maintenance: indices, budgets and normals after a dab.
+//! Post-dab upkeep of ray buckets, normals, budgets and the dirty list.
 
 use super::*;
 
+/// Empty slot in the per-triangle normal-face table.
+const NO_FACE_SLOT: u32 = u32::MAX;
+
 impl SculptSession {
-    /// Post-dab upkeep, all dirty-region-only: relocate moved groups in the
-    /// brush grid and ray buckets (cheap span-compare skip — most sub-cell
-    /// moves are free), refresh the step budget, recompute normals for the
-    /// moved groups and their one-ring, and report the dirty vertices.
+    /// Post-dab upkeep, bounded to the dab footprint: update the ray buckets
+    /// for rewired and moved faces, refresh the step budget and normals, and
+    /// report the dirty vertices. The brush grid is relocated by the write and
+    /// merge sites.
     pub(crate) fn after_dab_maintenance(&mut self) -> Vec<u32> {
-        // Changed groups: snapshot vs current.
         let mut changed = std::mem::take(&mut self.region_candidates);
         changed.clear();
         for index in 0..self.dab_groups.len() {
@@ -69,8 +71,8 @@ impl SculptSession {
         self.dab_dirty_triangles = dirty;
         // Update only triangles whose cell span changed.
         let tri_generation = self.next_tri_stamp();
-        let mut moved_triangles = std::mem::take(&mut self.normal_scope);
-        moved_triangles.clear();
+        let mut respan_triangles = std::mem::take(&mut self.normal_scope);
+        respan_triangles.clear();
         for &group in &changed {
             for &triangle in self.topology.incident_triangles(group) {
                 if self.tri_marks[triangle as usize] != tri_generation {
@@ -89,39 +91,35 @@ impl SculptSession {
                         self.group_v(corners[2]),
                     );
                     if new_span != old_span {
-                        moved_triangles.push(triangle);
+                        respan_triangles.push(triangle);
                     }
                 }
             }
         }
-        if !moved_triangles.is_empty() {
-            moved_triangles.sort_unstable();
+        if !respan_triangles.is_empty() {
+            respan_triangles.sort_unstable();
             // The grid widens to hold whatever moved; it never re-bins the mesh
             // mid-stroke.
             self.rays
-                .update_triangles(&self.verts, &self.tris, &moved_triangles);
+                .update_triangles(&self.verts, &self.tris, &respan_triangles);
         }
-        self.normal_scope = moved_triangles;
-        // Dirty-region normals: the moved groups, the rewired groups, and
-        // their one-ring around them.
+        self.normal_scope = respan_triangles;
         let mut scope_seed = changed.clone();
         scope_seed.extend_from_slice(&topo_groups);
         let scope = self.collect_normal_scope(&scope_seed);
         self.refresh_step_budget(&scope);
         self.refresh_scope_normals(&scope);
-        // Report members of the scope (positions and/or normals changed).
-        let mut moved: Vec<u32> = Vec::with_capacity(scope.len() * 2);
+        let mut dirty_vertices: Vec<u32> = Vec::with_capacity(scope.len() * 2);
         for &group in &scope {
-            moved.extend_from_slice(self.topology.members(group));
+            dirty_vertices.extend_from_slice(self.topology.members(group));
         }
         self.normal_scope = scope;
         self.region_candidates = changed;
-        moved.sort_unstable();
-        moved
+        dirty_vertices.sort_unstable();
+        dirty_vertices
     }
 
-    /// The moved groups plus their welded one-ring, deduped via a stamp
-    /// with a stamp.
+    /// The given groups plus their welded one-ring, deduped with a group stamp.
     pub(crate) fn collect_normal_scope(&mut self, groups: &[u32]) -> Vec<u32> {
         let generation = self.next_stamp();
         let mut scope = std::mem::take(&mut self.normal_scope);
@@ -148,7 +146,7 @@ impl SculptSession {
             return;
         }
         self.prepare_normal_faces(scope);
-        self.refresh_cached_brush_scope_normals(scope);
+        self.refresh_brush_normals_from_cache(scope);
         self.refresh_cached_display_scope_normals(scope);
         self.clear_normal_face_slots();
     }
@@ -166,7 +164,7 @@ impl SculptSession {
             }
         }
         self.compute_normal_face_data();
-        self.normal_face_slots.resize(self.tris.len() / 3, u32::MAX);
+        self.normal_face_slots.resize(self.tris.len() / 3, NO_FACE_SLOT);
         for (slot, &triangle) in self.normal_triangles.iter().enumerate() {
             self.normal_face_slots[triangle as usize] = slot as u32;
         }
@@ -206,11 +204,11 @@ impl SculptSession {
 
     fn clear_normal_face_slots(&mut self) {
         for &triangle in &self.normal_triangles {
-            self.normal_face_slots[triangle as usize] = u32::MAX;
+            self.normal_face_slots[triangle as usize] = NO_FACE_SLOT;
         }
     }
 
-    fn refresh_cached_brush_scope_normals(&mut self, scope: &[u32]) {
+    fn refresh_brush_normals_from_cache(&mut self, scope: &[u32]) {
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
             use rayon::prelude::*;
@@ -236,7 +234,7 @@ impl SculptSession {
         let mut area = 0.0f64;
         for &triangle in self.topology.incident_triangles(group) {
             let slot = self.normal_face_slots[triangle as usize];
-            if slot == u32::MAX {
+            if slot == NO_FACE_SLOT {
                 continue;
             }
             let face = self.normal_group_faces[slot as usize];
@@ -287,7 +285,7 @@ impl SculptSession {
                     continue;
                 };
                 let face_slot = face_slots[triangle as usize];
-                if face_slot == u32::MAX {
+                if face_slot == NO_FACE_SLOT {
                     continue;
                 }
                 let face = face_normals[face_slot as usize];
@@ -303,7 +301,7 @@ impl SculptSession {
             }
         }
         let display_normals = &mut self.display_normals;
-        let output = &mut self.normal_member_output;
+        let member_normals = &mut self.normal_member_output;
         for &group in scope {
             let members = topology.members(group);
             for &vertex in members {
@@ -329,9 +327,9 @@ impl SculptSession {
                 };
                 display_normals[offset..offset + 3].copy_from_slice(&normal.to_array());
             }
-            output.resize(members.len(), Vec3::ZERO);
-            let output = &mut output[..members.len()];
-            output.fill(Vec3::ZERO);
+            member_normals.resize(members.len(), Vec3::ZERO);
+            let member_normals = &mut member_normals[..members.len()];
+            member_normals.fill(Vec3::ZERO);
             average_duplicate_normal_group(
                 members.len(),
                 |slot| {
@@ -342,7 +340,7 @@ impl SculptSession {
                         display_normals[offset + 2],
                     )
                 },
-                output,
+                member_normals,
             );
             for (slot, &vertex) in members.iter().enumerate() {
                 let offset = vertex as usize * 3;
@@ -351,8 +349,8 @@ impl SculptSession {
                     display_normals[offset + 1],
                     display_normals[offset + 2],
                 );
-                let normal = if output[slot].length_squared() > f32::EPSILON {
-                    output[slot]
+                let normal = if member_normals[slot].length_squared() > f32::EPSILON {
+                    member_normals[slot]
                 } else {
                     own
                 };
@@ -364,7 +362,7 @@ impl SculptSession {
     /// Refresh normals used by the geometry kernel before respace. The
     /// display-only split normals wait until post-dab maintenance, after the
     /// final positions for the dab are fixed.
-    pub(crate) fn refresh_brush_scope_normals(&mut self, scope: &[u32]) {
+    pub(crate) fn refresh_brush_normals_from_positions(&mut self, scope: &[u32]) {
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
             use rayon::prelude::*;
@@ -433,9 +431,9 @@ impl SculptSession {
         }
     }
 
-    /// One full pass computing every group's Voronoi-approximate area (1/3 of
-    /// incident triangle areas, one share per corner occurrence — identical
-    /// accumulation to [`Self::refresh_scope_normals`]) — session open only.
+    /// Area of every group: Voronoi-approximate, one third of each incident
+    /// triangle, one share per corner occurrence; the accumulation matches
+    /// [`Self::refresh_scope_normals`]. Called once when the session opens.
     pub(crate) fn compute_all_group_areas(&self) -> Vec<f32> {
         let mut areas = vec![0.0f32; self.topology.group_count()];
         for t in self.tris.as_chunks::<3>().0 {

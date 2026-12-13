@@ -3,15 +3,13 @@ use glam::Vec3;
 use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit};
 use occluview_mesh_edit::FaceSelection;
 
-/// Region selection request (freehand lasso or the marquee rectangle as a
-/// 4-point polygon). The dental CAD "Mark triangles" semantics: a triangle
-/// is taken iff its projected footprint intersects the outline in screen
-/// space (any triangle vertex inside the outline, any outline vertex inside
-/// the triangle, or any edges crossing) — so a lasso smaller than a big flat
-/// triangle, or one whose edge merely clips it, still marks it. When
-/// `through_mesh` is false the triangle must also face the camera (surface
-/// mode). Completed outlines accumulate into the existing highlight; with
-/// `unmark` (Shift) the outline un-marks instead.
+use super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
+#[cfg(test)]
+use super::selection_geometry::point_in_polygon_pts;
+
+/// Region selection request for a lasso or marquee outline. A triangle is
+/// marked when its screen footprint intersects the outline. With
+/// `through_mesh` false it must also face the camera; `unmark` clears instead.
 #[derive(Clone, Debug)]
 pub(crate) struct ScreenPolygonSelectionRequest<'a> {
     pub(crate) viewport_rect: egui::Rect,
@@ -24,11 +22,7 @@ pub(crate) struct ScreenPolygonSelectionRequest<'a> {
 pub(crate) struct FaceSelectionState {
     layer_id: SceneMeshId,
     selected_faces: Vec<bool>,
-    /// How many entries of `selected_faces` are set.
-    ///
-    /// Maintained, not counted. The count is read two or three times a frame
-    /// while the editor is open, and counting would scan every triangle of
-    /// every layer each time on a multi-layer case.
+    /// Number of true entries in `selected_faces`, kept in step by every write.
     selected_count: usize,
 }
 
@@ -64,14 +58,12 @@ impl FaceSelectionState {
         if entry.mesh.triangle_count() != self.selected_faces.len() {
             return None;
         }
-        self.set_face(hit.triangle_index, !unmark)
+        self.mark_face(hit.triangle_index, !unmark)
     }
 
-    /// Object-mode click: mark (or, with `unmark`/Shift, un-mark) every triangle
-    /// of the connected component under the cursor. Same layer-guard contract as
-    /// [`Self::select_scene_hit`]: `None` when the hit is off this selection's
-    /// layer, hidden, a point cloud, or stale against the live triangle count.
-    pub(super) fn select_scene_hit_component(
+    /// Mark (or un-mark with Shift) the whole connected component under the
+    /// cursor. Same guards as `select_scene_hit`.
+    pub(super) fn select_component_hit(
         &mut self,
         scene: &Scene,
         hit: ScenePickHit,
@@ -100,8 +92,8 @@ impl FaceSelectionState {
         self.selected_count
     }
 
-    /// Set one face and keep the running count in step. Every write goes
-    /// through here, so the count stays accurate.
+    /// Set one face and update the running count. False when the index is out
+    /// of range or the face already has that value.
     fn write_face(&mut self, triangle_index: usize, selected: bool) -> bool {
         let Some(slot) = self.selected_faces.get_mut(triangle_index) else {
             return false;
@@ -147,14 +139,9 @@ impl FaceSelectionState {
         true
     }
 
-    /// Region selection (lasso outline or the marquee as a 4-point polygon). A
-    /// triangle is taken iff its screen projection intersects the outline —
-    /// the dental CAD "Mark triangles" semantics — so a lasso smaller than a big
-    /// flat triangle, or one whose edge merely crosses it, still marks it.
-    /// Sparse flat regions have triangles much larger than a dense curved
-    /// surface's, so full containment would miss them. In surface mode the
-    /// triangle must also face the camera. Outlines accumulate; `unmark` clears
-    /// instead.
+    /// Region selection from a lasso or marquee polygon. A triangle is marked
+    /// when its screen footprint intersects the outline; surface mode also
+    /// needs it to face the camera. Outlines accumulate; `unmark` clears.
     pub(super) fn select_screen_polygon(
         &mut self,
         scene: &Scene,
@@ -184,23 +171,12 @@ impl FaceSelectionState {
         if polygon_bbox.width() <= f32::EPSILON || polygon_bbox.height() <= f32::EPSILON {
             return None;
         }
-        // Project the outline to f64 once; every predicate below is a robust
-        // f64 orientation test, so the polygon is reused across all triangles
-        // instead of re-converting per triangle.
-        let polygon_pts: Vec<ScreenPt> = polygon.iter().copied().map(ScreenPt::new).collect();
+        // Project the outline to f64 once and reuse it for every triangle.
+        let polygon_pts: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
 
-        // Precompute the orthographic projection basis once (see `OrthoProjector`
-        // — `camera.eye()`/`view_direction()`/`view_up()` each resolve the
-        // orientation quaternion, so routing every vertex through the shared
-        // per-point projector would recompute this basis millions of times on a
-        // large mesh). `toward_viewer` is the single constant view direction the
-        // ortho render selects through; a triangle is front-facing iff its
-        // geometric face normal has a positive component along it. Using this
-        // constant direction (not a per-face `eye - centroid`, a perspective-
-        // style vector that swings with lateral offset and would cull whole
-        // front-facing flat patches off the view axis) keeps surface mode
-        // consistent with the projection, and recomputing the normal from
-        // positions never trusts stored vertex normals (flat meshes leave unset).
+        // Build the ortho basis once: `toward_viewer` is the constant view
+        // direction; a triangle is front-facing when its geometric normal
+        // points along it.
         let projector = OrthoProjector::new(camera, request.viewport_rect)?;
         let toward_viewer = projector.toward_viewer();
         let mark = !request.unmark;
@@ -224,10 +200,7 @@ impl FaceSelectionState {
                 continue;
             }
 
-            // Cheap reject: a triangle whose screen bounding box does not even
-            // overlap the outline's box cannot intersect it. Prunes the vast
-            // majority of triangles far from the outline before any predicate
-            // runs — keeps the O(polygon) tests off the whole mesh.
+            // Skip triangles whose screen bbox misses the outline's bbox.
             let mut triangle_bbox = egui::Rect::NOTHING;
             triangle_bbox.extend_with(screen_a);
             triangle_bbox.extend_with(screen_b);
@@ -236,26 +209,18 @@ impl FaceSelectionState {
                 continue;
             }
 
-            // True polygon/triangle intersection (the dental CAD "Mark
-            // triangles" semantics): mark on any screen-space overlap, not
-            // only full containment. This is what makes a small lasso catch a
-            // large flat triangle.
             if !triangle_intersects_polygon(
-                ScreenPt::new(screen_a),
-                ScreenPt::new(screen_b),
-                ScreenPt::new(screen_c),
+                ScreenPoint::new(screen_a),
+                ScreenPoint::new(screen_b),
+                ScreenPoint::new(screen_c),
                 &polygon_pts,
             ) {
                 continue;
             }
 
-            // Surface mode: skip triangles that face away from the camera (no
-            // through-mesh pick). Through-mesh mode takes every enclosed face.
-            // Degeneracy must be relative to the triangle's own scale: an
-            // absolute epsilon in mm^4 would cull real micro-triangles
-            // (hi-res scanner facets have ~15 um edges). A triangle is
-            // degenerate only when its area is vanishing relative to its edge
-            // lengths, at any absolute scale.
+            // Surface mode: skip back-facing triangles. Degeneracy is judged
+            // relative to the triangle's own edge scale so micro-facets still
+            // select.
             if !request.through_mesh {
                 let e1 = (b - a).as_dvec3();
                 let e2 = (c - a).as_dvec3();
@@ -278,7 +243,7 @@ impl FaceSelectionState {
         Some(changed)
     }
 
-    fn set_face(&mut self, triangle_index: usize, selected: bool) -> Option<()> {
+    fn mark_face(&mut self, triangle_index: usize, selected: bool) -> Option<()> {
         if triangle_index >= self.selected_faces.len() {
             return None;
         }
@@ -291,11 +256,9 @@ impl FaceSelectionState {
     }
 }
 
-/// Triangle indices of the object (connected component) that owns
-/// `triangle_index` on `entry`'s mesh. Delegates to the welded-topology kernel
-/// so a soup STL resolves to whole objects, not per-facet confetti. `None` on a
-/// point cloud / faceless mesh or an out-of-range index — a no-op, never a
-/// panic.
+/// Connected-component triangle indices for `triangle_index` on `entry`'s mesh,
+/// resolved by the welded-topology kernel so a soup STL yields whole objects.
+/// `None` on a point cloud, faceless mesh or bad index, never a panic.
 fn component_triangles(entry: &SceneMesh, triangle_index: usize) -> Option<Vec<usize>> {
     occluview_mesh_edit::component_at_triangle_in_mesh(&entry.mesh, triangle_index)
         .ok()
@@ -317,10 +280,7 @@ fn triangle_world_points(
     ])
 }
 
-/// Precomputed orthographic projection basis. Built once per region-selection
-/// call so each of a large mesh's vertices projects with three dot products
-/// instead of re-resolving the camera orientation quaternion per point (the
-/// dominant cost when the shared per-point projector is called in a hot loop).
+/// Orthographic projection basis, resolved once per region-selection call.
 struct OrthoProjector {
     eye: Vec3,
     forward: Vec3,
@@ -385,9 +345,8 @@ impl OrthoProjector {
         })
     }
 
-    /// Project a world point to (screen pixel, depth), preserving the
-    /// established arithmetic for finite results. Reject nonfinite points,
-    /// depths, and screen coordinates before intersection predicates run.
+    /// Project a world point to (screen pixel, depth); `None` for non-finite
+    /// input or output.
     #[inline]
     fn project(&self, point: Vec3) -> Option<(egui::Pos2, f32)> {
         if !point.is_finite() {
@@ -418,160 +377,19 @@ impl OrthoProjector {
     }
 }
 
-/// 2D screen-space point in f64. The polygon/triangle intersection predicates
-/// run in f64 so large flat triangles and near-degenerate projections classify
-/// consistently (f32 orientation determinants lose sign near-collinearly).
-#[derive(Clone, Copy)]
-struct ScreenPt {
-    x: f64,
-    y: f64,
-}
-
-impl ScreenPt {
-    fn new(point: egui::Pos2) -> Self {
-        Self {
-            x: f64::from(point.x),
-            y: f64::from(point.y),
-        }
-    }
-}
-
-/// Twice the signed area of triangle (a, b, c): > 0 for one winding, < 0 for the
-/// other, 0 when collinear. The single orientation predicate every 2D
-/// intersection test below is built from.
-#[inline]
-fn orient(a: ScreenPt, b: ScreenPt, c: ScreenPt) -> f64 {
-    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
-}
-
-/// Whether the projected triangle intersects the outline in screen space
-/// (the dental CAD "Mark triangles" semantics): true if any of — a triangle
-/// vertex is inside the outline, an outline vertex is inside the triangle, or
-/// an outline edge crosses a triangle edge. The two vertex-inside tests catch
-/// the common fully-inside / fully-containing cases cheaply; the edge test only
-/// settles the straddling boundary triangles neither vertex test resolved.
-fn triangle_intersects_polygon(
-    a: ScreenPt,
-    b: ScreenPt,
-    c: ScreenPt,
-    polygon: &[ScreenPt],
-) -> bool {
-    // (a) any triangle vertex inside the outline (triangle ⊆ / clipped by it).
-    if point_in_polygon_pts(a, polygon)
-        || point_in_polygon_pts(b, polygon)
-        || point_in_polygon_pts(c, polygon)
-    {
-        return true;
-    }
-    // (b) any outline vertex inside the triangle (outline ⊆ a big triangle —
-    // the flat-surface case: the lasso sits wholly within one large triangle).
-    for &point in polygon {
-        if point_in_triangle(point, a, b, c) {
-            return true;
-        }
-    }
-    // (c) any outline edge crosses a triangle edge (a straddle with no vertex of
-    // either shape inside the other).
-    let triangle_edges = [(a, b), (b, c), (c, a)];
-    let vertex_count = polygon.len();
-    let mut previous = vertex_count - 1;
-    for current in 0..vertex_count {
-        let edge_start = polygon[previous];
-        let edge_end = polygon[current];
-        for &(t0, t1) in &triangle_edges {
-            if segments_intersect(edge_start, edge_end, t0, t1) {
-                return true;
-            }
-        }
-        previous = current;
-    }
-    false
-}
-
-/// Whether `point` lies inside triangle (a, b, c) (edges inclusive). A
-/// degenerate (zero-area) projected triangle contains nothing here — such a
-/// triangle is instead caught, if at all, by the vertex-inside or edge-crossing
-/// tests, so this never reports a spurious hit from a collapsed projection.
-#[inline]
-fn point_in_triangle(point: ScreenPt, a: ScreenPt, b: ScreenPt, c: ScreenPt) -> bool {
-    if orient(a, b, c).abs() <= f64::EPSILON {
-        return false;
-    }
-    let d1 = orient(a, b, point);
-    let d2 = orient(b, c, point);
-    let d3 = orient(c, a, point);
-    let has_negative = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
-    let has_positive = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
-    !(has_negative && has_positive)
-}
-
-/// Whether the closed segments (p1, p2) and (p3, p4) intersect, including
-/// collinear touching. Classic four-orientation test, evaluated in f64.
-#[inline]
-fn segments_intersect(p1: ScreenPt, p2: ScreenPt, p3: ScreenPt, p4: ScreenPt) -> bool {
-    let d1 = orient(p3, p4, p1);
-    let d2 = orient(p3, p4, p2);
-    let d3 = orient(p1, p2, p3);
-    let d4 = orient(p1, p2, p4);
-    if ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0))
-        && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0))
-    {
-        return true;
-    }
-    (d1 == 0.0 && on_segment(p3, p4, p1))
-        || (d2 == 0.0 && on_segment(p3, p4, p2))
-        || (d3 == 0.0 && on_segment(p1, p2, p3))
-        || (d4 == 0.0 && on_segment(p1, p2, p4))
-}
-
-/// Whether `point`, known to be collinear with segment (a, b), lies within it.
-#[inline]
-fn on_segment(a: ScreenPt, b: ScreenPt, point: ScreenPt) -> bool {
-    point.x >= a.x.min(b.x)
-        && point.x <= a.x.max(b.x)
-        && point.y >= a.y.min(b.y)
-        && point.y <= a.y.max(b.y)
-}
-
-/// Even-odd crossing-number point-in-polygon on a 2D closed outline (f64).
-/// Orientation-agnostic, so it works in egui's y-down screen space unchanged.
-/// The straddle guard rules out the horizontal-edge divide-by-zero, so no
-/// epsilon fudge is needed. This runs O(polygon) per query on the whole mesh's
-/// enclosed triangles, so the `above` flag is carried across edges (one
-/// y-compare per vertex, not two per edge).
-#[inline]
-fn point_in_polygon_pts(point: ScreenPt, polygon: &[ScreenPt]) -> bool {
-    let vertex_count = polygon.len();
-    if vertex_count < 3 {
-        return false;
-    }
-    let mut inside = false;
-    let mut previous_point = polygon[vertex_count - 1];
-    let mut previous_above = previous_point.y > point.y;
-    for &current_point in polygon {
-        let current_above = current_point.y > point.y;
-        if current_above != previous_above {
-            let crossing_x = (previous_point.x - current_point.x) * (point.y - current_point.y)
-                / (previous_point.y - current_point.y)
-                + current_point.x;
-            if point.x < crossing_x {
-                inside = !inside;
-            }
-        }
-        previous_point = current_point;
-        previous_above = current_above;
-    }
-    inside
-}
-
-/// Even-odd point-in-polygon on screen pixels — a thin `egui::Pos2` wrapper over
-/// [`point_in_polygon_pts`], kept for the outline unit test.
+/// Test-only egui wrapper over [`point_in_polygon_pts`].
 #[cfg(test)]
 fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
-    let polygon: Vec<ScreenPt> = polygon.iter().copied().map(ScreenPt::new).collect();
-    point_in_polygon_pts(ScreenPt::new(point), &polygon)
+    let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
+    point_in_polygon_pts(ScreenPoint::new(point), &polygon)
 }
 
 #[cfg(test)]
-#[path = "selection_tests.rs"]
-mod tests;
+#[path = "selection_polygon_tests.rs"]
+mod polygon_tests;
+#[cfg(test)]
+#[path = "selection_projection_tests.rs"]
+mod projection_tests;
+#[cfg(test)]
+#[path = "selection_perf_tests.rs"]
+mod perf_tests;

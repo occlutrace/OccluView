@@ -11,7 +11,8 @@ use super::super::{
 const VK_F: u32 = 0x46;
 /// Virtual-key code for the `W` (wireframe toggle) shortcut.
 const VK_W: u32 = 0x57;
-use super::{PreviewDragMode, PreviewHandler};
+use super::handler::PreviewDragMode;
+use super::PreviewHandler;
 
 pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
     let init = PREVIEW_WINDOW_CLASS.get_or_init(|| {
@@ -33,11 +34,8 @@ pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
     init.map_err(windows::core::Error::from_hresult)
 }
 
-/// The preview child wndproc. Every pointer, paint, and resize interaction
-/// funnels through here, so this is a COM-ABI-equivalent boundary: a panic
-/// unwinding out of this `extern "system"` fn aborts the whole `prevhost`
-/// surrogate. `com_entry` converts a panic into a no-op `LRESULT(0)` — a
-/// degraded frame beats taking down every preview the host is serving.
+/// The preview child wndproc. A panic may not unwind out of an
+/// `extern "system"` function, so `com_entry` turns one into `LRESULT(0)`.
 unsafe extern "system" fn preview_window_proc(
     hwnd: HWND,
     message: u32,
@@ -195,12 +193,9 @@ unsafe fn preview_window_proc_body(
             }
         }
         WM_NCDESTROY => {
-            // The other direction: Explorer destroyed the parent, so this child
-            // died with it and the handler is still holding its HWND. Left
-            // stale, a later `Unload` would call `DestroyWindow` on a handle
-            // the system has since reused. Clear both ends here -- the
-            // handler's cell, and the raw pointer this window holds -- so
-            // neither side can reach the other again.
+            // Explorer may destroy this child with its parent. Clear both the
+            // handler's HWND cell and this window's back-pointer so a later
+            // Unload cannot act on a reused handle.
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 if handler.preview_hwnd.get() == hwnd {
                     handler.preview_hwnd.set(HWND::default());
@@ -220,14 +215,8 @@ unsafe fn preview_window_proc_body(
 
 /// Whether `hwnd` still carries `handler` as its back-pointer.
 ///
-/// The one question that can be answered safely after a modal message pump.
-/// `TrackPopupMenuEx` pumps this apartment, so the host can call `Unload` and
-/// release the handler while the menu is up: the object is freed and the frame
-/// that opened the menu is still on the stack, because `Drop` destroys the
-/// window rather than unwinding its caller. `destroy_preview_window` clears
-/// this slot before destroying the window, so a cleared or reassigned slot
-/// signals that the pointer in hand is not the live handler.
-/// Only the pointer value is compared; nothing is dereferenced.
+/// `TrackPopupMenuEx` pumps this apartment, so the handler may have been
+/// unloaded and detached while the menu was up. Only the pointer is compared.
 pub(super) fn window_owns_handler(hwnd: HWND, handler: *const PreviewHandler) -> bool {
     // SAFETY: reads the back-pointer slot this module sets at WM_NCCREATE.
     let stored = unsafe {

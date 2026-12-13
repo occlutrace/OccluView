@@ -1,9 +1,7 @@
-//! Camera model and the dental **occlusal default** framing.
+//! Camera model and the dental occlusal default framing.
 //!
-//! The default camera looks down onto the occlusal plane — the chewing surface
-//! — fit to the mesh bounding box. This is the single most visible
-//! "this is a dental tool" signal, and it is shared by the app and the thumbnail
-//! renderer so the two match pixel-for-pixel.
+//! The default camera looks onto the occlusal plane (the chewing surface),
+//! fit to the mesh bounding box; the app and the thumbnail renderer share it.
 
 mod framing;
 mod input;
@@ -26,17 +24,13 @@ pub use presets::{CameraAxisView, CameraPreset};
 /// same floor.
 pub const MIN_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
 
-/// How much of the framed height a fitted bounding sphere fills.
+/// Fraction of the framed height a fitted bounding sphere fills, in 0..1.
 ///
-/// Shared by the fits in this module and the shell's preview. The radius
-/// derivations around it differ on purpose and stay separate; the fill factor
-/// is the same for all of them.
-///
-/// Thumbnails use a tighter 0.90 because a tile is square; that is a separate
-/// value, not a copy of this one.
+/// Shared by the fits here and the shell preview; the radius derivations around
+/// it differ on purpose and stay separate. The thumbnail renderer applies its
+/// own projected-span fills.
 pub const BBOX_FRAME_FILL: f32 = 0.7;
-/// Zoom-out ceiling: generous (a 1 km tall viewport for mm-scale dental
-/// scenes) yet far below f32 overflow, keeping the projection matrix finite.
+/// Zoom-out ceiling in mm; keeps the projection matrix finite.
 pub(super) const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
 
 /// Projection model used by the inspection camera.
@@ -46,7 +40,7 @@ pub enum CameraProjection {
     Orthographic,
 }
 
-/// An orbital camera, the natural model for inspecting a mesh.
+/// Orbital inspection camera.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Camera {
     /// World-space point at the center of the view plane.

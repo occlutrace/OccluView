@@ -204,12 +204,8 @@ fn visible_bulk_operations_ignore_hidden_layers() {
     assert!(!controller.clear_visible_selections(&scene));
 }
 
-/// A menu action must run on every marked layer, not only the clicked one.
-///
-/// The operator marks faces with the Marquee or the Lasso, and those marks land
-/// on every visible layer they crossed. Delete from the layer menu follows the
-/// same visible-selection plan the Mesh Editor's buttons use, so that plan
-/// decides the target set.
+/// A layer-menu action targets every marked visible layer, using the same
+/// visible-selection plan as the Mesh Editor buttons.
 #[test]
 fn a_menu_action_targets_every_marked_visible_layer() {
     let Some(mesh_a) = two_triangle_mesh(Some("A")) else {

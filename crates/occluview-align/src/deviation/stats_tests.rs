@@ -1,0 +1,229 @@
+//! Deviation statistics tests.
+#![allow(clippy::expect_used)]
+
+use super::test_support::{
+    all_measured, lifted, many_positions, map_of, offset_profile_grid, settings,
+};
+use super::{
+    deviation_colors, deviation_stats, DeviationMap, RampSettings, Validity, MIN_MEASURED,
+    NO_DATA_COLOR,
+};
+use crate::{display_map, Soup};
+
+#[test]
+fn statistics_count_only_measured_vertices() {
+    // 40 vertices: one goes out of reach and 39 still clear MIN_MEASURED.
+    const COUNT: usize = 40;
+    let mut moving = lifted(&many_positions(COUNT), 0.1);
+    moving[2] = 40.0;
+    let map = map_of(&moving, &[], &settings());
+
+    let stats = deviation_stats(&map, 0.2);
+    assert_eq!(stats.unmeasured.total(), 1);
+    assert_eq!(stats.unmeasured.out_of_reach, 1);
+    #[allow(clippy::cast_possible_truncation)]
+    let expected_measured = COUNT as u32 - 1;
+    assert_eq!(stats.measured, expected_measured);
+    let summary = stats
+        .summary
+        .expect("39 measured vertices clears MIN_MEASURED");
+    assert!((summary.within_tolerance - 1.0).abs() < 1e-9);
+    assert!((summary.mean_abs - 0.1).abs() < 1e-4);
+}
+
+/// The same piecewise-planar scan gets a different vertex-weighted summary
+/// when the flat, higher-deviation half is sampled more densely. The actual
+/// readings, raw map, display copy and no-data entry stay distinct.
+#[test]
+fn remeshing_sampling_density_changes_vertex_summary_not_raw_readings() {
+    let (mut coarse_positions, coarse_indices) = offset_profile_grid(&[0.0, 5.0, 10.0]);
+    let mut dense_x = vec![0.0];
+    dense_x.extend((0_u16..=32).map(|step| 5.0 + f32::from(step) * (5.0 / 32.0)));
+    let (mut dense_positions, dense_indices) = offset_profile_grid(&dense_x);
+
+    // The same detached point in both inputs is deliberately beyond the fixed
+    // sheet's influence radius, so it remains no-data rather than entering
+    // either vertex-weighted population.
+    coarse_positions.extend_from_slice(&[5.0, 5.0, 50.0]);
+    dense_positions.extend_from_slice(&[5.0, 5.0, 50.0]);
+
+    let coarse_map = map_of(&coarse_positions, &coarse_indices, &settings());
+    let dense_map = map_of(&dense_positions, &dense_indices, &settings());
+    let coarse_grid_vertices = coarse_positions.len() / 3 - 1;
+    let dense_grid_vertices = dense_positions.len() / 3 - 1;
+    for (positions, map, count) in [
+        (&coarse_positions, &coarse_map, coarse_grid_vertices),
+        (&dense_positions, &dense_map, dense_grid_vertices),
+    ] {
+        for (vertex, point) in positions.as_chunks::<3>().0.iter().take(count).enumerate() {
+            assert_eq!(map.validity[vertex], Validity::Measured);
+            let expected = if point[0] == 0.0 { 0.0 } else { 0.2 };
+            assert!(
+                (map.signed_mm[vertex] - expected).abs() < 1e-6,
+                "x={} reads {}, expected the exact planar offset {expected}",
+                point[0],
+                map.signed_mm[vertex]
+            );
+        }
+        assert_eq!(map.validity[count], Validity::OutOfReach);
+    }
+
+    let raw_before_display = coarse_map.clone();
+    // 0.1 mm separates the fixture's two readings (0.0 and 0.2).
+    let coarse_stats = deviation_stats(&coarse_map, 0.1);
+    let dense_stats = deviation_stats(&dense_map, 0.1);
+    assert_eq!(
+        coarse_stats.measured,
+        u32::try_from(coarse_grid_vertices).unwrap()
+    );
+    assert_eq!(
+        dense_stats.measured,
+        u32::try_from(dense_grid_vertices).unwrap()
+    );
+    assert_eq!(coarse_stats.unmeasured.out_of_reach, 1);
+    assert_eq!(dense_stats.unmeasured.out_of_reach, 1);
+    let coarse_summary = coarse_stats.summary.unwrap();
+    let dense_summary = dense_stats.summary.unwrap();
+    assert!(
+        (coarse_summary.mean_abs - (0.2 * 2.0 / 3.0)).abs() < 1e-6,
+        "three x columns with two elevated columns: {coarse_summary:?}"
+    );
+    assert!(
+        (dense_summary.mean_abs - (0.2 * 33.0 / 34.0)).abs() < 1e-6,
+        "34 x columns with 33 elevated columns: {dense_summary:?}"
+    );
+    assert!((coarse_summary.within_tolerance - (1.0 / 3.0)).abs() < 1e-9);
+    assert!((dense_summary.within_tolerance - (1.0 / 34.0)).abs() < 1e-9);
+
+    let shown = display_map(
+        &coarse_map,
+        Soup {
+            positions: &coarse_positions,
+            indices: &coarse_indices,
+            mask: None,
+        },
+    );
+    assert_eq!(coarse_map, raw_before_display, "display smoothing must copy");
+    assert!(coarse_map
+        .signed_mm
+        .iter()
+        .zip(&shown.signed_mm)
+        .zip(&coarse_map.validity)
+        .any(|((&raw, &displayed), state)| {
+            *state == Validity::Measured && (raw - displayed).abs() > 1e-6
+        }), "the varying field must change in the display copy");
+    assert_eq!(shown.validity, coarse_map.validity);
+    assert_eq!(shown.signed_mm.last(), coarse_map.signed_mm.last());
+    assert_eq!(deviation_stats(&coarse_map, 0.1), coarse_stats);
+    assert_eq!(
+        deviation_colors(&shown, &RampSettings::default()).last().copied(),
+        Some(NO_DATA_COLOR),
+        "the unmeasured vertex remains grey in the display copy"
+    );
+}
+
+#[test]
+fn non_finite_readings_are_excluded_from_statistics() {
+    let mut map = all_measured(MIN_MEASURED);
+    map.signed_mm
+        .extend_from_slice(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY]);
+    map.validity.extend_from_slice(&[Validity::Measured; 3]);
+    let stats = deviation_stats(&map, 0.1);
+    assert_eq!(stats.measured, MIN_MEASURED);
+    assert_eq!(stats.unmeasured.unusable, 3);
+    let summary = stats.summary.unwrap();
+    assert!((summary.mean_abs - 0.05).abs() < 1e-7);
+    assert!((summary.rms - 0.05).abs() < 1e-7);
+    assert!((summary.within_tolerance - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn an_even_sized_map_uses_both_middle_values_for_its_median() {
+    let mut map = all_measured(MIN_MEASURED);
+    for (slot, value) in map.signed_mm.iter_mut().enumerate() {
+        *value = if slot < map.validity.len() / 2 {
+            -0.04
+        } else {
+            0.08
+        };
+    }
+    let summary = deviation_stats(&map, 0.1).summary.unwrap();
+    assert!((summary.median - 0.02).abs() < 1e-7, "{summary:?}");
+    map.signed_mm.push(0.12);
+    map.validity.push(Validity::Measured);
+    let summary = deviation_stats(&map, 0.1).summary.unwrap();
+    assert!((summary.median - 0.08).abs() < 1e-7, "{summary:?}");
+}
+
+/// A map with nothing measured has no summary, not a zero summary.
+#[test]
+fn a_map_where_nothing_was_measured_reports_no_summary() {
+    let map = DeviationMap {
+        signed_mm: vec![0.0; 4],
+        validity: vec![Validity::OutOfReach; 4],
+    };
+    let stats = deviation_stats(&map, 0.2);
+    assert_eq!(stats.measured, 0);
+    assert_eq!(stats.unmeasured.total(), 4);
+    assert!(
+        stats.summary.is_none(),
+        "zero measured vertices must not produce a summary at all"
+    );
+}
+
+/// The exact floor `MIN_MEASURED` promises: one vertex short of it must read
+/// as unsummarized, and the floor itself must read as summarized.
+#[test]
+fn fewer_than_min_measured_yields_none_and_the_floor_itself_yields_some() {
+    let below = deviation_stats(&all_measured(MIN_MEASURED - 1), 0.2);
+    assert!(
+        below.summary.is_none(),
+        "{} measured vertices is one short of MIN_MEASURED",
+        MIN_MEASURED - 1
+    );
+
+    let at_floor = deviation_stats(&all_measured(MIN_MEASURED), 0.2);
+    assert!(
+        at_floor.summary.is_some(),
+        "{MIN_MEASURED} measured vertices clears the floor"
+    );
+}
+
+/// The unmeasured causes are counted separately, not as one total.
+#[test]
+fn every_reason_a_vertex_is_grey_is_counted_on_its_own() {
+    let map = DeviationMap {
+        signed_mm: vec![0.0; 6],
+        validity: vec![
+            Validity::Measured,
+            Validity::Excluded,
+            Validity::Excluded,
+            Validity::OutOfReach,
+            Validity::NonFinite,
+            Validity::DegenerateNormal,
+        ],
+    };
+    let stats = deviation_stats(&map, 0.2);
+    assert_eq!(stats.measured, 1);
+    assert_eq!(stats.unmeasured.excluded, 2);
+    assert_eq!(stats.unmeasured.out_of_reach, 1);
+    assert_eq!(
+        stats.unmeasured.unusable, 2,
+        "a non-finite vertex and a degenerate normal are both bad data"
+    );
+    assert_eq!(stats.unmeasured.total(), 5, "and they still add up");
+}
+
+/// The count is kept even when there is too little measured surface to summarise,
+/// which is where the operator needs to know why.
+#[test]
+fn the_reasons_survive_a_measurement_too_small_to_summarise() {
+    let map = DeviationMap {
+        signed_mm: vec![0.0; 3],
+        validity: vec![Validity::Measured, Validity::Excluded, Validity::OutOfReach],
+    };
+    let stats = deviation_stats(&map, 0.2);
+    assert!(stats.summary.is_none(), "one measured vertex says nothing");
+    assert_eq!(stats.unmeasured.excluded, 1);
+    assert_eq!(stats.unmeasured.out_of_reach, 1);
+}

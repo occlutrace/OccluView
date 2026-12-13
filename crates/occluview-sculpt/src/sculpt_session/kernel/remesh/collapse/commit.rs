@@ -1,9 +1,7 @@
 use super::*;
 
 impl SculptSession {
-    /// Apply a validated collapse. `plan_collapse_edge` checks every condition
-    /// against its input geometry.
-    // the validated collapse plan commits in one order.
+    /// Apply a validated collapse. The plan already passed every geometry check.
     #[allow(clippy::too_many_lines)]
     pub(super) fn commit_collapse_edge(
         &mut self,
@@ -20,9 +18,10 @@ impl SculptSession {
             rewires,
             removals,
         } = plan;
-        // Commit: survivor and the retired slot take the midpoint bits.
-        // Both groups relocate in the brush grid first: later maintenance
-        // and undo relocate from these cells and fault on stale ones.
+        // The survivor and the retired slot take the planned target: its own
+        // position for a pinned survivor, the midpoint otherwise. Relocate both
+        // in the brush grid first: later maintenance and undo read these cells
+        // and fault on stale ones.
         self.record_stroke_vertex(survivor_raw);
         self.record_stroke_vertex(retired_raw);
         self.set_v(survivor_raw, survivor_target);
@@ -59,21 +58,21 @@ impl SculptSession {
             let rem_off = removal.slot as usize * 3;
             journal.push_rewire(topology_journal::TopoRewire {
                 tri: removal.slot,
-                before: removal.at_removed,
-                after: removal.at_last,
+                before: removal.removed_corners,
+                after: removal.tail_corners,
             });
-            journal.push_collapse(topology_journal::CollapsedSlot {
+            journal.push_collapse(topology_journal::TopoCollapsedSlot {
                 removed: removal.slot,
                 last: removal.last,
-                at_removed_corners: removal.at_removed,
+                at_removed_corners: removal.removed_corners,
                 at_removed_origin: removal.at_removed_origin,
-                at_last_corners: removal.at_last,
+                at_last_corners: removal.tail_corners,
                 at_last_origin: removal.at_last_origin,
             });
             if removal.slot != removal.last {
-                self.tris[rem_off..rem_off + 3].copy_from_slice(&removal.at_last);
+                self.tris[rem_off..rem_off + 3].copy_from_slice(&removal.tail_corners);
                 self.topology
-                    .rewrite_triangle(removal.slot, removal.last_triple);
+                    .rewrite_triangle(removal.slot, removal.tail_groups);
                 self.face_origin[removal.slot as usize] = removal.at_last_origin;
             }
             let last_off = removal.last as usize * 3;
@@ -85,15 +84,10 @@ impl SculptSession {
             self.live_tris = removal.last;
             journal.live_tris = removal.last;
         }
-        // Retire the group: clear its rows and mark it retired. Grid entries
-        // stay but every consumer gates on the bitmap plus the emptied rows.
-        // The ray grid catches up once, at the end of the step: nothing between
-        // here and there casts a ray.
-        // Exact incident rows, one journal patch per group (pre-op row
-        // straight to final row). Intermediate patches would replay stale
-        // slot ids on undo: a slot that dies later in this same op must
-        // never appear in a journaled row. A face both rewired and swapped
-        // ends up listed exactly once, under its final slot.
+        // Retire the group: grid entries stay; consumers gate on the bitmap and
+        // the emptied rows. The ray grid catches up at the end of the step, where
+        // nothing casts a ray. Rows are not journaled: replay derives them, so
+        // each group's final row is written once, with faces under their final slots.
         let group_triple = |session: &Self, raw: &[u32; 3]| -> [u32; 3] {
             [
                 session.topology.group_of(raw[0]),
@@ -113,9 +107,9 @@ impl SculptSession {
             }
         }
         for removal in &removals {
-            for &group in group_triple(self, &removal.at_removed)
+            for &group in group_triple(self, &removal.removed_corners)
                 .iter()
-                .chain(group_triple(self, &removal.at_last).iter())
+                .chain(group_triple(self, &removal.tail_corners).iter())
             {
                 if !affected.contains(&group) {
                     affected.push(group);
@@ -145,7 +139,7 @@ impl SculptSession {
                     row.retain(|&t| t != removal.slot);
                     continue;
                 }
-                let in_moved = group_triple(self, &removal.at_last).contains(&group);
+                let in_moved = group_triple(self, &removal.tail_corners).contains(&group);
                 // Drop both slots first: the removed slot takes new
                 // content below and the tail slot dies here.
                 row.retain(|&t| t != removal.slot && t != removal.last);

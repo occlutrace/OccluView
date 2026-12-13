@@ -2,7 +2,7 @@ use crate::app_files::path_display_name;
 use occluview_core::SceneMesh;
 use std::path::PathBuf;
 
-pub(crate) fn layer_hover(
+pub(crate) fn layer_hover_text(
     paths: &[PathBuf],
     entry: &SceneMesh,
     index: usize,
@@ -32,9 +32,9 @@ pub(crate) fn layer_label(
     )
 }
 
-/// ASCII fallback stem for default export filenames. Not localized: a
-/// default filename must survive any filesystem locale
-/// (see the `layer-unnamed` catalog key for the operator-visible name).
+/// ASCII fallback stem for default export filenames. Not localized: a default
+/// filename must survive any filesystem locale (the operator-visible name comes
+/// from the `layer-unnamed` catalog key).
 pub(crate) fn ascii_layer_stem(index: usize) -> String {
     format!("layer-{}", index + 1)
 }
@@ -85,6 +85,6 @@ mod tests {
         let placeholder = vec![PathBuf::new()];
 
         assert_eq!(layer_label(&placeholder, &named, 0, &english()), "Part B");
-        assert_eq!(layer_hover(&placeholder, &named, 0, &english()), "Part B");
+        assert_eq!(layer_hover_text(&placeholder, &named, 0, &english()), "Part B");
     }
 }

@@ -1,6 +1,6 @@
 use super::{
     sample_stride, FormatError, Mesh, RobustBoundsSampler, SurfaceGridCluster, Vec3, Vertex,
-    FAST_CLUSTER_GRID, ROBUST_BOUNDS_SAMPLE_LIMIT, STL_FIRST_TRIANGLE_OFFSET, STL_HEADER_SIZE,
+    CLUSTER_GRID_CELLS, ROBUST_BOUNDS_SAMPLE_LIMIT, STL_FIRST_TRIANGLE_OFFSET, STL_HEADER_SIZE,
     STL_TRIANGLE_SIZE,
 };
 
@@ -20,7 +20,7 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
             reason: "count field is not 4 bytes".to_string(),
         })?;
     let declared_count = u32::from_le_bytes(count_bytes) as usize;
-    let actual_count = actual_stl_triangle_count(bytes, declared_count)?;
+    let actual_count = available_stl_triangle_count(bytes, declared_count)?;
     if actual_count == 0 {
         return Err(FormatError::Truncated {
             format: "STL (binary)",
@@ -32,7 +32,7 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     // Read every triangle and weld vertices onto a coarse grid so the reduced
     // mesh remains a solid surface. Robust bounds are computed first.
     let (min, max) = stl_robust_bounds(bytes, actual_count)?;
-    let mut cluster = SurfaceGridCluster::new("STL", min, max, FAST_CLUSTER_GRID);
+    let mut cluster = SurfaceGridCluster::new("STL", min, max, CLUSTER_GRID_CELLS);
 
     for triangle_index in 0..actual_count {
         let (normal, a, b, c) = decode_stl_triangle(bytes, triangle_index)?;
@@ -123,7 +123,7 @@ fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatE
     })
 }
 
-fn actual_stl_triangle_count(bytes: &[u8], declared_count: usize) -> Result<usize, FormatError> {
+fn available_stl_triangle_count(bytes: &[u8], declared_count: usize) -> Result<usize, FormatError> {
     let declared_end = STL_FIRST_TRIANGLE_OFFSET + declared_count * STL_TRIANGLE_SIZE;
     if bytes.len() >= declared_end {
         return Ok(declared_count);

@@ -1,7 +1,4 @@
-//! Unsaved-work guard dialogs (close + replace-open).
-//!
-//! Content only: dispatch stays with the app methods that open each guard
-//! (`app_dialogs` owns the toolbar/dialog surface).
+//! Shared unsaved-work guard modal; callers supply the text and dispatch the action.
 
 use eframe::egui;
 
@@ -28,8 +25,7 @@ pub(super) struct GuardDialogResponse {
     pub(super) action: Option<GuardDialogAction>,
 }
 
-// Canonical button labels "Save…", "Discard and open", "Cancel" resolve
-// through `guard-save`, `guard-*-destructive`, `guard-cancel`.
+// Button labels resolve through guard-save, guard-*-destructive and guard-cancel.
 pub(super) fn show_guard_dialog(
     ctx: &egui::Context,
     locale: &crate::i18n::LocaleManager,

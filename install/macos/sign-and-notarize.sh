@@ -1,19 +1,8 @@
 #!/usr/bin/env bash
-# Sign, notarize and staple the Apple Silicon release artifacts.
-#
-# Run after build-app.sh. Signs the bundled CLI and the app with Developer ID
-# Application under the hardened runtime, rebuilds the disk image and the
-# installer package from the signed app, signs the image with the same
-# identity and the package with Developer ID Installer, then notarizes and
-# staples both. Leaves OccluView-<version>-aarch64.dmg and .pkg in
-# target/macos (or $CARGO_TARGET_DIR/macos).
-#
-# Environment:
-#   OCCLUVIEW_MACOS_APP_IDENTITY        "Developer ID Application: <name> (<team>)"
-#   OCCLUVIEW_MACOS_INSTALLER_IDENTITY  "Developer ID Installer: <name> (<team>)"
-#   OCCLUVIEW_NOTARY_KEY_PATH           App Store Connect API key file (.p8)
-#   OCCLUVIEW_NOTARY_KEY_ID             that key's ID
-#   OCCLUVIEW_NOTARY_ISSUER             that key's issuer ID
+# Signs, notarizes and staples the macOS release artifacts.
+# Run after build-app.sh; outputs land in $CARGO_TARGET_DIR/macos.
+# Requires OCCLUVIEW_MACOS_APP_IDENTITY, OCCLUVIEW_MACOS_INSTALLER_IDENTITY,
+# OCCLUVIEW_NOTARY_KEY_PATH, OCCLUVIEW_NOTARY_KEY_ID, OCCLUVIEW_NOTARY_ISSUER.
 # Both identities must be reachable through the keychain search list.
 set -euo pipefail
 
@@ -45,7 +34,6 @@ version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/
 dmg="$output_dir/OccluView-$version-aarch64.dmg"
 pkg="$output_dir/OccluView-$version-aarch64.pkg"
 
-# Nested code first: codesign does not re-sign what a bundle contains.
 codesign --force --timestamp --options runtime \
   --sign "$OCCLUVIEW_MACOS_APP_IDENTITY" "$app/Contents/Helpers/occluview-cli"
 codesign --force --timestamp --options runtime \

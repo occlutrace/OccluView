@@ -62,7 +62,7 @@ fn run_panel_frame(
         let render = SectionRender {
             mode: SectionDisplay::Lines,
             measure_mode: SliceMeasureMode::Distance,
-            magnet: false, // raw placement, so we can count anchors exactly
+            magnet: false, // raw placement, so each click adds exactly one anchor
             texture: None,
             section: None,
             color_for: |_id: SceneMeshId| ui_theme::ThemeTokens::from_context(ctx).text(),
@@ -114,8 +114,8 @@ fn panel_click_with_small_jitter_places_a_point() {
     let vp = proof_viewport();
     let p = section_image_rect_for(vp).unwrap().center();
     let mut ruler = CutRuler::default();
-    // Warm-up frame: egui 0.29 hit-tests pointer events against the previous
-    // frame's widget rects, so the ruler widget must exist before the press.
+    // Warm-up frame: egui hit-tests pointer events against the previous frame's
+    // widget rects, so the ruler widget must exist before the press.
     run_panel_frame(&ctx, vp, vec![egui::Event::PointerMoved(p)], &mut ruler);
     run_panel_frame(
         &ctx,
@@ -123,7 +123,7 @@ fn panel_click_with_small_jitter_places_a_point() {
         vec![egui::Event::PointerMoved(p), press(p)],
         &mut ruler,
     );
-    // Release 2 px away (below egui's drag threshold) => a click.
+    // Release 2 px away, below egui's drag threshold, so this is a click.
     let jitter = p + egui::vec2(2.0, 0.0);
     run_panel_frame(
         &ctx,
@@ -144,7 +144,6 @@ fn panel_drag_pans_and_places_nothing() {
     let vp = proof_viewport();
     let p = section_image_rect_for(vp).unwrap().center();
     let mut ruler = CutRuler::default();
-    // Warm-up frame so the ruler widget is registered before the press.
     run_panel_frame(&ctx, vp, vec![egui::Event::PointerMoved(p)], &mut ruler);
     run_panel_frame(
         &ctx,
@@ -152,7 +151,7 @@ fn panel_drag_pans_and_places_nothing() {
         vec![egui::Event::PointerMoved(p), press(p)],
         &mut ruler,
     );
-    // Move 40 px (well past the drag threshold): this is a pan.
+    // Move 40 px, well past the drag threshold, so this is a pan.
     let dragged = p + egui::vec2(40.0, 0.0);
     let out = run_panel_frame(
         &ctx,
@@ -161,7 +160,7 @@ fn panel_drag_pans_and_places_nothing() {
         &mut ruler,
     );
     assert!(out.panned, "a past-threshold drag must pan the section");
-    // Release far away — even outside the panel: still no point placed.
+    // Release far outside the panel: still no point placed.
     let outside = egui::pos2(20.0, 20.0);
     run_panel_frame(
         &ctx,
@@ -176,10 +175,8 @@ fn panel_drag_pans_and_places_nothing() {
     );
 }
 
-// ---- render proof ------------------------------------------------------
-
 /// A real hexagonal cross-section: a centered cube cut by a tilted plane,
-/// computed by the production kernel, plus a cam framing it in the panel.
+/// computed by the production kernel, with a cam framing the section.
 fn proof_section() -> (SceneSection, SliceCam) {
     use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
     use occluview_mesh_edit::scene::SectionPlane;
@@ -215,16 +212,12 @@ fn proof_section() -> (SceneSection, SliceCam) {
 
 #[test]
 fn one_click_thickness_places_a_wall_reading_and_a_second_mode_switch_is_clean() {
-    // The panel's Thickness mode places a one-click wall reading from the
-    // contour; switching back to Distance and placing two points replaces it
-    // with a distance and leaves no stale thickness.
     let (section, cam) = proof_section();
     let (_right, up) = slice_view_basis(cam.normal);
     let map = SlicePlaneMap::new(cam, image_rect());
     let mut ruler = CutRuler::default();
 
-    // A thickness click below the hexagon snaps to its lower edge and reads
-    // the wall across to the opposite edge.
+    // A click below the hexagon snaps to its lower edge and reads across.
     let click = map.world_to_panel(cam.focus - up * 12.0);
     place_measurement(
         click,
@@ -269,12 +262,10 @@ fn one_click_thickness_places_a_wall_reading_and_a_second_mode_switch_is_clean()
 
 #[test]
 fn thickness_click_with_no_contour_places_nothing() {
-    // A thickness click with no section, or far from any edge that has no
-    // opposite wall, places nothing.
+    // Empty section: nothing to probe.
     let (section, cam) = proof_section();
     let map = SlicePlaneMap::new(cam, image_rect());
     let mut ruler = CutRuler::default();
-    // Empty section: nothing to probe.
     place_measurement(
         map.world_to_panel(cam.focus),
         &map,
@@ -288,8 +279,8 @@ fn thickness_click_with_no_contour_places_nothing() {
     );
     assert!(ruler.thickness_reading_mm().is_none());
     assert!(ruler.anchors().is_empty());
-    // A real section but the click is on the contour: it does read (guards
-    // the test above against being vacuous).
+    // A click on a real contour reads the wall, so the empty-section case is
+    // not vacuous.
     let (_r, up) = slice_view_basis(cam.normal);
     place_measurement(
         map.world_to_panel(cam.focus - up * 12.0),

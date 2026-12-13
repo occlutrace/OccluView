@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOGO_SRC = os.path.join(HERE, "..", "..", "assets", "occluview-logo.png")
 OUT_ROOT = os.path.join(HERE, "icons", "hicolor")
 
-# Every size build-deb.sh installs for the app icon.
+# Every size install/linux/build-deb.sh installs for the app icon.
 SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
 
 

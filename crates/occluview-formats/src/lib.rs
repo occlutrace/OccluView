@@ -1,26 +1,19 @@
-//! `occluview-formats` — 3D file format readers and writers.
+//! 3D file format readers and writers.
 //!
-//! Each format has its own module implementing the [`FormatReader`] trait, so a
-//! new format is added by writing a module + registering it in [`dispatch`] — no
-//! changes to `core`, `render`, or `app`.
+//! Readers take a borrowed byte slice and return an [`occluview_core::Mesh`].
+//! File I/O and companion images live in `read` and `companions`.
 //!
 //! ## Invariants
 //!
-//! - Parsers return [`FormatError`] on malformed input; they never panic.
+//! - Malformed input returns [`FormatError`]; parsers never panic.
 //! - Path traversal is forbidden before any external resource format is exposed
 //!   to the app or shell (`.gltf` JSON and 3MF are deferred from v1 surfaces).
-//! - Coordinate-frame conversion happens in readers, not in the renderer.
+//! - Readers convert coordinate frames; the renderer does not.
 //! - Units: STL/OBJ/PLY/OFF declare none (read as mm, see
 //!   [`units::policy_for`]); GLB declares meters but scanner exports vary,
 //!   so coordinates are kept unchanged and the layer is flagged ambiguous
 //!   ([`units::UnitInterpretation`]) instead of being silently scaled.
-//!
-//! ## Status
-//!
-//! v1 open surfaces intentionally expose only implemented, product-approved
-//! readers: STL, PLY, OBJ, GLB, and OFF.
 
-// File input and all format parsers use owned bytes and safe Rust.
 #![deny(unsafe_code)]
 // Test-only relaxation of strict lints; production parser code stays stricter.
 #![cfg_attr(
@@ -56,27 +49,14 @@ mod texture_decode;
 pub mod units;
 pub mod write;
 
-/// File extensions OccluView intentionally exposes in the v1 user-facing
-/// open/import surfaces.
+/// File extensions exposed by the v1 open surfaces.
 ///
-/// This is narrower than every parser that may exist in the crate: v1 only
-/// promises formats that are implemented and product-approved for the native
-/// viewer and shell integration.
-///
-/// `.gltf` (JSON) and `.3mf` are deliberately absent. A `.gltf` is answered
-/// with a message that offers the `.glb` export, because only the GLB binary
-/// container has a reader, and a 3MF container is recognized from its ZIP
-/// magic but has no reader. [`FormatKind::Gltf`] covers both glTF
-/// extensions, so `glb` is the one listed; [`FormatKind::Threemf`] is the
-/// container recognized but not read.
+/// `.gltf` (JSON) and `.3mf` are deliberately absent; both are recognized and
+/// deferred with a message.
 pub const V1_OPEN_EXTENSIONS: &[&str] = &["stl", "ply", "obj", "glb", "off"];
 
-/// The common interface every format reader implements.
-///
-/// A reader takes a byte stream and produces an [`occluview_core::Mesh`]. The
-/// caller decides the I/O — the file loaders in this crate read the whole file
-/// into an owned buffer — and the reader never touches the filesystem, which
-/// keeps it trivial to fuzz and to reuse in the thumbnail provider.
+/// Reader interface for a format module. Unused: `dispatch` calls each
+/// module's `read` directly.
 pub trait FormatReader {
     /// Human-readable format name, e.g. `"STL (binary)"`.
     fn format_name(&self) -> &'static str;
@@ -88,18 +68,11 @@ pub trait FormatReader {
     fn read(&self, bytes: &[u8]) -> Result<occluview_core::Mesh, FormatError>;
 }
 
-/// Whether a reader reconstructs vertex normals or keeps what the file wrote.
+/// How a reader produces vertex normals.
 ///
-/// Reading a scan is mostly not parsing: it is
-/// [`Mesh::new`](occluview_core::Mesh::new) welding vertices that share a
-/// position and averaging normals across each run, so that a scan carrying one
-/// flat normal per facet shades smoothly in the viewport. On a 326 000
-/// triangle arch that reconstruction is 135 ms of a 172 ms read.
-///
-/// Nothing drawn at thumbnail or preview-pane size can show the difference --
-/// a full arch puts about a tenth of a pixel under each triangle -- so those
-/// callers ask for [`MeshShading::AsWritten`] and get the file's own normals,
-/// filled in cheaply only where it wrote none.
+/// `Reconstructed` welds shared positions and averages normals, for display and
+/// editing; `AsWritten` keeps the file's normals and fills only absent ones.
+/// STL, PLY and OBJ honour it; GLB and OFF do not.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum MeshShading {
     /// Weld and average, for a mesh that will be looked at closely or edited.
@@ -134,7 +107,8 @@ pub use write::{
     resolve_overwrite_destination, write_mesh, write_mesh_overwrite, write_mesh_to_new_file,
 };
 
-/// Keep invalid numeric input out of geometry construction and its caches.
+/// Keep non-finite input out of geometry construction and its caches: return
+/// `value`, or a [`FormatError::Malformed`] naming the format and offset.
 pub(crate) fn finite_coordinate(
     value: f32,
     format: &'static str,

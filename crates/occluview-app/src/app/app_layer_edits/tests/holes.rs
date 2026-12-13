@@ -1,16 +1,17 @@
+//! Close-Holes tests.
 #![allow(clippy::panic)]
 
 use super::*;
 use occluview_core::CoreError;
 
-fn scene_with_a_tube() -> Option<Scene> {
+fn scene_with_a_funnel() -> Option<Scene> {
     let mut vertices = Vec::new();
     for ring in 0..2 {
         let (radius, z) = if ring == 0 { (4.0, 0.0) } else { (0.5, 2.0) };
         for step in 0..8 {
             #[allow(clippy::cast_precision_loss)]
             let angle = std::f32::consts::TAU * f32::from(u8::try_from(step).unwrap_or(0)) / 8.0;
-            vertices.push(v(radius * angle.cos(), radius * angle.sin(), z));
+            vertices.push(vertex(radius * angle.cos(), radius * angle.sin(), z));
         }
     }
     let mut indices = Vec::new();
@@ -25,7 +26,7 @@ fn scene_with_a_tube() -> Option<Scene> {
     Some(scene)
 }
 
-fn tube_bottom_selection() -> FaceSelection {
+fn bottom_rim_selection() -> FaceSelection {
     FaceSelection::new((0..16).map(|face| face % 2 == 0).collect())
 }
 
@@ -50,13 +51,13 @@ fn boundary_edge_count(indices: &[u32]) -> usize {
 
 #[test]
 fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
-    let Some(mut scene) = scene_with_a_tube() else {
+    let Some(mut scene) = scene_with_a_funnel() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
     let request = request(&scene, 0, LayerContextAction::CloseHoles);
     let before = scene.meshes()[0].mesh.triangle_count();
 
-    let no_selection = super::super::whole_mesh::apply_layer_mesh_edit_action_with_limit(
+    let no_selection = super::super::whole_mesh::apply_layer_mesh_edit(
         &mut scene, request, None, None,
     );
     assert!(no_selection.is_ok());
@@ -70,10 +71,9 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
     assert!(no_selection_report.is_none());
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), before);
 
-    // Mark only the lower rim's owning faces. The opposite rim is left open,
-    // as in a dental CAD selection that does not fully cover it.
-    let selection = tube_bottom_selection();
-    let selected = super::super::whole_mesh::apply_layer_mesh_edit_action_with_limit(
+    // Mark only the lower rim's faces; the upper rim stays open.
+    let selection = bottom_rim_selection();
+    let selected = super::super::whole_mesh::apply_layer_mesh_edit(
         &mut scene,
         request,
         Some(&selection),
@@ -94,7 +94,7 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
 
 #[test]
 fn close_holes_without_selection_is_a_noop() {
-    let Some(mut scene) = scene_with_a_tube() else {
+    let Some(mut scene) = scene_with_a_funnel() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
     let request = request(&scene, 0, LayerContextAction::CloseHoles);
@@ -111,14 +111,14 @@ fn close_holes_without_selection_is_a_noop() {
 
 #[test]
 fn mesh_editor_close_holes_requires_face_selection() {
-    let Some(mut scene) = scene_with_a_tube() else {
+    let Some(mut scene) = scene_with_a_funnel() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
     scene.add(SceneMesh::new(scene.meshes()[0].mesh.clone()));
     let before = scene.clone();
     let mut edit_mode = EditModeController::new(4, 1_000_000);
 
-    let result = apply_visible_selected_face_mesh_edit_action(
+    let result = apply_visible_selected_face_mesh_edit_action_for_test(
         &mut scene,
         &mut edit_mode,
         LayerContextAction::CloseHoles,
@@ -143,12 +143,12 @@ fn mesh_editor_close_holes_requires_face_selection() {
 
 #[test]
 fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
-    let Some(mut scene) = scene_with_a_tube() else {
+    let Some(mut scene) = scene_with_a_funnel() else {
         panic!("the tube fixture must build; a test that returns here asserts nothing");
     };
-    let mut hidden = SceneMesh::new(scene.meshes()[0].mesh.clone());
-    hidden.visible = false;
-    scene.add(hidden);
+    let mut hidden_layer = SceneMesh::new(scene.meshes()[0].mesh.clone());
+    hidden_layer.visible = false;
+    scene.add(hidden_layer);
     let hidden_before = format!("{:?}", scene.meshes()[1]);
     let visible_before = scene.meshes()[0].mesh.triangle_count();
     let mut edit_mode = EditModeController::new(4, 1_000_000);
@@ -167,7 +167,7 @@ fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
         ));
     }
 
-    let result = apply_visible_selected_face_mesh_edit_action(
+    let result = apply_visible_selected_face_mesh_edit_action_for_test(
         &mut scene,
         &mut edit_mode,
         LayerContextAction::CloseHoles,
@@ -183,23 +183,21 @@ fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
 
 #[test]
 fn non_face_edit_action_errors_instead_of_aborting() {
-    use super::super::selection_ops::selected_face_edit_result;
+    use super::super::selection_ops::run_face_edit;
     use occluview_core::CoreError;
     use occluview_mesh_edit::FaceSelection;
 
     let Ok(mesh) = Mesh::new(
         Some("m".into()),
-        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![vertex(0.0, 0.0, 0.0), vertex(1.0, 0.0, 0.0), vertex(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     ) else {
         panic!("required test setup or expected result was missing");
     };
     let selection = FaceSelection::new(vec![true]);
 
-    // NextTint is not a face edit. The adapter must degrade to a typed error
-    // (which callers surface as a failed edit), never `unreachable!` — release
-    // ships `panic = "abort"`, so that would be a hard process crash.
-    let result = selected_face_edit_result(&mesh, &selection, LayerContextAction::NextTint);
+    // NextTint is not a face edit, so the adapter must return an error, not panic.
+    let result = run_face_edit(&mesh, &selection, LayerContextAction::NextTint);
     assert!(
         matches!(result, Err(CoreError::Geometry(_))),
         "non-face-edit action should return an error, got {result:?}"
@@ -212,14 +210,14 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
         let mesh = Mesh::new(
             Some("damaged rim".into()),
             vec![
-                v(0.0, 0.0, 0.0),
-                v(1.0, 1.0, 0.0),
-                v(1.0, 0.0, 0.0),
-                v(0.0, 1.0, 0.0),
-                v(0.5, 0.5, -1.0),
-                v(5.0, 0.0, 0.0),
-                v(6.0, 0.0, 0.0),
-                v(5.0, 1.0, 0.0),
+                vertex(0.0, 0.0, 0.0),
+                vertex(1.0, 1.0, 0.0),
+                vertex(1.0, 0.0, 0.0),
+                vertex(0.0, 1.0, 0.0),
+                vertex(0.5, 0.5, -1.0),
+                vertex(5.0, 0.0, 0.0),
+                vertex(6.0, 0.0, 0.0),
+                vertex(5.0, 1.0, 0.0),
             ],
             vec![4, 0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 5, 6, 7],
         )?;
@@ -227,20 +225,20 @@ fn close_holes_applies_healing_only_changes_in_menu_and_batch() -> Result<(), Co
         scene.add(SceneMesh::new(mesh));
         let request = request(&scene, 0, LayerContextAction::CloseHoles);
         let selection = FaceSelection::new(vec![true; 5]);
-        let proof = super::super::whole_mesh::close_holes_in_mesh(
+        let close_result = super::super::whole_mesh::close_holes_in_mesh(
             &scene.meshes()[0].mesh,
             &selection,
             None,
         )?;
-        assert_eq!(proof.report.filled_holes, 0);
-        assert_eq!(proof.report.removed_triangles, 1);
-        assert!(proof.report.skipped_damaged_rims > 0);
+        assert_eq!(close_result.report.filled_holes, 0);
+        assert_eq!(close_result.report.removed_triangles, 1);
+        assert!(close_result.report.skipped_damaged_rims > 0);
         if batch {
             let mut controller = EditModeController::new(4, 1_000_000);
             let entry = scene.meshes()[0].clone();
             assert!(controller.begin_face_selection(&entry, &scene));
             assert!(controller.select_all_faces());
-            let outcome = apply_visible_selected_face_mesh_edit_action(
+            let outcome = apply_visible_selected_face_mesh_edit_action_for_test(
                 &mut scene,
                 &mut controller,
                 LayerContextAction::CloseHoles,

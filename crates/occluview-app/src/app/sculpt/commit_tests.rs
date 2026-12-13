@@ -1,8 +1,5 @@
-//! Tests for the sculpt commit boundary: what a committed stroke revokes, and
-//! what a terminal worker failure has to reach the operator with.
-//!
-//! A `#[path]` child module of `sculpt/mod.rs`, so it drives the same
-//! `poll_sculpt_worker` the frame path uses.
+//! Tests for the sculpt commit boundary: terminal worker failures and the
+//! alignment state a commit revokes.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -83,8 +80,8 @@ fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     })
 }
 
-/// An app with one sculptable layer, an edit session over it, an armed brush
-/// and a live worker — the state the frame path is in when it polls.
+/// An app with one sculptable layer, an edit session, an armed brush and a
+/// live worker.
 fn app_with_a_sculpt_worker(name: &str) -> (OccluViewApp, SceneMeshId) {
     let mut app = test_app(name);
     let mesh = coarse_ridge_mesh();
@@ -127,8 +124,7 @@ fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
         .clone()
 }
 
-/// Poll the frame path until the worker owes the stroke nothing more, as the
-/// viewport does once per frame.
+/// Polls the frame path until the worker has no work left for the stroke.
 fn pump_sculpt_worker(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(60);
@@ -183,7 +179,7 @@ fn queued_ray_press(layer_id: SceneMeshId, topology_id: u64, pointer_x: f32) -> 
     }
 }
 
-/// Poll the frame path until the operator has been shown a failure.
+/// Polls the frame path until the error dialog is shown.
 fn pump_until_failure_is_shown(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -199,13 +195,11 @@ fn pump_until_failure_is_shown(app: &mut OccluViewApp) {
     }
 }
 
-/// Every terminal failure exit has to leave the operator with the dialog and
-/// the brush off. A failure that is only logged leaves the tool armed over a
-/// session that cannot produce anything, and the next stroke silently does
-/// nothing.
+/// Every terminal failure must raise the error dialog, clear the armed brush
+/// and drop the worker.
 #[test]
 fn every_terminal_failure_exit_raises_the_dialog_and_disarms() {
-    // Exit one: the drain itself fails, before any output could be read.
+    // The drain itself fails before any output is read.
     let (mut app, _layer_id) = app_with_a_sculpt_worker("sculpt-failure-drain-exit");
     app.workspace.scenes[0]
         .tools
@@ -247,8 +241,7 @@ fn every_terminal_failure_exit_raises_the_dialog_and_disarms() {
             .map(|dialog| dialog.summary.clone())
     );
 
-    // Exit two: the worker reports its failure after the drain succeeded, which
-    // is the ordinary path for a dab that hits a poisoned shadow.
+    // The worker reports failure after a successful drain.
     let (mut app, _layer_id) = app_with_a_sculpt_worker("sculpt-failure-late-exit");
     let shadow = app.workspace.scenes[0]
         .tools
@@ -259,9 +252,7 @@ fn every_terminal_failure_exit_raises_the_dialog_and_disarms() {
         .shadow();
     let poison = std::thread::spawn(move || {
         let _guard = shadow.write().expect("shadow lock");
-        // The panic is the mechanism under test: it poisons the worker's
-        // publication boundary, which is what the real code sees when a panic
-        // unwinds through a worker-side lock.
+        // Poison the shadow lock as an unwinding worker panic would.
         panic!("test poison");
     });
     assert!(poison.join().is_err());
@@ -307,7 +298,7 @@ fn two_queued_clicks_survive_the_first_remesh_as_separate_undo_units() {
         .queue_pending_press(queued_ray_press(layer_id, old_topology, 180.0));
 
     // The first in-flight stroke changes topology while both accepted presses
-    // are still queued against the old mesh identity.
+    // still target the topology they were queued under.
     {
         let worker = app.workspace.scenes[0]
             .tools
@@ -367,10 +358,8 @@ fn two_queued_clicks_survive_the_first_remesh_as_separate_undo_units() {
     assert!(app.ui.app_error.is_none());
 }
 
-/// A committed sculpt replaces the layer's surface in place, so it is the one
-/// structural edit that does not pass through `set_scene`. The fit measured
-/// against the surface that just disappeared must not stay authoritative: the
-/// operator would read a percentage for geometry that no longer exists.
+/// A commit replaces the mesh in place without `set_scene`, so a fit measured
+/// against the replaced surface must be revoked.
 #[test]
 fn a_sculpt_commit_revokes_the_alignment_measured_against_the_old_mesh() {
     let (mut app, layer_id) = app_with_a_sculpt_worker("sculpt-commit-revokes-align");

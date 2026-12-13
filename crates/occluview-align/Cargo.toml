@@ -1,4 +1,4 @@
-# occluview-align — scan-to-scan registration and deviation metrology.
+# occluview-align: scan-to-scan registration and deviation metrology.
 [package]
 name = "occluview-align"
 description = "Rigid scan registration and signed deviation metrology for dental meshes."

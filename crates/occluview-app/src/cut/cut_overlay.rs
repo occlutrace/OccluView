@@ -1,11 +1,8 @@
-//! Painting for the interactive cut view: the section contour polylines and the
-//! disc manipulator (dashed rim, center dot, rim handles).
+//! Painting for the cut view: section contour polylines and the disc
+//! manipulator (dashed rim, center dot, rim handles).
 //!
-//! Everything is drawn in 2D by reprojecting world-space geometry through the
-//! orthographic camera with [`project_world_to_viewport`], the same technique as
-//! the axis gizmo and scale bar — no GPU work. The kernel-computed contour lives
-//! in world space and is only *reprojected* each frame, so camera motion never
-//! recomputes it.
+//! Geometry is reprojected from world space with
+//! [`project_world_to_viewport`]; camera motion never recomputes the contour.
 
 use crate::cut::cut_manipulator::DiscPose;
 use crate::viewer::project_world_to_viewport;
@@ -77,8 +74,8 @@ fn draw_polyline(
     ));
 }
 
-/// Paint the disc manipulator: dashed rim, translucent center, and — when
-/// planted — the four rim handles.
+/// Paint the disc manipulator: dashed rim, translucent center dot, and the
+/// four rim handles when planted.
 pub(crate) fn paint_disc(
     painter: &egui::Painter,
     camera: &Camera,
@@ -144,16 +141,9 @@ fn plane_basis(normal: Vec3) -> (Vec3, Vec3) {
     (u, v)
 }
 
-/// Darken a layer tint toward slate for the contour stroke, keeping enough of
-/// the layer's hue to tell two layers apart.
-///
-/// The tint is the number the renderer draws with, and nothing encodes on the
-/// way out of the shader, so it is already in the space this stroke is drawn
-/// in. Running it through `egui::Rgba`, egui's linear type, would apply a
-/// transfer the viewport does not: the stroke would come out about twice as
-/// bright as the surface it outlines, and the default untextured tint -- warm
-/// dental stone -- would collapse to within three levels of neutral grey, so
-/// two layers on the two nearest stone shades would share one outline colour.
+/// Darken a layer tint toward slate for the contour stroke, keeping enough
+/// hue to tell two layers apart. `tint` is already in the renderer's display
+/// space, so no colour-space transfer is applied.
 pub(crate) fn contour_color(tint: [f32; 4]) -> egui::Color32 {
     let channel = |value: f32| -> u8 {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -190,8 +180,6 @@ mod tests {
 
     #[test]
     fn contour_color_darkens_toward_slate() {
-        // Pure white tint should come back well below full white (mixed 1:2
-        // toward slate) but still bright.
         let c = contour_color([1.0, 1.0, 1.0, 1.0]);
         assert!(c.r() < 200 && c.r() > 80, "r={}", c.r());
         // A red-tinted layer keeps a red bias.
@@ -201,8 +189,7 @@ mod tests {
 
     #[test]
     fn the_contour_is_the_tint_it_outlines_and_not_a_brighter_one() {
-        // Drawn beside a surface the renderer paints from the same numbers, so
-        // no transfer here either.
+        // Drawn beside a surface painted from the same numbers: no transfer.
         let cobalt = [0.03_f32, 0.15, 0.79, 1.0];
         let contour = contour_color(cobalt);
         for (channel, drawn) in [(0_usize, contour.r()), (1, contour.g()), (2, contour.b())] {
@@ -218,8 +205,7 @@ mod tests {
 
     #[test]
     fn two_neighbouring_stone_shades_still_get_different_contours() {
-        // The purpose: telling layers apart, including across the warm
-        // stone shades a transfer would flatten together.
+        // Warm stone shades must stay distinguishable.
         let stone = contour_color([0.82, 0.68, 0.42, 1.0]);
         let plaster = contour_color([0.86, 0.83, 0.76, 1.0]);
         let spread = i32::from(stone.b()).abs_diff(i32::from(plaster.b()));

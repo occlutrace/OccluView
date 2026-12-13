@@ -1,22 +1,22 @@
 use crate::MeshEditBuffers;
 use glam::Vec3;
 
-/// World- or adapter-normalized disc placement for one bridge split.
+/// World- or adapter-normalized separator-disc placement for one bridge split.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BridgeSplitRequest {
-    /// Center of the separator disc, in mesh units (millimetres in OccluView).
+    /// Disc center, in millimetres.
     pub center: Vec3,
-    /// Disc normal. The kernel normalizes a finite non-zero value once.
+    /// Disc normal. Normalized before use; must be finite and not near-zero.
     pub normal: Vec3,
-    /// Material removed between the two resulting cap planes.
+    /// Material removed between the two cap planes, in millimetres.
     pub kerf_mm: f32,
-    /// Radius of the physical separator disc selected by the operator.
+    /// Selected separator-disc radius, in millimetres.
     pub disc_radius_mm: f32,
-    /// Safety ceiling for the selected finite separator disc.
+    /// Safety ceiling for the selected disc radius, in millimetres.
     pub max_disc_radius_mm: f32,
 }
 
-/// Stable operation statistics suitable for UI status and diagnostics.
+/// Operation statistics.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BridgeSplitReport {
     /// Input triangle count.
@@ -25,11 +25,11 @@ pub struct BridgeSplitReport {
     pub part_a_triangles: usize,
     /// Output triangle count in Part B.
     pub part_b_triangles: usize,
-    /// Applied kerf in mesh units.
+    /// Applied kerf, in millimetres.
     pub kerf_mm: f32,
-    /// Applied finite disc radius in mesh units.
+    /// Applied disc radius, in millimetres.
     pub disc_radius_mm: f32,
-    /// Smallest radius that fully spans the removed kerf slab.
+    /// Smallest radius that fully spans the removed kerf slab, in millimetres.
     pub required_disc_radius_mm: f32,
     /// Number of simple cut loops capped on Part A.
     pub part_a_cut_loops: usize,
@@ -52,8 +52,8 @@ pub struct BridgeSplitResult {
 
 /// Two surface pieces produced when the source is an open dental surface.
 ///
-/// The outputs are not claimed to be manufacturing solids:
-/// natural source borders are preserved instead of being capped speculatively.
+/// The outputs are not claimed to be manufacturing solids: natural source
+/// borders are preserved instead of being capped speculatively.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SurfaceSplitResult {
     /// Surface geometry on the positive side of the kerf slab.

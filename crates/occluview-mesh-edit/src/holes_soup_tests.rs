@@ -1,18 +1,13 @@
-//! STL-soup Close Holes coverage.
+//! Close Holes on STL triangle soup.
 //!
-//! An STL loads as a triangle soup: every triangle stores its three corners as
-//! fresh, independent vertices (see `occluview-formats` binary STL reader), so
-//! no two triangles share a vertex index. In index space every edge is then a
-//! boundary half-edge and the whole model reads as a cloud of disconnected
-//! needles. Unless the soup is welded first, the pre-fill cut-line healing sees
-//! every triangle as an "isolated nick" and deletes the entire mesh.
-//!
-//! These fixtures reproduce that shape: build a closed welded solid, explode it
-//! to soup (the STL round-trip), punch real holes, and assert Close Holes
-//! reports accurate counts and closes the rims — including strongly curved
-//! ones.
+//! An STL loads as a triangle soup: every triangle owns its three corners, as
+//! the binary STL reader emits them, so in index space every edge is a boundary
+//! and the model reads as disconnected needles. Without welding first, cut-line
+//! healing treats each triangle as an isolated nick and deletes the whole mesh.
+//! These fixtures build a closed solid, explode it to soup, punch holes, and
+//! check counts, closure, determinism, and color seams.
 
-// Grid/geometry fixtures use conventional short axis names (i, j, u, v, x, y).
+// Torus grid loops use i, j, u, v.
 #![allow(clippy::many_single_char_names)]
 
 use crate::holes::fill_holes;
@@ -21,9 +16,9 @@ use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology};
 use glam::Vec3;
 use std::collections::HashSet;
 
-/// A closed, watertight, everywhere-curved torus as a welded indexed mesh.
-/// Wraps in both parameters, so it has no boundary at all — every genuine
-/// boundary in a punched fixture is a hole we made, never a fixture artifact.
+/// A closed, watertight, everywhere-curved torus as a welded indexed mesh. It
+/// wraps in both parameters, so the torus itself has no boundary. Every
+/// boundary in these fixtures is one a test introduces.
 fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(nu * nv);
     for j in 0..nv {
@@ -54,8 +49,7 @@ fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
 }
 
 /// Explode a welded mesh into an STL-style soup: one fresh vertex per triangle
-/// corner, sequential indices, no sharing. This is byte-for-byte the topology a
-/// binary STL reader produces.
+/// corner, sequential indices, no sharing.
 fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(mesh.indices.len());
     let mut indices = Vec::with_capacity(mesh.indices.len());
@@ -120,8 +114,7 @@ fn close_holes_options() -> MeshEditOptions {
     }
 }
 
-/// A point on the torus surface at parameters (u, v) in turns, nudged outward so
-/// the centroid test around it removes a clean cap.
+/// A point on the torus surface at parameters (u, v) in turns.
 fn torus_point(big_r: f32, small_r: f32, u_turn: f32, v_turn: f32) -> Vec3 {
     let (u, v) = (
         u_turn * std::f32::consts::TAU,
@@ -183,10 +176,8 @@ fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
     );
 }
 
-/// The soup weld recovers the exact shared topology and is idempotent: welding
-/// an already-welded mesh is a no-op (`None`), so there is no double-weld when
-/// the repair pipeline — which welds itself — happens to hand welded buffers to
-/// the shared hole machinery.
+/// Welding soup recovers shared vertices and is idempotent: an already-welded
+/// mesh returns `None`, so re-entering the hole machinery cannot double-weld.
 #[test]
 fn soup_weld_recovers_topology_and_is_idempotent() {
     let welded = torus(40, 20, 10.0, 3.0);
@@ -250,8 +241,8 @@ fn soup_close_holes_is_deterministic() {
     assert_eq!(a.report, b.report);
 }
 
-/// The mm-perimeter path (the app's Close Holes slider) also welds the soup
-/// first, so small curved holes close under the mm restraint.
+/// The mm-perimeter path also welds the soup first, so small curved holes
+/// close under the mm restraint.
 #[test]
 fn soup_close_holes_with_mm_limit_closes_small_curved_holes() {
     let (big_r, small_r) = (10.0_f32, 3.0_f32);
@@ -274,7 +265,7 @@ fn soup_close_holes_with_mm_limit_closes_small_curved_holes() {
     assert_eq!(open_edge_count(&closed.mesh), 0, "watertight");
 }
 
-/// Faces whose centroid lies within `radius` of `center` — the operator
+/// Faces whose centroid lies within `radius` of `center`: the operator
 /// lassoing the socket region around a hole.
 fn select_faces_near(mesh: &MeshEditBuffers, center: Vec3, radius: f32) -> Vec<bool> {
     mesh.indices
@@ -292,17 +283,14 @@ fn select_faces_near(mesh: &MeshEditBuffers, center: Vec3, radius: f32) -> Vec<b
         .collect()
 }
 
-/// A large hole punched across the tightest curvature of the tube (the inner
-/// wall, where the surface bends most), closed via a lasso selection —
-/// curved, folded-over rims. With the operator's explicit selection the border
-/// guard is off, so the strongly curved rim must close through the fallback
-/// chain (interpolated → membrane → lid) and is never refused as damaged.
+/// A large hole across the inner wall closes through an explicit selection,
+/// which disables the border guard, so the rim is never refused as damaged.
 #[test]
 fn soup_strongly_curved_inner_wall_socket_closes_with_selection() {
     let (big_r, small_r) = (8.0_f32, 2.5_f32);
     let soup = explode_to_soup(&torus(160, 80, big_r, small_r));
     // A wide cap straddling the inner wall (v ~ 0.5 turn) wraps around the
-    // tube's high-curvature crease — larger than half the tube radius.
+    // tube's high-curvature crease, larger than half the tube radius.
     let center = torus_point(big_r, small_r, 0.30, 0.5);
     let punched = punch_holes(&soup, &[(center, 2.2_f32)]);
     assert!(open_edge_count(&punched) > 0, "the curved rim is open");
@@ -327,12 +315,9 @@ fn soup_strongly_curved_inner_wall_socket_closes_with_selection() {
     assert_eq!(open_edge_count(&welded), 0, "watertight after close");
 }
 
-/// A color seam (coincident positions, different vertex colors — flat-shaded
-/// CAD exports do this) is an index-space slit. Close Holes fuses it during
-/// rim healing on purpose: leaving the slit open would hand the filler two
-/// giant phantom rims to wall off with membranes. The contract: the real hole
-/// closes, the seam fuses into closed topology (counted as healed), and no
-/// phantom membranes are added along the seam line.
+/// Color seam (coincident positions, different colors) is fused during rim
+/// healing. The real hole closes, the seam ends closed, and no membrane walls
+/// grow along the seam.
 #[test]
 fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
     let (nu, nv) = (48_usize, 24_usize);

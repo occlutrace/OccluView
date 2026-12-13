@@ -4,7 +4,7 @@
 //! whose description is closest. Most such pairs are wrong on partly alike
 //! scans; the consensus stage decides which of them agree on one motion.
 
-use super::descriptor::{Descriptor, SIZE};
+use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 use rayon::prelude::*;
 
 /// A moving point and the fixed point that looks most like it, or the other
@@ -20,30 +20,29 @@ pub(super) struct Match {
 }
 
 /// Values compared between two looks at the running distance.
-const STRETCH: usize = 24;
-/// Sums kept side by side inside a stretch, so the compiler may take them
-/// together; their fixed order keeps the result the same on every machine.
-const LANES: usize = 8;
-const _: () = assert!(SIZE.is_multiple_of(STRETCH) && STRETCH.is_multiple_of(LANES));
+const BLOCK: usize = 24;
+/// Sums are kept in eight fixed lanes so the result is the same on every machine.
+const SUMS_PER_BLOCK: usize = 8;
+const _: () = assert!(DESCRIPTOR_LEN.is_multiple_of(BLOCK) && BLOCK.is_multiple_of(SUMS_PER_BLOCK));
 
 /// Squared distance between two descriptions, given up as soon as it has
 /// passed `limit`.
-fn squared(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
+fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     let mut total = 0f32;
     for (left, right) in a
-        .as_chunks::<STRETCH>()
+        .as_chunks::<BLOCK>()
         .0
         .iter()
-        .zip(b.as_chunks::<STRETCH>().0)
+        .zip(b.as_chunks::<BLOCK>().0)
     {
-        let mut lanes = [0f32; LANES];
+        let mut lanes = [0f32; SUMS_PER_BLOCK];
         for (xs, ys) in left
-            .as_chunks::<LANES>()
+            .as_chunks::<SUMS_PER_BLOCK>()
             .0
             .iter()
-            .zip(right.as_chunks::<LANES>().0)
+            .zip(right.as_chunks::<SUMS_PER_BLOCK>().0)
         {
-            for lane in 0..LANES {
+            for lane in 0..SUMS_PER_BLOCK {
                 let difference = xs[lane] - ys[lane];
                 lanes[lane] += difference * difference;
             }
@@ -58,7 +57,7 @@ fn squared(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
 
 /// For every `stride`-th description in `from`, the ordinal of the closest
 /// one in `to`. Equal distances resolve to the lower ordinal.
-fn closest(from: &[Descriptor], to: &[Descriptor], stride: usize) -> Vec<Option<(u32, f32)>> {
+fn nearest_descriptions(from: &[Descriptor], to: &[Descriptor], stride: usize) -> Vec<Option<(u32, f32)>> {
     from.par_iter()
         .enumerate()
         .map(|(ordinal, description)| {
@@ -68,7 +67,7 @@ fn closest(from: &[Descriptor], to: &[Descriptor], stride: usize) -> Vec<Option<
             let mut best: Option<(u32, f32)> = None;
             for (other, theirs) in to.iter().enumerate() {
                 let limit = best.map_or(f32::INFINITY, |(_, found)| found);
-                let distance = squared(description, theirs, limit);
+                let distance = bounded_distance(description, theirs, limit);
                 if distance < limit {
                     best = Some((u32::try_from(other).unwrap_or(u32::MAX), distance));
                 }
@@ -88,8 +87,8 @@ pub(super) fn match_descriptions(
     limit: usize,
 ) -> Vec<Match> {
     let stride = |count: usize| count.div_ceil(asked.max(1)).max(1);
-    let forward = closest(moving, fixed, stride(moving.len()));
-    let backward = closest(fixed, moving, stride(fixed.len()));
+    let forward = nearest_descriptions(moving, fixed, stride(moving.len()));
+    let backward = nearest_descriptions(fixed, moving, stride(fixed.len()));
     let mut matches = Vec::with_capacity(moving.len() + fixed.len());
     for (ordinal, found) in forward.iter().enumerate() {
         let Some((other, distance)) = *found else {
@@ -141,7 +140,7 @@ mod tests {
     use super::*;
 
     fn description(seed: u32) -> Descriptor {
-        let mut out = [0f32; SIZE];
+        let mut out = [0f32; DESCRIPTOR_LEN];
         for (slot, value) in out.iter_mut().enumerate() {
             #[allow(clippy::cast_precision_loss)]
             {

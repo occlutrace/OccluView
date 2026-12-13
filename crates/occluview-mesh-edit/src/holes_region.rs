@@ -1,31 +1,29 @@
-//! The part of a mesh a mark puts in front of the hole filler.
+//! The part of a mesh a mark puts in front of the hole filler: the faces in
+//! the mark's box, cut out as a mesh of its own, and the way back.
 //!
-//! A mark is local, and so is everything Close Holes does with it: the rims it
-//! may close run among the marked faces, a cap reads the scan triangles at its
-//! rim, and the piercing guard looks two rings further. This module cuts the
-//! scan inside the box of the marked faces out as a mesh of its own, so
-//! welding, healing, the boundary walk and the caps cost what the marked area
-//! costs, and puts the result back into the scan. What remains proportional to
-//! the scan is a few plain passes over its buffers.
+//! Faces are neighbours when they share a corner position; a scan read from
+//! an STL has one vertex per corner and no other adjacency.
 //!
-//! Faces are neighbours when they share a corner position: a scan read from an
-//! STL has one vertex per corner, and that is the only adjacency it carries.
+//! Also finds the unmarked pieces a cut left hanging inside a rim about to be
+//! capped.
+
+use std::collections::HashMap;
 
 use glam::Vec3;
 
 use super::topology::canonical_position_key;
+use super::holes::CappedSurface;
 use super::{EditVertex, FaceSelection, MeshEditBuffers};
 
 /// How far past the box of the marked faces a rim may run and still be the
-/// mark's, in mean edge lengths of the marked faces: the faces a lasso drawn
-/// a little short misses at its far edge.
+/// mark's, in mean edge lengths of the marked faces.
 ///
 /// The reach is measured in space, not along the surface. A surface lasso
 /// marks only the faces that look at the camera, and on the rim it encloses
 /// it leaves the ones that look away: the walls of the cut. Those lie under
 /// the lasso, inside the box, however far along the surface the nearest
-/// marked face is; on a real arch that was ten rings of faces and more.
-const MARK_REACH_EDGES: f32 = 8.0;
+/// marked face is; on a real arch, ten rings of faces and more.
+const MARK_REACH_MEAN_EDGES: f32 = 8.0;
 
 /// Rings of faces at the region's edge that are there to be read. A rim face
 /// has to lie further in: the faces around its rim vertices lie one ring out,
@@ -67,8 +65,9 @@ impl MarkedFaces {
         self.from_edge.get(triangle) == Some(&0)
     }
 
-    /// Drop the faces a healing pass removed.
-    pub(super) fn retain(&mut self, keep: &[bool]) {
+    /// Keep the faces `keep` marks, in triangle order. Faces past the end of
+    /// the slice are kept.
+    pub(super) fn retain_faces(&mut self, keep: &[bool]) {
         let mut kept = keep.iter();
         self.marked.retain(|_| kept.next().copied().unwrap_or(true));
         let mut kept = keep.iter();
@@ -114,28 +113,19 @@ pub(super) struct MarkedRegion {
     /// The region's faces and vertices, in the order the scan has them.
     pub(super) mesh: MeshEditBuffers,
     /// Scan triangle of every region triangle, ascending.
-    triangles: Vec<usize>,
+    scan_triangles: Vec<usize>,
     /// Scan vertex of every region vertex, ascending.
-    vertices: Vec<u32>,
-    /// Per region triangle, whether it reaches out of the box. Those faces
-    /// are there to be read: the scan keeps them exactly as they were.
-    context: Vec<bool>,
-}
-
-/// What the filler made of a surface: its vertices followed by the ones the
-/// filler added, the triangles that survived followed by the caps.
-pub(super) struct CappedSurface {
-    pub(super) vertices: Vec<EditVertex>,
-    pub(super) indices: Vec<u32>,
-    /// Per triangle of the surface, whether it survived; `None` when all did.
-    pub(super) kept: Option<Vec<bool>>,
+    scan_vertices: Vec<u32>,
+    /// Per region triangle, whether it reaches out of the box. Such faces keep
+    /// their scan indices, but their in-box corner payloads can still be rewritten.
+    at_edge: Vec<bool>,
 }
 
 impl MarkedRegion {
     /// Cut the region around the marked faces of `mesh`, and say what the mark
     /// has of each of its faces. The selection has one entry per triangle and
     /// marks at least one.
-    pub(super) fn around(mesh: &MeshEditBuffers, selection: &FaceSelection) -> (Self, MarkedFaces) {
+    pub(super) fn from_selection(mesh: &MeshEditBuffers, selection: &FaceSelection) -> (Self, MarkedFaces) {
         let corners = mesh.indices.as_chunks::<3>().0;
         let marked = selection.as_slice();
         let position = |vertex: u32| {
@@ -164,7 +154,7 @@ impl MarkedRegion {
         let mean_edge = (edge_sum / edge_count.max(1.0)) as f32;
         // The box grows by the reach, and by the rings a rim at the end of
         // the reach still needs around it.
-        let mut margin = mean_edge * (MARK_REACH_EDGES + f32::from(EDGE_RINGS));
+        let mut margin = mean_edge * (MARK_REACH_MEAN_EDGES + f32::from(EDGE_RINGS));
         if !(margin.is_finite() && margin > 0.0) {
             // No lengths to measure by: every face, where nothing is cut off.
             margin = f32::INFINITY;
@@ -195,8 +185,7 @@ impl MarkedRegion {
                 }
             }
         }
-        // A region is part of a mesh whose vertices are counted in `u32`, so
-        // neither count below can overflow one.
+        // Vertices are counted in `u32`, so these conversions fit.
         let mut local_of = vec![u32::MAX; mesh.vertices.len()];
         let mut vertices: Vec<u32> = Vec::new();
         let mut region_vertices: Vec<EditVertex> = Vec::new();
@@ -217,9 +206,9 @@ impl MarkedRegion {
                 indices,
                 topology: mesh.topology,
             },
-            triangles,
-            vertices,
-            context: at_edge,
+            scan_triangles: triangles,
+            scan_vertices: vertices,
+            at_edge,
         };
         let faces = MarkedFaces {
             marked: region_marked,
@@ -234,12 +223,12 @@ impl MarkedRegion {
     /// follow, and the vertices the filler added follow the scan's.
     pub(super) fn splice(&self, mesh: &MeshEditBuffers, capped: CappedSurface) -> CappedSurface {
         let scan_vertices = mesh.vertices.len();
-        let region_vertices = self.vertices.len();
+        let region_vertices = self.scan_vertices.len();
         let mut vertices = mesh.vertices.clone();
         vertices.extend(capped.vertices.iter().skip(region_vertices));
-        let mut global = |local: u32| -> u32 {
+        let mut scan_index = |local: u32| -> u32 {
             let local = local as usize;
-            match self.vertices.get(local) {
+            match self.scan_vertices.get(local) {
                 Some(&vertex) => {
                     vertices[vertex as usize].normal = capped.vertices[local].normal;
                     vertex
@@ -256,7 +245,7 @@ impl MarkedRegion {
         let mut kept = capped.kept.as_ref().map(|_| vec![true; scan_triangles]);
         let mut indices: Vec<u32> = Vec::with_capacity(mesh.indices.len() + capped.indices.len());
         let mut rewritten = capped.indices.as_chunks::<3>().0.iter();
-        let mut region = self.triangles.iter().copied().enumerate().peekable();
+        let mut region = self.scan_triangles.iter().copied().enumerate().peekable();
         for (index, triangle) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
             let Some((slot, _)) = region.next_if(|&(_, scan)| scan == index) else {
                 indices.extend_from_slice(triangle);
@@ -270,13 +259,13 @@ impl MarkedRegion {
                 continue;
             }
             match rewritten.next() {
-                Some(_) if self.context[slot] => indices.extend_from_slice(triangle),
-                Some(triangle) => indices.extend(triangle.iter().map(|&local| global(local))),
+                Some(_) if self.at_edge[slot] => indices.extend_from_slice(triangle),
+                Some(triangle) => indices.extend(triangle.iter().map(|&local| scan_index(local))),
                 None => {}
             }
         }
         // Whatever the region has left is caps.
-        indices.extend(rewritten.flatten().map(|&local| global(local)));
+        indices.extend(rewritten.flatten().map(|&local| scan_index(local)));
 
         CappedSurface {
             vertices,
@@ -286,9 +275,9 @@ impl MarkedRegion {
     }
 }
 
-/// Rings of faces between every face of a region and the region's edge: zero
-/// for a face `at_edge`, one more for each step across a shared corner
-/// position, and [`EDGE_RINGS`] for every face at least that far in.
+/// Rings from the region's edge: 0 for a face that reaches out of the box,
+/// then the depth reached across shared corner positions (each position is
+/// crossed once), capped at [`EDGE_RINGS`].
 fn rings_from_edge(mesh: &MeshEditBuffers, triangles: &[usize], at_edge: &[bool]) -> Vec<u8> {
     let mut rings: Vec<u8> = at_edge
         .iter()
@@ -325,9 +314,9 @@ fn rings_from_edge(mesh: &MeshEditBuffers, triangles: &[usize], at_edge: &[bool]
     by_position.sort_unstable();
     let mut run_of = vec![0_usize; by_position.len()];
     let mut run_starts: Vec<usize> = Vec::new();
-    for (at, (key, corner)) in by_position.iter().enumerate() {
-        if at == 0 || by_position[at - 1].0 != *key {
-            run_starts.push(at);
+    for (index, (key, corner)) in by_position.iter().enumerate() {
+        if index == 0 || by_position[index - 1].0 != *key {
+            run_starts.push(index);
         }
         run_of[*corner] = run_starts.len() - 1;
     }
@@ -355,4 +344,76 @@ fn rings_from_edge(mesh: &MeshEditBuffers, triangles: &[usize], at_edge: &[bool]
         frontier = grown;
     }
     rings
+}
+
+/// What a cut left hanging in a hole, in a region around a mark.
+#[derive(Default)]
+pub(crate) struct HoleLeftovers {
+    /// The faces of the leftover pieces, ascending.
+    pub(crate) faces: Vec<usize>,
+    /// How many pieces they are.
+    pub(crate) piece_count: usize,
+}
+
+/// Unmarked pieces that hang inside one of `holes`, the boxes of the held
+/// rims: joined to marked faces by no more edges than they have open, and to
+/// nothing else. The mesh must be welded; faces are visited in order, so the
+/// result is deterministic.
+pub(crate) fn hole_leftovers(
+    mesh: &MeshEditBuffers,
+    mark: &MarkedFaces,
+    holes: &[(Vec3, Vec3)],
+) -> HoleLeftovers {
+    let mut leftovers = HoleLeftovers::default();
+    if holes.is_empty() {
+        return leftovers;
+    }
+    let triangles = mesh.indices.as_chunks::<3>().0;
+    let mut owner: HashMap<(u32, u32), usize> = HashMap::with_capacity(mesh.indices.len());
+    for (face, triangle) in triangles.iter().enumerate() {
+        for side in 0..3 {
+            owner.insert((triangle[side], triangle[(side + 1) % 3]), face);
+        }
+    }
+
+    let mut seen = vec![false; triangles.len()];
+    for start in 0..triangles.len() {
+        if seen[start] || mark.is_marked(start) {
+            continue;
+        }
+        seen[start] = true;
+        let mut piece = vec![start];
+        // The piece's outline: edges with nothing across, and edges with a
+        // marked face across.
+        let (mut open, mut joined, mut goes_on) = (0_usize, 0_usize, false);
+        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        let mut next = 0;
+        while let Some(&face) = piece.get(next) {
+            next += 1;
+            goes_on |= mark.is_at_edge(face);
+            let triangle = triangles[face];
+            for side in 0..3 {
+                let corner = Vec3::from_array(mesh.vertices[triangle[side] as usize].position);
+                (lo, hi) = (lo.min(corner), hi.max(corner));
+                match owner.get(&(triangle[(side + 1) % 3], triangle[side])) {
+                    None => open += 1,
+                    Some(&across) if mark.is_marked(across) => joined += 1,
+                    Some(&across) => {
+                        if !std::mem::replace(&mut seen[across], true) {
+                            piece.push(across);
+                        }
+                    }
+                }
+            }
+        }
+        let in_a_hole = holes
+            .iter()
+            .any(|&(hole_lo, hole_hi)| lo.cmpge(hole_lo).all() && hi.cmple(hole_hi).all());
+        if !goes_on && joined > 0 && open >= joined && in_a_hole {
+            leftovers.faces.extend(piece);
+            leftovers.piece_count += 1;
+        }
+    }
+    leftovers.faces.sort_unstable();
+    leftovers
 }

@@ -15,9 +15,8 @@ impl EditModeController {
         self.sync_undo_to_scene(scene);
     }
 
-    /// Reconcile UI state after a workspace transfer. The transfer is itself
-    /// being prepared or committed in the shared journal, so the departing
-    /// layer must not make this controller clear the preceding history head.
+    /// Reconcile after a workspace transfer without clearing history; the
+    /// transfer itself owns the journal head.
     pub(crate) fn sync_after_transfer(&mut self, scene: &Scene) {
         self.selections.sync_to_scene(scene);
         self.sync_active_layer(scene);
@@ -61,7 +60,7 @@ impl EditModeController {
             .iter()
             .any(|entry| LayerKey::from_scene_mesh_id(entry.id()) == active_layer);
         if !layer_exists {
-            self.state.confirm_discard();
+            self.state.reset_inactive();
         }
     }
 

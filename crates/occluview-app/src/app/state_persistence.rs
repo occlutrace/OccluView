@@ -1,19 +1,12 @@
-//! Persistence-owned state: settings, paths, save/export coordination, and
-//! update-compatible stored state.
+//! Persistence-owned state: settings, recent files, export directory, language
+//! sidecar, and update notice.
 //!
-//! Owned invariants:
-//!
-//! - `settings` is loaded once at startup and saved on change; workers never
-//!   touch it directly.
-//! - `recent_files` / `last_export_dir` are workspace
-//!   locations, not content; the content lives in [`DocumentState`](super::state_document::DocumentState).
-//! - `update_notice` polls the release channel without ever blocking the
-//!   frame; `sculpt_settings_dirty_since` debounces brush-preference writes
-//!   to one fsync per settled drag.
-//!
-//! Permitted mutation entry points: [`PersistenceState::new`] for bootstrap,
-//! the settings/save/export flows for coordination. Cross-domain outputs:
-//! resolved paths and preferences consumed by document, render, and UI.
+//! Settings load once at startup and save on change; workers never mutate this
+//! state. `recent_files` / `last_export_dir` are workspace locations, not
+//! content; the content lives in [`DocumentState`](super::state_document::DocumentState).
+//! `update_notice` polls the release channel without blocking the frame;
+//! `sculpt_settings_dirty_since` debounces brush-preference writes to one fsync
+//! per settled drag.
 
 use crate::app_files::{load_recent_files, save_recent_files};
 use crate::app_settings::{Settings, SettingsPersistence, RECENT_FILES_LIMIT};
@@ -37,12 +30,11 @@ pub(super) struct PersistenceState {
     pub(super) language_persistence: SettingsPersistence,
     pub(super) recent_files: RecentFiles,
     /// Unknown or unreadable on-disk history remains untouched until Clear Recent.
-    pub(super) may_write_recent: bool,
+    pub(super) recent_files_writable: bool,
     pub(super) last_export_dir: Option<PathBuf>,
     pub(super) update_notice: UpdateNotice,
-    /// When the sculpt sliders last changed during the current drag: the
-    /// debounced persist in [`Self::sync_sculpt_preferences`] waits for them
-    /// to settle before marking settings dirty.
+    /// When the sculpt sliders last changed; the debounced persist waits for
+    /// them to settle.
     pub(super) sculpt_settings_dirty_since: Option<Instant>,
 }
 
@@ -58,7 +50,7 @@ impl PersistenceState {
         let update_check_on_start = settings.update_check_on_start;
         Self {
             recent_files: loaded_recent_files.recent_files,
-            may_write_recent: loaded_recent_files.may_write_recent,
+            recent_files_writable: loaded_recent_files.may_write_recent,
             settings,
             settings_persistence: SettingsPersistence::default(),
             language_persistence: SettingsPersistence::default(),
@@ -76,27 +68,27 @@ impl PersistenceState {
             settings_persistence: SettingsPersistence::default(),
             language_persistence: SettingsPersistence::default(),
             recent_files: RecentFiles::new(1),
-            may_write_recent: true,
+            recent_files_writable: true,
             last_export_dir: None,
             update_notice: UpdateNotice::begin_check(false),
             sculpt_settings_dirty_since: None,
         }
     }
 
-    pub(super) fn push_recent_scene(&mut self, paths: &[PathBuf]) {
-        if self.may_write_recent {
+    pub(super) fn push_recent_paths(&mut self, paths: &[PathBuf]) {
+        if self.recent_files_writable {
             self.recent_files.push_paths(paths);
         }
     }
 
     pub(super) fn save_recent_files(&self) {
-        save_recent_files(&self.recent_files, self.may_write_recent);
+        save_recent_files(&self.recent_files, self.recent_files_writable);
     }
 
-    /// Clear is the explicit operator action that allows an unsupported stored
-    /// format to be replaced by this binary's empty list.
+    /// Clear is the explicit action that allows an unsupported stored recent
+    /// list to be replaced.
     pub(super) fn clear_recent_files(&mut self) {
-        mark_recent_files_cleared(&mut self.recent_files, &mut self.may_write_recent);
+        mark_recent_files_cleared(&mut self.recent_files, &mut self.recent_files_writable);
         self.save_recent_files();
     }
 
@@ -219,9 +211,9 @@ impl PersistenceState {
     }
 }
 
-fn mark_recent_files_cleared(recent_files: &mut RecentFiles, may_write_recent: &mut bool) {
+fn mark_recent_files_cleared(recent_files: &mut RecentFiles, writable: &mut bool) {
     recent_files.clear();
-    *may_write_recent = true;
+    *writable = true;
 }
 
 #[cfg(test)]
@@ -234,7 +226,7 @@ mod tests {
             settings_persistence: SettingsPersistence::default(),
             language_persistence: SettingsPersistence::default(),
             recent_files: RecentFiles::new(10),
-            may_write_recent: true,
+            recent_files_writable: true,
             last_export_dir: None,
             update_notice: UpdateNotice::begin_check(false),
             sculpt_settings_dirty_since: None,
@@ -246,7 +238,7 @@ mod tests {
         let mut persistence = empty_persistence();
 
         assert!(persistence.recent_files.is_empty());
-        persistence.push_recent_scene(&[PathBuf::from("/tmp/a.stl")]);
+        persistence.push_recent_paths(&[PathBuf::from("/tmp/a.stl")]);
         assert!(!persistence.recent_files.is_empty());
     }
 

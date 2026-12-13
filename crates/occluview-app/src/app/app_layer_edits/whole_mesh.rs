@@ -6,7 +6,7 @@ use super::super::{
     SceneContext,
 };
 use super::resolve_layer;
-use super::structural::structural_scene_apply;
+use super::cut_separate::structural_apply;
 use occluview_core::{CoreError, Mesh};
 use occluview_mesh_edit::{
     fill_selected_holes_in_mesh, invert_mesh_orientation, CoreMeshEditResult, FaceSelection,
@@ -14,15 +14,10 @@ use occluview_mesh_edit::{
 };
 use std::sync::Arc;
 
-/// Generous edge ceiling for the interactive Close Holes action. With the mm
-/// perimeter slider doing the real limiting, the edge count is only a safety
-/// valve, so it must not spuriously refuse a legitimate hole on a densely
-/// triangulated scan.
-///
-/// The kernel owns the number, and a private copy here defeats it: the
-/// selection gate takes `max(options.max_boundary_loop, kernel constant)`, so
-/// lowering the kernel value against a stale local copy changes nothing in the
-/// shipped product.
+/// Generous ceiling for interactive Close Holes. With the mm slider set, the
+/// edge count is only a safety valve and must not refuse a legitimate hole on a
+/// dense scan. The kernel owns the value: the selection gate takes the larger
+/// of the option and the constant, so a stale local copy cannot lower the cap.
 use occluview_mesh_edit::CLOSE_HOLES_EDGE_CEILING;
 
 pub(super) fn apply_layer_mesh_edit_action_with_status(
@@ -62,11 +57,11 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
         return super::refuse_busy_layer_edit(app.scene_ui, &app.ui.locale);
     };
 
-    // Close Holes is always explicitly selection-scoped in the interactive
-    // app. Whole-mesh repair remains an internal/CLI operation instead.
+    // Close Holes is always selection-scoped in the interactive app;
+    // whole-mesh repair is an internal/CLI operation.
     let close_holes_limit_mm = None;
 
-    match apply_layer_mesh_edit_action_with_limit(
+    match apply_layer_mesh_edit(
         scene,
         request,
         selection.as_ref(),
@@ -74,7 +69,7 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
     ) {
         Ok((apply, report)) => {
             if apply.scene_changed {
-                let status = close_holes_aware_status(
+                let status = edit_status(
                     &layer_label,
                     request.action,
                     report.as_ref(),
@@ -95,7 +90,7 @@ pub(super) fn apply_layer_mesh_edit_action_with_status(
                     },
                 );
             } else {
-                let status = close_holes_aware_status(
+                let status = edit_status(
                     &layer_label,
                     request.action,
                     report.as_ref(),
@@ -147,22 +142,18 @@ pub(super) fn edit_command_for_layer_action(action: LayerContextAction) -> Optio
     }
 }
 
-/// Selection-only convenience wrapper (no mm budget). Used by the layer-edit
-/// tests; production always routes through
-/// [`apply_layer_mesh_edit_action_with_limit`].
+/// Selection-only entry point without an mm budget.
 #[cfg(test)]
 pub(super) fn apply_layer_mesh_edit_action(
     scene: &mut Scene,
     request: LayerContextRequest,
     selection: Option<&FaceSelection>,
 ) -> Result<(LayerContextApply, Option<MeshEditReport>), CoreError> {
-    apply_layer_mesh_edit_action_with_limit(scene, request, selection, None)
+    apply_layer_mesh_edit(scene, request, selection, None)
 }
 
-/// The layer action executor plus the Close Holes mm budget.
-/// `close_holes_limit_mm` is `None` for every other action (and for callers
-/// that never opt in), leaving their behaviour unchanged.
-pub(super) fn apply_layer_mesh_edit_action_with_limit(
+/// Runs a layer action; the mm budget applies to Close Holes only.
+pub(super) fn apply_layer_mesh_edit(
     scene: &mut Scene,
     request: LayerContextRequest,
     selection: Option<&FaceSelection>,
@@ -203,7 +194,7 @@ pub(super) fn apply_layer_mesh_edit_action_with_limit(
     }
 
     entry.mesh = Arc::new(edited.mesh);
-    Ok((structural_scene_apply(), Some(edited.report)))
+    Ok((structural_apply(), Some(edited.report)))
 }
 
 /// Cleanup and topology changes are edits even when no cap can be completed.
@@ -214,9 +205,9 @@ pub(super) fn close_holes_changes_content(report: &MeshEditReport) -> bool {
         || report.input_vertices != report.output_vertices
 }
 
-/// Run the canonical Close Holes kernel used by both the layer menu and the
-/// scene-wide Mesh Editor action. Keeping the options here prevents the two
-/// entry points from quietly drifting into different repair behaviour.
+/// Canonical Close Holes kernel shared by the layer menu and the scene-wide
+/// Mesh Editor action. Building the options here keeps the two entry points
+/// from drifting into different repair behaviour.
 pub(super) fn close_holes_in_mesh(
     mesh: &Mesh,
     selection: &FaceSelection,
@@ -225,20 +216,16 @@ pub(super) fn close_holes_in_mesh(
     fill_selected_holes_in_mesh(mesh, selection, close_holes_options(close_holes_limit_mm))
 }
 
-/// Interactive Close Holes options. With the mm slider set (`Some`), the mm
-/// perimeter is the real gate and the edge count is only a safety ceiling;
-/// without it (kernel/tests default) fall back to the plain edge cap so
-/// behaviour is unchanged for callers that never opt in.
+/// Interactive options: the mm perimeter gates rims when set, the edge
+/// ceiling is only a safety cap; default callers keep the plain edge cap.
 fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
     match close_holes_limit_mm {
         Some(limit_mm) => MeshEditOptions {
             compact_vertices: true,
             max_boundary_loop: CLOSE_HOLES_EDGE_CEILING,
             max_rim_perimeter_mm: Some(limit_mm),
-            // Heal the cut line first: a digitally extracted tooth leaves a
-            // jagged rim (needle/lone triangles, near-coincident seam verts) —
-            // clean it so the socket closes instead of reporting dozens of
-            // "damaged" nick rims.
+            // Heal the jagged cut rim first so the socket closes instead of
+            // reporting damaged rims.
             heal_boundary_rims: true,
             ..MeshEditOptions::default()
         },
@@ -250,13 +237,9 @@ fn close_holes_options(close_holes_limit_mm: Option<f32>) -> MeshEditOptions {
     }
 }
 
-/// Route the status line: Close Holes gets the mm-aware phrasing, every other
-/// layer action keeps the shared status helpers untouched.
-///
-/// Six cohesive dispatch inputs (label, action, report, limit, outcome,
-/// locale); a struct would only be built to be destructured again.
+/// Status for a layer edit, mm-aware for Close Holes.
 #[expect(clippy::too_many_arguments)]
-fn close_holes_aware_status(
+fn edit_status(
     layer_label: &str,
     action: LayerContextAction,
     report: Option<&MeshEditReport>,
@@ -268,16 +251,15 @@ fn close_holes_aware_status(
         return close_holes_status(layer_label, report, close_holes_limit_mm, changed, locale);
     }
     if changed {
-        layer_edit_status(layer_label, action, report, locale)
+        layer_edit_status(layer_label, action, locale)
     } else {
-        layer_edit_noop_status(layer_label, locale)
+        noop_status(layer_label, locale)
     }
 }
 
-/// Selection-scoped Close Holes status. Partial success is reported as it
-/// happens (some rims close while others are skipped), skips name the mm budget
-/// so the operator knows why a rim stayed open, and it must not claim "no holes"
-/// when loops were found but refused.
+/// Close Holes status. Partial success reports kept-open rims by category
+/// (counts where present, the mm limit on oversize skips) and never claims
+/// "no holes" when loops were refused.
 pub(super) fn close_holes_status(
     layer_label: &str,
     report: Option<&MeshEditReport>,
@@ -298,9 +280,8 @@ pub(super) fn close_holes_status(
         });
     let mut segments: Vec<String> = Vec::new();
     if healed > 0 {
-        // Pre-cleaning healed the jagged cut line (dropped needle/lone
-        // triangles, welded seam vertices) before capping — the operator sees
-        // why the socket closed cleanly instead of leaving nick rims.
+        // The rim was cleaned before capping, so the socket closed instead of
+        // leaving nick rims.
         segments.push(locale.tr_plural(
             crate::i18n::message_id!("holes-seg-healed"),
             &[],
@@ -337,9 +318,8 @@ pub(super) fn close_holes_status(
         ));
     }
     if partial > 0 {
-        // A hole whose rim runs out of the marked faces stays open, and the
-        // operator has to hear why: nothing else on screen tells a hole the
-        // mark missed from a hole the tool could not close.
+        // A hole that runs out of marked faces stays open; nothing else on
+        // screen explains why.
         segments.push(locale.tr_plural(
             crate::i18n::message_id!("holes-seg-partial"),
             &[],
@@ -383,7 +363,7 @@ pub(super) fn close_holes_status(
 }
 
 /// Status for a whole-mesh op (other than Close Holes) that changed nothing.
-fn layer_edit_noop_status(layer_label: &str, locale: &crate::i18n::LocaleManager) -> String {
+fn noop_status(layer_label: &str, locale: &crate::i18n::LocaleManager) -> String {
     locale.tr_with(
         crate::i18n::message_id!("edit-no-changes"),
         &[("layer", layer_label)],
@@ -393,7 +373,6 @@ fn layer_edit_noop_status(layer_label: &str, locale: &crate::i18n::LocaleManager
 pub(super) fn layer_edit_status(
     layer_label: &str,
     action: LayerContextAction,
-    _report: Option<&MeshEditReport>,
     locale: &crate::i18n::LocaleManager,
 ) -> String {
     // Action labels render through the `batchedit-*` catalog keys.

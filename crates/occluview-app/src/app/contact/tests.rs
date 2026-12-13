@@ -1,9 +1,10 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
 
 use super::super::*;
+use super::bar::contact_bar_rect;
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
-use crate::contact::contact_worker::{
+use crate::contact::worker::{
     ContactCompletion, ContactFailure, ContactOutcome, ContactWorker,
 };
 use crate::contact::state::{ContactLayerField, ContactRequest, ContactStatus};
@@ -14,7 +15,7 @@ use occluview_render::ContactFieldTexels;
 use std::sync::Arc;
 use std::time::Duration;
 
-fn slab(x: f32, z: f32) -> Mesh {
+fn triangle(x: f32, z: f32) -> Mesh {
     Mesh::new(
         None,
         vec![
@@ -29,9 +30,9 @@ fn slab(x: f32, z: f32) -> Mesh {
 
 fn three_layer_scene() -> (Scene, SceneMeshId, SceneMeshId, SceneMeshId) {
     let mut scene = Scene::new();
-    let first = scene.add(SceneMesh::new(slab(0.0, 0.0)));
-    let second = scene.add(SceneMesh::new(slab(0.0, 0.1)));
-    let third = scene.add(SceneMesh::new(slab(0.0, 5.0)));
+    let first = scene.add(SceneMesh::new(triangle(0.0, 0.0)));
+    let second = scene.add(SceneMesh::new(triangle(0.0, 0.1)));
+    let third = scene.add(SceneMesh::new(triangle(0.0, 5.0)));
     let ids: Vec<SceneMeshId> = scene.meshes().iter().map(SceneMesh::id).collect();
     (scene, ids[first], ids[second], ids[third])
 }
@@ -184,9 +185,7 @@ fn an_answer_measured_before_the_scan_moved_is_not_applied() {
     assert!(app.workspace.scenes[0].tools.contacts.fields().is_empty());
 }
 
-/// A worker that could not start is not kept: the next reading gets a new
-/// thread. Keeping it would turn one failed `spawn` into a session where
-/// contacts never work again and the only cure is a restart.
+/// A failed spawn is not kept, so the next reading gets a working thread.
 #[test]
 fn a_reading_replaces_a_worker_that_could_not_start() {
     let mut app = test_app("contact-no-executor");
@@ -246,7 +245,7 @@ fn a_worker_that_dies_with_a_job_in_flight_releases_the_reading() {
     assert_eq!(
         app.workspace.scenes[0].tools.contacts.status(),
         Some(crate::contact::state::ContactStatus::Failed(
-            ContactFailure::Worker
+            ContactFailure::WorkerFailed
         )),
         "and it must say the reading failed"
     );
@@ -263,9 +262,7 @@ fn a_worker_that_dies_with_a_job_in_flight_releases_the_reading() {
     );
 }
 
-/// "Read again" has to actually read again. The worker that died cannot run a
-/// new job, so the retry must reach a fresh one; offering a button that only
-/// re-reports the same failure is worse than offering nothing.
+/// Retry must reach a fresh worker, not re-report the failure that stopped it.
 #[test]
 fn read_again_after_a_worker_death_reaches_a_new_worker() {
     let mut app = test_app("contact-retry-after-death");
@@ -310,11 +307,7 @@ fn read_again_after_a_worker_death_reaches_a_new_worker() {
     );
 }
 
-/// The sentence that explains why nothing is being measured must go away when
-/// the reason does. Hiding a scan says "show it again and the reading
-/// resumes"; if the override is not cleared, the bar keeps saying it
-/// indefinitely, and when the override replaced a failure, the retry it hid
-/// never comes back.
+/// The unusable sentence must clear when the hidden scan returns.
 #[test]
 fn showing_a_scan_again_clears_the_unusable_sentence() {
     let mut app = test_app("contact-unusable-clears");
@@ -347,7 +340,7 @@ fn showing_a_scan_again_clears_the_unusable_sentence() {
         "hiding the other scan explains why nothing is measured"
     );
 
-    // Show it again: the explanation is no longer true.
+    // Show it again: the override should clear.
     app.workspace.scenes[0]
         .document
         .live_scene_mut()
@@ -448,8 +441,7 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
     let request = pending(&app);
     let keys = request.keys;
 
-    // The live keys still describe the original pose, as they can when the
-    // drag is active but has not changed a transform yet.
+    // The live keys still describe the original pose.
     app.workspace.scenes[0].tools.contacts.hold_for_drag();
     deliver_measured_answer(&app, request);
     app.active_context()
@@ -483,12 +475,7 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
     assert_ne!(retry.id, request.id);
 }
 
-/// The same rule for the Align worker: a dead one is replaced, not latched.
-///
-/// `AlignWorker::submit` refuses every job once its thread has failed, so
-/// without a replacement one panic inside the refinement would leave Align dead
-/// for the rest of the session: the tool armed, the button responsive, and no
-/// job ever running.
+/// A failed Align worker is replaced, not latched.
 #[test]
 fn the_align_worker_is_replaced_after_it_dies() {
     let mut app = test_app("align-worker-respawn");
@@ -521,13 +508,8 @@ fn the_align_worker_is_replaced_after_it_dies() {
     );
 }
 
-/// Opening a reading takes the align heatmap down with it.
-///
-/// The deviation map and the contact map measure the same two scans and are
-/// painted through the same measured-map treatment, so a layer can only wear
-/// one of them: with both up, the panel's legend describes a ramp the surface
-/// is not wearing. The reading opens anyway — but the align map's colours, its
-/// flag, and the toggle that claims a map is visible all have to go.
+/// A layer wears one measured map at a time, so opening a reading takes the
+/// Align heatmap down.
 #[test]
 fn opening_a_reading_clears_the_align_heatmap() {
     use crate::app::align::display::AlignOverlay;
@@ -551,9 +533,7 @@ fn opening_a_reading_clears_the_align_heatmap() {
         "the map is up before the reading opens, or this proves nothing"
     );
 
-    // The scene value the layer menu hands the action (production passes the
-    // same `draft` copy). A second `Arc<Scene>` handle would trip
-    // `live_scene_mut`'s sole-owner assertion instead of testing this contract.
+    // Use the menu's own copy: a second Arc handle would trip live_scene_mut's sole-owner assertion.
     let draft = app.workspace.scenes[0]
         .document
         .scene
@@ -596,24 +576,12 @@ fn opening_a_reading_clears_the_align_heatmap() {
     );
 }
 
-/// Opening a contact reading from the layer menu while a Best-fit heatmap is up
-/// must not edit the live scene while another handle to it is alive.
-///
-/// This is the path the operator actually takes: the clone lives in
-/// `apply_layer_overlay_changes` and the edit happens two calls below it. With
-/// a second handle alive, a debug build fires the assertion in `live_scene_mut`
-/// on a normal gesture, and a release build silently copies the scene so the
-/// caller's handle goes stale for the rest of the action.
-///
-/// The test drives the real entry point with the menu's own `Arc` — the same
-/// shape `show_layers_overlay` and the viewport right-click menu pass — so an
-/// extra clone under this path fails here.
+/// Opening contacts from the menu must not copy the scene out from under the menu's Arc handle.
 #[test]
 fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle() {
     let (scene, first, _second, _third) = three_layer_scene();
     let mut app = test_app("contacts-menu-heatmap-up");
-    // Install the scene as the sole handle so the setup's own in-place edits
-    // (attaching the map colours) are legal, then take the menu's clone.
+    // Install the scene as the sole handle so the setup's in-place edits are legal.
     let vertex_count = scene.meshes()[0].mesh.vertices().len();
     app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
     app.workspace.scenes[0].tools.align.settings.show_deviation = true;
@@ -624,10 +592,7 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
             .attach_overlay_colors(first, vec![[1, 2, 3, 4]; vertex_count], AlignOverlay::Map),
         "fixture: the heatmap has colours to clear"
     );
-    // The menu takes the document's handle the way `show_layers_overlay` and the
-    // viewport right-click menu do: one clone, which is then moved into the
-    // dispatcher. Modeling an extra clone here would be stricter than the real
-    // path and would fail for a reason the product does not have.
+    // One clone, as the menus take, then move it into the dispatcher.
     let scene = app.workspace.scenes[0]
         .document
         .scene
@@ -683,12 +648,7 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
     );
 }
 
-/// The shader reads a vertex's field texel as `(index % width, index / width)`,
-/// with `width` taken from the uniform's `contact_field_width`. The uniform is
-/// built from the packed field's own row length, so a field narrower than the
-/// 1024-texel ceiling must reach the GPU with its real width. A hardcoded
-/// ceiling here makes every vertex past the first row decode the wrong texel and
-/// paint a plausible but wrong map — which is worse than painting none.
+/// The uniform must carry the field's real row length, not the 1024 ceiling.
 #[test]
 fn the_shader_is_told_the_width_the_field_was_packed_with() {
     let mut app = test_app("contact-field-width-wiring");
@@ -741,3 +701,21 @@ fn the_shader_is_told_the_width_the_field_was_packed_with() {
          not the 1024 ceiling"
     );
 }
+
+
+    #[test]
+    fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
+        for width in [600.0, 1024.0, 1600.0] {
+            let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 768.0));
+            let layers = crate::layers_overlay::layer_overlay_rect(viewport, 4);
+            let bar = contact_bar_rect(viewport, 4);
+            assert!(
+                viewport.contains_rect(bar),
+                "bar outside {width}px viewport: {bar:?}"
+            );
+            assert!(
+                !layers.intersects(bar),
+                "bar overlaps layers at {width}px: {bar:?}"
+            );
+        }
+    }

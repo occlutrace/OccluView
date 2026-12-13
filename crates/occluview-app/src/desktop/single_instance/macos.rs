@@ -1,7 +1,7 @@
 //! macOS single-instance ownership.
 //!
-//! A kernel-managed advisory lock replaces Linux PID liveness checks. File-open
-//! handoff itself uses the shared request protocol and state-directory queue.
+//! A kernel-managed advisory lock on the application state directory; file-open
+//! handoff uses the shared request protocol and state-directory queue.
 
 use super::SingleInstance;
 use anyhow::{Context, Result};

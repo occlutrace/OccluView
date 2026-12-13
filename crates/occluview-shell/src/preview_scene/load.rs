@@ -20,7 +20,7 @@ impl PreviewSceneState {
     #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn from_file(path: &Path) -> Result<Self, ShellError> {
         let metadata = std::fs::metadata(path).map_err(|error| {
-            ShellError::Win32(format!(
+            ShellError::Platform(format!(
                 "preview metadata read failed for {}: {error}",
                 path.display()
             ))

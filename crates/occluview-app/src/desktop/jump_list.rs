@@ -1,7 +1,6 @@
 //! Windows Jump List publisher.
 
-// Shell COM and PROPVARIANT cleanup are `unsafe` by definition; this
-// module-level allow is the crate gate's only relaxation here.
+// Shell COM and PROPVARIANT cleanup are `unsafe` by construction.
 #![allow(unsafe_code)]
 
 use crate::desktop::jump_list_model::JumpListItem;
@@ -32,7 +31,7 @@ pub(crate) fn publish_recent_files(recent: &RecentFiles) -> windows::core::Resul
     let _apartment = ComApartment::init()?;
 
     // SAFETY: COM is initialized for this thread and the CLSIDs/IIDs are the
-    // documented shell COM classes used to publish custom Jump List categories.
+    // documented shell COM classes for publishing custom Jump List categories.
     unsafe {
         let destination_list: ICustomDestinationList =
             CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER)?;

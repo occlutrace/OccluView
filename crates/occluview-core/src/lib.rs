@@ -1,27 +1,16 @@
-//! `occluview-core` — pure logic for OccluView.
+//! `occluview-core`: pure logic for OccluView, free of I/O, GPU and platform
+//! concerns. It holds units, math, the mesh model, the scene graph and the
+//! camera; the renderer and the file loaders build on it.
 //!
-//! This crate is intentionally free of I/O, GPU, and platform (Win32) concerns.
-//! It contains the domain data model: units, math, mesh representation, the
-//! scene graph, and the camera. Both the renderer and the GUI/CLI/shell build on
-//! it.
-//!
-//! ## Invariants
-//!
-//! - Fallible operations return typed errors. Runtime lints restrict explicit
-//!   `unwrap`/`expect`/`panic!`; they do not prove that indexing, assertions, or
-//!   dependency calls cannot panic.
-//! - **`Send + Sync`.** All public types are shareable across threads; the
-//!   renderer and the file loaders rely on this.
-//! - **Millimeter units** internally ([`units::Millimeters`]).
-//! - **Right-handed Y-up** coordinate frame.
-//!
-//! The crate is organized as follows; each module re-exports its public surface
-//! from here so callers can `use occluview_core::Mesh` etc.
+//! - Fallible operations return typed errors; runtime lints restrict
+//!   `unwrap`/`expect`/`panic!` but cannot prove indexing or dependency calls
+//!   safe.
+//! - **`Send + Sync`**: public types are shareable across threads.
+//! - Millimeter units ([`units::Millimeters`]) in a right-handed Y-up frame.
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]
-// In tests we relax strict runtime lints: `unwrap`/`expect`/`float_cmp`/`as`
-// casts are legitimate test conveniences.
+// Test code may use unwrap/expect, float comparisons, and numeric casts.
 #![cfg_attr(
     test,
     allow(

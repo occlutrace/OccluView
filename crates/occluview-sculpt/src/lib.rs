@@ -1,24 +1,17 @@
 //! Surface sculpting kernel for dental scan meshes.
 //!
-//! The crate owns the geometry work behind an interactive brush: tip stamps
-//! (ball, knife, cylinder), the clay/smooth/flatten dab solvers, live remesh
-//! (split, collapse, flip and the isotropic cycle that drives them), local
-//! densification, smoothing and fairing operators, sparse stroke history, and
-//! the mutable [`sculpt_session::SculptSession`] that ties them together. It
-//! has no UI, renderer or file-format dependency; callers hand it a triangle
-//! mesh in millimetres and read back moved vertices, rewritten faces and a
-//! topology journal they can reverse.
+//! The crate owns the geometry behind an interactive brush: tip stamps
+//! (ball, knife, cylinder), the clay/smooth/flatten dab solvers, live remesh,
+//! local densification, smoothing and fairing, sparse stroke history, and the
+//! mutable [`sculpt_session::SculptSession`] that ties them together. It has no
+//! UI, renderer or file-format dependency; callers hand it a triangle mesh in
+//! millimetres and read back moved vertices, rewritten faces and a topology
+//! journal they can reverse.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
-// The kernel computes in f64 millimetres over f32 vertex storage, so every
-// remesh step crosses that boundary deliberately: the cast family is the
-// representation itself, and the exact-zero float comparisons are degeneracy
-// tests on coordinates that are stored at f32 precision. The session is one
-// implementation split across files, so its submodules share the parent's item
-// set rather than restating a long import list per file. Lints about hot-path
-// naming and aggregate shape are the same statement. Each of these would
-// otherwise need a local exception at most expressions of the kind.
+// Casts and exact float comparisons are allowed crate-wide: geometry crosses
+// the f64/f32 boundary by design, and exact-zero tests detect degeneracy.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -53,11 +46,20 @@ pub use fairing::{
     FairingContact, FairingContactStats, FairingScratch, FairingSurface,
 };
 pub use flatten::{flatten_displacement, FlattenSurface};
+pub use knot::{clamp_dab_displacement, KnotSurface, KNOT_TANGENT_SHARE};
+pub use occluview_geometry::{
+    ball_weight, cylinder_weight, knife_weight, stamp_weight, TipStamp, CYLINDER_PLATEAU,
+    KNIFE_CROSS_RADIUS_SHARE,
+};
+pub use remesh_policy::{RemeshPolicy, TopologyRevision};
+pub use respace::{tangential_respace_target, RespaceSurface, RESPACE_GAIN};
+pub use sculpt_session::*;
+pub use shape_preserve::{preserve_alpha, DEFAULT_PRESERVE_RINGS};
+pub use surface_topology::{SculptInputError, SurfacePoint, SurfaceTopology};
+pub use tip_stamp::segment_stamp_weight;
 
-/// Standard triangle quality: 1 for equilateral, 0 for degenerate.
-///
-/// The 3D form is defined once here; a caller that already holds the double
-/// area keeps its own inline form rather than recomputing it.
+/// Triangle quality: 1 for equilateral, 0 for degenerate. Callers that already
+/// hold the double area compute it inline from that value.
 #[must_use]
 pub fn triangle_quality_3d(a: DVec3, b: DVec3, c: DVec3) -> f64 {
     let ab = (b - a).length();
@@ -72,17 +74,6 @@ pub fn triangle_quality_3d(a: DVec3, b: DVec3, c: DVec3) -> f64 {
     }
 }
 
-/// Minimum triangle quality a split child may have (1 = equilateral, 0 =
-/// degenerate).
+/// Split-child quality floor (1 = equilateral, 0 = degenerate), capped by the
+/// parent's quality.
 pub const SLIVER_QUALITY_FLOOR: f64 = 0.25;
-pub use knot::{clamp_dab_displacement, KnotSurface, KNOT_TANGENT_SHARE};
-pub use occluview_geometry::{
-    ball_weight, cylinder_weight, knife_weight, stamp_weight, TipStamp, CYLINDER_PLATEAU,
-    KNIFE_CROSS_RADIUS_SHARE,
-};
-pub use remesh_policy::{RemeshPolicy, TopologyRevision};
-pub use respace::{tangential_respace_target, RespaceSurface, RESPACE_GAIN};
-pub use sculpt_session::*;
-pub use shape_preserve::{preserve_alpha, DEFAULT_PRESERVE_RINGS};
-pub use surface_topology::{SculptInputError, SurfacePoint, SurfaceTopology};
-pub use tip_stamp::segment_stamp_weight;

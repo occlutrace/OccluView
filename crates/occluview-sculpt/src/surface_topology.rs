@@ -1,13 +1,9 @@
 //! Welded surface topology: groups, adjacency, and the overlay rows a
 //! topology edit appends.
 //!
-//! It knows vertex ids, triangle corners and welded groups, and nothing about
-//! what the surface represents. Every operator indexes its surface through
-//! the same structure.
-//!
-//! Overlay maps sit beside the frozen base arrays: base rows are never
-//! rewritten, and an edit records its new rows here so the base stays exactly
-//! as the session opened it.
+//! Base group rows are frozen after construction. Edits replace them through
+//! overlay maps; face triples are rewritten in place and restored from the
+//! session journal.
 
 use crate::hash::FxHashMap;
 
@@ -22,7 +18,7 @@ pub enum SculptInputError {
     NonFinitePositions,
     /// A triangle corner addresses a vertex outside the supplied buffer.
     InvalidTriangleIndex,
-    /// Vertex ids or adjacency offsets cannot be represented by the kernel.
+    /// Vertex count or adjacency entry count cannot be represented by the kernel.
     IndexCapacityExceeded,
 }
 
@@ -63,12 +59,10 @@ pub struct SurfacePoint {
 /// Exact duplicate STL corners share one surface group while the caller's
 /// original vertex and index buffers remain unchanged.
 ///
-/// Groups appended after construction (local brush densification) live in
-/// overlay maps beside the frozen base arrays: base rows are never rewritten,
-/// appended rows are addressed past the base group count, and patched rows
-/// replace base rows wholesale. Undo truncates the appended tail and restores
-/// patched rows from its journal, so the base build stays valid for the whole
-/// session.
+/// Overlay maps sit beside the frozen base group rows: appended groups are
+/// addressed past `base_groups`, and patched rows replace base rows wholesale.
+/// The journal truncates the appended tail and restores patched rows and face
+/// triples.
 pub struct SurfaceTopology {
     vertex_group: Vec<u32>,
     member_off: Vec<u32>,
@@ -88,9 +82,8 @@ pub struct SurfaceTopology {
 
 /// The faces on one edge, read off one end's incident row.
 ///
-/// A manifold edge carries one or two faces. The inline capacity is generous;
-/// a longer fan keeps its first entries, and every consumer already refuses
-/// an edge with more than two faces.
+/// A manifold edge has one or two faces; the inline cap only guards a longer
+/// non-manifold fan, which is truncated to its first entries.
 #[derive(Clone, Copy, Debug)]
 pub struct EdgeFaces {
     len: usize,
@@ -114,8 +107,7 @@ impl SurfaceTopology {
     ///
     /// # Errors
     /// Refuses incomplete triples, non-finite positions, unavailable corners,
-    /// or buffers whose vertex ids or adjacency offsets exceed u32 capacity.
-    // welding and adjacency construction are one pass over the faces.
+    /// or buffers whose vertex or adjacency entry counts exceed u32 capacity.
     #[allow(clippy::too_many_lines)]
     pub fn new(verts: &[f32], tris: &[u32]) -> Result<SurfaceTopology, SculptInputError> {
         if !verts.len().is_multiple_of(3) {
@@ -140,9 +132,7 @@ impl SurfaceTopology {
         if tris.iter().any(|&corner| corner as usize >= vertex_count) {
             return Err(SculptInputError::InvalidTriangleIndex);
         }
-        // One entry per vertex makes the hasher the loop here, and a fixed
-        // hash also keeps group ids identical between runs instead of merely
-        // deterministic per seed.
+        // A fixed hash keeps group ids identical between runs.
         let mut key_to_group: FxHashMap<(u32, u32, u32), u32> = FxHashMap::with_capacity_and_hasher(
             vertex_count,
             crate::hash::FxBuildHasher::default(),
@@ -182,8 +172,7 @@ impl SurfaceTopology {
                 vertex_group[triangle[2] as usize],
             ]);
         }
-        // Gather neighbour rows per group and sort each row to keep adjacency
-        // unique and deterministic.
+        // Neighbour rows are per group and sorted, so adjacency is unique and ordered.
         let mut raw_off = vec![0u32; group_count as usize + 1];
         for groups in &triangles {
             for (a, b) in [
@@ -330,8 +319,8 @@ impl SurfaceTopology {
     }
 
     /// The BASE (opening-mesh) incident faces of a group, ignoring every
-    /// overlay rewrite. The surroundings sampler walks this row so the target
-    /// cannot follow the session's own edits.
+    /// overlay rewrite, so the surroundings sampler cannot follow the session's
+    /// own edits.
     pub fn base_incident_triangles(&self, group: u32) -> &[u32] {
         if group < self.base_group_count() {
             self.base_incident(group)
@@ -346,10 +335,8 @@ impl SurfaceTopology {
     /// An appended group with no derived row, or a retired group with a cleared
     /// row, has no neighbours because neither has an opening-mesh row.
     pub fn neighbors(&self, group: u32) -> &[u32] {
-        // Densification overlays are empty for every session that never
-        // densified, and every per-vertex hot loop (relax passes, region
-        // flood, rollback scan) funnels through here: skip the hash lookup
-        // when there is no overlay row to find.
+        // Densification overlays are empty until a session densifies, and
+        // every per-vertex hot loop reads this row: skip the hash lookup.
         if self.neighbor_overlay.is_empty() && group < self.base_groups {
             return self.base_neighbors(group);
         }
@@ -360,7 +347,7 @@ impl SurfaceTopology {
     /// Faces incident to a group, following any densification overlay.
     pub fn incident_triangles(&self, group: u32) -> &[u32] {
         // Same overlay-empty shortcut as `neighbors`: the rollback scan and
-        // the maintenance scope walk read this row for every touched group.
+        // maintenance walk read this row for every touched group.
         if self.incident_overlay.is_empty() && group < self.base_groups {
             return self.base_incident(group);
         }
@@ -442,8 +429,7 @@ impl SurfaceTopology {
     }
 
     /// Room for `groups` appended groups and `triangles` appended faces, and
-    /// for `rows` overlay rows of each kind. A growing array or map copies
-    /// itself whole inside the edit that crosses its capacity.
+    /// for `rows` overlay rows of each kind.
     pub fn reserve_growth(&mut self, groups: usize, triangles: usize, rows: usize) {
         self.vertex_group.reserve(groups);
         self.added_members.reserve(groups);
@@ -474,16 +460,10 @@ impl SurfaceTopology {
         self.incident_overlay.insert(group, row);
     }
 
-    /// Rewrite one triangle's group triple in place (a rewired corner keeps
-    /// its triangle id; brand-new faces use [`Self::append_triangle`]).
-    ///
-    /// extends the row list when `triangle` is past its current end. A journal
-    /// inverse restores the dense prefix by growing the session's own triangle
-    /// array and writing each saved slot back; the group triples must reach the
-    /// same length, or the two arrays disagree about how many faces exist and
-    /// the next undo fails closed (the session then refuses a legitimate undo
-    /// and the operator's history stops working). Skipping the write silently
-    /// leaves exactly that divergence.
+    /// Rewrite one triangle's group triple in place; a rewired corner keeps its
+    /// triangle id, and brand-new faces use [`Self::append_triangle`]. The face
+    /// count must stay in step with the session journal, or the next undo
+    /// refuses.
     pub fn rewrite_triangle(&mut self, triangle: u32, corners: [u32; 3]) {
         let slot = triangle as usize;
         if self.triangles.len() <= slot {
@@ -500,7 +480,8 @@ impl SurfaceTopology {
     }
 
     /// Drop every appended group and triangle tail, and every overlay row
-    /// touching an appended group. Patched base rows are restored by the
+    /// touching an appended group. The caller must truncate its own vertex and
+    /// face buffers to the same ids. Patched base rows are restored by the
     /// caller from its journal before or after this call.
     pub fn truncate_appended(&mut self, base_groups: u32, base_triangles: u32) {
         let base = self.base_groups;

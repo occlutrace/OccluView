@@ -1,9 +1,7 @@
-//! Input ownership for the sculpt brush and the align tool: which keyboard and
-//! pointer gestures reach a tool, and what happens to work already in flight
-//! when another tool takes over.
-//!
-//! A `#[cfg(test)]` sibling of `sculpt` and `align`, so it drives the real
-//! hotkey and drag entry points rather than copies of them.
+//! Input-ownership tests for the sculpt brush and align tool: which hotkey and
+//! pointer gestures reach a tool, and what happens to a stroke in flight when
+//! another tool takes over. They drive the production hotkey and drag entry
+//! points rather than copies.
 #![allow(
     clippy::cast_precision_loss,
     clippy::expect_used,
@@ -90,10 +88,8 @@ fn press_key(app: &mut OccluViewApp, key: egui::Key, modifiers: egui::Modifiers)
     consumed
 }
 
-/// Shift+1 and Shift+2 are the same brush switch as the bare digits. A held
-/// shift is a modifier on the gesture, not a different shortcut, and letting it
-/// change the meaning would make the mode switch silently do nothing for an
-/// operator resting a finger on shift.
+/// Shift is a modifier on the gesture, not a different shortcut: Shift+1 and
+/// Shift+2 arm the same brush as the bare digits.
 #[test]
 fn brush_hotkeys_survive_a_held_shift() {
     for (key, expected) in [
@@ -114,9 +110,8 @@ fn brush_hotkeys_survive_a_held_shift() {
     }
 }
 
-/// The hotkey has to work from the Edit Mesh tab: it is the shortcut into the
-/// Sculpt tab, so requiring the operator to already be there would make it
-/// dead. The tab has to follow the arm.
+/// Arming a brush from the Edit Mesh tab also switches to the Sculpt tab, so
+/// the armed tool has a panel.
 #[test]
 fn sculpt_hotkeys_switch_to_sculpt_from_edit_mesh() {
     let mut app = app_with_an_edit_session("sculpt-hotkey-tab");
@@ -142,10 +137,8 @@ fn sculpt_hotkeys_switch_to_sculpt_from_edit_mesh() {
     );
 }
 
-/// Arming align must stand the other tools down. Two tools sharing the primary
-/// click would otherwise fight over every gesture, and a cut or measure gesture
-/// left active would keep its own on-screen handles after the align tool owns
-/// the pointer.
+/// Arming align clears the sculpt brush, the measure tool and the cut tool:
+/// exactly one tool owns the primary click.
 #[test]
 fn arming_align_stands_the_other_tools_down() {
     let mut app = test_app("align-arms-alone");
@@ -193,10 +186,8 @@ fn arming_align_stands_the_other_tools_down() {
     );
 }
 
-/// A drag paused because the pointer left the viewport keeps the stroke, and
-/// samples nothing while it is outside. Ending the stroke instead would discard
-/// the dabs already laid, and continuing to sample would paint through whatever
-/// the pointer is over.
+/// A pointer outside the viewport pauses the stroke: it neither ends it nor
+/// samples dabs outside the mesh view.
 #[test]
 fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
     let mut app = app_with_an_edit_session("sculpt-pointer-left");
@@ -251,8 +242,7 @@ fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
     };
     let mut owned = None;
     ctx.run_ui(outside, |ui| {
-        // A viewport occupying only the top-left corner, so a pointer at the
-        // far corner is outside it.
+        // A viewport in the top-left corner only, so the far pointer is outside it.
         let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(80.0, 80.0));
         let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
         assert!(
@@ -964,8 +954,8 @@ fn modified_wheel_does_not_change_brush_settings_during_a_stroke() {
     );
 }
 
-/// A cold mesh has no warmed BVH or prepared worker. The press ray must stay
-/// queued during background preparation, with no stroke started until ready.
+/// A cold mesh has no prepared worker; the press ray stays queued until the
+/// surface session is ready.
 #[test]
 fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
     let mut app = app_with_an_edit_session("sculpt-cursor-readiness");
@@ -1059,9 +1049,8 @@ fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
     );
 }
 
-/// The erase direction is the brush's own toggle XOR the shift key. Driving the
-/// real stroke path must route that decision into the dab's brush mode, or a
-/// shift held mid-stroke would keep adding where the operator meant to subtract.
+/// Erase direction is the inverse toggle XOR Shift; the stroke path must route
+/// it into the dab's brush mode.
 #[test]
 fn a_stroke_takes_its_direction_from_the_toggle_and_shift_together() {
     use crate::align::align_brush::AlignBrush;

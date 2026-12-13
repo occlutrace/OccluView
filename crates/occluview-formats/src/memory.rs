@@ -3,15 +3,15 @@
 use crate::error::FormatError;
 use crate::probe::FormatKind;
 
-/// Maximum estimated scene memory held by a scene and its active import.
+/// Maximum estimated bytes for a scene and its active import (2 GiB).
 pub const SCENE_IMPORT_MEMORY_BUDGET_BYTES: u64 = 2 << 30;
 
 /// Estimate the peak bytes held while dispatching one input file.
 ///
-/// The estimate includes the owned source buffer, parser working data, decoded
-/// geometry, and the maximum decoded texture when the format can attach one.
-/// Text readers share the geometry growth ceiling in `MeshBuilder`; formats
-/// with additional working arrays reserve space for those arrays as well.
+/// Covers the owned source buffer, parser working data and decoded geometry,
+/// plus an embedded texture for PLY and GLB. A companion image beside the file
+/// is estimated separately by [`estimate_companion_peak_bytes`]; callers add
+/// both.
 pub(crate) fn estimate_file_peak_bytes(
     kind: FormatKind,
     bytes: &[u8],
@@ -42,9 +42,8 @@ pub(crate) fn estimate_file_peak_bytes(
 }
 
 pub(crate) fn estimate_companion_peak_bytes(kind: FormatKind, _bytes: &[u8]) -> u64 {
-    // Path-aware lookup can decode a same-stem image without a TextureFile
-    // header or UVs. Attachment decides later whether the mesh can use it.
-    // Reserve for every format whose companion lookup may read an image.
+    // An OBJ or PLY can decode an image that no header mentions, so reserve the
+    // companion-image budget for both.
     if matches!(kind, FormatKind::Obj | FormatKind::Ply) {
         crate::companions::MAX_COMPANION_IMAGE_BYTES
             .saturating_add(crate::texture_decode::MAX_TEXTURE_RGBA_BYTES.saturating_mul(2))
@@ -53,7 +52,7 @@ pub(crate) fn estimate_companion_peak_bytes(kind: FormatKind, _bytes: &[u8]) -> 
     }
 }
 
-/// Refuse an estimate before a parser can allocate from file-controlled data.
+/// Refuse an estimate above the scene import budget.
 pub(crate) fn check_estimate(estimated_bytes: u64) -> Result<(), FormatError> {
     if estimated_bytes > SCENE_IMPORT_MEMORY_BUDGET_BYTES {
         return Err(FormatError::MemoryBudgetExceeded {

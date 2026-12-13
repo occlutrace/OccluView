@@ -1,33 +1,28 @@
 //! Dab-displacement clamping that cannot tear topology, shared by sculpt sessions.
 //!
-//! A dab proposes a raw displacement per vertex; near the selection rim that
-//! proposal drags free vertices away from held ones and opens a rip along the
-//! edge loop. The session cannot see the rip coming — it owns protection and
-//! budgets, not the local frame — so the clamp lives here, in the one place
-//! that projects the proposal onto the surface before it is written.
+//! A dab proposal near the selection rim can drag free vertices away from held
+//! ones and open a rip. The clamp lives here, where the proposal is projected
+//! onto the surface before it is written.
 //!
-//! INVARIANT: the output never moves a vertex tangentially further than half
-//! its shortest ring edge, and a held vertex (weight 0) stays exactly 0. Half
-//! an edge cannot cross the neighbour it is measured against, so vertex
-//! ordering around the ring survives any single dab. Normal motion is passed
-//! through at the selection weight: leaving the surface is shape, which the
-//! session owns, while sliding along it is topology, which this clamp owns.
+//! INVARIANT: with a usable normal and ring edges, the output never moves a
+//! vertex tangentially further than half its shortest ring edge, and a held
+//! vertex (weight 0) stays exactly 0. Half an edge cannot cross the neighbour
+//! it is measured against, so vertex ordering around the ring survives any
+//! single dab. Normal motion is passed through at the selection weight:
+//! leaving the surface is shape, which the session owns, while sliding along
+//! it is topology, which this clamp owns.
 //!
 //! The function proposes, never writes: step budgets, protection masks and
 //! undo records stay in the owning session.
 
 use glam::DVec3;
 
-/// Tangential travel as a share of the shortest ring edge. Crossing a
-/// neighbour needs the full edge, so one half keeps the ring ordered while
-/// still answering the hand; a smaller share would fight large-radius soft
-/// brushes that legitimately traverse most of a coarse triangle.
+/// Tangential travel as a share of the shortest ring edge. Half an edge keeps
+/// the ring ordered; the full edge would let a vertex cross its neighbour.
 pub const KNOT_TANGENT_SHARE: f64 = 0.5;
 
-/// What the clamp needs to know about the surface under a weighted selection.
-/// A trait rather than buffers because the sessions index their surfaces
-/// differently, and neither may be rebuilt into the other's shape just to be
-/// clamped.
+/// What the clamp needs from the caller: position, unit normal and one-ring
+/// neighbours per vertex id.
 pub trait KnotSurface {
     /// Position of a vertex in the caller's own index space.
     fn knot_position(&self, vertex: u32) -> DVec3;
@@ -38,25 +33,21 @@ pub trait KnotSurface {
 }
 
 /// Project one vertex's raw dab displacement onto its local surface frame and
-/// clamp the tearing component. Held stays exactly zero, a NaN proposal is
-/// refused rather than propagated, and whenever no clamp binds the answer is
-/// the weight-scaled raw vector bit for bit, so direction is preserved
-/// wherever preservation is safe. Callers feeding an already-weighted
-/// displacement (flatten output) pass weight 1.0: double weighting would
-/// square the falloff.
+/// clamp the tangential part to `KNOT_TANGENT_SHARE` of the shortest ring edge.
+/// The normal part passes through at the weight. Held stays exactly zero, a
+/// NaN proposal is refused, and callers feeding an already-weighted
+/// displacement pass weight 1.0.
 pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
     surface: &S,
     vertex: u32,
     weight: f64,
     raw: DVec3,
 ) -> DVec3 {
-    // A non-finite weight is refused rather than clamped: no caller produces
-    // one, and a budget-clamped jump from +inf is worse than no move. Held is
-    // the same branch: weight zero must stay exactly zero, never a rounding.
+    // Zero or non-finite weight leaves the vertex held exactly.
     if weight <= 0.0 || !weight.is_finite() {
         return DVec3::ZERO;
     }
-    // A corrupt proposal must not reach the mesh: zero is always a safe dab.
+    // Non-finite proposal produces no motion.
     if !raw.is_finite() {
         return DVec3::ZERO;
     }
@@ -64,8 +55,7 @@ pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
     let w = weight.min(1.0);
     let here = surface.knot_position(vertex);
     let normal = surface.knot_normal(vertex);
-    // A degenerate normal leaves no frame to project onto. There is nothing
-    // tangential to tear with, so the weight gate alone decides.
+    // A degenerate normal leaves only the weight-scaled proposal.
     if !normal.is_finite() || normal.length() <= 1e-12 {
         return raw * w;
     }
@@ -106,7 +96,6 @@ pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
     if bound <= 0.0 {
         return unit * (along * w);
     }
-    // The tangential share shrinks to the bound; the normal share is untouched.
-    // Direction changes only as far as the tear limit demands.
+    // Shrink the tangential share to the bound; the normal share is unchanged.
     (unit * (along * w)) + (tangent * ((bound / travel) * w))
 }

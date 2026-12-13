@@ -1,0 +1,171 @@
+//! Tests for [`super::super::commit_layer_edit`] and the shared busy refusal.
+#![allow(clippy::expect_used, clippy::panic)]
+
+use super::super::{
+    commit_layer_edit, refuse_busy_layer_edit, LayerContextApply, LayerEditResolution,
+};
+use crate::app::state_document::DocumentState;
+use crate::app::state_ui::{AppErrorDialog, SceneUiState};
+use crate::edit_mode::EditModeCommand;
+use occluview_core::{CoreError, Mesh, Scene, SceneMesh};
+
+fn vertex(x: f32, y: f32, z: f32) -> occluview_core::Vertex {
+    occluview_core::Vertex::at(glam::Vec3::new(x, y, z))
+}
+
+pub(super) fn commit_scene() -> Option<Scene> {
+    let mesh = Mesh::new(
+        Some("commit".into()),
+        vec![
+            vertex(0.0, 0.0, 0.0),
+            vertex(1.0, 0.0, 0.0),
+            vertex(0.0, 1.0, 0.0),
+            vertex(1.0, 1.0, 0.0),
+        ],
+        vec![0, 1, 2, 1, 3, 2],
+    )
+    .ok()?;
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(mesh));
+    Some(scene)
+}
+
+pub(super) fn owners() -> (
+    DocumentState,
+    SceneUiState,
+    crate::i18n::LocaleManager,
+    Option<AppErrorDialog>,
+) {
+    (
+        DocumentState::new(),
+        SceneUiState::default(),
+        crate::i18n::LocaleManager::for_tests(),
+        None,
+    )
+}
+
+#[test]
+fn commit_applied_change_marks_unsaved_stores_undo_and_notes_status() {
+    let Some(scene) = commit_scene() else {
+        panic!("commit fixture builds");
+    };
+    let (mut document, mut scene_ui, locale, mut app_error) = owners();
+    let entry = scene.meshes()[0].clone();
+    let layer_id = entry.id();
+    let Some(token) = document
+        .edit_mode
+        .begin_layer_edit(&entry, EditModeCommand::CloseHoles)
+    else {
+        panic!("a fresh layer edit should begin");
+    };
+
+    commit_layer_edit(
+        &mut document,
+        &mut scene_ui,
+        &locale,
+        &mut app_error,
+        token,
+        layer_id,
+        LayerEditResolution::Applied {
+            changed: true,
+            status: "Closed holes".to_string(),
+        },
+    );
+
+    assert!(document.has_unsaved_mesh_edits());
+    assert_eq!(document.edit_mode.undo_len(), 1);
+    // Small mesh: the pre-op snapshot is kept, so no suffix is appended.
+    assert_eq!(scene_ui.status_message.as_deref(), Some("Closed holes"));
+    assert!(app_error.is_none());
+}
+
+#[test]
+fn commit_noop_discards_snapshot_without_unsaved_or_dialog() {
+    let Some(scene) = commit_scene() else {
+        panic!("commit fixture builds");
+    };
+    let (mut document, mut scene_ui, locale, mut app_error) = owners();
+    let entry = scene.meshes()[0].clone();
+    let layer_id = entry.id();
+    let Some(token) = document
+        .edit_mode
+        .begin_layer_edit(&entry, EditModeCommand::CloseHoles)
+    else {
+        panic!("a fresh layer edit should begin");
+    };
+
+    commit_layer_edit(
+        &mut document,
+        &mut scene_ui,
+        &locale,
+        &mut app_error,
+        token,
+        layer_id,
+        LayerEditResolution::Applied {
+            changed: false,
+            status: "Nothing to repair — mesh is clean".to_string(),
+        },
+    );
+
+    assert!(!document.has_unsaved_mesh_edits());
+    assert_eq!(
+        scene_ui.status_message.as_deref(),
+        Some("Nothing to repair — mesh is clean")
+    );
+    assert!(app_error.is_none());
+}
+
+#[test]
+fn commit_failure_finishes_error_and_opens_the_copyable_dialog() {
+    let Some(scene) = commit_scene() else {
+        panic!("commit fixture builds");
+    };
+    let (mut document, mut scene_ui, locale, mut app_error) = owners();
+    let entry = scene.meshes()[0].clone();
+    let layer_id = entry.id();
+    let Some(token) = document
+        .edit_mode
+        .begin_layer_edit(&entry, EditModeCommand::CloseHoles)
+    else {
+        panic!("a fresh layer edit should begin");
+    };
+
+    commit_layer_edit(
+        &mut document,
+        &mut scene_ui,
+        &locale,
+        &mut app_error,
+        token,
+        layer_id,
+        LayerEditResolution::Failed {
+            error: CoreError::Geometry("boom".to_string()),
+            layer_label: "scan".to_string(),
+        },
+    );
+
+    assert!(!document.has_unsaved_mesh_edits());
+    let status = scene_ui
+        .status_message
+        .as_deref()
+        .expect("failure must notify");
+    assert!(status.contains("Could not edit layer"));
+    let dialog = app_error.as_ref().expect("failure must open the dialog");
+    assert_eq!(dialog.title, "Could not edit layer");
+    assert!(dialog.summary.contains("Could not edit layer"));
+    assert!(dialog.details.contains("scan"));
+    assert!(dialog.details.contains("boom"));
+}
+
+#[test]
+fn busy_refusal_notifies_without_consuming_a_session() {
+    let (_, mut scene_ui, locale, app_error) = owners();
+
+    let apply: LayerContextApply = refuse_busy_layer_edit(&mut scene_ui, &locale);
+
+    assert!(!apply.scene_changed);
+    assert_eq!(
+        scene_ui.status_message.as_deref(),
+        Some("Layer edit already in progress")
+    );
+    assert!(app_error.is_none());
+}

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-fn unique_tmp(name: &str) -> PathBuf {
+fn unique_temp_path(name: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
@@ -13,11 +13,9 @@ fn unique_tmp(name: &str) -> PathBuf {
 }
 
 /// One triangle per entry, as a binary STL: face normal, then the three corners.
-///
-/// The corners of a fixture must be distinct. Coincident corners make the
-/// decoder refuse the file and the CLI writes the picture of that failure
-/// instead, so a test would pass without exercising the render path.
-fn binary_stl(triangles: &[[[f32; 3]; 3]]) -> Vec<u8> {
+/// Coincident corners make the decoder refuse the file, so fixture corners must
+/// be distinct or the test never reaches the render path.
+fn binary_stl_bytes(triangles: &[[[f32; 3]; 3]]) -> Vec<u8> {
     let mut bytes = vec![0u8; 80];
     let count = u32::try_from(triangles.len()).expect("fixture triangle count");
     bytes.extend_from_slice(&count.to_le_bytes());
@@ -44,8 +42,8 @@ fn corrupt_stl_bytes() -> Vec<u8> {
 
 #[test]
 fn thumbnail_of_corrupt_file_exits_zero_and_writes_placeholder_png() {
-    let input = unique_tmp("garbage.stl");
-    let output = unique_tmp("garbage.png");
+    let input = unique_temp_path("garbage.stl");
+    let output = unique_temp_path("garbage.png");
     std::fs::write(&input, corrupt_stl_bytes()).expect("write corrupt STL fixture");
 
     let status = Command::new(env!("CARGO_BIN_EXE_occluview-cli"))
@@ -82,14 +80,9 @@ fn thumbnail_of_corrupt_file_exits_zero_and_writes_placeholder_png() {
     let _ = std::fs::remove_file(output);
 }
 
-/// A file the thumbnailer cannot open is a failure, and the exit code says so.
-///
-/// The two cases differ. A corrupt container is a verdict about content: the
-/// badge is written and the command succeeds, which is what the test above
-/// pins. A missing, unreadable or non-file path is the command failing to do
-/// its job, and a script running
-/// `occluview-cli thumbnail "$f" -o "$o" && use "$o"` must be able to tell the
-/// difference.
+// A missing or inaccessible input is a command failure (non-zero exit); a
+// corrupt container is a content verdict (exit 0) and still writes the badged
+// placeholder.
 #[test]
 fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
     let directory = std::env::temp_dir().join(format!(
@@ -123,14 +116,7 @@ fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
     std::fs::remove_dir_all(&directory).ok();
 }
 
-/// A real mesh on disk renders a real thumbnail, which is only possible if the
-/// CLI goes through the file-backed path.
-///
-/// The bytes path cannot read metadata, work out the extension, or cache by
-/// file identity, so if the CLI used the in-memory stream entry point, a file
-/// on disk would come back as a plain placeholder. This asserts that the
-/// picture of a real scan is not the placeholder, which is what an operator
-/// sees in the file manager.
+/// A file on disk must render a real thumbnail, not the in-memory placeholder.
 #[test]
 fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
     let directory = std::env::temp_dir().join(format!(
@@ -141,7 +127,7 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
     ));
     std::fs::create_dir_all(&directory).expect("scratch directory");
 
-    let bytes = binary_stl(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]]);
+    let bytes = binary_stl_bytes(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]]);
     let mesh_path = directory.join("triangle.stl");
     std::fs::write(&mesh_path, &bytes).expect("write fixture");
 
@@ -161,8 +147,9 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
 
     let written = std::fs::read(&output_path).expect("a PNG is written");
     assert!(written.starts_with(b"\x89PNG"));
-    // The placeholder is a flat single-colour tile. A rendered mesh is not: it
-    // has shading across it, so more than one distinct colour appears.
+    // A rendered mesh is shaded, so it shows more than one distinct colour. The
+    // placeholder is shaded and antialiased too, so the colour count alone does
+    // not discriminate; the comparison below does.
     let image = image::load_from_memory(&written)
         .expect("output parses as an image")
         .to_rgba8();
@@ -179,33 +166,31 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
          (the bytes path cannot produce this)"
     );
 
-    // The same CLI, given a file it cannot read as geometry, writes the picture
-    // of that failure. The two must not be the same picture: a placeholder is
-    // what the file manager shows when nothing was rendered, so accepting it as
-    // success would hide the CLI abandoning the render path entirely.
-    let refused_path = directory.join("coincident.stl");
+    // A file that cannot be read as geometry must produce a different image,
+    // not the same placeholder.
+    let unreadable_path = directory.join("coincident.stl");
     std::fs::write(
-        &refused_path,
-        binary_stl(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]]),
+        &unreadable_path,
+        binary_stl_bytes(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]]),
     )
     .expect("write the unreadable fixture");
-    let refused_output = directory.join("refused.png");
+    let unreadable_png = directory.join("refused.png");
     let status = Command::new(env!("CARGO_BIN_EXE_occluview-cli"))
         .args(["thumbnail"])
-        .arg(&refused_path)
+        .arg(&unreadable_path)
         .arg("-o")
-        .arg(&refused_output)
+        .arg(&unreadable_png)
         .args(["--size", "128"])
         .status()
         .expect("run occluview-cli thumbnail");
     assert!(status.success(), "the failure picture still exits 0");
-    let refused =
-        image::load_from_memory(&std::fs::read(&refused_output).expect("a PNG is written"))
+    let unreadable_image =
+        image::load_from_memory(&std::fs::read(&unreadable_png).expect("a PNG is written"))
             .expect("output parses as an image")
             .to_rgba8();
     assert_ne!(
         image.as_raw(),
-        refused.as_raw(),
+        unreadable_image.as_raw(),
         "a real scan must not come back as the picture of a failure"
     );
 

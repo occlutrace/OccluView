@@ -11,7 +11,7 @@ use occluview_render::{ContactFieldTexels, ContactPaintSource};
 use std::sync::Arc;
 
 use super::SceneContext;
-use crate::contact::contact_worker::{ContactFailure, ContactJob, ContactOutcome};
+use crate::contact::worker::{ContactFailure, ContactJob, ContactOutcome};
 use crate::contact::state::{
     can_read_contacts, contact_job_keys, ContactLayerField, ContactPair, ContactRequest,
     ContactState, ContactStatus, CONTACT_FIELD_TEXTURE_WIDTH,
@@ -152,8 +152,8 @@ impl SceneContext<'_> {
             return;
         }
         // Remove stale fields before submitting the replacement measurement.
-        let resubmitted = self.tools.contacts.measured_keys().is_some();
-        if resubmitted {
+        let had_measurement = self.tools.contacts.measured_keys().is_some();
+        if had_measurement {
             self.tools.contacts.drop_fields();
             self.mark_scene_materials_changed();
         }
@@ -169,9 +169,7 @@ impl SceneContext<'_> {
         {
             return;
         }
-        // Escape closes what is in front of the operator. The details popover
-        // is: closing the whole reading from under it would take the panel away
-        // while the operator is aiming at one row in it.
+        // Escape closes the details popover first, then the reading.
         if self.tools.contacts.details_open() {
             if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
                 self.tools.contacts.toggle_details();
@@ -202,7 +200,7 @@ impl SceneContext<'_> {
             // The pair became invalid between reconciliation and submit.
             self.tools
                 .contacts
-                .status_override(ContactStatus::NeedsSecond);
+                .status_override(ContactStatus::NeedsAntagonist);
             return;
         };
         let (Some(subject), Some(antagonist)) = (
@@ -308,11 +306,8 @@ impl SceneContext<'_> {
                         contacts = stats.contacts,
                         "contact field applied"
                     );
-                    // The device's real texture edge, asked before sizing the
-                    // buffer: the constant is a request ceiling and the granted
-                    // limit can be lower, in which case a field sized on the
-                    // request is refused by wgpu, latches the GPU fault, and
-                    // freezes the viewport instead of measuring.
+                    // Use the device's granted texture limit, not the request ceiling: a
+                    // field sized on the ceiling is refused by wgpu and freezes the viewport.
                     let texture_limit = self.render.granted_texture_dimension();
                     let Some((subject_field, antagonist_field)) = pack_fields(
                         &mut self.tools.contacts,
@@ -324,7 +319,7 @@ impl SceneContext<'_> {
                         self.tools.contacts.mark_failed(
                             request.id,
                             request.keys,
-                            ContactFailure::Worker,
+                            ContactFailure::WorkerFailed,
                         );
                         accepted = true;
                         continue;
@@ -335,10 +330,9 @@ impl SceneContext<'_> {
                         antagonist_field,
                         stats,
                     ) {
-                        // The state refuses a matching measurement while a
-                        // hand drag is active. Release this answer explicitly:
-                        // otherwise its request would remain in flight and no
-                        // settled-scene measurement could be submitted later.
+                        // The state refuses a matching measurement while a hand
+                        // drag is active. Release this answer, or its request stays
+                        // in flight and no later measurement can be submitted.
                         self.tools
                             .contacts
                             .mark_answer_dropped(request.id, request.keys);
@@ -367,12 +361,7 @@ impl SceneContext<'_> {
         self.release_a_reading_whose_worker_died(worker_failed, ctx);
     }
 
-    /// Stop waiting for a reading whose worker can no longer produce one.
-    ///
-    /// A thread that panicked publishes nothing, so the pending request would
-    /// stay in flight forever: the bar would show a spinner with no status text
-    /// and no retry, and re-opening the reading would only queue work no worker
-    /// drains. The failure latch is the only signal that the executor is gone.
+    /// Release the pending reading when its worker has failed, since a dead worker never answers.
     fn release_a_reading_whose_worker_died(&mut self, worker_failed: bool, ctx: &egui::Context) {
         if !worker_failed {
             return;
@@ -399,7 +388,7 @@ impl SceneContext<'_> {
                 let mut uniform = super::render::contact::scene_mesh_uniform_with_contacts(
                     entry,
                     field.map(|_| &scale),
-                    field_width(field),
+                    field_texel_width(field),
                 );
                 uniform.opacity = self.displayed_opacity(entry.id(), uniform.opacity);
                 occluview_render::PreparedSceneSource {
@@ -427,7 +416,7 @@ impl SceneContext<'_> {
                 let mut uniform = super::render::contact::scene_mesh_uniform_with_contacts(
                     entry,
                     field.map(|_| &scale),
-                    field_width(field),
+                    field_texel_width(field),
                 );
                 uniform.opacity = self.displayed_opacity(entry.id(), uniform.opacity);
                 occluview_render::PreparedSceneUpdate {
@@ -450,8 +439,8 @@ fn pack_fields(
     antagonist_signed_mm: Vec<f32>,
     texture_limit: u32,
 ) -> Option<(ContactLayerField, ContactLayerField)> {
-    let subject_texels = pack(&subject_signed_mm, texture_limit)?;
-    let antagonist_texels = pack(&antagonist_signed_mm, texture_limit)?;
+    let subject_texels = pack_contact_field(&subject_signed_mm, texture_limit)?;
+    let antagonist_texels = pack_contact_field(&antagonist_signed_mm, texture_limit)?;
     let subject_revision = state.take_revision();
     let antagonist_revision = state.take_revision();
     Some((
@@ -476,7 +465,7 @@ fn contact_paint(field: &ContactLayerField) -> ContactPaintSource {
 }
 
 /// Return the row length stored in the packed field.
-fn field_width(field: Option<&ContactLayerField>) -> u32 {
+fn field_texel_width(field: Option<&ContactLayerField>) -> u32 {
     field.map_or(CONTACT_FIELD_TEXTURE_WIDTH, |field| field.texels.width)
 }
 
@@ -484,7 +473,7 @@ fn field_width(field: Option<&ContactLayerField>) -> u32 {
 ///
 /// `texture_limit` is the granted `max_texture_dimension_2d`, not the request
 /// ceiling; see `RenderState::granted_texture_dimension`.
-fn pack(values: &[f32], texture_limit: u32) -> Option<Arc<ContactFieldTexels>> {
+fn pack_contact_field(values: &[f32], texture_limit: u32) -> Option<Arc<ContactFieldTexels>> {
     let width = crate::contact::state::contact_field_width(values.len(), texture_limit)?;
     let packed = occluview_contact::pack_field_texels(values, width);
     ContactFieldTexels::new(packed.rgba, packed.width, packed.height).map(Arc::new)

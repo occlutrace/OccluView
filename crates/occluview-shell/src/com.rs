@@ -1,26 +1,15 @@
-//! The COM `IThumbnailProvider` class.
+//! COM server root: the DLL exports (DllGetClassObject, DllCanUnloadNow),
+//! shared HRESULT helpers, and the panic boundary around every COM entry.
 //!
-//! Windows Explorer activates this class out-of-process in a `dllhost.exe`
-//! surrogate. The class is a thin stub: it stores the file/stream the shell
-//! hands it at initialize time, and on `GetThumbnail` it detects the format,
-//! renders the mesh, and calls the same `render_thumbnail` code path the CLI
-//! uses.
-//!
-//! Verdict policy at the COM boundary: a broken or unsupported file returns an
-//! OccluView placeholder bitmap (a stable verdict Explorer may cache), while a
-//! *transient* miss — timeout, saturated queue, GPU fault, unreadable stream —
-//! returns a failure `HRESULT`. Explorer's thumbcache permanently stores any
-//! bitmap returned with `S_OK`, so answering "busy" with a placeholder would
-//! freeze the placeholder into the file's icon until the file is modified.
-//! COM ABI errors still return `E_FAIL`. We never propagate a panic across
-//! the COM boundary.
+//! The thumbnail provider answers a broken or unsupported file with a
+//! placeholder bitmap, a stable verdict Explorer may cache; a transient miss
+//! (timeout, saturated queue, GPU fault, unreadable stream) becomes a failing
+//! HRESULT, because Explorer's thumbcache permanently stores any bitmap
+//! returned with S_OK. Argument and activation errors keep their specific
+//! HRESULT; other ABI errors return E_FAIL, and no panic crosses this boundary.
 
-// This module is the COM ABI boundary: FFI exports, raw pointer parameters,
-// and windows-rs calls that are `unsafe` by definition. The rest of the crate
-// stays `#![deny(unsafe_code)]`; this module gates it behind `cfg(windows)`
-// (the `cfg` lives on the `pub mod com;` in lib.rs). The pedantic lints below
-// are inherent to FFI/COM glue (raw pointer derefs, casts across the ABI) and
-// are relaxed here only.
+// FFI/COM glue: raw pointers, ABI casts, and windows::core::implement
+// vtable code. Exceptions are scoped to this module.
 #![allow(
     unsafe_code,
     clippy::missing_safety_doc,
@@ -51,7 +40,6 @@ use occluview_thumbnail::render_thumb::{
     try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
     ThumbnailAttempt, ThumbnailRenderRequest, DEFAULT_THUMBNAIL_TIMEOUT,
 };
-use std::mem::size_of;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -62,14 +50,11 @@ use windows::Win32::Foundation::{
     HWND, LPARAM, LRESULT, POINT, RECT, S_FALSE, S_OK, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, EndPaint,
-    RedrawWindow, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP,
+    BeginPaint, BitBlt, CreateCompatibleDC, DeleteDC, DeleteObject, EndPaint,
+    RedrawWindow, SelectObject, HBITMAP,
     HGDIOBJ, PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, SRCCOPY,
 };
 use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl, IStream};
-use windows::Win32::System::LibraryLoader::{
-    GetModuleHandleExW, GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_PIN,
-};
 use windows::Win32::System::Ole::{
     IObjectWithSite, IObjectWithSite_Impl, IOleWindow, IOleWindow_Impl,
 };
@@ -97,9 +82,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_SIZE, WNDCLASSW, WS_CHILD, WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
+mod app_launch;
+mod dib;
+mod module;
 mod stream;
 mod thumbnail_provider;
 
+pub(crate) use module::{own_module_handle, own_pinned_dll_module};
 pub use thumbnail_provider::ThumbnailProvider;
 
 mod preview;
@@ -113,18 +102,17 @@ use preview::{PreviewHandler, PreviewHandler_Impl};
 /// `HKCR\<ext>\ShellEx\{...}` point at this implementation CLSID via their
 /// default value.
 pub const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}";
+
+/// The OccluView preview-handler CLSID.
 pub const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
 
+// The same two class IDs as the string constants above, in GUID form.
 const OCCLUVIEW_THUMBNAIL_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3045);
 const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3046);
 use crate::preview_canvas::center_square_on_canvas;
 
 pub(super) const MAX_OFFSCREEN_EDGE: u32 = 2048;
 const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
-const PREVIEW_LIGHT_BACKGROUND_LINEAR: [f64; 4] = [0.80, 0.82, 0.84, 1.0];
-const PREVIEW_DARK_BACKGROUND_LINEAR: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
-const PREVIEW_LIGHT_CANVAS_RGBA: [u8; 4] = [204, 209, 214, 255];
-const PREVIEW_DARK_CANVAS_RGBA: [u8; 4] = [0, 0, 0, 255];
 const ERROR_SUCCESS: u32 = 0;
 const ERROR_FILE_NOT_FOUND: u32 = 2;
 static ACTIVE_COM_OBJECTS: AtomicUsize = AtomicUsize::new(0);
@@ -133,29 +121,9 @@ static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 
-/// This DLL's own module handle, pinned into the process.
-///
-/// The preview window class stores a raw wndproc function pointer into this
-/// DLL. `DllCanUnloadNow` counts only live COM objects, so pin the module
-/// before registering that class to keep the callback address valid.
-pub(crate) fn own_pinned_dll_module() -> windows::core::Result<windows::Win32::Foundation::HMODULE>
-{
-    // An address inside our own mapped image, used to find the DLL's module.
-    // Typed as `u16` so it can become a `PCWSTR` (an opaque address here,
-    // never dereferenced) without an alignment-widening pointer cast.
-    static ANCHOR: u16 = 0;
-    let mut module = windows::Win32::Foundation::HMODULE::default();
-    let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN;
-    let address = PCWSTR(core::ptr::addr_of!(ANCHOR));
-    // SAFETY: `address` lies within this DLL; `module` is a valid out-param.
-    unsafe { GetModuleHandleExW(flags, address, &mut module) }?;
-    Ok(module)
-}
-
-/// Start renderer creation when Explorer activates our class rather than on
-/// its first file request. The worker owns no COM callback and each real
-/// request retains its independent deadline while it waits for the shared
-/// renderer.
+/// Create the shared renderer when Explorer activates the class, so the first
+/// file request does not pay for device creation. The worker owns no COM
+/// callback, and each request keeps its own deadline while it waits.
 fn spawn_renderer_warmup(class: &GUID) {
     // A warmup thread executes code in this DLL after `DllGetClassObject`
     // returns. Keep the image mapped before it can exist.
@@ -183,87 +151,6 @@ fn path_extension(path: &Path) -> Option<String> {
         .and_then(|ext| ext.to_str())
         .map(|ext| ext.trim_start_matches('.').to_ascii_lowercase())
         .filter(|ext| !ext.is_empty())
-}
-
-/// Build a 32bpp BGRA top-down `HBITMAP` from top-to-bottom RGBA8 pixels.
-/// The caller owns the returned handle.
-///
-/// The offscreen readback already delivers top-down rows (the app viewport
-/// paints them into egui untouched); flipping here again would mirror every
-/// thumbnail and the preview pane vertically, which reads as an inverted
-/// vertical orbit in the live preview. Keep this top-down end to end.
-fn pixels_to_hbitmap(pixels: &[u8], width: u32, height: u32) -> windows::core::Result<HBITMAP> {
-    if width == 0 || height == 0 || pixels.len() != (width * height * 4) as usize {
-        return Err(e_fail());
-    }
-    let mut bgra = vec![0u8; pixels.len()];
-    {
-        let (bgra_pixels, []) = bgra.as_chunks_mut::<4>() else {
-            return Err(e_fail());
-        };
-        let (rgba_pixels, []) = pixels.as_chunks::<4>() else {
-            return Err(e_fail());
-        };
-        for (dst, src) in bgra_pixels.iter_mut().zip(rgba_pixels) {
-            dst[0] = src[2]; // B
-            dst[1] = src[1]; // G
-            dst[2] = src[0]; // R
-            dst[3] = src[3]; // A
-        }
-    }
-    create_top_down_bgra_dib(width, height, &bgra)
-}
-
-/// Allocate a 32bpp top-down BGRA DIB and fill it with `bgra`.
-///
-/// The one place this crate calls `CreateDIBSection`, shared with the
-/// context-menu glyphs so one GDI leak guard for the null-bits path covers
-/// both, inside a DLL that lives in `explorer.exe` for a whole session and in
-/// a `cfg(windows)` crate no Linux gate compiles. The callers differ only in
-/// how they produce the bytes: this one swizzles RGBA, the glyph path
-/// premultiplies.
-///
-/// The caller owns the returned handle.
-fn create_top_down_bgra_dib(
-    width: u32,
-    height: u32,
-    bgra: &[u8],
-) -> windows::core::Result<HBITMAP> {
-    if width == 0 || height == 0 || bgra.len() != (width * height * 4) as usize {
-        return Err(e_fail());
-    }
-    let bitmap_info = BITMAPINFO {
-        bmiHeader: BITMAPINFOHEADER {
-            biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: width as i32,
-            // Negative height = top-down DIB, matching the readback row order.
-            biHeight: -(height as i32),
-            biPlanes: 1,
-            biBitCount: 32,
-            biCompression: BI_RGB.0,
-            biSizeImage: width * height * 4,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let mut bits = std::ptr::null_mut();
-    // SAFETY: `bitmap_info` is a valid 32bpp BI_RGB DIB descriptor, `bits`
-    // is an out-pointer written by GDI, and the returned handle is owned by
-    // the caller.
-    let hbmp = unsafe { CreateDIBSection(None, &bitmap_info, DIB_RGB_COLORS, &mut bits, None, 0) }?;
-    if bits.is_null() {
-        // CreateDIBSection succeeded and handed us a bitmap handle even
-        // though the pixel buffer pointer came back null; free it here so we
-        // don't leak a GDI object on this defensive error path.
-        // SAFETY: `hbmp` was just allocated by the CreateDIBSection call
-        // above and is not yet owned by anyone else.
-        let _ = unsafe { DeleteObject(HGDIOBJ(hbmp.0)) };
-        return Err(e_fail());
-    }
-    // SAFETY: CreateDIBSection allocated at least width*height*4 bytes for
-    // this 32bpp DIB, and `bgra` has exactly that many initialized bytes.
-    unsafe { std::ptr::copy_nonoverlapping(bgra.as_ptr(), bits.cast::<u8>(), bgra.len()) };
-    Ok(hbmp)
 }
 
 impl IClassFactory_Impl for PreviewHandler_Impl {
@@ -308,11 +195,6 @@ impl IClassFactory_Impl for PreviewHandler_Impl {
 }
 
 /// `E_FAIL` as a `windows::core::Error`.
-///
-/// These helpers wrap the canonical `Win32::Foundation` constants rather than
-/// HRESULT literals: a hand-transcribed value can drift into a
-/// `0x8000FF85`-style non-code that is still a failure but is meaningless in an
-/// Explorer trace.
 fn e_fail() -> windows::core::Error {
     windows::core::Error::from_hresult(E_FAIL)
 }
@@ -335,14 +217,13 @@ fn s_false() -> windows::core::Error {
 
 /// Run a COM entry body, converting a panic into `fallback`.
 ///
-/// The `#[implement]` vtable shims are `extern "system"`; Rust aborts the
-/// whole process when a panic unwinds past that ABI boundary — even under the
-/// unwind profile the DLL ships with — and in a shared surrogate that abort
-/// blanks every other file's thumbnail or preview in flight. Catching at each
-/// entry keeps one poisoned request from taking the host down.
-/// `AssertUnwindSafe` is sound here: a panicking request abandons only its own
-/// per-instance state, and the process-wide pool/gate statics recover poisoned
-/// locks by design (see `occluview-thumbnail`'s `lock_recover`).
+/// The `#[implement]` vtable shims are `extern "system"`; a panic unwinding
+/// past that boundary aborts the whole process, even under the DLL's unwind
+/// profile, and in a shared surrogate it blanks every other file's thumbnail
+/// or preview. Catching at each entry keeps one request from taking the host
+/// down. `AssertUnwindSafe` is sound: a panicking request abandons only its
+/// own state, and the pool/gate statics recover poisoned locks by design
+/// (see `occluview-thumbnail`'s `lock_recover`).
 pub(super) fn com_entry<T>(
     context: &'static str,
     fallback: impl FnOnce() -> T,
@@ -354,7 +235,7 @@ pub(super) fn com_entry<T>(
     })
 }
 
-/// `DllGetClassObject` — the COM runtime calls this when our CLSID is
+/// `DllGetClassObject`: the COM runtime calls this when the CLSID is
 /// activated. Returns an `IClassFactory` for the requested shell class.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
@@ -393,7 +274,7 @@ pub extern "system" fn DllGetClassObject(
     )
 }
 
-/// `DllCanUnloadNow` — the COM runtime asks whether this DLL can be unloaded.
+/// `DllCanUnloadNow`: the COM runtime asks whether this DLL can be unloaded.
 #[no_mangle]
 pub extern "system" fn DllCanUnloadNow() -> HRESULT {
     if ACTIVE_COM_OBJECTS.load(Ordering::Acquire) == 0 && SERVER_LOCKS.load(Ordering::Acquire) == 0

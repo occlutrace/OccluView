@@ -1,5 +1,6 @@
-//! Workspace-scoped loading. Each request keeps the scene lifetime selected
-//! when the user accepted it, while one coordinator serializes every decoder.
+//! Workspace-scoped scene loading. Requests carry the scene lifetime they
+//! were accepted for; one coordinator serializes every decode. Appends queued
+//! while a Replace is in flight are rebound to the new lifetime when it commits.
 
 use super::workspace::loading::DecoderPoll;
 use super::{
@@ -7,6 +8,7 @@ use super::{
     PendingReplaceOpen, Scene, SceneContext, SceneLoadMode, combine_loaded_scene, egui,
     load_error_dialog, load_failure_summary, load_status_message,
 };
+use super::app_load_errors::redact_paths_from_failure;
 use crate::desktop::single_instance;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
 use anyhow::Result;
@@ -20,8 +22,9 @@ struct LoadAuthorization {
     dirty_at_request: bool,
 }
 
-/// Decode against the current total retained memory of every scene.
-pub(super) fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
+/// Decode with the workspace's retained bytes as the budget: every scene's
+/// estimate plus the shared history.
+fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     occluview_formats::read_files_with_memory_budget(paths, retained_scene_bytes).map_err(
         |(path, error)| {
             anyhow::Error::new(error).context(format!("{}: format reader failed", path.display()))
@@ -29,10 +32,9 @@ pub(super) fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result
     )
 }
 
-/// Recheck the resulting workspace size when a decoded scene is about to be
-/// installed. Another scene or its shared history may have grown while the
-/// single decoder was parsing this request.
-fn resulting_workspace_memory_error(
+/// Recheck the workspace total before installing a decoded scene; another
+/// scene or the shared history may have grown while the decoder ran.
+fn workspace_memory_error(
     retained_scene_bytes: u64,
     replaced_scene_bytes: u64,
     imported_scene_bytes: u64,
@@ -51,36 +53,15 @@ fn resulting_workspace_memory_error(
     )
 }
 
-/// Remove identifying paths before recording a load failure in the crash log.
-fn failure_without_paths(error: &anyhow::Error, paths: &[PathBuf]) -> String {
-    let mut text = format!("{error:#}");
-    let mut rendered: Vec<(String, &PathBuf)> = paths
-        .iter()
-        .map(|path| (path.display().to_string(), path))
-        .filter(|(path, _)| !path.is_empty())
-        .collect();
-    rendered.sort_by_key(|(path, _)| std::cmp::Reverse(path.len()));
-    for (path_text, path) in rendered {
-        let extension = path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .map(str::to_ascii_lowercase)
-            .filter(|extension| occluview_formats::V1_OPEN_EXTENSIONS.contains(&extension.as_str()))
-            .unwrap_or_else(|| "file".to_owned());
-        text = text.replace(&path_text, &format!("<{extension}>"));
-    }
-    text
-}
-
 /// Native file drops are routed by the workspace after it resolves a pane.
 pub(crate) fn native_drop_paths(files: &[egui::DroppedFileHandle]) -> Vec<PathBuf> {
     files.iter().map(|file| file.path().to_path_buf()).collect()
 }
 
 impl SceneContext<'_> {
-    /// Open into this exact scene. Dirty or open Edit sessions enter the
-    /// scene-keyed guard; a guard already owned by the other scene keeps its
-    /// modal and this request waits in the workspace queue.
+    /// Open into this scene. A replacement that needs a guard parks in the
+    /// scene-keyed slot instead of starting; another scene's parked guard keeps
+    /// its modal and this request waits in the load queue.
     pub(super) fn replace_paths(&mut self, paths: &[PathBuf], source: &'static str) {
         if paths.is_empty() {
             return;
@@ -123,7 +104,7 @@ impl SceneContext<'_> {
         let defer_guard = self.ui.modal_dialog_open()
             || self.ui.pending_replace_open.is_some()
             || self.ui.close_guard_open;
-        self.load_paths_with_mode(
+        self.enqueue_load(
             paths,
             source,
             LoadAuthorization {
@@ -134,7 +115,8 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Start the Replace explicitly authorized by the scene-keyed guard.
+    /// Start the Replace the scene-keyed guard authorized, or park it while an
+    /// Edit session is busy.
     pub(super) fn replace_paths_confirmed(
         &mut self,
         paths: &[PathBuf],
@@ -158,7 +140,7 @@ impl SceneContext<'_> {
             );
             return;
         }
-        self.load_paths_with_mode(
+        self.enqueue_load(
             paths,
             source,
             LoadAuthorization {
@@ -170,7 +152,7 @@ impl SceneContext<'_> {
     }
 
     pub(super) fn append_paths(&mut self, paths: &[PathBuf], source: &'static str) {
-        self.load_paths_with_mode(
+        self.enqueue_load(
             paths,
             source,
             LoadAuthorization {
@@ -181,9 +163,8 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Files dropped into a pane always add to that pane. `scene_key` comes
-    /// from the drop-target decision, never from whichever pane is focused
-    /// when decoding later finishes.
+    /// Files dropped on a pane add to that pane. `scene_key` is the drop target
+    /// resolved at drop time, not the focused pane at decode time.
     pub(super) fn enqueue_dropped_paths(
         &mut self,
         scene_key: crate::app::workspace::id::SceneKey,
@@ -195,7 +176,7 @@ impl SceneContext<'_> {
         self.append_paths(paths, "drop");
     }
 
-    fn load_paths_with_mode(
+    fn enqueue_load(
         &mut self,
         paths: &[PathBuf],
         source: &'static str,
@@ -226,11 +207,11 @@ impl SceneContext<'_> {
         let queued = self.loader.is_busy()
             || self.loader.queued_len() > 0
             || self.ui.modal_dialog_open()
-            || (mode == SceneLoadMode::Append && self.append_load_is_blocked());
+            || (mode == SceneLoadMode::Append && self.append_is_blocked());
         self.loader.enqueue(request);
         if queued {
             self.scene_ui.status_message = Some(
-                if mode == SceneLoadMode::Append && self.append_load_is_blocked() {
+                if mode == SceneLoadMode::Append && self.append_is_blocked() {
                     self.ui
                         .locale
                         .tr(crate::i18n::message_id!("edit-session-busy"))
@@ -249,7 +230,7 @@ impl SceneContext<'_> {
         self.start_next_queued_load();
     }
 
-    fn append_load_is_blocked(&self) -> bool {
+    fn append_is_blocked(&self) -> bool {
         self.document.edit_mode.has_active_session()
             || self.document.edit_mode.is_busy()
             || self.sculpt_has_live_work()
@@ -258,7 +239,7 @@ impl SceneContext<'_> {
     /// The global decoder is polled only by its target scene. Retired targets
     /// are reaped by the root coordinator; a scene switch never takes another
     /// scene's result.
-    pub(super) fn process_scene_loads(&mut self, ctx: &egui::Context) {
+    pub(super) fn poll_scene_load(&mut self, ctx: &egui::Context) {
         if self.process_parked_result(ctx) {
             return;
         }
@@ -283,11 +264,11 @@ impl SceneContext<'_> {
             return false;
         };
         let append_parked_blocked =
-            meta.mode == SceneLoadMode::Append && self.append_load_is_blocked();
+            meta.mode == SceneLoadMode::Append && self.append_is_blocked();
         let replace_needs_guard = meta.mode == SceneLoadMode::Replace
             && self
                 .document
-                .replace_requires_guard(meta.content_revision_at_request, meta.dirty_at_request);
+                .replace_request_requires_guard(meta.content_revision_at_request, meta.dirty_at_request);
         if self.ui.pending_replace_open.as_ref().is_some_and(|open| {
             open.scene_key == self.scene_key && open.requested_at > meta.requested_at
         }) {
@@ -318,11 +299,11 @@ impl SceneContext<'_> {
 
     fn must_park_decoded(&self, mode: SceneLoadMode) -> bool {
         self.ui.modal_dialog_open()
-            || (mode == SceneLoadMode::Append && self.append_load_is_blocked())
+            || (mode == SceneLoadMode::Append && self.append_is_blocked())
     }
 
     fn park_load(&mut self, decoded: DecodedSceneLoad) {
-        if decoded.pending.mode == SceneLoadMode::Append && self.append_load_is_blocked() {
+        if decoded.pending.mode == SceneLoadMode::Append && self.append_is_blocked() {
             self.scene_ui.status_message = Some(
                 self.ui
                     .locale
@@ -355,7 +336,7 @@ impl SceneContext<'_> {
         }
         let mut append_blocked_scenes = self.append_blocked_scene_keys.clone();
         append_blocked_scenes.retain(|key| *key != self.scene_key);
-        if self.append_load_is_blocked() {
+        if self.append_is_blocked() {
             append_blocked_scenes.push(self.scene_key);
         }
         let Some(request) = self
@@ -365,7 +346,7 @@ impl SceneContext<'_> {
             return;
         };
         if request.mode == SceneLoadMode::Replace
-            && self.document.replace_requires_guard(
+            && self.document.replace_request_requires_guard(
                 request.content_revision_at_request,
                 request.dirty_at_request,
             )
@@ -393,7 +374,7 @@ impl SceneContext<'_> {
             requested_at,
         } = request;
         let load_paths = paths.clone();
-        let retained_scene_bytes = u64::try_from(self.retained_scene_bytes).unwrap_or(u64::MAX);
+        let retained_scene_bytes = u64::try_from(self.workspace_retained_bytes).unwrap_or(u64::MAX);
         let started_at = Instant::now();
         let (sender, receiver) = mpsc::channel();
         let repaint_ctx = self.ui.repaint_ctx.clone();
@@ -453,7 +434,7 @@ impl SceneContext<'_> {
         mode == SceneLoadMode::Replace
             && self
                 .document
-                .replace_requires_guard(content_revision_at_request, dirty_at_request)
+                .replace_request_requires_guard(content_revision_at_request, dirty_at_request)
     }
 
     fn park_replace_open(&mut self, pending: PendingSceneLoad) {
@@ -508,7 +489,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
     ) {
         let append = pending.mode == SceneLoadMode::Append;
-        if append && self.append_load_is_blocked() {
+        if append && self.append_is_blocked() {
             self.park_load(DecodedSceneLoad { pending, result });
             return;
         }
@@ -528,9 +509,9 @@ impl SceneContext<'_> {
         }
     }
 
-    // Keep the ordered document, camera, epoch, queue and persistence updates
-    // together: this is one scene-install transaction, with no intermediate
-    // state exposed to another pane.
+    /// Install a decoded scene as one ordered transaction: memory recheck,
+    /// epoch allocation, document and camera install, lifetime advance, recent
+    /// list. No intermediate state is exposed to another pane.
     #[allow(clippy::too_many_lines)]
     fn commit_loaded_scene(
         &mut self,
@@ -544,8 +525,8 @@ impl SceneContext<'_> {
             .scene
             .as_deref()
             .map_or(0, Scene::estimated_memory_bytes);
-        let retained_scene_bytes = u64::try_from(self.retained_scene_bytes).unwrap_or(u64::MAX);
-        if let Some(memory_error) = resulting_workspace_memory_error(
+        let retained_scene_bytes = u64::try_from(self.workspace_retained_bytes).unwrap_or(u64::MAX);
+        if let Some(memory_error) = workspace_memory_error(
             retained_scene_bytes,
             replaced_scene_bytes,
             scene.estimated_memory_bytes(),
@@ -624,7 +605,7 @@ impl SceneContext<'_> {
             self.clear_live_viewport();
         }
         if let Some(epoch) = next_epoch {
-            *self.lifetime_epoch = epoch;
+            *self.key_epoch = epoch;
             let new_key = crate::app::workspace::id::SceneKey::new(old_key.id, epoch);
             self.loader.advance_scene_lifetime_after_replace(
                 old_key,
@@ -641,7 +622,7 @@ impl SceneContext<'_> {
             self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
             self.document.camera_modified_during_load = false;
         }
-        self.persistence.push_recent_scene(&recent_paths);
+        self.persistence.push_recent_paths(&recent_paths);
         self.persistence.save_recent_files();
         self.scene_ui.status_message = self.ambiguous_units_notice();
         tracing::info!(
@@ -676,7 +657,7 @@ impl SceneContext<'_> {
             &pending.paths,
         ));
         tracing::error!(
-            error = %failure_without_paths(&error, &pending.paths),
+            error = %redact_paths_from_failure(&error, &pending.paths),
             path_count = pending.paths.len(),
             formats = ?crate::file_extensions(&pending.paths),
             source = pending.source,
@@ -699,8 +680,7 @@ impl SceneContext<'_> {
                     .tr(crate::i18n::message_id!("load-units-multiple")),
             );
         }
-        // The load notice is advisory. Each layer keeps its own persistent
-        // marker and menu decision, including when several GLBs disagree.
+        // Advisory only: each layer keeps its own unit marker and menu decision.
         let extent = entry.import_bbox().size().max_element();
         let suggestion = match occluview_formats::units::recommend_glb_scale(extent) {
             occluview_formats::units::GlbScaleRecommendation::MetersToMillimeters => self
@@ -736,7 +716,7 @@ impl SceneContext<'_> {
 
     pub(super) fn handle_open_requests(&mut self, ctx: &egui::Context) {
         let mut handled_request = false;
-        for request in self.platform.take_open_requests() {
+        for request in self.platform.drain_open_requests() {
             handled_request = true;
             self.platform.remember_raise_token(request.activation_token);
             self.open_paths_from_external_source(&request.paths, "single-instance");
@@ -747,14 +727,14 @@ impl SceneContext<'_> {
     }
 
     #[cfg(not(windows))]
-    pub(super) fn schedule_linux_open_request_repaint(ctx: &egui::Context) {
+    pub(super) fn request_open_repaint(ctx: &egui::Context) {
         ctx.request_repaint_after(super::LINUX_OPEN_REQUEST_REPAINT_INTERVAL);
     }
 
     #[cfg(windows)]
-    pub(super) fn schedule_linux_open_request_repaint(_ctx: &egui::Context) {}
+    pub(super) fn request_open_repaint(_ctx: &egui::Context) {}
 
-    pub(super) fn raise_window_for_startup_open(&mut self, ctx: &egui::Context) {
+    fn raise_window_for_startup_open(&mut self, ctx: &egui::Context) {
         let token = self.platform.take_raise_token();
         let activated = self.platform.raise_target.try_activate(token.as_deref());
         single_instance::complete_startup_notification(token.as_deref());
@@ -807,7 +787,7 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{failure_without_paths, native_drop_paths, resulting_workspace_memory_error};
+    use super::{redact_paths_from_failure, native_drop_paths, workspace_memory_error};
     use crate::scene_loading::SceneLoadMode;
     use eframe::egui;
     use std::{
@@ -851,7 +831,7 @@ mod tests {
 
         let retained_when_load_started = limit - 128;
         assert!(
-            resulting_workspace_memory_error(
+            workspace_memory_error(
                 retained_when_load_started,
                 replaced_scene,
                 imported_scene,
@@ -860,7 +840,7 @@ mod tests {
             .is_none()
         );
         assert!(matches!(
-            resulting_workspace_memory_error(
+            workspace_memory_error(
                 limit - 128,
                 replaced_scene,
                 imported_scene,
@@ -869,11 +849,10 @@ mod tests {
             Some(occluview_formats::FormatError::MemoryBudgetExceeded { .. })
         ));
 
-        // A neighboring scene or shared history can grow after decoding starts.
-        // The freshly measured workspace total must reject the commit while the
-        // earlier total would still have fit.
+        // History or another scene may grow after decoding starts; only the
+        // commit-time total decides.
         assert!(matches!(
-            resulting_workspace_memory_error(
+            workspace_memory_error(
                 limit - 8,
                 replaced_scene,
                 imported_scene,
@@ -893,7 +872,7 @@ mod tests {
         let path = PathBuf::from("/mnt/cases/Ivanov 2026-08-23/upper.stl");
         let error = anyhow::anyhow!("{}: {}", path.display(), "unexpected end of file");
 
-        let logged = failure_without_paths(&error, std::slice::from_ref(&path));
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
 
         assert!(
             !logged.contains("Ivanov"),
@@ -915,14 +894,14 @@ mod tests {
 
     #[test]
     fn a_path_that_prefixes_another_does_not_leave_its_tail_behind() {
-        // The prefix case from `failure_without_paths`: replace in request
+        // The prefix case from `redact_paths_from_failure`: replace in request
         // order and the basename of the longer path survives, which is the
         // half that names the case.
         let folder = PathBuf::from("/mnt/cases/Ivanov 2026");
         let scan = folder.join("upper.stl");
         let error = anyhow::anyhow!("{}: {}", scan.display(), "unexpected end of file");
 
-        let logged = failure_without_paths(&error, &[folder, scan]);
+        let logged = redact_paths_from_failure(&error, &[folder, scan]);
 
         assert!(!logged.contains("Ivanov"), "{logged}");
         assert!(!logged.contains("upper"), "{logged}");
@@ -934,7 +913,7 @@ mod tests {
         let path = PathBuf::from("/mnt/cases/scan.Ivanov");
         let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
 
-        let logged = failure_without_paths(&error, std::slice::from_ref(&path));
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
 
         assert!(!logged.to_lowercase().contains("ivanov"), "{logged}");
         assert!(logged.contains("<file>"), "{logged}");
@@ -945,7 +924,7 @@ mod tests {
         let path = PathBuf::from("/mnt/cases/Ivanov/scan");
         let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
 
-        let logged = failure_without_paths(&error, std::slice::from_ref(&path));
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
 
         assert!(!logged.contains("Ivanov"), "{logged}");
         assert!(logged.contains("<file>"), "{logged}");

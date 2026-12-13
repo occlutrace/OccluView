@@ -1,20 +1,10 @@
-//! Runtime CPU rasteriser for the Explorer preview context-menu icons.
+//! CPU rasteriser for the Explorer preview context-menu icons.
 //!
-//! Win32 popup menus take an `HBITMAP` per item (`MENUITEMINFOW::hbmpItem`), not
-//! a font glyph, so we draw our own 16 px icons. There are no asset files: each
-//! glyph is composed from anti-aliased strokes sampled on a tiny coverage
-//! buffer. That keeps the icons deterministic, DPI-scalable (the caller passes
-//! the pixel size), and unit testable on any host — no GPU, no Windows.
-//!
-//! The output is **straight** RGBA where the glyph is white (`255,255,255`) and
-//! alpha carries the coverage mask. The Windows layer tints that mask with the
-//! system menu-text colour and premultiplies it when it builds the 32bpp DIB
-//! (menus alpha-blend `hbmpItem`), so the icons follow light/dark menu themes
-//! for free. This module stays presentation-only and Win32-free.
+//! Win32 menus take an HBITMAP per item, so each glyph is drawn from
+//! anti-aliased strokes at the caller's pixel size into a white straight-alpha
+//! mask. The Windows layer tints the mask with the system menu-text colour.
 
-// The rasteriser is inherently full of `f32`↔pixel-index casts and short math
-// identifiers; these pedantic lints are noise here and are relaxed for the
-// whole module (mirroring `occluview-app`'s hand-drawn icon module).
+// Cast-heavy rasteriser: pixel-index and float casts are intentional here.
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,

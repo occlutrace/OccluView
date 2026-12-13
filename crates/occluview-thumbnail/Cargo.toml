@@ -1,4 +1,3 @@
-# occluview-thumbnail — platform-neutral thumbnail loading and rendering.
 [package]
 name = "occluview-thumbnail"
 description = "Platform-neutral OccluView thumbnail loading, rendering, and fallback pipeline."

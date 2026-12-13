@@ -3,7 +3,6 @@
 //! Test-only: asserts what the eframe `default_fonts` stack (Ubuntu-Light
 //! proportional, Hack monospace, Noto Emoji) can and cannot render. CJK
 //! locales need a redistributable CJK font, which the stack does not carry.
-//! Uses dev-dependencies only; ships nothing.
 
 #[cfg(test)]
 mod tests {
@@ -45,8 +44,7 @@ mod tests {
     }
 
     /// The default fonts have no CJK glyphs, so zh-Hans, ja and ko need a
-    /// bundled CJK font (redistribution licence, Han unification, package
-    /// size). Bundling one changes this test to assert the new coverage.
+    /// bundled CJK font.
     #[test]
     fn cjk_is_missing_from_default_fonts() {
         for probe in ['\u{4e2d}', '\u{65e5}', '\u{ac00}'] {

@@ -6,8 +6,7 @@ fn cube_bbox() -> Aabb {
     Aabb::from_min_max(Vec3::new(-10.0, -10.0, -10.0), Vec3::new(10.0, 10.0, 10.0))
 }
 
-/// View-depths (projection onto the forward axis, relative to the eye) of every
-/// bbox corner for the given camera.
+/// View-depth of every bbox corner: distance along the forward axis from the eye.
 fn corner_view_depths(camera: &Camera, bbox: Aabb) -> [f32; 8] {
     let eye = camera.eye();
     let forward = camera.view_direction();
@@ -45,8 +44,7 @@ fn assert_all_corners_within_clip(camera: &Camera, bbox: Aabb, ctx: &str) {
     }
 }
 
-/// Combined bbox of ~10 small objects spread across the scene, as produced when
-/// several files are opened together from Explorer.
+/// Combined bbox of about ten small objects spread across the scene.
 fn spread_multi_object_bbox() -> Aabb {
     Aabb::from_min_max(
         Vec3::new(-100.0, -3.0, -100.0),
@@ -54,5 +52,8 @@ fn spread_multi_object_bbox() -> Aabb {
     )
 }
 
-mod behavior;
+mod clip;
+mod framing;
+mod orbit;
+mod pan;
 mod zoom;

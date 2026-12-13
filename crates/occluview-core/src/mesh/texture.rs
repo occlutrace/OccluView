@@ -1,9 +1,5 @@
-/// A CPU-side decoded texture image attached to a mesh (glTF `image` /
-/// `texture`, decoded from PNG/JPEG/etc. by `occluview-formats`). The
-/// renderer uploads this to a `wgpu::Texture` and samples it via the UV
-/// channel of [`crate::Vertex`].
-///
-/// Stored as RGBA8 — the decoder normalizes whatever the source format was.
+/// A CPU-side decoded RGBA8 image attached to a mesh, sampled through the
+/// UV channel of [`crate::Vertex`].
 #[derive(Clone, Debug)]
 pub struct MeshTexture {
     /// Pixel width.
@@ -40,10 +36,8 @@ impl MeshTexture {
         }
     }
 
-    /// A 1×1 opaque white texture — the neutral fallback used when a mesh has
-    /// UVs but no decoded image, or when the renderer needs a bound texture
-    /// for an untextured mesh (so the shader's textureless branch still has a
-    /// valid binding).
+    /// A 1x1 opaque white RGBA8 image. Used by tests and by callers that need
+    /// a bound texture without image data.
     #[must_use]
     pub fn white_1x1() -> Self {
         Self {

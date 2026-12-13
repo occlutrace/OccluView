@@ -1,9 +1,9 @@
 //! Tangential vertex-spacing relaxation used by the live remesh loop.
 //!
-//! Fairing changes surface shape. This pass moves vertices toward their
-//! one-ring centroid after removing the normal component, so it evens spacing
-//! while preserving the local surface. It proposes targets; the session owns
-//! step limits, protection masks, surface checks, and undo records.
+//! Moves a vertex toward its one-ring centroid with the normal component
+//! removed, so spacing evens out and the local surface is preserved. It
+//! proposes targets; the session owns step limits, protection masks, surface
+//! checks and undo records.
 
 use glam::DVec3;
 
@@ -11,10 +11,7 @@ use glam::DVec3;
 pub const RESPACE_GAIN: f64 = 0.5;
 
 /// What the pass needs to know about the surface under a weighted selection.
-///
-/// A trait rather than buffers for the same reason [`crate::FairingSurface`] is
-/// one: sessions index their surfaces differently, and neither may be rebuilt
-/// into the other's shape just to even out spacing.
+/// Vertex ids are the caller's own index space; normals are unit.
 pub trait RespaceSurface {
     /// Position of a vertex in the caller's own index space.
     fn respace_position(&self, vertex: u32) -> DVec3;
@@ -24,32 +21,25 @@ pub trait RespaceSurface {
     fn respace_neighbors(&self, vertex: u32) -> &[u32];
 }
 
-/// Where `vertex` should land to even out its spacing: its one-ring centroid
-/// with the normal component removed, approached by `gain * weight`. `None`
-/// when there is nothing to do — a ring too small to have a centroid, a
-/// degenerate normal, or a step below arithmetic noise — so the caller writes
-/// nothing and records nothing for that vertex.
+/// Where `vertex` should land: its one-ring centroid with the normal component
+/// removed, moved by `clamp(gain * weight, 0, 1)`. `None` when the ring has
+/// fewer than two neighbours, the normal is degenerate, or the step is below
+/// roundoff.
 ///
-/// Removing the normal component is what makes this redistribution and not a
-/// second fairing pass: the vertex stays in the surface the operator shaped. On
-/// a flat fan the centroid lies in the plane, so the whole step is tangential
-/// and the plane is preserved bit for bit; on a ridge the pull is pure normal,
-/// so nothing moves and the shape is not invented away.
+/// The step is tangential, so it redistributes spacing without moving the
+/// local surface.
 pub fn tangential_respace_target<S: RespaceSurface + ?Sized>(
     surface: &S,
     vertex: u32,
     gain: f64,
     weight: f64,
 ) -> Option<DVec3> {
-    // A non-finite weight is refused rather than clamped: no caller produces
-    // one, and a silent budget-clamped jump is worse than no move.
+    // Non-positive or non-finite weight or gain: no move.
     if weight <= 0.0 || !weight.is_finite() || gain <= 0.0 {
         return None;
     }
     let ring = surface.respace_neighbors(vertex);
-    // Structural, not a copy of any session's policy: a one-ring has no centroid
-    // to even toward, only a pull at a single neighbour, and averaging one point
-    // is not an average.
+    // Fewer than two neighbours has no centroid to even toward.
     if ring.len() < 2 {
         return None;
     }
@@ -64,8 +54,7 @@ pub fn tangential_respace_target<S: RespaceSurface + ?Sized>(
     let tangent = if normal.length() > 1e-12 {
         delta - (normal * delta.dot(normal))
     } else {
-        // No usable normal leaves no tangential direction to trust; the
-        // structural answer is to move nothing rather than pick an axis.
+        // No usable normal: no tangential direction.
         return None;
     };
     let step = tangent * (gain * weight).clamp(0.0, 1.0);

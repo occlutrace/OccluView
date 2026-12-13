@@ -4,6 +4,11 @@ use manifold_csg::Manifold;
 
 use super::{invalid_input, kernel_error, RobustCsgError};
 
+/// Clusters shells whose intersection has positive volume and unions each cluster;
+/// a cluster of one is returned unchanged.
+///
+/// # Errors
+/// Kernel failure, non-finite overlap volume, or mismatched input lengths.
 pub(crate) fn union_overlapping_clusters(
     manifolds: &[Manifold],
     bounds: &[([f64; 3], [f64; 3])],
@@ -15,7 +20,7 @@ pub(crate) fn union_overlapping_clusters(
     let mut clusters = DisjointSet::new(manifolds.len());
     for left in 0..manifolds.len() {
         for right in left + 1..manifolds.len() {
-            if !bounds_have_positive_overlap(bounds[left], bounds[right]) {
+            if !bounds_overlap_with_positive_volume(bounds[left], bounds[right]) {
                 continue;
             }
             let overlap = manifolds[left].intersection(&manifolds[right]);
@@ -51,6 +56,9 @@ pub(crate) fn union_overlapping_clusters(
         .collect()
 }
 
+/// Subtracts each inward shell from the one additive cluster that fully contains it.
+///
+/// A void that partly crosses a cluster, or fits two clusters, is refused.
 pub(crate) fn subtract_contained_voids(
     mut solids: Vec<Manifold>,
     voids: Vec<(usize, Manifold)>,
@@ -70,6 +78,10 @@ pub(crate) fn subtract_contained_voids(
     Ok(solids)
 }
 
+/// Index of the solid that contains the void, decided by overlap volume within
+/// tolerance.
+///
+/// No container, or more than one, is an error.
 fn find_void_container(
     shell_index: usize,
     void: &Manifold,
@@ -82,6 +94,8 @@ fn find_void_container(
             "inward shell has no positive volume",
         ));
     }
+    // Fraction of the void volume; not comparable to the millimetre-scaled
+    // tolerance used by the disc split.
     let tolerance = void_volume * 1.0e-8;
     let mut container = None;
     for (index, solid) in solids.iter().enumerate() {
@@ -123,7 +137,11 @@ fn ambiguous_void(shell: usize, reason: &str) -> RobustCsgError {
     }
 }
 
-fn bounds_have_positive_overlap(left: ([f64; 3], [f64; 3]), right: ([f64; 3], [f64; 3])) -> bool {
+/// Strict overlap on every axis; touching bounds do not overlap.
+fn bounds_overlap_with_positive_volume(
+    left: ([f64; 3], [f64; 3]),
+    right: ([f64; 3], [f64; 3]),
+) -> bool {
     (0..3).all(|axis| left.0[axis].max(right.0[axis]) < left.1[axis].min(right.1[axis]))
 }
 

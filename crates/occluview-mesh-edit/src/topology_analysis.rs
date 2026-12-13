@@ -1,4 +1,6 @@
-//! Shared deterministic graph analysis over already-canonical triangle indices.
+//! Edge incidence, connected components, manifold-defect counts and
+//! vertex fans over validated triangle indices. Indices must be a multiple of
+//! three and in range; a trailing short chunk is ignored.
 
 use std::collections::VecDeque;
 
@@ -27,7 +29,9 @@ pub(crate) fn edge_faces(incidence: &[EdgeIncidence], edge: (u32, u32)) -> &[Edg
     &incidence[start..end]
 }
 
-/// Edge-connected triangle components in deterministic seed/member order.
+/// Edge-connected triangle components, numbered by their lowest
+/// triangle. `members[i]` lists ascending triangle indices and `component_of`
+/// maps each triangle to its component.
 pub(crate) struct Components {
     pub(crate) component_of: Vec<usize>,
     pub(crate) members: Vec<Vec<usize>>,
@@ -73,6 +77,8 @@ pub(crate) struct TopologyDefects {
     pub(crate) boundary_edges: usize,
     pub(crate) non_manifold_edges: usize,
     pub(crate) inconsistent_winding_edges: usize,
+    /// Non-manifold vertex count. Computed only for a closed edge-manifold
+    /// mesh; otherwise zero.
     pub(crate) non_manifold_vertices: usize,
 }
 
@@ -167,8 +173,8 @@ pub(crate) fn vertex_fan_clusters(
         run_start = scan;
     }
 
-    // A root is a local face index. Direct lookup preserves first-seen cluster
-    // order without scanning every earlier fan for each disconnected face.
+    // Cluster ids are assigned in first-seen face order, so they are stable
+    // across runs.
     let mut cluster_by_root = vec![usize::MAX; faces.len()];
     let mut cluster_count = 0;
     let mut cluster_of = vec![0; faces.len()];

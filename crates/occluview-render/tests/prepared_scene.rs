@@ -1,4 +1,4 @@
-//! Prepared-scene render-pass regression tests.
+//! Prepared-scene render-pass tests.
 
 #![allow(clippy::expect_used)]
 
@@ -248,16 +248,14 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
     assert!(!offscreen.renderer().is_gpu_faulted());
 }
 
-/// Draw `prepared` through a render pass this test owns — the offscreen
-/// convenience path the other tests use is what makes this one different — and
-/// return the color readback.
+/// Draws `prepared` into a pass this test owns, bypassing the offscreen
+/// convenience path the other tests use, and returns the colour readback.
 fn draw_into_caller_owned_pass(
     renderer: &Renderer,
     prepared: &PreparedScene,
     camera: &GpuCamera,
 ) -> wgpu::Buffer {
     let device = renderer.device();
-    // COPY_SRC so the pass's output can be read back.
     let color = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("prepared scene live test color"),
         size: wgpu::Extent3d {
@@ -390,7 +388,7 @@ fn renderer_from_shared_handles(owner: &Renderer) -> Renderer {
     .expect("renderer from shared device and queue")
 }
 
-fn expected_backend(name: &str) -> Option<wgpu::Backend> {
+fn backend_from_name(name: &str) -> Option<wgpu::Backend> {
     match name.trim().to_ascii_lowercase().as_str() {
         "noop" => Some(wgpu::Backend::Noop),
         "vulkan" => Some(wgpu::Backend::Vulkan),
@@ -406,7 +404,7 @@ fn assert_adapter_matches_test_environment(device: &wgpu::Device) {
     let info = device.adapter_info();
     if let Ok(expected) = std::env::var("WGPU_BACKEND") {
         if !expected.trim().is_empty() {
-            let expected_backend = expected_backend(&expected);
+            let expected_backend = backend_from_name(&expected);
             assert!(
                 expected_backend.is_some(),
                 "unsupported WGPU_BACKEND test expectation {expected:?}; supported names: noop, vulkan, metal, dx12, gl, webgpu"

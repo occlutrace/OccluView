@@ -1,5 +1,5 @@
-// OccluView mesh shader: studio-lit, vertex-color, or texture-mapped, with an
-// optional per-fragment occlusal-contact ramp.
+// OccluView mesh shader: studio-lit vertex-colour, texture, and measured-map
+// shading with an optional per-fragment occlusal-contact ramp.
 //
 // Vertex format matches occluview_core::Vertex (#[repr(C)], 36 bytes):
 //   position: [f32; 3]  @ offset 0
@@ -7,50 +7,35 @@
 //   color:    [u8; 4]   @ offset 24
 //   uv:       [f32; 2]  @ offset 28
 //
-// Bindings:
-//   group 0 binding 0: camera uniform (view + projection + light + eye)
-//   group 1 binding 0: per-mesh uniform (model matrix + tint + opacity +
-//                      has_texture flag + the contact ramp)
-//   group 2 binding 0: texture_2d (optional; bound only when has_texture != 0)
-//   group 2 binding 1: sampler    (optional; same)
-//   group 2 binding 2: contact field, Rgba8Unorm holding one f32 bit pattern
-//                      per texel; read with `textureLoad` in the vertex stage
-//                      (never sampled, never filtered)
+// Bindings: group 0 camera; group 1 per-mesh uniform (model, tint, opacity,
+// feature flags, contact ramp); group 2 binding 0/1 texture and sampler,
+// binding 2 the contact field. The field is Rgba8Unorm with one f32 bit
+// pattern per texel, read with `textureLoad` in the vertex stage, never
+// sampled or filtered.
 //
-// The contact field is a signed distance in millimetres per vertex: positive is
-// a gap to the opposing surface, zero is exact touch, negative is penetration
-// depth. `vs_main` decodes it, the varying interpolates it, and `fs_main` looks
-// the colour up per fragment — see `contact_ramp_color`.
+// The field is a signed distance in millimetres per vertex: positive is a gap
+// to the opposing surface, zero is exact touch, negative is penetration.
+// `vs_main` decodes it, the varying interpolates it, and `fs_main` looks the
+// colour up per fragment in `contact_ramp_color`.
 
 const POINT_SPLAT_RADIUS_PX: f32 = 3.5;
 const BACKFACE_INSPECTION_TINT: vec3<f32> = vec3<f32>(0.52, 0.60, 0.66);
-// Flat neutral material shown when `show_vertex_colors` is off — a scan
+// Flat neutral material shown when `show_vertex_colors` is off: a scan that is
 // colored or textured but displayed as plain material. Must match
 // `occluview_core::scene::material::DEFAULT_UNTEXTURED_MESH_TINT` (pinned by
 // `neutral_material_matches_the_core_untextured_tint` in mesh_uniform.rs).
 const NEUTRAL_MATERIAL_RGB: vec3<f32> = vec3<f32>(0.82, 0.68, 0.42);
 
-// How much of the studio lighting a measured colour map keeps. Keep most of the
-// uploaded hue at the screen: the heatmap is metrology, not a clay material.
+// How much studio lighting a measured colour map keeps, so most of the uploaded
+// hue reaches the screen: the heatmap is metrology, not a clay material.
 const MEASURED_MAP_SHADE: f32 = 0.42;
-// Extra form for a measured map, folded INTO the shared shading factor rather
-// than added as a white highlight. A specular term would move the hue at every
-// bright pixel, and a false-colour map is read by matching its hue against the
-// legend — so the only thing the shader may do to it is scale all three
-// channels together (pinned by `measured_map.rs`). Brightening the grazing
-// edge inside that one factor is legal, and it is what makes a cusp, a groove,
-// and a margin read as geometry instead of a coloured blob.
+// Extra form for a measured map, folded into the shared shading factor so the
+// map's hue is scaled, never shifted (pinned by `measured_map.rs`).
 const MEASURED_MAP_FORM: f32 = 0.42;
 // A scalar gloss term gives cusps a controlled highlight without adding white
 // to the measured RGB channels and corrupting the deviation hue.
 const MEASURED_MAP_GLOSS: f32 = 0.30;
-// The studio light multiplies the base colour by about 0.85 at a typical
-// surface angle, so a mark painted straight from the ramp reaches the screen
-// darker than the legend it is read against. This is one scalar on all three
-// channels: it cannot rotate a hue, so the false-colour contract holds.
-/// The diffuse light the paint block divides back out, mirrored from the
-/// `form_contrast` expression below it. Kept as a comment rather than a second
-/// constant: `form_contrast` is the authority and the paint reads it directly.
+// Floor for the ramp division, so the diffuse factor cannot reach zero.
 const CONTACT_LIGHT_FLOOR: f32 = 1e-3;
 
 struct Camera {
@@ -82,8 +67,8 @@ struct MeshUniform {
     contact_field_width: f32,
     // (widest painted gap mm, far-edge feather mm, 0, 0)
     contact_gap: vec4<f32>,
-    // (mm, L, a, b) per stop in Oklab, descending in mm — the ramp's own
-    // numbers, produced by occluview_contact::stop_table on the CPU.
+    // (mm, L, a, b) per stop in Oklab, descending in mm. Produced on the CPU by
+    // occluview_contact::stop_table.
     contact_stops: array<vec4<f32>, 16>,
     // Stops in use; at least 1, so the `stop_count - 1` walk stays in range.
     contact_stop_count: u32,
@@ -100,8 +85,8 @@ struct MeshUniform {
 
 @group(2) @binding(0) var mesh_texture: texture_2d<f32>;
 @group(2) @binding(1) var mesh_sampler: sampler;
-// The packed signed field, one f32 bit pattern per texel. Loaded — never
-// sampled — so no filtering can average a distance with a sentinel, and so the
+// The packed signed field, one f32 bit pattern per texel. Loaded, never
+// sampled, so no filtering can average a distance with a sentinel, and so the
 // vertex stage may read it (textureSample with implicit derivatives is
 // fragment-only; textureLoad is not).
 @group(2) @binding(2) var contact_field: texture_2d<f32>;
@@ -213,7 +198,6 @@ fn vertex_out(
 
 @vertex
 fn vs_main(in: VertexIn, @builtin(vertex_index) vertex_index: u32) -> VertexOut {
-    // World position via the per-mesh model matrix.
     let world_pos = mesh_uniform.model * vec4<f32>(in.position, 1.0);
     let clip_pos = camera.projection * camera.view * world_pos;
     // Guarded: a layer without contacts must not read a field texture bound for
@@ -245,22 +229,9 @@ fn vs_point_splat(in: VertexIn, @builtin(vertex_index) vertex_index: u32) -> Ver
     return vertex_out(in, clip_pos, world_pos, corner, 1.0, 0.0);
 }
 
-// ---------------------------------------------------------------------------
-// Occlusal contact ramp.
-//
-// The stop table arrives in Oklab from `occluview_contact::stop_table`, which
-// its own tests pin against the CPU `ContactScale::color_at`; this is the same
-// evaluation, in the same space, so a colour the legend shows is the colour the
-// surface wears.
-//
-// Interpolating in Oklab rather than sRGB is what keeps a blue→cyan→green→
-// yellow→red run vivid: the perceptual straight line has no neon band and no
-// hue overshoot, while an sRGB lerp between the same stops passes through
-// washed-out mud. The encode back to sRGB at the end is required, not
-// decorative: the CPU hands back display-sRGB bytes and the whole pipeline
-// writes raw values into an Rgba8Unorm target, so the shader has to arrive in
-// the same space.
-// ---------------------------------------------------------------------------
+// Contact ramp: interpolate the Oklab stops from `occluview_contact::stop_table`
+// (pinned against the CPU `ContactScale::color_at`), then encode back to sRGB
+// because the CPU samples and the render target are display sRGB.
 
 fn oklab_to_linear_contact(oklab: vec3<f32>) -> vec3<f32> {
     let l3 = oklab.x + 0.3963377774 * oklab.y + 0.2158037573 * oklab.z;
@@ -290,7 +261,7 @@ fn linear_to_srgb_contact(linear: vec3<f32>) -> vec3<f32> {
 /// The ramp's colour at a signed field value, in display sRGB.
 ///
 /// Walks the descending stop table, clamps outside it to the end stops, and
-/// treats a zero-width span as its upper stop — a duplicate stop is a caller's
+/// treats a zero-width span as its upper stop. A duplicate stop is a caller's
 /// choice (the articulating-paper law carries its touch colour flat across a
 /// 10 um measurement tolerance), not a division by zero.
 fn contact_ramp_color(signed_mm: f32) -> vec3<f32> {
@@ -351,8 +322,7 @@ fn fs_main(
         view_dir = normalize(view_dir);
     }
     // Two-sided shading: flip the normal to face the viewer so a grazing or
-    // slightly inverted face still lights evenly instead of dropping into a
-    // dark grazing wash (owner rule: even dental light, no cast shadows).
+    // slightly inverted face lights evenly, with no cast shadows.
     if (dot(n, view_dir) < 0.0) {
         n = -n;
     }
@@ -369,11 +339,8 @@ fn fs_main(
     let tight_specular = pow(half_dot, 96.0);
     let broad_specular = pow(half_dot, 30.0);
     let view_form = pow(clamp(dot(n, view_dir), 0.0, 1.0), 0.62);
-    // Form-giving studio light: a lit floor keeps every visible face out of a
-    // cast shadow (two-sided flip above), while a full key/fill/rim swing
-    // sculpts the side walls so curvature reads with real depth — the look the
-    // owner called "great". The dark grazing WASH is what was wrong (removed
-    // below, not here); flattening this coefficient set killed the depth.
+    // Form-giving studio light: a lit floor keeps every visible face out of cast
+    // shadow, while the key/fill/rim swing gives the side walls depth.
     let lit = clamp(
         0.50 + 0.36 * wrapped_key + 0.095 * fill_lit + 0.018 * rim_lit,
         0.48,
@@ -395,38 +362,14 @@ fn fs_main(
         base_a = 1.0;
     }
 
-    // Paint an exclusion marking OVER the surface's own material.
-    //
-    // The brush stores the paint colour in RGB and how strongly it applies in
-    // alpha, so the unmarked surface keeps its own colour, texture and tint —
-    // the scan still reads as the scan. This is the branch that made the
-    // difference: while paint was drawn as a measurement, every marked layer
-    // lost its tint and had its lighting cut, and the operator saw a pale
-    // glossy shell instead of their arch with a blue region on it.
+    // Paint overlays use in.color alpha as weight so an unmarked surface keeps
+    // its own colour, texture and tint.
     if (mesh_uniform.overlay_paint != 0u) {
         base_rgb = mix(base_rgb, in.color.rgb, clamp(in.color.a, 0.0, 1.0));
     }
 
-    // Occlusal contact paint, per fragment and INTO THE BASE COLOUR.
-    //
-    // Into the base colour, before the lighting below, and that placement is
-    // the whole point. Mixing the ramp over an already-lit surface — which is
-    // what this used to do — can only drag the lit grey towards the ramp colour:
-    // the mark can never take a highlight, so it reads as a flat sticker no
-    // matter how saturated the ramp is. The reference viewer this port came
-    // from paints the base colour and lets the studio light and the specular
-    // term act on the result, and that is what gives a mark the same glaze as
-    // the enamel around it.
-    //
-    // It is still LAST in the sense that matters for the operator: nothing
-    // happens where the weight is zero, so a reading cannot restyle the surface
-    // it measures — the tint, the opacity and the form of an unmarked tooth are
-    // bit-for-bit what they were.
-    //
-    // Per fragment, because the field is linear across a triangle and the ramp
-    // is not: interpolating the field and looking the colour up here keeps the
-    // ramp's hues and puts the edge of the band exactly where the field crosses
-    // it, with no smear and no washed-out rim.
+    // Contact paint goes into the base colour before lighting, so the studio
+    // light and the highlight act on the ramp like they do on enamel.
     let form_contrast = 0.96 + 0.055 * view_form + 0.018 * fresnel;
     var paint_srgb = base_rgb;
     let contact = select(0.0, 1.0, mesh_uniform.contact_map != 0u);
@@ -436,20 +379,8 @@ fn fs_main(
         let t = clamp((far - in.contact_mm) / max(fade, 1e-6), 0.0, 1.0);
         let weight = t * t * (3.0 - 2.0 * t);
         if (weight > 0.0) {
-            // The ramp keeps the law's hue and the DIFFUSE light that is about
-            // to fall on it is divided back out, so the colour the law states is
-            // the colour that reaches the screen. A false-colour map is metrology:
-            // an operator matches a mark against the legend, and a mark that
-            // arrives darker than the legend describes is simply wrong. The law's
-            // blue (29,78,216) was arriving around (13,96,173) — the "washed out"
-            // the owner reported — and no fixed constant fixes it, because the
-            // light varies per fragment: a constant that restores an average
-            // surface over-brightens a well-lit one.
-            //
-            // Dividing by `lit * form_contrast` is one scalar on all three
-            // channels, so it cannot rotate a hue, which is the one thing the
-            // contract forbids. The additive highlight below still lands on top,
-            // and that is the gloss.
+            // Divide the light back out so the ramp arrives at the legend
+            // colour; one scalar on all three channels keeps the hue.
             let ramp = contact_ramp_color(in.contact_mm)
                 / max(lit * form_contrast, CONTACT_LIGHT_FLOOR);
             paint_srgb = mix(paint_srgb, min(ramp, vec3<f32>(1.0)), weight);
@@ -457,15 +388,10 @@ fn fs_main(
     }
     base_rgb = paint_srgb;
 
-    // A measured colour map keeps its hue and skips the tint, so a ramp reaches
-    // the screen at the colour it was measured at. Lighting is REDUCED, not
-    // removed: full studio light multiplies a saturated ramp down towards mud,
-    // but no light at all leaves a flat silhouette with no readable form — and
-    // a heat map you cannot read the shape of tells you nothing about a scan.
+    // A measured map keeps its hue and skips the tint; lighting is reduced, not
+    // removed, so the ramp stays readable as a shape.
     if (mesh_uniform.measured_map != 0u) {
-        // One soft, wide sheen. A tight lobe turns every facet of a noisy scan
-        // normal into its own glint, which is what made the map read as a field
-        // of triangles; a wide lobe reads as the glaze of a glossy surface.
+        // One wide sheen: a tight lobe turns scan-normal noise into glints.
         let gloss = pow(half_dot, 12.0);
         let map_form = clamp(
             lit + MEASURED_MAP_FORM * fresnel + MEASURED_MAP_GLOSS * gloss,
@@ -476,8 +402,7 @@ fn fs_main(
         return vec4<f32>(base_rgb * shade, base_a * mesh_uniform.opacity * splat_coverage);
     }
 
-    // Apply tint + opacity, then lighting. The paint is already in `base_rgb`
-    // by the time this runs, so the studio light below acts on the ramp too.
+    // The paint is already in `base_rgb`, so the tint and light act on the ramp.
     let tinted = vec4<f32>(base_rgb, base_a) * mesh_uniform.tint;
     // Neutral material reads as matte stone, never the textured glaze.
     let textured = mesh_uniform.has_texture != 0u
@@ -489,15 +414,12 @@ fn fs_main(
         texture_glaze * (0.040 * tight_specular + 0.024 * broad_specular + 0.007 * fresnel);
     let highlight = vec3<f32>(clay_highlight + glaze_highlight);
     let lit_rgb = clamp(tinted.rgb * lit * form_contrast + highlight, vec3<f32>(0.0), vec3<f32>(1.0));
-    // Genuine back-facing triangles get only a faint cool tint (not a dark
-    // grey) so an inside-out surface stays distinguishable while the front
-    // stays evenly lit — the loud "flipped normal" cue is the explicit
-    // show_orientation diagnostic below, not an implicit half-shadow.
+    // Back-facing fragments get a faint cool tint; the loud cue is the explicit
+    // show_orientation diagnostic below.
     let backface_mix = select(0.0, 0.14, !front_facing);
     var rgb = mix(lit_rgb, BACKFACE_INSPECTION_TINT * lit, backface_mix);
-    // Orientation diagnostic: back-facing fragments render solid red so an
-    // inside-out surface is unmistakable (the dental CAD "Show triangle
-    // orientation" convention).
+    // Orientation diagnostic: back-facing fragments render solid red, the dental
+    // CAD "Show triangle orientation" convention.
     if (mesh_uniform.show_orientation != 0u && !front_facing) {
         rgb = vec3<f32>(0.80, 0.10, 0.10);
     }
@@ -516,11 +438,9 @@ fn fs_wireframe(in: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(rgb, clamp(mesh_uniform.opacity * 0.68, 0.32, 0.72));
 }
 
-// Ghost pass for the cut view. The OWNER rule is that a cross-section must not
-// remove geometry from view: the kept side draws opaque via `fs_main`, and this
-// entry point re-draws the *cut-away* side (inverted clip test) as a faint,
-// cool, semi-transparent shell so nothing ever fully disappears. Used only by
-// the ghost pipeline (alpha-blended, depth-tested, no depth write).
+// Cut-view ghost: the removed side draws as a faint shell so no geometry ever
+// disappears from view. Used only by the ghost pipeline (alpha-blended,
+// depth-tested, no depth write).
 const GHOST_ALPHA: f32 = 0.18;
 const GHOST_COOL_TINT: vec3<f32> = vec3<f32>(0.82, 0.92, 1.08);
 
@@ -534,7 +454,7 @@ fn fs_ghost(in: VertexOut) -> @location(0) vec4<f32> {
     // Inverted clip test: keep the removed (below) side and discard the kept
     // side (already drawn opaque by fs_main). The conditions are complementary
     // (fs_main discards `< 0.0`, this discards `>= 0.0`), so the two passes
-    // never shade the same fragment at the seam — no z-fighting.
+    // never shade the same fragment at the seam, so no z-fighting.
     if (dot(in.world_pos, clip.normal) - clip.distance >= 0.0) {
         discard;
     }
@@ -561,12 +481,10 @@ fn fs_ghost(in: VertexOut) -> @location(0) vec4<f32> {
     // volume rather than a flat wash.
     let form = 0.55 + 0.35 * ndotv;
     let fresnel = pow(1.0 - ndotv, 2.4);
-    // The mesh's own color: sample the texture for textured meshes (GLB
-    // dental scans carry their color in the texture with a WHITE vertex color),
-    // else the vertex color — exactly as `fs_main` picks its base. Ghosting the
-    // vertex color alone paints a textured scan a flat cool-white shell that
-    // reads as raw normal shading; sampling the texture keeps the ghost a faded
-    // version of the REAL surface so it still reads as the removed half.
+    // Base colour as `fs_main` picks it: the texture for textured meshes (GLB
+    // dental scans carry colour there with a white vertex colour), else the
+    // vertex colour. Ghosting the vertex colour alone paints a textured scan a
+    // flat cool-white shell.
     var base_rgb: vec3<f32>;
     if (mesh_uniform.show_vertex_colors == 0u) {
         base_rgb = NEUTRAL_MATERIAL_RGB;

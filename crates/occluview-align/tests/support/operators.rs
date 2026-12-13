@@ -1,14 +1,15 @@
-//! Synthetic geometry operators with area measured from independent triangle sums.
+//! Synthetic geometry operators; areas are measured independently from triangle
+//! sums.
 //!
-//! Half-space clipping is independently derived from Sutherland and Hodgman,
-//! "Reentrant Polygon Clipping" (1974), <https://doi.org/10.1145/360767.360802>.
-//! Intersections are welded by original edge identity, then angular windows are
-//! bisected against measured area rather than retained vertex counts.
+//! Half-space clipping is independently derived from Sutherland and Hodgman
+//! <https://doi.org/10.1145/360767.360802>. Intersections are welded by
+//! vertex bits and angular windows are bisected against measured area.
 use super::arch::{self};
 use super::{NoiseSpec, Rng, SyntheticMesh};
 use glam::DVec3;
 use occluview_align::Rigid;
 
+/// Angular window shape for [`crop_by_area`].
 #[derive(Clone, Copy)]
 pub enum CropWindow {
     Centered,
@@ -16,7 +17,8 @@ pub enum CropWindow {
     TwoIslands,
 }
 
-/// Clip triangle polygons at angular thresholds, then retriangulate the boundary.
+/// Crop the mesh to the angular window whose measured area is closest to
+/// `fraction` of the input area; the fraction is clamped to `0..=1`.
 pub fn crop_by_area(mesh: &SyntheticMesh, fraction: f64, window: CropWindow) -> SyntheticMesh {
     let min = mesh
         .parameters
@@ -42,6 +44,7 @@ pub fn crop_by_area(mesh: &SyntheticMesh, fraction: f64, window: CropWindow) -> 
     }
     window_crop(mesh, min, max, lo.midpoint(hi), window)
 }
+/// Apply one angular window to `mesh` over the parameter range `min..=max`.
 fn window_crop(
     mesh: &SyntheticMesh,
     min: f64,
@@ -67,11 +70,13 @@ fn window_crop(
         }
     }
 }
+/// Polygon corner with a position and its two parameters.
 #[derive(Clone, Copy)]
 struct Corner {
     p: DVec3,
     uv: [f64; 2],
 }
+/// Clip to the first-parameter range `min..=max` and retriangulate.
 fn clip(mesh: &SyntheticMesh, min: f64, max: f64) -> SyntheticMesh {
     let mut out = SyntheticMesh {
         positions: Vec::new(),
@@ -143,7 +148,7 @@ fn clip(mesh: &SyntheticMesh, min: f64, max: f64) -> SyntheticMesh {
     out
 }
 
-/// Transform moving geometry by inverse truth; truth maps it back to fixed.
+/// Apply `truth.inverse()` to positions; `truth` maps the result onto `fixed`.
 pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     let mut out = mesh.clone();
     let inverse = truth.inverse();
@@ -157,7 +162,10 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     }
     out
 }
-/// Independent analytic remesh with approximately the stated area density factor.
+/// Rebuild the surface at about `factor` times the triangle density.
+///
+/// `factor == 1` ignores `mesh.spec.grid` and returns a 193x47 remesh;
+/// a mesh without a spec is treated as a default dental arch.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut spec = mesh.spec.clone().unwrap_or_default();
     if (factor - 1.).abs() < 1e-12 {
@@ -174,8 +182,10 @@ pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     arch::dental_arch(&spec)
 }
 
-/// Independent clipped Gaussian normal displacement; correlated mode uses a
-/// continuous trilinear 1 mm noise lattice, rather than per-vertex reuse.
+/// Clipped Gaussian normal displacement; correlated mode samples a continuous
+/// trilinear lattice with `correlation_mm` spacing.
+///
+/// Each displacement is clamped to three standard deviations.
 pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     let mut out = mesh.clone();
     let mut rng = Rng(noise.seed ^ mesh.positions.len() as u64);
@@ -205,6 +215,7 @@ pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     }
     out
 }
+/// Trilinear lattice value at `p` with cell size `length` millimetres.
 fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     let p = p / length;
     let base = p.floor();
@@ -229,6 +240,7 @@ fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     }
     value / norm.sqrt()
 }
+/// Reverse every triangle, or every fourth triangle when `mixed`.
 pub fn invert_winding(mesh: &SyntheticMesh, mixed: bool) -> SyntheticMesh {
     let mut out = mesh.clone();
     for (i, t) in out.triangles.as_chunks_mut::<3>().0.iter_mut().enumerate() {
@@ -238,6 +250,7 @@ pub fn invert_winding(mesh: &SyntheticMesh, mixed: bool) -> SyntheticMesh {
     }
     out
 }
+/// Scale all positions about the origin by `factor`.
 pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
     for x in &mut out.positions {
@@ -265,6 +278,7 @@ pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     }
     mask
 }
+/// Lift the one-sided `fraction` region by `lift_mm` along +z.
 pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> SyntheticMesh {
     let patch = crop_by_area(mesh, fraction, CropWindow::OneSided);
     let cutoff = patch
@@ -280,6 +294,8 @@ pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> Synth
     }
     out
 }
+/// Append translated copies along x at `pitch_mm` intervals; the input is the
+/// first of `copies` patches.
 pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
     for i in 1..copies {

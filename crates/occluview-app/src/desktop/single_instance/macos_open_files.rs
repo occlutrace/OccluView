@@ -1,14 +1,8 @@
-//! Finder document-open callbacks installed on `winit`'s existing `AppKit` delegate.
+//! Finder document-open callbacks on winit's AppKit delegate.
 //!
-//! `winit` keeps its concrete application-delegate type private and checks that
-//! type while running the event loop. Adding the two optional document selectors
-//! to the live delegate class preserves its identity and lifecycle.
-//!
-//! When Finder launches the app to open a document, `AppKit` delivers it after
-//! `applicationWillFinishLaunching:` and before `applicationDidFinishLaunching:`.
-//! eframe creates the window, and runs the app creator, only after the latter,
-//! so the selectors are added from a `WillFinishLaunching` observer registered
-//! before the event loop runs.
+//! Finder delivers launch documents before eframe creates the window, so the
+//! selectors are added from an `applicationWillFinishLaunching:` observer. They
+//! go on the live class so winit's type identity and lifecycle are preserved.
 
 use objc2::ffi;
 use objc2::rc::Retained;
@@ -56,15 +50,13 @@ define_class!(
 
 /// Add `AppKit`'s optional URL and legacy file-open callbacks to the live class.
 ///
-/// The callbacks share the `void(id, SEL, id, id)` encoding `v@:@@`. The
-/// typed function signatures keep their argument types checked by Rust.
-fn add_open_methods(class: &AnyClass) -> Result<(), &'static str> {
+/// The callbacks share the `void(id, SEL, id, id)` encoding `v@:@@`.
+fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     let urls_selector = sel!(application:openURLs:);
     let files_selector = sel!(application:openFiles:);
 
-    // Do not replace another owner's document handler or install only half of
-    // the pair. Current winit has neither selector; a future implementation
-    // should be reviewed as an explicit integration change.
+    // Refuse when either selector is already installed, so another handler is
+    // not replaced and the pair stays together.
     if class.instance_method(urls_selector).is_some()
         || class.instance_method(files_selector).is_some()
     {
@@ -152,7 +144,7 @@ fn install_now() {
     };
 
     let delegate_object: &AnyObject = (&*delegate).as_ref();
-    match add_open_methods(delegate_object.class()) {
+    match install_open_selectors(delegate_object.class()) {
         Ok(()) => tracing::info!("installed Finder document-open callbacks on winit delegate"),
         Err(reason) => {
             tracing::warn!(reason, "Finder document-open callbacks were not installed");
@@ -250,7 +242,7 @@ mod tests {
         let builder = ClassBuilder::new(c"OccluViewFinderOpenTestDelegate", NSObject::class())
             .expect("the Finder callback test class name is unique");
         let class = builder.register();
-        add_open_methods(class).expect("both Finder callbacks install");
+        install_open_selectors(class).expect("both Finder callbacks install");
 
         for selector in [sel!(application:openURLs:), sel!(application:openFiles:)] {
             let method = class

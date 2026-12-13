@@ -27,8 +27,9 @@ use self::journal::{EditCheckpoint, HistoryEntry, PendingEntry, SceneTimeline};
 pub(crate) use self::budget::MemoryContribution;
 pub(crate) use self::payload::HistoryPayload;
 
-/// Retention targets, allocated only as snapshots are actually recorded.
+/// Retention target, allocated only as snapshots are actually recorded.
 pub(crate) const DEFAULT_HISTORY_BYTES: usize = 1024 * 1024 * 1024;
+/// Default command-count budget (unlimited).
 pub(crate) const DEFAULT_HISTORY_COUNT: usize = usize::MAX;
 
 pub(crate) type WorkspaceHistoryHandle = Rc<RefCell<WorkspaceHistory>>;
@@ -56,7 +57,7 @@ pub(crate) struct HistoryStepInfo {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum HistoryError {
+pub(crate) enum HistoryRecordError {
     EmptyTransfer,
     SameSceneTransfer,
     EditSessionActive(SceneKey),
@@ -65,7 +66,7 @@ pub(crate) enum HistoryError {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum NavigationError {
+pub(crate) enum HistoryNavigateError {
     UnknownCommand(HistoryCommandId),
     CommandNotAtHead(HistoryCommandId),
     SceneClosed(SceneKey),
@@ -89,7 +90,7 @@ pub(crate) struct AutoCreatedDestination {
     pub(crate) previous_layout: WorkspaceLayout,
     pub(crate) previous_saved_split: Option<WorkspaceLayout>,
     pub(crate) layout_with_destination: WorkspaceLayout,
-    /// Monotonic user activity that means Undo should keep the empty scene.
+    /// Undo keeps the auto-created scene while it still has this user activity.
     pub(crate) preserve_on_undo: bool,
     /// Captured by Undo and consumed by Redo to restore the same scene state.
     pub(crate) retained_after_undo: bool,
@@ -101,7 +102,7 @@ pub(crate) struct TransferRecord {
     pub(crate) destination: SceneKey,
     pub(crate) layers: Vec<TransferredLayer>,
     pub(crate) auto_created_destination: Option<AutoCreatedDestination>,
-    /// Undo restores `None` when a pre-existing pane had not loaded a scene.
+    /// Undo returns a pre-existing pane that had no scene to that state.
     pub(crate) destination_was_uninitialized: bool,
     pub(crate) source_focused_layer_before: Option<SceneMeshId>,
     pub(crate) destination_focused_layer_before: Option<SceneMeshId>,
@@ -109,14 +110,15 @@ pub(crate) struct TransferRecord {
     pub(crate) active_scene_after: SceneKey,
 }
 
-pub(crate) struct HistorySnapshot<T> {
+pub(crate) struct PayloadSnapshot<T> {
     pub(crate) value: T,
     pub(crate) bytes: usize,
 }
 
-/// The workspace owns one command store and per-scene views over it. Detached
-/// controllers used by existing single-scene call sites use `None` as a local
-/// timeline; they still go through this same journal implementation.
+pub(crate) type HistorySnapshot<T> = PayloadSnapshot<T>;
+
+/// One command store with a timeline view per scene. A `None` scope is a
+/// standalone controller's local timeline.
 pub(crate) struct WorkspaceHistory {
     timelines: HashMap<Option<SceneKey>, SceneTimeline>,
     entries: HashMap<HistoryCommandId, HistoryEntry>,

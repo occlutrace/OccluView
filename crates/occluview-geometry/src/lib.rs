@@ -1,10 +1,8 @@
-//! Shared geometry constants and trivial pure math for OccluView kernels.
+//! Shared geometry constants and pure math for OccluView kernels.
 //!
-//! This is the bottom layer of the workspace: it imports nothing but glam, and
-//! higher-level OccluView crates may depend on it without creating cycles. The
-//! constants here decide which vertices weld and which facets shade. They are
-//! defined once and shared by `occluview-mesh-edit`, `occluview-core` and
-//! `occluview-formats`, so the three crates cannot diverge on those thresholds.
+//! Bottom layer: depends on `glam` only, so any crate may depend on it
+//! without a cycle. `occluview-core` and `occluview-mesh-edit` share the
+//! welding and shading tolerances defined here.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
@@ -92,15 +90,12 @@ fn average_duplicate_normal_clusters(
     }
 }
 
-/// Squared sine of the smallest angle a facet may have and still contribute a
-/// normal. Scale-free: the test compares twice the facet's area against its own
-/// longest edge squared, so it means the same thing on a 10 mm arch and on a
-/// 10 um sliver.
+/// Scale-free facet-shape threshold on `(2 * area / longest_edge^2)^2`, which
+/// is unchanged when the facet is scaled. A facet above this value contributes
+/// a normal.
 ///
-/// A facet is degenerate when its area falls below this fraction of its own
-/// longest edge squared. `DEGENERATE_SIN` in `occluview-mesh-edit`'s repair module
-/// is a different threshold (a relative-sine test, `f64 = 1e-5`) and must not
-/// be merged with this one.
+/// `DEGENERATE_SIN` in `occluview-mesh-edit`'s repair module is a different
+/// test (`f64 = 1e-5`) and must not be merged with this one.
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
 /// Whether a facet is not degenerate under [`DEGENERATE_AREA_SIN`]: its
@@ -126,20 +121,18 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
     (t, point.distance_squared(a + along * t))
 }
 
-/// Above this many vertices sharing one position, normal agreement is judged
-/// against the group mean rather than pairwise.
+/// Above this many vertices at one position, normal agreement is judged by
+/// directional clustering rather than pairwise.
 ///
-/// Well past any real vertex valence -- a fan around one point is tens of
-/// triangles, not hundreds -- so no scan reaches it, and a crafted file cannot
-/// spend minutes here. Used by both the loader (core) and the edit kernels
-/// (mesh-edit), so the two agree about how much work one pile of coincident
-/// vertices is worth.
+/// Well past any real vertex valence (a fan around one point is tens of
+/// triangles, not hundreds), so no scan reaches it and a crafted file cannot
+/// spend minutes here. Shared by the loader and the edit kernels so both bound
+/// the same work.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
-/// How many directions one coincident group may hold before it is left alone.
-///
-/// A pile that genuinely points sixteen ways is not a surface any averaging can
-/// help, and the pass costs one dot product per member per cluster.
+/// How many directional clusters one coincident group may hold before the
+/// pass leaves it alone. A group that really points sixteen ways is not a
+/// surface any averaging can help. Shared with `occluview-mesh-edit`.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
 /// Dot-product threshold for two normals to count as the same direction when
@@ -147,13 +140,11 @@ pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 /// `occluview-core` so both apply the same threshold.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
-/// Two positions within this distance are the same point for shading.
-///
-/// One number decides which vertices share a normal, and three crates need it:
-/// core welds at load, mesh-edit welds after every brush stroke and hole fill,
-/// and the same scan must shade the same way on both paths. If the paths used
-/// different tolerances, the same scan would shade one way on open and another
-/// way after any edit -- a seam that appears mid-session.
+/// Lattice step for deciding that two positions are the same point when
+/// welding normals. Core and mesh-edit share it so a scan shades the same
+/// after a load and after an edit; a different tolerance would make the same
+/// scan shade one way after a load and another after an edit, a seam that
+/// appears mid-session.
 pub const COINCIDENT_POSITION_EPS_MM: f32 = 0.002;
 
 /// Quantize a position onto the [`COINCIDENT_POSITION_EPS_MM`] lattice.
@@ -185,22 +176,15 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
-/// Area-weighted vertex normals, from a triangle list and a position lookup.
+/// Area-weighted vertex normals from a triangle list and a position lookup.
 ///
-/// The lookup is a closure rather than a `&[Vec3]` so a caller holding
-/// interleaved vertices does not have to copy every position out first -- on a
-/// six-million-vertex scan that copy would be seventy megabytes to avoid one
-/// duplicated loop.
+/// Out-of-range corners are skipped; facets below [`DEGENERATE_AREA_SIN`] of
+/// their own longest edge squared contribute nothing, so a vertex that only
+/// touches degenerate facets keeps the zero normal the caller's fallback fills
+/// in.
 ///
-/// A triangle with an out-of-range corner is skipped rather than trusted; a
-/// degenerate facet (below [`DEGENERATE_AREA_SIN`] of its own longest edge
-/// squared) contributes nothing, so a vertex that only ever touches degenerate
-/// facets keeps the zero normal the caller's fallback fills in.
-///
-/// `occluview-align` keeps its own implementation of this on purpose: it needs
-/// `f64` accumulation for its deviation normals and accepts facets below
-/// [`DEGENERATE_AREA_SIN`]. Routing it here would change what the fit measures,
-/// so the two are not interchangeable.
+/// `occluview-align` keeps its own `f64` implementation on purpose: routing
+/// it here would change what the deviation fit measures.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -311,6 +295,8 @@ pub fn closest_feature_on_triangle(
 }
 
 /// Closest point on a triangle to `point`, using the shared feature query.
+///
+/// The sculpt mesh kernels call this same routine.
 #[must_use]
 pub fn closest_point_on_triangle(point: DVec3, a: DVec3, b: DVec3, c: DVec3) -> DVec3 {
     closest_feature_on_triangle(point, a, b, c).0

@@ -1,9 +1,12 @@
-//! End-to-end coverage for lasso extraction followed by socket capping.
+//! Socket capping end to end, plus the cap and healing pieces it leans on:
+//! lasso delete, interpolated and membrane caps, rim simplicity, and the
+//! healing passes that run before a fill.
 
 // Grid/geometry fixtures use conventional short axis names (i, j, u, v, x, y).
 #![allow(clippy::many_single_char_names)]
 
-use crate::cap_minweight::{min_weight_triangulation_any, rim_is_simple_3d, TakenTriangles};
+use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
+use crate::cap_support::TakenTriangles;
 use crate::delete_crop::delete_selected_faces;
 use crate::holes::fill_holes;
 use crate::holes_cleanup::heal_boundary_rims;
@@ -129,8 +132,8 @@ fn lasso_delete_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
         .collect()
 }
 
-/// Faces incident to a boundary vertex of the socket — the operator lassoing
-/// it. The sheet's own border is further out and stays unmarked.
+/// Faces the operator's lasso takes around the socket: all faces on a socket
+/// boundary vertex. The sheet's own border is further out and stays unmarked.
 fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
     let mut directed: HashSet<(u32, u32)> = HashSet::new();
     for tri in mesh.indices.as_chunks::<3>().0 {
@@ -138,8 +141,9 @@ fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
             directed.insert(e);
         }
     }
-    // The tooth of `dome_with_tooth` stands at (3, 0) and the lasso around it
-    // stays within 3.7 mm; the sheet's border is at least 7 mm away.
+    // The tooth of `dome_with_tooth` stands at (3, 0). The lasso stays within
+    // 3.7 mm, so this mask takes 5.0 mm. The sheet's border is at least
+    // 7 mm away.
     let near_socket = |vertex: u32| {
         let [x, y, _] = mesh.vertices[vertex as usize].position;
         (x - 3.0).hypot(y) < 5.0
@@ -222,12 +226,13 @@ fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
     );
 }
 
-/// The rim is past the DP leaf. The hierarchical membrane must cap it, and the
-/// result must be a complete, internally manifold fan.
+/// A wavy 600-point rim, past the 512-edge leaf limit, must cap watertight:
+/// no edge in more than two cap triangles, and exactly the rim edges left on
+/// the boundary.
 #[test]
 fn hierarchical_membrane_caps_a_large_rim_watertight() {
-    // A wavy 3D ring of 600 points (out of plane, so the planar ear-clip would
-    // struggle), past the 512 leaf size.
+    // A wavy ring of 600 points, past the 512-edge leaf limit and out of
+    // plane: a planar ear clip is not enough.
     let n = 600;
     let points: Vec<Vec3> = (0..n)
         .map(|k| {
@@ -237,7 +242,7 @@ fn hierarchical_membrane_caps_a_large_rim_watertight() {
         })
         .collect();
 
-    let tris = min_weight_triangulation_any(&points, &[], &TakenTriangles::new())
+    let tris = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
         .expect("large rim must triangulate");
     assert_eq!(tris.len(), n - 2, "a full fan has n - 2 triangles");
 
@@ -275,8 +280,8 @@ fn hierarchical_membrane_is_deterministic() {
             Vec3::new(10.0 * a.cos(), 10.0 * a.sin(), (a * 6.0).sin())
         })
         .collect();
-    let a = min_weight_triangulation_any(&points, &[], &TakenTriangles::new()).expect("cap a");
-    let b = min_weight_triangulation_any(&points, &[], &TakenTriangles::new()).expect("cap b");
+    let a = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap a");
+    let b = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap b");
     assert_eq!(a, b, "the membrane triangulation must be deterministic");
 }
 
@@ -328,9 +333,8 @@ fn heal_boundary_rims_drops_lone_triangles_and_leaves_clean_meshes_alone() {
     );
 }
 
-/// Healing is off by default, so repair and other default-option callers walk
-/// the unhealed rims: a lone-triangle nick is refused as damaged, not healed
-/// away.
+/// Healing is off by default: a lone-triangle nick is refused as damaged, not
+/// healed away.
 #[test]
 fn close_holes_without_healing_refuses_lone_triangle_nick() {
     let mesh = MeshEditBuffers {
@@ -377,18 +381,16 @@ fn tooth_socket_close_is_deterministic() {
     assert_eq!(a.report, b.report);
 }
 
-/// The 3D simplicity discriminator, driven by the local edge-scale tube, keeps
-/// a wiggly non-planar rim (highly non-uniform edge lengths, no
-/// self-approach) simple, while still refusing a genuine self-crossing.
+/// A wavy rim with very uneven edge lengths stays simple; a genuine
+/// self-crossing is refused.
 #[test]
 fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
-    // A wavy, out-of-plane ring with strongly varying edge lengths (angular
-    // clustering + radius/height wiggle) but no self-approach: simple.
+    // A wavy, out-of-plane ring with strongly varying edge lengths and no
+    // self-approach.
     let n = 60;
     let wiggly: Vec<Vec3> = (0..n)
         .map(|k| {
-            // Non-uniform angle → edge lengths span an order of magnitude, so
-            // the local-scale tube (not a global mean) governs each pair.
+            // Non-uniform angles: edge lengths span an order of magnitude.
             let t = (k as f32 + 0.45 * (k as f32).sin()) / n as f32;
             let a = t * std::f32::consts::TAU;
             let r = 10.0 + 1.5 * (a * 4.0).sin();
@@ -413,11 +415,8 @@ fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
     );
 }
 
-/// A rim of more than 200 edges gets the refined interpolated cap, not the raw
-/// membrane, whose near-folded creases show as sharp spike-like
-/// artifacts at the cap↔mesh transition after a lasso cut.
-/// Quality is asserted the way the artifact shows: via dihedral angles across
-/// the cap and its seam.
+/// A rim of more than 200 edges gets an interpolated cap. Dihedral angles
+/// across the cap and its seam must stay below 45 degrees.
 #[test]
 fn large_rim_gets_interpolated_cap_without_spikes() {
     // A dense curved sheet with a big round hole: the rim has more than 200

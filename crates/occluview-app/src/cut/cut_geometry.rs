@@ -1,8 +1,7 @@
 //! Stateless geometry for the cut disc: follow orientation, normal smoothing,
 //! radius scaling, the handle hit-test, and the translate / push-pull / arcball
 //! transforms. Kept apart from the [`crate::cut::cut_manipulator`] state machine;
-//! every function here is a pure function of its inputs, unit-tested in
-//! `cut_geometry_tests.rs`.
+//! every function here is a pure function of its inputs.
 
 use crate::cut::cut_manipulator::{
     ArchFrame, CutCursor, CutFrameInput, DiscDrag, DiscPose, CENTER_GRAB_RADIUS_PX,
@@ -11,35 +10,15 @@ use crate::cut::cut_manipulator::{
 use eframe::egui::Pos2;
 use glam::{Quat, Vec2, Vec3};
 
-/// Blend range from the camera-aligned axial fallback into the surface-driven
-/// orientation (the local-normal fallback path only). A range, rather than one
-/// hard threshold, prevents a tiny cursor move across adjacent facets from
-/// snapping the disc by 90 degrees.
+/// Blend range for the fallback path, measured as the sine of the angle between
+/// `surface_normal` and `view_dir`. A range rather than one threshold keeps a
+/// small cursor move from flipping the disc.
 const FOLLOW_BLEND_START: f32 = 0.015;
 const FOLLOW_BLEND_END: f32 = 0.12;
 
-/// Follow orientation: the disc's plane normal is the local arch tangent at
-/// `point` — the mesiodistal "along the arch" direction — so the disc plane
-/// itself spans the occlusal (vertical) axis and the radial spoke through the
-/// cursor: a saw blade standing upright, cutting transverse to the arch at
-/// that spot. This is the anatomically correct separator orientation
-/// everywhere around a horseshoe arch, and it is a world-space property of
-/// the surface point alone: orbiting the camera never re-tilts it. (A
-/// view-coupled `n x view_dir` normal matches this only from a straight
-/// occlusal view; from a tilted or facial view its cross product drifts
-/// toward the vertical axis and lays the disc flat.)
-///
-/// The tangent comes from [`local_arch_tangent`], built on `arch_frame` — the
-/// mesh's own PCA centroid and greatest-variance axes (see
-/// [`occluview_core::Mesh::principal_frame_cached`]). Because it derives from
-/// a per-mesh-constant frame plus the hit point, it rotates smoothly as the
-/// cursor sweeps along the arch and is immune to per-triangle normal jitter.
-///
-/// Only when no arch frame is available (a point cloud, or too few vertices
-/// for a well-defined frame), or `point` projects onto the centroid exactly
-/// (a defensive guard; never a real surface point), does it fall back to the
-/// view-coupled construction: `surface_normal x view_dir`, blended to
-/// the camera-right axis when that cross product degenerates.
+/// Plane normal for the follow disc at `point`: the local arch tangent when
+/// `arch_frame` is available and defined, otherwise a blend of
+/// `surface_normal x view_dir` oriented toward `camera_right`.
 pub(crate) fn follow_plane_normal(
     arch_frame: Option<ArchFrame>,
     point: Vec3,
@@ -72,14 +51,8 @@ pub(crate) fn follow_plane_normal(
         .normalize_or(oriented_fallback)
 }
 
-/// The local along-the-arch tangent at `point`: the occlusal axis
-/// (`axis0 x axis1`, the frame's least-variance direction — perpendicular to
-/// the arch plane) crossed with the radial spoke from [`local_arch_normal`].
-/// A disc whose plane normal is this tangent contains both the occlusal axis
-/// and the spoke: it stands upright and cuts radially across the arch,
-/// turning continuously as `point` sweeps around the curve. `None` only when
-/// the spoke itself is undefined (point at the centroid) or the frame's axes
-/// are degenerate.
+/// Local along-the-arch tangent at `point`: `(axis0 x axis1) x spoke`,
+/// normalized. `None` when the spoke is undefined.
 fn local_arch_tangent(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     let spoke = local_arch_normal(frame, point)?;
     let occlusal_up = frame.axis0.cross(frame.axis1);
@@ -87,18 +60,9 @@ fn local_arch_tangent(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     (tangent.length_squared() > f32::EPSILON).then_some(tangent)
 }
 
-/// The local cross-arch direction at `point`: the vector from `frame`'s own
-/// PCA centroid to `point`, projected onto `frame`'s `axis0`/`axis1` plane
-/// and normalized — the "spoke" direction pointing radially outward from the
-/// arch's own center through this point. For a horseshoe/U-shaped dental
-/// arch this smoothly rotates as `point` moves around the curve: it reduces
-/// to (roughly) `axis0` at the arch's left/right extremes and to `axis1`
-/// near its front-center, tracking the true local cross-arch direction
-/// everywhere between — unlike a single constant axis, which is only correct
-/// at those extremes. `None` when the projection collapses to (near) zero,
-/// i.e. `point` sits (almost) exactly at the centroid — never the case for a
-/// point on a real mesh's surface, since the centroid lies inside the solid;
-/// only a defensive guard against a degenerate frame/point pairing.
+/// Radial spoke at `point`: `point - centroid` projected onto the `axis0`/
+/// `axis1` plane and normalized. `None` near the centroid or for a degenerate
+/// frame.
 fn local_arch_normal(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     let offset = point - frame.centroid;
     let in_plane = frame.axis0 * offset.dot(frame.axis0) + frame.axis1 * offset.dot(frame.axis1);

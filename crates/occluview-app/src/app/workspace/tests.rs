@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::pane_geometry::reconcile_single_layout;
+use super::pane_geometry::collapse_single_layout_to_active;
 use super::pointer::{restore_divider_ratio, workspace_owns_escape};
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::input::{
@@ -9,7 +9,7 @@ use crate::app::workspace::input::{
 };
 use crate::app::workspace::layout::WorkspaceLayout;
 
-fn captured(kind: GestureKind) -> crate::app::workspace::input::GestureOwner {
+fn captured_owner(kind: GestureKind) -> crate::app::workspace::input::GestureOwner {
     let target = PaneTarget {
         scene: SceneKey::from_raw_for_test(1, 1).expect("test scene key"),
         pane: PaneId::from_raw_for_test(1).expect("test pane key"),
@@ -60,14 +60,14 @@ fn canceling_manual_alignment_restores_pose_and_clears_pointer_state() {
 
 #[test]
 fn click_capture_leaves_escape_for_scene_tools() {
-    let click = captured(GestureKind::Click);
+    let click = captured_owner(GestureKind::Click);
     assert!(!workspace_owns_escape(false, Some(click)));
     assert!(!workspace_owns_escape(true, Some(click)));
 }
 
 #[test]
 fn workspace_cancels_owned_gestures_and_uncontested_layer_drag() {
-    let ruler = captured(GestureKind::Ruler);
+    let ruler = captured_owner(GestureKind::Ruler);
     assert!(workspace_owns_escape(false, Some(ruler)));
     assert!(workspace_owns_escape(true, None));
     assert!(!workspace_owns_escape(false, None));
@@ -94,7 +94,7 @@ fn divider_cancel_restores_ratio_and_defers_focus_cycle_until_release() {
 
     assert_eq!(
         input.request_activation(second),
-        ActivationResult::DeferredUntilGestureEnds
+        ActivationResult::DeferredUntilInputIdle
     );
     assert_eq!(input.active(), first);
 
@@ -140,10 +140,13 @@ fn deferred_activation_reconciles_the_single_visible_pane_after_release() {
 
     assert_eq!(
         input.request_activation(second),
-        ActivationResult::DeferredUntilGestureEnds
+        ActivationResult::DeferredUntilInputIdle
     );
     assert_eq!(layout, WorkspaceLayout::single(first.pane));
     assert_eq!(input.primary_released(), ReleaseResult::Finished(owner));
-    assert!(reconcile_single_layout(&mut layout, input.active().pane));
+    assert!(collapse_single_layout_to_active(
+        &mut layout,
+        input.active().pane
+    ));
     assert_eq!(layout, WorkspaceLayout::single(second.pane));
 }

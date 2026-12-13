@@ -5,15 +5,13 @@ use super::geometry::sculpt_target;
 use super::input::{
     pointer_changed, SculptRaySample, SculptSampleAdmission, SculptTargetRaySample,
 };
-use super::stroke::{local_brush_ray_step, LocalBrushRayInput};
+use super::stroke::{local_brush_ray_step, BrushSettings, LocalBrushRayInput};
 use crate::sculpt::sculpt_kernel::BrushRayStep;
-use crate::sculpt::sculpt_tool::{uniform_scene_scale, PendingSculptPress, RetainedSculptSample};
+use crate::sculpt::sculpt_tool::{uniform_scale_factor, PendingSculptPress, RetainedSculptSample};
 
 impl SceneContext<'_> {
-    /// Retry captured input in order. A discontinuity belongs to the first
-    /// sample after the gap and is consumed before that sample reaches the
-    /// worker.
-    pub(in crate::app) fn flush_retained_sculpt_samples(&mut self) -> bool {
+    /// Retry retained input in order; a path break is consumed before the sample after it.
+    pub(super) fn flush_retained_sculpt_samples(&mut self) -> bool {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return self
                 .tools
@@ -66,7 +64,7 @@ impl SceneContext<'_> {
     ) -> SculptSampleAdmission {
         let _ = self.flush_retained_sculpt_samples();
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
-            self.cancel_overflowed_sculpt_stroke();
+            self.cancel_overflowed_stroke();
             return SculptSampleAdmission::Overflow;
         };
         let retained_queue_nonempty = self
@@ -82,7 +80,7 @@ impl SceneContext<'_> {
                 .stroke
                 .as_ref()
                 .is_some_and(|stroke| stroke.path_break_pending);
-            return self.retain_sculpt_sample(step, pointer, break_before);
+            return self.retain_sample(step, pointer, break_before);
         }
 
         let break_pending = self
@@ -97,7 +95,7 @@ impl SceneContext<'_> {
                     stroke.path_break_pending = false;
                 }
             } else {
-                return self.retain_sculpt_sample(step, pointer, true);
+                return self.retain_sample(step, pointer, true);
             }
         }
         if worker.try_apply_ray_step(step.clone()) {
@@ -109,11 +107,11 @@ impl SceneContext<'_> {
             }
             SculptSampleAdmission::Queued
         } else {
-            self.retain_sculpt_sample(step, pointer, false)
+            self.retain_sample(step, pointer, false)
         }
     }
 
-    fn retain_sculpt_sample(
+    fn retain_sample(
         &mut self,
         step: BrushRayStep,
         pointer: [f32; 2],
@@ -137,12 +135,12 @@ impl SceneContext<'_> {
         if retained {
             SculptSampleAdmission::Retained
         } else {
-            self.cancel_overflowed_sculpt_stroke();
+            self.cancel_overflowed_stroke();
             SculptSampleAdmission::Overflow
         }
     }
 
-    fn cancel_overflowed_sculpt_stroke(&mut self) {
+    fn cancel_overflowed_stroke(&mut self) {
         self.abort_sculpt_stroke();
         self.scene_ui.status_message = Some(
             self.ui
@@ -151,8 +149,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Apply an active-drag event with the modifier state attached to that
-    /// event, rather than the frame's final modifier state.
+    /// Apply an active-drag event with that event's modifier state, not the frame's final state.
     pub(super) fn submit_active_sculpt_sample(
         &mut self,
         ctx: &egui::Context,
@@ -197,7 +194,7 @@ impl SceneContext<'_> {
         let scene = self.document.scene.as_ref()?;
         let (index, layer_id) = sculpt_target(scene, self.document.edit_mode.session_layer_id())?;
         let entry = scene.meshes().get(index)?;
-        let scale = uniform_scene_scale(&entry.transform)?;
+        let scale = uniform_scale_factor(&entry.transform)?;
         let world_to_local = entry.transform.inverse();
         let local_per_world = 1.0 / scale;
         let step = self.sculpt_pending_ray_step(
@@ -246,13 +243,15 @@ impl SceneContext<'_> {
             world_to_local,
             local_per_world,
             clip_plane,
-            kind: sample.kind,
-            tip,
-            shift: sample.shift,
-            command: sample.command,
-            radius_world_mm: mesh_editor_overlay::sculpt_radius_mm(ctx, self.scene_key, tip),
-            strength: mesh_editor_overlay::sculpt_strength(ctx, self.scene_key, sample.kind),
-            hold: sample.hold,
+            brush: BrushSettings {
+                kind: sample.kind,
+                tip,
+                shift: sample.shift,
+                command: sample.command,
+                radius_world_mm: mesh_editor_overlay::sculpt_radius_mm(ctx, self.scene_key, tip),
+                strength: mesh_editor_overlay::sculpt_strength(ctx, self.scene_key, sample.kind),
+                hold: sample.hold,
+            },
         })
     }
 }

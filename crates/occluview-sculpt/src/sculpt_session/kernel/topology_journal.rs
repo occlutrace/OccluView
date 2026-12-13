@@ -1,9 +1,12 @@
-//! Ordered reversible topology edits and per-call publication.
+//! Ordered, reversible topology edits for one stroke and their published slices.
 
 use super::*;
 
 mod codec;
 mod replay;
+mod slice;
+
+pub use slice::{TopoSlice, TopoSliceBase, TopoSliceMark};
 
 /// One rewired triangle, journaled both ways (vertex ids: the index buffer
 /// is addressed by vertex, not group).
@@ -38,7 +41,7 @@ pub(crate) struct TopoAddedVert {
 /// both slots back; the raw corners plus origins restore bit-exactly and
 /// group triples re-derive from the stable vertex-group mapping.
 #[derive(Clone, Debug)]
-pub(crate) struct CollapsedSlot {
+pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
     pub(crate) last: u32,
     pub(crate) at_removed_corners: [u32; 3],
@@ -57,8 +60,9 @@ pub(crate) struct MaterialEdit {
     pub(crate) after: [f32; 3],
 }
 
-/// Topology changes from one stroke. Empty when the stroke changes positions
-/// without changing connectivity.
+/// Everything one stroke changed in live topology, plus the material
+/// coordinates it moved. Empty only when the stroke changed neither
+/// connectivity nor a material point.
 #[derive(Clone, Debug, Default)]
 pub struct TopoJournal {
     pub(crate) base_verts: usize,
@@ -74,7 +78,7 @@ pub struct TopoJournal {
     pub(crate) added_verts: Vec<TopoAddedVert>,
     pub(crate) added_tris: Vec<[u32; 3]>,
     pub(crate) added_origins: Vec<u32>,
-    pub(crate) collapsed: Vec<CollapsedSlot>,
+    pub(crate) collapsed: Vec<TopoCollapsedSlot>,
     pub(crate) retired: Vec<u32>,
     /// Chronological order of the records above. A collapse can free face
     /// slots that a later append reuses, so replay applies both operations in
@@ -145,7 +149,7 @@ impl TopoJournal {
         self.events.push(TopoEvent::Rewire(index));
     }
 
-    pub(crate) fn push_collapse(&mut self, slot: CollapsedSlot) {
+    pub(crate) fn push_collapse(&mut self, slot: TopoCollapsedSlot) {
         let index = self.collapsed.len() as u32;
         self.collapsed.push(slot);
         self.events.push(TopoEvent::Collapse(index));
@@ -160,9 +164,7 @@ impl TopoJournal {
     pub(crate) fn push_material(&mut self, edit: MaterialEdit) {
         self.material.push(edit);
     }
-}
 
-impl TopoJournal {
     pub(crate) fn is_empty(&self) -> bool {
         self.rewired.is_empty()
             && self.added_verts.is_empty()
@@ -189,90 +191,5 @@ impl TopoJournal {
         self.retired.clear();
         self.events.clear();
         self.material.clear();
-    }
-}
-
-/// How many records of each kind the mirror has already received for the
-/// stroke. Every topology the session publishes is the journal slice past this
-/// mark, so the mirror replays the same ordered operation stream the kernel
-/// ran.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TopoSliceMark {
-    pub rewired: usize,
-    pub added_verts: usize,
-    pub added_tris: usize,
-    pub collapsed: usize,
-    pub retired: usize,
-    /// Event offset for an append-only journal. Slice encoding reads the
-    /// records at and after this offset.
-    pub events: usize,
-}
-
-/// The mirror's exact state when a slice starts. Replay depends on these
-/// counts and the ordered records, so the base and slice form one contract.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TopoSliceBase {
-    pub verts: u32,
-    pub live_tris: u32,
-    pub groups: u32,
-    pub revision: u32,
-}
-
-/// One self-contained, ordered journal slice: a valid standalone journal
-/// that takes a mirror from `base` to the session's current state.
-#[derive(Clone, Debug, Default)]
-pub struct TopoSlice {
-    /// Encoded integer records of the slice.
-    pub words: Vec<u32>,
-    /// Encoded float payloads of the slice.
-    pub floats: Vec<f32>,
-}
-
-impl TopoSlice {
-    /// Whether the slice carries no records.
-    pub fn is_empty(&self) -> bool {
-        self.words.is_empty() && self.floats.is_empty()
-    }
-}
-
-impl SculptSession {
-    /// The slice mark and base for the session's current state.
-    pub(crate) fn topo_slice_point(&self) -> (TopoSliceMark, TopoSliceBase) {
-        let journal = &self.topo_journal;
-        (
-            TopoSliceMark {
-                rewired: journal.rewired.len(),
-                added_verts: journal.added_verts.len(),
-                added_tris: journal.added_tris.len(),
-                collapsed: journal.collapsed.len(),
-                retired: journal.retired.len(),
-                events: journal.events.len(),
-            },
-            TopoSliceBase {
-                verts: (self.verts.len() / 3) as u32,
-                live_tris: self.live_tris,
-                groups: self.topology.group_count() as u32,
-                revision: self.topo_revision.0,
-            },
-        )
-    }
-
-    /// Publish every topology record recorded since `mark` as its own
-    /// ordered journal. The full stroke journal is untouched; this is the
-    /// slice the display mirror has not seen.
-    pub(crate) fn publish_topology_slice(
-        &self,
-        mark: &TopoSliceMark,
-        base: &TopoSliceBase,
-    ) -> TopoSlice {
-        TopoSlice {
-            words: self.topo_journal.encode_slice_u32(
-                mark,
-                base,
-                self.live_tris,
-                self.topo_revision.0,
-            ),
-            floats: self.topo_journal.encode_slice_f32(mark),
-        }
     }
 }

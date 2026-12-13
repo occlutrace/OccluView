@@ -9,8 +9,7 @@ use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-/// Height of the strip, in points. The legend and the controls share one row so
-/// the bar stays a strip rather than a panel.
+/// Height of the whole strip, frame included, in points.
 const BAR_HEIGHT: f32 = 42.0;
 /// Gap between the viewport's top edge and the bar.
 const BAR_TOP_INSET: f32 = 10.0;
@@ -24,8 +23,7 @@ const LEGEND_LABEL_MIN_WIDTH: f32 = 150.0;
 const LEGEND_MIN_WIDTH: f32 = 100.0;
 /// Widest the legend grows: past this the ramp reads as a ruler, not a scale.
 const LEGEND_MAX_WIDTH: f32 = 260.0;
-/// How many samples the legend bar is drawn from. One per point of its width is
-/// wasteful; this is enough that no band boundary lands visibly on a step.
+/// Samples drawn along the ramp. 96 keeps band edges off a visible step.
 const LEGEND_STEPS: usize = 96;
 /// Width of the two reading buttons.
 const MODE_BUTTON_WIDTH: f32 = 88.0;
@@ -45,12 +43,10 @@ const BAR_EDGE_INSET: f32 = 16.0;
 const BAR_LAYERS_GAP: f32 = 12.0;
 /// Width of the ✕ that closes the reading.
 const CLOSE_BUTTON_WIDTH: f32 = 26.0;
-/// One side of `ui_theme::overlay_frame()`'s inner margin. Kept here so the
-/// strip can size itself against the space the frame actually leaves.
+/// Horizontal inner margin of `ui_theme::overlay_frame()`.
 const FRAME_PADDING_X: f32 = 10.0;
 
-/// What the bar asked for this frame, applied by the caller after the closure
-/// so the bar never holds a second mutable borrow of the app.
+/// Actions the strip collects for the caller to apply after its closure.
 #[derive(Default)]
 struct ContactBarRequest {
     close: bool,
@@ -220,28 +216,6 @@ impl SceneContext<'_> {
     }
 }
 
-#[cfg(test)]
-mod layout_tests {
-    use super::*;
-
-    #[test]
-    fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
-        for width in [600.0, 1024.0, 1600.0] {
-            let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 768.0));
-            let layers = crate::layers_overlay::layer_overlay_rect(viewport, 4);
-            let bar = contact_bar_rect(viewport, 4);
-            assert!(
-                viewport.contains_rect(bar),
-                "bar outside {width}px viewport: {bar:?}"
-            );
-            assert!(
-                !layers.intersects(bar),
-                "bar overlaps layers at {width}px: {bar:?}"
-            );
-        }
-    }
-}
-
 /// Values needed to paint the strip.
 struct StripView<'a> {
     locale: &'a crate::i18n::LocaleManager,
@@ -407,8 +381,7 @@ fn paint_identity(ui: &mut egui::Ui, title: &str) {
     response.on_hover_text(title);
 }
 
-/// The two readings, side by side: switching costs one click and the operator
-/// can see there is a second question to ask.
+/// The two reading modes, side by side.
 fn paint_mode_pair(
     ui: &mut egui::Ui,
     locale: &crate::i18n::LocaleManager,
@@ -432,8 +405,7 @@ fn paint_mode_pair(
     }
 }
 
-/// The one control that matters, named for what it does to the picture rather
-/// than for the field it sets.
+/// Load slider with its label and optional value field.
 fn paint_load(
     ui: &mut egui::Ui,
     locale: &crate::i18n::LocaleManager,
@@ -446,9 +418,7 @@ fn paint_load(
         egui::vec2(width, CHIP_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            // Label first, then the control: the same order every settings row
-            // uses, so "heavy at" reads as the name of the slider rather than a
-            // caption that drifted to the wrong side of it.
+            // Label first, then the slider, matching every other settings row.
             let label = locale.tr(crate::i18n::message_id!("contact-load-label"));
             let label_response = ui.label(
                 egui::RichText::new(label.clone())
@@ -515,12 +485,7 @@ fn paint_details_toggle(
     }
 }
 
-/// Draw the current color scale as a horizontal ramp, with its two ends named.
-///
-/// A ramp without numbers cannot be read: the operator sees that one contact is
-/// bluer than another but not by how much, and the bar's own readout only
-/// answers for the point under the cursor. The align view's legend carries its
-/// bounds for the same reason.
+/// Paint the scale as a ramp and name its gap end and deepest-bite end.
 fn paint_legend(
     ui: &mut egui::Ui,
     scale: ContactScale,
@@ -530,10 +495,7 @@ fn paint_legend(
     let law = scale.law();
     let far = law.paint_far_mm;
     let number_format = locale.number_format();
-    // Read the ramp's own deepest stop instead of recomputing it: the ramp
-    // clamps its tail at the probe's reach, and a recomputed
-    // `load x clamp / load_mm` would print 1.36 mm at the top of the slider,
-    // against a field that cannot report past 0.6 mm.
+    // Read the ramp's own last stop, already clamped to the probe's reach.
     let deepest = scale.stop_mm(law.stops.len().saturating_sub(1)).min(0.0);
     let width = width.clamp(LEGEND_MIN_WIDTH, LEGEND_MAX_WIDTH);
     let (rect, response) = ui.allocate_exact_size(
@@ -577,10 +539,8 @@ fn paint_legend(
         egui::StrokeKind::Inside,
     );
 
-    // The ends named under the ramp: the far end is the largest gap the ramp
-    // still paints, the near end the deepest bite it paints. A ramp too narrow
-    // for both numbers keeps the hover text and paints neither, rather than
-    // overlapping two labels into one unreadable smear.
+    // Name both ends under the ramp when it is wide enough for them; a narrower
+    // ramp keeps the hover text and paints neither label.
     if ramp.width() < LEGEND_LABEL_MIN_WIDTH {
         return;
     }
@@ -601,7 +561,7 @@ fn paint_legend(
     );
 }
 
-/// The strip drawn in this frame, including a frame that closes it.
+/// Screen rect the bar occupied this frame, if it was drawn.
 pub(in crate::app) fn occupied_contact_bar_rect(
     ctx: &egui::Context,
     scene_key: super::super::workspace::id::SceneKey,
@@ -609,7 +569,7 @@ pub(in crate::app) fn occupied_contact_bar_rect(
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_bar_occupied_rect", scene_key))))
 }
 
-/// The actual extent of the details panel drawn in this frame.
+/// Screen rect the details popover occupied this frame, if it was drawn.
 pub(in crate::app) fn contact_details_rect(
     ctx: &egui::Context,
     scene_key: super::super::workspace::id::SceneKey,
@@ -695,9 +655,7 @@ impl SceneContext<'_> {
                 }
             });
         });
-        // The panel's height depends on its current statistics and text. Keep
-        // its actual interaction extent rather than estimating rows for the
-        // viewport's same-layer press ownership check.
+        // Store the panel's real extent for viewport click ownership checks.
         ui.ctx().data_mut(|data| {
             data.insert_temp(
                 egui::Id::new(("contact_details_occupied_rect", self.scene_key)),
@@ -724,11 +682,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// The row that names what a reading is measured against.
-///
-/// It appears only when there is something to choose: with one obvious
-/// antagonist the automatic pick stands, and a picker would be a question with
-/// one answer. Returns the layer the operator picked, if any.
+/// Picker for the layer a reading is measured against. Returns the operator's pick.
 fn paint_antagonist_picker(
     ui: &mut egui::Ui,
     candidates: &[(occluview_core::SceneMeshId, String)],
@@ -772,7 +726,7 @@ struct DetailsContent {
     sentence: Option<ContactStatus>,
 }
 
-/// The extra sentence a status earns.
+/// Hover hint message for a status.
 fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
     match status {
         ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
@@ -780,7 +734,9 @@ fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
         ContactStatus::Remeasuring => {
             crate::i18n::message_id!("contact-status-remeasuring-hint")
         }
-        ContactStatus::NeedsSecond => crate::i18n::message_id!("contact-status-needs-second-hint"),
+        ContactStatus::NeedsAntagonist => {
+            crate::i18n::message_id!("contact-status-needs-second-hint")
+        }
         ContactStatus::SubjectUnusable => {
             crate::i18n::message_id!("contact-status-subject-unusable-hint")
         }
@@ -800,9 +756,8 @@ fn paint_stats(
     locale: &crate::i18n::LocaleManager,
     unit: UnitDisplay,
 ) {
-    // Area stays in mm² — it is the unit this measurement is specified in — but
-    // the depth is a length like the ruler's, and it follows the operator's
-    // preference.
+    // Area stays in mm² because the measurement is specified in that unit. The
+    // depth is a length like the ruler's and follows the operator's preference.
     let depth_unit = match unit {
         UnitDisplay::Millimeters => occluview_contact::ContactLengthUnit::Millimeters,
         UnitDisplay::Inches => occluview_contact::ContactLengthUnit::Inches,

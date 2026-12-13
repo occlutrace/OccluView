@@ -1,19 +1,20 @@
 //! Even point clouds of a surface and bounded nearest-point lookup in them.
 //!
-//! A scan's triangle density says nothing about its shape, so every stage of
-//! the search reads the surface through representatives spread evenly over
-//! its area: one per occupied grid cell and facing. The cell order is the
-//! order in which the source triangles first reach each cell, so equal input
-//! gives an equal cloud.
+//! Each cloud holds one representative per grid cell and facing for the stages
+//! that work on samples; the triangles themselves are queried through
+//! SurfaceIndex when it is available. Cell order follows the source triangles,
+//! so equal input gives an equal cloud.
 
 use glam::DVec3;
 use std::collections::HashMap;
 
 /// Largest number of lookup cells; a larger extent gets larger cells.
 const MAX_GRID_CELLS: usize = 4_000_000;
-/// A triangle is cut into at most this many pieces along each edge.
+/// Cap on the edge subdivision a triangle receives; a triangle far larger than
+/// the spacing is coarser than the spacing.
 const MAX_SPLIT: usize = 64;
-/// Double areas at or below this are not surface.
+/// Triangles with double area at or below this (square millimetres) are treated
+/// as having no surface.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 /// One representative of a patch of surface.
@@ -69,14 +70,14 @@ struct Cell {
 }
 
 /// Collects surface into cells of one spacing.
-pub(super) struct Gather {
+pub(super) struct CloudBuilder {
     spacing: f64,
     slots: HashMap<[i32; 3], u32>,
     cells: Vec<Cell>,
     area: f64,
 }
 
-impl Gather {
+impl CloudBuilder {
     pub(super) fn new(spacing: f64) -> Self {
         Self {
             spacing,
@@ -118,7 +119,8 @@ impl Gather {
         self.area += area;
     }
 
-    /// Add one triangle, cut so that no piece is longer than the spacing.
+    /// Add one triangle, cut into at most [`MAX_SPLIT`] steps along each edge
+    /// so pieces are as near the spacing as the cap allows.
     #[cfg(test)]
     pub(super) fn add_triangle(&mut self, corners: [DVec3; 3]) {
         self.add_triangle_with_normal(corners, None);
@@ -246,8 +248,8 @@ impl Cloud {
             .points
             .iter()
             .map(|point| {
-                let [x, y, z] = cloud.home(point.position);
-                cloud.slot([x.max(0) as usize, y.max(0) as usize, z.max(0) as usize])
+                let [x, y, z] = cloud.cell_of(point.position);
+                cloud.flat_index([x.max(0) as usize, y.max(0) as usize, z.max(0) as usize])
             })
             .collect();
         for &home in &homes {
@@ -269,7 +271,7 @@ impl Cloud {
 
     /// The same surface at a coarser spacing.
     pub(super) fn coarser(&self, spacing: f64) -> Self {
-        let mut gather = Gather::new(spacing);
+        let mut gather = CloudBuilder::new(spacing);
         for point in &self.points {
             gather.add(point.position, point.normal, point.area, point.anchor);
         }
@@ -288,12 +290,12 @@ impl Cloud {
     }
 
     #[allow(clippy::cast_possible_truncation)]
-    fn home(&self, position: DVec3) -> [i64; 3] {
+    fn cell_of(&self, position: DVec3) -> [i64; 3] {
         let scaled = (position - self.min) / self.cell;
         [scaled.x, scaled.y, scaled.z].map(|value| value.floor().clamp(-1e12, 1e12) as i64)
     }
 
-    fn slot(&self, [x, y, z]: [usize; 3]) -> usize {
+    fn flat_index(&self, [x, y, z]: [usize; 3]) -> usize {
         (z.min(self.dims[2] - 1) * self.dims[1] + y.min(self.dims[1] - 1)) * self.dims[0]
             + x.min(self.dims[0] - 1)
     }
@@ -305,7 +307,7 @@ impl Cloud {
         if !(inside(x, self.dims[0]) && inside(y, self.dims[1]) && inside(z, self.dims[2])) {
             return &[];
         }
-        let slot = self.slot([x as usize, y as usize, z as usize]);
+        let slot = self.flat_index([x as usize, y as usize, z as usize]);
         &self.order[self.starts[slot] as usize..self.starts[slot + 1] as usize]
     }
 
@@ -323,7 +325,7 @@ impl Cloud {
         if self.outside(position, radius) {
             return None;
         }
-        let home = self.home(position);
+        let home = self.cell_of(position);
         let reach = (radius / self.cell).ceil() as i64;
         let limit = radius * radius;
         let mut best: Option<(u32, f64)> = None;
@@ -368,8 +370,8 @@ impl Cloud {
         if self.outside(position, radius) {
             return;
         }
-        let low = self.home(position - radius);
-        let high = self.home(position + radius);
+        let low = self.cell_of(position - radius);
+        let high = self.cell_of(position + radius);
         let limit = radius * radius;
         for z in low[2]..=high[2] {
             for y in low[1]..=high[1] {
@@ -387,10 +389,10 @@ impl Cloud {
         }
     }
 
-    /// Distance from `position` to the surface the cloud stands for, read as
-    /// the offset from the nearest representative's plane, with that
-    /// representative. Absent when the nearest representative is farther than
-    /// `radius`, or the point lies beside the patch instead of over it.
+    /// Distance from `position` to the plane of the nearest representative within
+    /// one spacing beyond `radius`, with that representative. Absent when the
+    /// plane offset exceeds `radius`, or the point lies more than 1.5 spacings
+    /// beside the patch.
     pub(super) fn surface_distance(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         let (ordinal, squared) = self.nearest(position, radius + self.spacing)?;
         let point = &self.points[ordinal as usize];
@@ -401,121 +403,5 @@ impl Cloud {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A 10 x 10 mm square in the plane z = 0, as quads of half a millimetre.
-    fn sheet(spacing: f64) -> Cloud {
-        let mut gather = Gather::new(spacing);
-        let at = |i: u32, j: u32| DVec3::new(f64::from(i) * 0.5, f64::from(j) * 0.5, 0.);
-        for i in 0..20 {
-            for j in 0..20 {
-                gather.add_triangle([at(i, j), at(i + 1, j), at(i + 1, j + 1)]);
-                gather.add_triangle([at(i, j), at(i + 1, j + 1), at(i, j + 1)]);
-            }
-        }
-        gather.finish()
-    }
-
-    #[test]
-    fn a_large_triangle_is_cut_and_keeps_its_area() {
-        let mut gather = Gather::new(1.);
-        gather.add_triangle([
-            DVec3::new(0., 0., 0.),
-            DVec3::new(10., 0., 0.),
-            DVec3::new(10., 10., 0.),
-        ]);
-        assert!((gather.area() - 50.).abs() < 1e-9);
-        let cloud = gather.finish();
-        assert!((cloud.area() - 50.).abs() < 1e-9);
-        // No piece of surface is farther than one cell from a representative.
-        assert!(cloud.points.len() >= 45, "{}", cloud.points.len());
-        assert!(cloud.points.iter().all(|point| point.area < 1.5));
-    }
-
-    #[test]
-    fn a_cloud_keeps_the_area_and_spreads_it_evenly() {
-        let cloud = sheet(1.);
-        assert!((cloud.area() - 100.).abs() < 1e-9);
-        assert_eq!(cloud.points.len(), 100);
-        for point in &cloud.points {
-            assert!((point.area - 1.).abs() < 1e-9, "{}", point.area);
-            assert!((point.normal - DVec3::Z).length() < 1e-12);
-            assert!(point.anchor.z.abs() < 1e-12);
-        }
-    }
-
-    #[test]
-    fn the_two_sides_of_a_thin_shell_stay_apart() {
-        let mut gather = Gather::new(1.);
-        let (a, b, c) = (
-            DVec3::new(0., 0., 0.2),
-            DVec3::new(0.9, 0., 0.2),
-            DVec3::new(0., 0.9, 0.2),
-        );
-        gather.add_triangle([a, b, c]);
-        let down = DVec3::new(0., 0., 0.4);
-        gather.add_triangle([a + down, c + down, b + down]);
-        let cloud = gather.finish();
-        assert_eq!(cloud.points.len(), 2);
-        assert!(cloud.points[0].normal.dot(cloud.points[1].normal) < -0.99);
-    }
-
-    #[test]
-    fn nearest_agrees_with_a_full_scan() {
-        let cloud = sheet(0.5);
-        for (index, query) in [
-            DVec3::new(3.3, 4.1, 0.7),
-            DVec3::new(-2., 5., 0.),
-            DVec3::new(9.9, 9.9, -1.5),
-            DVec3::new(30., 30., 30.),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let radius = 3.;
-            let expected = cloud
-                .points
-                .iter()
-                .enumerate()
-                .map(|(ordinal, point)| (ordinal, point.position.distance_squared(query)))
-                .filter(|(_, distance)| *distance <= radius * radius)
-                .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
-            let found = cloud.nearest(query, radius);
-            assert_eq!(
-                found.map(|(ordinal, _)| ordinal as usize),
-                expected.map(|(ordinal, _)| ordinal),
-                "query {index}"
-            );
-            let mut counted = 0;
-            cloud.within(query, radius, |_, _| counted += 1);
-            let brute = cloud
-                .points
-                .iter()
-                .filter(|point| point.position.distance_squared(query) <= radius * radius)
-                .count();
-            assert_eq!(counted, brute, "query {index}");
-        }
-    }
-
-    #[test]
-    fn surface_distance_reads_the_offset_over_the_patch_only() {
-        let cloud = sheet(0.5);
-        let over = cloud.surface_distance(DVec3::new(5.1, 5.2, 0.3), 0.5);
-        assert!(over.is_some_and(|(_, offset)| (offset - 0.3).abs() < 1e-9));
-        assert!(cloud
-            .surface_distance(DVec3::new(12., 5., 0.1), 0.5)
-            .is_none());
-        assert!(cloud
-            .surface_distance(DVec3::new(5., 5., 0.8), 0.5)
-            .is_none());
-    }
-
-    #[test]
-    fn a_coarser_cloud_stands_for_the_same_area() {
-        let fine = sheet(0.25);
-        let coarse = fine.coarser(1.);
-        assert!((coarse.area() - fine.area()).abs() < 1e-9);
-        assert_eq!(coarse.points.len(), 100);
-    }
-}
+#[path = "cloud_tests.rs"]
+mod tests;

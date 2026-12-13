@@ -1,38 +1,24 @@
-//! Full-fidelity parse cutoffs: one table, keyed by [`FormatKind`].
+//! Parse-size cutoffs for the thumbnail and preview paths.
 //!
-//! `occluview-formats`' canonical reader materialises every triangle, so a
-//! surface that draws a file bounds the size it hands over; a larger file goes
-//! to the decimating `fast_thumb` reader instead. Two Explorer surfaces make
-//! that decision — the thumbnail and the preview — and each used to carry its
-//! own copy of the numbers. The copies had drifted, so one file could be read in
-//! full in the preview and decimated in the thumbnail.
+//! The canonical readers materialise every triangle, so each surface reads at
+//! most this many bytes whole and hands larger files to `fast_thumb`. The
+//! cutoff is keyed by [`FormatKind`], never by an extension string.
 //!
-//! The table is keyed by [`FormatKind`], never by an extension string: two
-//! spellings of one supported format must not answer differently.
-//! [`full_fidelity_file_bytes_for_extension`] is the single place an extension
-//! becomes a kind for this policy.
-//!
-//! # The two surfaces, and why STL still differs
-//!
-//! The preview is one interactive pane and takes [`full_fidelity_file_bytes`] as
-//! written. The thumbnail surrogate hosts several renders inside a process it
-//! does not own, so it takes the flat [`THUMBNAIL_FULL_FIDELITY_FILE_BYTES`].
-//! That leaves STL deliberately different between them — 128 MiB against
-//! 40 MiB — and every other format equal. The difference is a recorded decision,
-//! not the residue of two tables.
+//! STL gets 128 MiB on the preview path; every other format gets 40 MiB on
+//! both paths.
 
 use occluview_formats::{FormatKind, probe};
 
-/// The largest STL the preview reads with the canonical reader: about 2.7
-/// million triangles, one file at a time.
+/// Largest STL the preview reads whole: 128 MiB, about 2.7 million triangles,
+/// one file at a time.
 pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 
-/// The cutoff every other format uses. A full read at this size is roughly
-/// 420 MB of resident vertices, which is the cost the limit bounds.
+/// The cutoff every other format uses: 40 MiB, roughly 420 MB of resident
+/// vertices at a full read, which is the cost the limit bounds.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
-/// The thumbnail's cutoff, flat for every kind: this surrogate hosts several
-/// renders at once, and the format does not change that cost.
+/// The thumbnail's cutoff, the same for every kind: this surrogate hosts
+/// several renders at once.
 pub const THUMBNAIL_FULL_FIDELITY_FILE_BYTES: u64 = FULL_FIDELITY_FILE_BYTES;
 
 /// The preview's cutoff for `kind`.
@@ -44,11 +30,8 @@ pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
     }
 }
 
-/// The preview's cutoff for a file known only by its extension.
-///
-/// An unknown extension takes the default cutoff rather than an unlimited one,
-/// so a file the probe cannot name is not also a file the reader is told to take
-/// whole.
+/// Cutoff for a file known only by its extension; unknown extensions
+/// take the default, never an unlimited read.
 #[must_use]
 pub fn full_fidelity_file_bytes_for_extension(extension: &str) -> u64 {
     probe::by_extension(extension).map_or(FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes)
@@ -79,8 +62,7 @@ mod tests {
         }
     }
 
-    /// The cross-surface rule the two separate tables could not state: equal
-    /// everywhere except the one format the preview is allowed to hold whole.
+    /// Preview and thumbnail cutoffs agree except for STL.
     #[test]
     fn the_surfaces_differ_for_stl_alone() {
         for kind in EVERY_KIND {

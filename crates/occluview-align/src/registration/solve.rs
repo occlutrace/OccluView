@@ -5,12 +5,14 @@
 use crate::Rigid;
 use glam::{DMat3, DQuat, DVec3};
 
-/// Relative damping of the step, and how often it grows before giving up.
+/// Relative damping of the step.
 const DAMPING: f64 = 1e-9;
+/// Factor by which the damping grows after a failed attempt.
 const DAMPING_GROWTH: f64 = 100.;
+/// Damped attempts before the step is given up.
 const DAMPING_TRIES: usize = 5;
-/// Sweeps of the eigenvalue iteration; a small matrix settles in far fewer.
-const SWEEPS: usize = 64;
+/// Jacobi sweeps before the eigenvalues are accepted as they are.
+const JACOBI_SWEEPS: usize = 64;
 
 /// Whether a value is a number above zero.
 pub(super) fn positive(value: f64) -> bool {
@@ -18,8 +20,9 @@ pub(super) fn positive(value: f64) -> bool {
 }
 
 /// The proper rigid motion that best carries the weighted moving points onto
-/// their fixed partners (Horn 1987, see [`crate::pairs`]). Absent for fewer
-/// than three pairs or no weight.
+/// their fixed partners (Horn 1987, see the `pairs` module). Absent for fewer
+/// than three pairs, a non-positive total weight, or a zero weight while the
+/// running total is zero.
 pub(super) fn rigid_from_pairs(
     pairs: impl Iterator<Item = (DVec3, DVec3, f64)> + Clone,
 ) -> Option<Rigid> {
@@ -38,7 +41,7 @@ pub(super) fn rigid_from_pairs(
         let (left, right) = ((from - moving) * weight, to - fixed);
         covariance += DMat3::from_cols(left * right.x, left * right.y, left * right.z);
     }
-    let rotation = crate::pairs::horn_quaternion(&covariance);
+    let rotation = super::horn::horn_quaternion(&covariance);
     let pose = Rigid::new(rotation, fixed - rotation * moving);
     pose.is_finite().then_some(pose)
 }
@@ -63,7 +66,7 @@ impl PlaneSystem {
         }
     }
 
-    /// A point `offset` above the plane with unit `normal`.
+    /// A point `offset` above the plane whose `normal` must be unit.
     pub(super) fn add(&mut self, point: DVec3, normal: DVec3, offset: f64, weight: f64) {
         let torque = (point - self.pivot).cross(normal);
         let row = [torque.x, torque.y, torque.z, normal.x, normal.y, normal.z];
@@ -103,7 +106,7 @@ impl PlaneSystem {
 }
 
 /// The finite solution of a symmetric positive definite system, by Cholesky
-/// factors. Absent when the matrix is not positive definite.
+/// factors. Absent when a pivot is not positive or the result is not finite.
 pub(super) fn solve_symmetric<const N: usize>(
     matrix: &[[f64; N]; N],
     right: &[f64; N],
@@ -147,13 +150,14 @@ pub(super) fn solve_symmetric<const N: usize>(
 }
 
 /// Eigenvalues of a symmetric matrix in rising order, with their unit
-/// vectors, by cyclic Jacobi rotations.
+/// vectors, by cyclic Jacobi rotations. Each vector's sign is arbitrary; a
+/// non-finite matrix is not rejected.
 pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f64; N]; N]) {
     let mut vectors = [[0f64; N]; N];
     for (index, row) in vectors.iter_mut().enumerate() {
         row[index] = 1.;
     }
-    for _ in 0..SWEEPS {
+    for _ in 0..JACOBI_SWEEPS {
         let mut off = 0f64;
         for p in 0..N {
             for q in p + 1..N {

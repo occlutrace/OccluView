@@ -1,7 +1,6 @@
 use super::PreviewSceneState;
 use glam::{Vec2, Vec3};
-// Zoom shares the CAD-tuned core mapping with the app viewport so the preview
-// pane and the main window feel identical: no braked camera.
+// Orbit, pan and zoom reuse the app viewport's core mapping so both surfaces respond identically.
 use occluview_core::{orbit_delta_from_pointer_motion, zoom_factor_from_scroll, Camera};
 
 use occluview_core::{BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
@@ -35,8 +34,7 @@ impl PreviewSceneState {
     }
 
     /// Recenter and refit the current view onto the scene bounds without
-    /// changing the viewing direction — the "I orbited/zoomed away, bring it
-    /// back" action. Returns `false` for an empty scene.
+    /// changing the viewing direction. Returns `false` for an empty scene.
     pub(crate) fn fit_view(&mut self) -> bool {
         let bbox = self.scene.bbox();
         if bbox.is_empty() {
@@ -191,18 +189,10 @@ mod tests {
         assert_matches_main_viewer(Vec2::new(0.0, 64.0));
     }
 
-    /// Delta-level check. A downward Win32 drag driven through the preview input
-    /// adapter (`orbit_drag_delta`) must move the camera in the same direction as
-    /// the known-good app viewport handler for the same logical gesture, and
-    /// horizontal drags must stay mirror-symmetric and pitch-free. The app math is
-    /// inlined here so this test stands on its own if the app changes: the app feeds
-    /// the raw egui delta (Y-down, same as Win32 client space) into
-    /// `orbit_delta_from_pointer_motion` then `Camera::orbit_view_by` — see
-    /// `occluview-app` viewer/interaction.rs.
+    /// A downward drag must move the camera as the app viewport does, and
+    /// horizontal drags must stay level and mirror-symmetric.
     #[test]
     fn preview_input_adapter_matches_app_for_down_and_is_symmetric_left_right() {
-        // Inline app-equivalent expectation for the same gesture (declared first
-        // to satisfy `items_after_statements`).
         fn app_camera_after(drag: Vec2, viewport_vec: Vec2, base: Camera) -> Camera {
             let mut cam = base;
             if let Some(od) = orbit_delta_from_pointer_motion(drag, viewport_vec) {

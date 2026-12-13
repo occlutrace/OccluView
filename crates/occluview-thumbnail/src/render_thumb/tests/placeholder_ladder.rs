@@ -1,12 +1,8 @@
-//! The thumbnail failure -> placeholder decision ladder.
-//!
-//! Covers which placeholder flavor each failure class produces, that corrupt
-//! files get the "!" badge while over-budget / no-key / unsupported stay a
-//! quiet plain cube, that point-cloud PLYs choose the splat path, and that a
-//! healthy mesh still renders a real thumbnail (not a placeholder).
+//! Failure-to-placeholder mapping: corrupt files get the "!" badge, other failures a plain cube.
 
 use super::*;
 use crate::placeholder::{PlaceholderKind, placeholder_thumbnail_kind};
+use crate::render_thumb::fallback::placeholder_kind_for_error;
 use occluview_core::CoreError;
 use occluview_formats::FormatError;
 use occluview_render::RenderError;
@@ -62,7 +58,8 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
         ThumbnailError::Format(FormatError::Io(std::io::Error::from(
             std::io::ErrorKind::NotFound,
         ))),
-        // Over-budget sentinel: a synthetic Malformed tagged "thumbnail …".
+        // Over-budget is reported as a synthetic Malformed tagged "thumbnail …";
+        // the placeholder mapping routes that prefix to the plain cube.
         ThumbnailError::Format(FormatError::Malformed {
             format: "thumbnail file",
             offset: 0,
@@ -87,7 +84,6 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
 
 #[test]
 fn corrupt_file_render_returns_the_badged_placeholder() {
-    // A .stl that claims millions of triangles but is truncated garbage.
     let mut bytes = vec![0u8; 84];
     bytes[..7].copy_from_slice(b"corrupt");
     bytes[80..84].copy_from_slice(&5_000_000u32.to_le_bytes());
@@ -135,8 +131,7 @@ fn over_budget_input_returns_the_plain_placeholder() {
 
 #[test]
 fn point_cloud_ply_loads_as_point_cloud_for_the_splat_path() {
-    // A faceless PLY (vertex element only) must load as a point cloud so the
-    // renderer draws splats instead of an empty triangle mesh.
+    // A vertex-only PLY must load as a point cloud, not an empty mesh.
     let ply = b"ply\n\
 format ascii 1.0\n\
 element vertex 4\n\

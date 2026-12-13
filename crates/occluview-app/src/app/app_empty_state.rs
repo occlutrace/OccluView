@@ -1,13 +1,11 @@
-//! Empty-viewport surface and drag-hover feedback: what the operator sees
-//! before any scene exists, and how a file drag over the window answers.
+//! Empty-viewport call to action, and the drop cursor shown while files hover.
 
 use super::{egui, SceneContext};
 
 impl SceneContext<'_> {
-    /// While files hover anywhere over the window, switch to the copy cursor so
-    /// a drag is answered with "this will open" before the operator lets go.
-    /// The viewport itself stays visually clean: a full-surface stroke would
-    /// read as a permanent strip around the 3D canvas.
+    /// Show the copy cursor while files hover, so the drop reads as an open.
+    /// Paint nothing else: a full-surface stroke would read as a permanent
+    /// strip around the 3D canvas.
     pub(super) fn set_drop_hover_cursor_if_hovering(ctx: &egui::Context) {
         let hovering = ctx.input(|input| !input.raw.hovered_files.is_empty());
         if !hovering {

@@ -1,6 +1,4 @@
-# occluview-cli — headless CLI: convert / render-to-png / thumbnail.
-# Depends on core + render + formats + thumbnail. It has no Windows shell
-# dependency so the Linux thumbnailer stays a platform-neutral binary.
+# Headless CLI: convert mesh formats, render PNG thumbnails.
 [package]
 name = "occluview-cli"
 description = "Headless OccluView CLI: render thumbnails, convert formats."
@@ -29,8 +27,8 @@ anyhow            = { workspace = true }
 tracing-subscriber = { workspace = true }
 image             = { workspace = true }
 
-# Windows `rename` refuses an existing destination, so publishing a finished
-# thumbnail replaces it through `MoveFileExW` (Win32_Storage_FileSystem).
+# Windows `rename` refuses an existing destination; publish replaces it with
+# `MoveFileExW` (Win32_Storage_FileSystem).
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
 features = ["Win32_Storage_FileSystem"]

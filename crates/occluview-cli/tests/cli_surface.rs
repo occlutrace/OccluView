@@ -92,8 +92,6 @@ fn help_is_answered_on_stdout_and_writes_nothing() {
     std::fs::remove_dir_all(&directory).ok();
 }
 
-/// Running with no arguments is a usage question, answered once: the usage
-/// goes to stdout a single time, stderr stays empty, and the exit code is 0.
 #[test]
 fn no_arguments_prints_the_usage_once_on_stdout() {
     let directory = scratch("no-args");

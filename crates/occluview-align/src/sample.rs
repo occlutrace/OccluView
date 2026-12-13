@@ -35,31 +35,22 @@ pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
     point.is_finite().then_some(point)
 }
 
-/// Up to `budget` vertex indices taken at a fixed stride, skipping masked and
+/// Up to `budget` vertex indices at a fixed stride, skipping masked and
 /// non-finite vertices.
 ///
-/// A stride rather than a random draw: the result must be identical between
-/// runs, and a stride over a scan's vertex order already spreads samples over
-/// the whole surface.
-///
-/// Contract relied on by the refine stages: the result is empty exactly when the
-/// soup has no usable vertex, so emptiness never depends on the budget. The
-/// stride comes from the usable count, so a level with no usable vertex returns
-/// nothing at every budget, and no budget can report evidence where another
-/// reports none. (The sampled *sets* do not nest, because each budget chooses
-/// its own stride alignment.) The refine stage's empty-dense-level refusal
-/// therefore guards a state this property makes unreachable.
+/// A stride keeps runs identical. For a non-zero `budget`, the result is empty
+/// exactly when nothing is usable, so no budget reports evidence where another
+/// reports none; sampled sets may differ.
 #[must_use]
 pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     let count = soup.vertex_count();
     if count == 0 || budget == 0 {
         return Vec::new();
     }
-    // Count usable vertices first. Computing the stride from the raw vertex
-    // count would let a periodic exclusion mask alias every sampled index away,
-    // returning no evidence even while valid triangles remain between the
-    // stride positions. A second linear pass keeps the output bounded without
-    // allocating a temporary vector containing the whole mesh.
+    // Count usable vertices first. A stride from the raw vertex count would let
+    // a periodic exclusion mask alias every sampled index away, returning no
+    // evidence while valid triangles remain between the stride positions. A
+    // second linear pass avoids a temporary vector of every usable vertex.
     let usable = (0..count)
         .filter(|&vertex| !soup.is_excluded(vertex) && vertex_at(soup.positions, vertex).is_some())
         .count();
@@ -217,13 +208,7 @@ mod tests {
         assert_eq!(center, DVec3::new(0.5, 1.0, 0.0));
         assert!((diagonal - 1.0).abs() < 1e-9);
     }
-    /// The property the refine stages actually rely on: emptiness is a fact
-    /// about the soup, not about the budget. A level cannot report evidence
-    /// where another reports none, so "the dense level returned nothing" can
-    /// never mean "the coarse level had evidence the dense one lost".
-    ///
-    /// The sampled sets themselves do *not* nest - each budget aligns its own
-    /// stride - which is why this asserts emptiness rather than a subset.
+    // For non-zero budgets, emptiness must depend on the soup, not the budget.
     #[test]
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // Fixture grid.
     fn emptiness_never_depends_on_the_sampling_budget() {
@@ -256,8 +241,7 @@ mod tests {
         }
     }
 
-    /// A soup with nothing usable returns nothing at every budget: empty is a
-    /// property of the input, never of the budget.
+    /// A soup with nothing usable returns nothing at every budget.
     #[test]
     fn an_unusable_soup_is_empty_at_every_budget() {
         let positions: Vec<f32> = vec![f32::NAN; 300];

@@ -1,21 +1,11 @@
-//! Corner-weighted contact area, clustered patches, and maximum normal-projected
-//! penetration within the measured field.
+//! Corner-weighted contact area, clustered patches, and maximum
+//! normal-projected penetration.
 //!
-//! # Why the area is weighted by corners
-//!
-//! The contact boundary can run through triangles. Clipping the exact region
-//! would need a contour per triangle, so a triangle contributes its area scaled by how
-//! many of its three corners are in contact. That is a partial-credit weight,
-//! not a clipped area: it is exact when the contact boundary follows the mesh
-//! and can under- or over-count where it does not. The error depends on the
-//! triangulation and the contact boundary.
-//!
-//! # Why the split is x against the mean
-//!
-//! The split uses raw coordinates and the subject surface's finite-vertex mean, not
-//! an anatomical left and right, so a mirrored or rotated scan can swap the two
-//! columns. It measures geometric area on either side of that coordinate split;
-//! it does not measure bite force or load balance.
+//! A triangle contributes its area scaled by how many corners are inside the
+//! touch gate: exact when the touch boundary follows the mesh, an over- or
+//! under-count when it does not. The area split is raw X against the subject's
+//! finite-vertex mean, so a rotated or mirrored scan can swap the columns; it is
+//! not an anatomical or force split.
 
 use glam::DVec3;
 
@@ -31,9 +21,9 @@ pub(crate) const TOUCH_MM: f32 = 0.02;
 
 /// Chaining radius for counting separate contacts, in millimetres.
 ///
-/// Not the flatten radius (0.75 mm, `FLATTEN_RADIUS_MM` in `components`): this
-/// one groups contact triangle centroids within 3 mm. It does not identify
-/// teeth, and sufficiently close patches can belong to one cluster.
+/// Not the flatten radius (0.75 mm, `FLATTEN_CHAIN_RADIUS_MM` in `flatten`):
+/// this one groups contact triangle centroids within 3 mm. It does not identify
+/// teeth, and sufficiently close patches can still join one cluster.
 pub(crate) const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 
 /// What one contact reading counted.
@@ -55,10 +45,14 @@ pub struct ContactStats {
 /// Measure the subject surface's own contact reading.
 ///
 /// `values` is the signed field over `positions`, one entry per vertex. A shape
-/// mismatch returns the default rather than a partial number: a count taken
-/// over half a mesh reads like a small bite, which is worse than no reading at
-/// all.
-pub(crate) fn compute(positions: &[f32], indices: &[u32], values: &[f32]) -> ContactStats {
+/// mismatch returns the default, not a partial number: a count over half a mesh
+/// reads like a small bite. A trailing partial triplet is dropped, and a
+/// triangle with a non-finite corner adds no area.
+pub(crate) fn compute_contact_stats(
+    positions: &[f32],
+    indices: &[u32],
+    values: &[f32],
+) -> ContactStats {
     let vertex_count = positions.len() / 3;
     if vertex_count < 3 || values.len() != vertex_count || indices.len() < 3 {
         return ContactStats::default();
@@ -86,13 +80,13 @@ pub(crate) fn compute(positions: &[f32], indices: &[u32], values: &[f32]) -> Con
     let mut stats = ContactStats::default();
     let mut contact_centroids: Vec<DVec3> = Vec::new();
     for triangle in indices.as_chunks::<3>().0 {
-        let Some(first) = corner(positions, triangle[0], values) else {
+        let Some(first) = corner_sample(positions, triangle[0], values) else {
             continue;
         };
-        let Some(second) = corner(positions, triangle[1], values) else {
+        let Some(second) = corner_sample(positions, triangle[1], values) else {
             continue;
         };
-        let Some(third) = corner(positions, triangle[2], values) else {
+        let Some(third) = corner_sample(positions, triangle[2], values) else {
             continue;
         };
         let touching = [first.1, second.1, third.1]
@@ -120,7 +114,7 @@ pub(crate) fn compute(positions: &[f32], indices: &[u32], values: &[f32]) -> Con
 }
 
 /// One triangle corner: its position and its signed field value.
-fn corner(positions: &[f32], index: u32, values: &[f32]) -> Option<(DVec3, f32)> {
+fn corner_sample(positions: &[f32], index: u32, values: &[f32]) -> Option<(DVec3, f32)> {
     let vertex = usize::try_from(index).ok()?;
     let offset = vertex.checked_mul(3)?;
     let point = DVec3::new(

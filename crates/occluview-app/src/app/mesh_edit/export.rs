@@ -10,6 +10,10 @@ use occluview_formats::write::{
 use std::ffi::OsStr;
 use std::path::Path;
 
+mod naming;
+
+pub(in crate::app) use self::naming::unique_layer_export_paths;
+
 pub(in crate::app) enum PendingLayerExports {
     Ready {
         scene: std::sync::Arc<Scene>,
@@ -21,7 +25,7 @@ pub(in crate::app) enum PendingLayerExports {
 
 /// How an interactive save-edited-layers pass ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SaveEditedLayersOutcome {
+pub(in crate::app) enum SaveEditedLayersOutcome {
     /// Every layer with unsaved edits was exported.
     AllSaved,
     /// The operator cancelled a dialog or an export failed; unsaved edits
@@ -47,10 +51,9 @@ impl SceneContext<'_> {
             return false;
         }
         // The format is decided from the scan, not from a preference: its own
-        // format when the viewer can write it, and otherwise PLY or STL by what
-        // the scan holds. A layer that is not in the scene has nothing to
-        // inspect, so the dialog opens on PLY, the format that never loses a
-        // payload.
+        // format when the viewer can write it, otherwise PLY or STL by what the
+        // scan holds. A layer not in the scene cannot be inspected, so it opens
+        // on PLY, which never drops a payload.
         let default_format = match scene.meshes().get(request.index) {
             Some(entry) if entry.id() == request.layer_id => representable_export_format(
                 automatic_export_format(paths, request.index, &entry.mesh),
@@ -76,18 +79,14 @@ impl SceneContext<'_> {
 
         match write_layer_export_to_path(scene, request, &path) {
             Ok(report) => {
-                // The layer on disk now matches the scene: it no longer
-                // counts toward the unsaved-edits close guard.
+                // The layer on disk now matches the scene, so it does not count
+                // toward the unsaved-edits close guard.
                 self.document
                     .unsaved_edit_layer_ids
                     .remove(&request.layer_id);
                 self.remember_export_directory(&path);
                 let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
-                // Named, and with the pose called out. An operator who aligns two
-                // scans and exports one has no other way to check they exported
-                // the arch they moved: a bare "Exported layer" reads the same for
-                // a file written in its original position and one written in its
-                // aligned position.
+                // Named, and with the pose called out.
                 let name = self
                     .layer_display_name(request.layer_id)
                     .unwrap_or_else(|| {
@@ -159,14 +158,11 @@ impl SceneContext<'_> {
 
     /// Refuse an export while a Sculpt stroke is still being rebuilt.
     ///
-    /// The scene only advances to a stroke's result when its worker lands, so
-    /// an export started mid-stroke would write the geometry from before the
-    /// stroke (or an intermediate rebuild) and report success.
-    /// `save_scene_dialog`, `save_each_layer_dialog` and
-    /// `save_layer_export_dialog` are three separate entry points to the same
-    /// scene, so every path asks here, as the close/replace guard does.
-    ///
-    /// Returns true when the caller must stop.
+    /// The scene advances to a stroke's result only when its worker lands, so an
+    /// export started mid-stroke would write pre-stroke or intermediate geometry
+    /// and report success. All three save entry points (`save_scene_dialog`,
+    /// `save_each_layer_dialog`, `save_layer_export_dialog`) ask here, as the
+    /// close/replace guard does. Returns true when the caller must stop.
     pub(in crate::app) fn refuse_export_during_stroke(&mut self, ctx: &egui::Context) -> bool {
         if !self.document.unsaved_sculpt_stroke {
             return false;
@@ -338,11 +334,11 @@ fn exact_layer_source_path(paths: &[PathBuf], index: usize) -> Option<&Path> {
         .filter(|path| !path.as_os_str().is_empty())
 }
 
-/// The path standing in for a layer that has none of its own — a part split
-/// or cut out of another scan: the nearest sibling with a file, looking
-/// backwards first. Splits insert the new part right after its source layer,
-/// so the backwards neighbour is that source, not whichever unrelated case
-/// happens to sit first in the scene.
+/// The path standing in for a layer that has none of its own (a part split or
+/// cut out of another scan): the nearest sibling with a file, looking backwards
+/// first. Splits insert the new part right after its source layer, so the
+/// backwards neighbour is that source, not whichever unrelated case sits first
+/// in the scene.
 fn nearest_layer_source_path(paths: &[PathBuf], index: usize) -> Option<&Path> {
     let non_empty = |path: &&PathBuf| !path.as_os_str().is_empty();
     paths
@@ -372,15 +368,9 @@ fn mesh_export_format_from_source_path(path: &Path) -> Option<MeshWriteFormat> {
     }
 }
 
-/// The format a layer is saved in, decided from the scan itself.
-///
-/// A scan keeps the format of the file it came from when the viewer can write
-/// that format. When it cannot — GLB, OFF, or a layer with no file
-/// of its own — the format follows what the scan actually holds: PLY carries a
-/// texture atlas, vertex colours and a mapping in one file, so a scan that has
-/// any of them is saved as PLY, and a scan that is geometry alone is saved as
-/// STL. STL cannot carry colour, which is why it is only proposed when there is
-/// no colour to lose.
+/// The format a layer is saved in: its source format when the viewer can write
+/// it, otherwise PLY when the scan carries colour, UVs, a texture or is not a
+/// triangle mesh, STL only for plain geometry.
 pub(in crate::app) fn automatic_export_format(
     paths: &[PathBuf],
     index: usize,
@@ -389,7 +379,7 @@ pub(in crate::app) fn automatic_export_format(
     source_path_for_export_defaults(paths, index)
         .and_then(mesh_export_format_from_source_path)
         .map_or_else(
-            || format_for_payload(mesh),
+            || format_for_mesh_payload(mesh),
             |source| source_format_that_carries(source, mesh),
         )
 }
@@ -402,10 +392,10 @@ fn carries_colour_payload(mesh: &occluview_core::Mesh) -> bool {
 /// PLY when the scan has colour to keep or is not a triangle mesh, STL when it
 /// is plain geometry.
 ///
-/// A point cloud cannot be written as STL at all — the writer refuses a
-/// non-triangle mesh — so the geometry kind belongs in the same decision as the
+/// A point cloud cannot be written as STL at all (the writer refuses a
+/// non-triangle mesh), so the geometry kind belongs in the same decision as the
 /// payload, and a point cloud is never proposed as STL.
-pub(in crate::app) fn format_for_payload(mesh: &occluview_core::Mesh) -> MeshWriteFormat {
+pub(in crate::app) fn format_for_mesh_payload(mesh: &occluview_core::Mesh) -> MeshWriteFormat {
     if mesh.kind() != occluview_core::MeshKind::TriangleMesh || carries_colour_payload(mesh) {
         MeshWriteFormat::PlyBinaryLittleEndian
     } else {
@@ -424,7 +414,9 @@ fn source_format_that_carries(
     mesh: &occluview_core::Mesh,
 ) -> MeshWriteFormat {
     match source {
-        MeshWriteFormat::StlBinary if format_for_payload(mesh) != MeshWriteFormat::StlBinary => {
+        MeshWriteFormat::StlBinary
+            if format_for_mesh_payload(mesh) != MeshWriteFormat::StlBinary =>
+        {
             MeshWriteFormat::PlyBinaryLittleEndian
         }
         MeshWriteFormat::Obj if mesh.texture().is_some() => MeshWriteFormat::PlyBinaryLittleEndian,
@@ -432,24 +424,9 @@ fn source_format_that_carries(
     }
 }
 
-/// The format actually offered for one layer.
-///
-/// Two things make the chosen format unwritable or lossy here, and both are
-/// answered before a file name is proposed:
-///
-/// * A point cloud cannot be written as STL — the writer refuses a non-triangle
-///   mesh — so a forced STL falls back to PLY for that layer rather than
-///   proposing a file name whose write is guaranteed to fail into an error
-///   dialog.
-/// * STL carries geometry and nothing else. A colour scan written as STL loses
-///   the colour it was captured with, and the operator only finds out from a
-///   warning on the status line, after the name is already chosen. PLY holds
-///   the atlas, the vertex colours and the mapping in one file, so a layer that
-///   has any of them opens its save dialog on PLY instead.
-///
-/// The colour rule is what a textured scan needs: those formats have no
-/// writer, so without it a fallback of STL would propose a colourless file for
-/// a colour scan.
+/// The format actually offered for one layer: STL falls back to PLY for a
+/// point cloud, or for a scan carrying colour, UVs or a texture atlas, which
+/// STL cannot hold.
 pub(in crate::app) fn representable_export_format(
     format: MeshWriteFormat,
     mesh: &occluview_core::Mesh,
@@ -496,9 +473,8 @@ fn export_directory_candidates(
 }
 
 /// The first candidate that is still a directory on disk. A folder that has
-/// gone away — unplugged media, a deleted export target — falls through to
-/// the next candidate, or to the platform's own dialog memory when none
-/// survive.
+/// gone away (unplugged media, a deleted export target) falls through to the
+/// next candidate, or to the platform's own dialog memory when none survive.
 fn first_existing_directory(candidates: Vec<PathBuf>) -> Option<PathBuf> {
     candidates.into_iter().find(|dir| dir.is_dir())
 }
@@ -525,9 +501,8 @@ pub(in crate::app) fn default_layer_export_stem(
     index: usize,
     format: MeshWriteFormat,
 ) -> String {
-    // Prefer an ASCII-safe source/file stem, then the mesh name,
-    // then a numbered fallback. This name is used by both single-layer and
-    // batch exports, so they cannot drift into different naming rules.
+    // Prefer the source/file stem, then the mesh name, then a numbered fallback.
+    // Single-layer and batch exports both name files here, so they cannot drift.
     let source_stem = source_path_for_export_defaults(paths, index)
         .and_then(|path| path.file_stem())
         .and_then(|stem| stem.to_str());

@@ -1,20 +1,16 @@
 //! Render-owned state: GPU mirrors, caches, and typed invalidation cursors.
 //!
-//! Owned invariants:
+//! `camera` is `None` exactly when there is no scene to frame. Prepared scenes
+//! are rebuilt only when their invalidation cursor changes, never per frame.
+//! The section cache is content-keyed: camera motion never recomputes it; only
+//! geometry, transform, visibility, or cut-plane changes do.
 //!
-//! - `camera` describes the loaded scene; it is `None` exactly when no scene
-//!   is available to frame.
-//! - `prepared_scene` / `prepared_selection_overlay` mirror GPU buffers and
-//!   are rebuilt only when their invalidation cursor says so, never per frame.
-//! - `section_cache` is content-keyed: camera motion never recomputes it,
-//!   only geometry/transform/visibility or plane changes do.
-//! - `rendered` is the last presented frame; `render_extent_px` sizes it.
-//!
-//! Permitted mutation entry points: [`RenderState::new`] for bootstrap, the
-//! render pipeline in `render` operating on `&mut RenderState`, and
-//! root orchestration naming a semantic invalidation cause. Worker inputs
-//! arrive as sculpt shadow uploads through the tool→render flush; the
-//! prepared scenes are the cross-domain output the viewport consumes.
+//! `rendered` is the last presented frame; `render_extent_px` sizes it.
+//! Mutation enters through `RenderState::new`, the render pipeline acting on
+//! `&mut RenderState`, and root orchestration naming a semantic invalidation
+//! cause. Worker inputs arrive as sculpt shadow uploads through the
+//! tool-to-render flush; the prepared scenes are the cross-domain output the
+//! viewport consumes.
 
 use super::egui;
 use super::Instant;
@@ -33,29 +29,17 @@ pub(super) struct RenderedFrame {
 pub(super) struct RenderState {
     pub(super) camera: Option<Camera>,
     pub(super) live_viewport: Option<SharedLiveViewport>,
-    /// The live viewport's real size in physical pixels.
-    ///
-    /// Not `render_extent_px`: that one is clamped into 256..=2560 so the
-    /// offscreen target and the render-size invalidation stay bounded, while the
-    /// live callback paints into egui's render pass at the full viewport. The
-    /// point-splat radius is a pixel quantity, so dividing it by the clamped
-    /// extent would draw every splat at `3.5 * actual / clamped` pixels: 5.25 px
-    /// instead of 3.5 px on a 4K fullscreen, and too small in a tiny window.
-    /// Kept here because only the frame that allocates the viewport rect knows
-    /// it.
+    /// The live viewport's real size in physical pixels. Differs from
+    /// `render_extent_px`, which is clamped to 256..=2560; point-splat radii are
+    /// pixel quantities and must use this size.
     pub(super) live_viewport_px: Option<[u32; 2]>,
     pub(super) offscreen: Option<Offscreen>,
     /// A terminal offscreen GPU failure must not be retried on every egui
     /// repaint. The live path has its own fault latch; this one covers the
     /// fallback path and cut-view readbacks.
     pub(super) offscreen_failed: bool,
-    /// When the last retryable offscreen failure happened.
-    ///
-    /// A readback deadline is not a device verdict, so the fallback path gets
-    /// another attempt, but not on every repaint: that retry storm is what the
-    /// terminal latch prevents. The wait is short enough that an
-    /// operator who repositions the cut plane does not notice it and long
-    /// enough that a machine under load is not asked to fail on a loop.
+    /// When the last retryable offscreen failure happened. A readback deadline
+    /// gets one retry, but not on every repaint.
     pub(super) offscreen_retry_after: Option<Instant>,
     pub(super) prepared_scene: Option<PreparedScene>,
     pub(super) prepared_selection_overlay: Option<PreparedScene>,
@@ -88,15 +72,13 @@ impl RenderState {
     /// The texture edge the device accepts, not the requested one.
     ///
     /// `MAX_RENDER_TEXTURE_DIMENSION` is the request ceiling handed to
-    /// `or_worse_values_from`, which is a per-field minimum, so an adapter
-    /// reporting 2048 gets 2048 and the constant overstates the limit. Sizing a
-    /// packed buffer against the request would make `contact_field_width` take
-    /// its "one texel per vertex" branch for any count up to `1024 x 8192` and
-    /// produce a height the device refuses: a wgpu validation error, a latched
-    /// GPU fault, and a frozen viewport instead of a contact map, on the largest
-    /// layers the widening branch exists for. The live device is preferred
-    /// because it uploads the field; the offscreen renderer is the fallback when
-    /// the live viewport could not be created.
+    /// `or_worse_values_from`, a per-field minimum, so an adapter reporting 2048
+    /// gets 2048. Sizing a buffer against the request would make
+    /// `contact_field_width` take its one-texel-per-vertex branch up to
+    /// 1024 x 8192 and produce a height the device refuses: a wgpu validation
+    /// error and a frozen viewport instead of a contact map. The live device is
+    /// preferred because it uploads the field; the offscreen renderer is the
+    /// fallback when the live viewport could not be created.
     pub(super) fn granted_texture_dimension(&self) -> u32 {
         if let Some(viewport) = self.live_viewport.as_ref() {
             if let Ok(viewport) = viewport.lock() {

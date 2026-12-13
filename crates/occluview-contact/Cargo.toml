@@ -1,4 +1,4 @@
-# occluview-contact — occlusal contact law with its own determinism tests; render's shader test cross-checks its colour stops.
+# Occlusal contact metrology: signed surface fields and clinical colour laws.
 [package]
 name = "occluview-contact"
 version.workspace = true
@@ -17,8 +17,7 @@ occluview-geometry = { workspace = true }
 rayon = { workspace = true }
 
 [dev-dependencies]
-# The determinism test installs its own rayon pool to pin that the result does
-# not depend on the thread count.
+# The determinism test pins its own single-thread rayon pool.
 rayon = { workspace = true }
 
 [lints]

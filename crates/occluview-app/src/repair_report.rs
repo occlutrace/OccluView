@@ -1,14 +1,8 @@
 //! Post-repair report card.
 //!
-//! One-click Repair already drops a one-line status toast (the executor in
-//! `app/app_layer_edits/repair.rs`). This module adds the persistent *card*
-//! the operator reads to see what the pass did: one human line per non-zero
-//! pass with a small painted icon, the informational open-rim tail, and a
-//! positive "nothing to repair" confirmation when the mesh was already clean
-//! (matching the dental CAD convention — a clean scan still gets an answer).
-//!
-//! The kernel [`RepairReport`] is consumed read-only; every number shown here
-//! is one of its existing fields. Presentation only — no mesh logic lives here.
+//! One line per non-zero repair pass with a gutter icon, an informational
+//! open-rim tail, and a positive headline when the mesh was already clean.
+//! Presentation only: every number comes read-only from [`RepairReport`].
 
 use eframe::egui;
 use occluview_mesh_edit::RepairReport;
@@ -18,9 +12,7 @@ use crate::ui::icons::AppIcon;
 use crate::ui::modal_surface::show_information_modal;
 use crate::ui::ui_theme;
 
-/// The small glyph painted in a report line's gutter. Removals borrow the
-/// editor's trash glyph, closed pinholes borrow the close-holes glyph, and
-/// pure topology fixes get a neutral accent check ("done").
+/// Gutter glyph for a report line: removal, closed rim, or neutral fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LineIcon {
     /// Something was deleted (slivers, duplicate/debris faces, unused verts).
@@ -43,8 +35,7 @@ pub(crate) struct ReportLine {
 
 /// One human line per non-zero pass, in pipeline order. Zero passes are
 /// suppressed, so an all-clean report yields an empty vector (the caller shows
-/// the clean headline instead). Counts render through the catalog with a
-/// numeric select operand and a thousands-grouped display string.
+/// the clean headline instead).
 #[must_use]
 pub(crate) fn report_lines(report: &RepairReport, locale: &LocaleManager) -> Vec<ReportLine> {
     // (icon, count, catalog key) in pipeline order. Zero counts are filtered
@@ -144,11 +135,8 @@ pub(crate) fn skipped_rims_line(report: &RepairReport, locale: &LocaleManager) -
     })
 }
 
-/// Full per-pass dump for the clipboard: before/after counts and every pass
-/// including the zeros, so a support ticket carries the whole picture.
-///
-/// Every label comes from the catalog, so the payload reaches the clipboard in
-/// the operator's language rather than in English.
+/// Per-pass dump for the clipboard: before/after counts and every pass,
+/// including zeros, in the active language.
 #[must_use]
 #[cfg(test)]
 fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager) -> String {
@@ -189,8 +177,7 @@ fn copy_details(layer_label: &str, report: &RepairReport, locale: &LocaleManager
     );
     let _ = writeln!(out);
 
-    // (catalog key, count) in pipeline order. Unlike the card, the dump keeps
-    // the zero rows: a support ticket wants the passes that did nothing too.
+    // The dump keeps zero rows; the card suppresses them.
     let rows: [(crate::i18n::MessageId, usize); 13] = [
         (
             crate::i18n::message_id!("repair-copy-welded"),
@@ -282,9 +269,7 @@ const REPAIR_MODAL_BODY_ROW_HEIGHT: f32 = 22.0;
 const REPAIR_MODAL_BODY_MIN_HEIGHT: f32 = 42.0;
 const REPAIR_MODAL_BODY_MAX_HEIGHT: f32 = 230.0;
 
-/// Use the same bounded, centered modal surface as About and the license
-/// viewer, so the card cannot grow from its report rows and drift toward the
-/// viewport edge.
+/// Bounded, centered modal surface shared with About and the license viewer.
 fn show_repair_modal<T>(
     ctx: &egui::Context,
     close_label: &str,
@@ -329,20 +314,14 @@ impl RepairReportDialog {
         self.card = None;
     }
 
-    /// Whether the card is in front of the operator.
-    ///
-    /// The tool hotkeys and every tool's Escape handler ask
-    /// [`OccluviewApp::modal_dialog_open`], so this card has to be one of its
-    /// terms: without it Escape would close the tool behind the card — and for
-    /// Align that is `cancel_align_session`, which puts every scan back where
-    /// the session found it.
+    /// Whether the card is in front of the operator. Escape and tool hotkeys
+    /// must see it, or they act on the tool behind the card.
     #[must_use]
     pub(crate) const fn is_open(&self) -> bool {
         self.card.is_some()
     }
 
-    /// Test probe: `None` when closed, else `Some(true)` if the open card is
-    /// the clean-confirmation variant, `Some(false)` if it lists repairs.
+    /// `Some(true)` for the clean variant, `Some(false)` when repairs are listed.
     #[cfg(test)]
     pub(crate) fn showing_clean(&self) -> Option<bool> {
         self.card
@@ -357,8 +336,7 @@ impl RepairReportDialog {
             return;
         };
 
-        // Pull everything the window body needs into owned locals so the
-        // borrow of `self.card` ends before we may clear it below.
+        // Copy the card's data out so `self.card` can be cleared after the modal.
         let changed = card.report.changed_content();
         let layer_label = card.layer_label.clone();
         let lines = if changed {
@@ -402,11 +380,8 @@ impl RepairReportDialog {
             ui.separator();
             ui.add_space(6.0);
 
-            // Give the report body a content-sized viewport before adding its
-            // rows. A bare ScrollArea can inherit the modal's unconstrained
-            // height during egui's sizing pass and expand the card to the
-            // whole window; this capped slot keeps long reports scrollable
-            // without reserving a large blank area for short reports.
+            // A bare ScrollArea can inherit the modal's unconstrained height during
+            // sizing; this capped slot keeps long reports scrollable without a blank gap.
             let body_width = ui.available_width();
             ui.allocate_ui_with_layout(
                 egui::vec2(body_width, body_height),
@@ -512,9 +487,8 @@ mod tests {
         manager
     }
 
-    /// Wireframe screenshots of the repair card in every embedded locale
-    /// for human visual review (`target/i18n-shots/`, never committed).
-    /// Solid fills are painted shapes; magenta boxes are text extents.
+    /// Wireframe screenshots in every embedded locale. Solid fills are painted
+    /// shapes; magenta boxes are text extents.
     #[test]
     fn repair_card_wireframes_for_visual_review() {
         #![allow(clippy::expect_used)]
@@ -729,8 +703,7 @@ mod tests {
         assert!(details.contains("Removed debris faces"));
     }
 
-    /// The clipboard payload used to be hardcoded English in a seven-language
-    /// application.
+    /// The dump follows the active language.
     #[test]
     fn copy_details_reaches_the_clipboard_in_the_active_language() {
         let details = copy_details("scan.stl", &multi_report(), &russian());

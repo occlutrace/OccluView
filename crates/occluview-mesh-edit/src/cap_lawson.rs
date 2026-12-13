@@ -12,14 +12,15 @@ use std::collections::{BTreeSet, HashMap};
 use glam::{Vec2, Vec3};
 
 use super::cap_delaunay::{
-    apex_of, circumcircle_verdict, replace_edge, signed_area, CircleVerdict,
+    apex_of, circumcircle_verdict, replace_edge_apex, double_signed_area, normalized_quad,
+    quad_from_positions, CircleVerdict,
 };
-use super::cap_minweight::TakenTriangles;
+use super::cap_support::TakenTriangles;
 
-/// Safety valve on total flips per repair call, as a multiple of the triangle
-/// count. Lawson terminates on planar inputs (inside-flips lexicographically
+/// Safety valve on total flips per repair call: 32 per triangle with a floor of
+/// 1024. Lawson terminates on planar inputs (inside-flips lexicographically
 /// increase the angle vector; tie-flips strictly shorten the diagonal), so the
-/// budget only guards numerically degenerate inputs from cycling forever.
+/// budget only stops degenerate cycling; the 3D path has no such proof.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
 /// Undirected edge key.
@@ -41,11 +42,11 @@ pub(super) struct CapMesh {
 impl CapMesh {
     #[cfg(test)]
     pub(super) fn new(triangles: Vec<[usize; 3]>) -> Self {
-        Self::avoiding(triangles, TakenTriangles::new())
+        Self::with_taken(triangles, TakenTriangles::new())
     }
 
     /// A cap triangulation whose flips never produce a `taken` triangle.
-    pub(super) fn avoiding(triangles: Vec<[usize; 3]>, taken: TakenTriangles) -> Self {
+    pub(super) fn with_taken(triangles: Vec<[usize; 3]>, taken: TakenTriangles) -> Self {
         let mut owners: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
         for (slot, &[a, b, c]) in triangles.iter().enumerate() {
             for (u, v) in [(a, b), (b, c), (c, a)] {
@@ -68,9 +69,8 @@ impl CapMesh {
         &self.triangles
     }
 
-    /// Every edge currently in the triangulation, ascending. Snapshot for a
-    /// deterministic bisection pass; entries may be invalidated by splits made
-    /// later in the same pass, so callers re-check membership via [`Self::owner_pair`].
+    /// Every edge, ascending. A snapshot for one bisection pass; later splits
+    /// invalidate entries, so callers re-check with [`Self::owner_pair`].
     pub(super) fn edges_sorted(&self) -> Vec<(usize, usize)> {
         let mut edges: Vec<(usize, usize)> = self.owners.keys().copied().collect();
         edges.sort_unstable();
@@ -128,13 +128,10 @@ impl CapMesh {
         }
     }
 
-    /// Conforming 2:4 bisection of interior edge `(u, v)` at the already-pushed
-    /// planar vertex `midpoint_index`. Both owner triangles are split with
-    /// winding preserved; the four edges around each rewritten quad plus the
-    /// new spokes are pushed into `suspects` for the next Lawson repair.
-    ///
-    /// The caller has verified via [`Self::owner_pair`] that the edge is
-    /// interior, so this cannot fail; rim edges (one owner) are never split.
+    /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`,
+    /// which the caller has already pushed. Both owners are split with winding
+    /// preserved; the edges around each rewritten quad and the new spokes join
+    /// `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -179,7 +176,7 @@ impl CapMesh {
     /// parameterization `uv`.
     pub(super) fn lawson(&mut self, uv: &[Vec2], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
-            unit_quad([uv[u], uv[v], uv[apex1], uv[apex2]])
+            normalized_quad([uv[u], uv[v], uv[apex1], uv[apex2]])
         });
     }
 
@@ -187,7 +184,7 @@ impl CapMesh {
     /// judged in its own tangent frame derived from the four 3D positions. Used
     /// by the projection-free cap path, where no global planar parameterization
     /// exists (the rim's projection self-overlaps).
-    pub(super) fn lawson_3d(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
+    pub(super) fn lawson_in_space(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             quad_from_positions(positions, u, v, apex1, apex2)
         });
@@ -223,10 +220,7 @@ impl CapMesh {
             if self.owners.contains_key(&diagonal) {
                 continue;
             }
-            // Judge the quad in its own units: every predicate below carries an
-            // absolute tolerance, which only means "relative" once the quad is
-            // brought to unit size (and no square of a coordinate can overflow
-            // or underflow).
+            // Unit-size quad: the predicates below use absolute tolerances.
             let Some(quad) = quad_of(u, v, apex1, apex2) else {
                 continue;
             };
@@ -246,11 +240,11 @@ impl CapMesh {
                 })
             };
             // Convex-quad test: both candidates keep the original winding sign.
-            let sign = signed_area(&quad, local(self.triangles[t1])).signum();
-            let candidate1 = replace_edge(self.triangles[t1], (u, v), apex2);
-            let candidate2 = replace_edge(self.triangles[t2], (v, u), apex1);
-            let area1 = signed_area(&quad, local(candidate1));
-            let area2 = signed_area(&quad, local(candidate2));
+            let sign = double_signed_area(&quad, local(self.triangles[t1])).signum();
+            let candidate1 = replace_edge_apex(self.triangles[t1], (u, v), apex2);
+            let candidate2 = replace_edge_apex(self.triangles[t2], (v, u), apex1);
+            let area1 = double_signed_area(&quad, local(candidate1));
+            let area2 = double_signed_area(&quad, local(candidate2));
             if area1 * sign <= f32::EPSILON || area2 * sign <= f32::EPSILON {
                 continue;
             }
@@ -282,189 +276,5 @@ impl CapMesh {
     }
 }
 
-/// Project a cap quad into its own tangent plane for a projection-free Delaunay
-/// test. The quad boundary runs `u -> apex1 -> v -> apex2` (the two owner
-/// triangles share edge `u..v` with opposite orientation). Returns `None` when
-/// the quad is degenerate or numerically unsafe, which simply skips the flip.
-fn quad_from_positions(
-    positions: &[Vec3],
-    u: usize,
-    v: usize,
-    apex1: usize,
-    apex2: usize,
-) -> Option<[Vec2; 4]> {
-    let (pu, pv, pa1, pa2) = (
-        positions[u],
-        positions[v],
-        positions[apex1],
-        positions[apex2],
-    );
-    let e1 = pv - pu;
-    if !e1.is_finite() || e1.length_squared() <= f32::EPSILON {
-        return None;
-    }
-    let e1 = e1.normalize();
-    // Newell normal over the quad boundary: robust for a non-planar quad and
-    // deterministic in the ring order.
-    let ring = [pu, pa1, pv, pa2];
-    let mut normal = Vec3::ZERO;
-    for i in 0..4 {
-        let a = ring[i];
-        let b = ring[(i + 1) % 4];
-        normal.x += (a.y - b.y) * (a.z + b.z);
-        normal.y += (a.z - b.z) * (a.x + b.x);
-        normal.z += (a.x - b.x) * (a.y + b.y);
-    }
-    if !normal.is_finite() || normal.length_squared() <= f32::EPSILON {
-        return None;
-    }
-    let e2 = normal.normalize().cross(e1);
-    if !e2.is_finite() || e2.length_squared() <= f32::EPSILON {
-        return None;
-    }
-    let project = |p: Vec3| {
-        let d = p - pu;
-        Vec2::new(d.dot(e1), d.dot(e2))
-    };
-    unit_quad([project(pu), project(pv), project(pa1), project(pa2)])
-}
-
-/// The quad translated to its first corner and divided by its largest
-/// coordinate extent, or `None` when it is degenerate or not finite.
-fn unit_quad(points: [Vec2; 4]) -> Option<[Vec2; 4]> {
-    let origin = points[0];
-    let extent = points
-        .iter()
-        .map(|point| (*point - origin).abs().max_element())
-        .fold(0.0_f32, f32::max);
-    if !extent.is_finite() || extent <= 0.0 {
-        return None;
-    }
-    let unit = points.map(|point| (point - origin) / extent);
-    unit.iter().all(|point| point.is_finite()).then_some(unit)
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lawson_diagonal_choice_is_scale_independent() {
-        for scale in [1.0e-20, 1.0e-4, 1.0, 1.0e20] {
-            let uv = [
-                Vec2::ZERO,
-                Vec2::new(4.0, 0.0),
-                Vec2::new(4.0, 3.0),
-                Vec2::new(0.5, 1.0),
-            ]
-            .map(|point| point * scale);
-            let mut cap = CapMesh::new(vec![[0, 1, 2], [0, 2, 3]]);
-            cap.lawson(&uv, cap.edges_sorted().into_iter().collect());
-            assert!(
-                cap.owner_pair((1, 3)).is_some(),
-                "the non-Delaunay diagonal must flip at scale {scale}: {:?}",
-                cap.triangles()
-            );
-            assert!(cap.owner_pair((0, 2)).is_none());
-        }
-    }
-
-    /// A quad whose fourth corner sits strictly inside the circumcircle of the
-    /// first triangle: Lawson must flip the shared diagonal.
-    #[test]
-    fn lawson_flips_a_non_delaunay_diagonal() {
-        // Circumcircle of (0,0),(4,0),(4,3) has center (2,1.5), r=2.5; vertex
-        // (0.5,1.0) lies strictly inside it, so diagonal (0,2) is not Delaunay.
-        let uv = [
-            Vec2::new(0.0, 0.0),
-            Vec2::new(4.0, 0.0),
-            Vec2::new(4.0, 3.0),
-            Vec2::new(0.5, 1.0),
-        ];
-        let mut cap = CapMesh::new(vec![[0, 1, 2], [0, 2, 3]]);
-        let seeds: BTreeSet<(usize, usize)> = cap.edges_sorted().into_iter().collect();
-        cap.lawson(&uv, seeds);
-        let has_flipped_diagonal = cap
-            .triangles()
-            .iter()
-            .any(|t| t.contains(&1) && t.contains(&3));
-        assert!(
-            has_flipped_diagonal,
-            "expected the flip to diagonal (1,3), got {:?}",
-            cap.triangles()
-        );
-    }
-
-    /// The projection-free flip must reach the same verdict from the four 3D
-    /// positions alone, judged in the quad's own tangent frame. The quad here
-    /// lies in the `z = 0` plane, so the 3D positions are the same planar
-    /// configuration as [`Self::lawson_flips_a_non_delaunay_diagonal`].
-    #[test]
-    fn lawson_3d_flips_a_non_delaunay_quad() {
-        let positions = [
-            Vec3::new(0.0, 0.0, 0.0),
-            Vec3::new(4.0, 0.0, 0.0),
-            Vec3::new(4.0, 3.0, 0.0),
-            Vec3::new(0.5, 1.0, 0.0),
-        ];
-        let mut cap = CapMesh::new(vec![[0, 1, 2], [0, 2, 3]]);
-        let seeds: BTreeSet<(usize, usize)> = cap.edges_sorted().into_iter().collect();
-        cap.lawson_3d(&positions, seeds);
-        let flipped = cap
-            .triangles()
-            .iter()
-            .any(|t| t.contains(&1) && t.contains(&3));
-        assert!(
-            flipped,
-            "the 3D quad must flip to diagonal (1,3), got {:?}",
-            cap.triangles()
-        );
-    }
-
-    /// Bisection keeps the owner map consistent: every edge of every triangle
-    /// owns the right slots, and the parent edge is removed.
-    #[test]
-    fn bisect_keeps_owner_map_consistent() {
-        let mut cap = CapMesh::new(vec![[0, 1, 2], [0, 2, 3]]);
-        let mut suspects = BTreeSet::new();
-        let owners = cap.owner_pair((0, 2)).expect("interior edge");
-        cap.bisect((0, 2), owners, 4, &mut suspects);
-        assert_eq!(cap.triangles().len(), 4);
-        assert!(
-            cap.owner_pair((0, 2)).is_none(),
-            "split edge must be removed"
-        );
-        // Rebuild from scratch and compare owner maps.
-        let rebuilt = CapMesh::new(cap.triangles().to_vec());
-        let mut expected: Vec<_> = rebuilt.owners.iter().collect();
-        let mut actual: Vec<_> = cap.owners.iter().collect();
-        expected.sort();
-        actual.sort();
-        assert_eq!(
-            actual, expected,
-            "incremental owner map must equal a fresh rebuild"
-        );
-        assert!(suspects.contains(&(0, 4)) && suspects.contains(&(2, 4)));
-    }
-
-    /// The repair is deterministic: two runs over the same input produce the
-    /// same triangulation.
-    #[test]
-    fn lawson_is_deterministic() {
-        let uv: Vec<Vec2> = (0..12)
-            .map(|i| {
-                let angle = std::f32::consts::TAU * (i as f32) / 12.0;
-                Vec2::new(angle.cos(), angle.sin())
-            })
-            .chain([Vec2::new(0.1, 0.05)])
-            .collect();
-        let fan: Vec<[usize; 3]> = (1..11).map(|i| [0, i, i + 1]).collect();
-        let run = || {
-            let mut cap = CapMesh::new(fan.clone());
-            let seeds: BTreeSet<(usize, usize)> = cap.edges_sorted().into_iter().collect();
-            cap.lawson(&uv, seeds);
-            cap.triangles().to_vec()
-        };
-        assert_eq!(run(), run());
-    }
-}
+mod tests;

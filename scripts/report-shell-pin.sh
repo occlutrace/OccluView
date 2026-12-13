@@ -1,19 +1,7 @@
 #!/usr/bin/env bash
-# Report which shell source the next release will ship.
-#
-# The release MSI builds occluview_shell.dll from a pinned revision while the
-# viewer builds from the current tree. That is deliberate (Explorer loads the
-# DLL in its own process), and it is exactly the kind of deliberate exception
-# that turns into a silent divergence: the pin lives in a build script, and the
-# released artifacts say nothing about it.
-#
-# This script makes the pin visible. It writes the revision, its tag, and every
-# commit that has touched a crate the shell links since that revision, so the
-# release records what the shipped DLL is and how far behind it is.
-#
-# Usage:
-#   scripts/report-shell-pin.sh [output.json]
-#
+# Writes the shell pin report: the pinned revision, its tag, and the commits
+# that touched the crates the shell links since that revision.
+# Usage: scripts/report-shell-pin.sh [output.json]
 # Without an argument it prints the report to stdout.
 set -euo pipefail
 
@@ -25,17 +13,7 @@ if [[ ! -f "$pin_file" ]]; then
   exit 1
 fi
 
-# Read every field the script needs through ONE Python call, NUL-delimited.
-#
-# Line-based reads are fragile here: on a Windows runner Python's text mode
-# writes CRLF, and command substitution drops the newline but keeps the
-# carriage return. A revision left as `<sha>\r` makes `git cat-file -e` fail and
-# aborts the script; a crate left as `occluview-shell\r` is a pathspec matching
-# nothing, so the delta silently collapses to whichever names happened to
-# survive and the reviewer is shown less work than there is. A NUL delimiter
-# cannot appear in any of these values, so the field boundaries survive any
-# line-ending convention. Read into an array so the values keep their own
-# characters, and strip a stray CR defensively.
+# Read fields NUL-delimited; CRLF line endings would otherwise corrupt values.
 mapfile -d '' -t pin_fields < <(
   python3 -c '
 import json, sys
@@ -58,29 +36,16 @@ fi
 
 paths=()
 for crate in "${pin_fields[@]:2}"; do
-  # Belt and braces: the NUL framing already keeps the names clean, but a stray
-  # carriage return here would silently drop the crate from the delta.
   crate="${crate%$'\r'}"
   [[ -n "$crate" ]] && paths+=("crates/$crate")
 done
 
-# Resolve the pin to a commit reachable from HEAD before measuring the delta.
-#
-# The pin is a SHA from a rewritten lineage: an identical tree exists on HEAD's
-# history under a different commit id (the released v1.1.0 is such a twin). The
-# recorded SHA is the right thing to name — it is what the GitHub release points
-# at — but `pin..HEAD` against an unreachable commit counts commits that landed
-# BEFORE the tag as if they came after it, which inflates the delta by dozens of
-# entries and tells the reviewer to backport work that already shipped.
-#
-# So: find the HEAD-reachable commit with the same tree and measure from that.
-# When no twin exists the pin itself is used, and `ancestor_of_viewer` in the
-# report says it is not on this history.
+# If the pin is not an ancestor of HEAD, measure from the HEAD commit with the
+# same tree; without one, the pin itself is the base.
 pin_tree="$(git rev-parse "${revision}^{tree}" 2>/dev/null || true)"
 delta_base="$revision"
 if [[ -n "$pin_tree" ]] && ! git merge-base --is-ancestor "$revision" HEAD 2>/dev/null; then
-  # Print the first match without exiting early: an `exit` in awk closes the
-  # pipe, git log dies of SIGPIPE, and `pipefail` then aborts the whole script.
+  # Do not exit early in awk; it SIGPIPEs git log and pipefail aborts the script.
   twin="$(git log --format='%H %T' HEAD 2>/dev/null \
     | awk -v tree="$pin_tree" '!found && $2 == tree { print $1; found = 1 }')"
   if [[ -n "$twin" ]]; then
@@ -88,14 +53,11 @@ if [[ -n "$pin_tree" ]] && ! git merge-base --is-ancestor "$revision" HEAD 2>/de
   fi
 fi
 
-# Commits that touched a crate the shell links. This is the list a backport has
-# to consider, and the number a reviewer should see before approving a release.
+# Commits that touched a crate the shell links.
 delta_file="$(mktemp -t occluview-shell-delta-XXXXXX)"
 trap 'rm -f "$delta_file"' EXIT
 git log --no-merges --pretty=format:'%H %ad %s' --date=short \
   "${delta_base}..HEAD" -- "${paths[@]}" > "$delta_file" || true
-# `git log --pretty=format:` separates rather than terminates, so the last
-# line carries no newline and `wc -l` would report one commit too few.
 commits="$(git rev-list --no-merges --count "${delta_base}..HEAD" -- "${paths[@]}" 2>/dev/null || echo 0)"
 
 head_revision="$(git rev-parse HEAD)"
@@ -132,11 +94,8 @@ reachable = (
     == 0
 )
 
-# The local clone may have been rewritten (a filter-branch run does that), which
-# makes a released commit look unreachable while it is still the tag the world
-# downloads. The remote's tags are the authoritative answer, so ask them. Match
-# the resolved base too: a pin from a rewritten lineage shares its tree with the
-# reachable commit the tag actually points at, and that commit is what names it.
+# A rewritten clone can make the pin look unreachable; the remote's tags are
+# authoritative.
 remote_tag = None
 remote = subprocess.run(
     ["git", "ls-remote", "--tags", "origin"],
@@ -164,10 +123,7 @@ report = {
     "shell_crates": pin["shell_crates"],
     "commits_behind": int(os.environ["REPORT_COMMITS"]),
     "commits": delta,
-    # Which commit the delta was measured from, when it is not the pin itself.
-    # A rewritten lineage means the pin can be unreachable while its tree is on
-    # this history; the delta is then taken from that twin, and recording it lets
-    # a reader reproduce the count.
+    # Commit the delta was measured from, when it is not the pin itself.
     "delta_base": delta_base,
     "why": pin["why"],
     "retire_when": pin["retire_when"],

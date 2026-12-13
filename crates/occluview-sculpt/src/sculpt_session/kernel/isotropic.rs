@@ -1,20 +1,18 @@
-//! Live isotropic remeshing of the shape produced by the current dab.
-//! Every proposed relocation lands on the surface the edit replaces and is
-//! checked against that local surface before commit. Release records history
-//! only; it cannot start another geometry operation.
+//! Live isotropic remeshing of the surface the current dab produced.
+//! A proposed relocation lands on, and is checked against, the local
+//! surface it replaces before it is committed. Release records history only;
+//! it cannot start another geometry operation.
 
 use super::remesh::LocalSurface;
 use super::*;
 use crate::RemeshPolicy;
 
-/// Relaxation passes per swept step. Brush time, not travel length, sets the
-/// deformation dose, so respace gets a fixed pair budget per call.
+/// Respace settle passes per isotropic cycle.
 const LIVE_RESPACE_PASSES: usize = 2;
-/// Stop the cycle when the largest accepted move is below two percent of the
+/// Stop the cycle when the largest accepted move is at or below 2% of the
 /// target spacing.
 const LIVE_RESPACE_SETTLED_SHARE: f64 = 0.02;
-/// Skip landing and surface checks when a swept step's pull is below five
-/// percent of the target spacing.
+/// Skip a vertex when its pull is at or below 5% of the target spacing.
 const LIVE_RESPACE_VERTEX_SETTLED_SHARE: f64 = 0.05;
 
 impl SculptSession {
@@ -26,15 +24,15 @@ impl SculptSession {
         if !self.live_topology_open() || !(target > 0.0) {
             return;
         }
-        let tolerance = Self::remesh_tolerance_mm(target);
+        let tolerance = Self::tolerance_for_target_mm(target);
         let share = policy.max_operations_per_dab / 3;
         let mut journal = std::mem::take(&mut self.topo_journal);
         self.begin_op_stage(share);
-        self.densify_footprint_inner(dab, policy, &mut journal);
+        self.split_footprint_edges(dab, policy, &mut journal);
         let append_base = self.live_tris;
         let region = std::mem::take(&mut self.region_points);
         self.begin_op_stage(share);
-        self.collapse_footprint_inner(
+        self.collapse_footprint(
             &region,
             policy,
             target,
@@ -47,10 +45,10 @@ impl SculptSession {
                 .max_operations_per_dab
                 .saturating_sub(self.dab_topo_ops),
         );
-        self.flip_footprint_inner(&region, policy, target, tolerance, &mut journal);
+        self.flip_footprint(&region, policy, target, tolerance, &mut journal);
         self.end_op_stage();
         self.region_points = region;
-        self.refresh_rewired_normals();
+        self.refresh_remesh_brush_normals();
         self.respace_dab(target, tolerance, &mut journal);
         self.topo_journal = journal;
         let bytes = self.topo_journal.encoded_size_words() as u64 * 4;
@@ -58,33 +56,31 @@ impl SculptSession {
         self.topo_budget_open = bytes < policy.max_journal_bytes_per_stroke as u64;
     }
 
-    /// Merges and flips rewire faces without touching positions, and their
-    /// corners' normals are refreshed only by the post-dab upkeep. The
-    /// relaxation slides along those normals, so it reads current ones.
-    fn refresh_rewired_normals(&mut self) {
+    /// Refresh the brush normals of the groups the remesh stages touched. A
+    /// collapse also moves its survivor, and the relaxation slides along these
+    /// normals, so it must read current ones.
+    fn refresh_remesh_brush_normals(&mut self) {
         if self.topo_touched.is_empty() {
             return;
         }
         let touched = std::mem::take(&mut self.topo_touched);
         let scope = self.collect_normal_scope(&touched);
-        self.refresh_brush_scope_normals(&scope);
+        self.refresh_brush_normals_from_positions(&scope);
         self.normal_scope = scope;
         self.topo_touched = touched;
     }
 
-    // the tangential settle loop is one set of fixed-point passes.
     #[allow(clippy::too_many_lines)]
     fn respace_dab(&mut self, target_mm: f64, tolerance: f64, journal: &mut TopoJournal) {
         if self.region_points.is_empty() {
             return;
         }
-        // Footprint membership by stamp: one flag per group, no hashing.
-        let inside = self.next_selection_stamp();
+        let inside_stamp = self.next_selection_stamp();
         let mut groups: Vec<u32> = Vec::with_capacity(self.region_points.len());
         for index in 0..self.region_points.len() {
             let group = self.region_points[index].group;
-            if self.selection_stamp[group as usize] != inside {
-                self.selection_stamp[group as usize] = inside;
+            if self.selection_stamp[group as usize] != inside_stamp {
+                self.selection_stamp[group as usize] = inside_stamp;
                 groups.push(group);
             }
         }
@@ -105,12 +101,10 @@ impl SculptSession {
             {
                 let surface = LiveSpacing { session: &*self };
                 for &group in &groups {
-                    // The topology's own domain, verbatim: the same predicate
-                    // the collapse and flip use. A vertex whose triangles this
-                    // cycle may rewrite must also be a vertex whose position it
-                    // may correct, or the band is rebuilt around the same
-                    // uneven spacing on every pass and looks frozen.
-                    if !self.group_is_editable(group) {
+                    // Restrict this to live groups, the same domain collapse
+                    // and flip use, so every vertex this cycle may rewire is
+                    // also one it may move.
+                    if !self.group_is_live(group) {
                         continue;
                     }
                     if self.group_is_boundary(group) {
@@ -120,7 +114,7 @@ impl SculptSession {
                     if neighbors.len() < 2
                         || neighbors
                             .iter()
-                            .any(|&n| self.selection_stamp[n as usize] != inside)
+                            .any(|&n| self.selection_stamp[n as usize] != inside_stamp)
                     {
                         continue;
                     }
@@ -156,12 +150,10 @@ impl SculptSession {
                 if step <= 1e-12 {
                     continue;
                 }
-                // A slide must preserve every incident live face, and every
-                // face must stay on the star it replaces. A new face differs
-                // from its old one in the moved corner only, so each point the
-                // cover test samples lies within half the step of the same
-                // point on the old face, which is on the star: a step inside
-                // the tolerance cannot leave it, and needs no test.
+                // A slide must preserve every incident live face and keep each new
+                // face on the star it replaces. A new face differs from that star
+                // only in the moved corner, and its samples are within half a step
+                // of the same points, so a step within tolerance needs no cover test.
                 let covered = step <= tolerance;
                 let mut safe = true;
                 for &tri in self.topology.incident_triangles(group) {
@@ -201,11 +193,10 @@ impl SculptSession {
             if pass_moved == 0 || largest_pull <= settled_scale {
                 break;
             }
-            // The dab may have changed normals for stationary groups before
-            // this pass too. Refresh the complete respace footprint before
-            // the next pass derives its tangential directions.
+            // Refresh the whole respace footprint before the next pass derives
+            // its tangential directions.
             let touched = self.collect_normal_scope(&groups);
-            self.refresh_brush_scope_normals(&touched);
+            self.refresh_brush_normals_from_positions(&touched);
             self.normal_scope = touched;
         }
     }

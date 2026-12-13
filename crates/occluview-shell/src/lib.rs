@@ -1,21 +1,11 @@
-//! `occluview-shell` — Windows COM shell extension for OccluView.
+//! `occluview-shell` -- Windows COM shell extension for OccluView.
 //!
-//! Implements `IThumbnailProvider` as an out-of-process COM server hosted by
-//! Windows in `dllhost.exe`.
-//!
-//! The thumbnail reuses [`occluview_render`] offscreen path — one shader, one
-//! camera — so a given mesh rasterizes exactly as it does in the app. Large
-//! files are the exception by design: past the fidelity cutoffs in
-//! [`occluview_thumbnail`] the tile is drawn from a decimated preview mesh
-//! through the same pipeline.
-//!
+//! One in-process COM DLL with a thumbnail provider and a preview handler; the
+//! preview CLSID is registered with the Windows Prevhost AppID. Both render
+//! through [`occluview_render`].
 #![cfg_attr(not(test), deny(unsafe_code))]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
-// The COM class (`com.rs`) is `unsafe` by definition (FFI + raw pointers across
-// the COM ABI). Its module-level `#![allow(unsafe_code)]` overrides this gate
-// under `cfg(windows)` only; the platform-agnostic code stays panic-free and
-// unsafe-free. We use `deny` rather than `forbid` precisely so the Windows COM
-// module can relax it — `forbid` is unreleasable.
+// deny rather than forbid: the Windows COM module relaxes unsafe_code for FFI.
 
 #[cfg(any(windows, test))]
 mod deferred_source;

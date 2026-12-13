@@ -1,6 +1,7 @@
 //! Essential commands for the embedded attachment / Explorer preview.
 
 pub(crate) mod icons;
+mod dib;
 use icons::PreviewMenuIcon;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,7 +12,7 @@ pub(crate) enum PreviewMenuCommand {
 }
 
 impl PreviewMenuCommand {
-    // Retired ids (Edit, presets and Copy image) are never reused.
+    // Ids are stable: insert new commands with new numbers, never reuse old ones.
     pub(crate) const fn id(self) -> u32 {
         match self {
             Self::Open => 1,

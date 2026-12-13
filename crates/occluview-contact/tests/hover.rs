@@ -1,7 +1,6 @@
 //! Reading a value off the surface: the number, its unit, and the corner blend.
 //!
-//! A colour map without a number is a picture, and the number is written the way
-//! a technician writes it: micrometres below a millimetre, millimetres above it.
+//! Below a millimetre the readout is in micrometres, above it in millimetres.
 
 #![allow(
     clippy::unwrap_used,
@@ -42,9 +41,8 @@ fn a_reading_carries_its_side_of_touch() {
     assert_eq!(gap.kind, ContactReadingKind::Gap);
     assert_eq!(format_contact_value(gap.magnitude_mm), "150 µm");
 
-    // Below the sign dead-band a reading is touch, not a sub-micron
-    // interference: the same decision the field makes, so the number and the
-    // pixels agree about where contact begins.
+    // Below the sign dead-band a reading is touch, not a sub-micron interference,
+    // matching the field's own decision.
     let touching = ContactReading::from_signed_mm(-0.000_5).expect("a measured vertex");
     assert_eq!(touching.kind, ContactReadingKind::Gap);
     assert!(
@@ -91,8 +89,7 @@ fn a_triangle_blends_its_corners_the_way_the_shader_does() {
 }
 
 /// A triangle whose corners were all unmeasured has no reading, not a sentinel
-/// reported as a distance — while an out-of-range request is a caller bug that
-/// returns nothing rather than panicking.
+/// reported as a distance.
 #[test]
 fn a_triangle_with_nothing_measured_reports_nothing() {
     let values = [NO_CONTACT_MM, NO_CONTACT_MM, NO_CONTACT_MM];
@@ -116,6 +113,7 @@ fn a_triangle_with_nothing_measured_reports_nothing() {
     );
 }
 
+/// An out-of-range triangle index returns nothing rather than panicking.
 #[test]
 fn an_extreme_triangle_index_reports_nothing_without_panicking() {
     let values = [-0.2, -0.1, 0.0];
@@ -127,6 +125,7 @@ fn an_extreme_triangle_index_reports_nothing_without_panicking() {
     }
 }
 
+/// A triangle that names a vertex outside the field returns nothing.
 #[test]
 fn a_missing_triangle_corner_reports_nothing() {
     assert_eq!(

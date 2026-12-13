@@ -223,14 +223,14 @@ fn removing_a_layer_keeps_the_survivor_path_aligned() {
     );
 }
 
-fn append_cuttable_layer(scene: &mut Scene, name: &str, x_offset: f32) {
-    let mut other = cuttable_scene(name);
+fn add_grid_layer(scene: &mut Scene, name: &str, x_offset: f32) {
+    let mut other = grid_scene(name);
     let mut entry = other.remove(0).expect("the grid scene holds one layer");
     entry.transform = glam::Affine3A::from_translation(glam::Vec3::new(x_offset, 0.0, 0.0));
     scene.add(entry);
 }
 
-fn cuttable_scene(name: &str) -> Scene {
+fn grid_scene(name: &str) -> Scene {
     let cols = 4;
     let rows = 4;
     let mut vertices = Vec::new();
@@ -295,7 +295,7 @@ fn cut_one_triangle(app: &mut OccluViewApp, index: usize) {
         );
     }
     let mut draft = scene.as_ref().clone();
-    let apply = app_layer_edits::apply_visible_selected_face_mesh_edit_action(
+    let apply = app_layer_edits::apply_visible_selected_face_mesh_edit_action_for_test(
         &mut draft,
         &mut app.workspace.scenes[0].document.edit_mode,
         LayerContextAction::CutSelectionToNewLayer,
@@ -351,8 +351,8 @@ fn a_second_generation_part_keeps_its_ancestor_file() {
     let _ = std::fs::create_dir_all(&cases);
     let lower_file = cases.join("lower.stl");
     let bite_file = cases.join("bite.obj");
-    let mut scene = cuttable_scene("lower");
-    append_cuttable_layer(&mut scene, "bite", 20.0);
+    let mut scene = grid_scene("lower");
+    add_grid_layer(&mut scene, "bite", 20.0);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
     app.workspace.scenes[0].document.current_paths = vec![lower_file.clone(), bite_file.clone()];
 
@@ -407,7 +407,7 @@ fn a_second_generation_part_keeps_its_ancestor_file() {
     );
 }
 
-fn run_selection_action(app: &mut OccluViewApp, index: usize, action: LayerContextAction) {
+fn apply_face_action(app: &mut OccluViewApp, index: usize, action: LayerContextAction) {
     let scene = app.workspace.scenes[0]
         .document
         .scene
@@ -440,7 +440,7 @@ fn run_selection_action(app: &mut OccluViewApp, index: usize, action: LayerConte
         );
     }
     let mut draft = scene.as_ref().clone();
-    let apply = app_layer_edits::apply_visible_selected_face_mesh_edit_action(
+    let apply = app_layer_edits::apply_visible_selected_face_mesh_edit_action_for_test(
         &mut draft,
         &mut app.workspace.scenes[0].document.edit_mode,
         action,
@@ -476,13 +476,13 @@ fn cut_and_separate_parts_inherit_their_source_file_everywhere() {
         LayerContextAction::SeparateSelectedComponents,
     ] {
         let mut app = test_app("provenance-inherit");
-        let mut scene = cuttable_scene("scan");
-        append_cuttable_layer(&mut scene, "other", 20.0);
+        let mut scene = grid_scene("scan");
+        add_grid_layer(&mut scene, "other", 20.0);
         app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
         app.workspace.scenes[0].document.current_paths =
             vec![source_file.clone(), cases.join("other.obj")];
 
-        run_selection_action(&mut app, 0, action);
+        apply_face_action(&mut app, 0, action);
 
         let scene = app.workspace.scenes[0]
             .document

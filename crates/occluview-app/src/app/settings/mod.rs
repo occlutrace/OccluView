@@ -1,4 +1,7 @@
-//! Settings controls, the settings window, and the actions they dispatch.
+//! Settings popup, action dispatch, and settings dialogs.
 
-pub(super) mod panel;
-pub(super) mod window;
+pub(super) mod actions;
+mod about;
+pub(super) mod popup;
+pub(super) use self::actions as window;
+pub(super) use self::popup as panel;

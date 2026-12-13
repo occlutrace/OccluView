@@ -15,21 +15,21 @@ pub(crate) use layout::{
 };
 use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
 use occluview_core::{Scene, SceneMeshId};
-use row::{show_layer_row, LayerRowState, LayerRowView};
+use row::{show_layer_row, LayerRowIds, LayerRowView};
 use std::path::PathBuf;
 
-use label::layer_hover;
+use label::layer_hover_text;
 pub(crate) use label::{ascii_layer_stem, layer_label};
-pub(crate) use menu::{show_layer_context_menu, LayerContextMenuTarget};
+pub(crate) use menu::{show_layer_context_menu, LayerMenuTarget};
 pub(crate) use row::LayerRowChange;
 pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 
 const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
 
 /// Fixed width shared by the layer and scene context menus, so the two read as
-/// one family. The elided file-name title and operator labels need this much
-/// room, and pinning it keeps egui from wrapping a label into a letters-tall
-/// column when the menu opens near a screen edge.
+/// one family. The elided file-name title and operator labels need this room.
+/// Pinning it stops egui wrapping a label into a letters-tall column at a
+/// screen edge.
 pub(super) const CONTEXT_MENU_WIDTH: f32 = 244.0;
 
 /// Geometry currently used by the one shared Layers panel, including its
@@ -97,8 +97,8 @@ pub(crate) enum LayerOverlaySceneAction {
 
 /// Source identity for a layer drag. The app tracks the pointer and decides
 /// which viewport or tab is the destination. The label and tint are captured
-/// here because only the row knows them; the drag preview would otherwise have
-/// to rebuild them from the source scene every frame.
+/// here because only the row knows them, so the drag preview does not rebuild
+/// them from the source scene every frame.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LayerDragSource {
     pub(crate) scene_id: u64,
@@ -109,30 +109,23 @@ pub(crate) struct LayerDragSource {
 
 /// What the layer rows and the viewport menu need to offer the contact reading.
 ///
-/// Passed in rather than read from the scene: whether a reading can be opened on
-/// a layer depends on the other layers (it needs a second visible surface), and
-/// that rule lives with the contact feature, not with the overlay that draws the
-/// rows.
+/// Passed in rather than read from the scene: whether a reading can be opened
+/// depends on the other layers (it needs a second visible surface), and that
+/// rule lives with the contact feature, not with the overlay that draws rows.
 pub(crate) struct LayerContactRows<'a> {
-    /// Whether each layer is currently wearing contact marks, one entry per
-    /// scene layer.
-    ///
-    /// A reading paints both arches of its pair, so both rows offer to close it;
-    /// a single marked index could name only one of them and would leave the
-    /// other offering to open a second reading on the same scans.
-    ///
-    /// Shorter than the layer list means "not marked".
+    /// Whether each layer currently wears contact marks, one entry per scene
+    /// layer. A shorter slice means "not marked". A reading paints both arches,
+    /// so both rows offer to close it: a single marked index would leave the
+    /// other offering a second reading on the same scans.
     pub(crate) marked: &'a [bool],
     /// Whether a contact reading can be opened, one entry per scene layer.
     /// Shorter than the layer list means "not readable".
     pub(crate) readable: &'a [bool],
 }
 
-// Explicit viewport, workspace and layer inputs make the overlay's ownership
-// boundary visible at its call site.
 #[expect(clippy::too_many_arguments)]
 #[allow(clippy::too_many_lines)]
-pub(crate) fn show(
+pub(crate) fn show_panel(
     ui: &mut egui::Ui,
     viewport_rect: egui::Rect,
     scene: &Scene,
@@ -181,11 +174,11 @@ pub(crate) fn show(
                             ui.spacing_mut().item_spacing.y = 2.0;
                             for (index, entry) in scene.meshes().iter().enumerate() {
                                 let label = layer_label(paths, entry, index, locale);
-                                let hover = layer_hover(paths, entry, index, locale);
+                                let hover = layer_hover_text(paths, entry, index, locale);
                                 let interaction = show_layer_row(
                                     ui,
                                     overlay_inner_width,
-                                    LayerRowState {
+                                    LayerRowView {
                                         visible: entry.visible,
                                         opacity: entry.opacity,
                                         tint: entry.tint,
@@ -211,7 +204,7 @@ pub(crate) fn show(
                                             .copied()
                                             .unwrap_or(false),
                                     },
-                                    LayerRowView {
+                                    LayerRowIds {
                                         index,
                                         layer_id: entry.id(),
                                         label: &label,
@@ -343,8 +336,8 @@ fn show_scene_footer(
         }
     });
 
-    // The local UI owns the footer's height; returning exact button rects lets
-    // the app resolve drag destinations in the same frame and coordinate space.
+    // The local UI owns the footer's height. Exact button rects let the app
+    // resolve drag destinations in the same frame and coordinate space.
     changes
 }
 

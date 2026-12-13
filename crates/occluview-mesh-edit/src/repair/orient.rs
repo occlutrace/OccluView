@@ -3,17 +3,17 @@
 //! Per component: BFS over shared undirected edges enforcing opposing
 //! directed edges (seed = lowest triangle index), then an area-weighted
 //! majority rule so the component keeps its original dominant orientation,
-//! then — for closed components only — an outward signed-volume check. Open
+//! then, for closed components only, an outward signed-volume check. Open
 //! components never get the volume flip.
 
 use std::collections::VecDeque;
 
 use super::{
-    dvec3_position, edge_faces, triangle_area_f64, Components, EdgeIncidence, RepairReport,
+    position_f64, edge_faces, triangle_area_f64, Components, EdgeIncidence, RepairReport,
 };
 use crate::MeshEditBuffers;
 
-pub(super) fn orient_components(
+pub(super) fn run(
     mesh: &mut MeshEditBuffers,
     components: &Components,
     incidence: &[EdgeIncidence],
@@ -28,16 +28,16 @@ pub(super) fn orient_components(
 
     for members in &components.members {
         propagate_orientation(mesh, incidence, members[0], &mut visited, &mut flip);
-        normalize_majority(mesh, members, &mut flip);
+        flip_to_dominant_side(mesh, members, &mut flip);
         report.reoriented_triangles += members.iter().filter(|&&t| flip[t]).count();
     }
 
-    let closed = closed_components(components, incidence);
+    let closed = closed_component_mask(components, incidence);
     for (component, members) in components.members.iter().enumerate() {
         if !closed[component] {
             continue;
         }
-        if signed_volume_six(mesh, members, &flip) < 0.0 {
+        if six_times_signed_volume(mesh, members, &flip) < 0.0 {
             for &triangle in members {
                 flip[triangle] = !flip[triangle];
             }
@@ -82,7 +82,7 @@ fn propagate_orientation(
 
 /// If the BFS flagged more area than it kept, the seed side was the minority:
 /// invert the flags so the component preserves its dominant orientation.
-fn normalize_majority(mesh: &MeshEditBuffers, members: &[usize], flip: &mut [bool]) {
+fn flip_to_dominant_side(mesh: &MeshEditBuffers, members: &[usize], flip: &mut [bool]) {
     let mut kept_area = 0.0_f64;
     let mut flipped_area = 0.0_f64;
     for &triangle in members {
@@ -102,7 +102,7 @@ fn normalize_majority(mesh: &MeshEditBuffers, members: &[usize], flip: &mut [boo
 
 /// A component is closed iff every one of its undirected edges carries
 /// exactly two faces (no boundary, and pass 4 already capped fan counts).
-fn closed_components(components: &Components, incidence: &[EdgeIncidence]) -> Vec<bool> {
+fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -> Vec<bool> {
     let mut closed = vec![true; components.members.len()];
     let mut run_start = 0;
     while run_start < incidence.len() {
@@ -120,9 +120,12 @@ fn closed_components(components: &Components, incidence: &[EdgeIncidence]) -> Ve
     closed
 }
 
-/// Six times the signed volume of a component, accumulated in `f64`, with
-/// pending winding flips applied virtually.
-fn signed_volume_six(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -> f64 {
+/// Six times the signed volume of a component, accumulated in `f64` from
+/// absolute positions with pending winding flips applied virtually. The
+/// sum is translation-invariant in exact arithmetic; far from the origin
+/// the cancellation is severe, so treat its sign as reliable only for
+/// meshes near the coordinate origin.
+fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -> f64 {
     let mut six_volume = 0.0_f64;
     for &triangle in members {
         let base = triangle * 3;
@@ -131,9 +134,9 @@ fn signed_volume_six(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -
         if flip[triangle] {
             std::mem::swap(&mut second, &mut third);
         }
-        let a = dvec3_position(mesh, mesh.indices[base]);
-        let b = dvec3_position(mesh, second);
-        let c = dvec3_position(mesh, third);
+        let a = position_f64(mesh, mesh.indices[base]);
+        let b = position_f64(mesh, second);
+        let c = position_f64(mesh, third);
         six_volume += a.dot(b.cross(c));
     }
     six_volume

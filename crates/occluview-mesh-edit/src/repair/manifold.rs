@@ -1,8 +1,7 @@
 //! Passes 4+5: split non-manifold edges and bowtie vertices.
 //!
-//! Both passes only duplicate vertices (exact payload copies, zero
-//! displacement) and re-point indices — no position ever moves and no
-//! triangle is dropped.
+//! Both passes duplicate vertices and re-point indices (see `crate::pinch`); no
+//! position changes and no triangle is dropped.
 
 use super::{edge_incidence, triangle_area_f64, RepairReport};
 use crate::pinch::{push_duplicate_vertex, split_vertex_fans};
@@ -11,7 +10,7 @@ use crate::{MeshEditBuffers, MeshEditError};
 /// Pass 4: for every undirected edge with more than two incident faces, keep
 /// the two largest-area faces on the original edge and re-point each extra
 /// face onto duplicated copies of the edge's two vertices (split-to-border).
-pub(super) fn split_nonmanifold_edges(
+pub(super) fn split_edges(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,
 ) -> Result<(), MeshEditError> {
@@ -69,7 +68,7 @@ pub(super) fn split_nonmanifold_edges(
 /// Pass 5: cluster each vertex's incident faces by edge-connectivity through
 /// that vertex; the cluster containing the lowest triangle index keeps the
 /// original vertex, every other cluster gets a duplicated copy.
-pub(super) fn split_bowtie_vertices(
+pub(super) fn split_bowties(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,
 ) -> Result<(), MeshEditError> {

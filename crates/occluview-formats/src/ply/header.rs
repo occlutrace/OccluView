@@ -1,8 +1,7 @@
 //! PLY header parser.
 //!
-//! Parses the textual header into a [`ParsedHeader`] that the data readers
-//! (ASCII / binary LE / binary BE) consume. The header is small and ASCII, so
-//! we parse it as UTF-8 (rejecting non-UTF-8 headers as malformed).
+//! Produces a [`ParsedHeader`] for the ASCII and binary data readers. The header
+//! is UTF-8 text; a non-UTF-8 header is malformed.
 
 use crate::error::FormatError;
 use std::str::FromStr;
@@ -20,24 +19,24 @@ pub enum Format {
 
 /// A scalar data type a property can have.
 ///
-/// Only the types the PLY spec defines; anything else is rejected.
+/// The PLY names are accepted, plus the intN/uintN/floatN aliases.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ScalarType {
-    /// `char` — 1-byte signed.
+    /// `char`: 1-byte signed.
     Char,
-    /// `uchar` — 1-byte unsigned. (Vertex colors use this.)
+    /// `uchar`: 1-byte unsigned. (Vertex colors use this.)
     Uchar,
-    /// `short` — 2-byte signed.
+    /// `short`: 2-byte signed.
     Short,
-    /// `ushort` — 2-byte unsigned.
+    /// `ushort`: 2-byte unsigned.
     Ushort,
-    /// `int` — 4-byte signed.
+    /// `int`: 4-byte signed.
     Int,
-    /// `uint` — 4-byte unsigned.
+    /// `uint`: 4-byte unsigned.
     Uint,
-    /// `float` — 4-byte IEEE.
+    /// `float`: 4-byte IEEE.
     Float,
-    /// `double` — 8-byte IEEE.
+    /// `double`: 8-byte IEEE.
     Double,
 }
 
@@ -75,14 +74,14 @@ impl FromStr for ScalarType {
 /// A single property declaration inside an element.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Property {
-    /// `property <type> <name>` — a single scalar.
+    /// `property <type> <name>`, a single scalar.
     Scalar {
         /// The property's name (`x`, `red`, `nx`, …).
         name: String,
         /// Declared scalar type.
         ty: ScalarType,
     },
-    /// `property list <count_ty> <elem_ty> <name>` — a variable-length list.
+    /// `property list <count_ty> <elem_ty> <name>`, a variable-length list.
     /// Faces use this for vertex indices.
     List {
         /// The list's name (e.g. `vertex_indices`).
@@ -115,37 +114,25 @@ pub struct Element {
     pub properties: Vec<Property>,
 }
 
-/// What the header's comments say about a texture.
+/// Texture information carried by `comment` and `obj_info` lines.
 ///
-/// Two conventions meet here. Other tools name an image beside the file in a
-/// `comment TextureFile <name>` line, which this reader resolves against the
-/// file's own folder. An `OccluViewTexture*` comment carries the image itself,
-/// which earlier OccluView releases wrote and this reader still decodes.
-/// Current exports write neither.
+/// `TextureFile` names an image beside the file; `OccluViewTexture*` carries one
+/// inline. Current exports write neither, and both are still read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextureComments {
-    /// Explicit coordinate origin, or the origin of an older native export.
-    /// External PLY atlases use bottom-left coordinates by default.
+    /// `Some(true)` for top-left origin, `Some(false)` for bottom-left, `None`
+    /// when the header declares nothing.
     pub uv_top_left: Option<bool>,
     /// The image file the header names, if it names one.
     pub file: Option<String>,
-    /// What the encoded payload is, as the writer declared it.
-    ///
-    /// A build that does not know the value leaves the payload alone rather
-    /// than guessing at it: an image the decoder mistakes for another format is
-    /// worse than no image at all.
+    /// Declared payload format, lowercased (`png`, `jpeg`), when the header names one.
+    /// A value this build does not know is left undecoded rather than guessed:
+    /// an image the decoder mistakes for another format is worse than none.
     pub format: Option<String>,
     /// The encoded image carried by the header itself.
     pub encoded: Option<String>,
-    /// Set when the encoded payload ran past the reader's ceiling while the
-    /// header was still being read.
-    ///
-    /// The chunks are concatenated as they are parsed, so without this the
-    /// reader would hold the whole payload before it could apply its own bound:
-    /// a header is allowed to be as large as the file, and copying all of it
-    /// into a second buffer is the one allocation the reader makes straight
-    /// from input length. A payload flagged here is refused without ever being
-    /// decoded.
+    /// Set when the accumulated base64 passed the reader's ceiling; the payload
+    /// is then refused undecoded and `encoded` is `None`.
     pub encoded_too_long: bool,
 }
 
@@ -160,12 +147,10 @@ pub struct ParsedHeader<'a> {
     pub elements: Vec<Element>,
     /// Texture the comments describe, if any.
     pub texture: TextureComments,
-    /// The raw bytes after `end_header\n` — the data section.
+    /// The raw bytes after `end_header\n`: the data section.
     pub data: &'a [u8],
     /// Whether per-corner texture coordinates are read from the faces.
-    ///
-    /// On by default. A caller that knows no picture exists for them turns it
-    /// off, since a seam costs a copy of its vertex and nothing would draw it.
+    /// True from `parse`; a caller with no image sets it false.
     pub keep_corner_uvs: bool,
 }
 
@@ -189,16 +174,14 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         });
     }
 
-    // Find `end_header` as a line (preceded by a newline, or at start, or with
-    // `\r\n`). We scan for the byte sequence `end_header` then verify it sits
-    // at a line boundary.
+    // Scan for `end_header` at a line boundary; EOF also terminates it.
     let needle = b"\nend_header";
     let mut end_header_at: Option<usize> = None;
     let mut search_from = 0usize;
-    while let Some(idx) = find_subslice(&bytes[search_from..], needle) {
+    while let Some(idx) = first_subslice(&bytes[search_from..], needle) {
         let abs = search_from + idx;
         // Verify the line really is `end_header` (followed by \n or \r\n or EOF).
-        let line_start = abs + 1; // skip the leading \n we matched
+        let line_start = abs + 1; // skip the leading \n byte
         let after_kw = line_start + "end_header".len();
         let terminator_ok = matches!(bytes.get(after_kw).copied(), None | Some(b'\n' | b'\r'));
         if terminator_ok {
@@ -208,13 +191,9 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         search_from = abs + 1;
     }
 
-    // Also accept the case where the file begins with `end_header` immediately
-    // after `ply\n` (very small headers). The search above handles the common
-    // `\nend_header` case; check `ply\nend_header` separately for robustness.
     let header_end_line = match end_header_at {
         Some(at) => at,
         None => {
-            // Last attempt: maybe the file is `ply\nend_header\n` (no other lines).
             if bytes.starts_with(b"ply\nend_header") {
                 "ply\n".len()
             } else {
@@ -227,7 +206,6 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         }
     };
 
-    // Skip past "end_header\n" (or "end_header\r\n").
     let after = header_end_line + "end_header".len();
     let mut data_start = after;
     if bytes.get(data_start) == Some(&b'\r') {
@@ -238,7 +216,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     }
     let data = &bytes[data_start..];
 
-    // Header portion (everything up to the `end_header` line) is ASCII; validate.
+    // The header slice is UTF-8; the data section may be binary.
     let header_bytes = &bytes[..header_end_line];
     let header_text = std::str::from_utf8(header_bytes).map_err(|_| FormatError::Malformed {
         format: "PLY",
@@ -249,9 +227,8 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     let mut format: Option<Format> = None;
     let mut elements: Vec<Element> = Vec::new();
     let mut texture = TextureComments::default();
-    // The same ceiling the decoder applies, passed in so the accumulator can
-    // stop at it instead of building the whole payload first.
-    let encoded_ceiling = super::max_encoded_chars();
+    // Same ceiling the decoder applies, so a huge payload is refused before it is copied.
+    let encoded_ceiling = super::max_encoded_bytes();
 
     for line in header_text.lines() {
         let line = line.trim();
@@ -274,7 +251,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         if let Some(rest) = line.strip_prefix("property ") {
             push_property(&mut elements, rest)?;
         }
-        // Unknown header keyword — lenient: ignore rather than reject.
+        // Unknown header keyword: ignored rather than rejected.
     }
 
     let format = format.ok_or(FormatError::Malformed {
@@ -304,15 +281,14 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     })
 }
 
-/// Collect what a `comment` (or `obj_info`) line says about a texture.
+/// Record the texture keys of one `comment` (or `obj_info`) line.
 ///
-/// Comments are free text and every other line here is ignored, so this only
-/// records the two keys it knows. The keyword match is case-insensitive because
-/// the convention itself is: `CloudCompare`'s source notes that `MeshLab` only
-/// accepts the CamelCase spelling, which is what this writer emits, while other
-/// tools write `texturefile`.
+/// Comments are free text, so unknown keys are ignored. The keyword match is
+/// case-insensitive because the convention is: `CloudCompare`'s source notes
+/// that `MeshLab` accepts only the CamelCase spelling, while other tools write
+/// `texturefile`.
 fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usize) {
-    // `comment TextureFile name.png` — the keyword is the second token.
+    // `comment TextureFile name.png`: the keyword is the second token.
     let mut tokens = line.split_whitespace();
     let _ = tokens.next();
     let Some(keyword) = tokens.next() else {
@@ -346,10 +322,7 @@ fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usiz
             texture.format = Some(name.to_ascii_lowercase());
         }
     } else if keyword.eq_ignore_ascii_case("occluviewtexturebase64") {
-        // One image spans many lines; the chunks are concatenated in the order
-        // the header lists them. A payload already past the ceiling is not
-        // accumulated any further: the flag alone is enough to refuse it, and
-        // the reader must not hold a second copy of a header it will reject.
+        // One image spans many lines; chunks are concatenated in header order.
         if texture.encoded_too_long {
             return;
         }
@@ -427,15 +400,15 @@ fn malformed(reason: &str, ctx: &str) -> FormatError {
     }
 }
 
-/// Find `needle` in `hay`. A tiny `memchr`-style helper to avoid pulling a
-/// dependency for a single byte-substring search.
-fn find_subslice(hay: &[u8], needle: &[u8]) -> Option<usize> {
+/// Index of the first occurrence of `needle` in `hay`.
+fn first_subslice(hay: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || hay.len() < needle.len() {
         return None;
     }
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
+/// Parse the remainder of a `property` line into a `Property`.
 fn parse_property(rest: &str) -> Result<Property, FormatError> {
     let mut tokens = rest.split_whitespace();
     let first = tokens.next().ok_or(FormatError::Malformed {
@@ -494,180 +467,4 @@ fn parse_property(rest: &str) -> Result<Property, FormatError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const ASCII_HEADER: &str = "ply
-format ascii 1.0
-comment generated by a dental scanner
-element vertex 3
-property float x
-property float y
-property float z
-property uchar red
-property uchar green
-property uchar blue
-element face 1
-property list uchar int vertex_indices
-end_header\n";
-
-    #[test]
-    fn parses_ascii_header_with_colors() {
-        let parsed = parse(ASCII_HEADER.as_bytes()).expect("valid header");
-        assert_eq!(parsed.format, Format::Ascii);
-        assert_eq!(parsed.elements.len(), 2);
-
-        let v = &parsed.elements[0];
-        assert_eq!(v.name, "vertex");
-        assert_eq!(v.count, 3);
-        assert_eq!(v.properties.len(), 6);
-        assert_eq!(v.properties[3].name(), "red");
-
-        let f = &parsed.elements[1];
-        assert_eq!(f.name, "face");
-        assert!(matches!(f.properties[0], Property::List { .. }));
-    }
-
-    #[test]
-    fn parses_binary_little_endian() {
-        let header = "ply
-format binary_little_endian 1.0
-element vertex 0
-end_header\n";
-        let parsed = parse(header.as_bytes()).expect("valid");
-        assert_eq!(parsed.format, Format::BinaryLittleEndian);
-    }
-
-    #[test]
-    fn parses_binary_big_endian() {
-        let header = "ply
-format binary_big_endian 1.0
-element vertex 0
-end_header\n";
-        let parsed = parse(header.as_bytes()).expect("valid");
-        assert_eq!(parsed.format, Format::BinaryBigEndian);
-    }
-
-    #[test]
-    fn data_slice_starts_after_end_header() {
-        let header = "ply\nformat ascii 1.0\nelement vertex 0\nend_header\nDATA\n";
-        let parsed = parse(header.as_bytes()).expect("valid");
-        assert_eq!(parsed.data, b"DATA\n");
-    }
-
-    #[test]
-    fn handles_crlf_line_endings() {
-        let header = "ply\r\nformat ascii 1.0\r\nelement vertex 0\r\nend_header\r\nDATA\r\n";
-        let parsed = parse(header.as_bytes()).expect("valid");
-        assert_eq!(parsed.data, b"DATA\r\n");
-    }
-
-    #[test]
-    fn rejects_missing_ply_signature() {
-        let err = parse(b"not ply\n").unwrap_err();
-        assert!(matches!(err, FormatError::BadSignature { .. }));
-    }
-
-    #[test]
-    fn rejects_missing_format_line() {
-        let header = "ply\nelement vertex 0\nend_header\n";
-        assert!(parse(header.as_bytes()).is_err());
-    }
-
-    #[test]
-    fn rejects_missing_end_header() {
-        let header = "ply\nformat ascii 1.0\nelement vertex 0\n";
-        assert!(parse(header.as_bytes()).is_err());
-    }
-
-    #[test]
-    fn accepts_type_aliases() {
-        let header = "ply
-format ascii 1.0
-element vertex 1
-property float32 x
-property uint8 red
-end_header\n";
-        let parsed = parse(header.as_bytes()).expect("valid");
-        let v = &parsed.elements[0];
-        assert_eq!(
-            v.properties[0],
-            Property::Scalar {
-                name: "x".into(),
-                ty: ScalarType::Float
-            }
-        );
-        assert_eq!(
-            v.properties[1],
-            Property::Scalar {
-                name: "red".into(),
-                ty: ScalarType::Uchar
-            }
-        );
-    }
-
-    #[test]
-    fn scalar_type_byte_sizes() {
-        assert_eq!(ScalarType::Uchar.byte_size(), 1);
-        assert_eq!(ScalarType::Short.byte_size(), 2);
-        assert_eq!(ScalarType::Int.byte_size(), 4);
-        assert_eq!(ScalarType::Double.byte_size(), 8);
-    }
-
-    /// The base64 chunks of one image are concatenated across lines, whichever
-    /// chunk size the writer chose.
-    #[test]
-    fn texture_chunks_are_concatenated_in_order() {
-        let mut texture = TextureComments::default();
-        let ceiling = 1024;
-        read_comment("comment OccluViewTextureFormat png", &mut texture, ceiling);
-        read_comment("comment OccluViewTextureBase64 QUJD", &mut texture, ceiling);
-        read_comment("comment OccluViewTextureBase64 REVG", &mut texture, ceiling);
-
-        assert_eq!(texture.format.as_deref(), Some("png"));
-        assert_eq!(texture.encoded.as_deref(), Some("QUJDREVG"));
-        assert!(!texture.encoded_too_long);
-    }
-
-    /// A payload past the reader's ceiling is refused while it is still being
-    /// parsed, so the reader never holds a second copy of a header it will
-    /// reject. The ceiling is a parameter precisely so this can be checked
-    /// without building an 85 MB header.
-    #[test]
-    fn a_payload_past_the_ceiling_stops_accumulating() {
-        let mut texture = TextureComments::default();
-        read_comment("comment OccluViewTextureBase64 QUJD", &mut texture, 8);
-        assert_eq!(texture.encoded.as_deref(), Some("QUJD"));
-        assert!(!texture.encoded_too_long);
-
-        // The next chunk would take the payload to 8, which is exactly the
-        // ceiling and still acceptable.
-        read_comment("comment OccluViewTextureBase64 REVG", &mut texture, 8);
-        assert_eq!(texture.encoded.as_deref(), Some("QUJDREVG"));
-        assert!(!texture.encoded_too_long);
-
-        // One character more is refused, and the bytes already held are
-        // released rather than kept alongside the flag.
-        read_comment("comment OccluViewTextureBase64 R0hJ", &mut texture, 8);
-        assert!(texture.encoded_too_long);
-        assert_eq!(texture.encoded, None);
-
-        // Later chunks are not accumulated either.
-        read_comment("comment OccluViewTextureBase64 SktM", &mut texture, 8);
-        assert!(texture.encoded_too_long);
-        assert_eq!(texture.encoded, None);
-    }
-
-    /// The keys a foreign tool is likely to spell differently are matched
-    /// case-insensitively, exactly as `TextureFile` is: an export whose casing
-    /// was changed by a text editor still opens with its texture.
-    #[test]
-    fn the_embedded_keys_are_matched_case_insensitively() {
-        let mut texture = TextureComments::default();
-        read_comment("comment occluviewtextureformat png", &mut texture, 1024);
-        read_comment("comment OCCLUVIEWTEXTUREBASE64 QUJD", &mut texture, 1024);
-
-        assert_eq!(texture.format.as_deref(), Some("png"));
-        assert_eq!(texture.encoded.as_deref(), Some("QUJD"));
-    }
-}
+mod tests;
