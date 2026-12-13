@@ -1,5 +1,4 @@
-//! Hole-filling kernel tests: adjacent pinched rims, lasso-majority selection
-//! gating, and the mm perimeter cap.
+//! Hole-filling tests: pinched rims, selection gating, mm perimeter cap.
 
 use crate::{
     fill_holes, fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions,
@@ -14,7 +13,7 @@ fn tri_mesh(vertices: Vec<EditVertex>, indices: Vec<u32>) -> MeshEditBuffers {
     }
 }
 
-/// Count directed edges left without their reverse twin: 0 means watertight.
+/// Directed edges without a reverse twin; 0 means watertight.
 fn boundary_edge_count(indices: &[u32]) -> usize {
     let mut directed = std::collections::HashSet::new();
     for triangle in indices.as_chunks::<3>().0 {
@@ -32,22 +31,19 @@ fn boundary_edge_count(indices: &[u32]) -> usize {
         .count()
 }
 
-/// Two square bowls (apex over a four-vertex rim) sharing one rim vertex
-/// (index 0). Its boundary in- and out-degree are 2, so an unsplit walk
-/// dead-ends there and both rims stay open.
+/// Two square bowls sharing rim vertex 0, where an unsplit walk dead-ends.
 fn two_bowls_sharing_a_pinch_vertex() -> MeshEditBuffers {
     let vertices = vec![
-        EditVertex::at([0.0, 0.0, 0.0]),  // 0: P, the shared pinch vertex
-        EditVertex::at([-1.0, 0.0, 0.0]), // 1: bowl A rim
-        EditVertex::at([-1.0, 1.0, 0.0]), // 2: bowl A rim
-        EditVertex::at([0.0, 1.0, 0.0]),  // 3: bowl A rim
-        EditVertex::at([-0.5, 0.5, 1.0]), // 4: bowl A apex
-        EditVertex::at([0.0, -1.0, 0.0]), // 5: bowl B rim
-        EditVertex::at([1.0, -1.0, 0.0]), // 6: bowl B rim
-        EditVertex::at([1.0, 0.0, 0.0]),  // 7: bowl B rim
-        EditVertex::at([0.5, -0.5, 1.0]), // 8: bowl B apex
+        EditVertex::at([0.0, 0.0, 0.0]), // shared pinch vertex
+        EditVertex::at([-1.0, 0.0, 0.0]),
+        EditVertex::at([-1.0, 1.0, 0.0]),
+        EditVertex::at([0.0, 1.0, 0.0]),
+        EditVertex::at([-0.5, 0.5, 1.0]),
+        EditVertex::at([0.0, -1.0, 0.0]),
+        EditVertex::at([1.0, -1.0, 0.0]),
+        EditVertex::at([1.0, 0.0, 0.0]),
+        EditVertex::at([0.5, -0.5, 1.0]),
     ];
-    // Bowl A: apex 4 over rim [0,1,2,3]; bowl B: apex 8 over rim [0,5,6,7].
     let indices = vec![
         4, 0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, // bowl A
         8, 0, 5, 8, 5, 6, 8, 6, 7, 8, 7, 0, // bowl B
@@ -55,11 +51,9 @@ fn two_bowls_sharing_a_pinch_vertex() -> MeshEditBuffers {
     tri_mesh(vertices, indices)
 }
 
-/// Flat fan: a central apex over an `rim_len`-gon rim of the given radius. The
-/// single boundary loop is the rim; triangle `i` owns rim edge `i`, so a face
-/// selection maps one-to-one onto rim coverage.
+/// Flat fan: apex over a `rim_len`-gon rim; triangle `i` owns rim edge `i`.
 fn fan_mesh(rim_len: usize, radius: f32) -> MeshEditBuffers {
-    let mut vertices = vec![EditVertex::at([0.0, 0.0, 0.0])]; // apex = vertex 0
+    let mut vertices = vec![EditVertex::at([0.0, 0.0, 0.0])];
     for index in 0..rim_len {
         let theta = std::f32::consts::TAU * (index as f32) / (rim_len as f32);
         vertices.push(EditVertex::at([
@@ -77,7 +71,6 @@ fn fan_mesh(rim_len: usize, radius: f32) -> MeshEditBuffers {
     tri_mesh(vertices, indices)
 }
 
-/// A `true` mask over the first `count` faces of `face_count` total.
 fn first_n_selected(face_count: usize, count: usize) -> FaceSelection {
     FaceSelection::new((0..face_count).map(|index| index < count).collect())
 }
@@ -86,14 +79,10 @@ fn first_n_selected(face_count: usize, count: usize) -> FaceSelection {
 fn adjacent_pinched_rims_both_close() {
     let mesh = two_bowls_sharing_a_pinch_vertex();
 
-    // Direct evidence the junction is detected and split exactly once.
     let split = crate::pinch::split_boundary_pinch_vertices(&mesh, None).expect("pinch split");
     let (_, split_count) = split.expect("one pinch vertex split");
     assert_eq!(split_count, 1);
 
-    // End-to-end: both rims close watertight. The fixture's only boundary is
-    // its two rims, so the scan-border guard is off and the pinch machinery is
-    // what this test exercises.
     let options = MeshEditOptions {
         protect_scan_border: false,
         ..MeshEditOptions::default()
@@ -106,8 +95,6 @@ fn adjacent_pinched_rims_both_close() {
 
 #[test]
 fn lasso_majority_selection_closes_a_large_rim() {
-    // 64-edge rim; a low edge cap would refuse it without a selection, but an
-    // explicit selection is intent and lifts the ceiling so it closes.
     let mesh = fan_mesh(64, 1.0);
     let tight = MeshEditOptions {
         max_boundary_loop: 10,
@@ -116,7 +103,7 @@ fn lasso_majority_selection_closes_a_large_rim() {
 
     let unselected = fill_holes(&mesh, None, tight).expect("unselected large rim");
     assert_eq!(unselected.report.filled_holes, 0);
-    assert_eq!(unselected.report.warnings.len(), 1); // one oversize skip
+    assert_eq!(unselected.report.warnings.len(), 1);
 
     let selection = first_n_selected(64, 64);
     let selected = fill_holes(&mesh, Some(&selection), tight).expect("selected large rim");
@@ -128,13 +115,11 @@ fn lasso_majority_selection_closes_a_large_rim() {
 fn selection_qualifies_on_majority_rim_coverage() {
     let mesh = fan_mesh(16, 1.0);
 
-    // 9/16 owning faces marked -> at least half -> the circled hole stitches.
     let majority = first_n_selected(16, 9);
     let closed = fill_selected_holes(&mesh, &majority, MeshEditOptions::default())
         .expect("majority selection");
     assert_eq!(closed.report.filled_holes, 1);
 
-    // 7/16 marked -> below half -> left open, and not flagged as degeneracy.
     let minority = first_n_selected(16, 7);
     let open = fill_selected_holes(&mesh, &minority, MeshEditOptions::default())
         .expect("minority selection");
@@ -144,12 +129,11 @@ fn selection_qualifies_on_majority_rim_coverage() {
 
 #[test]
 fn mm_perimeter_cap_gates_the_unselected_button() {
-    // radius 2 -> perimeter ~12.5 mm; radius 3 -> ~18.7 mm.
     let within = fan_mesh(16, 2.0);
     let over = fan_mesh(16, 3.0);
     let capped = MeshEditOptions {
         max_rim_perimeter_mm: Some(15.0),
-        // Lone-fan fixtures have no real border; this test gates on mm only.
+        // Lone-fan fixtures have no real border.
         protect_scan_border: false,
         ..MeshEditOptions::default()
     };
@@ -159,12 +143,12 @@ fn mm_perimeter_cap_gates_the_unselected_button() {
 
     let skipped = fill_holes(&over, None, capped).expect("over mm cap");
     assert_eq!(skipped.report.filled_holes, 0);
-    assert_eq!(skipped.report.warnings.len(), 1); // one oversize skip
+    assert_eq!(skipped.report.warnings.len(), 1);
 }
 
 #[test]
 fn selection_respects_the_mm_perimeter_cap_when_enabled() {
-    let mesh = fan_mesh(16, 1.0); // perimeter ~6.2 mm
+    let mesh = fan_mesh(16, 1.0);
     let tiny_cap = MeshEditOptions {
         max_rim_perimeter_mm: Some(5.0),
         ..MeshEditOptions::default()
@@ -185,8 +169,7 @@ fn selection_respects_the_mm_perimeter_cap_when_enabled() {
 
 #[test]
 fn default_options_leave_mm_gating_off() {
-    // No mm cap: a rim closes on edge count alone.
-    let mesh = fan_mesh(16, 3.0); // ~18.7 mm perimeter, no cap -> still closes
+    let mesh = fan_mesh(16, 3.0);
     assert_eq!(MeshEditOptions::default().max_rim_perimeter_mm, None);
     let options = MeshEditOptions {
         protect_scan_border: false,
@@ -199,9 +182,7 @@ fn default_options_leave_mm_gating_off() {
 
 #[test]
 fn lone_triangle_rim_is_never_capped_with_its_reverse_twin() {
-    // A lone triangle's boundary is a 3-edge rim whose only cap is its own
-    // reverse twin, a zero-volume sliver that cleanup removes. Filling it would
-    // churn forever, so it must be refused.
+    // A lone triangle's only cap is its reverse twin, a sliver cleanup removes.
     let vertices = vec![
         EditVertex::at([0.0, 0.0, 0.0]),
         EditVertex::at([1.0, 0.0, 0.0]),

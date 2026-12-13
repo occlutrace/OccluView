@@ -11,9 +11,7 @@ use std::time::Instant;
 
 pub(super) type SharedLiveViewport = Arc<Mutex<LiveViewport>>;
 
-/// One frame's display-only Sculpt cursor. The target identity is kept next
-/// to the GPU inputs so a stale hover cannot light a different layer after a
-/// scene reorder or topology rebuild.
+/// One frame's display-only Sculpt cursor, identifying its target by topology.
 #[derive(Clone, Copy)]
 pub(super) struct SculptCursor {
     pub(super) target_index: usize,
@@ -27,11 +25,9 @@ pub(super) struct LiveViewport {
     camera_bind_group: wgpu::BindGroup,
     clip_buffer: wgpu::Buffer,
     clip_bind_group: wgpu::BindGroup,
-    /// Whether the current clip plane is active. Drives the extra ghost pass
-    /// so it runs only while a cross-section is placed.
+    /// Whether a cross-section is placed; drives the extra ghost pass.
     clip_enabled: bool,
-    /// Whether the cut-away ghost pass may draw at all (a preference; the clip
-    /// plane itself stays authoritative for when a section exists).
+    /// Whether the cut-away ghost pass may draw at all.
     show_ghost: bool,
     prepared_scene: Option<PreparedScene>,
     selection_overlay: Option<PreparedScene>,
@@ -39,8 +35,7 @@ pub(super) struct LiveViewport {
 }
 
 impl LiveViewport {
-    /// Forward the device's real texture edge; see
-    /// [`occluview_render::Renderer::granted_texture_dimension`].
+    /// Forward the device's real texture edge.
     pub(super) fn granted_texture_dimension(&self) -> u32 {
         self.renderer.granted_texture_dimension()
     }
@@ -58,8 +53,7 @@ impl LiveViewport {
         Ok(Self::from_renderer(renderer))
     }
 
-    /// Create a clean peer viewport on the source pane's shared device, queue
-    /// and pipelines. No prepared scene or geometry is copied from `self`.
+    /// Create a clean peer viewport on the shared device, queue and pipelines.
     pub(super) fn new_peer(&self) -> Result<SharedLiveViewport, RenderError> {
         Ok(Self::from_renderer(self.renderer.new_peer()?))
     }
@@ -86,19 +80,16 @@ impl LiveViewport {
         }))
     }
 
-    /// Allow drawing to resume after the operator acknowledged a fault.
     pub(super) fn clear_gpu_fault(&mut self) {
         self.renderer.clear_gpu_fault();
     }
 
-    /// Preference gate for the cut-away ghost pass (see `paint`).
     pub(super) fn set_show_ghost(&mut self, show_ghost: bool) {
         self.show_ghost = show_ghost;
     }
 
-    /// `splat_viewport_px` must be the physical pixel size of the viewport the
-    /// callback paints, not the clamped render extent: the splat radius is a
-    /// pixel quantity.
+    /// `splat_viewport_px` is the physical pixel size of the painted viewport,
+    /// not the clamped extent: the splat radius is a pixel quantity.
     pub(super) fn update_view(
         &mut self,
         camera: &GpuCamera,
@@ -119,8 +110,7 @@ impl LiveViewport {
     }
 
     /// Reconcile the GPU scene with `sources`. Returns whether vertex buffers
-    /// were re-uploaded: a rebuild erases vertices a caller streams itself (the
-    /// deviation map), while a uniform-only reconcile leaves them in place.
+    /// were re-uploaded, which erases caller-streamed vertices.
     pub(super) fn sync_scene(
         &mut self,
         sources: &[PreparedSceneSource<'_>],
@@ -150,9 +140,7 @@ impl LiveViewport {
         rebuild
     }
 
-    /// Push only the `touched` sculpted vertices into the matching prepared
-    /// entry. This is the hot per-dab path (see
-    /// [`PreparedScene::write_entry_vertices_sparse`]).
+    /// Push only the `touched` sculpted vertices into the matching prepared entry.
     pub(super) fn write_scene_vertices_sparse(
         &self,
         topology: &PreparedSceneTopology,
@@ -220,9 +208,8 @@ impl LiveViewport {
             (!sources.is_empty()).then(|| PreparedScene::prepare(&self.renderer, sources));
     }
 
-    /// Replace the display-only Sculpt cursor and upload its uniforms before
-    /// the egui paint callback runs. Clearing it writes hidden no-op values so
-    /// a cursor cannot persist after a miss, window occlusion, or scene swap.
+    /// Replace the display-only Sculpt cursor and upload its uniforms. Clearing
+    /// writes hidden values, so a cursor cannot persist after a miss.
     pub(super) fn set_sculpt_cursor(&mut self, cursor: Option<SculptCursor>) {
         if self.renderer.is_gpu_faulted() {
             self.sculpt_cursor = None;
@@ -233,8 +220,7 @@ impl LiveViewport {
         self.sculpt_cursor = cursor;
     }
 
-    /// Drop the prepared scene, selection overlay and sculpt cursor. Renderer
-    /// resources stay allocated.
+    /// Drop the prepared scene, selection overlay and sculpt cursor.
     pub(super) fn clear(&mut self) {
         self.prepared_scene = None;
         self.selection_overlay = None;
@@ -245,9 +231,7 @@ impl LiveViewport {
         self.renderer.set_sculpt_tool(&SculptToolUniform::hidden());
     }
 
-    /// Take the most recent wgpu uncaptured error recorded by the device error
-    /// handler, if any. The app polls this so a GPU fault surfaces as an error
-    /// message instead of wgpu's default panic (a hard abort in release).
+    /// Take the most recent uncaptured wgpu error, if any.
     pub(super) fn take_gpu_error(&self) -> Option<String> {
         self.renderer.take_gpu_error()
     }
@@ -266,9 +250,8 @@ impl LiveViewport {
             &self.fallback_texture.bind_group,
             &self.clip_bind_group,
         );
-        // Cut view: re-draw the cut-away side as a translucent ghost so the
-        // cross-section fades geometry instead of deleting half the model.
-        if self.clip_enabled && self.show_ghost {
+        // Cut view: draw the cut-away side as a translucent ghost rather than
+        // deleting half the model.
             scene.draw_ghost_side(
                 &self.renderer,
                 render_pass,

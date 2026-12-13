@@ -145,8 +145,7 @@ impl Renderer {
             }));
         }
         {
-            // Device-lost is not an uncaptured error; `Destroyed` fires on
-            // normal teardown and is not a fault.
+            // Device-lost is a fault; `Destroyed` is normal teardown.
             let sink = Arc::clone(&gpu_error);
             let faulted = Arc::clone(&gpu_faulted);
             device.set_device_lost_callback(move |reason, message| {
@@ -254,8 +253,7 @@ impl Renderer {
                 entry_point: Some("fs_main"),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: target_format,
-                    // The point shader emits coverage alpha; REPLACE would
-                    // leave a hard disc edge.
+                    // Point shader emits coverage alpha; REPLACE leaves a hard edge.
                     blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],

@@ -28,7 +28,6 @@ const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 /// Discarded runs before measurement.
 const BENCH_WARMUP_RUNS: usize = 1;
-/// Measured repetitions per corpus size.
 const BENCH_REPETITIONS: usize = 5;
 const BENCH_CONTEXT_VAR: &str = "OCCLUVIEW_BENCH_CONTEXT";
 

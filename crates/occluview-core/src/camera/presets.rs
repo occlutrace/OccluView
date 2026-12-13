@@ -7,32 +7,25 @@ use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_M
 /// Dental view presets.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
-    /// Dental default, looking onto the occlusal plane.
+    /// Occlusal, looking onto the occlusal plane.
     Occlusal,
-    /// Buccal-facing view from +Z.
+    /// Buccal, from +Z.
     Buccal,
-    /// Lingual-facing view from -Z.
+    /// Lingual, from -Z.
     Lingual,
-    /// Mesial-facing view from +X.
+    /// Mesial, from +X.
     Mesial,
-    /// Distal-facing view from -X.
+    /// Distal, from -X.
     Distal,
 }
 
-/// Exact axis-aligned views used by the viewport gizmo snap targets.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraAxisView {
-    /// Look from positive X toward the origin.
     PositiveX,
-    /// Look from negative X toward the origin.
     NegativeX,
-    /// Look from positive Y toward the origin.
     PositiveY,
-    /// Look from negative Y toward the origin.
     NegativeY,
-    /// Look from positive Z toward the origin.
     PositiveZ,
-    /// Look from negative Z toward the origin.
     NegativeZ,
 }
 
@@ -47,7 +40,7 @@ impl CameraAxisView {
         Self::NegativeZ,
     ];
 
-    /// Short axis label for UI markers.
+    /// Short axis label for the gizmo.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -60,7 +53,6 @@ impl CameraAxisView {
         }
     }
 
-    /// World-space direction this axis snap looks from.
     #[must_use]
     pub const fn direction(self) -> Vec3 {
         match self {
@@ -108,9 +100,7 @@ impl CameraPreset {
         }
     }
 
-    /// Build a camera that frames the provided bbox from this preset.
-    ///
-    /// An empty bbox returns `Camera::default()` unchanged.
+    /// Camera framing `bbox`, or `Camera::default()` when it is empty.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {

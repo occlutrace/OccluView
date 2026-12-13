@@ -1,4 +1,4 @@
-//! Stroke records and the undo and redo entry points that restore positions and
+//! Stroke records and the undo/redo entry points that restore positions and
 //! replay or invert the topology journal.
 
 use super::*;
@@ -35,9 +35,7 @@ impl SculptSession {
         self.invalidate_sheet_state(false);
     }
 
-    /// Close the stroke and return its undo record: moved vertices with before
-    /// and after positions, display normals, the topology journal, and the dab
-    /// diagnostics.
+    /// Close the stroke and return its undo record.
     pub fn end_stroke(&mut self) -> StrokeRecord {
         self.finish_stroke_record()
     }
@@ -49,8 +47,7 @@ impl SculptSession {
         let count = self.stroke_indices.len();
         let stroke_indices = std::mem::take(&mut self.stroke_indices);
         let stroke_positions = std::mem::take(&mut self.stroke_positions);
-        // A vertex a rolled-back cycle truncated is not addressable; its undo
-        // slot must be dropped rather than read past the live array.
+        // A rolled-back cycle leaves slots past the live array; drop them.
         let live_verts = self.verts.len() / 3;
         let mut order: Vec<u32> = (0..count as u32)
             .filter(|&slot| (stroke_indices[slot as usize] as usize) < live_verts)
@@ -71,8 +68,7 @@ impl SculptSession {
             normal_values.extend_from_slice(&self.display_normals[offset..offset + 3]);
         }
         normal_indices.extend_from_slice(&indices);
-        // Rewired corners were refreshed inside the dab that rewired them; the
-        // close only carries the moved vertices' normals.
+        // Only the moved vertices' normals are carried here.
         let mut journal = std::mem::take(&mut self.topo_journal);
         journal.next_revision = self.topo_revision.0;
         self.seal_material_edits(&mut journal);
@@ -89,10 +85,8 @@ impl SculptSession {
         }
     }
 
-    /// Write back positions (undo of a stroke that never split): incremental.
-    /// Split-strokes go through [`Self::restore_topo`] with their journal.
-    /// Returns `None` for malformed positions or unavailable vertices, without
-    /// changing the surface or its spatial indices.
+    /// Write back positions for a stroke that never split. Returns `None` for
+    /// malformed positions or unavailable vertices, without writing.
     pub fn restore(&mut self, indices: &[u32], positions: &[f32]) -> Option<Vec<u32>> {
         if !position_history_is_valid(indices, positions, self.vertex_count()) {
             return None;
@@ -100,9 +94,8 @@ impl SculptSession {
         Some(self.restore_inner(indices, positions))
     }
 
-    /// Replay (`redo`) or invert one stroke with `journal`. Returns `None` on a
-    /// stale revision or a topology mismatch, before any write. Rewired corners
-    /// join the normal scope even when their positions did not move.
+    /// Replay (`redo`) or invert one stroke. Returns `None` on a stale revision
+    /// or topology mismatch, before any write.
     pub fn restore_topo(
         &mut self,
         indices: &[u32],
@@ -118,8 +111,7 @@ impl SculptSession {
         if !position_history_is_valid(indices, positions, present) {
             return None;
         }
-        // Undo expects the journal end revision, redo its start revision; a
-        // mismatch fails closed. Position-only strokes carry no journal.
+        // Undo expects the journal end revision, redo its start; mismatch fails closed.
         if !journal.is_empty() {
             let expected = if redo {
                 journal.base_revision
@@ -142,8 +134,7 @@ impl SculptSession {
             }
             self.restore_material(journal, redo);
         }
-        // Rewired corners enter the scope with their current positions (a
-        // no-op write that pulls them into the normal refresh below).
+        // Rewired corners enter the scope with their current positions.
         let live = self.verts.len() / 3;
         let mut extra_indices: Vec<u32> = Vec::new();
         let mut extra_positions: Vec<f32> = Vec::new();
@@ -176,8 +167,7 @@ impl SculptSession {
         Some(self.restore_inner(&kept_indices, &kept_positions))
     }
 
-    /// Rewind the fenced revision after a history operation: undo returns to
-    /// the journal's start revision, redo advances to its end.
+    /// Undo returns to the journal start revision, redo advances to its end.
     fn rewind_revision(&mut self, journal: &TopoJournal, redo: bool) {
         self.topo_revision = TopologyRevision(if redo {
             journal.next_revision
@@ -186,10 +176,9 @@ impl SculptSession {
         });
     }
 
-    /// Write positions back for the touched region, update ray buckets, grid
-    /// cells, budgets and normals, and return the dirty vertices.
+    /// Write positions back, update spatial indices and normals, and return the
+    /// dirty vertices.
     fn restore_inner(&mut self, indices: &[u32], positions: &[f32]) -> Vec<u32> {
-        // Affected groups, deduped.
         let generation = self.next_stamp();
         let mut groups: Vec<u32> = Vec::with_capacity(indices.len());
         for &vertex in indices {
@@ -199,7 +188,6 @@ impl SculptSession {
                 groups.push(group);
             }
         }
-        // Old spans of affected triangles, before any write.
         let tri_generation = self.next_tri_stamp();
         let mut affected = Vec::new();
         for &group in &groups {
@@ -225,7 +213,6 @@ impl SculptSession {
             self.set_v(i, p);
         }
 
-        // Relocate ray buckets only for triangles whose cell span changed.
         let mut changed_triangles: Vec<u32> = Vec::new();
         for &(triangle, old_span) in &affected {
             let offset = triangle as usize * 3;
@@ -242,12 +229,10 @@ impl SculptSession {
             self.rays
                 .update_triangles(&self.verts, &self.tris, &changed_triangles);
         }
-        // Relocate the brush grid.
         for &group in &groups {
             let now = self.group_v(group);
             self.brush_grid.relocate(group, now);
         }
-        // Normals + dirty report over the touched groups and their one-ring.
         self.begin_dirty_batch();
         self.merge_dirty_batch(indices);
         let scope = self.collect_normal_scope(&groups);

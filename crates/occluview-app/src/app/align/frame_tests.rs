@@ -1,12 +1,8 @@
 //! Click and pair assembly for the align tool, exercised through egui.
 //!
-//! Two frames must not be mixed: a clicked point and its normal stay in the
-//! layer's local frame; the fixed half reaches the fit in world coordinates.
-//! A normal is a covector, so its world form is the inverse transpose of the
-//! instance transform, and under a non-uniform scale the direct transform
-//! points elsewhere.
-//!
-//! A `#[path]` child of `align/mod.rs`, driving the real click and pair path.
+//! A clicked point and its normal stay in the layer's local frame; the fixed
+//! half reaches the fit in world coordinates. A normal is a covector, so its
+//! world form is the inverse transpose of the instance transform.
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
 
 use super::*;
@@ -110,8 +106,7 @@ fn assert_same_direction(actual: Vec3, expected: Vec3, what: &str) {
     assert!(delta.length() < 1.0e-5, "{what}: got {actual:?}");
 }
 
-/// The geometric normal of triangle 0 from the mesh's own vertices.
-/// The click path must reproduce this value.
+/// Geometric normal of triangle 0, which the click path must reproduce.
 fn local_triangle_normal(entry: &SceneMesh) -> Vec3 {
     let indices = entry.mesh.indices();
     let vertices = entry.mesh.vertices();
@@ -121,8 +116,8 @@ fn local_triangle_normal(entry: &SceneMesh) -> Vec3 {
         .normalize()
 }
 
-/// The fixed normal of a scaled instance reaches the fit as the inverse
-/// transpose of its instance transform, not as a direct vector transform.
+/// The fixed normal reaches the fit as the inverse transpose, not a direct
+/// vector transform.
 #[test]
 fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
     let mut app = test_app("align-fixed-normal-frame");
@@ -138,8 +133,7 @@ fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
         .align
         .tool
         .imply_pair(&[moving_id, fixed_id]);
-    // Placing the first point on the moving scan settles the roles without a
-    // swap, so the pair below is oriented the way it was clicked.
+    // Settling roles without a swap keeps the pair in click order.
     app.workspace.scenes[0].tools.align.tool.click(AlignPoint {
         layer: moving_id,
         local: Vec3::new(1.0, 0.0, 0.0),
@@ -176,8 +170,7 @@ fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
     );
 }
 
-/// The click stores the hit and normal in the layer's local frame under a
-/// half-turn about x, where world and local normals disagree.
+/// The click stores hit and normal in the layer's local frame.
 #[test]
 fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
     let mut app = test_app("align-click-normal-frame");
@@ -228,8 +221,7 @@ fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
                 ));
             }
         })
-        // This test asserts on state, not pixels, so egui's texture deltas are
-        // dropped the way `panel_shots` and the other egui-driven tests here do.
+        // This test asserts on state, not pixels.
         .drop_without_applying_deltas();
     }
     let (consumed, rect, pointer) = clicked.expect("the release frame is a click on the viewport");
@@ -282,7 +274,6 @@ fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
     );
 }
 
-/// Removing a paired layer revokes the fitted match and its outlier marks.
 #[test]
 fn removing_a_named_layer_revokes_refined_authority() {
     use crate::app::app_test_support::named_scene;
@@ -307,7 +298,6 @@ fn removing_a_named_layer_revokes_refined_authority() {
         .expect("live test scene")
         .align_worker_mut();
 
-    // Drop the moving layer from the scene the way a layer-remove does.
     let mut scene = app.workspace.scenes[0]
         .document
         .scene
@@ -323,7 +313,6 @@ fn removing_a_named_layer_revokes_refined_authority() {
     scene.remove(remove_index);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
 
-    // The overlay frame is what notices the removal and revokes the session.
     let ctx = egui::Context::default();
     ctx.run_ui(egui::RawInput::default(), |ui| {
         let response = ui.allocate_response(egui::vec2(400.0, 400.0), egui::Sense::click());
@@ -346,16 +335,14 @@ fn removing_a_named_layer_revokes_refined_authority() {
     assert!(!app.workspace.scenes[0].tools.align.settings.show_deviation);
 }
 
-/// An accepted fit must wake an otherwise idle native egui loop immediately.
-/// The panel captures `busy` before dispatching its button action, so a worker
-/// submission cannot rely on that same frame's busy repaint check.
+/// An accepted fit must wake an idle egui loop; the panel captures `busy`
+/// before dispatching its button action.
 #[test]
 fn accepted_point_fit_requests_a_repaint_for_the_idle_loop() {
     let mut app = test_app("align-accepted-job-repaints");
     let ctx = app.ui.repaint_ctx.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
-    // Install the callback before any repaint is requested; egui drops
-    // duplicate callbacks while one is pending.
+    // egui drops duplicate callbacks while one is pending.
     ctx.set_request_repaint_callback(move |_| {
         let _ = sender.send(());
     });

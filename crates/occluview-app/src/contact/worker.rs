@@ -10,7 +10,6 @@ use std::time::Duration;
 use occluview_align::CancelFlag;
 use occluview_contact::{compute_contact_field, ContactDiagnostics, ContactSettings, ContactStats};
 
-/// Inputs that determine a contact field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactJobKeys {
     /// Geometry identity and pose of the marked layer.
@@ -20,7 +19,6 @@ pub(crate) struct ContactJobKeys {
     pub(crate) flatten_patches: bool,
 }
 
-/// Why a contact field could not be produced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactFailure {
     NoSurface,

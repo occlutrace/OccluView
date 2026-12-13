@@ -6,24 +6,16 @@ use eframe::egui;
 
 use crate::ui::ui_theme;
 
-/// Endpoint marker sizing in logical px, matched across both surfaces.
 pub(crate) const ANCHOR_HALO_PX: f32 = 4.5;
 pub(crate) const ANCHOR_DOT_PX: f32 = 2.75;
-/// Segment stroke: hairline accent over a wider white halo.
 const SEGMENT_STROKE_PX: f32 = 1.4;
 const SEGMENT_HALO_PX: f32 = 3.2;
-/// Label text size; the pill sits [`LABEL_LIFT_PX`] above its anchor.
 const LABEL_TEXT_PX: f32 = 11.0;
 pub(crate) const LABEL_LIFT_PX: f32 = 14.0;
-/// Padding between label text and pill edge.
 const LABEL_PAD: egui::Vec2 = egui::Vec2::new(4.0, 2.0);
-/// Clearance between a segment and a label beside it.
 const LABEL_SIDE_GAP_PX: f32 = 6.0;
-/// Leg length of the right-angle mark.
 const RIGHT_ANGLE_LEG_PX: f32 = 8.0;
-/// Radius of the arc at a ruler's angle.
 const ANGLE_ARC_RADIUS_PX: f32 = 18.0;
-/// How far past the arc the angle label sits, along the bisector.
 const ANGLE_LABEL_GAP_PX: f32 = 16.0;
 
 /// Thin measurement segment: white halo under a hairline accent.
@@ -41,18 +33,15 @@ pub(crate) fn segment(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2) {
     );
 }
 
-/// Primary endpoint: white halo plus accent dot.
 pub(crate) fn anchor_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(pos, ANCHOR_HALO_PX, egui::Color32::WHITE);
     painter.circle_filled(pos, ANCHOR_DOT_PX, ui_theme::ThemeTokens::from_painter(painter).accent());
 }
 
-/// Bare accent dot for a chord's exit point.
 pub(crate) fn accent_dot(painter: &egui::Painter, pos: egui::Pos2) {
     painter.circle_filled(pos, ANCHOR_DOT_PX, ui_theme::ThemeTokens::from_painter(painter).accent());
 }
 
-/// Frosted pill with hairline ring and ink text, centered on `anchor`.
 pub(crate) fn label_chip(
     painter: &egui::Painter,
     anchor: egui::Pos2,
@@ -106,7 +95,6 @@ fn label_center_beside(
     mid + normal * (LABEL_SIDE_GAP_PX + half_extent)
 }
 
-/// [`label_chip`] placed beside a segment.
 pub(crate) fn label_chip_beside(
     painter: &egui::Painter,
     a: egui::Pos2,
@@ -128,8 +116,7 @@ pub(crate) fn label_chip_beside(
     );
 }
 
-/// Right-angle mark at `corner`; legs follow the projected directions. Skipped
-/// when either direction collapses.
+/// Right-angle mark at `corner`; skipped when a direction collapses.
 pub(crate) fn right_angle_mark(
     painter: &egui::Painter,
     corner: egui::Pos2,
@@ -168,7 +155,6 @@ pub(crate) fn angle_arc(
     const STEPS: u8 = 16;
     let (from, to) = (normalized_direction(from)?, normalized_direction(to)?);
     let start = from.y.atan2(from.x);
-    // Signed turn from `from` to `to`, the short way round.
     let sweep = from.x.mul_add(to.y, -(from.y * to.x)).atan2(from.dot(to));
     let points: Vec<egui::Pos2> = (0..=STEPS)
         .map(|step| {
@@ -208,7 +194,6 @@ fn normalized_direction(v: egui::Vec2) -> Option<egui::Vec2> {
     (length.is_finite() && length > 1.0e-3).then(|| v / length)
 }
 
-/// Dashed continuation of a ruler line to a perpendicular's foot.
 pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
@@ -219,7 +204,6 @@ pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos
     );
 }
 
-/// Dashed rubber band from a pending anchor to the pointer or drop foot.
 pub(crate) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
@@ -278,8 +262,7 @@ fn clip_segment(
     Some((a + d * enter, a + d * leave))
 }
 
-/// Thickness ray: chord, anchor dot at `entry`, accent dot at `exit`, mm pill
-/// above `entry`.
+/// Thickness ray: chord, anchor dot at `entry`, accent dot at `exit`, pill above.
 pub(crate) fn thickness_ray(
     painter: &egui::Painter,
     entry: egui::Pos2,
@@ -302,7 +285,6 @@ mod tests {
     #![allow(clippy::float_cmp, clippy::expect_used)]
     use super::*;
 
-    /// Every primitive paints without panicking at extreme coordinates.
     #[test]
     fn primitives_paint_without_panic_at_extreme_coords() {
         egui::__run_test_ui(|ui| {
@@ -333,7 +315,6 @@ mod tests {
                 let _ = angle_arc(painter, a, egui::Vec2::ZERO, egui::vec2(0.0, 1.0));
                 extension(painter, a, b);
             }
-            // Empty and long labels must not panic the galley layout.
             label_chip(
                 painter,
                 egui::pos2(50.0, 50.0),
@@ -349,7 +330,6 @@ mod tests {
         });
     }
 
-    /// A label beside a segment clears it at every angle.
     #[test]
     fn a_label_beside_a_segment_clears_it_at_every_angle() {
         let size = egui::vec2(52.0, 16.0);
@@ -404,7 +384,7 @@ mod tests {
         assert!(vertical.x > 200.0, "a vertical segment labels to the right");
     }
 
-    /// The arc spans the short way; the label sits on the bisector, clear of it.
+    /// The arc spans the short way and labels the bisector.
     #[test]
     fn the_angle_arc_spans_the_smaller_opening_and_labels_its_bisector() {
         let corner = egui::pos2(200.0, 200.0);
