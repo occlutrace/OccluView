@@ -56,11 +56,13 @@ impl Traversal<'_> {
     }
 }
 
+/// Facet slot and corners cached from a previous query.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceQueryHint {
     facet_slot_and_corners: (usize, [DVec3; 3]),
 }
 
+/// Reusable query state that avoids per-query allocation.
 pub struct SurfaceQueryScratch {
     tested: [u64; 1024],
     generation: u32,
@@ -72,6 +74,9 @@ pub struct SurfaceQueryScratch {
 impl SurfaceQueryScratch {
     /// Reserve the scratch once and release it on drop; fails on cancellation, deadline
     /// or resource limits.
+    ///
+    /// # Errors
+    /// Returns the stop reason when the control is halted or the memory limit would be exceeded.
     pub fn new(control: &GeometryControl) -> Result<Self, GeometryStop> {
         let memory = control.reserve(size_of::<Self>())?;
         Ok(Self {
@@ -83,6 +88,7 @@ impl SurfaceQueryScratch {
         })
     }
 
+    /// Hint recorded by the last query, if any.
     pub fn facet_hint(&self) -> Option<SurfaceQueryHint> {
         self.hint.map(|facet| SurfaceQueryHint { facet_slot_and_corners: facet })
     }
@@ -130,14 +136,18 @@ impl QueryWindow {
     }
 }
 
+/// Nearest surface point and the primitive that produced it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SurfaceHit {
+    /// Closest point on the surface.
     pub point: DVec3,
     /// Unit mapped normal; a singular frame falls back to the triangle cross product.
     pub normal: DVec3,
+    /// Source triangle identifier.
     pub triangle: u32,
     /// Outward normal of the closest feature; `(query - point) · pseudo_normal` gives the side.
     pub pseudo_normal: DVec3,
+    /// Whether the closest feature lies on an open border edge or vertex.
     pub on_border: bool,
 }
 
@@ -197,6 +207,7 @@ pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
     result
 }
 
+/// Uniform grid index for exact nearest-triangle queries.
 #[derive(Debug)]
 pub struct SurfaceIndex {
     corners: Vec<[DVec3; 3]>,
@@ -247,20 +258,24 @@ impl SurfaceIndex {
         }
     }
 
+    /// Store `control` for use by subsequent queries.
     pub fn set_query_control(&mut self, control: GeometryControl) {
         self.query_control = Some(control);
     }
 
+    /// Resident bytes tracked across all index allocations.
     pub fn resident_size_bytes(&self) -> u64 {
         self.memory.iter().fold(0u64, |sum, allocation| {
             sum.saturating_add(allocation.bytes())
         })
     }
 
+    /// Query control set by `set_query_control`, if any.
     pub fn query_control(&self) -> Option<&GeometryControl> {
         self.query_control.as_ref()
     }
 
+    /// Iterate `(source, corners, normal)` for every indexed triangle.
     pub fn triangles(&self) -> impl Iterator<Item = (u32, [DVec3; 3], DVec3)> + '_ {
         self.sources
             .iter()
@@ -276,26 +291,31 @@ impl SurfaceIndex {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
 
+    /// Grid cell edge length in query units.
     #[must_use]
     pub fn cell_size(&self) -> f64 {
         self.cell
     }
 
+    /// Number of indexed triangles.
     #[must_use]
     pub fn triangle_count(&self) -> usize {
         self.corners.len()
     }
 
+    /// Summed area of the indexed triangles, in square millimeters.
     #[must_use]
     pub fn surface_area_mm2(&self) -> f64 {
         self.surface_area_mm2
     }
 
+    /// Axis-aligned bounds of the indexed triangles as `(min, max)`.
     #[must_use]
     pub fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
     }
 
+    /// Axis-aligned bounds of each connected component.
     #[must_use]
     pub fn component_bounds(&self) -> &[(DVec3, DVec3)] {
         &self.components
@@ -478,6 +498,8 @@ impl SurfaceIndex {
         self.nearest_with_scratch(point, radius, &mut scratch)
     }
 
+    /// Nearest query that reuses `scratch` and records the hit facet in it.
+    /// Interruption returns the best hit found so far.
     pub fn nearest_with_scratch(
         &self,
         point: DVec3,

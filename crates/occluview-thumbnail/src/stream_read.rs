@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 /// Result of a bounded stream copy.
-/// Every outcome carries only data read within the cap.
 #[derive(Debug, PartialEq, Eq)]
 pub enum StreamRead {
     /// Every byte read, within the cap.

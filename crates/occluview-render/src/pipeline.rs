@@ -154,6 +154,7 @@ pub struct Renderer {
 }
 
 impl Renderer {
+    /// Upload the camera uniform, with the point-splat viewport written into its padding.
     pub fn set_camera(&self, camera: &GpuCamera) {
         let mut camera = *camera;
         camera.pad0 = f32::from_bits(self.point_splat_viewport_width_bits.load(Ordering::Relaxed));
@@ -165,6 +166,7 @@ impl Renderer {
             .write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&camera));
     }
 
+    /// Store the point-splat viewport size in pixels; zero becomes one.
     pub fn set_point_splat_viewport(&self, width_px: u32, height_px: u32) {
         let width = (width_px as f32).max(1.0);
         let height = (height_px as f32).max(1.0);
@@ -174,6 +176,7 @@ impl Renderer {
             .store(height.to_bits(), Ordering::Relaxed);
     }
 
+    /// Create a group-0 bind group over the camera uniform.
     pub fn camera_bind_group(&self) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview camera bind group"),
@@ -185,6 +188,7 @@ impl Renderer {
         })
     }
 
+    /// Create a buffer sized for one mesh uniform.
     pub fn mesh_uniform_buffer(&self) -> wgpu::Buffer {
         self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview mesh uniform"),
@@ -194,6 +198,7 @@ impl Renderer {
         })
     }
 
+    /// Create a group-1 bind group over `uniform_buffer`.
     pub fn mesh_bind_group(&self, uniform_buffer: &wgpu::Buffer) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview mesh bind group"),
@@ -210,10 +215,12 @@ impl Renderer {
         &self.texture_layout
     }
 
+    /// Group 1 layout for the mesh uniform.
     pub fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
         &self.mesh_layout
     }
 
+    /// Create a buffer sized for one clip plane.
     pub fn clip_uniform_buffer(&self) -> wgpu::Buffer {
         self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview clip plane uniform"),
@@ -223,6 +230,7 @@ impl Renderer {
         })
     }
 
+    /// Create a group-3 bind group over `uniform_buffer`.
     pub fn clip_bind_group(&self, uniform_buffer: &wgpu::Buffer) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview clip bind group"),
@@ -234,11 +242,13 @@ impl Renderer {
         })
     }
 
+    /// Upload the sculpt brush uniform.
     pub fn set_sculpt_brush(&self, brush: &SculptBrushUniform) {
         self.queue
             .write_buffer(&self.sculpt_brush_buffer, 0, bytemuck::bytes_of(brush));
     }
 
+    /// Upload the sculpt tool uniform and record its shape tag.
     pub fn set_sculpt_tool(&self, tool: &SculptToolUniform) {
         self.sculpt_tool_shape.store(tool.shape, Ordering::Relaxed);
         self.queue
@@ -249,6 +259,7 @@ impl Renderer {
         &self.sculpt_brush_bind_group
     }
 
+    /// Group-3 bind group that applies no clipping.
     pub fn disabled_clip_bind_group(&self) -> &wgpu::BindGroup {
         &self.disabled_clip_bind_group
     }
@@ -288,6 +299,7 @@ impl Renderer {
         );
     }
 
+    /// Draw only mesh edges through the wireframe pipeline.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_wireframe(
         &self,
@@ -418,15 +430,20 @@ impl Renderer {
         self.device.limits().max_texture_dimension_2d
     }
 
+    /// GPU device used by this renderer.
     pub fn device(&self) -> &wgpu::Device {
         &self.device
     }
 
+    /// GPU queue used by this renderer.
     pub fn queue(&self) -> &wgpu::Queue {
         &self.queue
     }
 
     /// Submit staged queue writes and wait. Returns the device polling error.
+    ///
+    /// # Errors
+    /// Returns the error from polling the waited submission.
     pub fn wait_for_queue_idle(&self) -> Result<(), wgpu::PollError> {
         let submission = self.queue.submit(std::iter::empty());
         self.device
@@ -437,10 +454,12 @@ impl Renderer {
             .map(|_| ())
     }
 
+    /// Take the latched GPU error message, clearing the latch.
     pub fn take_gpu_error(&self) -> Option<String> {
         drain_gpu_error(&self.gpu_error)
     }
 
+    /// Whether a GPU fault is latched.
     #[must_use]
     pub fn is_gpu_faulted(&self) -> bool {
         self.gpu_faulted.load(Ordering::Acquire)
@@ -451,15 +470,18 @@ impl Renderer {
         self.gpu_faulted.store(false, Ordering::Release);
     }
 
+    /// Whether an unread GPU error is latched.
     #[must_use]
     pub fn is_gpu_error_pending(&self) -> bool {
         self.gpu_error.lock().is_ok_and(|slot| slot.is_some())
     }
 
+    /// Depth texture format used by this renderer.
     pub fn depth_format(&self) -> wgpu::TextureFormat {
         self.depth_format
     }
 
+    /// Multisample count used by this renderer.
     #[must_use]
     pub fn sample_count(&self) -> u32 {
         self.sample_count

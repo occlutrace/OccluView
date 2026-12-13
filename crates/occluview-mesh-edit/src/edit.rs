@@ -255,7 +255,7 @@ pub fn invert_mesh_orientation(
     run_mesh_edit(source, |buffers| invert_orientation(buffers, selection))
 }
 
-/// Connected face components within `selection`, each and both ascending.
+/// Connected face components within `selection`, with components and members ascending.
 ///
 /// # Errors
 /// Returns `CoreError` when the mesh is a point cloud, malformed, or the selection length is wrong.
