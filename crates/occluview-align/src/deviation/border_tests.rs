@@ -4,8 +4,6 @@
 use super::test_support::{grid, map_against};
 use super::{deviation_stats, Validity};
 
-/// A moving sheet running 2 mm past the fixed border is measured only on the
-/// overlap.
 #[test]
 fn a_scan_running_past_the_other_border_is_not_measured_there() {
     let (fixed_p, fixed_i) = grid(0.0, 0.0, 40, 40, 0.25);
@@ -35,7 +33,6 @@ fn a_scan_running_past_the_other_border_is_not_measured_there() {
     );
 }
 
-/// A vertex standing over the rim still reads its deviation there.
 #[test]
 fn a_vertex_over_the_rim_is_still_measured() {
     let (fixed_p, fixed_i) = grid(0.0, 0.0, 8, 8, 0.5);
@@ -47,8 +44,6 @@ fn a_vertex_over_the_rim_is_still_measured() {
     }
 }
 
-/// A region painted out of the fixed scan leaves a hole; the moving surface
-/// over it has no counterpart and carries no measurement there.
 #[test]
 fn a_hole_painted_out_of_the_fixed_scan_is_not_measured_as_rim_distance() {
     let (fixed_p, fixed_i) = grid(0.0, 0.0, 40, 40, 0.25);
@@ -80,8 +75,6 @@ fn a_hole_painted_out_of_the_fixed_scan_is_not_measured_as_rim_distance() {
     assert!(summary.max_abs < 1e-5, "{summary:?}");
 }
 
-/// Every point above a sharp ridge reads positive, whichever face the file
-/// lists first.
 #[test]
 fn outside_a_sharp_ridge_reads_positive_in_either_face_order() {
     let positions: Vec<f32> = vec![
@@ -108,7 +101,6 @@ fn outside_a_sharp_ridge_reads_positive_in_either_face_order() {
     }
 }
 
-/// An unindexed STL soup still shares edges after position welding.
 #[test]
 fn an_unwelded_soup_still_shares_its_edges() {
     let welded: Vec<f32> = vec![

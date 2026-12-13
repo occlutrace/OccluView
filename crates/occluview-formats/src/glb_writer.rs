@@ -50,10 +50,8 @@ struct AccessorSchema {
     indices: usize,
 }
 
-/// Encode one textured triangle mesh as a self-contained GLB 2.0 document.
-///
-/// # Errors
-/// Returns [`FormatError`] when the mesh cannot be represented by this writer.
+/// Encode one textured triangle mesh as a self-contained GLB 2.0 document, or
+/// [`FormatError`] when the mesh cannot be represented.
 pub fn write_textured_glb(mesh: &Mesh) -> Result<Vec<u8>, FormatError> {
     let texture = validate_mesh(mesh)?;
     let payload = encode_binary_payload(mesh, texture)?;
@@ -307,8 +305,7 @@ fn validate_mesh(mesh: &Mesh) -> Result<&MeshTexture, FormatError> {
 }
 
 pub(crate) fn encode_png(texture: &MeshTexture) -> Result<Vec<u8>, FormatError> {
-    // The PNG encoder panics on a buffer that does not match its dimensions;
-    // return an error instead.
+    // The PNG encoder panics on a mismatched buffer.
     let expected = (texture.width as usize)
         .saturating_mul(texture.height as usize)
         .saturating_mul(4);
@@ -433,7 +430,6 @@ mod tests {
                 .with_normal(Vec3::X)
                 .with_color([71, 81, 91, 235])
                 .with_uv([0.0, 1.0]),
-            // Position duplicated at a UV seam; the writer must not weld it.
             Vertex::at(Vec3::new(1.0, 0.0, 0.0))
                 .with_normal(Vec3::NEG_Z)
                 .with_color([101, 111, 121, 225])
@@ -442,7 +438,6 @@ mod tests {
                 .with_normal(Vec3::NEG_Y)
                 .with_color([131, 141, 151, 215])
                 .with_uv([1.0, 1.0]),
-            // Position duplicated at the other side of the same seam.
             Vertex::at(Vec3::new(0.0, 1.0, 0.0))
                 .with_normal(Vec3::NEG_X)
                 .with_color([161, 171, 181, 205])

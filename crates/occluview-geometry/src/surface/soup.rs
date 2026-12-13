@@ -1,5 +1,4 @@
-/// A borrowed triangle mesh: consecutive xyz triples, u32 indices, and an
-/// optional per-vertex exclusion mask.
+/// A borrowed triangle mesh: consecutive xyz triples, u32 indices, optional exclusion mask.
 #[derive(Clone, Copy, Debug)]
 pub struct Soup<'a> {
     pub positions: &'a [f32],

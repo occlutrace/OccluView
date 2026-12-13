@@ -29,8 +29,7 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
         });
     }
 
-    // Read every triangle and weld vertices onto a coarse grid so the reduced
-    // mesh remains a solid surface. Robust bounds are computed first.
+    // Weld onto a coarse grid so the reduced mesh stays a solid surface.
     let (min, max) = stl_robust_bounds(bytes, actual_count)?;
     let mut cluster = SurfaceGridCluster::new("STL", min, max, CLUSTER_GRID_CELLS);
 
@@ -59,7 +58,6 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
         );
     }
 
-    // Defer files whose triangles do not produce a renderable surface.
     if cluster.triangle_count() == 0 {
         return Err(FormatError::Deferred {
             format: "STL (binary)",
@@ -71,11 +69,10 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     cluster.build()
 }
 
-/// A decoded STL triangle: shared face normal plus three corner positions.
+/// A decoded STL triangle: face normal plus three corners.
 type StlTriangle = ([f32; 3], [f32; 3], [f32; 3], [f32; 3]);
 
-/// Decode one triangle record into its shared normal and three corner
-/// positions. `triangle_index` must be `< actual_count`.
+/// Decode one triangle. `triangle_index` must be `< actual_count`.
 fn decode_stl_triangle(bytes: &[u8], triangle_index: usize) -> Result<StlTriangle, FormatError> {
     let start = STL_FIRST_TRIANGLE_OFFSET + triangle_index * STL_TRIANGLE_SIZE;
     let record = bytes
@@ -101,11 +98,8 @@ fn decode_stl_triangle(bytes: &[u8], triangle_index: usize) -> Result<StlTriangl
     ))
 }
 
-/// Outlier-robust bounds for grid sizing, over a deterministic strided sample
-/// of the triangle corners. Non-finite corners are skipped; a few far outliers
-/// are trimmed (see [`RobustBoundsSampler`]) so they cannot inflate the grid.
+/// Outlier-robust bounds for grid sizing, over a strided sample of the corners.
 fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatError> {
-    // Stride so the sample stays within the budget (3 corners per triangle).
     let stride = sample_stride(count, ROBUST_BOUNDS_SAMPLE_LIMIT / 3);
     let mut sampler = RobustBoundsSampler::with_capacity(ROBUST_BOUNDS_SAMPLE_LIMIT);
     let mut triangle_index = 0;

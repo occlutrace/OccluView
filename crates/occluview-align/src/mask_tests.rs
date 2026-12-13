@@ -8,7 +8,7 @@ fn dab_into(mask: &mut [u8], positions: &[f32], pose: Rigid, edit: &MaskEdit) ->
     apply_brush(mask, positions, pose, edit, &mut Vec::new())
 }
 
-/// Ten vertices spaced one millimetre apart along x.
+/// Vertices one millimetre apart along x.
 fn line(count: usize) -> Vec<f32> {
     (0..count)
         .flat_map(|index| {
@@ -146,8 +146,7 @@ fn a_large_finite_brush_does_not_paint_vertices_outside_its_radius() {
     assert_eq!(mask, [INCLUDED]);
     assert!(touched.is_empty());
 }
-/// A dab reports every vertex it changed and nothing else, because the
-/// caller uploads exactly what the dab reports.
+/// A dab reports exactly the vertices it changed, which is what the caller uploads.
 #[test]
 fn a_dab_reports_exactly_the_vertices_it_changed() {
     let positions = line(10);
@@ -171,8 +170,6 @@ fn a_dab_reports_exactly_the_vertices_it_changed() {
         );
     }
 
-    // A second dab over the same place changes nothing and reports nothing,
-    // which is what lets the caller skip the upload entirely.
     touched.clear();
     let again = apply_brush(
         &mut mask,
@@ -185,8 +182,7 @@ fn a_dab_reports_exactly_the_vertices_it_changed() {
     assert!(touched.is_empty());
 }
 
-/// Parallel, so the order has to be pinned: a caller uploading in the order
-/// it was handed must get the same bytes on every machine.
+/// Chunk-parallel, so the order is pinned: upload in report order must be stable.
 #[test]
 fn the_reported_indices_come_out_in_vertex_order() {
     let positions = line(20_000);

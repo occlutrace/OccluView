@@ -1,13 +1,10 @@
 //! One pointer call raycasts the live surface and processes a bounded swept
-//! segment. Nearby hits include the intervening path; a long jump sweeps only
-//! its reachable tail, and a segment across a surface gap starts at the current
-//! hit. This bounds the work and footprint of each call.
+//! segment: nearby hits include the path, a long jump sweeps only its reachable tail.
 
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
-/// Cancellation checkpoints along the ray and path work. Production passes the
-/// worker's stopping flag.
+/// Cancellation checkpoints along ray and path work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CancelCheckpoint {
     Entry,
@@ -25,8 +22,7 @@ trait Cancellation {
     fn is_cancelled(&self, point: CancelCheckpoint) -> Option<Self::Error>;
 }
 
-/// Stand-in token for the non-cancellable public API, so both forms share one
-/// implementation. `Infallible` gives it an empty error type.
+/// Non-cancellable stand-in for the public API; its error type is empty.
 struct NoCancellation;
 
 impl Cancellation for NoCancellation {

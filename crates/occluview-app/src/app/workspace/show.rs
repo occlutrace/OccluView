@@ -16,10 +16,8 @@ const DIVIDER_WIDTH: f32 = 8.0;
 const MIN_PANE_WIDTH: f32 = 320.0;
 
 impl OccluViewApp {
-    /// Return the scenes that currently have a visible viewport.
-    ///
-    /// The root renderer uses this to leave hidden peers idle; their invalidation
-    /// remains pending and is reconciled when the scene becomes visible again.
+    /// Scenes with a visible viewport. Hidden peers stay idle with their
+    /// invalidation pending until they become visible again.
     pub(in crate::app) fn visible_scene_keys(&self, ctx: &egui::Context) -> Vec<SceneKey> {
         let active_pane = self.workspace.input.active().pane;
         let effective = self.workspace.layout.effective_rects(
@@ -37,7 +35,7 @@ impl OccluViewApp {
             .map(|scene| scene.key)
             .collect()
     }
-    /// Draw one central surface and route every input to one stable scene key.
+    /// Draws the central surface and routes input to one scene key.
     #[allow(clippy::too_many_lines)]
     pub(in crate::app) fn show_workspace(&mut self, root_ui: &mut egui::Ui) {
         let ctx = root_ui.ctx().clone();
@@ -147,9 +145,7 @@ impl OccluViewApp {
                 );
             }
 
-            // Layers belongs to the active document but spans the shared work
-            // area rather than one pane. Its popup stays interactive; decision
-            // dialogs and window focus gate controls and viewport gestures.
+            // Layers spans the whole work area but belongs to the active document.
             let layers_enabled = ctx.input(|input| input.focused) && !self.ui.command_dialog_open();
             ui.add_enabled_ui(layers_enabled, |ui| {
                 if let Some(mut scene) = self.active_context() {

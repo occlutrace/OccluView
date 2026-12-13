@@ -7,8 +7,7 @@ use super::system::{
 };
 use super::{MAX_SOLVE_STEPS, SOLVE_SETTLED_MM, SOLVE_TOLERANCE, TIME_PER_SCALE_SQUARED};
 
-/// One fairing solve that can be advanced in steps; `advance` continues the
-/// same CG state.
+/// One fairing solve, advanced in steps over persistent CG state.
 pub(crate) struct FairingJob {
     pub(super) system: FairingSystem,
     pub(super) operator: FreeOperator,
@@ -31,9 +30,7 @@ pub(crate) struct FairingJob {
 }
 
 impl FairingJob {
-    /// Create a reusable general-purpose fairing job.
-    /// Returns `None` for invalid weights, selected ids, or neighbor ids before
-    /// constructing rows or consuming scratch storage.
+    /// Returns `None` for invalid weights, selected ids, or neighbour ids.
     pub(crate) fn new<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -208,8 +205,7 @@ impl FairingJob {
         self.done
     }
 
-    /// Recycle row storage. General jobs also retain the correction as a warm
-    /// start; brush jobs invalidate it and rebuild from the live surface cold.
+    /// Recycle row storage; general jobs keep a warm start, brush jobs drop it.
     pub(crate) fn recycle(self, scratch: &mut FairingScratch) {
         if self.persist_warm_start {
             scratch.warm_start.clear();

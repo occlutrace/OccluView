@@ -1,8 +1,5 @@
-//! World-space bridge-split adapter tests.
-//!
-//! The separator disc is placed by a scene transform, so these cover the
-//! recentring and restoration that keep the world-space kerf independent of a
-//! layer's placement, plus the import-normalization preflight.
+//! World-space bridge-split adapter tests: separator placement, recentring, and
+//! the import-normalization preflight.
 
 #![allow(
     clippy::unwrap_used,

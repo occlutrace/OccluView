@@ -83,7 +83,6 @@
 
     #[test]
     fn vertex_colors_via_float_0_to_1() {
-        // Float 0..=1 convention: v x y z r g b.
         let m =
             read_obj("v 0 0 0 1.0 0.0 0.0\nv 1 0 0 0.0 1.0 0.0\nv 0 1 0 0.0 0.0 1.0\nf 1 2 3\n");
         assert!(m.has_vertex_colors());
@@ -117,7 +116,6 @@
         assert_eq!(vs[0].normal, [0.0, 0.0, 1.0]);
         assert_eq!(vs[1].normal, [0.0, 0.0, 1.0]);
         assert_eq!(vs[2].normal, [0.0, 0.0, 1.0]);
-        // UVs resolved: vt 0=(0,0), vt 1=(1,0), vt 2=(0,1).
         assert_eq!(vs[0].uv, [0.0, 1.0]);
         assert_eq!(vs[1].uv, [1.0, 1.0]);
         assert_eq!(vs[2].uv, [0.0, 0.0]);
@@ -125,7 +123,6 @@
 
     #[test]
     fn face_with_vt_only() {
-        // `v/vt` form (no normal).
         let m = read_obj(
             "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0.25 0.75\nvt 0.5 0.5\nvt 0.75 0.25\nf 1/1 2/2 3/3\n",
         );
@@ -200,11 +197,7 @@ f 1 2 3\n";
         assert!(resolve_obj_index("0", 5, 0, "").is_err());
     }
 
-    /// Every face corner becomes a vertex, so short face lines can make a mesh
-    /// many times the file size. Without the builder's file-size budget the
-    /// allocation fails and aborts uncatchably, taking the surrogate and the
-    /// whole folder's thumbnails with it; the budget must refuse it
-    /// (`CoreError::MeshOutgrewItsSource`).
+    /// Face corners become vertices, so the builder must refuse a mesh that outgrows its file.
     #[test]
     fn a_file_of_face_corners_cannot_outgrow_itself_without_limit() {
         use std::fmt::Write as _;

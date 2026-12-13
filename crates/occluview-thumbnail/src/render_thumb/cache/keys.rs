@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 const MAX_CACHED_THUMBNAILS: usize = 96;
 const MAX_CACHED_THUMBNAIL_BYTES: usize = 32 * 1024 * 1024;
-/// Size of the fixture that proves the content hash covers interior bytes.
+/// Fixture size for the interior-byte hash test.
 #[cfg(test)]
 pub(in crate::render_thumb) const LARGE_CONTENT_FIXTURE_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -34,11 +34,7 @@ pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) modified_nanos: u128,
 }
 
-/// Content identity that lets different paths holding the same mesh share work.
-/// Every admitted byte participates in the hash, including interior geometry in
-/// large scans. The format tag and byte length prevent cross-format or
-/// truncated-file reuse; the admission cap bounds IO, and hashing uses a
-/// fixed-size buffer.
+/// Content identity so different paths holding the same mesh share work.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     format_tag: u8,
@@ -230,9 +226,7 @@ pub(in crate::render_thumb) fn thumbnail_stream_cache() -> &'static Mutex<Thumbn
     super::super::THUMBNAIL_STREAM_CACHE.get_or_init(|| Mutex::new(ThumbnailStreamCache::default()))
 }
 
-/// Content key for the bytes that will be parsed: format tag, length, and
-/// SHA-256, so copies of one mesh share work. The key covers the owned buffer,
-/// so a reopened path cannot mix two files' meshes.
+/// Content key over the owned bytes: format tag, length, and SHA-256.
 pub(in crate::render_thumb) fn thumbnail_file_content_key(
     path: &Path,
     bytes: &[u8],

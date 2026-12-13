@@ -5,8 +5,8 @@ use glam::DVec3;
 use super::RepairReport;
 use crate::{EditVertex, MeshEditBuffers};
 
-/// A triangle is degenerate when its height over the longest edge is at most
-/// this fraction of that edge. Dimensionless, so small triangles survive.
+/// A triangle is degenerate when its height over the longest edge is at most this
+/// fraction of that edge.
 const DEGENERATE_HEIGHT_RATIO: f64 = 1e-5;
 
 /// Pass 2: drop triangles with repeated indices or relatively zero area.
@@ -49,8 +49,7 @@ fn position_f64(vertices: &[EditVertex], index: u32) -> DVec3 {
     DVec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))
 }
 
-/// Pass 3: drop duplicate faces, keyed by sorted index triple so either winding
-/// collapses onto the lowest-index occurrence.
+/// Pass 3: drop duplicate faces, keyed by sorted index triple.
 pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let triangle_count = mesh.triangle_count();
     if triangle_count < 2 {

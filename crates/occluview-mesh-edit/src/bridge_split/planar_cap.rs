@@ -170,7 +170,6 @@ fn project_loops(
     let mut rejected_bounds = Vec::new();
     for (source_loop_index, ring) in loops.iter().enumerate() {
         if rejected_geometry_flags.is_some_and(|flags| flags[source_loop_index]) {
-            // Rejected loops still constrain containment by their point bounds.
             rejected_bounds.push(rejected_loop_bounds(mesh, ring, basis)?);
             continue;
         }

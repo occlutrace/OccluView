@@ -41,7 +41,6 @@ fn gentle_relax_moves_a_cusp_far_less_than_smooth() {
     let smooth_move = (smooth.group_v(smooth.topology.group_of(center)) - smooth_start).length();
     let relax_move = (relax.group_v(relax.topology.group_of(center)) - relax_start).length();
     assert!(smooth_move > 0.05, "Smooth moved the cusp {smooth_move} mm");
-    // Relax removes fine grain but keeps much more of the cusp than Smooth.
     assert!(
         relax_move < smooth_move * 0.5,
         "Relax moved the cusp {relax_move} mm; Smooth moved it {smooth_move} mm"
@@ -58,9 +57,6 @@ fn single_relax_step_applies_one_bilaplacian_pair() {
         ..centered_dab(3.0, BrushMode::Relax, 1.0)
     };
     let _ = session.dab(&dab);
-    // The only interior vertex moves; its boundary neighbours stay at z=0.
-    // One full brush interval applies 0.55 of the 0.25 residual left by the
-    // +1/2, -1/2 pair.
     let expected_z = before.z * (1.0 - 0.55 * 0.25);
     let after = session.v(center);
     assert!((after.z - expected_z).abs() < 1e-8);
@@ -77,8 +73,6 @@ fn single_relax_step_applies_one_bilaplacian_pair() {
 fn long_low_strength_relax_reduces_a_cusp_with_a_bounded_swept_stamp() {
     let center = grid_vertex(8, 0, 0);
     let radius = 2.5;
-    // A long traveled step carries one capped time interval; its average stamp
-    // stays at or below one rather than multiplying dose by travel length.
     let strength = 0.35;
     let mut session = grid_session(8, 0.5, 1.5);
     session.start_stroke();
@@ -124,8 +118,6 @@ fn smooth_reduces_the_curvature_of_a_synthetic_spike() {
     let mut session = grid_session(6, 0.5, 2.0);
     let before = center_curvature(&session, center).abs();
     let dab = centered_dab(2.5, BrushMode::Smooth, 1.0);
-    // Eighteen dabs are about three and a half passes of a 2.5 mm ball, so
-    // this is three and a half fairing solves at full strength, not eighteen.
     for _ in 0..18 {
         assert!(!session.dab(&dab).is_empty());
     }

@@ -18,9 +18,7 @@ enum InflightThumbnailState {
     Finished(InflightThumbnailResult),
 }
 
-/// The clonable form of a leader's verdict, published to coalesced followers.
-///
-/// Followers inherit the leader's transient/deterministic split verbatim.
+/// Clonable leader verdict handed to coalesced followers.
 #[derive(Clone)]
 enum InflightThumbnailResult {
     Bitmap(Vec<u8>),
@@ -154,9 +152,7 @@ fn render_coalesced_thumbnail_by_inner(
     render: impl FnOnce() -> ThumbnailAttempt,
     on_follower_wait: impl FnOnce(),
 ) -> ThumbnailAttempt {
-    // `render` returns a bitmap or an explicit transient failure. Followers
-    // inherit the leader's verdict; on timeout they report transient failure
-    // rather than a cacheable placeholder.
+    // Followers inherit the leader's verdict; a timeout reports transient failure.
     match acquire_inflight_thumbnail(&key) {
         InflightThumbnailLease::Leader(entry) => {
             let attempt = panic::catch_unwind(AssertUnwindSafe(render)).unwrap_or_else(|_| {
@@ -174,8 +170,7 @@ fn render_coalesced_thumbnail_by_inner(
             }
         }
         InflightThumbnailLease::Follower(entry) => {
-            // Drop the producer closure before waiting so the follower does
-            // not hold the leader's source buffers for the whole render.
+            // Drop the producer closure so followers do not hold the leader's buffers.
             drop(render);
             on_follower_wait();
             if let Some(result) = wait_for_inflight_thumbnail_by(&entry, deadline) {

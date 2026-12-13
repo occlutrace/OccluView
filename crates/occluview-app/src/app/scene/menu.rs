@@ -1,6 +1,4 @@
-//! Scene actions shown by the empty-viewport context menu.
-//!
-//! OccluView has no project file, so aligned transforms persist through export.
+//! Scene actions for the empty-viewport context menu.
 
 use super::super::SceneContext;
 use crate::edit_mode::EditModeCommand;
@@ -9,8 +7,7 @@ use eframe::egui;
 use glam::Affine3A;
 
 impl SceneContext<'_> {
-    /// Whether the scene has layers and whether any layer has a non-identity
-    /// pose.
+    /// Whether the scene has layers and whether any moved.
     pub(in crate::app) fn scene_menu_state(&self) -> (bool, bool) {
         let Some(scene) = self.document.scene.as_ref() else {
             return (false, false);
@@ -23,7 +20,6 @@ impl SceneContext<'_> {
         (has_layers, any_moved)
     }
 
-    /// Run one scene action.
     pub(in crate::app) fn apply_scene_context_action(
         &mut self,
         action: SceneContextAction,
@@ -135,7 +131,6 @@ mod tests {
             "a reset is unsaved work: the viewer has no project file"
         );
 
-        // One step back restores both poses, not just the focused layer's.
         app.active_context()
             .expect("live test scene")
             .apply_history_navigation_now(false, &egui::Context::default());

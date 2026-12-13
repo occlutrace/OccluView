@@ -29,7 +29,7 @@ fn grid() -> (Vec<f32>, Vec<u32>) {
     (positions, indices)
 }
 
-/// The same grid as an STL holds it: every triangle owns its three corners.
+/// The same grid as an STL: each triangle owns its corners.
 fn soup_of(positions: &[f32], indices: &[u32]) -> (Vec<f32>, Vec<u32>) {
     let mut corners = Vec::new();
     for &index in indices {
@@ -77,7 +77,6 @@ fn rms(values: impl Iterator<Item = f32>) -> f32 {
 #[test]
 fn single_vertex_noise_is_calmed_and_a_slope_survives() {
     let (positions, indices) = grid();
-    // A systematic 0.002 mm per cell slope under 0.02 mm of noise.
     let truth = |vertex: usize| (vertex % SIDE) as f32 * 0.002;
     let raw = measured(
         (0..SIDE * SIDE)
@@ -86,7 +85,7 @@ fn single_vertex_noise_is_calmed_and_a_slope_survives() {
     );
     let shown = display_map(&raw, soup(&positions, &indices));
 
-    // Away from the border, where every vertex has its full ring of neighbours.
+    // Interior only: every vertex has its full ring of neighbours.
     let interior = |vertex: &usize| {
         let (x, y) = (vertex % SIDE, vertex / SIDE);
         (4..SIDE - 4).contains(&x) && (4..SIDE - 4).contains(&y)
@@ -111,7 +110,6 @@ fn a_soup_is_smoothed_like_the_welded_mesh() {
     let (corner_positions, corner_indices) = soup_of(&positions, &indices);
     let by_vertex: Vec<f32> = (0..SIDE * SIDE).map(jitter).collect();
     let welded = display_map(&measured(by_vertex.clone()), soup(&positions, &indices));
-    // Each corner carries the value of the grid vertex it was cut from.
     let by_corner: Vec<f32> = indices
         .iter()
         .map(|&index| by_vertex[index as usize])

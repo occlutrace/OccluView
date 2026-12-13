@@ -6,8 +6,7 @@ use crate::error::FormatError;
 use glam::Mat4;
 use occluview_core::{Mesh, MeshBuilder};
 
-/// Build a mesh from a parsed document: refuse unsupported features, walk the
-/// default scene, then attach the first primitive's material texture.
+/// Read the default scene into a mesh; unsupported features are an error.
 pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh, FormatError> {
     if !doc.extensions_required.is_empty() {
         return Err(malformed(&format!(
@@ -45,11 +44,10 @@ pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh,
     let mut builder = MeshBuilder::new()
         .with_name("glTF")
         .from_input_of(bin_chunk.len());
-    // First primitive's material; the texture is resolved after the build.
     let mut first_material: Option<usize> = None;
     {
         let mut walk = SceneWalk::new(doc, bin_chunk, &mut builder);
-        // Shared across roots so a document with no material is scanned once.
+        // One visited set across roots: a document with no material is scanned once.
         let mut material_visited = VisitedNodes::for_document(doc);
         for &node_idx in &scene.nodes {
             walk.emit_node(node_idx, Mat4::IDENTITY)?;
@@ -59,7 +57,6 @@ pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh,
         }
     }
     let mut mesh = builder.build().map_err(FormatError::Core)?;
-    // If the first primitive references a textured material, decode + attach.
     if let Some(mat_idx) = first_material {
         if let Some(tex) = resolve_material_texture(doc, mat_idx, bin_chunk)? {
             mesh.set_texture(tex);

@@ -3,9 +3,7 @@
 use super::{egui, SceneContext};
 
 impl SceneContext<'_> {
-    /// Show the copy cursor while files hover, so the drop reads as an open.
-    /// Paint nothing else: a full-surface stroke would read as a permanent
-    /// strip around the 3D canvas.
+    /// Show the copy cursor while files hover, without painting a frame.
     pub(super) fn set_drop_hover_cursor_if_hovering(ctx: &egui::Context) {
         let hovering = ctx.input(|input| !input.raw.hovered_files.is_empty());
         if !hovering {
@@ -14,9 +12,7 @@ impl SceneContext<'_> {
         ctx.set_cursor_icon(egui::CursorIcon::Copy);
     }
 
-    /// The viewport's empty state: a centered call to action over the bare
-    /// clear color. Clicking it opens the same native dialog as the toolbar
-    /// Open button; the Ctrl+O hint names the one wired shortcut.
+    /// Centered call to action; clicking opens the Open dialog.
     pub(super) fn show_empty_state(
         &mut self,
         ui: &mut egui::Ui,
@@ -26,8 +22,6 @@ impl SceneContext<'_> {
         if response.hovered() {
             ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
         }
-        // A failed startup load can leave the error dialog up over the empty
-        // viewport; the guard owns the pointer until it is dismissed.
         if self.input_allowed && !self.ui.modal_dialog_open() && response.clicked() {
             self.scene_ui.open_dialog_requested = true;
             ctx.request_repaint();

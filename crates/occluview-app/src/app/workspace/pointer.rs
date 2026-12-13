@@ -10,7 +10,6 @@ use crate::app::workspace::input::{GestureKind, PaneTarget, PointerButtons, Pres
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::{egui, OccluViewApp};
 
-/// One scene with a visible viewport, together with the rectangles it owns.
 #[derive(Clone)]
 pub(super) struct VisiblePane {
     pub(super) key: SceneKey,
@@ -20,7 +19,6 @@ pub(super) struct VisiblePane {
     pub(super) canvas: Rect,
 }
 
-/// The workspace geometry one input-routing pass reads.
 pub(super) struct WorkspaceInputFrame<'a> {
     pub(super) central_layer: egui::LayerId,
     pub(super) panes: &'a [VisiblePane],
@@ -36,7 +34,6 @@ enum GestureCancelReason {
 }
 
 impl OccluViewApp {
-    // Resolve one input frame in order: cancellation, capture, wheel, keyboard.
     #[allow(clippy::too_many_lines)]
     pub(super) fn route_pointer_input(
         &mut self,
@@ -389,9 +386,8 @@ fn pointer_buttons(input: &egui::InputState) -> PointerButtons {
     }
 }
 
-/// Tool `Click` captures are left for their scene overlay's Escape handler
-/// (Cut and Bridge Split both have one). The workspace consumes Escape only for
-/// gestures it can cancel, or for a standalone layer drag with no tool capture.
+/// Whether the workspace handles Escape: cancelable gestures and standalone
+/// layer drags only.
 pub(super) fn workspace_owns_escape(layer_drag_active: bool, owner: Option<GestureOwner>) -> bool {
     let owner_needs_cancel = owner.is_some_and(|owner| {
         matches!(

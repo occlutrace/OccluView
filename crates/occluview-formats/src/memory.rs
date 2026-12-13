@@ -6,12 +6,7 @@ use crate::probe::FormatKind;
 /// Maximum estimated bytes for a scene and its active import (2 GiB).
 pub const SCENE_IMPORT_MEMORY_BUDGET_BYTES: u64 = 2 << 30;
 
-/// Estimate the peak bytes held while dispatching one input file.
-///
-/// Covers the owned source buffer, parser working data and decoded geometry,
-/// plus an embedded texture for PLY and GLB. A companion image beside the file
-/// is estimated separately by [`estimate_companion_peak_bytes`]; callers add
-/// both.
+/// Peak bytes for one input file, excluding companions ([`estimate_companion_peak_bytes`]).
 pub(crate) fn estimate_file_peak_bytes(
     kind: FormatKind,
     bytes: &[u8],
@@ -42,8 +37,7 @@ pub(crate) fn estimate_file_peak_bytes(
 }
 
 pub(crate) fn estimate_companion_peak_bytes(kind: FormatKind, _bytes: &[u8]) -> u64 {
-    // An OBJ or PLY can decode an image that no header mentions, so reserve the
-    // companion-image budget for both.
+    // OBJ and PLY can decode an image no header mentions.
     if matches!(kind, FormatKind::Obj | FormatKind::Ply) {
         crate::companions::MAX_COMPANION_IMAGE_BYTES
             .saturating_add(crate::texture_decode::MAX_TEXTURE_RGBA_BYTES.saturating_mul(2))
@@ -52,7 +46,6 @@ pub(crate) fn estimate_companion_peak_bytes(kind: FormatKind, _bytes: &[u8]) -> 
     }
 }
 
-/// Refuse an estimate above the scene import budget.
 pub(crate) fn check_estimate(estimated_bytes: u64) -> Result<(), FormatError> {
     if estimated_bytes > SCENE_IMPORT_MEMORY_BUDGET_BYTES {
         return Err(FormatError::MemoryBudgetExceeded {

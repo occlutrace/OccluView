@@ -67,21 +67,19 @@
     fn reads_a_single_triangle() {
         // A unit triangle in the XY plane, normal +Z.
         let tri = [
-            0.0, 0.0, 1.0, // normal
-            0.0, 0.0, 0.0, // v0
-            1.0, 0.0, 0.0, // v1
-            0.0, 1.0, 0.0, // v2
+            0.0, 0.0, 1.0,
+            0.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+            0.0, 1.0, 0.0,
         ];
         let header = header_with_text("binary stl unit triangle");
         let bytes = build_binary_stl(&header, &[tri]);
         let mesh = read(&bytes).expect("valid STL");
         assert_eq!(mesh.triangle_count(), 1);
         assert_eq!(mesh.vertices().len(), 3);
-        // Vertex positions round-trip.
         assert_eq!(mesh.vertices()[0].position, [0.0, 0.0, 0.0]);
         assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
         assert_eq!(mesh.vertices()[2].position, [0.0, 1.0, 0.0]);
-        // Normal attached to all three corners.
         for v in mesh.vertices() {
             assert_eq!(v.normal, [0.0, 0.0, 1.0]);
         }
@@ -89,9 +87,9 @@
 
     #[test]
     fn header_non_ascii_is_tolerated() {
-        // Some scanners write binary junk in the 80-byte header.
+        // Some scanners write binary junk in the header, and a leading "solid"
+        // must still route the file to the binary reader.
         let mut header = [0xFFu8; 80];
-        // A "solid" prefix must not route a binary file to the ASCII reader.
         header[..5].copy_from_slice(b"solid");
         let tri = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
         let bytes = build_binary_stl(&header, &[tri]);
@@ -103,7 +101,6 @@
     fn tolerates_wrong_triangle_count_that_overstates() {
         let tri = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
         let mut bytes = build_binary_stl(&header_with_text("lying scanner header"), &[tri]);
-        // Overwrite the count field to claim 5 triangles.
         bytes[80..84].copy_from_slice(&5u32.to_le_bytes());
         let mesh = read(&bytes).expect("should tolerate overstated count");
         assert_eq!(mesh.triangle_count(), 1);
@@ -111,8 +108,7 @@
 
     #[test]
     fn errors_on_truncation_inside_a_triangle() {
-        // Declare 1 triangle but provide only part of its bytes.
-        let mut bytes = vec![0u8; 84 + 25]; // half a triangle
+        let mut bytes = vec![0u8; 84 + 25];
         bytes[80..84].copy_from_slice(&1u32.to_le_bytes());
         let err = read(&bytes).unwrap_err();
         assert!(matches!(err, FormatError::Truncated { .. }));
