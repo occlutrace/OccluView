@@ -5,9 +5,7 @@ use manifold_csg::Manifold;
 use super::{invalid_input, kernel_error, RobustCsgError};
 
 /// Clusters shells whose intersection has positive volume and unions each.
-///
-/// # Errors
-/// Kernel failure, non-finite overlap, or mismatched input lengths.
+/// Fails on kernel error, non-finite overlap, or mismatched input lengths.
 pub(crate) fn union_overlapping_clusters(
     manifolds: &[Manifold],
     bounds: &[([f64; 3], [f64; 3])],

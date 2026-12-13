@@ -1,5 +1,4 @@
-//! Round-trip tests for the core-mesh adapter: buffer conversion,
-//! rebuild normals, metadata, and errors.
+//! Round-trip tests for the core-mesh adapter.
 
 #![allow(
     clippy::unwrap_used,
@@ -212,8 +211,7 @@ fn core_delete_selected_faces_preserves_mesh_metadata_and_reports() {
 
 #[test]
 fn core_edit_drops_texture_when_surviving_uvs_are_all_zero() {
-    // [0,0] UVs mean "absent" for dental formats: the texture is dropped only
-    // when no surviving vertex has a non-zero UV.
+    // [0,0] UVs mean "absent" for dental formats.
     let mut mesh = Mesh::new(
         Some("zero-uv".into()),
         vec![
@@ -263,9 +261,7 @@ fn core_face_edit_wrappers_reject_point_clouds() {
 
 #[test]
 fn core_repair_cleans_defective_mesh_and_preserves_name() {
-    // A watertight outward-oriented tetrahedron with one face duplicated:
-    // the repair pipeline must drop the duplicate while the adapter
-    // preserves the mesh name and the closed hull stays intact.
+    // Watertight tetrahedron with one face duplicated.
     let mesh = Mesh::new(
         Some("dirty scan".into()),
         vec![
@@ -286,9 +282,7 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
     assert_eq!(output.mesh.triangle_count(), 4);
 }
 
-/// A sculpt commit rebuilds from the session rows and indices: appended
-/// vertices, coincident and unreferenced rows and the exact triangle list all
-/// survive. A weld or a dropped row would move the surface at the stroke's end.
+/// A sculpt commit keeps the session rows and indices unmodified.
 #[test]
 fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
     let source = Mesh::new(
@@ -298,7 +292,6 @@ fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
     )
     .expect("valid source");
 
-    // Two extra rows: coincident with each other and unreferenced.
     let session = Session {
         vertices: vec![
             EditVertex::at([0.0, 0.0, 0.0]),

@@ -4,6 +4,7 @@
 use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 use rayon::prelude::*;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Match {
     pub moving: u32,
     pub fixed: u32,

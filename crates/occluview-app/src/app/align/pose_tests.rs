@@ -6,8 +6,6 @@ use crate::edit_mode::EditModeCommand;
 use glam::Vec3;
 use std::sync::Arc;
 
-/// A pose equal to the current one is accepted without a history step, so a
-/// repeated fit adds nothing to Undo.
 #[test]
 fn a_pose_equal_to_the_current_one_records_nothing() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-noop-pose");
@@ -58,7 +56,6 @@ fn exported_align_pose_keeps_undo_without_an_unsaved_guard() {
     assert!(scene.document.close_needs_guard());
     assert!(scene.document.replacement_needs_guard());
 
-    // This is the document transition made only after a successful export.
     scene.document.forget_unsaved_edits(&[moving_id]);
     assert_eq!(scene.document.edit_mode.undo_len(), 1);
     assert!(!scene.document.close_needs_guard());
@@ -69,9 +66,6 @@ fn exported_align_pose_keeps_undo_without_an_unsaved_guard() {
     assert!(scene.document.replacement_needs_guard());
 }
 
-/// A job can outlive the layer it was computed from. The boundary has to refuse
-/// the pose instead of installing a scene that has lost the layer, and the
-/// caller has to see the refusal.
 #[test]
 fn a_pose_is_refused_when_the_moving_layer_is_gone() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-vanished-layer");
@@ -115,8 +109,6 @@ fn a_pose_is_refused_when_the_moving_layer_is_gone() {
     );
 }
 
-/// Another edit holding the transaction makes the pose boundary refuse and
-/// leave the scene untouched.
 #[test]
 fn a_pose_is_refused_while_another_edit_owns_the_transaction() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-busy-transaction");
@@ -161,9 +153,6 @@ fn a_pose_is_refused_while_another_edit_owns_the_transaction() {
         .finish_layer_edit_error(token, "Canceled".into());
 }
 
-/// Resetting the Align state for a scene clear revokes the generation a job was
-/// submitted under, so a completion already queued for it is discarded before
-/// the UI polls. It exercises the reset, not the full document close path.
 #[test]
 fn resetting_the_align_state_discards_a_queued_completion() {
     let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-reset-generation");
@@ -179,7 +168,6 @@ fn resetting_the_align_state_discards_a_queued_completion() {
         ))),
     );
 
-    // The Align state resets before the queued completion is polled.
     scene.reset_align_state_for_scene_clear();
     assert_ne!(
         scene.align_worker_mut().generation(),

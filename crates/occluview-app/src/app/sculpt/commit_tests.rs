@@ -349,7 +349,6 @@ fn two_queued_clicks_survive_the_first_remesh_as_separate_undo_units() {
     assert!(app.ui.app_error.is_none());
 }
 
-/// A commit replaces the mesh in place, so a fit against the old surface is revoked.
 #[test]
 fn a_sculpt_commit_revokes_the_alignment_measured_against_the_old_mesh() {
     let (mut app, layer_id) = app_with_a_sculpt_worker("sculpt-commit-revokes-align");

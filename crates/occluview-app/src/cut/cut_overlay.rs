@@ -1,7 +1,5 @@
 //! Cut-view painting: section contour polylines and the disc manipulator
 //! (dashed rim, center dot, rim handles).
-//!
-//! Contours reproject from world space; camera motion never recomputes them.
 
 use crate::cut::cut_manipulator::DiscPose;
 use crate::viewer::project_world_to_viewport;
@@ -10,18 +8,14 @@ use glam::Vec3;
 use occluview_core::{Camera, SceneMeshId};
 use occluview_mesh_edit::scene::SceneSection;
 
-/// White halo under every stroke.
 const HALO: egui::Color32 = egui::Color32::from_rgba_premultiplied(214, 219, 224, 168);
-/// Disc stroke colour and contour darkening target.
 const SLATE: egui::Color32 = egui::Color32::from_rgb(15, 23, 42);
 /// Halo width in px.
 const HALO_WIDTH: f32 = 4.0;
 /// Contour and disc stroke width in px.
 const STROKE_WIDTH: f32 = 2.0;
-/// Rim samples per disc outline.
 const DISC_SEGMENTS: u16 = 72;
 
-/// Paint the world-space section contour of every intersected layer.
 pub(crate) fn paint_section_contour(
     painter: &egui::Painter,
     camera: &Camera,
@@ -49,7 +43,6 @@ pub(crate) fn paint_section_contour(
     }
 }
 
-/// Draw one projected polyline: white halo under a colored stroke.
 fn draw_polyline(
     painter: &egui::Painter,
     points: &[egui::Pos2],
@@ -73,7 +66,6 @@ fn draw_polyline(
     ));
 }
 
-/// Paint the disc rim, center dot, and the four rim handles when planted.
 pub(crate) fn paint_disc(
     painter: &egui::Painter,
     camera: &Camera,
@@ -93,7 +85,6 @@ pub(crate) fn paint_disc(
     }
     rim.push(rim[0]);
 
-    // Halo under the dashes so the rim reads on any background.
     painter.add(egui::Shape::line(
         rim.clone(),
         egui::Stroke::new(HALO_WIDTH, HALO),
@@ -130,7 +121,6 @@ pub(crate) fn paint_disc(
     }
 }
 
-/// An orthonormal basis `(u, v)` spanning the plane with the given normal.
 fn plane_basis(normal: Vec3) -> (Vec3, Vec3) {
     let n = normal.normalize_or(Vec3::Y);
     let seed = if n.x.abs() < 0.9 { Vec3::X } else { Vec3::Y };
@@ -139,8 +129,7 @@ fn plane_basis(normal: Vec3) -> (Vec3, Vec3) {
     (u, v)
 }
 
-/// Darken a layer tint toward slate, keeping layers distinguishable.
-/// `tint` is already display-encoded, so no colour-space transfer is applied.
+/// Darken a display-encoded layer tint toward slate.
 pub(crate) fn contour_color(tint: [f32; 4]) -> egui::Color32 {
     let channel = |value: f32| -> u8 {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -185,7 +174,6 @@ mod tests {
 
     #[test]
     fn the_contour_is_the_tint_it_outlines_and_not_a_brighter_one() {
-        // No transfer: the surface uses the same numbers.
         let cobalt = [0.03_f32, 0.15, 0.79, 1.0];
         let contour = contour_color(cobalt);
         for (channel, drawn) in [(0_usize, contour.r()), (1, contour.g()), (2, contour.b())] {

@@ -2,7 +2,7 @@
 
 use glam::DVec3;
 
-/// The tip family used by live sculpt strokes and their surface feedback.
+/// The tip family used by live sculpt strokes.
 #[repr(u32)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TipStamp {
@@ -27,16 +27,11 @@ impl TipStamp {
     }
 }
 
-/// Cylinder plateau as a share of the brush radius, 0..1.
 pub const CYLINDER_PLATEAU: f64 = 0.8;
-/// Transverse knife reach as a share of its along-stroke radius.
 pub const KNIFE_CROSS_RADIUS_SHARE: f64 = 0.55;
-/// Minimum stroke-axis length, in the offset's units, that still defines a
-/// knife bearing.
 pub const KNIFE_AXIS_MIN_LENGTH: f64 = 1e-12;
 
-/// Spherical stamp falloff `t^2` for `t = clamp(1 - distance_mm / radius_mm)`;
-/// zero outside the radius or for non-finite input.
+/// Spherical falloff `t^2`; zero outside the radius or for non-finite input.
 #[must_use]
 pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
@@ -50,9 +45,7 @@ pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     t * t
 }
 
-/// Oriented knife edge with along-stroke reach `radius_mm` and transverse
-/// reach `radius_mm * KNIFE_CROSS_RADIUS_SHARE`. Without a usable axis it
-/// falls back to a ball with the equal-area radius.
+/// Oriented knife edge; without a usable axis it falls back to an equal-area ball.
 #[must_use]
 pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     if !offset.is_finite() {
@@ -93,10 +86,6 @@ pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Stamp weight in `0..=1` for a tip. Ball and Cylinder use `distance_mm` and
-/// ignore `offset`/`axis`; Knife uses `offset` and the optional stroke
-/// `axis`, which is in the same space as `offset`.
-#[must_use]
 pub fn stamp_weight(
     tip: TipStamp,
     offset: DVec3,

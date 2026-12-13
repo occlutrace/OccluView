@@ -61,8 +61,7 @@ fn camera_looking_from_negative_z() -> GpuCamera {
     )
 }
 
-/// Clips a triangle with plane normal `+Y` at distance 0 and checks that
-/// roughly half the visible pixels disappear.
+/// Clips a triangle with plane normal `+Y` at distance 0.
 #[test]
 fn cut_triangle_discard_removes_pixels() {
     let _gpu = gpu_test_lock();
@@ -85,8 +84,7 @@ fn cut_triangle_discard_removes_pixels() {
         .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
         .count();
 
-    // Clip plane normal +Y at distance 0: fragments below the plane
-    // (world Y < 0) are discarded.
+    // Fragments below the plane (world Y < 0) are discarded.
     let clip = ClipPlane::new([0.0, 1.0, 0.0], 0.0);
     let cut_pixels =
         pollster::block_on(offscreen.render_clipped_with_deadline(ClippedMeshRequest {
@@ -104,8 +102,6 @@ fn cut_triangle_discard_removes_pixels() {
         .filter(|px| px[0] > 50 || px[1] > 50 || px[2] > 50)
         .count();
 
-    // The cut must remove the half below the plane and keep the upper half,
-    // with slack for rasterizer edges.
     assert!(
         cut_visible < full_visible * 3 / 4,
         "clip did not remove pixels: full={full_visible} cut={cut_visible}"
@@ -115,7 +111,6 @@ fn cut_triangle_discard_removes_pixels() {
         "clip removed too much (expected roughly half): full={full_visible} cut={cut_visible}"
     );
 
-    // A disabled clip plane must reproduce the full render.
     let disabled = ClipPlane::disabled();
     let identity_pixels =
         pollster::block_on(offscreen.render_clipped_with_deadline(ClippedMeshRequest {
@@ -138,7 +133,6 @@ fn cut_triangle_discard_removes_pixels() {
     );
 }
 
-/// The 3-pass stencil cut must produce visible output.
 #[test]
 fn cut_triangle_capped_renders() {
     let _gpu = gpu_test_lock();
@@ -338,9 +332,7 @@ fn disabled_solid_cut_preserves_the_uncut_mesh() {
     }
 }
 
-/// Renders through `render_cut_view`, which auto-frames an orthographic camera
-/// along the plane normal, and checks that the solid cut (camera, clip and
-/// stencil cap) produces visible output.
+/// `render_cut_view` auto-frames along the plane normal and renders a solid cut.
 #[test]
 fn render_cut_view_end_to_end() {
     let _gpu = gpu_test_lock();

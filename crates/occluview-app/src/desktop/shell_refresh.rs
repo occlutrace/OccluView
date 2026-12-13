@@ -12,7 +12,6 @@ pub(crate) fn notify_shell_associations_changed() {
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
 }
 
-/// Refresh owned type-name descriptions in HKCU and HKLM.
 #[cfg(windows)]
 fn refresh_owned_type_names() {
     use windows::Win32::System::Registry::{

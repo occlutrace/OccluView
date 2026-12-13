@@ -26,7 +26,6 @@ pub(crate) fn edge_faces(incidence: &[EdgeIncidence], edge: (u32, u32)) -> &[Edg
     &incidence[start..end]
 }
 
-/// Edge-connected triangle components, numbered by lowest triangle.
 pub(crate) struct Components {
     pub(crate) component_of: Vec<usize>,
     pub(crate) members: Vec<Vec<usize>>,

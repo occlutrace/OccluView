@@ -126,7 +126,6 @@ fn slice_preview_reuses_one_texture_id_across_pose_changes() {
     let eye = Vec3::new(0.0, 0.0, 100.0);
     let mut tool = CutTool::default();
     tool.enable();
-    // Mesh mode owns the offscreen texture.
     tool.section.set_display_mode(SectionDisplay::Mesh);
 
     tool.update(&hover(Vec3::ZERO), eye);
@@ -153,7 +152,6 @@ fn slice_preview_reuses_one_texture_id_across_pose_changes() {
     assert!(tool.slice_visible());
 }
 
-/// A texture painted this frame must not appear in `textures_delta.free`.
 #[test]
 fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
     use egui::epaint::Primitive;
@@ -172,7 +170,6 @@ fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
     let ctx = egui::Context::default();
     let mut handle: Option<egui::TextureHandle> = None;
 
-    // Mirrors the app's slice lifecycle: update in place, paint, update in place.
     for _ in 0..2 {
         let out = ctx.run_ui(egui::RawInput::default(), |ui| {
             match handle.as_mut() {
@@ -205,7 +202,6 @@ fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
     }
 }
 
-/// Control: a fresh `load_texture` per render frees the painted id in-frame.
 #[test]
 fn load_texture_per_render_frees_the_painted_id_in_frame() {
     use egui::epaint::Primitive;
@@ -220,7 +216,6 @@ fn load_texture_per_render_frees_the_painted_id_in_frame() {
         );
         let painted_id = handle.as_ref().expect("handle").id();
         ui.image((painted_id, egui::vec2(4.0, 4.0)));
-        // Replacing drops the texture painted this frame.
         handle = Some(
             ui.ctx()
                 .load_texture("slice", slice_image(), egui::TextureOptions::LINEAR),
@@ -322,7 +317,6 @@ fn probe_plant_is_world_fixed_seeds_the_thickness_and_keeps_the_main_view_whole(
     );
     assert!(tool.is_active() && tool.is_planted() && tool.is_probe_linked());
     assert_eq!(tool.pose().expect("pose"), pose);
-    // Additional view, not a slice of the main model: the clip stays off.
     assert_eq!(tool.viewport_clip_plane(bbox()).enabled, 0);
     assert!(tool.slice_visible());
     assert_eq!(tool.section.ruler().thickness_reading_mm(), Some(2.0));

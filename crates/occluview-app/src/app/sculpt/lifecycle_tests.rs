@@ -1112,3 +1112,4 @@ fn entering_sculpt_restores_the_remembered_tool_without_auto_arming_at_startup()
         Some(SculptToolKind::Smooth)
     );
 }
+

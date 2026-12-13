@@ -1,7 +1,6 @@
 use super::{DeviationMap, DeviationStats, RampMode, RampSettings, Validity, NO_DATA_COLOR};
 
-/// Ramp stops: position as a fraction of the display scale, sRGB bytes. Signed
-/// mode maps magnitude to one half with zero at the green midpoint.
+/// Ramp stops: position as a fraction of the display scale, sRGB bytes.
 pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
     (0.0, [49, 111, 216]),
     (0.12, [70, 159, 223]),
@@ -14,15 +13,13 @@ pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
     (1.0, [222, 77, 57]),
 ];
 
-/// One RGBA colour per map entry, grey wherever there is no measurement.
 #[must_use]
 pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
         .iter()
         .zip(&map.validity)
         .map(|(value, state)| {
-            // Non-finite measured values are not data; grey them instead of letting
-            // them reach the hot end.
+            // Non-finite measured values are no data; paint them grey.
             if *state == Validity::Measured && value.is_finite() {
                 ramp_color(f64::from(*value), ramp)
             } else {
@@ -32,21 +29,17 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
         .collect()
 }
 
-/// Colour for one measured deviation. Tolerance is a statistics threshold, not
-/// part of this mapping.
+/// Colour for one measured deviation; tolerance is not part of this mapping.
 #[must_use]
 pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     let magnitude = value_mm.abs();
     let beyond = if !value_mm.is_finite() {
-        // A non-finite measured value should never be painted as a harmless
-        // origin colour if a caller bypasses the validity guard.
         1.0
     } else if ramp.scale_mm.is_finite() && ramp.scale_mm > 0.0 {
         let low = ramp.min_mm.max(0.0).min(ramp.scale_mm);
         ((magnitude - low) / (ramp.scale_mm - low).max(f64::EPSILON)).clamp(0.0, 1.0)
     } else if magnitude == 0.0 {
-        // A zero display range is intentional: exact zero stays blue, while
-        // every non-zero deviation is beyond that range and reads hot red.
+        // Zero range: exact zero stays blue, any non-zero deviation reads hot.
         0.0
     } else {
         1.0
@@ -58,14 +51,13 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     }
     let position = match ramp.mode {
         RampMode::Magnitude => position,
-        // Signed deviation spans the table with zero at its green centre.
+        // Signed spans the table with zero at the green centre.
         RampMode::Signed => f64::midpoint(position.copysign(value_mm), 1.0),
     };
     let [red, green, blue] = sample_ramp(&MAGNITUDE_RAMP, position);
     [red, green, blue, 255]
 }
 
-/// Linear interpolation through a stop table.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
     let mut low = stops[0];
@@ -92,13 +84,10 @@ fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
     out
 }
 
-/// Display scale from the p95, rounded up to a listed step up to 10 mm, or the
-/// next whole millimetre above it, floored at 0.01 mm.
+/// Display scale from p95: rounded up to a listed step, floored at 0.01 mm.
 #[must_use]
 pub fn suggested_scale_mm(stats: &DeviationStats) -> f64 {
-    /// Below this a scale stops meaning anything to an operator.
     const FLOOR_MM: f64 = 0.01;
-    /// Readable steps in millimetres, from 0.01 to 10.
     const STEPS: [f64; 17] = [
         0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0,
         10.0,

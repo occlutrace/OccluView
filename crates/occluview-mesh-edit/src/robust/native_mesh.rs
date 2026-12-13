@@ -6,9 +6,6 @@ use super::{
 };
 
 /// Checks triangle count, finiteness and index range.
-///
-/// Degenerate triangles, open shells and non-manifold edges are rejected later
-/// by the prepared-solid path.
 pub(crate) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     if mesh.positions.is_empty() || mesh.indices.is_empty() || !mesh.indices.len().is_multiple_of(3)
     {
@@ -29,16 +26,13 @@ pub(crate) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), Robust
     Ok(())
 }
 
-/// Build a manifold from an indexed triangle mesh.
 pub(crate) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCsgError> {
     validate_indexed_triangles(mesh)?;
     Manifold::from_mesh_f64(&flatten_positions(&mesh.positions), 3, &mesh.indices)
         .map_err(kernel_error)
 }
 
-/// Build a manifold from a closed shell, using caller-supplied bounds.
-///
-/// The bounds are taken on trust and are not checked against the positions.
+/// Build a manifold from a closed shell; the caller-supplied bounds are trusted.
 pub(crate) fn manifold_from_closed_shell(
     mesh: &RobustMesh,
     bounds_min: [f64; 3],
@@ -49,9 +43,7 @@ pub(crate) fn manifold_from_closed_shell(
     if !scale.is_finite() || scale <= 0.0 {
         return Err(invalid_input("closed shell has invalid bounds"));
     }
-    // Shells whose largest extent is below 1e-6 mm are built at unit scale and
-    // scaled back, because the kernel loses precision at that size; the result
-    // is not bit-identical to a direct build.
+    // Build tiny shells at unit scale because the kernel loses precision at that size.
     if scale >= 1.0e-6 {
         return manifold_from_mesh(mesh);
     }

@@ -20,7 +20,7 @@ pub(crate) fn pack_clipboard_dib(rgba_top_down: &[u8], width: u32, height: u32) 
     let mut dib = vec![0u8; HEADER_LEN + image_bytes];
 
     // BITMAPINFOHEADER (little-endian).
-    dib[0..4].copy_from_slice(&(HEADER_LEN as u32).to_le_bytes()); // biSize
+    dib[0..4].copy_from_slice(&(HEADER_LEN as u32).to_le_bytes());
     dib[4..8].copy_from_slice(&(width as i32).to_le_bytes());
     dib[8..12].copy_from_slice(&(height as i32).to_le_bytes()); // biHeight (+ = bottom-up)
     dib[12..14].copy_from_slice(&1u16.to_le_bytes());

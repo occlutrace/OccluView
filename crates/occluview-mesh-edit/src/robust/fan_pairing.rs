@@ -8,7 +8,6 @@ const FAN_PAIRING_TIE_TOLERANCE: f64 = 1.0e-10;
 /// Caps the permutation search at 8! pairings per fan edge.
 const MAX_EDGE_FAN_PAIRS: usize = 8;
 
-/// One directed use of an undirected edge by a triangle.
 #[derive(Clone, Copy)]
 pub(super) struct EdgeUse {
     pub(super) triangle: usize,
@@ -32,9 +31,7 @@ pub(super) fn pair_edge(
     Ok(())
 }
 
-/// Pairs the faces of a non-manifold edge fan by minimizing the sum of `1 - dot` radial costs.
-///
-/// A tie between the best and a second pairing is an error.
+/// Pairs a non-manifold edge fan by minimum radial cost; a tie is an error.
 pub(super) fn pair_edge_fan(
     edge: (u64, u64),
     uses: &[EdgeUse],
@@ -60,7 +57,6 @@ pub(super) fn pair_edge_fan(
     let edge_start = indexed_position(positions, edge.0)?;
     let edge_end = indexed_position(positions, edge.1)?;
     let direction = edge_end - edge_start;
-    // Squared length against `f64::EPSILON`: rejects edges shorter than about 1.5e-8.
     if direction.length_squared() <= f64::EPSILON {
         return Err(invalid_input("edge fan has a zero-length edge"));
     }
@@ -94,7 +90,6 @@ pub(super) fn pair_edge_fan(
         .collect())
 }
 
-/// Pairs fan faces that already share a shell component; `None` if that pairing is not unique.
 fn pair_fan_by_existing_components(
     forward: &[EdgeUse],
     reverse: &[EdgeUse],
@@ -132,7 +127,6 @@ fn edge_radial(
     let unit_edge = edge_direction.normalize();
     let radial = opposite - (edge_start + edge_direction * 0.5);
     let radial = radial - unit_edge * radial.dot(unit_edge);
-    // Squared length: a radial shorter than about 1.5e-8 counts as degenerate.
     if radial.length_squared() <= f64::EPSILON {
         return Err(invalid_input("edge fan has a degenerate adjacent face"));
     }
@@ -157,7 +151,6 @@ struct FanPairSearch<'a> {
     selection: Vec<usize>,
     best_selection: Vec<usize>,
     best_cost: f64,
-    /// Set when a second pairing reaches the best cost within the tie tolerance.
     ambiguous: bool,
 }
 

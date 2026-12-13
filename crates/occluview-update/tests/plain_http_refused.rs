@@ -1,7 +1,6 @@
 //! The shipped updater must refuse a plain-HTTP manifest URL, including one
 //! reached by an HTTPS redirect. Must be an integration test: `src/download.rs`
-//! uses `.https_only(!cfg!(test))`,
-//! so only a linked copy builds the shipped setting.
+//! uses `.https_only(!cfg!(test))`, so only a linked copy builds the shipped setting.
 
 #![allow(clippy::expect_used)]
 

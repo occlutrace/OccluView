@@ -1,6 +1,5 @@
 //! Shape-preserving implicit smoothing: two bounded membrane solves combined so
-//! a round form keeps its shape while the bumps below the scale go. Each solve
-//! keeps input selection order and starts at the current surface.
+//! a round form keeps its shape while bumps below the scale go.
 
 use glam::DVec3;
 
@@ -8,15 +7,11 @@ use super::system::selection_is_valid;
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Residual share each solve stops at. A brush step applies a share of the
-/// filtered surface; the next step solves again from that surface.
 const BRUSH_TOLERANCE: f64 = 1e-2;
-/// Bound the work spent on each solve. Remaining correction is picked up by
-/// later calls, which start from the latest live surface.
+/// Bound on each solve; later calls start from the latest live surface.
 const BRUSH_SOLVE_STEPS: usize = 48;
 
-/// Two bounded cold solves combined into one shape-preserving correction;
-/// `out` receives `(vertex, target)` for every vertex that moves.
+/// Two bounded solves combined into one correction; `out` gets `(vertex, target)`.
 pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -67,8 +62,7 @@ pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
         let here = surface.position(vertex);
         let first = smoothed.position(vertex);
         let second = twice.get(&vertex).copied().unwrap_or(first);
-        // Second-order extrapolation: `2 f1 - f2` cancels the leading
-        // smoothing error.
+        // Second-order extrapolation cancels the leading smoothing error.
         let solved = first * 2.0 - second;
         let target = here + (solved - here) * weight;
         if target.is_finite() && (target - here).length() > 1e-15 {
@@ -77,7 +71,6 @@ pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     }
 }
 
-/// The surface with the first solve's positions in place of the live ones.
 struct SmoothedSurface<'a, S: FairingSurface + ?Sized> {
     surface: &'a S,
     moved: FxHashMap<u32, DVec3>,

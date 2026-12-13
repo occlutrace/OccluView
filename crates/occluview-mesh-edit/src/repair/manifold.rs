@@ -1,6 +1,4 @@
-//! Passes 4 and 5: split non-manifold edges and bowtie vertices.
-//!
-//! Both duplicate vertices and re-point indices; positions do not change.
+//! Split non-manifold edges and bowtie vertices.
 
 use super::{edge_incidence, triangle_area_f64, RepairReport};
 use crate::pinch::{push_duplicate_vertex, split_vertex_fans};
@@ -12,7 +10,6 @@ pub(super) fn split_edges(
     report: &mut RepairReport,
 ) -> Result<(), MeshEditError> {
     let incidence = edge_incidence(&mesh.indices);
-    // (triangle, original vertex) pairs to detach.
     let mut detach: Vec<(usize, u32)> = Vec::new();
 
     let mut run_start = 0;
