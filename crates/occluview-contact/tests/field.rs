@@ -164,7 +164,7 @@ fn the_measurement_is_bit_identical_across_runs_and_thread_counts() {
 }
 
 #[test]
-fn a_cancelled_measurement_returns_immediately() {
+fn a_job_cancelled_before_start_measures_nothing() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
     let antagonist = plate(5.0, 5.0, 10, 10, -0.1, false);
     let cancelled = field_cancelled(&subject, &antagonist);

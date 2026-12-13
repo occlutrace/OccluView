@@ -16,9 +16,5 @@ glam = { workspace = true }
 occluview-geometry = { workspace = true }
 rayon = { workspace = true }
 
-[dev-dependencies]
-# The determinism test pins its own single-thread rayon pool.
-rayon = { workspace = true }
-
 [lints]
 workspace = true
