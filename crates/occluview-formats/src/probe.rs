@@ -3,15 +3,23 @@
 use crate::error::FormatError;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+/// Mesh container format recognized by the readers.
 pub enum FormatKind {
+    /// Binary or ASCII STL.
     Stl,
+    /// ASCII or binary PLY.
     Ply,
+    /// Wavefront OBJ text.
     Obj,
+    /// glTF JSON or the GLB binary container.
     Gltf,
+    /// 3MF ZIP package.
     Threemf,
+    /// OFF text.
     Off,
 }
 
+/// Map a lowercase extension to its format; `None` when unknown.
 #[must_use]
 pub fn by_extension(ext: &str) -> Option<FormatKind> {
     match ext {
@@ -27,6 +35,9 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
 
 /// Detect the format, preferring `magic` over `extension`; `magic` must be the
 /// whole file because binary STL is recognised by exact size.
+///
+/// # Errors
+/// Returns [`FormatError::Unsupported`] when neither magic nor extension names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
     // A binary STL header may begin with a BOM; strip it only for text signatures.
     let text_magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);

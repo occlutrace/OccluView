@@ -89,6 +89,8 @@ pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
 #[inline]
 #[must_use]
+/// Whether the face normal is long enough to count, given the squared longest
+/// edge and squared normal length.
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
     face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN
 }
@@ -109,8 +111,10 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
 /// Above this many coincident vertices, normal agreement uses clustering.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
+/// Cap on direction clusters for a coincident group; reaching it leaves the rest unset.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
+/// Minimum dot product for two normals to share an averaged cluster.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
 /// Lattice step for deciding two positions are the same point.
@@ -179,11 +183,15 @@ pub fn accumulate_smooth_normals(
 /// Which part of a triangle contains its closest point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClosestTriangleFeature {
+    /// Interior of the triangle.
     Face,
+    /// Edge `0` is `a`-`b`, `1` is `b`-`c`, `2` is `c`-`a`.
     Edge(u8),
+    /// Corner `0` is `a`, `1` is `b`, `2` is `c`.
     Corner(u8),
 }
 
+/// Closest point on the triangle and which feature holds it.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -244,6 +252,7 @@ pub fn closest_feature_on_triangle(
     (a + ab * (vb / total) + ac * (vc / total), Face)
 }
 
+/// Closest point on the triangle.
 #[must_use]
 pub fn closest_point_on_triangle(point: DVec3, a: DVec3, b: DVec3, c: DVec3) -> DVec3 {
     closest_feature_on_triangle(point, a, b, c).0

@@ -16,12 +16,17 @@ const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 pub struct StrokeRecord {
     /// Vertices this stroke moved, ascending.
     pub indices: Vec<u32>,
+    /// Positions before the stroke, xyz per `indices` entry, millimetres.
     pub before: Vec<f32>,
+    /// Positions after the stroke, xyz per `indices` entry, millimetres.
     pub after: Vec<f32>,
     /// Display normals for `indices`, refreshed per dab.
     pub normal_indices: Vec<u32>,
+    /// Display normals for `normal_indices`, xyz each.
     pub normal_values: Vec<f32>,
+    /// Reversible topology edits made during the stroke.
     pub journal: TopoJournal,
+    /// Dab counters accumulated over the stroke.
     pub dab: DabDiagnostics,
 }
 
@@ -210,14 +215,17 @@ impl SculptSession {
         self.rays.reserve_growth(faces);
     }
 
+    /// Current topology revision; a remesh bumps it and undo rewinds it.
     pub fn topology_revision(&self) -> u32 {
         self.topo_revision.0
     }
 
+    /// Number of live vertices.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
 
+    /// Tip profile used by subsequent dabs.
     pub fn set_brush_tip(&mut self, tip: TipStamp) {
         self.brush_tip = tip;
     }
@@ -592,10 +600,12 @@ impl SculptSession {
         &self.dab_added_parents
     }
 
+    /// Live triangle corners, three vertex ids per face.
     pub fn faces(&self) -> &[u32] {
         &self.tris
     }
 
+    /// Topology for adjacency, border and nearest-surface queries.
     pub fn topology(&self) -> &SurfaceTopology {
         &self.topology
     }

@@ -3,20 +3,29 @@ use std::time::Instant;
 /// Result of a bounded stream copy.
 #[derive(Debug, PartialEq, Eq)]
 pub enum StreamRead {
+    /// Every byte read, within the cap.
     Complete(Vec<u8>),
+    /// Cap crossing; the field holds the length that crossed it.
     OverCap {
+        /// Declared or observed length that exceeded the cap.
         byte_len: usize,
     },
+    /// The reader errored, over-reported, or the chunk size was zero.
     ReadFailed,
+    /// The deadline passed before a chunk could start.
     TimedOut,
 }
 
 /// Size policy and allocation limits for one stream copy.
 #[derive(Clone, Copy, Debug)]
 pub struct StreamReadBounds {
+    /// Length reported by the source; a hint, not a guarantee.
     pub declared_len: Option<u64>,
+    /// Hard cap on total bytes copied.
     pub max_bytes: usize,
+    /// Initial allocation, capped at `max_bytes`.
     pub min_buffer_bytes: usize,
+    /// Bytes requested per read; zero fails immediately.
     pub chunk_bytes: usize,
 }
 
