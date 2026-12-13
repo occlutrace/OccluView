@@ -9,7 +9,6 @@ use super::super::SceneContext;
 use crate::contact::state::{field_value_at, reading_of};
 use crate::ui::ui_theme;
 
-/// The chip's gap from the cursor, in points.
 const READOUT_OFFSET: f32 = 14.0;
 
 impl SceneContext<'_> {
@@ -39,8 +38,7 @@ impl SceneContext<'_> {
         let (Some(camera), Some(scene)) = (self.render.camera, self.document.scene.as_ref()) else {
             return;
         };
-        // Pick each measured layer independently so either side can provide a
-        // readout.
+        // Either side can provide the readout; pick each layer independently.
         let mut read = None;
         for layer in [pair.subject, pair.antagonist] {
             let (Some(entry), Some(field)) = (
@@ -69,7 +67,6 @@ impl SceneContext<'_> {
             ContactReadingKind::Gap => reading.magnitude_mm,
             ContactReadingKind::Penetration => -reading.magnitude_mm,
         };
-        // Show a swatch only when the value is inside the painted range.
         let accent = scale.is_painted(signed).then(|| {
             let [channel_r, channel_g, channel_b, _] = scale.color_at(signed);
             egui::Color32::from_rgb(channel_r, channel_g, channel_b)
@@ -91,20 +88,13 @@ impl SceneContext<'_> {
     }
 }
 
-/// Data needed to paint the pointer readout.
 struct Readout<'a> {
-    /// Where the pointer is; the chip sits beside it.
     pointer: egui::Pos2,
-    /// The viewport the chip is clamped inside.
     viewport: egui::Rect,
-    /// The locale, for the two words in front of the number.
     locale: &'a crate::i18n::LocaleManager,
-    /// The reading itself.
     reading: ContactReading,
-    /// The exact colour the surface wears at this reading, or `None` when the
-    /// reading is outside the painted band and the surface wears nothing there.
+    /// Exact surface colour at this reading; `None` outside the painted band.
     accent: Option<egui::Color32>,
-    /// The operator's length unit, so this readout matches the ruler.
     unit: ContactLengthUnit,
 }
 
@@ -127,8 +117,7 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         }
         ContactReadingKind::Gap => locale.tr(crate::i18n::message_id!("contact-readout-gap")),
     };
-    // The operator's length preference applies here as it does to the ruler,
-    // the thickness probe and the scale bar.
+    // Same length unit as the ruler, thickness probe and scale bar.
     let value = format!(
         "{label} {sign}{}",
         format_contact_value_in(reading.magnitude_mm, unit)
@@ -143,8 +132,8 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         galley.size().x + padding.x * 2.0 + swatch_width + swatch_gap,
         galley.size().y + padding.y * 2.0,
     );
-    // Place the chip right of the cursor if it fits, else left; clamp inside the
-    // viewport so a reading near an edge never sits under the chrome.
+    // Place the chip right of the cursor if it fits, else left; clamp it inside
+    // the viewport.
     let mut origin = egui::pos2(pointer.x + READOUT_OFFSET, pointer.y - size.y / 2.0);
     if origin.x + size.x > viewport.right() - 4.0 {
         origin.x = pointer.x - READOUT_OFFSET - size.x;

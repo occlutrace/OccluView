@@ -41,8 +41,8 @@ pub(super) fn restore_sculpt_preferences(
     if let Some(share) = settings.sculpt_radius_share {
         crate::mesh_editor::mesh_editor_overlay::set_sculpt_radius_share(ctx, scene_key, share);
     } else {
-        // Older settings only stored rounded millimetres. Seed the shared size
-        // from the active tip's saved radius without passing through Ball.
+        // Older settings stored only millimetres; seed the shared size from the
+        // saved radius.
         crate::mesh_editor::mesh_editor_overlay::set_sculpt_radius_mm(
             ctx,
             scene_key,
@@ -69,9 +69,7 @@ pub(crate) struct OccluViewApp {
     pub(super) platform: PlatformState,
 }
 
-/// A single scene's operations borrow their exact owner and shared services;
-/// no scene is installed into an active global slot to render or process work.
-/// Built by `OccluViewApp::scene_context`.
+/// One scene's operations, borrowing their exact owner and shared services.
 pub(crate) struct SceneContext<'a> {
     pub(super) scene_key: SceneKey,
     pub(super) key_epoch: &'a mut SceneEpoch,
@@ -238,13 +236,7 @@ impl OccluViewApp {
 
 impl SceneContext<'_> {
     /// Edit hotkeys, refused while a dialog, a focused text field or the bridge
-    /// tool owns input.
-    ///
-    /// The callee is named `_unguarded` rather than `_impl` because it skips
-    /// the dialog check: a direct call from a neighbouring module could delete
-    /// faces or replay an undo while the unsaved-changes prompt is open,
-    /// changing what "Save" then writes. The name makes such a call a visible
-    /// choice.
+    /// tool owns input. The `_unguarded` callee skips the dialog check.
     pub(super) fn handle_edit_shortcuts(&mut self, ctx: &egui::Context) {
         // The bridge tool also blocks edit hotkeys; it is not a modal dialog.
         if !self.input_allowed
@@ -292,9 +284,8 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Draw the one active information route. The route is read once here, so a
-    /// choice made inside About opens its target on the next frame instead of
-    /// stacking two modal backdrops.
+    /// Draw the active information route; a choice made inside About opens its
+    /// target on the next frame.
     pub(super) fn show_information_dialog(&mut self, ctx: &egui::Context) {
         if self.ui.foreground_dialog_open() {
             return;

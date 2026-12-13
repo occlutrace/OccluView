@@ -1,17 +1,13 @@
 //! The lifetime of one search: the caller's cancellation and the wall clock.
-//!
-//! The search itself fixes how much work it does, so nothing here counts
-//! work. A deadline or a cancellation can still end a search early; the
-//! result then carries what was finished and says what was not.
+//! A deadline or cancellation can end a search early; the result carries what
+//! was finished.
 
 use crate::{CancelFlag, Completion, SearchSettings};
 use occluview_geometry::surface::{GeometryControl, GeometryLimits};
 use std::time::{Duration, Instant};
 
-/// Ceiling of the conservative resident estimate of one scan's exact
-/// surface: about nine hundred thousand triangles. A larger scan is read on
-/// an even cloud of its triangles instead, which costs a few micrometres of
-/// reading accuracy and none of the evidence.
+/// Resident-memory ceiling of one scan's exact surface; a larger scan is read
+/// on an even cloud of its triangles instead.
 const SURFACE_MEMORY_BYTES: usize = 1 << 30;
 
 /// Caller cancellation and wall allowance for one search invocation.
@@ -23,7 +19,6 @@ pub struct SearchControl {
 }
 
 impl SearchControl {
-    /// Start a lifetime using the supplied shared flag and wall allowance.
     pub fn new(cancel: CancelFlag, wall_limit: Duration) -> Self {
         Self {
             cancel,
@@ -37,8 +32,7 @@ impl SearchControl {
         self.cancel.cancel();
     }
 
-    /// Cancellation first, then the deadline: the lesser of this lifetime's
-    /// allowance and `wall_limit`.
+    /// Cancellation first, then the lesser of this lifetime's allowance and `wall_limit`.
     pub fn checkpoint(&self, caller_limit: Duration) -> Option<Completion> {
         if self.cancel.is_cancelled() {
             Some(Completion::Cancelled)
@@ -49,15 +43,13 @@ impl SearchControl {
         }
     }
 
-    /// Elapsed lifetime.
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }
 
-    /// The same start instant and cancellation flag for the exact surface of
-    /// one scan: only the clock, the caller and the memory ceiling can end
-    /// work on it. Each scan gets its own, so one scan that does not fit
-    /// leaves the other readable.
+    /// Geometry control for one scan's exact surface, sharing this start instant
+    /// and cancel flag. Each scan gets its own, so one oversized scan leaves the
+    /// other readable.
     pub(crate) fn surface_control(&self, settings: &SearchSettings) -> GeometryControl {
         GeometryControl::from_start(
             self.cancel.clone(),

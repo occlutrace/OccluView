@@ -1,5 +1,4 @@
-//! Tests for the sensitivity measure, on surfaces whose free directions are
-//! known, and for the hidden-displacement bound after a known blind-mode offset.
+//! Sensitivity and hidden-displacement tests on surfaces with known free directions.
 #![allow(clippy::expect_used)]
 
 use glam::{DMat3, DQuat, DVec3};
@@ -62,16 +61,12 @@ fn a_cylinder_is_blind_to_the_axial_slide_and_the_axial_turn() {
     let seen = measure(&positions, &indices, Rigid::IDENTITY);
 
     assert!(seen.sensitivity[0] < 1e-3, "{:?}", seen.sensitivity);
-    // The axial screw must be at least ten times less visible than any other
-    // mode.
     assert!(seen.sensitivity[1] < 0.05, "{:?}", seen.sensitivity);
     assert!(
         seen.sensitivity[2] > seen.sensitivity[1] * 10.0 && seen.sensitivity[2] > 0.5,
         "the other four modes are visible: {:?}",
         seen.sensitivity
     );
-    // Whichever of the two blind modes the solver names first, it is a motion
-    // along or about Z and nothing else.
     let sideways = seen.blind_translation.truncate().length();
     let tipping = seen.blind_rotation.truncate().length();
     assert!(
@@ -87,8 +82,7 @@ fn a_sphere_is_blind_to_every_turn_and_sees_every_slide() {
     let (positions, indices) = sphere(5.0, 96, 48, 0.0);
     let seen = measure(&positions, &indices, Rigid::IDENTITY);
 
-    // A tessellated sphere is a faceted one, so its turns are not perfectly
-    // free; the gap to the slides is what carries the claim.
+    // A faceted sphere turns imperfectly; the gap to the slides carries the claim.
     for value in &seen.sensitivity[0..3] {
         assert!(
             *value < 0.05,
@@ -144,10 +138,8 @@ fn the_sensitivities_are_ordered_and_bounded() {
 /// known amount, and require the reported bound to come back to that amount.
 #[test]
 fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() {
-    /// Displacement applied, as an RMS over the surface, in millimetres.
     const APPLIED_MM: f64 = 0.10;
-    /// The estimate is first order: it may miss by a few percent at a finite
-    /// offset, but must land near the truth, not near half of it.
+    /// First-order estimate: within a few percent at this offset.
     const LOW: f64 = 0.9;
     const HIGH: f64 = 1.25;
 
@@ -195,7 +187,6 @@ fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() 
     );
 }
 
-/// The same closing of the loop on a cylinder, where the bound is infinite.
 #[test]
 fn a_free_slide_reports_an_unbounded_hidden_displacement() {
     let (positions, indices) = cylinder(5.0, 24.0, 96, 40);
@@ -288,7 +279,6 @@ fn a_cancelled_run_reports_nothing() {
 
 #[test]
 fn a_surface_too_small_to_span_six_freedoms_reports_nothing() {
-    // One triangle does not clear the sample-count floor.
     let positions = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     let indices = vec![0u32, 1, 2];
     let mesh = soup(&positions, &indices);
@@ -302,8 +292,7 @@ fn a_surface_too_small_to_span_six_freedoms_reports_nothing() {
     )
     .is_none());
 
-    // Enough measured samples on a line reach the metric factorization.
-    // Rotation about the line moves none of them, making that metric singular.
+    // On a line the metric is singular: rotation about it moves no sample.
     let line: Vec<f32> = (0..32u16)
         .flat_map(|step| [0.1 + f32::from(step) / 50.0, 0.25, 0.0])
         .collect();
@@ -332,10 +321,7 @@ fn the_sensitivity_is_identical_whatever_thread_count_computed_it() {
     assert_eq!(run(1), run(9));
 }
 
-// ---- helpers --------------------------------------------------------------
-
-/// The rigid motion whose first-order displacement field is
-/// `ω × (p − pivot) + v`.
+/// Rigid motion with displacement field `ω × (p − pivot) + v`.
 fn twist(pivot: DVec3, rotation: DVec3, translation: DVec3) -> Rigid {
     let angle = rotation.length();
     let turn = if angle > 0.0 {
@@ -346,7 +332,6 @@ fn twist(pivot: DVec3, rotation: DVec3, translation: DVec3) -> Rigid {
     Rigid::new(turn, pivot + translation - DMat3::from_quat(turn) * pivot)
 }
 
-/// Root-mean-square true displacement of every vertex under `pose`.
 fn rms_displacement(positions: &[f32], pose: Rigid) -> f64 {
     let mut squares = 0.0;
     let mut count = 0usize;
@@ -363,8 +348,6 @@ fn rms_displacement(positions: &[f32], pose: Rigid) -> f64 {
     let total = count.max(1) as f64;
     (squares / total).sqrt()
 }
-
-// ---- fixtures -------------------------------------------------------------
 
 fn quad_indices(cols: usize, rows: usize, wrap: bool) -> Vec<u32> {
     let stride = u32::try_from(cols).unwrap();
@@ -410,8 +393,7 @@ fn cylinder(radius: f32, length: f32, around: usize, along: usize) -> (Vec<f32>,
     (positions, quad_indices(around, along, true))
 }
 
-/// A sphere, optionally roughened by a radial ripple so its rotations stop
-/// being free.
+/// A sphere, optionally roughened by a radial ripple so its rotations stop being free.
 fn sphere(radius: f32, around: usize, down: usize, texture: f32) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for ring in 0..down {

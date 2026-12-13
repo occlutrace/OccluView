@@ -15,9 +15,7 @@ use crate::ui::ui_theme;
 use eframe::egui;
 
 const PANEL_MARGIN: i8 = 12;
-/// Height of one control row, shared by checkbox, segmented, update, and language rows.
 const ROW_HEIGHT: f32 = 26.0;
-/// Height of the two footer buttons, which are the panel's largest controls.
 const FOOTER_BUTTON_HEIGHT: f32 = 26.0;
 const SETTINGS_PANEL_ID: &str = "settings-popover-v2";
 
@@ -68,7 +66,6 @@ pub(in crate::app) enum SettingsAction {
     UseSystemLanguage,
     CheckForUpdates,
     OpenAbout,
-    /// Open the keyboard and mouse reference.
     OpenShortcuts,
 }
 
@@ -109,6 +106,7 @@ pub(in crate::app) fn settings_popup(
             panel_header(ui, locale);
             ui.add_space(4.0);
 
+            // Keep the popup inside the remaining screen height.
             // Keep the popup inside the remaining screen height.
             let scroll_budget = ui
                 .ctx()

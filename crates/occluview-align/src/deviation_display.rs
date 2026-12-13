@@ -1,31 +1,22 @@
-//! The operator-visible softened copy of a deviation map.
-//!
-//! Smoothing changes colours only. Statistics, display scale and pass/fail
-//! readings keep using the raw map.
+//! Operator-visible softened copy of a deviation map.
+//! Smoothing changes colours only; statistics and pass/fail use the raw map.
 
 use occluview_geometry::coincident_position_key;
 use rayon::prelude::*;
 
 use crate::{CancelFlag, DeviationMap, Soup, Validity};
 
-/// Neighbour-averaging passes applied to the displayed map.
-///
-/// Passes operate on triangle-edge neighbourhoods. Their physical radius
-/// depends on local tessellation; this is not a fixed millimetre radius.
+/// Neighbour-averaging passes; the radius follows local tessellation, not millimetres.
 pub const DISPLAY_PASSES: usize = 3;
 
-/// Copy of `map` with each measured value averaged over the vertices a
-/// triangle edge joins, [`DISPLAY_PASSES`] times, with coincident positions
-/// welded. Unmeasured vertices keep their values and do not pull measured
-/// neighbours. A map whose length does not match the geometry, or an empty
-/// mesh, is returned unchanged.
+/// Copy of `map` with each measured value averaged over triangle-edge neighbours,
+/// [`DISPLAY_PASSES`] times, coincident positions welded; unmeasured values are kept.
 #[must_use]
 pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
 }
 
-/// Softened copy; `None` when `cancel` fires, checked between stages, every
-/// 1024 processed items, and per site while smoothing.
+/// Softened copy; `None` when `cancel` fires.
 #[must_use]
 pub fn display_map_cancellable(
     map: &DeviationMap,
@@ -88,11 +79,9 @@ pub fn display_map_cancellable(
 
 /// The distinct positions of a mesh and the edges between them.
 struct PositionSites {
-    /// The site each vertex belongs to.
     vertex_site: Vec<u32>,
-    /// The measured value of each site, where it has one.
+    /// Measured value of each site, where it has one.
     values: Vec<f32>,
-    /// Whether the site carries a measurement.
     measured: Vec<bool>,
     /// Neighbour lists, flattened: site `i` owns `edges[offsets[i]..offsets[i+1]]`.
     offsets: Vec<usize>,
@@ -100,8 +89,6 @@ struct PositionSites {
 }
 
 impl PositionSites {
-    /// Weld coincident positions, choose one measured value per site, and build
-    /// triangle-edge neighbour lists.
     fn build(moving: Soup<'_>, map: &DeviationMap, cancel: &CancelFlag) -> Option<Self> {
         let count = moving.vertex_count();
         let position = |vertex: usize| {
@@ -150,8 +137,7 @@ impl PositionSites {
             }
             let site = values.len() - 1;
             site_of[*vertex as usize] = u32::try_from(site).unwrap_or(u32::MAX);
-            // The first measured member speaks for the site: they sit at one
-            // position, so they were measured against the same surface point.
+            // The first measured member speaks for the site.
             if !live[site] && map.validity[*vertex as usize] == Validity::Measured {
                 live[site] = true;
                 values[site] = map.signed_mm[*vertex as usize];
