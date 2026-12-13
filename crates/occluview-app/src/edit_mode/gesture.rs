@@ -1,5 +1,4 @@
-/// Primary selection gesture; variants are mutually exclusive. A separate flag
-/// chooses surface or through-mesh for Marquee and Lasso.
+/// Primary selection gesture; variants are mutually exclusive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum SelectGesture {
     /// Drag sweeps a rectangle; a stationary click marks the face under the cursor.

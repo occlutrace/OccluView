@@ -21,14 +21,12 @@ mod versioninfo {
 const CATALOGS: &str = "../occluview-i18n/i18n";
 
 fn main() -> Result<(), Box<dyn Error>> {
-    // A change to the shared helpers must rebuild this script.
     println!("cargo:rerun-if-changed=../../build/windows_resource_helpers.rs");
 
     println!("cargo:rerun-if-changed=assets/windows/occluview.ico");
     println!("cargo:rerun-if-changed={CATALOGS}");
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
-    // Fail the build if any catalog's top-level keys differ from en.ftl.
     check_i18n_key_parity(&manifest_dir)?;
     generate_message_id_macro(&manifest_dir)?;
 

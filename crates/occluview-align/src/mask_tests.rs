@@ -146,7 +146,6 @@ fn a_large_finite_brush_does_not_paint_vertices_outside_its_radius() {
     assert_eq!(mask, [INCLUDED]);
     assert!(touched.is_empty());
 }
-/// A dab reports exactly the vertices it changed, which is what the caller uploads.
 #[test]
 fn a_dab_reports_exactly_the_vertices_it_changed() {
     let positions = line(10);
