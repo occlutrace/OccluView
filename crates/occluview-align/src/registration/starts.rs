@@ -16,7 +16,6 @@ const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
 /// Points of each side that ask for a look-alike.
 const ASKED_PER_SIDE: usize = 4_000;
 const MATCH_LIMIT: usize = 6_000;
-/// Motions taken from the consensus.
 const MOTION_LIMIT: usize = 12;
 /// Probes over which two poses are compared.
 const COMPARED: usize = 512;

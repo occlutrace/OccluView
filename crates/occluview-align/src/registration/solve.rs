@@ -1,28 +1,19 @@
-//! The small dense solves of the search: a rigid fit of paired points and the
-//! point-to-plane step of Chen and Medioni (1992),
-//! <https://doi.org/10.1016/0262-8856(92)90066-C>.
+//! Dense rigid and point-to-plane solves used by the search.
 
 use crate::Rigid;
 use glam::{DMat3, DQuat, DVec3};
 
-/// Relative damping of the step.
 const DAMPING: f64 = 1e-9;
-/// Factor by which the damping grows after a failed attempt.
 const DAMPING_GROWTH: f64 = 100.;
-/// Damped attempts before the step is given up.
 const DAMPING_TRIES: usize = 5;
-/// Jacobi sweeps before the eigenvalues are accepted as they are.
 const JACOBI_SWEEPS: usize = 64;
 
-/// Whether a value is a number above zero.
 pub(super) fn positive(value: f64) -> bool {
     value > 0.
 }
 
-/// The proper rigid motion that best carries the weighted moving points onto
-/// their fixed partners (Horn 1987, see the `pairs` module). Absent for fewer
-/// than three pairs, a non-positive total weight, or a zero weight while the
-/// running total is zero.
+/// Weighted rigid motion carrying the moving points onto their fixed partners.
+/// `None` for fewer than three pairs or a non-positive total weight.
 pub(super) fn rigid_from_pairs(
     pairs: impl Iterator<Item = (DVec3, DVec3, f64)> + Clone,
 ) -> Option<Rigid> {
@@ -46,8 +37,7 @@ pub(super) fn rigid_from_pairs(
     pose.is_finite().then_some(pose)
 }
 
-/// Weighted squared plane offsets of a set of points, linear in a small
-/// rotation about `pivot` and a small shift.
+/// Weighted squared plane offsets, linear in a small rotation about `pivot` and a shift.
 #[derive(Clone, Copy)]
 pub(super) struct PlaneSystem {
     pivot: DVec3,
@@ -66,7 +56,7 @@ impl PlaneSystem {
         }
     }
 
-    /// A point `offset` above the plane whose `normal` must be unit.
+    /// Add a point `offset` above a plane with unit `normal`.
     pub(super) fn add(&mut self, point: DVec3, normal: DVec3, offset: f64, weight: f64) {
         let torque = (point - self.pivot).cross(normal);
         let row = [torque.x, torque.y, torque.z, normal.x, normal.y, normal.z];
@@ -79,8 +69,8 @@ impl PlaneSystem {
         self.weight += weight;
     }
 
-    /// The motion that lowers the offsets most, to be applied after the pose
-    /// the points were read in. Absent when the points do not determine one.
+    /// Motion that lowers the offsets most, applied after the pose the points
+    /// were read in.
     pub(super) fn step(&self) -> Option<Rigid> {
         if !positive(self.weight) {
             return None;
@@ -105,8 +95,7 @@ impl PlaneSystem {
     }
 }
 
-/// The finite solution of a symmetric positive definite system, by Cholesky
-/// factors. Absent when a pivot is not positive or the result is not finite.
+/// Finite solution of a symmetric positive definite system, by Cholesky factors.
 pub(super) fn solve_symmetric<const N: usize>(
     matrix: &[[f64; N]; N],
     right: &[f64; N],
@@ -149,9 +138,7 @@ pub(super) fn solve_symmetric<const N: usize>(
     out.iter().all(|value| value.is_finite()).then_some(out)
 }
 
-/// Eigenvalues of a symmetric matrix in rising order, with their unit
-/// vectors, by cyclic Jacobi rotations. Each vector's sign is arbitrary; a
-/// non-finite matrix is not rejected.
+/// Eigenvalues in rising order with their unit vectors, by cyclic Jacobi rotations.
 pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f64; N]; N]) {
     let mut vectors = [[0f64; N]; N];
     for (index, row) in vectors.iter_mut().enumerate() {
@@ -232,7 +219,6 @@ mod tests {
 
     #[test]
     fn a_plane_step_removes_a_small_motion() {
-        // Points of a curved surface with their normals, moved a little.
         let surface: Vec<(DVec3, DVec3)> = points()
             .into_iter()
             .map(|p| (p, (p + DVec3::new(0., 0., 20.)).normalize()))

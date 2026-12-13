@@ -14,13 +14,10 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
-/// Write a mesh to a newly-created file.
-///
-/// Uses `create_new` semantics so an existing path is treated as an error.
+/// Write a mesh to a newly created file; an existing path is an error.
 ///
 /// # Errors
-///
-/// Returns a [`FormatError`] if the file cannot be opened or the write fails.
+/// [`FormatError`] if the file cannot be opened or the write fails.
 pub fn write_mesh_to_new_file(
     path: &Path,
     mesh: &Mesh,
@@ -31,13 +28,10 @@ pub fn write_mesh_to_new_file(
 }
 
 /// Write a mesh to a file, truncating any existing content.
-///
-/// A `path` that is a symbolic link is followed: the file it points at receives
-/// the new mesh and the link itself survives.
+/// A symlink is followed, so the target receives the mesh and the link survives.
 ///
 /// # Errors
-///
-/// Returns a [`FormatError`] if the file cannot be opened or the write fails.
+/// [`FormatError`] if the file cannot be opened or the write fails.
 pub fn write_mesh_overwrite(
     path: &Path,
     mesh: &Mesh,
@@ -56,9 +50,7 @@ fn write_via_temp(
 ) -> Result<MeshWriteReport, FormatError> {
     ensure_format_can_represent(mesh, format, &options)?;
     if create_new {
-        // Publish through a sibling temporary, so no partial file is visible and
-        // an existing destination still collides (hard link on Unix, no-replace
-        // MoveFileEx on Windows).
+        // Sibling temp: no partial file appears, and an existing destination still collides.
         let (temporary, file) = create_export_temp(path)?;
         let result = write_mesh_to_sink(file, mesh, format, options);
         let report = match result {
@@ -75,9 +67,8 @@ fn write_via_temp(
         return Ok(report);
     }
 
-    // Overwrite is a transaction: write beside the destination, flush, then
-    // rename. Resolve a symlink first, because rename would replace the link
-    // inode and leave the file it points at unchanged.
+    // Overwrite writes beside the destination, flushes, then renames. Resolve a
+    // symlink first, since rename would replace the link inode, not its target.
     let destination = resolve_overwrite_destination(path)?;
     let (temporary, file) = create_export_temp(&destination)?;
     let result = write_mesh_to_sink(file, mesh, format, options);

@@ -3,39 +3,25 @@ use std::time::Instant;
 /// Result of a bounded stream copy.
 #[derive(Debug, PartialEq, Eq)]
 pub enum StreamRead {
-    /// The stream ended and returned all bytes successfully.
     Complete(Vec<u8>),
-    /// The declared or observed stream length exceeded the configured cap.
     OverCap {
-        /// The observed or declared byte length that exceeded the cap.
         byte_len: usize,
     },
-    /// A read failed, reported an invalid byte count, or had a zero chunk size.
     ReadFailed,
-    /// The request deadline elapsed before the next chunk read.
     TimedOut,
 }
 
-/// Size policy and allocation limits for one shell stream copy.
+/// Size policy and allocation limits for one stream copy.
 #[derive(Clone, Copy, Debug)]
 pub struct StreamReadBounds {
-    /// Length reported by the shell, if it supplied a usable value.
     pub declared_len: Option<u64>,
-    /// Largest accepted payload, in bytes.
     pub max_bytes: usize,
-    /// Smallest initial allocation for a size-silent stream.
     pub min_buffer_bytes: usize,
-    /// Largest synchronous read issued to the shell stream.
     pub chunk_bytes: usize,
 }
 
-/// Read at most `max_bytes` from the stream in `chunk_bytes` increments.
-///
-/// `declared_len` is only a hint: when it is over the cap the read is rejected
-/// before any copy; when it is `None` the stream is read to EOF. Cloud
-/// placeholder files and pipe-like shell streams legitimately `Stat` as zero,
-/// and treating unknown as infinite would turn them into permanent oversize
-/// placeholders.
+/// Read at most `max_bytes` in `chunk_bytes` increments. `declared_len` is a hint:
+/// an over-cap declaration is rejected before any read, and `None` reads to EOF.
 pub fn read_capped_stream(
     bounds: StreamReadBounds,
     read_chunk: impl FnMut(&mut [u8]) -> Result<usize, ()>,
@@ -43,10 +29,7 @@ pub fn read_capped_stream(
     read_capped_stream_inner(bounds, None, read_chunk)
 }
 
-/// Read in bounded chunks until `deadline`.
-///
-/// No new chunk starts after the deadline; a read already in progress cannot
-/// be cancelled.
+/// Read in bounded chunks until `deadline`; no chunk starts after it.
 pub fn read_capped_stream_until(
     bounds: StreamReadBounds,
     deadline: Instant,
@@ -85,8 +68,7 @@ fn read_capped_stream_inner(
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
             return StreamRead::TimedOut;
         }
-        // The extra byte lets a read that crosses the cap be reported as
-        // OverCap instead of being silently truncated.
+        // The extra byte reports a crossing read as OverCap instead of truncating it.
         let want = (bounds.max_bytes - buf.len())
             .saturating_add(1)
             .min(bounds.chunk_bytes);
@@ -190,7 +172,6 @@ mod tests {
 
     #[test]
     fn unknown_length_stream_reads_to_completion_instead_of_overcap() {
-        // Some shell streams report zero bytes; read them until EOF or the cap.
         let data = *b"stream without a declared size";
         let mut cursor = 0usize;
         let result = read_capped_stream(

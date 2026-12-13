@@ -1,26 +1,11 @@
 //! Scan-to-scan registration and deviation metrology for dental meshes.
 //!
-//! [`search_alignment`] returns rigid motions bringing a moving scan onto a
-//! fixed one, each with confidence and evidence, assuming no common centre,
-//! extent or outline. [`fit_pairs`] fits clicked point pairs and reports every
-//! refusal. Neither edits a scene; acceptance is the application's act.
+//! [`search_alignment`] returns candidate rigid motions with confidence and
+//! evidence; [`fit_pairs`] fits clicked point pairs. Neither edits a scene.
 //!
 //! A deviation map is each moving vertex's distance to the nearest fixed
-//! surface, not a material correspondence. It is one-sided: surface the moving
-//! scan never covered is not measured, so a scan with a hole can report a
-//! perfect fit, while unreached surface goes to [`Unmeasured`], not into the
-//! numbers. It is a lower bound on displacement: tangential motion slides the
-//! nearest point instead of separating, so a 0.30 mm rigid offset of a real
-//! arch reads 0.14 mm and a cylinder slid along its axis reads 0.0075 mm;
-//! symmetry cannot fix that, nor anything derived from surface distance.
-//! [`deviation_stats`] with [`observability()`] and the [`Unmeasured`] counts;
-//! [`Observability::hidden_displacement_mm`] gives the largest true
-//! displacement that could hide behind a reported RMS.
-//!
-//! Work and summation order are fixed, so completed work is reproducible; a
-//! deadline or cancellation can end a search early and says so. Units are mm;
-//! authored scale and shear stay in the immutable input view and are never
-//! fitted away.
+//! surface. It is one-sided, so uncovered surface reads [`Unmeasured`], and
+//! tangential motion understates displacement.
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::float_cmp))]
 

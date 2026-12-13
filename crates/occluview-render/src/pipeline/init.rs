@@ -117,9 +117,7 @@ impl Renderer {
     }
 
     /// Build the pipeline with an explicit render-pass sample count.
-    /// The count must match the pass eframe creates, or wgpu validation rejects
-    /// the draw; 0 is treated as 1.
-    ///
+    /// The count must match the pass eframe creates; 0 is treated as 1.
     /// # Errors
     /// [`RenderError::Surface`] only if the camera uniform size is zero.
     #[allow(clippy::too_many_lines)]

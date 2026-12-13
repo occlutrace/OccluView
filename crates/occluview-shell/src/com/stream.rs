@@ -1,7 +1,6 @@
 //! Apartment-local adapter from COM streams to the bounded byte reader.
 //!
-//! Preview and thumbnail handlers share this adapter without sharing their
-//! activation state. All COM calls stay on the calling apartment.
+//! All COM calls stay on the calling apartment.
 
 use crate::stream_read::{
     read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds,
@@ -14,22 +13,20 @@ const MIN_STREAM_BUFFER_BYTES: usize = 16 * 1024;
 const STREAM_READ_CHUNK_BYTES: usize = 1024 * 1024;
 
 pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
-    // SAFETY: the caller owns a valid COM IStream reference for the
-    // duration of this synchronous helper.
+    // SAFETY: the caller holds a valid COM IStream reference.
     unsafe { stream.Seek(0, STREAM_SEEK_SET, None)? };
     Ok(())
 }
 
-/// Read a stream synchronously under the normal size cap, with no elapsed-time budget.
+/// Read a stream synchronously under the normal size cap, with no time budget.
 pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
     read_inner(stream, None)
 }
 
-/// Read a stream into a byte buffer under the caller's absolute budget.
+/// Read under the caller's absolute budget.
 ///
-/// The budget is checked before `Stat` and between read chunks; it cannot
-/// interrupt a synchronous `Stat` or `Read`. [`rewind_and_read_until`] also
-/// checks before `Seek`.
+/// Checked before `Stat` and between chunks; it cannot interrupt a synchronous
+/// COM call.
 pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
     if Instant::now() >= deadline {
         return Ok(StreamRead::TimedOut);
@@ -37,12 +34,9 @@ pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::
     read_inner(stream, Some(deadline))
 }
 
-/// Rewind and read a stream under the caller's absolute request budget.
+/// Rewind and read under the caller's absolute budget.
 ///
-/// The budget is checked before `Seek` here, again before `Stat` through
-/// [`read_until`], and between read chunks. A synchronous `Seek`, `Stat`, or
-/// `Read` already in progress is not cancelled: an arbitrary `IStream` can
-/// still block this apartment inside any one of those COM calls.
+/// Also checks before `Seek`; a call already in progress is not cancelled.
 pub(super) fn rewind_and_read_until(
     stream: &IStream,
     deadline: Instant,
@@ -55,13 +49,13 @@ pub(super) fn rewind_and_read_until(
 }
 
 fn read_inner(stream: &IStream, deadline: Option<Instant>) -> windows::core::Result<StreamRead> {
-    // SAFETY: `stat` is a stack-local zeroed STATSTG owned by us; the
-    // STATFLAG_NONAME flag avoids an internal allocation we'd have to free.
+    // SAFETY: `stat` is a zeroed stack STATSTG; STATFLAG_NONAME avoids an
+    // allocation to free.
     let mut stat: STATSTG = unsafe { std::mem::zeroed() };
     // SAFETY: passing a valid pointer to our zeroed STATSTG.
     unsafe { stream.Stat(&mut stat, STATFLAG(1))? };
     let declared = if stat.cbSize > 0 {
-        // STATSTG.cbSize is a u64 union member (_ULARGE_INTEGER QuadPart).
+        // STATSTG.cbSize is the u64 `_ULARGE_INTEGER` member.
         #[allow(clippy::cast_possible_truncation)]
         let n = stat.cbSize as u64;
         n

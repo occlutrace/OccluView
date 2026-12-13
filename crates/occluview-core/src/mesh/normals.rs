@@ -5,8 +5,7 @@ use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_gro
 use occluview_geometry::{DUPLICATE_NORMAL_DOT, MAX_PAIRWISE_DUPLICATE_GROUP};
 use rayon::prelude::*;
 
-// Shared with `occluview-mesh-edit`: one key must decide which vertices share a
-// normal, at load and after every edit.
+// Shared with `occluview-mesh-edit` so one key decides which vertices share a normal.
 use occluview_geometry::coincident_position_key as position_key;
 
 fn normal_is_usable(normal: [f32; 3]) -> bool {
@@ -26,8 +25,8 @@ pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     write_smoothed_normals(vertices, indices);
 }
 
-/// Fill absent normals, replace flat facet normals on large meshes, then
-/// average across coincident positions.
+/// Fill absent normals, replace flat facet normals on large meshes, average across
+/// coincident positions.
 pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
@@ -42,8 +41,7 @@ pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
         .iter()
         .all(|vertex| normal_is_usable(vertex.normal))
     {
-        // STL-like writers give one flat normal per facet; replace it when more
-        // than a quarter of the vertices disagree with the smooth normal.
+        // STL writers emit one flat normal per facet; replace it when most vertices disagree.
         if vertices.len() > 100 {
             let smooth = smooth_normals(vertices, indices);
             let mut disagree = 0usize;
@@ -105,8 +103,7 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
         return;
     }
 
-    // Equal keys form a contiguous run in vertex order, which fixes the
-    // floating-point summation order below.
+    // Equal keys form a contiguous run in vertex order, fixing the summation order.
     if u32::try_from(vertices.len()).is_err() {
         return;
     }
@@ -184,8 +181,8 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     }
 }
 
-/// Average one run of coincident vertices into `out`, one slot per member.
-/// Leaves `Vec3::ZERO` where a member keeps its own normal.
+/// Average one run of coincident vertices into `out`; `Vec3::ZERO` keeps the
+/// member's own normal.
 fn average_duplicate_run(members: &[([i32; 3], u32)], source_normals: &[Vec3], out: &mut [Vec3]) {
     average_duplicate_normal_group(
         members.len(),

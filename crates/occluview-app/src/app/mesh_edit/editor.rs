@@ -1,8 +1,6 @@
-//! Viewport integration for the mesh editor: session hotkeys, panel actions,
-//! selection gestures, undo/redo.
-//!
-//! `show_mesh_editor_overlay` and `paint_mesh_selection_drag_overlay_impl` are
-//! called from `app/render/scene.rs`.
+//! Viewport integration for the mesh editor: hotkeys, panel actions, selection
+//! gestures, undo/redo. The overlay is called from `app/render/scene.rs`.
+
 use super::super::mesh_editor_overlay as mesh_editor;
 use super::super::workspace::commands::WorkspaceCommand;
 use super::super::workspace::history::{HistoryDirection, HistoryStepKind};
@@ -172,8 +170,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Toggle the lasso. Either way the sculpt brush is disarmed and any
-    /// half-drawn drag is dropped.
     fn toggle_lasso_mode(&mut self, ctx: &egui::Context) {
         if !self
             .document
@@ -198,9 +194,8 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Toggle Object pick on/off. Arming it disarms the lasso (mutually
-    /// exclusive gestures) and drops any half-drawn lasso/marquee so nothing
-    /// stale lingers under the new gesture.
+    /// Toggle Object pick. Arming it disarms the lasso and drops any half-drawn
+    /// lasso or marquee.
     fn toggle_object_select_mode(&mut self, ctx: &egui::Context) {
         if !self
             .document
@@ -352,9 +347,8 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Confirm the session: edits stay on the live scene, tool state and
-    /// selection are cleared, undo history is kept, so Ctrl-Z still reverts
-    /// individual mesh ops afterwards.
+    /// Confirm the session: edits stay live, tool state and selection clear, and
+    /// undo history is kept.
     fn finish_mesh_edit_session(&mut self, ctx: &egui::Context) {
         if !self.commit_sculpt_stroke(ctx) {
             if self.tools.sculpt.stroke.is_some() {
@@ -389,7 +383,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Revert the whole edit session to the captured baseline scene.
     fn cancel_mesh_edit_session(&mut self, ctx: &egui::Context) {
         self.abort_sculpt_stroke();
         self.tools.sculpt.disarm();
@@ -410,13 +403,10 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Undo (`redo == false`) or redo (`redo == true`) the last mesh edit and
-    /// commit the resulting draft scene. Shared by the panel Undo button and
-    /// the Ctrl+Z / Ctrl+Y viewport shortcuts.
+    /// Undo (`redo == false`) or redo the last mesh edit and commit the draft.
+    /// Shared by the panel buttons and the Ctrl+Z / Ctrl+Y shortcuts.
     pub(in crate::app) fn apply_history_navigation(&mut self, redo: bool, ctx: &egui::Context) {
-        // Finalize any in-flight sculpt drag first (as Done/Cancel do), so the
-        // undo acts on a settled scene and the stroke's dabs are not dropped
-        // when the coming scene swap invalidates the sculpt session.
+        // Settle any in-flight sculpt drag first, so undo acts on a settled scene.
         if !self.commit_sculpt_stroke(ctx) {
             if self.tools.sculpt.stroke.is_some() {
                 self.tools.sculpt.pending_history = Some(redo);
@@ -437,10 +427,8 @@ impl SceneContext<'_> {
     }
 
     pub(in crate::app) fn apply_history_navigation_now(&mut self, redo: bool, ctx: &egui::Context) {
-        // Close the align hand-drag before the draft is cloned: `finish_align_drag`
-        // snapshots the installed scene as its `before`, so closing it after the
-        // swap records this undo as a new entry. The guard compares layer ids only,
-        // so nothing rejects it, and history then disagrees with the live scene.
+        // Close the align drag before cloning: it snapshots the installed scene as
+        // its `before`, so closing after the swap records this undo as a new entry.
         self.finish_align_drag();
         let direction = if redo {
             HistoryDirection::Redo
@@ -479,8 +467,8 @@ impl SceneContext<'_> {
             return;
         }
         self.commit_structural_scene(Some(scene.as_ref()), draft, ctx);
-        // Here rather than at the call sites so Ctrl+Z gets it too: history can
-        // revert the pose an align overlay describes.
+        // Here so Ctrl+Z gets it too: history can revert the pose an align overlay
+        // describes.
         self.forget_align_fit(
             &self
                 .ui

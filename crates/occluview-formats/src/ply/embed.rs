@@ -1,18 +1,10 @@
-//! Base64 for a texture embedded in a PLY header.
-//!
-//! PLY has no texture element. Earlier OccluView exports wrote a base64 image
-//! into `OccluViewTexture*` header comments; this decoder still reads that form
-//! so those files open in colour. Current exports bake colour into the vertices.
+//! Base64 for the texture stored in a PLY header comment.
 //!
 //! Standard alphabet with padding (RFC 4648).
-//!
-//! Each output byte is a fixed bit-slice of the 24-bit accumulator; the `as u8`
-//! casts keep the slice and discard the bits above it.
 #![allow(clippy::cast_possible_truncation)]
 
-/// Decode standard base64 with padding. Whitespace is ignored; anything else
-/// outside the alphabet, including wrong padding, yields `None`. The output is
-/// at most three quarters of `text.len()`, so callers bound the input.
+/// Decode standard base64 with padding. Whitespace is ignored; a byte outside
+/// the alphabet, or wrong padding, yields `None`.
 pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let mut accumulator = 0u32;
@@ -26,8 +18,7 @@ pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
             padding += 1;
             continue;
         }
-        // Data after the first padding character is malformed, not merely
-        // ignored: accepting it would let two strings decode to the same bytes.
+        // Data after the first padding character is malformed, not ignored.
         if padding > 0 {
             return None;
         }
@@ -50,16 +41,13 @@ pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
         }
     }
     match (sextets, padding) {
-        // A whole number of four-character groups.
         (0, 0) => Some(out),
-        // Two sextets and two padding characters carry one byte; the four unused
-        // bits must be zero.
+        // Two sextets carry one byte; the four unused bits must be zero.
         (2, 2) if accumulator.trailing_zeros() >= 4 => {
             out.push((accumulator >> 4) as u8);
             Some(out)
         }
-        // Three sextets and one padding character carry two bytes; the two
-        // unused bits must be zero.
+        // Three sextets carry two bytes; the two unused bits must be zero.
         (3, 1) if accumulator.trailing_zeros() >= 2 => {
             out.push((accumulator >> 10) as u8);
             out.push((accumulator >> 2) as u8);
@@ -73,7 +61,6 @@ pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
 mod tests {
     use super::decode;
 
-    /// Payloads written by older exports must keep decoding.
     #[test]
     fn the_standard_alphabet_decodes() {
         assert_eq!(decode("").as_deref(), Some([].as_slice()));
@@ -83,7 +70,6 @@ mod tests {
         assert_eq!(decode("Zm9vYg==").as_deref(), Some(b"foob".as_slice()));
         assert_eq!(decode("Zm9vYmE=").as_deref(), Some(b"fooba".as_slice()));
         assert_eq!(decode("Zm9vYmFy").as_deref(), Some(b"foobar".as_slice()));
-        // Bytes above 0x7f are data, not text.
         assert_eq!(
             decode("/wCA").as_deref(),
             Some([0xff, 0x00, 0x80].as_slice())

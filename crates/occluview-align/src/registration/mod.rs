@@ -17,7 +17,6 @@ mod surface;
 use crate::{CandidateEvidence, Completion, FitRejection, Rigid, RefinementTermination, SeedOrigin};
 pub(crate) use search::register;
 
-/// One seated pose and what it is worth.
 pub(crate) struct SeatedPose {
     /// Correction of the moving scan's authored placement.
     pub pose: Rigid,
@@ -33,7 +32,6 @@ pub(crate) struct SeatedPose {
 pub(crate) struct SearchResult {
     /// Best first; never empty when both surfaces are usable and the search reached its starts.
     pub found: Vec<SeatedPose>,
-    /// Why the search ended early, if it did.
     pub stopped: Option<Completion>,
     /// Eligible areas of the moving and the fixed scan.
     pub areas: [f64; 2],

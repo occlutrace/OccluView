@@ -1,6 +1,5 @@
-//! The Smooth brush: weighted implicit fairing of the footprint, with the
-//! painted one-ring held and per-group stroke travel capped. Creases keep their
-//! full motion.
+//! The Smooth brush: weighted implicit fairing of the footprint, with the painted
+//! one-ring held and per-group travel capped.
 
 use super::*;
 
@@ -8,8 +7,7 @@ use super::*;
 /// plane before the surface counts as a crease.
 const CREASE_OFFSET_RATIO: f64 = 0.25;
 
-/// Cap on one group's travel per stroke, as a multiple of the local smoothing
-/// scale and the group's falloff, which feathers the correction at the rim.
+/// Cap on one group's travel per stroke, as a multiple of the local smoothing scale.
 const SMOOTH_STROKE_TRAVEL_SHARE: f64 = 2.0;
 
 /// Borrowed view of the live welded surface, one vertex per welded group.
@@ -80,8 +78,8 @@ impl SculptSession {
             };
             selection.push((group, fair_share));
         }
-        // Hold one live ring around painted vertices so the rim does not
-        // truncate their fairing stencils; open boundaries stay fixed.
+        // Hold one live ring around painted vertices so the rim does not truncate
+        // their fairing stencils.
         let painted_rows = selection.len();
         for index in 0..painted_rows {
             let group = selection[index].0;
@@ -159,7 +157,7 @@ impl SculptSession {
     }
 
     /// Whether the surface bends off the tangent plane at `group` by more than
-    /// `CREASE_OFFSET_RATIO`. A crease moves in full.
+    /// `CREASE_OFFSET_RATIO`.
     fn is_crease(&self, group: u32, here: DVec3, normal: DVec3) -> bool {
         self.topology.neighbors(group).iter().any(|&neighbor| {
             let offset = self.group_v(neighbor) - here;

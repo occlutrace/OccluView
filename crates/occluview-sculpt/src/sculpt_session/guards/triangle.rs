@@ -1,7 +1,6 @@
 use super::*;
 
-/// Collapse threshold as a fraction of the pre-dab area, squared. Scan meshes
-/// contain legitimately small facets, so no fixed area floor applies.
+/// Collapse threshold as a fraction of the pre-dab area, squared.
 const COLLAPSE_FRACTION_SQUARED: f64 = 1e-4;
 
 /// Cross, double area (mm squared) and quality of one triangle.
@@ -28,7 +27,6 @@ impl TriangleMeasure {
 
 impl SculptSession {
     /// Whether the normal has reversed past 120 degrees against the reference.
-    /// The per-operation and session-baseline checks share it.
     fn winding_reversed(baseline: TriangleMeasure, candidate: TriangleMeasure) -> bool {
         baseline.double_area > 1e-12
             && candidate.cross.dot(baseline.cross)
@@ -39,8 +37,7 @@ impl SculptSession {
         let pre_area_squared = pre.cross.dot(pre.cross);
         let collapsed = pre_area_squared > 1e-24
             && now.cross.dot(now.cross) <= pre_area_squared * COLLAPSE_FRACTION_SQUARED;
-        // A coherent move may rotate a small triangle; a fold needs a collapse
-        // or reversal.
+        // A coherent move may rotate a small triangle; a fold needs a collapse or reversal.
         collapsed || Self::winding_reversed(pre, now)
     }
 
@@ -67,8 +64,7 @@ impl SculptSession {
         true
     }
 
-    /// Shape is limited against the session baseline; orientation is checked
-    /// per operation.
+    /// Shape is limited against the session baseline; orientation is checked per operation.
     pub(super) fn triangle_shape_is_safe_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
@@ -89,9 +85,9 @@ impl SculptSession {
             .all(|(a, b)| (candidate.points[b] - candidate.points[a]).length() > MIN_EDGE_MM)
     }
 
-    /// Live Smooth, Relax and Erode use this: the move must satisfy the
-    /// final-face contract against the pre-dab face and keep a paintable face
-    /// above [`LIVE_PAINTABLE_AREA`].
+    /// Live Smooth, Relax and Erode use this: the move must satisfy the final-face
+    /// contract against the pre-dab face and keep a paintable face above
+    /// [`LIVE_PAINTABLE_AREA`].
     pub(super) fn triangle_editable_after_move_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
@@ -102,8 +98,7 @@ impl SculptSession {
                 return false;
             }
         } else {
-            // A baseline below the generic floors stays editable unless area,
-            // quality or shortest edge gets worse.
+            // A baseline below the generic floors stays editable unless it gets worse.
             let tolerance = area_roundoff_mm2(baseline, candidate);
             let shortest = |measure: TriangleMeasure| {
                 [(0, 1), (1, 2), (2, 0)]

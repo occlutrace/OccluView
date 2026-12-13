@@ -1,17 +1,6 @@
 //! Streaming heap estimate for the typed glTF JSON document, run before
-//! `Document` is deserialized. Counters mirror the typed `Vec` fields in
-//! `schema.rs` and recurse through fields retained as `serde_json::Value`;
-//! positional arrays that serde would accept are rejected.
-//!
-//! Vectors get four initial slots and two per later item; strings get twice
-//! their decoded bytes plus the small-string capacity. Opaque maps use
-//! `serde_json::Map`'s B-tree layout: 11 key/value slots and 12 child pointers
-//! per node, and at least five per non-root node. Allocator bookkeeping,
-//! size-class rounding and parser scratch are outside this retained-storage
-//! subtotal; the caller's source/JSON allowance covers parser working data.
-//!
-//! This is an admission estimate, not a process-RSS bound. Repeated map keys
-//! are charged separately; serde_json keeps the last value.
+//! `Document` is deserialized. This is an admission estimate, not a
+//! process-RSS bound.
 
 use std::fmt;
 use std::mem::size_of;
@@ -27,11 +16,10 @@ const BTREE_MAX_KEYS: u64 = 2 * BTREE_DEGREE - 1;
 const BTREE_MIN_NON_ROOT_KEYS: u64 = BTREE_DEGREE - 1;
 const BTREE_MAX_CHILDREN: u64 = 2 * BTREE_DEGREE;
 
-/// Why the streaming metadata estimate stopped.
+/// Why the estimate stopped.
 pub(super) enum MetadataAdmissionError {
-    /// The input is not valid JSON.
     Json(serde_json::Error),
-    /// The retained metadata estimate crossed the available budget.
+    /// The estimate crossed the budget, with its total.
     BudgetExceeded(u64),
 }
 
@@ -64,7 +52,7 @@ pub(super) fn estimate_heap_bytes(
     Ok(budget.used)
 }
 
-/// Running byte total against a limit. The first overrun records the total.
+/// Running byte total against a limit; the first overrun records the total.
 struct EstimateBudget {
     used: u64,
     limit: u64,
@@ -567,7 +555,7 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
     }
 }
 
-/// Node count for a map with `entries` entries: the root plus non-root nodes.
+/// Node count for `entries` entries.
 fn btree_node_count(entries: u64) -> u64 {
     if entries == 0 {
         0
@@ -576,7 +564,6 @@ fn btree_node_count(entries: u64) -> u64 {
     }
 }
 
-/// Upper bound in bytes for one B-tree node: key/value slots, children, header.
 fn btree_node_upper_bytes() -> u64 {
     let key_value_slots = BTREE_MAX_KEYS.saturating_mul(byte_count(
         size_of::<String>().saturating_add(size_of::<serde_json::Value>()),

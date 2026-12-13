@@ -7,14 +7,13 @@ use std::collections::HashMap;
 
 use super::{validate_triangle_mesh_data, EditVertex, MeshEditError};
 
-/// Defined in `occluview-geometry`.
 pub use occluview_geometry::MAX_PAIRWISE_DUPLICATE_GROUP;
 
-/// Recompute every vertex normal from triangle winding, overwriting existing
+/// Recompute every vertex normal from triangle winding, overwriting stored
 /// normals.
 ///
 /// # Errors
-/// Returns [`MeshEditError::MalformedMesh`] if indices are invalid.
+/// [`MeshEditError::MalformedMesh`] if indices are invalid.
 pub fn recompute_all_normals(
     vertices: &mut [EditVertex],
     indices: &[u32],
@@ -38,9 +37,7 @@ pub fn recompute_all_normals(
         let b = Vec3::from_array(vertices[ib].position).as_dvec3();
         let c = Vec3::from_array(vertices[ic].position).as_dvec3();
         let face_normal = (b - a).cross(c - a);
-        // Relative to the facet's own edges, not an absolute epsilon: the squared
-        // cross product is in mm⁴, so a dimensionless epsilon would drop every
-        // facet with edges under about 19 um.
+        // Relative to the facet's own edges, not an absolute epsilon.
         let longest_edge_sq = (b - a)
             .length_squared()
             .max((c - b).length_squared())
@@ -56,8 +53,7 @@ pub fn recompute_all_normals(
     }
 
     for (vertex, normal) in vertices.iter_mut().zip(normals) {
-        // The accumulated normal is a sum of face normals, so its magnitude
-        // carries the same area units; a normalize only needs it to be nonzero.
+        // Only a nonzero magnitude matters; normalize carries the direction.
         vertex.normal = if normal.length_squared() > 0.0 && normal.is_finite() {
             normal.normalize().as_vec3().to_array()
         } else {
@@ -69,7 +65,7 @@ pub fn recompute_all_normals(
     Ok(())
 }
 
-/// Average one coincident group by direction clusters, so a hard crease keeps
+/// Average one coincident group by direction cluster, so a hard crease keeps
 /// two normals instead of welding to its bisector.
 fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut [Vec3]) {
     let mut sums: Vec<Vec3> = Vec::new();
@@ -88,8 +84,7 @@ fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut
             assigned.push((index, cluster));
         } else {
             if sums.len() == MAX_DUPLICATE_CLUSTERS {
-                // Too many directions to be a surface. Leave them as they
-                // arrived.
+                // Too many directions to be a surface; keep them as they arrived.
                 return;
             }
             sums.push(current);
@@ -105,14 +100,12 @@ fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut
     }
 }
 
-/// Run only the duplicate-position averaging pass; the caller presets the
-/// normals.
+/// Duplicate-position averaging only; the caller presets the normals.
 #[cfg(test)]
 pub(crate) fn smooth_duplicate_position_normals_for_tests(vertices: &mut [EditVertex]) {
     smooth_duplicate_position_normals(vertices);
 }
 
-/// Average normals within each coincident-position group.
 fn smooth_duplicate_position_normals(vertices: &mut [EditVertex]) {
     let mut groups: HashMap<[i32; 3], Vec<usize>> = HashMap::with_capacity(vertices.len());
     for (index, vertex) in vertices.iter().enumerate() {
@@ -136,7 +129,6 @@ fn smooth_duplicate_position_normals(vertices: &mut [EditVertex]) {
     let mut smoothed = source_normals.clone();
 
     for indices in groups.values().filter(|indices| indices.len() > 1) {
-        // Past the threshold the group is clustered instead, in one greedy pass.
         if indices.len() > MAX_PAIRWISE_DUPLICATE_GROUP {
             average_by_cluster(indices, &source_normals, &mut smoothed);
             continue;
@@ -211,8 +203,7 @@ mod shared_tolerance_tests {
             coincident_position_key(outside),
             "positions well outside it must not be"
         );
-        // Non-finite input has to answer something rather than panic: it
-        // arrives from files.
+        // Non-finite input answers instead of panicking.
         assert_eq!(
             coincident_position_key([f32::NAN, f32::INFINITY, 0.0]),
             [0, 0, 0]

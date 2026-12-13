@@ -1,9 +1,5 @@
-//! Platform-neutral thumbnail pipeline.
-//!
-//! [`render_thumbnail`] loads bytes through `occluview-formats`, frames the
-//! mesh with the dental occlusal preset (falling back to another preset for an
-//! edge-on view), and renders an offscreen RGBA8 frame through
-//! `occluview-render`. Thumbnails use the same framing as the app viewport.
+//! Platform-neutral thumbnail pipeline: load through `occluview-formats`, frame with
+//! the dental occlusal preset and render offscreen RGBA8 through `occluview-render`.
 
 #![cfg_attr(
     test,
@@ -76,9 +72,7 @@ pub use stream::{
     try_render_thumbnail_shared_with_request, try_render_thumbnail_shared_with_reservation,
 };
 
-/// Maximum stream size the shell thumbnail path will parse.
 pub const MAX_THUMBNAIL_INPUT_BYTES: usize = 192 * 1024 * 1024;
-/// Maximum local-file thumbnail input size, bounding the owned read buffer.
 pub const MAX_THUMBNAIL_FILE_BYTES: usize = 512 * 1024 * 1024;
 
 static THUMBNAIL_INFLIGHT: OnceLock<
@@ -148,15 +142,10 @@ fn wait_for_thumbnail_file_cache(timeout: Duration, mut cached: impl FnMut() -> 
     }
 }
 
-/// Load `bytes` (a file with the given lowercase extension, no dot) and render
-/// a thumbnail per `spec`. Returns RGBA8 pixels in row-major order, length
-/// `spec.size_px * spec.size_px * 4`, top-to-bottom.
-///
-/// Blocking: runs the offscreen render to completion on the calling thread.
+/// Render `bytes` as a file with `extension` (lowercase, no dot) to `spec`-sized RGBA8; blocking.
 ///
 /// # Errors
-/// See [`ThumbnailError`]. The shell layer translates decode errors into a
-/// branded placeholder and transient errors into a failure `HRESULT`.
+/// See [`ThumbnailError`].
 pub fn render_thumbnail(
     extension: &str,
     bytes: &[u8],
@@ -165,14 +154,10 @@ pub fn render_thumbnail(
     render_thumbnail_bytes(Some(extension), bytes, spec)
 }
 
-/// Load `bytes` with an optional file extension hint and render a thumbnail.
-///
-/// Use this for shell streams, where Windows may not provide a file path. It
-/// never falls back to a fake default extension.
+/// Render `bytes` with an optional extension hint; no fake default extension.
 ///
 /// # Errors
-/// Returns [`ThumbnailError::Format`] if inference or parsing fails, and
-/// [`ThumbnailError::Render`] if offscreen rendering fails.
+/// [`ThumbnailError::Format`] on inference or parse failure, [`ThumbnailError::Render`] on render failure.
 pub fn render_thumbnail_bytes(
     extension: Option<&str>,
     bytes: &[u8],

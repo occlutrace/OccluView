@@ -1,8 +1,5 @@
-//! CPU rasteriser for the Explorer preview context-menu icons.
-//!
-//! Win32 menus take an HBITMAP per item, so each glyph is drawn from
-//! anti-aliased strokes at the caller's pixel size into a white straight-alpha
-//! mask. The Windows layer tints the mask with the system menu-text colour.
+//! CPU rasteriser for the Explorer preview context-menu icons. Each glyph becomes
+//! a white straight-alpha mask that the Windows layer tints with the menu-text colour.
 
 // Cast-heavy rasteriser: pixel-index and float casts are intentional here.
 #![allow(
@@ -15,7 +12,7 @@
 
 use glam::Vec2;
 
-/// One preview-menu glyph. Maps 1:1 onto an actionable menu command.
+/// One preview-menu glyph, one per actionable menu command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuIcon {
     /// Open externally: a tray/box with an arrow leaving it.
@@ -27,8 +24,7 @@ pub(crate) enum PreviewMenuIcon {
 }
 
 impl PreviewMenuIcon {
-    /// Rasterise this glyph to a top-down straight-RGBA buffer of
-    /// `size_px * size_px * 4` bytes (white glyph, coverage in alpha).
+    /// Rasterise this glyph to a top-down straight-RGBA buffer of `size_px * size_px * 4` bytes.
     pub(crate) fn rasterize(self, size_px: u32) -> Vec<u8> {
         let mut raster = Raster::new(size_px.max(1) as usize);
         self.paint(&mut raster);
@@ -36,7 +32,6 @@ impl PreviewMenuIcon {
     }
 
     fn paint(self, r: &mut Raster) {
-        // Uniform stroke half-width in normalized units; ~1.4 px at 16 px.
         let hw = 0.045;
         match self {
             Self::Open => paint_open(r, hw),
@@ -49,38 +44,29 @@ impl PreviewMenuIcon {
 type P = (f32, f32);
 
 fn paint_open(r: &mut Raster, hw: f32) {
-    // An open outbound tray (three sides) with an arrow leaving up-and-right.
     r.polyline(
         &[(0.12, 0.44), (0.12, 0.86), (0.72, 0.86), (0.72, 0.52)],
         hw,
     );
-    // Arrow shaft from inside the tray toward the upper-right.
     r.stroke((0.40, 0.58), (0.86, 0.16), hw);
-    // Arrowhead barbs.
     r.stroke((0.86, 0.16), (0.62, 0.18), hw);
     r.stroke((0.86, 0.16), (0.84, 0.42), hw);
 }
 
 fn paint_fit(r: &mut Raster, hw: f32) {
-    // Four inward corner brackets = "fit to frame".
     let arm = 0.22;
     let (lo, hi) = (0.14, 0.86);
-    // Top-left.
     r.stroke((lo, lo), (lo + arm, lo), hw);
     r.stroke((lo, lo), (lo, lo + arm), hw);
-    // Top-right.
     r.stroke((hi, lo), (hi - arm, lo), hw);
     r.stroke((hi, lo), (hi, lo + arm), hw);
-    // Bottom-left.
     r.stroke((lo, hi), (lo + arm, hi), hw);
     r.stroke((lo, hi), (lo, hi - arm), hw);
-    // Bottom-right.
     r.stroke((hi, hi), (hi - arm, hi), hw);
     r.stroke((hi, hi), (hi, hi - arm), hw);
 }
 
 fn paint_wireframe(r: &mut Raster, hw: f32) {
-    // A triangle subdivided at the edge midpoints into four faces.
     let a: P = (0.50, 0.12);
     let b: P = (0.12, 0.84);
     let c: P = (0.88, 0.84);
@@ -99,8 +85,7 @@ fn midpoint(a: P, b: P) -> P {
     ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5)
 }
 
-/// A single-channel anti-aliased coverage buffer in `[0, 1]`, sampled at pixel
-/// centres. Shapes are max-blended so overlaps do not darken.
+/// A single-channel anti-aliased coverage buffer in `[0, 1]`, max-blended so overlaps do not darken.
 struct Raster {
     size: usize,
     cov: Vec<f32>,
@@ -152,7 +137,6 @@ impl Raster {
         }
     }
 
-    /// Clamp a float bounding box to valid pixel index ranges.
     fn bounds(
         &self,
         min_x: f32,
@@ -175,7 +159,6 @@ impl Raster {
     }
 }
 
-/// Distance from a point to a line segment.
 fn dist_point_segment(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
     let point = Vec2::new(px, py);
     let a = Vec2::new(ax, ay);

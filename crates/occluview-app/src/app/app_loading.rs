@@ -20,7 +20,6 @@ struct LoadAuthorization {
     dirty_at_request: bool,
 }
 
-/// Decode with the workspace's retained bytes as the budget.
 fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     occluview_formats::read_files_with_memory_budget(paths, retained_scene_bytes).map_err(
         |(path, error)| {
@@ -29,7 +28,6 @@ fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     )
 }
 
-/// Recheck the workspace total before installing a decoded scene.
 fn workspace_memory_error(
     retained_scene_bytes: u64,
     replaced_scene_bytes: u64,

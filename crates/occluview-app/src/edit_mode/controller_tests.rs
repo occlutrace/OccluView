@@ -333,14 +333,11 @@ fn controller_restores_scene_snapshot_when_layer_set_is_unchanged() {
     else {
         panic!("required test setup or expected result was missing");
     };
-    // Stamp the post-op fingerprint to the current (unchanged) id-set.
     assert_eq!(
         controller.finish_scene_edit_success(token, &scene),
         BusyFinish::Applied
     );
 
-    // Presentation-only change: the layer id-set is unchanged, so the restore
-    // is safe and reverts visibility to the snapshot.
     let mut mutated = scene.clone();
     mutated.meshes_mut()[0].visible = false;
 
@@ -359,8 +356,6 @@ fn controller_restores_scene_snapshot_when_layer_set_is_unchanged() {
 
 #[test]
 fn controller_refuses_scene_snapshot_when_layer_was_removed_since() {
-    // Structural-history guard: a whole-scene restore is refused when the live
-    // scene lost a layer since the structural step, rather than resurrecting it.
     let Some(first_mesh) = simple_triangle_mesh(Some("first")) else {
         panic!("required test setup or expected result was missing");
     };
@@ -393,14 +388,12 @@ fn controller_refuses_scene_snapshot_when_layer_was_removed_since() {
         ),
         "removing a layer since the snapshot must block the whole-scene restore"
     );
-    // The snapshot is left intact for the caller to report, not popped.
+    // The snapshot stays intact for the caller to report.
     assert_eq!(controller.undo_layer_id(), Some(layer_id));
 }
 
 #[test]
 fn controller_refuses_scene_snapshot_when_layer_was_appended_since() {
-    // Data-loss case: a layer appended after a structural op must not be
-    // deleted by an undo that restores the pre-append whole-scene snapshot.
     let Some(mesh) = simple_triangle_mesh(Some("source")) else {
         panic!("required test setup or expected result was missing");
     };
@@ -414,7 +407,6 @@ fn controller_refuses_scene_snapshot_when_layer_was_appended_since() {
     else {
         panic!("required test setup or expected result was missing");
     };
-    // Simulate the structural product being inserted before the op finishes.
     let Some(product) = simple_triangle_mesh(Some("product")) else {
         panic!("required test setup or expected result was missing");
     };
@@ -424,7 +416,6 @@ fn controller_refuses_scene_snapshot_when_layer_was_appended_since() {
         BusyFinish::Applied
     );
 
-    // The operator now appends a fresh layer (a separate load) after the op.
     let Some(appended) = simple_triangle_mesh(Some("appended")) else {
         panic!("required test setup or expected result was missing");
     };
@@ -558,7 +549,6 @@ fn controller_can_accumulate_invert_and_clear_selection_without_leaving_edit_mod
         },
         false,
     ));
-    // Plain clicks accumulate, they do not replace marks.
     assert!(controller.select_face_hit_with_mode(
         &scene,
         ScenePickHit {
@@ -575,7 +565,6 @@ fn controller_can_accumulate_invert_and_clear_selection_without_leaving_edit_mod
     };
     assert_eq!(selection.as_slice(), &[true, true]);
 
-    // Shift-click un-marks the clicked face only.
     assert!(controller.select_face_hit_with_mode(
         &scene,
         ScenePickHit {
@@ -631,16 +620,13 @@ fn controller_clear_resets_state_and_history() {
 #[test]
 fn object_mode_defaults_off_and_is_mutually_exclusive_with_lasso() {
     let mut controller = EditModeController::new(4, 1_000_000);
-    // A fresh controller is in neither gesture (marquee resting state).
     assert!(!controller.object_mode());
     assert!(!controller.lasso_armed());
 
-    // Arming Object turns it on and leaves the lasso off.
     assert!(controller.set_object_mode(true));
     assert!(controller.object_mode());
     assert!(!controller.lasso_armed());
 
-    // Arming the lasso disarms Object (mutually exclusive gestures).
     assert!(controller.set_lasso_armed(true));
     assert!(controller.lasso_armed());
     assert!(!controller.object_mode());
@@ -649,7 +635,6 @@ fn object_mode_defaults_off_and_is_mutually_exclusive_with_lasso() {
     assert!(controller.object_mode());
     assert!(!controller.lasso_armed());
 
-    // Disarming Object returns to marquee (neither gesture) and is idempotent.
     assert!(controller.set_object_mode(false));
     assert!(!controller.object_mode());
     assert!(!controller.lasso_armed());
@@ -669,28 +654,24 @@ fn object_click_selects_whole_component_accumulating_with_shift_unmark() {
     assert!(controller.begin_face_selection(&scene.meshes()[layer_index], &scene));
     assert!(controller.set_object_mode(true));
 
-    // Clicking triangle 0 marks object A (0,1) only, object B (2,3) stays clear.
     assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 0), false));
     let Some(selection) = controller.selected_faces_for_layer(layer_id) else {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(selection.as_slice(), &[true, true, false, false]);
 
-    // Clicking object B accumulates: a plain click adds to the marks.
     assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 3), false));
     let Some(selection) = controller.selected_faces_for_layer(layer_id) else {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(selection.as_slice(), &[true, true, true, true]);
 
-    // Shift-click on object A un-marks the whole object A.
     assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 1), true));
     let Some(selection) = controller.selected_faces_for_layer(layer_id) else {
         panic!("required test setup or expected result was missing");
     };
     assert_eq!(selection.as_slice(), &[false, false, true, true]);
 
-    // Idempotent: clicking object A twice stays selected, never toggles off.
     assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 0), false));
     assert!(controller.select_component_hit(&scene, pick_hit(layer_index, layer_id, 0), false));
     let Some(selection) = controller.selected_faces_for_layer(layer_id) else {
@@ -711,8 +692,6 @@ fn object_click_on_a_different_layer_is_a_noop() {
     assert!(controller.begin_face_selection(&scene.meshes()[layer_index], &scene));
     assert!(controller.set_object_mode(true));
 
-    // A hit carrying a foreign layer id (a click that landed on another layer)
-    // is rejected and leaves the empty selection untouched.
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
     assert!(!controller.select_component_hit(
         &scene,
@@ -743,7 +722,6 @@ fn object_mode_resets_when_the_session_ends() {
     assert!(!controller.object_mode());
     assert!(controller.lasso_armed());
 
-    // Cancel resets the gesture too.
     assert!(controller.set_object_mode(true));
     assert!(controller.cancel_edit_session().is_some());
     assert!(!controller.object_mode());

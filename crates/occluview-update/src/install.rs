@@ -1,8 +1,7 @@
 //! Installer verification and handoff to the OS.
 //!
-//! The installer is verified again on disk after an operator's click, then
-//! handed to `msiexec`, `xdg-open` or `open`. macOS accepts only a `.pkg`
-//! payload; a platform with no handoff surfaces [`UpdateError::Unsupported`].
+//! The installer is verified again on disk, then handed to `msiexec`, `xdg-open`
+//! or `open`.
 
 use std::path::Path;
 
@@ -13,13 +12,8 @@ use super::{AvailableUpdate, UpdateError, UPDATE_PUBKEYS};
 
 /// Verify an installer on disk against the signed manifest.
 ///
-/// Download-time verification proves what was written; this proves what is
-/// about to reach a privileged installer, one operator click later.
-///
 /// # Errors
-/// [`UpdateError::NoPlatformAsset`] if this platform has no artifact,
-/// [`UpdateError::Io`] when the file cannot be read, and [`UpdateError::BadHash`]
-/// or [`UpdateError::BadSignature`] when it is not the verified file.
+/// [`UpdateError`] on a missing asset, unreadable file, bad hash or bad signature.
 pub fn verify_installer(update: &AvailableUpdate, installer: &Path) -> Result<(), UpdateError> {
     verify_installer_with(update, UPDATE_PUBKEYS, installer)
 }
@@ -82,12 +76,7 @@ pub(super) fn macos_installer_command(
     Ok(command)
 }
 
-/// Hand the verified installer to the OS.
-///
-/// Windows spawns `msiexec /i`, so the MSI's major-upgrade logic replaces the
-/// install and a per-machine install shows UAC. Linux opens the `.deb` through
-/// the desktop package installer (`xdg-open`); macOS opens the `.pkg` through
-/// `LaunchServices`, and the operator approves elevation outside OccluView.
+/// Hand the verified installer to the OS: `msiexec /i`, `xdg-open` or `open`.
 ///
 /// # Errors
 /// Spawn failure, a non-`.pkg` macOS payload, or [`UpdateError::Unsupported`].

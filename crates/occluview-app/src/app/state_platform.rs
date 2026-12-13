@@ -1,14 +1,8 @@
 //! Platform-owned state: single-instance guard, open-request handoff, and window activation.
-//!
-//! Dropping `_single_instance` releases the primary claim. Open requests are
-//! drained once per frame without blocking; `pending_raise_token` holds the
-//! latest activation provenance for the raise.
 
 use crate::desktop::single_instance;
 use eframe::egui;
 
-/// Handles from bootstrap: single-instance guard, raise target, and launcher
-/// activation token.
 pub(crate) struct StartupHandles {
     pub(crate) single_instance: single_instance::SingleInstance,
     pub(crate) raise_target: single_instance::RaiseTarget,
@@ -19,12 +13,8 @@ pub(super) struct PlatformState {
     /// The process-wide primary claim; absent in headless tests.
     pub(super) _single_instance: Option<single_instance::SingleInstance>,
     pub(super) incoming_open_requests: single_instance::OpenRequestListener,
-    /// Raises the window for an open-file handoff through the native activation
-    /// protocol.
     pub(super) raise_target: single_instance::RaiseTarget,
-    /// Latest window-activation token, used as provenance for the raise. Set
-    /// from the launcher at startup or forwarded by a second instance; cleared
-    /// after the raise or when its attention pulse ends.
+    /// Latest activation token, the provenance for the raise.
     pub(super) pending_raise_token: Option<String>,
 }
 
@@ -38,7 +28,6 @@ impl PlatformState {
         }
     }
 
-    /// Construct platform state without listeners or a primary claim for tests.
     #[cfg(test)]
     pub(super) fn for_tests(repaint_ctx: egui::Context) -> Self {
         let _ = repaint_ctx;
@@ -50,13 +39,12 @@ impl PlatformState {
         }
     }
 
-    /// Drain second-instance open requests without blocking the frame.
+    /// Drain second-instance open requests.
     pub(super) fn drain_open_requests(&self) -> Vec<single_instance::OpenRequest> {
         self.incoming_open_requests.take_requests()
     }
 
-    /// Keep the most recent forwarded activation token; it is the provenance
-    /// the post-load raise uses.
+    /// Keep the most recent forwarded activation token.
     pub(super) fn remember_raise_token(&mut self, token: Option<String>) {
         remember_token(&mut self.pending_raise_token, token);
     }
@@ -80,8 +68,6 @@ mod tests {
 
     #[test]
     fn raise_token_keeps_only_the_most_recent_provenance() {
-        // Deterministic: exercises the remember/take sequence against a
-        // plain slot, with no single-instance guard and no early return.
         let mut slot: Option<String> = None;
         assert!(slot.take().is_none());
         remember_token(&mut slot, None);

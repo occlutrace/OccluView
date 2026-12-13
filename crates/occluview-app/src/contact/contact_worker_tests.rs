@@ -78,12 +78,10 @@ fn wait_for_completion(worker: &ContactWorker, deadline: Duration) -> Option<Con
     }
 }
 
-/// The worker's core contract: a measurement comes back with a value per
-/// vertex on both sides, and the counters the panel reports.
+/// The worker's core contract: a value per vertex on both sides, plus counters.
 #[test]
 fn a_measurement_comes_back_for_both_sides() {
     let worker = ContactWorker::spawn();
-    // Antagonist plate is 0.05 mm above the subject plate.
     let _ = worker.submit(make_job(&worker, 0, 0.05));
     let completion = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
     assert_eq!(completion.keys, job_keys(0, false));
@@ -98,10 +96,8 @@ fn a_measurement_comes_back_for_both_sides() {
             assert_eq!(antagonist_signed_mm.len(), 4);
             assert_eq!(diagnostics.subject_verts, 4);
             assert_eq!(diagnostics.antagonist_verts, 4);
-            // Both plates are loaded. The subject reads -0.05 mm and the
-            // antagonist +0.05 mm: a value is measured along the opposing
-            // surface's outward normal, so the subject reads the overlap as a
-            // load and the antagonist reads it as clearance.
+            // Each side measures along the other's outward normal: -0.05 is load,
+            // +0.05 is clearance.
             for value in &subject_signed_mm {
                 assert!(value.is_finite(), "no vertex may be out of reach here");
                 assert!(
@@ -116,7 +112,6 @@ fn a_measurement_comes_back_for_both_sides() {
                     "the opposing side reads the same overlap as a clearance: {value}"
                 );
             }
-            // A fully loaded 1 mm square measures 1 mm2.
             assert!(
                 (stats.contact_area_mm2 - 1.0).abs() < 0.01,
                 "a fully loaded 1 mm square reads 1 mm2 of contact: {}",
@@ -128,8 +123,6 @@ fn a_measurement_comes_back_for_both_sides() {
     }
 }
 
-/// A layer with no triangle surface is refused with a reason rather than
-/// measured into an empty map.
 #[test]
 fn a_layer_with_no_surface_is_refused() {
     let worker = ContactWorker::spawn();
@@ -198,7 +191,6 @@ fn a_worker_without_a_thread_refuses_to_accept_work() {
     assert!(!worker.is_busy());
 }
 
-/// The busy guard must release the counter when the job body panics.
 #[test]
 fn a_busy_hold_is_released_when_the_job_body_panics() {
     let counter = Arc::new(AtomicU64::new(0));
@@ -219,7 +211,6 @@ fn a_busy_hold_is_released_when_the_job_body_panics() {
     );
 }
 
-/// A panicked worker must latch a failure and stop looking busy.
 #[test]
 fn a_panicking_worker_latches_a_failure_and_stops_looking_busy() {
     let worker = ContactWorker::spawn_panicking();
@@ -243,13 +234,12 @@ fn a_panicking_worker_latches_a_failure_and_stops_looking_busy() {
     );
 }
 
-/// A generation bump discards queued and in-flight work.
 #[test]
 fn a_generation_bump_discards_in_flight_work() {
     let worker = ContactWorker::spawn();
     let _ = worker.submit(make_job(&worker, 0, -0.1));
     worker.bump_generation();
-    // Cancellation suppresses late publication. The quiet window is 300 ms.
+    // Cancellation must suppress late publication for this window.
     let deadline = Instant::now() + Duration::from_millis(300);
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -265,12 +255,11 @@ fn a_generation_bump_discards_in_flight_work() {
             break;
         }
     }
-    // The worker still works afterwards.
     let _ = worker.submit(make_job(&worker, 2, -0.1));
     let completion = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
     assert_eq!(completion.keys, job_keys(2, false));
 }
-/// A new submission replaces the queued job.
+
 #[test]
 fn a_new_submission_replaces_the_queued_one() {
     let worker = ContactWorker::spawn();
@@ -279,8 +268,6 @@ fn a_new_submission_replaces_the_queued_one() {
     let completion = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
     assert_eq!(completion.keys, job_keys(5, false));
 }
-/// Dropping the worker stops the thread without panicking, which matters
-/// because a release build aborts on panic.
 #[test]
 fn dropping_the_worker_stops_it_cleanly() {
     let worker = ContactWorker::spawn();
@@ -288,8 +275,7 @@ fn dropping_the_worker_stops_it_cleanly() {
     drop(worker);
 }
 
-/// A submit paused at its queue lock must cancel the token published after
-/// dequeue.
+/// A submit paused at its queue lock cancels the token published after dequeue.
 #[test]
 fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
     let (dequeued_tx, dequeued_rx) = mpsc::channel();
@@ -388,8 +374,6 @@ fn a_submission_cancels_the_job_at_the_dequeue_handoff() {
     assert!(cancelled, "the submitter must cancel the registered active job");
 }
 
-/// The queue reports itself as busy while work is outstanding, which is what
-/// disables the panel's patch toggle.
 #[test]
 fn the_worker_reports_itself_busy() {
     let worker = ContactWorker::spawn();

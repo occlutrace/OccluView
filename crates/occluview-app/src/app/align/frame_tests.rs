@@ -1,8 +1,7 @@
 //! Click and pair assembly for the align tool, exercised through egui.
 //!
-//! A clicked point and its normal stay in the layer's local frame; the fixed
-//! half reaches the fit in world coordinates. A normal is a covector, so its
-//! world form is the inverse transpose of the instance transform.
+//! A clicked point and its normal stay in the layer's local frame; the fixed half
+//! reaches the fit in world coordinates, its normal as the inverse transpose.
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
 
 use super::*;
@@ -116,8 +115,7 @@ fn local_triangle_normal(entry: &SceneMesh) -> Vec3 {
         .normalize()
 }
 
-/// The fixed normal reaches the fit as the inverse transpose, not a direct
-/// vector transform.
+/// The fixed normal reaches the fit as the inverse transpose.
 #[test]
 fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
     let mut app = test_app("align-fixed-normal-frame");
@@ -335,8 +333,7 @@ fn removing_a_named_layer_revokes_refined_authority() {
     assert!(!app.workspace.scenes[0].tools.align.settings.show_deviation);
 }
 
-/// An accepted fit must wake an idle egui loop; the panel captures `busy`
-/// before dispatching its button action.
+/// An accepted fit must wake an idle egui loop; the panel captures `busy` before dispatch.
 #[test]
 fn accepted_point_fit_requests_a_repaint_for_the_idle_loop() {
     let mut app = test_app("align-accepted-job-repaints");

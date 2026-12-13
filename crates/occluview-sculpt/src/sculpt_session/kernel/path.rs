@@ -1,19 +1,11 @@
 //! One swept stroke step and the dose laws shared by each brush.
-//!
-//! A pointer call covers the path from the previous step's end to the pointer
-//! (at most `step_reach`, see `stroke.rs`). The step builds one footprint along
-//! that path, deforms and remeshes once, and ends with the brush under the
-//! pointer instead of a backlog of dabs behind it.
-//!
-//! Brush dose is elapsed time, capped to one full interval by the caller; each
-//! vertex takes the tip stamp averaged over the path, then receives its share.
+//! A pointer call sweeps from the previous step's end to the pointer.
+//! Brush dose is elapsed time, capped to one full interval by the caller.
 
 use super::*;
 use crate::RemeshPolicy;
 
-/// Dab budgets one swept step may spend on its remesh. The travel bound keeps
-/// one step within four radii; this caps the denser knife trail's remesh work
-/// at sixteen dab-equivalents.
+/// Remesh budget of one swept step, in dabs.
 const MAX_STEP_DABS: f64 = 16.0;
 
 fn point_segment_distance(point: DVec3, a: DVec3, b: DVec3) -> f64 {
@@ -32,8 +24,8 @@ impl SculptSession {
         self.dab_path.len() >= 2
     }
 
-    /// Distance of `position` from the footprint's spine: the swept path, or
-    /// the dab centre for a press or a hold.
+    /// Distance of `position` from the swept path, or from `center` for a press
+    /// or hold.
     pub(super) fn support_distance(&self, position: DVec3, center: DVec3) -> f64 {
         if self.path_is_active() {
             self.path_distance(position)
@@ -42,9 +34,7 @@ impl SculptSession {
         }
     }
 
-    /// The remesh policy of the current step. A swept step stands for the
-    /// dabs its path would have laid, and takes their operation, candidate
-    /// and journal budgets, so one pass does the work their cycles did.
+    /// Remesh policy scaled to the dabs the current step stands for.
     pub(super) fn step_remesh_policy(&self) -> RemeshPolicy {
         let mut policy = RemeshPolicy::standard();
         let dabs = self.step_dabs();
@@ -54,8 +44,8 @@ impl SculptSession {
         policy
     }
 
-    /// How many dabs the current step stands for: its path in dab spacings,
-    /// at least one, at most the step's budget cap. A press or a hold is one.
+    /// Dabs the current step stands for, clamped to [`MAX_STEP_DABS`]; a press
+    /// or hold is one.
     pub(super) fn step_dabs(&self) -> usize {
         if !self.path_is_active() || !(self.dab_path_spacing > 0.0) {
             return 1;
@@ -72,7 +62,6 @@ impl SculptSession {
             .sum()
     }
 
-    /// Shortest distance from `point` to the swept path.
     pub(super) fn path_distance(&self, point: DVec3) -> f64 {
         self.dab_path
             .windows(2)
@@ -80,7 +69,6 @@ impl SculptSession {
             .fold(f64::INFINITY, f64::min)
     }
 
-    /// The tip stamp averaged over the swept path at `point`.
     pub(super) fn path_mean_stamp(&self, point: DVec3, radius: f64) -> f64 {
         let mut stamped = 0.0;
         let mut length = 0.0;
@@ -97,8 +85,7 @@ impl SculptSession {
         }
     }
 
-    /// Candidate groups within reach of the swept path, each once. Every group
-    /// within `radius` is included, plus a half-longest-segment margin; the
+    /// Candidate groups within `radius` plus half the longest segment; the
     /// caller applies the exact support distance.
     pub(super) fn path_candidates(&mut self, radius: f64, out: &mut Vec<u32>) {
         out.clear();

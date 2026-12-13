@@ -207,7 +207,7 @@ fn lay_densifying_dab(app: &mut OccluViewApp) {
     }
 }
 
-/// Length of the worker's append-only live display shadow.
+/// Length of the worker's live display shadow.
 fn sculpt_shadow_len(app: &OccluViewApp) -> usize {
     app.workspace.scenes[0]
         .tools
@@ -338,8 +338,6 @@ fn wait_for_topology_delta_and_sparse_update(app: &OccluViewApp) {
     }
 }
 
-/// The frame applies the append and face patch before sparse writes, then the
-/// final committed mesh receives a new topology identity at stroke completion.
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -386,8 +384,7 @@ fn topology_deltas_flush_before_sparse_writes_and_commit_at_finish() {
             "the dab never published its delta"
         );
     }
-    // The vertex IDs remain stable across appended topology, so both outputs
-    // can safely share one frame.
+    // Vertex IDs stay stable across appended topology.
     app.workspace.scenes[0]
         .tools
         .sculpt
@@ -642,8 +639,6 @@ fn a_stroke_that_ends_without_a_worker_does_not_latch_the_guards() {
         .sculpt_has_live_work());
 }
 
-/// A brush-mode switch during a drag commits the live display geometry as one
-/// undoable mesh edit.
 #[test]
 fn switching_brush_mode_finishes_a_live_stroke_instead_of_aborting_it() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-mode-switch");
@@ -692,8 +687,6 @@ fn switching_brush_mode_finishes_a_live_stroke_instead_of_aborting_it() {
     );
 }
 
-/// Disarming must keep the worker that still owes the released stroke's finish;
-/// dropping it discards geometry and latches the busy guards.
 #[test]
 fn toggling_off_does_not_drop_a_worker_with_a_queued_finish() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-toggle-off");
@@ -738,9 +731,6 @@ fn toggling_off_does_not_drop_a_worker_with_a_queued_finish() {
     );
 }
 
-/// Ctrl+Z during a released-but-unfinished stroke: the drag is gone but the
-/// worker still holds the finish. Abort has to revert that work too, or the
-/// "undone" stroke lands a frame later.
 #[test]
 fn abort_also_reverts_a_released_stroke_waiting_in_the_worker() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-abort-released");
@@ -797,8 +787,6 @@ fn abort_also_reverts_a_released_stroke_waiting_in_the_worker() {
     );
 }
 
-/// Ray admission reserves the final queue slot for the stroke boundary. Even
-/// with 63 older commands queued, the active stroke's Finish must be admitted.
 #[test]
 fn an_active_stroke_keeps_its_finish_boundary_at_queue_capacity() {
     let (mut app, _layer_id) = app_with_a_live_stroke("sculpt-finish-reserved-slot");
@@ -824,8 +812,7 @@ fn an_active_stroke_keeps_its_finish_boundary_at_queue_capacity() {
             hold: false,
             preserve_skirt: false,
         };
-        // Each completed ray stroke contributes two commands. At 62 queued,
-        // the next ray is command 63 and its reserved Finish is command 64.
+        // Each ray stroke queues two commands; 31 strokes fill 62 slots.
         for _ in 0..31 {
             assert!(
                 worker.try_apply_ray_step(step.clone()),
@@ -897,9 +884,6 @@ fn an_active_stroke_keeps_its_finish_boundary_at_queue_capacity() {
     );
 }
 
-/// A worker that is gone cannot finish the stroke. The finish must say so and
-/// drop the stale preview, not leave the densified shadow on screen as if it
-/// were the operator's committed work.
 #[test]
 fn worker_loss_invalidates_an_active_sculpt_stroke() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-worker-loss");
@@ -949,8 +933,6 @@ fn worker_loss_invalidates_an_active_sculpt_stroke() {
     );
 }
 
-/// A frame commits each finished topology in order while keeping the next
-/// open stroke's local patches in the live display.
 #[test]
 fn a_finished_stroke_commits_before_a_later_live_topology_delta() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-topology-chain");
@@ -1036,8 +1018,6 @@ fn a_finished_stroke_commits_before_a_later_live_topology_delta() {
     );
 }
 
-/// Multiple finished strokes commit in sequence while the latest open stroke
-/// remains visible only in the live display.
 #[test]
 fn multiple_completions_commit_before_the_latest_live_delta() {
     let (mut app, layer_id) = app_with_a_live_stroke("sculpt-completion-chain");
@@ -1132,4 +1112,3 @@ fn entering_sculpt_restores_the_remembered_tool_without_auto_arming_at_startup()
         Some(SculptToolKind::Smooth)
     );
 }
-

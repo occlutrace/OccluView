@@ -2,14 +2,11 @@
 
 use occluview_formats::{FormatError, FormatKind, probe};
 
-/// Infer the file format for a thumbnail render.
-///
-/// Handles pathless streams: the shared probe covers magic bytes, and a
-/// conservative text probe covers OBJ, which has no magic.
+/// Infer the file format for a thumbnail render, including pathless streams and
+/// OBJ, which has no magic.
 ///
 /// # Errors
-/// Returns [`FormatError::Unsupported`] for unknown or deferred thumbnail
-/// formats, and propagates probe errors from `occluview-formats`.
+/// Returns [`FormatError::Unsupported`] for unknown or deferred thumbnail formats.
 pub fn infer_thumbnail_format(
     extension: Option<&str>,
     bytes: &[u8],
@@ -34,7 +31,7 @@ pub fn infer_thumbnail_format(
         Ok(FormatKind::Gltf) if !bytes.starts_with(b"glTF") => unsupported("gltf"),
         Ok(kind) => Ok(kind),
         // Only ask the text probe when the shared probe has no answer: a binary
-        // STL's 80-byte header is free-form text and must not be read as OBJ.
+        // STL header must not be read as OBJ.
         Err(error) => {
             if looks_like_obj_text(bytes) {
                 return Ok(FormatKind::Obj);
@@ -58,17 +55,12 @@ fn is_zip_magic(bytes: &[u8]) -> bool {
     bytes.len() >= 4 && bytes[..4] == [0x50, 0x4B, 0x03, 0x04]
 }
 
-/// Whether the first meaningful line is an OBJ record.
-///
-/// Only the first 64 KiB and each line's first 4 KiB are decoded, so cost is
-/// independent of file size; this runs on Explorer's own thread outside the
-/// six-second deadline, where a 94 MB STL cost 796 ms and 165 MB.
+/// Whether the first meaningful line is an OBJ record. Reads a bounded window,
+/// so cost is independent of file size.
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
     // A record line in a real OBJ is short; anything longer is not one.
     const MAX_RECORD_BYTES: usize = 4096;
-    // The whole probe reads at most this much: splitting on newlines over the
-    // full input is linear when it holds none, which is what a flat binary STL
-    // looks like. A text OBJ's first record is in the first few hundred bytes.
+    // Splitting a newline-free input is linear, so the probe reads a bounded window.
     const PROBE_WINDOW_BYTES: usize = 64 * 1024;
 
     let window = &bytes[..bytes.len().min(PROBE_WINDOW_BYTES)];

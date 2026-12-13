@@ -11,7 +11,7 @@ pub enum Format {
     BinaryBigEndian,
 }
 
-/// A scalar data type a property can have, by PLY name or intN/uintN/floatN alias.
+/// A scalar property type; accepts PLY names and intN/uintN/floatN aliases.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ScalarType {
     Char,
@@ -92,7 +92,7 @@ pub struct Element {
 /// Texture information carried by `comment` and `obj_info` lines.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextureComments {
-    /// `None` when the header declares no origin.
+    /// `Some(true)` for top-left, `Some(false)` for bottom-left, `None` if undeclared.
     pub uv_top_left: Option<bool>,
     pub file: Option<String>,
     /// Lowercased payload format, e.g. `png`.
@@ -108,7 +108,7 @@ pub struct ParsedHeader<'a> {
     /// Convert file UVs to the renderer's top-left convention.
     pub flip_uv_v: bool,
     pub format: Format,
-    /// In declaration order.
+    /// Declared in header order.
     pub elements: Vec<Element>,
     pub texture: TextureComments,
     /// Bytes after `end_header`.

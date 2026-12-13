@@ -1,24 +1,16 @@
-//! Parse-size cutoffs for the thumbnail and preview paths.
-//!
-//! The canonical readers materialise every triangle, so each surface reads at
-//! most this many bytes whole and hands larger files to `fast_thumb`. The
-//! cutoff is keyed by [`FormatKind`], never by an extension string.
-//!
-//! STL gets 128 MiB on the preview path; every other format gets 40 MiB on
-//! both paths.
+//! Parse-size cutoffs for the thumbnail and preview paths. The canonical readers
+//! materialise every triangle, so larger files go to `fast_thumb`; the cutoff is
+//! keyed by [`FormatKind`], never by an extension string.
 
 use occluview_formats::{FormatKind, probe};
 
-/// Largest STL the preview reads whole: 128 MiB, about 2.7 million triangles,
-/// one file at a time.
+/// Largest STL the preview reads whole.
 pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 
-/// The cutoff every other format uses: 40 MiB, roughly 420 MB of resident
-/// vertices at a full read, which is the cost the limit bounds.
+/// Cutoff for every other format; bounds resident vertices at a full read.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
-/// The thumbnail's cutoff, the same for every kind: this surrogate hosts
-/// several renders at once.
+/// The thumbnail's cutoff, the same for every kind.
 pub const THUMBNAIL_FULL_FIDELITY_FILE_BYTES: u64 = FULL_FIDELITY_FILE_BYTES;
 
 /// The preview's cutoff for `kind`.
@@ -30,8 +22,7 @@ pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
     }
 }
 
-/// Cutoff for a file known only by its extension; unknown extensions
-/// take the default, never an unlimited read.
+/// Cutoff for a file known only by its extension; unknown extensions take the default.
 #[must_use]
 pub fn full_fidelity_file_bytes_for_extension(extension: &str) -> u64 {
     probe::by_extension(extension).map_or(FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes)
@@ -62,7 +53,6 @@ mod tests {
         }
     }
 
-    /// Preview and thumbnail cutoffs agree except for STL.
     #[test]
     fn the_surfaces_differ_for_stl_alone() {
         for kind in EVERY_KIND {
@@ -83,8 +73,6 @@ mod tests {
         );
     }
 
-    /// Every extension the viewer opens resolves to a kind, so no shipped format
-    /// silently falls through to the default.
     #[test]
     fn every_open_extension_resolves_to_a_kind() {
         for extension in occluview_formats::V1_OPEN_EXTENSIONS {

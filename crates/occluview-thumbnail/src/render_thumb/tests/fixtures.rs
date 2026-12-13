@@ -136,7 +136,6 @@ pub(super) fn dense_binary_stl_sphere(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-/// Append one triangle to a binary STL byte buffer and bump its count field.
 fn append_binary_stl_triangle(out: &mut Vec<u8>, a: [f32; 3], b: [f32; 3], c: [f32; 3]) {
     let count = u32::from_le_bytes(out[80..84].try_into().expect("stl count field")) + 1;
     out[80..84].copy_from_slice(&count.to_le_bytes());

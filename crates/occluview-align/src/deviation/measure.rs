@@ -6,22 +6,15 @@ use super::{DeviationMap, DeviationSettings, Orientation, Validity};
 use crate::sample::{surface_query_control, vertex_at};
 use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
 
-/// Below this normal length a hit carries no usable direction, so the sign of
-/// the deviation would be arbitrary.
+/// Below this normal length a hit carries no usable direction.
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// A vertex whose nearest fixed point is on the fixed scan's border is
-/// measured only when its offset lies within 15 degrees of the surface normal
-/// there (cos 15° ≈ 0.966), i.e. it stands over the rim rather than beside it.
-/// Within that cone the rim distance overstates the normal distance by at most
-/// 3.5 %; outside it the reading is mostly how far the scan runs past the
-/// border.
+/// Minimum offset alignment with the surface normal for a border hit to count
+/// (cos 15°).
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
 /// Measure each moving vertex against the fixed surface under `pose`.
-///
-/// Unvisited vertices read [`Validity::OutOfReach`] when `cancel` fires; the
-/// map has no completion flag.
+/// Unvisited vertices read [`Validity::OutOfReach`] when `cancel` fires.
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,
@@ -37,8 +30,7 @@ pub fn deviation(
         .map_init(
             || SurfaceQueryScratch::new(&query_control).ok(),
             |scratch, vertex| {
-                // Cancellation is checked per vertex; a block stride would leave
-                // a small cancelled mesh running.
+                // Per-vertex so a cancelled mesh stops promptly.
                 if cancel.is_cancelled() {
                     return (0.0, Validity::OutOfReach);
                 }
@@ -59,7 +51,6 @@ pub fn deviation(
     }
 }
 
-/// One vertex's measurement.
 #[allow(clippy::cast_possible_truncation)]
 fn measure_vertex(
     moving: Soup<'_>,
@@ -82,8 +73,7 @@ fn measure_vertex(
     };
     let offset = point - hit.point;
     let distance = offset.length();
-    // At an edge or vertex, the winning face normal can point away from a point
-    // that is outside; the side comes from the pseudonormal.
+    // At an edge, a face normal can point away from an outside point.
     let signed = match settings.orientation {
         Orientation::Ignored => distance,
         Orientation::Match => signed_along(offset, hit.pseudo_normal, distance),
@@ -92,8 +82,7 @@ fn measure_vertex(
     (signed as f32, Validity::Measured)
 }
 
-/// Surface correspondence shared by the map and its sensitivity estimate; reuses
-/// one worker's query scratch when supplied.
+/// Surface correspondence shared by the map and its sensitivity estimate.
 pub(crate) fn measured_hit_with_scratch(
     fixed: &SurfaceIndex,
     point: DVec3,
@@ -103,7 +92,6 @@ pub(crate) fn measured_hit_with_scratch(
     let hit = match scratch {
         Some(scratch) => match fixed.nearest_with_scratch(point, radius_mm, scratch) {
             QueryOutcome::Complete(hit) => hit,
-            // A partial query is never a correspondence; the cancel flag ends the map.
             QueryOutcome::Interrupted { .. } => None,
         },
         None => fixed.nearest(point, radius_mm),
@@ -117,15 +105,14 @@ pub(crate) fn measured_hit_with_scratch(
     if !distance.is_finite() || distance > f64::from(f32::MAX) {
         return Err(Validity::NonFinite);
     }
-    // At the open border the nearest point slides along the rim; that distance
-    // is coverage, not deviation, unless the vertex stands over the rim.
+    // Rim distance is coverage, not deviation, unless the vertex stands over the rim.
     if hit.on_border && offset.dot(hit.pseudo_normal).abs() < distance * MIN_BORDER_ALIGNMENT {
         return Err(Validity::BeyondBorder);
     }
     Ok(hit)
 }
 
-/// Distance carrying the sign of which side of the surface the point sits on.
+/// `distance` signed by which side of `normal` the offset lies on.
 fn signed_along(offset: DVec3, normal: DVec3, distance: f64) -> f64 {
     if offset.dot(normal) >= 0.0 {
         distance

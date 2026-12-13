@@ -73,10 +73,8 @@ pub(crate) fn cmd_thumbnail(args: &mut impl Iterator<Item = OsString>) -> Result
         spec,
         std::time::Duration::from_secs(15),
     );
-    // A missing or unopenable supported input, an I/O error, or a timeout exits
-    // non-zero. Non-transient verdicts (corrupt, unsupported, oversize, a
-    // directory) write a placeholder PNG and exit zero, so a script must use the
-    // exit code, not the image, to tell a failure from a verdict.
+    // Transient failures exit 1 with a placeholder PNG. Corrupt or unsupported
+    // input writes the placeholder and exits 0; classify by exit code only.
     let rendered = match attempt {
         occluview_thumbnail::ThumbnailAttempt::Bitmap(pixels) => Some(pixels),
         occluview_thumbnail::ThumbnailAttempt::TransientFailure => None,
@@ -110,8 +108,7 @@ pub(crate) fn write_thumbnail_atomically(
     image: &image::RgbaImage,
     overwrite: bool,
 ) -> Result<()> {
-    // Follow symlinks so the linked file receives the image instead of being
-    // replaced.
+    // Follow symlinks so the linked file receives the image.
     let destination = if overwrite {
         occluview_formats::resolve_overwrite_destination(path)?
     } else {
@@ -143,9 +140,7 @@ pub(crate) fn write_thumbnail_atomically(
     let published = if overwrite {
         replace_thumbnail_file::replace(&temporary, path)
     } else {
-        // Both files are in the same directory. A hard link publishes the
-        // complete PNG atomically and fails if any destination already exists.
-        // Filesystems without hard links refuse rather than overwrite a scan's atlas.
+        // A hard link publishes atomically and fails if the destination exists.
         std::fs::hard_link(&temporary, path)
     };
     if let Err(error) = published {
@@ -187,9 +182,7 @@ mod replace_thumbnail_file {
     }
 }
 
-// Windows `rename` fails when the destination exists, so replacement goes
-// through `MoveFileExW`. This module is the crate's FFI boundary and the only
-// place the crate's `unsafe_code` gate is relaxed.
+// Windows rename cannot replace an existing file; the FFI below can.
 #[cfg(windows)]
 mod replace_thumbnail_file {
     #![allow(unsafe_code)]
@@ -225,18 +218,11 @@ mod replace_thumbnail_file {
     }
 }
 
-/// Where a thumbnail goes when the operator named no output.
-///
-/// `<scan>.png` is the name a PLY or OBJ names as its own texture, so writing a
-/// thumbnail there would replace the scan's image with a picture of the scan. An
-/// occupied name is therefore stepped aside; only an explicit `-o` replaces a
-/// file the operator chose by name.
+/// Output name when none was given. An occupied `<scan>.png` is stepped aside;
+/// only an explicit `-o` replaces a file.
 pub(crate) fn implicit_thumbnail_path(file: &Path) -> Result<PathBuf> {
     let mut path = file.to_path_buf();
     path.set_extension("png");
-    // The writer collapses a repeated terminal extension (`scan.png.stl` ->
-    // `scan.png`), so the name to check is the one that will be written, not
-    // the one before that collapse.
     path = export::normalize_output_path(path);
     if !path.exists() {
         return Ok(path);
@@ -245,9 +231,6 @@ pub(crate) fn implicit_thumbnail_path(file: &Path) -> Result<PathBuf> {
         || "thumbnail".to_string(),
         |stem| stem.to_string_lossy().into_owned(),
     );
-    // Keep stepping: an occupied `scan-thumb.png` is a file the operator never
-    // named, and a numbered suffix avoids collisions; publication also refuses
-    // a file created after this check.
     let mut candidate = path.clone();
     candidate.set_file_name(format!("{stem}-thumb.png"));
     if !candidate.exists() {

@@ -1,15 +1,9 @@
-//! COM self-registration for `occluview_shell.dll`: `regsvr32` calls
+//! COM self-registration for `occluview_shell.dll`. `regsvr32` calls
 //! `DllRegisterServer` to write the Explorer thumbnail and preview
 //! registrations and the "Open with" ProgIDs, and `DllUnregisterServer` to
 //! remove them.
-//!
-//! Registration mirrors the MSI layout: the thumbnail and preview CLSIDs, one
-//! `ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}` entry per supported
-//! extension, and one per-format `MeshFile.<EXT>` ProgID with the shared 3D
-//! file icon, `ThumbnailCutoff`, `TypeOverlay`, and `shell\open\command`.
 
-// Registry FFI needs raw pointers and ABI casts, so the FFI lints are relaxed
-// for this module only.
+// Registry FFI needs raw pointers and ABI casts, so the FFI lints are relaxed here.
 #![allow(
     unsafe_code,
     clippy::missing_safety_doc,
@@ -50,8 +44,7 @@ use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 use windows::core::{HRESULT, HSTRING};
 
-/// `regsvr32` calls this. `com_entry` contains panics because unwinding out of
-/// an `extern "system"` fn aborts the process.
+/// `regsvr32` calls this; `com_entry` contains panics across the FFI boundary.
 #[no_mangle]
 pub extern "system" fn DllRegisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -83,12 +76,9 @@ pub extern "system" fn DllUnregisterServer() -> HRESULT {
     )
 }
 
-/// Write every registry entry. Idempotent: re-running over existing entries
-/// is a no-op (`RegCreateKeyW` opens existing keys).
+/// Write every registry entry. Idempotent.
 ///
-/// ProgID registration is skipped when the app exe is not in the DLL's
-/// directory; thumbnail registration still succeeds. The installer places both
-/// binaries together.
+/// ProgID registration is skipped when the app exe is not in the DLL's directory.
 fn register_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path()?;
     register_clsid(&dll_path)?;
@@ -108,9 +98,7 @@ fn register_all() -> windows::core::Result<()> {
     }
     if let Some(app_path) = app_exe_path(&dll_path) {
         for &ext in SUPPORTED_EXTENSIONS {
-            // ProgID and Open-with entries are safe for every extension; the
-            // machine-wide extension fallback is written only for owned
-            // extensions.
+            // The extension fallback goes in only for owned extensions.
             register_progid(ext, &app_path)?;
             if owns_extension(ext) {
                 register_extension_fallback(ext, &app_path)?;

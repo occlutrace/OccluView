@@ -1,17 +1,12 @@
 use super::*;
 
-/// Largest displacement step as a fraction of the group's inversion bound: the
-/// smallest altitude from the group to the opposite edge of its incident
-/// triangles. A full altitude can reach that edge line; the 0.5 share keeps one
-/// dab to half of it, so thin triangles get a proportionally smaller step.
+/// Largest displacement step as a share of the group's inversion bound: the
+/// smallest altitude to the opposite edge of an incident triangle.
 const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
 
 impl SculptSession {
-    /// How far each group may travel before inverting one of its incident
-    /// triangles, in millimetres: the smallest altitude from the group to the
-    /// opposite edge of the triangle, `2A / |pq|`. Uncapped so the caller
-    /// applies [`MAX_STEP_SHARE_OF_ALTITUDE`]; 1 mm when the group has no
-    /// incident triangle.
+    /// How far each group may travel before inverting an incident triangle, in
+    /// millimetres; uncapped, so the caller applies [`MAX_STEP_SHARE_OF_ALTITUDE`].
     pub(in crate::sculpt_session) fn compute_step_budgets_mm(&self) -> Vec<f32> {
         (0..self.topology.group_count() as u32)
             .map(|group| self.step_budget_mm_for(group) as f32)
@@ -59,8 +54,8 @@ impl SculptSession {
         smallest
     }
 
-    /// Shortest incident edge in millimetres, capped at 1 mm; 1 mm when the
-    /// group has no neighbour. Seeds a split child's step budget.
+    /// Shortest incident edge in millimetres, capped at 1 mm; 1 mm with no
+    /// neighbour.
     pub(in crate::sculpt_session) fn shortest_incident_edge(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut shortest = f64::MAX;
@@ -76,16 +71,13 @@ impl SculptSession {
         shortest.min(1.0)
     }
 
-    /// Recompute budgets for `scope` from current positions, ratcheting upward
-    /// only: stretching permits a larger step, while subdivision or compression
-    /// never lowers the stored budget. The per-vertex clamp and rollback guard
-    /// still check live geometry.
+    /// Recompute budgets for `scope`, ratcheting upward only. The per-vertex
+    /// clamp and rollback guard still check live geometry.
     pub(in crate::sculpt_session) fn refresh_step_budget(&mut self, scope: &[u32]) {
         // Callers pass the deduplicated changed groups plus their one-ring.
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
-            // Each group recomputes from live positions and writes only its
-            // own slot, so any worker count collects the identical sequence.
+            // Each group writes only its own slot, so any worker count matches.
             use rayon::prelude::*;
             let mut computed = std::mem::take(&mut self.budget_scratch);
             computed.resize(scope.len(), 0.0);
@@ -115,17 +107,14 @@ impl SculptSession {
         self.clamp_step_scaled(group, here, proposed, 1.0)
     }
 
-    /// Per-group triangle-altitude displacement bound for operators that clamp
-    /// per vertex. The swept remesher scales its own work budget separately;
+    /// Per-group triangle-altitude bound for operators that clamp per vertex.
     /// Smooth and Relax do not use this as a dose limit.
     pub(super) fn step_limit_mm(&self, group: u32, dabs: f64) -> f64 {
         self.step_budget[group as usize] as f64 * MAX_STEP_SHARE_OF_ALTITUDE * dabs.max(1.0)
     }
 
-    /// Clamp a displacement to the per-group triangle-altitude bound scaled for
-    /// `dabs`, then preserve current one-ring clearance. Operators that clamp
-    /// per vertex use it: Knife, Flatten and remesh relocation. Smooth and Relax
-    /// do not.
+    /// Clamp `proposed` to the per-group altitude bound scaled for `dabs`, then
+    /// preserve one-ring clearance.
     pub(super) fn clamp_step_scaled(
         &self,
         group: u32,
@@ -149,8 +138,7 @@ impl SculptSession {
         self.hold_neighbour_distance(group, here, clamped)
     }
 
-    /// Shorten the segment at its first neighbour-clearance contact. The result
-    /// stays on the `here -> proposed` ray and never exceeds the requested step.
+    /// Shorten the step at its first neighbour-clearance contact.
     fn hold_neighbour_distance(&self, group: u32, here: DVec3, proposed: DVec3) -> DVec3 {
         let step = proposed - here;
         let length_squared = step.dot(step);

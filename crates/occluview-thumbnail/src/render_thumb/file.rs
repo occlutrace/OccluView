@@ -23,12 +23,10 @@ use std::time::{Duration, Instant};
 
 /// Load a local file through the shared reader and render a thumbnail.
 ///
-/// The filename supplies the extension hint for formats without a unique
-/// signature.
+/// The filename supplies the extension hint.
 ///
 /// # Errors
-/// [`ThumbnailError::Format`] for bad input, [`ThumbnailError::Render`] for GPU
-/// failure.
+/// [`ThumbnailError::Format`] for bad input, [`ThumbnailError::Render`] for GPU failure.
 pub fn render_thumbnail_file(path: &Path, spec: ThumbnailSpec) -> Result<Vec<u8>, ThumbnailError> {
     let metadata = cache::thumbnail_file_metadata(path)?;
     let mesh = load_thumbnail_mesh_from_file(path, metadata)?;
@@ -50,10 +48,8 @@ pub fn render_thumbnail_file_or_placeholder_with_timeout(
     try_render_thumbnail_file(path, spec, timeout).into_pixels_or_placeholder(spec)
 }
 
-/// Render a local file with a bounded wait, reporting transient failures instead
-/// of masking them as placeholder pixels.
-///
-/// Use this for Explorer's thumbnail cache.
+/// Render a local file with a bounded wait, reporting transient failures instead of
+/// placeholder pixels. Use this for Explorer's thumbnail cache.
 #[must_use]
 pub fn try_render_thumbnail_file(
     path: &Path,

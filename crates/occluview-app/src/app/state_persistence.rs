@@ -1,8 +1,7 @@
 //! Persistence-owned state: settings, recent files, export directory, language
 //! sidecar, and update notice.
 //!
-//! Settings load once at startup and save on change; workers never mutate this
-//! state. Document content lives in
+//! Workers never mutate this state; document content lives in
 //! [`DocumentState`](super::state_document::DocumentState).
 
 use crate::app_files::{load_recent_files, save_recent_files};
@@ -22,12 +21,10 @@ pub(super) struct PersistenceState {
     /// Retry state for the language sidecar, which has its own file.
     pub(super) language_persistence: SettingsPersistence,
     pub(super) recent_files: RecentFiles,
-    /// False while the on-disk history is unknown or unreadable; Clear Recent
-    /// sets it true.
+    /// False while the on-disk history is unknown or unreadable.
     pub(super) recent_files_writable: bool,
     pub(super) last_export_dir: Option<PathBuf>,
     pub(super) update_notice: UpdateNotice,
-    /// When the sculpt sliders last changed.
     pub(super) sculpt_settings_dirty_since: Option<Instant>,
 }
 

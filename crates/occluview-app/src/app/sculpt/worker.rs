@@ -311,7 +311,6 @@ impl SceneContext<'_> {
             }
             SculptFlushOutcome::Applied
         } else {
-            // The CPU shadow is uploaded when a target is prepared.
             SculptFlushOutcome::NoTarget
         }
     }
@@ -334,8 +333,7 @@ impl SceneContext<'_> {
         )
     }
 
-    /// Finish the drag: the worker builds the mesh off the UI thread and the next
-    /// poll installs it as one undoable layer edit.
+    /// Finish the drag: the worker builds the mesh off-thread and the next poll commits it.
     pub(in crate::app) fn commit_sculpt_stroke(&mut self, ctx: &egui::Context) -> bool {
         let _ = self.flush_retained_sculpt_samples();
         if self
@@ -419,9 +417,8 @@ impl SceneContext<'_> {
         };
         drop(scene);
         if self.apply_sculpt_mesh_to_scene(layer_id, sculpted, ctx) {
-            // Clicks captured while this stroke finished still target the same
-            // layer; advance only their topology fence, since this commit
-            // succeeded.
+            // Clicks captured while this stroke finished still target the same layer;
+            // advance only their topology fence, since this commit succeeded.
             for pending in &mut self.tools.sculpt.pending_presses {
                 if pending.layer_id == layer_id
                     && pending.topology_id == topology_id

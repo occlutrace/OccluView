@@ -266,7 +266,7 @@ impl SceneMesh {
         self
     }
 
-    /// Same identity and display settings, new geometry.
+    /// Same identity and display toggles, new geometry.
     #[inline]
     #[must_use]
     pub fn with_mesh(&self, mesh: impl Into<Arc<Mesh>>) -> Self {

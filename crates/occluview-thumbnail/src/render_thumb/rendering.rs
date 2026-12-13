@@ -6,20 +6,12 @@ use occluview_render::{
     SceneDrawEntry, ThumbnailSpec,
 };
 
-/// Fraction of the camera frame that the projected bounding box fills, 0..1.
 const THUMBNAIL_PROJECTED_BBOX_FILL: f32 = 0.86;
-/// Fraction of the camera frame that the projected mesh fills, 0..1.
 const THUMBNAIL_PROJECTED_MESH_FILL: f32 = 0.90;
-/// Lower clamp for orthographic height, in millimetres.
 const MIN_THUMBNAIL_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
-/// Target vertex sample count while framing; the stride is `max(1, len / limit)`.
 const THUMBNAIL_FRAME_SAMPLE_LIMIT: usize = 12_000;
-/// Target triangle sample count while scoring area; the stride is `max(1, len / limit)`.
 const THUMBNAIL_AREA_SAMPLE_LIMIT: usize = 12_000;
-/// Output sizes up to this many pixels render at twice the resolution; also the
-/// cutoff for visibility dilation.
 const MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX: u16 = 256;
-/// Minimum projected-area gain for a fallback preset to replace the occlusal view.
 const EDGE_ON_FALLBACK_AREA_GAIN: f32 = 2.5;
 
 /// Render `mesh` through the shared pool, retrying once with a fresh device.
@@ -103,8 +95,8 @@ pub(super) fn render_mesh_thumbnail_with_offscreen(
     Ok(dilate_sparse_thumbnail_pixels(pixels, spec.size_px))
 }
 
-/// Frame the mesh with the occlusal preset, switching preset when the occlusal
-/// view is nearly edge-on.
+/// Frame the mesh with the occlusal preset, switching when that view is nearly
+/// edge-on.
 pub(super) fn thumbnail_camera_for_mesh(mesh: &Mesh) -> Camera {
     let bbox = mesh.bbox_cached();
     let mut camera = thumbnail_camera_for_bbox(bbox);
@@ -132,10 +124,8 @@ fn supersampled_thumbnail_spec(spec: ThumbnailSpec) -> ThumbnailSpec {
     ThumbnailSpec { size_px, ..spec }
 }
 
-/// Box-filter downscale of RGBA8 pixels with alpha-weighted colour.
-///
-/// Returns `pixels` unchanged unless `source_size` is a whole multiple of
-/// `target_size`.
+/// Box-filter downscale of RGBA8 pixels with alpha-weighted colour. Returns
+/// `pixels` unchanged unless the source is a whole multiple of the target.
 pub(super) fn downsample_rgba_premultiplied(
     pixels: &[u8],
     source_size: u16,
@@ -186,8 +176,7 @@ pub(super) fn downsample_rgba_premultiplied(
     out
 }
 
-/// Spread visible pixels by one pixel when only a small part of the image is
-/// opaque.
+/// Spread visible pixels by one pixel when few pixels are opaque.
 fn dilate_sparse_thumbnail_pixels(mut pixels: Vec<u8>, size_px: u16) -> Vec<u8> {
     let size = usize::from(size_px.max(1));
     if size > usize::from(MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX) {
@@ -266,7 +255,6 @@ fn thumbnail_camera_for_preset_bbox(bbox: Aabb, preset: CameraPreset) -> Camera 
     camera
 }
 
-/// Pick another preset when the occlusal view has almost no projected area.
 fn edge_on_thumbnail_fallback(
     mesh: &Mesh,
     bbox: Aabb,
@@ -318,11 +306,9 @@ fn fit_thumbnail_camera_to_projected_frame(
 }
 
 pub(super) fn thumbnail_projection_matrix(camera: &Camera) -> Mat4 {
-    // Thumbnails are square: aspect 1.0 through the shared projection.
     occluview_render::camera_ortho_proj_matrix(camera, 1.0)
 }
 
-/// World-space direction to the key light.
 fn thumbnail_light_dir(camera: &Camera) -> Vec3 {
     let forward = camera.view_direction();
     let up = camera.view_up();
@@ -361,9 +347,7 @@ fn projected_bbox_frame_span(bbox: Aabb, camera: &Camera) -> f32 {
 
 #[derive(Clone, Copy, Debug)]
 struct ProjectedMeshFrame {
-    /// Horizontal offset of the centre from the camera target, in millimetres.
     center_u: f32,
-    /// Vertical offset of the centre from the camera target, in millimetres.
     center_v: f32,
     /// Larger of the horizontal and vertical extents, in millimetres.
     span: f32,
@@ -463,9 +447,7 @@ fn projected_vertex_uv(position: [f32; 3], center: Vec3, right: Vec3, up: Vec3) 
     Vec2::new(rel.dot(right), rel.dot(up))
 }
 
-/// Span of a sorted slice, trimming one percent from each end when it holds at
-/// least 128 values.
-///
+/// Span of a sorted slice, trimming one percent from each end above 128 values.
 /// Panics if `sorted` is empty.
 fn robust_range(sorted: &[f32]) -> (f32, f32) {
     if sorted.len() < 128 {

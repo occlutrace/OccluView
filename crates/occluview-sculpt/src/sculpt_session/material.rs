@@ -1,12 +1,10 @@
-//! Material coordinates: the point of the opening surface each live vertex
-//! stands for. Wall-reserve and session-baseline guards measure vertices against
-//! this point, so remesh slides it with the vertex without consuming reserve.
+//! Material coordinates: the opening-surface point each live vertex stands for.
+//! Guards and remesh slide it with the vertex.
 
 use super::kernel::topology_journal::{MaterialEdit, TopoJournal};
 use super::*;
 
-/// Barycentric weights of `point` projected into the plane of `triangle`, or
-/// `None` for a degenerate triangle. Components may be negative outside it.
+/// Barycentric weights of `point` in `triangle`'s plane; `None` if degenerate.
 fn plane_barycentric(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
     let (v0, v1, v2) = (
         (triangle[1] - triangle[0]),
@@ -29,10 +27,7 @@ fn plane_barycentric(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
 }
 
 impl SculptSession {
-    /// The material point under `target` when `group` moves there: barycentric
-    /// weights of `target` in the star face that holds it, applied to that
-    /// face's material corners. A target outside the star uses the clamped
-    /// weights of the nearest face.
+    /// Material point under `target` for `group`, clamped to the nearest star face.
     pub(super) fn star_material(&self, group: u32, target: DVec3) -> Option<DVec3> {
         let mut best: Option<(f64, [u32; 3], [f64; 3])> = None;
         for &triangle in self.topology.incident_triangles(group) {
@@ -60,9 +55,7 @@ impl SculptSession {
         material.is_finite().then_some(material)
     }
 
-    /// Move every member of `group` to `material`, journaling each member's
-    /// value before its first move in this stroke so undo, redo and abort
-    /// return the material point together with the position.
+    /// Move every member of `group` to `material`, journaling each first move in this stroke.
     pub(super) fn set_group_material(
         &mut self,
         journal: &mut TopoJournal,
@@ -108,10 +101,7 @@ impl SculptSession {
         }
     }
 
-    /// Write a history step's material points back: the values before the
-    /// stroke for undo, after it for redo. Vertices the topology replay has
-    /// already removed are skipped. A group whose material point moved takes a
-    /// fresh wall reading at the restored point the next time a guard asks.
+    /// Write a history step's material points back (before for undo, after for redo), skipping removed vertices.
     pub(super) fn restore_material(&mut self, journal: &TopoJournal, redo: bool) {
         let live = self.verts.len() / 3;
         for edit in &journal.material {
@@ -122,9 +112,7 @@ impl SculptSession {
             let value = if redo { edit.after } else { edit.before };
             self.reference_verts[vertex * 3..vertex * 3 + 3].copy_from_slice(&value);
         }
-        // A restored material point invalidates every wall reading: the memo is
-        // keyed on where the point stood when it was measured. Clearing the
-        // whole table costs one pass and cannot leave a stale reserve behind.
+        // A restored point invalidates every wall reading, so clear the memo.
         self.reference_wall_mm.fill(f32::NAN);
     }
 }

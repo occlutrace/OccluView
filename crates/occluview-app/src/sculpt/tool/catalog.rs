@@ -174,7 +174,6 @@ impl SculptTip {
         )
     }
 
-    /// The kernel's tip discriminant.
     pub(crate) fn kernel_stamp(self) -> u32 {
         match self {
             Self::Ball => 0,
@@ -183,7 +182,6 @@ impl SculptTip {
         }
     }
 
-    /// Localization key for the tip's name.
     pub(crate) fn label_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Ball => crate::i18n::message_id!("meshedit-sculpt-tip-ball"),
@@ -192,7 +190,6 @@ impl SculptTip {
         }
     }
 
-    /// Localization key for the tip's explanation.
     pub(crate) fn hint_key(self) -> crate::i18n::MessageId {
         match self {
             Self::Ball => crate::i18n::message_id!("meshedit-sculpt-tip-ball-hint"),

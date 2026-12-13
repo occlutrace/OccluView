@@ -1,10 +1,8 @@
 //! Pass 6: coherent triangle orientation.
 //!
-//! Per component: BFS over shared undirected edges enforcing opposing
-//! directed edges (seed = lowest triangle index), then an area-weighted
-//! majority rule so the component keeps its original dominant orientation,
-//! then, for closed components only, an outward signed-volume check. Open
-//! components never get the volume flip.
+//! Per component: BFS over shared edges enforcing opposing directed edges, then
+//! an area-weighted majority flip, then an outward volume check for closed
+//! components.
 
 use std::collections::VecDeque;
 
@@ -52,9 +50,8 @@ pub(super) fn run(
     }
 }
 
-/// BFS from `seed` (which keeps its winding): a neighbor must traverse the
-/// shared edge in the direction opposite to the current face's effective
-/// direction, or it gets a flip flag. First assignment wins on conflicts.
+/// BFS from `seed`, which keeps its winding. A neighbor must traverse the shared
+/// edge opposite to the current effective direction, or it gets a flip flag.
 fn propagate_orientation(
     mesh: &MeshEditBuffers,
     incidence: &[EdgeIncidence],
@@ -80,8 +77,7 @@ fn propagate_orientation(
     }
 }
 
-/// If the BFS flagged more area than it kept, the seed side was the minority:
-/// invert the flags so the component preserves its dominant orientation.
+/// Invert the flags when the BFS flagged more area than it kept.
 fn flip_to_dominant_side(mesh: &MeshEditBuffers, members: &[usize], flip: &mut [bool]) {
     let mut kept_area = 0.0_f64;
     let mut flipped_area = 0.0_f64;
@@ -100,8 +96,7 @@ fn flip_to_dominant_side(mesh: &MeshEditBuffers, members: &[usize], flip: &mut [
     }
 }
 
-/// A component is closed iff every one of its undirected edges carries
-/// exactly two faces (no boundary, and pass 4 already capped fan counts).
+/// A component is closed iff every undirected edge carries exactly two faces.
 fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -> Vec<bool> {
     let mut closed = vec![true; components.members.len()];
     let mut run_start = 0;
@@ -120,11 +115,8 @@ fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -
     closed
 }
 
-/// Six times the signed volume of a component, accumulated in `f64` from
-/// absolute positions with pending winding flips applied virtually. The
-/// sum is translation-invariant in exact arithmetic; far from the origin
-/// the cancellation is severe, so treat its sign as reliable only for
-/// meshes near the coordinate origin.
+/// Six times the signed volume, in `f64` with pending flips applied.
+/// Cancellation is severe far from the origin; the sign is reliable only near it.
 fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -> f64 {
     let mut six_volume = 0.0_f64;
     for &triangle in members {
@@ -142,8 +134,8 @@ fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bo
     six_volume
 }
 
-/// The three canonical edges of a triangle with their traversal direction:
-/// `true` when the winding walks the edge from its lower to its higher index.
+/// The three canonical edges of a triangle, with `true` when the winding walks
+/// the edge from its lower to its higher index.
 fn directed_edges(indices: &[u32], triangle: usize) -> [((u32, u32), bool); 3] {
     let base = triangle * 3;
     let (a, b, c) = (indices[base], indices[base + 1], indices[base + 2]);

@@ -1,7 +1,6 @@
-//! 3D file format readers and writers.
-//!
-//! Readers take a borrowed byte slice and return an [`occluview_core::Mesh`];
-//! file I/O and companion images live in `read` and `companions`.
+//! 3D file format readers and writers. Readers take a borrowed byte slice and
+//! return an [`occluview_core::Mesh`]; file I/O and companion images live in
+//! `read` and `companions`.
 //!
 //! Malformed input returns [`FormatError`]; parsers never panic. Readers convert
 //! coordinate frames, not the renderer. STL/OBJ/PLY/OFF declare no units and read
@@ -43,12 +42,10 @@ mod texture_decode;
 pub mod units;
 pub mod write;
 
-/// File extensions the v1 open surfaces accept; `.gltf` and `.3mf` are
-/// recognized but deferred.
+/// File extensions the v1 open surfaces accept; `.gltf` and `.3mf` are deferred.
 pub const V1_OPEN_EXTENSIONS: &[&str] = &["stl", "ply", "obj", "glb", "off"];
 
-/// Reader interface; unused, since `dispatch` calls each module's `read`
-/// directly.
+/// Reader interface; unused, since `dispatch` calls each module's `read` directly.
 pub trait FormatReader {
     fn format_name(&self) -> &'static str;
 
@@ -89,8 +86,8 @@ pub use write::{
     resolve_overwrite_destination, write_mesh, write_mesh_overwrite, write_mesh_to_new_file,
 };
 
-/// Return `value`, or [`FormatError::Malformed`] naming the format and offset
-/// when it is not finite.
+/// Return `value`, or [`FormatError::Malformed`] naming the format and offset if
+/// not finite.
 pub(crate) fn finite_coordinate(
     value: f32,
     format: &'static str,

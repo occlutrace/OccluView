@@ -9,15 +9,11 @@ use crate::app::workspace::commands::{
 };
 use crate::app::{egui, OccluViewApp};
 
-/// Extra margin a resolved edge target stays active past its band, so a hand
-/// that drifts a few pixels back toward the middle does not make the highlight
-/// flash off.
+/// Extra margin an edge target stays active after the pointer leaves its band.
 const EDGE_DROP_ZONE_RELEASE_MARGIN: f32 = 40.0;
 
 impl OccluViewApp {
-    /// Resolve where a live layer drag would land. The preview and the release
-    /// both call this, so the highlight can never name a destination the drop
-    /// does not use.
+    /// Resolve where a live layer drag would land; preview and release share it.
     fn resolve_layer_drop_target(
         &self,
         ctx: &egui::Context,
@@ -36,7 +32,6 @@ impl OccluViewApp {
                 rect: *rect,
             });
         }
-        // The footer plus creates on the right and wins over the pane canvas.
         if self.workspace.scenes.len() < 2 {
             if let Some(rect) = self
                 .workspace
@@ -99,8 +94,7 @@ impl OccluViewApp {
             )
         });
         if !released {
-            // Without a held primary button the drag cannot complete, for example after
-            // focus loss; drop it instead of waiting for the next release.
+            // Without a held button the drag cannot complete, for example after focus loss.
             if !held {
                 self.workspace.layer_drag = None;
             }
@@ -115,17 +109,14 @@ impl OccluViewApp {
                 .interact_pos()
                 .or_else(|| input.pointer.hover_pos())
         }) else {
-            // No pointer position on the release frame: keep the drag so the
-            // next frame can resolve it; the check above clears it if the
-            // button is already up by then.
+            // No pointer position this frame: keep the drag for the next one.
             return;
         };
         let Some(payload) = self.workspace.layer_drag.clone() else {
             return;
         };
         let target = self.resolve_layer_drop_target(ctx, pointer, frame, &payload);
-        // The preview keeps painting the last target and fades it out, so a release
-        // does not make the highlight vanish abruptly.
+        // The preview fades the last target out, so the highlight does not vanish.
         self.workspace.layer_drag = None;
         match target {
             Some(LayerDropTarget::SceneTab { key, .. } | LayerDropTarget::Pane { key, .. }) => {
@@ -179,9 +170,7 @@ impl OccluViewApp {
             }
             _ => None,
         };
-        // One id drives both fade directions, so a target that appears and
-        // clears within a frame reads as a transition, not a flash; the last
-        // painted rect outlives its target for as long as the fade takes.
+        // One id drives both fade directions, so appear and clear read as a transition.
         let alpha = ctx.animate_bool_with_time(
             egui::Id::new("layer-drop-highlight"),
             target.is_some(),
@@ -230,8 +219,6 @@ impl OccluViewApp {
         });
         Self::paint_layer_drag_ghost(ui.painter(), pointer, &payload, target.is_some());
     }
-    /// Translucent chip under the pointer: tinted badge, mesh icon, and layer name.
-    /// It dims when no target accepts the drop.
     fn paint_layer_drag_ghost(
         painter: &egui::Painter,
         at: egui::Pos2,
@@ -286,7 +273,6 @@ impl OccluViewApp {
             crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
         );
     }
-    /// Scene name under the highlight: the existing or prospective destination.
     fn paint_layer_drop_label(
         &self,
         painter: &egui::Painter,
@@ -305,9 +291,7 @@ impl OccluViewApp {
             egui::FontId::proportional(14.0),
             crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
         );
-        // A drop band is narrower than this pill, so centring the pill on the
-        // band would hang it off the workspace, where the panel clips it. Shift
-        // it back inside before painting.
+        // Shift the pill back inside the workspace so the panel cannot clip it.
         let wanted = Rect::from_center_size(rect.center(), galley.size() + vec2(24.0, 16.0));
         let shift = vec2(
             (workspace_rect.left() - wanted.left()).max(0.0)
@@ -323,8 +307,7 @@ impl OccluViewApp {
             crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
         );
     }
-    /// The name of the scene a drop would land in: an existing scene's own
-    /// name, or the identity the new scene will be created with.
+    /// Name of the scene a drop would land in.
     fn layer_drop_label(&self, target: LayerDropTarget) -> Option<String> {
         match target {
             LayerDropTarget::SceneTab { key, .. } | LayerDropTarget::Pane { key, .. } => self
@@ -359,7 +342,6 @@ fn ghost_icon_ink(tint: egui::Color32) -> egui::Color32 {
 mod tests {
     use super::*;
 
-    /// The outer two fifths create a scene; the middle fifth cancels.
     #[test]
     fn the_create_bands_cover_the_outer_two_fifths_and_leave_the_middle() {
         let workspace = Rect::from_min_size(pos2(0.0, 100.0), vec2(1000.0, 600.0));

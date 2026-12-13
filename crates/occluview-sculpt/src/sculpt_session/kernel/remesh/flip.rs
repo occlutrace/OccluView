@@ -1,7 +1,6 @@
 use super::*;
 use crate::triangle_quality_3d as tri_quality;
 
-/// Face rewrites and index updates for one validated diagonal flip.
 struct FlipPlan {
     a: u32,
     b: u32,
@@ -76,8 +75,7 @@ impl SculptSession {
         true
     }
 
-    /// Plan a flip of diagonal `(a, b)`; a rejection returns `None` with the
-    /// surface untouched.
+    /// Plan a flip of `(a, b)`; `None` leaves the surface untouched.
     #[allow(clippy::too_many_lines)]
     fn plan_flip_edge(
         &self,
@@ -150,7 +148,6 @@ impl SculptSession {
             self.group_v(d),
         );
         let old_quality = tri_quality(pa, pb, pc).min(tri_quality(pb, pa, pd));
-        // Squared deviation from the regular valence over the four corners.
         let valence = |group: u32| self.topology.neighbors(group).len() as f64;
         let desired = |group: u32| {
             if self.group_is_boundary(group) {
@@ -170,7 +167,6 @@ impl SculptSession {
         // Orientation comes from the two faces this edge carries, not the brush.
         let sheet = self.edge_sheet_normal(t0, t1)?;
         let mut accepted: Option<([u32; 3], [u32; 3])> = None;
-        // Preserve the scale of the two faces.
         let area_floor = {
             let corner = |group: u32| self.group_v(group);
             let double_area = triangle_cross([corner(a), corner(b), corner(c)])
@@ -230,17 +226,14 @@ impl SculptSession {
             break;
         }
         let (n0, n1) = accepted?;
-        // Checked after the cheap tests; reads the corners, not the winding.
         if !self.flip_result_is_manifold(a, b, c, d, t0, t1) {
             return None;
         }
-        // Raw corners follow group order through the single-member gate.
         let raw = |group: u32| self.topology.members(group)[0];
         let before0 = f0.map(raw);
         let before1 = f1.map(raw);
         let after0 = [raw(n0[0]), raw(n0[1]), raw(n0[2])];
         let after1 = [raw(n1[0]), raw(n1[1]), raw(n1[2])];
-        // The new faces must stay on the two they replace.
         let mut before = LocalSurface::new();
         before.push(t0, f0.map(|group| self.group_v(group)));
         before.push(t1, f1.map(|group| self.group_v(group)));
@@ -329,8 +322,7 @@ impl SculptSession {
         true
     }
 
-    /// Flip every admissible footprint edge within the op budget and per-dab
-    /// candidate cap.
+    /// Flip every admissible footprint edge within the op budget and dab cap.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::sculpt_session::kernel) fn flip_footprint(
         &mut self,
@@ -346,7 +338,6 @@ impl SculptSession {
             f64::INFINITY
         };
         let mut edges: Vec<(u32, u32)> = Vec::new();
-        // Each edge once, at its first visit in footprint order.
         let walked = self.next_stamp();
         'walk: for point in region {
             let group = point.group;

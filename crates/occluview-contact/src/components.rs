@@ -1,12 +1,7 @@
 //! Connected components over 3D points: patches, marks, and contacts.
 //!
-//! Points join when a chain of hops, each at most the radius, links them. The
-//! grouping is distance-based, not mesh-topological: a coarse scan still forms
-//! one patch, while two cusps that touch at a single vertex stay separate marks.
-//!
-//! Points are bucketed by spatial bounds and neighbouring buckets are joined only
-//! after an exact distance test. Coordinates stay f64 in source space, so no
-//! integer grid can saturate and fuse distant marks.
+//! Points join when a chain of hops, each at most the radius, links them.
+//! Grouping is distance-based, not mesh-topological.
 
 use std::collections::HashMap;
 
@@ -14,11 +9,10 @@ use glam::DVec3;
 
 pub(crate) use crate::flatten::flatten_penetration_patches;
 
-/// Connected components of `points` under `radius_mm`, one label per point.
+/// One component label per point.
 ///
-/// Labels follow point order with the lowest cell index as root, so equal input
-/// gives equal labels and count. A non-finite or non-positive radius, or any
-/// non-finite point, makes every point its own component.
+/// A non-finite or non-positive radius, or any non-finite point, makes every
+/// point its own component.
 pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usize>, usize) {
     let count = points.len();
     if count == 0 {
@@ -68,7 +62,7 @@ fn within_radius(delta: DVec3, radius: f64) -> bool {
     delta.abs().max_element() <= radius && (delta / radius).length_squared() <= 1.0
 }
 
-/// Shared inputs and union state for one spatial join traversal.
+/// Shared inputs and union state for one join traversal.
 struct ComponentLinks<'a> {
     points: &'a [DVec3],
     cells: &'a [Vec<usize>],
@@ -76,8 +70,7 @@ struct ComponentLinks<'a> {
     parent: &'a mut [usize],
 }
 
-/// Spatial partitions with a diameter no larger than the chaining radius.
-/// Bounds remain in source coordinates, so integer saturation cannot alias cells.
+/// Spatial partition whose cells span no more than the chaining radius.
 struct ComponentTree {
     low: DVec3,
     high: DVec3,
@@ -223,7 +216,7 @@ mod tests {
 
     #[test]
     fn spatial_partition_labels_match_the_distance_graph() {
-        // Deterministic scatter from fixed primes, so the points avoid a lattice.
+        // Fixed primes keep the scatter off a lattice.
         let points: Vec<_> = (0..96u32)
             .map(|n| {
                 DVec3::new(
