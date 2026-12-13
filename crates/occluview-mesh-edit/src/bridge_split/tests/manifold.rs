@@ -1,8 +1,8 @@
 use glam::Vec3;
 
 use super::{
-    closed_cube, closed_l_prism, closed_torus, exploded_cube_with_payload_seams,
-    exploded_cube_with_uniform_payload, hollow_cube_with_payload, request, translated_cube,
+    closed_cube, closed_l_prism, exploded_cube_with_payload_seams,
+    exploded_cube_with_uniform_payload, request, translated_cube,
 };
 
 use crate::bridge_split::clip::clip_bridge_surface_open;
@@ -10,7 +10,7 @@ use crate::topology::{canonical_topology, TopologyWeldPolicy};
 use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{
     split_bridge, split_bridge_surface, BridgeSplitRequest, BridgeSplitResult, EditVertex,
-    MeshEditBuffers,
+    MeshEditBuffers, MeshTopology,
 };
 
 fn assert_closed_manifold(mesh: &MeshEditBuffers) {
@@ -45,6 +45,115 @@ fn assert_result_manufacturable(result: &BridgeSplitResult) {
             let c = Vec3::from_array(mesh.vertices[face[2] as usize].position);
             assert!((b - a).cross(c - a).length_squared() > 0.0);
         }
+    }
+}
+
+fn hollow_cube_with_payload() -> MeshEditBuffers {
+    let outer = closed_cube();
+    let mut vertices = outer.vertices.clone();
+    let inner_offset = u32::try_from(vertices.len()).expect("small fixture");
+    vertices.extend(outer.vertices.iter().map(|source| {
+        let mut vertex = *source;
+        vertex.position = vertex.position.map(|coordinate| coordinate * 0.5);
+        vertex.color = [180, 140, 100, 255];
+        vertex.uv = [0.25, 0.75];
+        vertex
+    }));
+
+    let mut indices = outer.indices.clone();
+    indices.extend(
+        outer
+            .indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|triangle| {
+                [
+                    inner_offset + triangle[0],
+                    inner_offset + triangle[2],
+                    inner_offset + triangle[1],
+                ]
+            }),
+    );
+    MeshEditBuffers {
+        vertices,
+        indices,
+        topology: MeshTopology::TriangleMesh,
+    }
+}
+
+fn closed_torus(major_segments: usize, minor_segments: usize) -> MeshEditBuffers {
+    let mut vertices = Vec::with_capacity(major_segments * minor_segments);
+    let major_radius = 3.0_f32;
+    let minor_radius = 1.0_f32;
+    for major in 0..major_segments {
+        let u = std::f32::consts::TAU * major as f32 / major_segments as f32;
+        for minor in 0..minor_segments {
+            let v = std::f32::consts::TAU * minor as f32 / minor_segments as f32;
+            let radial = major_radius + minor_radius * v.cos();
+            vertices.push(EditVertex::at([
+                radial * u.cos(),
+                radial * u.sin(),
+                minor_radius * v.sin(),
+            ]));
+        }
+    }
+    let vertex = |major: usize, minor: usize| -> u32 {
+        u32::try_from((major % major_segments) * minor_segments + (minor % minor_segments))
+            .expect("small fixture")
+    };
+    let mut indices = Vec::with_capacity(major_segments * minor_segments * 6);
+    for major in 0..major_segments {
+        for minor in 0..minor_segments {
+            let a = vertex(major, minor);
+            let b = vertex(major + 1, minor);
+            let c = vertex(major + 1, minor + 1);
+            let d = vertex(major, minor + 1);
+            indices.extend([a, b, c, a, c, d]);
+        }
+    }
+    MeshEditBuffers {
+        vertices,
+        indices,
+        topology: MeshTopology::TriangleMesh,
+    }
+}
+
+fn assert_tangent_face_keeps_its_own_rim_vertex(
+    part: &MeshEditBuffers,
+    tangent_color: [u8; 4],
+    positions: &[[f32; 3]],
+) {
+    let tangent_face = part
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .find(|face| {
+            face.iter()
+                .all(|&index| part.vertices[index as usize].color == tangent_color)
+        })
+        .expect("the tangent face remains in Part A");
+    for &position in positions {
+        let tangent_index = tangent_face
+            .iter()
+            .copied()
+            .find(|&index| part.vertices[index as usize].position == position)
+            .expect("the tangent face retains its own rim endpoint");
+        let shell_index = part
+            .indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter(|face| {
+                !face
+                    .iter()
+                    .all(|&index| part.vertices[index as usize].color == tangent_color)
+            })
+            .flat_map(|face| face.iter().copied())
+            .find(|&index| part.vertices[index as usize].position == position)
+            .expect("the shell retains its own rim endpoint");
+        assert_ne!(tangent_index, shell_index);
     }
 }
 
@@ -118,23 +227,8 @@ fn surface_split_caps_nested_connector_surfaces_as_a_planar_ring() {
         .expect("nested surface shells split");
 
     for part in [&result.part_a, &result.part_b] {
-        let canonical = canonical_topology(part, TopologyWeldPolicy::PositionOnly)
-            .expect("canonical output topology");
-        let incidence = edge_incidence(canonical.indices());
-        let defects = topology_defects(canonical.indices(), &incidence);
-        assert_eq!(defects.boundary_edges, 0, "surface cap left a boundary");
-        assert_eq!(defects.non_manifold_edges, 0);
-        assert_eq!(defects.inconsistent_winding_edges, 0);
-        assert_eq!(
-            connected_components(canonical.indices(), &incidence)
-                .members
-                .len(),
-            1
-        );
-        assert!(part
-            .vertices
-            .iter()
-            .all(|vertex| vertex.position[0].abs() >= 0.024_999));
+        assert_closed_manifold(part);
+        assert!(part.vertices.iter().all(|vertex| vertex.position[0].abs() >= 0.024_999));
     }
     assert_eq!(result.report.part_a_cut_loops, 2);
     assert_eq!(result.report.part_b_cut_loops, 2);
@@ -204,39 +298,11 @@ fn surface_split_keeps_lumen_open_for_coplanar_branch_and_caps_far_region() {
     assert_eq!(result.report.part_a_cut_loops, 1);
     assert_eq!(result.report.part_b_cut_loops, 3);
 
-    let tangent_face = result
-        .part_a
-        .indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .find(|face| {
-            face.iter()
-                .all(|&index| result.part_a.vertices[index as usize].color == TANGENT_COLOR)
-        })
-        .expect("the coplanar source triangle remains in Part A");
-    for position in [inner_segment[0], inner_segment[1]] {
-        let tangent_index = tangent_face
-            .iter()
-            .copied()
-            .find(|&index| result.part_a.vertices[index as usize].position == position)
-            .expect("the tangent face retains its generated-rim endpoint");
-        let shell_index = result
-            .part_a
-            .indices
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .filter(|face| {
-                !face.iter().all(|&index| {
-                    result.part_a.vertices[index as usize].color == TANGENT_COLOR
-                })
-            })
-            .flat_map(|face| face.iter().copied())
-            .find(|&index| result.part_a.vertices[index as usize].position == position)
-            .expect("the inner shell retains its own rim endpoint");
-        assert_ne!(tangent_index, shell_index);
-    }
+    assert_tangent_face_keeps_its_own_rim_vertex(
+        &result.part_a,
+        TANGENT_COLOR,
+        &[inner_segment[0], inner_segment[1]],
+    );
 
     let planar_non_tangent_faces: Vec<_> = result
         .part_a
@@ -330,36 +396,11 @@ fn surface_split_leaves_a_rim_coincident_tangent_edge_uncapped() {
 
     let result = split_bridge_surface(&source, request()).expect("surface split succeeds");
     assert_eq!(result.report.part_a_cut_loops, 0);
-    let tangent_face = result
-        .part_a
-        .indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .find(|face| {
-            face.iter()
-                .all(|&index| result.part_a.vertices[index as usize].color == TANGENT_COLOR)
-        })
-        .expect("the ambiguous tangent face remains");
-    for &tangent_corner in tangent_face {
-        let position = result.part_a.vertices[tangent_corner as usize].position;
-        if position[0] != 0.025 || position[1] != -1.0 {
-            continue;
-        }
-        let shell_corner = result
-            .part_a
-            .indices
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .filter(|face| !face.iter().all(|&index| {
-                result.part_a.vertices[index as usize].color == TANGENT_COLOR
-            }))
-            .flat_map(|face| face.iter().copied())
-            .find(|&index| result.part_a.vertices[index as usize].position == position)
-            .expect("the cube retains its own rim vertex");
-        assert_ne!(tangent_corner, shell_corner);
-    }
+    assert_tangent_face_keeps_its_own_rim_vertex(
+        &result.part_a,
+        TANGENT_COLOR,
+        &[[0.025, -1.0, -1.0], [0.025, -1.0, 0.025]],
+    );
 }
 
 #[test]
@@ -430,6 +471,7 @@ fn open_surface_split_preserves_natural_source_borders() {
     );
 }
 
+// Both parts, their cut loops and the report must be bit-identical across runs.
 #[test]
 fn complete_split_is_deterministic() {
     let mesh = closed_torus(20, 10);

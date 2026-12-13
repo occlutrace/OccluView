@@ -6,7 +6,7 @@ use glam::Vec3;
 pub struct BridgeSplitRequest {
     /// Point on the separation plane, in mesh coordinates.
     pub center: Vec3,
-    /// Normalized before use; must be finite and not near-zero.
+    /// Normalized before use; must be finite and longer than about 1.5e-8.
     pub normal: Vec3,
     /// Width of the removed gap in millimeters; must be positive.
     pub kerf_mm: f32,
@@ -25,11 +25,12 @@ pub struct BridgeSplitReport {
     pub part_a_triangles: usize,
     /// Triangles in part B after capping.
     pub part_b_triangles: usize,
-    /// Gap left between the parts, in millimeters.
+    /// Requested gap between the cut planes, in millimeters.
     pub kerf_mm: f32,
     /// Disc radius used for the cut, in millimeters.
     pub disc_radius_mm: f32,
-    /// Smallest disc radius that would span the cut, in millimeters.
+    /// Smallest disc radius that would span the cut, in millimeters; the robust
+    /// CSG fallback reports the selected radius instead.
     pub required_disc_radius_mm: f32,
     /// Cut rims capped on part A.
     pub part_a_cut_loops: usize,

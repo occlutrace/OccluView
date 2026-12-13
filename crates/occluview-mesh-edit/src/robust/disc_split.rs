@@ -421,7 +421,7 @@ fn separator_extent_tolerance(disc: SeparatorDisc) -> f64 {
             .max(center.abs().max_element() * 1.0e-12)
 }
 
-pub(crate) fn identity_transform() -> [f64; 12] {
+fn identity_transform() -> [f64; 12] {
     [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
 }
 

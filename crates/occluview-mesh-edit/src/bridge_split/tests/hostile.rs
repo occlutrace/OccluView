@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 
 use super::{closed_cube, closed_u_prism, exploded_cube_with_payload_seams, request};
-use super::super::rims::{build_cut_loops};
+use super::super::rims::{build_closed_cut_loops, build_cut_loops};
 use crate::bridge_split::cap::cap_open_part;
 use crate::{
     split_bridge, validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers,
@@ -28,6 +28,66 @@ fn branching_cut_graph_is_refused() {
         build_cut_loops(&mesh, &edges),
         Err(BridgeSplitError::DamagedCutRim { reason })
             if reason == "cut rim has a branching outgoing junction"
+    ));
+}
+
+#[test]
+fn cut_graph_with_one_way_branch_is_refused() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+            EditVertex::at([-1.0, 0.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 0], [3, 2]];
+
+    assert!(matches!(
+        build_cut_loops(&mesh, &edges),
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "cut rim has a branching incoming junction"
+    ));
+}
+
+#[test]
+fn collapsed_cut_edge_is_refused_by_the_strict_walker() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 0]];
+
+    assert!(matches!(
+        build_cut_loops(&mesh, &edges),
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "cut edge collapsed to one geometric point"
+    ));
+}
+
+#[test]
+fn surface_recovery_refuses_a_fully_collapsed_cut() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 0]];
+
+    assert!(matches!(
+        build_closed_cut_loops(&mesh, &edges),
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "every cut segment collapsed to one geometric point"
     ));
 }
 
