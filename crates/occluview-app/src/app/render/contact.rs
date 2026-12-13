@@ -1,5 +1,5 @@
-//! Turns a finished contact reading into the per-mesh uniform the viewport
-//! draws. `render` owns the frame; this module owns one layer's material.
+//! Turns a finished contact reading into one layer's per-mesh uniform.
+//! `render` owns the frame; this module owns one layer's material.
 
 use super::uniform::scene_mesh_uniform;
 use occluview_core::SceneMesh;
