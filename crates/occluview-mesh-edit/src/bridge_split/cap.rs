@@ -1,5 +1,6 @@
-use glam::DVec3;
 use std::collections::BTreeMap;
+
+use glam::DVec3;
 
 use super::clip::{ClipProvenance, LineageKey};
 use super::planar_cap::{triangulate_regions, triangulate_regions_best_effort};

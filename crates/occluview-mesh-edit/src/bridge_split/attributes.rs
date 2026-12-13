@@ -57,7 +57,7 @@ pub(super) fn interpolate_vertex(
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn rounded_u8(value: f64) -> u8 {
     value.round().clamp(0.0, 255.0) as u8
 }
