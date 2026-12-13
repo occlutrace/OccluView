@@ -7,7 +7,7 @@ use glam::{DAffine3, DVec3};
 
 use super::{bounded_grid, mapped_normal, GeometryControl, GeometryStop, Soup, SurfaceIndex, MIN_DOUBLE_AREA};
 use crate::surface::control::allocated_vec;
-use crate::surface::mesh::{canonical_bits, longest_edge, read_triangle};
+use crate::surface::triangle::{canonical_bits, longest_edge, read_triangle};
 use crate::surface::union_find::{join_components, root_of};
 use crate::surface::topology::TopologyBuilder;
 

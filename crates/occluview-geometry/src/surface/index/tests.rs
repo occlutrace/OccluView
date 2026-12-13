@@ -1,7 +1,5 @@
 //! Tests for the nearest-surface index: build rules, exact queries, masks, control and memory.
 
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
-
 mod control;
 mod exactness;
 mod masking;

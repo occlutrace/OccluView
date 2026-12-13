@@ -7,9 +7,9 @@
 mod control;
 mod grid;
 mod index;
-mod mesh;
 mod soup;
 mod topology;
+mod triangle;
 mod union_find;
 
 pub use control::{

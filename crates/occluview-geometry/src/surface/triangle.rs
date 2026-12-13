@@ -34,6 +34,7 @@ pub(super) fn read_triangle(
     Some(corners)
 }
 
+/// Longest of the three triangle edge lengths.
 pub(super) fn longest_edge(corners: &[DVec3; 3]) -> f64 {
     let a = (corners[1] - corners[0]).length();
     let b = (corners[2] - corners[1]).length();
