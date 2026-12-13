@@ -4,7 +4,7 @@
 use super::{
     deviation, deviation_colors, deviation_stats, ramp_color, suggested_scale_mm, DeviationMap,
     DeviationSettings, DeviationStats, DeviationSummary, RampMode, RampSettings, Unmeasured,
-    Validity, MIN_MEASURED, NO_DATA_COLOR,
+    Validity, MAGNITUDE_RAMP, MIN_MEASURED, NO_DATA_COLOR,
 };
 use crate::Orientation;
 use crate::{display_map, CancelFlag, Rigid, Soup, SurfaceIndex};

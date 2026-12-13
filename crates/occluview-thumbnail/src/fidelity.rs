@@ -58,7 +58,7 @@ pub fn full_fidelity_file_bytes_for_extension(extension: &str) -> u64 {
 mod tests {
     use super::*;
 
-    const EVERY_KIND: [FormatKind; 7] = [
+    const EVERY_KIND: [FormatKind; 6] = [
         FormatKind::Stl,
         FormatKind::Ply,
         FormatKind::Obj,

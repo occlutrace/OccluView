@@ -1,5 +1,6 @@
 use super::*;
 use occluview_formats::dispatch::{dispatch_by_kind, dispatch_by_kind_shaded, read_file};
+use occluview_formats::FormatKind;
 
 #[test]
 fn unsupported_extension_is_a_shell_error() {
