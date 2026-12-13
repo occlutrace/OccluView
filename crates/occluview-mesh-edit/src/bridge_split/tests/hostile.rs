@@ -1,12 +1,14 @@
-use super::{closed_cube, closed_u_prism, request};
-use crate::bridge_split::cap::cap_open_part;
+use std::collections::BTreeMap;
+
+use glam::DVec3;
+
+use super::{closed_cube, closed_u_prism, exploded_cube_with_payload_seams, request};
 use super::super::rims::{build_cut_loops};
+use crate::bridge_split::cap::cap_open_part;
 use crate::{
     split_bridge, validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers,
     MeshTopology,
 };
-use glam::DVec3;
-use std::collections::BTreeMap;
 
 #[test]
 fn branching_cut_graph_is_refused() {
@@ -24,7 +26,8 @@ fn branching_cut_graph_is_refused() {
 
     assert!(matches!(
         build_cut_loops(&mesh, &edges),
-        Err(BridgeSplitError::DamagedCutRim { .. })
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "cut rim has a branching outgoing junction"
     ));
 }
 
@@ -109,7 +112,7 @@ fn full_supported_kerf_range_produces_closed_parts() {
 
 #[test]
 fn split_welds_payload_seams_on_the_new_cut_rim() {
-    let result = split_bridge(&super::exploded_cube_with_payload_seams(), request())
+    let result = split_bridge(&exploded_cube_with_payload_seams(), request())
         .expect("payload-seamed closed surface splits");
 
     assert_eq!(cut_boundary_edge_count(&result.part_a, 0.025), 0);
