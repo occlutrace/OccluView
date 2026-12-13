@@ -56,7 +56,7 @@ impl Traversal<'_> {
     }
 }
 
-/// Facet slot and corners cached from a previous query.
+/// Facet slot and corners used to seed the next query.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceQueryHint {
     facet_slot_and_corners: (usize, [DVec3; 3]),
