@@ -1,7 +1,6 @@
 //! Windows Jump List item model.
 //!
-//! Platform independent, so titles and argument quoting are testable off
-//! Windows; nothing calls it there.
+//! Platform independent, so titles and quoting are testable off Windows.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use crate::desktop::recent_files::{RecentEntry, RecentFiles};
@@ -10,16 +9,13 @@ use std::path::Path;
 /// A custom Jump List destination for one recent scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct JumpListItem {
-    /// Text shown in the Jump List.
     pub title: String,
-    /// Multi-line full-path tooltip.
     pub tooltip: String,
     /// UTF-16 Windows command-line arguments that reopen the scene.
     pub arguments: Vec<u16>,
 }
 
 impl RecentFiles {
-    /// Build custom Jump List items from the app-owned recent-scene list.
     #[must_use]
     pub(crate) fn jump_list_items(&self, limit: usize) -> Vec<JumpListItem> {
         self.entries()
@@ -90,7 +86,6 @@ fn path_to_wide(path: &Path) -> Vec<u16> {
 
 #[cfg(not(windows))]
 fn path_to_wide(path: &Path) -> Vec<u16> {
-    // Non-Windows hosts encode Unicode paths to UTF-16 for the model.
     path.as_os_str().to_string_lossy().encode_utf16().collect()
 }
 

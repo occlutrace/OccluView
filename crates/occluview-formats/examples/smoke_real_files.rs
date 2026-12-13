@@ -1,7 +1,4 @@
-//! Parse files named on the command line with `dispatch_by_extension` and
-//! print each mesh's size, kind, counts, colour presence and bounding-box
-//! dimensions. Run with:
-//!   cargo run -p occluview-formats --example smoke_real_files -- <file> [<file> ...]
+//! Parse each file named on the command line and print its mesh statistics.
 
 // This is a CLI: stdout and stderr are its output.
 #![allow(

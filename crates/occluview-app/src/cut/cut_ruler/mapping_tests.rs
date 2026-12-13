@@ -17,7 +17,6 @@ fn cam(normal: Vec3, half_extent: f32) -> SliceCam {
 }
 
 fn image_rect() -> egui::Rect {
-    // Non-square origin offset to catch coordinate-frame mistakes.
     egui::Rect::from_min_size(egui::pos2(120.0, 340.0), egui::vec2(300.0, 300.0))
 }
 
@@ -59,7 +58,6 @@ fn section_panel_scales_with_a_compact_viewport() {
 
 #[test]
 fn section_panel_never_collides_with_chrome_across_window_sizes() {
-    // Panels that fit must clear the status pill and the axis triad.
     let mut shown = 0usize;
     for w in (320..=2000).step_by(20) {
         for h in (240..=1200).step_by(20) {
@@ -115,7 +113,6 @@ fn panel_world_round_trips_to_the_same_pixel() {
 
 #[test]
 fn pixel_span_measures_the_exact_ground_truth_mm() {
-    // 300 px image, 8 mm half-extent: 150 px spans exactly 8.00 mm.
     let c = cam(Vec3::new(1.0, 0.3, -0.2), 8.0);
     let rect = image_rect();
     let map = SlicePlaneMap::new(c, rect);
@@ -134,11 +131,9 @@ fn pixel_span_measures_the_exact_ground_truth_mm() {
 
 #[test]
 fn two_points_730_mm_apart_read_back_730() {
-    // Two world points exactly 7.30 mm apart read back as "7.30".
     let c = cam(Vec3::new(0.6, 0.7, 0.4), 6.0);
     let (right, up) = slice_view_basis(c.normal);
     let a = c.focus + right * 1.5;
-    // Unit in-plane direction from a 3-4-5 triangle.
     let dir = (right * 0.6 + up * 0.8).normalize();
     let b = a + dir * 7.30;
     let mut ruler = CutRuler::default();
@@ -151,7 +146,6 @@ fn two_points_730_mm_apart_read_back_730() {
 
 #[test]
 fn a_pure_zoom_keeps_the_measurement() {
-    // A wheel zoom keeps the same plane, so the anchors and distance survive.
     let placed = cam(Vec3::new(1.0, 0.2, 0.0), 8.0);
     let map = SlicePlaneMap::new(placed, image_rect());
     let mut ruler = CutRuler::default();
@@ -181,11 +175,9 @@ fn changing_the_plane_clears_the_measurement() {
     ruler.place(map.panel_to_world(egui::pos2(360.0, 520.0)), placed);
     assert!(ruler.distance_mm().is_some());
 
-    // A tilt is a different section, so the ruler clears.
     ruler.sync_plane(cam(Vec3::new(1.0, 0.5, 0.0), 8.0));
     assert!(ruler.anchors().is_empty(), "tilt must clear the ruler");
 
-    // A push/pull moves the offset, which also clears the ruler.
     ruler.place(map.panel_to_world(egui::pos2(210.0, 430.0)), placed);
     let pushed = SliceCam {
         focus: placed.focus + Vec3::X * 4.0,
@@ -228,7 +220,7 @@ fn zoom_at_cursor_keeps_the_section_point_under_the_pointer_fixed() {
             (back - cursor).length() < 1e-1,
             "point under cursor drifted for ratio {half_ratio}: {cursor:?} -> {back:?}"
         );
-        // A full-width span reads 2 * new_half mm.
+        // Full-width span reads 2 * new_half mm.
         let left_mid = egui::pos2(rect.left(), rect.center().y);
         let right_mid = egui::pos2(rect.right(), rect.center().y);
         let span = SlicePlaneMap::distance_mm(

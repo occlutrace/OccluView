@@ -11,11 +11,8 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
 
-/// A triangle whose UVs span the unit square, run through the full texture
-/// path (UV -> WGSL sampler -> tint -> lighting) against a synthetic 2x2
-/// checkerboard so the golden output stays deterministic.
+/// Triangle whose UVs span the unit square.
 fn textured_triangle_mesh() -> Mesh {
-    // UV-mapped triangle covering UV space [0,0]-[1,1].
     let mut b = MeshBuilder::new();
     let a = b.push_vertex(
         Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
@@ -42,10 +39,10 @@ fn checkerboard_texture() -> MeshTexture {
         2,
         2,
         vec![
-            255, 0, 0, 255, // (0,0) red
-            0, 255, 0, 255, // (1,0) green
-            0, 255, 0, 255, // (0,1) green
-            255, 0, 0, 255, // (1,1) red
+            255, 0, 0, 255,
+            0, 255, 0, 255,
+            0, 255, 0, 255,
+            255, 0, 0, 255,
         ],
     )
 }
@@ -63,9 +60,9 @@ fn textured_triangle_renders_checkerboard() {
 
     let uniform = GpuMeshUniform {
         model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
             0.0, 0.0, 0.0, 1.0,
         ],
         tint: [1.0, 1.0, 1.0, 1.0],
@@ -92,7 +89,6 @@ fn textured_triangle_renders_checkerboard() {
     ))
     .expect("render scene");
 
-    // Both checker colours must be sampled, not a flat tint.
     let bg = [10, 10, 10, 255];
     let mut non_bg = 0usize;
     let mut red_dominant = 0usize;

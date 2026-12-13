@@ -40,8 +40,7 @@ impl SurfaceIndex {
         {
             return Err(control.stop(GeometryStop::ResourceLimit));
         }
-        // Includes conservative hash-table load/rounding, both topology output
-        // and builder storage, components and triangle arrays at their peak.
+        // Conservative estimate for hash tables, topology and builder storage at peak.
         let bytes = triangles
             .checked_mul(1024)
             .and_then(|n| vertices.checked_mul(256).and_then(|v| n.checked_add(v)))
@@ -165,9 +164,7 @@ impl SurfaceIndex {
         drop(sizes);
         drop(positions);
         drop(roots);
-        // Builder scratch is gone. Retain conservative capacity accounting for
-        // the arrays that remain resident: 256 bytes per kept facet plus the
-        // topology vertex arrays.
+        // Scratch is dropped; keep accounting for the arrays that remain resident.
         let resident = corners
             .capacity()
             .saturating_mul(256)

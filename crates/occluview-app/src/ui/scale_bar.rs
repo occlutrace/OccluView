@@ -2,19 +2,14 @@
 
 use crate::i18n::catalog::NumberFormat;
 
-/// A screen-space scale bar chosen for a mesh view.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct ScaleBar {
-    /// Physical length represented by the bar, in millimeters.
     pub length_mm: f32,
-    /// On-screen bar width, in pixels.
     pub width_px: f32,
 }
 
 impl ScaleBar {
-    /// Picks a scale bar about 120 px wide for this view scale.
-    ///
-    /// `None` when `mm_per_px` is not a positive finite number.
+    /// Picks a bar about 120 px wide, or `None` when `mm_per_px` is not positive and finite.
     #[must_use]
     pub fn for_mm_per_px(mm_per_px: f32) -> Option<Self> {
         if !mm_per_px.is_finite() || mm_per_px <= 0.0 {
@@ -33,7 +28,6 @@ impl ScaleBar {
         })
     }
 
-    /// Label text for the UI, in the operator's chosen unit.
     #[must_use]
     pub fn label(
         self,

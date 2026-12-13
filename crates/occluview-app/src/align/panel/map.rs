@@ -1,5 +1,4 @@
-//! The heatmap block of the Align Scans window: one toggle, one legend and one
-//! absolute deviation range.
+//! The heatmap block of the Align Scans window: toggle, legend and deviation range.
 
 use eframe::egui;
 

@@ -5,8 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{FileArgument, print_usage, take_file_argument};
 
-/// `info <file> [file...]` - print mesh statistics. When multiple files are
-/// given, prints per-file stats plus an aggregate scene bbox.
+/// `info <file> [file...]`: print mesh statistics and, for several files, a scene bbox.
 pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
     let arguments: Vec<OsString> = args.collect();
     if arguments
@@ -30,12 +29,10 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
         return Err(anyhow!("info: missing <file> argument"));
     }
 
-    // A single file prints the single-file format.
     if files.len() == 1 {
         return cmd_info_one(&files[0]);
     }
 
-    // Multi-file: per-file summary + scene aggregate.
     let scene = read_files(&files).map_err(|(path, e)| anyhow!("{}: {}", path.display(), e))?;
 
     for (i, entry) in scene.meshes().iter().enumerate() {
@@ -74,7 +71,7 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
     Ok(())
 }
 
-/// Single-file info, including a Units line.
+/// Single-file info with units.
 fn cmd_info_one(file: &Path) -> Result<()> {
     let loaded = read_file_loaded(file).with_context(|| format!("loading {}", file.display()))?;
     let mesh = &loaded.mesh;

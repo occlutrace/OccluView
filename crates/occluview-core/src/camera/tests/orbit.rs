@@ -213,7 +213,6 @@ fn trackball_orbit_keeps_moving_during_large_repeated_drags() {
 
 #[test]
 fn sustained_zoom_out_never_bricks_the_camera() {
-    // A free-spinning wheel can deliver hundreds of notches in seconds.
     let mut camera = Camera::default();
     let out = zoom_factor_from_scroll(-120.0);
     for _ in 0..10_000 {
@@ -236,12 +235,10 @@ fn sustained_zoom_out_never_bricks_the_camera() {
         camera.orthographic_height
     );
 
-    // A camera that already carries a non-finite height heals on the next zoom.
     camera.orthographic_height = f32::INFINITY;
     camera.zoom_by(out);
     assert!(camera.orthographic_height.is_finite());
 
-    // And a poisoned height must not leak into the target through a pan.
     camera.orthographic_height = f32::NAN;
     let target_before = camera.target;
     camera.pan_screen(Vec2::new(25.0, -12.0), Vec2::new(800.0, 600.0));
@@ -276,8 +273,6 @@ fn pointer_motion_orbit_delta_is_relative_and_unbounded() {
 
 #[test]
 fn pointer_motion_orbit_delta_uses_crisp_responsive_gain() {
-    // The orbit is unbraked: dragging half the smaller viewport dimension
-    // must land near a half turn without overshooting.
     let viewport = Vec2::new(400.0, 200.0);
     let right =
         orbit_delta_from_pointer_motion(Vec2::new(100.0, 0.0), viewport).unwrap_or(Vec2::ZERO);

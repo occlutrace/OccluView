@@ -273,9 +273,8 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A directory another account can write to is refused, not used. The verified
-/// installer waits there for a click, so on a shared machine the file that was
-/// checked and the file that reaches a privileged installer could differ.
+/// A download directory other accounts can write to is refused; the verified
+/// installer waits there for a click.
 #[cfg(unix)]
 #[test]
 fn a_group_or_world_writable_download_directory_is_refused() {
@@ -315,7 +314,6 @@ fn a_group_or_world_writable_download_directory_is_refused() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// A symlink standing in for the download directory is refused.
 #[cfg(unix)]
 #[test]
 fn a_symlinked_download_directory_is_refused() {
@@ -336,7 +334,6 @@ fn a_symlinked_download_directory_is_refused() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// The installer is verified again immediately before it is handed over.
 #[test]
 fn an_installer_swapped_after_download_is_caught_before_launch() {
     let (keypair, pubkey) = test_keypair();

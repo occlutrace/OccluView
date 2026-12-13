@@ -7,9 +7,7 @@ fn request(paths: &[&str], token: Option<&str>) -> OpenRequest {
     }
 }
 
-/// A secondary launch forwards open requests only: the handoff carries
-/// paths and an activation token, never a language, so it cannot change
-/// the primary instance's UI language.
+/// The handoff carries paths and a token, never a language.
 #[test]
 fn request_envelope_round_trips_multiple_paths() {
     let original = request(&["/tmp/a.stl", "/tmp/b/scan.ply"], None);
@@ -39,7 +37,6 @@ fn request_envelope_round_trips_activation_token() {
     let Ok(payload) = payload else {
         panic!("required test setup or expected result was missing");
     };
-    // A token bumps the envelope version so the reader knows to parse it.
     assert_eq!(&payload[4..6], &REQUEST_VERSION_WITH_TOKEN.to_le_bytes());
     let parsed = parse_request(&payload);
     assert!(parsed.is_ok(), "parse request failed: {parsed:?}");
@@ -116,7 +113,6 @@ fn request_parser_rejects_token_with_control_characters() {
     let Ok(mut payload) = payload else {
         panic!("required test setup or expected result was missing");
     };
-    // Corrupt the final token byte into a control character.
     let Some(last) = payload.last_mut() else {
         panic!("required test setup or expected result was missing");
     };
@@ -160,8 +156,6 @@ fn request_parser_rejects_truncated_token() {
     let Ok(payload) = payload else {
         panic!("required test setup or expected result was missing");
     };
-    // Drop the last token byte but keep the header's declared length,
-    // producing a length mismatch the parser must reject.
     let truncated = &payload[..payload.len() - 1];
 
     let parsed = parse_request(truncated);

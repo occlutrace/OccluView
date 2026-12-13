@@ -1,8 +1,4 @@
 //! Centered modal card for product-information and result dialogs.
-//!
-//! The backdrop lives in its own `Area` so its size never feeds back into the
-//! card's measured dimensions. The returned `ModalResponse` keeps egui's
-//! backdrop-click and Escape close semantics.
 
 use crate::ui::ui_theme;
 use eframe::egui;
@@ -81,8 +77,7 @@ pub(crate) fn show_information_modal<T>(
             |ui| {
                 frame
                     .show(ui, |ui| {
-                        // Content sits on the window surface, so labels use the theme
-                        // ink, not button ink.
+                        // Window surface, so labels use theme ink, not button ink.
                         ui.visuals_mut().override_text_color =
                             Some(ui_theme::ThemeTokens::from_context(ctx).text());
                         ui.set_width((preferred_size.x - 40.0).max(0.0));

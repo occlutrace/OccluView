@@ -1,5 +1,6 @@
 //! Windows resource embedding and i18n build checks for the `occluview` GUI binary.
 //! Shared VERSIONINFO and `rc.exe` helpers are `include!`d from `build/windows_resource_helpers.rs`.
+
 #![allow(clippy::print_stdout)]
 
 use fluent_syntax::ast::Entry;

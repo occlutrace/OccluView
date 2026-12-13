@@ -11,9 +11,7 @@ pub(super) fn write_mesh<W: Write>(
     _options: MeshWriteOptions,
     report: &mut MeshWriteReport,
 ) -> Result<(), FormatError> {
-    // Guard direct calls too; the public entry points reject point clouds before
-    // any write. Keep this ahead of the warning block: a rejected export must
-    // not claim a lossy conversion it never performed.
+    // Also guards direct calls; must precede the warnings so a rejection reports nothing.
     if mesh.kind() != MeshKind::TriangleMesh {
         return Err(FormatError::Malformed {
             format: MeshWriteFormat::StlBinary.label(),
@@ -81,8 +79,7 @@ pub(super) fn mesh_vertex_position(mesh: &Mesh, index: u32) -> Result<glam::Vec3
     Ok(glam::Vec3::from_array(vertex.position))
 }
 
-/// Facet normal from three corners. A degenerate or non-finite triangle
-/// returns +Z.
+/// Facet normal; degenerate or non-finite input returns +Z.
 pub(super) fn triangle_normal(a: glam::Vec3, b: glam::Vec3, c: glam::Vec3) -> glam::Vec3 {
     let a = a.as_dvec3();
     let normal = (b.as_dvec3() - a).cross(c.as_dvec3() - a);

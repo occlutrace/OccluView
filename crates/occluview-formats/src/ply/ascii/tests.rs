@@ -232,7 +232,6 @@ end_header
         }
     }
 
-    /// The guard must not reject a file that simply has no vertices.
     #[test]
     fn an_empty_vertex_element_still_reads() {
         let ply = b"ply\nformat ascii 1.0\nelement vertex 0\nend_header\n";

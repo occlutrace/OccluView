@@ -47,7 +47,6 @@ fn broken_recognized_formats_get_the_corrupt_badge() {
 #[test]
 fn deferred_unsupported_and_infra_failures_stay_plain() {
     let plain = [
-        // Unsupported archive content surfaces as Deferred.
         ThumbnailError::Format(FormatError::Deferred {
             format: "3MF",
             reason: "This container is not supported.".to_string(),
@@ -58,8 +57,7 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
         ThumbnailError::Format(FormatError::Io(std::io::Error::from(
             std::io::ErrorKind::NotFound,
         ))),
-        // Over-budget is reported as a synthetic Malformed tagged "thumbnail …";
-        // the placeholder mapping routes that prefix to the plain cube.
+        // Over-budget arrives as a synthetic `Malformed` tagged `thumbnail file`.
         ThumbnailError::Format(FormatError::Malformed {
             format: "thumbnail file",
             offset: 0,
@@ -69,7 +67,6 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
             estimated_bytes: 3_u64 << 30,
             limit: 2_u64 << 30,
         }),
-        // GPU / renderer / win32 failures are not the file's fault.
         ThumbnailError::Render(RenderError::NoAdapter),
         ThumbnailError::Render(RenderError::Surface("lost the offscreen lease".to_string())),
     ];
@@ -131,7 +128,6 @@ fn over_budget_input_returns_the_plain_placeholder() {
 
 #[test]
 fn point_cloud_ply_loads_as_point_cloud_for_the_splat_path() {
-    // A vertex-only PLY must load as a point cloud, not an empty mesh.
     let ply = b"ply\n\
 format ascii 1.0\n\
 element vertex 4\n\

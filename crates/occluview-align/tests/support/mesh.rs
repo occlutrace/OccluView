@@ -4,8 +4,7 @@ use super::arch;
 use glam::DVec3;
 use occluview_align::Soup;
 
-/// Test mesh: f32 positions, u32 triangle indices, region ids, and per-vertex
-/// parameters. `spec` is set only for analytic dental arches.
+/// Assembled test mesh; `spec` is set only for analytic dental arches.
 #[derive(Clone, Debug)]
 pub struct SyntheticMesh {
     pub positions: Vec<f32>,
@@ -46,8 +45,7 @@ impl SyntheticMesh {
             })
             .sum()
     }
-    /// Append `other` in the same frame. The merged mesh keeps `self.spec`, so
-    /// analytic fields must not be read after appending a different spec.
+    /// Append `other` in the same frame; the merged mesh keeps `self.spec`.
     pub fn append(&mut self, other: &Self) {
         let offset = (self.positions.len() / 3) as u32;
         self.positions.extend_from_slice(&other.positions);

@@ -6,8 +6,7 @@ use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitE
 pub(crate) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
 pub(crate) const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
-/// Bridge Split drives the same disc manipulator as Cut, so it shares that
-/// radius bound.
+/// Shares Cut's disc radius bound.
 const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 =
     crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
@@ -119,8 +118,7 @@ pub(crate) struct BridgeSplitSession {
     generation: u64,
     preview: Option<BridgeSplitPreview>,
     failure: Option<BridgeSplitToolError>,
-    /// Latched warm-BVH failure: blocks pose updates and kerf generation bumps
-    /// until a restart.
+    /// Warm-BVH failure latched until `start`.
     warm_failure: bool,
 }
 
@@ -175,8 +173,7 @@ impl BridgeSplitSession {
         matches!(self.mode, BridgeSplitMode::PlantedReady) && self.preview.is_some()
     }
 
-    /// Begins a session on `target` with a new non-zero id and generation 0,
-    /// clearing the preview, failure and any latched warm failure.
+    /// Starts a session on `target` with a fresh id and generation 0.
     pub(crate) fn start(&mut self, target: BridgeSplitTarget) {
         self.session_id = next_nonzero_session_id(self.session_id);
         self.mode = BridgeSplitMode::Following;
@@ -314,8 +311,7 @@ impl BridgeSplitSession {
         true
     }
 
-    /// Records a warm-BVH failure and latches it: the session moves to `Failed`
-    /// and refuses pose updates and kerf generation bumps until `start`.
+    /// Records a warm-BVH failure: moves to `Failed` until `start`.
     pub(crate) fn apply_warm_failure(
         &mut self,
         live_target: Option<BridgeSplitTarget>,

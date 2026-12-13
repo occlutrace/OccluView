@@ -4,7 +4,6 @@ use std::thread;
 
 #[test]
 fn concurrent_mixed_requests_each_yield_a_bitmap_never_nothing() {
-    // Every request must return either a thumbnail or a complete placeholder.
     let spec = ThumbnailSpec {
         size_px: 96,
         ..Default::default()
@@ -12,7 +11,6 @@ fn concurrent_mixed_requests_each_yield_a_bitmap_never_nothing() {
     let expected_len = usize::from(spec.size_px) * usize::from(spec.size_px) * 4;
     let timeout = Duration::from_secs(5);
 
-    // Truncated STL input should use a placeholder.
     let mut corrupt_stl = fixtures::binary_stl_cube();
     corrupt_stl.truncate(120);
 
@@ -82,9 +80,6 @@ fn concurrent_mixed_requests_each_yield_a_bitmap_never_nothing() {
 
 #[test]
 fn twenty_four_thread_mixed_burst_serves_the_queue_instead_of_dropping_it() {
-    // Requests beyond the pool size must still be served: at least one request
-    // in the burst has to come back with a render, not a placeholder or a
-    // deadline miss.
     let spec = ThumbnailSpec {
         size_px: 96,
         ..Default::default()
@@ -157,14 +152,12 @@ fn twenty_four_thread_mixed_burst_serves_the_queue_instead_of_dropping_it() {
 
 #[test]
 fn deadline_under_contention_yields_placeholders_never_errors_or_missing_bitmaps() {
-    // A deadline miss still returns a complete placeholder.
     let spec = ThumbnailSpec {
         size_px: 64,
         ..Default::default()
     };
     let expected_len = usize::from(spec.size_px) * usize::from(spec.size_px) * 4;
 
-    // Distinct contents ensure a cold burst.
     let paths: Vec<PathBuf> = (0..24)
         .map(|index| {
             let bytes = fixtures::large_binary_stl_tessellated_plane((4 + index % 6) * 1024 * 1024);
@@ -206,7 +199,6 @@ fn deadline_under_contention_yields_placeholders_never_errors_or_missing_bitmaps
 
 #[test]
 fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
-    // A background render may populate the cache after the caller times out.
     let spec = ThumbnailSpec {
         size_px: 64,
         ..Default::default()

@@ -7,13 +7,9 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 const REQUEST_MAGIC: &[u8; 4] = b"OCVQ";
-/// Envelope carrying only file paths (the v1 layout).
 const REQUEST_VERSION_PATHS_ONLY: u16 = 1;
-/// Envelope that appends a forwarded window-activation token after the paths.
 const REQUEST_VERSION_WITH_TOKEN: u16 = 2;
-/// Envelope carrying native path units, with the codec tagged in the payload.
 const REQUEST_VERSION_NATIVE_PATHS_ONLY: u16 = 3;
-/// Native path units plus a forwarded window-activation token.
 const REQUEST_VERSION_NATIVE_PATHS_WITH_TOKEN: u16 = 4;
 #[cfg(unix)]
 const NATIVE_PATH_CODEC_UNIX_BYTES: u8 = 1;
@@ -23,8 +19,7 @@ const NATIVE_PATH_CODEC_WINDOWS_UTF16LE: u8 = 2;
 pub(super) const CAPABILITY_PROBE: [u8; REQUEST_HEADER_BYTES] = [
     b'O', b'C', b'V', b'Q', 0, 0, 0, 0, 0, 0, 0, 0,
 ];
-/// Fixed acknowledgements are exchanged only after the request has been
-/// recognized (and, for an open request, queued by the listener).
+/// Acknowledged only after the request is recognized and queued.
 pub(super) const CAPABILITY_ACK: &[u8; 8] = b"OCVA\x01\x00\x01\x00";
 pub(super) const OPEN_REQUEST_ACK: &[u8; 8] = b"OCVA\x01\x00\x02\x00";
 const FALLBACK_ACK_MAGIC: &[u8; 4] = b"OCFA";
@@ -71,8 +66,7 @@ pub(super) fn serialize_request(request: &OpenRequest) -> Result<Vec<u8>> {
         if let Some(text) = text_path {
             payload.extend_from_slice(text.as_bytes());
         } else {
-            // Check the envelope budget before building validation or encoding
-            // buffers.
+            // Check the envelope budget before building validation buffers.
             validate_native_path(path)?;
             let native_bytes = encode_native_path(path)?;
             if native_bytes.len() != encoded_path_len {

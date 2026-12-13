@@ -1,7 +1,6 @@
 use super::DVec3;
 
-/// Interpolate two camera-clipped rays; inputs are millimetres along unit
-/// directions. Returns the visible segment's origin, unit direction and length.
+/// Interpolate two camera-clipped rays, in millimetres along unit directions.
 pub(super) fn interpolate_visible_segment(
     start: (DVec3, DVec3, f64, f64),
     end: (DVec3, DVec3, f64, f64),
@@ -23,8 +22,7 @@ pub(super) fn interpolate_visible_segment(
 pub struct SculptRayConstraints<'a> {
     pub near: f64,
     pub far: f64,
-    /// Visible halfspaces in mesh-local coordinates: each `[nx, ny, nz, d]`
-    /// keeps points where `n·p + d >= 0`.
+    /// Visible mesh-local halfspaces `[nx, ny, nz, d]`; keeps `n·p + d >= 0`.
     pub clip_planes: &'a [[f64; 4]],
 }
 impl Default for SculptRayConstraints<'_> {

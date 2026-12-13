@@ -3,12 +3,10 @@ use crate::error::CoreError;
 use crate::mesh::Vertex;
 use glam::Vec3;
 
-/// The builder stops rather than allocate past what the file could justify.
 #[test]
 fn geometry_that_outgrows_its_file_is_refused_rather_than_allocated() {
     let input_bytes = 1_000;
     let mut builder = MeshBuilder::new().from_input_of(input_bytes);
-    // Well past the budget: every push beyond it is dropped.
     for _ in 0..10_000 {
         let index = builder.push_vertex(Vertex::at(Vec3::ZERO));
         builder.push_triangle(index, index, index);
@@ -20,7 +18,6 @@ fn geometry_that_outgrows_its_file_is_refused_rather_than_allocated() {
     );
 }
 
-/// The budget leaves a real scan alone: the densest reaches 3.2.
 #[test]
 fn the_ratio_a_real_scan_reaches_is_well_inside_the_budget() {
     let vertices = 1_000;
@@ -39,8 +36,6 @@ fn the_ratio_a_real_scan_reaches_is_well_inside_the_budget() {
     );
 }
 
-/// A builder with no declared source keeps building; the app assembles
-/// meshes that came from no file at all.
 #[test]
 fn a_builder_with_no_source_has_no_budget() {
     let mut builder = MeshBuilder::new();

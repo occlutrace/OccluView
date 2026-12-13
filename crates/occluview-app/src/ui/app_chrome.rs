@@ -65,8 +65,6 @@ mod tests {
         let rect = status_overlay_rect(viewport);
 
         assert_near(rect.left(), 14.0);
-        // 44 px keeps the row above the scale-bar label, whose top is at
-        // bottom - 38.
         assert_near(rect.bottom(), 756.0);
         assert!(rect.height() <= 22.0);
         assert!(rect.width() <= 360.0);
@@ -75,10 +73,6 @@ mod tests {
 
     #[test]
     fn status_overlay_clears_the_scale_bar_band() {
-        // The status row and the scale bar share the bottom-left corner; the row
-        // must stay above the ruler. The scale bar's tallest pixel is its mm
-        // label, at bottom - 16 (bar line) - 22 (label offset in
-        // `paint_scale_bar`).
         for size in [
             egui::vec2(1200.0, 800.0),
             egui::vec2(640.0, 480.0),

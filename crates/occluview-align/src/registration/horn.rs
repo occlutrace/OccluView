@@ -1,15 +1,9 @@
 use glam::{DMat3, DQuat};
 
-/// Fixed cyclic Jacobi sweeps diagonalize the 4x4 Horn matrix; fixed power
-/// iterations find the dominant spread direction. The counts do not depend on
-/// convergence, so a result cannot drift between runs.
+/// Fixed sweep count, so results do not drift between runs.
 const HORN_SWEEPS: usize = 24;
 
-/// The rotation carrying the moving points onto the fixed ones, as the
-/// eigenvector of the largest eigenvalue of Horn's symmetric 4x4 matrix.
-///
-/// The `sxx`/`sxy`/... names are Horn's published symbols; the matrix is
-/// checked line-by-line against his paper.
+/// Rotation carrying the moving points onto the fixed ones.
 #[allow(clippy::similar_names)]
 pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
     let entries = covariance.to_cols_array_2d();

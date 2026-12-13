@@ -24,8 +24,7 @@ impl EditModeController {
         self.active_layer_id = Some(layer.id());
         let _ = self.state.begin_clean(LayerKey::from_scene_mesh_id(layer.id()));
 
-        // Capture the pre-edit scene the first time a session opens, so Cancel
-        // can revert every edit (including structural additions) in one step.
+        // Capture the pre-edit scene once per session so Cancel reverts every edit.
         if starting_session {
             let checkpoint = self.history.borrow_mut().begin_edit_checkpoint(
                 self.history_scope,
@@ -65,8 +64,7 @@ impl EditModeController {
         self.state.reset_inactive();
     }
 
-    /// Revert the whole edit session (Cancel), returning the whole-scene
-    /// baseline captured on entry.
+    /// Revert the whole edit session (Cancel) and return the scene baseline.
     pub(crate) fn cancel_edit_session(&mut self) -> Option<Scene> {
         let checkpoint_id = self.edit_checkpoint.take()?;
         let baseline = self

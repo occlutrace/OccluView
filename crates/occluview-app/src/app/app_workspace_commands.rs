@@ -220,8 +220,7 @@ impl OccluViewApp {
         }
     }
 
-    /// A closing pane may already have painted an offscreen image this frame.
-    /// Keep its texture alive until the next frame starts, after submission.
+    /// Keep the closing pane's texture alive until the next frame starts.
     pub(in crate::app) fn retain_scene_frame_until_next_pass(&mut self, key: SceneKey) {
         if let Some(texture) = self
             .workspace
@@ -538,12 +537,10 @@ impl SceneContext<'_> {
     }
 }
 
-/// Identity of the Scenes toolbar popup, shared by its toggle and its body.
 fn scenes_popup_id() -> egui::Id {
     egui::Id::new("workspace-scenes-popup")
 }
 
-/// One full-width row inside the Scenes menu.
 fn scene_menu_item(label: &str) -> egui::Button<'_> {
     egui::Button::new(label).min_size(egui::vec2(172.0, 26.0))
 }
@@ -669,7 +666,6 @@ mod tests {
         next.drop_without_applying_deltas();
     }
 
-    /// Drives the window-close guard through the production path.
     #[test]
     fn a_window_close_with_unsaved_edits_is_cancelled_by_the_guard() {
         let mut app = test_app("window-close-guard");

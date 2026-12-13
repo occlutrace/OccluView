@@ -1,9 +1,6 @@
 use super::readback::{visible_pixel_stats, PeerIsolationTarget};
 
-/// Two live panes use one device submission, so all `Queue::write_buffer`
-/// operations happen before either pane's command buffer is executed. This
-/// catches the camera/clip uniform alias that a sequential render-and-wait
-/// test would miss.
+/// Peers share one device submission; catches camera/clip uniform aliasing.
 #[test]
 #[allow(clippy::expect_used)]
 #[allow(clippy::too_many_lines)]
@@ -66,9 +63,7 @@ fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
             eye,
         )
     };
-    // These writes are intentionally queued before the same submission. If a
-    // peer reused the source camera buffer, both passes would see the last
-    // camera value rather than their own.
+    // Both writes precede the same submission; each peer must see its own camera.
     left.set_camera(&make_camera(left_eye));
     right.set_camera(&make_camera(right_eye));
 

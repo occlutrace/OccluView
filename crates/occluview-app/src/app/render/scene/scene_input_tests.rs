@@ -164,9 +164,7 @@ fn click_control(
     Ok(())
 }
 
-/// Pump frames until the mesh editor's `label` control can take a click:
-/// entering from a layer row prepares Sculpt in the background, so the
-/// control must stop moving and that work must finish first.
+/// Pump frames until the mesh editor's `label` control is clickable.
 fn rest_editor_control(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
@@ -611,8 +609,7 @@ fn entering_a_viewport_tool_finishes_edit_selection_except_cut_view() -> anyhow:
         }
         let scene = &app.workspace.scenes[0];
         if tool == "cut" {
-            // Cut View is refused while an edit is open. The session stays
-            // in place, so the pending selection is neither applied nor lost.
+            // Cut View is refused while an edit is open; the pending selection stays.
             assert!(
                 scene.document.edit_mode.has_active_session(),
                 "Edit -> cut: the refused Cut View must leave the session open"

@@ -56,7 +56,7 @@ impl SculptCommandQueue {
 
     /// Submit one pointer sample. The first sample of a stroke stays pinned until
     /// the worker starts it; compatible travel samples coalesce to the newest ray,
-    /// while brush changes and distinct dwell samples keep FIFO order.
+    /// while brush changes and dwell samples keep FIFO order.
     pub(super) fn push_ray_step(&self, step: BrushRayStep) -> bool {
         let Ok(mut state) = self.state.lock() else {
             self.report_failure();
@@ -203,7 +203,6 @@ impl SculptCommandQueue {
         true
     }
 
-    /// Test-only point-dab submission.
     #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub(super) fn push_apply(
@@ -342,8 +341,8 @@ impl SculptCommandQueue {
     }
 
     pub(super) fn is_idle(&self) -> bool {
-        // On lock contention return "not empty" so the caller retries next frame;
-        // claiming quiet here could drop work that is still pending.
+        // On lock contention report busy so the caller retries next frame; claiming
+        // quiet could drop pending work.
         self.state
             .try_lock()
             .is_ok_and(|state| state.commands.is_empty() && !self.active.load(Ordering::Acquire))

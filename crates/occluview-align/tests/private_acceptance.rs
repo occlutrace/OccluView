@@ -1,5 +1,4 @@
-//! Opt-in acceptance against a maintainer-owned corpus. Ordinary test runs
-//! never read private files; the one integration case is explicitly ignored.
+//! Opt-in acceptance against a private corpus; ordinary runs never read these files.
 #![allow(
     clippy::expect_used,
     clippy::float_cmp,
@@ -44,7 +43,6 @@ struct Case {
 #[serde(deny_unknown_fields)]
 struct AssetSpec {
     file: String,
-    /// Explicit maintainer-reviewed conversion from source coordinates to mm.
     scale_to_mm: f64,
 }
 
@@ -659,7 +657,6 @@ fn private_acceptance_manifest() {
                 world_from_local: DAffine3::IDENTITY,
                 revision: 2,
             },
-            // Control landmarks are held out and never constrain the search.
             landmarks: &no_constraints,
             seeds: &[],
         };
@@ -782,8 +779,7 @@ fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
     ));
 }
 
-/// An otherwise valid pose case; each validation test breaks exactly one field
-/// so the failure it asserts comes from that field alone.
+/// A valid pose case; each validation test breaks exactly one field.
 fn valid_pose_case(id: &str) -> Case {
     Case {
         id: id.to_string(),

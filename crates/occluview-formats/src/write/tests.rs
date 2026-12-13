@@ -186,7 +186,6 @@ fn overwriting_a_symlink_updates_its_target_and_keeps_the_link() {
     );
 }
 
-// Without hard links a collision still reports AlreadyExists and never replaces.
 #[cfg(not(windows))]
 #[test]
 fn a_publish_without_link_support_still_never_replaces_a_destination() {
@@ -240,7 +239,6 @@ fn a_link_collision_stays_classified_and_other_failures_fall_back() {
     }
 }
 
-// A chain with no regular file fails, so the rename cannot replace the link inode.
 #[cfg(unix)]
 #[test]
 fn an_unresolvable_link_chain_fails_instead_of_replacing_the_link() {

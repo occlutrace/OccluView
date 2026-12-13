@@ -59,7 +59,6 @@ fn malformed_and_invalid_files_fall_back_to_auto_with_diagnostic() {
     let (preference, diagnostic) = load(&dir);
     assert_eq!(preference, UiLanguagePreference::Auto);
     assert_eq!(diagnostic, Some(SidecarDiagnostic::UnsupportedVersion));
-    // A newer schema is left in place for a future upgrade to find.
     assert!(
         dir.join(SIDECAR_FILE).is_file(),
         "unsupported version must not be renamed away"
@@ -69,9 +68,6 @@ fn malformed_and_invalid_files_fall_back_to_auto_with_diagnostic() {
 
 #[test]
 fn wellformed_unknown_tag_stays_for_future_upgrade() {
-    // Canonical BCP-47 but no catalog (newer binary's choice seen
-    // after a downgrade): run `Auto` now, leave the file in place so
-    // a later upgrade restores the choice.
     let dir = unique_dir("future-tag");
     let body = r#"{"version":1,"preference":"pt-PT"}"#;
     std::fs::write(dir.join(SIDECAR_FILE), body).expect("write");
@@ -87,8 +83,6 @@ fn wellformed_unknown_tag_stays_for_future_upgrade() {
 
 #[test]
 fn garbage_is_quarantined_even_over_stale_backup() {
-    // Malformed content is renamed to `.bak`; a stale backup
-    // never blocks quarantine (Windows `rename` semantics).
     let dir = unique_dir("quarantine");
     std::fs::write(dir.join("ui-language-preference.json.bak"), b"stale").expect("write");
     std::fs::write(dir.join(SIDECAR_FILE), b"{not json").expect("write");
@@ -117,8 +111,7 @@ fn save_refuses_invalid_tag_and_keeps_good_file() {
 
 #[test]
 fn explicit_unavailable_catalog_is_kept_but_renders_english() {
-    // `ja` is known but not embedded: the tag survives, the manager
-    // (tested in mod.rs) renders English for it.
+    // `ja` is known but not embedded: the tag survives and renders English.
     let dir = unique_dir("unavailable");
     save(&dir, &UiLanguagePreference::Explicit("ja")).expect("save ja");
     let (preference, _) = load(&dir);

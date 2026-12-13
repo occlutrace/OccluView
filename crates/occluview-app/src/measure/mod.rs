@@ -1,9 +1,5 @@
 //! Measuring the scene: rulers, angles, and wall thickness.
-//!
-//! One child per concern: `tool` holds tool state and geometry, `ruler`
-//! resolves rulers into drawable segments, `overlay` paints them, and `draw`
-//! holds the paint primitives shared by that overlay and the Section-panel
-//! ruler.
+//! Child modules hold tool state, ruler resolution, overlay painting, and shared primitives.
 
 pub(crate) mod draw;
 pub(crate) mod overlay;

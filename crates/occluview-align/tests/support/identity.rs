@@ -3,13 +3,11 @@
 use occluview_align::{AlignmentInput, MeshInput};
 use sha2::{Digest, Sha256};
 
-/// Length-prefixed update, big-endian, so adjacent fields cannot be re-segmented
-/// into the same digest.
+/// Length-prefixed big-endian update.
 fn update_len(hasher: &mut Sha256, value: u64) {
     hasher.update(value.to_be_bytes());
 }
 
-/// Hash `bytes` prefixed by its length.
 fn update_bytes(hasher: &mut Sha256, bytes: &[u8]) {
     update_len(hasher, bytes.len() as u64);
     hasher.update(bytes);
@@ -23,8 +21,6 @@ fn update_f64(hasher: &mut Sha256, values: &[f64]) {
     }
 }
 
-/// One mesh field of the solver request: authored pose, revision, mask, and the
-/// actual positions and indices the search reads.
 fn update_mesh(hasher: &mut Sha256, tag: &[u8], mesh: &MeshInput<'_>) {
     update_bytes(hasher, tag);
     update_f64(hasher, &mesh.world_from_local.to_cols_array());
@@ -46,8 +42,7 @@ fn update_mesh(hasher: &mut Sha256, tag: &[u8], mesh: &MeshInput<'_>) {
     }
 }
 
-/// Content identity of the whole solver request: meshes, poses, revisions, masks,
-/// landmarks and seeds. It is independent of any file or case name.
+/// Content identity of the solver request.
 pub fn request_sha256(input: &AlignmentInput<'_>) -> String {
     let mut hasher = Sha256::new();
     update_mesh(&mut hasher, b"moving", &input.moving);
@@ -73,7 +68,6 @@ pub fn request_sha256(input: &AlignmentInput<'_>) -> String {
     hex_digest(&hasher.finalize())
 }
 
-/// Lowercase hexadecimal of a digest.
 fn hex_digest(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut encoded = String::with_capacity(bytes.len() * 2);

@@ -59,9 +59,7 @@ impl Hasher for FxHasher {
 }
 
 pub type FxBuildHasher = BuildHasherDefault<FxHasher>;
-/// A map keyed by integers with a run-stable iteration order.
 pub type FxHashMap<K, V> = std::collections::HashMap<K, V, FxBuildHasher>;
-/// A set of integers with a run-stable iteration order.
 pub type FxHashSet<K> = std::collections::HashSet<K, FxBuildHasher>;
 
 #[cfg(test)]

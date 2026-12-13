@@ -6,8 +6,7 @@ use crate::contact::worker::ContactJobKeys;
 
 use super::state::ContactPair;
 
-/// Every layer a reading on `layer` could run against, nearest first.
-/// Ties order by id. Only visible triangle meshes are candidates.
+/// Visible triangle meshes other than `layer`, nearest first, ties by id.
 pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<SceneMeshId> {
     let Some(subject) = scene.meshes().iter().find(|entry| entry.id() == layer) else {
         return Vec::new();
@@ -30,8 +29,6 @@ pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<Sc
             )
         })
         .collect();
-    // Ties go to the lower id rather than to scene order, so the same scene
-    // always produces the same list.
     candidates.sort_by(|left, right| {
         left.0
             .total_cmp(&right.0)
@@ -40,12 +37,10 @@ pub(crate) fn antagonist_candidates(scene: &Scene, layer: SceneMeshId) -> Vec<Sc
     candidates.into_iter().map(|(_, id)| id).collect()
 }
 
-/// Choose the nearest visible triangle mesh as the antagonist.
 pub(crate) fn antagonist_for(scene: &Scene, layer: SceneMeshId) -> Option<SceneMeshId> {
     antagonist_candidates(scene, layer).into_iter().next()
 }
 
-/// Compute the centre of a layer's transformed bounding box.
 fn world_center(entry: &SceneMesh) -> Vec3 {
     let bbox = entry.mesh.bbox_cached();
     if bbox.is_empty() {

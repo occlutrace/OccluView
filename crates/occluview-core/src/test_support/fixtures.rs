@@ -1,4 +1,4 @@
-/// Returns the shared one-triangle GLB fixture's JSON and BIN chunk payloads.
+/// JSON and BIN chunks of the shared one-triangle GLB fixture.
 pub fn minimal_triangle_glb_chunks() -> (&'static [u8], Vec<u8>) {
     let json = br#"{"asset":{"version":"2.0"},
 "scenes":[{"nodes":[0]}],
@@ -18,7 +18,6 @@ pub fn minimal_triangle_glb_chunks() -> (&'static [u8], Vec<u8>) {
     (json, bin)
 }
 
-/// Serializes an STL triangle record: normal, three corners, and zero attributes.
 pub fn append_binary_stl_triangle(out: &mut Vec<u8>, triangle: &[f32; 12]) {
     for &value in triangle {
         out.extend_from_slice(&value.to_le_bytes());
@@ -26,7 +25,6 @@ pub fn append_binary_stl_triangle(out: &mut Vec<u8>, triangle: &[f32; 12]) {
     out.extend_from_slice(&[0, 0]);
 }
 
-/// Serializes an STL facet from a normal and its three corner positions.
 pub fn append_binary_stl_facet(
     out: &mut Vec<u8>,
     normal: [f32; 3],
@@ -40,12 +38,11 @@ pub fn append_binary_stl_facet(
     append_binary_stl_triangle(out, &triangle);
 }
 
-/// Builds a binary STL with a zero-filled 80-byte header.
+/// Binary STL with a zero-filled 80-byte header.
 pub fn binary_stl(triangles: &[[f32; 12]]) -> Vec<u8> {
     binary_stl_with_header(&[0; 80], triangles)
 }
 
-/// Builds a binary STL with the supplied 80-byte header.
 #[allow(clippy::cast_possible_truncation)]
 pub fn binary_stl_with_header(header: &[u8; 80], triangles: &[[f32; 12]]) -> Vec<u8> {
     let mut out = Vec::with_capacity(84 + triangles.len() * 50);

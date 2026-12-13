@@ -1,7 +1,4 @@
 //! Best-fit matching settings cluster of the Align window.
-//!
-//! Presentation only: values edit `AlignSettings` in place and return through
-//! the existing panel actions of the window body (`align_panel`).
 
 use eframe::egui;
 use occluview_align::Orientation;
@@ -62,10 +59,7 @@ pub(crate) fn matching(
     );
 }
 
-/// The surface-orientation rule for matching.
-///
-/// Inverted flips the signed map; the control is disabled while a fit runs
-/// because the job keeps the settings snapshot it started with.
+/// The surface-orientation rule for matching; disabled while a fit runs.
 pub(crate) fn orientation_controls(
     ui: &mut egui::Ui,
     orientation: &mut Orientation,

@@ -4,11 +4,8 @@ use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
 use occluview_core::MeshTexture;
 
-/// Decode a material's base-colour texture: `pbrMetallicRoughness.baseColorTexture.index` →
-/// `textures[i].source` → `images[i].bufferView` (PNG or JPEG).
-///
-/// `None` when the material has no base-colour texture. A non-default colour factor, a UV
-/// transform, an image with no bufferView or a buffer with a URI is an error.
+/// Decode a material's base-colour texture from the GLB binary chunk, or `None`.
+/// An unsupported colour factor, UV transform or external image is an error.
 pub(super) fn resolve_material_texture(
     doc: &schema::Document,
     material_idx: usize,

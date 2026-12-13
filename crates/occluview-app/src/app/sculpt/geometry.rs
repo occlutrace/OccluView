@@ -1,8 +1,4 @@
 //! Hit testing and target resolution for the sculpt brushes.
-//!
-//! A pick resolves the pointer ray into the target layer's local frame and
-//! reports the worker's live normal when it has one. A busy publication is an
-//! error, not a miss. Only visible, non-empty triangle meshes can be targets.
 
 use super::super::{egui, SceneContext};
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
@@ -47,8 +43,7 @@ impl SceneContext<'_> {
             let in_visible_range = |point| {
                 local_ray_hit_is_visible(point, local_origin, local_direction, far_mm, clip_plane)
             };
-            // Preparation warms the shared tree off the UI thread; until it is
-            // ready, a pick without a worker is skipped.
+            // A pick without a worker needs the warmed BVH.
             if worker.is_none() && !entry.mesh.bvh_is_ready() {
                 return None;
             }
@@ -171,8 +166,7 @@ pub(super) fn sculpt_target(
     let is_sculptable = |entry: &occluview_core::SceneMesh| {
         entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
     };
-    // A hidden or unavailable session layer yields no target rather than
-    // falling back to another mesh.
+    // A hidden session layer yields no fallback target.
     scene
         .meshes()
         .iter()

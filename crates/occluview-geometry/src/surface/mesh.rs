@@ -1,8 +1,6 @@
 use glam::DVec3;
 
-/// Canonicalise signed zero so repeated STL coordinates weld; all other bits
-/// stay exact. STL loaders keep repeated coordinates bit-for-bit, so exact
-/// welding is safe; a tolerance would merge nearby anatomy.
+/// Canonicalise signed zero so repeated STL coordinates weld; all other bits stay exact.
 pub(super) fn canonical_bits(value: f64) -> u64 {
     if value == 0.0 {
         0
@@ -33,7 +31,6 @@ pub(super) fn read_triangle(
     Some(corners)
 }
 
-/// Length of a triangle's longest edge.
 pub(super) fn longest_edge(corners: &[DVec3; 3]) -> f64 {
     let a = (corners[1] - corners[0]).length();
     let b = (corners[2] - corners[1]).length();

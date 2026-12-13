@@ -29,7 +29,7 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
         });
     }
 
-    // Weld onto a coarse grid so the reduced mesh stays a solid surface.
+    // Robust bounds first, then weld onto a coarse grid so the surrogate stays solid.
     let (min, max) = stl_robust_bounds(bytes, actual_count)?;
     let mut cluster = SurfaceGridCluster::new("STL", min, max, CLUSTER_GRID_CELLS);
 

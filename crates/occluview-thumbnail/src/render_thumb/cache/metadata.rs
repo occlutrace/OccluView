@@ -20,8 +20,7 @@ pub(in crate::render_thumb) struct FileThumbnailRenderPlan {
 pub(in crate::render_thumb) enum FileThumbnailPreflightError {
     UnsupportedExtension,
     Metadata(ThumbnailError),
-    /// The path names something that is not a regular file: a directory, a
-    /// named pipe, a device. Opening a pipe with no writer blocks forever.
+    /// A directory, pipe, or device; opening a pipe blocks forever.
     NotAFile,
     Oversize {
         byte_len: usize,
@@ -46,8 +45,6 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata(
     thumbnail_file_metadata_and_regular(path).map(|(metadata, _)| metadata)
 }
 
-/// Metadata plus whether the path is a regular file; the caller checks this
-/// before opening so a pipe with no writer cannot block the read.
 pub(in crate::render_thumb) fn thumbnail_file_metadata_and_regular(
     path: &Path,
 ) -> Result<(ThumbnailFileMetadata, bool), ThumbnailError> {
@@ -70,8 +67,7 @@ pub(in crate::render_thumb) fn thumbnail_file_metadata_from_std(
     }
 }
 
-/// Whether the file differs from the preflight snapshot; a scanner still
-/// writing into a watched folder moves its size or timestamp.
+/// Whether the file's size or mtime differs from `measured`.
 pub(in crate::render_thumb) fn thumbnail_file_changed_since(
     path: &Path,
     measured: &ThumbnailFileMetadata,

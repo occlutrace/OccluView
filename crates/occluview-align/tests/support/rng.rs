@@ -1,8 +1,6 @@
-//! Deterministic random state and noise specification for the registration
-//! test binaries.
+//! Deterministic random state and noise specification for registration tests.
 
-/// Gaussian normal displacement: `sigma_mm` standard deviation, `seed`, and an
-/// optional correlation length in millimetres.
+/// Gaussian displacement: `sigma_mm` standard deviation, `seed`, optional correlation length in mm.
 #[derive(Clone, Copy, Debug)]
 pub struct NoiseSpec {
     pub sigma_mm: f64,
@@ -12,7 +10,6 @@ pub struct NoiseSpec {
 /// SplitMix64 mixer; deterministic across platforms.
 pub struct Rng(pub u64);
 impl Rng {
-    /// Uniform value in `[0, 1)`.
     pub fn uniform(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
@@ -20,7 +17,6 @@ impl Rng {
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         ((z ^ (z >> 31)) >> 11) as f64 / 9_007_199_254_740_992.
     }
-    /// Standard normal sample from the Box-Muller transform.
     pub fn gaussian(&mut self) -> f64 {
         (-2. * self.uniform().max(f64::MIN_POSITIVE).ln()).sqrt()
             * (std::f64::consts::TAU * self.uniform()).cos()

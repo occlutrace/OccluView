@@ -61,8 +61,7 @@ fn manifest_parses_platform_entries() {
     assert!(manifest.platforms.contains_key("windows-x86_64"));
 }
 
-/// The manifest `scripts/write-latest-json.py` writes must parse in the client,
-/// and the platform keys it publishes must be the ones this client knows.
+/// A generated manifest parses and its platform keys match `PUBLISHED_PLATFORMS`.
 #[test]
 fn a_generated_manifest_round_trips_through_the_client_parser() {
     let generated = r#"{
@@ -102,8 +101,6 @@ fn a_generated_manifest_round_trips_through_the_client_parser() {
     );
 }
 
-/// A manifest written before the schema field existed still parses, so this
-/// client keeps offering releases published by an older workflow.
 #[test]
 fn a_manifest_without_a_schema_field_is_read_as_the_current_schema() {
     let legacy = br#"{"version": "1.2.4", "platforms": {}}"#;
@@ -111,8 +108,6 @@ fn a_manifest_without_a_schema_field_is_read_as_the_current_schema() {
     assert_eq!(manifest.schema, MANIFEST_SCHEMA);
 }
 
-/// Fields this client does not know are ignored, so a later release can add an
-/// optional field without making the manifest unreadable.
 #[test]
 fn unknown_manifest_fields_do_not_break_the_parser() {
     let extended = br#"{"schema": 1, "version": "1.3.0", "platforms": {}, "future": 7}"#;

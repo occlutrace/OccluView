@@ -1,7 +1,6 @@
 use crate::{CoreError, Mesh, MeshBuilder, Vertex};
 use glam::Vec3;
 
-/// Builds the unit right triangle used by mesh and scene tests.
 pub fn simple_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     Mesh::new(
         name.map(str::to_owned),
@@ -15,7 +14,6 @@ pub fn simple_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     .ok()
 }
 
-/// Builds two separate unit triangles positioned along the X axis.
 pub fn two_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     Mesh::new(
         name.map(str::to_owned),
@@ -32,7 +30,6 @@ pub fn two_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     .ok()
 }
 
-/// Builds the square quad used by sculpt worker tests.
 pub fn quad_mesh(name: Option<&str>) -> Option<Mesh> {
     Mesh::new(
         name.map(str::to_owned),
@@ -47,7 +44,6 @@ pub fn quad_mesh(name: Option<&str>) -> Option<Mesh> {
     .ok()
 }
 
-/// Builds the colored, normaled, UV-mapped sample triangle used by writer tests.
 pub fn colored_uv_triangle_mesh(name: Option<&str>) -> Result<Mesh, CoreError> {
     Mesh::new(
         name.map(str::to_owned),
@@ -69,7 +65,6 @@ pub fn colored_uv_triangle_mesh(name: Option<&str>) -> Result<Mesh, CoreError> {
     )
 }
 
-/// Builds the folded 5 by 3 ridge surface used by sculpt tests.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -96,7 +91,6 @@ pub fn coarse_ridge_mesh() -> Result<Mesh, CoreError> {
     Mesh::new(Some("coarse-ridge".to_string()), vertices, indices)
 }
 
-/// Builds the centered, +Z-facing triangle shared by renderer tests.
 pub fn render_triangle_mesh() -> Result<Mesh, CoreError> {
     let mut builder = MeshBuilder::new();
     let a = builder.push_vertex(Vertex::at(Vec3::new(-0.5, -0.5, 0.0)).with_normal(Vec3::Z));
