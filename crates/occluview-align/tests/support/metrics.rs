@@ -1,6 +1,5 @@
 //! Independent reference metrics, after Gelfand et al. (2003),
 //! <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>.
-//!
 //! Units are millimetres and degrees; scores and eigenvalues are unitless.
 use glam::DVec3;
 use occluview_align::{AlignmentSearchResult, Rigid};

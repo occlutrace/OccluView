@@ -39,7 +39,6 @@ pub fn flatten_displacement<S: FlattenSurface>(
     let unit = plane_normal * (1.0 / len);
     let share = strength.clamp(0.0, 1.0) * weight;
     let out = unit * ((plane_point - pos).dot(unit) * share);
-    // Huge coordinates must not reach the mesh as infinity.
     if out.is_finite() {
         out
     } else {
