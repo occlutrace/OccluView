@@ -95,6 +95,18 @@ struct PositionSites {
 
 impl PositionSites {
     fn build(moving: Soup<'_>, map: &DeviationMap, cancel: &CancelFlag) -> Option<Self> {
+        let (vertex_site, values, measured) = Self::welded_sites(moving, map, cancel)?;
+        let sites = values.len();
+        let pairs = Self::edge_pairs(moving, &vertex_site, cancel)?;
+        let (offsets, edges) = Self::adjacency(&pairs, sites, cancel)?;
+        Some(Self { vertex_site, values, measured, offsets, edges })
+    }
+
+    fn welded_sites(
+        moving: Soup<'_>,
+        map: &DeviationMap,
+        cancel: &CancelFlag,
+    ) -> Option<(Vec<u32>, Vec<f32>, Vec<bool>)> {
         let count = moving.vertex_count();
         let position = |vertex: usize| {
             let at = vertex * 3;
@@ -124,9 +136,6 @@ impl PositionSites {
             return None;
         }
 
-        if cancel.is_cancelled() {
-            return None;
-        }
         let mut site_of = vec![0_u32; count];
         let mut values: Vec<f32> = Vec::new();
         let mut live: Vec<bool> = Vec::new();
@@ -149,7 +158,14 @@ impl PositionSites {
             }
         }
 
-        let sites = values.len();
+        Some((site_of, values, live))
+    }
+
+    fn edge_pairs(
+        moving: Soup<'_>,
+        site_of: &[u32],
+        cancel: &CancelFlag,
+    ) -> Option<Vec<u64>> {
         let mut pairs: Vec<u64> = moving
             .indices
             .as_chunks::<3>()
@@ -180,7 +196,14 @@ impl PositionSites {
             return None;
         }
         pairs.dedup();
+        Some(pairs)
+    }
 
+    fn adjacency(
+        pairs: &[u64],
+        sites: usize,
+        cancel: &CancelFlag,
+    ) -> Option<(Vec<usize>, Vec<u32>)> {
         let mut degree = vec![0_usize; sites + 1];
         for (ordinal, pair) in pairs.iter().enumerate() {
             if ordinal.is_multiple_of(1024) && cancel.is_cancelled() {
@@ -211,13 +234,7 @@ impl PositionSites {
             edges[cursor[high]] = u32::try_from(low).unwrap_or(u32::MAX);
             cursor[high] += 1;
         }
-        Some(Self {
-            vertex_site: site_of,
-            values,
-            measured: live,
-            offsets,
-            edges,
-        })
+        Some((offsets, edges))
     }
 
     fn neighbour_sites(&self, site: usize) -> &[u32] {
