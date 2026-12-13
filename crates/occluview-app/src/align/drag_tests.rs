@@ -147,7 +147,6 @@ fn invalid_or_overflowing_translation_input_cannot_poison_a_layer_pose() {
     }
 }
 
-/// A Ctrl-drag at rest produces no rotation.
 #[test]
 fn an_empty_drag_produces_no_rotation() {
     let turn = turn_following_grab(Vec3::new(3.0, 4.0, 12.0), Vec3::ZERO, front_view());

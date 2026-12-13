@@ -3,13 +3,8 @@ use occluview_formats::write::MeshWriteFormat;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// One destination per visible layer, initially guaranteed distinct.
-///
-/// Names come from each layer's source file stem or mesh name, so two layers
-/// from different folders can propose the same path. A shared destination would
-/// make the second write collide, so a colliding name gains a ` (2)` suffix.
-/// Directory names count as taken, so nothing prompts; case variants collide
-/// on macOS and Windows.
+/// One distinct destination per layer. Collisions gain a ` (2)` suffix; names
+/// compare case-insensitively.
 pub(in crate::app) fn unique_layer_export_paths(
     directory: &Path,
     layers: &[(String, MeshWriteFormat)],
@@ -29,8 +24,7 @@ pub(in crate::app) fn unique_layer_export_paths(
     destinations
 }
 
-/// The lowercased file names already in `directory`. An unreadable directory
-/// yields an empty set and lets the export fail on its own.
+/// Lowercased names already in `directory`; empty when it cannot be read.
 fn existing_file_names(directory: &Path) -> HashSet<String> {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return HashSet::new();

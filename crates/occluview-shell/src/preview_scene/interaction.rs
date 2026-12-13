@@ -1,6 +1,6 @@
 use super::PreviewSceneState;
 use glam::{Vec2, Vec3};
-// Orbit, pan and zoom reuse the app viewport's core mapping so both surfaces respond identically.
+// Share the app viewport's orbit, pan and zoom mapping.
 use occluview_core::{orbit_delta_from_pointer_motion, zoom_factor_from_scroll, Camera};
 
 use occluview_core::{BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
@@ -33,8 +33,7 @@ impl PreviewSceneState {
         true
     }
 
-    /// Recenter and refit the current view onto the scene bounds without
-    /// changing the viewing direction. Returns `false` for an empty scene.
+    /// Recenter and refit onto the scene bounds. Returns `false` for an empty scene.
     pub(crate) fn fit_view(&mut self) -> bool {
         let bbox = self.scene.bbox();
         if bbox.is_empty() {
@@ -189,8 +188,6 @@ mod tests {
         assert_matches_main_viewer(Vec2::new(0.0, 64.0));
     }
 
-    /// A downward drag must move the camera as the app viewport does, and
-    /// horizontal drags must stay level and mirror-symmetric.
     #[test]
     fn preview_input_adapter_matches_app_for_down_and_is_symmetric_left_right() {
         fn app_camera_after(drag: Vec2, viewport_vec: Vec2, base: Camera) -> Camera {
@@ -204,13 +201,11 @@ mod tests {
         let viewport = [320u16, 180u16];
         let viewport_vec = Vec2::new(f32::from(viewport[0]), f32::from(viewport[1]));
 
-        // Each gesture starts from the same live preview default camera.
         let fresh_preview = || {
             PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle())
                 .expect("preview state should load a simple STL")
         };
 
-        // ---- downward drag (+dy in Win32 client space) matches the app ----
         let mut state = fresh_preview();
         let base = state.camera;
         let base_up = base.view_up();
@@ -226,7 +221,6 @@ mod tests {
             state.camera.eye(),
             app_down.eye()
         );
-        // A downward drag must move the eye upward along the view's screen axis.
         assert!(
             (state.camera.eye() - base.eye()).dot(base_up) > 1e-3,
             "downward drag must move the eye upward in view space: base={} now={}",
@@ -234,7 +228,6 @@ mod tests {
             state.camera.eye()
         );
 
-        // ---- left/right symmetry: opposite drags stay level in view space ----
         let mut right_state = fresh_preview();
         let mut left_state = fresh_preview();
         let base = right_state.camera;
@@ -250,7 +243,6 @@ mod tests {
                 && ((left_state.camera.eye() - base_eye).dot(base_up)).abs() < 1e-4,
             "horizontal drags must not move the eye along screen-up"
         );
-        // ...and the two directions must mirror along screen-right.
         let right_dx = (right_state.camera.eye() - base_eye).dot(base_right);
         let left_dx = (left_state.camera.eye() - base_eye).dot(base_right);
         assert!(

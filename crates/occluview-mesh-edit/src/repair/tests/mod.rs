@@ -32,12 +32,12 @@ fn cube() -> MeshEditBuffers {
         v([0.0, 1.0, 1.0]),
     ];
     let indices = vec![
-        0, 2, 1, 0, 3, 2, // bottom (-z)
-        4, 5, 6, 4, 6, 7, // top (+z)
-        0, 1, 5, 0, 5, 4, // front (-y)
-        2, 3, 7, 2, 7, 6, // back (+y)
-        0, 4, 7, 0, 7, 3, // left (-x)
-        1, 2, 6, 1, 6, 5, // right (+x)
+        0, 2, 1, 0, 3, 2,
+        4, 5, 6, 4, 6, 7,
+        0, 1, 5, 0, 5, 4,
+        2, 3, 7, 2, 7, 6,
+        0, 4, 7, 0, 7, 3,
+        1, 2, 6, 1, 6, 5,
     ];
     mesh(vertices, indices)
 }
@@ -70,8 +70,7 @@ fn grid(n: usize) -> MeshEditBuffers {
     mesh(vertices, indices)
 }
 
-/// Closed-top open-bottom "cup": apex fan plus wall ring, one omitted apex
-/// triangle (3-edge pinhole) and a `sides`-edge open bottom.
+/// Closed cup with a one-triangle pinhole in the apex fan and an open bottom.
 fn cup_with_pinhole(sides: usize) -> MeshEditBuffers {
     let mut vertices = vec![v([0.0, 0.0, 1.0])];
     for ring_z in [1.0_f32, 0.0] {
@@ -163,8 +162,7 @@ fn component_count(buffers: &MeshEditBuffers) -> usize {
         .len()
 }
 
-/// Position-based canonical triangle set (winding- and index-agnostic),
-/// quantized so it is comparable across runs.
+/// Winding- and index-agnostic triangle set, quantized to 1e-6.
 fn triangle_position_set(buffers: &MeshEditBuffers) -> Vec<[[i64; 3]; 3]> {
     let quantize = |index: u32| {
         let p = buffers.vertices[index as usize].position;

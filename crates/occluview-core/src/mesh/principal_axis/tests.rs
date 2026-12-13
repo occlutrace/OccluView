@@ -11,7 +11,6 @@ fn assert_unit_and_orthogonal(axes: [Vec3; 3]) {
     assert!(axes[0].dot(axes[1]).abs() < 1e-4);
     assert!(axes[0].dot(axes[2]).abs() < 1e-4);
     assert!(axes[1].dot(axes[2]).abs() < 1e-4);
-    // Right-handed: axes[2] must equal axes[0] x axes[1], not its negation.
     let cross = axes[0].cross(axes[1]);
     assert!(
         cross.distance(axes[2]) < 1e-3,
@@ -22,8 +21,6 @@ fn assert_unit_and_orthogonal(axes: [Vec3; 3]) {
 
 #[test]
 fn elongated_cluster_reports_its_long_axis_first() {
-    // Points scattered mostly along X (a stand-in for a bridge span / arch
-    // long axis), with much smaller spread on Y and Z.
     let points: Vec<Vec3> = (0..40)
         .map(|i| {
             #[allow(clippy::cast_precision_loss)]
@@ -48,12 +45,10 @@ fn elongated_cluster_reports_its_long_axis_first() {
 
 #[test]
 fn arch_like_curved_point_cloud_still_yields_a_stable_span_axis() {
-    // A shallow U-shaped arc in the XZ plane, closer to a dental arch than
-    // a straight line; its long axis should be the left-right spread (X).
     let points: Vec<Vec3> = (0..60)
         .map(|i| {
             #[allow(clippy::cast_precision_loss)]
-            let t = i as f32 / 59.0; // 0..1
+            let t = i as f32 / 59.0;
             let angle = (t - 0.5) * std::f32::consts::PI * 0.6;
             Vec3::new(
                 angle.sin() * 30.0,
@@ -102,8 +97,6 @@ fn non_finite_points_are_skipped_not_propagated() {
 
 #[test]
 fn perfectly_symmetric_cube_corners_still_produce_a_valid_orthonormal_frame() {
-    // No unique long axis (all three extents equal), but the function must
-    // still return a valid orthonormal right-handed frame.
     let points = vec![
         Vec3::new(-1.0, -1.0, -1.0),
         Vec3::new(1.0, -1.0, -1.0),
@@ -136,8 +129,6 @@ fn is_deterministic_across_repeated_calls() {
 
 #[test]
 fn diagonal_covariance_recovers_axis_aligned_eigenvectors() {
-    // Covariance exactly diagonal (axis-aligned spread) with distinctly
-    // different variances, so the ranking is unambiguous.
     let mut points = Vec::new();
     for &x in &[-3.0_f32, 3.0] {
         for &y in &[-2.0_f32, 2.0] {
@@ -180,7 +171,6 @@ fn centroid_skips_non_finite_points_like_the_axes_do() {
         .collect();
     points.push(Vec3::new(f32::NAN, f32::INFINITY, 0.0));
     let frame = principal_frame(points.into_iter()).expect("finite points still resolve");
-    // Mean of 0..=19 is 9.5; the non-finite point must not have polluted it.
     assert!(
         (frame.centroid.x - 9.5).abs() < 1e-4,
         "non-finite point should not skew the centroid: {}",

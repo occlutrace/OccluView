@@ -19,6 +19,7 @@ pub(super) fn interpolate_visible_segment(
     (origin, segment.normalize_or_zero(), segment.length())
 }
 
+#[derive(Clone, Copy)]
 pub struct SculptRayConstraints<'a> {
     pub near: f64,
     pub far: f64,

@@ -25,8 +25,7 @@ impl SceneContext<'_> {
             return LayerContextApply::default();
         }
         let source = layer.export_source_layer_id();
-        // An open edit session or placement gesture owns the undo baseline;
-        // refuse while either is active.
+        // An open edit session or placement gesture owns the undo baseline.
         if self.document.edit_mode.has_active_session()
             || self.tools.sculpt.is_busy()
             || self.align_active()
@@ -50,9 +49,8 @@ impl SceneContext<'_> {
     }
 }
 
-/// Apply one source's unit decision as a single history step. Returns false
-/// when a piece cannot be converted or the edit transaction cannot start; no
-/// application services, worker submission, or presentation state are available here.
+/// Applies one source's unit decision as a single history step.
+/// Returns false when a piece cannot be converted or history cannot start.
 fn confirm_source_units(
     document: &mut DocumentState,
     scene: &mut Scene,
@@ -60,9 +58,8 @@ fn confirm_source_units(
     clicked_layer_id: SceneMeshId,
     interpretation: SourceUnit,
 ) -> bool {
-    // A split keeps one import interpretation. Plan every piece of the source
-    // before taking history, so a failed conversion cannot leave half of it
-    // rescaled. Other sources keep their independent decision.
+    // A split keeps one import interpretation, so every piece is planned
+    // before history is taken; a failed conversion leaves nothing rescaled.
     let desired_scale: f32 = match interpretation {
         SourceUnit::Meters => 1000.0,
         SourceUnit::Millimeters => 1.0,

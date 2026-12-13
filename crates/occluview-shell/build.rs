@@ -1,10 +1,4 @@
-//! Windows VERSIONINFO for `occluview_shell.dll`.
-//!
-//! The MSI installs this DLL and can Authenticode-sign it, so its Properties
-//! page must name the product and version like the executables do. Only the
-//! resource script below is local; the SDK plumbing shared with the other two
-//! build scripts (locating `rc.exe`, parsing the crate version) comes from
-//! `build/windows_resource_helpers.rs`.
+//! Windows VERSIONINFO resource for `occluview_shell.dll`.
 
 #![allow(clippy::print_stdout)]
 
@@ -13,7 +7,6 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// VERSIONINFO helpers shared with the other two Windows build scripts.
 mod versioninfo {
     include!("../../build/windows_resource_helpers.rs");
 }
@@ -43,8 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(format!("rc.exe failed while compiling {}", rc_path.display()).into());
     }
 
-    // The crate builds as rlib + cdylib; only the DLL artifact carries the
-    // resource, so rlib consumers and test binaries stay untouched.
+    // Only the DLL artifact carries the resource.
     println!("cargo:rustc-link-arg-cdylib={}", res_path.display());
     Ok(())
 }

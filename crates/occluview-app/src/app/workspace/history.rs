@@ -23,7 +23,6 @@ use self::journal::{EditCheckpoint, HistoryEntry, PendingEntry, SceneTimeline};
 pub(crate) use self::budget::MemoryContribution;
 pub(crate) use self::payload::HistoryPayload;
 
-/// Retention target, allocated only as snapshots are recorded.
 pub(crate) const DEFAULT_HISTORY_BYTES: usize = 1024 * 1024 * 1024;
 pub(crate) const DEFAULT_HISTORY_COUNT: usize = usize::MAX;
 

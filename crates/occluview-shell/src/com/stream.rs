@@ -21,8 +21,7 @@ pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
     read_inner(stream, None)
 }
 
-/// Read under the caller's absolute budget, checked before `Stat` and between
-/// chunks; a synchronous COM call is not interrupted.
+/// Read under the caller's absolute budget; a synchronous COM call is not interrupted.
 pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
     if Instant::now() >= deadline {
         return Ok(StreamRead::TimedOut);

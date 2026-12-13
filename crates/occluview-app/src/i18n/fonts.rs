@@ -20,7 +20,7 @@ mod tests {
 
     #[test]
     fn default_proportional_font_covers_catalog_scripts() {
-        // Cyrillic block + ё/Ё.
+        // Cyrillic block.
         let cyrillic: String = ('\u{410}'..='\u{44f}').collect();
         assert_eq!(missing(UBUNTU_LIGHT, &cyrillic), String::new());
         assert_eq!(

@@ -5,8 +5,7 @@ use crate::error::FormatError;
 use glam::{DMat4, Mat4, Vec3};
 use occluview_core::{MeshBuilder, Vertex};
 
-/// Emit one primitive into `builder`: push its vertex streams and triangles.
-/// Winding is reversed when the transform mirrors.
+/// Emit one primitive into `builder`; winding is reversed when the transform mirrors.
 pub(super) fn emit_primitive(
     doc: &schema::Document,
     prim: &schema::Primitive,
@@ -65,8 +64,7 @@ pub(super) fn emit_primitive(
         transform,
         builder,
     )?;
-    // Positions are baked into the mesh, so a reflection must also reverse
-    // corners to retain glTF's front-facing side in the stored geometry.
+    // Positions are baked, so a reflection must reverse corners to keep front faces.
     let mirrored = transform.as_dmat4().determinant() < 0.0;
     let mut push_triangle = |a, b, c| {
         let (b, c) = if mirrored { (c, b) } else { (b, c) };
@@ -82,8 +80,7 @@ pub(super) fn emit_primitive(
         }
         for chunk in indices.as_chunks::<3>().0 {
             let (a, b, c) = (chunk[0], chunk[1], chunk[2]);
-            // Untrusted corners: `base + a` wraps in release and a sentinel
-            // could alias a valid vertex, so reject corners at or above the count.
+            // `base + a` can wrap, so reject corners at or above the vertex count.
             let limit = u32::try_from(vertex_count).unwrap_or(u32::MAX);
             if a >= limit || b >= limit || c >= limit {
                 return Err(malformed("index out of range for this primitive"));
@@ -106,7 +103,6 @@ pub(super) fn emit_primitive(
     Ok(())
 }
 
-/// Per-vertex attribute streams; POSITION defines the vertex count.
 struct VertexStreams<'a> {
     positions: &'a [[f32; 3]],
     normals: Option<&'a [[f32; 3]]>,
@@ -114,8 +110,6 @@ struct VertexStreams<'a> {
     uvs: Option<&'a [[f32; 2]]>,
 }
 
-/// Push every stream as vertices and return the handle of the first, the index
-/// base.
 fn push_vertices(
     streams: VertexStreams<'_>,
     transform: Mat4,
