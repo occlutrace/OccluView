@@ -1,9 +1,7 @@
 use super::*;
 
-/// Area-weighted median of each face's second-longest edge, in millimetres, so a
-/// tiny over-tessellated patch cannot prescribe the resolution of the whole
-/// surface. `NaN` when no face has positive area; the caller then falls back to
-/// the policy target. `verts` holds xyz triples, `tris` vertex indices.
+/// Area-weighted median of each face's second-longest edge, in millimetres.
+/// `NaN` when no face has positive area.
 pub(in crate::sculpt_session) fn input_spacing_mm(verts: &[f32], tris: &[u32]) -> f64 {
     let point = |v: u32| {
         let i = v as usize * 3;
@@ -41,9 +39,7 @@ pub(in crate::sculpt_session) fn input_spacing_mm(verts: &[f32], tris: &[u32]) -
 }
 
 impl SculptSession {
-    /// Target edge length for a dab: the smaller of the opening surface's
-    /// spacing and the policy's radius-derived target. `None` for an unusable
-    /// radius.
+    /// Target edge length for a dab: the smaller of the input spacing and the policy target.
     pub(in crate::sculpt_session::kernel) fn target_edge_mm(
         &self,
         radius: f64,

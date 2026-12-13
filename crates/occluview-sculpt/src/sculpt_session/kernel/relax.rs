@@ -1,5 +1,4 @@
-//! Relax: two-pass normal-only local smoothing for the Relax brush mode,
-//! entered with Ctrl+Shift while adding or removing material.
+//! Relax: two-pass normal-only smoothing for the Relax brush mode.
 
 use super::*;
 use crate::hash::FxHashMap;
@@ -85,9 +84,7 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// One pass along `normal`: the signed normal projection of the one-ring
-    /// centroid offset, scaled by `gain`. Neighbours are read from `first`,
-    /// then `second`, then the live surface.
+    /// One smoothing pass along `normal`; neighbours come from the stencil maps, then the live surface.
     fn relax_pass(&self, group: u32, normal: DVec3, pass: RelaxStencil<'_>) -> Option<DVec3> {
         let mut mean = DVec3::ZERO;
         let mut count = 0usize;

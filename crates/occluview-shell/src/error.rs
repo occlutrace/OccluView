@@ -2,8 +2,7 @@
 
 use thiserror::Error;
 
-/// Errors raised by the shell extension. A transient failure returns an error
-/// HRESULT so Explorer does not cache it.
+/// Errors raised by the shell extension; transient failures must not be cached.
 #[derive(Debug, Error)]
 pub enum ShellError {
     #[error(transparent)]

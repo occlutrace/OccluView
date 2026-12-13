@@ -1,5 +1,5 @@
-/// A distance from touch in millimetres, spelled in micrometres below 0.9995 mm
-/// and in millimetres at or above it. Non-finite input returns `-- µm`.
+/// Distance from touch in millimetres, spelled in µm below 0.9995 and in mm at
+/// or above it. Non-finite input returns `-- µm`.
 pub fn format_contact_value(magnitude_mm: f64) -> String {
     if !magnitude_mm.is_finite() {
         return "-- µm".to_owned();
@@ -11,8 +11,7 @@ pub fn format_contact_value(magnitude_mm: f64) -> String {
     }
 }
 
-/// The same reading in the operator's chosen length unit: micrometres or
-/// millimetres, or inches with four decimals.
+/// Same reading in the operator's unit: µm or mm, or inches with four decimals.
 #[must_use]
 pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> String {
     match unit {
@@ -26,14 +25,10 @@ pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> St
     }
 }
 
-/// Which length unit a contact reading is shown in.
-///
-/// The app maps its `UnitDisplay` preference onto this.
+/// Length unit for a contact reading; the app maps its `UnitDisplay` here.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ContactLengthUnit {
-    /// Millimetres (or micrometres for a sub-millimetre gap).
     #[default]
     Millimeters,
-    /// Inches.
     Inches,
 }

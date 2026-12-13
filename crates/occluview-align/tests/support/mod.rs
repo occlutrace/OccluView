@@ -1,9 +1,5 @@
-//! Synthetic-only registration fixtures; truth never enters registration inputs.
-//!
-//! Gaussian noise uses an independently expressed Box-Muller transform
-//! (<https://doi.org/10.1214/aoms/1177706645>); streams are fixed and separate
-//! for independently sampled surfaces, and no operating-system randomness is
-//! used. Random state comes from a SplitMix64 mixer.
+//! Synthetic-only registration fixtures. Fixed streams and Box-Muller noise;
+//! no OS randomness.
 #![allow(
     dead_code,
     clippy::cast_precision_loss,
