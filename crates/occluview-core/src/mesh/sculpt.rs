@@ -5,8 +5,7 @@ use glam::Vec3;
 use std::sync::{Arc, OnceLock};
 
 impl Mesh {
-    /// Rebuild from new geometry, keeping the name; `None` on empty or
-    /// out-of-range indices. The texture is copied only when it has UVs.
+    /// Rebuild from new geometry, keeping the name; `None` on invalid indices.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
         if indices.is_empty()
@@ -61,7 +60,6 @@ impl Mesh {
         })
     }
 
-    /// Sculpt snapshot with no bounding box or BVH; the principal frame is carried.
     #[must_use]
     pub fn with_sculpted_vertices_uncached(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

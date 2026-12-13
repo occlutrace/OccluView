@@ -49,8 +49,7 @@ pub(crate) fn split_vertex_fans(
     Ok(true)
 }
 
-/// Split boundary-junction vertices per incident fan so meeting rims become simple
-/// loops. `frozen` names vertices to leave alone; `None` when nothing pinches.
+/// Split boundary-junction vertices per incident fan; `frozen` names vertices to leave alone.
 pub(crate) fn split_boundary_pinch_vertices(
     mesh: &MeshEditBuffers,
     frozen: Option<&[bool]>,

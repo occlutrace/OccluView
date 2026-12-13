@@ -1,8 +1,6 @@
 //! Typed render invalidation for the viewport.
-//! Three generations feed four consumers; each consumer tracks its cursor.
 
 /// Redraw and cache-staleness state for the viewport.
-/// A scene change stales the live consumer even with no viewport attached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RenderInvalidation {
     frame: u64,
@@ -16,17 +14,14 @@ pub struct RenderInvalidation {
 }
 
 impl RenderInvalidation {
-    /// Clean state: nothing pending, no consumer stale.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The camera moved; uploaded geometry stays valid and only a repaint is needed.
     pub fn request_redraw(&mut self) {
         self.frame = self.frame.wrapping_add(1);
     }
 
-    /// Tool overlays, dialogs, or panels changed presentation state.
     pub fn overlay_tools_changed(&mut self) {
         self.request_redraw();
     }
@@ -50,7 +45,6 @@ impl RenderInvalidation {
         self.scene = self.scene.wrapping_add(1);
     }
 
-    /// Clear pending work and bring all cursors up to current generations.
     pub fn reset(&mut self) {
         self.consumed_frame = self.frame;
         self.consumed_live_scene = self.scene;
@@ -168,7 +162,6 @@ mod tests {
         assert!(state.offscreen_scene_stale());
         assert!(state.live_overlay_stale());
         assert!(state.offscreen_overlay_stale());
-        // One path consuming must not hide the update from the other.
         state.consume_live_scene();
         state.consume_live_overlay();
         assert!(!state.live_scene_stale());
@@ -210,7 +203,6 @@ mod tests {
         assert!(!state.offscreen_scene_stale());
         assert!(!state.live_overlay_stale());
         assert!(!state.offscreen_overlay_stale());
-        // Generations keep advancing after a reset.
         state.selection_changed();
         assert!(state.live_overlay_stale());
         assert!(state.offscreen_overlay_stale());

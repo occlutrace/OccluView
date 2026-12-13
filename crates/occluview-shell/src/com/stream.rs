@@ -1,5 +1,4 @@
-//! Apartment-local adapter from COM streams to the bounded byte reader; all COM
-//! calls stay on the calling apartment.
+//! COM stream adapter to the bounded byte reader; calls stay on the calling apartment.
 
 use crate::stream_read::{
     read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds,
@@ -29,8 +28,7 @@ pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::
     read_inner(stream, Some(deadline))
 }
 
-/// Rewind and read under the caller's absolute budget.
-/// Also checks before `Seek`; a call in progress is not cancelled.
+/// Rewind, then read under `deadline`; a call in progress is not cancelled.
 pub(super) fn rewind_and_read_until(
     stream: &IStream,
     deadline: Instant,
@@ -43,9 +41,8 @@ pub(super) fn rewind_and_read_until(
 }
 
 fn read_inner(stream: &IStream, deadline: Option<Instant>) -> windows::core::Result<StreamRead> {
-    // SAFETY: `stat` is a zeroed stack STATSTG; STATFLAG_NONAME avoids an allocation.
+    // SAFETY: zeroed valid STATSTG; `stat` is a writable out-parameter.
     let mut stat: STATSTG = unsafe { std::mem::zeroed() };
-    // SAFETY: passing a valid pointer to our zeroed STATSTG.
     unsafe { stream.Stat(&mut stat, STATFLAG(1))? };
     let declared = if stat.cbSize > 0 {
         #[allow(clippy::cast_possible_truncation)]

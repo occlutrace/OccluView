@@ -1,6 +1,5 @@
-//! GLB reader for the glTF 2.0 subset used by the viewer: triangles with
-//! `POSITION`, optional `NORMAL`/`COLOR_0`/`TEXCOORD_0`, and integer indices.
-//! External `.gltf`, buffers and images are out.
+//! GLB reader for the glTF 2.0 subset: triangles with `POSITION`, optional
+//! `NORMAL`/`COLOR_0`/`TEXCOORD_0`, and integer indices. External files are out.
 
 #![allow(
     clippy::cast_possible_truncation,

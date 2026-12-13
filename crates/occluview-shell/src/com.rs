@@ -1,9 +1,5 @@
-//! COM server root: the DLL exports, shared HRESULT helpers, and the panic
-//! boundary around every COM entry.
-//!
-//! A broken or unsupported file yields a placeholder bitmap Explorer may cache;
-//! a transient miss fails with an HRESULT, since the thumbcache keeps any bitmap
-//! returned with `S_OK`. No panic crosses this boundary.
+//! COM server root: DLL exports, shared HRESULT helpers, and the panic boundary
+//! around every entry. A transient miss fails, so the thumbcache caches no placeholder.
 
 // FFI/COM glue: raw pointers, ABI casts, and generated vtable code.
 #![allow(
@@ -14,7 +10,6 @@
     clippy::not_unsafe_ptr_arg_deref,
     clippy::ptr_as_ptr,
     clippy::borrow_as_ptr,
-    // `windows::core::implement` vtable adapters need these lint exceptions.
     clippy::ref_as_ptr,
     clippy::inline_always,
     clippy::unnecessary_cast,
@@ -194,9 +189,8 @@ fn s_false() -> windows::core::Error {
     windows::core::Error::from_hresult(S_FALSE)
 }
 
-/// Run a COM entry body, converting a panic into `fallback`.
-///
-/// A panic unwinding past an `extern "system"` vtable shim aborts the process.
+/// Run a COM entry body, converting a panic into `fallback`. A panic unwinding
+/// past an `extern "system"` vtable shim aborts the process.
 pub(super) fn com_entry<T>(
     context: &'static str,
     fallback: impl FnOnce() -> T,

@@ -74,7 +74,6 @@ impl SculptSession {
             };
             selection.push((group, fair_share));
         }
-        // Hold one live ring around painted vertices so the rim does not truncate them.
         let painted_rows = selection.len();
         for index in 0..painted_rows {
             let group = selection[index].0;

@@ -6,7 +6,7 @@ use glam::{Affine3A, Quat, Vec3};
 /// Largest turn one Ctrl-drag frame may apply, in radians.
 pub(crate) const MAX_TILT_STEP_RAD: f32 = 0.18;
 
-/// Which directions a hand drag is allowed to move in.
+/// Which directions a hand drag may move in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum DragConstraint {
     #[default]
@@ -48,10 +48,9 @@ pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f3
 }
 
 /// How short a constrained axis, or how flat a plane, may look and still be dragged.
-/// Below it an end-on axis stops and an edge-on plane keeps its shared line.
 const MIN_CONSTRAINT_FORESHORTENING: f32 = 0.2;
 
-/// The motion inside a constraint that keeps the scan under the cursor.
+/// Motion inside a constraint that keeps the scan under the cursor.
 /// `delta` is cursor travel across the view plane and `toward_viewer` its normal.
 pub(crate) fn constrain_translation(
     delta: Vec3,
@@ -62,7 +61,6 @@ pub(crate) fn constrain_translation(
     match constraint {
         DragConstraint::Free => delta,
         DragConstraint::ZOnly => {
-            // Squared length of the Z axis as the view shows it.
             let shown = 1.0 - normal.z * normal.z;
             if shown < MIN_CONSTRAINT_FORESHORTENING * MIN_CONSTRAINT_FORESHORTENING {
                 Vec3::ZERO
@@ -72,7 +70,6 @@ pub(crate) fn constrain_translation(
         }
         DragConstraint::XyPlane => {
             if normal.z.abs() < MIN_CONSTRAINT_FORESHORTENING {
-                // Edge-on, the plane shows as the line it shares with the view plane.
                 let shared = Vec3::Z.cross(normal).normalize_or_zero();
                 shared * delta.dot(shared)
             } else {
@@ -83,9 +80,8 @@ pub(crate) fn constrain_translation(
     }
 }
 
-/// Convert a screen drag into a world translation across the view plane.
-/// Returns zero for non-finite input, non-positive `world_per_pixel`, or an
-/// overflowing product.
+/// World translation for a screen drag across the view plane.
+/// Zero for non-finite input, non-positive `world_per_pixel`, or an overflow.
 pub(crate) fn screen_delta_to_world(
     delta_px: egui::Vec2,
     camera_right: Vec3,
@@ -118,7 +114,6 @@ pub(crate) struct TurnFrame {
     pub(crate) toward_viewer: Vec3,
     pub(crate) camera_right: Vec3,
     pub(crate) camera_up: Vec3,
-    /// The world point the scan turns about.
     pub(crate) centre: Vec3,
     pub(crate) radius: f32,
 }
@@ -160,14 +155,12 @@ pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame)
     }
     let arm = grabbed - frame.centre;
     let mut from = glam::Vec2::new(arm.dot(right), arm.dot(up));
-    // A point of the scan cannot be far outside its own bounding sphere.
     if !from.is_finite() || from.length() > frame.radius * MAX_GRAB_RADII {
         from = glam::Vec2::ZERO;
     }
     let to = from + glam::Vec2::new(travel.dot(right), travel.dot(up));
     let handle = ball_point(from, frame.radius);
     let target = ball_point(to, frame.radius);
-    // Cross and dot give the arc; a slow drag's angle is below cosine resolution.
     let normal = handle.cross(target);
     let angle = normal.length().atan2(handle.dot(target));
     let world_axis = (right * normal.x + up * normal.y + toward * normal.z).normalize_or_zero();
@@ -177,7 +170,6 @@ pub(crate) fn turn_following_grab(grabbed: Vec3, travel: Vec3, frame: TurnFrame)
     Quat::from_axis_angle(world_axis, angle.min(MAX_TILT_STEP_RAD))
 }
 
-/// Turn a scan around a world-space pivot; identity for non-finite input.
 pub(crate) fn rotation_about_pivot(turn: Quat, pivot: Vec3) -> Affine3A {
     if !pivot.is_finite() || !turn.is_finite() {
         return Affine3A::IDENTITY;

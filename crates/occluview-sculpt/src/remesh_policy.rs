@@ -1,6 +1,6 @@
 //! Topology-edit policy: density laws, work budgets, and the revision fence.
 
-/// Fenced topology revision: one increment per topology-changing dab; undo rewinds it.
+/// Topology revision; undo rewinds it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct TopologyRevision(pub u32);
 
@@ -12,26 +12,20 @@ impl TopologyRevision {
     }
 }
 
-/// One versioned policy for the whole dab: target spacing and work budgets.
 #[derive(Clone, Copy, Debug)]
 pub struct RemeshPolicy {
     pub target_fraction_of_radius: f64,
     pub split_hysteresis: f64,
-    /// Collapse below this multiple of the target; surviving edges must stay
-    /// under the split threshold.
+    /// Collapse below this multiple of the target.
     pub collapse_hysteresis: f64,
     pub max_candidates_per_dab: usize,
-    /// Committed operations per dab; exhaustion skips topology work, Smooth keeps running.
     pub max_operations_per_dab: usize,
-    /// Longest-edge split sweeps per densify call.
     pub max_densify_sweeps: usize,
     pub max_journal_bytes_per_dab: usize,
-    /// Journal bytes per stroke; topology work stands down past this.
     pub max_journal_bytes_per_stroke: usize,
-    /// Net live groups one stroke may add; merges refund splits.
     pub max_added_groups_per_stroke: usize,
     pub max_added_groups_per_session: usize,
-    /// Optional cap on the target edge length, in millimetres; `None` is uncapped.
+    /// Optional cap on the target edge length in millimetres; `None` is uncapped.
     pub max_target_mm: Option<f64>,
 }
 
@@ -52,8 +46,7 @@ impl RemeshPolicy {
         }
     }
 
-    /// Target edge length for a dab radius, capped by `max_target_mm`; `None` for
-    /// a non-finite or non-positive radius.
+    /// Target edge length for a dab radius, capped by `max_target_mm`.
     pub fn target_for_radius(&self, radius: f64) -> Option<f64> {
         if radius.is_finite() && radius > 0.0 {
             let target = radius * self.target_fraction_of_radius;
@@ -74,8 +67,6 @@ impl RemeshPolicy {
         target * self.collapse_hysteresis
     }
 
-    /// Groups still admitted, counted live so retired slots do not consume the
-    /// growth budget.
     pub fn remaining_group_growth(
         &self,
         groups: u32,

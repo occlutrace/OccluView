@@ -51,7 +51,6 @@ fn is_zip_magic(bytes: &[u8]) -> bool {
     bytes.len() >= 4 && bytes[..4] == [0x50, 0x4B, 0x03, 0x04]
 }
 
-/// Whether the first meaningful line is an OBJ record; reads a bounded window.
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
     const MAX_RECORD_BYTES: usize = 4096;
     const PROBE_WINDOW_BYTES: usize = 64 * 1024;

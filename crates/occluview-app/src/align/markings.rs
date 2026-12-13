@@ -1,15 +1,12 @@
-//! Exclusion masks for both scans of an alignment, keyed by mesh identity. The
-//! two masks, the revision and the per-side touched lists move together.
+//! Exclusion masks for both scans of an alignment, keyed by mesh identity.
 
 use std::sync::Arc;
 
 use glam::DVec3;
 use occluview_align::{apply_brush, invert, set_all, MaskEdit, Rigid, INCLUDED};
 
-/// Opaque blue used for marked-out surface.
 pub(crate) const MARKED_OUT_COLOR: [u8; 4] = [58, 108, 196, 255];
 
-/// Which scan of the pair a marking belongs to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AlignSide {
     #[default]
@@ -21,15 +18,13 @@ impl AlignSide {
     pub(crate) const BOTH: [Self; 2] = [Self::Moving, Self::Fixed];
 }
 
-/// Result of a whole-mesh command: excluded vertex count and mesh vertex count.
-/// A zero count on a non-empty mesh needs the command, not the count, to explain it.
+/// Result of a whole-mesh command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MaskCommandOutcome {
     pub(crate) marked: usize,
     pub(crate) vertex_count: usize,
 }
 
-/// One whole-mesh command from the Brush tool window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MaskCommand {
     FitEverywhere,
@@ -84,26 +79,23 @@ impl MaskCommand {
     }
 }
 
-/// Identity of the mesh a mask was painted on; the geometry id changes whenever the vertices do.
+/// Mesh a mask was painted on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MaskIdentity {
     pub(crate) geometry: u64,
     pub(crate) vertex_count: usize,
 }
 
-/// One scan's markings, and how much of it they cover.
 #[derive(Clone, Debug, Default)]
 struct SideMarkings {
     mask: Option<Arc<Vec<u8>>>,
     painted_on: Option<MaskIdentity>,
-    /// Bytes that are `EXCLUDED`, kept in step with `mask` by every method here.
+    /// Count of `EXCLUDED` bytes, kept in step with `mask`.
     marked: usize,
-    /// Vertices changed by the last dab or Mark automatic on this side.
     touched: Vec<u32>,
 }
 
 impl SideMarkings {
-    /// The mask, but only if it still describes this exact mesh.
     fn mask_for_mesh(&self, mesh: MaskIdentity) -> Option<&Arc<Vec<u8>>> {
         if self.painted_on != Some(mesh) {
             return None;
@@ -130,14 +122,12 @@ impl SideMarkings {
     }
 }
 
-/// The markings on both scans of one alignment.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Markings {
     moving: SideMarkings,
     fixed: SideMarkings,
     /// Bumped on every change; caches key on this, not on mask contents.
     revision: u64,
-    /// Whether the pointer is mid-stroke.
     stroke_open: bool,
 }
 
@@ -160,7 +150,6 @@ impl Markings {
         self.side(side).mask_for_mesh(mesh).map(Arc::clone)
     }
 
-    /// Whether this side carries marks painted on other geometry.
     pub(crate) fn stale_for(&self, side: AlignSide, mesh: MaskIdentity) -> bool {
         self.side(side).stale_for(mesh)
     }
@@ -169,12 +158,10 @@ impl Markings {
         self.revision
     }
 
-    /// The vertices the last dab changed on this side.
     pub(crate) fn touched(&self, side: AlignSide) -> &[u32] {
         &self.side(side).touched
     }
 
-    /// The pointer came up; returns whether a stroke was open.
     pub(crate) fn close_stroke(&mut self) -> bool {
         std::mem::take(&mut self.stroke_open)
     }
@@ -302,13 +289,11 @@ impl Markings {
     }
 }
 
-/// Disc of surface kept at each arrow end by [`MaskCommand::MarkAutomatic`].
 pub(crate) struct AutomaticKeep<'a> {
     pub(crate) centres: &'a [DVec3],
     pub(crate) radius_mm: f64,
 }
 
-/// Mesh data one marking operation acts on, as flat arrays and a pose.
 pub(crate) struct MarkedMesh<'a> {
     pub(crate) positions: &'a [f32],
     pub(crate) pose: Rigid,

@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 pub const DEFAULT_THUMBNAIL_TIMEOUT: Duration = Duration::from_millis(6_000);
 /// Prewarm setup budget; a real request keeps its own shorter deadline.
 const THUMBNAIL_RENDERER_PREWARM_TIMEOUT: Duration = Duration::from_secs(15);
-/// Cache-warm floor for a worker that outlived its deadline.
 const BACKGROUND_CACHE_WARM_TIMEOUT: Duration = DEFAULT_THUMBNAIL_TIMEOUT;
 
 /// Timing and adapter policy for one request; both deadlines are fixed at construction.

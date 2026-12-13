@@ -53,17 +53,11 @@ pub(crate) struct EditModeController {
     selections: FaceSelectionSet,
     active_layer_id: Option<SceneMeshId>,
     next_token: u64,
-    /// Primary selection gesture, mutually exclusive with the other modes.
     gesture: SelectGesture,
-    /// Lasso mode: surface when false, through-mesh when true.
     through_mesh: bool,
-    /// Workspace checkpoint held until Done or Cancel.
     edit_checkpoint: Option<EditCheckpointId>,
-    /// Dirty marker for the whole session.
     session_dirty: bool,
-    /// Layer the live session targets; cleared on Done/Cancel.
     session_layer_id: Option<SceneMeshId>,
-    /// Whether the last edit stored its snapshot.
     last_snapshot_stored: bool,
     pending_history_command: Option<HistoryCommandId>,
     session_start_failure: Option<EditSessionStartFailure>,
@@ -137,7 +131,6 @@ impl EditModeController {
         })
     }
 
-    /// Arm or disarm Object pick. Returns true when the gesture changed.
     pub(crate) fn set_object_mode(&mut self, active: bool) -> bool {
         self.set_gesture(if active {
             SelectGesture::Object
@@ -166,12 +159,11 @@ impl EditModeController {
         self.edit_checkpoint.is_some()
     }
 
-    /// Consume the reason the latest Edit-session entry failed, if any.
     pub(crate) fn take_session_start_failure(&mut self) -> Option<EditSessionStartFailure> {
         self.session_start_failure.take()
     }
 
-    /// Toggle the surface/through-mesh selection mode. Returns true when changed.
+    /// Toggle the surface/through-mesh mode. Returns true when changed.
     pub(crate) fn set_through_mesh(&mut self, through_mesh: bool) -> bool {
         if self.through_mesh == through_mesh {
             return false;

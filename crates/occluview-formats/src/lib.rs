@@ -39,7 +39,6 @@ pub mod write;
 /// File extensions the v1 open surfaces accept.
 pub const V1_OPEN_EXTENSIONS: &[&str] = &["stl", "ply", "obj", "glb", "off"];
 
-/// Reader interface; unused, since `dispatch` calls each module's `read` directly.
 pub trait FormatReader {
     fn format_name(&self) -> &'static str;
 

@@ -1,5 +1,4 @@
-//! Flatten (Minus) dab displacement. Selection, protection and undo belong to
-//! the caller.
+//! Flatten (Minus) dab displacement; selection, protection and undo belong to the caller.
 
 use glam::DVec3;
 
@@ -8,8 +7,7 @@ pub trait FlattenSurface {
     fn flatten_position(&self, vertex: u32) -> DVec3;
 }
 
-/// Displacement toward the plane, scaled by `clamp(strength, 0, 1)` and `weight`;
-/// zero on non-finite input or a non-positive weight.
+/// Displacement toward the plane, scaled by `clamp(strength, 0, 1)` and `weight`; zero on non-finite input or a non-positive weight.
 #[allow(clippy::too_many_arguments)]
 pub fn flatten_displacement<S: FlattenSurface>(
     surface: &S,

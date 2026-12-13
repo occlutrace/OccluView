@@ -1,10 +1,7 @@
 //! Base64 for the texture stored in a PLY header comment.
-//!
-//! Standard alphabet with padding (RFC 4648).
 #![allow(clippy::cast_possible_truncation)]
 
-/// Decode standard base64 with padding. Whitespace is ignored; a byte outside
-/// the alphabet, or wrong padding, yields `None`.
+/// Decode standard base64 with padding; whitespace is ignored and malformed input yields `None`.
 pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let mut accumulator = 0u32;
@@ -18,7 +15,7 @@ pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
             padding += 1;
             continue;
         }
-        // Data after the first padding character is malformed, not ignored.
+        // Data after padding is malformed.
         if padding > 0 {
             return None;
         }
@@ -42,12 +39,10 @@ pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
     }
     match (sextets, padding) {
         (0, 0) => Some(out),
-        // Two sextets carry one byte; the four unused bits must be zero.
         (2, 2) if accumulator.trailing_zeros() >= 4 => {
             out.push((accumulator >> 4) as u8);
             Some(out)
         }
-        // Three sextets carry two bytes; the two unused bits must be zero.
         (3, 1) if accumulator.trailing_zeros() >= 2 => {
             out.push((accumulator >> 10) as u8);
             out.push((accumulator >> 2) as u8);

@@ -3,7 +3,6 @@ use glam::{Vec2, Vec3};
 use super::{Camera, MAX_ORTHOGRAPHIC_HEIGHT_MM, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
 impl Camera {
-    /// Focus the view and orbit gestures on a world-space point.
     pub fn focus_on(&mut self, point: Vec3) {
         if point.is_finite() {
             self.target = point;
@@ -11,8 +10,7 @@ impl Camera {
         }
     }
 
-    /// Multiply the orthographic height by `scale`; non-positive or non-finite
-    /// factors are ignored. The result is clamped to the height limits.
+    /// Scale the orthographic height, capped at the height limits; invalid factors are ignored.
     pub fn zoom_by(&mut self, scale: f32) {
         if !scale.is_finite() || scale <= 0.0 {
             return;
@@ -25,8 +23,7 @@ impl Camera {
         };
     }
 
-    /// Zoom around a screen point, keeping the world point under it fixed.
-    /// Returns `true` when the clamped height changed.
+    /// Zoom around a screen point, keeping the world point under it fixed; returns whether the height changed.
     #[expect(
         clippy::float_cmp,
         reason = "exact stored orthographic_height identity, not a tolerance check"
@@ -83,7 +80,6 @@ impl Camera {
         new_height != old_height
     }
 
-    /// Pan the target in the view plane by screen-space pixels, following the pointer.
     pub fn pan_screen(&mut self, delta_px: Vec2, viewport_px: Vec2) {
         let viewport_height = viewport_px.y.max(1.0);
         if !delta_px.is_finite() || !viewport_px.is_finite() {

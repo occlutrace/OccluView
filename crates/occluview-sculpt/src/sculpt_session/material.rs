@@ -84,7 +84,6 @@ impl SculptSession {
         }
     }
 
-    /// Give every material edit of the closing stroke its final value.
     pub(super) fn seal_material_edits(&self, journal: &mut TopoJournal) {
         let live = self.verts.len() / 3;
         for edit in &mut journal.material {

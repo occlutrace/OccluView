@@ -10,7 +10,7 @@ impl SceneContext<'_> {
         self.tools.bridge_split_disc.disarm();
         self.tools.bridge_split_section.reset();
         self.document.sync_edit_mode_to_scene(&scene);
-        // A sculpt commit preserves topology_id, so a scene swap must drop the session.
+        // A sculpt session survives a commit; a scene swap must drop it.
         self.tools.sculpt.invalidate_session();
         self.document.install_scene_content(scene);
         self.enrol_align_arrivals();
@@ -28,7 +28,6 @@ impl SceneContext<'_> {
                 .locale
                 .tr(crate::i18n::message_id!("align-status-scan-changed")),
         );
-        // World anchors may dangle over replaced geometry; material-only updates keep them.
         self.tools.measure.clear_measurements();
         if !self.has_measurable_layer() {
             self.tools.measure.disarm();
@@ -64,12 +63,9 @@ impl SceneContext<'_> {
     }
 
     pub(in crate::app) fn clear_scene(&mut self) {
-        // Overlay cleanup may edit the scene; detach this handle first.
         let scene = self.document.take_scene_for_clear();
-        // Revoke the armed pose and worker generation before a new scene reuses the layer id.
         self.reset_align_state_for_scene_clear();
         drop(scene);
-        // A background sculpt completion must not outlive this generation.
         self.tools.sculpt.invalidate_session();
         self.document.clear_scene_content();
         self.clear_live_viewport();

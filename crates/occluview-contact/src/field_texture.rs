@@ -5,7 +5,6 @@ pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldTexels {
-    /// `width * height * 4` bytes.
     pub rgba: Vec<u8>,
     /// Texels per row; vertex `i` lives at `(i % width, i / width)`.
     pub width: u32,

@@ -1,21 +1,16 @@
-//! Pass 1: weld duplicate vertices.
-//!
-//! Equal position, color and UV weld; the lowest index represents the run.
+//! Pass 1: weld duplicate vertices by position, color and UV.
 
 use glam::DVec3;
 
 use super::RepairReport;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError};
 
-/// Position + color + UV bit patterns; equal keys weld.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum WeldKey {
     Exact([u32; 3], [u8; 4], [u32; 2]),
     Quantized([u64; 3], [u8; 4], [u32; 2]),
 }
 
-/// Weld vertices with matching position, color, and UV payload. Position keys
-/// quantize by `weld_epsilon`, capped at `1e-3` of the bounding-box diagonal.
 pub(super) fn merge_vertices(
     mesh: &mut MeshEditBuffers,
     weld_epsilon: f32,
@@ -36,7 +31,6 @@ pub(super) fn merge_vertices(
         .collect();
     keyed.sort_unstable();
 
-    // The run head is the lowest original index and becomes the representative.
     let mut representative_of: Vec<usize> = (0..vertex_count).collect();
     let mut run_start = 0;
     for scan in 1..=keyed.len() {
@@ -133,6 +127,5 @@ fn axis_key(value: f32, epsilon: f64) -> u64 {
         return 0;
     }
     let scaled = (f64::from(value) / epsilon).round();
-    // Adding positive zero canonicalizes a rounded negative zero as well.
     (scaled + 0.0).to_bits()
 }

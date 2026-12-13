@@ -2,7 +2,6 @@ use super::arch;
 use glam::DVec3;
 use occluview_align::Soup;
 
-/// Assembled test mesh; `spec` is set only for analytic dental arches.
 #[derive(Clone, Debug)]
 pub struct SyntheticMesh {
     pub positions: Vec<f32>,

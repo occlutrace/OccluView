@@ -60,7 +60,6 @@ impl SculptSession {
         true
     }
 
-    /// Shape is limited against the session baseline; orientation is checked per operation.
     pub(super) fn triangle_shape_is_safe_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,

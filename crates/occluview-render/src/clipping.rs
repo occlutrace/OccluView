@@ -1,17 +1,13 @@
-//! Cross-section clipping for the cut view: points with
-//! `dot(p, normal) - distance < 0` are cut away, `enabled = 0` renders unclipped.
-//! `ClipPlane` is a 32-byte Pod uniform: group 3 binding 0 in the mesh pipeline,
-//! group 2 binding 0 in the sculpt pipelines. The cap runs a stencil pass before
-//! the shaded draw; see `offscreen::Offscreen::render_with_cut_with_deadline`.
+//! Cross-section clipping: `dot(p, normal) - distance < 0` is cut away,
+//! `enabled = 0` renders unclipped. `ClipPlane` is the std140 uniform; the cap
+//! draws through a stencil pass first.
 
 use bytemuck::{Pod, Zeroable};
 
-/// A world-space clipping plane. 32 bytes, `#[repr(C)]`, Pod; the layout matches
-/// the std140 uniform (`vec3` at 16-byte alignment, 12 bytes of tail padding).
+/// World-space clipping plane; 32-byte `#[repr(C)]` Pod matching the std140 uniform.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
-    /// Unit normal in world space, pointing away from the kept side.
     pub normal: [f32; 3],
     /// Signed offset from the origin along `normal`.
     pub distance: f32,
@@ -21,7 +17,7 @@ pub struct ClipPlane {
 }
 
 impl ClipPlane {
-    /// A disabled plane: no clipping.
+    /// A plane that clips nothing.
     #[must_use]
     pub const fn disabled() -> Self {
         Self {
@@ -77,8 +73,7 @@ impl Default for CutViewSpec {
     }
 }
 
-/// A square cap quad in `plane`, centred on `center` projected onto the plane:
-/// four positions and six indices. Oversized to `half_extent`; zero degenerates it.
+/// Square cap quad in `plane`, centred on `center` projected onto the plane.
 #[must_use]
 pub fn cap_quad(
     plane: &ClipPlane,

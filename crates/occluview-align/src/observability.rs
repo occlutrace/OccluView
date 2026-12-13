@@ -17,13 +17,11 @@ const SAMPLE_BUDGET: usize = 40_000;
 /// Floor for six degrees of freedom; same as [`crate::MIN_MEASURED`].
 const MIN_SAMPLES: usize = 32;
 
-/// Smallest trusted Cholesky pivot; below it the samples do not span six modes.
 const MIN_PIVOT: f64 = 1e-12;
 
-/// At or below this the sensitivity is rounding noise. Dimensionless.
+/// At or below this the sensitivity is rounding noise.
 const BLIND_SENSITIVITY: f64 = 1e-5;
 
-/// Cyclic Jacobi sweeps per 6x6 diagonalization, fixed for repeatability.
 const SIX_BY_SIX_SWEEPS: usize = 32;
 
 type Matrix6 = [[f64; 6]; 6];
@@ -35,9 +33,7 @@ pub struct Observability {
     pub sensitivity: [f64; 6],
     /// Rotation of the least visible mode, in radians about [`Self::pivot`], at 1 mm RMS.
     pub blind_rotation: DVec3,
-    /// Translation of the least visible mode, in millimetres, at 1 mm RMS.
     pub blind_translation: DVec3,
-    /// Centroid of the measured points, in the fixed frame.
     pub pivot: DVec3,
     pub samples: u32,
 }
@@ -49,14 +45,13 @@ impl Observability {
         self.sensitivity[0]
     }
 
-    /// Fraction that reaches the number in the best-seen direction.
     #[must_use]
     pub fn best_sensitivity(&self) -> f64 {
         self.sensitivity[5]
     }
 
-    /// Largest true RMS displacement, in millimetres, behind `reported_rms_mm`.
-    /// Infinite below `BLIND_SENSITIVITY` or for a non-finite input. First order in the displacement.
+    /// Largest true RMS displacement, in millimetres, behind `reported_rms_mm`;
+    /// infinite when blind or non-finite. First order in the displacement.
     #[must_use]
     pub fn hidden_displacement_mm(&self, reported_rms_mm: f64) -> f64 {
         let worst = self.worst_sensitivity();
@@ -66,16 +61,14 @@ impl Observability {
         reported_rms_mm / worst
     }
 
-    /// Whether more than ten times the reported RMS could hide behind the number.
     #[must_use]
     pub fn has_blind_direction(&self) -> bool {
         self.worst_sensitivity() < 0.1
     }
 }
 
-/// Measure what the deviation map for this pair can and cannot see.
-/// `None` when too few samples reach the fixed surface, when they do not span six
-/// degrees of freedom, or when cancelled. Deterministic across thread counts.
+/// Measure what the deviation map for this pair can and cannot see. `None` when
+/// too few samples reach the fixed surface, they do not span six modes, or cancelled.
 #[must_use]
 pub fn observability(
     moving: Soup<'_>,
@@ -158,8 +151,7 @@ pub fn observability(
     })
 }
 
-/// Fold the correspondences into `C` (what the map sees) and `M` (what moved),
-/// serially in sample order for bit-repeatability.
+/// Fold correspondences into `C` (seen) and `M` (moved); serial for bit-repeatability.
 fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix6) {
     let mut seen = [[0.0f64; 6]; 6];
     let mut metric = [[0.0f64; 6]; 6];
@@ -172,7 +164,6 @@ fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix
                 *cell += row[index] * row[slot];
             }
         }
-        // `Gᵢ` maps a twist to a displacement `δ = ω × r + v`, one row per world axis.
         let jacobian = [
             [0.0, radius.z, -radius.y, 1.0, 0.0, 0.0],
             [-radius.z, 0.0, radius.x, 0.0, 1.0, 0.0],
@@ -189,8 +180,7 @@ fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix
     (seen, metric)
 }
 
-/// Lower-triangular `L` with `L Lᵀ = matrix`, or `None` when the matrix is not positive
-/// definite. `MIN_PIVOT` and `is_finite` are the only rejection path; there is no damping or retry.
+/// Lower-triangular `L` with `L Lᵀ = matrix`, or `None` when not positive definite.
 fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     let mut lower = [[0.0f64; 6]; 6];
     for row in 0..6 {
@@ -204,7 +194,6 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
                 sum -= lower[row][back] * lower[col][back];
             }
             if row == col {
-                // `is_finite` first, so a NaN pivot is rejected rather than slipping through.
                 if !sum.is_finite() || sum <= MIN_PIVOT {
                     return None;
                 }
@@ -217,7 +206,6 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     Some(lower)
 }
 
-/// `L⁻¹ A L⁻ᵀ`, turning the generalized problem `Cξ = λMξ` into an ordinary symmetric one.
 #[allow(clippy::needless_range_loop)]
 fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     let mut work = *matrix;
@@ -242,7 +230,6 @@ fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     work
 }
 
-/// Carry a whitened vector back to a twist: solve `Lᵀ ξ = y`.
 fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     let mut out = *whitened;
     for row in (0..6).rev() {
@@ -255,7 +242,6 @@ fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     out
 }
 
-/// Cyclic Jacobi on a symmetric 6x6: eigenvalues on the diagonal, eigenvectors in the columns.
 fn jacobi(matrix: &Matrix6) -> ([f64; 6], Matrix6) {
     let mut work = *matrix;
     let mut vectors = [[0.0f64; 6]; 6];

@@ -17,6 +17,7 @@ const BYTES_PER_VERTEX: u64 = 36;
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
+    /// Largest allowed ratio of geometry bytes to input bytes.
     pub const MAX_GEOMETRY_BYTES_PER_INPUT_BYTE: u64 = 12;
 
     #[inline]
@@ -25,6 +26,7 @@ impl MeshBuilder {
         Self::default()
     }
 
+    /// Mark the result as a point cloud (no triangle connectivity).
     #[inline]
     #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {

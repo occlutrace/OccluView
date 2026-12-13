@@ -1,11 +1,6 @@
 //! Scan-to-scan registration and deviation metrology for dental meshes.
 //!
-//! [`search_alignment`] returns candidate rigid motions with confidence and
-//! evidence; [`fit_pairs`] fits clicked point pairs. Neither edits a scene.
-//!
-//! A deviation map is each moving vertex's distance to the nearest fixed
-//! surface. It is one-sided, so uncovered surface reads [`Unmeasured`], and
-//! tangential motion understates displacement.
+//! [`search_alignment`] and [`fit_pairs`] return motions; neither edits a scene.
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::float_cmp))]
 

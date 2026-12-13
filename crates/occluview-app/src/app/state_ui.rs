@@ -38,9 +38,7 @@ pub(super) struct UiState {
     pub(super) workspace_modal_open: bool,
     /// Shared display preferences require every scene's cached frame to redraw.
     pub(super) render_preferences_changed: bool,
-    /// Runtime localizer; persisted preference lives in [`PersistenceState`](super::state_persistence::PersistenceState).
     pub(super) locale: crate::i18n::LocaleManager,
-    /// Whether the native window title was synced to the catalog.
     pub(super) native_title_sent: bool,
     pub(super) app_error: Option<AppErrorDialog>,
     pub(super) information_dialog: InformationDialog,
@@ -73,7 +71,6 @@ pub(super) struct SceneUiState {
     pub(super) status_message_since: Option<Instant>,
     pub(super) status_message_snapshot: Option<String>,
     pub(super) repair_report: crate::repair_report::RepairReportDialog,
-    /// A secondary-button gesture has moved far enough to count as a drag.
     pub(super) viewport_secondary_gesture_moved_since_press: bool,
     /// The viewport response the context menu was requested on, and whether it opens.
     pub(super) viewport_context_menu: Option<(egui::Response, bool)>,
@@ -173,8 +170,7 @@ impl UiState {
         }
     }
 
-    /// Whether a modal dialog owns the keyboard. Tools ask this instead of
-    /// listing dialogs, so Escape cannot reach a tool behind one.
+    /// Whether a modal dialog owns the keyboard; tools must not see input behind one.
     pub(super) fn modal_dialog_open(&self) -> bool {
         if self.workspace_modal_open {
             return true;
@@ -208,7 +204,6 @@ impl UiState {
         )
     }
 
-    /// Push the catalog window title to the native window.
     pub(super) fn sync_native_title(&mut self, ctx: &egui::Context) {
         if !self.native_title_sent {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.locale.window_title()));

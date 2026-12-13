@@ -1,25 +1,18 @@
-//! Dab-displacement clamping that cannot tear topology.
-//! The clamp projects the proposal onto the surface and caps tangential travel at
-//! half the shortest ring edge; normal travel passes through at the selection weight.
-//! It only proposes: step budgets, masks and undo stay in the session.
+//! Dab-displacement clamping that cannot tear topology: tangential travel is
+//! capped at half the shortest ring edge, normal travel passes at the weight.
 
 use glam::DVec3;
 
 /// Tangential travel as a share of the shortest ring edge.
 pub const KNOT_TANGENT_SHARE: f64 = 0.5;
 
-/// What the clamp needs: position, unit normal and one-ring neighbours per vertex.
 pub trait KnotSurface {
-    /// Position in the caller's index space.
     fn knot_position(&self, vertex: u32) -> DVec3;
-    /// Unit surface normal.
     fn knot_normal(&self, vertex: u32) -> DVec3;
-    /// One-ring neighbours.
     fn knot_neighbors(&self, vertex: u32) -> &[u32];
 }
 
-/// Project a raw dab onto the surface frame and clamp tangential travel.
-/// Held vertices stay zero; non-finite input is refused and weight is capped at 1.
+/// Project a dab onto the surface frame and clamp tangential travel.
 pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
     surface: &S,
     vertex: u32,
@@ -46,8 +39,7 @@ pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
     if travel <= 0.0 || !travel.is_finite() {
         return raw * w;
     }
-    // Shortest finite ring edge. Non-finite neighbours are skipped so a NaN edge
-    // cannot set the bound.
+    // Shortest finite ring edge; a NaN edge must not set the bound.
     let mut shortest = f64::INFINITY;
     let mut edges = 0usize;
     for &neighbor in surface.knot_neighbors(vertex) {
@@ -59,7 +51,6 @@ pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
             }
         }
     }
-    // No finite edge; the weight-scaled proposal is the only finite answer.
     if edges == 0 || !shortest.is_finite() {
         return raw * w;
     }

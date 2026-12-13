@@ -9,25 +9,19 @@ use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
 /// Result of applying a mesh edit to a core [`Mesh`].
 #[derive(Clone, Debug)]
 pub struct CoreMeshEditResult {
-    /// Edited mesh.
     pub mesh: Mesh,
-    /// Operation report.
     pub report: MeshEditReport,
 }
 
 /// Result of running the one-click repair pipeline on a core [`Mesh`].
 #[derive(Clone, Debug)]
 pub struct CoreMeshRepairResult {
-    /// Repaired mesh.
     pub mesh: Mesh,
-    /// Repair report.
     pub report: RepairReport,
 }
 
-/// How a rebuild treats the source mesh metadata.
 #[derive(Clone, Copy)]
 enum RebuildPolicy {
-    /// Keep the source name only.
     Edit,
     PreserveTexture,
     Sculpt,
@@ -78,40 +72,6 @@ fn source_texture(source: &Mesh) -> Option<MeshTexture> {
 
 /// Convert a core mesh into product-neutral editable buffers.
 #[must_use]
-pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
-    MeshEditBuffers {
-        vertices: mesh
-            .vertices()
-            .iter()
-            .map(EditVertex::from)
-            .collect(),
-        indices: mesh.indices().to_vec(),
-        topology: match mesh.kind() {
-            MeshKind::TriangleMesh => MeshTopology::TriangleMesh,
-            MeshKind::PointCloud => MeshTopology::PointCloud,
-        },
-    }
-}
-
-/// Rebuild a core mesh from editable buffers, taking preserved metadata from `source`.
-/// Invalid triangle indices become [`CoreError`].
-pub fn mesh_from_edit_buffers_like(
-    source: &Mesh,
-    buffers: MeshEditBuffers,
-) -> Result<Mesh, CoreError> {
-    mesh_from_edit_buffers_with_name(source, buffers, source.name().map(str::to_owned))
-}
-
-/// Live sculpt-session buffers for a whole-layer rebuild.
-pub trait SculptSessionBuffers {
-    /// Live vertex attributes in session order.
-    fn sculpt_vertices(&self) -> &[EditVertex];
-    /// Live triangle indices.
-    fn sculpt_indices(&self) -> &[u32];
-}
-
-/// Rebuild a core mesh from a live sculpt session after a dab changed topology.
-/// Mints a fresh `topology_id`; invalid session buffers become [`CoreError`].
 pub fn mesh_from_sculpt_session_like<S: SculptSessionBuffers + ?Sized>(
     source: &Mesh,
     session: &S,

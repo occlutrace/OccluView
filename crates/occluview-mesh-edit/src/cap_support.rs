@@ -1,5 +1,4 @@
-//! Surface data a cap reads around its rim: adjacency, guard rings and outside
-//! support across the seam.
+//! Surface data a cap reads around its rim: adjacency and outside support.
 
 use std::collections::{HashMap, HashSet};
 

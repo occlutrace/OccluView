@@ -16,7 +16,6 @@ pub use stats::deviation_stats;
 pub enum Orientation {
     #[default]
     Match,
-    /// Only where they face opposite ways; for a fixed mesh with inverted winding.
     Inverted,
     Ignored,
 }
@@ -27,7 +26,6 @@ pub const NO_DATA_COLOR: [u8; 4] = [128, 128, 128, 255];
 pub enum Validity {
     Measured,
     OutOfReach,
-    /// Nearest fixed surface is the open border, so it is not a deviation.
     BeyondBorder,
     DegenerateNormal,
     NonFinite,
@@ -50,7 +48,6 @@ impl Default for DeviationSettings {
     }
 }
 
-/// One signed value and one validity per moving vertex, in vertex order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeviationMap {
     /// Signed distance in millimetres; positive means outside the fixed surface.
@@ -61,7 +58,6 @@ pub struct DeviationMap {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Unmeasured {
     pub excluded: u32,
-    /// Nothing in reach, or only the fixed scan's open border.
     pub out_of_reach: u32,
     pub unusable: u32,
 }
@@ -75,8 +71,7 @@ impl Unmeasured {
     }
 }
 
-/// Summary over the measured vertices only; `summary` is `None` below
-/// [`MIN_MEASURED`], which is not zero.
+/// Summary over measured vertices; `summary` is `None` below [`MIN_MEASURED`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviationStats {
     pub measured: u32,
@@ -86,7 +81,6 @@ pub struct DeviationStats {
 
 pub const MIN_MEASURED: u32 = 32;
 
-/// Summary values for measured vertices; distances in millimetres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviationSummary {
     pub within_tolerance: f64,
@@ -101,7 +95,6 @@ pub struct DeviationSummary {
 pub enum RampMode {
     #[default]
     Magnitude,
-    /// Blue below, green at zero, red above.
     Signed,
 }
 
@@ -111,7 +104,6 @@ pub struct RampSettings {
     pub scale_mm: f64,
     /// Used by statistics only; it does not flatten the displayed ramp.
     pub tolerance_mm: f64,
-    /// Steps per side for a banded ramp; `None` is continuous.
     pub bands: Option<u32>,
     pub mode: RampMode,
 }

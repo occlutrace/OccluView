@@ -10,10 +10,8 @@ pub const LOAD_MIN_MM: f64 = 0.05;
 
 pub const LOAD_MAX_MM: f64 = 0.60;
 
-/// Most stops a compiled [`StopTable`] carries; extras would truncate on the GPU.
 pub const MAX_CONTACT_STOPS: usize = 16;
 
-/// One colour law as data; only `static` instances exist.
 #[derive(Debug)]
 pub struct ContactLaw {
     pub id: &'static str,
@@ -39,7 +37,7 @@ pub static TIGHTNESS: ContactLaw = ContactLaw {
         (0.0, [29, 78, 216]),
         (-0.03, [21, 149, 201]),
         (-0.06, [18, 171, 143]),
-        (-0.09, [64, 192, 87]), // normal working contact
+        (-0.09, [64, 192, 87]),
         (-0.12, [183, 203, 39]),
         (-0.15, [252, 196, 25]),
         (-0.18, [251, 106, 26]),
@@ -123,7 +121,6 @@ impl ContactScale {
         })
     }
 
-    /// Paint opacity at `signed_mm`, feathered to zero across the far band.
     pub fn paint_weight_at(&self, signed_mm: f64) -> f64 {
         self.law.paint_weight_at(signed_mm)
     }
@@ -146,7 +143,6 @@ impl ContactScale {
         [red, green, blue, to_u8(weight)]
     }
 
-    /// The compiled stop table with the slider applied. Built per call.
     pub fn stop_table(&self) -> StopTable {
         let mut table = StopTable {
             stops: [[0.0; 4]; MAX_CONTACT_STOPS],
@@ -192,7 +188,6 @@ impl ContactScale {
         if compiled.len() == self.law.stops.len() {
             Some(compiled.as_slice())
         } else {
-            // Guard against a `stops`/`oklab` length mismatch.
             None
         }
     }

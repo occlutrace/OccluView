@@ -18,7 +18,6 @@ pub struct LayerSection {
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Section contours for every intersected, included layer of a scene.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneSection {
     pub per_layer: Vec<LayerSection>,
@@ -160,7 +159,6 @@ impl SectionCache {
         Self::default()
     }
 
-    /// Return the cached section for these inputs, computing it on a miss.
     pub fn get_or_compute(&mut self, scene: &Scene, plane: SectionPlane) -> Arc<SceneSection> {
         let key = section_key(scene, plane);
         if let Some((cached_key, cached)) = &self.cached {

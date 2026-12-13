@@ -1,8 +1,5 @@
-//! Minimum-weight cap triangulation (Barequet & Sharir 1995; Liepa 2003): a DP
-//! covers a cyclic 3D rim by minimising Liepa's weight,
-//! `W[i][j] = best over k in (i, j) of W[i][k] + W[k][j] + weight(i, k, j)`,
-//! worst fold then area, folds counting against the scan triangle at rim edges.
-//! `O(n^3)` time, `O(n^2)` memory, so long rims are ear-clipped first.
+//! Minimum-weight cap triangulation over a cyclic rim: a DP over folds, then
+//! area, with ear-clipping first for long rims.
 
 mod dp;
 mod ear_clip;
@@ -18,13 +15,10 @@ use glam::{DVec3, Vec3};
 /// Longest rim the DP covers; longer rims are ear-clipped or split down to it.
 pub(super) const MIN_WEIGHT_MAX_RIM: usize = 512;
 
-/// Ceiling for the hierarchical path; equal to [`crate::holes::CLOSE_HOLES_EDGE_CEILING`].
 pub(super) const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
-/// Cover a cyclic rim of up to [`MAX_RIM_EDGES_HIERARCHICAL`] points at minimum
-/// weight: whole when the DP fits, else ear-clipped or split into sub-arcs joined
-/// by a shared chord. `support[i]` is the scan across edge `i`; `None` when the
-/// rim is invalid or uncoverable.
+/// Cover a rim of up to [`MAX_RIM_EDGES_HIERARCHICAL`] points at minimum weight,
+/// ear-clipping or splitting where the DP does not fit; `None` when uncoverable.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
@@ -55,7 +49,6 @@ pub(super) fn min_weight_triangulation_hierarchical(
 
     // Work items are contiguous arcs of the core, each closed by an implicit chord.
     let mut stack: Vec<Vec<usize>> = vec![(0..m).collect()];
-    // Each split shrinks the arc, so the budget only trips on NaN positions.
     let mut rounds = 0_usize;
     let round_budget = 8 * m;
     while let Some(arc) = stack.pop() {
@@ -89,7 +82,6 @@ pub(super) fn min_weight_triangulation_hierarchical(
             continue;
         }
         let (first, second) = far_split_second(&points_f64, &arc);
-        // Both children keep the split pair as chord endpoints.
         let inner: Vec<usize> = arc[first..=second].to_vec();
         let mut outer: Vec<usize> = arc[second..].to_vec();
         outer.extend_from_slice(&arc[..=first]);
@@ -102,11 +94,10 @@ pub(super) fn min_weight_triangulation_hierarchical(
     Some(triangles)
 }
 
-/// Split `arc` into two near-balanced sub-arcs at a far vertex pair. Returns local
-/// slots `(first, second)`, `first < second`, each keeping at least two edges.
+/// Split `arc` into two near-balanced sub-arcs at a far vertex from `arc[0]`;
+/// returns local slots `(0, second)`.
 fn far_split_second(points: &[DVec3], arc: &[usize]) -> (usize, usize) {
     let m = arc.len();
-    // Anchor at the vertex farthest from arc[0], clamped to a balanced band.
     let p0 = points[arc[0]];
     let mut best_slot = m / 2;
     let mut best_d2 = -1.0_f64;

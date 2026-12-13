@@ -46,7 +46,6 @@ impl FileBytes {
         &self.bytes
     }
 
-    /// Read the file into a `Mesh`.
     pub fn dispatch(&self) -> Result<Mesh, FormatError> {
         dispatch_by_extension(self.extension(), self.as_slice())
     }

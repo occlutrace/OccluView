@@ -1,6 +1,5 @@
 //! Headless render-to-texture for the thumbnail worker, preview pane and app
-//! fallback viewport: single- and multi-mesh scenes, clip, ghost and sculpt
-//! feedback passes, RGBA8 output in framebuffer order.
+//! fallback viewport. RGBA8 output in framebuffer order.
 
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
@@ -28,7 +27,6 @@ pub use scene_types::{
 
 use targets::make_fallback_texture_bind_group;
 
-/// Wraps a headless [`Renderer`].
 pub struct Offscreen {
     renderer: Renderer,
     adapter_result: AdapterResult,
@@ -48,16 +46,13 @@ impl Offscreen {
         Err(RenderError::Surface(message))
     }
 
-    /// Create a headless fallback renderer with an `Rgba8Unorm` target;
-    /// [`RenderError::NoAdapter`] without a GPU adapter.
+    /// Create a headless fallback renderer; [`RenderError::NoAdapter`] without an adapter.
     #[allow(clippy::unused_async)]
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
     }
 
-    /// Create and verify the preferred adapter with no caller timeout;
-    /// `RenderError::NoAdapter` when neither hardware nor fallback can draw.
     pub async fn new_prefer_hardware() -> Result<Self, RenderError> {
         Self::new_with_adapter_policy(
             AdapterPolicy::HardwareThenFallback,
@@ -66,8 +61,7 @@ impl Offscreen {
         .await
     }
 
-    /// Create a renderer with the caller's adapter policy; returns the fallback
-    /// error when no adapter can produce a renderer inside `deadline`.
+    /// Create with the caller's adapter policy; errors when none can draw inside `deadline`.
     pub async fn new_with_adapter_policy(
         policy: AdapterPolicy,
         deadline: RenderDeadline,
@@ -155,7 +149,6 @@ impl Offscreen {
             .is_ok_and(|pixels| pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0))
     }
 
-    /// Draw the adapter verification frame without a caller timeout.
     #[must_use]
     pub async fn can_draw(&self) -> bool {
         self.can_draw_with_deadline(RenderDeadline::unbounded())
@@ -171,13 +164,11 @@ impl Offscreen {
         self.adapter_result
     }
 
-    /// Upload a multi-mesh scene once; camera-only redraws reuse its buffers.
     #[must_use]
     pub fn prepare_scene(&self, sources: &[PreparedSceneSource<'_>]) -> PreparedScene {
         PreparedScene::upload(&self.renderer, sources)
     }
 
-    /// Per-mesh uniform bind group layout (group 1).
     pub fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
         self.renderer.mesh_bind_group_layout()
     }

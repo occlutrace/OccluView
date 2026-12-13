@@ -1,7 +1,5 @@
-//! Document-owned scene state: current scene, selection, unsaved tracking, and the load pipeline.
-//! `scene` is the only content handle; in-place edits go through `live_scene_mut`
-//! or `taken_scene_mut`, and `edit_mode` owns selection and undo/redo.
-//! Camera-reset decisions stay with the target document.
+//! Document-owned scene state: scene, selection, unsaved tracking, load pipeline.
+//! `scene` is the only content handle; `edit_mode` owns undo and redo.
 
 use super::egui;
 use crate::edit_mode::EditModeController;
@@ -20,9 +18,7 @@ pub(super) struct DocumentState {
     pub(super) edit_mode: EditModeController,
     /// Layers whose in-memory mesh differs from disk.
     pub(super) unsaved_edit_layer_ids: std::collections::BTreeSet<SceneMeshId>,
-    /// Layers hidden via Ctrl+MiddleClick, in hide order.
     pub(super) hidden_layer_stack: Vec<SceneMeshId>,
-    /// Original opacity of translucent layers, restored on toggle.
     pub(super) translucent_layer_restore: std::collections::HashMap<SceneMeshId, f32>,
     pub(super) mesh_selection_drag: Option<MeshSelectionDrag>,
     pub(super) load_queue_camera_reset: LoadQueueCameraReset,
@@ -39,7 +35,6 @@ struct EditMetadata {
     focused: Option<SceneMeshId>,
 }
 
-/// In-progress mesh selection drag: rectangle or lasso.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum MeshSelectionDrag {
     Rect {
@@ -132,7 +127,6 @@ impl DocumentState {
         Some(Arc::make_mut(scene))
     }
 
-    /// Record that `layer_id` differs from disk; every mesh-edit success routes here.
     pub(super) fn mark_mesh_edits_unsaved(&mut self, layer_id: SceneMeshId) {
         self.content_revision = self.content_revision.wrapping_add(1);
         self.unsaved_edit_layer_ids.insert(layer_id);
@@ -145,20 +139,17 @@ impl DocumentState {
             || self.unsaved_sculpt_stroke
     }
 
-    /// Whether replacing the scene would discard in-memory work.
     pub(super) fn replacement_needs_guard(&self) -> bool {
         self.edit_mode.has_active_session() || self.has_unsaved_mesh_edits()
     }
 
-    /// Whether closing would discard work; edit-mode dirtiness counts only while
-    /// its checkpoint is live.
+    /// Whether closing would discard work.
     pub(super) fn close_needs_guard(&self) -> bool {
         self.has_unsaved_mesh_edits()
             || (self.edit_mode.has_active_session() && self.edit_mode.is_dirty())
             || self.edit_mode.is_busy()
     }
 
-    /// Recheck a Replace against the authorisation captured at dispatch.
     pub(super) fn replace_request_requires_guard(
         &self,
         content_revision_at_request: u64,
@@ -174,7 +165,6 @@ impl DocumentState {
             )
     }
 
-    /// Begin a scene install before any cross-owner teardown runs.
     pub(super) fn begin_scene_install(&mut self) {
         self.content_revision = self.content_revision.wrapping_add(1);
     }
@@ -195,7 +185,6 @@ impl DocumentState {
         self.scene = Some(Arc::new(scene));
     }
 
-    /// Replace the scene handle for a material-only update.
     pub(super) fn replace_scene_handle(&mut self, scene: Scene) {
         self.scene = Some(Arc::new(scene));
     }
@@ -204,13 +193,11 @@ impl DocumentState {
         self.mesh_selection_drag = None;
     }
 
-    /// Take the scene; the caller keeps the handle alive until owners revoke.
     pub(super) fn take_scene_for_clear(&mut self) -> Option<Arc<Scene>> {
         self.content_revision = self.content_revision.wrapping_add(1);
         self.scene.take()
     }
 
-    /// Drop scene content and per-layer unsaved tracking.
     pub(super) fn clear_scene_content(&mut self) {
         self.unsaved_sculpt_stroke = false;
         self.clear_unsaved_mesh_edits();
@@ -224,7 +211,6 @@ impl DocumentState {
         self.departed_layer_paths.clear();
     }
 
-    /// Finish document-side clear bookkeeping after render mirrors are gone.
     pub(super) fn finish_scene_clear(&mut self) {
         self.mesh_selection_drag = None;
         self.load_queue_camera_reset = LoadQueueCameraReset::Idle;

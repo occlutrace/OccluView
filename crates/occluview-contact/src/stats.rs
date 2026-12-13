@@ -1,53 +1,33 @@
-//! Corner-weighted contact area, clustered patches, and maximum
-//! normal-projected penetration.
-//!
-//! A triangle contributes its area scaled by how many corners are inside the
-//! touch gate: exact when the touch boundary follows the mesh, an over- or
-//! under-count when it does not. The area split is raw X against the subject's
-//! finite-vertex mean, so a rotated or mirrored scan can swap the columns; it is
-//! not an anatomical or force split.
+//! Corner-weighted contact area, clustered patches, and deepest normal-projected
+//! penetration. The X split is against the subject's finite-vertex mean, not
+//! anatomical or force related.
 
 use glam::DVec3;
 
 use crate::components::connected_components;
 use crate::NO_CONTACT_MM;
 
-/// A vertex this close to the antagonist counts as touching, in millimetres.
-///
-/// The area threshold is 20 micrometres; the tightness law's paint gate is
-/// 10 micrometres. These are separate definitions of the counted and painted
-/// bands, not guarantees about scanner accuracy or missed physical contacts.
+/// A vertex this close to the antagonist counts as touching, in mm.
 pub(crate) const TOUCH_MM: f32 = 0.02;
 
-/// Chaining radius for counting separate contacts, in millimetres.
-///
-/// Not the flatten radius (0.75 mm, `FLATTEN_CHAIN_RADIUS_MM` in `flatten`):
-/// this one groups contact triangle centroids within 3 mm. It does not identify
-/// teeth, and sufficiently close patches can still join one cluster.
+/// Chaining radius for grouping contact centroids, in mm; not the flatten radius.
 pub(crate) const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 
 /// What one contact reading counted.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactStats {
-    /// Corner-weighted approximation of contact area on the subject, in mm².
+    /// Corner-weighted contact area on the subject, in mm².
     pub contact_area_mm2: f64,
-    /// Contact patches clustered by centroid proximity.
     pub contacts: u32,
-    /// Maximum measured normal-projected penetration, in millimetres (>= 0).
+    /// Deepest measured normal-projected penetration, in mm (>= 0).
     pub deepest_mm: f64,
-    /// Contact area where the triangle centroid sits below the surface's own
-    /// finite-vertex mean x, in mm².
+    /// Contact area left of the surface's finite-vertex mean x, in mm².
     pub minus_x_area_mm2: f64,
-    /// Contact area where its centroid sits at or above the finite-vertex mean x.
     pub plus_x_area_mm2: f64,
 }
 
-/// Measure the subject surface's own contact reading.
-///
-/// `values` is the signed field over `positions`, one entry per vertex. A shape
-/// mismatch returns the default, not a partial number: a count over half a mesh
-/// reads like a small bite. A trailing partial triplet is dropped, and a
-/// triangle with a non-finite corner adds no area.
+/// Contact reading for the subject surface; `values` holds one signed field entry
+/// per vertex. A shape mismatch returns the default, not a partial count.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],
@@ -113,7 +93,6 @@ pub(crate) fn compute_contact_stats(
     stats
 }
 
-/// One triangle corner: its position and its signed field value.
 fn corner_sample(positions: &[f32], index: u32, values: &[f32]) -> Option<(DVec3, f32)> {
     let vertex = usize::try_from(index).ok()?;
     let offset = vertex.checked_mul(3)?;
@@ -126,13 +105,11 @@ fn corner_sample(positions: &[f32], index: u32, values: &[f32]) -> Option<(DVec3
     point.is_finite().then_some((point, value))
 }
 
-/// Whether a corner is part of a contact: measured, and at or inside the touch
-/// tolerance. A vertex with no opposing surface is not in contact.
+/// Whether a corner is at or inside the touch tolerance.
 fn is_touching(value: f32) -> bool {
     value != NO_CONTACT_MM && value.is_finite() && value <= TOUCH_MM
 }
 
-/// The triangle's area in mm², or zero when it is degenerate.
 fn triangle_area(first: DVec3, second: DVec3, third: DVec3) -> f64 {
     let cross = (second - first).cross(third - first);
     let doubled = cross.length();
@@ -143,7 +120,6 @@ fn triangle_area(first: DVec3, second: DVec3, third: DVec3) -> f64 {
     }
 }
 
-/// The deepest measured penetration over the whole field, in millimetres.
 fn deepest_penetration(values: &[f32]) -> f64 {
     let mut deepest = 0.0_f64;
     for value in values {
@@ -155,7 +131,6 @@ fn deepest_penetration(values: &[f32]) -> f64 {
     deepest
 }
 
-/// A vertex count as a scalar for averaging.
 #[allow(clippy::cast_precision_loss)]
 fn to_f64(value: usize) -> f64 {
     value as f64

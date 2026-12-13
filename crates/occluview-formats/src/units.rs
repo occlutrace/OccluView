@@ -1,5 +1,4 @@
 //! Import-unit policy: the scale that brings each format to millimeters.
-//!
 //! glTF stays ambiguous; [`recommend_glb_scale`] is advisory only.
 
 use crate::probe::FormatKind;

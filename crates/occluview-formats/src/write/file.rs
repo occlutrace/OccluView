@@ -15,8 +15,6 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 /// Write a mesh to a newly created file; an existing path is an error.
-/// # Errors
-/// [`FormatError`] if the file cannot be opened or the write fails.
 pub fn write_mesh_to_new_file(
     path: &Path,
     mesh: &Mesh,
@@ -26,9 +24,7 @@ pub fn write_mesh_to_new_file(
     write_via_temp(path, mesh, format, options, true)
 }
 
-/// Write a mesh to a file, truncating any existing content. A symlink is followed.
-/// # Errors
-/// [`FormatError`] if the file cannot be opened or the write fails.
+/// Write a mesh to a file, truncating existing content; a symlink is followed.
 pub fn write_mesh_overwrite(
     path: &Path,
     mesh: &Mesh,
@@ -47,7 +43,6 @@ fn write_via_temp(
 ) -> Result<MeshWriteReport, FormatError> {
     ensure_format_can_represent(mesh, format, &options)?;
     if create_new {
-        // Sibling temp: no partial file appears, and an existing destination still collides.
         let (temporary, file) = create_export_temp(path)?;
         let result = write_mesh_to_sink(file, mesh, format, options);
         let report = match result {
@@ -64,7 +59,6 @@ fn write_via_temp(
         return Ok(report);
     }
 
-    // Write beside the destination, then rename; resolve a symlink first so the link survives.
     let destination = resolve_overwrite_destination(path)?;
     let (temporary, file) = create_export_temp(&destination)?;
     let result = write_mesh_to_sink(file, mesh, format, options);

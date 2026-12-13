@@ -70,7 +70,6 @@ fn segment_distance(a0: DVec3, a1: DVec3, b0: DVec3, b1: DVec3) -> f64 {
                 0.0
             };
             let param_b_raw = (dot_dirs * param_a + proj_b) / len_b;
-            // Re-clamp the first parameter against the clamped second.
             if param_b_raw < 0.0 {
                 ((-proj_a / len_a).clamp(0.0, 1.0), 0.0)
             } else if param_b_raw > 1.0 {

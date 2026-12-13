@@ -7,13 +7,12 @@ use glam::Vec3;
 
 use super::{FaceSelection, MeshEditBuffers};
 
-/// Needle threshold on the ratio of shortest altitude to longest edge.
+/// Needle threshold: shortest altitude over longest edge.
 const NEEDLE_ALTITUDE_FRACTION: f32 = 0.02;
 
 /// Weld tolerance as a fraction of the median boundary edge length.
 const RIM_WELD_FRACTION: f32 = 0.05;
 
-/// Healed buffers, the per-original-triangle keep mask, and the defect count.
 pub(crate) struct RimHealOutcome {
     pub(crate) mesh: MeshEditBuffers,
     pub(crate) keep: Vec<bool>,
@@ -22,8 +21,7 @@ pub(crate) struct RimHealOutcome {
 }
 
 /// Heal dangling needle/lone triangles and near-coincident boundary vertices.
-/// With `selection` only marked faces may be removed; vertices of unmarked
-/// surviving faces are protected. Returns `None` when nothing was healed.
+/// `None` when nothing was healed.
 pub(crate) fn heal_boundary_rims(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -72,7 +70,6 @@ pub(crate) fn heal_boundary_rims(
         let b = vertex_remap[tri[1] as usize];
         let c = vertex_remap[tri[2] as usize];
         if (a == b || b == c || c == a) && selection.is_none_or(|mask| mask.as_slice()[triangle]) {
-            // Weld collapsed this selected face; it adds nothing to `healed`.
             continue;
         }
         keep[triangle] = true;
@@ -123,7 +120,6 @@ fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
         let edges = [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])];
         let boundary_edges = edges.iter().filter(|&&(a, b)| is_boundary(a, b)).count();
         if boundary_edges >= 3 {
-            // An isolated triangle has no cover but its own reverse twin.
             doomed.push(triangle);
         } else if boundary_edges == 2 && is_needle(mesh, tri) {
             doomed.push(triangle);
@@ -132,7 +128,6 @@ fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
     doomed
 }
 
-/// Whether a triangle is a needle: a tiny shortest altitude for its extent.
 fn is_needle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     let p: [Vec3; 3] = [
         Vec3::from_array(mesh.vertices[tri[0] as usize].position),
@@ -148,12 +143,11 @@ fn is_needle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
         let shortest_altitude = 2.0 * area / longest;
         shortest_altitude < NEEDLE_ALTITUDE_FRACTION * longest
     } else {
-        true // Zero-extent / non-finite debris.
+        true
     }
 }
 
-/// Weld near-coincident boundary vertices to the lowest id of their cluster.
-/// Returns `old id -> canonical id` and the number merged away.
+/// Weld boundary vertices within the median-edge fraction; returns the remap and merge count.
 fn weld_boundary_vertices(
     mesh: &MeshEditBuffers,
     alive: &[bool],
@@ -241,8 +235,7 @@ fn weld_boundary_vertices(
                             continue;
                         }
                         let pw = Vec3::from_array(mesh.vertices[w as usize].position);
-                        // Coincident seam copies fuse, giving the filler one
-                        // rim instead of two.
+                        // Coincident seam copies fuse into one rim.
                         if (pw - pv).length_squared() <= tol_sq {
                             uf_union(&mut parent, v, w);
                         }

@@ -38,7 +38,6 @@ impl<S> DeferredSource<S> {
         retired
     }
 
-    /// Stage a path activation; returns the retired stream under the same rule.
     pub(crate) fn initialize_path(&mut self, path: PathBuf, extension: Option<String>) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();

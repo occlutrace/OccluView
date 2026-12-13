@@ -1,5 +1,3 @@
-//! One swept stroke step and the dose laws shared by each brush.
-
 use super::*;
 use crate::RemeshPolicy;
 

@@ -5,8 +5,7 @@
 
 const HEADER_LEN: usize = 40;
 
-/// Build a bottom-up 32bpp `CF_DIB` from top-down RGBA; `None` on a zero
-/// dimension or a size mismatch.
+/// Build a bottom-up 32bpp `CF_DIB` from top-down RGBA; `None` on a zero dimension or a size mismatch.
 pub(crate) fn pack_clipboard_dib(rgba_top_down: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
     let w = width as usize;
     let h = height as usize;

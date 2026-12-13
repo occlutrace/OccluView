@@ -65,7 +65,6 @@ pub struct TopoJournal {
     pub(crate) retired: Vec<u32>,
     /// Chronological order of the records above; replay follows it so reused face slots keep their ids.
     pub(crate) events: Vec<TopoEvent>,
-    /// Material coordinates the remesh moved, unordered. Written after the topology replay.
     pub(crate) material: Vec<MaterialEdit>,
 }
 

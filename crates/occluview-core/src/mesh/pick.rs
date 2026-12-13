@@ -47,7 +47,6 @@ impl Mesh {
         .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Geometric normal of `triangle` from a live vertex array.
     #[must_use]
     pub fn triangle_normal_local_with_vertices(
         &self,

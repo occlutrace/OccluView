@@ -1,6 +1,5 @@
-//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f` and `usemtl`. A second used
-//! material is refused, not flattened. `p` is not read; a face-less file becomes
-//! a point cloud. `mtllib` is resolved by the companion loader.
+//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f` and `usemtl`. A second used material
+//! is refused; `p` is not read, so a face-less file becomes a point cloud.
 
 use crate::error::FormatError;
 use glam::Vec3;
@@ -8,10 +7,7 @@ use occluview_core::{Mesh, MeshBuilder};
 
 mod parse;
 
-/// Read an OBJ from raw bytes.
-///
-/// # Errors
-/// Malformed line, or a face index out of range.
+/// Read an OBJ; a malformed line or out-of-range face index errors.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -62,9 +58,6 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
 }
 
 /// As [`read`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Obj,
@@ -155,7 +148,6 @@ pub(crate) fn read_admitted(
         }
     }
 
-    // A face-less file keeps its `v` records as a point cloud.
     if !has_faces {
         for (index, position) in positions.iter().enumerate() {
             let mut vertex = occluview_core::Vertex::at(*position);

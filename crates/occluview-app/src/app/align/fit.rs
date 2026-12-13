@@ -1,4 +1,3 @@
-//! Applying a finished fit; it applies only while the scene matches its snapshot.
 use super::super::SceneContext;
 use crate::align::align_state::FitKey;
 use occluview_align::Rigid;

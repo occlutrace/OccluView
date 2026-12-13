@@ -1,17 +1,14 @@
-//! Bake an attached texture into per-vertex colour for PLY and OBJ, neither of
-//! which embeds a texture image.
+//! Bake an attached texture into per-vertex colour for PLY and OBJ, which embed no texture image.
 
 use super::MeshWriteOptions;
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 
-/// One RGBA colour per vertex, sampled from the attached atlas. `None` when
-/// colours or the texture are excluded, or the mesh has no usable UVs and faces.
+/// One RGBA colour per vertex, sampled from the attached atlas; `None` when colours, texture or UVs are unusable.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<[u8; 4]>> {
     if !options.include_vertex_colors || !options.include_texture {
         return None;
     }
     let texture = mesh.texture()?;
-    // Without faces or UVs the image would be dropped anyway.
     if mesh.kind() != MeshKind::TriangleMesh || !mesh.has_uvs() || mesh.indices().is_empty() {
         return None;
     }
@@ -32,8 +29,7 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     )
 }
 
-/// Bilinear sample at normalized `uv`, matching the viewer's linear
-/// `ClampToEdge` sampler; non-finite coordinates return opaque white.
+/// Bilinear sample at normalized `uv`, clamped at the edges; non-finite coordinates return opaque white.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -50,7 +46,6 @@ pub(super) fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> [u8; 4] {
     }
     let x = f64::from(uv[0]) * width as f64 - 0.5;
     let y = f64::from(uv[1]) * height as f64 - 0.5;
-    // Each texel address is clamped on its own, as `ClampToEdge` does.
     let floor_x = x.floor();
     let floor_y = y.floor();
     let fx = x - floor_x;
