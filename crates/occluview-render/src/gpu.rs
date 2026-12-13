@@ -1,7 +1,6 @@
 //! GPU mesh: vertex and index buffers uploaded from `occluview_core::Mesh`.
 //!
-//! The CPU `Vertex` is `#[repr(C)]` and mapped directly to the WGSL vertex
-//! layout (`position`, `normal`, `color`, `uv`) by a bytemuck cast.
+//! The CPU `Vertex` is `#[repr(C)]` and cast directly to the WGSL layout.
 
 use occluview_core::{Mesh, Vertex};
 
@@ -9,15 +8,14 @@ mod sculpt_delta;
 
 pub(crate) use sculpt_delta::SculptGeometry;
 
-/// A mesh resident on the GPU: vertex buffer, index buffer, and the index count
-/// for the draw call.
+/// A mesh resident on the GPU: vertex and index buffers plus draw counts.
 pub struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     pub(crate) index_buffer: wgpu::Buffer,
     pub(crate) index_count: u32,
     pub(crate) wireframe_index_buffer: Option<wgpu::Buffer>,
     pub(crate) wireframe_index_count: u32,
-    /// Vertex count (for `PointCloud` draws that don't use the index buffer).
+    /// Vertex count, for point-cloud draws.
     pub(crate) vertex_count: u32,
     pub(crate) live_index_count: u32,
     vertex_capacity_bytes: u64,
@@ -25,14 +23,12 @@ pub struct GpuMesh {
     wireframe_index_capacity_bytes: u64,
 }
 impl GpuMesh {
-    /// Upload a CPU mesh to the GPU. The mesh's vertices and indices are
-    /// copied into fresh `wgpu::Buffer`s with `COPY_DST` usage.
+    /// Upload a CPU mesh into fresh buffers with `COPY_DST` usage.
     pub fn upload(device: &wgpu::Device, queue: &wgpu::Queue, mesh: &Mesh) -> Self {
         Self::upload_with_wireframe(device, queue, mesh, false)
     }
 
-    /// Upload a CPU mesh and optionally prepare a line-list index buffer for a
-    /// technical wireframe overlay.
+    /// Upload a CPU mesh and optionally build line-list wireframe indices.
     pub fn upload_with_wireframe(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -96,9 +92,7 @@ impl GpuMesh {
         Self {
             vertex_buffer,
             index_buffer,
-            // Saturate, not wrap: wgpu indexes with u32 and a wrapped count
-            // would draw the wrong triangles. Same treatment as
-            // `wireframe_index_count`.
+            // Saturate, not wrap: a wrapped count would draw the wrong triangles.
             index_count: u32::try_from(indices.len()).unwrap_or(u32::MAX),
             wireframe_index_buffer,
             wireframe_index_count,
@@ -115,25 +109,22 @@ impl GpuMesh {
             array_stride: size_of::<Vertex>() as u64,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &[
-                // position: vec3<f32> @ offset 0
                 wgpu::VertexAttribute {
                     format: wgpu::VertexFormat::Float32x3,
                     offset: 0,
                     shader_location: 0,
                 },
-                // normal: vec3<f32> @ offset 12
                 wgpu::VertexAttribute {
                     format: wgpu::VertexFormat::Float32x3,
                     offset: 12,
                     shader_location: 1,
                 },
-                // color: u8x4 @ offset 24 (integers; the shader divides by 255)
+                // color is u8x4; the shader divides by 255
                 wgpu::VertexAttribute {
                     format: wgpu::VertexFormat::Uint8x4,
                     offset: 24,
                     shader_location: 2,
                 },
-                // uv: vec2<f32> @ offset 28
                 wgpu::VertexAttribute {
                     format: wgpu::VertexFormat::Float32x2,
                     offset: 28,
@@ -143,14 +134,12 @@ impl GpuMesh {
         }
     }
 
-    /// Number of indices (the draw-call count).
     #[must_use]
     pub fn index_count(&self) -> u32 {
         self.index_count
     }
 
-    /// Issue the draw for this mesh into `render_pass`. Triangle meshes use
-    /// `draw_indexed`; point clouds use `draw` over all vertices.
+    /// Issue the draw: indexed for triangle meshes, plain for point clouds.
     pub(crate) fn draw(&self, rpass: &mut wgpu::RenderPass<'_>, kind: occluview_core::MeshKind) {
         rpass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         match kind {

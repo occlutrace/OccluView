@@ -1,9 +1,5 @@
 //! Painting the sculpt cursor: pose, colour, orientation and tool uniform.
-//!
-//! The pose follows the pointer hit on the live surface, keeps the latest pose
-//! while a publication is busy, and clears on a miss. Colour and height follow
-//! the armed brush mode and strength; the display axis eases toward the
-//! surface normal.
+//! The pose follows the pointer hit and clears on a miss.
 
 use super::super::{egui, live_viewport, mesh_editor_overlay, SceneContext};
 use super::cursor_style::{
@@ -33,8 +29,7 @@ struct CursorAxis {
 }
 
 impl SceneContext<'_> {
-    /// Paint one atomic live-surface pose. Publication contention retains the
-    /// latest pose; a real miss or a failed surface clears it immediately.
+    /// Paint one live-surface pose; a miss clears it, a busy publication keeps the last.
     #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn paint_sculpt_cursor_impl(
         &self,
@@ -49,7 +44,6 @@ impl SceneContext<'_> {
             self.publish_sculpt_cursor(None);
             return;
         }
-        // Paint only while the pointer is inside the viewport that owns the drag.
         if !viewport_response.contains_pointer() {
             self.publish_sculpt_cursor(None);
             return;
@@ -114,8 +108,7 @@ impl SceneContext<'_> {
                     ui.ctx().request_repaint();
                     return;
                 };
-                // Display only: dabs still use their captured rays and the
-                // kernel's current surface. A busy publication is not a miss.
+                // Display only: dabs use their own captured rays, so this is not a miss.
                 ui.ctx().request_repaint();
                 (pose.hit, pose.normal)
             }
@@ -197,14 +190,11 @@ impl SceneContext<'_> {
             tool: SculptToolUniform {
                 model: tool_model.to_cols_array(),
                 color: color_rgba,
-                // Strength changes only the body's saturation. The shader adds
-                // the rim.
                 opacity: SCULPT_TOOL_OPACITY,
                 shape: shape as u32,
                 action,
             },
         }));
-        // One crosshair marks the exact contact; the volume shows the reach.
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
 
@@ -230,10 +220,8 @@ impl SceneContext<'_> {
     }
 }
 
-/// Seconds to blend the cursor height, colour and action animations.
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
-/// Source opacity of the translucent tool body. The fragment shader shapes it
-/// with the Fresnel rim and axial fade; strength changes the body's saturation.
+/// Source opacity of the tool body; the shader adds the Fresnel rim.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
 
 /// Blend the washed body colour toward the full mode colour by strength.
@@ -249,8 +237,7 @@ fn body_rgba(color: egui::Color32, strength: f32) -> [f32; 4] {
     ]
 }
 
-/// Ease the display axis only. The contact point stays exact, and a new layer
-/// or a turn over 50 degrees snaps.
+/// Ease the display axis; a new layer or a turn over 50 degrees snaps.
 fn animate_axis(
     context: &egui::Context,
     scene_key: SceneKey,

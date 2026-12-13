@@ -1,8 +1,7 @@
 //! Packing the signed field into a GPU texture.
 //!
 //! The renderer reads the field in its vertex stage, so it travels as an
-//! `Rgba8Unorm` texture rather than a vertex attribute. Byte 0 of a texel is
-//! the least significant byte of the little-endian `f32`.
+//! `Rgba8Unorm` texture rather than a vertex attribute.
 
 /// Field value for a vertex with no opposing surface, in millimetres.
 /// Finite and past every paint edge, so a read-back sees an unpainted distance.
@@ -18,9 +17,8 @@ pub struct FieldTexels {
     pub height: u32,
 }
 
-/// Pack a signed field, one texel per vertex value, row-major.
-/// Rows are padded with [`FIELD_FAR_SENTINEL_MM`]; an empty field packs as one
-/// sentinel texel.
+/// Pack a signed field, one texel per vertex value, row-major. Rows are padded with
+/// [`FIELD_FAR_SENTINEL_MM`].
 pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
     let count = values.len();
     if count == 0 {

@@ -27,8 +27,7 @@ pub fn write_mesh_to_new_file(
     write_via_temp(path, mesh, format, options, true)
 }
 
-/// Write a mesh to a file, truncating any existing content.
-/// A symlink is followed, so the target receives the mesh and the link survives.
+/// Write a mesh to a file, truncating any existing content. A symlink is followed.
 ///
 /// # Errors
 /// [`FormatError`] if the file cannot be opened or the write fails.
@@ -67,8 +66,7 @@ fn write_via_temp(
         return Ok(report);
     }
 
-    // Overwrite writes beside the destination, flushes, then renames. Resolve a
-    // symlink first, since rename would replace the link inode, not its target.
+    // Write beside the destination, then rename; resolve a symlink first so the link survives.
     let destination = resolve_overwrite_destination(path)?;
     let (temporary, file) = create_export_temp(&destination)?;
     let result = write_mesh_to_sink(file, mesh, format, options);

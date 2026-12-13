@@ -21,22 +21,19 @@ struct CutGraph {
 /// How a cut rim is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CutPolicy {
-    /// Refuse a segment that collapsed to a geometric point, an opposing
-    /// duplicate, a branch or an open rim. Used for closed-solid splitting,
-    /// where dropping a generated edge would hide a topology defect.
+    /// Refuse a collapsed, opposing, branching or open rim. Used for closed-solid
+    /// splitting, where dropping a generated edge would hide a topology defect.
     Strict,
-    /// Skip a segment that collapsed to a point. Open and branching components
-    /// are the caller's business, not a defect.
+    /// Skip a collapsed segment. Open and branching components are the caller's
+    /// business, not a defect.
     Lenient,
 }
 
 /// The single reading of `cut_edges` both walkers start from.
 struct CutScan {
-    /// The lowest vertex index seen at each geometric position, so a walk can
-    /// name a position by a vertex that exists in the mesh.
+    /// The lowest vertex index seen at each geometric position.
     representative: BTreeMap<PositionKey, usize>,
-    /// Segments in the direction the caller listed them; the recovery path
-    /// canonicalizes this set afterwards.
+    /// Segments as the caller listed them; the recovery path canonicalizes them.
     directed: BTreeSet<CutEdge>,
     lineage_representatives: BTreeMap<PositionKey, BTreeMap<LineageKey, usize>>,
     ambiguous_positions: BTreeSet<PositionKey>,
@@ -46,18 +43,16 @@ struct CutScan {
 
 #[derive(Clone, Debug)]
 pub(crate) struct CutLoop {
-    /// Ordered rim vertices unless `bounds_only` is true, in which case these
-    /// are the unordered positions of one rejected cut-graph component.
+    /// Ordered rim vertices, or unordered positions of a bounds-only component.
     pub(crate) vertices: Vec<usize>,
     pub(crate) lineages: Vec<Option<LineageKey>>,
     /// False for an ambiguous closed rim or any bounds-only component.
     pub(crate) cap_eligible: bool,
-    /// Such vertices only constrain projected bounds; they are never a rim.
+    /// Vertices only constrain projected bounds; they are never a rim.
     pub(crate) bounds_only: bool,
 }
 
-/// Read `cut_edges` against `mesh` once for both walkers. `policy` selects
-/// whether a collapsed segment is refused or skipped.
+/// Read `cut_edges` against `mesh` once for both walkers.
 fn collect_cut_scan(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -267,9 +262,8 @@ fn build_cut_loops_internal(
     Ok(loops)
 }
 
-/// Recovers simple closed cycles and bounds-only records for rejected
-/// components. Open or branching components stay bounds-only so a containing
-/// rim is never filled across an unknown void.
+/// Recover closed cycles plus bounds-only records for rejected components. Open
+/// or branching components stay bounds-only so a rim is never filled across a void.
 #[cfg(test)]
 pub(super) fn build_closed_cut_loops(
     mesh: &MeshEditBuffers,
@@ -470,8 +464,7 @@ fn reject_lineage_loop(
 }
 
 fn rejected_cut_loop(vertices: Vec<usize>) -> CutLoop {
-    // Keep a closed cycle's coordinates so containment can still protect any
-    // enclosing region from being filled across an unknown lumen.
+    // Keep a closed cycle's coordinates so containment still protects its region.
     CutLoop {
         lineages: vec![None; vertices.len()],
         vertices,

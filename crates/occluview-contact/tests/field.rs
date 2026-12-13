@@ -1,7 +1,5 @@
-//! The measurement: sign, reach, determinism and cancellation.
-//!
-//! A gap is positive, an interference negative, a vertex with nothing opposite
-//! reads NO_CONTACT_MM, and repeated runs agree bit for bit.
+//! The measurement: sign, reach, determinism and cancellation. A gap is
+//! positive, an interference negative, and repeated runs agree bit for bit.
 
 #![allow(
     clippy::unwrap_used,
@@ -18,14 +16,10 @@ use occluview_contact::{
 };
 use support::{bits, field, field_cancelled, field_with, plate, quad};
 
-/// Two parallel plates far enough apart that every vertex has an answer, and
-/// close enough that it is the same answer everywhere.
 #[test]
 fn a_gap_reads_positive_and_an_interference_reads_negative() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
 
-    // The antagonist sits below with its surface facing up, so the subject is
-    // in front of it: a gap.
     let below = plate(5.0, 5.0, 10, 10, -0.1, false);
     let gap = field(&subject, &below);
     assert_eq!(
@@ -41,8 +35,6 @@ fn a_gap_reads_positive_and_an_interference_reads_negative() {
         assert!(*value > 0.0, "a gap is positive");
     }
 
-    // Driven to overlap by the same tenth, the sign flips and the magnitude
-    // stays the depth.
     let above = plate(5.0, 5.0, 10, 10, 0.1, false);
     let interference = field(&subject, &above);
     for (vertex, value) in interference.subject_signed_mm.iter().enumerate() {
@@ -58,9 +50,6 @@ fn a_gap_reads_positive_and_an_interference_reads_negative() {
     );
 }
 
-/// The sign follows the opposing surface's winding: an antagonist whose normals
-/// point the other way turns the same geometry into the opposite reading. The
-/// layer menu's "Flip normals" is why a reading can change sign.
 #[test]
 fn the_sign_follows_the_antagonists_winding() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
@@ -79,8 +68,6 @@ fn the_sign_follows_the_antagonists_winding() {
     }
 }
 
-/// Nothing opposite means nothing measured, and the value is the sentinel, not
-/// zero, which is a real reading.
 #[test]
 fn a_vertex_with_no_opposing_surface_is_not_measured() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
@@ -95,13 +82,9 @@ fn a_vertex_with_no_opposing_surface_is_not_measured() {
     assert_eq!(measured.stats.contacts, 0);
 }
 
-/// A vertex deeper than the search reach reads as no contact. The reach is above
-/// every law's saturation depth, so every bite-pose interference is measured.
 #[test]
 fn deep_penetration_is_measured_instead_of_vanishing() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
-    // A small plate that only the centre vertex reaches, at a depth well past
-    // every law's saturation point.
     let spike = quad(-0.2, 0.2, -0.2, 0.2, 0.45, false);
     let measured = field(&subject, &spike);
 
@@ -132,8 +115,6 @@ fn deep_penetration_is_measured_instead_of_vanishing() {
         "and it is fully opaque, not a faint rim"
     );
 
-    // Past the reach there is genuinely nothing to report, and the reading says
-    // so rather than inventing a depth.
     let beyond = quad(-0.2, 0.2, -0.2, 0.2, 0.7, false);
     let unmeasured = field(&subject, &beyond);
     assert!(
@@ -145,14 +126,10 @@ fn deep_penetration_is_measured_instead_of_vanishing() {
     );
 }
 
-/// Two runs of the same input must produce the same bytes, whatever the thread
-/// count.
 #[test]
 fn the_measurement_is_bit_identical_across_runs_and_thread_counts() {
     let subject = plate(2.0, 2.0, 6, 6, 0.0, false);
     let mut antagonist = plate(5.0, 5.0, 12, 12, 0.0, false);
-    // A tilted surface, so the field is a spread of values rather than one
-    // number repeated: a constant field would agree bit for bit by accident.
     for vertex in antagonist.positions.as_chunks_mut::<3>().0 {
         vertex[2] = -0.1 - 0.02 * vertex[0];
     }
@@ -192,7 +169,6 @@ fn the_measurement_is_bit_identical_across_runs_and_thread_counts() {
     );
 }
 
-/// A cancelled measurement returns at once, with every vertex unmeasured.
 #[test]
 fn a_cancelled_measurement_returns_immediately() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
@@ -211,7 +187,6 @@ fn a_cancelled_measurement_returns_immediately() {
     assert!(cancelled.diagnostics.worker_ms >= 0.0);
 }
 
-/// Flattening is off by default and changes only penetration.
 #[test]
 fn the_flatten_toggle_does_not_move_a_measured_gap() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);

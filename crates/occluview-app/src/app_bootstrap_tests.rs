@@ -237,8 +237,6 @@ fn adapter_identity(device_type: wgpu::DeviceType, supports_live_msaa_4: bool) -
     }
 }
 
-/// 4x is enabled only when every working candidate supports it, because the
-/// surface selector may pick any of them.
 #[test]
 fn live_sample_count_is_safe_across_all_preflight_candidates() {
     let power = wgpu::PowerPreference::HighPerformance;
@@ -304,8 +302,6 @@ fn live_sample_count_keeps_the_selector_first_tie() {
     );
 }
 
-/// The override is the only route in when a driver rejects the multisampled
-/// pass; eframe builds it before the app exists, so there is nothing to retry.
 #[test]
 fn the_msaa_environment_override_wins_over_adapter_capability() {
     assert_eq!(live_msaa_override(Some("1")), Some(1));
@@ -337,9 +333,6 @@ fn the_msaa_environment_override_wins_over_adapter_capability() {
     );
 }
 
-/// eframe derives the live pass depth format from these two window numbers, and
-/// the custom viewport uses the same sample count. Pinning the pair ties the
-/// render crate's `Depth24PlusStencil8` declaration to the pass that exists.
 #[test]
 fn the_live_window_options_match_the_render_contract() {
     let preflight = GraphicsPreflight {
@@ -391,8 +384,6 @@ fn device_reuse_requires_one_unambiguous_native_gpu() {
     );
 }
 
-/// The device request must take its buffer ceiling from the adapter; the
-/// default tier caps it at 256 MiB, so a large scan would fail its vertex upload.
 #[test]
 fn the_device_request_takes_its_buffer_ceiling_from_the_adapter() {
     let generous = wgpu::Limits {
@@ -426,8 +417,6 @@ fn report_names_are_unique_even_when_failures_share_a_clock_tick() {
     assert!(second.ends_with("-1.txt"));
 }
 
-/// The report title and body reach `osascript` as arguments, never as script
-/// source, so a crafted path cannot run AppleScript.
 #[cfg(target_os = "macos")]
 #[test]
 fn macos_dialog_keeps_report_content_out_of_osascript_source() {
@@ -443,10 +432,6 @@ fn macos_dialog_keeps_report_content_out_of_osascript_source() {
     assert_eq!(args[4], body);
 }
 
-/// A `.desktop` launch has no console, so a fatal startup has to reach the
-/// desktop through whatever the image actually ships. The command lines are
-/// pinned here because a wrong flag makes the dialog never appear, which is
-/// indistinguishable from the silent failure this exists to prevent.
 #[cfg(all(not(windows), not(target_os = "macos")))]
 #[test]
 fn every_desktop_notification_channel_builds_a_usable_command() {
@@ -472,11 +457,9 @@ fn every_desktop_notification_channel_builds_a_usable_command() {
     );
 }
 
-/// A notice may not hold the fatal-startup path open.
 #[cfg(not(windows))]
 #[test]
 fn a_fatal_notice_cannot_block_the_failure_exit() {
-    // Stands in for an undismissed dialog: it never exits on its own.
     let started = Instant::now();
     let delivered = run_notification("sleep", &["30".to_string()])
         .expect("the notice program must be spawnable");
@@ -541,8 +524,6 @@ fn crash_report_includes_recent_log_lines() {
     );
 }
 
-/// `run_and_return` makes a fatal `run_native` failure reach `main_entry`
-/// instead of exiting 0.
 #[test]
 fn the_window_loop_must_return_fatal_errors_instead_of_exiting_silently() {
     let options = native_options(&GraphicsPreflight::default());
@@ -552,16 +533,12 @@ fn the_window_loop_must_return_fatal_errors_instead_of_exiting_silently() {
     );
 }
 
-/// A crash report is public: it carries session shape, never a case name.
 #[test]
 fn a_crash_report_never_carries_a_scan_path() {
-    // Built as strings so this test's own source does not contain a path that
-    // looks like patient data.
     let secret_dir = "patients";
     let secret_stem = "surname-firstname-1980";
     let path = PathBuf::from(format!("/var/scans/{secret_dir}/{secret_stem}.stl"));
 
-    // What the startup line actually records.
     let counted = 1usize;
     let formats = crate::file_extensions(std::slice::from_ref(&path));
     assert_eq!(
@@ -570,7 +547,6 @@ fn a_crash_report_never_carries_a_scan_path() {
         "the report records the format, which is the shape of the session"
     );
 
-    // Now drive the report path the way a failure would.
     push_crash_log_line(format!(
         "[    0.001s]  INFO occluview: OccluView starting file_count={counted} formats={formats:?}"
     ));
@@ -595,12 +571,9 @@ fn a_crash_report_never_carries_a_scan_path() {
     );
 }
 
-/// A tracing field that carries a path must be masked before the ring records
-/// it. The field is planted as a future event would write it.
 #[test]
 fn a_path_shaped_field_never_reaches_the_crash_buffer() {
-    // Unique so a line from a parallel test cannot match, and separator-bearing
-    // so the value is path-shaped even without the field name.
+    // Unique and separator-bearing, so the value is path-shaped.
     let secret = "patients/1980-surname-firstname/scan.stl";
 
     let subscriber = tracing_subscriber::registry().with(CrashLogLayer);
@@ -623,7 +596,6 @@ fn a_path_shaped_field_never_reaches_the_crash_buffer() {
     );
 }
 
-/// Where the installer keeps the shell entries this build ships.
 #[cfg(target_os = "linux")]
 fn installed_shell_entry(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -660,7 +632,6 @@ fn desktop_entry_value<'a>(desktop: &'a str, key: &str) -> Option<&'a str> {
     None
 }
 
-/// The window app id must match the installed desktop entry.
 #[cfg(target_os = "linux")]
 #[test]
 fn linux_window_identity_matches_desktop_metadata() {
@@ -678,7 +649,6 @@ fn linux_window_identity_matches_desktop_metadata() {
     );
 }
 
-/// The window app id must match the AppStream id and launchable.
 #[cfg(target_os = "linux")]
 #[test]
 fn linux_window_identity_matches_the_installed_appstream_entry() {

@@ -1,5 +1,4 @@
-//! Deterministic vertex sampling and bounds shared by the search, the
-//! deviation map and the observability estimate.
+//! Deterministic vertex sampling and bounds shared by the search and deviation map.
 
 use glam::DVec3;
 use occluview_geometry::surface::{GeometryControl, GeometryLimits};
@@ -7,9 +6,7 @@ use std::time::Duration;
 
 use crate::{CancelFlag, Soup};
 
-/// A query lifetime that preserves the exact-search ceilings of an ordinary
-/// `SurfaceIndex::nearest` call while letting long maps stop inside a query.
-/// One instance is shared by the Rayon workers; each worker owns its scratch.
+/// Query control with unlimited budgets that still stops when `cancel` fires.
 pub(crate) fn surface_query_control(cancel: &CancelFlag) -> GeometryControl {
     GeometryControl::new(
         cancel.clone(),
@@ -27,7 +24,7 @@ pub(crate) fn surface_query_control(cancel: &CancelFlag) -> GeometryControl {
     )
 }
 
-/// Read one vertex position, or `None` when it is out of range or not finite.
+/// Position of `vertex`, or `None` when out of range or not finite.
 pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
     let start = vertex.checked_mul(3)?;
     let xyz = positions.get(start..start.checked_add(3)?)?;
@@ -36,21 +33,14 @@ pub(crate) fn vertex_at(positions: &[f32], vertex: usize) -> Option<DVec3> {
 }
 
 /// Up to `budget` vertex indices at a fixed stride, skipping masked and
-/// non-finite vertices.
-///
-/// A stride keeps runs identical. For a non-zero `budget`, the result is empty
-/// exactly when nothing is usable, so no budget reports evidence where another
-/// reports none; sampled sets may differ.
+/// non-finite vertices. Empty exactly when nothing is usable.
 #[must_use]
 pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     let count = soup.vertex_count();
     if count == 0 || budget == 0 {
         return Vec::new();
     }
-    // Count usable vertices first. A stride from the raw vertex count would let
-    // a periodic exclusion mask alias every sampled index away, returning no
-    // evidence while valid triangles remain between the stride positions. A
-    // second linear pass avoids a temporary vector of every usable vertex.
+    // Stride over usable vertices so a periodic mask cannot alias every sample away.
     let usable = (0..count)
         .filter(|&vertex| !soup.is_excluded(vertex) && vertex_at(soup.positions, vertex).is_some())
         .count();
@@ -74,11 +64,8 @@ pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     out
 }
 
-/// Bounding-box centre and diagonal of the soup, in millimetres, in the
-/// soup's own frame.
-///
-/// `None` when no finite vertex is available. The centre is reported in the
-/// soup's local frame; callers must not infer it from the coordinate origin.
+/// Bounding-box centre and diagonal in millimetres, in the soup's own frame.
+/// `None` when no finite vertex is available.
 #[must_use]
 pub fn bounds_of(soup: Soup<'_>) -> Option<(DVec3, f64)> {
     let mut min = DVec3::splat(f64::INFINITY);
@@ -113,9 +100,9 @@ mod tests {
     fn quad() -> (Vec<f32>, Vec<u32>) {
         (
             vec![
-                0.0, 0.0, 0.0, //
-                1.0, 0.0, 0.0, //
-                1.0, 1.0, 0.0, //
+                0.0, 0.0, 0.0,
+                1.0, 0.0, 0.0,
+                1.0, 1.0, 0.0,
                 0.0, 1.0, 0.0,
             ],
             vec![0, 1, 2, 0, 2, 3],
@@ -208,7 +195,6 @@ mod tests {
         assert_eq!(center, DVec3::new(0.5, 1.0, 0.0));
         assert!((diagonal - 1.0).abs() < 1e-9);
     }
-    // For non-zero budgets, emptiness must depend on the soup, not the budget.
     #[test]
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // Fixture grid.
     fn emptiness_never_depends_on_the_sampling_budget() {
@@ -241,7 +227,6 @@ mod tests {
         }
     }
 
-    /// A soup with nothing usable returns nothing at every budget.
     #[test]
     fn an_unusable_soup_is_empty_at_every_budget() {
         let positions: Vec<f32> = vec![f32::NAN; 300];
