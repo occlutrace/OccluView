@@ -16,6 +16,7 @@ const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 pub struct StrokeRecord {
     /// Vertices this stroke moved, ascending.
     pub indices: Vec<u32>,
+    pub before: Vec<f32>,
     pub after: Vec<f32>,
     /// Display normals for `indices`, refreshed per dab.
     pub normal_indices: Vec<u32>,

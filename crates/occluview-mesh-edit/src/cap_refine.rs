@@ -9,9 +9,10 @@ use crate::numeric::{basis_from_normal, count_as_f32};
 use glam::{Vec2, Vec3};
 use std::collections::BTreeSet;
 
-/// Liepa's density factor (√2): bisect an interior edge while it is longer than
-/// this times the local target edge scale.
+/// Liepa's density factor (√2) against the local target edge scale.
 const ALPHA: f32 = std::f32::consts::SQRT_2;
+/// Refinement rounds; each halves the worst edge.
+const MAX_REFINE_PASSES: usize = 16;
 /// Runaway cap on generated vertices per hole, as a multiple of the rim length.
 const MAX_GENERATED_PER_RIM: usize = 32;
 /// Interior-vertex budget per hole; above it the target scale is raised.
@@ -46,9 +47,8 @@ impl RefinedCap {
     }
 }
 
-/// Refine a rim-only cap over `rim` (ring order). `initial` holds the cap's
-/// triangles in rim indices with the final winding applied. No flip produces a
-/// `taken` triangle.
+/// Refine a rim-only cap over `rim` (ring order); `initial` holds its triangles
+/// in rim indices. No flip produces a `taken` triangle.
 pub(super) fn refine_cap(
     rim: &[EditVertex],
     initial: Vec<[usize; 3]>,
@@ -119,8 +119,7 @@ fn project_to_rim_plane(rim: &[Vec3]) -> Vec<Vec2> {
     }
     centroid /= count_as_f32(rim_len.max(1));
 
-    // Newell normal relative to the centroid: avoids f32 cancellation far from
-    // the origin.
+    // Newell normal about the centroid, avoiding f32 cancellation far from origin.
     let mut normal = Vec3::ZERO;
     for index in 0..rim_len {
         let current = rim[index] - centroid;
@@ -179,8 +178,7 @@ impl CapPatch {
         }
     }
 
-    /// One bisection pass plus an incremental Lawson repair; true if anything
-    /// split. Rim edges are never touched; the order is deterministic.
+    /// One bisection pass and a Lawson repair; true if anything split.
     fn bisect_pass(
         &mut self,
         cap_mesh: &mut CapMesh,
@@ -194,8 +192,7 @@ impl CapPatch {
             if self.positions.len() - rim_len >= generated_limit {
                 break;
             }
-            // A split may already have removed a snapshot edge; the live lookup
-            // skips it along with rim and non-manifold edges.
+            // Rim edges and edges a split already removed fail the live lookup.
             let Some(owners) = cap_mesh.owner_pair(key) else {
                 continue;
             };
@@ -243,8 +240,7 @@ impl CapPatch {
         if !(per_triangle.is_finite() && per_triangle > 0.0) {
             return;
         }
-        // The area estimate counts triangles; ALPHA oversampling roughly halves
-        // the realized interior count, so the two factors cancel.
+        // ALPHA oversampling roughly halves the estimate, so the factors cancel.
         let estimated = area / per_triangle;
         let budget = f64::from(u32::try_from(CAP_INTERIOR_BUDGET).unwrap_or(u32::MAX));
         if estimated <= budget {
@@ -263,7 +259,6 @@ impl CapPatch {
     }
 }
 
-/// Attributes for a bisection midpoint: the average of its edge endpoints.
 fn midpoint_vertex(
     position: Vec3,
     attrs: &[EditVertex],
