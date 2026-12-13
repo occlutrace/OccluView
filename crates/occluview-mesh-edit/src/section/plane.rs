@@ -31,7 +31,7 @@ impl SectionPlane {
     ///
     /// # Errors
     ///
-    /// Returns [`SectionError::NonFinite`] for non-finite input and [`SectionError::NonUnitNormal`] when `normal` length departs from one by more than the tolerance.
+    /// Returns [`SectionError::NonFinite`] when `normal` or `distance` is not finite, and [`SectionError::NonUnitNormal`] when `normal` length departs from one by more than the tolerance.
     pub fn new(normal: Vec3, distance: f32) -> Result<Self, SectionError> {
         validate_unit_normal(normal)?;
         if !distance.is_finite() {

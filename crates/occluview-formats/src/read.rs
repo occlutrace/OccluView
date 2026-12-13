@@ -16,25 +16,47 @@ use crate::error::FormatError;
 use occluview_core::Mesh;
 use std::path::Path;
 
+/// Largest file the default readers accept, in bytes (1 GiB).
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;
 
 /// Bytes in flight while one import batch parses; the first file is always accepted.
 pub const IMPORT_BATCH_BUDGET_BYTES: u64 = 512 << 20;
 
+/// Maximum files in one import batch, parsed in parallel.
 pub const IMPORT_PARALLELISM: usize = 2;
 
+/// Read one file into a mesh using reconstructed shading.
+///
+/// # Errors
+///
+/// Returns [`FormatError`] when the file is unsupported, too large, unreadable, or the reader rejects its bytes.
 pub fn read_file(path: &Path) -> Result<Mesh, FormatError> {
     read_file_loaded(path).map(|loaded| loaded.mesh)
 }
 
+/// Read one file into geometry and its declared units using reconstructed shading.
+///
+/// # Errors
+///
+/// Returns [`FormatError`] when the file is unsupported, too large, unreadable, or the reader rejects its bytes.
 pub fn read_file_loaded(path: &Path) -> Result<LoadedMesh, FormatError> {
     read_file_loaded_shaded(path, crate::MeshShading::Reconstructed)
 }
 
+/// Read one file into a mesh with the chosen shading.
+///
+/// # Errors
+///
+/// Returns [`FormatError`] when the file is unsupported, too large, unreadable, or the reader rejects its bytes.
 pub fn read_file_shaded(path: &Path, shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     read_file_loaded_shaded(path, shading).map(|loaded| loaded.mesh)
 }
 
+/// Read one file into geometry and its declared units with the chosen shading.
+///
+/// # Errors
+///
+/// Returns [`FormatError`] when the file is unsupported, too large, unreadable, or the reader rejects its bytes.
 pub fn read_file_loaded_shaded(
     path: &Path,
     shading: crate::MeshShading,
@@ -43,6 +65,10 @@ pub fn read_file_loaded_shaded(
 }
 
 /// Read shaded geometry and companion textures, bounding the primary file read.
+///
+/// # Errors
+///
+/// Returns [`FormatError`] when the file exceeds `limit`, is unsupported, unreadable, or the reader rejects its bytes.
 pub fn read_file_loaded_shaded_with_limit(
     path: &Path,
     shading: crate::MeshShading,

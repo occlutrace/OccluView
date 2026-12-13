@@ -6,7 +6,7 @@ pub struct NoiseSpec {
     pub seed: u64,
     pub correlation_mm: Option<f64>,
 }
-/// SplitMix64 mixer; deterministic across platforms.
+/// `SplitMix64` mixer; deterministic across platforms.
 pub struct Rng(pub u64);
 impl Rng {
     pub fn uniform(&mut self) -> f64 {

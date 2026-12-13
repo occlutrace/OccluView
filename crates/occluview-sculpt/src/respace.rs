@@ -7,8 +7,11 @@ pub const RESPACE_GAIN: f64 = 0.5;
 
 /// Surface queries for a weighted selection. Vertex ids are the caller's space.
 pub trait RespaceSurface {
+    /// Position of `vertex` in the same frame as its neighbors.
     fn respace_position(&self, vertex: u32) -> DVec3;
+    /// Normal at `vertex`; normalized before the tangential projection.
     fn respace_normal(&self, vertex: u32) -> DVec3;
+    /// One-ring neighbor ids of `vertex`; fewer than two yields no target.
     fn respace_neighbors(&self, vertex: u32) -> &[u32];
 }
 

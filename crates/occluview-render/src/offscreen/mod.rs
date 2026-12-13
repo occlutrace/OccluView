@@ -27,6 +27,7 @@ pub use scene_types::{
 
 use targets::make_fallback_texture_bind_group;
 
+/// Render-to-texture context with a renderer and cached bind groups.
 pub struct Offscreen {
     renderer: Renderer,
     adapter_result: AdapterResult,
@@ -47,12 +48,21 @@ impl Offscreen {
     }
 
     /// Create a headless fallback renderer; [`RenderError::NoAdapter`] without an adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when no adapter is available or the renderer cannot be initialized.
     #[allow(clippy::unused_async)]
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
     }
 
+    /// Create a renderer that tries hardware first and falls back to software.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when neither a hardware adapter nor the software fallback can be initialized.
     pub async fn new_prefer_hardware() -> Result<Self, RenderError> {
         Self::new_with_adapter_policy(
             AdapterPolicy::HardwareThenFallback,
@@ -62,6 +72,10 @@ impl Offscreen {
     }
 
     /// Create with the caller's adapter policy; errors when none can draw inside `deadline`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the deadline has passed or no adapter satisfying `policy` can be initialized.
     pub async fn new_with_adapter_policy(
         policy: AdapterPolicy,
         deadline: RenderDeadline,
@@ -149,26 +163,31 @@ impl Offscreen {
             .is_ok_and(|pixels| pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0))
     }
 
+    /// Report whether a known triangle reaches the target, with no deadline.
     #[must_use]
     pub async fn can_draw(&self) -> bool {
         self.can_draw_with_deadline(RenderDeadline::unbounded())
             .await
     }
 
+    /// Borrow the underlying renderer.
     pub fn renderer(&self) -> &Renderer {
         &self.renderer
     }
 
+    /// Adapter selected when this renderer was created.
     #[must_use]
     pub const fn adapter_result(&self) -> AdapterResult {
         self.adapter_result
     }
 
+    /// Upload sources into GPU memory for repeated draws.
     #[must_use]
     pub fn prepare_scene(&self, sources: &[PreparedSceneSource<'_>]) -> PreparedScene {
         PreparedScene::upload(&self.renderer, sources)
     }
 
+    /// Bind group layout expected by per-mesh uniforms.
     pub fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
         self.renderer.mesh_bind_group_layout()
     }

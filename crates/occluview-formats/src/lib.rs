@@ -48,7 +48,7 @@ pub trait FormatReader {
     ///
     /// # Errors
     ///
-    /// Returns [`FormatError`] when the bytes are malformed, truncated, or not this format.
+    /// Returns [`FormatError`] when the bytes cannot be decoded as this format.
     fn read(&self, bytes: &[u8]) -> Result<occluview_core::Mesh, FormatError>;
 }
 

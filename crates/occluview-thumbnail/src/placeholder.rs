@@ -15,6 +15,7 @@
 
 use occluview_render::ThumbnailSpec;
 
+/// Placeholder cube style selected by the thumbnail verdict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceholderKind {
     /// Neutral cube for inputs that were not rendered.

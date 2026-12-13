@@ -39,5 +39,6 @@ pub use shell_contract::{
 #[cfg(windows)]
 pub use registration::notify_shell_associations_changed;
 
+/// Do nothing on non-Windows builds, which lack a shell association store.
 #[cfg(not(windows))]
 pub fn notify_shell_associations_changed() {}

@@ -12,10 +12,17 @@ const TRIANGLE_SIZE: usize = 50;
 const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 
 /// Read a binary STL from `bytes`; errors are `Truncated`, `Malformed`, or a memory-budget failure.
+///
+/// # Errors
+/// Returns `Err` when the data is truncated or has trailing bytes, contains a non-finite coordinate, or exceeds the import memory budget.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
+/// Read a binary STL using the requested normal shading policy.
+///
+/// # Errors
+/// Returns `Err` for the same reasons as [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)

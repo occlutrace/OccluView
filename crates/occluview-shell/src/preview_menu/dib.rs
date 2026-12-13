@@ -1,4 +1,4 @@
-//! Pack a rendered frame into a CF_DIB clipboard payload.
+//! Pack a rendered frame into a `CF_DIB` clipboard payload.
 
 // Fixed 40-byte layout; all values fit the field widths.
 #![allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]

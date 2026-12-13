@@ -2,17 +2,24 @@
 
 use thiserror::Error;
 
+/// Failures building or validating a mesh.
 #[derive(Debug, Error)]
 pub enum CoreError {
+    /// An index points at or beyond the vertex count.
     #[error("index out of range at position {at_index}: {value} >= vertex_count {vertex_count}")]
     IndexOutOfRange {
+        /// Position in the index buffer, counted in indices.
         at_index: usize,
+        /// Offending index value.
         value: u32,
+        /// Number of vertices available.
         vertex_count: u32,
     },
 
+    /// The index buffer does not form whole triangles.
     #[error("index count {index_count} is not a multiple of 3")]
     IndexCountNotMultipleOfThree {
+        /// Number of indices supplied.
         index_count: usize,
     },
 
@@ -20,11 +27,14 @@ pub enum CoreError {
     #[error("geometry invariant violated: {0}")]
     Geometry(String),
 
+    /// Geometry is larger than the file it came from.
     #[error(
         "mesh outgrew its source: {mesh_bytes} bytes of geometry from {input_bytes} bytes of file"
     )]
     MeshOutgrewItsSource {
+        /// Bytes of geometry produced.
         mesh_bytes: u64,
+        /// Bytes of source file read.
         input_bytes: u64,
     },
 }

@@ -35,10 +35,17 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
 
 /// Read an ASCII STL from `bytes`; a bad signature or token sequence returns
 /// [`FormatError`].
+///
+/// # Errors
+/// Returns `Err` for invalid UTF-8, a missing `solid` signature, an unexpected token, no facets, or an over-budget estimate.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
+/// Read an ASCII STL using the requested normal shading policy.
+///
+/// # Errors
+/// Returns `Err` for the same reasons as [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)

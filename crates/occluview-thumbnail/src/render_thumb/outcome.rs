@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 /// `HRESULT`; only verdicts that reproduce may become pixels.
 #[derive(Debug, Eq, PartialEq)]
 pub enum ThumbnailAttempt {
+    /// RGBA8 pixels of one square image, rows top to bottom.
     Bitmap(Vec<u8>),
     /// No verdict inside the budget; the COM layer returns a failure `HRESULT`.
     TransientFailure,

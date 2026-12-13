@@ -34,12 +34,18 @@ impl std::fmt::Debug for PreparedRobustSolid {
 }
 
 /// Build a reusable local-space solid from a closed mesh.
+///
+/// # Errors
+/// Returns `Err` when the mesh is not a closed, consistently oriented solid, yields no usable triangles, or the kernel rejects it.
 pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, RobustCsgError> {
     PreparedRobustSolid::new(mesh)
 }
 
 impl PreparedRobustSolid {
     /// Prepare one raw indexed mesh; fails unless it is a closed, consistently oriented solid.
+    ///
+    /// # Errors
+    /// Returns `Err` for bad indices, shell recovery or orientation failures, an empty or zero-volume cluster, or a kernel error.
     pub fn new(mesh: &RobustMesh) -> Result<Self, RobustCsgError> {
         validate_indexed_triangles(mesh)?;
         let mut shells = recover_shells(mesh)?;
@@ -88,6 +94,9 @@ impl PreparedRobustSolid {
     }
 
     /// Split at a local-to-world column-major 4x3 transform; a negative determinant mirrors.
+    ///
+    /// # Errors
+    /// Returns `Err` when the transform is invalid, the separator misses or cuts ambiguously, or components cannot be grouped.
     pub fn split_with_separator_disc(
         &self,
         transform: &[f64; 12],
