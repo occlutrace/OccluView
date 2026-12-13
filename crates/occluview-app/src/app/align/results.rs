@@ -58,7 +58,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drain finished jobs and apply them.
     pub(in crate::app) fn drain_align_worker(&mut self, ctx: &egui::Context) {
         let worker_failed = self
             .tools
@@ -107,7 +106,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Apply one finished job.
     fn apply_align_outcome(&mut self, completion: AlignCompletion, ctx: &egui::Context) {
         match completion.outcome {
             AlignOutcome::Aligned {
@@ -156,8 +154,7 @@ impl SceneContext<'_> {
             AlignOutcome::Failed { rejection } => {
                 self.tools.align.pending_fit = None;
                 if matches!(rejection, AlignFailure::MeasurementUnobservable) {
-                    // The map belongs to a measurement this refusal has
-                    // invalidated.
+                    // The map belongs to a measurement this refusal invalidated.
                     self.tools.align.settings.show_deviation = false;
                     self.clear_deviation_overlay();
                 }
@@ -193,7 +190,6 @@ impl SceneContext<'_> {
                 .locale
                 .tr(crate::i18n::message_id!("align-status-refined")),
         );
-        // A landed fit closes the open contact reading before its own map goes up.
         if self.tools.contacts.is_open() {
             let ctx = self.ui.repaint_ctx.clone();
             self.close_contacts(&ctx);
@@ -223,7 +219,6 @@ impl SceneContext<'_> {
             );
             return;
         }
-        // The legend must show the scale used for colouring.
         self.tools.align.settings.scale_mm = scale_mm;
         let Some(_summary) = stats.summary else {
             self.tools.align.settings.show_deviation = false;
@@ -269,8 +264,7 @@ impl SceneContext<'_> {
 
     /// Measure again after a pose change, but only if the map is on screen.
     pub(in crate::app) fn measure_if_shown(&mut self) {
-        // Not while the brush is open: the markings and the map share the
-        // layer's per-vertex colours.
+        // Not while the brush is open: markings and map share vertex colours.
         if self.tools.align.brush.is_armed() {
             return;
         }
@@ -417,8 +411,7 @@ fn fit_rejection_parts(rejection: FitRejection) -> (crate::i18n::MessageId, Stri
 }
 
 impl SceneContext<'_> {
-    /// The align worker, respawned when its thread has failed; a failed worker
-    /// refuses every job.
+    /// The align worker; a failed one refuses every job, so it is respawned.
     pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
         if self
             .tools

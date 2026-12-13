@@ -5,17 +5,13 @@ use crate::error::FormatError;
 /// The kind of format detected for a file.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormatKind {
-    /// Binary or ASCII STL.
     Stl,
-    /// PLY (binary or ASCII).
     Ply,
-    /// Wavefront OBJ.
     Obj,
-    /// glTF 2.0: JSON `.gltf` or binary `.glb`.
+    /// JSON or binary glTF 2.0.
     Gltf,
-    /// 3MF (XML-in-ZIP).
     Threemf,
-    /// Object File Format (Princeton). Binary or ASCII.
+    /// Object File Format (Princeton).
     Off,
 }
 
@@ -33,32 +29,26 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Probe the file bytes and the extension and return the most likely
-/// [`FormatKind`].
-///
-/// The slice must be the whole file: binary STL is recognised by its exact
-/// size. Magic bytes win over the extension, which is the fallback when no
-/// signature matched.
+/// Detect the format, preferring `magic` over `extension`. `magic` must be the
+/// whole file: binary STL is recognised by exact size.
 ///
 /// # Errors
-/// - [`FormatError::Unsupported`] if neither extension nor magic match.
+/// [`FormatError::Unsupported`] when neither matches.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
-    // A binary STL's 80-byte header is free-form and may itself begin with the
-    // BOM bytes, so the mark is stripped only for the text signatures below.
+    // A binary STL header is free-form and may begin with a BOM, so strip it
+    // only for the text signatures.
     let text_magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
 
-    // Binary STL: raw bytes, before any text consideration.
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
     }
     let magic = text_magic;
 
-    // Magic-byte first, since scanners sometimes mislabel files.
     if magic.len() >= 4 {
         if &magic[..4] == b"glTF" {
             return Ok(FormatKind::Gltf);
         }
-        // PK\x03\x04 = ZIP, used by 3MF.
+        // ZIP local-file magic, used by 3MF.
         if magic[..4] == [0x50, 0x4B, 0x03, 0x04] {
             return Ok(FormatKind::Threemf);
         }
@@ -71,21 +61,17 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
         return Ok(FormatKind::Ply);
     }
     if magic.starts_with(b"OFF") {
-        // "OFF", "OFF BINARY", "OFFST", "OFF\n": all variants.
         return Ok(FormatKind::Off);
     }
     if magic.starts_with(b"solid") {
-        // "solid" is the ASCII STL header, but a binary STL header may also start
-        // with it; the STL reader disambiguates.
+        // Binary STL headers may also start with `solid`; the reader disambiguates.
         return Ok(FormatKind::Stl);
     }
-    // glTF .gltf (JSON) is a JSON object at the top level: skip leading
-    // whitespace and look for the opening brace.
+    // glTF JSON: optional leading whitespace before the opening brace.
     if magic.get(first_non_whitespace(magic, 0)) == Some(&b'{') {
         return Ok(FormatKind::Gltf);
     }
 
-    // Fall back to the extension.
     if let Some(ext) = extension {
         if let Some(kind) = by_extension(ext) {
             return Ok(kind);
@@ -143,7 +129,6 @@ mod tests {
 
     #[test]
     fn probe_falls_back_to_extension_when_magic_silent() {
-        // Binary STL with an empty (zero) header, so no recognizable magic.
         let magic = [0u8; 84];
         assert_eq!(probe(Some("stl"), &magic).unwrap(), FormatKind::Stl);
     }
@@ -155,12 +140,9 @@ mod tests {
 
     #[test]
     fn probe_detects_binary_stl_with_arbitrary_header() {
-        // A binary STL header without the "solid" prefix is detected by its
-        // exact size (84 + 50 * 1 bytes for one triangle).
         let mut header = [0u8; 80];
         let label = b"OccluTrace Native binary STL";
         header[..label.len()].copy_from_slice(label);
-        // 1 triangle record (50 bytes).
         let bytes = occluview_core::test_support::binary_stl_with_header(&header, &[[0.0; 12]]);
         assert_eq!(
             probe(Some("ply"), &bytes).unwrap(),
@@ -171,18 +153,15 @@ mod tests {
 
     #[test]
     fn binary_layout_matches_size_formula() {
-        // Exact-size match -> yes.
         let mut bytes = occluview_core::test_support::binary_stl(&[[0.0; 12]; 3]);
         assert!(crate::stl::binary_layout_matches(&bytes));
 
-        // Off-by-one size -> no.
         bytes.pop();
         assert!(!crate::stl::binary_layout_matches(&bytes));
 
-        // Too short -> no.
         assert!(!crate::stl::binary_layout_matches(&[0u8; 10]));
 
-        // Absurd count (would imply >200M triangles) -> no.
+        // A count of `u32::MAX` implies more triangles than any file holds.
         let mut bad = vec![0u8; 84];
         bad[80..84].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(!crate::stl::binary_layout_matches(&bad));

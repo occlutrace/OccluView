@@ -10,7 +10,7 @@ pub use crate::TipStamp;
 /// Brush time one full dab dose stands for, in milliseconds; elapsed time is capped against it.
 pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 
-/// The same full-dose interval in seconds, for callers that pace in seconds.
+/// The full-dose interval in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
 mod grid;
@@ -85,13 +85,11 @@ pub struct DabDiagnostics {
     pub already_unsafe_dabs: u32,
     /// Dabs that committed no movement, including zero-weight dabs.
     pub no_move_dabs: u32,
-    /// Region points the dabs walked, so no movement can be read against coverage.
     pub region_points_total: u32,
 }
 
 impl DabDiagnostics {
-    /// A reset set, usable in a `const` context.
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             seed_missing: 0,
             region_empty: 0,
@@ -174,9 +172,7 @@ pub struct Dab {
     pub radius: f64,
     /// 0..1 dab strength; the default Deposit ships at 0.8.
     pub strength: f64,
-    /// Ray direction from the camera into the scene.
     pub view: DVec3,
-    /// The operation this dab performs.
     pub mode: BrushMode,
 }
 
@@ -317,7 +313,6 @@ fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
     }
 }
 
-/// A prepared, mutable sculpting session over one mesh.
 pub struct SculptSession {
     /// Live vertex positions, interleaved xyz in millimetres.
     pub verts: Vec<f32>,
@@ -362,8 +357,7 @@ pub struct SculptSession {
     snapshot_generation: u32,
     /// Anti-inversion step budget per group, refreshed for the touched region.
     step_budget: Vec<f32>,
-    /// Distance Smooth has moved each group this stroke, in mm; a group stops at
-    /// its falloff-scaled share of the smoothing scale.
+    /// Distance Smooth has moved each group this stroke, in mm.
     smooth_stroke_travel: Vec<f32>,
     /// Current stroke's undo record, stamp-deduped per vertex in first-touched order.
     stroke_mark: Vec<u32>,
@@ -375,7 +369,6 @@ pub struct SculptSession {
     sheet_axis: Vec<[f32; 3]>,
     sheet_axis_mark: Vec<u32>,
     sheet_axis_epoch: u32,
-    /// Each group's shading normal when the current stroke first touched it.
     stroke_normal: Vec<[f32; 3]>,
     stroke_normal_mark: Vec<u32>,
     sheet_votes: Vec<(DVec3, DVec3, f64)>,
@@ -431,8 +424,7 @@ pub struct SculptSession {
     fairing_scratch: crate::FairingScratch,
     denoise_amount: Vec<f64>,
     denoise_pass: Vec<(u32, f64)>,
-    /// This stroke's topology journal: appended ids, rewired faces, merges and
-    /// retired groups. It is the undo record for the whole stroke.
+    /// This stroke's topology journal; it is the undo record for the whole stroke.
     topo_journal: TopoJournal,
     dab_topo_mark: (usize, usize, usize, usize),
     /// Live face count; live faces occupy a dense prefix of `tris` and `topology.triangles`.
@@ -455,9 +447,7 @@ pub struct SculptSession {
     live_kin: LiveKinematics,
     /// Enables the allocation-heavy footprint report; never changes a geometry verdict.
     live_trace_audit: bool,
-    /// Groups whose faces this dab rewires without moving positions.
     topo_touched: Vec<u32>,
-    /// Faces whose corners this dab may have moved or rewired, deduplicated.
     dab_dirty_triangles: Vec<u32>,
     /// Vertices this dab minted, each with the corner ids of the edge it split.
     dab_added_parents: Vec<(u32, u32, u32)>,

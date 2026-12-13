@@ -89,8 +89,7 @@ impl SceneContext<'_> {
         response: &egui::Response,
         ctx: &egui::Context,
     ) -> bool {
-        // Manually tab only: in Automatically a press is a landmark, and egui would turn a click
-        // into a drag.
+        // Manually tab only: in Automatically a press is a landmark and egui would turn a click into a drag.
         if self.tools.align.tab != crate::align::align_panel::AlignTab::Manually {
             return self.finish_align_drag();
         }
@@ -141,8 +140,8 @@ impl SceneContext<'_> {
         let Some(entry) = scene.meshes().get(hit.layer_index) else {
             return false;
         };
-        // Keep the pressed point in local space so a later translation carries it; a pose that
-        // cannot be inverted falls back to the centre, read as no direction.
+        // Keep the pressed point in local space so a later translation carries it; a non-invertible
+        // pose falls back to the centre.
         let inverse = entry.transform.inverse();
         let mapped = if inverse.is_finite() {
             inverse.transform_point3(hit.point)
@@ -213,8 +212,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// World-space step for one drag frame. `None` means the rotation pivot is unresolved; the
-    /// gesture continues unchanged.
+    /// World-space step for one drag frame. `None` means the rotation pivot is unresolved.
     fn align_drag_step(
         &self,
         drag: AlignDrag,
@@ -263,8 +261,7 @@ impl SceneContext<'_> {
         ))
     }
 
-    /// The grabbed point as it is now, plus the frame a Ctrl-drag turns its scan in, both read
-    /// through the live pose.
+    /// The grabbed point now and the frame a Ctrl-drag turns in, both read through the live pose.
     pub(in crate::app) fn align_turn_frame(
         &self,
         drag: AlignDrag,
@@ -324,8 +321,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Apply one drag step to the live scene without touching history; the whole gesture becomes
-    /// one undo step at release.
+    /// Apply one drag step to the live scene without touching history; the gesture is one undo step.
     pub(in crate::app) fn nudge_align_layer(&mut self, layer: SceneMeshId, step: Affine3A) {
         let started_at = self.tools.align.drag.map(|drag| drag.start);
         let Some(live) = self.document.live_scene_mut() else {
@@ -396,7 +392,6 @@ impl SceneContext<'_> {
             .edit_mode
             .finish_scene_edit_success(token, &after);
         self.set_scene(after, false);
-        // The status names the scan and the distance moved.
         let moved_mm = f64::from((current.translation - drag.start.translation).length());
         let number_format = self.ui.locale.number_format();
         let name = self
@@ -415,8 +410,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Roll the in-progress drag back when focus leaves the window; the Align session stays armed and
-/// earlier completed moves stay.
+/// Roll the in-progress drag back when focus leaves the window; earlier completed moves stay.
 pub(in crate::app) fn rollback_align_drag(scene: &mut SceneContext<'_>) {
     let drag = scene.tools.align.drag.take();
     scene.discard_align_drag();

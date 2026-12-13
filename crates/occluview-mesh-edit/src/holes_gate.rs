@@ -168,7 +168,6 @@ pub(super) fn rim_exceeds_size_cap(
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum RimHold {
-    /// The mark holds the rim: it closes.
     Held,
     Partial,
     Untouched,

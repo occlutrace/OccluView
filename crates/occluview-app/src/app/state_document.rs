@@ -53,7 +53,6 @@ pub(super) enum MeshSelectionDrag {
 }
 
 impl MeshSelectionDrag {
-    /// Axis-aligned extent of the drag: the rectangle, or the bounding box of the lasso outline.
     pub(super) fn rect(&self) -> egui::Rect {
         match self {
             Self::Rect { origin, current } => egui::Rect::from_two_pos(*origin, *current),

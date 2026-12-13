@@ -254,7 +254,6 @@ fn draw_panel_frame(painter: &egui::Painter, panel_rect: egui::Rect) {
     );
 }
 
-/// The header toggles' resolved state for one frame.
 struct HeaderOut {
     mode: SectionDisplay,
     measure_mode: SliceMeasureMode,

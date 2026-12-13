@@ -13,7 +13,6 @@ use std::time::{Duration, Instant};
 const SETTINGS_FILE: &str = "settings.json";
 pub(crate) const SETTINGS_RETRY_DELAY: Duration = Duration::from_secs(5);
 
-/// Preset for the 3D viewport clear color.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum ViewportBackground {
     #[default]
@@ -25,8 +24,7 @@ pub(crate) enum ViewportBackground {
 impl ViewportBackground {
     pub(crate) const OPTIONS: [Self; 3] = [Self::Gray, Self::White, Self::Dark];
 
-    /// Whether the clear color reads as dark. Overlays on the render choose
-    /// their ink by this, not by the chrome theme.
+    /// Whether the clear color reads as dark; render overlays pick ink by this.
     pub(crate) const fn is_dark(self) -> bool {
         matches!(self, Self::Dark)
     }
@@ -94,7 +92,6 @@ pub(crate) enum RulerLineAngle {
 impl RulerLineAngle {
     pub(crate) const OPTIONS: [Self; 2] = [Self::Free, Self::Perpendicular];
 
-    /// The other choice, which Shift selects while it is held.
     pub(crate) const fn other(self) -> Self {
         match self {
             Self::Free => Self::Perpendicular,
@@ -103,7 +100,6 @@ impl RulerLineAngle {
     }
 }
 
-/// UI chrome theme.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum ThemePreference {
     #[default]
@@ -131,7 +127,6 @@ impl ScrollBehavior {
 /// Number of recent scenes the Open menu keeps. Not a preference.
 pub(crate) const RECENT_FILES_LIMIT: usize = 8;
 
-/// The durable preferences written to `settings.json`.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -139,26 +134,20 @@ pub(crate) struct Settings {
     pub(crate) remember_export_dir: bool,
     pub(crate) last_export_dir: Option<String>,
     pub(crate) update_check_on_start: bool,
-    /// Fit a scene to the home view when it opens instead of keeping the pose.
     pub(crate) frame_scene_on_open: bool,
-    /// Double primary click on the viewport resets the camera to the home view.
     pub(crate) double_click_resets_camera: bool,
     /// Multiplier on the fixed orbit drag gain, clamped at use to 0.25..=4.
     pub(crate) orbit_sensitivity: f32,
     /// Exponent on the scroll zoom factor, clamped at use to 0.25..=4.
     pub(crate) zoom_sensitivity: f32,
-    /// How macOS pixel-unit scroll input moves the viewport.
     pub(crate) scroll_behavior: ScrollBehavior,
     pub(crate) viewport_background: ViewportBackground,
-    /// Draw the cut-away side as a translucent ghost during a cut view.
     pub(crate) show_cut_ghost: bool,
     pub(crate) unit_display: UnitDisplay,
-    /// How a ruler ending on another ruler's line meets it.
     pub(crate) ruler_line_angle: RulerLineAngle,
     /// UI scale on the system pixel density, clamped at use to 0.85..=1.5.
     pub(crate) ui_scale: f32,
     pub(crate) theme: ThemePreference,
-    /// Keep the sculpt brush, tip, size, and strengths across sessions.
     pub(crate) remember_sculpt_brush: bool,
     /// Last selected Sculpt brush and tip, restored on entering the Sculpt tab.
     #[serde(deserialize_with = "deserialize_last_sculpt_tool")]
@@ -561,7 +550,6 @@ mod tests {
         Ok(())
     }
 
-    /// Obsolete export-format fields load and the rest reads as defaults.
     #[test]
     fn documents_with_obsolete_export_format_fields_load() -> Result<()> {
         for legacy in [

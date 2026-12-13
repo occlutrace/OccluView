@@ -105,7 +105,6 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
         let center = position(ri0, si0);
         for ri in 0..rings {
             for si in 0..sectors {
-                // Both triangles of the cell share the corner.
                 let corner = position(ri, si);
                 if (corner - center).length() < chord_limit {
                     removed.insert((ri, si));
@@ -180,8 +179,7 @@ fn textured_scan_default_closes_all_interior_holes_and_protects_the_border() {
         "one warning per skipped loop, whatever the reason"
     );
 
-    // Remaining boundary: the border plus the hourglass; the pinch leaves a
-    // zero-length crack.
+    // Remaining boundary: the border plus the hourglass, and one zero-length crack.
     let sectors = 220;
     assert_eq!(
         positive_length_boundary_edges(&result.mesh),
@@ -274,13 +272,11 @@ fn two_holes_joined_through_a_shared_interior_edge_close_as_one() {
         v([0.0, -1.0, 0.0]),
     ];
     let mut indices = Vec::new();
-    // Bowl A above, rim 0,1,2,3.
     vertices.push(v([0.5, 0.5, 1.0]));
     let apex_a = 6;
     for (x, y) in [(0u32, 1u32), (1, 2), (2, 3), (3, 0)] {
         indices.extend_from_slice(&[apex_a, x, y]);
     }
-    // Bowl B below, rim 1,0,5,4.
     vertices.push(v([0.5, -0.5, 1.0]));
     let apex_b = 7;
     for (x, y) in [(1u32, 0u32), (0, 5), (5, 4), (4, 1)] {

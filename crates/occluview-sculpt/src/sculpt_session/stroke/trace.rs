@@ -30,7 +30,6 @@ const STRETCH_START_TRIES: usize = 3;
 /// Bisection levels per sample interval before the path counts as broken.
 const PATH_REFINE_DEPTH: u32 = 3;
 
-/// How a traced path ended.
 enum PathTrace {
     Continuous,
     /// A sample missed the surface or crossed a gap; the prefix stands.
@@ -40,7 +39,6 @@ enum PathTrace {
 
 
 impl SculptSession {
-    /// Travel one pointer step may sweep at this brush radius, millimetres.
     pub(super) fn step_reach_mm(radius: f64) -> f64 {
         STEP_TRAVEL_MM
             .min(radius * MAX_STEP_TRAVEL_SHARE)
@@ -134,8 +132,7 @@ impl SculptSession {
     }
 
     /// Cancellable form; `None` means a stop was observed and the session must be
-    /// discarded. `Some` with `hit == None` covers a miss, a missing hit triangle,
-    /// or a path break.
+    /// discarded. `Some` with `hit == None` covers a miss, a bad triangle or a break.
     #[allow(clippy::too_many_arguments)]
     pub fn dab_at_ray_visible_cancellable(
         &mut self,
@@ -243,8 +240,7 @@ impl SculptSession {
         self.dab_axis = None;
     }
 
-    /// Raycast, sweep, deform and remesh; returns dirty vertices, the endpoint hit
-    /// and whether a dab ran.
+    /// Raycast, sweep, deform and remesh; returns dirty vertices, endpoint hit and whether a dab ran.
     #[allow(clippy::too_many_arguments)]
     #[allow(clippy::too_many_lines)]
     fn stroke_step<C: Cancellation>(
@@ -334,8 +330,7 @@ impl SculptSession {
         self.hit_triangle = Some(triangle);
         if swept {
             self.dab_path_spacing = spacing;
-            // The knife reads each segment's bearing; the memory keeps the step's
-            // travel on the view plane for the next press or hold.
+            // The knife reads each segment's bearing; the memory keeps the travel on the view plane.
             let travel = center - self.dab_path[0].point;
             let on_plane = travel - (view_axis * travel.dot(view_axis));
             if on_plane.length() > 1e-9 {
@@ -387,8 +382,8 @@ impl SculptSession {
         ))
     }
 
-    /// Sample the pointer path on the current surface into `dab_path` with
-    /// interpolated rays. A long jump starts at a bounded recent tail.
+    /// Sample the pointer path into `dab_path` with interpolated rays; a long jump
+    /// starts at a recent tail.
     #[allow(clippy::too_many_arguments)]
     fn trace_path<C: Cancellation>(
         &mut self,
@@ -508,8 +503,7 @@ impl SculptSession {
         Ok(Some((hit, normal, triangle)))
     }
 
-    /// Append `to` after `from`, bisecting the ray interval while the hits are
-    /// too far apart for one continuous stretch.
+    /// Append `to` after `from`, bisecting the ray interval while the hits are too far apart.
     #[allow(clippy::too_many_arguments)]
     fn join_path<C: Cancellation>(
         &mut self,

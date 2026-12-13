@@ -15,7 +15,6 @@
 
 use occluview_render::ThumbnailSpec;
 
-/// Which flavour of placeholder to draw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceholderKind {
     /// Neutral cube for inputs that were not rendered.
@@ -31,14 +30,12 @@ const FACE_LEFT: [u8; 3] = [140, 146, 153];
 const BADGE_DISC: [u8; 3] = [84, 90, 99];
 const BADGE_GLYPH: [u8; 3] = [228, 231, 235];
 
-/// Half-width of the cube rhombus relative to its radius.
 const SQRT3_OVER_2: f32 = 0.866_025_4;
 
-/// Supersampling factor per axis.
 const SUPERSAMPLE: usize = 3;
 
-/// RGBA placeholder thumbnail with an opaque body and transparent background;
-/// draws the [`PlaceholderKind::Plain`] cube.
+/// RGBA placeholder with an opaque body and transparent background: the
+/// [`PlaceholderKind::Plain`] cube.
 #[must_use]
 pub fn placeholder_thumbnail(spec: ThumbnailSpec) -> Vec<u8> {
     placeholder_thumbnail_kind(spec, PlaceholderKind::Plain)

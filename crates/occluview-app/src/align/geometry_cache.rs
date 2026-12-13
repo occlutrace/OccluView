@@ -1,8 +1,5 @@
-//! Cached flat arrays and painted vertices for align and overlay jobs.
-//!
-//! Caches are keyed by geometry identity (and pose for world positions), never
-//! by layer id. A sculpt mints a fresh geometry id so these caches can tell the
-//! surface moved under them.
+//! Cached flat arrays and painted vertices for align and overlay jobs, keyed by
+//! geometry identity and pose, never by layer id.
 
 use std::sync::Arc;
 
@@ -10,11 +7,10 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, Vertex};
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice, ParallelSliceMut};
 
-/// Number of arrays cached per kind; two layers each in local and world coordinates.
+/// Arrays cached per kind; two layers in local and world.
 const SLOTS: usize = 4;
 
-/// A cheap identity for a transform, so a cached array is reused only while the
-/// layer really has not moved.
+/// Cheap identity for a transform.
 pub(crate) fn transform_key(transform: Affine3A) -> u64 {
     let mut key = 0u64;
     for value in transform.to_cols_array() {
@@ -26,23 +22,18 @@ pub(crate) fn transform_key(transform: Affine3A) -> u64 {
     key
 }
 
-/// One remembered array and what it was built from.
 type Slot<K, T> = Vec<(K, Arc<T>)>;
 
-/// Flat position and index arrays for the align worker, cached by the geometry
-/// and pose they were built from.
+/// Flat position and index arrays cached by geometry and pose.
 #[derive(Default)]
 pub(crate) struct AlignGeometry {
-    /// Positions in a layer's own local frame, keyed by geometry identity.
     local: Slot<u64, Vec<f32>>,
     /// Positions posed into world, keyed by geometry identity and pose.
     world: Slot<(u64, u64), Vec<f32>>,
-    /// Triangle indices, keyed by geometry identity.
     indices: Slot<u64, Vec<u32>>,
 }
 
 impl AlignGeometry {
-    /// A layer's vertex positions in its own local frame.
     pub(crate) fn local_positions(&mut self, entry: &SceneMesh) -> Arc<Vec<f32>> {
         let key = entry.mesh.geometry_id();
         remember_keyed(&mut self.local, key, || {
@@ -55,7 +46,6 @@ impl AlignGeometry {
         })
     }
 
-    /// A layer's vertex positions posed into world.
     pub(crate) fn world_positions(&mut self, entry: &SceneMesh) -> Arc<Vec<f32>> {
         let key = (entry.mesh.geometry_id(), transform_key(entry.transform));
         remember_keyed(&mut self.world, key, || {
@@ -73,13 +63,11 @@ impl AlignGeometry {
         })
     }
 
-    /// A layer's triangle indices.
     pub(crate) fn indices(&mut self, entry: &SceneMesh) -> Arc<Vec<u32>> {
         let key = entry.mesh.geometry_id();
         remember_keyed(&mut self.indices, key, || entry.mesh.indices().to_vec())
     }
 
-    /// Drop every cached array.
     pub(crate) fn clear(&mut self) {
         self.local.clear();
         self.world.clear();
@@ -87,9 +75,7 @@ impl AlignGeometry {
     }
 }
 
-/// Return the array already cached under `key`, or build and remember it.
-///
-/// Most-recently-used first: the oldest entry is dropped once `SLOTS` is reached.
+/// Return the array cached under `key`, or build it; drops the oldest at `SLOTS`.
 fn remember_keyed<K: PartialEq + Copy, T, F: FnOnce() -> T>(
     slots: &mut Slot<K, T>,
     key: K,
@@ -107,28 +93,21 @@ fn remember_keyed<K: PartialEq + Copy, T, F: FnOnce() -> T>(
     fresh
 }
 
-/// One layer's vertices, held with whatever colours are currently on it.
 #[derive(Default)]
 struct PaintedSlot {
-    /// Which geometry the positions, normals, and UVs below came from.
+    /// Geometry the arrays below came from.
     geometry: Option<u64>,
-    /// The layer's vertices, with the overlay colour written over each.
     vertices: Vec<Vertex>,
 }
 
-/// Whole-vertex arrays for overlay uploads, reused across re-colours.
-///
-/// Two slots cover both meshes of an alignment.
+/// Whole-vertex arrays for overlay uploads; two slots cover an alignment.
 #[derive(Default)]
 pub(crate) struct PaintedVertexCache {
     slots: [PaintedSlot; 2],
 }
 
 impl PaintedVertexCache {
-    /// The slot holding `mesh`, made ready to carry `count` colours.
-    ///
-    /// Prefers the slot that already holds this geometry, then an empty slot,
-    /// then slot 0 (evicting its contents).
+    /// Slot holding `mesh`. Prefers this geometry, then an empty slot, then 0.
     fn slot_for(&mut self, mesh: &Mesh, count: usize) -> &mut PaintedSlot {
         let id = mesh.geometry_id();
         let at = self
@@ -146,10 +125,8 @@ impl PaintedVertexCache {
         slot
     }
 
-    /// The layer's vertices carrying `colors`, or `None` if the map does not
-    /// describe this mesh.
+    /// Vertices carrying `colors`; `None` if the map does not describe this mesh.
     pub(crate) fn repaint(&mut self, mesh: &Mesh, colors: &[[u8; 4]]) -> Option<&[Vertex]> {
-        // Chunk size large enough that per-element iterator overhead disappears.
         const CHUNK: usize = 16_384;
 
         if mesh.vertices().len() != colors.len() {
@@ -194,9 +171,7 @@ impl PaintedVertexCache {
         Some(&slot.vertices)
     }
 
-    /// Whether this mesh already has a slot ready to be patched. A patch onto a
-    /// slot that has to be rebuilt first is not a saving, so the caller repaints
-    /// instead.
+    /// Whether this mesh has a slot ready to be patched.
     pub(crate) fn has_slot_for(&self, mesh: &Mesh, count: usize) -> bool {
         let id = mesh.geometry_id();
         self.slots
@@ -204,7 +179,6 @@ impl PaintedVertexCache {
             .any(|slot| slot.geometry == Some(id) && slot.vertices.len() == count)
     }
 
-    /// Drop the arrays when the overlay is removed.
     pub(crate) fn clear(&mut self) {
         self.slots = Default::default();
     }
@@ -213,4 +187,3 @@ impl PaintedVertexCache {
 #[cfg(test)]
 #[path = "geometry_cache_tests.rs"]
 mod tests;
-

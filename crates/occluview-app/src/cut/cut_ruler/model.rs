@@ -13,27 +13,23 @@ use crate::{
 const PLANE_NORMAL_EPS: f32 = 1.0e-3;
 const PLANE_DISTANCE_EPS: f32 = 1.0e-3;
 
-/// Slice camera facts: enough to map panel pixels to section-plane millimetres
-/// as drawn.
+/// Slice camera framing: enough to map panel pixels to section millimetres as
+/// drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceCam {
-    /// Disc center in world, also the panel-image center.
     pub(crate) focus: Vec3,
-    /// Section-plane normal, unit; the view looks along it.
     pub(crate) normal: Vec3,
     /// Orthographic half-extent (world mm) mapped to half the panel image.
     pub(crate) half_extent: f32,
 }
 
 impl SliceCam {
-    /// The `(normal, distance)` signature identifying this slice's plane.
     fn plane_signature(self) -> (Vec3, f32) {
         let normal = self.normal.normalize_or(Vec3::Y);
         (normal, normal.dot(self.focus))
     }
 }
 
-/// Orthonormal screen axes of the section image.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceBasis {
     pub(crate) right: Vec3,
@@ -52,8 +48,7 @@ impl SliceBasis {
         Self { right, up }
     }
 
-    /// Basis from projected camera axes, falling back to the normal when both
-    /// hints are parallel to it.
+    /// Basis from projected camera axes, falling back to the normal.
     pub(crate) fn from_view_axes(normal: Vec3, right_hint: Vec3, up_hint: Vec3) -> Self {
         let normal = normal.normalize_or(Vec3::Y);
         let projected_right = right_hint - normal * right_hint.dot(normal);
@@ -78,8 +73,8 @@ impl SliceBasis {
     }
 }
 
-/// Panel-pixel to section-plane mapping in `f64`: the image spans
-/// `[-half_extent, half_extent]` mm on `(right, up)`, centered on `focus`.
+/// Panel-pixel to section-plane mapping in `f64`: `[-half_extent, half_extent]`
+/// mm on `(right, up)`, centered on `focus`.
 pub(crate) struct SlicePlaneMap {
     focus: Vec3,
     right: Vec3,
@@ -89,7 +84,6 @@ pub(crate) struct SlicePlaneMap {
 }
 
 impl SlicePlaneMap {
-    /// Build the mapping for a slice camera drawn into `image_rect`.
     #[cfg(test)]
     pub(crate) fn new(cam: SliceCam, image_rect: egui::Rect) -> Self {
         Self::new_with_basis(cam, image_rect, SliceBasis::from_normal(cam.normal))
@@ -106,7 +100,6 @@ impl SlicePlaneMap {
         }
     }
 
-    /// Panel pixel to section-plane point; mm math in `f64`.
     #[allow(clippy::cast_possible_truncation)]
     pub(crate) fn panel_to_world(&self, pos: egui::Pos2) -> Vec3 {
         let w = f64::from(self.image_rect.width().max(1.0));
@@ -118,13 +111,10 @@ impl SlicePlaneMap {
         self.focus + self.right * (a as f32) + self.up * (b as f32)
     }
 
-    /// In-plane offset that keeps the section point under `pointer` following a
-    /// drag of `drag_delta` pixels.
     pub(crate) fn pan_delta_for_drag(&self, pointer: egui::Pos2, drag_delta: egui::Vec2) -> Vec3 {
         self.panel_to_world(pointer - drag_delta) - self.panel_to_world(pointer)
     }
 
-    /// World point on the section plane to panel pixel (absolute egui coords).
     #[allow(clippy::cast_possible_truncation)]
     pub(crate) fn world_to_panel(&self, world: Vec3) -> egui::Pos2 {
         let d = world - self.focus;
@@ -163,7 +153,6 @@ impl SlicePlaneMap {
         )
     }
 
-    /// Zoom-to-cursor with an explicit screen basis.
     #[must_use]
     #[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
     pub(crate) fn zoom_focus_at_cursor_with_basis(
@@ -188,7 +177,6 @@ impl SlicePlaneMap {
         (new_focus, new_half)
     }
 
-    /// Straight-line distance between two section-plane points in mm.
     pub(crate) fn distance_mm(a: Vec3, b: Vec3) -> f64 {
         let dx = f64::from(a.x) - f64::from(b.x);
         let dy = f64::from(a.y) - f64::from(b.y);
@@ -197,7 +185,6 @@ impl SlicePlaneMap {
     }
 }
 
-/// One wall-thickness reading, anchored in world coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ThicknessMark {
     entry: Vec3,
@@ -226,8 +213,7 @@ impl CutRuler {
         }
     }
 
-    /// Place a distance point at `world`; a third point starts over and drops
-    /// any thickness reading.
+    /// Place a distance point; a third point starts over and drops any thickness.
     pub(crate) fn place(&mut self, world: Vec3, cam: SliceCam) {
         self.thickness = None;
         if self.anchors.len() >= 2 {
@@ -237,7 +223,6 @@ impl CutRuler {
         self.plane = Some(cam.plane_signature());
     }
 
-    /// Set the one-click wall thickness and drop any distance points.
     pub(crate) fn set_thickness(
         &mut self,
         entry: Vec3,
@@ -266,13 +251,11 @@ impl CutRuler {
         &self.anchors
     }
 
-    /// The wall-thickness reading in mm, if set.
     #[cfg(test)]
     pub(crate) fn thickness_reading_mm(&self) -> Option<f32> {
         self.thickness.map(|t| t.thickness_mm)
     }
 
-    /// The measured distance in mm once two points exist.
     pub(crate) fn distance_mm(&self) -> Option<f64> {
         if let [a, b] = self.anchors.as_slice() {
             Some(SlicePlaneMap::distance_mm(*a, *b))
@@ -281,7 +264,6 @@ impl CutRuler {
         }
     }
 
-    /// The thickness reading as a probe sample.
     pub(crate) fn thickness_probe(&self) -> Option<SliceProbe> {
         self.thickness.map(|mark| SliceProbe {
             entry: mark.entry,

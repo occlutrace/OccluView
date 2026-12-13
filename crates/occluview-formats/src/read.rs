@@ -16,8 +16,7 @@ use crate::error::FormatError;
 use occluview_core::Mesh;
 use std::path::Path;
 
-/// Largest single file the viewer reads into memory: 1 GiB, above the shell
-/// thumbnail's 512 MiB cap.
+/// Largest single file the viewer reads into memory: 1 GiB, above the shell cap.
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;
 
 /// Bytes in flight while one import batch parses. The first file is always
@@ -27,34 +26,23 @@ pub const IMPORT_BATCH_BUDGET_BYTES: u64 = 512 << 20;
 /// Files parsed at once during a multi-file import.
 pub const IMPORT_PARALLELISM: usize = 2;
 
-/// Read a file through the canonical format readers.
-///
-/// # Errors
-/// Propagates the read error or the detected format reader's error.
+/// Read a file through the canonical format readers. Errors are the read or
+/// format-detection failure.
 pub fn read_file(path: &Path) -> Result<Mesh, FormatError> {
     read_file_loaded(path).map(|loaded| loaded.mesh)
 }
 
 /// As [`read_file`], also reporting the probed kind and units.
-///
-/// # Errors
-/// See [`read_file`].
 pub fn read_file_loaded(path: &Path) -> Result<LoadedMesh, FormatError> {
     read_file_loaded_shaded(path, crate::MeshShading::Reconstructed)
 }
 
 /// As [`read_file`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read_file`].
 pub fn read_file_shaded(path: &Path, shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     read_file_loaded_shaded(path, shading).map(|loaded| loaded.mesh)
 }
 
 /// Read a file with the requested shading, keeping its kind and units.
-///
-/// # Errors
-/// See [`read_file_shaded`].
 pub fn read_file_loaded_shaded(
     path: &Path,
     shading: crate::MeshShading,
@@ -65,9 +53,6 @@ pub fn read_file_loaded_shaded(
 /// Read shaded geometry and companion textures, bounding the primary file read.
 /// The limit covers the opened file and the bytes read, including growth after a
 /// caller's preflight; companions keep their own limits.
-///
-/// # Errors
-/// See [`read_file_bytes_with_limit`] and [`read_file_shaded`].
 pub fn read_file_loaded_shaded_with_limit(
     path: &Path,
     shading: crate::MeshShading,

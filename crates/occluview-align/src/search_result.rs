@@ -1,8 +1,7 @@
 //! Result types for scan-to-scan registration, in millimetres.
 //!
-//! A pose is a rigid correction of the snapshotted moving frame; acceptance
-//! composes `pose * A0` once. Evidence that is absent is reported as missing,
-//! never as zero.
+//! A pose is a rigid correction of the snapshotted moving frame. Absent evidence
+//! is reported as missing, never as zero.
 
 use crate::{FitRejection, Rigid, Soup};
 use glam::{DAffine3, DVec3};
@@ -25,25 +24,18 @@ pub enum Confidence {
 /// Why the search stopped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Completion {
-    /// All scheduled work completed.
     Complete,
-    /// The wall deadline was reached.
     Deadline,
-    /// The caller requested cancellation.
     Cancelled,
-    /// No eligible nondegenerate triangles were available.
     NoUsableSurface,
-    /// An input is larger than the search admits.
     ResourceLimit,
 }
 
 /// Correspondence orientation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum NormalPolicy {
-    /// Same facing normals.
     #[default]
     Match,
-    /// Opposite facing normals.
     Opposed,
     /// Either facing; both are searched.
     Unsigned,
@@ -52,34 +44,22 @@ pub enum NormalPolicy {
 /// Why a measurement is unavailable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MissingReason {
-    /// No counterparts.
     NoSupport,
-    /// The geometric constraint is deficient.
     Degenerate,
-    /// This quantity has not been evaluated.
     NotEvaluated,
 }
 
 /// Numeric field and side for an invalid input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputField {
-    /// Moving position scalar.
     MovingPositions,
-    /// Fixed position scalar.
     FixedPositions,
-    /// Moving authored affine scalar.
     MovingAffine,
-    /// Fixed authored affine scalar.
     FixedAffine,
-    /// Seed quaternion scalar.
     SeedRotation,
-    /// Seed translation scalar.
     SeedTranslation,
-    /// Moving landmark coordinate.
     LandmarkMoving,
-    /// Fixed landmark coordinate.
     LandmarkFixed,
-    /// Landmark normal scalar.
     LandmarkNormals,
 }
 
@@ -88,7 +68,6 @@ pub enum InputField {
 pub enum AlignmentInputError {
     /// Encountered a NaN or infinity, including in excluded geometry.
     NonFinite {
-        /// Input field containing the value.
         field: InputField,
         /// Scalar index within that field (seeds/normals are flattened).
         index: usize,
@@ -98,9 +77,7 @@ pub enum AlignmentInputError {
 /// An explicit measurement or an explicit absence of evidence.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Metric<T> {
-    /// Complete measurement on the documented population.
     Measured(T),
-    /// No plausible numeric value is supplied.
     Missing(MissingReason),
 }
 impl<T> Default for Metric<T> {
@@ -116,7 +93,6 @@ pub enum InputCheck {
     Complete,
     /// Validation ended before the remaining scalars were read.
     Partial {
-        /// Scalars checked in stable input order.
         checked: usize,
         /// Total scalar count, saturated if necessary.
         total: usize,
@@ -128,73 +104,52 @@ pub enum InputCheck {
 pub enum SeedOrigin {
     /// Current placement, or a caller's seed.
     Start,
-    /// Operator landmarks.
     Landmarks,
     /// Look-alike places, surfaces facing the same way.
     FeatureSame,
     /// Look-alike places, surfaces facing opposite ways.
     FeatureOpposed,
-    /// Principal frames of the two surfaces.
     PrincipalFrame,
 }
 
 /// Stable family and proposal ordinals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CandidateId {
-    /// Origin family ordinal.
     pub family: u8,
-    /// Proposal ordinal within that family.
     pub proposal: u32,
 }
 
 /// How the seating of a pose ended; independent of pose confidence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum RefinementTermination {
-    /// No seating ran.
     #[default]
     NotStarted,
-    /// The step became small.
     StepSmall,
-    /// The rounds ran out.
     IterationLimit,
-    /// No usable correspondence set.
     NoCorrespondences,
-    /// The numerical constraint was deficient.
     Singular,
-    /// A step left the finite range.
     NumericalTrialRejected,
-    /// Cancelled.
     Cancelled,
-    /// The deadline ended it.
     Deadline,
 }
 
 /// Explanations retained with the pose; none authorize scene edits.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EvidenceReason {
-    /// Not enough common support.
     InsufficientSupport,
-    /// Geometric motion is unconstrained.
     UnobservableMotion,
-    /// A competing pose remains.
     CloseRival,
-    /// The common surfaces do not face the way the normal policy asks.
     PolicyConflict,
     /// The two surfaces differ in size: other units, or a deformed object.
     SuspectedUnitsOrDeformation,
     /// Triangles of a scan do not face one way; its normals are unreliable.
     MissingNormals,
-    /// Some numeric input is not yet checked.
     UnvalidatedInput,
-    /// Time ended before all evidence was evaluated.
     BudgetExhausted,
     /// Finite zero seed quaternion was replaced with identity.
     InvalidSeed,
-    /// The operator's landmarks did not determine a pose.
     LandmarkRejected(FitRejection),
-    /// The pose has not been shown to be the only one.
     UniquenessNotEstablished,
-    /// Malformed or degenerate triangles were omitted.
     InvalidTopology,
 }
 
@@ -219,8 +174,7 @@ pub struct ResidualSummary {
 pub struct CandidateEvidence {
     /// Moving/fixed eligible areas.
     pub eligible_area_mm2: Metric<[f64; 2]>,
-    /// Whether each scan was read on its triangles (true) or on an even
-    /// cloud of them (false), separately for moving and fixed.
+    /// Whether each scan was read on its triangles or an even cloud, moving then fixed.
     pub original_surface_exact: [bool; 2],
     /// Moving/fixed share of eligible area within 0.2 mm of the other scan.
     pub coverage_02: Metric<[f64; 2]>,
@@ -240,8 +194,7 @@ pub struct CandidateEvidence {
     pub orientation_fraction: Metric<f64>,
     /// Lesser directional common area divided by the greater.
     pub reciprocal_fraction: Metric<f64>,
-    /// Undamped area-weighted plane information of the common region, as
-    /// rising eigenvalues; rotations are scaled by the region's radius.
+    /// Area-weighted plane information of the common region, as rising eigenvalues.
     pub info_eigenvalues: Metric<[f64; 6]>,
     /// The eigenvectors paired with `info_eigenvalues`.
     pub info_eigenvectors: Metric<[[f64; 6]; 6]>,
@@ -249,32 +202,23 @@ pub struct CandidateEvidence {
     pub weak_twists: Vec<[f64; 6]>,
     /// Share by which this pose's score exceeds its best rival's.
     pub rival_gap: Metric<f64>,
-    /// RMS over probes that did not seat the pose, divided by the RMS over
-    /// those that did (at least 0.02 mm).
+    /// RMS over probes that did not seat the pose over those that did, floored at 0.02 mm.
     pub holdout_ratio: Metric<f64>,
-    /// Largest drift of the common region's centre, in millimetres, and
-    /// largest turn, in degrees, when each eighth of the surface is left out.
+    /// Largest centre drift (mm) and turn (degrees) when each eighth of the surface is left out.
     pub jackknife_mm_deg: Metric<[f64; 2]>,
-    /// Common area of both directions, each place counted less the farther
-    /// it stands off; the ranking objective.
+    /// Common area of both directions with a falloff by standoff; the ranking objective.
     pub score: Metric<f64>,
-    /// Fractional growth of the moving surface that would improve its fit;
-    /// zero for two scans of one object.
+    /// Fractional growth of the moving surface that would improve the fit; zero for scans of one object.
     pub size_trend: Metric<f64>,
-    /// All evidence passes completed.
     pub verification_complete: bool,
-    /// Probes that did not seat the pose were read in both directions.
     pub holdout_complete: bool,
-    /// All eight leave-one-out seatings completed.
     pub jackknife_complete: bool,
-    /// Every rival was seated and read to the end.
     pub rival_probes_complete: bool,
 }
 
 /// Search domain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SearchProfile {
-    /// Global search.
     #[default]
     Standard,
     /// The neighbourhood of the given placements only; never Verified.
@@ -296,11 +240,9 @@ pub enum RegionPolicy {
 pub struct SearchSettings {
     /// Correspondence facing rule.
     pub normal_policy: NormalPolicy,
-    /// Global or local domain.
     pub profile: SearchProfile,
     /// Returned pose cap, effective range 1 through 5.
     pub top_k: usize,
-    /// Registration population definition.
     pub reference_regions: RegionPolicy,
     /// Wall allowance including validation.
     pub wall_limit: Duration,
@@ -309,27 +251,19 @@ pub struct SearchSettings {
 /// Motions of one origin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FamilyEvidence {
-    /// The origin.
     pub family: SeedOrigin,
-    /// Motions examined.
     pub examined: u32,
-    /// Candidates returned under this origin.
     pub retained: u32,
 }
 
-/// Completed work. Elapsed is wall time and is not part of the deterministic
-/// result.
+/// Completed work; elapsed wall time is not part of the deterministic result.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SearchWork {
     /// Motions examined and candidates returned, per origin.
     pub families: Vec<FamilyEvidence>,
-    /// Examined motion count.
     pub examined_poses: u64,
-    /// Returned pose count.
     pub retained_poses: u32,
-    /// Completed seating rounds.
     pub iterations: u64,
-    /// Elapsed wall time.
     pub elapsed: Duration,
 }
 
@@ -351,34 +285,26 @@ pub struct SearchProvenance {
 /// Finite proper rigid correction of the snapshotted moving input frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AlignmentCandidate {
-    /// Stable origin identifier.
     pub id: CandidateId,
     /// Correction; absolute scene affine is pose times authored affine.
     pub pose: Rigid,
     /// Independent geometric confidence.
     pub confidence: Confidence,
-    /// Measured or explicitly missing evidence.
     pub evidence: CandidateEvidence,
     /// Uncertainty and interruption explanations.
     pub reasons: Vec<EvidenceReason>,
     /// Where the motion came from.
     pub seeds: Vec<SeedOrigin>,
-    /// How its seating ended.
     pub refinement: RefinementTermination,
 }
 
 /// One to five finite candidates for every numerically finite request.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AlignmentSearchResult {
-    /// Ranked reviewable poses.
     pub candidates: Vec<AlignmentCandidate>,
-    /// Terminal reason.
     pub completion: Completion,
-    /// Validation coverage.
     pub input_check: InputCheck,
-    /// Completed work.
     pub work: SearchWork,
-    /// Reproducible interpretation.
     pub provenance: SearchProvenance,
 }
 
@@ -406,7 +332,6 @@ impl Default for SearchSettings {
 /// A borrowed mesh and its finite authored frame; geometry is never mutated.
 #[derive(Clone, Copy, Debug)]
 pub struct MeshInput<'a> {
-    /// Triangle geometry in local coordinates.
     pub soup: Soup<'a>,
     /// Authored local-to-world affine, including scale/shear if present.
     pub world_from_local: DAffine3,
@@ -416,9 +341,7 @@ pub struct MeshInput<'a> {
 /// Landmark coordinates in the corresponding mesh local frames.
 #[derive(Clone, Copy, Debug)]
 pub struct PointPair {
-    /// Moving landmark.
     pub moving_local: DVec3,
-    /// Fixed landmark.
     pub fixed_local: DVec3,
     /// Optional moving/fixed local normals.
     pub normals_local: Option<[DVec3; 2]>,
@@ -426,9 +349,7 @@ pub struct PointPair {
 /// Complete immutable registration input. Empty seed list starts at identity.
 #[derive(Clone, Copy, Debug)]
 pub struct AlignmentInput<'a> {
-    /// Moving local mesh and authored frame.
     pub moving: MeshInput<'a>,
-    /// Fixed local mesh and authored frame.
     pub fixed: MeshInput<'a>,
     /// Optional operator constraints; an unusable set is reported, not fatal.
     pub landmarks: &'a [PointPair],

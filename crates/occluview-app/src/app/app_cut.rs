@@ -1,5 +1,4 @@
-//! Cut View overlay, pointer ownership, and the section cache shared with
-//! Bridge Split and the thickness probe.
+//! Cut View overlay, pointer ownership, and the shared section cache.
 
 use super::disc_frame::{contour_tint, triangle_world_normal, world_arch_frame};
 use super::{egui, pick_scene_hit, CutTool, Scene, SceneContext};
@@ -57,8 +56,7 @@ impl SceneContext<'_> {
         self.viewport_pointer_at(ctx, viewport_rect, scene, slice_visible, pointer)
     }
 
-    /// Resolve ownership at the event position, even if later events in the same
-    /// input batch moved or released the pointer.
+    /// Resolve ownership at the event position, not the batch's final hover.
     pub(super) fn viewport_press_owned(
         &self,
         ctx: &egui::Context,
@@ -97,8 +95,7 @@ impl SceneContext<'_> {
         pointer: Option<egui::Pos2>,
     ) -> ViewportPointer {
         let over_rect = pointer.is_some_and(|point| viewport_rect.contains(point));
-        // The layers panel paints on Background, so it needs an explicit rect
-        // test; floating areas are caught by their layer order.
+        // The layers panel paints on Background, so it needs an explicit rect test.
         let layers_rect = self.layers_panel_rect(ctx, viewport_rect);
         let over_section_panel = slice_visible
             && pointer.is_some_and(|point| {
@@ -199,7 +196,6 @@ impl SceneContext<'_> {
             self.render.invalidation.overlay_tools_changed();
             ctx.request_repaint();
         }
-        // Plain wheel inside the Section panel zooms the slice to the cursor.
         if panel_zoom_notches != 0.0
             && self.tools.cut_view.zoom_slice_at_cursor(
                 viewport_rect,
@@ -244,7 +240,6 @@ impl SceneContext<'_> {
             }
         }
 
-        // Before the panel, which reads this frame's slice.
         self.maybe_render_cut_view(ctx);
         let panel = self.tools.cut_view.show_section_panel(
             ui,
@@ -315,7 +310,6 @@ impl SceneContext<'_> {
         self.section_for_plane(scene, self.tools.cut_view.section_plane())
     }
 
-    /// Compute one cached world-space section for any viewport tool.
     pub(super) fn section_for_plane(
         &mut self,
         scene: &Scene,
@@ -324,8 +318,8 @@ impl SceneContext<'_> {
         plane.map(|plane| self.render.section_cache.get_or_compute(scene, plane))
     }
 
-    /// Sample this frame's pointer, keys and camera into a cut frame input,
-    /// consuming the scoped wheel and Esc/F keys.
+    /// Sample this frame's input into a cut frame, consuming scoped wheel and
+    /// Esc/F keys.
     fn cut_frame_input(
         &self,
         ctx: &egui::Context,
@@ -336,8 +330,8 @@ impl SceneContext<'_> {
         let raw_pressed = ctx.input(|i| i.pointer.button_pressed(egui::PointerButton::Primary));
         let primary_down = ctx.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
         let ctrl = ctx.input(|i| i.modifiers.command);
-        // The disc owns only the bare viewport; the Section panel and axis gizmo,
-        // which paints on Background, need explicit rect tests.
+        // The disc owns only the bare viewport; the panel and axis gizmo, which
+        // paints on Background, need explicit rect tests.
         let ViewportPointer {
             pointer,
             over_section_panel,
@@ -352,7 +346,7 @@ impl SceneContext<'_> {
         // A probe-linked cut is passive: measure owns the pointer and Esc/F.
         let probe_linked = self.tools.cut_view.is_probe_linked();
 
-        // An armed lasso owns primary clicks; only the follow-mode plant is
+        // An armed lasso owns primary clicks, so only follow-mode planting is
         // suppressed.
         let lasso_owns_lmb =
             self.document.edit_mode.lasso_armed() && self.document.edit_mode.has_active_session();
@@ -367,8 +361,8 @@ impl SceneContext<'_> {
             && self.tools.cut_view.is_planted()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F));
 
-        // Bare-viewport wheel stays camera zoom; panel Ctrl+wheel resizes the disc
-        // and plain wheel zooms the slice. Both drain here so they miss the camera.
+        // Panel Ctrl+wheel sizes the disc, plain wheel zooms the slice; both drain
+        // here.
         let (wheel_notches, panel_zoom_notches) =
             super::disc_frame::section_panel_wheel(ctx, over_section_panel, ctrl);
 
@@ -672,8 +666,8 @@ mod tests {
             pressed,
             modifiers: egui::Modifiers::NONE,
         };
-        // Panels need an initial sizing frame before they hit-test; replay
-        // against the drawn panel.
+        // Panels need a sizing frame before they hit-test; replay against the
+        // drawn panel.
         ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(viewport),

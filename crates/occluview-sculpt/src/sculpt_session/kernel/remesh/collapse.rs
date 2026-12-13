@@ -272,7 +272,6 @@ impl SculptSession {
                 // Both collapsed corners land on `survivor_target`; validate both.
                 let moved_pts = after.map(|v| {
                     if v == retired_raw {
-                        // The retired corner always lands on the survivor.
                         survivor_target
                     } else if v == survivor_raw {
                         survivor_target

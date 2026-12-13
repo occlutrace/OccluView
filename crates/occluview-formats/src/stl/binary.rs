@@ -1,40 +1,27 @@
-//! Binary STL reader: 80-byte header, `u32` little-endian triangle count, then
-//! N 50-byte records (`f32` normal, three `f32` vertices, `u16` attribute).
+//! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records.
 //!
-//! Tolerates a non-ASCII header and an overstated count; refuses undeclared
-//! trailing bytes.
+//! Tolerates a non-ASCII header and an overstated count; refuses trailing bytes.
 
 use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, Vertex};
 use rayon::prelude::*;
 
-/// Header size in bytes.
 const HEADER_SIZE: usize = 80;
-/// Size of the triangle-count field.
 const COUNT_SIZE: usize = 4;
-/// Bytes per triangle in binary STL.
 const TRIANGLE_SIZE: usize = 50;
-/// Offset of the first triangle record.
 const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 
 /// Read a binary STL from `bytes`.
 ///
 /// # Errors
-/// - [`FormatError::Truncated`] if `bytes` is shorter than the 84-byte
-///   header-plus-count prefix or ends inside a triangle record.
-/// - [`FormatError::Malformed`] if bytes remain after the declared count.
-/// - [`FormatError::MemoryBudgetExceeded`] if the declared count exceeds the
-///   import budget.
-/// - [`FormatError::Core`] if mesh construction rejects the decoded geometry.
+/// [`FormatError::Truncated`], [`FormatError::Malformed`],
+/// [`FormatError::MemoryBudgetExceeded`], or [`FormatError::Core`].
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
 /// As [`read`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)
@@ -63,9 +50,8 @@ pub(crate) fn read_admitted(
 
     check_geometry_memory(triangle_count, bytes.len())?;
 
-    // A short file yields the full triangles it contains (dental scanners
-    // sometimes write a wrong count); a cut inside a triangle is a hard
-    // truncation.
+    // Scanners sometimes write a wrong count: keep the full triangles present,
+    // but a partial record is truncation.
     let declared_end = FIRST_TRIANGLE_OFFSET + triangle_count * TRIANGLE_SIZE;
     if bytes.len() > declared_end {
         return Err(FormatError::Malformed {
@@ -75,8 +61,6 @@ pub(crate) fn read_admitted(
         });
     }
     if bytes.len() < declared_end {
-        // Maybe the count is wrong but the file is internally consistent at a
-        // smaller count; use the number of full triangles that fit.
         let payload_len = bytes.len() - FIRST_TRIANGLE_OFFSET;
         let available = payload_len / TRIANGLE_SIZE;
         let trailing = payload_len % TRIANGLE_SIZE;
@@ -100,8 +84,7 @@ pub(crate) fn read_admitted(
     read_triangles(bytes, triangle_count, shading)
 }
 
-/// Decode one 50-byte triangle record (starting at absolute offset `start`
-/// within the full file) into its 3 corner vertices plus shared normal.
+/// Decode the 50-byte record at `start` into its normal and three corners.
 fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]), FormatError> {
     let rec = bytes
         .get(start..start + TRIANGLE_SIZE)
@@ -111,8 +94,7 @@ fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]
             got: bytes.len(),
         })?;
 
-    // 12 little-endian f32: normal and three vertices. The final 2-byte
-    // attribute trailer is not decoded.
+    // 12 little-endian f32, then a 2-byte attribute trailer that is ignored.
     let mut floats = [0.0_f32; 12];
     for (slot, chunk) in floats.iter_mut().zip(rec.as_chunks::<4>().0.iter()) {
         let arr = *chunk;
@@ -125,9 +107,7 @@ fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]
     Ok((normal, [a, b, c]))
 }
 
-/// Build a [`Mesh`] from the first `count` records. Rayon decodes each record
-/// into its own `[3*i, 3*i+3)` slots, so the output is bit-identical to a
-/// serial loop.
+/// Build a [`Mesh`] from the first `count` records.
 fn read_triangles(
     bytes: &[u8],
     count: usize,
@@ -152,8 +132,7 @@ fn read_triangles(
                 let start = FIRST_TRIANGLE_OFFSET + i * TRIANGLE_SIZE;
                 let (normal, [a, b, c]) = decode_triangle_record(bytes, start)?;
 
-                // One vertex per corner; each corner carries the triangle
-                // normal. STL is a soup, so deduplication is not done here.
+                // STL is a triangle soup; every corner keeps the face normal.
                 vertex_chunk[0] = Vertex::at(a).with_normal(normal);
                 vertex_chunk[1] = Vertex::at(b).with_normal(normal);
                 vertex_chunk[2] = Vertex::at(c).with_normal(normal);
