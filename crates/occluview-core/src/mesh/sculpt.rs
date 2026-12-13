@@ -60,6 +60,8 @@ impl Mesh {
         })
     }
 
+/// Copy with new positions and normals, leaving the bounds and BVH caches cold;
+/// `vertices` must match the current length and order.
     #[must_use]
     pub fn with_sculpted_vertices_uncached(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

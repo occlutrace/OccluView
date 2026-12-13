@@ -2,8 +2,8 @@
 
 use crate::error::FormatError;
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 /// Mesh container format recognized by the readers.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormatKind {
     /// Binary or ASCII STL.
     Stl,

@@ -5,9 +5,11 @@ use thiserror::Error;
 /// Errors raised by the shell extension.
 #[derive(Debug, Error)]
 pub enum ShellError {
+    /// Failure detected while reading or parsing a mesh file format.
     #[error(transparent)]
     Format(#[from] occluview_formats::FormatError),
 
+    /// GPU surface, readback, or adapter failure.
     #[error(transparent)]
     Render(#[from] occluview_render::RenderError),
 

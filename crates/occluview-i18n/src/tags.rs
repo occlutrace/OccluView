@@ -1,5 +1,6 @@
 //! BCP-47 canonicalization and preferred-language resolution; no OS calls.
 
+/// Catalog tag returned when no preferred language maps.
 pub const FALLBACK_TAG: &str = "en";
 
 /// Canonical tags the resolver may return. Unavailable tags render English.

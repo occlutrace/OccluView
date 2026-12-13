@@ -8,6 +8,7 @@ static NEXT_SCENE_MESH_ID: AtomicU64 = AtomicU64::new(1);
 pub struct SceneMeshId(u64);
 
 impl SceneMeshId {
+    /// Return the underlying numeric identifier.
     #[inline]
     #[must_use]
     pub const fn get(self) -> u64 {

@@ -84,7 +84,7 @@ impl Lcg {
     }
 }
 
-/// HashMap grouping; reference for the sort-based path.
+/// `HashMap` grouping; reference for the sort-based path.
 fn brute_force_smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     let mut groups: HashMap<[i32; 3], Vec<usize>> = HashMap::with_capacity(vertices.len());
     for (index, vertex) in vertices.iter().enumerate() {

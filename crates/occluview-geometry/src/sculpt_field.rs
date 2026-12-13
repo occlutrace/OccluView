@@ -2,9 +2,9 @@
 
 use glam::DVec3;
 
+/// Radial weight profile of a sculpt tip.
 #[repr(u32)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-/// Radial weight profile of a sculpt tip.
 pub enum TipStamp {
     /// Spherical falloff; the default tip.
     Ball = 0,
@@ -15,8 +15,8 @@ pub enum TipStamp {
 }
 
 impl TipStamp {
-    /// Decode a serialized tip value; `None` when it is not a known tip.
     #[must_use]
+    /// Decode a serialized tip value; `None` when it is not a known tip.
     pub const fn from_u32(value: u32) -> Option<Self> {
         match value {
             0 => Some(Self::Ball),
@@ -70,8 +70,8 @@ pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     ball_weight(along.hypot(across / cross_share), radius_mm)
 }
 
-/// Cylinder falloff: full weight to the plateau, then smoothstep to zero at the radius.
 #[must_use]
+/// Cylinder falloff: full weight to the plateau, then smoothstep to zero at the radius.
 pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
         || radius_mm <= 0.0
@@ -88,8 +88,8 @@ pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Weight of the selected tip at `offset` and `distance_mm`, zero outside the radius.
 #[must_use]
+/// Weight of the selected tip at `offset` and `distance_mm`, zero outside the radius.
 pub fn stamp_weight(
     tip: TipStamp,
     offset: DVec3,

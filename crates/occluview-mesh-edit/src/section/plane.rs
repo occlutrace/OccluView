@@ -4,9 +4,12 @@ use thiserror::Error;
 const UNIT_NORMAL_TOLERANCE: f32 = 1.0e-4;
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+/// Rejected section plane input.
 pub enum SectionError {
+    /// A normal or distance component was not finite.
     #[error("section plane input was not finite")]
     NonFinite,
+    /// Normal length differed from one by more than the tolerance.
     #[error("section plane normal was not unit length")]
     NonUnitNormal,
     /// Near-zero normal; validation reports [`SectionError::NonUnitNormal`].
@@ -17,12 +20,18 @@ pub enum SectionError {
 /// A plane `normal · p = distance`, in any coordinate space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SectionPlane {
+    /// Unit-length plane normal.
     pub normal: Vec3,
+    /// Signed offset along `normal`.
     pub distance: f32,
 }
 
 impl SectionPlane {
     /// Construct from an already unit-length `normal`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SectionError::NonFinite`] for non-finite input and [`SectionError::NonUnitNormal`] when `normal` length departs from one by more than the tolerance.
     pub fn new(normal: Vec3, distance: f32) -> Result<Self, SectionError> {
         validate_unit_normal(normal)?;
         if !distance.is_finite() {

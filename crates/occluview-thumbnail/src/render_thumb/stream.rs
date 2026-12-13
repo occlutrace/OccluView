@@ -32,6 +32,7 @@ pub fn reserve_thumbnail_stream_job(timeout: Duration) -> Option<ThumbnailJobRes
     reserve_thumbnail_stream_job_for_request(ThumbnailRenderRequest::new(timeout))
 }
 
+/// Reserve one bounded stream thumbnail job for a prepared render request.
 #[must_use]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn reserve_thumbnail_stream_job_for_request(
@@ -116,6 +117,8 @@ pub fn try_render_thumbnail_shared_with_request(
     try_render_thumbnail_shared_impl(extension, bytes, spec, request, None)
 }
 
+/// Render shared bytes on a job lane reserved for the same request, reporting
+/// transient failures instead of placeholder pixels.
 #[must_use]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn try_render_thumbnail_shared_with_reservation(
