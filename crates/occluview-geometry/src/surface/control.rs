@@ -1,3 +1,10 @@
+//! Cancellation, wall-clock and work ceilings, resident-byte admission, and the
+//! build and query outcome types for geometry kernels.
+//!
+//! Clones of a [`GeometryControl`] share counters, the recorded stop reason and
+//! the cancel flag. Work is charged before it is done, and [`GeometryMemory`]
+//! releases admitted bytes when its guard drops.
+
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -109,7 +116,9 @@ struct ControlState {
     stopped: AtomicU8,
 }
 
-/// Product-neutral lifetime, work counters, and allocation admission; clones share counters.
+/// Cloneable admission handle for geometry work: cancellation, wall-clock and
+/// work ceilings, and resident bytes. Clones share counters, the recorded stop
+/// reason and the cancel flag.
 #[derive(Clone, Debug)]
 pub struct GeometryControl(
     Arc<ControlState>,
@@ -128,6 +137,7 @@ struct PointPairAllowance {
     limit: u64,
     used: AtomicU64,
     stopped: AtomicBool,
+    parent: Option<Arc<PointPairAllowance>>,
 }
 
 impl GeometryControl {
@@ -163,7 +173,7 @@ impl GeometryControl {
         )
     }
 
-    /// Create a control bounded only by cancellation.
+    /// Create a control with no work, memory, input or deadline limits.
     pub fn unlimited() -> Self {
         Self::cancellable(CancelFlag::new())
     }
@@ -196,7 +206,8 @@ impl GeometryControl {
         self.0.wall
     }
 
-    /// Check cancellation, deadline and any already exhausted allowance.
+    /// Return the first applicable stop: cancellation, elapsed deadline, a recorded
+    /// shared stop, or an exhausted local allowance.
     pub fn checkpoint(&self) -> Option<GeometryStop> {
         if self.0.cancel.is_cancelled() {
             return Some(GeometryStop::Cancelled);
@@ -219,11 +230,14 @@ impl GeometryControl {
         }
     }
 
-    /// Charge work before doing it; the wall clock is sampled at most 128 operations apart.
+    /// Charge work before doing it; the clock is sampled on the first charge and on
+    /// each charge that crosses a 128-charge boundary, and every charge of 128 or
+    /// more samples it.
     ///
     /// # Errors
     ///
-    /// Returns an error when cancelled, past the deadline, or out of operation budget.
+    /// Returns an error when cancelled, past the deadline, or any work ceiling or
+    /// allowance is exhausted.
     pub fn charge_operations(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(local) = &self.2 {
             if self
@@ -243,7 +257,8 @@ impl GeometryControl {
         self.charge(&self.0.operations, self.0.limits.operations, count)
     }
 
-    /// Work prefix that stops only this control's clones.
+    /// Allow `count` more operations for this control's clones, capped by the
+    /// control's operation ceiling. Exhausting it stops only those clones.
     #[must_use]
     pub fn with_operation_allowance(&self, count: u64) -> Self {
         let ceiling = self
@@ -263,7 +278,9 @@ impl GeometryControl {
         )
     }
 
-    /// Point-pair prefix that stops only its clones, capped by the parent's budget.
+    /// Allow at most `count` point-pair tests for this control's clones, clamped to
+    /// the parent allowance's remaining budget. Charges also count against the parent
+    /// allowance.
     #[must_use]
     pub fn with_point_pair_allowance(&self, count: u64) -> Self {
         let count = self.1.as_ref().map_or(count, |local| {
@@ -279,6 +296,7 @@ impl GeometryControl {
                 limit: count,
                 used: AtomicU64::new(0),
                 stopped: AtomicBool::new(false),
+                parent: self.1.clone(),
             })),
             self.2.clone(),
         )
@@ -288,12 +306,14 @@ impl GeometryControl {
     ///
     /// # Errors
     ///
-    /// Returns an error when cancelled, past the deadline, or out of point-pair budget.
+    /// Returns an error when cancelled, past the deadline, or any work ceiling or
+    /// allowance is exhausted.
     pub fn charge_point_pairs(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
         }
-        if let Some(local) = &self.1 {
+        let mut allowance = self.1.as_ref();
+        while let Some(local) = allowance {
             if local
                 .used
                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| {
@@ -304,6 +324,7 @@ impl GeometryControl {
                 local.stopped.store(true, Ordering::Relaxed);
                 return Err(GeometryStop::WorkLimit);
             }
+            allowance = local.parent.as_ref();
         }
         self.charge(&self.0.point_pairs, self.0.limits.point_pair_tests, count)
     }
@@ -311,6 +332,7 @@ impl GeometryControl {
     pub(super) fn begin_query(&self) -> Result<(), GeometryStop> {
         self.charge(&self.0.queries, self.0.limits.query_calls, 1)
     }
+
     pub(super) fn triangle_test(&self, local: &mut u64) -> Result<(), GeometryStop> {
         if *local >= self.0.limits.single_query_tests {
             // Per-call ceiling, not a shared stop: that would fail every later query.
@@ -320,6 +342,7 @@ impl GeometryControl {
         *local += 1;
         Ok(())
     }
+
     fn charge(&self, counter: &AtomicU64, limit: u64, count: u64) -> Result<(), GeometryStop> {
         if self.0.cancel.is_cancelled() {
             return Err(GeometryStop::Cancelled);
@@ -340,6 +363,9 @@ impl GeometryControl {
             .map(|_| ())
             .map_err(|_| self.stop(GeometryStop::WorkLimit))
     }
+
+    /// Record the first shared stop reason. A local allowance failure is returned
+    /// without recording so it stops only the clones that share that allowance.
     pub(super) fn stop(&self, reason: GeometryStop) -> GeometryStop {
         if reason == GeometryStop::WorkLimit && self.local_stop().is_some() {
             return reason;
@@ -352,6 +378,7 @@ impl GeometryControl {
             .compare_exchange(0, encoded, Ordering::Relaxed, Ordering::Relaxed);
         self.recorded_stop().unwrap_or(reason)
     }
+
     fn recorded_stop(&self) -> Option<GeometryStop> {
         GeometryStop::from_code(self.0.stopped.load(Ordering::Relaxed))
     }
@@ -372,7 +399,8 @@ impl GeometryControl {
     ///
     /// # Errors
     ///
-    /// Returns an error when cancelled, past the deadline, or the bytes would exceed the memory ceiling.
+    /// Returns an error when cancelled, past the deadline, a work allowance is
+    /// exhausted, or the bytes would exceed the memory ceiling.
     pub fn reserve(&self, bytes: usize) -> Result<GeometryMemory, GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
@@ -400,6 +428,7 @@ pub struct GeometryMemory {
     control: GeometryControl,
     bytes: u64,
 }
+
 impl GeometryMemory {
     /// Return the bytes currently reserved by this guard.
     pub fn bytes(&self) -> u64 {
@@ -414,6 +443,7 @@ impl GeometryMemory {
         self.bytes = next;
     }
 }
+
 impl Drop for GeometryMemory {
     fn drop(&mut self) {
         self.control
@@ -423,8 +453,9 @@ impl Drop for GeometryMemory {
     }
 }
 
-/// Empty vector with `capacity` reserved under `control`; returns the control's stop
-/// reason when the allocator or the control rejects the request.
+/// Empty vector with `capacity` reserved. This does not charge resident bytes;
+/// on allocation failure it reports `ResourceLimit` through the control and
+/// returns the recorded stop reason.
 pub(super) fn allocated_vec<T>(
     capacity: usize,
     control: &GeometryControl,
@@ -441,9 +472,10 @@ pub(super) fn allocated_vec<T>(
 pub enum BuildOutcome<T> {
     /// Index built with no interruption.
     Complete(T),
-    /// A usable partial view, if available, with the reason it is incomplete.
+    /// Build stopped before finishing. The builder sets `value` to `None`, so a
+    /// stopped build returns no partial index.
     Partial {
-        /// Built portion, when one is usable.
+        /// Set to `None`; a stopped build discards its index.
         value: Option<T>,
         /// Stop that ended the build.
         reason: GeometryStop,
@@ -455,9 +487,11 @@ pub enum BuildOutcome<T> {
 /// Result of a nearest-point query.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum QueryOutcome<T> {
-    /// Exact result, or `None` when no surface point is in reach.
+    /// Exact result, or `None` when no surface point is in reach or the query was
+    /// invalid (non-finite point, non-positive or non-finite radius).
     Complete(Option<T>),
-    /// Search ended early; the hit is only an upper bound, never exact evidence.
+    /// Search ended early. The hit is the best found so far, so its distance is an
+    /// upper bound on the nearest distance, not proof that it is the nearest.
     Interrupted {
         /// Closest hit found before the stop.
         best: Option<T>,
@@ -535,6 +569,16 @@ mod tests {
         assert_eq!(parent.counters().point_pair_tests, 3);
         parent.0.cancel.cancel();
         assert_eq!(local.checkpoint(), Some(GeometryStop::Cancelled));
+    }
+
+    #[test]
+    fn nested_point_pair_allowance_counts_against_the_parent_budget() {
+        let parent = GeometryControl::unlimited();
+        let outer = parent.with_point_pair_allowance(2);
+        let inner = outer.with_point_pair_allowance(2);
+        assert!(inner.charge_point_pairs(2).is_ok());
+        assert_eq!(outer.charge_point_pairs(1), Err(GeometryStop::WorkLimit));
+        assert_eq!(parent.counters().point_pair_tests, 2);
     }
 
     #[test]

@@ -108,7 +108,8 @@ fn average_duplicate_normal_clusters(
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
 /// Whether the face normal is long enough to count, given the squared longest
-/// edge and squared normal length.
+/// edge and squared normal length. For finite inputs this is
+/// `(2 * area / longest_edge^2)^2 > DEGENERATE_AREA_SIN`.
 #[inline]
 #[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
@@ -173,6 +174,9 @@ fn position_lane_key(value: f32) -> i32 {
 }
 
 /// Area-weighted vertex normals; degenerate facets leave zero.
+///
+/// Triangles with an out-of-range index or a missing position from `position`
+/// are skipped. The result has `vertex_count` entries.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -293,7 +297,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn one_tolerance_decides_which_vertices_share_a_normal() {
+    fn coincident_positions_share_a_cell_and_non_finite_maps_to_origin() {
         let origin = [0.0_f32, 0.0, 0.0];
         let inside = [COINCIDENT_POSITION_EPS_MM * 0.4, 0.0, 0.0];
         let outside = [COINCIDENT_POSITION_EPS_MM * 4.0, 0.0, 0.0];
@@ -376,6 +380,13 @@ mod tests {
         let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
         let normals = accumulate_smooth_normals(2, &[0, 1, 2], |i| positions.get(i).copied());
         assert_eq!(normals, vec![Vec3::ZERO; 2]);
+    }
+
+    #[test]
+    fn missing_position_skips_the_facet() {
+        let positions = [Vec3::ZERO, Vec3::X, Vec3::Y];
+        let normals = accumulate_smooth_normals(4, &[0, 1, 3], |i| positions.get(i).copied());
+        assert_eq!(normals, vec![Vec3::ZERO; 4]);
     }
 
     #[test]

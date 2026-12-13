@@ -1,6 +1,9 @@
-//! Nearest-surface queries over a triangle soup.
+//! Uniform-grid index for exact nearest-point queries over a triangle soup.
 //!
-//! Exact nearest points with source-id tie-breaks; normals come from triangle winding.
+//! The grid is sized from the mean triangle edge and visited in outward shells pruned
+//! by a box lower bound. Distance ties go to the lower source triangle index. Facet
+//! normals are mapped through the inverse transpose of the build transform, and a
+//! query stopped by its control returns a best-so-far hit as an upper bound only.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -145,7 +148,7 @@ pub struct SurfaceHit {
     /// Closest point on the surface.
     pub point: DVec3,
     /// Unit normal in the query frame, mapped through the inverse transpose of the
-    /// build transform; the triangle cross product when that mapping is unusable.
+    /// build transform; the normalized triangle cross product when that mapping is unusable.
     pub normal: DVec3,
     /// Source triangle identifier.
     pub triangle: u32,
@@ -290,8 +293,9 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether shared edges have consistent winding and manifold incidence and every
-    /// facet normal could be mapped; false for a singular frame.
+    /// Whether no shared edge has more than two uses, a twice-used edge has one use in
+    /// each traversal direction (connectors have none), and every kept facet normal
+    /// could be mapped; false for a singular frame.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
@@ -540,6 +544,8 @@ impl SurfaceIndex {
         match outcome {
             Ok(()) => QueryOutcome::Complete(hit),
             Err(reason) => {
+                // Only an index-level control records stops for later `nearest` calls;
+                // the per-query test cap returns `WorkLimit` without stopping it.
                 if self.query_control.is_some() && reason != GeometryStop::WorkLimit {
                     scratch.control.stop(reason);
                 }
@@ -653,6 +659,7 @@ impl SurfaceIndex {
         }
     }
 
+    /// Visit the cells of shell `ring` of the query window around `home`.
     fn visit_ring(
         &self,
         query: &QueryWindow,
@@ -685,6 +692,7 @@ impl SurfaceIndex {
         Ok(())
     }
 
+    /// Visit `length` consecutive x cells from `start` and their triangle buckets.
     fn visit_run(
         &self,
         query: &QueryWindow,
@@ -875,6 +883,7 @@ impl SurfaceIndex {
         Ok(())
     }
 
+    /// Grid cell containing `point`, clamped to the grid.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     fn cell_of(&self, point: DVec3) -> [i64; 3] {
         let local = (point - self.min) / self.cell;
@@ -890,6 +899,7 @@ impl SurfaceIndex {
         flat_index(self.dims, cell)
     }
 
+    /// First shell that the coarse gap map cannot rule out as empty.
     fn first_ring(&self, home: [i64; 3]) -> i64 {
         let block = [home[0] / COARSE_BLOCK, home[1] / COARSE_BLOCK, home[2] / COARSE_BLOCK];
         let Some(gap) = flat_index(self.blocks, block).and_then(|flat| self.gaps.get(flat)) else {
@@ -957,6 +967,7 @@ impl SurfaceIndex {
     }
 }
 
+/// Unit normal after the inverse-transpose map; `None` when the mapped vector has no usable direction.
 fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     let transformed = matrix * normal;
     let scale = transformed.abs().max_element();

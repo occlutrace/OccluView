@@ -1,14 +1,20 @@
+//! Construction pass for `SurfaceIndex`: welding, component grouping, the cell
+//! grid, triangle buckets and the coarse gap map.
+
 use std::collections::HashMap;
 
 use glam::{DAffine3, DVec3};
 
 use super::{bounded_grid, mapped_normal, GeometryControl, GeometryStop, Soup, SurfaceIndex, MIN_DOUBLE_AREA};
 use crate::surface::control::allocated_vec;
-use crate::surface::mesh::{canonical_bits, longest_edge, read_triangle};
+use crate::surface::triangle::{canonical_bits, longest_edge, read_triangle};
 use crate::surface::union_find::{join_components, root_of};
 use crate::surface::topology::TopologyBuilder;
 
 impl SurfaceIndex {
+    /// Weld triangle corners by exact position bits, keep non-degenerate facets, group
+    /// connected components, then allocate the cell grid, buckets and coarse gap map.
+    /// Returns `None` when no triangle survives preprocessing.
     #[allow(clippy::cast_precision_loss)]
     #[expect(
         clippy::too_many_lines,
