@@ -4,23 +4,9 @@ use super::*;
 fn near_far_bracket_the_scene() {
     let bbox = cube_bbox();
     let c = Camera::default().frame_occlusal(bbox, 45.0_f32.to_radians());
-    let eye = c.eye();
-    let forward = c.view_direction();
-    let (min_depth, max_depth) = [
-        Vec3::new(bbox.min.x, bbox.min.y, bbox.min.z),
-        Vec3::new(bbox.max.x, bbox.min.y, bbox.min.z),
-        Vec3::new(bbox.min.x, bbox.max.y, bbox.min.z),
-        Vec3::new(bbox.max.x, bbox.max.y, bbox.min.z),
-        Vec3::new(bbox.min.x, bbox.min.y, bbox.max.z),
-        Vec3::new(bbox.max.x, bbox.min.y, bbox.max.z),
-        Vec3::new(bbox.min.x, bbox.max.y, bbox.max.z),
-        Vec3::new(bbox.max.x, bbox.max.y, bbox.max.z),
-    ]
-    .into_iter()
-    .map(|corner| (corner - eye).dot(forward))
-    .fold((f32::INFINITY, f32::NEG_INFINITY), |(min, max), depth| {
-        (min.min(depth), max.max(depth))
-    });
+    let depths = corner_view_depths(&c, bbox);
+    let min_depth = depths.iter().copied().fold(f32::INFINITY, f32::min);
+    let max_depth = depths.iter().copied().fold(f32::NEG_INFINITY, f32::max);
 
     assert!(c.near < min_depth, "near={} min_depth={min_depth}", c.near);
     assert!(c.far > max_depth, "far={} max_depth={max_depth}", c.far);
@@ -37,21 +23,9 @@ fn fitted_clip_planes_keep_large_close_surfaces_inside_view() {
 
     camera.fit_clip_planes_to_bbox(bbox);
 
-    let eye = camera.eye();
-    let forward = camera.view_direction();
-    let min_depth = [
-        Vec3::new(bbox.min.x, bbox.min.y, bbox.min.z),
-        Vec3::new(bbox.max.x, bbox.min.y, bbox.min.z),
-        Vec3::new(bbox.min.x, bbox.max.y, bbox.min.z),
-        Vec3::new(bbox.max.x, bbox.max.y, bbox.min.z),
-        Vec3::new(bbox.min.x, bbox.min.y, bbox.max.z),
-        Vec3::new(bbox.max.x, bbox.min.y, bbox.max.z),
-        Vec3::new(bbox.min.x, bbox.max.y, bbox.max.z),
-        Vec3::new(bbox.max.x, bbox.max.y, bbox.max.z),
-    ]
-    .into_iter()
-    .map(|corner| (corner - eye).dot(forward))
-    .fold(f32::INFINITY, f32::min);
+    let min_depth = corner_view_depths(&camera, bbox)
+        .into_iter()
+        .fold(f32::INFINITY, f32::min);
 
     assert!(
         camera.near < min_depth,
