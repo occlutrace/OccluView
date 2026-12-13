@@ -21,7 +21,7 @@ fn geometry_that_outgrows_its_file_is_refused_rather_than_allocated() {
 }
 
 #[test]
-fn the_ratio_a_real_scan_reaches_is_well_inside_the_budget() {
+fn the_geometry_budget_allows_at_least_a_fourfold_expansion() {
     let vertices = 1_000;
     let input_bytes = vertices * 16;
     let mut builder = MeshBuilder::new().from_input_of(input_bytes);
@@ -84,12 +84,7 @@ fn a_vertex_on_a_texture_seam_is_copied_once_per_coordinate() {
 
 #[test]
 fn two_corners_with_the_same_seam_coordinate_share_the_copy() {
-    let mut builder = MeshBuilder::new();
-    for position in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ONE] {
-        builder.push_vertex(Vertex::at(position));
-    }
-    builder.push_triangle(0, 1, 2);
-    builder.push_triangle(0, 2, 3);
+    let mut builder = corner_mesh();
     builder.push_triangle(0, 3, 1);
     builder.set_corner_uvs(&[
         [0.0, 0.0],
