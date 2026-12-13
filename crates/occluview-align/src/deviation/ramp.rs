@@ -1,5 +1,7 @@
 //! Display color table and per-value color lookup; no statistics.
 
+use rayon::prelude::*;
+
 use super::{DeviationMap, DeviationStats, RampMode, RampSettings, Validity, NO_DATA_COLOR};
 
 /// Ramp stops: position as a fraction of the display scale, sRGB bytes.
@@ -20,8 +22,8 @@ pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
 #[must_use]
 pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
-        .iter()
-        .zip(&map.validity)
+        .par_iter()
+        .zip(map.validity.par_iter())
         .map(|(value, state)| {
             // Non-finite measured values are no data; paint them grey.
             if *state == Validity::Measured && value.is_finite() {

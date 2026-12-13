@@ -285,3 +285,12 @@ fn the_suggested_scale_reaches_measurements_above_its_last_predefined_step() {
         );
     }
 }
+
+#[test]
+fn the_suggested_scale_falls_back_to_the_floor_without_a_usable_p95() {
+    let empty = deviation_stats(&all_measured(0), 0.1);
+    assert_eq!(suggested_scale_mm(&empty), 0.01);
+    let mut infinite = deviation_stats(&all_measured(MIN_MEASURED), 0.1);
+    infinite.summary.as_mut().unwrap().p95 = f64::INFINITY;
+    assert_eq!(suggested_scale_mm(&infinite), 0.01);
+}

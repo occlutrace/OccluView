@@ -4,8 +4,8 @@
     clippy::cast_sign_loss
 )]
 
-use super::display_map;
-use crate::{DeviationMap, Soup, Validity};
+use super::{display_map, display_map_cancellable};
+use crate::{CancelFlag, DeviationMap, Soup, Validity};
 
 const SIDE: usize = 24;
 
@@ -158,4 +158,13 @@ fn a_map_out_of_step_with_its_mesh_is_returned_as_it_is() {
     let (positions, indices) = grid();
     let raw = measured(vec![0.5; 3]);
     assert_eq!(display_map(&raw, soup(&positions, &indices)), raw);
+}
+
+#[test]
+fn a_cancelled_display_pass_returns_none() {
+    let (positions, indices) = grid();
+    let raw = measured(vec![0.05; SIDE * SIDE]);
+    let cancel = CancelFlag::new();
+    cancel.cancel();
+    assert!(display_map_cancellable(&raw, soup(&positions, &indices), &cancel).is_none());
 }

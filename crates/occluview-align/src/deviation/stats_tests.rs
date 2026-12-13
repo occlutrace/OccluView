@@ -213,3 +213,14 @@ fn the_reasons_survive_a_measurement_too_small_to_summarise() {
     assert_eq!(stats.unmeasured.excluded, 1);
     assert_eq!(stats.unmeasured.out_of_reach, 1);
 }
+
+#[test]
+fn the_95th_percentile_is_the_nearest_rank_of_absolute_deviation() {
+    let map = DeviationMap {
+        signed_mm: (1_u8..=40).map(f32::from).collect(),
+        validity: vec![Validity::Measured; 40],
+    };
+    let summary = deviation_stats(&map, 0.1).summary.unwrap();
+    assert!((summary.p95 - 38.0).abs() < 1e-6, "{summary:?}");
+    assert!((summary.max_abs - 40.0).abs() < 1e-6, "{summary:?}");
+}
