@@ -8,7 +8,7 @@
 
 mod attributes;
 mod cap;
-pub(crate) mod clip;
+mod clip;
 mod lineage;
 mod operation;
 mod planar_cap;

@@ -8,6 +8,7 @@ mod cap;
 mod clip;
 mod hostile;
 mod manifold;
+mod planar_cap;
 mod preflight;
 mod rims;
 

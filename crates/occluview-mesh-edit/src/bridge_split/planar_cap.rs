@@ -1,11 +1,15 @@
-//! Planar cap triangulation for nested cut rims: loops are projected onto the
-//! separator plane, grouped by containment, and filled with their direct holes.
+//! Planar caps for nested cut rims.
+//!
+//! Rims are projected onto the separator plane, ordered by containment depth and
+//! filled per region with their direct holes by ear clipping. A region is refused
+//! when a rim is not coplanar, is self-crossing, touches another rim, or overlaps a
+//! rim that was rejected; in best-effort mode a refused region is skipped instead.
 
 use earcutr::earcut;
 use glam::DVec3;
 
 use super::planar_geometry::{
-    loop_self_intersects, loops_cross, point_in_or_on_polygon, polygon_area, Point2,
+    loop_self_intersects, loops_cross, point_in_or_on_polygon, signed_polygon_area, Point2,
 };
 use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError};
 
@@ -21,9 +25,9 @@ struct ProjectedLoops {
     rejected_bounds: Vec<[Point2; 2]>,
 }
 
-pub(crate) struct CapPlan {
-    pub(crate) indices: Vec<u32>,
-    pub(crate) accepted_loop_indices: Vec<usize>,
+pub(super) struct CapPlan {
+    pub(super) indices: Vec<u32>,
+    pub(super) accepted_loop_indices: Vec<usize>,
 }
 
 #[derive(Clone, Copy)]
@@ -35,7 +39,7 @@ struct ProjectionBasis {
     tolerance: f64,
 }
 
-pub(crate) fn triangulate_regions(
+pub(super) fn triangulate_regions(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
     expected_normal: DVec3,
@@ -43,7 +47,7 @@ pub(crate) fn triangulate_regions(
     triangulate_regions_with_policy(mesh, loops, None, expected_normal, false)
 }
 
-pub(crate) fn triangulate_regions_best_effort(
+pub(super) fn triangulate_regions_best_effort(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
     rejected_geometry_flags: &[bool],
@@ -253,7 +257,7 @@ fn project_loop(
         let relative = point - basis.origin;
         points.push([relative.dot(basis.u), relative.dot(basis.v)]);
     }
-    let signed_area = polygon_area(&points);
+    let signed_area = signed_polygon_area(&points);
     if !signed_area.is_finite() || signed_area.abs() <= f64::EPSILON {
         return Err(cap_failed("planar cut loop has zero area"));
     }
@@ -268,7 +272,11 @@ fn project_loop(
     })
 }
 
+/// Vertex-test budget for containment analysis; exhaustion refuses the cap.
+const CONTAINMENT_VERTEX_TEST_BUDGET: u64 = 5_000_000;
+
 fn containment_parents(loops: &[ProjectedLoop]) -> Result<Vec<Option<usize>>, BridgeSplitError> {
+    let mut remaining = CONTAINMENT_VERTEX_TEST_BUDGET;
     let mut parents = vec![None; loops.len()];
     for (child_index, child) in loops.iter().enumerate() {
         let sample = child
@@ -276,18 +284,32 @@ fn containment_parents(loops: &[ProjectedLoop]) -> Result<Vec<Option<usize>>, Br
             .first()
             .copied()
             .ok_or_else(|| cap_failed("planar cut loop has no containment sample"))?;
+        let mut exhausted = false;
         parents[child_index] = loops
             .iter()
             .enumerate()
             .filter(|(parent_index, parent)| {
-                *parent_index != child_index
-                    && parent.signed_area.abs() > child.signed_area.abs()
-                    && point_in_or_on_polygon(sample, &parent.points)
+                if *parent_index == child_index
+                    || parent.signed_area.abs() <= child.signed_area.abs()
+                {
+                    return false;
+                }
+                let Some(next) = remaining.checked_sub(parent.points.len() as u64) else {
+                    exhausted = true;
+                    return false;
+                };
+                remaining = next;
+                point_in_or_on_polygon(sample, &parent.points)
             })
             .min_by(|(_, left), (_, right)| {
                 left.signed_area.abs().total_cmp(&right.signed_area.abs())
             })
             .map(|(index, _)| index);
+        if exhausted {
+            return Err(cap_failed(
+                "cut loop containment analysis exceeded its work budget",
+            ));
+        }
     }
     for (child, parent) in parents.iter().enumerate() {
         if parent

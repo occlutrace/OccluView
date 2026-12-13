@@ -1,29 +1,39 @@
+//! Source lineage for clipped bridge parts.
+//!
+//! Each emitted triangle corner maps to the canonical-topology corner or edge it
+//! came from, and each cut-edge endpoint carries its source lineage. A cap uses
+//! that identity to alias coincident rim vertices without welding vertices whose
+//! payload or fan differs.
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::topology::CanonicalTopology;
-use crate::topology_analysis::{edge_faces, edge_incidence, vertex_fan_clusters};
+use crate::topology_analysis::{edge_faces, edge_incidence, vertex_fan_clusters, EdgeIncidence};
 use crate::{BridgeSplitError, MeshEditError};
 
 /// Provenance key of a source corner or edge; ids are canonical-topology ids.
 /// `fan` is the corner fan id, or for an edge 0 when manifold and the face id otherwise.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum LineageKey {
+pub(super) enum LineageKey {
     SourceCorner { vertex: u32, fan: usize },
     SourceEdge { edge: (u32, u32), fan: usize },
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct VertexLineage {
-    pub(crate) key: LineageKey,
-    /// True when the source corner is not unique; cap aliasing must skip it.
-    pub(crate) ambiguous: bool,
+pub(super) struct VertexLineage {
+    pub(super) key: LineageKey,
+    /// True when this corner's fan is not a reliable identity (duplicate face or
+    /// non-manifold edge); cap aliasing must skip it.
+    pub(super) ambiguous: bool,
 }
 
+/// Source-fan lineage of a clipped part: one entry per emitted triangle corner and
+/// one per cut-edge endpoint, in emission order.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ClipProvenance {
+pub(super) struct ClipProvenance {
     /// Source-fan lineage of each emitted triangle corner.
-    pub(crate) corner_lineages: Vec<VertexLineage>,
-    pub(crate) cut_edge_lineages: Vec<[VertexLineage; 2]>,
+    pub(super) corner_lineages: Vec<VertexLineage>,
+    pub(super) cut_edge_lineages: Vec<[VertexLineage; 2]>,
 }
 
 pub(super) struct SourceLineage {
@@ -31,65 +41,14 @@ pub(super) struct SourceLineage {
     pub(super) edges: Vec<VertexLineage>,
 }
 
+/// Build per-corner and per-edge source lineage from the canonical topology.
 pub(super) fn build_source_lineage(
     topology: &CanonicalTopology,
 ) -> Result<SourceLineage, BridgeSplitError> {
     let indices = topology.indices();
-    let face_count = indices.len() / 3;
     let incidence = edge_incidence(indices);
-    let mut duplicate_faces = vec![false; face_count];
-    let mut face_keys: Vec<([u32; 3], usize)> = indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .enumerate()
-        .map(|(face, triangle)| {
-            let mut key = *triangle;
-            key.sort_unstable();
-            (key, face)
-        })
-        .collect();
-    face_keys.sort_unstable();
-    let mut run_start = 0;
-    while run_start < face_keys.len() {
-        let mut run_end = run_start + 1;
-        while run_end < face_keys.len() && face_keys[run_end].0 == face_keys[run_start].0 {
-            run_end += 1;
-        }
-        if run_end - run_start > 1 {
-            for &(_, face) in &face_keys[run_start..run_end] {
-                duplicate_faces[face] = true;
-            }
-        }
-        run_start = run_end;
-    }
-
-    let mut vertex_faces = BTreeMap::<u32, Vec<usize>>::new();
-    for (face, triangle) in indices.as_chunks::<3>().0.iter().enumerate() {
-        for &vertex in triangle {
-            vertex_faces.entry(vertex).or_default().push(face);
-        }
-    }
-
-    let mut corners = vec![None; indices.len()];
-    for (vertex, faces) in &mut vertex_faces {
-        faces.sort_unstable();
-        faces.dedup();
-        let (fan_for_face, _) = vertex_fan_clusters(indices, *vertex, faces);
-        for (local_face, &face) in faces.iter().enumerate() {
-            for corner in 0..3 {
-                if indices[face * 3 + corner] == *vertex {
-                    corners[face * 3 + corner] = Some(VertexLineage {
-                        key: LineageKey::SourceCorner {
-                            vertex: *vertex,
-                            fan: fan_for_face[local_face],
-                        },
-                        ambiguous: duplicate_faces[face],
-                    });
-                }
-            }
-        }
-    }
+    let duplicate_faces = duplicate_face_flags(indices);
+    let corners = corner_lineages(indices, &duplicate_faces);
 
     let mut ambiguous_corner_fans = BTreeSet::new();
     for (face, &duplicate) in duplicate_faces.iter().enumerate() {
@@ -149,6 +108,85 @@ pub(super) fn build_source_lineage(
         })
         .collect::<Result<Vec<_>, MeshEditError>>()?;
 
+    let edges = edge_lineages(indices, &incidence, &ambiguous_edges);
+    let edges = edges
+        .into_iter()
+        .map(|lineage| {
+            lineage.ok_or_else(|| MeshEditError::MalformedMesh {
+                reason: "bridge split source edge has no fan lineage".to_string(),
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(SourceLineage { corners, edges })
+}
+
+fn duplicate_face_flags(indices: &[u32]) -> Vec<bool> {
+    let face_count = indices.len() / 3;
+    let mut duplicate_faces = vec![false; face_count];
+    let mut face_keys: Vec<([u32; 3], usize)> = indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .enumerate()
+        .map(|(face, triangle)| {
+            let mut key = *triangle;
+            key.sort_unstable();
+            (key, face)
+        })
+        .collect();
+    face_keys.sort_unstable();
+    let mut run_start = 0;
+    while run_start < face_keys.len() {
+        let mut run_end = run_start + 1;
+        while run_end < face_keys.len() && face_keys[run_end].0 == face_keys[run_start].0 {
+            run_end += 1;
+        }
+        if run_end - run_start > 1 {
+            for &(_, face) in &face_keys[run_start..run_end] {
+                duplicate_faces[face] = true;
+            }
+        }
+        run_start = run_end;
+    }
+    duplicate_faces
+}
+
+fn corner_lineages(indices: &[u32], duplicate_faces: &[bool]) -> Vec<Option<VertexLineage>> {
+    let mut vertex_faces = BTreeMap::<u32, Vec<usize>>::new();
+    for (face, triangle) in indices.as_chunks::<3>().0.iter().enumerate() {
+        for &vertex in triangle {
+            vertex_faces.entry(vertex).or_default().push(face);
+        }
+    }
+
+    let mut corners = vec![None; indices.len()];
+    for (vertex, faces) in &mut vertex_faces {
+        faces.sort_unstable();
+        faces.dedup();
+        let (fan_for_face, _) = vertex_fan_clusters(indices, *vertex, faces);
+        for (local_face, &face) in faces.iter().enumerate() {
+            for corner in 0..3 {
+                if indices[face * 3 + corner] == *vertex {
+                    corners[face * 3 + corner] = Some(VertexLineage {
+                        key: LineageKey::SourceCorner {
+                            vertex: *vertex,
+                            fan: fan_for_face[local_face],
+                        },
+                        ambiguous: duplicate_faces[face],
+                    });
+                }
+            }
+        }
+    }
+    corners
+}
+
+fn edge_lineages(
+    indices: &[u32],
+    incidence: &[EdgeIncidence],
+    ambiguous_edges: &BTreeSet<(u32, u32)>,
+) -> Vec<Option<VertexLineage>> {
     let mut edges = vec![None; indices.len()];
     for (face, triangle) in indices.as_chunks::<3>().0.iter().enumerate() {
         for local_edge in 0..3 {
@@ -159,7 +197,7 @@ pub(super) fn build_source_lineage(
             } else {
                 (second, first)
             };
-            let incident_faces = edge_faces(&incidence, edge);
+            let incident_faces = edge_faces(incidence, edge);
             let fan = if incident_faces.len() == 2 {
                 0
             } else {
@@ -171,15 +209,5 @@ pub(super) fn build_source_lineage(
             });
         }
     }
-
-    let edges = edges
-        .into_iter()
-        .map(|lineage| {
-            lineage.ok_or_else(|| MeshEditError::MalformedMesh {
-                reason: "bridge split source edge has no fan lineage".to_string(),
-            })
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-
-    Ok(SourceLineage { corners, edges })
+    edges
 }

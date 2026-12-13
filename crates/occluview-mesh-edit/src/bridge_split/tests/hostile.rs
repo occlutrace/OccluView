@@ -1,6 +1,6 @@
 use super::{closed_cube, closed_u_prism, request};
 use crate::bridge_split::cap::cap_open_part;
-use crate::bridge_split::rims::build_cut_loops;
+use super::super::rims::{build_cut_loops};
 use crate::{
     split_bridge, validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers,
     MeshTopology,

@@ -190,8 +190,6 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
         }
     }
 
-    // A tangent face repeats an inner-rim segment at distinct payload vertices;
-    // its ambiguous lineage blocks the outer lid.
     let tangent = u32::try_from(vertices.len()).expect("small fixture");
     for position in [[1.0, 1.0, 0.0], [3.0, 1.0, 0.0], [3.2, 1.4, 1.0]] {
         let mut vertex = crate::EditVertex::at(position);
@@ -218,6 +216,8 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
             .collect(),
     };
     let source_faces = mesh.triangle_count();
+    // A tangent face repeats an inner-rim segment at distinct payload vertices;
+    // its ambiguous lineage blocks the outer lid.
     assert!(matches!(
         cap_open_part_with_provenance(
             mesh.clone(),
@@ -227,6 +227,7 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
         ),
         Err(BridgeSplitError::DamagedCutRim { .. })
     ));
+    // The best-effort path drops the ambiguous component and caps only the distant region.
     let (result, capped) = cap_surface_part_best_effort_with_provenance(
         mesh,
         &cut_edges,
