@@ -28,7 +28,6 @@ fn gpu_sculpt_feedback_field_matches_the_kernel_field() {
 fn field_probes(brush: SculptBrushUniform) -> [FieldProbe; 12] {
     let mut zero_radius = field_probe(SculptTipStamp::Ball, [0.0; 3], [0.0; 3], brush);
     zero_radius.offset_radius[3] = 0.0;
-    // Outside the footprint at sub-micrometre scale.
     let mut sub_tenth_mm_radius =
         field_probe(SculptTipStamp::Ball, [0.000_075, 0.0, 0.0], [0.0; 3], brush);
     sub_tenth_mm_radius.offset_radius[3] = 0.000_05;

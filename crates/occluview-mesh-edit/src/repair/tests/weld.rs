@@ -33,7 +33,7 @@ fn degenerate_triangles_are_removed_with_exact_counts() {
     let mut broken = cube();
     broken.vertices.push(v([2.0, 0.0, 0.0]));
     broken.indices.extend_from_slice(&[0, 1, 8]); // collinear
-    broken.indices.extend_from_slice(&[0, 0, 1]); // repeated index
+    broken.indices.extend_from_slice(&[0, 0, 1]);
     let result = repair(&broken);
     assert_eq!(result.report.removed_degenerate_triangles, 2);
     assert_eq!(result.report.removed_unreferenced_vertices, 1);

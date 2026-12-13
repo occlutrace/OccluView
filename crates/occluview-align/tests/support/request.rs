@@ -1,5 +1,3 @@
-//! The authored-frame registration request shared by the test binaries.
-
 use occluview_align::Soup;
 
 /// Moving revision 1, fixed revision 2.

@@ -3,7 +3,6 @@ use eframe::egui;
 use crate::app::SceneContext;
 
 impl SceneContext<'_> {
-    /// Deliver `outcome` as a completed job from the current pair.
     #[cfg(test)]
     pub(in crate::app) fn land_fit_for_tests(
         &mut self,
