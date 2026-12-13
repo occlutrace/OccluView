@@ -1,6 +1,4 @@
-//! Shared UI modules: theme and visuals, icons, modal surface, hints, scale
-//! bar, and accessibility. `live_viewport` and the public `invalidation`
-//! module stay at the crate root: they are viewport state, not shared UI.
+//! Shared UI modules; viewport state stays at the crate root.
 
 pub(crate) mod accessibility;
 pub(crate) mod app_chrome;

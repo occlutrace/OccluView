@@ -436,7 +436,6 @@ fn a_layer_carries_an_optional_deviation_overlay() {
 
 #[test]
 fn an_overlay_remembers_whether_it_is_a_reading_or_paint() {
-    // The overlay kind travels with the colours.
     let colors = Arc::new(vec![[1u8, 2, 3, 255]; 3]);
     let painted = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
         .with_overlay(OverlayKind::Paint, Some(colors));
@@ -464,7 +463,6 @@ fn replacing_the_geometry_drops_a_stale_deviation_overlay() {
     assert_eq!(rebuilt.overlay_kind(), None);
 }
 
-/// Cloning a scene shares the mesh buffers but copies layer metadata.
 #[test]
 fn cloning_a_scene_shares_layer_geometry() {
     let mut scene = Scene::new();
@@ -485,7 +483,6 @@ fn cloning_a_scene_shares_layer_geometry() {
     assert_eq!(Arc::strong_count(&mesh), 3, "one handle per owner");
 }
 
-/// The container is copied, and its metadata is independently mutable.
 #[test]
 fn cloning_a_scene_copies_metadata_independently() {
     let mut scene = Scene::new();

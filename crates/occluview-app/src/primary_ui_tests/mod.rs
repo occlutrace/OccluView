@@ -7,8 +7,7 @@ mod platform;
 mod source_tree;
 mod viewport;
 
-/// Every `.rs` file under `directory`, skipping symlinks and any `target`
-/// directory so a local build tree cannot pollute a source-tree check.
+/// Recursively collect `.rs` files, skipping symlinks and `target`.
 pub(super) fn collect_rust_source_files(
     directory: &Path,
     files: &mut Vec<PathBuf>,
@@ -34,7 +33,6 @@ pub(super) fn collect_rust_source_files(
     Ok(())
 }
 
-/// Read a file relative to the crate root as text.
 pub(super) fn repo_file(relative_path: &str) -> String {
     let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     path.push(relative_path);

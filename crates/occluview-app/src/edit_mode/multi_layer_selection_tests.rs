@@ -204,8 +204,7 @@ fn visible_bulk_operations_ignore_hidden_layers() {
     assert!(!controller.clear_visible_selections(&scene));
 }
 
-/// A layer-menu action targets every marked visible layer, using the same
-/// visible-selection plan as the Mesh Editor buttons.
+/// A layer-menu action targets every marked visible layer via the Mesh Editor selection plan.
 #[test]
 fn a_menu_action_targets_every_marked_visible_layer() {
     let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
@@ -224,7 +223,6 @@ fn a_menu_action_targets_every_marked_visible_layer() {
     assert!(controller.select_face_hit(&scene, hit(index_a, id_a, 0)));
     assert!(controller.select_face_hit(&scene, hit(index_b, id_b, 1)));
 
-    // The plan the context-menu path reads before it acts.
     let targets: Vec<SceneMeshId> = controller
         .visible_selection_plan(&scene)
         .into_iter()
@@ -237,7 +235,6 @@ fn a_menu_action_targets_every_marked_visible_layer() {
     );
     assert!(targets.contains(&id_a) && targets.contains(&id_b));
 
-    // And the batch executor edits both.
     let Ok(apply) = apply_visible_selected_face_mesh_edit_action_with_limit(
         &mut scene,
         &mut controller,

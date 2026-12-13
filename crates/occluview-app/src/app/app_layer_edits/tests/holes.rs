@@ -71,7 +71,6 @@ fn close_holes_button_requires_selection_and_scopes_to_selected_rim() {
     assert!(no_selection_report.is_none());
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), before);
 
-    // Mark only the lower rim's faces; the upper rim stays open.
     let selection = bottom_rim_selection();
     let selected = super::super::whole_mesh::apply_layer_mesh_edit(
         &mut scene,
@@ -196,7 +195,6 @@ fn non_face_edit_action_errors_instead_of_aborting() {
     };
     let selection = FaceSelection::new(vec![true]);
 
-    // NextTint is not a face edit, so the adapter must return an error, not panic.
     let result = run_face_edit(&mesh, &selection, LayerContextAction::NextTint);
     assert!(
         matches!(result, Err(CoreError::Geometry(_))),

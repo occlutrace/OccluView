@@ -190,9 +190,8 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
         }
     }
 
-    // A tangent face repeats one inner-rim segment at distinct payload
-    // vertices. Its geometric cycle stays closed, but its lineage is
-    // ambiguous and must block the enclosing outer lid.
+    // A tangent face repeats an inner-rim segment at distinct payload vertices;
+    // its ambiguous lineage blocks the outer lid.
     let tangent = u32::try_from(vertices.len()).expect("small fixture");
     for position in [[1.0, 1.0, 0.0], [3.0, 1.0, 0.0], [3.2, 1.4, 1.0]] {
         let mut vertex = crate::EditVertex::at(position);

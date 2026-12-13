@@ -2,7 +2,6 @@ use glam::Vec3;
 use occluview_contact::{is_no_contact, ContactReading};
 use occluview_core::SceneMesh;
 
-/// Interpolate the measured value at a point on a triangle.
 pub(crate) fn field_value_at(
     signed_mm: &[f32],
     entry: &SceneMesh,
@@ -35,7 +34,7 @@ pub(crate) fn field_value_at(
     )
 }
 
-/// Return barycentric coordinates, or `None` for a degenerate triangle.
+/// Barycentric coordinates of `point`; `None` for a degenerate triangle.
 pub(super) fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)> {
     let v0 = b - a;
     let v1 = c - a;
@@ -55,7 +54,7 @@ pub(super) fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32
     Some((at_a, along_b, along_c))
 }
 
-/// Convert a signed field value into the panel's reading type.
+/// Reading for `signed_mm`, or `None` when it is not contact.
 pub(crate) fn reading_of(signed_mm: f32) -> Option<ContactReading> {
     if is_no_contact(signed_mm) {
         return None;

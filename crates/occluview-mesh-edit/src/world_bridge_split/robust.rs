@@ -119,7 +119,6 @@ fn core_result_from_robust_parts(
             part_b_triangles: part_b.triangle_count(),
             kerf_mm: request.kerf_mm,
             disc_radius_mm: request.disc_radius_mm,
-            // The kernel reports no required radius.
             required_disc_radius_mm: request.disc_radius_mm,
             part_a_cut_loops: cut_loops[0],
             part_b_cut_loops: cut_loops[1],

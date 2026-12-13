@@ -5,24 +5,19 @@ use crate::error::RenderError;
 /// Adapter-selection policy for one headless offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterPolicy {
-    /// Verify a hardware device with a known-pixel probe, then fall back if it
-    /// cannot provide a complete frame inside the caller's deadline.
+    /// Verified hardware with a probe, falling back if it cannot meet the deadline.
     HardwareThenFallback,
-    /// Use only the deterministic software adapter.
     FallbackOnly,
 }
 
 /// The adapter class that produced an offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterResult {
-    /// A verified hardware adapter supplied the renderer.
     Hardware,
-    /// The deterministic software fallback supplied the renderer.
     Fallback,
 }
 
-/// Classify an adapter device type. `Other` counts as a fallback adapter: some
-/// drivers report a real GPU as `Other`.
+/// Classify a device type; `Other` counts as a fallback adapter.
 pub(crate) const fn adapter_result_for_device_type(device_type: wgpu::DeviceType) -> AdapterResult {
     match device_type {
         wgpu::DeviceType::IntegratedGpu | wgpu::DeviceType::DiscreteGpu => AdapterResult::Hardware,

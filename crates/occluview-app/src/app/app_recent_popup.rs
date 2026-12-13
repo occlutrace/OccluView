@@ -1,11 +1,4 @@
-//! The recent-scenes dropdown that hangs off the toolbar Open button.
-
-use super::{recent_scene_hover, recent_scene_label, PathBuf};
-use crate::desktop::recent_files::RecentFiles;
-use eframe::egui;
-
-/// Popup id; the -v1 suffix keeps this popup layout's egui state apart from
-/// older ids.
+/// Popup id; the -v1 suffix keeps this layout's egui state separate.
 const RECENT_FILES_POPUP_ID: &str = "recent-files-dropdown-v1";
 
 pub(super) fn recent_files_popup_id() -> egui::Id {

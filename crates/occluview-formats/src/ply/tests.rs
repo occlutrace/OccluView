@@ -179,8 +179,6 @@
     fn face_uv_seams_copy_the_vertex_and_keep_the_surface() {
         for format in ["ascii", "binary_little_endian", "binary_big_endian"] {
             for faces_first in [false, true] {
-                // Vertex 0 meets two different coordinates; vertex 2 meets the
-                // same one twice. Only vertex 0 sits on a seam.
                 let faces = [
                     ([0, 1, 2], vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0]),
                     ([0, 2, 3], vec![0.5, 0.5, 0.0, 1.0, 1.0, 1.0]),

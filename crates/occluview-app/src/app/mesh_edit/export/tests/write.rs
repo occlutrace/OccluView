@@ -86,8 +86,7 @@ fn write_layer_export_uses_current_edited_mesh_snapshot() -> Result<()> {
 fn an_exported_layer_lands_on_disk_in_the_pose_the_operator_sees() -> Result<()> {
     for extension in ["ply", "stl", "obj"] {
         let mut scene = exportable_scene()?;
-        // A drag composes its steps onto whatever pose is already there, so
-        // this is a turn and a shift, not just a translation.
+        // A drag composes onto the existing pose, so this is a turn and a shift.
         let pose = Affine3A::from_rotation_z(std::f32::consts::FRAC_PI_2)
             * Affine3A::from_translation(Vec3::new(7.0, -3.0, 11.0));
         scene.meshes_mut()[0].transform = pose;
@@ -127,7 +126,6 @@ fn an_exported_layer_lands_on_disk_in_the_pose_the_operator_sees() -> Result<()>
     Ok(())
 }
 
-// The export status reports whether the layer was moved from its source pose.
 #[test]
 fn the_export_reports_whether_the_scan_had_been_moved() -> Result<()> {
     let mut scene = exportable_scene()?;

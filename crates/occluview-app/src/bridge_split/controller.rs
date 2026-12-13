@@ -112,9 +112,7 @@ impl BridgeSplitController {
         changed
     }
 
-    /// Invalidate the session and drop its pending preview and source. A running
-    /// job keeps its scheduler slot until it returns; its token keeps the stale
-    /// result out of the new session.
+    /// Discard the pending preview and source. A running job's token keeps its result out of the new session.
     pub(crate) fn cancel(&mut self) {
         self.source = None;
         self.session.cancel();

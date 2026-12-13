@@ -8,7 +8,6 @@ use crate::ui::ui_theme;
 /// Shared corner radius for tool cells and commit buttons.
 pub(crate) const CELL_ROUNDING: f32 = 4.0;
 
-/// Draw an icon tile with a caption.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn icon_button(
     ui: &mut Ui,
@@ -53,7 +52,7 @@ pub(crate) fn icon_button(
         );
     }
 
-    // Reserve the bottom strip for the caption; the glyph takes what is left.
+    // Bottom strip holds the caption; the glyph takes the rest.
     let caption_h = 22.0_f32;
     let icon_side = (rect.width().min(rect.height() - caption_h) - 8.0).clamp(14.0, 24.0);
     let icon_center = Pos2::new(rect.center().x, rect.top() + 4.0 + icon_side * 0.5);
@@ -88,7 +87,6 @@ pub(crate) fn icon_button(
 mod tests {
     use super::*;
 
-    /// The editor cells the two panels actually place.
     const CELL_ICONS: [AppIcon; 16] = [
         AppIcon::Lasso,
         AppIcon::Object,

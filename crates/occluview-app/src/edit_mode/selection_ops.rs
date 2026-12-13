@@ -44,12 +44,10 @@ impl EditModeController {
         changed
     }
 
-    /// Most recently selected layer.
     pub(crate) fn selected_layer_id(&self) -> Option<SceneMeshId> {
         self.active_layer_id
     }
 
-    /// Selected face count for the active layer.
     #[cfg(test)]
     pub(crate) fn selected_face_count(&self) -> usize {
         self.active_layer_id
@@ -64,7 +62,6 @@ impl EditModeController {
         self.selections.selection_for_layer(layer_id)
     }
 
-    /// Clear the active layer selection.
     #[cfg(test)]
     pub(crate) fn clear_face_selection(&mut self) -> bool {
         self.selections.clear_layer(self.active_layer_id)

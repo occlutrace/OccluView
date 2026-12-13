@@ -23,8 +23,6 @@
 
     #[test]
     fn lawson_flips_a_non_delaunay_diagonal() {
-        // Circumcircle of (0,0),(4,0),(4,3) has center (2,1.5), r=2.5; vertex
-        // (0.5,1.0) lies strictly inside it, so diagonal (0,2) is not Delaunay.
         let uv = [
             Vec2::new(0.0, 0.0),
             Vec2::new(4.0, 0.0),
@@ -78,7 +76,6 @@
             cap.owner_pair((0, 2)).is_none(),
             "split edge must be removed"
         );
-        // Rebuild from scratch and compare owner maps.
         let rebuilt = CapMesh::new(cap.triangles().to_vec());
         let mut expected: Vec<_> = rebuilt.owners.iter().collect();
         let mut actual: Vec<_> = cap.owners.iter().collect();

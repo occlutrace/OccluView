@@ -110,8 +110,7 @@ fn move_forward(
     destination: &mut DocumentDraft,
     record: &TransferRecord,
 ) -> Result<(), String> {
-    // Move the live layer state so Save and material changes made after the
-    // transfer remain intact when a user replays it.
+    // Keep live layer state so saves and material changes survive replay.
     let mut positions = record
         .layers
         .iter()
@@ -194,8 +193,7 @@ fn move_backward(
     destination: &mut DocumentDraft,
     record: &TransferRecord,
 ) -> Result<(), String> {
-    // Consume the live destination entries and return their current state to
-    // the source; the layer may have been saved or adjusted since transfer.
+    // Return live destination state to the source; the layer may have changed since transfer.
     let mut positions = record
         .layers
         .iter()

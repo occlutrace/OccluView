@@ -1,7 +1,4 @@
-//! Snapshot handling for a bridge-split job.
-//!
-//! Submits share one snapshot, a restart replaces it, and each job measures
-//! the layer as it stood when queued.
+//! Snapshot handling for a bridge-split job: submits share one snapshot, a restart replaces it, and each job measures the layer as queued.
 
 use super::test_fixtures::{
     poll_controller_until, poll_controller_until_job_started, sample_entry, sample_guard,

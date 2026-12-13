@@ -3,8 +3,7 @@
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Pass gain of the two-pass normal relaxation; the second pass uses its
-/// negation.
+/// Pass gain of the two-pass relaxation; the second pass negates it.
 const RELAX_LAMBDA: f64 = 0.5;
 
 struct RelaxStencil<'a> {

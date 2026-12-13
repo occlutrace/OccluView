@@ -1,6 +1,4 @@
-//! Desktop integration: shell surfaces, recent files, per-user state paths,
-//! single-instance handoff, and the update notice. `startup` and `app_bootstrap`
-//! stay at the crate root: they are the composition root.
+//! Desktop integration: shell surfaces, recent files, state paths, single instance, updates; startup stays at the crate root.
 
 pub(crate) mod app_paths;
 #[cfg(windows)]

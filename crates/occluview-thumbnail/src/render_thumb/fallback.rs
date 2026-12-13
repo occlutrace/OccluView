@@ -15,12 +15,10 @@ pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> V
         byte_len,
         "thumbnail input exceeded size policy; returning placeholder"
     );
-    // Over-budget is policy, not corruption: show the plain cube.
     placeholder_thumbnail(spec)
 }
 
-/// Placeholder flavor for a failure: decode errors get the corrupt badge,
-/// everything else the plain cube.
+/// Decode errors get the corrupt badge, everything else the plain cube.
 pub(super) fn placeholder_kind_for_error(error: &ThumbnailError) -> PlaceholderKind {
     match error {
         ThumbnailError::Format(format_error) => match format_error {

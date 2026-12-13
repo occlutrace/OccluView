@@ -2,8 +2,6 @@ use glam::{DVec2, DVec3};
 
 use crate::EditVertex;
 
-/// Bit-pattern key of a vertex's normal, colour and UV, for exact equality
-/// and hashing.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct VertexAttributeKey {
     normal: [u32; 3],
@@ -21,8 +19,8 @@ impl From<EditVertex> for VertexAttributeKey {
     }
 }
 
-/// Blend two vertices at `t`, clamped to `0..=1`; the position comes from the
-/// caller. A blended normal of near-zero length becomes zero.
+/// Blend two vertices at `t`; the position comes from the caller. A near-zero
+/// blended normal becomes zero.
 pub(crate) fn interpolate_vertex(
     first: EditVertex,
     second: EditVertex,

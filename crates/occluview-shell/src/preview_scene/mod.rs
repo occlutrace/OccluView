@@ -24,7 +24,6 @@ pub(crate) struct PreviewSceneState {
 }
 
 impl PreviewSceneState {
-    /// Class of the verified offscreen adapter retained for this scene.
     #[cfg(feature = "diagnostic-logs")]
     pub(crate) fn adapter_result(&self) -> occluview_render::AdapterResult {
         self.offscreen.adapter_result()

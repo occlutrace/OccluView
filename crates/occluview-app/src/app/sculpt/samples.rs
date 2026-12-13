@@ -54,8 +54,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Retain the sample if the worker queue refuses it; a full local FIFO
-    /// cancels the stroke.
+    /// Retain the sample when the worker queue refuses it; a full FIFO cancels the stroke.
     pub(super) fn submit_retained_sculpt_sample(
         &mut self,
         step: BrushRayStep,

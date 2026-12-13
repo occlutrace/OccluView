@@ -387,7 +387,6 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
     );
     assert!(changed > 0, "the dab has to mark something");
 
-    // The release frame uses the same focus/input context as the workspace.
     let ctx = app.ui.repaint_ctx.clone();
     let raw = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(

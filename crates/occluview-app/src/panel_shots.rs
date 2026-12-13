@@ -1,5 +1,4 @@
-//! Headless PNG wireframes of the operator panels, written to
-//! target/i18n-shots for human review.
+//! Headless PNG wireframes of the operator panels, written to target/i18n-shots.
 
 #![allow(clippy::expect_used)]
 
@@ -32,8 +31,7 @@ fn frame(name: &str, mut draw: impl FnMut(&egui::Context)) {
         screen_rect: Some(SCREEN),
         ..Default::default()
     };
-    // egui windows need one layout pass to resolve their default position and
-    // measured size before the frame is useful for visual review.
+    // egui needs a layout pass to resolve window position and measured size.
     ctx.run_ui(input(), |ui| draw(ui.ctx()))
         .drop_without_applying_deltas();
     let output = ctx.run_ui(input(), |ui| draw(ui.ctx()));

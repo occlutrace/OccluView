@@ -18,8 +18,7 @@ pub(in crate::app) struct WorkspaceState {
     pub(in crate::app) saved_split: Option<WorkspaceLayout>,
     pub(in crate::app) commands: VecDeque<WorkspaceCommand>,
     pub(in crate::app) layer_drag: Option<LayerDragPayload>,
-    /// Destination the live layer drag resolved to last frame. Keeping it lets the
-    /// highlight fade and survive a small outward movement at the edge band.
+    /// Destination the live drag resolved to last frame, kept so the highlight can fade.
     pub(in crate::app) layer_drop_target: Option<LayerDropTarget>,
     pub(in crate::app) scene_tab_rects: Vec<(SceneKey, egui::Rect)>,
     pub(in crate::app) scene_create_rect: Option<egui::Rect>,
@@ -64,9 +63,7 @@ impl WorkspaceState {
         self.input.active().scene.id
     }
 
-    /// Whether a native drop still needs a scene choice: one scene receives it
-    /// directly, two open the choose-a-scene dialog, which makes the workspace
-    /// modal.
+    /// Whether a native drop still needs a scene choice: one scene receives it, two open the modal chooser.
     pub(in crate::app) fn pending_drop_dialog(&self) -> bool {
         self.pending_drop.is_some() && self.scenes.len() > 1
     }

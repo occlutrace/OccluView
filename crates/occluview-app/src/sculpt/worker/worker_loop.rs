@@ -104,8 +104,7 @@ pub(super) fn run_worker(
                         state.set_error(SculptFailure::MissingUndoBaseline);
                         state.finish_geometry_update();
                         queue.mark_idle();
-                        // Missing undo baseline is terminal: stop instead of publishing
-                        // output ordered after a lost undo boundary.
+                        // A missing undo baseline is terminal: stop rather than publish past a lost boundary.
                         break;
                     };
                     let Ok(shadow) = session.shadow.read() else {
@@ -165,7 +164,6 @@ pub(super) fn run_worker(
     }
 }
 
-/// Map a kernel dab failure to the worker's failure, logging the diagnostic ids.
 fn sculpt_failure_from_dab(failure: DabFailure) -> SculptFailure {
     match failure {
         DabFailure::ShadowPoisoned => SculptFailure::ShadowPoisoned,
@@ -224,7 +222,6 @@ fn publish_outcome(
     true
 }
 
-/// Test-only: unwind at the command boundary when the panic trigger is armed.
 #[cfg(test)]
 #[allow(clippy::panic)]
 fn maybe_panic_for_tests(state: &WorkerState) {

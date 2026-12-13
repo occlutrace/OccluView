@@ -3,7 +3,6 @@
 use super::super::{GpuMeshUniform, Mat4, SceneMesh};
 
 pub(super) fn scene_mesh_uniform(entry: &SceneMesh) -> GpuMeshUniform {
-    // `overlay_kind` is the single source of truth for these flags.
     let measured = entry.overlay_kind() == Some(occluview_core::OverlayKind::Measured);
     let paint = entry.overlay_kind() == Some(occluview_core::OverlayKind::Paint);
     GpuMeshUniform {

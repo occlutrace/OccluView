@@ -1,8 +1,7 @@
 use super::{egui, Camera, ScaleBar};
 use crate::app_settings::{UnitDisplay, ViewportBackground};
 
-/// Draw the scale bar in the viewport's bottom-left corner.
-/// The scale comes from the camera, so it stays correct while zooming.
+/// Draw the camera-scaled scale bar in the viewport's bottom-left corner.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn paint_scale_bar(
     ui: &egui::Ui,
@@ -29,7 +28,6 @@ pub(super) fn paint_scale_bar(
     let y = image_rect.bottom() - margin;
     let tick = 6.0;
     let painter = ui.painter();
-    // Ink follows the render background, not the chrome theme.
     let viewport_is_dark = background.is_dark();
     let halo = egui::Stroke::new(
         4.0_f32,

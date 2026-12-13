@@ -1,7 +1,6 @@
 use glam::Affine3A;
 
-/// Mean of the three axis lengths (local-to-world scale). Returns 1.0 for a
-/// degenerate or non-finite transform.
+/// Mean of the three axis lengths, or 1.0 for a degenerate or non-finite transform.
 pub(crate) fn mean_uniform_scale(transform: &Affine3A) -> f32 {
     let m = transform.matrix3;
     let mean = (m.x_axis.length() + m.y_axis.length() + m.z_axis.length()) / 3.0;
@@ -12,9 +11,7 @@ pub(crate) fn mean_uniform_scale(transform: &Affine3A) -> f32 {
     }
 }
 
-/// Uniform local-to-world scale when the linear part is isotropic, positive
-/// and shear-free; `None` otherwise, because an elliptical brush needs a full
-/// inverse metric. Callers invert it for world-to-local brush units.
+/// Uniform positive shear-free scale, or `None` when an elliptical brush needs a full inverse metric.
 pub(crate) fn uniform_scale_factor(transform: &Affine3A) -> Option<f32> {
     const RELATIVE_TOLERANCE: f32 = 1.0e-4;
     let m = transform.matrix3;

@@ -44,8 +44,7 @@ fn preview_theme_from_apps_use_light_theme(apps_use_light_theme: Option<bool>) -
 
 fn windows_apps_use_light_theme() -> Option<bool> {
     let mut hkey = HKEY::default();
-    // SAFETY: `hkey` is a stack out-param and both PCWSTR literals are
-    // null-terminated for the duration of the registry calls.
+    // SAFETY: `hkey` is a stack out-param and the literals are null-terminated.
     let open = unsafe {
         RegOpenKeyExW(
             HKEY_CURRENT_USER,
