@@ -10,14 +10,9 @@ use crate::gpu::GpuMesh;
 use occluview_core::{Mesh, MeshKind};
 
 impl Offscreen {
-    /// Render `mesh` with the given camera into an RGBA8 buffer.
-    ///
-    /// The mesh draws with the identity model matrix, so the camera must frame
-    /// it or the transform must be baked into the vertices.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Render `mesh` with the given camera into an RGBA8 buffer. The mesh draws with
+    /// the identity model matrix, so the camera must frame it. Errors on device loss
+    /// or readback timeout.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -91,11 +86,7 @@ impl Offscreen {
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render `mesh` with an active clip plane.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Render `mesh` with an active clip plane. Errors on device loss or readback timeout.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -204,11 +195,7 @@ impl Offscreen {
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render a cut view with an auto-framed orthographic camera.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Render a cut view with an auto-framed orthographic camera. Errors on device loss or readback timeout.
     #[allow(clippy::unused_async)]
     pub async fn render_cut_view_with_deadline(
         &self,
@@ -231,12 +218,8 @@ impl Offscreen {
         .await
     }
 
-    /// Render `mesh` with a cut cross-section. The section is stencil-capped
-    /// unless `cut.show_hollow` asks for the hollow (fragment-discard) cut.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Render `mesh` with a cut cross-section, stencil-capped unless `cut.show_hollow`.
+    /// Errors on device loss or readback timeout.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -313,8 +296,7 @@ impl Offscreen {
                             store: wgpu::StoreOp::Store,
                         }),
                         stencil_ops: Some(wgpu::Operations {
-                            // Pass 2 consumes pass 1's mask. Clearing the stencil here would zero
-                            // the cap test for every pixel.
+                            // Pass 2 consumes pass 1's mask; clearing here would zero the cap test.
                             load: if index == 0 {
                                 wgpu::LoadOp::Clear(0)
                             } else {
@@ -430,8 +412,7 @@ impl Offscreen {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        // A solid cap writes cut-plane depth. Keeping it makes the shaded pass
-                        // stay behind the cap when the camera looks into the cut.
+                        // A solid cap writes cut-plane depth, which hides the shaded pass behind it.
                         load: if solid_cap {
                             wgpu::LoadOp::Load
                         } else {

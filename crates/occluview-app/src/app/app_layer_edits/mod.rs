@@ -1,5 +1,5 @@
-//! Layer-context action dispatch: routes whole-mesh, visible-selection,
-//! structural, repair and undo/redo requests, and holds the shared helpers.
+//! Layer-context action dispatch: whole-mesh, visible-selection, structural,
+//! repair, and undo/redo.
 
 mod repair;
 mod selection_batch;
@@ -96,8 +96,8 @@ pub(super) fn apply_layer_context_action_with_status(
             | LayerContextAction::CutSelectionToNewLayer
             | LayerContextAction::SeparateSelectedComponents
     ) {
-        // Delete, Crop, Cut and Separate act on every visible layer that carries
-        // marked faces, matching the Mesh Editor buttons.
+        // These act on every visible layer with marked faces, matching the Mesh
+        // Editor buttons.
         return apply_visible_selection_batch_with_status(app, scene, paths, request);
     }
 
@@ -112,8 +112,7 @@ pub(super) fn apply_layer_context_action_with_status(
         return apply_layer_repair_action_with_status(app, scene, paths, request);
     }
 
-    // Contacts measure and paint rather than edit the mesh, so they dispatch
-    // through the contact tool, not an edit session.
+    // Contacts measure and paint, so they dispatch through the contact tool.
     if matches!(
         request.action,
         LayerContextAction::Contacts | LayerContextAction::HideContacts
@@ -164,13 +163,11 @@ fn begin_face_selection_with_status(
     let starting_session = !app.document.edit_mode.has_active_session();
     if app.begin_mesh_edit_session(entry.id()) {
         if switching_target {
-            // A lasso's screen points belong to the previous mesh; switching
-            // targets clears them.
+            // A lasso's screen points belong to the previous mesh.
             app.document.mesh_selection_drag = None;
         }
         app.render.invalidation.selection_changed();
-        // Prearm the sculpt session while the operator chooses an action, so the
-        // first stroke does not wait for the weld and the editor UI stays responsive.
+        // Prearm the sculpt session so the first stroke does not wait for the weld.
         app.prepare_armed_sculpt_session();
         app.scene_ui.status_message = Some(app.ui.locale.tr_with(
             crate::i18n::message_id!("layer-face-selection"),
@@ -197,8 +194,7 @@ fn begin_face_selection_with_status(
     }
 }
 
-/// Resolve a request's layer index and id against the live scene and build its
-/// display label.
+/// Resolve a request's layer index and id against the live scene and build its label.
 pub(super) fn resolve_layer<'s>(
     scene: &'s Scene,
     paths: &[PathBuf],
@@ -215,11 +211,8 @@ pub(super) fn resolve_layer<'s>(
     ))
 }
 
-/// Append the "not undoable" note when the last edit's pre-op snapshot was
-/// skipped as oversized.
-///
-/// Canonical English: "{status} (not undoable: snapshot too large)", sent as
-/// one `edit-locked-status` message so no language freezes English word order.
+/// Append the "not undoable" note when the last pre-op snapshot was skipped as
+/// oversized. One `edit-locked-status` message keeps word order translatable.
 pub(super) fn with_undoable_note(
     edit_mode: &EditModeController,
     locale: &crate::i18n::LocaleManager,
@@ -235,7 +228,8 @@ pub(super) fn with_undoable_note(
     }
 }
 
-/// Result of one token-based layer edit, consumed by [`commit_layer_edit`].
+pub(super) enum LayerEditResolution {
+    /// Applied; `changed` selects the undoable commit over the content no-op.
 pub(super) enum LayerEditResolution {
     /// Applied; `changed` selects the undoable commit (unsaved-tracked,
     /// undoability-noted status) from the content no-op (snapshot discarded,

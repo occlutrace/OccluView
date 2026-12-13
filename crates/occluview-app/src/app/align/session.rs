@@ -1,5 +1,5 @@
-//! Align session commit and rollback.
-//! Cancel restores each scan's session pose as one undo step. Done keeps the poses.
+//! Align session commit and rollback: Cancel restores session poses as one undo
+//! step, Done keeps them.
 
 use eframe::egui;
 use occluview_core::SceneMeshId;
@@ -11,8 +11,8 @@ use glam::Affine3A;
 impl SceneContext<'_> {
     /// Close the tool and put every scan back where the session found it.
     pub(in crate::app) fn cancel_align_session(&mut self, ctx: &egui::Context) {
-        // Cancel throws the open gesture away; restore_session_poses records
-        // the whole cancellation as its single, undoable history step.
+        // Cancel discards the open gesture; the restore records the whole
+        // cancellation as one undo step.
         let Some(restored) = self.restore_session_poses() else {
             self.abandon_align_jobs();
             self.scene_ui.status_message = Some(
@@ -39,8 +39,8 @@ impl SceneContext<'_> {
     /// Close the tool and keep what it did.
     pub(in crate::app) fn finish_align_session(&mut self, ctx: &egui::Context) {
         let moved = self.align_session_moved();
-        // Read before teardown cancels the worker so the status can report a
-        // fit that was still running when the session closed.
+        // Read before teardown cancels the worker, so the status can report a
+        // still-running fit.
         let running = self
             .tools
             .align
@@ -64,11 +64,8 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Whether anything actually moved since the tool opened.
-    ///
-    /// Walks the live scene, not the snapshot: a layer that arrived mid-session
-    /// is inside the transaction too, and reporting "nothing moved" after
-    /// dragging it would be a false report that Cancel then acts on.
+    /// Whether anything moved since the tool opened. Walks the live scene, so a
+    /// layer added mid-session counts.
     pub(in crate::app) fn align_session_moved(&self) -> bool {
         let Some(scene) = self.document.scene.as_ref() else {
             return false;
@@ -79,9 +76,8 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Enrol layers added while the session is open, at their arrival pose.
-    /// Existing entries keep the pose the session started from. Called on every
-    /// scene install; a layer enrolled here is one Cancel can restore.
+    /// Enrol layers added mid-session at their arrival pose; earlier entries keep
+    /// their start pose. Called on every scene install.
     pub(in crate::app) fn enrol_align_arrivals(&mut self) {
         if !self.tools.align.tool.is_armed() {
             return;
@@ -99,7 +95,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// The pose a layer had when the session opened, if it was there.
     fn session_pose_of(&self, layer: SceneMeshId) -> Option<Affine3A> {
         self.tools
             .align
@@ -109,13 +104,8 @@ impl SceneContext<'_> {
             .map(|(_, pose)| *pose)
     }
 
-    /// Restore every layer to its session pose as one undo step.
-    /// `None` when the edit controller refused the transaction, `Some(false)`
-    /// when nothing moved.
-    ///
-    /// One step, so Ctrl+Z after Cancel puts the alignment back, which recovers
-    /// a Cancel made by mistake. A refused edit leaves the session intact so
-    /// restoration can retry.
+    /// Restore every layer to its session pose as one undo step. `None` when the
+    /// edit controller refuses, `Some(false)` when nothing moved.
     fn restore_session_poses(&mut self) -> Option<bool> {
         if !self.align_session_moved() {
             return Some(false);
@@ -131,8 +121,7 @@ impl SceneContext<'_> {
             self.document
                 .edit_mode
                 .begin_scene_edit(&next, focus, EditModeCommand::MoveLayer)?;
-        // Discard the open gesture only after restoration owns the scene.
-        // The restore records all movement as one step before set_scene runs.
+        // Discard the gesture after restoration owns the scene, before set_scene.
         self.discard_align_drag();
         let mut restored = Vec::new();
         for entry in next.meshes_mut() {

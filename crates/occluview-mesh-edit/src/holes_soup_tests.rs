@@ -96,7 +96,7 @@ fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
         .count()
 }
 
-/// Production Close Holes options.
+/// Close Holes options.
 fn close_holes_options() -> MeshEditOptions {
     MeshEditOptions {
         compact_vertices: true,
@@ -105,7 +105,6 @@ fn close_holes_options() -> MeshEditOptions {
     }
 }
 
-/// Point on the torus surface at parameters in turns.
 fn torus_point(big_r: f32, small_r: f32, u_turn: f32, v_turn: f32) -> Vec3 {
     let (u, v) = (
         u_turn * std::f32::consts::TAU,
@@ -121,7 +120,6 @@ fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
     let (big_r, small_r) = (10.0_f32, 3.0_f32);
     let welded = torus(96, 48, big_r, small_r);
     let soup = explode_to_soup(&welded);
-    // Holes on curved parts: inner wall, top shoulder, outer equator.
     let holes = [
         (torus_point(big_r, small_r, 0.10, 0.50), 1.6_f32),
         (torus_point(big_r, small_r, 0.55, 0.25), 1.6),
@@ -136,7 +134,6 @@ fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
 
     let closed = fill_holes(&punched, None, close_holes_options()).expect("close holes");
 
-    // Soup duplicates are not cut-line damage.
     assert_eq!(
         closed.report.healed_rims, 0,
         "soup duplicates must never be counted as healed nicks"

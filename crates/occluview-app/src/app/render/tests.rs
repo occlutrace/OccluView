@@ -1,7 +1,5 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
 
-/// A deviation map must reach the screen unlit and in its own measured colors,
-/// while the brush's paint must keep the scan's own material underneath.
 #[test]
 fn a_deviation_overlay_forces_unlit_vertex_colors() {
     use glam::Vec3;
@@ -38,8 +36,6 @@ fn a_deviation_overlay_forces_unlit_vertex_colors() {
     assert_eq!(mapped.show_vertex_colors, 1);
     assert_eq!(mapped.show_texture, 0);
 
-    // Paint is not a measurement: the scan keeps its texture and tint, and the
-    // marking is mixed over that material instead of replacing the whole scan.
     let paint = entry.with_overlay(OverlayKind::Paint, Some(colors));
     let painted = super::uniform::scene_mesh_uniform(&paint);
     assert_eq!(painted.measured_map, 0, "paint must stay lit");
@@ -58,14 +54,11 @@ fn a_deviation_overlay_forces_unlit_vertex_colors() {
     );
 }
 
-/// A failed frame consumes its redraw and keeps the offscreen path latched,
-/// so a dead device cannot drive a repaint storm.
 #[test]
 fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
     let mut app = crate::app::app_test_support::test_app("offscreen-failure-does-not-spin");
     app.workspace.scenes[0].document.scene =
         Some(crate::app::app_test_support::named_scene("scan", 0.0).into());
-    // The state a terminal graphics fault leaves behind.
     app.workspace.scenes[0].render.offscreen_failed = true;
     assert!(!app
         .active_context()
@@ -106,8 +99,6 @@ fn a_failed_offscreen_frame_cannot_start_a_repaint_storm() {
     );
 }
 
-/// A readback deadline defers the offscreen path for the retry delay and
-/// never latches it off; the next attempt after the wait must succeed.
 #[test]
 fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
     let mut app = crate::app::app_test_support::test_app("offscreen-deadline-defers");
@@ -142,8 +133,6 @@ fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
         "no frame may use the path while the backoff is running"
     );
 
-    // The wait ends on its own: recovery must not need the operator to restart
-    // the viewer or find a dialog.
     app.workspace.scenes[0].render.offscreen_retry_after = Some(std::time::Instant::now());
     assert!(
         app.active_context()
@@ -153,11 +142,9 @@ fn a_readback_deadline_defers_the_offscreen_path_instead_of_killing_it() {
     );
 }
 
-/// The retry offered by the fault dialog must clear the offscreen latch.
 #[test]
 fn retrying_a_graphics_fault_clears_the_offscreen_latch() {
     let mut app = crate::app::app_test_support::test_app("offscreen-retry-clears-latch");
-    // The state the latch is in on a machine whose offscreen path died.
     app.workspace.scenes[0].render.offscreen_failed = true;
     app.workspace.scenes[0].render.offscreen_retry_after = Some(std::time::Instant::now());
     assert!(
@@ -191,8 +178,6 @@ fn retrying_a_graphics_fault_clears_the_offscreen_latch() {
     );
 }
 
-/// A frame inside the retry wait is transient: it keeps the path retryable,
-/// reports a status message, and raises no modal.
 #[test]
 fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
     let mut app = crate::app::app_test_support::test_app("offscreen-retry-wait-no-latch");
@@ -255,14 +240,11 @@ fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
     );
 }
 
-/// A terminal offscreen fault raises the graphics dialog with the retry
-/// action, which clears the latch.
 #[test]
 fn the_graphics_fault_dialog_offers_the_retry_action() {
     let mut app = crate::app::app_test_support::test_app("graphics-fault-dialog-offers-retry");
     app.workspace.scenes[0].document.scene =
         Some(crate::app::app_test_support::named_scene("scan", 0.0).into());
-    // The state a terminal graphics fault leaves behind with no live viewport.
     app.workspace.scenes[0].render.offscreen_failed = true;
     assert!(!app
         .active_context()
@@ -289,7 +271,6 @@ fn the_graphics_fault_dialog_offers_the_retry_action() {
         "the dialogue must say what failed, not only offer the button"
     );
 
-    // What the dialog handler calls when that button is clicked.
     app.active_context()
         .expect("live test scene")
         .retry_gpu_after_fault(&ctx);
@@ -301,7 +282,6 @@ fn the_graphics_fault_dialog_offers_the_retry_action() {
     );
 }
 
-/// A colour no scan has, so a frame that shows it is showing the reading.
 const MEASURED: [u8; 4] = [220, 30, 30, 255];
 
 fn render_frame(app: &mut crate::app::OccluViewApp, ctx: &egui::Context) -> Option<Vec<u8>> {
@@ -316,9 +296,6 @@ fn render_frame(app: &mut crate::app::OccluViewApp, ctx: &egui::Context) -> Opti
         .map(|frame| frame.pixels.clone())
 }
 
-/// A scene rebuild replays measured overlay colours into the offscreen
-/// viewport; a rebuild that drops them shows an unmeasured scan. Drives the
-/// real renderer, so it needs a wgpu adapter.
 #[test]
 fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
     use crate::app::align::display::AlignOverlay;
@@ -329,7 +306,6 @@ fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
     app.workspace.scenes[0].document.scene = Some(scene.into());
     let ctx = egui::Context::default();
 
-    // The scan's own colours: what the operator sees before a measurement.
     app.workspace.scenes[0]
         .render
         .invalidation
@@ -346,7 +322,6 @@ fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
         return;
     };
 
-    // A measurement marks every vertex of the layer.
     assert!(
         app.active_context()
             .expect("live test scene")
@@ -359,8 +334,6 @@ fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
         "the frame must actually show the measurement, or this test proves nothing"
     );
 
-    // A structural scene change drops the prepared scene, and the next frame
-    // rebuilds it: `prepare_scene` uploads the scan's own vertex colours.
     app.workspace.scenes[0].render.prepared_scene = None;
     app.workspace.scenes[0]
         .render

@@ -14,7 +14,6 @@ pub(in crate::app) enum SculptFlushOutcome {
     WorkerGone,
 }
 
-/// Map a worker failure to localized text.
 fn describe_sculpt_failure(locale: &crate::i18n::LocaleManager, failure: &SculptFailure) -> String {
     match failure {
         SculptFailure::WorkerPanicked { message } => locale.tr_with(
@@ -81,8 +80,7 @@ impl SceneContext<'_> {
         self.apply_history_navigation_now(redo, ctx);
     }
 
-    /// Drain worker updates and commit completed strokes without making the
-    /// viewport wait for geometry work.
+    /// Drain worker updates and commit completed strokes without blocking the viewport.
     pub(in crate::app) fn poll_sculpt_worker(&mut self, ctx: &egui::Context) {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return;
@@ -140,7 +138,6 @@ impl SceneContext<'_> {
             self.fail_sculpt_session(&failure, ctx);
         }
         if had_topology_deltas || had_updates || had_completions {
-            // The GPU buffers changed; schedule a repaint.
             self.render.invalidation.request_redraw();
         }
         if needs_repaint || had_topology_deltas || had_updates || had_completions {
@@ -211,7 +208,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Surface a terminal worker failure and revoke the sculpt session.
     pub(in crate::app) fn fail_sculpt_session(
         &mut self,
         failure: &SculptFailure,
@@ -227,7 +223,6 @@ impl SceneContext<'_> {
 
     fn flush_sculpt_update(&mut self, update: SculptUpdate) -> SculptFlushOutcome {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
-            // The session was invalidated while the poll was running.
             return SculptFlushOutcome::WorkerGone;
         };
         let full_sync = update.full_sync;
@@ -311,18 +306,16 @@ impl SceneContext<'_> {
             }
             SculptFlushOutcome::GpuRejected
         } else if has_target {
-            // Keep Cut View in sync with the sparse update.
             if self.can_render_cut_view() {
                 self.tools.cut_view.mark_dirty();
             }
             SculptFlushOutcome::Applied
         } else {
-            // The CPU shadow will be uploaded when a target is prepared.
+            // The CPU shadow is uploaded when a target is prepared.
             SculptFlushOutcome::NoTarget
         }
     }
 
-    /// Re-apply current live geometry after a live scene rebuild.
     pub(in crate::app) fn push_sculpt_shadow_live(&self) -> Option<bool> {
         let worker = self.tools.sculpt.worker.as_ref()?;
         let live_viewport = self.render.live_viewport.as_ref()?;
@@ -341,8 +334,8 @@ impl SceneContext<'_> {
         )
     }
 
-    /// Finish the drag: the worker creates the mesh off the UI thread and the
-    /// next worker poll installs it as one undoable layer edit.
+    /// Finish the drag: the worker builds the mesh off the UI thread and the next
+    /// poll installs it as one undoable layer edit.
     pub(in crate::app) fn commit_sculpt_stroke(&mut self, ctx: &egui::Context) -> bool {
         let _ = self.flush_retained_sculpt_samples();
         if self
@@ -426,10 +419,9 @@ impl SceneContext<'_> {
         };
         drop(scene);
         if self.apply_sculpt_mesh_to_scene(layer_id, sculpted, ctx) {
-            // Later physical clicks captured while this stroke was finishing
-            // still target the same layer and transform. Advance only their
-            // topology fence, and only because this worker's own commit
-            // succeeded; external scene edits continue to invalidate them.
+            // Clicks captured while this stroke finished still target the same
+            // layer; advance only their topology fence, since this commit
+            // succeeded.
             for pending in &mut self.tools.sculpt.pending_presses {
                 if pending.layer_id == layer_id
                     && pending.topology_id == topology_id
@@ -445,7 +437,6 @@ impl SceneContext<'_> {
             }
             let _ = self.document.edit_mode.finish_layer_edit_success(token);
             self.document.mark_mesh_edits_unsaved(layer_id);
-            // Report whether the pre-edit snapshot was retained.
             self.scene_ui.status_message = Some(if self.document.edit_mode.last_edit_undoable() {
                 self.ui
                     .locale
@@ -488,10 +479,8 @@ impl SceneContext<'_> {
         }
         self.document.edit_mode.sync_to_scene(&scene_arc);
         self.document.scene = Some(scene_arc);
-        // The committed mesh replaced the preview data; invalidate all scene consumers.
         self.render.invalidation.scene_geometry_changed();
-        // The in-place mesh replacement invalidates alignment results measured on the
-        // previous surface.
+        // Alignment results measured on the old surface are stale.
         self.invalidate_alignment_for_geometry_changes(&[layer_id]);
         if self.can_render_cut_view() {
             self.tools.cut_view.mark_dirty();
@@ -501,7 +490,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Build the dialog for a terminal sculpt failure.
 fn sculpt_failure_dialog(
     locale: &crate::i18n::LocaleManager,
     failure: &SculptFailure,
@@ -522,8 +510,7 @@ fn sculpt_failure_dialog(
 mod tests {
     #![allow(clippy::expect_used, clippy::panic)]
 
-    /// A terminal worker failure has to outlive the status line, because the
-    /// stroke's geometry is gone and no later result can arrive to explain it.
+    /// A terminal failure outlives the status line; no later result can explain it.
     #[test]
     fn a_terminal_failure_raises_the_error_dialog() {
         use crate::i18n::LocaleManager;

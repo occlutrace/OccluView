@@ -75,9 +75,8 @@ pub(super) fn zoom_camera_from_wheel(
     pointer: egui::Pos2,
 ) -> bool {
     let wheel_zoom = zoom_factor_from_scroll(super::app_input::raw_wheel_delta(ctx).y);
-    // egui-winit maps macOS trackpad magnification to Event::Zoom, whose
-    // direction is opposite Camera's orthographic-height scale: spreading
-    // fingers emits >1, while Camera needs <1 to zoom in.
+    // egui-winit reports macOS pinch as `Event::Zoom`, opposite to the camera's
+    // height scale: spreading fingers emits > 1, while the camera needs < 1.
     let pinch_zoom = ctx.input(|input| {
         input.raw.events.iter().fold(1.0, |factor, event| {
             let egui::Event::Zoom(gesture_factor) = event else {
@@ -97,9 +96,7 @@ pub(super) fn zoom_camera_from_wheel(
     });
     let zoom = wheel_zoom * pinch_zoom;
     if (zoom - 1.0).abs() > f32::EPSILON {
-        // Sensitivity is an exponent on the zoom factor: 1.0 keeps the fixed
-        // gain, values below soften it, values above sharpen it, and any
-        // factor stays a pure multiplicative zoom.
+        // Sensitivity is an exponent on the zoom factor.
         return camera.zoom_at_screen_point(
             zoom.powf(zoom_sensitivity),
             Vec2::new(
@@ -112,11 +109,8 @@ pub(super) fn zoom_camera_from_wheel(
     false
 }
 
-/// The viewport commands one orbit-cursor lock state owes.
-///
-/// Locking has to lock and hide together: hiding the cursor without grabbing
-/// it strands the pointer outside the window, and grabbing without hiding it
-/// leaves the pointer jumping at the window edge during an orbit.
+/// The cursor commands one orbit-lock state owes: grab and hide together, so a
+/// hidden pointer is never left ungrabbed.
 #[must_use]
 fn orbit_cursor_commands(locked: bool) -> (egui::CursorGrab, bool) {
     let grab = if locked {
@@ -142,12 +136,7 @@ impl SceneContext<'_> {
         self.set_viewport_orbit_cursor(ctx, false);
     }
 
-    /// Apply one lock state: the pointer command, the visibility command, and
-    /// the remembered state bit.
-    ///
-    /// The three belong to one decision and are written in one place, so no
-    /// branch can lock the pointer without the state bit that releases it, or
-    /// release one without showing the cursor again.
+    /// Apply one lock state: grab, visibility, and the remembered state bit.
     fn set_viewport_orbit_cursor(&mut self, ctx: &egui::Context, locked: bool) {
         let (grab, visible) = orbit_cursor_commands(locked);
         ctx.send_viewport_cmd(egui::ViewportCommand::CursorGrab(grab));
@@ -164,8 +153,8 @@ impl SceneContext<'_> {
     }
 
     pub(super) fn maybe_render_cut_view(&mut self, ctx: &egui::Context) {
-        // `take_needs_render` always clears the flag; the GPU slice render runs
-        // only in Mesh mode (Lines draws the cached contour, no offscreen work).
+        // `take_needs_render` always clears the flag; the offscreen slice runs
+        // only in Mesh mode.
         if self.tools.cut_view.take_needs_render()
             && self.tools.cut_view.is_active()
             && self.tools.cut_view.wants_offscreen_slice()
@@ -211,9 +200,8 @@ impl SceneContext<'_> {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
 
-        // Any camera motion suppresses the context menu, including motion below
-        // egui's drag threshold. A press frame's motion is not part of the
-        // gesture; a release frame may carry a whole short drag.
+        // Any camera motion suppresses the context menu, even below egui's drag
+        // threshold.
         if sample.released && !sample.pressed && sample.motion.length_sq() > f32::EPSILON {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
         }
@@ -227,8 +215,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Modified middle clicks manage per-layer visibility. Returns true when
-    /// the click was consumed and must not reach camera retarget below.
+    /// Modified middle clicks manage per-layer visibility; true means the click
+    /// was consumed.
     fn handle_viewport_middle_click_modifiers(
         &mut self,
         ctx: &egui::Context,
@@ -290,8 +278,6 @@ impl SceneContext<'_> {
         // Latch movement before egui's context-menu recogniser sees the release.
         self.handle_viewport_secondary_context_menu(ctx, response, secondary_pointer);
 
-        // Modified middle clicks manage per-layer visibility and never fall
-        // through to the plain middle-click camera retarget below.
         if self.handle_viewport_middle_click_modifiers(ctx, response) {
             return;
         }
@@ -313,14 +299,11 @@ impl SceneContext<'_> {
             None
         };
 
-        // Modified wheel input changes brush settings only while Sculpt is
-        // idle. A live drag keeps the camera-wheel route; after release, the
-        // worker's Finish interval owns the wheel. Gated to the viewport, so a
-        // modified scroll over a panel keeps its own meaning.
+        // Modified wheel changes brush settings only while Sculpt is idle; a live
+        // drag keeps the camera wheel, and panels keep their own scroll.
         let sculpt_wheel_used = self.adjust_sculpt_brush_from_wheel(ctx, response);
 
-        // An armed sculpt brush owns primary-button gestures ahead of mesh
-        // selection. Keep the viewport's independent camera-wheel path alive.
+        // An armed sculpt brush owns primary gestures ahead of mesh selection.
         if self.handle_sculpt_drag(ctx, response, pan_drag_active) {
             if response.hovered() && !sculpt_wheel_used {
                 if let Some(camera) = self.render.camera.as_mut() {
@@ -341,10 +324,8 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Single-click face picks belong to the Edit Mesh tab's un-armed tool
-        // only: not on the Sculpt tab (the click is a dab), not while the lasso
-        // is armed (the outline owns it). An axis-gizmo click is a view change:
-        // the markers sit over the model, so it must not pick the facet behind.
+        // Single-click face picks belong to the Edit Mesh tab's un-armed tool; an
+        // axis-gizmo click is a view change and must not pick the facet behind.
         if self.tools.editor_tab == mesh_editor_overlay::EditorTab::EditMesh
             && !gizmo_click
             && !self.document.edit_mode.lasso_armed()

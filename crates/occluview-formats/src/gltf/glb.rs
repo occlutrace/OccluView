@@ -1,27 +1,16 @@
-//! GLB container splitter.
-//!
-//! GLB layout: 12-byte header (magic `glTF`, version, length) followed by
-//! chunks: each chunk = 4-byte length + 4-byte type + payload. The first chunk
-//! is JSON, the optional second is BIN.
+//! GLB container splitter: JSON bytes plus the optional BIN chunk.
 
 use super::error::malformed;
 use crate::error::FormatError;
 
 const MAGIC: &[u8; 4] = b"glTF";
-/// GLB chunk type for the JSON chunk: ASCII `JSON`.
 const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
-/// GLB chunk type for the BIN chunk: ASCII `BIN\0`.
 const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 
-/// Split a GLB into its JSON document bytes and the optional BIN chunk.
+/// Split a GLB into its JSON bytes and the optional BIN chunk.
 ///
 /// # Errors
-/// - [`FormatError::BadSignature`] if the data is shorter than 12 bytes or the
-///   magic isn't `glTF`.
-/// - [`FormatError::Malformed`] for a wrong version, a length that does not
-///   match the file, or a missing, duplicate, or misplaced chunk.
-/// - [`FormatError::Truncated`] if the declared total length or a chunk length
-///   exceeds the actual bytes.
+/// [`FormatError`] on a bad header, chunk layout or length.
 pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
     if bytes.len() < 12 || &bytes[..4] != MAGIC {
         return Err(FormatError::BadSignature {
@@ -90,7 +79,6 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
                         "GLB contains a duplicate or misplaced JSON chunk",
                     ));
                 }
-                // JSON is owned by the caller; the BIN chunk stays borrowed.
                 json_chunk = Some(bytes[payload_start..payload_end].to_vec());
             }
             BIN_CHUNK_TYPE => {
@@ -100,10 +88,10 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
                 bin_chunk = Some(&bytes[payload_start..payload_end]);
             }
             _ => {
-                // Unknown chunk types are ignored: the spec says clients SHOULD.
+                // The spec lets clients ignore unknown chunks.
             }
         }
-        // Padding belongs to the declared chunk length.
+        // Padding is part of the declared chunk length.
         cursor = payload_end;
         chunk_index += 1;
     }
@@ -116,13 +104,13 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
     Ok((json, bin_chunk.unwrap_or(&[])))
 }
 
-/// Read 4 little-endian bytes as `u32`. The caller has already bounds-checked.
+/// Read 4 little-endian bytes as `u32`; the caller bounds-checks.
 fn u32_from(b: &[u8]) -> u32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     u32::from_le_bytes(arr)
 }
 
-/// Build a minimal valid GLB from a JSON document and optional BIN chunk.
+/// Build a minimal valid GLB.
 #[cfg(test)]
 pub fn build_glb(json: &[u8], bin: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
@@ -235,7 +223,6 @@ mod tests {
 
     #[test]
     fn ignores_unknown_chunk() {
-        // Manually assemble: header + JSON chunk + unknown chunk.
         let json = b"{}";
         let json_pad = (4 - (json.len() % 4)) % 4;
         let unknown = [9u8; 4];

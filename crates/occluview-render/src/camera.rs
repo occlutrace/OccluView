@@ -21,6 +21,7 @@ pub struct GpuCamera {
 }
 
 impl GpuCamera {
+    #[must_use]
     pub fn new(view: Mat4, projection: Mat4, light_dir: Vec3, camera_pos: Vec3) -> Self {
         Self {
             view: view.to_cols_array(),

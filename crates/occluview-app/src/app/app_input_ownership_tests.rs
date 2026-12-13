@@ -1,7 +1,5 @@
-//! Input-ownership tests for the sculpt brush and align tool: which hotkey and
-//! pointer gestures reach a tool, and what happens to a stroke in flight when
-//! another tool takes over. They drive the production hotkey and drag entry
-//! points rather than copies.
+//! Input-ownership tests for the sculpt brush and align tool: which gestures
+//! reach a tool and what happens to a stroke when another tool takes over.
 #![allow(
     clippy::cast_precision_loss,
     clippy::expect_used,
@@ -36,7 +34,6 @@ fn quad(x: f32) -> Mesh {
     .expect("a triangle is a mesh")
 }
 
-/// A live app with an active edit session, which is the gate the hotkeys check.
 fn app_with_an_edit_session(name: &str) -> OccluViewApp {
     let mut app = test_app(name);
     let mut scene = Scene::new();
@@ -69,8 +66,6 @@ fn key_event(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
     }
 }
 
-/// Run one frame carrying a single key event and report whether the sculpt
-/// hotkey handler consumed it.
 fn press_key(app: &mut OccluViewApp, key: egui::Key, modifiers: egui::Modifiers) -> bool {
     let ctx = egui::Context::default();
     let mut consumed = false;
@@ -88,8 +83,6 @@ fn press_key(app: &mut OccluViewApp, key: egui::Key, modifiers: egui::Modifiers)
     consumed
 }
 
-/// Shift is a modifier on the gesture, not a different shortcut: Shift+1 and
-/// Shift+2 arm the same brush as the bare digits.
 #[test]
 fn brush_hotkeys_survive_a_held_shift() {
     for (key, expected) in [
@@ -110,8 +103,6 @@ fn brush_hotkeys_survive_a_held_shift() {
     }
 }
 
-/// Arming a brush from the Edit Mesh tab also switches to the Sculpt tab, so
-/// the armed tool has a panel.
 #[test]
 fn sculpt_hotkeys_switch_to_sculpt_from_edit_mesh() {
     let mut app = app_with_an_edit_session("sculpt-hotkey-tab");
@@ -137,8 +128,6 @@ fn sculpt_hotkeys_switch_to_sculpt_from_edit_mesh() {
     );
 }
 
-/// Arming align clears the sculpt brush, the measure tool and the cut tool:
-/// exactly one tool owns the primary click.
 #[test]
 fn arming_align_stands_the_other_tools_down() {
     let mut app = test_app("align-arms-alone");
@@ -147,7 +136,6 @@ fn arming_align_stands_the_other_tools_down() {
     push_named_layer(&mut scene, "upper", 5.0);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
 
-    // Arm every tool that competes for the primary click first.
     app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
     app.workspace.scenes[0]
         .tools
@@ -186,8 +174,6 @@ fn arming_align_stands_the_other_tools_down() {
     );
 }
 
-/// A pointer outside the viewport pauses the stroke: it neither ends it nor
-/// samples dabs outside the mesh view.
 #[test]
 fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
     let mut app = app_with_an_edit_session("sculpt-pointer-left");
@@ -201,8 +187,6 @@ fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
     let ctx = egui::Context::default();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 400.0));
 
-    // Frame one presses the primary button with the pointer inside the
-    // viewport. No stroke is live yet, so the press edge starts nothing.
     let press = egui::RawInput {
         screen_rect: Some(screen),
         events: vec![
@@ -221,8 +205,6 @@ fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
     })
     .drop_without_applying_deltas();
 
-    // The drag is already live; the pointer now moves outside the viewport
-    // while the button stays held.
     app.workspace.scenes[0].tools.sculpt.stroke = Some(StrokeState {
         layer_id,
         last_pointer: [0.0, 0.0],
@@ -242,7 +224,6 @@ fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
     };
     let mut owned = None;
     ctx.run_ui(outside, |ui| {
-        // A viewport in the top-left corner only, so the far pointer is outside it.
         let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(80.0, 80.0));
         let response = ui.allocate_rect(viewport, egui::Sense::click_and_drag());
         assert!(
@@ -954,8 +935,6 @@ fn modified_wheel_does_not_change_brush_settings_during_a_stroke() {
     );
 }
 
-/// A cold mesh has no prepared worker; the press ray stays queued until the
-/// surface session is ready.
 #[test]
 fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
     let mut app = app_with_an_edit_session("sculpt-cursor-readiness");
@@ -986,8 +965,6 @@ fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
     let ctx = egui::Context::default();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
     let press_point = egui::pos2(900.0, 400.0);
-    // Hover is computed from the previous frame, so establish the pointer over
-    // the viewport once before the press frame.
     ctx.run_ui(
         egui::RawInput {
             screen_rect: Some(screen),
@@ -1049,8 +1026,6 @@ fn sculpt_press_keeps_its_ray_while_the_surface_session_prepares() {
     );
 }
 
-/// Erase direction is the inverse toggle XOR Shift; the stroke path must route
-/// it into the dab's brush mode.
 #[test]
 fn a_stroke_takes_its_direction_from_the_toggle_and_shift_together() {
     use crate::align::align_brush::AlignBrush;

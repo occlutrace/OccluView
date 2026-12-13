@@ -1,24 +1,20 @@
 //! Meshes and field helpers for the contact tests: flat plates, their
 //! compositions, and the plumbing that turns a pair into a field.
 
-// Every contact integration test includes this module and uses a different
-// subset of the fixtures, so the unused-item lint fires per test binary.
+// Each test binary uses a different subset of the fixtures.
 #![allow(dead_code)]
 
 use occluview_contact::{compute_contact_field, ContactField, ContactSettings};
 use occluview_geometry::surface::{CancelFlag, Soup};
 
-/// A mesh under construction: positions as xyz triples, triangle indices.
 #[derive(Clone, Debug, Default)]
 pub struct Mesh {
     /// Interleaved xyz positions, in millimetres.
     pub positions: Vec<f32>,
-    /// Triangle indices into `positions`.
     pub indices: Vec<u32>,
 }
 
 impl Mesh {
-    /// A mesh from points and triangles.
     pub fn new(points: &[[f64; 3]], indices: &[u32]) -> Self {
         let mut positions = Vec::with_capacity(points.len() * 3);
         for point in points {
@@ -32,7 +28,6 @@ impl Mesh {
         }
     }
 
-    /// The borrow a measurement takes.
     pub fn soup(&self) -> Soup<'_> {
         Soup {
             positions: &self.positions,
@@ -41,12 +36,10 @@ impl Mesh {
         }
     }
 
-    /// Number of whole vertices.
     pub fn vertex_count(&self) -> usize {
         self.positions.len() / 3
     }
 
-    /// One vertex, promoted to double precision.
     pub fn vertex(&self, index: usize) -> [f64; 3] {
         let offset = index * 3;
         [
@@ -57,9 +50,8 @@ impl Mesh {
     }
 }
 
-/// A flat plate in the xy plane, `cells_x` by `cells_y` quads on a half-extent.
-///
-/// Wound so the triangle normal points at +z; `flip` reverses it.
+/// A flat plate in the xy plane, `cells_x` by `cells_y` quads per half-extent,
+/// with the normal at +z when `flip` is false.
 // Six independent geometry parameters; the threshold is five in clippy.toml.
 #[allow(clippy::too_many_arguments)]
 pub fn plate(
@@ -116,7 +108,6 @@ pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
     Mesh::new(&points, &indices)
 }
 
-/// Every input mesh in one, indices rebased.
 pub fn combine(meshes: &[Mesh]) -> Mesh {
     let mut combined = Mesh::default();
     for mesh in meshes {
@@ -129,12 +120,10 @@ pub fn combine(meshes: &[Mesh]) -> Mesh {
     combined
 }
 
-/// Measure `subject` against `antagonist` with the default settings.
 pub fn field(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     field_with(subject, antagonist, ContactSettings::default())
 }
 
-/// Measure with explicit settings.
 pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) -> ContactField {
     compute_contact_field(
         subject.soup(),
@@ -144,7 +133,7 @@ pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) 
     )
 }
 
-/// Measure with the flag already pulled, which is how a closing panel cancels.
+/// Measure with the cancel flag already pulled.
 pub fn field_cancelled(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     let cancel = CancelFlag::new();
     cancel.cancel();
@@ -165,19 +154,16 @@ fn index_fraction(index: usize, count: usize) -> f64 {
     }
 }
 
-/// Millimetres and field values are stored as `f32` on the wire.
 #[allow(clippy::cast_possible_truncation)]
 fn to_f32(value: f64) -> f32 {
     value as f32
 }
 
-/// Vertex counts and grid indices as scalars.
 #[allow(clippy::cast_precision_loss)]
 fn to_f64(value: usize) -> f64 {
     value as f64
 }
 
-/// The field vectors, as their exact bit patterns.
 pub fn bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|value| value.to_bits()).collect()
 }

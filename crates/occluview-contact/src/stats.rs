@@ -17,8 +17,6 @@ pub(crate) const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactStats {
     pub contact_area_mm2: f64,
-    /// Contact patches clustered by centroid proximity.
-    pub contacts: u32,
     /// Maximum measured normal-projected penetration, in millimetres (>= 0).
     pub deepest_mm: f64,
     /// Contact area below the subject's finite-vertex mean x, in mm².
@@ -27,9 +25,9 @@ pub struct ContactStats {
     pub plus_x_area_mm2: f64,
 }
 
-/// Measure the subject surface's own contact reading. `values` holds one signed
-/// field entry per vertex; a shape mismatch returns the default rather than a
-/// partial number.
+/// Measure the subject surface's own contact reading; a shape mismatch returns
+/// the default rather than a partial number. `values` holds one field entry per
+/// vertex.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],
@@ -95,7 +93,6 @@ pub(crate) fn compute_contact_stats(
     stats
 }
 
-/// One triangle corner: its position and its signed field value.
 fn corner_sample(positions: &[f32], index: u32, values: &[f32]) -> Option<(DVec3, f32)> {
     let vertex = usize::try_from(index).ok()?;
     let offset = vertex.checked_mul(3)?;

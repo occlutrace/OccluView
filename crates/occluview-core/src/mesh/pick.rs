@@ -3,12 +3,8 @@ use super::{LiveRayPick, Mesh, MeshKind, Vertex};
 use glam::Vec3;
 
 impl Mesh {
-    /// Nearest triangle hit of a mesh-local ray, using a lazily built BVH cached
-    /// on first use.
-    ///
-    /// `keep` filters candidate points in mesh-local space. Returns the nearest
-    /// survivor as `(triangle_index, local_point)`, or `None` for a point cloud,
-    /// an empty mesh, or a miss.
+    /// Nearest triangle hit along a mesh-local ray, filtered by `keep`; `None`
+    /// for a point cloud, an empty mesh, or a miss.
     pub fn pick_ray_local<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<(usize, Vec3)>
     where
         K: Fn(Vec3) -> bool,
@@ -23,12 +19,8 @@ impl Mesh {
             .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Pick against a live vertex array from an interactive editor, reusing the
-    /// cached tree for unchanged slots and testing `dirty_triangles` directly.
-    ///
-    /// Returns `None` when the tree is cold (see [`Mesh::warm_bvh`]) or the live
-    /// arrays are malformed; the call never builds the tree, so it is safe on a
-    /// UI path.
+    /// Nearest hit against live editor vertices. `None` when the BVH is cold or
+    /// the arrays are malformed; never builds the tree, so it is UI-safe.
     pub fn pick_ray_local_with_vertices<K>(
         &self,
         query: LiveRayPick<'_>,
@@ -57,9 +49,8 @@ impl Mesh {
         .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Return a triangle's geometric normal from a live vertex array. The array
-    /// must be at least as long as this mesh's own; malformed indices fail
-    /// closed instead of panicking in a cursor/render helper.
+    /// Geometric normal of `triangle` from a live vertex array; `None` if the
+    /// input is malformed.
     #[must_use]
     pub fn triangle_normal_local_with_vertices(
         &self,
@@ -69,8 +60,7 @@ impl Mesh {
         self.triangle_normal_local_with_geometry(vertices, &self.indices, triangle)
     }
 
-    /// Return a triangle normal from live vertices and indices whose topology
-    /// may include appended or rewired rows.
+    /// Normal of `triangle` from live vertices and indices.
     #[must_use]
     pub fn triangle_normal_local_with_geometry(
         &self,
@@ -95,10 +85,7 @@ impl Mesh {
         (normal.length_squared() > f32::EPSILON && normal.is_finite()).then_some(normal)
     }
 
-    /// Force the picking BVH to build now (e.g. on a background thread when a
-    /// tool arms), so the first interactive pick doesn't pay the build on the UI
-    /// thread. The BVH is shared via `Arc<OnceLock>`, so warming it here makes
-    /// the first pick on every clone of this mesh instant.
+    /// Build the picking BVH now so the first pick does not pay for it on the UI thread.
     pub fn warm_bvh(&self) {
         if self.kind == MeshKind::TriangleMesh && !self.indices.is_empty() {
             self.bvh
@@ -106,9 +93,7 @@ impl Mesh {
         }
     }
 
-    /// Non-blocking readiness check for interactive callers. A cold pick may
-    /// build a scan-sized BVH synchronously, so UI code checks this before
-    /// entering the picking path and lets a worker warm it first.
+    /// Whether the picking BVH is built.
     #[inline]
     #[must_use]
     pub fn bvh_is_ready(&self) -> bool {

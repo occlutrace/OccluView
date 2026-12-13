@@ -33,8 +33,8 @@ pub(super) fn read_f32_vec3(
     Ok(out)
 }
 
-/// Read a `TEXCOORD_0` accessor as `Vec<[f32; 2]>`. Supports FLOAT (5126)
-/// and normalized `UNSIGNED_BYTE` (5121) / `UNSIGNED_SHORT` (5123) VEC2.
+/// Read a `TEXCOORD_0` accessor as `Vec<[f32; 2]>`; FLOAT, or normalized
+/// `UNSIGNED_BYTE` / `UNSIGNED_SHORT` VEC2.
 pub(super) fn read_texcoord(
     doc: &schema::Document,
     acc_idx: usize,
@@ -53,7 +53,6 @@ pub(super) fn read_texcoord(
     let normalized = acc.normalized.unwrap_or(false);
     match acc.component_type {
         5126 => {
-            // FLOAT VEC2.
             let bytes = read_accessor_elements(doc, acc_idx, 8, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
@@ -65,7 +64,6 @@ pub(super) fn read_texcoord(
             Ok(out)
         }
         5121 => {
-            // UNSIGNED_BYTE VEC2, optionally normalized.
             let bytes = read_accessor_elements(doc, acc_idx, 2, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
@@ -87,7 +85,6 @@ pub(super) fn read_texcoord(
             Ok(out)
         }
         5123 => {
-            // UNSIGNED_SHORT VEC2, optionally normalized.
             let bytes = read_accessor_elements(doc, acc_idx, 4, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
@@ -114,9 +111,8 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>` (RGBA, channels `0..=255`). FLOAT VEC3/VEC4
-/// values are scaled from `0.0..=1.0`; UNSIGNED_BYTE values are already
-/// `0..=255`, so `normalized` is ignored.
+/// `COLOR_0` as `Vec<[u8; 4]>` with channels `0..=255`; FLOAT VEC3/VEC4 values
+/// scale from `0.0..=1.0`, and `normalized` is ignored.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
@@ -138,7 +134,6 @@ pub(super) fn read_color(
 
     match acc.component_type {
         5126 => {
-            // FLOAT.
             let bytes = read_accessor_elements(doc, acc_idx, comp_per_elem * 4, bin_chunk)?;
             let to_u8 = |f: f32| (f.clamp(0.0, 1.0) * 255.0) as u8;
             let mut out = Vec::with_capacity(acc.count);
@@ -157,7 +152,7 @@ pub(super) fn read_color(
             Ok(out)
         }
         5121 => {
-            // UNSIGNED_BYTE: the raw byte is the stored 0..=255 channel.
+            // The raw byte is already the stored 0..=255 channel.
             let bytes = read_accessor_elements(doc, acc_idx, comp_per_elem, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
@@ -180,8 +175,7 @@ pub(super) fn read_color(
     }
 }
 
-/// Read an index accessor as `Vec<u32>`. Component types: 5125 (UINT),
-/// 5123 (USHORT), 5121 (UBYTE).
+/// Read an index accessor as `Vec<u32>` (UINT, USHORT or UBYTE).
 pub(super) fn read_indices(
     doc: &schema::Document,
     acc_idx: usize,
@@ -191,8 +185,7 @@ pub(super) fn read_indices(
         .accessors
         .get(acc_idx)
         .ok_or_else(|| malformed("accessor out of range"))?;
-    // An index accessor must be SCALAR; otherwise a 4-byte stride over 12-byte
-    // elements yields wrong indices.
+    // Must be SCALAR: a 4-byte stride over 12-byte elements yields wrong indices.
     if acc.element_type != "SCALAR" {
         return Err(malformed(&format!(
             "index accessor must be SCALAR, not {}",
@@ -236,8 +229,8 @@ fn u32_at(b: &[u8]) -> u32 {
     u32::from_le_bytes(arr)
 }
 
-/// Read `acc.count` elements of `bytes_per_elem` from the BIN chunk into a
-/// flat `Vec<u8>`, honoring buffer view offset/stride.
+/// Copy `acc.count` elements of `bytes_per_elem` from the BIN chunk, honoring
+/// buffer-view offset and stride.
 fn read_accessor_elements(
     doc: &schema::Document,
     acc_idx: usize,
@@ -291,7 +284,6 @@ fn read_accessor_elements(
         .count
         .checked_mul(bytes_per_elem)
         .ok_or_else(|| malformed("accessor count times element size overflows"))?;
-    // The source span includes interleaved gaps; the packed output does not.
     let source_span = if acc.count == 0 {
         0
     } else {
@@ -409,9 +401,8 @@ mod tests {
 
     #[test]
     fn hostile_accessor_count_errors_instead_of_aborting() {
-        // A glTF whose accessor claims usize::MAX elements: `count * stride`
-        // overflows. The reader must reject it as malformed, never panic (debug)
-        // or wrap the bounds check and reserve gigabytes (release/Windows).
+        // An accessor claiming usize::MAX elements overflows `count * stride`; it
+        // must be rejected as malformed, never panic or wrap the bounds check.
         let doc: schema::Document = serde_json::from_str(
             r#"{"asset":{"version":"2.0"},
                 "accessors":[{"bufferView":0,"count":18446744073709551615,"type":"VEC3","componentType":5126}],

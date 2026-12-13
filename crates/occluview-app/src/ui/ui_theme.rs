@@ -1,6 +1,4 @@
 //! Shared UI tokens for OccluView chrome.
-//!
-//! Theme tokens derived from the egui context that owns the UI being painted.
 
 use crate::app_settings::ThemePreference;
 use eframe::egui;
@@ -35,7 +33,6 @@ impl ThemeTokens {
         if self.dark { dark } else { light }
     }
 
-    /// Accent for active state, selection, and links.
     pub(crate) fn accent(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgb(54, 60, 68),
@@ -43,7 +40,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Ink for text sitting on an `accent()` fill.
     pub(crate) fn on_accent(self) -> egui::Color32 {
         self.pick(egui::Color32::WHITE, egui::Color32::from_rgb(20, 22, 26))
     }
@@ -52,7 +48,6 @@ impl ThemeTokens {
         self.dark
     }
 
-    /// Primary body ink.
     pub(crate) fn text(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgb(26, 32, 44),
@@ -60,7 +55,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Secondary ink for labels and metadata.
     pub(crate) fn text_weak(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgb(90, 98, 110),
@@ -68,7 +62,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Muted ink with a 4.76:1 contrast ratio on white.
     pub(crate) fn text_muted(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgb(100, 116, 139),
@@ -76,7 +69,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Errors and rejected results.
     pub(crate) fn danger(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgb(198, 64, 48),
@@ -84,7 +76,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Semantic warning (unsaved markers, caution).
     pub(crate) fn warning(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgb(181, 106, 0),
@@ -92,7 +83,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Solid toolbar band fill.
     pub(crate) fn toolbar_fill(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgb(247, 248, 250),
@@ -100,7 +90,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Solid fill for floating viewport panels.
     pub(crate) fn panel_fill(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgba_unmultiplied(248, 250, 252, 255),
@@ -108,7 +97,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Hairline border for floating viewport panels.
     pub(crate) fn panel_stroke(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgba_unmultiplied(26, 32, 44, 46),
@@ -116,7 +104,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Section divider inside panels and menus.
     pub(crate) fn hairline(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgba_unmultiplied(26, 32, 44, 30),
@@ -124,7 +111,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Row background under the pointer.
     pub(crate) fn row_hover_fill(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgba_unmultiplied(54, 60, 68, 18),
@@ -132,7 +118,6 @@ impl ThemeTokens {
         )
     }
 
-    /// Row background for the layer currently open in the mesh editor.
     pub(crate) fn row_active_fill(self) -> egui::Color32 {
         self.pick(
             egui::Color32::from_rgba_unmultiplied(54, 60, 68, 34),
@@ -141,8 +126,7 @@ impl ThemeTokens {
     }
 }
 
-/// Ink for overlays painted on the 3D render, chosen by the viewport
-/// background, not the chrome theme.
+/// Ink for overlays on the 3D render, chosen by the viewport background.
 pub(crate) fn viewport_ink(viewport_is_dark: bool) -> egui::Color32 {
     if viewport_is_dark {
         egui::Color32::from_rgb(236, 240, 246)
@@ -151,7 +135,6 @@ pub(crate) fn viewport_ink(viewport_is_dark: bool) -> egui::Color32 {
     }
 }
 
-/// Soft halo behind viewport ink so it reads over any geometry.
 pub(crate) fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
     if viewport_is_dark {
         egui::Color32::from_rgba_unmultiplied(16, 19, 24, 200)
@@ -160,12 +143,9 @@ pub(crate) fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
     }
 }
 
-/// Corner radius for controls (buttons, chips, sliders, rows).
 pub(crate) const RADIUS_CONTROL: f32 = 6.0;
-/// Corner radius for floating panels and windows.
 pub(crate) const RADIUS_PANEL: f32 = 10.0;
 
-/// Shadow for floating viewport panels.
 pub(crate) fn panel_shadow() -> egui::epaint::Shadow {
     egui::epaint::Shadow {
         offset: [0, 4],
@@ -175,7 +155,6 @@ pub(crate) fn panel_shadow() -> egui::epaint::Shadow {
     }
 }
 
-/// Shared frame for the floating overlays that sit over the 3D viewport.
 pub(crate) fn overlay_frame(theme: ThemeTokens) -> egui::Frame {
     egui::Frame::NONE
         .fill(theme.panel_fill())
@@ -234,7 +213,6 @@ pub(crate) fn window_contents<T>(
         .inner
 }
 
-/// Title row for content-sized modal cards.
 pub(crate) fn dialog_header(ui: &mut egui::Ui, title: &str, icon: crate::ui::icons::AppIcon) {
     let theme = ThemeTokens::from_ui(ui);
     ui.horizontal(|ui| {
@@ -262,7 +240,6 @@ pub(crate) fn primary_button(theme: ThemeTokens, label: &str) -> egui::Button<'_
         .min_size(egui::vec2(80.0, 32.0))
 }
 
-/// Hairline between two groups of toolbar-weight controls.
 pub(crate) fn vertical_divider(ui: &mut egui::Ui, height: f32) {
     let theme = ThemeTokens::from_ui(ui);
     ui.add_space(6.0);
@@ -278,8 +255,6 @@ pub(crate) fn vertical_divider(ui: &mut egui::Ui, height: f32) {
 /// Height of the top toolbar band, in pixels.
 pub(crate) const MENUBAR_HEIGHT_PX: f32 = 34.0;
 
-/// Neutral surfaces, hairline borders, one accent, and soft corners for the
-/// whole app.
 pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     use crate::ui::ui_theme::ThemeTokens;
 
@@ -319,27 +294,22 @@ pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     visuals.selection.bg_fill = accent.gamma_multiply(0.28);
     visuals.selection.stroke = egui::Stroke::new(1.0_f32, accent);
     visuals.hyperlink_color = accent;
-    // Platform defaults can leave light-theme text white; override with the
-    // theme ink.
+    // Platform defaults can leave light-theme text white; override with the theme ink.
     visuals.override_text_color = Some(tokens.text());
 
-    // Static text and disabled chrome.
     visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0_f32, tokens.text());
     visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, tokens.hairline());
 
-    // Resting interactive controls.
     visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, tokens.hairline());
     visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0_f32, tokens.text());
     visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(4);
 
-    // Hover: light accent wash and hairline.
     visuals.widgets.hovered.weak_bg_fill = accent.gamma_multiply(0.12);
     visuals.widgets.hovered.bg_fill = accent.gamma_multiply(0.12);
     visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, accent.gamma_multiply(0.55));
     visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0_f32, tokens.text());
     visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(4);
 
-    // Active and pressed: solid accent.
     visuals.widgets.active.weak_bg_fill = accent;
     visuals.widgets.active.bg_fill = accent;
     visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0_f32, accent);
@@ -353,7 +323,6 @@ pub(crate) fn viewer_visuals(theme: ThemePreference) -> egui::Visuals {
     );
     visuals.widgets.active.corner_radius = egui::CornerRadius::same(4);
 
-    // Open menus use the resting palette.
     visuals.widgets.open.weak_bg_fill = accent.gamma_multiply(0.12);
     visuals.widgets.open.bg_fill = accent.gamma_multiply(0.12);
     visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0_f32, tokens.hairline());

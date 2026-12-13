@@ -54,7 +54,8 @@ pub(crate) fn plane_section_f64(
     stitch(segments)
 }
 
-/// One intersection segment produced by a single crossing triangle.pub(super) struct Segment {
+/// One intersection segment produced by a single crossing triangle.
+pub(super) struct Segment {
     pub(super) a: DVec3,
     pub(super) b: DVec3,
 }
@@ -102,7 +103,8 @@ pub(super) fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
     point.is_finite().then_some(point)
 }
 
-/// Index of the minority vertex given the per-vertex kept-side booleans.fn minority_index(positive: [bool; 3], kept: usize) -> usize {
+/// Index of the minority vertex given the per-vertex kept-side booleans.
+fn minority_index(positive: [bool; 3], kept: usize) -> usize {
     let target = kept == 1;
     positive
         .iter()

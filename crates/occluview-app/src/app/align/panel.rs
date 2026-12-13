@@ -22,8 +22,8 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// A stationary right-click removes the last point; empty space is left for
-    /// the scene menu.
+    /// A stationary right-click removes the last point; empty space opens the
+    /// scene menu.
     pub(in crate::app) fn handle_align_undo_click(
         &mut self,
         response: &egui::Response,
@@ -36,8 +36,7 @@ impl SceneContext<'_> {
                 input.pointer.motion().unwrap_or(input.pointer.delta()),
             )
         });
-        // Tracked here as well as in the camera path, because a frame this
-        // method consumes never reaches the camera path at all.
+        // Tracked here too: this frame never reaches the camera path.
         if pressed {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
@@ -57,7 +56,7 @@ impl SceneContext<'_> {
     }
 
     /// Draw the panel and the Brush tool window, then run what they asked for.
-    // Capture, render, and apply in this order; swapping them can submit stale settings.
+    // Capture, render, apply: another order submits stale settings.
     #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn show_align_panel(
         &mut self,
@@ -71,7 +70,6 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(AlignWorker::is_busy);
         if worker_needs_poll(self.tools.align.worker.as_ref()) {
-            // Keep repainting while the worker runs or has an undrained result.
             ctx.request_repaint();
         }
         let worker_failed = self
@@ -162,9 +160,8 @@ impl SceneContext<'_> {
         self.tools.align.constraint = constraint;
         self.tools.align.brush = brush;
         if fit_inputs_changed(previous_settings, settings) {
-            // A running job holds the snapshot it was submitted with, so its
-            // generation is dead the moment an input moves. Abandon unconditionally,
-            // or an orientation edit could land mid-fit and arm the claim from stale inputs.
+            // A running job's generation dies when an input moves, so abandon it
+            // unconditionally; stale inputs must not arm the claim.
             if self.tools.align.fitted.is_some() {
                 self.forget_align_fit(
                     &self
@@ -178,8 +175,6 @@ impl SceneContext<'_> {
         }
         let tab_changed = self.tools.align.tab != tab;
         self.tools.align.tab = tab;
-        // Opening and closing the brush changes what is on the surface: the
-        // markings go up, and the scan's own colours come back.
         if brush_was_armed != brush_armed {
             self.refresh_marks_overlay();
         }
@@ -196,7 +191,7 @@ impl SceneContext<'_> {
             Some(AlignPanelAction::Measure) => self.run_align_measure(),
             Some(AlignPanelAction::HideMap) => {
                 self.tools.align.settings.show_deviation = false;
-                // Hiding the map abandons measurements only; the fit stays valid.
+                // Only measurements are abandoned; the fit stays valid.
                 self.abandon_align_jobs();
                 self.clear_deviation_overlay();
             }
@@ -205,7 +200,6 @@ impl SceneContext<'_> {
             }
             Some(AlignPanelAction::SwapRoles) => self.swap_align_roles(),
             Some(AlignPanelAction::Clear) => self.clear_align_pair(),
-            // History navigation performs its own invalidation, so Ctrl+Z shares it.
             Some(AlignPanelAction::Undo) => {
                 self.apply_history_navigation_now(false, ctx);
             }
@@ -218,7 +212,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Which scan the fit will move, named the way the operator named the files.
+    /// Which scan the fit will move, by display name.
     pub(in crate::app) fn align_roles(
         &self,
     ) -> Option<crate::align::align_panel_roles::AlignRoles> {
@@ -229,8 +223,7 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Turn the pair around, and take everything that described the old
-    /// direction down with it.
+    /// Turn the pair around and drop the fit that described the old direction.
     fn swap_align_roles(&mut self) {
         if !self.tools.align.tool.swap_roles() {
             return;
@@ -259,17 +252,15 @@ impl SceneContext<'_> {
         self.tools.align.status = Some(named);
     }
 
-    /// Apply a moving-to-fixed swap for both entry points, the panel button and
-    /// the first point of a pair. Markings and the brush follow the surface; the
-    /// map measured one direction and is forgotten.
+    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and
+    /// the map measured one direction is forgotten.
     pub(in crate::app) fn adopt_swapped_roles(&mut self, reason: String) {
         self.tools.align.markings.swap_sides();
         self.tools.align.brush.swap_target();
         self.forget_align_fit(&reason);
     }
 
-    /// Drop the pair so a different two scans can be picked, without closing the
-    /// tool and without moving anything back.
+    /// Drop the pair without closing the tool or moving anything back.
     fn clear_align_pair(&mut self) {
         self.tools.align.tool.clear();
         self.clear_align_mask();
@@ -287,8 +278,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// The operator's dental CAD "Back": drop the half-placed point, else the
-    /// last whole arrow.
+    /// Dental CAD "Back": drop the half-placed point, else the last whole arrow.
     fn undo_align_arrow(&mut self) -> bool {
         if !self.tools.align.tool.back() {
             return false;
@@ -396,7 +386,6 @@ mod tests {
         Ok(())
     }
 
-    /// A result published after the drain still needs one UI frame to be applied.
     #[test]
     fn a_pending_completion_requests_the_idle_ui_poll() {
         let worker = AlignWorker::spawn();

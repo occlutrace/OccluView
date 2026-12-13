@@ -252,6 +252,7 @@ impl LiveViewport {
         );
         // Cut view: draw the cut-away side as a translucent ghost rather than
         // deleting half the model.
+        if self.clip_enabled && self.show_ghost {
             scene.draw_ghost_side(
                 &self.renderer,
                 render_pass,

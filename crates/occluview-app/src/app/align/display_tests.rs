@@ -5,8 +5,6 @@ use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 use occluview_core::OverlayKind;
 
-/// An app holding a named pair of scans, so the display helpers that speak
-/// about "the other layer" have one.
 fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let mut app = test_app(name);
     let mut scene = named_scene("lower", 0.0);
@@ -22,7 +20,6 @@ fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     (app, moving, fixed)
 }
 
-/// One layer's entry in the document's scene.
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &occluview_core::SceneMesh {
     app.workspace.scenes[0]
         .document
@@ -35,7 +32,6 @@ fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &occluview_core::Scene
         .expect("the layer")
 }
 
-/// A measurement lives on the overlay channel, never in the mesh's colours.
 #[test]
 fn an_overlay_never_touches_the_cpu_mesh() {
     let (mut app, moving, _fixed) = app_with_a_pair("align-overlay-cpu-mesh");
@@ -70,7 +66,6 @@ fn an_overlay_never_touches_the_cpu_mesh() {
          export writes and what the scan shows with the map off"
     );
 
-    // The upload and the teardown must leave the mesh alone as well.
     let _ = app
         .active_context()
         .expect("live test scene")
@@ -89,8 +84,6 @@ fn an_overlay_never_touches_the_cpu_mesh() {
     );
 }
 
-/// Re-colouring edits the live scene in place. The scene handle and layer ids
-/// survive.
 #[test]
 fn showing_and_hiding_an_overlay_never_replaces_the_scene() {
     let (mut app, moving, _fixed) = app_with_a_pair("align-overlay-scene-identity");
@@ -164,8 +157,6 @@ fn showing_and_hiding_an_overlay_never_replaces_the_scene() {
     );
 }
 
-/// An attached overlay records what its colours mean, and the teardown acts
-/// on that record.
 #[test]
 fn every_attached_overlay_says_what_it_is() {
     let (mut app, moving, _fixed) = app_with_a_pair("align-overlay-kind");
@@ -184,7 +175,6 @@ fn every_attached_overlay_says_what_it_is() {
         "markings are paint over the scan, not a reading"
     );
 
-    // A map drawn for an older pose is stale; the markings are not.
     app.active_context()
         .expect("live test scene")
         .invalidate_deviation_map("the scan moved");
@@ -219,7 +209,6 @@ fn every_attached_overlay_says_what_it_is() {
     assert!(layer_entry(&app, moving).overlay_colors().is_none());
 }
 
-/// Re-colouring overwrites the scratch array. The scratch dies with the overlay.
 #[test]
 fn the_upload_buffer_is_repainted_not_rebuilt() {
     let (mut app, moving, _fixed) = app_with_a_pair("align-upload-buffer");
@@ -247,9 +236,6 @@ fn the_upload_buffer_is_repainted_not_rebuilt() {
     );
     assert!(second.iter().all(|vertex| vertex.color == [4, 5, 6, 255]));
 
-    // The brush's sparse path rewrites what it touched and leaves the rest
-    // of the array as the last re-colour left it. A patch that rebuilt the
-    // array would blank the rest of the scan's painted region.
     let patched = app.workspace.scenes[0]
         .tools
         .align
@@ -277,14 +263,11 @@ fn the_upload_buffer_is_repainted_not_rebuilt() {
     );
 }
 
-/// Clearing an overlay also un-ghosts the companion, drops the stats and
-/// queues the upload.
 #[test]
 fn clearing_an_overlay_also_repairs_stale_display_bookkeeping() {
     let (mut app, moving, fixed) = app_with_a_pair("align-overlay-clear-bookkeeping");
     let own_opacity = layer_entry(&app, fixed).opacity;
 
-    // Nothing was up, so nothing has to reach the GPU.
     app.active_context()
         .expect("live test scene")
         .clear_deviation_overlay();
@@ -344,7 +327,6 @@ fn clearing_an_overlay_also_repairs_stale_display_bookkeeping() {
     );
 }
 
-/// A sparse upload that the renderer refuses is not reported as success.
 #[test]
 fn a_rejected_sparse_overlay_upload_is_not_reported_as_success() {
     let (mut app, moving, _fixed) = app_with_a_pair("align-sparse-reject");
@@ -374,12 +356,10 @@ fn a_rejected_sparse_overlay_upload_is_not_reported_as_success() {
     );
 }
 
-/// A malformed sparse write is refused before it mutates the scratch.
 #[test]
 fn a_malformed_sparse_overlay_write_does_not_mutate_the_scratch() {
     let (mut app, moving, _fixed) = app_with_a_pair("align-sparse-malformed");
 
-    // Establish the scratch through the full repaint path.
     let mesh = layer_entry(&app, moving).mesh.clone();
     app.workspace.scenes[0]
         .tools
@@ -392,8 +372,6 @@ fn a_malformed_sparse_overlay_write_does_not_mutate_the_scratch() {
         .expect("live test scene")
         .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 3], AlignOverlay::Marks));
 
-    // An unsorted touched list is malformed: the renderer's sparse writer
-    // coalesces ordered runs, so it must be refused, not reordered.
     let applied = app
         .active_context()
         .expect("live test scene")
@@ -412,7 +390,6 @@ fn a_malformed_sparse_overlay_write_does_not_mutate_the_scratch() {
     );
 }
 
-/// The fade is drawn, never written into the scene.
 #[test]
 fn the_map_fade_is_drawn_not_written_into_the_scene() {
     let (mut app, moving, fixed) = app_with_a_pair("align-fade-is-display");
@@ -472,9 +449,6 @@ fn the_map_fade_is_drawn_not_written_into_the_scene() {
     );
 }
 
-/// Any scene install drops a measured map it carries. A copy restored from
-/// history (Ctrl+Z, redo, Cancel then Ctrl+Z) has no tool state left that
-/// would ever remove it.
 #[test]
 fn a_map_carried_into_a_scene_install_is_not_left_on_screen() {
     let (mut app, moving, _fixed) = app_with_a_pair("align-map-not-restored");
@@ -510,7 +484,6 @@ fn a_map_carried_into_a_scene_install_is_not_left_on_screen() {
     );
 }
 
-/// Cancel puts back a scan added during the session.
 #[test]
 fn cancel_puts_back_a_scan_added_during_the_session() {
     let mut app = test_app("align-cancel-arrival");
