@@ -1,3 +1,5 @@
+//! Camera defaults, clip-plane fitting and bounding-box framing.
+
 use crate::bbox::Aabb;
 
 use glam::Vec3;
@@ -26,6 +28,7 @@ impl Default for Camera {
 
 impl Camera {
     /// Refit near/far planes around `bbox`; orthographic `near` may be negative.
+    /// Does nothing for an empty box or a non-finite eye or view direction.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() {
             return;
@@ -60,7 +63,8 @@ impl Camera {
         }
     }
 
-    /// Frame a bounding box in the occlusal orientation, raised above the horizontal.
+    /// Frame `bbox` in the occlusal orientation, raised above the horizontal.
+    /// Returns `self` unchanged when `bbox` is empty.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
         if bbox.is_empty() {

@@ -1,4 +1,4 @@
-//! Errors from mesh construction and index validation.
+//! Errors from mesh construction, index validation and geometry operations.
 
 use thiserror::Error;
 
@@ -23,11 +23,11 @@ pub enum CoreError {
         index_count: usize,
     },
 
-    /// Free-form failure; the message is for users and must not be parsed.
+    /// Failure detail without a dedicated variant; diagnostic text, not localized.
     #[error("geometry invariant violated: {0}")]
     Geometry(String),
 
-    /// Geometry is larger than the file it came from.
+    /// Geometry would exceed the byte budget derived from the source size.
     #[error(
         "mesh outgrew its source: {mesh_bytes} bytes of geometry from {input_bytes} bytes of file"
     )]
