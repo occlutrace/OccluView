@@ -1,20 +1,24 @@
+//! Pointer and wheel input mapped to camera orbit and zoom.
+
 use glam::Vec2;
 
 /// Orbit radians per viewport radius, shared with the shell preview.
 pub const CAD_ORBIT_DRAG_GAIN: f32 = 3.0;
 
-/// Wheel sensitivity in e-folds per scroll point, shared with the shell preview.
+/// Natural-log zoom per scroll point, shared with the shell preview.
 pub const CAD_ZOOM_SCROLL_SENSITIVITY: f32 = 0.0024;
 
 /// Multiplicative zoom factor for a wheel scroll in points; below 1 zooms in.
+/// Zero and non-finite scroll return 1.0.
 pub fn zoom_factor_from_scroll(scroll_y: f32) -> f32 {
-    if scroll_y.abs() <= f32::EPSILON {
+    if !scroll_y.is_finite() || scroll_y.abs() <= f32::EPSILON {
         return 1.0;
     }
     (-scroll_y * CAD_ZOOM_SCROLL_SENSITIVITY).exp()
 }
 
-/// View-relative orbit from a pointer delta; `None` for non-finite input or zero radius.
+/// View-relative orbit from a pointer delta; `None` for non-finite input, a
+/// zero-radius viewport, or a near-zero delta.
 pub fn orbit_delta_from_pointer_motion(delta_px: Vec2, viewport_size_px: Vec2) -> Option<Vec2> {
     if !delta_px.is_finite() || !viewport_size_px.is_finite() {
         return None;
@@ -70,5 +74,12 @@ mod tests {
             (1.25..2.0).contains(&per_notch),
             "per-notch zoom drifted out of the crisp band: {per_notch}"
         );
+    }
+
+    #[test]
+    fn non_finite_scroll_is_no_zoom() {
+        assert_eq!(zoom_factor_from_scroll(f32::NAN), 1.0);
+        assert_eq!(zoom_factor_from_scroll(f32::INFINITY), 1.0);
+        assert_eq!(zoom_factor_from_scroll(f32::NEG_INFINITY), 1.0);
     }
 }
