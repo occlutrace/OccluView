@@ -8,8 +8,8 @@
 )]
 
 use super::{
-    color_map, fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, MeasureKey,
-    SurfaceKey, WORKING_SCALE_MIN_MM,
+    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, MeasureKey, SurfaceKey,
+    WORKING_SCALE_MIN_MM,
 };
 use eframe::egui;
 use occluview_align::{
@@ -74,32 +74,10 @@ fn map() -> DeviationMap {
     }
 }
 
-/// The worker's parallel ramp must equal `deviation_colors`.
-#[test]
-fn colouring_in_parallel_matches_the_library() {
-    let map = map();
-    for mode in [RampMode::Signed, RampMode::Magnitude] {
-        for bands in [None, Some(6)] {
-            let ramp = RampSettings {
-                min_mm: 0.0,
-                scale_mm: 0.5,
-                tolerance_mm: 0.2,
-                bands,
-                mode,
-            };
-            assert_eq!(
-                color_map(&map, &ramp),
-                deviation_colors(&map, &ramp),
-                "parallel colouring diverged at {mode:?} / {bands:?}"
-            );
-        }
-    }
-}
-
 /// Vertices with nothing to measure against stay `NO_DATA_COLOR`.
 #[test]
 fn unmeasured_vertices_stay_grey() {
-    let colors = color_map(
+    let colors = deviation_colors(
         &map(),
         &RampSettings {
             min_mm: 0.0,
@@ -341,7 +319,7 @@ fn a_real_third_of_a_millimetre_shows_a_transition_the_legend_agrees_with() {
         bands: None,
         mode: RampMode::Signed,
     };
-    let colors = color_map(&map, &ramp);
+    let colors = deviation_colors(&map, &ramp);
 
     let nominal = colors[0];
     let farthest = colors

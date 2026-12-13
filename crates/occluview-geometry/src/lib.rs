@@ -1,4 +1,16 @@
-//! Shared geometry constants and pure math; depends on `glam` only.
+//! Shared leaf crate for geometry constants, vector and triangle math, and
+//! nearest-surface queries over triangle soups.
+//!
+//! Values are in the caller's coordinate and length units; names with an `_mm`
+//! suffix assume millimeters. Nothing here performs I/O, and the crate forbids
+//! `unsafe`.
+//!
+//! [`surface::Soup`] is a borrowed mesh view. [`surface::SurfaceIndex`] builds an
+//! exact nearest-triangle index in a private `f64` frame and answers queries with
+//! a source-id tie-break. [`surface::GeometryControl`] carries cancellation, a
+//! wall-clock deadline, work ceilings and resident-byte admission.
+//! [`surface::BuildOutcome`] and [`surface::QueryOutcome`] report stops.
+//! [`TipStamp`] and its weight functions define the sculpt tip falloffs.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
@@ -14,7 +26,14 @@ pub use sculpt_field::{
 /// Triangle-surface queries: mesh view, nearest-surface index, cancellation flag.
 pub mod surface;
 
-/// Average a coincident-position normal run; zero output keeps the source direction.
+/// Average a coincident-position normal run. A slot left as `Vec3::ZERO` means
+/// the caller keeps that member's source normal.
+///
+/// `source_normal` must return unit-length vectors or `Vec3::ZERO`; `out` is
+/// indexed like `source_normal`. A slot whose source is zero or whose summed
+/// direction cancels keeps its existing value. Above
+/// [`MAX_PAIRWISE_DUPLICATE_GROUP`] members, a group that needs more than
+/// [`MAX_DUPLICATE_CLUSTERS`] directions is left untouched.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,
@@ -84,7 +103,8 @@ fn average_duplicate_normal_clusters(
     }
 }
 
-/// Scale-free facet-shape threshold on `(2 * area / longest_edge^2)^2`.
+/// Squared facet-shape floor used by [`facet_contributes_normal`]: a finite facet
+/// counts when `(2 * area / longest_edge^2)^2` exceeds this value.
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
 /// Whether the face normal is long enough to count, given the squared longest
@@ -96,6 +116,8 @@ pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32
 }
 
 /// Closest parameter on segment `a -> b` to `point`, and squared distance.
+/// `t` is clamped to `[0, 1]`; a segment whose squared length is at most
+/// `f32::EPSILON` reports `t = 0` and the distance to `a`.
 #[must_use]
 pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let along = b - a;
@@ -111,16 +133,20 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
 /// Above this many coincident vertices, normal agreement uses clustering.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
-/// Cap on direction clusters for a coincident group; reaching it leaves the rest unset.
+/// Cap on direction clusters for one coincident group; a group that needs more
+/// leaves every slot in that group untouched.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
 /// Minimum dot product for two normals to share an averaged cluster.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
-/// Lattice step for deciding two positions are the same point.
+/// Lattice step for deciding two positions are the same point. Keys round to the
+/// nearest step, so points closer than the step can land in different cells; a
+/// non-finite lane maps to 0.
 pub const COINCIDENT_POSITION_EPS_MM: f32 = 0.002;
 
-/// Quantize a position onto the [`COINCIDENT_POSITION_EPS_MM`] lattice.
+/// Quantize a position in millimeters onto the [`COINCIDENT_POSITION_EPS_MM`]
+/// lattice; a non-finite lane maps to 0.
 #[must_use]
 pub fn coincident_position_key(position: [f32; 3]) -> [i32; 3] {
     [
@@ -191,7 +217,10 @@ pub enum ClosestTriangleFeature {
     Corner(u8),
 }
 
-/// Closest point on the triangle and which feature holds it.
+/// Closest point on triangle `a b c` and the feature that holds it.
+///
+/// Inputs and output share one frame. A finite degenerate triangle falls back to
+/// a corner or edge point without dividing by zero.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -252,7 +281,8 @@ pub fn closest_feature_on_triangle(
     (a + ab * (vb / total) + ac * (vc / total), Face)
 }
 
-/// Closest point on the triangle.
+/// Closest point on triangle `a b c`; see [`closest_feature_on_triangle`] for
+/// degenerate input.
 #[must_use]
 pub fn closest_point_on_triangle(point: DVec3, a: DVec3, b: DVec3, c: DVec3) -> DVec3 {
     closest_feature_on_triangle(point, a, b, c).0

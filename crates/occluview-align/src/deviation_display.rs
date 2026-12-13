@@ -1,22 +1,28 @@
 //! Operator-visible softened copy of a deviation map.
-//! Smoothing changes colours only; statistics and pass/fail use the raw map.
+//! Smoothing changes colors only; statistics and pass/fail use the raw map.
 
 use occluview_geometry::coincident_position_key;
 use rayon::prelude::*;
 
 use crate::{CancelFlag, DeviationMap, Soup, Validity};
 
-/// Neighbour-averaging passes; the radius follows local tessellation, not millimetres.
+/// Neighbor-averaging passes; each pass follows one triangle-edge ring, so the reach follows tessellation rather than millimeters.
 pub const DISPLAY_PASSES: usize = 3;
 
-/// Copy of `map` with each measured value averaged over triangle-edge neighbours,
+/// Copy of `map` with each measured value averaged over triangle-edge neighbors,
 /// [`DISPLAY_PASSES`] times, coincident positions welded; unmeasured values are kept.
+///
+/// This entry point passes a fresh, uncancelled flag; a cancelled internal pass
+/// falls back to the raw copy.
 #[must_use]
 pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
 }
 
-/// Softened copy; `None` when `cancel` fires.
+/// Softened copy of `map`, or `None` when `cancel` fires.
+///
+/// Returns a plain copy of `map` when its length does not match `moving` or the mesh
+/// is empty.
 #[must_use]
 pub fn display_map_cancellable(
     map: &DeviationMap,
@@ -81,13 +87,26 @@ struct PositionSites {
     vertex_site: Vec<u32>,
     values: Vec<f32>,
     measured: Vec<bool>,
-    /// Neighbour lists, flattened: site `i` owns `edges[offsets[i]..offsets[i+1]]`.
+    /// Start of each site's neighbor range in `edges`; `sites + 1` entries.
     offsets: Vec<usize>,
+    /// Neighbor site ids, grouped by site.
     edges: Vec<u32>,
 }
 
 impl PositionSites {
     fn build(moving: Soup<'_>, map: &DeviationMap, cancel: &CancelFlag) -> Option<Self> {
+        let (vertex_site, values, measured) = Self::welded_sites(moving, map, cancel)?;
+        let sites = values.len();
+        let pairs = Self::edge_pairs(moving, &vertex_site, cancel)?;
+        let (offsets, edges) = Self::adjacency(&pairs, sites, cancel)?;
+        Some(Self { vertex_site, values, measured, offsets, edges })
+    }
+
+    fn welded_sites(
+        moving: Soup<'_>,
+        map: &DeviationMap,
+        cancel: &CancelFlag,
+    ) -> Option<(Vec<u32>, Vec<f32>, Vec<bool>)> {
         let count = moving.vertex_count();
         let position = |vertex: usize| {
             let at = vertex * 3;
@@ -117,9 +136,6 @@ impl PositionSites {
             return None;
         }
 
-        if cancel.is_cancelled() {
-            return None;
-        }
         let mut site_of = vec![0_u32; count];
         let mut values: Vec<f32> = Vec::new();
         let mut live: Vec<bool> = Vec::new();
@@ -142,7 +158,14 @@ impl PositionSites {
             }
         }
 
-        let sites = values.len();
+        Some((site_of, values, live))
+    }
+
+    fn edge_pairs(
+        moving: Soup<'_>,
+        site_of: &[u32],
+        cancel: &CancelFlag,
+    ) -> Option<Vec<u64>> {
         let mut pairs: Vec<u64> = moving
             .indices
             .as_chunks::<3>()
@@ -173,7 +196,14 @@ impl PositionSites {
             return None;
         }
         pairs.dedup();
+        Some(pairs)
+    }
 
+    fn adjacency(
+        pairs: &[u64],
+        sites: usize,
+        cancel: &CancelFlag,
+    ) -> Option<(Vec<usize>, Vec<u32>)> {
         let mut degree = vec![0_usize; sites + 1];
         for (ordinal, pair) in pairs.iter().enumerate() {
             if ordinal.is_multiple_of(1024) && cancel.is_cancelled() {
@@ -204,13 +234,7 @@ impl PositionSites {
             edges[cursor[high]] = u32::try_from(low).unwrap_or(u32::MAX);
             cursor[high] += 1;
         }
-        Some(Self {
-            vertex_site: site_of,
-            values,
-            measured: live,
-            offsets,
-            edges,
-        })
+        Some((offsets, edges))
     }
 
     fn neighbour_sites(&self, site: usize) -> &[u32] {

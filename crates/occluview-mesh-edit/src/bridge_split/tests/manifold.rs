@@ -1,7 +1,10 @@
+use glam::Vec3;
+
 use super::{
     closed_cube, closed_l_prism, closed_torus, exploded_cube_with_payload_seams,
     exploded_cube_with_uniform_payload, hollow_cube_with_payload, request, translated_cube,
 };
+
 use crate::bridge_split::clip::clip_bridge_surface_open;
 use crate::topology::{canonical_topology, TopologyWeldPolicy};
 use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
@@ -9,7 +12,6 @@ use crate::{
     split_bridge, split_bridge_surface, BridgeSplitRequest, BridgeSplitResult, EditVertex,
     MeshEditBuffers,
 };
-use glam::Vec3;
 
 fn assert_closed_manifold(mesh: &MeshEditBuffers) {
     let canonical = canonical_topology(mesh, TopologyWeldPolicy::PositionOnly)

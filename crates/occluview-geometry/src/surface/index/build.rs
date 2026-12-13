@@ -6,7 +6,7 @@ use super::{bounded_grid, mapped_normal, GeometryControl, GeometryStop, Soup, Su
 use crate::surface::control::allocated_vec;
 use crate::surface::mesh::{canonical_bits, longest_edge, read_triangle};
 use crate::surface::union_find::{join_components, root_of};
-use crate::surface::surface_topology::TopologyBuilder;
+use crate::surface::topology::TopologyBuilder;
 
 impl SurfaceIndex {
     #[allow(clippy::cast_precision_loss)]

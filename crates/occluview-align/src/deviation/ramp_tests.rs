@@ -1,11 +1,11 @@
 //! Deviation colour ramp tests.
 #![allow(clippy::expect_used)]
 
+use super::ramp::MAGNITUDE_RAMP;
 use super::test_support::{all_measured, HOT_RGBA, ZERO_RGBA};
 use super::{
     deviation_colors, deviation_stats, ramp_color, suggested_scale_mm, DeviationMap,
-    DeviationStats, DeviationSummary, RampMode, RampSettings, Unmeasured, Validity,
-    MAGNITUDE_RAMP, MIN_MEASURED,
+    DeviationStats, DeviationSummary, RampMode, RampSettings, Unmeasured, Validity, MIN_MEASURED,
 };
 
 #[test]
@@ -284,4 +284,13 @@ fn the_suggested_scale_reaches_measurements_above_its_last_predefined_step() {
             "scale {scale} cannot display p95 {p95}"
         );
     }
+}
+
+#[test]
+fn the_suggested_scale_falls_back_to_the_floor_without_a_usable_p95() {
+    let empty = deviation_stats(&all_measured(0), 0.1);
+    assert_eq!(suggested_scale_mm(&empty), 0.01);
+    let mut infinite = deviation_stats(&all_measured(MIN_MEASURED), 0.1);
+    infinite.summary.as_mut().unwrap().p95 = f64::INFINITY;
+    assert_eq!(suggested_scale_mm(&infinite), 0.01);
 }
