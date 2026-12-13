@@ -1,9 +1,7 @@
-//! Ghost cut view: the kept side is pixel-identical with and without the
-//! ghost pass, the cut-away side is faint in the ghost render and absent in
-//! the hard clip.
+//! Ghost cut view: the kept side is pixel-identical with and without the ghost
+//! pass; the cut-away side is faint in the ghost render and absent in the clip.
 
-// Pixel-grid math and fixture generation use casts and short vertex names.
-// All test-only, allowed for this file.
+// Test-only casts and short vertex names.
 #![allow(
     clippy::expect_used,
     clippy::cast_lossless,
@@ -59,8 +57,7 @@ fn identity_uniform() -> GpuMeshUniform {
     }
 }
 
-/// A UV sphere of the given radius, warm off-white so the ghost's cool
-/// desaturation is visible.
+/// A warm off-white UV sphere, so the ghost's desaturation is visible.
 fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
     let mut b = MeshBuilder::new();
     let color = [214, 202, 188, 255];
@@ -86,8 +83,7 @@ fn uv_sphere(radius: f32, stacks: usize, slices: usize) -> Mesh {
     b.build().expect("valid sphere mesh")
 }
 
-/// A UV sphere with texture coordinates and a white per-vertex colour: the
-/// texture carries the real colour and the ghost pass must sample it.
+/// A UV sphere with white vertex colour, so only the texture colours it.
 fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
     let mut b = MeshBuilder::new();
     let white = [255, 255, 255, 255];
@@ -118,7 +114,6 @@ fn uv_sphere_textured(radius: f32, stacks: usize, slices: usize) -> Mesh {
     b.build().expect("valid textured sphere mesh")
 }
 
-/// A 2x2 solid-colour texture.
 fn solid_texture(rgba: [u8; 4]) -> MeshTexture {
     MeshTexture::new(2, 2, rgba.repeat(4))
 }
@@ -212,8 +207,7 @@ fn ghost_cut_view_fades_removed_side() {
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let scene = prepared(&offscreen, &mesh);
 
-    // Vertical cut: normal +X, distance 0 keeps the right half (x >= 0) opaque
-    // and ghosts the left half (x < 0). Both halves project into the frame.
+    // Vertical cut keeps x >= 0 opaque and ghosts x < 0.
     let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
 
     let ghost = pollster::block_on(
@@ -248,30 +242,26 @@ fn ghost_cut_view_fades_removed_side() {
     ))
     .expect("hard-clip render");
 
-    // Left third = cut-away side, right third = kept side, vertically centered.
+    // Left third is cut away, right third kept.
     let cutaway_ghost = region_mean_luma(&ghost, SIZE, 0.22, 0.40, 0.40, 0.60);
     let cutaway_hard = region_mean_luma(&hard, SIZE, 0.22, 0.40, 0.40, 0.60);
     let kept_ghost = region_mean_luma(&ghost, SIZE, 0.60, 0.78, 0.40, 0.60);
     let kept_hard = region_mean_luma(&hard, SIZE, 0.60, 0.78, 0.40, 0.60);
     let background = region_mean_luma(&ghost, SIZE, 0.02, 0.12, 0.02, 0.12);
 
-    // Kept side must be untouched by the ghost pass: same pixels either way.
     assert!(
         (kept_ghost - kept_hard).abs() < 6.0,
         "kept side changed with ghost pass: ghost={kept_ghost} hard={kept_hard}"
     );
-    // Kept side is solid geometry, clearly brighter than the dark background.
     assert!(
         kept_ghost > background + 120.0,
         "kept side not solid: kept={kept_ghost} bg={background}"
     );
-    // Hard-clip render removes the cut-away side entirely -> ~background.
     assert!(
         cutaway_hard < background + 12.0,
         "hard clip left geometry on the removed side: cutaway={cutaway_hard} bg={background}"
     );
-    // Ghost render keeps the cut-away side visible but faint: brighter than the
-    // hard-clip (which is background), yet dimmer than the opaque kept side.
+    // The ghosted side sits between the background and the opaque side.
     assert!(
         cutaway_ghost > cutaway_hard + 10.0,
         "ghost did not fill the removed side: ghost={cutaway_ghost} hard={cutaway_hard}"
@@ -294,8 +284,6 @@ fn disabled_clip_skips_ghost_and_matches_plain_render() {
         background: DARK_BG,
     };
 
-    // A disabled clip plane through the ghost-capable path must reproduce the
-    // plain (no-clip) render byte-for-byte: fs_ghost draws nothing when off.
     let disabled = ClipPlane::disabled();
     let ghost_path = pollster::block_on(
         offscreen.render_prepared_viewport_with_clip_and_overlay_with_deadline(
@@ -325,7 +313,6 @@ fn disabled_clip_skips_ghost_and_matches_plain_render() {
     );
 }
 
-/// The ghost fades the textured surface, so two textures give different values.
 #[test]
 fn textured_ghost_tracks_texture_not_flat_shell() {
     let _gpu = gpu_test_lock();
@@ -336,7 +323,6 @@ fn textured_ghost_tracks_texture_not_flat_shell() {
         size_px: [SIZE, SIZE],
         background: DARK_BG,
     };
-    // Vertical cut: keep the right half (x >= 0) opaque, ghost the left half.
     let clip = ClipPlane::new([1.0, 0.0, 0.0], 0.0);
 
     let render = |rgba: [u8; 4]| {
@@ -362,18 +348,15 @@ fn textured_ghost_tracks_texture_not_flat_shell() {
     let dark = render([28, 20, 18, 255]);
     let light = render([232, 236, 242, 255]);
 
-    // Cut-away (ghost) side = left third; kept side = right third.
     let ghost_dark = region_mean_rgb(&dark, SIZE, 0.22, 0.40, 0.40, 0.60);
     let ghost_light = region_mean_rgb(&light, SIZE, 0.22, 0.40, 0.40, 0.60);
     let ghost_dark_luma = ghost_dark[0] + ghost_dark[1] + ghost_dark[2];
     let ghost_light_luma = ghost_light[0] + ghost_light[1] + ghost_light[2];
 
-    // The ghost is a faded version of the textured surface.
     assert!(
         ghost_light_luma > ghost_dark_luma + 40.0,
         "textured ghost ignores the texture (flat shell): light={ghost_light_luma} dark={ghost_dark_luma}"
     );
-    // Sanity: the kept side (opaque, fs_main) tracks the texture too.
     let kept_dark = region_mean_rgb(&dark, SIZE, 0.60, 0.78, 0.40, 0.60);
     let kept_light = region_mean_rgb(&light, SIZE, 0.60, 0.78, 0.40, 0.60);
     let kept_dark_luma = kept_dark[0] + kept_dark[1] + kept_dark[2];
@@ -384,7 +367,6 @@ fn textured_ghost_tracks_texture_not_flat_shell() {
     );
 }
 
-/// The opaque half is unchanged by the ghost pass.
 #[test]
 fn textured_cut_keeps_kept_side_identical() {
     let _gpu = gpu_test_lock();
@@ -439,8 +421,6 @@ fn textured_cut_keeps_kept_side_identical() {
     );
 }
 
-/// A disabled clip through the ghost path reproduces the plain render
-/// byte-for-byte: `fs_ghost` draws nothing and the textured path is untouched.
 #[test]
 fn disabled_clip_on_textured_matches_plain() {
     let _gpu = gpu_test_lock();

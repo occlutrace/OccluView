@@ -1,7 +1,5 @@
-//! What a reading counts: patches, contacts and area.
-//!
-//! These are the numbers the panel prints. Each test asserts a value known by
-//! construction from its geometry.
+//! What a reading counts: patches, contacts and area. Each test asserts a value
+//! known by construction from its geometry.
 
 #![allow(
     clippy::unwrap_used,
@@ -17,13 +15,11 @@ mod support;
 use occluview_contact::ContactSettings;
 use support::{bits, field, field_with, plate, quad, rotate_z_90, Mesh};
 
-/// One connected contact reads as one contact, and its area is the area of the
-/// surface that is touching.
+/// One connected contact reads as one contact with the area of the touching
+/// surface.
 #[test]
 fn a_single_contact_reads_its_own_area_and_one_mark() {
     let subject = plate(5.0, 5.0, 10, 10, 0.0, false);
-    // The plate covers the whole subject, ten micrometres below it: inside the
-    // touch tolerance everywhere, so the whole subject surface is in contact.
     let antagonist = plate(6.0, 6.0, 12, 12, -0.01, false);
     let measured = field(&subject, &antagonist);
 
@@ -44,13 +40,11 @@ fn a_single_contact_reads_its_own_area_and_one_mark() {
     );
 }
 
-/// Two contacts four millimetres apart are two contacts, which is what makes
-/// the count worth printing: a bite loading on two teeth is not one mark.
+/// Two contacts four millimetres apart stay two.
 #[test]
 fn two_contacts_four_millimetres_apart_stay_two() {
-    // Half-millimetre cells, so the counted mark is the mark: a triangle that
-    // straddles the edge of a contact still carries part of its area, which
-    // spreads the cluster points a fraction of a cell past the boundary.
+    // Half-millimetre cells: a triangle straddling a contact edge spreads its
+    // cluster points a fraction of a cell past the boundary.
     let subject = plate(5.0, 5.0, 20, 20, 0.0, false);
     let left = quad(-5.0, -2.0, -5.0, 5.0, -0.01, false);
     let right = quad(2.0, 5.0, -5.0, 5.0, -0.01, false);
@@ -67,9 +61,7 @@ fn two_contacts_four_millimetres_apart_stay_two() {
         (two.stats.minus_x_area_mm2 - two.stats.plus_x_area_mm2).abs() < 1e-6,
         "the two marks are the same size and the split is at the surface's centre"
     );
-    // A 3 by 10 mm mark is 30 mm²; the corner weighting adds half a cell of
-    // credit along the open edge, which is the known artefact of counting whole
-    // triangles rather than clipping them.
+    // Whole-triangle counting credits half a cell along the open edge.
     assert!(
         (one.stats.contact_area_mm2 - 32.5).abs() < 0.5,
         "one 3 by 10 mm mark reads {} mm²",
@@ -82,7 +74,6 @@ fn two_contacts_four_millimetres_apart_stay_two() {
     );
 }
 
-/// Nonfinite vertex positions do not poison or skew the raw-coordinate split.
 #[test]
 fn nonfinite_vertex_positions_are_excluded_from_x_balance_center() {
     let subject = Mesh::new(
@@ -107,13 +98,9 @@ fn nonfinite_vertex_positions_are_excluded_from_x_balance_center() {
     assert_eq!(measured.stats.plus_x_area_mm2, 0.0);
 }
 
-/// Triangle-corner area follows sampling; the X split follows raw coordinates,
-/// not an anatomical or force-balance axis.
+/// Corner area follows sampling; the X split follows raw coordinates.
 #[test]
 fn corner_area_and_x_split_follow_sampling_and_raw_orientation() {
-    // A flat 10 x 10 mm subject and a 2 x 2 mm opposing plate define the same
-    // geometric contact region in both runs. Its exact projection area is 4 mm²,
-    // and the plate sits at the inclusive 0.02 mm touch cutoff.
     let coarse_subject = plate(5.0, 5.0, 1, 1, 0.0, false);
     let refined_subject = plate(5.0, 5.0, 10, 10, 0.0, false);
     let antagonist = quad(2.0, 4.0, 2.0, 4.0, -0.02, false);
@@ -137,10 +124,8 @@ fn corner_area_and_x_split_follow_sampling_and_raw_orientation() {
         refined.stats.contact_area_mm2
     );
 
-    // The refined patch lies wholly at positive raw X relative to the subject
-    // vertex mean. Rotating both meshes preserves the field and area but moves
-    // that same patch to negative raw X, so these columns are neither anatomy
-    // nor force.
+    // The patch sits at positive raw X; rotating both meshes keeps field and area
+    // but moves the same patch to negative raw X.
     assert_eq!(refined.stats.minus_x_area_mm2, 0.0);
     assert!(
         (refined.stats.plus_x_area_mm2 - refined.stats.contact_area_mm2).abs() < 1e-9
@@ -153,14 +138,9 @@ fn corner_area_and_x_split_follow_sampling_and_raw_orientation() {
     assert!((rotated.stats.minus_x_area_mm2 - rotated.stats.contact_area_mm2).abs() < 1e-9);
 }
 
-/// Flattening a patch collapses it to its peak depth.
 #[test]
 fn flattening_collapses_a_patch_to_its_peak() {
-    // A subject grid with half-millimetre spacing, so adjacent vertices chain
-    // under the 0.75 mm flatten radius and the whole surface is one patch.
     let subject = plate(1.0, 1.0, 4, 4, 0.0, false);
-    // A stepped antagonist: fifty micrometres deep on one side, a hundred on
-    // the other. One patch, two depths.
     let stepped = support::combine(&[
         quad(-1.0, 0.0, -1.0, 1.0, 0.05, false),
         quad(0.0, 1.0, -1.0, 1.0, 0.10, false),
@@ -197,11 +177,8 @@ fn flattening_collapses_a_patch_to_its_peak() {
     );
 }
 
-/// A single penetrating vertex is not a patch, so flattening is a no-op.
 #[test]
 fn flattening_a_lone_vertex_changes_nothing() {
-    // Three vertices five millimetres apart over one small, deep plate: only
-    // the middle one is above it, so the patch has exactly one member.
     let subject = Mesh::new(
         &[[-5.0, 0.0, 0.0], [0.0, 0.0, 0.0], [5.0, 0.0, 0.0]],
         &[0, 1, 2],
