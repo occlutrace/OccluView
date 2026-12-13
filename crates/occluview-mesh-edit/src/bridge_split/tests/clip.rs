@@ -75,6 +75,10 @@ fn near_face_cut_does_not_emit_degenerate_triangles() {
             assert!((b - a).cross(c - a).length_squared() > 0.0);
         }
     }
+    let (part_a_min, _) = axis_bounds(&result.part_a, 0);
+    let (_, part_b_max) = axis_bounds(&result.part_b, 0);
+    assert!((part_a_min - 0.999).abs() <= 1.0e-6);
+    assert!((part_b_max - 0.989).abs() <= 1.0e-6);
 }
 
 #[test]
@@ -91,6 +95,7 @@ fn large_coordinates_do_not_break_classification_or_reported_kerf() {
 
     assert!(!result.part_a.indices.is_empty());
     assert!(!result.part_b.indices.is_empty());
+    // f32 positions at 1e6 mm have a 0.0625 mm grid, so the realized gap is quantized.
     assert!((result.report.kerf_mm - 0.05).abs() <= f32::EPSILON);
     assert!((part_a_min - part_b_max - 0.05).abs() <= 0.125);
 }

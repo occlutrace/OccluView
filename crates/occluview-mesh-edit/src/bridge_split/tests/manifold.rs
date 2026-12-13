@@ -48,6 +48,44 @@ fn assert_result_manufacturable(result: &BridgeSplitResult) {
     }
 }
 
+fn assert_tangent_face_keeps_its_own_rim_vertex(
+    part: &MeshEditBuffers,
+    tangent_color: [u8; 4],
+    positions: &[[f32; 3]],
+) {
+    let tangent_face = part
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .find(|face| {
+            face.iter()
+                .all(|&index| part.vertices[index as usize].color == tangent_color)
+        })
+        .expect("the tangent face remains in Part A");
+    for &position in positions {
+        let tangent_index = tangent_face
+            .iter()
+            .copied()
+            .find(|&index| part.vertices[index as usize].position == position)
+            .expect("the tangent face retains its own rim endpoint");
+        let shell_index = part
+            .indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter(|face| {
+                !face
+                    .iter()
+                    .all(|&index| part.vertices[index as usize].color == tangent_color)
+            })
+            .flat_map(|face| face.iter().copied())
+            .find(|&index| part.vertices[index as usize].position == position)
+            .expect("the shell retains its own rim endpoint");
+        assert_ne!(tangent_index, shell_index);
+    }
+}
+
 #[test]
 fn cube_produces_two_closed_manifold_parts_with_requested_gap() {
     let result = split_bridge(&closed_cube(), request()).expect("cube splits and caps");
@@ -204,39 +242,11 @@ fn surface_split_keeps_lumen_open_for_coplanar_branch_and_caps_far_region() {
     assert_eq!(result.report.part_a_cut_loops, 1);
     assert_eq!(result.report.part_b_cut_loops, 3);
 
-    let tangent_face = result
-        .part_a
-        .indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .find(|face| {
-            face.iter()
-                .all(|&index| result.part_a.vertices[index as usize].color == TANGENT_COLOR)
-        })
-        .expect("the coplanar source triangle remains in Part A");
-    for position in [inner_segment[0], inner_segment[1]] {
-        let tangent_index = tangent_face
-            .iter()
-            .copied()
-            .find(|&index| result.part_a.vertices[index as usize].position == position)
-            .expect("the tangent face retains its generated-rim endpoint");
-        let shell_index = result
-            .part_a
-            .indices
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .filter(|face| {
-                !face.iter().all(|&index| {
-                    result.part_a.vertices[index as usize].color == TANGENT_COLOR
-                })
-            })
-            .flat_map(|face| face.iter().copied())
-            .find(|&index| result.part_a.vertices[index as usize].position == position)
-            .expect("the inner shell retains its own rim endpoint");
-        assert_ne!(tangent_index, shell_index);
-    }
+    assert_tangent_face_keeps_its_own_rim_vertex(
+        &result.part_a,
+        TANGENT_COLOR,
+        &[inner_segment[0], inner_segment[1]],
+    );
 
     let planar_non_tangent_faces: Vec<_> = result
         .part_a
@@ -330,36 +340,11 @@ fn surface_split_leaves_a_rim_coincident_tangent_edge_uncapped() {
 
     let result = split_bridge_surface(&source, request()).expect("surface split succeeds");
     assert_eq!(result.report.part_a_cut_loops, 0);
-    let tangent_face = result
-        .part_a
-        .indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .find(|face| {
-            face.iter()
-                .all(|&index| result.part_a.vertices[index as usize].color == TANGENT_COLOR)
-        })
-        .expect("the ambiguous tangent face remains");
-    for &tangent_corner in tangent_face {
-        let position = result.part_a.vertices[tangent_corner as usize].position;
-        if position[0] != 0.025 || position[1] != -1.0 {
-            continue;
-        }
-        let shell_corner = result
-            .part_a
-            .indices
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .filter(|face| !face.iter().all(|&index| {
-                result.part_a.vertices[index as usize].color == TANGENT_COLOR
-            }))
-            .flat_map(|face| face.iter().copied())
-            .find(|&index| result.part_a.vertices[index as usize].position == position)
-            .expect("the cube retains its own rim vertex");
-        assert_ne!(tangent_corner, shell_corner);
-    }
+    assert_tangent_face_keeps_its_own_rim_vertex(
+        &result.part_a,
+        TANGENT_COLOR,
+        &[[0.025, -1.0, -1.0], [0.025, -1.0, 0.025]],
+    );
 }
 
 #[test]
