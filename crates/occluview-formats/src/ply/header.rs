@@ -81,7 +81,6 @@ pub struct Element {
     pub properties: Vec<Property>,
 }
 
-/// Texture information carried by `comment` and `obj_info` lines.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TextureComments {
     /// `Some(true)` for top-left, `Some(false)` for bottom-left, `None` if undeclared.

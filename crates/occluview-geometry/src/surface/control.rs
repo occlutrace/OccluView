@@ -10,7 +10,6 @@ pub enum GeometryStop {
     Deadline,
     WorkLimit,
     ResourceLimit,
-    /// Finite input arithmetic overflowed the query frame.
     Numerical,
 }
 
@@ -37,16 +36,14 @@ impl GeometryStop {
     }
 }
 
-/// Shared ceilings for a sequence of geometry operations.
-/// Work-limit prefixes are reproducible only on one thread in call order.
+/// Shared ceilings for a sequence of geometry operations; work-limit prefixes
+/// are only reproducible in call order on one thread.
 #[derive(Clone, Copy, Debug)]
 pub struct GeometryLimits {
     pub query_calls: u64,
     pub triangle_tests: u64,
-    /// Triangle tests per nearest call.
     pub single_query_tests: u64,
     pub point_pair_tests: u64,
-    /// Validation, topology, and cell traversal steps.
     pub operations: u64,
     pub memory_bytes: usize,
     pub input_triangles: usize,
@@ -68,7 +65,6 @@ impl Default for GeometryLimits {
     }
 }
 
-/// Charged work and resident-allocation snapshot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GeometryCounters {
     pub query_calls: u64,
@@ -221,7 +217,7 @@ impl GeometryControl {
         self.charge(&self.0.operations, self.0.limits.operations, count)
     }
 
-    /// Reserve a work prefix that stops only this control's clones; the ceiling counts
+    /// Work prefix that stops only this control's clones; the ceiling counts
     /// global operations since construction.
     #[must_use]
     pub fn with_operation_allowance(&self, count: u64) -> Self {
@@ -242,8 +238,8 @@ impl GeometryControl {
         )
     }
 
-    /// Reserve a point-pair prefix that stops only its clones, capped at creation by
-    /// the parent's unused point-pair budget.
+    /// Point-pair prefix that stops only its clones, capped at creation by the
+    /// parent's unused budget.
     #[must_use]
     pub fn with_point_pair_allowance(&self, count: u64) -> Self {
         let count = self.1.as_ref().map_or(count, |local| {
@@ -366,7 +362,6 @@ impl GeometryControl {
     }
 }
 
-/// Resident-byte reservation held for as long as its geometry.
 #[derive(Debug)]
 pub struct GeometryMemory {
     control: GeometryControl,
@@ -394,24 +389,19 @@ impl Drop for GeometryMemory {
     }
 }
 
-/// Complete build, interrupted build, or no usable triangles.
 #[derive(Debug)]
 pub enum BuildOutcome<T> {
-    /// All eligible triangles are indexed.
     Complete(T),
     /// A usable partial view, if available, with the reason it is incomplete.
     Partial {
         value: Option<T>,
         reason: GeometryStop,
     },
-    /// No usable eligible surface.
     Empty,
 }
 
-/// Nearest-query completeness, separate from a best-so-far hit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum QueryOutcome<T> {
-    /// Exact nearest answer in radius, including proven absence.
     Complete(Option<T>),
     /// Search ended early; the hit is only an upper bound, never exact evidence.
     Interrupted {
@@ -420,8 +410,6 @@ pub enum QueryOutcome<T> {
     },
 }
 
-/// Cooperative cancellation flag for a long-running geometry job; stages check it at
-/// bounded intervals.
 #[derive(Clone, Debug, Default)]
 pub struct CancelFlag(Arc<AtomicBool>);
 
@@ -431,12 +419,10 @@ impl CancelFlag {
         Self::default()
     }
 
-    /// Ask every holder of this flag to stop at its next checkpoint.
     pub fn cancel(&self) {
         self.0.store(true, Ordering::Relaxed);
     }
 
-    /// Whether cancellation has been requested.
     #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::Relaxed)

@@ -189,8 +189,7 @@ fn s_false() -> windows::core::Error {
     windows::core::Error::from_hresult(S_FALSE)
 }
 
-/// Run a COM entry body, converting a panic into `fallback`. A panic unwinding
-/// past an `extern "system"` vtable shim aborts the process.
+/// Run a COM entry body, turning a panic into `fallback`; a panic through the vtable aborts.
 pub(super) fn com_entry<T>(
     context: &'static str,
     fallback: impl FnOnce() -> T,

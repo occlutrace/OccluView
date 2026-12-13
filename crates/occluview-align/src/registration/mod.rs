@@ -1,5 +1,4 @@
 //! Searches for the rigid motion that brings a moving scan onto a fixed one.
-//! Equal input gives equal output; a stopped search returns its poses.
 
 mod cloud;
 mod consensus;

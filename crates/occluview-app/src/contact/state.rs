@@ -16,10 +16,9 @@ pub(crate) use super::selection::{
     antagonist_candidates, antagonist_for, can_read_contacts, contact_job_keys,
 };
 
-/// Which contact display law is active.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ContactMode {
-    /// Where surfaces meet, coloured by load. The default.
+    /// Where surfaces meet, coloured by load.
     #[default]
     Marks,
     /// How close the antagonist is everywhere.
@@ -52,7 +51,6 @@ impl ContactMode {
     pub(crate) const ALL: [Self; 2] = [Self::Marks, Self::Approach];
 }
 
-/// Which two scans a contact reading runs between.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactPair {
     pub(crate) subject: SceneMeshId,
@@ -66,7 +64,6 @@ pub(crate) struct ContactRequest {
     pub(crate) pair: ContactPair,
 }
 
-/// What the panel is currently saying.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactStatus {
     Measuring,
@@ -102,7 +99,6 @@ impl ContactStatus {
     }
 }
 
-/// One layer's measured values and packed viewport texture.
 pub(crate) struct ContactLayerField {
     pub(crate) layer: SceneMeshId,
     /// Signed millimetres per vertex, in the layer's vertex order.

@@ -1,7 +1,6 @@
 //! Background execution for Align Scans.
 //!
-//! Heavy alignment and deviation work runs off the UI thread. Completions from
-//! an older generation or a superseded request are discarded.
+//! Work runs off the UI thread; results from an older generation or superseded request are discarded.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -18,16 +17,11 @@ use occluview_align::{
 };
 use rayon::prelude::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 
-/// Largest display range value; larger deviations paint at the hot end.
 pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
-/// Initial cool end of the display range, in millimetres.
 pub(crate) const DISPLAY_MIN_MM: f64 = 0.0;
-/// Absolute zero of the operator-controlled display range.
 pub(crate) const WORKING_SCALE_MIN_MM: f64 = 0.0;
-/// Initial nominal tolerance band, in millimetres.
 pub(crate) const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 
-/// Operator-facing knobs, in the operator's units.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct AlignSettings {
     pub(crate) influence_radius_mm: f64,
@@ -45,7 +39,6 @@ pub(crate) struct AlignSettings {
 impl Default for AlignSettings {
     fn default() -> Self {
         Self {
-            // Allow a roughly placed mesh to find the other surface.
             influence_radius_mm: 2.0,
             orientation: Orientation::Match,
             scale_mm: DISPLAY_MAX_MM,
@@ -122,7 +115,6 @@ pub(crate) struct WorldPair {
     pub(crate) fixed_normal: DVec3,
 }
 
-/// Inputs that determine a deviation map; display-only settings are excluded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MeasureKey {
     pub(crate) moving: (u64, u64),
@@ -133,7 +125,6 @@ pub(crate) struct MeasureKey {
     pub(crate) orientation: Orientation,
 }
 
-/// Identity of a built surface index: source geometry, pose and markings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SurfaceKey {
     pub(crate) geometry: u64,
@@ -141,16 +132,13 @@ pub(crate) struct SurfaceKey {
     pub(crate) markings: u64,
 }
 
-/// What a job asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AlignJobKind {
     Align,
-    /// Seat the surfaces with ICP.
     Refine,
     Measure,
 }
 
-/// Everything one job needs; geometry is borrowed through `Arc`.
 pub(crate) struct AlignJob {
     pub(crate) generation: u64,
     /// Assigned by [`AlignWorker::submit`]; a caller's value is ignored.
@@ -183,7 +171,6 @@ pub(crate) enum AlignFailure {
     MeasurementUnobservable,
 }
 
-/// What a finished job produced.
 pub(crate) enum AlignOutcome {
     /// The clicked pairs were fitted; the pose corrects the submitted placement.
     Aligned {
@@ -221,7 +208,6 @@ struct JobQueue {
     wake: Condvar,
 }
 
-/// Shared state used by the background thread as one unit.
 struct WorkerThread {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<AlignCompletion>>>,
@@ -243,13 +229,11 @@ pub(crate) struct AlignWorker {
 }
 
 impl AlignWorker {
-    /// Start the worker thread.
     #[cfg(test)]
     pub(crate) fn spawn() -> Self {
         Self::spawn_inner(None)
     }
 
-    /// Start a worker that wakes the UI when it publishes a result or fails.
     pub(crate) fn spawn_with_repaint(repaint_ctx: egui::Context) -> Self {
         Self::spawn_inner(Some(repaint_ctx))
     }
@@ -331,7 +315,6 @@ impl AlignWorker {
         }
     }
 
-    /// Poison this worker's queue the way a panicking job does. Test-only.
     #[cfg(test)]
     #[allow(clippy::expect_used, clippy::panic)]
     pub(crate) fn poison_queue_for_tests(&mut self) {
@@ -347,7 +330,6 @@ impl AlignWorker {
         }
     }
 
-    /// Whether this worker can still accept or publish work.
     pub(crate) fn has_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
@@ -379,7 +361,6 @@ impl AlignWorker {
         next
     }
 
-    /// Clear results from before the generation moved.
     fn clear_completions(&self) {
         match self.completions.lock() {
             Ok(mut completions) => completions.clear(),
@@ -387,7 +368,6 @@ impl AlignWorker {
         }
     }
 
-    /// The generation new jobs should carry.
     pub(crate) fn generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
     }
@@ -405,7 +385,6 @@ impl AlignWorker {
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
-    /// Whether a finished result is waiting for the UI to drain it.
     pub(crate) fn has_pending_output(&self) -> bool {
         if let Ok(completions) = self.completions.lock() {
             !completions.is_empty()
@@ -420,8 +399,7 @@ impl AlignWorker {
         if self.has_failed() {
             return false;
         }
-        // Hold queue then running, the order the worker uses, so a popped job's
-        // token is visible here.
+        // Hold queue then running, the order the worker uses, so a popped job's token is visible.
         let Ok(mut state) = self.queue.state.lock() else {
             mark_failed(&self.failed, "queue lock poisoned", None);
             return false;
@@ -486,7 +464,6 @@ impl Drop for AlignWorker {
     }
 }
 
-/// The worker loop: take a job, run it, publish the outcome.
 fn run_worker(worker: &WorkerThread) {
     let mut cached = WorkerCache::default();
     loop {
@@ -519,7 +496,6 @@ fn run_worker(worker: &WorkerThread) {
             (job, cancel, BusyGuard::new(&worker.busy))
         };
         let outcome = run_job(&job, &cancel, &mut cached);
-        // Cancelled stages may return valid but unusable values.
         let abandoned = cancel.is_cancelled();
 
         let Ok(mut slot) = worker.running.lock() else {
@@ -558,7 +534,6 @@ fn mark_failed(failed: &AtomicBool, reason: &'static str, detail: Option<String>
     }
 }
 
-/// Panic-safe hold on the busy counter, created before a job runs.
 struct BusyGuard(Arc<AtomicU64>);
 
 impl BusyGuard {
@@ -584,22 +559,15 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
     "non-string panic payload".to_string()
 }
 
-/// Geometry-derived results cached between jobs.
 #[derive(Default)]
 struct WorkerCache {
-    /// The fixed surface's spatial index, and the surface it was built for.
     surface: Option<(SurfaceKey, SurfaceIndex)>,
-    /// The last deviation map, and the measurement it belongs to.
     measured: Option<(MeasureKey, DeviationMap)>,
-    /// That map as painted, calmed of single-vertex noise.
     shown: Option<(MeasureKey, DeviationMap)>,
-    /// The last summary, and the measurement and tolerance it was taken at.
     summary: Option<(MeasureKey, u64, DeviationStats)>,
-    /// What that measurement could see; independent of the ramp and tolerance.
     seen: Option<(MeasureKey, Option<Observability>)>,
 }
 
-/// Run one job.
 fn run_job(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> AlignOutcome {
     let moving = Soup {
         positions: &job.moving_positions,
@@ -638,7 +606,6 @@ fn run_job(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
             rejection: AlignFailure::MeasurementUnavailable,
         };
     }
-    // A cancelled map must not reach the cache or later re-colouring.
     let seen = observability(moving, index, job.pose, &job.settings.deviation(), cancel);
     if cancel.is_cancelled() {
         return AlignOutcome::Failed {
@@ -662,7 +629,6 @@ fn run_job(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
     recolor(job, cached)
 }
 
-/// Colour the cached map, reusing the summary while the tolerance holds.
 fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
     let Some((_, map)) = cached.measured.as_ref() else {
         return AlignOutcome::Failed {
@@ -691,20 +657,17 @@ fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
     paint(shown, job, stats, seen)
 }
 
-/// Turn a map and its summary into the colours the panel will show.
 fn paint(
     map: &DeviationMap,
     job: &AlignJob,
     stats: DeviationStats,
     seen: Option<Observability>,
 ) -> AlignOutcome {
-    // Refuse colours only when a summary exists and observability is `None`.
     if stats.summary.is_some() && seen.is_none() {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MeasurementUnobservable,
         };
     }
-    // The fit and measurement cannot change the operator's display range.
     let ramp = job.settings.ramp();
     AlignOutcome::Measured {
         colors: color_map(map, &ramp),
@@ -714,13 +677,11 @@ fn paint(
     }
 }
 
-/// One RGBA per map entry, grey wherever there is no measurement.
 fn color_map(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
         .par_iter()
         .zip(map.validity.par_iter())
         .map(|(value, state)| {
-            // Non-finite readings grey out, matching deviation_colors.
             if *state == Validity::Measured && value.is_finite() {
                 ramp_color(f64::from(*value), ramp)
             } else {
@@ -730,7 +691,6 @@ fn color_map(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
         .collect()
 }
 
-/// The fixed surface's index, built once and reused while its key holds.
 fn surface_index<'a>(
     cached: &'a mut Option<(SurfaceKey, SurfaceIndex)>,
     job: &AlignJob,
@@ -762,8 +722,6 @@ fn surface_index<'a>(
     cached.as_ref().map(|(_, index)| index)
 }
 
-/// Fit the clicked pairs in closed form; both point sets are fitted in world
-/// through the submitted placement, so the result corrects that placement.
 fn align_from_pairs(job: &AlignJob, moving: Soup<'_>) -> AlignOutcome {
     if job.pairs.len() > MAX_PAIRS {
         return AlignOutcome::Failed {
@@ -792,7 +750,6 @@ fn align_from_pairs(job: &AlignJob, moving: Soup<'_>) -> AlignOutcome {
         indices: &job.fixed_indices,
         mask: job.fixed_mask.as_ref().map(|mask| mask.as_slice()),
     };
-    // Missing bounds are reported instead of inventing an overlap allowance.
     let Some((moving_center, moving_extent)) = occluview_align::bounds_of(moving) else {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MovingSurfaceMissing,
@@ -832,7 +789,6 @@ fn align_from_pairs(job: &AlignJob, moving: Soup<'_>) -> AlignOutcome {
     }
 }
 
-/// Search the two surfaces for poses that seat one on the other.
 fn execute_search(job: &AlignJob, cancel: &CancelFlag) -> AlignOutcome {
     use occluview_align::{AlignmentInput, MeshInput, SearchControl};
     let input = AlignmentInput {

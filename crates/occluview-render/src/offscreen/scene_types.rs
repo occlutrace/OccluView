@@ -9,9 +9,7 @@ use std::sync::Arc;
 /// One mesh draw in a multi-mesh offscreen scene.
 pub struct SceneDrawEntry<'a> {
     pub mesh: &'a Mesh,
-    /// Model matrix, tint, opacity and the `has_texture` flag.
     pub uniform: &'a GpuMeshUniform,
-    /// `None` samples the fallback white texture.
     pub texture: Option<&'a GpuTexture>,
 }
 
@@ -27,7 +25,6 @@ pub struct PreparedSceneSource<'a> {
 /// One layer's packed contact field and its publish revision.
 #[derive(Clone, Debug)]
 pub struct ContactPaintSource {
-    /// Signed field, one `f32` per vertex.
     pub field: Arc<ContactFieldTexels>,
     pub revision: u64,
 }
@@ -56,12 +53,10 @@ pub struct PreparedSceneUpdate {
     pub uniform: GpuMeshUniform,
     pub visible: bool,
     pub wireframe: bool,
-    /// Painted field; uploaded when its revision changes.
     pub contact: Option<ContactPaintSource>,
 }
 
-/// GPU-uploaded topology identity for one prepared entry.
-/// A sculpt delta that changes counts makes it stale; the next update rebuilds.
+/// GPU-uploaded topology identity; a count-changing sculpt delta makes it stale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PreparedSceneTopology {
     mesh_topology_id: u64,
@@ -71,7 +66,6 @@ pub struct PreparedSceneTopology {
     has_texture: bool,
 }
 
-/// One face row changed by a sculpt remesh.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SculptFaceUpdate {
     /// Dense triangle slot in the live index prefix.
@@ -79,11 +73,9 @@ pub struct SculptFaceUpdate {
     pub indices: [u32; 3],
 }
 
-/// One vertex row changed by a sculpt remesh.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SculptVertexUpdate {
     pub vertex: u32,
-    /// Position, normal and material attributes.
     pub value: Vertex,
 }
 
@@ -91,33 +83,23 @@ pub struct SculptVertexUpdate {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SculptTopologyDelta {
     pub base_vertex_count: usize,
-    /// New rows, in append order.
     pub appended_vertices: Vec<Vertex>,
-    /// Changed rows below `base_vertex_count`, sorted by vertex id.
     pub updated_vertices: Vec<SculptVertexUpdate>,
     pub base_index_count: usize,
-    /// Live index prefix length, in `u32` elements.
     pub live_index_count: usize,
-    /// Changed faces, sorted by triangle id.
     pub face_updates: Vec<SculptFaceUpdate>,
-    /// Faces whose bounds differ from the cached pick tree.
     pub dirty_triangles: Vec<usize>,
 }
 
-/// Work done applying one sculpt delta to a prepared entry.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SculptBufferUpdateStats {
-    /// Bytes staged through queue writes.
     pub bytes_written: u64,
-    /// Bytes copied when a buffer grows.
     pub bytes_copied: u64,
-    /// Buffers that grew (vertex, index, wireframe).
     pub buffers_grown: u8,
     pub faces_written: u32,
 }
 
 impl PreparedSceneTopology {
-    /// Build a topology token from a mesh.
     #[must_use]
     pub fn from_mesh(mesh: &Mesh) -> Self {
         Self {
@@ -173,7 +155,6 @@ impl Default for ThumbnailSpec {
 /// Parameters for an interactive rectangular viewport render.
 #[derive(Clone, Copy, Debug)]
 pub struct ViewportSpec {
-    /// `[width, height]` in pixels; both at least 1.
     pub size_px: [u16; 2],
     pub background: [f64; 4],
 }

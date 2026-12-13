@@ -52,7 +52,6 @@ impl RobustBoundsSampler {
     }
 }
 
-/// Range of a sorted axis sample after trimming outliers from each end.
 pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
     if values.is_empty() {
         return None;

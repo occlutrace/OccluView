@@ -12,13 +12,11 @@ use super::cap_fair::RimSupport;
 use super::cap_support::TakenTriangles;
 use glam::{DVec3, Vec3};
 
-/// Longest rim the DP covers; longer rims are ear-clipped or split down to it.
 pub(super) const MIN_WEIGHT_MAX_RIM: usize = 512;
 
 pub(super) const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
-/// Cover a rim of up to [`MAX_RIM_EDGES_HIERARCHICAL`] points at minimum weight,
-/// ear-clipping or splitting where the DP does not fit; `None` when uncoverable.
+/// Cover a rim at minimum weight; `None` when invalid or uncoverable.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
@@ -58,7 +56,6 @@ pub(super) fn min_weight_triangulation_hierarchical(
         }
         let len = arc.len();
         if len < 3 {
-            // A 2-point arc is its chord alone; shorter cannot occur.
             continue;
         }
         if len <= MIN_WEIGHT_MAX_RIM {
@@ -94,8 +91,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
     Some(triangles)
 }
 
-/// Split `arc` into two near-balanced sub-arcs at a far vertex from `arc[0]`;
-/// returns local slots `(0, second)`.
+/// Split `arc` into two near-balanced sub-arcs at a far vertex from `arc[0]`.
 fn far_split_second(points: &[DVec3], arc: &[usize]) -> (usize, usize) {
     let m = arc.len();
     let p0 = points[arc[0]];

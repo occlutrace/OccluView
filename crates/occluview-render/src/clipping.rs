@@ -1,6 +1,5 @@
-//! Cross-section clipping: `dot(p, normal) - distance < 0` is cut away,
-//! `enabled = 0` renders unclipped. `ClipPlane` is the std140 uniform; the cap
-//! draws through a stencil pass first.
+//! Cross-section clipping: `dot(p, normal) - distance < 0` is cut away;
+//! `enabled = 0` renders unclipped. The cap draws through a stencil pass first.
 
 use bytemuck::{Pod, Zeroable};
 

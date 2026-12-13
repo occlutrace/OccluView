@@ -89,7 +89,6 @@ pub(crate) fn read_admitted(
         header::Format::BinaryLittleEndian => binary::read_le_shaded(&parsed, shading)?,
         header::Format::BinaryBigEndian => binary::read_be_shaded(&parsed, shading)?,
     };
-    // An image on a mesh without coordinates paints one flat texel.
     if mesh.has_uvs() {
         if let Some(texture) = embedded {
             mesh.set_texture(texture);

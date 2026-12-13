@@ -153,7 +153,7 @@ impl SculptSession {
         true
     }
 
-    /// Rebuild the brush grid when its cell size no longer suits `radius`.
+    /// Rebuild the brush grid when its cell size does not suit `radius`.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
         if self.brush_grid_radius <= 0.0 {
             self.brush_grid_radius = radius;

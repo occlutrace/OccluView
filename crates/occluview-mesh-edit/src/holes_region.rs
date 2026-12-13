@@ -1,7 +1,6 @@
 //! Faces of a mesh inside a mark's box, cut out as a mesh with the way back,
 //! plus the unmarked pieces a cut leaves inside a rim about to be capped.
-//! Faces are neighbours when they share a corner position; an STL has one
-//! vertex per corner and no other adjacency.
+//! Faces are neighbours when they share a corner position.
 
 use std::collections::HashMap;
 
@@ -11,17 +10,14 @@ use super::topology::canonical_position_key;
 use super::holes::CappedSurface;
 use super::{EditVertex, FaceSelection, MeshEditBuffers};
 
-/// How far past the box of the marked faces a rim may run and still be the mark's,
-/// in mean edge lengths of the marked faces, measured in space rather than along the surface.
+/// How far past the box of the marked faces a rim may run, in mean edge lengths.
 const MARK_REACH_MEAN_EDGES: f32 = 8.0;
 
-/// Rings of faces at the region's edge that are there to be read.
 const EDGE_RINGS: u8 = 3;
 
 /// What a mark says about every face of the region cut out around it.
 pub(super) struct MarkedFaces {
     marked: Vec<bool>,
-    /// Rings between the face and the region edge; zero out of the box, [`EDGE_RINGS`] inside.
     from_edge: Vec<u8>,
 }
 
@@ -59,7 +55,6 @@ impl MarkedFaces {
     }
 
     /// Per vertex of `mesh`, whether it is a corner of a face at the region's edge.
-    /// The surface continues past those faces, so a boundary there says nothing.
     pub(super) fn edge_corners(&self, mesh: &MeshEditBuffers) -> Vec<bool> {
         corners_of(mesh, self.from_edge.iter().map(|&ring| ring == 0))
     }
@@ -87,13 +82,9 @@ fn corners_of(mesh: &MeshEditBuffers, wanted: impl Iterator<Item = bool>) -> Vec
 
 /// The scan inside the box of a mark, as a mesh of its own, with the way back.
 pub(super) struct MarkedRegion {
-    /// The region's faces and vertices, in the order the scan has them.
     pub(super) mesh: MeshEditBuffers,
-    /// Scan triangle of every region triangle, ascending.
     scan_triangles: Vec<usize>,
-    /// Scan vertex of every region vertex, ascending.
     scan_vertices: Vec<u32>,
-    /// Per region triangle, whether it reaches out of the box.
     at_edge: Vec<bool>,
 }
 
@@ -123,12 +114,10 @@ impl MarkedRegion {
                 }
             }
         }
-        // f64 -> f32: a mean of finite f32 lengths.
         #[allow(clippy::cast_possible_truncation)]
         let mean_edge = (edge_sum / edge_count.max(1.0)) as f32;
         let mut margin = mean_edge * (MARK_REACH_MEAN_EDGES + f32::from(EDGE_RINGS));
         if !(margin.is_finite() && margin > 0.0) {
-            // No lengths to measure by: every face, where nothing is cut off.
             margin = f32::INFINITY;
         }
         let (box_lo, box_hi) = (lo - margin, hi + margin);

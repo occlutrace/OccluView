@@ -62,7 +62,6 @@ pub(super) struct PendingReplaceOpen {
     pub(super) requested_at: Instant,
 }
 
-/// Presentation that belongs to one scene and survives focus changes.
 #[derive(Default)]
 pub(super) struct SceneUiState {
     /// The empty-viewport card was clicked: open the native Open dialog once.
@@ -91,7 +90,6 @@ pub(super) struct ToolGateState {
 }
 
 impl SceneUiState {
-    /// Record the first blocked viewport press for each input-gate state.
     pub(super) fn log_skipped_tool_input(&mut self, state: ToolGateState, pressed: bool) {
         if self.tool_gate_state != Some(state) {
             self.tool_gate_state = Some(state);
@@ -127,7 +125,6 @@ impl SceneUiState {
         );
     }
 
-    /// Expire transient status text after the shared display interval.
     pub(super) fn expire_status_message(&mut self, ctx: &egui::Context) {
         const STATUS_MESSAGE_TTL: std::time::Duration = std::time::Duration::from_secs(4);
         let now = Instant::now();
@@ -187,7 +184,6 @@ impl UiState {
         .any()
     }
 
-    /// Accepted commands may originate inside a popup.
     pub(super) fn command_dialog_open(&self) -> bool {
         self.foreground_dialog_open() || self.information_dialog.is_open() || self.scene_report_open
     }

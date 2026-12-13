@@ -9,6 +9,7 @@ pub enum SectionError {
     NonFinite,
     #[error("section plane normal was not unit length")]
     NonUnitNormal,
+    /// Near-zero normal; validation reports [`SectionError::NonUnitNormal`].
     #[error("section plane normal was degenerate (near-zero length)")]
     DegenerateNormal,
 }

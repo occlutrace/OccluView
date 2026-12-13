@@ -14,7 +14,6 @@ use crate::units::{UnitInterpretation, policy_for};
 use occluview_core::Mesh;
 use std::path::Path;
 
-/// Parse `bytes` as `kind`, reconstructing normals.
 pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatError> {
     dispatch_by_kind_shaded(kind, bytes, crate::MeshShading::Reconstructed)
 }

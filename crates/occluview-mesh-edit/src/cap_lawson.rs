@@ -1,5 +1,5 @@
-//! Incremental Lawson repair for cap refinement: a live edge→owner map, a sorted
-//! suspect worklist, and conforming 2:4 bisection.
+//! Incremental Lawson repair for cap refinement: live edge→owner map, sorted suspect
+//! worklist, 2:4 bisection.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -56,7 +56,6 @@ impl CapMesh {
         &self.triangles
     }
 
-    /// Every edge, ascending; splits invalidate entries.
     pub(super) fn edges_sorted(&self) -> Vec<(usize, usize)> {
         let mut edges: Vec<(usize, usize)> = self.owners.keys().copied().collect();
         edges.sort_unstable();
@@ -110,8 +109,7 @@ impl CapMesh {
         }
     }
 
-    /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`;
-    /// quad edges and spokes join `suspects`.
+    /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -161,8 +159,7 @@ impl CapMesh {
         });
     }
 
-    /// Shared flip loop; `quad_of` projects a quad to 2D unit scale, or `None`
-    /// when degenerate.
+    /// Shared flip loop; `quad_of` projects a quad to unit 2D scale, or `None` if degenerate.
     fn lawson_with<F>(&mut self, mut suspects: BTreeSet<(usize, usize)>, quad_of: F)
     where
         F: Fn(usize, usize, usize, usize) -> Option<[Vec2; 4]>,

@@ -1,7 +1,6 @@
 //! BCP-47 canonicalization and preferred-language resolution; inputs are
 //! caller-provided, no OS calls.
 
-/// Fallback tag, always available.
 pub const FALLBACK_TAG: &str = "en";
 
 /// Canonical tags the resolver may return. Unavailable tags render English.
@@ -11,8 +10,8 @@ pub const KNOWN_TAGS: &[&str] = &[
 
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier to BCP-47 shape; `None` for malformed
-/// input, `C`/`POSIX`, and private-use tags.
+/// Canonicalize a raw locale identifier to BCP-47 shape; `None` for malformed,
+/// `C`/`POSIX`, or private-use input.
 pub fn canonicalize(raw: &str) -> Option<String> {
     // Strip Unix locale suffixes (`ru_RU.UTF-8`) first; they are not BCP-47.
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
@@ -106,7 +105,6 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
                 // Traditional never falls back to Simplified.
                 return None;
             }
-            // Without a script only CN and SG resolve.
             match region.map(str::to_ascii_uppercase).as_deref() {
                 Some("CN" | "SG") => Some("zh-Hans"),
                 Some(_) | None => None,

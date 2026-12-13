@@ -1,6 +1,5 @@
 //! Signed, offer-only update checks: verify the release manifest and its minisign
-//! signature, compare versions, offer an update, then verify the installer's
-//! SHA-256 and signature before handoff.
+//! signature, compare versions, then verify the installer before handoff.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -33,12 +32,10 @@ pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2
 /// Every key an installed copy accepts; the list permits staged key rotation.
 pub const UPDATE_PUBKEYS: &[&str] = &[UPDATE_PUBKEY];
 
-/// Platform keys the release workflow publishes; must match
-/// `scripts/write-latest-json.py`.
+/// Platform keys the release workflow publishes; must match `scripts/write-latest-json.py`.
 pub const PUBLISHED_PLATFORMS: &[&str] = &["windows-x86_64", "linux-x86_64", "macos-aarch64"];
 
-/// Wire-format version of `latest.json`. Adding a field does not bump it; a bump
-/// means a field changed meaning and the manifest is refused.
+/// Wire-format version of `latest.json`; a field changing meaning bumps it.
 const MANIFEST_SCHEMA: u32 = 1;
 
 fn default_manifest_schema() -> u32 {
@@ -63,37 +60,30 @@ const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 /// Hard ceiling for a downloaded installer (corrupt-manifest guard).
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
 
-/// Errors surfaced by update checking, downloading, or verification.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
     #[error("update check failed: {0}")]
     Http(String),
-    /// The manifest or artifact signature did not verify against the pinned key.
     #[error("update signature verification failed")]
     BadSignature,
     #[error("update artifact hash mismatch")]
     BadHash,
-    /// The manifest could not be parsed or carries an invalid version.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
     #[error("no update artifact published for {PLATFORM}")]
     NoPlatformAsset,
     #[error("update download I/O error: {0}")]
     Io(#[from] std::io::Error),
-    /// The installer directory is not private to this account.
     #[error("refusing to download an installer into a shared directory: {0}")]
     UnsafeDownloadDir(String),
-    /// No installer handoff on this platform.
     #[error("in-app install is not supported on this platform")]
     Unsupported,
-    /// macOS handoff accepts only a `.pkg`.
     #[error("macOS update artifact must be a .pkg installer")]
     UnsupportedInstallerFormat,
 }
 
 #[derive(serde::Deserialize)]
 struct Manifest {
-    /// Absent in manifests written before the field existed.
     #[serde(default = "default_manifest_schema")]
     schema: u32,
     version: String,
@@ -115,7 +105,6 @@ struct PlatformArtifact {
     url: String,
     /// Detached minisign signature of the artifact (full `.minisig` contents).
     signature: String,
-    /// Lowercase hex SHA-256 of the artifact.
     sha256: String,
 }
 

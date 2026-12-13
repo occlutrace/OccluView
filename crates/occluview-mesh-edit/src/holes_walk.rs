@@ -7,13 +7,11 @@ use std::collections::{HashMap, HashSet};
 
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
-/// Every directed edge of a mesh, sorted with its owning triangle.
 pub(crate) struct DirectedEdgeOwners {
     edges: Vec<(u64, u32)>,
 }
 
 impl DirectedEdgeOwners {
-    /// Pack a directed edge into a sortable key.
     fn key(from: usize, to: usize) -> u64 {
         ((from as u64) << 32) | (to as u64 & 0xffff_ffff)
     }
@@ -28,7 +26,6 @@ impl DirectedEdgeOwners {
                 edges.push((Self::key(from, to), owner));
             }
         }
-        // Stable, so the last of an equal-key run wins.
         edges.sort_by_key(|(key, _)| *key);
         let mut deduped: Vec<(u64, u32)> = Vec::with_capacity(edges.len());
         for entry in edges {
@@ -66,9 +63,7 @@ impl DirectedEdgeOwners {
 
 /// Where a walk along boundary half-edges ended.
 pub(crate) enum BoundaryWalk {
-    /// The chain closed back on its start: a simple rim, in ring order.
     Rim(Vec<usize>),
-    /// The chain did not close; `stopped_at` is the vertex with no free successor.
     Open { path: Vec<usize>, stopped_at: usize },
 }
 
@@ -113,8 +108,8 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a walked rim at two indices with identical positions, so a hole
-/// touching the border or another hole caps its own rim.
+/// Split a walked rim at two indices with identical positions, so overlapping
+/// rims cap separately.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
@@ -144,8 +139,8 @@ pub(crate) fn split_loop_at_coincident_positions(
     finished
 }
 
-/// The lexicographically smallest pair with identical positions and 3+ edges
-/// on both sides.
+/// Lexicographically smallest pair with identical positions and 3+ edges on
+/// both sides.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

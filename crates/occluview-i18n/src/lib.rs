@@ -8,7 +8,6 @@ pub mod tags;
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
 use unic_langid::LanguageIdentifier;
 
-/// Embedded catalog tags, in load order.
 pub const EMBEDDED_TAGS: &[&str] = &["en", "ru", "de", "es", "fr", "it", "pt-BR"];
 
 pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[

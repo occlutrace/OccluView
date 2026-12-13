@@ -50,8 +50,7 @@ impl Ord for SkirtFrontier {
 }
 
 impl SculptSession {
-    /// Ctrl shape-preserve skirt: smoothstep falloff over `0.75 * radius` mm;
-    /// skirt vertices join `weighted`.
+    /// Ctrl shape-preserve skirt: smoothstep falloff over `0.75 * radius` mm; skirt vertices join `weighted`.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
@@ -69,8 +68,6 @@ impl SculptSession {
             .map(|(slot, &(group, _))| (group, slot))
             .collect();
         for &(group, weight) in weighted.iter() {
-            // Settle seeds at zero even when non-finite, so the walk cannot
-            // reach them from behind; a non-finite seed pushes nothing.
             best.insert(group, (0.0, weight));
             if weight.is_finite() {
                 frontier.push(std::cmp::Reverse(SkirtFrontier {
@@ -103,11 +100,9 @@ impl SculptSession {
                 if !(share > 0.0) {
                     continue;
                 }
-                // Equal paths agree bit for bit, so only a strictly shorter one re-pushes.
                 if best.get(&neighbor).is_some_and(|&(d, _)| ndist >= d) {
                     continue;
                 }
-                // Outside the footprint, borrow the spine axis from the reaching neighbor.
                 if self.sheet_axis_mark[neighbor as usize] != self.sheet_axis_epoch {
                     self.sheet_axis[neighbor as usize] = self
                         .sheet_axis_of(group)
@@ -134,8 +129,7 @@ impl SculptSession {
         }
     }
 
-    /// Add/Remove moves along each group's transported sheet axis; Taubin filters
-    /// the new displacement, the knife commits without it.
+    /// Add/Remove moves along each group's transported sheet axis; Taubin filters the displacement.
     #[allow(clippy::too_many_lines)]
     pub(super) fn dab_clay(&mut self, dab: &Dab, region: &[SurfacePoint], facing: f64, direction: f64) {
         let strength = dab.strength.clamp(0.0, 1.0);
@@ -146,20 +140,17 @@ impl SculptSession {
             self.weights = weighted;
             return;
         }
-        // The densest point bounds the dose denoise may carry.
         let peak_weight = weighted.iter().map(|&(_, w)| w).fold(0.0f64, f64::max);
         let knife = self.brush_tip == TipStamp::Knife;
         let hit_normal = self
             .hit_triangle
             .and_then(|triangle| self.triangle_normal(triangle))
             .unwrap_or(DVec3::ZERO);
-        // One call lays its full-dwell share; travel averaging lives in the weights.
         let amplitude = layer_depth_mm(dab.radius, strength) * self.dab_dose;
         if amplitude <= 0.0 {
             self.weights = weighted;
             return;
         }
-        // Per-vertex clamp and the layer guard bound the dose; the knife uses `tip_gain` 2.0.
         let tip_gain = match self.brush_tip {
             TipStamp::Knife => 2.0,
             TipStamp::Ball | TipStamp::Cylinder => 1.0,
@@ -277,7 +268,6 @@ impl SculptSession {
             self.weights = weighted;
             return;
         }
-        // Filter the new layer across the plateau and taper at the rim.
         weighted.clear();
         Self::weigh_region_into(region, &mut weighted, |point| {
             // The denoise plateau stays radial (ball) whatever the tip.
@@ -285,10 +275,9 @@ impl SculptSession {
             if f <= 0.0 {
                 return 0.0;
             }
-            let t = f.sqrt(); // t = 1 - distance/radius
+            let t = f.sqrt();
             smoothstep(AUTOSMOOTH_RIM_SHARE, t) * self.sheet_share(point.group)
         });
-        // Denoise the scalar dose along the sheet axis; each pass reads the previous one.
         let mut amount = std::mem::take(&mut self.denoise_amount);
         for index in 0..self.dab_groups.len() {
             amount[self.dab_groups[index] as usize] = 0.0;
@@ -346,8 +335,7 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// Flatten (Minus): level the selection toward its own plane along the weighted
-    /// sheet axis. No denoise pass follows.
+    /// Flatten (Minus): level the selection toward its own plane along the weighted sheet axis.
     pub(super) fn dab_flatten(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let strength = dab.strength.clamp(0.0, 1.0);
         let mut weighted = std::mem::take(&mut self.weights);
@@ -365,7 +353,6 @@ impl SculptSession {
             return;
         }
         let point = centroid * (1.0 / total);
-        // Path-mean weights distribute one interval over the swept segment.
         let mut proposals = std::mem::take(&mut self.proposals);
         proposals.clear();
         // Phase one is read-only: walls and budgets need the session mutable, so they wait.
@@ -373,7 +360,6 @@ impl SculptSession {
             let surface = LiveGroupSurface { session: &*self };
             let mut out = Vec::with_capacity(weighted.len());
             for &(group, weight) in &weighted {
-                // Compound the time share so partial calls reach the same plane fraction.
                 let share = if strength > 0.0 {
                     compounded_share(weight * self.dab_dose, strength) / strength
                 } else {
@@ -381,7 +367,6 @@ impl SculptSession {
                 };
                 let displacement =
                     crate::flatten_displacement(&surface, group, share, strength, point, normal);
-                // Weight 1.0: flatten already applied it.
                 let displacement =
                     crate::clamp_dab_displacement(&surface, group, 1.0, displacement);
                 out.push((group, displacement));

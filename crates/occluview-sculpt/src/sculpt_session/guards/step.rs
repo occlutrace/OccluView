@@ -66,7 +66,6 @@ impl SculptSession {
 
     /// Recompute budgets for `scope`, ratcheting upward only.
     pub(in crate::sculpt_session) fn refresh_step_budget(&mut self, scope: &[u32]) {
-        // Callers pass the deduplicated changed groups plus their one-ring.
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
             // Each group writes only its own slot, so any worker count matches.

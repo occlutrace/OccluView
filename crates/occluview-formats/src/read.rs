@@ -42,8 +42,7 @@ pub fn read_file_loaded_shaded(
     read_file_loaded_shaded_with_limit(path, shading, MAX_IMPORT_BYTES)
 }
 
-/// Read shaded geometry and companion textures, bounding the primary read. The
-/// limit includes growth after a caller's preflight; companions keep their own.
+/// Read shaded geometry and companion textures, bounding the primary file read.
 pub fn read_file_loaded_shaded_with_limit(
     path: &Path,
     shading: crate::MeshShading,
