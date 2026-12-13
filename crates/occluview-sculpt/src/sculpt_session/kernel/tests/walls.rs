@@ -164,3 +164,4 @@ fn erode_after_smooth_remesh_undo_and_redo_retains_wall_protection() {
         "first post-undo Remove crossed its wall"
     );
 }
+

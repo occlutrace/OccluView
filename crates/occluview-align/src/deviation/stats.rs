@@ -1,6 +1,6 @@
 use super::{DeviationMap, DeviationStats, DeviationSummary, Unmeasured, Validity, MIN_MEASURED};
 
-/// Directed moving-to-fixed statistics; `None` below [`MIN_MEASURED`].
+/// Directed moving-to-fixed statistics; `summary` is `None` below [`MIN_MEASURED`].
 #[must_use]
 pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats {
     let mut values: Vec<f64> = map

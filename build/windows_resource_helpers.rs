@@ -1,4 +1,4 @@
-// VERSIONINFO helpers embedded by Windows build scripts; an included file cannot start with an inner doc comment.
+// Shared by Windows build scripts that embed VERSIONINFO; an included file cannot start with an inner doc comment.
 
 use std::env;
 use std::fs;

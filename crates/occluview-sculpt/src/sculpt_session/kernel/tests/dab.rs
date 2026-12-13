@@ -519,3 +519,4 @@ fn add_remove_amplitude_is_radius_relative_and_time_scaled() {
     let expected = layer_depth_mm(radius, strength);
     assert!((f64::from(session.live_kin.amplitude) - expected).abs() < 1e-7);
 }
+
