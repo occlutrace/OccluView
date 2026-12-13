@@ -26,7 +26,7 @@ pub struct ContactStats {
     pub deepest_mm: f64,
     /// Contact area left of the surface's finite-vertex mean x, in mm².
     pub minus_x_area_mm2: f64,
-    /// Contact area right of the surface's finite-vertex mean x, in mm².
+    /// Contact area at or right of the surface's finite-vertex mean x, in mm².
     pub plus_x_area_mm2: f64,
 }
 

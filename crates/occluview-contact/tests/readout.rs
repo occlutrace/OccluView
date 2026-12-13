@@ -1,0 +1,56 @@
+//! Display formatting for contact magnitudes: micrometers below 0.9995 mm, millimeters above, and inches at four decimals.
+
+use occluview_contact::{format_contact_value, format_contact_value_in, ContactLengthUnit};
+
+#[test]
+fn a_readout_is_spelled_in_the_units_a_technician_writes() {
+    assert_eq!(format_contact_value(0.082), "82 µm");
+    assert_eq!(format_contact_value(0.0), "0 µm");
+    assert_eq!(format_contact_value(0.999), "999 µm");
+    assert_eq!(format_contact_value(1.25), "1.25 mm");
+    assert_eq!(format_contact_value(2.0), "2.00 mm");
+    assert_eq!(
+        format_contact_value(f64::NAN),
+        "-- µm",
+        "an unmeasured value says so rather than printing a number it does not have"
+    );
+}
+
+#[test]
+fn the_micrometer_display_switches_to_millimeters_at_09995() {
+    assert_eq!(
+        format_contact_value(0.9994),
+        "999 µm",
+        "below the boundary the display stays in whole micrometers"
+    );
+    assert_eq!(
+        format_contact_value(0.9995),
+        "1.00 mm",
+        "the boundary is already in millimeters"
+    );
+    assert_eq!(
+        format_contact_value(0.9996),
+        "1.00 mm",
+        "above the boundary the display stays in millimeters"
+    );
+}
+
+#[test]
+fn the_inch_display_converts_millimeters_and_keeps_a_placeholder_for_missing_values() {
+    assert_eq!(
+        format_contact_value_in(25.4, ContactLengthUnit::Inches),
+        "1.0000 in"
+    );
+    assert_eq!(
+        format_contact_value_in(0.082, ContactLengthUnit::Inches),
+        "0.0032 in"
+    );
+    assert_eq!(
+        format_contact_value_in(f64::NAN, ContactLengthUnit::Inches),
+        "-- in"
+    );
+    assert_eq!(
+        format_contact_value_in(f64::INFINITY, ContactLengthUnit::Millimeters),
+        "-- µm"
+    );
+}

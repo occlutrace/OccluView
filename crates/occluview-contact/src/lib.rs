@@ -1,7 +1,7 @@
 //! Occlusal contacts: geometric measurement and visualization of where two
 //! dental surfaces meet.
 //!
-//! Each vertex of one surface is probed against the other, in millimeters.
+//! Each vertex of each surface is probed against the other, in millimeters.
 //! Normals come from triangle winding, so the opposing winding decides which
 //! side is penetration. A positive value is the Euclidean gap, a negative
 //! value is the local normal-projected penetration depth, and a value within

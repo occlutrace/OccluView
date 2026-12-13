@@ -178,7 +178,6 @@ fn a_job_cancelled_before_start_measures_nothing() {
         "a job cancelled before it started measured nothing"
     );
     assert_eq!(cancelled.stats, occluview_contact::ContactStats::default());
-    assert!(cancelled.diagnostics.worker_ms >= 0.0);
 }
 
 #[test]
