@@ -22,9 +22,8 @@ pub(crate) struct BvhHit {
 
 #[derive(Clone, Copy)]
 pub(super) struct DirtyVertexRay<'a> {
-    pub(super) vertices: &'a [Vertex],
-    pub(super) indices: &'a [u32],
     pub(super) query: LiveRayPick<'a>,
+    pub(super) indices: &'a [u32],
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -63,7 +62,10 @@ impl TriangleBvh {
             .saturating_add(u64::try_from(bounds_bytes).unwrap_or(u64::MAX))
     }
 
-    /// Build over the triangle list and local positions; indices must be in range.
+    /// Build over the triangle list and local positions.
+    ///
+    /// # Panics
+    /// Panics when `indices` names a vertex at or past `vertices.len()`.
     pub(crate) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
         let bounds: Vec<TriangleBounds> = (0..triangle_count)
@@ -139,9 +141,8 @@ impl TriangleBvh {
     {
         self.pick_unchanged(
             DirtyVertexRay {
-                vertices,
                 indices,
-                query: LiveRayPick::new(vertices, &[], origin, direction).with_indices(indices),
+                query: LiveRayPick::new(vertices, &[], origin, direction),
             },
             keep,
         )
@@ -192,13 +193,13 @@ impl TriangleBvh {
                     };
                     if corners
                         .iter()
-                        .any(|&vertex| vertex as usize >= ray.vertices.len())
+                        .any(|&vertex| vertex as usize >= ray.query.vertices.len())
                     {
                         continue;
                     }
-                    let a = vertex_position(ray.vertices, corners[0]);
-                    let b = vertex_position(ray.vertices, corners[1]);
-                    let c = vertex_position(ray.vertices, corners[2]);
+                    let a = vertex_position(ray.query.vertices, corners[0]);
+                    let b = vertex_position(ray.query.vertices, corners[1]);
+                    let c = vertex_position(ray.query.vertices, corners[2]);
                     if let Some((distance, point)) =
                         ray_triangle(ray.query.origin, direction, a, b, c)
                     {
@@ -244,13 +245,13 @@ impl TriangleBvh {
             };
             if corners
                 .iter()
-                .any(|&vertex| vertex as usize >= ray.vertices.len())
+                .any(|&vertex| vertex as usize >= ray.query.vertices.len())
             {
                 continue;
             }
-            let a = vertex_position(ray.vertices, corners[0]);
-            let b = vertex_position(ray.vertices, corners[1]);
-            let c = vertex_position(ray.vertices, corners[2]);
+            let a = vertex_position(ray.query.vertices, corners[0]);
+            let b = vertex_position(ray.query.vertices, corners[1]);
+            let c = vertex_position(ray.query.vertices, corners[2]);
             let Some((distance, point)) = ray_triangle(ray.query.origin, direction, a, b, c) else {
                 continue;
             };

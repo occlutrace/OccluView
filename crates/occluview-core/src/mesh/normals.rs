@@ -14,8 +14,8 @@ fn normal_is_usable(normal: [f32; 3]) -> bool {
     n.is_finite() && n.length_squared() > f32::EPSILON
 }
 
-/// Give normals to a mesh that arrived without any.
-/// A mesh with any usable normal is left untouched; see [`repair_missing_normals`].
+/// Give normals to a mesh that has no usable normal at all.
+/// One usable normal leaves every vertex untouched.
 pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
@@ -42,7 +42,8 @@ pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
         .iter()
         .all(|vertex| normal_is_usable(vertex.normal))
     {
-        // STL writers emit one flat normal per facet; replace it when most vertices disagree.
+        // STL writers emit one flat normal per facet; replace it when more than a
+        // quarter of the vertices sit more than about 32 degrees off the smoothed field.
         if vertices.len() > 100 {
             let smooth = smooth_normals(vertices, indices);
             let mut disagree = 0usize;
@@ -99,12 +100,16 @@ fn smooth_normals(vertices: &[Vertex], indices: &[u32]) -> Vec<Vec3> {
     })
 }
 
+/// Average the normals of vertices that share a position key, in place.
+/// Each key run is averaged into its own slot slice; a zero slot keeps the
+/// member's own normal. Runs are independent, so they average in parallel.
 fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     if vertices.is_empty() {
         return;
     }
 
-    // Equal keys form a contiguous run in vertex order, fixing the summation order.
+    // Sorting by position key makes each key a contiguous run in `keyed`; run order
+    // fixes the summation order.
     if u32::try_from(vertices.len()).is_err() {
         return;
     }
