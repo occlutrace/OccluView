@@ -41,7 +41,7 @@ define_class!(
     }
 );
 
-/// Add `AppKit`'s optional URL and legacy file-open callbacks to the live class.
+/// Add `AppKit`'s optional URL and file-open callbacks to the live class.
 fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     let urls_selector = sel!(application:openURLs:);
     let files_selector = sel!(application:openFiles:);

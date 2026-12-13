@@ -1,5 +1,4 @@
-//! Minimum-weight cap triangulation over a cyclic rim: a DP over folds, then
-//! area, with ear-clipping first for long rims.
+//! Minimum-weight cap triangulation over a cyclic rim, ear-clipping long rims first.
 
 mod dp;
 mod ear_clip;

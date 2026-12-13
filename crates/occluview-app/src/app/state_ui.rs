@@ -1,5 +1,5 @@
-//! UI-owned state: dialogs, transient presentation, and the status line.
-//! Input routing gates on `modal_dialog_open` rather than listing dialogs.
+//! UI-owned state: dialogs, transient presentation, and the status line; input routing
+//! gates on `modal_dialog_open` rather than listing dialogs.
 
 use super::egui;
 use super::information_dialog::InformationDialog;

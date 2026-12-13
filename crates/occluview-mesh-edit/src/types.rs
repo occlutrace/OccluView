@@ -115,7 +115,6 @@ pub struct FaceSelection {
 }
 
 impl FaceSelection {
-    /// Construct a selection without validating its length.
     #[must_use]
     pub fn new(selected_faces: Vec<bool>) -> Self {
         Self { selected_faces }

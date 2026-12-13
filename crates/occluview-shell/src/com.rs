@@ -1,5 +1,5 @@
-//! COM server root: DLL exports, shared HRESULT helpers, and the panic boundary
-//! around every entry. A transient miss fails, so the thumbcache caches no placeholder.
+//! COM server root: DLL exports, HRESULT helpers, and a panic boundary; a transient
+//! miss fails so no placeholder is cached.
 
 // FFI/COM glue: raw pointers, ABI casts, and generated vtable code.
 #![allow(

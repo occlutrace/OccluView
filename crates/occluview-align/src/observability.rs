@@ -11,7 +11,6 @@ use crate::sample::{sample_vertices, surface_query_control, vertex_at};
 use crate::{CancelFlag, Rigid, Soup, SurfaceIndex};
 use occluview_geometry::surface::SurfaceQueryScratch;
 
-/// Vertices sampled for the estimate; caps the correspondence work.
 const SAMPLE_BUDGET: usize = 40_000;
 
 /// Floor for six degrees of freedom; same as [`crate::MIN_MEASURED`].
@@ -19,7 +18,6 @@ const MIN_SAMPLES: usize = 32;
 
 const MIN_PIVOT: f64 = 1e-12;
 
-/// At or below this the sensitivity is rounding noise.
 const BLIND_SENSITIVITY: f64 = 1e-5;
 
 const SIX_BY_SIX_SWEEPS: usize = 32;
@@ -39,7 +37,6 @@ pub struct Observability {
 }
 
 impl Observability {
-    /// Fraction of a rigid displacement that reaches the number in the blindest direction.
     #[must_use]
     pub fn worst_sensitivity(&self) -> f64 {
         self.sensitivity[0]
@@ -137,7 +134,6 @@ pub fn observability(
         sensitivity[slot] = values[*source].max(0.0).sqrt().min(1.0);
     }
 
-    // Whitened eigenvectors are unit at `sqrt(1/N)` mm RMS; scale to the promised 1 mm.
     let whitened: [f64; 6] = core::array::from_fn(|row| vectors[row][order[0]]);
     let twist = unwhiten(&lower, &whitened);
     let scale = total.sqrt();
@@ -151,7 +147,6 @@ pub fn observability(
     })
 }
 
-/// Fold correspondences into `C` (seen) and `M` (moved); serial for bit-repeatability.
 fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix6) {
     let mut seen = [[0.0f64; 6]; 6];
     let mut metric = [[0.0f64; 6]; 6];

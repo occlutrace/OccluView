@@ -36,7 +36,6 @@ pub struct SceneMesh {
     pub show_vertex_colors: bool,
     pub show_texture: bool,
     overlay: Option<MeshOverlay>,
-    /// `None` when this entry is itself a source layer.
     source_layer_id: Option<SceneMeshId>,
     /// Declared units and the scale applied to reach millimetres.
     import_units: UnitInterpretation,
@@ -267,7 +266,6 @@ impl SceneMesh {
             // Dropped: the overlay is indexed by the vertices being replaced.
             overlay: None,
             source_layer_id: self.source_layer_id,
-            // Kept: same layer, same file provenance.
             import_units: self.import_units,
             import_bbox: self.import_bbox,
         }

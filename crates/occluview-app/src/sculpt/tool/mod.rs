@@ -412,7 +412,6 @@ impl SculptSession {
         })
     }
 
-    /// Apply one viewport ray sample; returns its moved vertices and topology.
     pub(crate) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,
@@ -544,7 +543,6 @@ impl SculptSession {
     }
 }
 
-/// Bookkeeping for one live drag: last submitted ray and dwell timer.
 pub(crate) struct StrokeState {
     pub(crate) layer_id: SceneMeshId,
     pub(crate) last_pointer: [f32; 2],

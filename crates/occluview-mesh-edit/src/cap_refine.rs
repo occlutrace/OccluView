@@ -1,6 +1,5 @@
 //! Cap refinement: interior vertices for a rim-only cap at the rim's edge density.
-//! Over-long interior edges are bisected and Lawson-repaired in the rim plane or
-//! in tangent frames. Rim vertices and edges are never moved or split.
+//! Interior edges are bisected and Lawson-repaired; rim vertices and edges never move.
 
 use super::cap_lawson::CapMesh;
 use super::cap_support::TakenTriangles;
@@ -9,31 +8,25 @@ use crate::numeric::{basis_from_normal, count_as_f32};
 use glam::{Vec2, Vec3};
 use std::collections::BTreeSet;
 
-/// Liepa's density factor (√2) against the local target edge scale.
 const ALPHA: f32 = std::f32::consts::SQRT_2;
-/// Refinement rounds; each halves the worst edge.
 const MAX_REFINE_PASSES: usize = 16;
 /// Runaway cap on generated vertices per hole, as a multiple of the rim length.
 const MAX_GENERATED_PER_RIM: usize = 32;
 /// Interior-vertex budget per hole; above it the target scale is raised.
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
-/// Where a cap's edges are measured and its flips judged.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum CapDomain {
     Plane,
     Space,
 }
 
-/// The cap after one refinement pass: its vertices (rim first) and triangles.
 pub(super) struct CapLevel {
     pub(super) vertex_count: usize,
     pub(super) triangles: Vec<[usize; 3]>,
 }
 
-/// A refined cap in local indices (`0..rim_len` = rim, then generated).
 pub(super) struct RefinedCap {
-    /// Generated interior vertices, each midway between its parents.
     pub(super) generated: Vec<EditVertex>,
     pub(super) parents: Vec<[usize; 2]>,
     pub(super) levels: Vec<CapLevel>,
@@ -47,8 +40,7 @@ impl RefinedCap {
     }
 }
 
-/// Refine a rim-only cap over `rim` (ring order); `initial` holds its triangles
-/// in rim indices. No flip produces a `taken` triangle.
+/// Refine a rim-only cap over `rim` in ring order; no flip produces a `taken` triangle.
 pub(super) fn refine_cap(
     rim: &[EditVertex],
     initial: Vec<[usize; 3]>,
@@ -68,7 +60,6 @@ pub(super) fn refine_cap(
         vertices: rim.to_vec(),
         parents: Vec::new(),
     };
-    // Target edge scale per vertex: rim vertices average their two rim edges.
     #[expect(
         clippy::manual_midpoint,
         reason = "preserve established last-bit cap geometry"
@@ -92,7 +83,6 @@ pub(super) fn refine_cap(
         triangles: cap_mesh.triangles().to_vec(),
     }];
 
-    // Bisect the longest interior edges, repairing between passes.
     for _ in 0..MAX_REFINE_PASSES {
         if !patch.bisect_pass(&mut cap_mesh, rim_len, policy) {
             break;
@@ -110,7 +100,6 @@ pub(super) fn refine_cap(
     }
 }
 
-/// The rim's vertices projected into its own plane (centroid, Newell normal).
 fn project_to_rim_plane(rim: &[Vec3]) -> Vec<Vec2> {
     let rim_len = rim.len();
     let mut centroid = Vec3::ZERO;
@@ -142,10 +131,8 @@ fn project_to_rim_plane(rim: &[Vec3]) -> Vec<Vec2> {
         .collect()
 }
 
-/// Growable cap state; the triangulation and its edge map live in [`CapMesh`].
 struct CapPatch {
     uv: Option<Vec<Vec2>>,
-    /// 3D positions: the rim, then midpoints.
     positions: Vec<Vec3>,
     scale: Vec<f32>,
     vertices: Vec<EditVertex>,
@@ -153,7 +140,6 @@ struct CapPatch {
 }
 
 impl CapPatch {
-    /// Length of edge `(u, v)` in the cap's domain.
     fn length(&self, u: usize, v: usize) -> f32 {
         match &self.uv {
             Some(uv) => uv[u].distance(uv[v]),
@@ -178,7 +164,6 @@ impl CapPatch {
         }
     }
 
-    /// One bisection pass and a Lawson repair; true if anything split.
     fn bisect_pass(
         &mut self,
         cap_mesh: &mut CapMesh,
@@ -223,13 +208,11 @@ impl CapPatch {
         split_any
     }
 
-    /// Raise the target edge scale so the estimated interior vertex count stays
-    /// within [`CAP_INTERIOR_BUDGET`]. Rims that fit keep their scale unchanged.
+    /// Raise the target edge scale to keep the interior count within [`CAP_INTERIOR_BUDGET`].
     fn rescale_for_budget(&mut self, rim_len: usize, initial: &[[usize; 3]]) {
         if rim_len < 3 {
             return;
         }
-        // The rim-only triangulation covers the cap, so its area is the cap's.
         let area: f64 = initial.iter().map(|&triangle| self.area(triangle)).sum();
         let mut mean_scale = 0.0_f64;
         for &s in self.scale.iter().take(rim_len) {
@@ -240,7 +223,6 @@ impl CapPatch {
         if !(per_triangle.is_finite() && per_triangle > 0.0) {
             return;
         }
-        // ALPHA oversampling roughly halves the estimate, so the factors cancel.
         let estimated = area / per_triangle;
         let budget = f64::from(u32::try_from(CAP_INTERIOR_BUDGET).unwrap_or(u32::MAX));
         if estimated <= budget {
@@ -250,7 +232,6 @@ impl CapPatch {
         if !factor.is_finite() {
             return;
         }
-        // factor is in (1, sqrt(area/budget)], well within f32 range.
         #[allow(clippy::cast_possible_truncation)]
         let factor = factor.min(f64::from(f32::MAX)) as f32;
         for s in &mut self.scale {
@@ -279,7 +260,6 @@ fn midpoint_vertex(
             }
             let mut vertex = EditVertex::at(position.to_array());
             for (channel, &sum) in vertex.color.iter_mut().zip(&color) {
-                // Sum of two u8 channels fits back into u8 after halving.
                 *channel = u8::try_from(sum / 2).unwrap_or(u8::MAX);
             }
             vertex.uv = [uv[0] / 2.0, uv[1] / 2.0];

@@ -138,7 +138,6 @@ pub(super) fn acquire() -> Result<SingleInstance> {
     })
 }
 
-/// Consecutive listener failures before the pipe listener stops and the disk fallback takes over.
 const MAX_CONSECUTIVE_PIPE_FAILURES: u32 = 5;
 
 pub(super) fn spawn_pipe_listener(sender: mpsc::Sender<OpenRequest>, repaint_ctx: egui::Context) {

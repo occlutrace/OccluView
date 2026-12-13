@@ -1,5 +1,5 @@
-//! One decoder queue for every live scene. Requests and results carry the scene
-//! lifetime that accepted them, so a scene switch cannot redirect an in-flight load.
+//! One decoder queue for every live scene; requests carry their scene lifetime, so a
+//! switch cannot redirect one.
 
 use crate::app::workspace::id::SceneKey;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, SceneLoadRequest};

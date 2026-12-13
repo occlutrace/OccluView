@@ -13,7 +13,6 @@ const MIN_RAY_LINE_SINE: f64 = 1.0e-3;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum RulerEnd {
     Point(Vec3),
-    /// A place on ruler `base`'s line: `t` is 0 at the start, 1 at the end.
     OnLine { base: usize, t: f32 },
     FootOn(usize),
 }
@@ -223,7 +222,6 @@ mod tests {
             leg.dot(line).abs() < 1.0e-4,
             "the reading must stand at 90 degrees on the base line"
         );
-        // Distance from a point to a line: |(P - A) x d| / |d|.
         let expected = f64::from((incisal - left_premolar).cross(line).length() / line.length());
         assert!((perpendicular.distance_mm() - expected).abs() < 1.0e-4);
         let (_, t) = foot_on_line(incisal, left_premolar, right_premolar);

@@ -1,5 +1,4 @@
 //! End-to-end tests for the occlusal contact paint path.
-//! The compiled ramp must match `ContactScale::color_at`.
 
 #![allow(clippy::expect_used)]
 
@@ -19,7 +18,6 @@ const WIDTH: usize = 64;
 const HEIGHT: usize = 64;
 const SIZE_PX: u16 = 64;
 const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
-/// Quad half extent, inside the orthographic frame's +/-1.
 const QUAD_HALF: f32 = 0.9;
 /// Signed field at the quad's left and right edge, mm.
 const FIELD_LEFT_MM: f32 = -0.30;
@@ -36,16 +34,13 @@ const SAMPLE_ROW: usize = HEIGHT / 2;
 
 // Stops copied by hand: render must not depend on the metrology crate.
 
-/// Touch stop, the lightest contact.
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];
 /// Expected sRGB of `TOUCH_STOP_OKLAB`.
 const TOUCH_STOP_SRGB: [u8; 3] = [29, 78, 216];
 
-/// Load stop at -0.22 mm.
 const LOAD_STOP_OKLAB: [f32; 4] = [-0.22, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 /// Expected sRGB of `LOAD_STOP_OKLAB`.
 const LOAD_STOP_SRGB: [u8; 3] = [239, 62, 54];
-/// Load stop with its depth moved.
 const TIGHTENED_LOAD_STOP_OKLAB: [f32; 4] = [-0.10, 0.629_783_1, 0.189_664_2, 0.100_125_4];
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
@@ -76,7 +71,6 @@ fn orthographic_camera() -> GpuCamera {
     )
 }
 
-/// A quad facing the camera, with a linear field from `FIELD_LEFT_MM` to `FIELD_RIGHT_MM`.
 fn field_quad() -> Mesh {
     let mut builder = MeshBuilder::new();
     let mut corner =
@@ -99,7 +93,6 @@ fn packed_field(values: &[f32]) -> Arc<ContactFieldTexels> {
     Arc::new(ContactFieldTexels::from_values(values, 4).expect("four values pack into one row"))
 }
 
-/// The signed field a fragment at column `x` interpolates to, from the quad's gradient.
 fn field_at_column(x: usize) -> f32 {
     #[allow(clippy::cast_precision_loss)]
     let ndc = (x as f32 + 0.5) / WIDTH as f32 * 2.0 - 1.0;
@@ -107,8 +100,6 @@ fn field_at_column(x: usize) -> f32 {
     FIELD_LEFT_MM + (FIELD_RIGHT_MM - FIELD_LEFT_MM) * across
 }
 
-/// A uniform that paints `stops`. The measured-map flag stays off so contact paint
-/// mixes into the base colour instead of replacing it.
 fn contact_uniform(stops: &[[f32; 4]]) -> GpuMeshUniform {
     let mut uniform = GpuMeshUniform::identity();
     let copied = uniform.set_contact_paint(4, PAINT_FAR_MM, FAR_FADE_MM, stops);
@@ -116,7 +107,6 @@ fn contact_uniform(stops: &[[f32; 4]]) -> GpuMeshUniform {
     uniform
 }
 
-/// The same layer with no contact field painted.
 fn bare_uniform() -> GpuMeshUniform {
     GpuMeshUniform::identity()
 }
@@ -193,7 +183,6 @@ fn assert_stop_colour(actual: [u8; 3], expected: [u8; 3], what: &str) {
     }
 }
 
-/// The painted band takes the stop colour and the edge between them is a fade.
 #[test]
 fn a_contact_field_paints_the_stop_colour_and_leaves_the_rest_bare() {
     let _gpu = gpu_test_lock();
@@ -246,7 +235,6 @@ fn a_contact_field_paints_the_stop_colour_and_leaves_the_rest_bare() {
     );
 
     let feather = pixel(&painted, FEATHER_PX, SAMPLE_ROW);
-    // Touch stop under the same shade factor, read off the deepest painted pixel.
     let shade = f64::from(deep[0]) / f64::from(LOAD_STOP_SRGB[0]);
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let touch_shaded: [u8; 3] =
@@ -272,8 +260,6 @@ fn a_contact_field_paints_the_stop_colour_and_leaves_the_rest_bare() {
     );
 }
 
-/// Moving the load stop repaints from the uniform alone; the field re-uploads only
-/// on a new revision.
 #[test]
 fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
     let _gpu = gpu_test_lock();
@@ -322,7 +308,6 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
         "the tightened load stop clamps the mid-ramp depth",
     );
 
-    // Same revision: a different field is ignored.
     let cleared = packed_field(&[0.5; 4]);
     assert!(
         scene.update(
@@ -369,8 +354,6 @@ fn moving_the_load_stop_repaints_without_re_uploading_the_field() {
     );
 }
 
-/// The compiled stop table paints the colour the CPU reads, column by column.
-/// Nothing in the type system connects the shader to [`ContactScale::color_at`].
 #[test]
 fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
     let _gpu = gpu_test_lock();
@@ -406,7 +389,6 @@ fn the_compiled_stop_table_paints_the_colour_the_cpu_reads() {
 
             for x in 0..WIDTH {
                 let value = f64::from(field_at_column(x));
-                // Past the quad's own edges the pixels are background, not paint.
                 if !(f64::from(FIELD_LEFT_MM)..=f64::from(FIELD_RIGHT_MM)).contains(&value) {
                     continue;
                 }

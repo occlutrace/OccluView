@@ -6,14 +6,12 @@ use crate::{
 };
 use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
 
-/// Result of applying a mesh edit to a core [`Mesh`].
 #[derive(Clone, Debug)]
 pub struct CoreMeshEditResult {
     pub mesh: Mesh,
     pub report: MeshEditReport,
 }
 
-/// Result of running the one-click repair pipeline on a core [`Mesh`].
 #[derive(Clone, Debug)]
 pub struct CoreMeshRepairResult {
     pub mesh: Mesh,
@@ -225,7 +223,6 @@ pub fn invert_mesh_orientation(
     run_mesh_edit(source, |buffers| invert_orientation(buffers, selection))
 }
 
-/// Split a selected face mask into connected components, each list ascending.
 pub fn selected_connected_components_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,

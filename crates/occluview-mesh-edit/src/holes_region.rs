@@ -77,7 +77,6 @@ fn corners_of(mesh: &MeshEditBuffers, wanted: impl Iterator<Item = bool>) -> Vec
     corners
 }
 
-/// The scan inside the box of a mark, as a mesh of its own, with the way back.
 pub(super) struct MarkedRegion {
     pub(super) mesh: MeshEditBuffers,
     scan_triangles: Vec<usize>,
