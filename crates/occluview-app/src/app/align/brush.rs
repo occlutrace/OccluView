@@ -13,7 +13,6 @@ use super::layer_of;
 use crate::align::align_markings::{AlignSide, AutomaticKeep, MarkedMesh, MaskIdentity, MaskCommand};
 use crate::viewer::pick_layer_hit;
 
-/// The identity a mask painted on this layer has to match later.
 fn mark_identity(entry: &SceneMesh) -> MaskIdentity {
     MaskIdentity {
         geometry: entry.mesh.geometry_id(),
@@ -57,8 +56,7 @@ impl SceneContext<'_> {
         let primary_down =
             ctx.input(|input| input.pointer.button_down(egui::PointerButton::Primary));
         if !primary_down {
-            // Markings changed what would be matched, so drop the stale map instead
-            // of recomputing it.
+            // Markings changed what would be matched; drop the stale map.
             if self.tools.align.markings.close_stroke() {
                 self.invalidate_deviation_map(
                     &self
@@ -84,8 +82,7 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
             return false;
         }
-        // Drop the scene clone before the preview colours attach, so `Arc::make_mut`
-        // does not copy the vertices.
+        // Drop the scene clone before the preview colours attach, avoiding a vertex copy.
         let target = self.tools.align.brush.target();
         let erases = self
             .tools
@@ -198,7 +195,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Draw the brush footprint under the cursor.
     pub(in crate::app) fn paint_align_brush_cursor(
         &self,
         ui: &egui::Ui,
@@ -239,7 +235,6 @@ impl SceneContext<'_> {
 
     /// Apply one whole-mesh command to every side the Mesh selection covers.
     pub(in crate::app) fn apply_align_mask_command(&mut self, command: MaskCommand) {
-        // Copied out of the brush so the session can be edited in the loop.
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();
         for side in sides {
@@ -294,7 +289,6 @@ impl SceneContext<'_> {
         self.invalidate_deviation_map(&self.ui.locale.tr(command.report_key()));
     }
 
-    /// What one whole-mesh command did, in the operator's words.
     fn mask_command_report(&self, command: MaskCommand, reached: &[AlignSide]) -> String {
         let report = self.ui.locale.tr(command.report_key());
         if reached.len() == AlignSide::BOTH.len() {
@@ -352,7 +346,6 @@ impl SceneContext<'_> {
             .apply_command(side, command, &mesh, &keep)
     }
 
-    /// The world positions of the arrow ends that sit on one side's mesh.
     fn side_arrow_points(&self, side: AlignSide, entry: &SceneMesh) -> Vec<DVec3> {
         self.tools
             .align
@@ -435,8 +428,7 @@ impl SceneContext<'_> {
         self.attach_overlay_colors(layer, colors, AlignOverlay::Marks)
     }
 
-    /// Patch only the vertices the last dab touched, with a full repaint as
-    /// fallback. An erasing dab that takes the last mark off detaches the overlay.
+    /// Patch the vertices the last dab touched; an emptied mask detaches the overlay.
     fn patch_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) {
         let marked = self
             .document
@@ -495,8 +487,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Opaque `MARKED_OUT_COLOR` when excluded, else the scan's RGB at paint
-/// weight 0; untextured scans take their base colour from it.
+/// Opaque `MARKED_OUT_COLOR` when excluded, else the scan's RGB at weight 0.
 fn region_color(
     vertices: &[occluview_core::Vertex],
     mask: Option<&[u8]>,

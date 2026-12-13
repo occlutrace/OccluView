@@ -1,10 +1,8 @@
 //! Minimum-weight cap triangulation (Barequet & Sharir 1995; Liepa 2003): a DP
 //! covers a cyclic 3D rim by minimising Liepa's weight,
-//! `W[i][j] = best over k in (i, j) of W[i][k] + W[k][j] + weight(i, k, j)`.
-//! Weight is how sharply the cover folds at its worst edge, then its area;
-//! folds count against the scan triangle at rim edges, so a cover folding back
-//! over a spike is not the smaller one. `O(n^3)` time and `O(n^2)` memory, so
-//! long rims are ear-clipped first. The caller rejects self-piercing covers.
+//! `W[i][j] = best over k in (i, j) of W[i][k] + W[k][j] + weight(i, k, j)`,
+//! worst fold then area, folds counting against the scan triangle at rim edges.
+//! `O(n^3)` time, `O(n^2)` memory, so long rims are ear-clipped first.
 
 mod dp;
 mod ear_clip;
@@ -20,17 +18,14 @@ use glam::{DVec3, Vec3};
 /// Longest rim the DP covers; longer rims are ear-clipped or split down to it.
 pub(super) const MIN_WEIGHT_MAX_RIM: usize = 512;
 
-/// Ceiling for the hierarchical path, equal to
-/// [`crate::holes::CLOSE_HOLES_EDGE_CEILING`] so the size check admits every
-/// loop the walk admits.
+/// Ceiling for the hierarchical path; equal to
+/// [`crate::holes::CLOSE_HOLES_EDGE_CEILING`].
 pub(super) const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
 /// Cover a cyclic rim of up to [`MAX_RIM_EDGES_HIERARCHICAL`] points at minimum
-/// weight: whole when the DP fits, else after [`clip_ears`] or splitting into
-/// sub-arcs joined by a shared chord until each leaf fits [`MIN_WEIGHT_MAX_RIM`].
-/// `support[i]` is the scan across the edge from point `i` to the next; returns
-/// triangles wound like [`min_weight_triangulation`], or `None` when the rim is
-/// out of range, degenerate or uncoverable.
+/// weight: whole when the DP fits, else ear-clipped or split into sub-arcs joined
+/// by a shared chord. `support[i]` is the scan across edge `i`; `None` when the
+/// rim is invalid or uncoverable.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
@@ -55,7 +50,6 @@ pub(super) fn min_weight_triangulation_hierarchical(
     let mut ring = EarRing::new(scan);
     clip_ears(points, &mut ring, taken, MIN_WEIGHT_MAX_RIM, &mut triangles);
 
-    // What is left of the rim, in ring order.
     let core: Vec<usize> = (0..n).filter(|&point| ring.alive[point]).collect();
     let m = core.len();
     let points_f64: Vec<DVec3> = core.iter().map(|&point| points[point].as_dvec3()).collect();
@@ -110,13 +104,11 @@ pub(super) fn min_weight_triangulation_hierarchical(
     Some(triangles)
 }
 
-/// Split `arc` into two near-balanced sub-arcs at a far-apart vertex pair.
-/// Returns local slots `(first, second)`, `first < second`, each sub-arc keeping
-/// at least two edges. Deterministic.
+/// Split `arc` into two near-balanced sub-arcs at a far vertex pair. Returns local
+/// slots `(first, second)`, `first < second`, each keeping at least two edges.
 fn far_split_second(points: &[DVec3], arc: &[usize]) -> (usize, usize) {
     let m = arc.len();
-    // Anchor at the vertex farthest from arc[0], clamped to a balanced band so
-    // each side shrinks.
+    // Anchor at the vertex farthest from arc[0], clamped to a balanced band.
     let p0 = points[arc[0]];
     let mut best_slot = m / 2;
     let mut best_d2 = -1.0_f64;

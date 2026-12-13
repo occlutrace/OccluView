@@ -132,8 +132,7 @@ pub(super) fn selection(
         locale,
         crate::i18n::message_id!("meshedit-section-selection"),
     );
-    // Object pick greys out the depth modes: it selects whole components
-    // regardless of facing.
+    // Object pick selects whole components, so depth modes grey out.
     let depth_enabled = enabled && !state.object_mode;
     cell_row(ui, 4, |ui, width| {
         if tool_cell(
@@ -149,7 +148,6 @@ pub(super) fn selection(
         {
             action = Some(MeshEditorAction::ToggleLasso);
         }
-        // Object pick is mutually exclusive with Lasso.
         if tool_cell(
             ui,
             width,
@@ -357,8 +355,7 @@ pub(super) fn close_holes(
     action
 }
 
-/// Sculpt controls: brush knifes, tip stamps, and the shared size and strength
-/// sliders. Arming a tool takes the primary drag from the selection gestures.
+/// Sculpt controls and the shared size and strength sliders.
 pub(super) fn sculpt(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -551,7 +548,6 @@ fn sculpt_slider_row(
     response.on_hover_text(control.tooltip)
 }
 
-/// Full available content width, clamped at zero.
 fn sculpt_slider_width(available_width: f32) -> f32 {
     available_width.max(0.0)
 }
@@ -635,8 +631,7 @@ fn section_heading(
     ui.add_space(2.0);
 }
 
-/// Split a row of `available` width into `count` equal columns, at least 24 px
-/// each.
+/// Split a row into `count` equal columns, at least 24 px each.
 #[allow(clippy::cast_precision_loss)]
 fn cell_width(available: f32, count: usize, spacing: f32) -> f32 {
     // Row counts are tiny (2-4 controls); the cast is exact.

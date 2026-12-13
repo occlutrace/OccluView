@@ -1,7 +1,6 @@
-//! Signed, offer-only update checks. Releases publish a `latest.json` manifest
-//! and detached minisign signatures; the client verifies the manifest, compares
-//! versions, and offers an update. After consent it verifies the installer's
-//! SHA-256 and signature before handing it to the platform installer.
+//! Signed, offer-only update checks: verify the release manifest and its minisign
+//! signature, compare versions, offer an update, then verify the installer's
+//! SHA-256 and signature before handoff.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -25,26 +24,21 @@ pub use install::{
     launch_installer, verify_and_launch_installer, verify_installer, verify_installer_with,
 };
 
-/// Stable asset URL of the update manifest on the latest GitHub release.
 pub const MANIFEST_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json";
-/// Detached minisign signature of [`MANIFEST_URL`].
 pub const MANIFEST_SIG_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json.minisig";
-/// Minisign public key that signs release manifests and artifacts.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
 /// Every key an installed copy accepts; the list permits staged key rotation.
 pub const UPDATE_PUBKEYS: &[&str] = &[UPDATE_PUBKEY];
 
-/// Manifest platform keys the release workflow publishes. Must match
-/// `scripts/write-latest-json.py`; a target without an entry has no installable
-/// update.
+/// Platform keys the release workflow publishes; must match
+/// `scripts/write-latest-json.py`.
 pub const PUBLISHED_PLATFORMS: &[&str] = &["windows-x86_64", "linux-x86_64", "macos-aarch64"];
 
-/// Wire-format version of `latest.json` this client understands. Adding a
-/// field does not bump it; a bump means a field changed meaning, and the client
-/// then refuses the manifest.
+/// Wire-format version of `latest.json`. Adding a field does not bump it; a bump
+/// means a field changed meaning and the manifest is refused.
 const MANIFEST_SCHEMA: u32 = 1;
 
 /// Default for a manifest written before the schema field existed.
@@ -55,13 +49,10 @@ fn default_manifest_schema() -> u32 {
 /// Manifest platform key for the running build.
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "windows-x86_64";
-/// Manifest platform key for the running build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
-/// Manifest platform key for the running build.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
-/// Manifest platform key for a target the release does not package.
 #[cfg(not(any(
     all(target_os = "windows", target_arch = "x86_64"),
     all(target_os = "linux", target_arch = "x86_64"),
@@ -76,13 +67,11 @@ const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
 /// Errors surfaced by update checking, downloading, or verification.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
-    /// Network or HTTP-status failure.
     #[error("update check failed: {0}")]
     Http(String),
     /// The manifest or artifact signature did not verify against the pinned key.
     #[error("update signature verification failed")]
     BadSignature,
-    /// The downloaded artifact hash does not match the signed manifest.
     #[error("update artifact hash mismatch")]
     BadHash,
     /// The manifest could not be parsed or carries an invalid version.
@@ -119,8 +108,7 @@ struct Manifest {
 pub struct AvailableUpdate {
     pub version: semver::Version,
     pub notes: Option<String>,
-    /// `None` when the release has no artifact for [`PLATFORM`]; the update is
-    /// still announced but cannot be installed in-app.
+    /// `None` when the release has no artifact for [`PLATFORM`].
     artifact: Option<PlatformArtifact>,
 }
 
@@ -134,7 +122,6 @@ struct PlatformArtifact {
 }
 
 impl AvailableUpdate {
-    /// Whether the release publishes a signed installer for this platform.
     #[must_use]
     pub fn downloadable(&self) -> bool {
         self.artifact.is_some()

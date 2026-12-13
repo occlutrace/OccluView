@@ -6,11 +6,10 @@ use super::{
 /// Split selected triangles into edge-connected components.
 ///
 /// Soup input is welded first; triangles joined only at a vertex stay separate.
-/// Components and their members are ascending.
+/// Components and members are ascending.
 ///
 /// # Errors
-/// Fails on point clouds, malformed triangles, or a selection length that does
-/// not match the triangle count.
+/// Fails on point clouds, malformed triangles, or a mismatched selection.
 pub fn selected_connected_components(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
@@ -189,7 +188,6 @@ mod tests {
                 u32::try_from(mesh.vertices.len() - 1).expect("small mesh")
             })
             .collect();
-        // Triangles 2..4 (the second cell) read the copies of vertices 1 and 4.
         for index in &mut mesh.indices[6..] {
             if *index == 1 {
                 *index = copies[0];
@@ -237,7 +235,6 @@ mod tests {
             vertices: (0..5)
                 .map(|i| EditVertex::at([i as f32, 0.0, 0.0]))
                 .collect(),
-            // Two triangles touching only at vertex 2.
             indices: vec![0, 1, 2, 2, 3, 4],
             topology: MeshTopology::TriangleMesh,
         };

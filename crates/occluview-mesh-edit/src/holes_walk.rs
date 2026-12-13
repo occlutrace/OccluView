@@ -40,7 +40,6 @@ impl DirectedEdgeOwners {
         Ok(Self { edges: deduped })
     }
 
-    /// The triangle owning the directed edge `from -> to`.
     pub(crate) fn owner(&self, from: usize, to: usize) -> Option<usize> {
         let key = Self::key(from, to);
         self.edges
@@ -50,14 +49,12 @@ impl DirectedEdgeOwners {
             .map(|(_, owner)| *owner as usize)
     }
 
-    /// Whether the directed edge `from -> to` exists.
     fn contains(&self, from: usize, to: usize) -> bool {
         self.edges
             .binary_search_by_key(&Self::key(from, to), |(key, _)| *key)
             .is_ok()
     }
 
-    /// Every directed edge, in key order.
     fn iter(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.edges.iter().map(|(key, _)| {
             let from = usize::try_from(key >> 32).unwrap_or(usize::MAX);

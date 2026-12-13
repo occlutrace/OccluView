@@ -128,7 +128,6 @@ pub struct Renderer {
     pub(crate) clip_layout: wgpu::BindGroupLayout,
     /// Sculpt brush uniform layout, shared with peer renderers.
     pub(crate) sculpt_brush_layout: wgpu::BindGroupLayout,
-    /// Layout for the display-only Sculpt tool uniform, also shared by peers.
     pub(crate) sculpt_tool_layout: wgpu::BindGroupLayout,
     /// Mutable per-renderer state; peers share only immutable handles.
     sculpt_brush_buffer: wgpu::Buffer,
@@ -161,7 +160,6 @@ pub struct Renderer {
     /// Cap uniform layout (group 1 of cap shader): a single vec4 colour.
     pub(crate) cap_uniform_layout: wgpu::BindGroupLayout,
     sample_count: u32,
-    /// Most recent wgpu uncaptured error, recorded by the device error handler.
     pub(crate) gpu_error: GpuErrorLatch,
     /// Set by the error handler; cleared by [`Renderer::clear_gpu_fault`].
     pub(crate) gpu_faulted: Arc<std::sync::atomic::AtomicBool>,
@@ -228,8 +226,7 @@ impl Renderer {
         &self.texture_layout
     }
 
-    /// The per-mesh uniform bind group layout (group 1). Exposed so callers
-    /// can build per-mesh bind groups for multi-mesh scenes.
+    /// The per-mesh uniform bind group layout (group 1).
     pub fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
         &self.mesh_layout
     }
@@ -261,7 +258,6 @@ impl Renderer {
             .write_buffer(&self.sculpt_brush_buffer, 0, bytemuck::bytes_of(brush));
     }
 
-    /// Upload the current display-only Sculpt cone/cylinder input.
     pub fn set_sculpt_tool(&self, tool: &SculptToolUniform) {
         self.sculpt_tool_shape.store(tool.shape, Ordering::Relaxed);
         self.queue
@@ -277,9 +273,8 @@ impl Renderer {
         &self.disabled_clip_bind_group
     }
 
-    /// Issue the draw for one mesh inside a render pass, picking the triangle
-    /// or point pipeline by `kind`. Pass `disabled_clip_bind_group()` in
-    /// `clip_bg` for no clipping.
+    /// Issue the draw for one mesh, picking the triangle or point pipeline by
+    /// `kind`. Pass `disabled_clip_bind_group()` in `clip_bg` for no clipping.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
@@ -468,8 +463,7 @@ impl Renderer {
             .map(|_| ())
     }
 
-    /// Take and clear the latest wgpu error, if any. `None` when empty or
-    /// poisoned.
+    /// Take and clear the latest wgpu error; `None` when empty or poisoned.
     pub fn take_gpu_error(&self) -> Option<String> {
         drain_gpu_error(&self.gpu_error)
     }

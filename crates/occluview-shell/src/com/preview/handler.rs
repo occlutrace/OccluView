@@ -65,8 +65,7 @@ pub(super) enum PreviewDragMode {
 }
 
 /// Explorer Preview Pane handler. Keeps a GPU-prepared scene resident so
-/// resizes and pointer input re-render without reparsing.
-// Cells make this `!Sync`, so it cannot use a free-threaded marshaler.
+/// resizes and pointer input re-render without reparsing. Cells make it `!Sync`.
 #[implement(
     IPreviewHandler,
     IOleWindow,
@@ -86,7 +85,6 @@ pub struct PreviewHandler {
     pub(super) preview_bitmap: std::cell::RefCell<Option<HBITMAP>>,
     pub(super) preview_scene: std::cell::RefCell<Option<PreviewSceneState>>,
     rect: std::cell::RefCell<RECT>,
-    // An `Rc` snapshot keeps the COM reference alive across a reentrant query.
     site: std::cell::RefCell<Option<Rc<IUnknown>>>,
     site_generation: std::cell::Cell<u64>,
     pub(super) drag_mode: std::cell::Cell<PreviewDragMode>,
@@ -121,7 +119,6 @@ impl PreviewHandler {
             .initialize_path(path.clone(), path_extension(&path));
         self.oversize_stream_len.set(None);
         self.preview_scene.borrow_mut().take();
-        // Release after the source borrow ends; it can reenter Initialize/Unload.
         drop(retired);
     }
 
@@ -170,7 +167,6 @@ impl PreviewHandler {
                     return Err(e_fail());
                 }
                 tracing::warn!(?error, "preview render failed; returning placeholder");
-                // The renderer drops itself after an error, so clear the scene.
                 self.preview_scene.borrow_mut().take();
                 let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
                 let spec = ThumbnailSpec {
@@ -270,7 +266,6 @@ impl PreviewHandler {
         rendered
     }
 
-    /// Load the preview input synchronously on the COM apartment.
     pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -278,7 +273,6 @@ impl PreviewHandler {
 
         let mut activation = self.source.borrow().token();
         let source_path = self.source.borrow().path().map(PathBuf::from);
-        // The borrow ends here so a custom `IStream` can reenter.
         let pending = self.source.borrow_mut().take_pending_stream();
         let mut scene_state = None;
         let mut oversize = None;
@@ -371,7 +365,6 @@ impl PreviewHandler {
         let (width, height) = self.preview_size();
         let style = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS;
         let create_param = std::ptr::from_ref::<Self>(self) as *const std::ffi::c_void;
-        // The child window carries the DLL's module identity, as the class registration does.
         let module = own_pinned_dll_module().map_err(|_| e_fail())?;
         // SAFETY: Explorer supplied `parent` via IPreviewHandler::SetWindow.
         let hwnd = unsafe {
@@ -409,8 +402,7 @@ impl PreviewHandler {
     pub(super) fn destroy_preview_window(&self) {
         let hwnd = self.preview_hwnd.replace(HWND::default());
         if !hwnd.0.is_null() {
-            // Clear `GWLP_USERDATA` even if `DestroyWindow` fails, so a surviving
-            // window cannot hold a dangling pointer.
+            // Clear `GWLP_USERDATA` so a surviving window cannot hold a dangling pointer.
             // SAFETY: `hwnd` is a child window created by this object.
             unsafe {
                 windows::Win32::UI::WindowsAndMessaging::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0)
@@ -430,7 +422,6 @@ impl PreviewHandler {
         self.preview_scene.borrow_mut().take();
         self.drag_mode.set(PreviewDragMode::None);
         self.drag_moved.set(false);
-        // Release after all state is cleared; it can reenter.
         drop(retired);
     }
 
@@ -460,8 +451,7 @@ impl PreviewHandler {
             };
             match self.drag_mode.get() {
                 PreviewDragMode::Orbit => {
-                    // Raw motion maps to the shared camera; presentation corrects
-                    // the vertical orientation.
+                    // Raw motion maps to the shared camera; presentation corrects vertical.
                     state.orbit_drag_delta(delta, size_px)
                 }
                 PreviewDragMode::Pan => state.pan_drag(delta, size_px),

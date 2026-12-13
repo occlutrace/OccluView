@@ -1,9 +1,5 @@
-//! Manifest fetch, signature checks, and verified artifact download.
-//!
-//! The client fetches `latest.json` and its detached signature over an
-//! HTTPS-only agent, verifies the signature before parsing, and compares
-//! versions. A download is written beside its destination and renamed only
-//! after its SHA-256 and signature match the signed manifest.
+//! Manifest fetch, signature checks, and verified artifact download. A download
+//! is written beside its destination and renamed only after verification.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -16,13 +12,9 @@ use super::{
     MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, PLATFORM, UPDATE_PUBKEYS,
 };
 
-/// Fetch and verify the manifest; report a newer version when one exists.
-///
-/// Returns `Ok(None)` when the running version is current (or newer).
-///
-/// # Errors
-/// Any network, signature, or manifest-shape failure. Callers treat errors as
-/// "no update today" and stay quiet. Never block the app on this.
+/// Fetch and verify the manifest; `Ok(None)` when the running version is current
+/// or newer.
+/// Errors are network, signature, or manifest-shape failures; callers stay quiet.
 pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>, UpdateError> {
     check_with(
         MANIFEST_URL,
@@ -32,10 +24,7 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
     )
 }
 
-/// [`check_for_update`] with injectable endpoints (tests).
-///
-/// # Errors
-/// See [`check_for_update`].
+/// [`check_for_update`] with injectable endpoints (tests); see it for errors.
 pub fn check_with(
     manifest_url: &str,
     manifest_sig_url: &str,
@@ -60,8 +49,7 @@ pub fn check_with(
     if !latest.cmp_precedence(&current).is_gt() {
         return Ok(None);
     }
-    // A missing platform entry is not an error: the newer release is still
-    // announced so the operator can fetch it manually from the release page.
+    // A missing platform entry is not an error; the release is still announced.
     let artifact = manifest
         .platforms
         .get(PLATFORM)
@@ -77,14 +65,9 @@ pub fn check_with(
     }))
 }
 
-/// Download the installer into `dest_dir`, verifying the SHA-256 from the
-/// signed manifest and the artifact's own minisign signature before returning
-/// the final path. A failed verification removes the temp file.
-///
-/// `progress` receives `(bytes_downloaded, total_bytes_if_known)`.
-///
-/// # Errors
-/// Network, I/O, hash, or signature failures.
+/// Download the installer into `dest_dir`, verifying hash and signature before
+/// returning the final path. `progress` gets `(bytes_downloaded, total_bytes)`.
+/// Errors are network, I/O, hash, or signature failures.
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -93,10 +76,7 @@ pub fn download_update(
     download_with(update, UPDATE_PUBKEYS, dest_dir, progress)
 }
 
-/// [`download_update`] with an injectable public key (tests).
-///
-/// # Errors
-/// See [`download_update`].
+/// [`download_update`] with an injectable public key (tests); see it for errors.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],
@@ -110,10 +90,8 @@ pub fn download_with(
     let agent = agent();
     let response = call_get(&agent, &artifact.url)?;
 
-    // The artifact name is attacker-shaped even after the signature check:
-    // a manifest publisher chooses it. Accept only the last URL segment, and
-    // only a plain name: no separators or colons, and not `.` or `..`, which
-    // would resolve to the destination directory itself.
+    // The artifact name comes from the publisher, so accept only the last URL
+    // segment, a plain name, and not `.` or `..`.
     let file_name = artifact
         .url
         .rsplit('/')
@@ -126,10 +104,8 @@ pub fn download_with(
     let final_path = dest_dir.join(file_name);
     let temp_path = dest_dir.join(format!("{file_name}.partial"));
 
-    // Any failure past this point (dropped connection, full disk, hash or
-    // signature mismatch, failed rename) must not leave a half-written
-    // `.partial` behind: a stale partial looks like a resumable download and
-    // would never be retried cleanly.
+    // Any failure past this point must not leave a `.partial` behind; a stale
+    // partial is never retried cleanly.
     match stream_and_verify(
         response,
         &temp_path,
@@ -157,10 +133,8 @@ pub(super) struct ArtifactVerification<'a> {
     pub(super) max_bytes: u64,
 }
 
-/// Stream the response body into `temp_path`, verifying its SHA-256 and its
-/// detached minisign signature against the signed manifest. Leaves the fully
-/// written temp file in place on success; the caller renames it and removes it
-/// on error.
+/// Stream the body into `temp_path`, verify hash and signature, and leave it for
+/// the caller to rename.
 pub(super) fn stream_and_verify(
     response: ureq::http::Response<ureq::Body>,
     temp_path: &Path,
@@ -200,8 +174,7 @@ pub(super) fn stream_and_verify(
         downloaded += read as u64;
         progress(downloaded, total);
     }
-    // Flush + sync so a write the OS buffered is on disk before the hash is
-    // trusted: a full disk surfaces here, not silently.
+    // Flush + sync so a buffered write failure surfaces before the hash is trusted.
     std::io::Write::flush(&mut file)?;
     file.sync_all()?;
     drop(file);
@@ -219,12 +192,9 @@ pub(super) fn stream_and_verify(
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
-/// Create the download directory. On Unix, refuse a symlink, a non-directory,
-/// or a directory another account can write to.
-///
-/// The verified installer waits here from the signature check until the
-/// operator clicks Install, so an account that can write here can swap the
-/// verified file for one the elevated installer runs.
+/// Create the download directory; on Unix refuse a symlink, a non-directory, or
+/// one other accounts can write. The verified installer waits here, so a
+/// writable directory would let another account swap it.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
@@ -257,8 +227,7 @@ pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     }
     #[cfg(not(unix))]
     {
-        // Windows: the caller places this under the per-user profile, whose ACL
-        // already excludes other accounts.
+        // Windows: the per-user profile ACL already excludes other accounts.
         std::fs::create_dir_all(dest_dir).map_err(UpdateError::Io)
     }
 }
@@ -267,10 +236,8 @@ pub(super) fn agent() -> ureq::Agent {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(HTTP_TIMEOUT))
         .max_redirects(5)
-        // Only HTTPS, including redirect hops. Artifacts are signature-checked,
-        // so this is not what keeps a bad one out; it keeps SECURITY.md's promise
-        // of two ordinary HTTPS GETs even when a manifest carries an http URL.
-        // Relaxed only for tests, whose loopback fixture server has no certificate.
+        // HTTPS only, including redirect hops, so a manifest cannot downgrade the
+        // fetch; relaxed for tests, whose loopback fixture has no certificate.
         .https_only(!cfg!(test))
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();
@@ -320,10 +287,6 @@ pub(super) fn fetch_bytes(
 }
 
 /// Accept the signature if any trusted key verifies it.
-///
-/// Trying each key rather than picking one by id keeps the caller free of key
-/// bookkeeping, and the cost is a handful of Ed25519 verifications on a
-/// kilobyte manifest.
 pub(super) fn verify_signature(
     pubkeys: &[&str],
     message: &[u8],

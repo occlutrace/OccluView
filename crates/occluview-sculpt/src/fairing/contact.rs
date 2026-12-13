@@ -5,8 +5,7 @@ use glam::DVec3;
 use super::system::{dot, FreeOperator};
 use super::*;
 
-/// A feasible position and the normal directions its contacts block. The owner
-/// supplies normals in the same frame as positions.
+/// A feasible position and the normal directions its contacts block.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
     pub position: DVec3,
@@ -23,8 +22,7 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`; ignored once three are held or it is
-    /// nearly parallel to one of them.
+    /// Block motion along `normal`; ignored once three are held or it is near-parallel.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
@@ -59,8 +57,7 @@ pub struct FairingContactStats {
 }
 
 /// Fair one selection under a caller-owned position constraint; contact removes
-/// forbidden motion only. Every row is revisited after its neighbours move, so
-/// contact may slide or release.
+/// forbidden motion only. Every row is revisited so contact may slide or release.
 /// `constrain` gets `(vertex, original, proposed)`; an untouched vertex must
 /// return its proposed position unchanged.
 #[allow(clippy::too_many_arguments)]
@@ -122,7 +119,6 @@ where
         for (x, p) in job.x.iter_mut().zip(projected) {
             *x = p.position;
         }
-        // Contact has its own bounded continuation, not an isolated projection.
         stats = continue_active_set(
             &job.operator,
             &job.diagonal,
@@ -136,9 +132,8 @@ where
     stats
 }
 
-/// Active-set solution of the original quadratic. Normal constraints stay
-/// outside CG; free and tangential coordinates remain coupled. No active set
-/// survives the call.
+/// Active-set solution of the original quadratic; normal constraints stay outside
+/// CG and no active set survives the call.
 fn continue_active_set<F>(
     operator: &FreeOperator,
     diagonal: &[f64],
@@ -165,8 +160,7 @@ where
         let mut settled = 0.0f64;
         for row in 0..positions.len() {
             residual[row] = rhs[row] - ax[row];
-            // The local minimizer decides the active set; testing the position
-            // alone never releases contact.
+            // The local minimizer decides; testing the position never releases.
             let Some(contact) = project(
                 row,
                 positions[row] + (residual[row] * (1.0 / diagonal[row])),
@@ -192,8 +186,7 @@ where
             );
             stats.linear_steps += steps;
         }
-        // Curved obstacles invalidate a frozen tangent plane; backtrack and
-        // accept only a decrease.
+        // Curved obstacles invalidate a frozen tangent plane; accept only a decrease.
         let mut accepted = false;
         let mut fraction = 1.0;
         while fraction >= 1.0 / 1024.0 {
@@ -239,8 +232,7 @@ struct ContactSolveScratch {
 }
 
 impl ContactSolveScratch {
-    /// Symmetric Gauss-Seidel on P*A*P, not P*A^-1*P; restricting only inverse
-    /// ends is a poor preconditioner near held margins.
+    /// Symmetric Gauss-Seidel on P*A*P, not P*A^-1*P.
     fn gauss_seidel_sweep(
         &mut self,
         operator: &FreeOperator,

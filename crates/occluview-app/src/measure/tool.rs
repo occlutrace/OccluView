@@ -85,8 +85,8 @@ impl MeasureTool {
         self.drag_start_measurement = None;
     }
 
-    /// Place an anchor at `point`; the second of a pair returns its length in mm.
-    /// Non-finite points are refused.
+    /// Place an anchor at `point`; the second of a pair returns its length in mm. Non-finite
+    /// points are refused.
     pub(crate) fn place_ruler_point(&mut self, point: Vec3) -> Option<f64> {
         if !point.is_finite() {
             return None;
@@ -174,8 +174,7 @@ impl MeasureTool {
         true
     }
 
-    /// Whether the dragged anchor follows the pointer yet; latched after the click
-    /// tolerance.
+    /// Whether the dragged anchor follows the pointer yet; latched after the click tolerance.
     pub(crate) fn ruler_drag_follows(&mut self, moved_past_click: bool) -> bool {
         self.drag_moved |= moved_past_click;
         self.drag_moved
@@ -362,8 +361,7 @@ fn world_triangle(entry: &SceneMesh, tri: &[u32]) -> Option<[Vec3; 3]> {
     Some(out)
 }
 
-/// Interpolated world-space normal at `point`, falling back to the face normal; `None`
-/// if both degenerate.
+/// Interpolated world-space normal at `point`, else the face normal; `None` if both degenerate.
 fn surface_normal_at(
     entry: &SceneMesh,
     tri: &[u32],

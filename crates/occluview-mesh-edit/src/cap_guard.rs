@@ -1,8 +1,6 @@
 //! Post-cap self-intersection guard: whether a candidate cap pierces itself or
-//! the surface around its rim, or reuses a triangle the surface already has.
-//! Pairs sharing a vertex id are skipped; only strictly interior contact in
-//! `f64` counts, so seam vertices with duplicate positions do not trip it.
-//! Coplanar overlap without piercing is out of scope.
+//! the surface near its rim, or reuses a surface triangle. Pairs sharing a vertex
+//! id are skipped; only strictly interior contact in `f64` counts.
 
 use std::collections::HashSet;
 
@@ -11,10 +9,8 @@ use glam::{DVec3, Vec3};
 use super::cap_support::TakenTriangles;
 use super::MeshEditBuffers;
 
-/// Strict-interior margin for the segment parameter and barycentrics.
 const PIERCE_EPSILON: f64 = 1e-9;
 
-/// Vertex-to-incident-triangle CSR map, built once per fill run.
 pub(super) struct VertexTriangleIncidence {
     offsets: Vec<usize>,
     data: Vec<usize>,
@@ -50,7 +46,6 @@ impl VertexTriangleIncidence {
         }
     }
 
-    /// The triangles around `vertex`, ascending.
     pub(super) fn triangles_of(&self, vertex: usize) -> &[usize] {
         if vertex + 1 >= self.offsets.len() {
             return &[];
@@ -59,18 +54,14 @@ impl VertexTriangleIncidence {
     }
 }
 
-/// One candidate cap in local indices: `0..rim.len()` map to rim ids in ring
-/// order, the rest to generated vertices at `generated_base + (local - rim.len())`.
+/// One candidate cap in local indices: `0..rim.len()` are rim positions, the rest
+/// generated vertices at `generated_base + (local - rim.len())`.
 pub(super) struct CapCandidate<'a> {
-    /// Global rim vertex ids in ring order.
     pub(super) rim: &'a [usize],
-    /// Same order as `rim`.
     pub(super) rim_positions: &'a [Vec3],
     /// Empty for plain caps.
     pub(super) generated: &'a [Vec3],
-    /// First global id assigned to generated vertices.
     pub(super) generated_base: usize,
-    /// Cap triangles in local indices.
     pub(super) triangles: &'a [[usize; 3]],
 }
 
@@ -109,7 +100,6 @@ pub(super) fn piercing_cap_triangles(
     piercing
 }
 
-/// The cap and the surface around its rim as the guard reads them.
 fn guard_triangles(
     mesh: &MeshEditBuffers,
     incidence: &VertexTriangleIncidence,
@@ -182,12 +172,11 @@ pub(super) fn cap_duplicates_surface(triangles: &[[usize; 3]], taken: &TakenTria
         })
 }
 
-/// One triangle in the guard's world. Generated cap vertices use ids past the
-/// mesh vertex count, so they never collide with surface ids.
+/// One triangle in the guard's world; generated ids sit past the mesh vertex
+/// count, so they never collide with surface ids.
 pub(super) struct GuardTriangle {
     /// Used only to reject pairs sharing a vertex.
     pub(super) ids: [usize; 3],
-    /// Vertex positions.
     pub(super) positions: [Vec3; 3],
 }
 

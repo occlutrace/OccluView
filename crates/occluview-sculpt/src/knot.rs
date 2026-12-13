@@ -36,6 +36,9 @@ pub fn clamp_dab_displacement<S: KnotSurface + ?Sized>(
     let w = weight.min(1.0);
     let here = surface.knot_position(vertex);
     let normal = surface.knot_normal(vertex);
+    if !normal.is_finite() || normal.length() <= 1e-12 {
+        return raw * w;
+    }
     let unit = normal * (1.0 / normal.length());
     let along = raw.dot(unit);
     let tangent = raw - unit * along;

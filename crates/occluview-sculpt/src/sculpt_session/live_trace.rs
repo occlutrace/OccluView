@@ -1,7 +1,5 @@
-//! Per-pointer-call evidence for the operator console: flags, refusal counters,
-//! journal deltas, an optional footprint report, and the brush kinematics that
-//! moved vertices, packed into a fixed wire record. The footprint report runs
-//! only when operator diagnostics are enabled.
+//! Per-pointer-call evidence for the operator console, packed into a fixed wire
+//! record. The footprint report runs only with operator diagnostics enabled.
 
 use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
@@ -9,21 +7,16 @@ use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 /// Packed live dab evidence. Native operator diagnostics consume this wire order.
 #[derive(Clone, Copy, Debug)]
 pub struct LiveTrace {
-    /// Packed integer evidence words.
     pub words: [u32; Self::WORDS],
-    /// Packed float evidence values.
     pub floats: [f32; Self::FLOATS],
 }
 
 impl LiveTrace {
-    /// Number of integer words per trace.
     pub const WORDS: usize = 51;
-    /// Number of float values per trace.
     pub const FLOATS: usize = 24;
 }
 
-/// Version stamped into every live trace. Bump it when brush or remesh
-/// behaviour changes.
+/// Version stamped into every live trace; bump when brush or remesh changes.
 pub const SCULPT_LIVE_KERNEL: u32 = 523;
 
 impl Default for LiveTrace {
@@ -35,23 +28,20 @@ impl Default for LiveTrace {
     }
 }
 
-/// Accumulators for one pointer call. Pose fields are the last applied dab;
-/// counters and spread are the call union.
+/// Accumulators for one pointer call: pose fields are the last dab, counters the
+/// call union.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LiveKinematics {
-    /// The pose this pointer call applied, for the published live line.
+    /// The mode this pointer call applied.
     pub mode: u32,
     pub radius: f32,
     pub strength: f32,
-    /// Always zero. Reserved wire slot, kept so the published layout stays
-    /// stable.
+    /// Always zero; reserved wire slot.
     pub pre_densify_ops: u32,
     pub remesh_ops: u32,
-    /// Always zero. Reserved wire slot, kept so the published layout stays
-    /// stable.
+    /// Always zero; reserved wire slot.
     pub keep_restored: u32,
-    /// Always zero. Reserved wire slot, kept so the published layout stays
-    /// stable.
+    /// Always zero; reserved wire slot.
     pub keep_candidates: u32,
     pub weighted: u32,
     pub proposals: u32,
@@ -64,7 +54,7 @@ pub(crate) struct LiveKinematics {
     pub facing: f32,
     pub amplitude: f32,
     pub gain: f32,
-    /// Sheet-share minimum, maximum and mean, as fractions of full share.
+    /// Sheet-share min, max and mean, as fractions of full share.
     pub front_min: f32,
     pub front_max: f32,
     pub front_mean: f32,
@@ -86,9 +76,8 @@ pub(crate) struct LiveKinematics {
 }
 
 impl SculptSession {
-    /// Snapshot what this pointer call did and what the live surface looks
-    /// like after it.
-    // one packed evidence record is built from its counters in one place.
+    /// Snapshot what this pointer call did and the live surface after it.
+    // One packed evidence record is built from its counters in one place.
     #[allow(clippy::too_many_arguments)]
     #[allow(clippy::too_many_lines)]
     pub(crate) fn capture_live_trace(
@@ -106,7 +95,7 @@ impl SculptSession {
         let after = diag::peek();
         let delta = |now: u32, then: u32| now.saturating_sub(then);
         let kin = self.live_kin;
-        // Bits 5 and 10 remain reserved so published flag values keep their meaning.
+        // Bits 5 and 10 stay reserved so published flag values keep their meaning.
         let mut flags = 0u32;
         if self.remesh_armed {
             flags |= 1;
@@ -123,8 +112,7 @@ impl SculptSession {
         if kin.keep_candidates > 0 {
             flags |= 32;
         }
-        // Bits 7 and 8 both report a remesh cycle: densify and re-triangulate
-        // run in one pass, so either operation sets both.
+        // Densify and re-triangulate run in one pass, so either sets both bits.
         if kin.remesh_ops > 0 {
             flags |= 128;
             flags |= 256;
@@ -177,8 +165,6 @@ impl SculptSession {
         } else {
             FootprintAudit::default()
         };
-        // The pose this call applied, from the live kinematics the brush
-        // solvers publish. A call that placed no dab reports zeros.
         let (mode, radius, strength) = (kin.mode, kin.radius, kin.strength);
         let journal_bytes = self.stroke_topo_bytes.min(u32::MAX as u64) as u32;
         let facing_code = if kin.facing < 0.0 {
@@ -227,8 +213,6 @@ impl SculptSession {
         words[36] = kin.weighted;
         words[37] = kin.proposals;
         words[38] = self.vertex_count() as u32;
-        // Kernel identity, so a consumer can detect records produced by a
-        // different kernel.
         words[39] = SCULPT_LIVE_KERNEL;
         words[40] = (kin.target_mm * 1000.0).round().max(0.0) as u32;
         words[41] = (kin.toward_frac * 1000.0).round().clamp(0.0, 1000.0) as u32;
@@ -238,8 +222,7 @@ impl SculptSession {
         words[45] = journal_bytes;
         words[46] = facing_code;
         words[47] = (kin.front_mean * 1000.0).round().clamp(0.0, 1000.0) as u32;
-        // Camera-hidden faces stay in the index, so deg/floor/flip stay 0
-        // while the operator looks through the stroke. Count them here.
+        // Camera-hidden faces stay in the index, so count them here.
         words[48] = audit.camera_back;
         words[49] = audit.camera_edge;
         words[50] = audit.camera_hid;
@@ -279,8 +262,7 @@ impl SculptSession {
         }
         let mut seen: HashSet<u32> = HashSet::default();
         let mut edges: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::default();
-        // Same draw floor Smooth and Add enforce: a face this small is a hole
-        // on a one-sided rasterizer.
+        // Same draw floor Smooth and Add enforce; smaller faces are holes.
         for &group in groups {
             if self
                 .group_retired
@@ -329,9 +311,8 @@ impl SculptSession {
                 {
                     let view = view.normalize_or_zero();
                     let now_signed = post_cross * facing;
-                    // Front faces have signed n·view < 0, so -n·view is the
-                    // covering amount. GPU FrontSide draws the reverse and
-                    // edge-on faces as empty.
+                    // Front faces have signed n·view < 0; GPU FrontSide draws
+                    // the reverse and edge-on faces as empty.
                     let post_cam = -now_signed.dot(view);
                     let now_cos = post_cam / double_area;
                     if post_cam < 0.0 {

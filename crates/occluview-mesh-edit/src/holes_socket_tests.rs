@@ -1,5 +1,5 @@
 //! Socket capping end to end: lasso delete, membrane and interpolated caps,
-//! rim simplicity, and the healing passes that run before a fill.
+//! rim simplicity, and rim healing.
 
 // Grid fixtures use conventional axis names (i, j, u, v, x, y).
 #![allow(clippy::many_single_char_names)]
@@ -129,7 +129,7 @@ fn lasso_delete_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
         .collect()
 }
 
-/// Every face on a socket boundary vertex; the sheet border stays unmarked.
+/// Faces touching a socket boundary vertex; the sheet border stays unmarked.
 fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
     let mut directed: HashSet<(u32, u32)> = HashSet::new();
     for tri in mesh.indices.as_chunks::<3>().0 {
@@ -137,7 +137,7 @@ fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
             directed.insert(e);
         }
     }
-    // Clears the lasso reach but stays inside the sheet border.
+    // Reaches past the lasso but stays inside the sheet border.
     let near_socket = |vertex: u32| {
         let [x, y, _] = mesh.vertices[vertex as usize].position;
         (x - 3.0).hypot(y) < 5.0
@@ -157,7 +157,7 @@ fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
         .collect()
 }
 
-/// Count half-edges without an opposing twin; zero means the mesh is closed.
+/// Half-edges without an opposing twin; zero means closed.
 fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
     let mut directed: HashSet<(u32, u32)> = HashSet::new();
     for tri in mesh.indices.as_chunks::<3>().0 {
@@ -171,7 +171,7 @@ fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
         .count()
 }
 
-/// Delete then close: the socket closes watertight with no damaged rims.
+/// The socket closes watertight with no damaged rims.
 #[test]
 fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
     let mesh = dome_with_tooth(140, 80);
@@ -218,10 +218,8 @@ fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
     );
 }
 
-/// A 600-point wavy rim past the 512-edge leaf limit caps watertight.
 #[test]
 fn hierarchical_membrane_caps_a_large_rim_watertight() {
-    // Wavy and out of plane, past the leaf limit: ear clipping is not enough.
     let n = 600;
     let points: Vec<Vec3> = (0..n)
         .map(|k| {
@@ -235,7 +233,6 @@ fn hierarchical_membrane_caps_a_large_rim_watertight() {
         .expect("large rim must triangulate");
     assert_eq!(tris.len(), n - 2, "a full fan has n - 2 triangles");
 
-    // Interior edges in two triangles; exactly n rim edges on the boundary.
     let mut edge_use: HashMap<(usize, usize), i32> = HashMap::new();
     for t in &tris {
         assert!(t[0] < n && t[1] < n && t[2] < n);
@@ -272,10 +269,8 @@ fn hierarchical_membrane_is_deterministic() {
     assert_eq!(a, b, "the membrane triangulation must be deterministic");
 }
 
-/// Drops dangling lone and needle triangles; a clean mesh returns `None`.
 #[test]
 fn heal_boundary_rims_drops_lone_triangles_and_leaves_clean_meshes_alone() {
-    // Two triangles sharing an edge plus a lone nick.
     let good = MeshEditBuffers {
         vertices: vec![
             EditVertex::at([0.0, 0.0, 0.0]),
@@ -314,7 +309,6 @@ fn heal_boundary_rims_drops_lone_triangles_and_leaves_clean_meshes_alone() {
     );
 }
 
-/// Healing is off by default: a lone-triangle nick is refused as damaged.
 #[test]
 fn close_holes_without_healing_refuses_lone_triangle_nick() {
     let mesh = MeshEditBuffers {
@@ -330,7 +324,7 @@ fn close_holes_without_healing_refuses_lone_triangle_nick() {
         .expect("fill")
         .report;
     assert_eq!(report.healed_rims, 0, "default options must not heal");
-    // The only cap for a lone triangle is its reverse twin, so it is refused.
+    // A lone triangle has no cap but its reverse twin, so none is filled.
     assert_eq!(report.filled_holes, 0);
 }
 
@@ -360,7 +354,6 @@ fn tooth_socket_close_is_deterministic() {
     assert_eq!(a.report, b.report);
 }
 
-/// Uneven wiggles stay simple; a genuine self-crossing is refused.
 #[test]
 fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
     let n = 60;
@@ -377,7 +370,6 @@ fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
         "a wiggly rim with non-uniform edges must stay simple"
     );
 
-    // Hourglass: edges 0-1 and 2-3 intersect.
     let crossing = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 1.0, 0.0),
@@ -390,7 +382,6 @@ fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
     );
 }
 
-/// A rim over 200 edges gets an interpolated cap without 45-degree spikes.
 #[test]
 fn large_rim_gets_interpolated_cap_without_spikes() {
     let (nu, nv) = (160, 110);
@@ -449,7 +440,6 @@ fn large_rim_gets_interpolated_cap_without_spikes() {
         "an interpolated cap generates interior vertices; a membrane generates none"
     );
 
-    // Dihedral angles on every edge owned by a cap triangle.
     let positions: Vec<Vec3> = result
         .mesh
         .vertices

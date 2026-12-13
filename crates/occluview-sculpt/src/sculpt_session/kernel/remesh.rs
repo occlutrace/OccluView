@@ -156,7 +156,6 @@ impl SculptSession {
         self.topology.incident_triangles(group).len() < self.topology.neighbors(group).len()
     }
 
-    /// Groups that still hold faces: every minted slot less retired merges.
     pub(super) fn live_group_count(&self) -> u32 {
         (self.topology.group_count() as u32).saturating_sub(self.retired_groups)
     }

@@ -119,7 +119,6 @@ impl SculptTool {
             .is_some_and(|worker| !worker.is_quiescent())
     }
 
-    /// Whether a mesh edit must wait for Sculpt to settle.
     pub(crate) fn is_busy(&self) -> bool {
         self.stroke.is_some()
             || !self.pending_presses.is_empty()

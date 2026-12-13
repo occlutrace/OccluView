@@ -1,6 +1,5 @@
 //! Stateless geometry for the cut disc: follow orientation, normal smoothing,
-//! radius scaling, hit-testing and drag transforms. Every function is pure; the
-//! state machine lives in [`crate::cut::cut_manipulator`].
+//! radius scaling, hit-testing and drag transforms.
 
 use crate::cut::cut_manipulator::{
     ArchFrame, CutCursor, CutFrameInput, DiscDrag, DiscPose, CENTER_GRAB_RADIUS_PX,
@@ -9,13 +8,11 @@ use crate::cut::cut_manipulator::{
 use eframe::egui::Pos2;
 use glam::{Quat, Vec2, Vec3};
 
-/// Blend range on the sine of the angle between normal and view; a range
-/// avoids flipping the disc on a small cursor move.
+/// Blend range on the sine of the angle between normal and view.
 const FOLLOW_BLEND_START: f32 = 0.015;
 const FOLLOW_BLEND_END: f32 = 0.12;
 
-/// Plane normal at `point`: the arch tangent, else the cross of normal and
-/// view blended from `camera_right`.
+/// Plane normal at `point`: the arch tangent, else the normal-view cross.
 pub(crate) fn follow_plane_normal(
     arch_frame: Option<ArchFrame>,
     point: Vec3,
@@ -56,8 +53,7 @@ fn local_arch_tangent(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     (tangent.length_squared() > f32::EPSILON).then_some(tangent)
 }
 
-/// Radial spoke at `point`, or `None` near the centroid or for a degenerate
-/// frame.
+/// Radial spoke at `point`, or `None` near the centroid.
 fn local_arch_normal(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     let offset = point - frame.centroid;
     let in_plane = frame.axis0 * offset.dot(frame.axis0) + frame.axis1 * offset.dot(frame.axis1);
@@ -65,8 +61,7 @@ fn local_arch_normal(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     (normalized.length_squared() > f32::EPSILON).then_some(normalized)
 }
 
-/// Exponential smoothing toward `raw`; falls back to the sample when there is
-/// no prior state.
+/// Exponential smoothing toward `raw`, or the sample without prior state.
 pub(crate) fn smooth_normal(prev: Option<Vec3>, raw: Vec3, blend: f32) -> Vec3 {
     let mut raw = raw.normalize_or_zero();
     match prev {
@@ -92,8 +87,7 @@ pub(crate) fn scale_radius(radius: f32, notches: f32) -> f32 {
     (radius * RADIUS_WHEEL_STEP.powf(notches)).clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM)
 }
 
-/// Classify a primary press into a drag. Ctrl tilts, an unmodified press on the
-/// body translates, and the halo outside the rim pushes or pulls.
+/// Classify a press: Ctrl tilts, the body translates, the rim halo pushes or pulls.
 pub(crate) fn begin_drag(pose: &DiscPose, input: &CutFrameInput) -> Option<DiscDrag> {
     let center = input.disc_center_screen?;
     let pointer = input.pointer?;
@@ -181,8 +175,6 @@ pub(crate) fn translate_in_plane(
     center0 + planar
 }
 
-/// Slide the center along the plane normal by the pointer motion's normal
-/// component.
 pub(crate) fn push_pull(
     center0: Vec3,
     plane_normal: Vec3,
@@ -228,7 +220,6 @@ pub(crate) fn arcball_rotation(
     Quat::from_rotation_arc(s0.normalize(), s1.normalize())
 }
 
-/// Sphere vector in world space; the out-of-screen axis points at the camera.
 #[allow(clippy::too_many_arguments)]
 fn arcball_sphere_vec(
     center: Pos2,

@@ -1,6 +1,6 @@
 //! Per-mesh GPU uniform: model matrix, tint, opacity, display flags, and the
 //! occlusal-contact paint ramp. Bound at group 1, binding 0; layout matches the
-//! WGSL struct (400 bytes, 16-byte aligned).
+//! WGSL struct.
 
 use bytemuck::{Pod, Zeroable};
 

@@ -46,7 +46,6 @@ pub struct PairFit {
     pub max_pair_err: f64,
     /// Indices of pairs dropped as outliers, ascending.
     pub rejected: Vec<u32>,
-    /// Median fixed pairwise distance over median moving pairwise distance.
     pub unit_ratio: f64,
 }
 
@@ -58,17 +57,14 @@ pub enum FitRejection {
         have: usize,
         max: usize,
     },
-    /// Fewer complete pairs than any fit can use.
     TooFewPairs {
         have: usize,
         need: usize,
     },
-    /// The point lists differ in length.
     Unpaired {
         moving: usize,
         fixed: usize,
     },
-    /// The configuration does not determine a rotation.
     Degenerate {
         /// Per world axis, whether rotation about it is undetermined.
         weak_axes: [bool; 3],
@@ -103,11 +99,9 @@ const ALL_AXES_WEAK: FitRejection = FitRejection::Degenerate {
 pub struct FitBounds {
     /// Bounding-box centre of the moving mesh, in its local frame.
     pub moving_center: DVec3,
-    /// Bounding-box diagonal of the moving mesh, in millimetres.
     pub moving_extent: f64,
     /// Bounding-box centre of the fixed mesh, in world.
     pub fixed_center: DVec3,
-    /// Bounding-box diagonal of the fixed mesh, in millimetres.
     pub fixed_extent: f64,
 }
 
@@ -131,8 +125,7 @@ impl FitBounds {
 
 /// Fit `moving` onto `fixed` and return the pose with its diagnostics.
 ///
-/// `normals` supplies the clicked normals for the two-pair case. Returns the
-/// [`FitRejection`] explaining a refusal.
+/// `normals` supplies the clicked normals for the two-pair case.
 pub fn fit_pairs(
     moving: &[DVec3],
     fixed: &[DVec3],

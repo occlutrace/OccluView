@@ -1,7 +1,5 @@
-//! Fill-holes scenario tests: the textured-scan default-fill contract (close
-//! every interior hole, protect the scan border, report per reason), pinch and
-//! edge-sharing rims, tiny rims, unwelded seams, pinholes, attribute blending,
-//! and a dense rim that must terminate.
+//! Fill-holes scenarios: default fill, pinch and shared rims, seams, pinholes,
+//! attribute blending, and termination.
 
 use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology, fill_holes};
 use glam::Vec3;
@@ -63,11 +61,7 @@ fn guard_off() -> MeshEditOptions {
     }
 }
 
-// textured scan
-
-/// Spherical shell with a large natural border, four interior holes (~3, 10, 25,
-/// 60 mm perimeter), one border-pinch hole, and one hourglass island. Returns
-/// the mesh and the expected interior-hole count.
+/// Shell with four interior holes, a border pinch, and an hourglass island.
 fn textured_scan_shell() -> (MeshEditBuffers, usize) {
     let radius = 40.0_f32;
     let sectors = 220_usize;
@@ -92,9 +86,7 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
         grid.push(row);
     }
 
-    // Hole descriptors: (ring, sector, angular half-extent scaled to reach the
-    // requested perimeter). Perimeter of a small circular hole of angular
-    // radius alpha on the sphere: ~2*pi*R*alpha (alpha in radians, small).
+    // Hole descriptors: ring, sector, and requested perimeter in mm.
     let hole_centers = [
         (12_usize, 30_usize, 3.0_f32),
         (20, 90, 10.0),
@@ -113,7 +105,7 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
         let center = position(ri0, si0);
         for ri in 0..rings {
             for si in 0..sectors {
-                // Both triangles of the cell (ri, si) share the cell corner.
+                // Both triangles of the cell share the corner.
                 let corner = position(ri, si);
                 if (corner - center).length() < chord_limit {
                     removed.insert((ri, si));
@@ -125,9 +117,7 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
         mark_hole(ri, si, perimeter);
     }
 
-    // Pinch hole: the [a, c, b] triangle of an outermost-row cell has exactly
-    // one vertex (c) on the border rim. Removing it leaves a 3-edge hole that
-    // touches the border loop at that single vertex, a boundary pinch.
+    // Removing [a, c, b] of this cell leaves a hole touching the border at one vertex.
     let pinch_cell = (rings - 1, 200_usize);
 
     let mut indices = Vec::new();
@@ -149,9 +139,7 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
         }
     }
 
-    // Hourglass island: rim 0->1->2->3 crosses itself (edges 0-1 and 2-3),
-    // fanned from a deep apex. Genuinely non-simple: must be refused as
-    // damaged, never capped.
+    // Self-crossing rim fanned from an apex: non-simple, must be refused.
     let base = vertices.len() as u32;
     for p in [
         [70.0, 0.0, 0.0],
@@ -166,9 +154,7 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
         indices.extend_from_slice(&[base + 4, base + x, base + y]);
     }
 
-    // Interior rims: the four punched holes, plus the border-pinch hole,
-    // plus one extra rim: the 60 mm staircase removal region touches itself
-    // at a grid corner and pinch-splits into two loops (deterministic).
+    // Four punched holes, the border pinch, and one extra rim from a self-touching region.
     let interior_holes = hole_centers.len() + 2;
     (tri_mesh(vertices, indices), interior_holes)
 }
@@ -178,9 +164,7 @@ fn textured_scan_default_closes_all_interior_holes_and_protects_the_border() {
     let (mesh, interior_holes) = textured_scan_shell();
     let result = fill_holes(&mesh, None, MeshEditOptions::default()).expect("textured scan fill");
 
-    // Every interior hole closes, the 60 mm one included (no mm gate by
-    // default). The scan border is the only protected rim; the hourglass
-    // island is refused as damaged.
+    // Every interior hole closes; the border and the hourglass stay open.
     assert_eq!(
         result.report.filled_holes, interior_holes,
         "every interior hole must close by default"
@@ -196,9 +180,8 @@ fn textured_scan_default_closes_all_interior_holes_and_protects_the_border() {
         "one warning per skipped loop, whatever the reason"
     );
 
-    // All remaining positive-length boundary edges belong to the border loop
-    // or the refused hourglass (4 edges). The capped pinch hole leaves one
-    // zero-length crack between the two junction copies.
+    // Remaining boundary: the border plus the hourglass; the pinch leaves a
+    // zero-length crack.
     let sectors = 220;
     assert_eq!(
         positive_length_boundary_edges(&result.mesh),
@@ -207,8 +190,7 @@ fn textured_scan_default_closes_all_interior_holes_and_protects_the_border() {
     );
 }
 
-/// Boundary edges with nonzero length (zero-length junction cracks between
-/// coincident-position copies are invisible and intentionally tolerated).
+/// Boundary edges with nonzero length; zero-length junction cracks are tolerated.
 fn positive_length_boundary_edges(mesh: &MeshEditBuffers) -> usize {
     let mut directed = HashSet::new();
     for triangle in mesh.indices.as_chunks::<3>().0 {
@@ -236,21 +218,16 @@ fn textured_scan_optional_mm_restraint_still_limits_large_holes() {
     };
     let result = fill_holes(&mesh, None, restrained).expect("restrained fill");
 
-    // ~3 and ~10 mm holes close (plus the tiny border-pinch hole); ~25 and
-    // ~60 mm, and the corner fragment of the 60 mm region, are held back
-    // by the operator's explicit mm restraint.
+    // The mm restraint holds back the two large holes and a corner fragment.
     assert_eq!(result.report.filled_holes, 3);
     assert_eq!(result.report.skipped_oversize_rims, 3);
     assert_eq!(result.report.skipped_border_rims, 1);
 }
 
-// pinch matrix
-
 #[test]
 fn three_fans_meeting_at_one_vertex_all_close() {
-    // Three bowls sharing a single pinch vertex: the junction splits into one
-    // copy per fan and every rim closes independently.
-    let mut vertices = vec![v([0.0, 0.0, 0.0])]; // shared pinch vertex
+    // The junction splits into one vertex copy per fan.
+    let mut vertices = vec![v([0.0, 0.0, 0.0])];
     let mut indices = Vec::new();
     for k in 0..3 {
         let angle = std::f32::consts::TAU * (k as f32) / 3.0;
@@ -265,7 +242,7 @@ fn three_fans_meeting_at_one_vertex_all_close() {
             clippy::manual_midpoint,
             reason = "preserve established last-bit geometry fixture"
         )]
-        vertices.push(v([0.5 * (c - s), 0.5 * (s + c), 1.0])); // apex
+        vertices.push(v([0.5 * (c - s), 0.5 * (s + c), 1.0]));
         let apex = base + 3;
         let ring = [0, base, base + 1, base + 2];
         for i in 0..4 {
@@ -287,25 +264,23 @@ fn three_fans_meeting_at_one_vertex_all_close() {
 
 #[test]
 fn two_holes_joined_through_a_shared_interior_edge_close_as_one() {
-    // Two bowls whose open squares share one properly-wound edge: that edge
-    // is interior (twinned), so the two openings form one composite 6-edge
-    // hole. It must close watertight as a single hole.
+    // The shared edge is properly wound, so both openings form one 6-edge hole.
     let mut vertices = vec![
-        v([0.0, 0.0, 0.0]),  // 0: shared a
-        v([1.0, 0.0, 0.0]),  // 1: shared b
-        v([1.0, 1.0, 0.0]),  // 2
-        v([0.0, 1.0, 0.0]),  // 3
-        v([1.0, -1.0, 0.0]), // 4
-        v([0.0, -1.0, 0.0]), // 5
+        v([0.0, 0.0, 0.0]),
+        v([1.0, 0.0, 0.0]),
+        v([1.0, 1.0, 0.0]),
+        v([0.0, 1.0, 0.0]),
+        v([1.0, -1.0, 0.0]),
+        v([0.0, -1.0, 0.0]),
     ];
     let mut indices = Vec::new();
-    // Bowl A above (rim 0,1,2,3), apex up at z=1.
+    // Bowl A above, rim 0,1,2,3.
     vertices.push(v([0.5, 0.5, 1.0]));
     let apex_a = 6;
     for (x, y) in [(0u32, 1u32), (1, 2), (2, 3), (3, 0)] {
         indices.extend_from_slice(&[apex_a, x, y]);
     }
-    // Bowl B below (rim 1,0,5,4, opposite traversal of the shared edge).
+    // Bowl B below, rim 1,0,5,4.
     vertices.push(v([0.5, -0.5, 1.0]));
     let apex_b = 7;
     for (x, y) in [(1u32, 0u32), (0, 5), (5, 4), (4, 1)] {
@@ -321,7 +296,7 @@ fn two_holes_joined_through_a_shared_interior_edge_close_as_one() {
 
 #[test]
 fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
-    // 3-edge: tetrahedron missing one face.
+    // Tetrahedron missing one face.
     let tetra = tri_mesh(
         vec![
             v([0.0, 0.0, 0.0]),
@@ -335,7 +310,7 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     assert_eq!(result.report.filled_holes, 1);
     assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
 
-    // 4-edge: square bowl.
+    // Square bowl.
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
     push_bowl(
@@ -354,7 +329,7 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     assert_eq!(result.report.filled_holes, 1);
     assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
 
-    // 5-edge: pentagon fan from an apex.
+    // Pentagon fan from an apex.
     let mut vertices = Vec::new();
     for i in 0..5 {
         let t = std::f32::consts::TAU * (i as f32) / 5.0;
@@ -371,13 +346,9 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
 }
 
-// soup seams
-
 #[test]
 fn unwelded_duplicate_position_seam_closes_watertight() {
-    // STL-soup seam: the rim passes through a position that exists twice with
-    // distinct indices (one triangle references the copy), which re-routes
-    // the boundary loop over the apex as a strongly folded 6-ring.
+    // A duplicated rim position re-routes the boundary loop over the apex.
     let mut mesh = {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
@@ -394,12 +365,10 @@ fn unwelded_duplicate_position_seam_closes_watertight() {
         );
         tri_mesh(vertices, indices)
     };
-    // Duplicate rim vertex 1 (position copy, distinct index) and repoint one
-    // incident triangle to the copy.
+    // Duplicate rim vertex 1 and repoint one incident triangle to the copy.
     let copy = mesh.vertices[1];
     mesh.vertices.push(copy);
     let duplicate = (mesh.vertices.len() - 1) as u32;
-    // Triangle (apex, 1, 2) becomes (apex, dup, 2).
     let slot = mesh
         .indices
         .as_chunks::<3>()
@@ -412,8 +381,7 @@ fn unwelded_duplicate_position_seam_closes_watertight() {
     mesh.indices[slot] = duplicate;
 
     let result = fill_holes(&mesh, None, guard_off()).expect("soup fill");
-    // The rim walks as one valid 6-loop through the apex; its planar projection
-    // self-overlaps, so the projection-free minimum-weight fallback closes it.
+    // The projection self-overlaps, so the minimum-weight fallback closes the rim.
     assert_eq!(result.report.filled_holes, 1, "seam slit closes");
     assert_eq!(result.report.skipped_damaged_rims, 0);
     assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
@@ -421,17 +389,15 @@ fn unwelded_duplicate_position_seam_closes_watertight() {
 
 #[test]
 fn rim_with_duplicate_position_but_distinct_indices_on_one_loop_still_closes() {
-    // A single valid loop that visits two distinct indices carrying the same
-    // position (legal in dental formats). The cap must not weld or panic.
+    // Two distinct indices with the same position must not weld or panic.
     let mut vertices = Vec::new();
     for i in 0..8 {
         let t = std::f32::consts::TAU * (i as f32) / 8.0;
         vertices.push(v([t.cos(), t.sin(), 0.1 * (2.0 * t).sin()]));
     }
-    // Vertex 8 duplicates vertex 0's position; the ring uses both (0 at the
-    // seam start, 8 as an extra rim sample stitched between 7 and 0).
+    // Vertex 8 duplicates vertex 0 and joins the ring at the seam.
     vertices.push(vertices[0]);
-    vertices.push(v([0.0, 0.0, -1.5])); // apex 9
+    vertices.push(v([0.0, 0.0, -1.5]));
     let apex = 9u32;
     let ring: [u32; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
     let mut indices = Vec::new();
@@ -446,12 +412,9 @@ fn rim_with_duplicate_position_but_distinct_indices_on_one_loop_still_closes() {
     assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
 }
 
-// mass pinholes
-
 #[test]
 fn fifty_pinholes_in_a_plane_all_close_while_the_border_stays() {
-    // 40x40 mm plane grid, 50 single-triangle pinholes: the default fill
-    // closes all of them and protects only the outer border.
+    // 40x40 mm grid with 50 single-triangle pinholes.
     let side = 40_usize;
     let mut vertices = Vec::new();
     for y in 0..=side {
@@ -465,8 +428,7 @@ fn fifty_pinholes_in_a_plane_all_close_while_the_border_stays() {
     for y in 0..side {
         for x in 0..side {
             let (a, b, c, d) = (at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1));
-            // Punch the lower triangle of every 5th interior cell on a
-            // diagonal-ish pattern until 50 holes exist.
+            // Punch the lower triangle of every 5th interior cell along a diagonal.
             let interior = x > 1 && x < side - 2 && y > 1 && y < side - 2;
             let punch = interior && punched < 50 && x % 5 == 2 && y % 5 == 2;
             if punch {
@@ -490,8 +452,6 @@ fn fifty_pinholes_in_a_plane_all_close_while_the_border_stays() {
         "only the outer border remains open"
     );
 }
-
-// attributes / color
 
 #[test]
 fn two_tone_rim_colors_blend_into_the_cap() {
@@ -526,7 +486,7 @@ fn two_tone_rim_colors_blend_into_the_cap() {
         let [r, _, b, a] = vertex.color;
         assert_eq!(a, 255);
         if r > 0 && b > 0 {
-            saw_blend = true; // strictly between the two rim tones
+            saw_blend = true;
         }
     }
     assert!(
@@ -535,19 +495,13 @@ fn two_tone_rim_colors_blend_into_the_cap() {
     );
 }
 
-// pathological (termination)
-
 #[test]
 fn dense_zigzag_rim_terminates_quickly_and_reports_once() {
-    // The hang-prone shape: a rim with thousands of tiny zigzag edges and
-    // near-duplicate vertices, small in mm. Every stage must stay bounded:
-    // either the hole closes or it is refused with a warning, never a spin.
+    // Thousands of tiny zigzag edges: every stage must stay bounded.
     let n = 3000_usize;
     let mut vertices = Vec::new();
     for i in 0..n {
         let t = std::f32::consts::TAU * (i as f32) / (n as f32);
-        // Radius zigzags every step; amplitude comparable to the step so the
-        // projected polygon is a dense saw.
         let r = 5.0 + if i % 2 == 0 { 0.0 } else { 0.008 };
         vertices.push(v([r * t.cos(), r * t.sin(), 0.002 * ((i % 3) as f32)]));
     }
@@ -573,30 +527,23 @@ fn dense_zigzag_rim_terminates_quickly_and_reports_once() {
     if filled == 1 {
         assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
     }
-    // Debug builds are ~10x slower than release; this bound only guards
-    // against the pathological non-termination class, not micro-perf.
+    // Generous bound; it only guards against non-termination.
     assert!(
         elapsed.as_secs() < 60,
         "dense zigzag rim took {elapsed:?}: the fill path must stay bounded"
     );
 }
 
-/// Dome open at the top and closed by a fan at the bottom, so it has exactly
-/// one rim. The sole rim of a closed shell must be filled as a hole, not
-/// protected as a scan border.
+/// Dome open at the top, closed by a fan at the bottom: one rim, which is a hole.
 #[test]
 fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
-    /// Latitude bands between the open rim and the closing apex.
     const RINGS: usize = 12;
-    /// Vertices around each band.
     const SEGMENTS: usize = 24;
     let radius = 10.0_f32;
 
     let mut vertices = Vec::new();
     for ring in 0..RINGS {
-        // A modest polar opening on an almost-closed shell: 31 mm of rim on a
-        // 34 mm diagonal, over the half-diagonal threshold, which must not make
-        // it a scan border.
+        // Rim perimeter is over the half-diagonal threshold but still a hole.
         #[allow(clippy::cast_precision_loss)]
         let phi = std::f32::consts::FRAC_PI_6
             + (std::f32::consts::PI - std::f32::consts::FRAC_PI_6) * ring as f32 / RINGS as f32;
@@ -650,8 +597,7 @@ fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
     );
 }
 
-/// Healing deletes triangles. The report must account for them in
-/// `removed_triangles`.
+/// Healing deletions appear in `removed_triangles`.
 #[test]
 fn healing_reports_the_triangles_it_actually_deleted() {
     // A small fan with one dangling needle hanging off its rim.
@@ -662,7 +608,6 @@ fn healing_reports_the_triangles_it_actually_deleted() {
             v([0.5, 1.0, 0.0]),
             v([-0.5, 1.0, 0.0]),
             v([0.5, 2.0, 0.0]),
-            // The needle: a sliver sharing one edge and going nowhere.
             v([0.5001, 2.0002, 0.0]),
         ],
         vec![0, 1, 2, 0, 2, 3, 3, 2, 4, 4, 2, 5],
@@ -674,8 +619,7 @@ fn healing_reports_the_triangles_it_actually_deleted() {
 
     let filled = fill_holes(&mesh, None, options).expect("fill runs");
 
-    // Whatever healing deleted must show in the report: if the mesh shrank,
-    // `removed_triangles` is the only field that can explain it.
+    // If the mesh shrank, `removed_triangles` must explain it.
     let report = &filled.report;
     if report.output_triangles < report.input_triangles {
         assert!(

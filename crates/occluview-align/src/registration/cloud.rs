@@ -1,17 +1,14 @@
 //! Even point clouds of a surface and bounded nearest-point lookup in them.
-//! One representative per cell and facing; triangles are queried through
-//! SurfaceIndex instead. Equal input gives an equal cloud.
+//! One representative per cell and facing; equal input gives an equal cloud.
 
 use glam::DVec3;
 use std::collections::HashMap;
 
 const MAX_GRID_CELLS: usize = 4_000_000;
-/// Cap on edge subdivision per triangle.
 const MAX_SPLIT: usize = 64;
 /// Double area at or below this is treated as no surface.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
-/// One representative of a patch of surface.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Point {
     pub position: DVec3,

@@ -219,7 +219,6 @@ pub fn args<'a>(pairs: &[(&'a str, &'a str)]) -> FluentArgs<'a> {
     result
 }
 
-/// Convert a count to a Fluent numeric value, saturating at `i64::MAX`.
 #[must_use]
 pub fn count(value: usize) -> FluentValue<'static> {
     FluentValue::from(i64::try_from(value).unwrap_or(i64::MAX))

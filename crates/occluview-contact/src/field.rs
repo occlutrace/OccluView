@@ -15,9 +15,7 @@ use crate::{CANCEL_CHECK_STRIDE, NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIU
 /// What to measure and how the result is post-processed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
-    /// Farthest a vertex may look for the opposing surface, in millimetres. The
-    /// gap side is gated at this value; penetration is never searched below
-    /// [`SEARCH_RADIUS_MM`].
+    /// Farthest a vertex may look for a gap, in millimetres; penetration reaches at least [`SEARCH_RADIUS_MM`].
     pub search_radius_mm: f64,
     /// Collapse each connected penetration patch to its peak depth.
     pub flatten_patches: bool,

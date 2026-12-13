@@ -321,24 +321,18 @@ fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
 pub struct SculptSession {
     /// Live vertex positions, interleaved xyz in millimetres.
     pub verts: Vec<f32>,
-    /// Material coordinate each vertex stands for, fixed at session start. Safety
-    /// is measured from this surface; remesh carries the point along.
+    /// Material coordinate each vertex stands for; safety is measured from it.
     reference_verts: Vec<f32>,
-    /// Frozen geometry for opposing-wall probes. `reference_verts` can follow
-    /// a remeshed material point; this snapshot is the session-opening shell.
+    /// Session-opening shell, frozen for opposing-wall probes.
     opening_verts: Vec<f32>,
     opening_tris: Vec<u32>,
     wall_probe: Option<WallProbe>,
-    /// Memoized opposing-wall thickness and the material pose each reading
-    /// belongs to. NaN means the group has not been probed yet.
+    /// Memoized opposing-wall thickness per group; NaN means unprobed.
     reference_wall_mm: Vec<f32>,
     reference_wall_at: Vec<[f32; 3]>,
-    /// The sheet-axis orientation used by this dab's Remove wall guard.
     wall_facing: Option<f64>,
-    /// Stroke stamp of each vertex's first material move, so the journal keeps
-    /// exactly one before-image per vertex and stroke.
+    /// Stroke stamp of each vertex's first material move.
     material_mark: Vec<u32>,
-    /// Area-weighted input scale, frozen before any stroke changes the mesh.
     input_spacing_mm: f64,
     reference_normals: Vec<f32>,
     tris: Vec<u32>,
@@ -354,61 +348,45 @@ pub struct SculptSession {
     normal_face_slots: Vec<u32>,
     normal_group_faces: Vec<DVec3>,
     normal_display_faces: Vec<glam::Vec3>,
-    /// Spatial index over group representative positions, cell size matched
-    /// to the brush radius; relocated incrementally during strokes.
+    /// Spatial index over group representative positions, relocated incrementally.
     brush_grid: GroupGrid,
-    /// Brush radius the grid's cell size is tuned for (0 until the first dab).
     brush_grid_radius: f64,
-    /// Scratch stamps for local graph traversals.
     group_stamp: Vec<u32>,
     stamp_generation: u32,
     selection_stamp: Vec<u32>,
     selection_generation: u32,
-    /// Immutable membership of the pre-dab position snapshot. Traversals must
-    /// never invalidate it while deformation, remesh and index upkeep run.
+    /// Immutable membership of the pre-dab position snapshot.
     snapshot_stamp: Vec<u32>,
     dab_groups: Vec<u32>,
     pre_pos: Vec<[f32; 3]>,
     snapshot_generation: u32,
-    /// Anti-inversion step budget per group: the smallest altitude from the
-    /// group to the opposite edge over its incident triangles (1 mm when it
-    /// has none), refreshed for the touched region after each dab.
+    /// Anti-inversion step budget per group, refreshed for the touched region.
     step_budget: Vec<f32>,
-    /// Distance Smooth has moved each group this stroke, in mm. A held brush
-    /// stops once a group reaches its falloff-scaled share of the local
-    /// smoothing scale, so the fairing cannot leave a hard scarp at the rim.
+    /// Distance Smooth has moved each group this stroke, in mm; a group stops at
+    /// its falloff-scaled share of the smoothing scale.
     smooth_stroke_travel: Vec<f32>,
-    /// Current stroke's undo record, stamp-deduped per vertex: parallel
-    /// index/position arrays in first-touched order.
+    /// Current stroke's undo record, stamp-deduped per vertex in first-touched order.
     stroke_mark: Vec<u32>,
     stroke_epoch: u32,
     stroke_indices: Vec<u32>,
     stroke_positions: Vec<f32>,
     stroke_path: Option<StrokePathState>,
-    /// Step spine and per-group sheet axes are transient brush state. Axis
-    /// marks fence the one step that assigned each cached value.
     spine: Vec<SpineSample>,
     sheet_axis: Vec<[f32; 3]>,
     sheet_axis_mark: Vec<u32>,
     sheet_axis_epoch: u32,
     /// Each group's shading normal when the current stroke first touched it.
-    /// A topology split inherits this value from its edge parents.
     stroke_normal: Vec<[f32; 3]>,
     stroke_normal_mark: Vec<u32>,
     sheet_votes: Vec<(DVec3, DVec3, f64)>,
-    /// The path the current step sweeps, from the previous step's end to this
-    /// pointer ray. Empty for a press or a hold, which stamp once at the dab
-    /// centre.
+    /// The path the current step sweeps; empty for a press or a hold.
     dab_path: Vec<PathSample>,
-    /// Travel one full dab stands for on the current path, millimetres.
     dab_path_spacing: f64,
-    /// Grid query buffer reused by the swept footprint.
     path_scratch: Vec<u32>,
     stroke_clip_planes: Vec<[f64; 4]>,
     dirty_marks: Vec<u32>,
     dirty_epoch: u32,
     dirty_touched: Vec<u32>,
-    /// Triangle stamp buffer for per-dab incident-triangle dedup.
     tri_marks: Vec<u32>,
     tri_epoch: u32,
     /// Reusable region, proposal and per-group computation buffers.
@@ -424,9 +402,7 @@ pub struct SculptSession {
     proposals: Vec<(u32, DVec3)>,
     /// Deduplicated incident faces reused across whole-layer line search trials.
     layer_triangles: Vec<u32>,
-    /// Scratch buffers for proposal origins, groups, rejecting faces, moving
-    /// controls and rollback waves. The session reuses their allocation
-    /// capacity between dabs.
+    /// Scratch buffers reused between dabs.
     layer_origins: Vec<DVec3>,
     layer_groups: Vec<u32>,
     layer_unsafe: Vec<u32>,
@@ -438,102 +414,57 @@ pub struct SculptSession {
     budget_scratch: Vec<f32>,
     /// Dabs of brush time the current call stands for.
     dab_dose: f64,
-    /// Welded group count at session start; baseline for the session growth ceiling.
     session_base_groups: u32,
-    /// Group slots retired by merges, session-wide. Slots are never reused; the
-    /// growth ceilings measure live groups, not slots.
+    /// Group slots retired by merges, session-wide; slots are never reused.
     retired_groups: u32,
-    /// `retired_groups` when the current stroke started.
     stroke_retired_base: u32,
     brush_tip: TipStamp,
-    /// Stroke direction in the stable view plane for the current dab, or
-    /// `None` on a stroke's first dab. Orients the knife stamp; set in
-    /// `stroke.rs` beside the hit triangle, cleared with the stroke path.
+    /// Stroke direction in the stable view plane for the current dab.
     dab_axis: Option<DVec3>,
-    /// Last travel-derived knife bearing, kept across strokes. A press with
-    /// no travel yet (a single hold dab) orients along the operator's own
-    /// previous gesture instead of a round dimple or a camera accident.
+    /// Last travel-derived knife bearing, so a press dabs along the previous gesture.
     dab_axis_memory: Option<DVec3>,
-    /// Ctrl shape-preserve: extend the dab past its footprint with a
-    /// smoothstep skirt instead of ending at the rim. Operator-held per
-    /// dab, never persisted.
+    /// Ctrl shape-preserve: extend the dab past its footprint with a smoothstep skirt.
     preserve_skirt: bool,
     normal_scope: Vec<u32>,
     /// Approximate (1/3 incident) area per group, refreshed for touched groups.
-    /// Weights the clay normal and forms the Smooth mass-matrix diagonal.
     group_area: Vec<f32>,
-    /// Reused sparse-system storage for the Smooth dab's cotangent solve, so a
-    /// stroke does not reallocate its rows, columns and preconditioner on every
-    /// dab.
     fairing_scratch: crate::FairingScratch,
-    /// Per-group clay denoise dose and its pass buffer, reused across dabs.
     denoise_amount: Vec<f64>,
     denoise_pass: Vec<(u32, f64)>,
-    /// This stroke's topology journal: appended ids, rewired faces, merges
-    /// and retired groups, in order. Every dab writes it, and it is the undo
-    /// record for the whole stroke. Adjacency is derived from the faces and
-    /// never journaled.
+    /// This stroke's topology journal: appended ids, rewired faces, merges and
+    /// retired groups. It is the undo record for the whole stroke.
     topo_journal: TopoJournal,
-    /// Journal lengths when the current dab started its topology work. The
-    /// single revision increment per dab compares against them.
     dab_topo_mark: (usize, usize, usize, usize),
-    /// Live face count. Live faces occupy a dense prefix of `tris` and
-    /// `topology.triangles`; collapse truncates both to this length.
+    /// Live face count; live faces occupy a dense prefix of `tris` and `topology.triangles`.
     live_tris: u32,
-    /// Accepted face slot each live raw triangle descends from. Splits
-    /// inherit the parent origin, swap-delete carries origins with content,
-    /// flips keep slots. Apply inherits typed face data through origins,
-    /// never proximity.
+    /// Accepted face slot each live raw triangle descends from; splits inherit it.
     face_origin: Vec<u32>,
-    /// Path-connected sheet identity per welded group, flooded at open.
-    /// Topology ops never cross components: silent sheet-bridging is a
-    /// refusal-grade fault, so inadmissible edges are skipped instead.
+    /// Path-connected sheet identity per welded group; topology ops never cross components.
     sheet_component: Vec<u32>,
-    /// Welded groups retired by collapse. Their member slots persist
-    /// (coincident with the survivor) and compact only in Apply; every
-    /// group-space consumer gates on this bitmap plus the cleared rows.
+    /// Welded groups retired by collapse; their member slots persist until Apply.
     group_retired: Vec<bool>,
-    /// Fenced topology revision: one increment per dab that commits a topology
-    /// operation. Callers compare it across an apply to detect a change.
     topo_revision: TopologyRevision,
-    /// Encoded size of this stroke's topology journal in bytes as of the last
-    /// dab; the next dab's delta is measured against it.
     stroke_topo_bytes: u64,
-    /// True while this stroke's topology journal is under the per-stroke byte
-    /// budget; topology work skips while it is false.
+    /// True while the topology journal is under the per-stroke byte budget.
     topo_budget_open: bool,
-    /// Shared per-dab topology operation counter; split, collapse and flip all
-    /// draw from it. Exhaustion skips topology work while Smooth continues.
     dab_topo_ops: usize,
-    /// Per-stage ceiling: `op_stage_base + op_stage_limit`, capped by the policy
-    /// budget. A zero limit means the whole policy budget (the live-dab path).
+    /// Per-stage ceiling `op_stage_base + op_stage_limit`; zero means the whole budget.
     op_stage_base: usize,
     op_stage_limit: usize,
-    /// Topology repair runs only while a stroke is open, so each change has a
-    /// bounded journal that belongs to that stroke's history record.
     remesh_armed: bool,
-    /// Per-pointer-call clay/remesh evidence packed onto the dab reply.
     live_kin: LiveKinematics,
-    /// Enables the allocation-heavy footprint report for a caller that asks for
-    /// it; it never changes a geometry verdict. Default off.
+    /// Enables the allocation-heavy footprint report; never changes a geometry verdict.
     live_trace_audit: bool,
-    /// Groups whose faces this dab rewires without moving their positions.
-    /// They join the normal and ray refresh explicitly because maintenance
-    /// detects movement by comparing position snapshots.
+    /// Groups whose faces this dab rewires without moving positions.
     topo_touched: Vec<u32>,
     /// Faces whose corners this dab may have moved or rewired, deduplicated.
-    /// A caller that keeps its own raycast tree over the pre-stroke surface
-    /// tests these against the live positions instead of rebuilding the tree.
     dab_dirty_triangles: Vec<u32>,
-    /// Vertices this dab minted, each with the raw corner ids of the edge it
-    /// split. A caller that carries per-vertex data the kernel does not (a
-    /// colour, a texture coordinate) blends it from those two corners.
+    /// Vertices this dab minted, each with the corner ids of the edge it split.
     dab_added_parents: Vec<(u32, u32, u32)>,
 }
 
 impl SculptSession {
-    /// Rebuild the brush grid over current group positions with an explicit
-    /// cell size (a deliberate brush-size change; never per-dab).
+    /// Rebuild the brush grid over current group positions with an explicit cell size.
     fn rebuild_brush_grid(&mut self, cell_size: f64) {
         let origin = self.brush_grid.origin();
         let topology = &self.topology;

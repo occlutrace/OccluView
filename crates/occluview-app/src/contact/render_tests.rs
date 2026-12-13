@@ -23,11 +23,9 @@ const FIELD_TEXTURE_WIDTH: u32 = 1024;
 
 const SIZE_PX: u16 = 640;
 
-/// Subdirectory of the workspace target directory.
 const OUTPUT_DIR: &str = "contact-verify";
 
-/// Directory of local scan pairs: `upper.*` and `lower.*`, either at the top
-/// level or one pair per subdirectory. Never committed.
+/// Directory of local scan pairs, one per subdirectory or at the top level.
 const FIXTURE_DIR_ENV: &str = "OCCLUVIEW_CONTACT_FIXTURES";
 
 /// Every available `(case, upper, lower)` triple in the fixture directory.
@@ -37,7 +35,6 @@ fn available_fixtures() -> Vec<(String, PathBuf, PathBuf)> {
         .expect("set OCCLUVIEW_CONTACT_FIXTURES before running ignored contact tests");
     assert!(dir.is_dir(), "{FIXTURE_DIR_ENV} must name a directory");
 
-    // A directory holding the two meshes directly is the one-pair case.
     if let Some(pair) = pair_in(&dir, "case") {
         return vec![pair];
     }
@@ -157,8 +154,7 @@ fn render_frame(
             table.ramp[3],
             &table.stops[..usize::try_from(table.count).unwrap_or(0)],
         );
-        // Painted into the base colour like the viewer does; the measured-map
-        // path would render flat white.
+        // Painted into the base colour; the measured-map path renders flat white.
         uniform
     };
 
@@ -182,7 +178,6 @@ fn render_frame(
         ],
     );
 
-    // Frame the pair as one scene, as the viewer does.
     let bbox = subject.bbox().enclose_box(antagonist.bbox());
     let camera = occlusal_camera(bbox.center(), (bbox.max - bbox.min).length() * 0.5);
     pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
@@ -214,8 +209,7 @@ fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
         "{id}: both scans must carry triangles"
     );
 
-    // Both the raw and patch-flattened field are rendered, so a patch toggle's
-    // effect is visible.
+    // The raw and flattened fields are both rendered.
     let cancel = occluview_align::CancelFlag::new();
     let measure = |flatten: bool| {
         compute_contact_field(
@@ -399,8 +393,7 @@ fn real_scan_pairs_measure_and_render_a_readable_contact_map() {
     }
 }
 
-/// Loose clinical checks on one pair: a real reading, only measured vertices
-/// painted, and the panel's deepest value matching the surface.
+/// Loose clinical checks: a real reading and only measured vertices painted.
 fn check_clinical_sanity(
     id: &str,
     field: &occluview_contact::ContactField,
@@ -438,7 +431,6 @@ fn check_clinical_sanity(
         "contact field measured on a real pair"
     );
 
-    // The two rules the feature rests on.
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
     let painted = field
         .subject_signed_mm

@@ -23,18 +23,14 @@ const MAX_RESTORED_GAP_RELATIVE_TOLERANCE: f64 = 1.0e-2;
 /// Two local-space meshes produced by one world-space separator disc.
 #[derive(Clone, Debug)]
 pub struct CoreBridgeSplitResult {
-    /// Positive-normal side, ready to replace the source layer.
+    /// Positive-normal side.
     pub part_a: Mesh,
-    /// Negative-normal side, ready to become the adjacent second layer.
+    /// Negative-normal side.
     pub part_b: Mesh,
-    /// Product-neutral operation statistics.
     pub report: BridgeSplitReport,
 }
 
-/// One cached Bridge Split source plus its optional native prepared solid.
-///
-/// Cloning shares the mesh and native CSG state through `Arc`. Disc movement
-/// never rebuilds or mutates the source topology.
+/// A cached Bridge Split source plus its optional prepared solid.
 #[derive(Clone, Debug)]
 pub struct PreparedBridgeSplitSource {
     source: Arc<Mesh>,
@@ -42,42 +38,33 @@ pub struct PreparedBridgeSplitSource {
     robust: Option<Arc<PreparedRobustSolid>>,
 }
 
-/// Core adaptation failures retain kernel causes for the app error surface.
-/// Reasons carry no mesh payload data or source geometry.
+/// Core adaptation failures; reasons carry no geometry.
 #[derive(Debug, Error)]
 pub enum CoreBridgeSplitError {
-    /// Scene placement cannot be inverted or contains non-finite values.
     #[error("invalid layer transform: {reason}")]
     InvalidTransform {
         reason: String,
     },
 
-    /// A coordinate could not be represented safely by the mesh buffers.
     #[error("bridge split transform conversion failed: {reason}")]
     Conversion {
         reason: String,
     },
 
-    /// The product-neutral split kernel refused the operation.
     #[error(transparent)]
     Kernel(#[from] BridgeSplitError),
 
-    /// Rebuilding a core mesh failed.
     #[error(transparent)]
     Core(#[from] CoreError),
 
-    /// The optional robust CSG fallback could not produce two valid parts.
     #[error("bridge split robust CSG fallback failed: {reason}")]
     RobustCsg {
         reason: String,
     },
 }
 
-/// Prepare and cache all placement-independent Bridge Split work.
-///
-/// Tries lossless native multi-shell preparation when the input has no vertex
-/// attributes, then bounded import normalization. A source that normalizes to
-/// neither is returned unchanged for the explicit surface-split fallback.
+/// Prepare and cache all placement-independent Bridge Split work. A source that
+/// normalizes to neither form is returned unchanged for the surface fallback.
 pub fn prepare_bridge_split_source(
     source: Arc<Mesh>,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
@@ -92,9 +79,7 @@ pub fn prepare_bridge_split_source(
 
         let source = match normalize_bridge_split_input_with_policy(&source, true) {
             Ok(normalized) => normalized.map_or(source, Arc::new),
-            // An open or unrepairable surface is still valid surface-split
-            // input, so preparation failures fall through to the fallback
-            // instead of failing here.
+            // An open or unrepairable surface is still valid surface-split input.
             Err(CoreBridgeSplitError::Kernel(_) | CoreBridgeSplitError::Core(_)) => source,
             Err(error) => return Err(error),
         };
@@ -129,16 +114,9 @@ fn normalized_source(source: Arc<Mesh>) -> Result<Arc<Mesh>, CoreBridgeSplitErro
     normalize_bridge_split_input(&source).map(|normalized| normalized.map_or(source, Arc::new))
 }
 
-/// Prepare one imported mesh for a Bridge Split session.
-///
-/// Healthy input returns `Ok(None)`; bounded face-level importer residue
-/// returns `Ok(Some(mesh))` as a separate copy. Closed components are never
-/// removed by size.
-///
-/// # Errors
-/// Returns the original input error when bounded repair or re-validation
-/// cannot make the source valid, or a geometry error when small-rim filling
-/// fails.
+/// Prepare one imported mesh for a Bridge Split session. Healthy input returns
+/// `Ok(None)`, repaired input `Ok(Some(mesh))`; closed components are never
+/// removed by size. Errors keep the original input error when repair fails.
 pub fn normalize_bridge_split_input(source: &Mesh) -> Result<Option<Mesh>, CoreBridgeSplitError> {
     normalize_bridge_split_input_with_policy(source, false)
 }
@@ -161,9 +139,7 @@ fn normalize_bridge_split_input_with_policy(
             // Hole capping happens below with both an edge and mm limit.
             tiny_hole_max_edges: 1,
             exact_weld_only: true,
-            // Bridge Split must never reinterpret a valid closed shell as
-            // disposable debris. Explicit Repair remains the place for that
-            // user-visible policy.
+            // Never treat a valid closed shell as debris; explicit Repair owns that policy.
             debris_face_fraction: 0.0,
             debris_diameter_fraction: 0.0,
             ..RepairOptions::default()
@@ -194,16 +170,8 @@ fn normalize_bridge_split_input_with_policy(
 }
 
 /// Apply a circular world-space separator disc to one locally stored mesh.
-///
-/// Working coordinates are promoted to `f64`, transformed to world, and
-/// recentered around the disc before narrowing to the kernel's `f32` buffers.
-/// This preserves sub-millimetre kerfs for layers placed far from the origin.
-/// Both results are transformed back to source-local coordinates, so callers
-/// preserve the original [`Affine3A`] on their scene layers.
-///
-/// # Errors
-/// Returns [`CoreBridgeSplitError`] for non-finite/singular transforms,
-/// unrepresentable coordinates, kernel refusal, or invalid rebuilt meshes.
+/// Both parts come back in source-local coordinates, so callers keep their own
+/// transform. Errors cover singular transforms, kernel refusal, and bad output.
 pub fn bridge_split_mesh_in_world(
     source: &Mesh,
     transform: Affine3A,
@@ -215,10 +183,7 @@ pub fn bridge_split_mesh_in_world(
 }
 
 /// Apply one world-space separator placement to a cached prepared source.
-///
-/// # Errors
-/// Returns [`CoreBridgeSplitError`] for invalid transforms, a missed or
-/// ambiguous separator, invalid generated topology, or conversion loss.
+/// Errors cover invalid transforms, a missed or ambiguous separator, and bad topology.
 pub fn bridge_split_prepared_mesh_in_world(
     prepared: &PreparedBridgeSplitSource,
     transform: Affine3A,
@@ -233,9 +198,8 @@ pub fn bridge_split_prepared_mesh_in_world(
         match robust::split(robust, source, affine, request) {
             Ok(result) => return Ok(result),
             Err(robust_error) => {
-                // A successful direct result is finite-disc equivalent because
-                // the clipper proves its complete slab radius fits the selected
-                // disc before emitting geometry.
+                // A direct result is finite-disc equivalent: the clipper proves the
+                // slab fits the disc.
                 return match bridge_split_mesh_fast(source, affine, request) {
                     Ok(result) => Ok(result),
                     Err(_) => {
@@ -592,9 +556,8 @@ fn restored_gap_tolerance(
 ) -> f64 {
     let nominal = requested_gap * MIN_RESTORED_GAP_RELATIVE_TOLERANCE;
     let cap = requested_gap * MAX_RESTORED_GAP_RELATIVE_TOLERANCE;
-    // `restore_local_buffers` narrows positions back to f32. Account for the
-    // resulting world-space projection error, but cap the allowance so a gap
-    // that is genuinely lost at huge local coordinates is still refused.
+    // `restore_local_buffers` narrows to f32; allow for that projection error but
+    // cap it, so a gap lost at huge local coordinates is still refused.
     nominal
         .max(restored_projection_resolution(
             part_a,
@@ -733,7 +696,7 @@ pub(super) fn conversion(reason: String) -> CoreBridgeSplitError {
 mod error_contract {
     use super::*;
 
-    /// Names every variant so a new one cannot be added without a case here.
+    /// Keeps the match exhaustive.
     fn variant_name(error: &CoreBridgeSplitError) -> &'static str {
         match error {
             CoreBridgeSplitError::InvalidTransform { .. } => "InvalidTransform",

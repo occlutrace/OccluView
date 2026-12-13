@@ -15,8 +15,6 @@ use std::time::Instant;
 /// Fine spacing in millimetres; a larger surface gets a wider one.
 const FINE_MM: f64 = 0.3;
 const FINE_POINTS: f64 = 300_000.;
-/// Points on the smaller surface's coarse cloud; the larger gets at most
-/// `COARSE_MAX_POINTS`.
 const COARSE_POINTS: f64 = 3_000.;
 const COARSE_RANGE: [f64; 2] = [0.5, 1.];
 const COARSE_MAX_POINTS: f64 = 9_000.;
@@ -29,9 +27,7 @@ const FINE_REACH: [f64; 2] = [1.2, 0.6];
 const EXACT_REACH: [f64; 2] = [0.4, 0.25];
 const ROUNDS: u32 = 12;
 const COARSE_ROUNDS: u32 = 8;
-/// Least cosine between paired normals while the pose is rough.
 const ROUGH_FACING: f64 = 0.3;
-/// Probe counts for coarse ranking, fine seating and evidence reading.
 const COARSE_PROBES: usize = 4_000;
 const SEAT_PROBES: usize = 6_000;
 const READ_PROBES: usize = 20_000;
@@ -87,8 +83,6 @@ impl Search<'_> {
         })
     }
 
-    /// The authored placement as a pose of the work frame; the two differ by
-    /// the origin only.
     fn to_work(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -170,7 +164,6 @@ impl Search<'_> {
         all.0
     }
 
-    /// Common area under a pose, both ways, weighted by standoff.
     fn support<M: Target, F: Target>(
         start: &Start,
         moving: (&[Probe], &M),
@@ -223,7 +216,6 @@ impl Search<'_> {
         u64::from(seated.rounds)
     }
 
-    /// Coarse clouds: rank every motion, seat the best, rank again.
     fn seat_coarse(&self, starts: &mut Vec<Start>) -> u64 {
         let same = SAME_COARSE * self.layout.coarse_mm;
         for start in starts.iter_mut() {
@@ -335,7 +327,6 @@ impl Search<'_> {
             sign: start.sign,
             facing: evidence::FACING,
         };
-        // A reading probe was seated when the seating used the same point.
         let read_stride = surface::stride(&self.moving.fine, READ_PROBES);
         let seat_stride = surface::stride(&self.moving.fine, SEAT_PROBES);
         let trained = move |ordinal: usize| (ordinal * read_stride).is_multiple_of(seat_stride);

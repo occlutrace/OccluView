@@ -1,5 +1,4 @@
 use super::*;
-// Local name for the crate-root quality law.
 use crate::triangle_quality_3d as tri_quality;
 
 /// Face rewrites and index updates for one validated diagonal flip.
@@ -19,8 +18,7 @@ struct FlipPlan {
 }
 
 impl SculptSession {
-    /// Flip the shared diagonal of two adjacent faces when it improves valence
-    /// or shape. Validation and mutation are separate.
+    /// Flip a shared diagonal when it improves valence or shape.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::sculpt_session::kernel) fn try_flip_edge(
         &mut self,
@@ -36,7 +34,6 @@ impl SculptSession {
         self.commit_flip_edge(plan, journal)
     }
 
-    /// Whether the flip leaves every corner a single fan.
     #[allow(clippy::too_many_arguments)]
     fn flip_result_is_manifold(&self, a: u32, b: u32, c: u32, d: u32, t0: u32, t1: u32) -> bool {
         if !self.topology.edge_triangles(c, d).is_empty()
@@ -79,8 +76,8 @@ impl SculptSession {
         true
     }
 
-    /// Plan a flip of diagonal `(a, b)`. Reads only: a rejection returns `None`
-    /// with the surface untouched.
+    /// Plan a flip of diagonal `(a, b)`; a rejection returns `None` with the
+    /// surface untouched.
     #[allow(clippy::too_many_lines)]
     fn plan_flip_edge(
         &self,
@@ -92,15 +89,12 @@ impl SculptSession {
         if a == b {
             return None;
         }
-        // Retired groups are gone and sheets never fuse, so all corners share
-        // one component.
         let component = self
             .sheet_component
             .get(a as usize)
             .copied()
             .unwrap_or(u32::MAX);
-        // A clean interior edge carries its two incident faces in opposite
-        // directions.
+        // A clean interior edge carries one face per direction.
         let mut incident = self.topology.edge_triangles(a, b).to_vec();
         incident.extend_from_slice(&self.topology.edge_triangles(b, a));
         incident.sort_unstable();
@@ -109,8 +103,6 @@ impl SculptSession {
             return None;
         }
         let (t0, t1) = (incident[0], incident[1]);
-        // Rows nominate candidate faces; the opposite corner is read in group
-        // space.
         let opposite_corner = |session: &Self, tri: u32| -> Option<([u32; 3], u32)> {
             let groups = session.topology.triangle(tri)?;
             for slot in 0..3 {
@@ -128,7 +120,7 @@ impl SculptSession {
         if a == c || a == d || b == c || b == d || c == d {
             return None;
         }
-        // A flip rewrites corners, never positions, so there is no move to check.
+        // A flip rewrites corners, never positions.
         for &group in &[a, b, c, d] {
             if !self.group_is_live(group) {
                 return None;
@@ -137,7 +129,7 @@ impl SculptSession {
                 return None;
             }
         }
-        // A sole member per welded group makes group order map onto raw indices.
+        // A sole member per welded group maps group order onto raw indices.
         for &group in &[a, b, c, d] {
             if self.topology.members(group).len() != 1 {
                 return None;
@@ -148,7 +140,6 @@ impl SculptSession {
         {
             return None;
         }
-        // Stay below the split threshold.
         if (self.group_v(c) - self.group_v(d)).length() > diagonal_limit_mm {
             return None;
         }
@@ -159,8 +150,7 @@ impl SculptSession {
             self.group_v(d),
         );
         let old_quality = tri_quality(pa, pb, pc).min(tri_quality(pb, pa, pd));
-        // Squared deviation from the regular valence, summed over the four
-        // corners.
+        // Squared deviation from the regular valence over the four corners.
         let valence = |group: u32| self.topology.neighbors(group).len() as f64;
         let desired = |group: u32| {
             if self.group_is_boundary(group) {
@@ -320,8 +310,7 @@ impl SculptSession {
             before: before1,
             after: after1,
         });
-        // Only the two rewired faces change membership, and only for these
-        // four groups.
+        // Only the rewired faces change membership, and only for these groups.
         for &group in &[a, b, c, d] {
             let mut row = self.topology.incident_or_empty(group);
             row.retain(|&tri| tri != t0 && tri != t1);
@@ -340,8 +329,8 @@ impl SculptSession {
         true
     }
 
-    /// Flip every admissible footprint edge worth replacing, within the op
-    /// budget and per-dab candidate cap.
+    /// Flip every admissible footprint edge within the op budget and per-dab
+    /// candidate cap.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::sculpt_session::kernel) fn flip_footprint(
         &mut self,
@@ -351,7 +340,6 @@ impl SculptSession {
         tolerance_mm: f64,
         journal: &mut TopoJournal,
     ) {
-        // Keep the replacement edge below the split threshold.
         let diagonal_limit_mm = if target.is_finite() && target > 0.0 {
             target * policy.split_hysteresis
         } else {

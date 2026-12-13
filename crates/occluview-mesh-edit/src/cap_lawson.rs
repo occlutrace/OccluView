@@ -1,6 +1,5 @@
 //! Incremental Lawson repair for cap refinement: a cap triangulation with a
-//! live edge→owner map, a sorted suspect-edge worklist, and conforming 2:4
-//! bisection. Output is bit-deterministic run to run.
+//! live edge→owner map, a sorted suspect worklist, and conforming 2:4 bisection.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -12,8 +11,7 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
-/// Flips per repair call: 32 per triangle, floor 1024. Stops degenerate
-/// cycling; only planar input is known to terminate on its own.
+/// Flips per repair call: 32 per triangle, floor 1024; stops degenerate cycling.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
 #[inline]
@@ -35,7 +33,6 @@ impl CapMesh {
         Self::with_taken(triangles, TakenTriangles::new())
     }
 
-    /// A cap triangulation whose flips never produce a `taken` triangle.
     pub(super) fn with_taken(triangles: Vec<[usize; 3]>, taken: TakenTriangles) -> Self {
         let mut owners: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
         for (slot, &[a, b, c]) in triangles.iter().enumerate() {
@@ -59,16 +56,16 @@ impl CapMesh {
         &self.triangles
     }
 
-    /// Every edge, ascending. Splits invalidate entries, so callers re-check
-    /// with [`Self::owner_pair`].
+    /// Every edge, ascending. Splits invalidate entries; re-check with
+    /// [`Self::owner_pair`].
     pub(super) fn edges_sorted(&self) -> Vec<(usize, usize)> {
         let mut edges: Vec<(usize, usize)> = self.owners.keys().copied().collect();
         edges.sort_unstable();
         edges
     }
 
-    /// The two owner slots of an interior edge, or `None` for rim edges, stale
-    /// keys, and edges with three or more owners.
+    /// The two owner slots of an interior edge; `None` for rim edges or any
+    /// other owner count.
     pub(super) fn owner_pair(&self, edge: (usize, usize)) -> Option<[usize; 2]> {
         match self.owners.get(&edge).map(Vec::as_slice) {
             Some(&[t1, t2]) => Some([t1, t2]),
@@ -117,8 +114,8 @@ impl CapMesh {
     }
 
     /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`,
-    /// which the caller has already pushed. Edges around each rewritten quad and
-    /// the new spokes join `suspects`.
+    /// which the caller has already pushed. Rewritten-quad edges and the new
+    /// spokes join `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -162,16 +159,16 @@ impl CapMesh {
         });
     }
 
-    /// Projection-free Lawson repair: each quad is judged in its own tangent
-    /// frame, for caps with no global planar parameterization.
+    /// Lawson repair in each quad's own tangent frame, for caps with no planar
+    /// parameterization.
     pub(super) fn lawson_in_space(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             quad_from_positions(positions, u, v, apex1, apex2)
         });
     }
 
-    /// Shared flip loop. `quad_of` projects `(u, v, apex1, apex2)` into 2D,
-    /// unit-scaled, or returns `None` when degenerate.
+    /// Shared flip loop. `quad_of` projects a quad to 2D unit scale, or `None`
+    /// when degenerate.
     fn lawson_with<F>(&mut self, mut suspects: BTreeSet<(usize, usize)>, quad_of: F)
     where
         F: Fn(usize, usize, usize, usize) -> Option<[Vec2; 4]>,

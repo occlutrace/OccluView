@@ -2,58 +2,44 @@
 
 use thiserror::Error;
 
-/// The error type of every reader. Each variant renders a message for the
-/// load-failure dialog; none names an internal crate.
+/// Error type of every reader. Messages go to the load-failure dialog and never
+/// name an internal crate.
 #[derive(Debug, Error)]
 pub enum FormatError {
-    /// The first bytes did not match the format's signature / magic.
+    /// The input does not start with the format's signature.
     #[error("not a {format} file: bad signature at offset {offset}")]
     BadSignature {
-        /// The format that was being attempted.
         format: &'static str,
-        /// Byte offset where the mismatch was detected.
         offset: usize,
     },
 
     /// Fewer bytes than the declared length.
     #[error("truncated {format} file: expected {expected} bytes, got {got}")]
     Truncated {
-        /// The format that was being read.
         format: &'static str,
-        /// Expected total length.
         expected: usize,
-        /// Actual length available.
         got: usize,
     },
 
-    /// A structural field had an implausible value (e.g. negative count).
+    /// A structural field has an implausible value.
     #[error("malformed {format} at offset {offset}: {reason}")]
     Malformed {
-        /// The format that was being read.
         format: &'static str,
-        /// Byte offset of the offending field, where known.
         offset: usize,
-        /// Human-readable reason.
         reason: String,
     },
 
-    /// A path inside an archive (glTF-GLB / 3MF) tried to escape the file's dir.
-    ///
-    /// No reader in this build constructs this; it exists for archive readers.
+    /// An archive path that escapes the file's directory.
     #[error("unsafe path in {format}: {path} attempts directory traversal")]
     UnsafePath {
-        /// The format that was being read.
         format: &'static str,
-        /// The offending path string.
         path: String,
     },
 
-    /// The input is `bytes` long, above the per-file limit `limit` in bytes.
+    /// The input is longer than the per-file limit.
     #[error("file is {bytes} bytes, larger than the {limit} byte limit this build reads")]
     TooLarge {
-        /// Size of the file that was refused.
         bytes: u64,
-        /// The limit it exceeded.
         limit: u64,
     },
 
@@ -62,28 +48,21 @@ pub enum FormatError {
         "import needs an estimated {estimated_bytes} bytes, above the {limit} byte memory limit"
     )]
     MemoryBudgetExceeded {
-        /// Estimated bytes held by the scene and active import.
         estimated_bytes: u64,
-        /// Maximum bytes allowed for the scene and active import.
         limit: u64,
     },
 
     /// The extension/magic did not match any known format.
     #[error("unsupported format (extension={extension:?})")]
     Unsupported {
-        /// The file extension that was attempted, lowercase, without dot.
+        /// Lowercase, without leading dot.
         extension: String,
     },
 
     /// A format this build recognizes but does not read.
-    ///
-    /// `format` is the family name; `reason` explains the refusal for the
-    /// load-failure dialog (for example, export as `.glb`).
     #[error("{format} was recognized but not read: {reason}")]
     Deferred {
-        /// The recognized format family.
         format: &'static str,
-        /// Human-readable reason.
         reason: String,
     },
 
@@ -100,7 +79,7 @@ pub enum FormatError {
 mod error_contract {
     use super::*;
 
-    /// Names every variant so a new one cannot be added without a case here.
+    /// Keeps the match below exhaustive.
     fn variant_name(error: &FormatError) -> &'static str {
         match error {
             FormatError::BadSignature { .. } => "BadSignature",
