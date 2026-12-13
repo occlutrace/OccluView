@@ -9,7 +9,7 @@ mod grid;
 mod index;
 mod mesh;
 mod soup;
-mod surface_topology;
+mod topology;
 mod union_find;
 
 pub use control::{

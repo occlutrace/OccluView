@@ -10,7 +10,7 @@ use glam::{DAffine3, DMat3, DVec3};
 use crate::{closest_feature_on_triangle, ClosestTriangleFeature};
 use super::control::allocated_vec;
 use super::grid::{block_count, cell_count, flat_index, grid_dims, sweep, COARSE_BLOCK};
-use super::surface_topology::Topology;
+use super::topology::Topology;
 use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOutcome, Soup};
 
 mod build;
