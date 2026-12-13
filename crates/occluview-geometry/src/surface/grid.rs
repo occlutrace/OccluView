@@ -40,7 +40,6 @@ const EARLIER_OFFSETS: [[i64; 3]; 13] = [
     [-1, 0, 0],
 ];
 
-/// Coarse blocks spanning `cells` fine cells, rounding up.
 pub(super) fn block_count(cells: i64) -> i64 {
     (cells + COARSE_BLOCK - 1) / COARSE_BLOCK
 }

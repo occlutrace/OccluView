@@ -1,5 +1,4 @@
 //! Measuring the scene: rulers, angles, and wall thickness.
-//! Child modules hold tool state, ruler resolution, overlay painting, and shared primitives.
 
 pub(crate) mod draw;
 pub(crate) mod overlay;

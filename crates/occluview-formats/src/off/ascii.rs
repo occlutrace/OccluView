@@ -10,11 +10,9 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
         reason: "file is not valid UTF-8".to_string(),
     })?;
     let mut lines = text.lines();
-    // Counts may follow the keyword on the same line (OFF 3 1 0); a remainder
-    // starting with a digit or sign is counts, else the next line holds them.
+    // Counts may follow the keyword or sit on the next line.
     let first = lines.next().unwrap_or_default();
-    // `OFFST`/`OFF ST` is the with-normals variant; strip the flag before
-    // reading counts.
+    // `OFFST`/`OFF ST` is the with-normals variant.
     let keyword_tail = first
         .trim_start()
         .strip_prefix("OFF")
@@ -32,7 +30,6 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             })?
             .to_string(),
     };
-    // A counts line has to start with a number.
     if !counts_line
         .trim_start()
         .starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '+')
@@ -110,8 +107,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     builder.build().map_err(FormatError::Core)
 }
 
-/// Token-stream lexer: yields whitespace-split values, skipping comments
-/// and blank lines.
+/// Whitespace-split token stream; skips comments and blank lines.
 struct Lexer<'a> {
     lines: std::str::Lines<'a>,
     tokens: std::vec::IntoIter<&'a str>,

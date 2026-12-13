@@ -116,7 +116,6 @@ fn preference_survives_restart_through_sidecar() {
     preference::save(&dir, &UiLanguagePreference::Explicit("ru")).expect("save");
     let source = Fixed(vec!["de-DE"]);
     let (manager, snapshot) = LocaleManager::startup(Some(&dir), &source);
-    // Manual beats Auto even though the OS now says German.
     assert_eq!(snapshot.active_tag, "ru");
     assert_eq!(
         manager.text(crate::i18n::message_id!("settings-language-label")),
@@ -184,10 +183,7 @@ fn language_options_cover_every_embedded_catalog() {
 
 #[test]
 fn pseudo_spot_checks_bracket_single_line_keys() {
-    // A readable spot check with exact rendering; full coverage is
-    // `pseudo_locale_covers_every_embedded_key` in catalog.rs.
     let pseudo = catalog::pseudo_catalog().expect("pseudo builds");
-    // The window title key is `app-window-title` (`NATIVE_TITLE_KEY`).
     for key in ["app-window-title", "settings-shortcuts", "about-tagline"] {
         let rendered = pseudo.text(key).unwrap_or_else(|| key.to_owned());
         assert!(

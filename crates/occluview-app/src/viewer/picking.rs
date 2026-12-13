@@ -69,12 +69,8 @@ pub(crate) fn pick_scene_hit(
     scene.pick_ray_hit(origin, direction)
 }
 
-/// Picks the first surface on `layer`, ignoring every other layer.
-///
-/// For tools whose target layer is chosen before the pointer goes down. Two
-/// scans in an alignment overlap, so the nearest surface under the cursor is
-/// often the other scan; a nearest-hit pick would act on the scan the operator
-/// was not aiming at.
+/// Picks the first surface on `layer`, ignoring other layers. In an alignment
+/// overlap the nearest surface is often the other scan.
 pub(crate) fn pick_layer_hit(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -146,8 +142,7 @@ fn viewport_ray_for_scene(
     let (origin, direction) = viewport_ray(camera, viewport_rect, pointer)?;
     let mut fitted_camera = *camera;
     fitted_camera.fit_clip_planes_to_bbox(bbox);
-    // Orthographic rendering includes the full fitted depth range, even
-    // when the nearest surface lies behind the orbital eye.
+    // Orthographic rendering includes the fitted depth range behind the eye.
     Some((origin + direction * fitted_camera.near, direction))
 }
 

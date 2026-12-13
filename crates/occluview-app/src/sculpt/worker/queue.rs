@@ -341,8 +341,7 @@ impl SculptCommandQueue {
     }
 
     pub(super) fn is_idle(&self) -> bool {
-        // On lock contention report busy so the caller retries next frame; claiming
-        // quiet could drop pending work.
+        // On lock contention report busy so the caller retries next frame.
         self.state
             .try_lock()
             .is_ok_and(|state| state.commands.is_empty() && !self.active.load(Ordering::Acquire))

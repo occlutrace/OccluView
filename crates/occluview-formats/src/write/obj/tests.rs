@@ -27,8 +27,6 @@
         mesh
     }
 
-    /// Baking an atlas replaces vertex colours and drops UVs; both losses are
-    /// reported.
     #[test]
     fn bakes_an_atlas_into_vertex_colour_and_reports_the_colour_it_replaces() {
         let mesh = sample_triangle_mesh();
@@ -66,8 +64,7 @@
             !text.contains("210 180 120"),
             "the replaced colour is not written as well:\n{text}"
         );
-        // No image travels, so `vt` would reference nothing and pull a reader
-        // into an empty texture mode that draws the scan white.
+        // No image travels, so `vt` would reference nothing.
         assert!(
             !text.contains("vt "),
             "no dangling texture coordinates are written:\n{text}"
@@ -75,7 +72,6 @@
         assert!(text.contains("f 1//1 2//2 3//3"));
     }
 
-    /// With no atlas, the mesh's own colours are written unchanged.
     #[test]
     fn keeps_vertex_colours_when_there_is_no_atlas() {
         let mut mesh = sample_triangle_mesh();
@@ -172,7 +168,7 @@
         }
     }
 
-    /// Coordinate formatting must preserve every f32 bit, including negative zero.
+    /// Pinned output preserves every f32 bit, including negative zero.
     #[test]
     fn coordinate_rendering_is_pinned() {
         let mesh = Mesh::new(

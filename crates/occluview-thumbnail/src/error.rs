@@ -2,14 +2,11 @@
 
 use thiserror::Error;
 
-/// Errors raised while loading mesh data or rendering a thumbnail.
 #[derive(Debug, Error)]
 pub enum ThumbnailError {
-    /// The input did not load through the shared format readers.
     #[error(transparent)]
     Format(#[from] occluview_formats::FormatError),
 
-    /// The offscreen renderer failed.
     #[error(transparent)]
     Render(#[from] occluview_render::RenderError),
 }
@@ -18,7 +15,6 @@ pub enum ThumbnailError {
 mod error_contract {
     use super::*;
 
-    /// Names every variant so a new one cannot be added without a case here.
     fn variant_name(error: &ThumbnailError) -> &'static str {
         match error {
             ThumbnailError::Format(_) => "Format",

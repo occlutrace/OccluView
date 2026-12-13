@@ -7,8 +7,7 @@ use std::time::Instant;
 #[cfg(test)]
 use std::time::Duration;
 
-// Explorer requests about twelve files at once. These jobs spend time waiting
-// on the renderer, so the lane count is not tied to CPU count.
+// About twelve explorer files arrive at once; jobs mostly wait on the renderer.
 const MAX_THUMBNAIL_JOB_LANES: usize = 12;
 
 pub(in crate::render_thumb) struct ThumbnailJobGate {
@@ -60,14 +59,13 @@ impl ThumbnailJobGate {
         lock_recover(&self.inner.state).active_jobs
     }
 
-    /// Acquire a job permit by `timeout`, or `None` if the wait expires.
-    /// A poisoned gate is recovered, so one panicking request cannot wedge it.
+    /// Acquire a permit by `timeout`, or `None` if it expires.
     #[cfg(test)]
     pub(in crate::render_thumb) fn acquire_timeout(&self, timeout: Duration) -> Option<ThumbnailJobPermit> {
         self.acquire_by(Instant::now() + timeout)
     }
 
-    /// Acquires a permit by a caller-provided deadline.
+    /// Acquire a permit by `deadline`, or `None` if it expires.
     pub(in crate::render_thumb) fn acquire_by(&self, deadline: Instant) -> Option<ThumbnailJobPermit> {
         let mut state = lock_recover(&self.inner.state);
         let ticket = state.next_ticket;

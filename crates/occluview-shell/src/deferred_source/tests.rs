@@ -151,9 +151,7 @@
         assert!(source.path().is_some());
     }
 
-    /// A stand-in for a custom `IStream` whose `Release` reenters the handler.
-    /// The retired reference is dropped only after `clear_all` has returned and
-    /// the owning `RefCell` borrow is gone, so the reentrant borrow succeeds.
+    /// A stand-in `IStream` whose `Release` reenters the handler.
     struct ReentrantStream {
         source: Weak<RefCell<DeferredSource<ReentrantStream>>>,
         reentered: Rc<Cell<bool>>,
@@ -170,8 +168,7 @@
                 };
                 source.clear_all()
             };
-            // Any stream still pending in the source is released here, after
-            // the `RefCell` borrow from `clear_all` has ended.
+            // Release the retired stream after the `clear_all` borrow ends.
             drop(retired);
             self.reentered.set(true);
         }

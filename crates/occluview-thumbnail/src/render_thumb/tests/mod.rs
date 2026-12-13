@@ -27,9 +27,7 @@ fn assert_tint_eq(actual: [f32; 4], expected: [f32; 4]) {
     );
 }
 
-/// Count fully transparent pixels between the leftmost and rightmost covered
-/// pixel of each row. For a convex silhouette every such pixel is a see-through
-/// hole (the speckle artifact); a solid surface scores 0.
+/// Count transparent pixels enclosed by each row's lit span.
 fn interior_hole_count(pixels: &[u8], size: usize) -> usize {
     let mut holes = 0usize;
     for y in 0..size {
@@ -82,9 +80,6 @@ fn assert_transparent_thumbnail_with_mesh_pixels(pixels: &[u8], spec: ThumbnailS
     );
 }
 
-/// Like [`assert_transparent_thumbnail_with_mesh_pixels`], but accepts partial
-/// edge alpha: sparse geometry may have no fully opaque pixel once supersampling
-/// applies (see `MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX` in `rendering.rs`).
 fn assert_visible_thumbnail_pixels(pixels: &[u8], spec: ThumbnailSpec) {
     let pixel_count = usize::from(spec.size_px) * usize::from(spec.size_px);
     let expected_len = pixel_count * 4;

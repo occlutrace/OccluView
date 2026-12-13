@@ -18,8 +18,8 @@ pub(super) enum MoveDirection {
     Redo,
 }
 
-/// Draft of one document in a two-document transaction. Layer records are
-/// cloned; geometry stays shared.
+/// Draft of one document in a two-document transaction; layer records are cloned,
+/// geometry stays shared.
 pub(super) struct DocumentDraft {
     pub(super) scene: Scene,
     pub(super) was_uninitialized: bool,

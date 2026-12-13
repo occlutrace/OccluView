@@ -130,8 +130,7 @@ fn representative_surface_samples_are_bounded_and_keep_normals() {
 
 #[test]
 fn representative_samples_keep_component_ids_after_spatial_reordering() {
-    // Component tags must follow the spatial permutation, or Best Fit seeds
-    // inherit the wrong identity.
+    // Component tags must follow the spatial permutation, or seeds inherit the wrong identity.
     let positions = vec![
         100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0,
         0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,

@@ -47,7 +47,6 @@ impl OccluViewApp {
         }
         self.ui.workspace_modal_open = self.workspace.pending_drop_dialog();
     }
-    /// Cancel clears the queue.
     fn show_drop_target_dialog(&mut self, ctx: &egui::Context) {
         let title = self
             .ui

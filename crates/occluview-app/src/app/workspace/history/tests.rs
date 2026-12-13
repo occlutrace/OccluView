@@ -502,9 +502,7 @@ fn closing_a_participant_discards_transfer_prefix_but_keeps_later_neighbor_work(
     );
 }
 
-/// A payload declares which allocations it shares: a mesh shared with the live
-/// checkpoint baseline is counted once, only the snapshot's exclusive metadata
-/// is added, and Cancel keeps its geometry.
+/// The shared mesh counts once; only the snapshot's metadata is added.
 #[test]
 fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
     use crate::edit_mode::undo_snapshot::MeshEditUndoSnapshot;
@@ -540,7 +538,7 @@ fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
     );
 }
 
-// Test payloads; production callers cannot name these impls outside tests.
+// Test-only payload impls.
 #[cfg(test)]
 impl HistoryPayload for String {
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution {

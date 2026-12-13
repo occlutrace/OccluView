@@ -88,12 +88,9 @@ fn clip_planes_refit_to_visible_bbox_after_camera_target_moves() {
     );
 }
 
-/// Zoom a wide multi-object scene in close and require no corner is clipped at
-/// any orbit.
 #[test]
 fn zoomed_in_multi_object_scene_never_clips_any_corner() {
     let bbox = spread_multi_object_bbox();
-    // Orbit target parked on one corner object, as a click-to-focus would do.
     let target = Vec3::new(90.0, 0.0, 90.0);
 
     let mut saw_corner_behind_eye = false;
@@ -105,8 +102,7 @@ fn zoomed_in_multi_object_scene_never_clips_any_corner() {
         (0.4, core::f32::consts::FRAC_PI_2 - 0.05),
     ] {
         for step in 0..20 {
-            // Distances from a comfortable frame (200 mm) down to a very close
-            // orbit (0.5 mm), where the near half of the scene is behind the eye.
+            // Sweep from a full frame down to a close orbit behind the eye.
             let distance = 200.0 * (0.0025_f32).powf(step as f32 / 19.0);
             let mut camera = Camera {
                 target,
@@ -127,8 +123,7 @@ fn zoomed_in_multi_object_scene_never_clips_any_corner() {
                 .any(|&depth| depth < 0.0)
             {
                 saw_corner_behind_eye = true;
-                // Near must be allowed to go behind the eye rather than
-                // snapping to a small positive value.
+                // Near must be allowed to go behind the eye.
                 assert!(
                     camera.near < 0.0,
                     "{ctx}: near={} should follow geometry behind the eye",
@@ -146,7 +141,6 @@ fn zoomed_in_multi_object_scene_never_clips_any_corner() {
 
 #[test]
 fn clip_planes_handle_eye_inside_bbox() {
-    // Big room-sized box with the eye orbited to sit inside it.
     let bbox = Aabb::from_min_max(Vec3::splat(-50.0), Vec3::splat(50.0));
     let mut camera = Camera {
         target: Vec3::ZERO,

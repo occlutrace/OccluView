@@ -14,8 +14,7 @@ impl EditModeController {
         self.sync_undo_to_scene(scene);
     }
 
-    /// Reconcile after a transfer without clearing history; the transfer owns
-    /// the journal head.
+    /// Reconcile after a transfer without clearing history; the transfer owns the journal head.
     pub(crate) fn sync_after_transfer(&mut self, scene: &Scene) {
         self.selections.sync_to_scene(scene);
         self.sync_active_layer(scene);
@@ -75,8 +74,7 @@ impl EditModeController {
             HistoryStepKind::LayerEdit { layer_id } | HistoryStepKind::SceneEdit { layer_id } => {
                 layer_id
             }
-            // A linked transfer leaves its layer absent from one scene; the
-            // workspace owns the guard.
+            // A linked transfer leaves its layer absent from one scene; the workspace owns the guard.
             HistoryStepKind::Transfer => return,
         };
         let layer_exists = scene

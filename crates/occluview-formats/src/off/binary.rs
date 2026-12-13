@@ -53,7 +53,6 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let mut builder = MeshBuilder::new()
         .with_name("OFF")
         .from_input_of(bytes.len());
-    // Pre-push all vertices so face indices reference them by 0-based handle.
     for p in &positions {
         builder.push_vertex(Vertex::at(*p));
     }

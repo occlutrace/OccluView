@@ -14,10 +14,8 @@ pub(super) fn write_mesh<W: Write>(
     let baked = baked_colors(mesh, &options);
     let write_colors =
         options.include_vertex_colors && (baked.is_some() || mesh.has_vertex_colors());
-    // `vt` is written whenever an atlas was not baked, including an atlas that
-    // was rejected or excluded; a reader with no image then draws the scan white.
+    // `vt` stays for an unbaked atlas; a reader with no image draws the scan white.
     let write_uvs = options.include_uvs && mesh.has_uvs() && baked.is_none();
-    // The baked atlas replaces the mesh's own colours, so report that loss.
     if mesh.has_vertex_colors() && (!options.include_vertex_colors || baked.is_some()) {
         report.warn(MeshWriteWarning::VertexColorsNotWritten);
     }
@@ -34,7 +32,6 @@ pub(super) fn write_mesh<W: Write>(
         writeln!(writer, "o OccluViewExport")?;
     }
 
-    // OBJ carries RGB only; non-opaque alpha is reported below.
     let alpha_present =
         write_colors
             && mesh.vertices().iter().enumerate().any(|(index, vertex)| {
@@ -101,8 +98,7 @@ pub(super) fn write_mesh<W: Write>(
             }
         }
     } else if !mesh.vertices().is_empty() {
-        // OBJ's point element keeps a vertex-only mesh loadable: readers that
-        // materialize only referenced vertices would otherwise produce nothing.
+        // `p` keeps a vertex-only mesh loadable.
         write!(writer, "p")?;
         for index in 1..=mesh.vertices().len() {
             write!(writer, " {index}")?;
@@ -117,7 +113,6 @@ pub(super) fn write_mesh<W: Write>(
     Ok(())
 }
 
-/// Keep an OBJ name on one line and non-empty.
 pub(super) fn sanitize_obj_name(name: &str) -> String {
     let trimmed = name.trim();
     if trimmed.is_empty() {

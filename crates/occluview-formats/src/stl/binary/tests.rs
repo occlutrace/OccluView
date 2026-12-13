@@ -65,7 +65,6 @@
 
     #[test]
     fn reads_a_single_triangle() {
-        // A unit triangle in the XY plane, normal +Z.
         let tri = [
             0.0, 0.0, 1.0,
             0.0, 0.0, 0.0,

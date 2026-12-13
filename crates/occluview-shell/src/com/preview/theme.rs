@@ -30,8 +30,7 @@ impl PreviewTheme {
     }
 }
 
-/// Resolve the pane theme from the Windows personalization registry. A
-/// missing or unreadable value means `Light`.
+/// Pane theme from the Windows personalization registry; missing means `Light`.
 pub(super) fn preview_theme() -> PreviewTheme {
     preview_theme_from_apps_use_light_theme(windows_apps_use_light_theme())
 }
@@ -69,8 +68,7 @@ fn query_registry_dword(hkey: HKEY, value_name: PCWSTR) -> Option<u32> {
     let mut value_type = REG_VALUE_TYPE::default();
     let mut bytes = [0_u8; 4];
     let mut byte_len = bytes.len() as u32;
-    // SAFETY: `bytes` is a four-byte output buffer and `byte_len` describes its
-    // size in bytes. `value_name` points at a live null-terminated string.
+    // SAFETY: `bytes` is four bytes and `value_name` is a live null-terminated string.
     let query = unsafe {
         RegQueryValueExW(
             hkey,

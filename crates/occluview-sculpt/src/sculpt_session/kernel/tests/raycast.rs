@@ -28,9 +28,7 @@ fn dab_snapshot_survives_scratch_traversal_and_relocates_raycast() {
 #[test]
 fn long_ray_jump_sweeps_only_its_reachable_tail_and_records_exact_history() {
     let half_cells = 12;
-    // The raised target is 0.71 mm from the new tail at x=1, but 1.58 mm
-    // from the previous tail at x=2. Keep the full 3D cusp height in that
-    // footprint distance.
+    // The target lies in the jump's reachable tail but outside the previous footprint.
     let target = grid_vertex(half_cells, 1, 0);
     let untouched = grid_vertex(half_cells, 0, 0);
     let radius = 1.0;
@@ -57,8 +55,7 @@ fn long_ray_jump_sweeps_only_its_reachable_tail_and_records_exact_history() {
     let target_group = session.topology.group_of(target);
     let untouched_group = session.topology.group_of(untouched);
     session.start_stroke();
-    // Isolate the path's dose from the independent remesher. The record still
-    // exercises the same public stroke path and exact position undo contract.
+    // Disable remeshing so the assertion isolates the ray path's dose.
     session.remesh_armed = false;
     let first = session.dab_at_ray(
         DVec3::new(-4.0, 0.0, 4.0),

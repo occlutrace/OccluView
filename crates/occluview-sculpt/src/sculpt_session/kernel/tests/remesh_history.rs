@@ -44,14 +44,11 @@ fn local_surface_accepts_a_flat_retriangulation_but_not_a_cut_across_a_ridge() {
     let (a, b) = (DVec3::new(0.0, 0.0, 0.0), DVec3::new(1.0, 1.0, 0.0));
     let (c, d) = (DVec3::new(1.0, 0.0, 0.0), DVec3::new(0.0, 1.0, 0.0));
     let tolerance = 0.01;
-    // A flat square read one way covers the square read the other way.
     let mut flat = LocalSurface::new();
     assert!(flat.push(0, [a, c, b]));
     assert!(flat.push(1, [a, b, d]));
     assert!(flat.covers([c, d, a], tolerance, Some(0)));
     assert!(flat.covers([c, b, d], tolerance, Some(1)));
-    // Raise the diagonal into a ridge: the other diagonal cuts under it by
-    // half the ridge height at its midpoint, far past the tolerance.
     let (ridge_a, ridge_b) = (
         (a + DVec3::new(0.0, 0.0, 0.1)),
         (b + DVec3::new(0.0, 0.0, 0.1)),

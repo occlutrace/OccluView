@@ -92,8 +92,7 @@ impl PartBuilder {
         }
     }
 
-    /// Fan-triangulates the polygon, records on-plane segments as cut edges, and
-    /// drops slivers.
+    /// Fan-triangulates the polygon, records on-plane segments as cut edges, drops slivers.
     fn emit_polygon(&mut self, polygon: &[ClipVertex]) -> Result<(), BridgeSplitError> {
         if polygon.len() < 3 {
             return Ok(());

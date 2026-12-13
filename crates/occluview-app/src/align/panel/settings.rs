@@ -104,7 +104,6 @@ pub(crate) fn orientation_controls(
     });
 }
 
-/// Toggle the exclusion brush used by matching.
 pub(crate) fn exclude(
     ui: &mut egui::Ui,
     excluding: &mut bool,

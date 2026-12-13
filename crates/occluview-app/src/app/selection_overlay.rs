@@ -65,8 +65,7 @@ where
     (!layers.is_empty()).then_some(SelectionOverlayScene { layers })
 }
 
-/// `None` for no selection, a missing or hidden layer, a point cloud, or a
-/// stale selection length.
+/// `None` for no selection, a missing or hidden layer, a point cloud, or a stale selection.
 fn selection_overlay_for_layer(
     scene: &Scene,
     layer_id: SceneMeshId,

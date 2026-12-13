@@ -1,8 +1,5 @@
-//! Robust-CSG bridge-split tests (feature `robust-csg`).
-//!
-//! The fallback runs when the direct clipper cannot represent the placement;
-//! these cover overlap unioning, thread-safe reuse of the prepared source, and
-//! the disc safety ceiling.
+//! Robust-CSG bridge-split tests (feature `robust-csg`): overlap unioning,
+//! shared prepared sources, and the disc safety ceiling.
 
 #![cfg(feature = "robust-csg")]
 #![allow(

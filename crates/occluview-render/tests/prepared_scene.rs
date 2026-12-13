@@ -102,9 +102,9 @@ fn camera_looking_from_negative_z() -> GpuCamera {
 fn identity_uniform() -> GpuMeshUniform {
     GpuMeshUniform {
         model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
             0.0, 0.0, 0.0, 1.0,
         ],
         tint: [0.9, 0.95, 1.0, 1.0],
@@ -248,8 +248,7 @@ fn prepared_scene_rejects_vertex_count_changes_before_uploading() {
     assert!(!offscreen.renderer().is_gpu_faulted());
 }
 
-/// Draws `prepared` into a pass this test owns, bypassing the offscreen
-/// convenience path the other tests use, and returns the colour readback.
+/// Draw `prepared` into a test-owned pass and return the readback buffer.
 fn draw_into_caller_owned_pass(
     renderer: &Renderer,
     prepared: &PreparedScene,
@@ -694,8 +693,7 @@ fn studio_material_lights_opposite_normals_evenly() {
 
     let front = pixel_at(&pixels, 96, 29, 36);
     let back = pixel_at(&pixels, 96, 66, 36);
-    // Back-facing normals use the same bright inspection light as front-facing
-    // normals; both surfaces must remain equally visible.
+    // Both normals face the same inspection light, so both surfaces stay visible.
     assert!(
         pixel_luma(front) > 520 && pixel_luma(back) > 520,
         "opposite-normal triangles must both stay brightly, evenly lit: front={front:?} back={back:?}"

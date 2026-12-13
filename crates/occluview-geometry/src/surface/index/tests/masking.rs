@@ -2,10 +2,7 @@ use super::super::{Soup, SurfaceIndex};
 use super::support::plane;
 use glam::DVec3;
 
-/// "Exclude selected parts": marked surface stays out of the index rather than
-/// being filtered from query hits, so a deviation can never be measured to
-/// geometry the operator excluded. A triangle with any masked corner straddles
-/// the boundary, so the whole triangle goes.
+/// Masked triangles stay out of the index, so queries never hit excluded geometry.
 #[test]
 fn marked_triangles_are_left_out_of_the_index_entirely() {
     let (positions, indices) = plane(8, 1.0);
@@ -18,7 +15,6 @@ fn marked_triangles_are_left_out_of_the_index_entirely() {
     })
     .expect("a plane is a surface");
 
-    // Mark out everything with x below 4, which is half the sheet.
     let mut mask = vec![0; vertex_count];
     for vertex in 0..vertex_count {
         if positions[vertex * 3] < 4.0 {
@@ -32,7 +28,6 @@ fn marked_triangles_are_left_out_of_the_index_entirely() {
     })
     .expect("the unmarked half is still a surface");
 
-    // Over the marked half the whole index answers and the masked one does not.
     let over_marked = DVec3::new(1.0, 1.0, 2.0);
     assert!(
         whole.nearest(over_marked, 4.0).is_some(),
@@ -43,7 +38,6 @@ fn marked_triangles_are_left_out_of_the_index_entirely() {
         "a query over marked surface must find nothing near it"
     );
 
-    // Over the unmarked half both answer, and they agree.
     let over_kept = DVec3::new(6.0, 6.0, 2.0);
     let (Some(from_whole), Some(from_masked)) = (
         whole.nearest(over_kept, 4.0),
@@ -59,8 +53,7 @@ fn marked_triangles_are_left_out_of_the_index_entirely() {
     );
 }
 
-/// A fully masked mesh builds no index: the build reports that there is no
-/// surface rather than handing back an empty index.
+/// A fully masked mesh builds no index.
 #[test]
 fn marking_the_whole_mesh_leaves_no_index() {
     let (positions, indices) = plane(4, 1.0);

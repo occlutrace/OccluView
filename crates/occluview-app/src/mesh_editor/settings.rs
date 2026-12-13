@@ -4,7 +4,7 @@ use crate::app::workspace::id::SceneKey;
 
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 
-/// Close Holes rim-perimeter limit in millimetres; off by default.
+/// Close Holes rim-perimeter bounds in millimetres; the limit is off by default.
 pub(crate) const CLOSE_HOLES_LIMIT_DEFAULT_MM: f32 = 15.0;
 pub(crate) const CLOSE_HOLES_LIMIT_MIN_MM: f32 = 1.0;
 pub(crate) const CLOSE_HOLES_LIMIT_MAX_MM: f32 = 100.0;

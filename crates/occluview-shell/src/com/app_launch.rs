@@ -7,7 +7,6 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use super::module::own_unpinned_dll_module;
 
-/// Resolve `occluview.exe` sitting next to this shell DLL.
 fn resolve_app_exe() -> Option<HSTRING> {
     let module = own_unpinned_dll_module().ok()?;
 
@@ -21,7 +20,6 @@ fn resolve_app_exe() -> Option<HSTRING> {
     sibling_file(&dll_path, crate::APP_EXE_NAME)
 }
 
-/// Replace the file name of `path` with `filename`, keeping the directory.
 fn sibling_file(path: &HSTRING, filename: &str) -> Option<HSTRING> {
     let wide: &[u16] = path;
     let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
@@ -30,14 +28,12 @@ fn sibling_file(path: &HSTRING, filename: &str) -> Option<HSTRING> {
     Some(HSTRING::from_wide(&full))
 }
 
-/// Launch this shell's companion application on `path`.
 pub(super) fn launch_in_app(hwnd: HWND, path: &Path) {
     let Some(exe) = resolve_app_exe() else {
         tracing::warn!("could not resolve occluview.exe next to the shell DLL");
         return;
     };
-    // The app has no `--edit` verb: its parser treats an unknown argument as a
-    // file path, so this launch carries only the file.
+    // The app has no `--edit` verb, so pass only the file path.
     let params = HSTRING::from(format!("\"{}\"", path.display()));
     // SAFETY: all string pointers stay alive across this synchronous call.
     let result = unsafe {

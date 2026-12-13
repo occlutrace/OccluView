@@ -386,8 +386,7 @@ fn pointer_buttons(input: &egui::InputState) -> PointerButtons {
     }
 }
 
-/// Whether the workspace handles Escape: cancelable gestures and standalone
-/// layer drags only.
+/// Whether the workspace handles Escape: cancelable gestures and layer drags only.
 pub(super) fn workspace_owns_escape(layer_drag_active: bool, owner: Option<GestureOwner>) -> bool {
     let owner_needs_cancel = owner.is_some_and(|owner| {
         matches!(

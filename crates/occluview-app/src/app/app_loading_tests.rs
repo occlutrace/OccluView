@@ -311,8 +311,7 @@ fn successful_guarded_replace_rebinds_later_appends_without_reordering_other_sce
         .pending_replace_open
         .take()
         .expect("guarded Replace");
-    // Stands in for Discard: the request keeps its original acceptance time,
-    // before both queued Appends.
+    // Confirming stands in for Discard before the two queued Appends.
     first.document.edit_mode.clear();
     first.replace_paths_confirmed(
         &pending_open.paths,
@@ -1188,13 +1187,11 @@ fn an_append_does_not_discard_a_held_drag_pose_it_carries_forward() {
     );
 }
 
-/// A same-scene Replace drops older queued requests for that scene; other scenes keep theirs.
 #[test]
 fn a_parked_request_supersedes_replaces_already_in_the_queue() {
     let mut app = test_app("parked-supersedes-queued");
     let mut target = app.active_context().expect("test scene");
     target.document.scene = Some(Arc::new(named_scene("scene-a", 0.0)));
-    // An older Replace for this scene is already queued.
     target.loader.enqueue(SceneLoadRequest {
         scene_key: target.scene_key,
         paths: vec![PathBuf::from("/cases/older.stl")],

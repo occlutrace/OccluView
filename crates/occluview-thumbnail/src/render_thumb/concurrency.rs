@@ -1,5 +1,4 @@
-// Poison-recovery tests panic while holding a lock on purpose, so panic-family
-// lints are allowed in tests only.
+// Poison-recovery tests panic while holding locks, so panic lints are test-only.
 #![cfg_attr(test, allow(clippy::expect_used, clippy::unwrap_used, clippy::panic))]
 
 mod inflight;
@@ -41,9 +40,7 @@ use renderer_pool::{
     ThumbnailRendererLease, default_thumbnail_renderer_pool_size,
 };
 
-/// Lock a shared thumbnail mutex, recovering the guard if an earlier holder
-/// panicked. The guarded state is bookkeeping only, so one poisoned lock must
-/// not fail every other request in the folder.
+/// Lock a thumbnail mutex, recovering a poisoned guard.
 fn lock_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

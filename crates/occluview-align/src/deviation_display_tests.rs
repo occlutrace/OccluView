@@ -1,5 +1,4 @@
-//! Tests for [`crate::deviation_display`].
-#![allow(
+use super::display_map;
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
