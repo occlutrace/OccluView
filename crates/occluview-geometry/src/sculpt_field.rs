@@ -1,8 +1,14 @@
-//! Sculpt tip kinds and their radial weight fields.
+//! Sculpt tip kinds and their falloff weights.
+//!
+//! Weights are dimensionless in `[0, 1]`. A ball or cylinder weight is zero at
+//! and beyond its radius; a knife weight is zero at and beyond the tip radius in
+//! its elliptical metric. Distances and radii use the caller's length unit
+//! (millimeters in the application). A knife tip without a usable axis falls
+//! back to an equal-area ball.
 
 use glam::DVec3;
 
-/// Radial weight profile of a sculpt tip.
+/// Falloff profile of a sculpt tip; the `u32` discriminants are the serialized values.
 #[repr(u32)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TipStamp {
@@ -29,12 +35,15 @@ impl TipStamp {
 
 /// Full-weight share of the cylinder radius.
 pub const CYLINDER_PLATEAU: f64 = 0.8;
-/// Radius share measured across the knife edge.
+
+/// Transverse semi-axis of the knife ellipse as a share of the tip radius.
 pub const KNIFE_CROSS_RADIUS_SHARE: f64 = 0.55;
+
 /// Axis length at or below which the knife falls back to a ball.
 pub const KNIFE_AXIS_MIN_LENGTH: f64 = 1e-12;
 
-/// Spherical falloff `t^2`; zero outside the radius or for non-finite input.
+/// Spherical falloff `t^2`; zero at or beyond the radius, for a non-positive or
+/// non-finite radius, or for a non-finite distance.
 #[must_use]
 pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
@@ -49,6 +58,7 @@ pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
 }
 
 /// Oriented knife edge; without a usable axis it falls back to an equal-area ball.
+/// A non-finite offset or a non-positive radius yields zero.
 #[must_use]
 pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     if !offset.is_finite() {
@@ -70,7 +80,8 @@ pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     ball_weight(along.hypot(across / cross_share), radius_mm)
 }
 
-/// Cylinder falloff: full weight to the plateau, then smoothstep to zero at the radius.
+/// Cylinder falloff: full weight to the plateau, then smoothstep to zero at the
+/// radius; zero for a non-positive or non-finite radius or distance.
 #[must_use]
 pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
@@ -88,7 +99,8 @@ pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Weight of the selected tip at `offset` and `distance_mm`, zero outside the radius.
+/// Weight of the selected tip at `offset` and `distance_mm`, zero at or beyond the
+/// tip radius. The knife tip reads `offset` and `axis`; `distance_mm` is unused.
 #[must_use]
 pub fn stamp_weight(
     tip: TipStamp,
@@ -118,5 +130,19 @@ mod tests {
             (actual - expected).abs() < 1.0e-12,
             "{actual} != {expected}"
         );
+    }
+
+    #[test]
+    fn tip_weights_are_full_at_the_center_and_zero_at_or_beyond_the_radius() {
+        let close = |actual: f64, expected: f64| (actual - expected).abs() < 1.0e-12;
+        assert!(close(ball_weight(0.0, 2.0), 1.0));
+        assert!(close(ball_weight(2.0, 2.0), 0.0));
+        assert!(close(ball_weight(2.5, 2.0), 0.0));
+        assert!(close(ball_weight(f64::NAN, 2.0), 0.0));
+        assert!(close(ball_weight(0.0, f64::INFINITY), 0.0));
+        assert!(close(cylinder_weight(0.0, 2.0), 1.0));
+        assert!(close(cylinder_weight(2.0 * CYLINDER_PLATEAU, 2.0), 1.0));
+        assert!(close(cylinder_weight(2.0, 2.0), 0.0));
+        assert_eq!(TipStamp::from_u32(3), None);
     }
 }
