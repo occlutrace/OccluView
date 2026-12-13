@@ -1,4 +1,3 @@
-use super::Vertex;
 use glam::Vec3;
 use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 #[cfg(test)]
@@ -7,6 +6,8 @@ use rayon::prelude::*;
 
 // Shared with `occluview-mesh-edit` so one key decides which vertices share a normal.
 use occluview_geometry::coincident_position_key as position_key;
+
+use super::Vertex;
 
 fn normal_is_usable(normal: [f32; 3]) -> bool {
     let n = Vec3::from_array(normal);

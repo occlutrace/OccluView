@@ -1,6 +1,7 @@
+use glam::Vec3;
+
 use super::bvh::{DirtyVertexRay, TriangleBvh};
 use super::{LiveRayPick, Mesh, MeshKind, Vertex};
-use glam::Vec3;
 
 impl Mesh {
     /// Nearest triangle hit along a mesh-local ray, filtered by `keep`.

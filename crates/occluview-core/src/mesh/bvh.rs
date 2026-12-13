@@ -3,9 +3,10 @@
 // Triangle ordinals are u32 by construction; a/b/c and u/v are the usual ray-math names.
 #![allow(clippy::cast_possible_truncation, clippy::many_single_char_names)]
 
-use super::{LiveRayPick, Vertex};
 use glam::Vec3;
 use rayon::prelude::*;
+
+use super::{LiveRayPick, Vertex};
 
 /// Maximum triangles per leaf; changing it can change which of two equidistant hits wins.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;

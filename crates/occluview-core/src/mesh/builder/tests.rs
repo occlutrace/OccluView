@@ -1,7 +1,9 @@
-use super::MeshBuilder;
+use glam::Vec3;
+
 use crate::error::CoreError;
 use crate::mesh::Vertex;
-use glam::Vec3;
+
+use super::MeshBuilder;
 
 #[test]
 fn geometry_that_outgrows_its_file_is_refused_rather_than_allocated() {

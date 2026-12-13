@@ -1,8 +1,11 @@
+use std::sync::{Arc, OnceLock};
+
+use glam::Vec3;
+
+use crate::bbox::Aabb;
+
 use super::principal_axis;
 use super::{next_mesh_geometry_id, Mesh, Vertex};
-use crate::bbox::Aabb;
-use glam::Vec3;
-use std::sync::{Arc, OnceLock};
 
 impl Mesh {
     /// Rebuild from new geometry, keeping the name; `None` on invalid indices.
