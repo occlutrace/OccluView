@@ -39,17 +39,26 @@ pub mod write;
 /// File extensions the v1 open surfaces accept.
 pub const V1_OPEN_EXTENSIONS: &[&str] = &["stl", "ply", "obj", "glb", "off"];
 
+/// Reads one mesh format from a complete byte buffer.
 pub trait FormatReader {
+    /// Static format name used in diagnostics.
     fn format_name(&self) -> &'static str;
 
+    /// Decode `bytes` into a mesh.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FormatError`] when the bytes are malformed, truncated, or not this format.
     fn read(&self, bytes: &[u8]) -> Result<occluview_core::Mesh, FormatError>;
 }
 
 /// How a reader produces vertex normals.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum MeshShading {
+    /// Fill absent normals and build editing caches from geometry.
     #[default]
     Reconstructed,
+    /// Keep authored normals for preview rendering; skips the editing caches.
     AsWritten,
 }
 

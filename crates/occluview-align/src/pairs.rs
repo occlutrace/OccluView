@@ -44,8 +44,8 @@ pub struct PairFit {
     pub unit_ratio: f64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 /// Reason a pair fit was refused, carrying the measured cause.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FitRejection {
     /// More pairs or normals than [`MAX_PAIRS`] allows.
     TooManyPairs {

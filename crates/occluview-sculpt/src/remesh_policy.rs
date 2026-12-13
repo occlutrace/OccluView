@@ -12,24 +12,35 @@ impl TopologyRevision {
     }
 }
 
+/// Default topology-edit policy for sculpt strokes.
 #[derive(Clone, Copy, Debug)]
 pub struct RemeshPolicy {
+    /// Target edge length as a fraction of the dab radius.
     pub target_fraction_of_radius: f64,
+    /// Split edges longer than this multiple of the target.
     pub split_hysteresis: f64,
     /// Collapse below this multiple of the target.
     pub collapse_hysteresis: f64,
+    /// Edges examined for topology edits in one dab.
     pub max_candidates_per_dab: usize,
+    /// Topology edits allowed per dab.
     pub max_operations_per_dab: usize,
+    /// Densify passes per dab.
     pub max_densify_sweeps: usize,
+    /// Undo journal bytes a dab may add.
     pub max_journal_bytes_per_dab: usize,
+    /// Undo journal bytes one stroke may add.
     pub max_journal_bytes_per_stroke: usize,
+    /// New face groups allowed per stroke.
     pub max_added_groups_per_stroke: usize,
+    /// New face groups allowed per session.
     pub max_added_groups_per_session: usize,
     /// Optional cap on the target edge length in millimetres; `None` is uncapped.
     pub max_target_mm: Option<f64>,
 }
 
 impl RemeshPolicy {
+    /// Return the default policy.
     pub fn standard() -> Self {
         Self {
             target_fraction_of_radius: 1.0 / 6.0,
@@ -59,14 +70,17 @@ impl RemeshPolicy {
         }
     }
 
+    /// Whether an edge of `length` should split for `target`; non-finite lengths never split.
     pub fn should_split(&self, length: f64, target: f64) -> bool {
         length.is_finite() && target > 0.0 && length > target * self.split_hysteresis
     }
 
+    /// Edge length below which an edge may collapse for `target`.
     pub fn collapse_threshold(&self, target: f64) -> f64 {
         target * self.collapse_hysteresis
     }
 
+    /// Face groups still allowed by the stroke and session caps.
     pub fn remaining_group_growth(
         &self,
         groups: u32,
