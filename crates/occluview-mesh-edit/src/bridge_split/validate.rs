@@ -20,13 +20,10 @@ pub(crate) struct PreparedBridgeSplit {
     pub(crate) topology: crate::topology::CanonicalTopology,
 }
 
-/// Validate that one separator-disc request targets a single closed, oriented,
-/// manifold triangle mesh. Position seams are canonicalized for analysis only;
-/// the source buffers and their color/UV payloads are never rewritten.
+/// Validate that one separator-disc request targets a single closed, oriented, manifold mesh.
 ///
 /// # Errors
-/// Returns a typed [`BridgeSplitError`] for unsupported, malformed, open,
-/// non-manifold, inconsistently oriented, or disconnected input.
+/// Returns [`BridgeSplitError`] for unsupported, malformed, open, non-manifold or disconnected input.
 pub fn validate_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -34,28 +31,20 @@ pub fn validate_bridge_split(
     prepare_bridge_split(mesh, request).map(|_| ())
 }
 
-/// Validate separator geometry independently from any source mesh.
-///
-/// Backend adapters must call this before selecting a clipping or CSG path so
-/// every implementation enforces the same finite-disc safety ceiling. The
-/// robust CSG disc type carries no radius ceiling of its own.
+/// Validate separator geometry without a source mesh. Backend adapters must call
+/// this before choosing a clipping or CSG path; the CSG disc carries no radius ceiling.
 ///
 /// # Errors
-/// Returns [`BridgeSplitError::InvalidRequest`] for non-finite, zero, or
-/// out-of-range separator geometry.
+/// Returns [`BridgeSplitError::InvalidRequest`] for non-finite, zero or out-of-range geometry.
 pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), BridgeSplitError> {
     normalize_request(request).map(|_| ())
 }
 
-/// Validate one logical Bridge Split output part: one or more disconnected
-/// components, each closed, consistently oriented and manifold, with no
-/// invalid shell hidden by the grouping. Separate touching shells stay
-/// distinct under valid indexed topology; position welding is retried when
-/// indexed topology fails. Returns the edge-connected component count.
+/// Validate one Bridge Split output part: closed, oriented and manifold per component.
+/// Returns the edge-connected component count.
 ///
 /// # Errors
-/// Returns a typed [`BridgeSplitError`] for malformed, empty, open,
-/// non-manifold, or inconsistently oriented geometry.
+/// Returns [`BridgeSplitError`] for malformed, empty, open, non-manifold or misoriented geometry.
 pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, BridgeSplitError> {
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
     if mesh.indices.is_empty() {
@@ -74,9 +63,7 @@ pub(crate) fn prepare_bridge_split(
     if mesh.indices.is_empty() {
         return Err(BridgeSplitError::EmptyInput);
     }
-    // Normals are derived payload. The split operation repairs them on its
-    // private working copy before clipping, so a stale or corrupt source
-    // normal must not reject an otherwise usable dental surface.
+    // Normals are derived; the split repairs them on its working copy, so a stale source normal is not fatal.
     validate_vertex_positions_and_uvs(mesh)?;
     let request = normalize_request(request)?;
     let (topology, components) = validate_closed_topology(mesh)?;

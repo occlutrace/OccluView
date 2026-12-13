@@ -39,9 +39,6 @@ fn fast_ascii_ply_refuses_a_truncated_vertex_body() {
 
 #[test]
 fn binary_stl_fast_path_clusters_dense_surface_into_a_solid_reduced_mesh() {
-    // A finely tessellated 10x10 plane with far more triangles than the
-    // cluster grid can resolve. The output must stay a real triangle
-    // surface, be meaningfully reduced, and stay bounded by the grid.
     const CELLS: usize = 400; // 400x400 quads -> 320,000 triangles
     let span = 10.0_f32;
     let step = span / CELLS as f32;
@@ -80,8 +77,6 @@ fn binary_stl_fast_path_clusters_dense_surface_into_a_solid_reduced_mesh() {
         "clustering must reduce a dense surface (got {} of {triangle_count})",
         mesh.triangle_count()
     );
-    // Grid-clustered: vertex count is bounded by the grid footprint, not by
-    // the millions of input corners.
     let grid = CLUSTER_GRID_CELLS as usize;
     assert!(
         mesh.vertices().len() <= grid * grid,
@@ -91,7 +86,7 @@ fn binary_stl_fast_path_clusters_dense_surface_into_a_solid_reduced_mesh() {
     );
 }
 
-/// Build a minimal binary STL from `(a, b, c)` corner triples.
+/// Build a binary STL from `(a, b, c)` corner triples.
 fn binary_stl_from_triangles(triangles: &[([f32; 3], [f32; 3], [f32; 3])]) -> Vec<u8> {
     let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
     bytes[STL_HEADER_SIZE..STL_FIRST_TRIANGLE_OFFSET]
@@ -110,9 +105,6 @@ fn binary_stl_from_triangles(triangles: &[([f32; 3], [f32; 3], [f32; 3])]) -> Ve
 
 #[test]
 fn robust_axis_range_trims_a_lone_far_outlier() {
-    // 400 tightly-clustered samples in [0, 1] plus one outlier at 1e6. The
-    // 1% trim must discard the outlier so the range stays ~[0, 1], not
-    // [0, 1e6] (which would blow up the grid cell size).
     let mut values: Vec<f32> = (0..400).map(|i| i as f32 / 400.0).collect();
     values.push(1.0e6);
     let (min, max) = robust_axis_range(&mut values).expect("non-empty");
@@ -137,9 +129,6 @@ fn robust_bounds_sampler_ignores_non_finite_positions() {
 
 #[test]
 fn binary_stl_fast_path_drops_non_finite_triangles() {
-    // One valid triangle plus one all-NaN triangle: the NaN corners must
-    // never become representatives, so the output stays finite with exactly
-    // the one real triangle.
     let nan = [f32::NAN; 3];
     let bytes = binary_stl_from_triangles(&[
         ([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
@@ -155,9 +144,6 @@ fn binary_stl_fast_path_drops_non_finite_triangles() {
 
 #[test]
 fn binary_stl_fast_path_declines_all_degenerate_soup() {
-    // Every triangle is zero-area (three coincident corners): the clusterer
-    // emits nothing, so the fast path declines (defers to the full reader)
-    // instead of building a 0-triangle mesh that renders transparent.
     let triangles: Vec<_> = (0..16)
         .map(|i| {
             let p = [i as f32 * 0.1, 0.0, 0.0];
@@ -175,9 +161,6 @@ fn binary_stl_fast_path_declines_all_degenerate_soup() {
 fn byte_backed_fast_path_detects_binary_stl_without_extension() {
     let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
     bytes[80..84].copy_from_slice(&1u32.to_le_bytes());
-    // One real (non-degenerate) triangle: normal + three distinct corners.
-    // A zero-area triangle is culled by the grid clusterer, so use genuine
-    // geometry; this test is about format detection.
     let floats: [f32; 12] = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     occluview_core::test_support::append_binary_stl_triangle(&mut bytes, &floats);
 
@@ -242,9 +225,6 @@ v 0 1 0 0.5 0.25 0.0
 
 #[test]
 fn obj_fast_path_declines_when_declared_faces_are_all_degenerate() {
-    // Faces are declared but every one is zero-area (a repeated vertex
-    // index), so clustering emits nothing. Decline to the full reader rather
-    // than splatting the surface file as a cloud of points.
     let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 1 1\nf 2 2 2\n";
     assert!(matches!(
         fast_obj_thumbnail_mesh(bytes),
@@ -254,8 +234,6 @@ fn obj_fast_path_declines_when_declared_faces_are_all_degenerate() {
 
 #[test]
 fn ply_ascii_fast_path_preserves_vertex_colors() {
-    // A genuine faceless point cloud: the fast path handles this and keeps
-    // its per-vertex colors.
     let bytes = br"ply
 format ascii 1.0
 element vertex 3
@@ -280,10 +258,6 @@ end_header
 
 #[test]
 fn ply_surface_fast_path_declines_so_full_reader_renders_a_surface() {
-    // A PLY that declares faces is a surface. The fast reader must not
-    // return it as a point cloud (a point soup); it declines
-    // so `load_thumbnail_mesh_*` falls through to the full reader, which
-    // triangulates the faces into a real surface.
     let bytes = br"ply
 format ascii 1.0
 element vertex 3
@@ -302,7 +276,6 @@ end_header
 3 0 1 2
 ";
 
-    // The narrow fast reader declines (surface PLY defers to the full reader).
     assert!(matches!(
         fast_ply_thumbnail_mesh(bytes),
         Err(FormatError::Deferred { .. })
@@ -312,8 +285,6 @@ end_header
         "the fast PLY path must decline surface PLYs so the full reader renders a real surface"
     );
 
-    // The full reader that the caller falls through to yields a triangle
-    // surface, never a point cloud, for this same surface PLY.
     let mesh = occluview_formats::ply::read(bytes).expect("full PLY reader");
     assert!(
         !mesh.is_point_cloud(),
