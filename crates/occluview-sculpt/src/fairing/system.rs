@@ -3,29 +3,21 @@ use glam::DVec3;
 use super::job::FairingJob;
 use super::{MAX_SOLVE_STEPS, MIN_VERTEX_AREA_MM2, SMOOTH_SCALE_FRACTION};
 
-/// The millimetre scale the dab levels at: `SMOOTH_SCALE_FRACTION` of the
-/// brush radius. `strength` is ignored here; the caller scales the
-/// correction by it.
+/// Dab scale in mm; `strength` is ignored.
 pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
     radius_mm * SMOOTH_SCALE_FRACTION
 }
 
-/// The surface under a selection, in the caller's own vertex index space:
-/// positions in mm, per-vertex area in mm² and one-ring adjacency.
+/// Surface under a selection: positions in mm, area in mm², one-ring adjacency.
 pub trait FairingSurface {
-    /// Highest addressable vertex id plus one; the row map is sized from it.
     fn vertex_count(&self) -> usize;
-    /// Position of a vertex in the caller's own index space.
     fn position(&self, vertex: u32) -> DVec3;
-    /// The vertex's own share of surface area, mm² - the mass matrix diagonal.
+    /// Vertex area in mm²; the mass matrix diagonal.
     fn vertex_area(&self, vertex: u32) -> f64;
-    /// One-ring neighbours of a vertex in the caller's index space.
     fn neighbors(&self, vertex: u32) -> &[u32];
 }
 
-/// Reusable row map and solver state, owned by the caller's session. General
-/// jobs keep a warm start for the same feature size; brush jobs reuse row
-/// storage only.
+/// Reusable row map and solver state, owned by the caller's session.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,
@@ -35,17 +27,13 @@ pub struct FairingScratch {
     pub(super) recycled: Option<FairingSystem>,
 }
 
-/// Sparse symmetric system for one selection: a row per selected vertex, one
-/// uniform weight per edge; held rows are marked and folded into the right-hand
-/// side.
+/// Sparse symmetric system for one selection; held rows fold into the right-hand side.
 #[derive(Default)]
 pub(super) struct FairingSystem {
     row_start: Vec<u32>,
-    /// Column index into the selection's rows (a fixed neighbour is one whose
-    /// `free_row` is `u32::MAX`).
+    /// Column index into the selection's rows; `u32::MAX` marks a fixed neighbour.
     column: Vec<u32>,
     weight: Vec<f64>,
-    /// Positions of every slot, fixed ones included.
     pub(super) position: Vec<DVec3>,
     /// `false` marks the held rim.
     pub(super) free: Vec<bool>,
@@ -56,15 +44,13 @@ pub(super) struct FairingSystem {
 
 #[derive(Clone, Copy)]
 pub(super) enum FairingSolvePolicy {
-    /// Reorder and warm-start long-running shared fairing jobs.
+    /// Reorder and warm-start long-running shared jobs.
     General,
-    /// Preserve brush selection order and start each bounded solve at the
-    /// current surface, matching the sculpt brush's finite-iteration contract.
+    /// Preserve selection order and start each bounded solve at the current surface.
     Brush,
 }
 
-/// Free-row operator: held rows dropped, columns remapped and weights scaled
-/// by the diffusion time, built once per solve.
+/// Free-row operator: held rows dropped, weights scaled by the diffusion time.
 pub(super) struct FreeOperator {
     pub(super) row_start: Vec<usize>,
     pub(super) column: Vec<usize>,
@@ -128,8 +114,7 @@ pub(super) fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
 }
 
 impl FairingSystem {
-    /// Right-hand side `b = M p` with the fixed rim folded in, and the
-    /// free-row diagonal of `M - t L`.
+    /// Right-hand side `b = M p` with the fixed rim folded in, and the free-row diagonal.
     pub(super) fn right_hand_side(&self, time: f64) -> (Vec<DVec3>, Vec<f64>) {
         let mut b = Vec::new();
         let mut diagonal = Vec::new();
@@ -160,15 +145,9 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x.dot(*y)).sum()
 }
 
-/// Fair one selection and report where each vertex should land.
-///
-/// `selection` pairs a vertex id with its 0..1 share of the correction: zero
-/// holds the vertex as the system's boundary, one takes it all the way to the
-/// solved surface. `feature_size_mm` is the SIZE of the detail removed, not a
-/// gain and not a pass count.
-///
-/// `out` receives `(vertex, target)` for every vertex that moves; refusing
-/// unsafe targets is the caller's job.
+/// Fair one selection, writing `(vertex, target)` to `out` for every vertex that moves.
+/// `selection` pairs a vertex id with its 0..1 share of the correction: zero holds the vertex.
+/// `feature_size_mm` is the size of the detail removed, not a gain or pass count.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -185,13 +164,10 @@ pub fn fair_selection<S: FairingSurface + ?Sized>(
     job.recycle(scratch);
 }
 
-/// Relative residual `||r|| / ||r0||` at which the solve stops, and the
-/// iteration cap (clamped to `MAX_SOLVE_STEPS`).
+/// Stop tolerance and iteration cap; `steps` is clamped to `MAX_SOLVE_STEPS`.
 #[derive(Clone, Copy)]
 pub(crate) struct FairingSolveBounds {
-    /// Stop when `||r|| <= tolerance * ||r0||`.
     pub(crate) tolerance: f64,
-    /// Maximum CG iterations for this call.
     pub(crate) steps: usize,
 }
 
@@ -233,9 +209,8 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(surface: &S, select
         })
 }
 
-/// Reverse breadth-first order per component, ties by (degree, vertex id), so
-/// sparse factors and solver vectors stay local. Deterministic; the order
-/// fixes the float summation order of the solve.
+/// Reverse breadth-first order per component, ties by (degree, vertex id).
+/// Deterministic; the order fixes the float summation order of the solve.
 pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -320,8 +295,7 @@ pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     ordered
 }
 
-/// Assemble the selection's uniform-adjacency system (area mass, weight 1 per
-/// edge). `None` when no vertex is free to move.
+/// Uniform-adjacency system (area mass, weight 1 per edge); `None` when nothing is free.
 pub(super) fn build_system<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -329,8 +303,7 @@ pub(super) fn build_system<S: FairingSurface + ?Sized>(
 ) -> Option<FairingSystem> {
     let count = selection.len();
     let vertex_count = surface.vertex_count();
-    // Remeshing changes the vertex count between dabs. Preserve the untouched
-    // slots instead of clearing the whole mesh whenever one vertex is added.
+    // Remeshing changes the vertex count between dabs; keep untouched slots.
     for &vertex in &scratch.touched {
         if let Some(slot) = scratch.slot_of.get_mut(vertex as usize) {
             *slot = u32::MAX;
@@ -387,8 +360,7 @@ pub(super) fn build_system<S: FairingSurface + ?Sized>(
                 continue;
             }
             column.push(slot);
-            // Equal positive weights keep adjacency coefficients symmetric and
-            // independent of live coordinates; area mass carries the physical scale.
+            // Equal weights keep adjacency symmetric; area mass carries the physical scale.
             weight.push(1.0);
         }
         row_start.push(column.len() as u32);

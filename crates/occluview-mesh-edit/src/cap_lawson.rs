@@ -1,11 +1,6 @@
-//! Incremental Lawson machinery for cap refinement: a cap triangulation with a
-//! persistent edge→owner map, a deterministic suspect-edge worklist, and the
-//! conforming 2:4 edge bisection.
-//!
-//! After a split or a flip, the repair worklist tracks edges of rewritten
-//! quads that can newly violate the Delaunay criterion.
-//! The worklist is a `BTreeSet` and candidate edges are visited in sorted
-//! order, so the output stays bit-deterministic run to run.
+//! Incremental Lawson repair for cap refinement: a cap triangulation with a
+//! live edge→owner map, a sorted suspect-edge worklist, and conforming 2:4
+//! bisection. Output is bit-deterministic run to run.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -17,25 +12,20 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
-/// Safety valve on total flips per repair call: 32 per triangle with a floor of
-/// 1024. Lawson terminates on planar inputs (inside-flips lexicographically
-/// increase the angle vector; tie-flips strictly shorten the diagonal), so the
-/// budget only stops degenerate cycling; the 3D path has no such proof.
+/// Flips per repair call: 32 per triangle, floor 1024. Stops degenerate
+/// cycling; only planar input is known to terminate on its own.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
-/// Undirected edge key.
 #[inline]
 fn edge_key(u: usize, v: usize) -> (usize, usize) {
     (u.min(v), u.max(v))
 }
 
-/// A cap triangulation whose edge→owner map stays live across bisections and
-/// flips. Triangle slots are stable: a flip rewrites the two owner slots in
-/// place, a bisection rewrites both owners and pushes two children.
+/// Cap triangulation with a live edge→owner map. Triangle slots are stable.
 pub(super) struct CapMesh {
     triangles: Vec<[usize; 3]>,
     owners: HashMap<(usize, usize), Vec<usize>>,
-    /// Triangles no flip may produce: the ones the surface already has.
+    /// Triangles a flip may not produce: the ones the surface already has.
     taken: TakenTriangles,
 }
 
@@ -69,16 +59,16 @@ impl CapMesh {
         &self.triangles
     }
 
-    /// Every edge, ascending. A snapshot for one bisection pass; later splits
-    /// invalidate entries, so callers re-check with [`Self::owner_pair`].
+    /// Every edge, ascending. Splits invalidate entries, so callers re-check
+    /// with [`Self::owner_pair`].
     pub(super) fn edges_sorted(&self) -> Vec<(usize, usize)> {
         let mut edges: Vec<(usize, usize)> = self.owners.keys().copied().collect();
         edges.sort_unstable();
         edges
     }
 
-    /// The two owner slots of an interior edge, or `None` for rim edges (one
-    /// owner), stale keys (zero), and non-manifold noise (three or more).
+    /// The two owner slots of an interior edge, or `None` for rim edges, stale
+    /// keys, and edges with three or more owners.
     pub(super) fn owner_pair(&self, edge: (usize, usize)) -> Option<[usize; 2]> {
         match self.owners.get(&edge).map(Vec::as_slice) {
             Some(&[t1, t2]) => Some([t1, t2]),
@@ -99,7 +89,6 @@ impl CapMesh {
         self.owners.entry(edge).or_default().push(slot);
     }
 
-    /// Rewrite the triangle in `slot`, diffing its edges into the owner map.
     fn set_triangle(&mut self, slot: usize, next: [usize; 3]) {
         let previous = self.triangles[slot];
         for (u, v) in [
@@ -115,7 +104,6 @@ impl CapMesh {
         self.triangles[slot] = next;
     }
 
-    /// Append a new triangle and register its edges.
     fn push_triangle(&mut self, triangle: [usize; 3]) {
         let slot = self.triangles.len();
         self.triangles.push(triangle);
@@ -129,9 +117,8 @@ impl CapMesh {
     }
 
     /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`,
-    /// which the caller has already pushed. Both owners are split with winding
-    /// preserved; the edges around each rewritten quad and the new spokes join
-    /// `suspects`.
+    /// which the caller has already pushed. Edges around each rewritten quad and
+    /// the new spokes join `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -156,8 +143,6 @@ impl CapMesh {
             }
             self.set_triangle(slot, keeps_u);
             self.push_triangle(keeps_v);
-            // The parent's outer edges and the new spoke all border a rewritten
-            // triangle: exactly the edges that can newly violate Delaunay.
             if let Some(apex) = apex_of(parent, u, v) {
                 suspects.extend([
                     edge_key(u, apex),
@@ -169,29 +154,24 @@ impl CapMesh {
         suspects.extend([edge_key(u, midpoint_index), edge_key(v, midpoint_index)]);
     }
 
-    /// Lawson repair from a seed set: pop suspect edges in ascending order,
-    /// flip any interior edge violating the Delaunay criterion (with the
-    /// cocircular shorter-diagonal tie-break), and re-seed the four quad
-    /// boundary edges of every flip. The flip is judged in the cap's planar
-    /// parameterization `uv`.
+    /// Lawson repair from a seed set, judged in the cap's planar
+    /// parameterization `uv`. Re-seeds the four quad edges of every flip.
     pub(super) fn lawson(&mut self, uv: &[Vec2], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             normalized_quad([uv[u], uv[v], uv[apex1], uv[apex2]])
         });
     }
 
-    /// Projection-free Lawson repair: the same flip criterion, but each quad is
-    /// judged in its own tangent frame derived from the four 3D positions. Used
-    /// by the projection-free cap path, where no global planar parameterization
-    /// exists (the rim's projection self-overlaps).
+    /// Projection-free Lawson repair: each quad is judged in its own tangent
+    /// frame, for caps with no global planar parameterization.
     pub(super) fn lawson_in_space(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             quad_from_positions(positions, u, v, apex1, apex2)
         });
     }
 
-    /// Shared flip loop. `quad_of` projects the quad `(u, v, apex1, apex2)` into
-    /// 2D, unit-scaled, or returns `None` when it is degenerate.
+    /// Shared flip loop. `quad_of` projects `(u, v, apex1, apex2)` into 2D,
+    /// unit-scaled, or returns `None` when degenerate.
     fn lawson_with<F>(&mut self, mut suspects: BTreeSet<(usize, usize)>, quad_of: F)
     where
         F: Fn(usize, usize, usize, usize) -> Option<[Vec2; 4]>,
@@ -214,18 +194,15 @@ impl CapMesh {
             else {
                 continue;
             };
-            // The flipped diagonal must be a new edge, or the cap goes
-            // non-manifold.
+            // A duplicate diagonal would make the cap non-manifold.
             let diagonal = edge_key(apex1, apex2);
             if self.owners.contains_key(&diagonal) {
                 continue;
             }
-            // Unit-size quad: the predicates below use absolute tolerances.
+            // Unit-size quad, since the predicates use absolute tolerances.
             let Some(quad) = quad_of(u, v, apex1, apex2) else {
                 continue;
             };
-            // `quad` holds (u, v, apex1, apex2); only these four vertices occur
-            // in the two owner triangles and in both flip candidates.
             let local = |triangle: [usize; 3]| {
                 triangle.map(|vertex| {
                     if vertex == u {
@@ -239,7 +216,7 @@ impl CapMesh {
                     }
                 })
             };
-            // Convex-quad test: both candidates keep the original winding sign.
+            // Convex-quad test: both candidates must keep the winding sign.
             let sign = double_signed_area(&quad, local(self.triangles[t1])).signum();
             let candidate1 = replace_edge_apex(self.triangles[t1], (u, v), apex2);
             let candidate2 = replace_edge_apex(self.triangles[t2], (v, u), apex1);

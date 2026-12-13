@@ -1,37 +1,29 @@
-//! Session construction, per-vertex and normal accessors, transient pointer
-//! inputs, and the opposing-wall thickness memo. Stroke begin/end and undo
-//! records live in `history.rs`.
+//! Session construction, vertex and normal accessors, and the opposing-wall
+//! thickness memo. Stroke begin/end and undo records live in `history.rs`.
 
 use super::*;
 use crate::TopologyRevision;
 
-/// Reading cap and probe reach for the Remove wall guard, millimetres.
+/// Remove wall guard: reading cap, millimetres.
 const WALL_PROBE_CAP_MM: f64 = 10.0;
-/// Cone ray count per wall reading.
 const WALL_PROBE_RAYS: usize = 8;
-/// Cone half-angle for a wall reading, degrees.
 const WALL_PROBE_CONE_DEG: f64 = 30.0;
-/// Material drift, in mm, beyond which a memoized wall reading is re-probed.
+/// Drift beyond which a memoized wall reading is re-probed, millimetres.
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 /// Exact kernel-owned state on both sides of a completed stroke.
 #[derive(Default)]
 pub struct StrokeRecord {
-    /// Vertex ids whose position this stroke changed, ascending.
+    /// Vertices this stroke moved, ascending.
     pub indices: Vec<u32>,
-    /// Positions before the stroke, three floats per entry.
+    /// Positions before the stroke, xyz per entry.
     pub before: Vec<f32>,
-    /// Positions after the stroke, three floats per entry.
     pub after: Vec<f32>,
-    /// The same vertices as `indices`, with their display normals in the same
-    /// order. Rewired corners are refreshed in the dab that rewires them;
-    /// display only, so undo reads `indices`, `before` and `after`.
+    /// Display normals for `indices`, refreshed per dab.
     pub normal_indices: Vec<u32>,
-    /// Normals after the stroke, three floats per entry.
     pub normal_values: Vec<f32>,
-    /// The topology journal this stroke wrote.
     pub journal: TopoJournal,
-    /// Per-stroke dab diagnostics, counters only (see [`DabDiagnostics`]).
+    /// Per-stroke dab counters.
     pub dab: DabDiagnostics,
 }
 
@@ -39,9 +31,7 @@ impl SculptSession {
     /// Open a session over a welded triangle mesh in millimetres.
     ///
     /// # Errors
-    /// Returns [`crate::SculptInputError`] for malformed mesh buffers before
-    /// constructing adjacency, spatial indices, or mutable session state.
-    // session construction initialises every buffer in one place.
+    /// Returns [`crate::SculptInputError`] for malformed mesh buffers.
     #[allow(clippy::too_many_lines)]
     pub fn new(verts: Vec<f32>, tris: Vec<u32>) -> Result<SculptSession, crate::SculptInputError> {
         let nv = verts.len() / 3;
@@ -180,13 +170,11 @@ impl SculptSession {
         Ok(s)
     }
 
-    /// Reserve the per-vertex, per-group and per-face capacity a session is
-    /// admitted with, before the first stroke, so no array grows inside a step.
+    /// Reserve session capacity before the first stroke so no array grows inside a step.
     fn reserve_session_growth(&mut self) {
         let groups = RemeshPolicy::standard().max_added_groups_per_session;
         let faces = 2 * groups;
-        // Overlay rows are the groups a session edits, base or appended; a
-        // session that edits more than this rehashes once more, not per stroke.
+        // Overlay rows: editing more groups rehashes once more, not per stroke.
         let rows = groups / 2;
         self.verts.reserve(3 * groups);
         self.brush_normals.reserve(3 * groups);
@@ -225,35 +213,30 @@ impl SculptSession {
         self.rays.reserve_growth(faces);
     }
 
-    /// The current fenced topology revision.
     pub fn topology_revision(&self) -> u32 {
         self.topo_revision.0
     }
 
-    /// Live vertex count.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
 
-    /// Select the tip stamp every following dab uses.
     pub fn set_brush_tip(&mut self, tip: TipStamp) {
         self.brush_tip = tip;
     }
 
-    /// Set the stroke bearing the knife stamp follows for the next dab, in
-    /// mesh-local space. `None`, a non-finite value or a zero vector leaves the
-    /// knife with its narrow radial footprint instead of an empty dab.
+    /// Set the bearing for the next dab, mesh-local. Non-finite or zero leaves
+    /// the knife's narrow radial footprint.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
 
-    /// Arm the Ctrl shape-preserve skirt for the next dab. The caller sets it
-    /// per dab; the session does not reset it.
+    /// Arm the Ctrl shape-preserve skirt for the next dab; not reset here.
     pub fn set_preserve_skirt(&mut self, on: bool) {
         self.preserve_skirt = on;
     }
 
-    /// Vertex position in mesh-local space, millimetres.
+    /// Vertex position, millimetres.
     #[inline]
     pub(super) fn v(&self, i: u32) -> DVec3 {
         let k = i as usize * 3;
@@ -264,7 +247,6 @@ impl SculptSession {
         )
     }
 
-    /// Store a vertex position, rounded to the `f32` buffer.
     pub(super) fn set_v(&mut self, i: u32, p: DVec3) {
         let k = i as usize * 3;
         self.verts[k] = p.x as f32;
@@ -283,7 +265,6 @@ impl SculptSession {
         )
     }
 
-    /// Vertex display normal.
     pub(super) fn display_n(&self, i: u32) -> DVec3 {
         let k = i as usize * 3;
         DVec3::new(
@@ -293,8 +274,7 @@ impl SculptSession {
         )
     }
 
-    /// Unit normal of one live face, or `None` for a missing or degenerate
-    /// face.
+    /// Unit normal of one live face, or `None` if missing or degenerate.
     pub(super) fn triangle_normal(&self, triangle: u32) -> Option<DVec3> {
         let offset = triangle as usize * 3;
         let indices = self.tris.get(offset..offset + 3)?;
@@ -304,9 +284,7 @@ impl SculptSession {
         (normal.length() > 1e-12).then_some(normal)
     }
 
-    /// Hand out the next stamp generation for the shared group-stamp buffer,
-    /// resetting it on the rare u32 wrap so a stale stamp can never
-    /// masquerade as current.
+    /// Next stamp generation for the shared group-stamp buffer; resets on u32 wrap.
     pub(super) fn next_stamp(&mut self) -> u32 {
         self.stamp_generation = self.stamp_generation.wrapping_add(1);
         if self.stamp_generation == 0 {
@@ -343,7 +321,6 @@ impl SculptSession {
         self.tri_epoch
     }
 
-    /// Refresh welded brush normals and per-vertex shading normals.
     pub(super) fn refresh_all_normals(&mut self) {
         let mut group_normals = vec![DVec3::new(0.0, 0.0, 0.0); self.topology.group_count()];
         let tris = std::mem::take(&mut self.tris);
@@ -368,8 +345,7 @@ impl SculptSession {
         self.refresh_all_display_normals();
     }
 
-    /// Recompute per-vertex display normals, averaging duplicates within each
-    /// welded group.
+    /// Recompute per-vertex display normals, averaging duplicates per welded group.
     fn refresh_all_display_normals(&mut self) {
         use glam::Vec3;
         use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
@@ -409,10 +385,8 @@ impl SculptSession {
         }
     }
 
-    /// Set the pointer time the next dab call stands for, in milliseconds.
-    /// All brushes use this dose for both held and traveling rays; the swept
-    /// stamp distributes it along the path. Non-finite time means no dose, and
-    /// delayed input is capped at one full interval.
+    /// Pointer time the next dab stands for, milliseconds. Non-finite means no
+    /// dose; delayed input is capped at one full interval.
     pub fn set_dab_elapsed_ms(&mut self, elapsed_ms: f64) {
         self.dab_dose = if elapsed_ms.is_finite() {
             (elapsed_ms / DWELL_FULL_DOSE_MS).clamp(0.0, 1.0)
@@ -421,14 +395,11 @@ impl SculptSession {
         };
     }
 
-    /// Enable the allocation-heavy footprint report for the next pointer
-    /// calls. Never changes a geometry verdict.
+    /// Enable the footprint report. Never changes a geometry verdict.
     pub fn set_live_trace_audit(&mut self, enabled: bool) {
         self.live_trace_audit = enabled;
     }
 
-    /// Record one before-image per vertex and stroke using the session stamp
-    /// buffer.
     pub(super) fn record_stroke_vertex(&mut self, vertex: u32) {
         let mark = &mut self.stroke_mark[vertex as usize];
         if *mark == self.stroke_epoch {
@@ -474,13 +445,11 @@ impl SculptSession {
         self.v(self.topology.representative(group))
     }
 
-    /// Representative brush normal of one welded group.
     #[inline]
     pub(super) fn group_n(&self, group: u32) -> DVec3 {
         self.n(self.topology.representative(group))
     }
 
-    /// Representative position of one group on the session-opening surface.
     pub(super) fn reference_group_v(&self, group: u32) -> DVec3 {
         let vertex = self.topology.representative(group);
         let offset = vertex as usize * 3;
@@ -491,7 +460,6 @@ impl SculptSession {
         )
     }
 
-    /// Representative normal of one group on the session-opening surface.
     pub(super) fn reference_group_n(&self, group: u32) -> DVec3 {
         let vertex = self.topology.representative(group);
         let offset = vertex as usize * 3;
@@ -502,15 +470,12 @@ impl SculptSession {
         )
     }
 
-    /// Build the immutable opposing-wall probe. Call before enabling Remove
-    /// input; with no probe, every group's opening thickness is unknown and its
-    /// reserve stays at its widest.
+    /// Build the immutable opposing-wall probe. Without it, every opening thickness is unknown.
     pub fn prepare_wall_probe(&mut self) {
         self.ensure_wall_probe();
     }
 
-    /// Warm the local wall-thickness memo around the pointer. Returns the
-    /// number of fresh group readings computed, bounded by `budget`.
+    /// Warm the wall-thickness memo around `center`, at most `budget` fresh readings.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -556,9 +521,7 @@ impl SculptSession {
         }
     }
 
-    /// Opening-surface thickness for one welded group: the thinnest reading
-    /// over its soup members, memoized with the material pose. Reuse subtracts
-    /// the drift from the memo.
+    /// Opening thickness for one welded group, memoized with the material pose.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];
@@ -601,8 +564,7 @@ impl SculptSession {
         wall
     }
 
-    /// Pass the thinner parent's memo to a remesh child. Unknown readings stay
-    /// unknown so the new material point is measured against the frozen probe.
+    /// Pass the thinner parent's memo to a remesh child; unknown stays unknown.
     pub(super) fn inherit_wall_reading(&mut self, group: u32, a: u32, b: u32) {
         let (wa, wb) = (
             self.reference_wall_mm[a as usize],
@@ -622,40 +584,29 @@ impl SculptSession {
     }
 
     /// Per-vertex welded normals used by brush geometry, interleaved xyz.
-    /// Duplicate vertices in one welded group carry the same value. Unlike
-    /// [`Self::normals`], this is not the display-normal field and does not
-    /// preserve a rendered crease.
     pub fn brush_normals(&self) -> &[f32] {
         &self.brush_normals
     }
 
-    /// Faces the last [`SculptSession::dab`] may have moved or rewired,
-    /// deduplicated and sorted.
+    /// Faces the last [`SculptSession::dab`] may have moved or rewired, sorted.
     pub fn dab_dirty_triangles(&self) -> &[u32] {
         &self.dab_dirty_triangles
     }
 
-    /// Vertices the last [`SculptSession::dab`] minted, each as
-    /// `(child, parent_a, parent_b)` over raw vertex ids. A caller that carries
-    /// per-vertex data the kernel does not can blend it from the two parents.
+    /// Vertices the last [`SculptSession::dab`] minted as `(child, parent_a, parent_b)`.
     pub fn dab_added_parents(&self) -> &[(u32, u32, u32)] {
         &self.dab_added_parents
     }
 
-    /// The live face array, three corner ids per face. Read-only view of the
-    /// surface the session is sculpting.
     pub fn faces(&self) -> &[u32] {
         &self.tris
     }
 
-    /// The welded topology the session walks, read-only.
     pub fn topology(&self) -> &SurfaceTopology {
         &self.topology
     }
 
-    /// Whether preparing this dab would give any region point a nonzero weight.
-    /// Prepares the dab's snapshot, region and sheet axes as `dab` would; a
-    /// facet whose corners all lie outside the radius reports false.
+    /// Whether this dab would give any region point a nonzero weight.
     pub fn dab_reaches_surface(&mut self, dab: &Dab) -> bool {
         if !self.prepare_dab(dab) {
             return false;
@@ -667,8 +618,7 @@ impl SculptSession {
         reaches
     }
 
-    /// True when every live face still satisfies the Apply safety predicate
-    /// against the reference surface.
+    /// True when every live face still satisfies the Apply safety predicate.
     pub fn is_apply_safe(&self) -> bool {
         let point = |verts: &[f32], vertex: u32| {
             let offset = vertex as usize * 3;
@@ -691,15 +641,12 @@ impl SculptSession {
     }
 
     /// Accepted face slot each live face descends from, in live order.
-    /// Apply inherits typed face data through these origins.
     pub fn face_origins(&self) -> Vec<u32> {
         self.face_origin[..self.live_tris as usize].to_vec()
     }
 }
 
 /// Path-connected sheet identity per welded group, flooded once at open.
-/// Splits inherit the parent component; collapse and flip require one
-/// component across every corner, so separate sheets can never fuse.
 fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     let count = topology.group_count();
     let mut component = vec![u32::MAX; count];
@@ -723,8 +670,7 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     component
 }
 
-/// Iterator over group representative positions for the grid build. Cloning
-/// restarts at the first group.
+/// Iterator over group representative positions for the grid build.
 pub(super) struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,

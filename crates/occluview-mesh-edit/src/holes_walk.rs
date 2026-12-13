@@ -1,10 +1,5 @@
 //! Boundary-loop discovery and planar ear-clip capping for hole filling.
-//!
-//! This module owns the low-level rim machinery: turning boundary half-edges
-//! into simple loops ([`build_boundary_maps`] + [`walk_boundary_loop`]) and
-//! triangulating one loop with a watertight planar ear-clip fan
-//! ([`ear_clip_cap`]). The orchestration (gates, refinement, rebuild) stays in
-//! `holes.rs`.
+//! Owns the rim machinery; orchestration stays in `holes.rs`.
 
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
@@ -12,10 +7,8 @@ use std::collections::{HashMap, HashSet};
 
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
-/// Every directed edge of a mesh, sorted with its owning triangle.
-///
-/// A packed `u64` key and binary search avoid duplicate hash tables. Vertex
-/// indices are bounded by `Mesh::new` and fit in `u32`.
+/// Every directed edge of a mesh, sorted with its owning triangle. Vertex
+/// indices fit `u32`.
 pub(crate) struct DirectedEdgeOwners {
     /// `(packed edge, owning triangle)`, sorted by key, one entry per edge.
     edges: Vec<(u64, u32)>,
@@ -27,8 +20,7 @@ impl DirectedEdgeOwners {
         ((from as u64) << 32) | (to as u64 & 0xffff_ffff)
     }
 
-    /// Collect the directed edges of `mesh`, last owner winning for a repeated
-    /// edge.
+    /// Collect the directed edges of `mesh`; last owner wins for a repeated edge.
     fn from_mesh(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
         let mut edges = Vec::with_capacity(mesh.triangle_count() * 3);
         for (triangle_index, triangle) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
@@ -38,8 +30,7 @@ impl DirectedEdgeOwners {
                 edges.push((Self::key(from, to), owner));
             }
         }
-        // Stable, so equal keys keep the order they were pushed in and the
-        // last of a run wins.
+        // Stable, so the last of an equal-key run wins.
         edges.sort_by_key(|(key, _)| *key);
         let mut deduped: Vec<(u64, u32)> = Vec::with_capacity(edges.len());
         for entry in edges {
@@ -82,15 +73,13 @@ impl DirectedEdgeOwners {
 pub(crate) enum BoundaryWalk {
     /// The chain closed back on its start: a simple rim, in ring order.
     Rim(Vec<usize>),
-    /// The chain did not close. `path` is what it covered and `stopped_at`
-    /// the vertex it could not get past: one without a successor, or one an
-    /// earlier walk had already taken.
+    /// The chain did not close. `path` is its coverage; `stopped_at` is the
+    /// vertex with no free successor.
     Open { path: Vec<usize>, stopped_at: usize },
 }
 
-/// Follow the boundary half-edge chain from `start` until it closes back on
-/// itself. Every touched vertex is recorded in `visited` whether it closes or
-/// not, so later starts skip it.
+/// Follow the boundary half-edge chain from `start` until it closes. Every
+/// touched vertex is recorded in `visited` whether it closes or not.
 pub(crate) fn walk_boundary_loop(
     start: usize,
     next_boundary_vertex: &BoundaryNextMap,
@@ -131,19 +120,15 @@ pub(crate) fn walk_boundary_loop(
 }
 
 /// Split a walked rim wherever it passes through two indices at the same exact
-/// position, so a hole touching the scan border or another hole still caps its
-/// own rim. Each sub-loop keeps both copies and is closed by the zero-length
-/// edge between them, so its cap pairs every real boundary half-edge. A split
-/// needs 3+ real edges on both sides. An unwelded seam whose twin is adjacent
-/// stays whole.
+/// position, so a hole touching the scan border or another hole caps its own
+/// rim. Each part keeps both copies and closes over the zero-length edge.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
 ) -> Vec<Vec<usize>> {
     let mut pending = vec![boundary_loop];
     let mut finished = Vec::new();
-    // Both parts are strictly shorter, so the split tree is finite; the round
-    // cap keeps a pathological loop from monopolising the pass.
+    // Both parts are strictly shorter; the round cap bounds pathological loops.
     let mut rounds = 0_usize;
     while let Some(current) = pending.pop() {
         rounds += 1;
@@ -153,8 +138,7 @@ pub(crate) fn split_loop_at_coincident_positions(
         }
         match first_valid_coincident_pair(mesh, &current) {
             Some((first, second)) => {
-                // Inclusive on both sides: each part keeps the coincident
-                // pair as its (zero-length) closing edge.
+                // Inclusive on both sides: the pair closes each part.
                 let inner: Vec<usize> = current[first..=second].to_vec();
                 let mut outer: Vec<usize> = current[second..].to_vec();
                 outer.extend_from_slice(&current[..=first]);
@@ -164,21 +148,20 @@ pub(crate) fn split_loop_at_coincident_positions(
             None => finished.push(current),
         }
     }
-    // Deterministic emit order: by first (lowest) original vertex index.
+    // Deterministic order by lowest original vertex index.
     finished.sort_by_key(|part| part.first().copied().unwrap_or(usize::MAX));
     finished
 }
 
-/// The first (lexicographically smallest) index pair `(i, j)` whose vertices
-/// carry bitwise-identical positions and whose split keeps 3+ edges on both
-/// sides. Sort-based, deterministic.
+/// The lexicographically smallest index pair with identical positions whose
+/// split keeps 3+ edges on both sides.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
 ) -> Option<(usize, usize)> {
     let len = boundary_loop.len();
     if len < 6 {
-        return None; // Both sides need >= 3 edges.
+        return None;
     }
     let mut keyed: Vec<([u32; 3], usize)> = Vec::with_capacity(len);
     for (slot, &vertex) in boundary_loop.iter().enumerate() {
@@ -216,17 +199,14 @@ fn first_valid_coincident_pair(
     best
 }
 
-/// Boundary successor map, directed-edge owners, and the sorted list of
-/// boundary start vertices for `mesh`. Fails with `MalformedMesh` on an
-/// invalid triangle index.
+/// Boundary successor map, directed-edge owners, and sorted boundary starts.
+/// Fails with `MalformedMesh` on an invalid triangle index.
 pub(crate) fn build_boundary_maps(
     mesh: &MeshEditBuffers,
 ) -> Result<(BoundaryNextMap, DirectedEdgeOwners, Vec<usize>), MeshEditError> {
     let owner_by_edge = DirectedEdgeOwners::from_mesh(mesh)?;
 
-    // Directed edges with no opposing twin are boundary half-edges. A clean
-    // rim is a simple directed cycle: every boundary vertex has exactly one
-    // outgoing and one incoming boundary half-edge.
+    // Directed edges with no opposing twin are boundary half-edges.
     let mut boundary_edges = Vec::new();
     let mut out_degree: HashMap<usize, usize> = HashMap::new();
     let mut in_degree: HashMap<usize, usize> = HashMap::new();
@@ -238,10 +218,8 @@ pub(crate) fn build_boundary_maps(
         }
     }
 
-    // A vertex with boundary in- or out-degree above one is a junction. Only
-    // one-in-one-out vertices get a successor, so a walk that reaches a
-    // junction dead-ends instead of merging rims. A marked region's cut edge
-    // keeps its junctions: the cut is not a surface boundary.
+    // Only one-in-one-out vertices get a successor, so walks dead-end at
+    // junctions instead of merging rims.
     let is_manifold_boundary =
         |vertex: usize| out_degree.get(&vertex) == Some(&1) && in_degree.get(&vertex) == Some(&1);
 
@@ -251,13 +229,10 @@ pub(crate) fn build_boundary_maps(
         if is_manifold_boundary(a) {
             next_boundary_vertex.insert(a, b);
         }
-        // Seed a start from every boundary source, manifold or not: a junction
-        // source dead-ends immediately (no successor) and is surfaced as a
-        // skipped loop, so pinched rims are never quietly dropped.
+        // Seed every boundary source, so a junction surfaces as a skipped loop.
         boundary_starts.push(a);
     }
-    // Sorted: fill order decides triangulation and the numbering of appended
-    // vertices.
+    // Fill order decides triangulation and appended vertex numbering.
     boundary_starts.sort_unstable();
     boundary_starts.dedup();
 

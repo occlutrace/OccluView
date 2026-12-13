@@ -1,13 +1,7 @@
 //! PLY ASCII data reader.
 //!
-//! Reads the data section of a [`ParsedHeader`](super::header::ParsedHeader)
-//! whose `format` is [`Format::Ascii`](super::header::Format) and builds a
-//! [`Mesh`]. Vertex rows follow the declared properties (unknown names are
-//! skipped) and faces are fan-triangulated. A face element's `texcoord`
-//! lists are gathered in [`FaceTexCoords`].
-//!
-//! Colors are clamped to `0..=255`. The `i64 -> u8` cast at the clamp is
-//! the module's only narrowing, which is why both cast lints are allowed.
+//! Reads the data section of an ASCII-format header into a [`Mesh`]. Face
+//! `texcoord` lists become [`FaceTexCoords`]; unknown elements are skipped.
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use super::header::{Element, ParsedHeader, Property, ScalarType};
@@ -19,20 +13,11 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 use super::plan::FieldPlan;
 
 /// Read an ASCII PLY into a [`Mesh`].
-///
-/// # Errors
-/// Returns [`FormatError::Malformed`] for invalid UTF-8, an unparseable token,
-/// leftover data, or an element that cannot be read; [`FormatError::Truncated`]
-/// if the data section ends before all declared rows are read; and
-/// [`FormatError::Core`] if the mesh cannot be built.
 pub fn read(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
     read_shaded(parsed, crate::MeshShading::Reconstructed)
 }
 
 /// As [`read`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read`].
 pub fn read_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -45,7 +30,7 @@ pub fn read_shaded(
 
     let mut tokens = data_text.split_ascii_whitespace();
 
-    // Point cloud if the header declares no `element face`.
+    // No face element: build a point cloud.
     let has_face = parsed.elements.iter().any(|e| e.name == "face");
     let builder_init = MeshBuilder::new()
         .with_name("PLY")
@@ -56,10 +41,7 @@ pub fn read_shaded(
         builder_init.as_point_cloud()
     };
 
-    // Elements are processed in declaration order, consuming `count` rows each.
-    // A face element's `texcoord` lists are gathered in `FaceTexCoords` and applied
-    // after every element is read. Vertex `s`/`t` properties ride on the
-    // vertex itself.
+    // Elements are read in declaration order; face texcoord lists apply after all rows.
     let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
     for element in &parsed.elements {
         match element.name.as_str() {
@@ -137,7 +119,7 @@ where
     Ok(())
 }
 
-/// Mutable scratch space for routing property values into one vertex row.
+/// Scratch fields for one vertex row.
 #[derive(Clone, Debug)]
 struct VertexFields {
     position: [f32; 3],
@@ -151,15 +133,13 @@ impl Default for VertexFields {
         Self {
             position: [0.0; 3],
             normal: [0.0; 3],
-            // Default color is opaque white, matching Vertex's default.
             color: [255, 255, 255, 255],
             uv: [0.0, 0.0],
         }
     }
 }
 
-/// All-zero means the row declared no usable normal, the same test
-/// `binary.rs` applies, so the shading policy can fill one in.
+/// All-zero means the row declared no usable normal, so shading fills one in.
 fn has_nonzero_normal(normal: &[f32; 3]) -> bool {
     normal.iter().any(|&n| n != 0.0)
 }
@@ -173,20 +153,16 @@ fn read_faces<'a, I>(
 where
     I: Iterator<Item = &'a str>,
 {
-    // Read `vertex_indices` by name. A face may carry further lists
-    // (`texcoord`, confidence), and every list must be consumed or the next
-    // row's tokens misalign.
+    // Read `vertex_indices` by name; every list must be consumed or rows misalign.
     let Some(indices_prop_idx) = element
         .properties
         .iter()
         .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
     else {
-        // No geometry list: skip_element consumes scalar rows and refuses a list.
         return skip_element(tokens, element, "face");
     };
 
-    // Scratch space reused per row: the corners of this face and, when the row
-    // carries a `texcoord` list, their coordinates.
+    // Reused per row: corner indices and, when declared, their texcoords.
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
     let texcoord_prop_idx = element
@@ -195,13 +171,11 @@ where
         .position(|p| matches!(p, Property::List { name, .. } if name == "texcoord"));
 
     for _ in 0..element.count {
-        // Consume every declared property in order. Only vertex_indices and
-        // texcoord are kept.
+        // Consume every declared property in order; only vertex_indices and texcoord are kept.
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
             let Property::List { elem_ty, .. } = prop else {
-                // Scalar properties on faces are rare but legal; skip one token.
                 if tokens.next().is_none() {
                     return Err(FormatError::Truncated {
                         format: "PLY (ascii)",
@@ -211,7 +185,6 @@ where
                 }
                 continue;
             };
-            // Count prefix.
             let count_tok = tokens.next().ok_or(FormatError::Truncated {
                 format: "PLY (ascii)",
                 expected: element.count,
@@ -219,8 +192,7 @@ where
             })?;
             let n = parse_index(count_tok)?;
             if i == indices_prop_idx {
-                // The geometry list. Read every corner before fan-triangulating:
-                // `FaceTexCoords` needs them whatever the polygon size.
+                // Read every corner before fan-triangulating: `FaceTexCoords` needs them all.
                 for _ in 0..n {
                     corners.push(read_u32_token(tokens)?);
                 }
@@ -235,7 +207,7 @@ where
                     coords.push(read_texcoord_token(tokens, *elem_ty)?);
                 }
             } else {
-                // Non-geometry list (confidence, ...): discard n values.
+                // Other lists (confidence, ...): discard n values.
                 let _ = elem_ty;
                 for _ in 0..n {
                     if tokens.next().is_none() {
@@ -248,8 +220,7 @@ where
                 }
             }
         }
-        // The coordinate list is `u v` per corner, in the same order as the
-        // corner indices, and may have been declared before or after them.
+        // `u v` per corner, in corner order; declared before or after the indices.
         if texcoord_prop_idx.is_some() {
             uvs.face(&corners, &coords)?;
         }
@@ -300,9 +271,7 @@ fn skip_element<'a, I>(tokens: &mut I, element: &Element, name: &str) -> Result<
 where
     I: Iterator<Item = &'a str>,
 {
-    // An unknown element can be skipped only when every property is scalar:
-    // the token count is then `count * properties.len()`. A list makes it
-    // variable, so such an element is refused.
+    // Skip only when every property is scalar; a list makes the token count variable.
     if element
         .properties
         .iter()
@@ -334,10 +303,7 @@ where
     Ok(())
 }
 
-/// Route one parsed property value into the right field of a `VertexFields`.
-///
-/// # Errors
-/// Returns [`FormatError::Malformed`] if `tok` is not a valid scalar for `ty`.
+/// Route one parsed property value into `fields`.
 fn apply_scalar(
     tok: &str,
     ty: ScalarType,
@@ -370,7 +336,7 @@ fn apply_scalar(
                     fields.color[i] = v.clamp(0, 255) as u8;
                 }
             } else {
-                // Integer rows are validated as integers, then widened to f32.
+                // Validate as an integer, then widen to f32.
                 let value = tok.parse::<f32>().map_err(|_| FormatError::Malformed {
                     format: "PLY (ascii)",
                     offset: 0,

@@ -1,8 +1,7 @@
-//! Persisted viewer preferences: the settings schema, its defaults and legacy
-//! migration, loading, save through a temporary file, and write-retry state.
-//!
-//! `Settings` is the whole document stored in `settings.json`. Unknown fields
-//! are ignored on load; fields no longer in the schema disappear on the next save.
+//! Persisted viewer preferences: the schema, defaults and legacy migration,
+//! loading, save through a temporary file, and write-retry state. `Settings` is
+//! the whole `settings.json` document; unknown fields are ignored on load and
+//! dropped on the next save.
 
 use anyhow::{Context as _, Result};
 use eframe::egui;
@@ -17,7 +16,6 @@ pub(crate) const SETTINGS_RETRY_DELAY: Duration = Duration::from_secs(5);
 /// Preset for the 3D viewport clear color.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum ViewportBackground {
-    /// The established neutral studio gray.
     #[default]
     Gray,
     White,
@@ -27,8 +25,8 @@ pub(crate) enum ViewportBackground {
 impl ViewportBackground {
     pub(crate) const OPTIONS: [Self; 3] = [Self::Gray, Self::White, Self::Dark];
 
-    /// Whether the clear color reads as dark. Overlays painted on the render
-    /// (scale bar) choose their ink by this, not by the chrome theme.
+    /// Whether the clear color reads as dark. Overlays on the render choose
+    /// their ink by this, not by the chrome theme.
     pub(crate) const fn is_dark(self) -> bool {
         matches!(self, Self::Dark)
     }
@@ -86,8 +84,7 @@ impl UnitDisplay {
 /// How a ruler ending on another ruler's line meets it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum RulerLineAngle {
-    /// The end goes where the pointer is along the line, and the ruler reads
-    /// out the angle it makes with the line.
+    /// The end follows the pointer along the line and reads out the angle.
     #[default]
     Free,
     /// The end is the foot of the perpendicular and stays at 90 degrees.
@@ -121,10 +118,8 @@ impl ThemePreference {
 /// Action for pixel-unit scroll input in the 3D viewport.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum ScrollBehavior {
-    /// Move the view with smooth scroll input.
     #[default]
     Pan,
-    /// Change the view scale with smooth scroll input.
     Zoom,
 }
 
@@ -144,8 +139,7 @@ pub(crate) struct Settings {
     pub(crate) remember_export_dir: bool,
     pub(crate) last_export_dir: Option<String>,
     pub(crate) update_check_on_start: bool,
-    /// Frame (fit) a scene to the home view when it opens, instead of keeping
-    /// the current camera pose.
+    /// Fit a scene to the home view when it opens instead of keeping the pose.
     pub(crate) frame_scene_on_open: bool,
     /// Double primary click on the viewport resets the camera to the home view.
     pub(crate) double_click_resets_camera: bool,
@@ -161,15 +155,12 @@ pub(crate) struct Settings {
     pub(crate) unit_display: UnitDisplay,
     /// How a ruler ending on another ruler's line meets it.
     pub(crate) ruler_line_angle: RulerLineAngle,
-    /// UI scale multiplier on the system pixel density, clamped at use to
-    /// 0.85..=1.5 (1.0 keeps the platform default).
+    /// UI scale on the system pixel density, clamped at use to 0.85..=1.5.
     pub(crate) ui_scale: f32,
     pub(crate) theme: ThemePreference,
-    /// Keep the sculpt brush, tip, size, and strengths across sessions instead
-    /// of resetting them to the tool-catalog defaults.
+    /// Keep the sculpt brush, tip, size, and strengths across sessions.
     pub(crate) remember_sculpt_brush: bool,
-    /// Last selected Sculpt brush and tip. They are restored on entering the
-    /// Sculpt tab; app startup remains in the non-editing state.
+    /// Last selected Sculpt brush and tip, restored on entering the Sculpt tab.
     #[serde(deserialize_with = "deserialize_last_sculpt_tool")]
     pub(crate) last_sculpt_tool: crate::sculpt::sculpt_tool::SculptToolKind,
     #[serde(deserialize_with = "deserialize_last_sculpt_tip")]
@@ -288,8 +279,7 @@ impl Settings {
         self.ui_scale.clamp(0.85, 1.5)
     }
 
-    // An old slider default is not an authored preference. Keep exact equality
-    // here: tolerances could overwrite a user's saved value.
+    // Exact equality: a tolerance could overwrite a saved preference.
     #[allow(clippy::float_cmp)]
     fn migrate_legacy_sculpt_preferences(
         &mut self,
@@ -301,8 +291,7 @@ impl Settings {
                 if size == LEGACY_SCULPT_SIZE_DEFAULT {
                     self.sculpt_radii_mm = default_sculpt_radii_mm();
                 } else {
-                    // Maps the legacy 1..100 slider to 0.4..12 mm, then clamps to
-                    // each tip's range.
+                    // Legacy slider range to millimetres, clamped per tip.
                     let fraction = ((size - 1.0) / 99.0).clamp(0.0, 1.0);
                     let radius = 0.4 + fraction * (12.0 - 0.4);
                     self.sculpt_radii_mm = [
@@ -346,8 +335,7 @@ impl Settings {
                 Ok(settings) => settings,
                 Err(error) => {
                     tracing::warn!(%error, "settings.json is invalid; using defaults");
-                    // Preserve the broken file for diagnosis instead of letting
-                    // the next dirty write silently overwrite it.
+                    // Keep the broken file for diagnosis.
                     let backup = path.with_extension("json.bak");
                     if let Err(backup_error) = std::fs::rename(&path, &backup) {
                         tracing::warn!(
@@ -521,7 +509,6 @@ mod tests {
         let settings: Settings = serde_json::from_slice(legacy)?;
         let rewritten = serde_json::to_value(settings)?;
 
-        // Obsolete export-format fields load without complaint, then disappear.
         assert!(rewritten.get("default_export_format").is_none());
         assert!(rewritten.get("fallback_export_format").is_none());
         assert!(rewritten.get("keep_source_export_format").is_none());
@@ -574,8 +561,7 @@ mod tests {
         Ok(())
     }
 
-    /// A settings document with obsolete export-format fields still loads, and
-    /// the rest of the document reads as its defaults.
+    /// Obsolete export-format fields load and the rest reads as defaults.
     #[test]
     fn documents_with_obsolete_export_format_fields_load() -> Result<()> {
         for legacy in [

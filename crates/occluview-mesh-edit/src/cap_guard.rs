@@ -1,11 +1,8 @@
-//! Post-cap self-intersection guard.
-//!
-//! Answers whether a candidate cap pierces itself or the surface around its
-//! rim, or uses a triangle the surface already has. Pairs sharing a vertex
-//! id are skipped. Strict interior epsilons keep exact edge/edge contact
-//! between duplicated-position seam vertices (same position, distinct ids)
-//! from counting as damage, and contact must be strictly interior in `f64`
-//! to count. Coplanar overlap without piercing is out of scope.
+//! Post-cap self-intersection guard: whether a candidate cap pierces itself or
+//! the surface around its rim, or reuses a triangle the surface already has.
+//! Pairs sharing a vertex id are skipped; only strictly interior contact in
+//! `f64` counts, so seam vertices with duplicate positions do not trip it.
+//! Coplanar overlap without piercing is out of scope.
 
 use std::collections::HashSet;
 
@@ -14,12 +11,10 @@ use glam::{DVec3, Vec3};
 use super::cap_support::TakenTriangles;
 use super::MeshEditBuffers;
 
-/// Strict-interior margin for the segment parameter and barycentrics: contact
-/// must be measurably inside a face to count as piercing.
+/// Strict-interior margin for the segment parameter and barycentrics.
 const PIERCE_EPSILON: f64 = 1e-9;
 
-/// Vertex-to-incident-triangle map in CSR layout (deterministic, one
-/// allocation each), built once per fill run and shared by every loop's guard.
+/// Vertex-to-incident-triangle CSR map, built once per fill run.
 pub(super) struct VertexTriangleIncidence {
     offsets: Vec<usize>,
     data: Vec<usize>,
@@ -64,15 +59,14 @@ impl VertexTriangleIncidence {
     }
 }
 
-/// One candidate cap in local indices: `0..rim.len()` map to the global rim
-/// ids in ring order, the rest to generated vertices at
-/// `generated_base + (local - rim.len())`.
+/// One candidate cap in local indices: `0..rim.len()` map to rim ids in ring
+/// order, the rest to generated vertices at `generated_base + (local - rim.len())`.
 pub(super) struct CapCandidate<'a> {
     /// Global rim vertex ids in ring order.
     pub(super) rim: &'a [usize],
-    /// Rim vertex positions (same order).
+    /// Same order as `rim`.
     pub(super) rim_positions: &'a [Vec3],
-    /// Generated interior positions (empty for plain caps).
+    /// Empty for plain caps.
     pub(super) generated: &'a [Vec3],
     /// First global id assigned to generated vertices.
     pub(super) generated_base: usize,
@@ -80,9 +74,8 @@ pub(super) struct CapCandidate<'a> {
     pub(super) triangles: &'a [[usize; 3]],
 }
 
-/// Whether the candidate cap pierces itself or the surface within two rings
-/// of its rim. `ring_set` is the rim + 2-ring vertex set from the support
-/// band; the incidence map turns it into the local triangle neighborhood.
+/// Whether the candidate cap pierces itself or the surface within two rings of
+/// its rim. `ring_set` is the rim plus its 2-ring from the support band.
 pub(super) fn candidate_pierces(
     mesh: &MeshEditBuffers,
     incidence: &VertexTriangleIncidence,
@@ -93,9 +86,8 @@ pub(super) fn candidate_pierces(
     cap_pierces(&cap, &surround)
 }
 
-/// The cap triangles that pierce the cap or the surface within two rings of
-/// its rim, as indices into its triangle list, ascending and deduplicated.
-/// Empty when [`candidate_pierces`] is false.
+/// Piercing cap triangles as indices into its triangle list, ascending. Empty
+/// when [`candidate_pierces`] is false.
 pub(super) fn piercing_cap_triangles(
     mesh: &MeshEditBuffers,
     incidence: &VertexTriangleIncidence,
@@ -117,7 +109,7 @@ pub(super) fn piercing_cap_triangles(
     piercing
 }
 
-/// The candidate cap and the surface around its rim as the guard reads them.
+/// The cap and the surface around its rim as the guard reads them.
 fn guard_triangles(
     mesh: &MeshEditBuffers,
     incidence: &VertexTriangleIncidence,
@@ -151,8 +143,7 @@ fn guard_triangles(
         })
         .collect();
 
-    // Deterministic neighborhood: triangles touching the ring set, gathered
-    // per vertex then sorted + deduped (HashSet iteration order cancels out).
+    // Sorted and deduped so HashSet iteration order does not matter.
     let mut nearby: Vec<usize> = ring_set
         .iter()
         .flat_map(|&vertex| incidence.triangles_of(vertex).iter().copied())
@@ -181,8 +172,7 @@ fn guard_triangles(
     (cap, surround)
 }
 
-/// Whether the cap uses a triangle the surface already has: any cap triangle,
-/// compared as a sorted triple, is in `taken`. Winding is ignored.
+/// Whether the cap reuses a triangle the surface already has. Winding is ignored.
 pub(super) fn cap_duplicates_surface(triangles: &[[usize; 3]], taken: &TakenTriangles) -> bool {
     !taken.is_empty()
         && triangles.iter().any(|&triangle| {
@@ -192,18 +182,17 @@ pub(super) fn cap_duplicates_surface(triangles: &[[usize; 3]], taken: &TakenTria
         })
 }
 
-/// One triangle in the guard's world: global vertex ids (generated cap
-/// vertices use ids past the mesh vertex count, so they never collide) plus
-/// positions.
+/// One triangle in the guard's world. Generated cap vertices use ids past the
+/// mesh vertex count, so they never collide with surface ids.
 pub(super) struct GuardTriangle {
-    /// Global vertex ids used only for shared-vertex pair rejection.
+    /// Used only to reject pairs sharing a vertex.
     pub(super) ids: [usize; 3],
     /// Vertex positions.
     pub(super) positions: [Vec3; 3],
 }
 
-/// Whether any cap triangle pierces another cap triangle or a surrounding
-/// surface triangle. Pairs sharing any vertex id are skipped.
+/// Whether any cap triangle pierces another cap triangle or a surrounding one.
+/// Pairs sharing a vertex id are skipped.
 pub(super) fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     let mut pierces = false;
     piercing_pairs(cap, surround, |_, _| {
@@ -213,16 +202,14 @@ pub(super) fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> 
     pierces
 }
 
-/// Visit every pair of triangles that pierce each other with a cap triangle
-/// in it, until `visit` says to stop. The two are places in `cap` followed by
-/// `surround`. Pairs sharing any vertex id are skipped.
+/// Visit every piercing pair with a cap member until `visit` returns true.
+/// Indices address `cap` then `surround`; pairs sharing a vertex id are skipped.
 fn piercing_pairs(
     cap: &[GuardTriangle],
     surround: &[GuardTriangle],
     mut visit: impl FnMut(usize, usize) -> bool,
 ) {
-    // One combined array; entries below `cap.len()` are cap triangles. Only
-    // pairs with at least one cap member are tested.
+    // Entries below `cap.len()` are cap triangles.
     let cap_count = cap.len();
     let total = cap_count + surround.len();
     let triangle = |index: usize| -> &GuardTriangle {
@@ -244,9 +231,8 @@ fn piercing_pairs(
         bounds.push((lo, hi));
     }
 
-    // Sweep along the widest world axis (a hole on an axis-aligned wall would
-    // degenerate a fixed-x sweep into an all-pairs scan). Sort key falls back
-    // to the index for full determinism.
+    // Sweep the widest world axis: a fixed axis degenerates on axis-aligned
+    // walls. The sort falls back to the index for determinism.
     let extent = world_hi - world_lo;
     let axis = if extent.x >= extent.y && extent.x >= extent.z {
         0
@@ -299,8 +285,7 @@ fn shares_vertex(t1: &GuardTriangle, t2: &GuardTriangle) -> bool {
     t1.ids.iter().any(|id| t2.ids.contains(id))
 }
 
-/// Symmetric piercing test: any edge of one triangle passing strictly through
-/// the interior of the other.
+/// Any edge of one triangle passing strictly through the interior of the other.
 fn triangles_pierce(t1: &GuardTriangle, t2: &GuardTriangle) -> bool {
     let a = t1.positions.map(Vec3::as_dvec3);
     let b = t2.positions.map(Vec3::as_dvec3);
@@ -312,22 +297,20 @@ fn triangles_pierce(t1: &GuardTriangle, t2: &GuardTriangle) -> bool {
         || edge_pierces(b[2], b[0], &a)
 }
 
-/// Whether the segment `seg_start..seg_end` crosses the strict interior of
-/// triangle `tri`.
+/// Whether `seg_start..seg_end` crosses the strict interior of `tri`.
 fn edge_pierces(seg_start: DVec3, seg_end: DVec3, tri: &[DVec3; 3]) -> bool {
     let [a, b, c] = *tri;
     let normal = (b - a).cross(c - a);
     let direction = seg_end - seg_start;
     let denominator = normal.dot(direction);
     if denominator.abs() <= f64::EPSILON * normal.length() * direction.length() {
-        return false; // Parallel or degenerate: no transversal crossing.
+        return false; // Parallel or degenerate.
     }
     let t = normal.dot(a - seg_start) / denominator;
     if !(PIERCE_EPSILON..=1.0 - PIERCE_EPSILON).contains(&t) {
         return false;
     }
     let hit = seg_start + direction * t;
-    // Barycentric containment, strictly interior.
     let v0 = b - a;
     let v1 = c - a;
     let v2 = hit - a;

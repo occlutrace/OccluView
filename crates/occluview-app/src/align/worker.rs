@@ -1,11 +1,7 @@
 //! Background execution for Align Scans.
 //!
-//! Heavy alignment and deviation work runs off the UI thread.
-//!
-//! Each job carries a generation; completions from older generations are
-//! discarded. A monotonically increasing request id additionally makes the
-//! latest submission win when cancellation races with a fast completion in the
-//! same scene generation.
+//! Heavy alignment and deviation work runs off the UI thread. Completions from
+//! an older generation or a superseded request are discarded.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -22,13 +18,11 @@ use occluview_align::{
 };
 use rayon::prelude::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 
-/// Largest value of the display range, 0.1 mm (100 micrometres). Larger
-/// deviations paint at the hot end.
+/// Largest display range value; larger deviations paint at the hot end.
 pub(crate) const DISPLAY_MAX_MM: f64 = 0.10;
-/// Initial cool end of the display range, in millimetres; zero maps the
-/// smallest measurable gap.
+/// Initial cool end of the display range, in millimetres.
 pub(crate) const DISPLAY_MIN_MM: f64 = 0.0;
-/// Absolute zero of the operator-controlled deviation display range.
+/// Absolute zero of the operator-controlled display range.
 pub(crate) const WORKING_SCALE_MIN_MM: f64 = 0.0;
 /// Initial nominal tolerance band, in millimetres.
 pub(crate) const DEFAULT_TOLERANCE_MM: f64 = 0.01;
@@ -36,21 +30,15 @@ pub(crate) const DEFAULT_TOLERANCE_MM: f64 = 0.01;
 /// Operator-facing knobs, in the operator's units.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct AlignSettings {
-    /// Farthest a moving vertex looks for fixed surface when measuring, in millimetres.
     pub(crate) influence_radius_mm: f64,
-    /// How the two surfaces are taken to face each other.
     pub(crate) orientation: Orientation,
-    /// Deviation mapped to the ends of the colour ramp, in millimetres.
     pub(crate) scale_mm: f64,
-    /// Cool end of the displayed deviation range, in millimetres.
     pub(crate) min_display_mm: f64,
     /// Tolerance band the statistics report, in millimetres.
     pub(crate) tolerance_mm: f64,
     /// Steps per side for a banded ramp; `None` is continuous.
     pub(crate) bands: Option<u32>,
-    /// Which colour scheme the map paints with.
     pub(crate) ramp_mode: RampMode,
-    /// Whether the map is on screen.
     pub(crate) show_deviation: bool,
 }
 
@@ -64,7 +52,6 @@ impl Default for AlignSettings {
             min_display_mm: DISPLAY_MIN_MM,
             tolerance_mm: DEFAULT_TOLERANCE_MM,
             bands: None,
-            // Magnitude by default; signed values are an optional diagnostic.
             ramp_mode: RampMode::Magnitude,
             show_deviation: true,
         }
@@ -91,8 +78,8 @@ impl AlignSettings {
         }
     }
 
-    /// Display range in millimetres, clamped to the working maximum. A NaN
-    /// endpoint falls back to its default; infinities land on the clamps.
+    /// Display range in millimetres, clamped to the working maximum; NaN falls back
+    /// to the default.
     pub(crate) fn display_limits(self) -> (f64, f64) {
         let scale_mm = if self.scale_mm.is_nan() {
             DISPLAY_MAX_MM
@@ -115,176 +102,116 @@ impl AlignSettings {
             min_mm,
             scale_mm,
             tolerance_mm: self.tolerance_mm,
-            // Always continuous; the Align map has no banded mode.
             bands: None,
             mode: self.ramp_mode,
         }
     }
 }
 
-/// Whether a settings edit makes a landed fit's map stale. Orientation changes
-/// the search and reach changes the measurement; display range and visibility
-/// only recolour.
+/// Whether a settings edit makes a landed fit's map stale.
 pub(crate) fn fit_inputs_changed(before: AlignSettings, after: AlignSettings) -> bool {
     before.influence_radius_mm.to_bits() != after.influence_radius_mm.to_bits()
         || before.orientation != after.orientation
 }
 
-/// One correspondence, already in the frame each stage wants: the moving point
-/// in its layer's local coordinates, the fixed point in world.
+/// One correspondence: moving point in its layer's local frame, fixed point in world.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct WorldPair {
-    /// Moving point in the moving layer's local frame.
     pub(crate) moving: DVec3,
-    /// Moving surface normal, same frame.
     pub(crate) moving_normal: DVec3,
-    /// Fixed point in world.
     pub(crate) fixed: DVec3,
-    /// Fixed surface normal in world.
     pub(crate) fixed_normal: DVec3,
 }
 
-/// Inputs that determine a deviation map. Display-only settings are excluded
-/// because they affect colours, not measured distances.
+/// Inputs that determine a deviation map; display-only settings are excluded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MeasureKey {
-    /// Geometry and pose of the layer being measured.
     pub(crate) moving: (u64, u64),
-    /// Geometry, pose and markings of the surface it is measured against.
     pub(crate) fixed: SurfaceKey,
-    /// Which revision of the exclusion mask was in force.
     pub(crate) mask: u64,
     /// The reach, in raw bits so the key compares exactly.
     pub(crate) influence_radius_bits: u64,
-    /// How the two surfaces are taken to face each other.
     pub(crate) orientation: Orientation,
 }
 
-/// Identity of a built surface index: what it was built from, posed where, with
-/// which markings taken out of it.
+/// Identity of a built surface index: source geometry, pose and markings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SurfaceKey {
-    /// The geometry the triangles came from.
     pub(crate) geometry: u64,
-    /// The pose they were baked into world at.
     pub(crate) pose: u64,
-    /// Which revision of the fixed markings was left out of it.
     pub(crate) markings: u64,
 }
 
 /// What a job asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AlignJobKind {
-    /// Fit the clicked pairs.
     Align,
     /// Seat the surfaces with ICP.
     Refine,
-    /// Measure the deviation map.
     Measure,
 }
 
-/// Everything one job needs. Geometry is borrowed through `Arc`, so submitting
-/// a job never copies a mesh.
+/// Everything one job needs; geometry is borrowed through `Arc`.
 pub(crate) struct AlignJob {
-    /// The generation this job belongs to.
     pub(crate) generation: u64,
-    /// The submission sequence assigned by [`AlignWorker::submit`]. The value
-    /// in a caller-built job is ignored and exists only to keep the snapshot
-    /// self-contained for the worker boundary.
+    /// Assigned by [`AlignWorker::submit`]; a caller's value is ignored.
     pub(crate) request_id: u64,
-    /// What to compute.
     pub(crate) kind: AlignJobKind,
-    /// Moving layer geometry, in its own local frame.
     pub(crate) moving_positions: Arc<Vec<f32>>,
-    /// Moving layer triangles.
     pub(crate) moving_indices: Arc<Vec<u32>>,
-    /// Fixed layer geometry, already posed into world.
     pub(crate) fixed_world_positions: Arc<Vec<f32>>,
-    /// Fixed layer triangles.
     pub(crate) fixed_indices: Arc<Vec<u32>>,
-    /// Identity of the fixed surface, so its index can be reused.
     pub(crate) fixed_key: SurfaceKey,
-    /// Identity of the measurement, so a colour-only change reuses its map.
     pub(crate) measure_key: MeasureKey,
-    /// The moving layer's current pose: local to world.
     pub(crate) pose: Rigid,
-    /// Authored affine retained without absorbing scale into a rigid fit.
+    /// Authored affine, kept out of the rigid fit so its scale survives.
     pub(crate) authored_pose: glam::Affine3A,
-    /// Clicked pairs, for an `Align` job.
     pub(crate) pairs: Vec<WorldPair>,
-    /// Per-vertex exclusion mask over the moving layer.
     pub(crate) mask: Option<Arc<Vec<u8>>>,
-    /// Per-vertex exclusion mask over the fixed layer. Masked triangles are
-    /// left out of the surface index entirely, so nothing can match against
-    /// them or measure to them.
+    /// Masked fixed triangles are left out of the surface index entirely.
     pub(crate) fixed_mask: Option<Arc<Vec<u8>>>,
-    /// The settings in force.
     pub(crate) settings: AlignSettings,
 }
 
-/// Why a job produced nothing trustworthy. Domain data only: the worker never
-/// renders user-facing copy; the presentation boundary renders it from the
-/// typed reason.
+/// Why a job produced nothing trustworthy. Domain data only; the panel renders
+/// the copy from the typed reason.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum AlignFailure {
-    /// The clicked pairs do not determine a pose, carrying the refusal to
-    /// report.
     Fit(FitRejection),
-    /// The fixed scan has no usable surface.
     FixedSurfaceMissing,
-    /// The moving scan has no usable surface.
     MovingSurfaceMissing,
-    /// The map was not produced: the measurement was cancelled, or nothing was
-    /// cached to recolour.
     MeasurementUnavailable,
-    /// The map has samples, but they do not expose enough rigid motion to be
-    /// a reliable visual confirmation of the match.
+    /// The map does not expose enough rigid motion to confirm the match.
     MeasurementUnobservable,
 }
 
 /// What a finished job produced.
 pub(crate) enum AlignOutcome {
-    /// The clicked pairs were fitted. The pose corrects the placement the job
-    /// was submitted with.
+    /// The clicked pairs were fitted; the pose corrects the submitted placement.
     Aligned {
-        /// The correction to compose with the submitted placement.
         correction: Rigid,
-        /// Pairs dropped as outliers.
         rejected: Vec<u32>,
     },
-    /// A surface search finished, best pose first. Each pose corrects the
-    /// placement the job was submitted with.
+    /// A surface search finished, best pose first; each pose corrects the
+    /// submitted placement.
     Candidates(occluview_align::AlignmentSearchResult),
-    /// Encountered non-finite numeric input, with its field and scalar index.
     InvalidInput(occluview_align::AlignmentInputError),
-    /// A measurement landed.
     Measured {
-        /// One colour per measured vertex.
         colors: Vec<[u8; 4]>,
-        /// Summary over the measured vertices. One-sided, and a lower bound on
-        /// displacement. When there is a summary, `seen` accompanies it.
         stats: DeviationStats,
-        /// How much of a rigid displacement this pair converts into measured
-        /// distance. `None` when the geometry does not determine it.
         seen: Option<Observability>,
-        /// The display scale the colours were painted at, in millimetres. The
-        /// panel adopts it so its legend matches the map.
+        /// Display scale the colours were painted at, in millimetres; the panel
+        /// adopts it for its legend.
         scale_mm: f64,
     },
-    /// Nothing trustworthy came out, and this is why.
     Failed {
-        /// The typed reason; the panel renders the sentence.
         rejection: AlignFailure,
     },
 }
 
-/// A finished job.
 pub(crate) struct AlignCompletion {
-    /// The generation the job belonged to.
     pub(crate) generation: u64,
-    /// The request that produced this completion.
     pub(crate) request_id: u64,
-    /// The result. Which job produced it is already implied by the variant.
     pub(crate) outcome: AlignOutcome,
 }
 
@@ -298,7 +225,7 @@ struct JobQueue {
     wake: Condvar,
 }
 
-/// Shared worker state used by the background thread as one unit.
+/// Shared state used by the background thread as one unit.
 struct WorkerThread {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<AlignCompletion>>>,
@@ -308,7 +235,6 @@ struct WorkerThread {
     repaint_ctx: Option<egui::Context>,
 }
 
-/// The worker handle the app holds.
 pub(crate) struct AlignWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<AlignCompletion>>>,
@@ -327,9 +253,8 @@ impl AlignWorker {
         Self::spawn_inner(None)
     }
 
-    /// Start a worker that wakes the UI when it publishes a result or fails. A
-    /// frame can drain just before either event, and the notification closes the
-    /// idle loop race.
+    /// Start a worker that wakes the UI when it publishes a result or fails. The
+    /// notification closes the idle loop race.
     pub(crate) fn spawn_with_repaint(repaint_ctx: egui::Context) -> Self {
         Self::spawn_inner(Some(repaint_ctx))
     }
@@ -398,8 +323,7 @@ impl AlignWorker {
         }
     }
 
-    /// Publish a completion as if the worker thread had produced it. Test-only;
-    /// the app drain loop still re-reads the generation between results.
+    /// Publish a completion as if the worker thread had produced it. Test-only.
     #[cfg(test)]
     pub(crate) fn publish_for_tests(&self, generation: u64, outcome: AlignOutcome) {
         let request_id = self.request_sequence.load(Ordering::SeqCst);
@@ -412,10 +336,9 @@ impl AlignWorker {
         }
     }
 
-    /// Poison this worker's queue, the way a panicking job does.
+    /// Poison this worker's queue the way a panicking job does. Test-only.
     ///
-    /// Test-only: the real failure path is a panic inside the worker thread,
-    /// which cannot be provoked from outside without a job that panics.
+    /// The real failure path is a panic inside the worker thread.
     #[cfg(test)]
     #[allow(clippy::expect_used, clippy::panic)]
     pub(crate) fn poison_queue_for_tests(&mut self) {
@@ -463,7 +386,7 @@ impl AlignWorker {
         next
     }
 
-    /// Clear any result that arrived before or during generation retirement.
+    /// Clear results from before the generation moved.
     fn clear_completions(&self) {
         match self.completions.lock() {
             Ok(mut completions) => completions.clear(),
@@ -476,9 +399,7 @@ impl AlignWorker {
         self.generation.load(Ordering::SeqCst)
     }
 
-    /// Whether anything is queued or running.
-    ///
-    /// A failed worker cannot run or accept its queued work.
+    /// Whether anything is queued or running. A failed worker is never busy.
     pub(crate) fn is_busy(&self) -> bool {
         if self.has_failed() {
             return false;
@@ -491,10 +412,8 @@ impl AlignWorker {
         queued || self.busy.load(Ordering::SeqCst) > 0
     }
 
-    /// Whether a finished result is waiting for the UI to drain it.
-    ///
-    /// Kept separate from `is_busy`: waiting for computation should not stay
-    /// busy only because the UI has not applied the result yet.
+    /// Whether a finished result is waiting for the UI to drain it. Separate from
+    /// `is_busy`, so an unapplied result does not read as computation.
     pub(crate) fn has_pending_output(&self) -> bool {
         if let Ok(completions) = self.completions.lock() {
             !completions.is_empty()
@@ -504,17 +423,14 @@ impl AlignWorker {
         }
     }
 
-    /// Queue the newest job and cancel every older queued or running request.
-    /// Align jobs are mutually exclusive snapshots, so a stale kind must not land
-    /// after a newer one.
+    /// Queue the newest job and cancel older queued or running requests; a stale
+    /// kind must not land after a newer one.
     pub(crate) fn submit(&self, mut job: AlignJob) -> bool {
         if self.has_failed() {
             return false;
         }
-        // The worker pops and registers its cancellation token under this same
-        // queue -> running lock order. Holding the queue while cancelling and
-        // replacing its job closes the interval where a popped job existed but
-        // its token was not yet visible to the submitter.
+        // Hold queue then running, the order the worker uses, so a popped job's
+        // token is already visible here.
         let Ok(mut state) = self.queue.state.lock() else {
             mark_failed(&self.failed, "queue lock poisoned", None);
             return false;
@@ -579,7 +495,7 @@ impl Drop for AlignWorker {
     }
 }
 
-/// The worker loop: take a job, run it, publish what came out.
+/// The worker loop: take a job, run it, publish the outcome.
 fn run_worker(worker: &WorkerThread) {
     let mut cached = WorkerCache::default();
     loop {
@@ -608,13 +524,12 @@ fn run_worker(worker: &WorkerThread) {
             };
             *slot = Some(cancel.clone());
             drop(slot);
-            // Start before releasing the queue lock so `is_busy` sees either
-            // queued work or a registered running job. RAII covers every exit.
+            // Create the guard before releasing the queue lock so `is_busy` never
+            // sees neither queued work nor a running job.
             (job, cancel, BusyGuard::new(&worker.busy))
         };
         let outcome = run_job(&job, &cancel, &mut cached);
-        // Cancelled stages may return structurally valid but unusable values;
-        // do not publish them.
+        // Cancelled stages may return valid but unusable values.
         let abandoned = cancel.is_cancelled();
 
         let Ok(mut slot) = worker.running.lock() else {
@@ -642,9 +557,8 @@ fn run_worker(worker: &WorkerThread) {
     }
 }
 
-/// Record a terminal worker failure once and keep the UI-side state machine
-/// fail-closed. Details go to the diagnostic log; the panel receives only a
-/// stable localized status instead of an OS/thread error sentence.
+/// Record a terminal worker failure once and log the detail; the panel shows its
+/// own localized status.
 fn mark_failed(failed: &AtomicBool, reason: &'static str, detail: Option<String>) {
     if !failed.swap(true, Ordering::AcqRel) {
         if let Some(detail) = detail {
@@ -655,9 +569,8 @@ fn mark_failed(failed: &AtomicBool, reason: &'static str, detail: Option<String>
     }
 }
 
-/// Panic-safe hold on the busy counter used for the panel spinner and the
-/// session-end check. Created before a job runs, so an early return or unwind
-/// cannot leave Align busy.
+/// Panic-safe hold on the busy counter for the panel spinner and session-end
+/// check, created before a job runs.
 struct BusyGuard(Arc<AtomicU64>);
 
 impl BusyGuard {
@@ -683,22 +596,19 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
     "non-string panic payload".to_string()
 }
 
-/// What the worker keeps between jobs.
-///
-/// Cached geometry-derived results reused across settings changes.
+/// Geometry-derived results cached between jobs.
 #[derive(Default)]
 struct WorkerCache {
     /// The fixed surface's spatial index, and the surface it was built for.
     surface: Option<(SurfaceKey, SurfaceIndex)>,
     /// The last deviation map, and the measurement it belongs to.
     measured: Option<(MeasureKey, DeviationMap)>,
-    /// That map as it is painted: calmed of single-vertex noise. Made once per
-    /// measurement, so dragging the display range does not redo it.
+    /// That map as painted, calmed of single-vertex noise, made once per
+    /// measurement.
     shown: Option<(MeasureKey, DeviationMap)>,
     /// The last summary, and the measurement and tolerance it was taken at.
     summary: Option<(MeasureKey, u64, DeviationStats)>,
-    /// What that measurement was capable of seeing. Independent of the ramp and
-    /// the tolerance, so it survives a re-colour as the map does.
+    /// What that measurement could see; independent of the ramp and tolerance.
     seen: Option<(MeasureKey, Option<Observability>)>,
 }
 
@@ -741,7 +651,7 @@ fn run_job(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
             rejection: AlignFailure::MeasurementUnavailable,
         };
     }
-    // Do not cache a cancelled map or expose it to later re-colouring.
+    // A cancelled map must not reach the cache or later re-colouring.
     let seen = observability(moving, index, job.pose, &job.settings.deviation(), cancel);
     if cancel.is_cancelled() {
         return AlignOutcome::Failed {
@@ -765,8 +675,7 @@ fn run_job(job: &AlignJob, cancel: &CancelFlag, cached: &mut WorkerCache) -> Ali
     recolor(job, cached)
 }
 
-/// Colour the map already in hand, taking the summary from the cache when the
-/// tolerance has not moved either.
+/// Colour the cached map, reusing the summary while the tolerance holds.
 fn recolor(job: &AlignJob, cached: &mut WorkerCache) -> AlignOutcome {
     let Some((_, map)) = cached.measured.as_ref() else {
         return AlignOutcome::Failed {
@@ -802,9 +711,8 @@ fn paint(
     stats: DeviationStats,
     seen: Option<Observability>,
 ) -> AlignOutcome {
-    // A numerically valid map can still be blind to the rigid motion that produced
-    // it. Refuse colours only when a summary exists and observability returns None;
-    // a weak blind direction is a warning, not a rejection.
+    // Refuse colours only when a summary exists and observability is `None`; a
+    // weak blind direction is a warning, not a rejection.
     if stats.summary.is_some() && seen.is_none() {
         return AlignOutcome::Failed {
             rejection: AlignFailure::MeasurementUnobservable,
@@ -821,9 +729,6 @@ fn paint(
 }
 
 /// One RGBA per map entry, grey wherever there is no measurement.
-///
-/// Uses the same ramp as [`occluview_align::deviation_colors`] while preserving
-/// its no-data colour.
 fn color_map(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
         .par_iter()
@@ -839,8 +744,7 @@ fn color_map(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
         .collect()
 }
 
-/// The fixed surface's index, built once and then reused while its geometry,
-/// pose and markings stay the same.
+/// The fixed surface's index, built once and reused while its key holds.
 fn surface_index<'a>(
     cached: &'a mut Option<(SurfaceKey, SurfaceIndex)>,
     job: &AlignJob,
@@ -863,8 +767,7 @@ fn surface_index<'a>(
             BuildOutcome::Complete(index) => index,
             BuildOutcome::Partial { .. } | BuildOutcome::Empty => return None,
         };
-        // A completed index is reusable by later requests. Only complete,
-        // uncancelled construction may replace the previous cache entry.
+        // Only a complete, uncancelled build may replace the cache.
         if cancel.is_cancelled() {
             return None;
         }
@@ -873,12 +776,9 @@ fn surface_index<'a>(
     cached.as_ref().map(|(_, index)| index)
 }
 
-/// Fit the clicked pairs in closed form. No surface is searched, so the pose
-/// lands as soon as the job is taken.
-///
-/// Both point sets are fitted in world, the moving one through the placement
-/// the job was submitted with, so the result corrects that placement and any
-/// authored scale in it stays where it was.
+/// Fit the clicked pairs in closed form, with no surface search. Both point sets
+/// are fitted in world through the submitted placement, so the result corrects
+/// that placement.
 fn align_from_pairs(job: &AlignJob, moving: Soup<'_>) -> AlignOutcome {
     if job.pairs.len() > MAX_PAIRS {
         return AlignOutcome::Failed {
@@ -947,7 +847,7 @@ fn align_from_pairs(job: &AlignJob, moving: Soup<'_>) -> AlignOutcome {
     }
 }
 
-/// Search the two surfaces for the poses that seat one on the other.
+/// Search the two surfaces for poses that seat one on the other.
 fn execute_search(job: &AlignJob, cancel: &CancelFlag) -> AlignOutcome {
     use occluview_align::{AlignmentInput, MeshInput, SearchControl};
     let input = AlignmentInput {

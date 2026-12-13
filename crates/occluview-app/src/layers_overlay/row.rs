@@ -19,10 +19,10 @@ pub(super) struct LayerRowIds<'a> {
     pub(super) layer_id: SceneMeshId,
     pub(super) label: &'a str,
     pub(super) hover: Option<&'a str>,
-    /// Whether this layer is the one currently open in the mesh editor.
+    /// Layer currently open in the mesh editor.
     pub(super) active: bool,
-    /// Generic Layers focus. This is deliberately separate from editor
-    /// ownership so a click cannot silently retarget an open editor.
+    /// Generic Layers focus, separate from editor ownership so a click cannot
+    /// retarget an open editor.
     pub(super) focused: bool,
 }
 
@@ -43,9 +43,7 @@ pub(super) struct LayerRowView {
     pub(super) face_editable: bool,
     pub(super) can_export: bool,
     pub(super) show_vertex_colors: bool,
-    /// Whether this layer wears occlusal-contact marks right now.
     pub(super) contacts: bool,
-    /// Whether a contact reading can be opened on this layer.
     pub(super) can_read_contacts: bool,
     pub(super) show_texture: bool,
     pub(super) has_color_data: bool,
@@ -59,10 +57,8 @@ pub(crate) struct LayerRowChange {
     pub(crate) visible: bool,
     pub(crate) opacity: f32,
     pub(crate) tint: [f32; 4],
-    /// Whether the tint value comes from a swatch click this frame, rather than
-    /// riding along on an opacity drag or a visibility toggle. The apply side
-    /// keys its colour overrides on this, so re-picking the current colour
-    /// still counts as picking it.
+    /// Tint came from a swatch click this frame, not an opacity drag or a visibility
+    /// toggle. The apply side keys its colour overrides on this.
     pub(crate) tint_clicked: bool,
 }
 
@@ -87,8 +83,7 @@ pub(super) fn show_layer_row(
     let row_width = row_width.max(0.0);
     let row_size = egui::vec2(row_width, LAYER_ROW_HEIGHT_PX - 2.0);
 
-    // Paint the hover / active-layer background under the controls first so the
-    // controls render on top of it.
+    // Painted before the controls so they render on top.
     let row_rect = egui::Rect::from_min_size(ui.cursor().min, row_size);
     let hovered = ui.rect_contains_pointer(row_rect);
     if view.active {
@@ -133,9 +128,7 @@ pub(super) fn show_layer_row(
         unverified_units_extent: state.unverified_units_extent,
     };
 
-    // Click-sense catch-all under the controls: a right-click in the gaps
-    // between columns still opens the shared layer menu. The controls are
-    // registered after it and sit on top, so they keep input priority.
+    // Catch-all under the controls: a right-click in the gaps opens the layer menu.
     let row_hit = ui.interact(
         row_rect,
         ui.id().with(("layer-row-background", view.layer_id)),
@@ -156,8 +149,7 @@ pub(super) fn show_layer_row(
         |ui| {
             ui.set_min_width(row_width);
             ui.set_max_width(row_width);
-            // Explicit gaps: uniform between columns, a wider one guarding
-            // the destructive remove control.
+            // Gaps are added explicitly, widest before the remove control.
             ui.spacing_mut().item_spacing.x = 0.0;
 
             let (eye_rect, eye_response) = ui.allocate_exact_size(
@@ -201,7 +193,6 @@ pub(super) fn show_layer_row(
 
             ui.add_space(LAYER_ROW_GAP_PX);
 
-            // Name (fills remaining width, middle-truncates).
             let warning_width = if state.unverified_units_extent.is_some() { 18.0 } else { 0.0 };
             if warning_width > 0.0 {
                 ui.add_sized(
@@ -216,9 +207,7 @@ pub(super) fn show_layer_row(
                     .size(11.5),
             )
             .truncate()
-            // The row name is a drag handle, not an editor: without this the
-            // label keeps egui's default text selection and a drag over the
-            // name paints a selection instead of moving the layer.
+            // The name is a drag handle; text selection would swallow the drag.
             .selectable(false)
             .sense(if scene_tabs.is_some() {
                 egui::Sense::click_and_drag()
@@ -231,18 +220,14 @@ pub(super) fn show_layer_row(
                 })
                 .inner;
             let label_response = if scene_tabs.is_some() {
-                // The grab cursor has to survive the drag itself, not only the
-                // hover: once the pointer leaves the label, a hover-only
-                // cursor would fall back to the arrow mid-drag.
+                // Drag cursor, so it does not fall back to the arrow mid-drag.
                 label_response.on_hover_and_drag_cursor(egui::CursorIcon::Grab)
             } else {
                 label_response
             };
             crate::ui::accessibility::button(&label_response, view.label, true, Some(view.focused));
             focused_layer_id = label_response.clicked().then_some(view.layer_id);
-            // Primary only: the same label carries the context menu, and a
-            // secondary drag would arm the layer drag with no primary release
-            // to end it.
+            // Primary only: a secondary drag would arm a drag with no release.
             drag_started = label_response.drag_started_by(egui::PointerButton::Primary);
             let label_response = match (view.hover, scene_tabs.is_some()) {
                 (Some(hover), true) => label_response.on_hover_text(format!(
@@ -263,12 +248,9 @@ pub(super) fn show_layer_row(
 
             ui.add_space(LAYER_ROW_GAP_PX);
 
-            // Opacity scrub.
             let slider_response = ui
                 .add_enabled_ui(visible, |ui| {
-                    // egui's Slider reads spacing.slider_width, even when
-                    // add_sized supplies a narrower rectangle. Without this
-                    // the row widens the whole Layers frame past its rect.
+                    // egui's Slider reads spacing.slider_width and ignores add_sized.
                     ui.spacing_mut().slider_width = LAYER_ROW_SLIDER_WIDTH_PX;
                     ui.add_sized(
                         [LAYER_ROW_SLIDER_WIDTH_PX, LAYER_ROW_CONTROL_HEIGHT_PX],
@@ -320,7 +302,6 @@ pub(super) fn show_layer_row(
 
             ui.add_space(LAYER_ROW_REMOVE_GAP_PX);
 
-            // Remove.
             let (remove_rect, remove_response) = ui.allocate_exact_size(
                 egui::vec2(LAYER_ROW_REMOVE_WIDTH_PX, LAYER_ROW_CONTROL_HEIGHT_PX),
                 egui::Sense::click(),
@@ -382,15 +363,11 @@ pub(super) fn show_layer_row(
     }
 }
 
-/// How tall the tint palette popup may get before it scrolls. Enough for the
-/// model shades and the first overlay colours at once, so both groups are
-/// visible without the list reaching the bottom of the window.
+/// Height of the tint palette popup before it scrolls.
 const TINT_PALETTE_MAX_HEIGHT_PX: f32 = 300.0;
 
-/// A color swatch that opens a small named palette popup. Selecting a preset
-/// sets the tint directly, a real color choice rather than blind-cycling.
-/// Returns whether a preset was picked plus the swatch response, so the caller
-/// can attach the shared context menu: the button swallows its own presses.
+/// A colour swatch opening a named palette popup. Returns whether a preset was
+/// picked plus the swatch response, so the caller can attach the context menu.
 fn tint_swatch(
     ui: &mut egui::Ui,
     view: &LayerRowIds<'_>,
@@ -431,10 +408,7 @@ fn tint_swatch(
             egui::ScrollArea::vertical()
                 .max_height(TINT_PALETTE_MAX_HEIGHT_PX)
                 .show(ui, |ui| {
-                    // Two headed groups rather than one long list: the model shades
-                    // are close neighbours, so two scans wearing them are hard to
-                    // tell apart where they overlap, which is where an alignment
-                    // needs them told apart.
+                    // Two groups: the model shades are close neighbours.
                     for (heading_key, presets) in [
                         (
                             crate::i18n::message_id!("tint-group-model"),
@@ -451,8 +425,7 @@ fn tint_swatch(
                                 .size(10.5),
                         );
                         for &(color, label_key) in presets {
-                            // Uses the apply side's bit-for-bit comparison, so the
-                            // highlight cannot name a colour the apply refuses.
+                            // The apply side's own comparison, so they cannot disagree.
                             let is_current = tint_matches(color, *tint);
                             let label = locale.tr(label_key);
                             let entry = ui

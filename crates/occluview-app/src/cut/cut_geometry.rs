@@ -1,7 +1,6 @@
 //! Stateless geometry for the cut disc: follow orientation, normal smoothing,
-//! radius scaling, the handle hit-test, and the translate / push-pull / arcball
-//! transforms. Kept apart from the [`crate::cut::cut_manipulator`] state machine;
-//! every function here is a pure function of its inputs.
+//! radius scaling, hit-testing and drag transforms. Every function is pure; the
+//! state machine lives in [`crate::cut::cut_manipulator`].
 
 use crate::cut::cut_manipulator::{
     ArchFrame, CutCursor, CutFrameInput, DiscDrag, DiscPose, CENTER_GRAB_RADIUS_PX,
@@ -10,15 +9,13 @@ use crate::cut::cut_manipulator::{
 use eframe::egui::Pos2;
 use glam::{Quat, Vec2, Vec3};
 
-/// Blend range for the fallback path, measured as the sine of the angle between
-/// `surface_normal` and `view_dir`. A range rather than one threshold keeps a
-/// small cursor move from flipping the disc.
+/// Blend range on the sine of the angle between normal and view; a range
+/// avoids flipping the disc on a small cursor move.
 const FOLLOW_BLEND_START: f32 = 0.015;
 const FOLLOW_BLEND_END: f32 = 0.12;
 
-/// Plane normal for the follow disc at `point`: the local arch tangent when
-/// `arch_frame` is available and defined, otherwise a blend of
-/// `surface_normal x view_dir` oriented toward `camera_right`.
+/// Plane normal at `point`: the arch tangent, else the cross of normal and
+/// view blended from `camera_right`.
 pub(crate) fn follow_plane_normal(
     arch_frame: Option<ArchFrame>,
     point: Vec3,
@@ -51,8 +48,7 @@ pub(crate) fn follow_plane_normal(
         .normalize_or(oriented_fallback)
 }
 
-/// Local along-the-arch tangent at `point`: `(axis0 x axis1) x spoke`,
-/// normalized. `None` when the spoke is undefined.
+/// Along-the-arch tangent at `point`, or `None` when the spoke is undefined.
 fn local_arch_tangent(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     let spoke = local_arch_normal(frame, point)?;
     let occlusal_up = frame.axis0.cross(frame.axis1);
@@ -60,8 +56,7 @@ fn local_arch_tangent(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     (tangent.length_squared() > f32::EPSILON).then_some(tangent)
 }
 
-/// Radial spoke at `point`: `point - centroid` projected onto the `axis0`/
-/// `axis1` plane and normalized. `None` near the centroid or for a degenerate
+/// Radial spoke at `point`, or `None` near the centroid or for a degenerate
 /// frame.
 fn local_arch_normal(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     let offset = point - frame.centroid;
@@ -70,9 +65,8 @@ fn local_arch_normal(frame: ArchFrame, point: Vec3) -> Option<Vec3> {
     (normalized.length_squared() > f32::EPSILON).then_some(normalized)
 }
 
-/// Exponential temporal smoothing toward the fresh normal, killing scanner
-/// jitter. Falls back to the raw sample if the blend collapses (near-opposite
-/// normals) or there is no prior state.
+/// Exponential smoothing toward `raw`; falls back to the sample when there is
+/// no prior state.
 pub(crate) fn smooth_normal(prev: Option<Vec3>, raw: Vec3, blend: f32) -> Vec3 {
     let mut raw = raw.normalize_or_zero();
     match prev {
@@ -87,12 +81,10 @@ pub(crate) fn smooth_normal(prev: Option<Vec3>, raw: Vec3, blend: f32) -> Vec3 {
     }
 }
 
-/// Whether the camera eye lies on the `+plane_normal` side of the disc.
 pub(crate) fn camera_keep_side(pose: &DiscPose, eye: Vec3) -> bool {
     pose.plane_normal.dot(eye - pose.center) >= 0.0
 }
 
-/// Clamp the wheel-scaled radius to the allowed range.
 pub(crate) fn scale_radius(radius: f32, notches: f32) -> f32 {
     if !notches.is_finite() {
         return radius.clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM);
@@ -100,9 +92,8 @@ pub(crate) fn scale_radius(radius: f32, notches: f32) -> f32 {
     (radius * RADIUS_WHEEL_STEP.powf(notches)).clamp(MIN_DISC_RADIUS_MM, MAX_DISC_RADIUS_MM)
 }
 
-/// Classify a primary press on a planted disc into a drag. Ctrl anywhere on the
-/// disc tilts it; an unmodified press anywhere on its body translates it. The
-/// narrow halo immediately outside the rim retains the depth push/pull gesture.
+/// Classify a primary press into a drag. Ctrl tilts, an unmodified press on the
+/// body translates, and the halo outside the rim pushes or pulls.
 pub(crate) fn begin_drag(pose: &DiscPose, input: &CutFrameInput) -> Option<DiscDrag> {
     let center = input.disc_center_screen?;
     let pointer = input.pointer?;
@@ -132,7 +123,6 @@ pub(crate) fn begin_drag(pose: &DiscPose, input: &CutFrameInput) -> Option<DiscD
     None
 }
 
-/// The cursor a planted-but-idle disc should show given the hover position.
 pub(crate) fn hover_cursor(pose: &DiscPose, input: &CutFrameInput) -> CutCursor {
     let probe = CutFrameInput {
         ctrl: false,
@@ -145,7 +135,6 @@ pub(crate) fn hover_cursor(pose: &DiscPose, input: &CutFrameInput) -> CutCursor 
     }
 }
 
-/// Apply a drag to the pose in place.
 pub(crate) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameInput) {
     match drag {
         DiscDrag::Translate {
@@ -178,9 +167,8 @@ pub(crate) fn apply_drag(pose: &mut DiscPose, drag: DiscDrag, input: &CutFrameIn
     }
 }
 
-/// Center-handle translate: move the disc within the screen plane by the change
-/// in the pointer's world-ray origin (the view-direction component removed so
-/// the orientation and the along-normal offset stay put).
+/// Move the disc in the screen plane, keeping orientation and along-normal
+/// offset.
 pub(crate) fn translate_in_plane(
     center0: Vec3,
     ray_origin0: Vec3,
@@ -193,8 +181,8 @@ pub(crate) fn translate_in_plane(
     center0 + planar
 }
 
-/// Rim-handle push/pull: slide the disc center along its plane normal by the
-/// pointer motion projected onto that normal.
+/// Slide the center along the plane normal by the pointer motion's normal
+/// component.
 pub(crate) fn push_pull(
     center0: Vec3,
     plane_normal: Vec3,
@@ -206,9 +194,8 @@ pub(crate) fn push_pull(
     center0 + normal * along
 }
 
-/// Screen-space arcball: map the press and current pointer to points on a
-/// virtual sphere (radius = disc screen radius) centered on the disc, and
-/// return the rotation carrying the first to the second.
+/// Rotation carrying the press point to the current point on a screen-space
+/// sphere of the disc's radius.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn arcball_rotation(
     center: Pos2,
@@ -241,8 +228,7 @@ pub(crate) fn arcball_rotation(
     Quat::from_rotation_arc(s0.normalize(), s1.normalize())
 }
 
-/// One arcball sphere vector in world space. The out-of-screen axis points
-/// toward the camera (`-view_dir`).
+/// Sphere vector in world space; the out-of-screen axis points at the camera.
 #[allow(clippy::too_many_arguments)]
 fn arcball_sphere_vec(
     center: Pos2,
@@ -265,9 +251,8 @@ fn arcball_sphere_vec(
         - view_dir.normalize_or_zero() * sz
 }
 
-/// Closest parameter `t ∈ [0, 1]` along segment `a → b` to point `p`, plus the
-/// squared pixel distance from `p` to that closest point. A degenerate segment
-/// (`a == b`) yields `t = 0`. All inputs are 2D panel pixels.
+/// Closest parameter on `a`–`b` to `point` and squared pixel distance. A
+/// degenerate segment yields `t = 0`.
 pub(crate) fn closest_param_on_segment(point: Pos2, a: Pos2, b: Pos2) -> (f32, f32) {
     occluview_geometry::closest_param_on_segment_2d(
         Vec2::new(point.x, point.y),
@@ -276,12 +261,8 @@ pub(crate) fn closest_param_on_segment(point: Pos2, a: Pos2, b: Pos2) -> (f32, f
     )
 }
 
-/// Magnet-snap a panel-space `click` to the nearest point on any world-space
-/// contour segment within `radius_px` **panel pixels**. `project` maps a world
-/// point to its panel pixel (the same mapping the ruler and the drawn contour
-/// use), so the radius is a true on-screen distance and naturally tightens as
-/// the view zooms in. Returns the exact segment-interpolated world point (not
-/// just the nearest vertex), or `None` when no segment is within the radius.
+/// Snap `click` to the nearest point on a projected segment within `radius_px`
+/// panel pixels, interpolated in world space.
 pub(crate) fn snap_to_contour<I>(
     click: Pos2,
     segments: I,

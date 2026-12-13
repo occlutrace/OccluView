@@ -26,12 +26,9 @@ pub(in crate::app) enum PendingLayerExports {
 /// How an interactive save-edited-layers pass ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum SaveEditedLayersOutcome {
-    /// Every layer with unsaved edits was exported.
     AllSaved,
-    /// The operator cancelled a dialog or an export failed; unsaved edits
-    /// remain.
+    /// A dialog was cancelled or an export failed; unsaved edits remain.
     Aborted,
-    /// Nothing carried unsaved edits.
     NothingToSave,
 }
 
@@ -42,18 +39,14 @@ impl SceneContext<'_> {
         paths: &[PathBuf],
         request: LayerContextRequest,
     ) -> bool {
-        // A layer export reads the same scene the other two paths do, so it
-        // obeys the same rule. `pending_layer_exports` already commits the
-        // stroke for the Save flow and keeps its guard open; this covers the
-        // direct "Export layer" menu item, which has none.
+        // `pending_layer_exports` already commits the stroke for Save; this covers
+        // the direct "Export layer" menu item, which has no such guard.
         let ctx = self.ui.repaint_ctx.clone();
         if self.refuse_export_during_stroke(&ctx) {
             return false;
         }
-        // The format is decided from the scan, not from a preference: its own
-        // format when the viewer can write it, otherwise PLY or STL by what the
-        // scan holds. A layer not in the scene cannot be inspected, so it opens
-        // on PLY, which never drops a payload.
+        // Format follows the scan's source when writable, else its payload; an
+        // unknown layer opens on PLY, which never drops a payload.
         let default_format = match scene.meshes().get(request.index) {
             Some(entry) if entry.id() == request.layer_id => representable_export_format(
                 automatic_export_format(paths, request.index, &entry.mesh),
@@ -79,14 +72,12 @@ impl SceneContext<'_> {
 
         match write_layer_export_to_path(scene, request, &path) {
             Ok(report) => {
-                // The layer on disk now matches the scene, so it does not count
-                // toward the unsaved-edits close guard.
+                // The file now matches the scene, so it leaves the unsaved guard.
                 self.document
                     .unsaved_edit_layer_ids
                     .remove(&request.layer_id);
                 self.remember_export_directory(&path);
                 let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
-                // Named, and with the pose called out.
                 let name = self
                     .layer_display_name(request.layer_id)
                     .unwrap_or_else(|| {
@@ -143,8 +134,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Remember where an export landed so the next save dialog for a layer
-    /// with no file of its own starts there instead of guessing.
+    /// Remember where an export landed for the next layer that has no file of its own.
     pub(in crate::app) fn remember_export_directory(&mut self, written: &Path) {
         let Some(parent) = written.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
             return;
@@ -156,19 +146,12 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Refuse an export while a Sculpt stroke is still being rebuilt.
-    ///
-    /// The scene advances to a stroke's result only when its worker lands, so an
-    /// export started mid-stroke would write pre-stroke or intermediate geometry
-    /// and report success. All three save entry points (`save_scene_dialog`,
-    /// `save_each_layer_dialog`, `save_layer_export_dialog`) ask here, as the
-    /// close/replace guard does. Returns true when the caller must stop.
+    /// Refuse an export mid-stroke, asking the worker to commit first: the scene
+    /// advances only when the stroke lands. Returns true when the caller must stop.
     pub(in crate::app) fn refuse_export_during_stroke(&mut self, ctx: &egui::Context) -> bool {
         if !self.document.unsaved_sculpt_stroke {
             return false;
         }
-        // Ask the worker to finish, as Save does, so the next attempt
-        // writes the stroke instead of nothing.
         let _ = self.commit_sculpt_stroke(ctx);
         self.scene_ui.status_message = Some(
             self.ui
@@ -179,14 +162,11 @@ impl SceneContext<'_> {
     }
 
     /// Collect edited layers for Save, committing a held Align drag first.
-    /// Returns `Nothing` when no edited layer remains.
     pub(in crate::app) fn pending_layer_exports(&mut self) -> PendingLayerExports {
         let Some(scene) = self.document.scene.clone() else {
             return PendingLayerExports::Nothing;
         };
-        // Commit a held drag before collecting the edited layers.
         self.finish_align_drag();
-        // A live Sculpt stroke must finish before its layer can be exported.
         if self.document.unsaved_sculpt_stroke {
             let ctx = self.ui.repaint_ctx.clone();
             let _ = self.commit_sculpt_stroke(&ctx);
@@ -206,8 +186,6 @@ impl SceneContext<'_> {
             .map(|(index, entry)| (index, entry.id()))
             .collect();
         if pending.is_empty() {
-            // Edited layers may have been removed from the scene since; the
-            // guard has nothing actionable left.
             self.document.clear_unsaved_mesh_edits();
             return PendingLayerExports::Nothing;
         }
@@ -241,9 +219,6 @@ impl SceneContext<'_> {
 }
 
 /// Whether this layer sits anywhere other than where its file put it.
-///
-/// The same test the export bake uses, so the sentence on the status line and
-/// the geometry in the file cannot disagree.
 fn moved_from_source(scene: &Scene, request: LayerContextRequest) -> bool {
     scene
         .meshes()
@@ -334,11 +309,8 @@ fn exact_layer_source_path(paths: &[PathBuf], index: usize) -> Option<&Path> {
         .filter(|path| !path.as_os_str().is_empty())
 }
 
-/// The path standing in for a layer that has none of its own (a part split or
-/// cut out of another scan): the nearest sibling with a file, looking backwards
-/// first. Splits insert the new part right after its source layer, so the
-/// backwards neighbour is that source, not whichever unrelated case sits first
-/// in the scene.
+/// Path standing in for a layer with none of its own: the nearest sibling with a
+/// file, looking backwards first.
 fn nearest_layer_source_path(paths: &[PathBuf], index: usize) -> Option<&Path> {
     let non_empty = |path: &&PathBuf| !path.as_os_str().is_empty();
     paths
@@ -362,15 +334,11 @@ fn mesh_export_format_from_source_path(path: &Path) -> Option<MeshWriteFormat> {
         "ply" => Some(MeshWriteFormat::PlyBinaryLittleEndian),
         "stl" => Some(MeshWriteFormat::StlBinary),
         "obj" => Some(MeshWriteFormat::Obj),
-        // GLB are readable but do not have a matching writer in
-        // the public export contract. Keep the fallback explicit.
         _ => None,
     }
 }
 
-/// The format a layer is saved in: its source format when the viewer can write
-/// it, otherwise PLY when the scan carries colour, UVs, a texture or is not a
-/// triangle mesh, STL only for plain geometry.
+/// The format a layer is saved in: its source format when writable, else by payload.
 pub(in crate::app) fn automatic_export_format(
     paths: &[PathBuf],
     index: usize,
@@ -389,12 +357,8 @@ fn carries_colour_payload(mesh: &occluview_core::Mesh) -> bool {
     mesh.texture().is_some() || mesh.has_vertex_colors() || mesh.has_uvs()
 }
 
-/// PLY when the scan has colour to keep or is not a triangle mesh, STL when it
-/// is plain geometry.
-///
-/// A point cloud cannot be written as STL at all (the writer refuses a
-/// non-triangle mesh), so the geometry kind belongs in the same decision as the
-/// payload, and a point cloud is never proposed as STL.
+/// PLY when the scan has colour or is not a triangle mesh, STL for plain geometry.
+/// The writer refuses a point cloud as STL.
 pub(in crate::app) fn format_for_mesh_payload(mesh: &occluview_core::Mesh) -> MeshWriteFormat {
     if mesh.kind() != occluview_core::MeshKind::TriangleMesh || carries_colour_payload(mesh) {
         MeshWriteFormat::PlyBinaryLittleEndian
@@ -403,12 +367,8 @@ pub(in crate::app) fn format_for_mesh_payload(mesh: &occluview_core::Mesh) -> Me
     }
 }
 
-/// Keep the source format, unless it cannot carry what the scan holds.
-///
-/// STL carries geometry only, so a coloured scan written as STL loses the
-/// colour. OBJ carries vertex colours and a mapping but no image, so a textured
-/// scan written as OBJ loses the atlas. PLY carries all three, so it is the one
-/// format that never has to be second-guessed.
+/// Keep the source format unless it cannot carry what the scan holds: STL drops
+/// colour and a texture atlas, OBJ drops the atlas image. PLY carries all three.
 fn source_format_that_carries(
     source: MeshWriteFormat,
     mesh: &occluview_core::Mesh,
@@ -424,9 +384,7 @@ fn source_format_that_carries(
     }
 }
 
-/// The format actually offered for one layer: STL falls back to PLY for a
-/// point cloud, or for a scan carrying colour, UVs or a texture atlas, which
-/// STL cannot hold.
+/// STL falls back to PLY where the payload or geometry kind needs it.
 pub(in crate::app) fn representable_export_format(
     format: MeshWriteFormat,
     mesh: &occluview_core::Mesh,
@@ -444,10 +402,8 @@ pub(in crate::app) fn representable_export_format(
     format
 }
 
-/// The folders a save dialog may open in, best first: the layer's own
-/// folder, its nearest sibling's, then wherever the last export of this
-/// session landed. The order is a pure fact here; whether a candidate still
-/// exists on disk is judged by [`first_existing_directory`].
+/// Folders a save dialog may open in, best first: the layer's own, its nearest
+/// sibling's, then the last export. [`first_existing_directory`] judges existence.
 fn export_directory_candidates(
     paths: &[PathBuf],
     index: usize,
@@ -472,9 +428,7 @@ fn export_directory_candidates(
     candidates
 }
 
-/// The first candidate that is still a directory on disk. A folder that has
-/// gone away (unplugged media, a deleted export target) falls through to the
-/// next candidate, or to the platform's own dialog memory when none survive.
+/// The first candidate still on disk, falling through a folder that has gone away.
 fn first_existing_directory(candidates: Vec<PathBuf>) -> Option<PathBuf> {
     candidates.into_iter().find(|dir| dir.is_dir())
 }
@@ -501,8 +455,7 @@ pub(in crate::app) fn default_layer_export_stem(
     index: usize,
     format: MeshWriteFormat,
 ) -> String {
-    // Prefer the source/file stem, then the mesh name, then a numbered fallback.
-    // Single-layer and batch exports both name files here, so they cannot drift.
+    // Source stem, then mesh name, then a numbered fallback.
     let source_stem = source_path_for_export_defaults(paths, index)
         .and_then(|path| path.file_stem())
         .and_then(|stem| stem.to_str());
@@ -519,8 +472,7 @@ pub(in crate::app) fn default_layer_export_stem(
     strip_repeated_export_suffix(stem, format)
 }
 
-/// Remove a source extension that would otherwise be emitted twice when the
-/// selected export format is the same (`upper.stl` -> `upper`, then `upper.stl`).
+/// Drop a source extension that would be emitted twice (`upper.stl` -> `upper`).
 fn strip_repeated_export_suffix(mut stem: String, format: MeshWriteFormat) -> String {
     let extension = mesh_write_extension(format);
     while let Some((prefix, suffix)) = stem.rsplit_once('.') {
@@ -543,10 +495,8 @@ pub(in crate::app) fn normalize_layer_export_path(
     collapse_repeated_terminal_extension(path)
 }
 
-/// Native save dialogs may append the active filter extension even when the
-/// editable name already contains it (`scan.stl` -> `scan.stl.stl`). Collapse
-/// only adjacent copies of the actual final extension. A name such as
-/// `scan.stl.obj` remains intentional and continues to select OBJ.
+/// Collapse adjacent copies of the final extension a native dialog appended
+/// (`scan.stl` -> `scan.stl.stl`). `scan.stl.obj` still selects OBJ.
 fn collapse_repeated_terminal_extension(path: PathBuf) -> PathBuf {
     let Some(extension) = path.extension().map(OsStr::to_os_string) else {
         return path;

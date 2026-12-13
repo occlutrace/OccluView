@@ -1,8 +1,7 @@
-//! Socket capping end to end, plus the cap and healing pieces it leans on:
-//! lasso delete, interpolated and membrane caps, rim simplicity, and the
-//! healing passes that run before a fill.
+//! Socket capping end to end: lasso delete, membrane and interpolated caps,
+//! rim simplicity, and the healing passes that run before a fill.
 
-// Grid/geometry fixtures use conventional short axis names (i, j, u, v, x, y).
+// Grid fixtures use conventional axis names (i, j, u, v, x, y).
 #![allow(clippy::many_single_char_names)]
 
 use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
@@ -58,7 +57,6 @@ fn far_boundary_healing_contract_regression() {
     }
 }
 
-/// Curved arch and raised tooth dome; the socket rim is non-planar.
 fn dome_with_tooth(nu: usize, nv: usize) -> MeshEditBuffers {
     let (width, depth, vault) = (20.0_f32, 14.0_f32, 6.0_f32);
     let (tooth_cx, tooth_r, tooth_h) = (0.15_f32, 0.26_f32, 2.4_f32);
@@ -91,7 +89,6 @@ fn dome_with_tooth(nu: usize, nv: usize) -> MeshEditBuffers {
     }
 }
 
-/// A connected, high-frequency lasso mask around the tooth.
 fn lasso_delete_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
     let (cx, cy) = (0.15_f32 * 20.0, 0.0_f32);
     let segs = 220;
@@ -132,8 +129,7 @@ fn lasso_delete_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
         .collect()
 }
 
-/// Faces the operator's lasso takes around the socket: all faces on a socket
-/// boundary vertex. The sheet's own border is further out and stays unmarked.
+/// Every face on a socket boundary vertex; the sheet border stays unmarked.
 fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
     let mut directed: HashSet<(u32, u32)> = HashSet::new();
     for tri in mesh.indices.as_chunks::<3>().0 {
@@ -141,9 +137,7 @@ fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
             directed.insert(e);
         }
     }
-    // The tooth of `dome_with_tooth` stands at (3, 0). The lasso stays within
-    // 3.7 mm, so this mask takes 5.0 mm. The sheet's border is at least
-    // 7 mm away.
+    // Clears the lasso reach but stays inside the sheet border.
     let near_socket = |vertex: u32| {
         let [x, y, _] = mesh.vertices[vertex as usize].position;
         (x - 3.0).hypot(y) < 5.0
@@ -163,8 +157,7 @@ fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
         .collect()
 }
 
-/// Count boundary half-edges (directed edges without an opposing twin): zero
-/// means the mesh is closed/watertight.
+/// Count half-edges without an opposing twin; zero means the mesh is closed.
 fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
     let mut directed: HashSet<(u32, u32)> = HashSet::new();
     for tri in mesh.indices.as_chunks::<3>().0 {
@@ -178,8 +171,7 @@ fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
         .count()
 }
 
-/// The extracted-tooth workflow: delete then close. The socket must fully
-/// close with zero damaged rims, the nick triangles healed away.
+/// Delete then close: the socket closes watertight with no damaged rims.
 #[test]
 fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
     let mesh = dome_with_tooth(140, 80);
@@ -226,13 +218,10 @@ fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
     );
 }
 
-/// A wavy 600-point rim, past the 512-edge leaf limit, must cap watertight:
-/// no edge in more than two cap triangles, and exactly the rim edges left on
-/// the boundary.
+/// A 600-point wavy rim past the 512-edge leaf limit caps watertight.
 #[test]
 fn hierarchical_membrane_caps_a_large_rim_watertight() {
-    // A wavy ring of 600 points, past the 512-edge leaf limit and out of
-    // plane: a planar ear clip is not enough.
+    // Wavy and out of plane, past the leaf limit: ear clipping is not enough.
     let n = 600;
     let points: Vec<Vec3> = (0..n)
         .map(|k| {
@@ -246,8 +235,7 @@ fn hierarchical_membrane_caps_a_large_rim_watertight() {
         .expect("large rim must triangulate");
     assert_eq!(tris.len(), n - 2, "a full fan has n - 2 triangles");
 
-    // Internally manifold: interior edges in exactly two triangles, and exactly
-    // the n rim edges left as boundary.
+    // Interior edges in two triangles; exactly n rim edges on the boundary.
     let mut edge_use: HashMap<(usize, usize), i32> = HashMap::new();
     for t in &tris {
         assert!(t[0] < n && t[1] < n && t[2] < n);
@@ -270,7 +258,6 @@ fn hierarchical_membrane_caps_a_large_rim_watertight() {
     );
 }
 
-/// The hierarchical split is deterministic: the same rim gives the same cap.
 #[test]
 fn hierarchical_membrane_is_deterministic() {
     let n = 640;
@@ -285,19 +272,16 @@ fn hierarchical_membrane_is_deterministic() {
     assert_eq!(a, b, "the membrane triangulation must be deterministic");
 }
 
-/// Pre-cleaning drops dangling lone/needle triangles and reports the count; a
-/// clean mesh passes through untouched (`None`) so callers stay byte-stable.
+/// Drops dangling lone and needle triangles; a clean mesh returns `None`.
 #[test]
 fn heal_boundary_rims_drops_lone_triangles_and_leaves_clean_meshes_alone() {
-    // A watertight-ish strip (two triangles sharing an edge) plus a lone
-    // free-standing triangle nick.
+    // Two triangles sharing an edge plus a lone nick.
     let good = MeshEditBuffers {
         vertices: vec![
             EditVertex::at([0.0, 0.0, 0.0]),
             EditVertex::at([1.0, 0.0, 0.0]),
             EditVertex::at([1.0, 1.0, 0.0]),
             EditVertex::at([0.0, 1.0, 0.0]),
-            // Lone triangle far away.
             EditVertex::at([5.0, 5.0, 0.0]),
             EditVertex::at([6.0, 5.0, 0.0]),
             EditVertex::at([5.0, 6.0, 0.0]),
@@ -312,11 +296,8 @@ fn heal_boundary_rims_drops_lone_triangles_and_leaves_clean_meshes_alone() {
         2,
         "the lone triangle is dropped, the quad kept"
     );
-    // The keep-mask must mark the two quad faces and drop the lone one.
     assert_eq!(outcome.keep, vec![true, true, false]);
 
-    // A clean closed tetrahedron heals to nothing (None), keeping callers
-    // byte-for-byte unchanged.
     let tetra = MeshEditBuffers {
         vertices: vec![
             EditVertex::at([0.0, 0.0, 0.0]),
@@ -333,8 +314,7 @@ fn heal_boundary_rims_drops_lone_triangles_and_leaves_clean_meshes_alone() {
     );
 }
 
-/// Healing is off by default: a lone-triangle nick is refused as damaged, not
-/// healed away.
+/// Healing is off by default: a lone-triangle nick is refused as damaged.
 #[test]
 fn close_holes_without_healing_refuses_lone_triangle_nick() {
     let mesh = MeshEditBuffers {
@@ -350,11 +330,10 @@ fn close_holes_without_healing_refuses_lone_triangle_nick() {
         .expect("fill")
         .report;
     assert_eq!(report.healed_rims, 0, "default options must not heal");
-    // A lone triangle's only cap is its reverse twin, so it is refused.
+    // The only cap for a lone triangle is its reverse twin, so it is refused.
     assert_eq!(report.filled_holes, 0);
 }
 
-/// End-to-end determinism: the same socket closes to the identical mesh twice.
 #[test]
 fn tooth_socket_close_is_deterministic() {
     let mesh = dome_with_tooth(120, 70);
@@ -381,16 +360,12 @@ fn tooth_socket_close_is_deterministic() {
     assert_eq!(a.report, b.report);
 }
 
-/// A wavy rim with very uneven edge lengths stays simple; a genuine
-/// self-crossing is refused.
+/// Uneven wiggles stay simple; a genuine self-crossing is refused.
 #[test]
 fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
-    // A wavy, out-of-plane ring with strongly varying edge lengths and no
-    // self-approach.
     let n = 60;
     let wiggly: Vec<Vec3> = (0..n)
         .map(|k| {
-            // Non-uniform angles: edge lengths span an order of magnitude.
             let t = (k as f32 + 0.45 * (k as f32).sin()) / n as f32;
             let a = t * std::f32::consts::TAU;
             let r = 10.0 + 1.5 * (a * 4.0).sin();
@@ -402,7 +377,7 @@ fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
         "a wiggly rim with non-uniform edges must stay simple"
     );
 
-    // A genuine hourglass crossing (edges 0-1 and 2-3 intersect) stays refused.
+    // Hourglass: edges 0-1 and 2-3 intersect.
     let crossing = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 1.0, 0.0),
@@ -415,14 +390,9 @@ fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
     );
 }
 
-/// A rim of more than 200 edges gets an interpolated cap. Dihedral angles
-/// across the cap and its seam must stay below 45 degrees.
+/// A rim over 200 edges gets an interpolated cap without 45-degree spikes.
 #[test]
 fn large_rim_gets_interpolated_cap_without_spikes() {
-    // A dense curved sheet with a big round hole: the rim has more than 200
-    // edges and stays far from the sheet's outer border, so
-    // the whole-mesh path closes it while the border guard keeps the sheet
-    // edge open.
     let (nu, nv) = (160, 110);
     let mesh = dome_with_tooth(nu, nv);
     let (hole_x, hole_y, hole_r) = (0.15_f32 * 20.0, 0.0_f32, 3.4_f32);
@@ -445,7 +415,6 @@ fn large_rim_gets_interpolated_cap_without_spikes() {
         .expect("cut a round hole")
         .mesh;
 
-    // Sanity: the rim has more than 200 edges.
     let mut edge_use: HashMap<(u32, u32), i32> = HashMap::new();
     for t in cut.indices.as_chunks::<3>().0 {
         for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
@@ -480,8 +449,7 @@ fn large_rim_gets_interpolated_cap_without_spikes() {
         "an interpolated cap generates interior vertices; a membrane generates none"
     );
 
-    // Spike metric, exactly how the artifact shows in a slicer: dihedral
-    // angles on every edge owned by at least one new (cap) triangle.
+    // Dihedral angles on every edge owned by a cap triangle.
     let positions: Vec<Vec3> = result
         .mesh
         .vertices
@@ -509,7 +477,7 @@ fn large_rim_gets_interpolated_cap_without_spikes() {
             _ => continue,
         };
         if t1 < input_triangles && t2 < input_triangles {
-            continue; // Original surface anatomy is not the cap's doing.
+            continue; // Seams between original faces are not the cap's doing.
         }
         let (n1, n2) = (
             normal(&result.mesh.indices[t1 * 3..t1 * 3 + 3]),

@@ -13,14 +13,8 @@ use crate::gpu::GpuMesh;
 use occluview_core::MeshKind;
 
 impl Offscreen {
-    /// Render an already-uploaded scene into a rectangular app viewport with
-    /// no elapsed-time budget.
-    ///
-    /// Preview Pane callers use this synchronous variant: the COM callback
-    /// returns only after its first bitmap exists and has been painted.
-    ///
-    /// # Errors
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure.
+    /// Render an uploaded scene into a viewport with no deadline.
+    /// Errors on device loss or buffer-map failure.
     #[allow(clippy::unused_async)]
     pub async fn render_prepared_viewport(
         &self,
@@ -38,13 +32,8 @@ impl Offscreen {
     }
 
     /// Render a multi-mesh scene offscreen.
-    ///
-    /// Each entry is uploaded for this one call and drawn with the opaque
-    /// pipeline; `opacity` below 1 is written but not blended.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Entries are uploaded for this call; `opacity` below 1 is written but not blended.
+    /// Errors on device loss, buffer-map failure, or readback timeout.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -154,11 +143,8 @@ impl Offscreen {
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render an already-uploaded scene with a clipping plane.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Render an uploaded scene with a clipping plane.
+    /// Errors on device loss, buffer-map failure, or readback timeout.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -264,11 +250,8 @@ impl Offscreen {
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render an already-uploaded scene into a rectangular app viewport.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Render an uploaded scene into a viewport.
+    /// Errors on device loss, buffer-map failure, or readback timeout.
     #[allow(clippy::too_many_lines, clippy::unused_async)]
     pub async fn render_prepared_viewport_with_deadline(
         &self,
@@ -287,12 +270,8 @@ impl Offscreen {
         .await
     }
 
-    /// Render an already-uploaded scene and optional overlay into a
-    /// rectangular app viewport.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Render an uploaded scene and optional overlay into a viewport.
+    /// Errors on device loss, buffer-map failure, or readback timeout.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -403,15 +382,9 @@ impl Offscreen {
         self.read_back_extent(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render an already-uploaded scene, optional overlay, and, when
-    /// `show_ghost` is set, the cut-away ghost into a rectangular viewport.
-    ///
-    /// The ghost draws after the scene and overlay in the same pass. It is
-    /// depth-tested against the kept side and writes no depth.
-    ///
-    /// # Errors
-    /// - [`RenderError::Surface`] on device loss or buffer-map failure.
-    /// - [`RenderError::ReadbackTimeout`] when the GPU does not complete the frame in time.
+    /// Render an uploaded scene, optional overlay, and optional cut-away ghost.
+    /// The ghost is depth-tested against the kept side and writes no depth.
+    /// Errors on device loss, buffer-map failure, or readback timeout.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -499,8 +472,7 @@ impl Offscreen {
                 &clip_bg,
             );
         }
-        // Cut-view invariant: fade the cut-away side, never delete it.
-        // `show_ghost` mirrors the live viewport's ghost toggle.
+        // Fade the cut-away side; `show_ghost` mirrors the viewport toggle.
         if show_ghost {
             scene.draw_ghost_side(
                 &self.renderer,

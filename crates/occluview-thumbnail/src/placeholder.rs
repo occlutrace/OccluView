@@ -1,15 +1,9 @@
-//! Deterministic fallback thumbnails for the shell.
-//!
-//! When a file cannot be rendered the shell still needs a bitmap, so this module
-//! draws a neutral, CPU-only studio cube on a transparent background.
+//! Deterministic fallback thumbnails: a neutral, CPU-only studio cube on a
+//! transparent background when a file cannot be rendered.
 //! [`PlaceholderKind::Corrupt`] adds a "!" badge for a recognised format that
-//! failed to decode.
-//!
-//! The rasterizer never touches the GPU, filesystem, fonts, or platform APIs.
+//! failed to decode. No GPU, filesystem, fonts, or platform APIs.
 
-// Placeholder rasterization is small integer/float pixel math; these casts are
-// intentional and bounded (0..=size, 0..=255), and the geometry uses the
-// conventional short coordinate names (px/py, dx/dy, bcx/bcy).
+// Bounded pixel-math casts and conventional short coordinate names.
 #![allow(
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
@@ -21,47 +15,37 @@
 
 use occluview_render::ThumbnailSpec;
 
-/// Which flavor of placeholder to draw.
+/// Which flavour of placeholder to draw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceholderKind {
-    /// A neutral cube for inputs that were not rendered: over-budget,
-    /// unsupported, or timed out. Nothing is wrong with the file.
+    /// Neutral cube for inputs that were not rendered.
     Plain,
-    /// The cube plus a "!" badge for a recognized format that failed to
-    /// decode; the file content looks broken.
+    /// Cube plus a "!" badge for a recognised format that failed to decode.
     Corrupt,
 }
 
-/// Cube face colors in shade order (top brightest, then right, then left) and
-/// the badge palette. Neutral gray so the placeholder never reads as a
-/// warm-clay rendered mesh.
+/// Cube faces top, right, left in shade order, then the badge palette.
 const FACE_TOP: [u8; 3] = [201, 206, 212];
 const FACE_RIGHT: [u8; 3] = [170, 176, 183];
 const FACE_LEFT: [u8; 3] = [140, 146, 153];
 const BADGE_DISC: [u8; 3] = [84, 90, 99];
 const BADGE_GLYPH: [u8; 3] = [228, 231, 235];
 
-/// Half-width of the isometric cube rhombus as a fraction of its radius: `cos(30°)`.
+/// Half-width of the cube rhombus relative to its radius.
 const SQRT3_OVER_2: f32 = 0.866_025_4;
 
-/// Supersampling factor per axis; 3×3 smooths the cube and badge edges at
-/// 256 px while staying cheap, since a placeholder must not do full-quality
-/// render work.
+/// Supersampling factor per axis.
 const SUPERSAMPLE: usize = 3;
 
-/// Build an opaque-body / transparent-background RGBA placeholder thumbnail.
-///
-/// Back-compatible entry point: draws the [`PlaceholderKind::Plain`] cube.
+/// RGBA placeholder thumbnail with an opaque body and transparent background;
+/// draws the [`PlaceholderKind::Plain`] cube.
 #[must_use]
 pub fn placeholder_thumbnail(spec: ThumbnailSpec) -> Vec<u8> {
     placeholder_thumbnail_kind(spec, PlaceholderKind::Plain)
 }
 
-/// Build an RGBA placeholder thumbnail of the requested [`PlaceholderKind`].
-///
-/// Rows are top-to-bottom, length `spec.size_px * spec.size_px * 4`. The cube
-/// body is opaque; the surrounding background is transparent so it composites
-/// like a real thumbnail. Pure and deterministic.
+/// RGBA placeholder thumbnail of `kind`, rows top-to-bottom, length
+/// `spec.size_px * spec.size_px * 4`. Pure and deterministic.
 #[must_use]
 pub fn placeholder_thumbnail_kind(spec: ThumbnailSpec, kind: PlaceholderKind) -> Vec<u8> {
     let size = usize::from(spec.size_px.max(1));
@@ -73,8 +57,7 @@ pub fn placeholder_thumbnail_kind(spec: ThumbnailSpec, kind: PlaceholderKind) ->
     pixels
 }
 
-/// A single isometric cube face expressed as a convex screen-space quad plus
-/// its flat shade.
+/// One isometric cube face: convex screen-space quad and flat shade.
 struct CubeFace {
     quad: [[f32; 2]; 4],
     color: [u8; 3],
@@ -87,8 +70,7 @@ fn cube_faces(size: usize) -> [CubeFace; 3] {
     let r = s * 0.34;
     let hx = SQRT3_OVER_2 * r;
 
-    // Pointy-top hexagon vertices (screen y grows downward) + the center vertex
-    // where the three visible faces meet.
+    // Hexagon vertices with screen y growing downward, plus the center.
     let top = [cx, cy - r];
     let upper_right = [cx + hx, cy - r * 0.5];
     let lower_right = [cx + hx, cy + r * 0.5];
@@ -154,8 +136,7 @@ fn face_color_at(faces: &[CubeFace; 3], px: f32, py: f32) -> Option<[u8; 3]> {
         .map(|face| face.color)
 }
 
-/// Convex point-in-quad test: the point is inside when it stays on one side of
-/// every edge (all edge signs share a sign, ignoring exact-on-edge zeros).
+/// Convex quad test: inside when every edge cross product shares a sign.
 fn point_in_quad(quad: &[[f32; 2]; 4], px: f32, py: f32) -> bool {
     let mut positive = false;
     let mut negative = false;
@@ -175,8 +156,7 @@ fn point_in_quad(quad: &[[f32; 2]; 4], px: f32, py: f32) -> bool {
     true
 }
 
-/// Overlay a small "!" badge in the lower-right, alpha-composited over whatever
-/// is already there (cube body or transparent background).
+/// Alpha-composite a small "!" badge at the lower right.
 fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
     let s = size as f32;
     let bcx = s * 0.73;
@@ -186,7 +166,7 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
     let sub_total = (ss * ss) as f32;
     let inv = 1.0 / ss as f32;
 
-    // Bounding box of the badge (+1px slack for the antialiased rim).
+    // Badge bounds plus 1 px slack for the antialiased rim.
     let lo_x = ((bcx - br - 1.0).floor().max(0.0)) as usize;
     let lo_y = ((bcy - br - 1.0).floor().max(0.0)) as usize;
     let hi_x = ((bcx + br + 1.0).ceil() as usize).min(size);
@@ -214,9 +194,7 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
             if disc_hits == 0.0 {
                 continue;
             }
-            // Glyph pixels are fully opaque badge-glyph color; the rest of the
-            // disc is badge-disc color. The disc coverage is the composite
-            // alpha over the existing pixel.
+            // The disc's coverage is the composite alpha over the existing pixel.
             let glyph_fraction = glyph_hits / disc_hits;
             let color = [
                 blend_channel(BADGE_DISC[0], BADGE_GLYPH[0], glyph_fraction),
@@ -229,8 +207,7 @@ fn draw_corrupt_badge(pixels: &mut [u8], size: usize) {
     }
 }
 
-/// Is the badge-local point `(dx, dy)` inside the "!" glyph? A rounded vertical
-/// stem plus a dot below it.
+/// Whether badge-local `(dx, dy)` is inside the "!" glyph.
 fn glyph_covers(dx: f32, dy: f32, br: f32) -> bool {
     let stem = dx.abs() <= br * 0.15 && dy >= -br * 0.52 && dy <= br * 0.14;
     let dot_dy = dy - br * 0.40;
@@ -243,8 +220,7 @@ fn blend_channel(from: u8, to: u8, t: f32) -> u8 {
     (f32::from(from) * (1.0 - t) + f32::from(to) * t).round() as u8
 }
 
-/// Straight-alpha "source over destination" composite of an opaque-ish source
-/// color at coverage `alpha` onto the RGBA pixel at `idx`.
+/// Straight-alpha source-over composite at coverage `alpha`.
 fn blend_over(pixels: &mut [u8], idx: usize, src: [u8; 3], alpha: f32) {
     let alpha = alpha.clamp(0.0, 1.0);
     let dst_a = f32::from(pixels[idx + 3]) / 255.0;
@@ -304,7 +280,6 @@ mod tests {
     fn background_is_transparent_and_cube_body_is_opaque() {
         let size = 64usize;
         let pixels = placeholder_thumbnail(spec(size as u16));
-        // Corners are outside the centered cube: transparent.
         for (x, y) in [(0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)] {
             assert_eq!(
                 pixel(&pixels, size, x, y)[3],
@@ -312,7 +287,6 @@ mod tests {
                 "corner ({x},{y}) should be transparent background"
             );
         }
-        // The center is on the cube body: opaque.
         assert_eq!(pixel(&pixels, size, size / 2, size / 2)[3], 255);
     }
 
@@ -320,14 +294,12 @@ mod tests {
     fn cube_shows_three_distinct_shaded_faces() {
         let size = 128usize;
         let pixels = placeholder_thumbnail(spec(size as u16));
-        // Sample a point inside each visible face by construction.
         let top = pixel(&pixels, size, size / 2, size * 5 / 16);
         let right = pixel(&pixels, size, size * 10 / 16, size * 9 / 16);
         let left = pixel(&pixels, size, size * 6 / 16, size * 9 / 16);
         for sample in [top, right, left] {
             assert_eq!(sample[3], 255, "face sample should be opaque");
         }
-        // Studio shading: top brighter than right, right brighter than left.
         assert!(
             top[0] > right[0] && right[0] > left[0],
             "expected top>right>left shading, got top={top:?} right={right:?} left={left:?}"
@@ -341,7 +313,6 @@ mod tests {
         let corrupt = placeholder_thumbnail_kind(spec(size as u16), PlaceholderKind::Corrupt);
         assert_ne!(plain, corrupt, "corrupt badge should change the image");
 
-        // Every differing pixel must lie in the lower-right badge region.
         let mut diffs = 0usize;
         for y in 0..size {
             for x in 0..size {

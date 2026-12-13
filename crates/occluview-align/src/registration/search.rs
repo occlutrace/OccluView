@@ -12,45 +12,37 @@ use crate::{
 };
 use std::time::Instant;
 
-/// Spacing of the fine clouds, in millimetres, and the most points one may
-/// have; a larger surface gets a wider spacing.
+/// Fine spacing in millimetres; a larger surface gets a wider one.
 const FINE_MM: f64 = 0.3;
 const FINE_POINTS: f64 = 300_000.;
-/// The coarse clouds give the smaller surface about this many points, within
-/// these spacings, and the larger surface at most `COARSE_MOST` points.
+/// Points on the smaller surface's coarse cloud; the larger gets at most
+/// `COARSE_MAX_POINTS`.
 const COARSE_POINTS: f64 = 3_000.;
 const COARSE_RANGE: [f64; 2] = [0.5, 1.];
 const COARSE_MAX_POINTS: f64 = 9_000.;
-/// Points a cloud gives per square spacing of surface area.
 const POINTS_PER_CELL: f64 = 1.5;
-/// Motions seated on the coarse clouds and on the fine clouds.
 const COARSE_KEPT: usize = 8;
 const FINE_KEPT: usize = 5;
-/// Reaches of the coarse seating, in coarse spacings, and of the later ones
-/// in millimetres; a cloud answers evenly down to twice its spacing.
+/// Seating reaches in coarse spacings, then in millimetres.
 const COARSE_REACH: [f64; 3] = [3., 2., 1.5];
 const FINE_REACH: [f64; 2] = [1.2, 0.6];
 const EXACT_REACH: [f64; 2] = [0.4, 0.25];
 const ROUNDS: u32 = 12;
 const COARSE_ROUNDS: u32 = 8;
-/// Least cosine between paired normals while the pose is still rough.
+/// Least cosine between paired normals while the pose is rough.
 const ROUGH_FACING: f64 = 0.3;
-/// Probes that rank and seat a pose on the coarse clouds, probes that seat it
-/// on the fine clouds and the triangles, and probes that read its evidence.
+/// Probe counts for coarse ranking, fine seating and evidence reading.
 const COARSE_PROBES: usize = 4_000;
 const SEAT_PROBES: usize = 6_000;
 const READ_PROBES: usize = 20_000;
-/// Share of the best pose's support a rival needs to be seated further.
 const RIVAL_SHARE: f64 = 0.25;
-/// Two coarse-cloud poses this far apart, root mean square, are one answer, in coarse spacings.
+/// Coarse poses this far apart, rms in coarse spacings, are one answer.
 const SAME_COARSE: f64 = 1.;
-/// Two seated poses this far apart, root mean square, are one answer, in millimetres.
+/// Seated poses this far apart, rms in millimetres, are one answer.
 const SAME_MM: f64 = 0.25;
-/// A pose this near a better one whose seating ran out of rounds lies in its basin, in millimetres.
+/// A pose this near a better one that ran out of rounds lies in its basin.
 const SAME_BASIN_MM: f64 = 1.;
-/// Reach within which the two surfaces are compared for size.
 const SIZE_REACH: f64 = 2.;
-/// Rounds of each seating with one part of the surface left out.
 const LEFT_OUT_ROUNDS: u32 = 3;
 
 #[cfg(feature = "search-probe")]
@@ -85,7 +77,6 @@ impl Search<'_> {
         self.control.checkpoint(self.settings.wall_limit)
     }
 
-    /// The end of the search as a seating reports it.
     fn seating_ended(&self) -> Option<RefinementTermination> {
         self.ended().map(|done| {
             if done == Completion::Cancelled {
@@ -96,8 +87,8 @@ impl Search<'_> {
         })
     }
 
-    /// A correction of the authored placement as a pose of the work frame,
-    /// and back; the two differ by the origin only.
+    /// The authored placement as a pose of the work frame; the two differ by
+    /// the origin only.
     fn to_work(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -114,8 +105,8 @@ impl Search<'_> {
         )
     }
 
-    /// Every motion to try: the given ones for each facing, then, unless the
-    /// search is local, the ones the surfaces suggest.
+    /// Every motion to try: seeds and landmarks, then unless local the ones
+    /// the surfaces suggest.
     fn starts(&self, input: &AlignmentInput<'_>, out: &mut SearchResult) -> Vec<Start> {
         let signs: &[f64] = match self.settings.normal_policy {
             NormalPolicy::Match => &[1.],
@@ -179,8 +170,7 @@ impl Search<'_> {
         all.0
     }
 
-    /// Common area under a start's pose, both ways, each place counted less
-    /// the farther it stands off.
+    /// Common area under a pose, both ways, weighted by standoff.
     fn support<M: Target, F: Target>(
         start: &Start,
         moving: (&[Probe], &M),
@@ -206,7 +196,6 @@ impl Search<'_> {
         )
     }
 
-    /// Seat one start and keep where and how it ended; the rounds it took.
     fn seat_on<T: Target>(
         &self,
         start: &mut Start,
@@ -259,9 +248,8 @@ impl Search<'_> {
         rounds
     }
 
-    /// Fine clouds: seat, rank, and leave behind the rivals that are far
-    /// behind the best. Returns the rounds taken and the support of the best
-    /// rival left behind, which still bounds how far ahead the best pose is.
+    /// Fine clouds: seat, rank, and drop rivals far behind the best. Returns
+    /// the rounds taken and the support of the best dropped rival.
     fn seat_fine(&self, starts: &mut Vec<Start>) -> (u64, f64) {
         let reaches = FINE_REACH.map(|reach| reach.max(self.layout.fine_mm * 2.));
         let mut rounds = 0;
@@ -298,7 +286,6 @@ impl Search<'_> {
         (rounds, behind)
     }
 
-    /// The triangles themselves, when the fixed scan's were indexed.
     fn seat_exact(&self, starts: &mut [Start]) -> u64 {
         let Some(target) = self.fixed.indexed() else {
             return 0;
@@ -315,8 +302,7 @@ impl Search<'_> {
         rounds
     }
 
-    /// What a seated pose is worth, read on the triangles of each scan when
-    /// they were indexed and on its fine cloud otherwise.
+    /// What a pose is worth, on triangles when indexed, else on fine clouds.
     fn evidence(&self, start: &Start) -> CandidateEvidence {
         let mut found = match (self.moving.indexed(), self.fixed.indexed()) {
             (Some(moving), Some(fixed)) => self.read(start, &moving, &fixed, EXACT_REACH[1]),
@@ -334,7 +320,6 @@ impl Search<'_> {
         found
     }
 
-    /// The narrowest reach at which a fine cloud still answers evenly.
     fn cloud_reach(&self) -> f64 {
         FINE_REACH[1].max(self.layout.fine_mm * 2.)
     }
@@ -350,8 +335,7 @@ impl Search<'_> {
             sign: start.sign,
             facing: evidence::FACING,
         };
-        // A reading probe seated the pose when the seating took the same
-        // point of the fine cloud.
+        // A reading probe was seated when the seating used the same point.
         let read_stride = surface::stride(&self.moving.fine, READ_PROBES);
         let seat_stride = surface::stride(&self.moving.fine, SEAT_PROBES);
         let trained = move |ordinal: usize| (ordinal * read_stride).is_multiple_of(seat_stride);
@@ -369,8 +353,7 @@ impl Search<'_> {
         {
             found.size_trend = Metric::Measured(trend);
         }
-        // A pose without enough tight common surface stays Weak whatever its
-        // stability, so that is not measured for it.
+        // Weak support skips the drift measure.
         let drift = crate::confidence::Support::from_evidence(&found)
             .filter(crate::confidence::Support::sufficient)
             .and_then(|_| evidence::hold(&forward.correspondences))
@@ -398,10 +381,8 @@ impl Search<'_> {
         found
     }
 
-    /// Order the poses by score, fold a pose whose seating ran out of rounds
-    /// beside a better pose into that pose, and tell each pose how far ahead
-    /// of its best rival it is. `behind` is the support of the best rival
-    /// that was left behind before the evidence was read.
+    /// Order the poses by score, fold an unfinished pose into a better nearby
+    /// one, and record each pose's lead over its best rival.
     fn rank(&self, starts: &[Start], found: Vec<SeatedPose>, behind: f64) -> Vec<SeatedPose> {
         let stopped = self.ended().is_some();
         let scores: Vec<f64> = found
@@ -454,7 +435,6 @@ impl Search<'_> {
     }
 }
 
-/// Spacings of the fine and the coarse clouds for surfaces of these areas.
 pub(super) fn spacings(areas: [f64; 2]) -> [f64; 2] {
     let spacing = |area: f64, points: f64| (area * POINTS_PER_CELL / points).sqrt();
     let (smaller, larger) = (areas[0].min(areas[1]), areas[0].max(areas[1]));

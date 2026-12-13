@@ -7,41 +7,31 @@ use occluview_core::SceneMeshId;
 
 use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 
-/// Everything the layer context menu needs about one layer. Shared by the
-/// layers-overlay rows and the viewport right-click menu so both surface the
-/// same action set through the same plumbing.
+/// What the layer context menu needs about one layer. Shared by the overlay rows
+/// and the viewport right-click menu.
 // Five independent display/state flags, not a state machine, see SceneMesh.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone)]
 pub(crate) struct LayerMenuTarget {
-    /// Display label (file/mesh name) shown as the menu title so the operator
-    /// knows which piece the click landed on.
+    /// File or mesh name, shown as the menu title.
     pub(crate) label: String,
     pub(crate) index: usize,
     pub(crate) layer_id: SceneMeshId,
     pub(crate) visible: bool,
     pub(crate) wireframe: bool,
     pub(crate) face_editable: bool,
-    /// Whether the layer has payload that can be written. Point clouds are
-    /// exportable as PLY/OBJ even though they are not face-editable.
+    /// Point clouds are exportable as PLY/OBJ even though they are not face-editable.
     pub(crate) can_export: bool,
-    /// Whether this layer's scan colors/texture are currently shown (vs the
-    /// flat neutral material).
+    /// Scan colours shown instead of the flat neutral material.
     pub(crate) show_vertex_colors: bool,
-    /// Whether an attached texture is currently sampled.
     pub(crate) show_texture: bool,
-    /// Whether this layer currently wears occlusal-contact marks.
     pub(crate) contacts: bool,
-    /// Whether a contact reading can be opened on this layer: it needs a
-    /// visible triangle surface and a second visible surface to measure
-    /// against. A reading that needs two surfaces must not be an option that
-    /// can only explain why it did nothing.
+    /// Needs a visible triangle surface plus a second visible surface to measure.
     pub(crate) can_read_contacts: bool,
-    /// Whether the layer actually carries vertex colors or a texture. On a
-    /// plain uncolored scan the toggle is a no-op and stays disabled.
+    /// The toggle is disabled on a plain uncoloured scan.
     pub(crate) has_color_data: bool,
     pub(crate) has_texture: bool,
-    /// Raw import extent when this layer's units still need an explicit choice.
+    /// Raw import extent when units still need an explicit choice.
     pub(crate) unverified_units_extent: Option<f32>,
 }
 
@@ -101,8 +91,7 @@ fn show_layer_transfer_action(
     }
 }
 
-/// Render the layer context menu into `ui`. Used by both the row-attached menu
-/// and the viewport right-click menu.
+/// Render the layer context menu. Used by the row-attached and viewport menus.
 pub(crate) fn show_layer_context_menu(
     ui: &mut egui::Ui,
     target: &LayerMenuTarget,
@@ -113,8 +102,7 @@ pub(crate) fn show_layer_context_menu(
     ui.set_min_width(CONTEXT_MENU_WIDTH);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.spacing_mut().item_spacing.y = 2.0;
-    // Title: the clicked layer's file name, middle-elided so a long name still
-    // fits. Essential once Separate/Cut spawn several coincident parts.
+    // Middle-elided, so several coincident layers stay distinguishable.
     menu_title(ui, &target.label);
     ui.separator();
     if let Some(extent) = target.unverified_units_extent {
@@ -304,8 +292,7 @@ fn show_mesh_edit_actions(
     );
 }
 
-/// The occlusal contact reading, offered before the destructive entries so a
-/// measurement sits with the other read-only actions, not next to Remove.
+/// The occlusal contact reading, placed before the destructive entries.
 fn show_contact_actions(
     ui: &mut egui::Ui,
     target: &LayerMenuTarget,
@@ -387,7 +374,6 @@ fn show_layer_actions(
 
 struct MenuButton {
     icon: AppIcon,
-    /// Catalog key rendering the localized label.
     key: crate::i18n::MessageId,
     enabled: bool,
     action: LayerContextAction,
@@ -442,8 +428,7 @@ fn layer_menu_button(
 }
 
 /// One custom-painted context-menu row: a vector glyph in a fixed left gutter,
-/// then the label. Fully painted rather than an `egui::Button` so every row
-/// aligns on the same gutter and carries an icon.
+/// then the label. Fully painted so every row aligns on the same gutter.
 pub(super) fn menu_item(
     ui: &mut egui::Ui,
     icon: AppIcon,
@@ -501,14 +486,12 @@ fn menu_item_state(
     response
 }
 
-/// Draw the menu title: the file name of the clicked layer, middle-elided so a
-/// long name fits the menu width while keeping its extension visible.
+/// Menu title: the layer's file name, middle-elided to keep its extension visible.
 fn menu_title(ui: &mut egui::Ui, label: &str) {
     let name = menu_title_name(label);
     let font = egui::FontId::proportional(10.5);
     let budget = ui.available_width();
-    // Context is a cheap Arc; cloning it lets the measure closure avoid
-    // borrowing `ui` while candidate strings are laid out.
+    // A cloned context lets the measure closure avoid borrowing `ui`.
     let ctx = ui.ctx().clone();
     let measure = {
         let font = font.clone();
@@ -525,7 +508,6 @@ fn menu_title(ui: &mut egui::Ui, label: &str) {
     ui.label(egui::RichText::new(title).weak().size(10.5));
 }
 
-/// Reduce a path-like label to its file name.
 fn menu_title_name(label: &str) -> &str {
     label
         .rsplit(['/', '\\'])
@@ -534,9 +516,8 @@ fn menu_title_name(label: &str) -> &str {
         .unwrap_or(label)
 }
 
-/// Middle-elide `text` to fit `max_width` px, keeping a leading prefix and a
-/// trailing suffix joined by '…'. When the kept character count is odd, the
-/// extra one goes to the tail, so a file extension stays visible.
+/// Middle-elide `text` to fit `max_width` px, keeping a prefix and a suffix joined
+/// by '…'. The tail gets the extra character, so an extension stays visible.
 fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> String {
     const ELLIPSIS: char = '…';
     if measure(text) <= max_width {
@@ -545,7 +526,6 @@ fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> St
     let chars: Vec<char> = text.chars().collect();
     let n = chars.len();
     if n <= 2 {
-        // Nothing meaningful to elide out of the middle.
         return text.to_string();
     }
     let build = |keep: usize| -> String {
@@ -555,8 +535,7 @@ fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> St
         let tail: String = chars[n - back..].iter().collect();
         format!("{head}{ELLIPSIS}{tail}")
     };
-    // Largest count of original chars that still fits (0..=n-1). Width
-    // grows monotonically with `keep`, so a binary search is exact.
+    // Width grows monotonically with `keep`, so a binary search is exact.
     let mut lo = 0usize;
     let mut hi = n - 1;
     let mut best = 0usize;
@@ -576,8 +555,7 @@ fn elide_middle(text: &str, max_width: f32, measure: impl Fn(&str) -> f32) -> St
 
 #[cfg(test)]
 mod tests {
-    // The elision tests use a fake monospace measure (chars × px) and assert on a
-    // literal file extension; both are intended in test scaffolding.
+    // The tests use a fake monospace measure (chars × px) and compare extensions.
     #![allow(
         clippy::cast_precision_loss,
         clippy::case_sensitive_file_extension_comparisons
@@ -592,15 +570,12 @@ mod tests {
             "lower_scan.stl"
         );
         assert_eq!(menu_title_name("/home/clinic/upper.ply"), "upper.ply");
-        // A plain mesh name (no separators) is left untouched.
         assert_eq!(menu_title_name("Upper arch"), "Upper arch");
-        // A trailing separator falls back to the whole label, not an empty title.
         assert_eq!(menu_title_name("weird/"), "weird/");
     }
 
     #[test]
     fn elide_middle_leaves_a_short_name_untouched() {
-        // Fake monospace measure: 7 px per character.
         let measure = |s: &str| s.chars().count() as f32 * 7.0;
         assert_eq!(elide_middle("lower.stl", 400.0, measure), "lower.stl");
     }
@@ -609,7 +584,7 @@ mod tests {
     fn elide_middle_keeps_prefix_and_extension_for_a_long_name() {
         let name = "CROSSLIN-Meir-2026-06-30-final-waxupmodel.stl";
         let measure = |s: &str| s.chars().count() as f32 * 7.0;
-        let max = 22.0 * 7.0; // room for roughly 22 characters
+        let max = 22.0 * 7.0;
 
         let out = elide_middle(name, max, measure);
 

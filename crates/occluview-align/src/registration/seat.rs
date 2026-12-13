@@ -1,11 +1,6 @@
 //! Seating a moving surface on a fixed one from a nearby start.
-//!
-//! Each round pairs every moving point with the nearest fixed surface within
-//! the reach, weighs the pair by its standoff (Tukey's biweight, so a point
-//! with no counterpart has no say) and takes the point-to-plane step. Each
-//! reach holds for a group of rounds, and the reaches narrow: a wide one finds
-//! the basin, a narrow one keeps only the surface both scans share. Sums run
-//! in point order, so thread spread does not change the result.
+//! Rounds pair points to the nearest fixed surface within a narrowing reach,
+//! weight by standoff, and take point-to-plane steps. Sums run in point order.
 
 use super::cloud::Cloud;
 use super::solve::PlaneSystem;
@@ -29,18 +24,15 @@ pub(super) struct Probe {
 
 /// A fixed surface that can be asked for its nearest point.
 pub(super) trait Target: Sync {
-    /// Working memory of one thread's queries.
     type Scratch;
     fn scratch(&self) -> Self::Scratch;
-    /// The nearest surface point within `reach` and the surface normal there.
     fn nearest(
         &self,
         scratch: &mut Self::Scratch,
         position: DVec3,
         reach: f64,
     ) -> Option<(DVec3, DVec3)>;
-    /// Distance from `position` to the surface when it is within `reach` and
-    /// the surface covers the place, with the surface normal there.
+    /// Distance to the surface within `reach`, with the normal there.
     fn distance(
         &self,
         scratch: &mut Self::Scratch,
@@ -63,8 +55,7 @@ impl Target for Cloud {
     }
 }
 
-/// The source triangles themselves. A nearest point on the open border is no
-/// counterpart: the moving point lies beyond what the fixed scan covers.
+/// Source triangles; a nearest point on the open border is no counterpart.
 pub(super) struct Exact<'a> {
     pub index: &'a SurfaceIndex,
     pub control: &'a GeometryControl,
@@ -105,20 +96,17 @@ impl Target for Exact<'_> {
 pub(super) struct Meet {
     /// -1 when the surfaces meet facing opposite ways.
     pub sign: f64,
-    /// Least cosine between the normals of a pair.
     pub facing: f64,
 }
 
 impl Meet {
-    /// Whether a moving normal, already turned by the pose, and a fixed
-    /// normal face the way the surfaces are to meet.
+    /// Whether the turned moving normal and the fixed normal face the way the surfaces meet.
     pub(super) fn allows(self, moving: DVec3, fixed: DVec3) -> bool {
         moving.dot(fixed) * self.sign >= self.facing
     }
 }
 
-/// The plan of one seating: `rounds` rounds at each of `reaches`, which
-/// narrow. `stop` is asked before and after every round.
+/// Plan of one seating: rounds at each narrowing reach; `stop` runs before and after each round.
 pub(super) struct Schedule<'a> {
     pub meet: Meet,
     pub reaches: &'a [f64],
@@ -134,14 +122,11 @@ pub(super) struct Seated {
     pub termination: RefinementTermination,
 }
 
-/// A probe under a pose and the surface it pairs with: where the probe
-/// stands, the surface normal there, its offset along that normal and its
-/// weight.
+/// Probe under a pose: position, surface normal, offset along it, weight.
 type Pair = (DVec3, DVec3, f64, f64);
 
-/// Pair every probe with the target under `pose`, in probe order. A probe
-/// weighs its area, less the farther it stands off, down to nothing at
-/// `reach` (Tukey's biweight).
+/// Pair every probe with the target under `pose`, in probe order.
+/// Weight is area, falling to nothing at `reach` (Tukey's biweight).
 pub(super) fn pairs<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -172,9 +157,7 @@ pub(super) fn pairs<T: Target>(
 struct Round {
     system: PlaneSystem,
     pairs: usize,
-    /// Weighted centre of the paired points.
     pivot: DVec3,
-    /// Weighted mean squared distance of the paired points from `pivot`.
     spread: f64,
 }
 
@@ -201,8 +184,7 @@ impl Round {
     }
 }
 
-/// Area of `probes` that lies on `target` under `pose`, each probe counted
-/// less the farther it stands off, down to nothing at `reach`.
+/// Area of `probes` on `target` under `pose`, weighted down to nothing at `reach`.
 pub(super) fn support<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -264,8 +246,7 @@ pub(super) fn seat<T: Target>(
     seated
 }
 
-/// One round: the next pose, and the rotation's travel at the weighted RMS
-/// radius plus the pivot's travel.
+/// One round: the next pose and how far it moved.
 fn advance<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -277,7 +258,7 @@ fn advance<T: Target>(
         return Err(ended);
     }
     let found = Round::from_pairs(&pairs(probes, target, pose, reach, schedule.meet));
-    // A round cut short by the clock has read only some of the points.
+    // A round cut short by the clock has read only some points.
     if let Some(ended) = (schedule.stop)() {
         return Err(ended);
     }
@@ -347,7 +328,6 @@ mod tests {
     #[test]
     fn a_part_of_a_surface_seats_back_on_the_whole() {
         let fixed = bumpy(0.3);
-        // Half of the surface, moved a little.
         let part = probes(&fixed, |p| p.x < 10.);
         let away = Rigid::new(
             DQuat::from_axis_angle(DVec3::new(0.2, 0.5, 0.8).normalize(), 0.05),

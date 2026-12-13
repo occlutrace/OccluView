@@ -1,32 +1,23 @@
 //! Even point clouds of a surface and bounded nearest-point lookup in them.
-//!
-//! Each cloud holds one representative per grid cell and facing for the stages
-//! that work on samples; the triangles themselves are queried through
-//! SurfaceIndex when it is available. Cell order follows the source triangles,
-//! so equal input gives an equal cloud.
+//! One representative per cell and facing; triangles are queried through
+//! SurfaceIndex instead. Equal input gives an equal cloud.
 
 use glam::DVec3;
 use std::collections::HashMap;
 
-/// Largest number of lookup cells; a larger extent gets larger cells.
 const MAX_GRID_CELLS: usize = 4_000_000;
-/// Cap on the edge subdivision a triangle receives; a triangle far larger than
-/// the spacing is coarser than the spacing.
+/// Cap on edge subdivision per triangle.
 const MAX_SPLIT: usize = 64;
-/// Triangles with double area at or below this (square millimetres) are treated
-/// as having no surface.
+/// Double area at or below this is treated as no surface.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 /// One representative of a patch of surface.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Point {
-    /// Area-weighted centre of the patch.
     pub position: DVec3,
-    /// Unit area-weighted normal of the patch.
     pub normal: DVec3,
     /// Area the patch stands for, in square millimetres.
     pub area: f64,
-    /// A point of the patch that lies on the source surface itself.
     pub anchor: DVec3,
 }
 
@@ -62,14 +53,11 @@ impl Bin {
 }
 
 struct Cell {
-    /// Normal of the first patch that reached the cell.
     facing: DVec3,
-    /// Surface facing the same way as `facing`, and surface facing against
-    /// it. A thin shell keeps its two sides apart.
+    /// Bins for surface facing with and against the cell's first normal.
     sides: [Bin; 2],
 }
 
-/// Collects surface into cells of one spacing.
 pub(super) struct CloudBuilder {
     spacing: f64,
     slots: HashMap<[i32; 3], u32>,
@@ -119,15 +107,14 @@ impl CloudBuilder {
         self.area += area;
     }
 
-    /// Add one triangle, cut into at most [`MAX_SPLIT`] steps along each edge
-    /// so pieces are as near the spacing as the cap allows.
+    /// Add one triangle, cut into at most [`MAX_SPLIT`] steps per edge.
     #[cfg(test)]
     pub(super) fn add_triangle(&mut self, corners: [DVec3; 3]) {
         self.add_triangle_with_normal(corners, None);
     }
 
-    /// Sample transformed corners with the authored inverse-transpose normal.
-    /// An unavailable normal falls back to the world triangle's winding.
+    /// Sample corners with the authored inverse-transpose normal, falling back
+    /// to the world triangle's winding.
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -153,10 +140,7 @@ impl CloudBuilder {
         let split = ((longest / self.spacing).ceil() as usize).clamp(1, MAX_SPLIT);
         let step = 1. / split as f64;
         let share = area * step * step;
-        // The centre of the piece whose corner nearest the apex is `row`
-        // steps along one edge and `column` steps along the other; `thirds`
-        // is one for a piece that points the way the triangle does and two
-        // for one that points back.
+        // `thirds` is 1 for an upright piece, 2 for an inverted one.
         let centre = |row: usize, column: usize, thirds: f64| {
             apex + along * ((row as f64 + thirds / 3.) * step)
                 + across * ((column as f64 + thirds / 3.) * step)
@@ -173,7 +157,6 @@ impl CloudBuilder {
         }
     }
 
-    /// Total area added, in square millimetres.
     pub(super) fn area(&self) -> f64 {
         self.area
     }
@@ -188,7 +171,6 @@ impl CloudBuilder {
     }
 }
 
-/// An even cloud and a grid over it.
 pub(super) struct Cloud {
     pub points: Vec<Point>,
     pub spacing: f64,
@@ -196,9 +178,8 @@ pub(super) struct Cloud {
     max: DVec3,
     cell: f64,
     dims: [usize; 3],
-    /// Start of every cell's run in `order`, and one past the last.
+    /// Start of every cell's run in `order`, plus one past the last.
     starts: Vec<u32>,
-    /// Point ordinals grouped by cell, ascending inside a cell.
     order: Vec<u32>,
 }
 
@@ -269,7 +250,6 @@ impl Cloud {
         cloud
     }
 
-    /// The same surface at a coarser spacing.
     pub(super) fn coarser(&self, spacing: f64) -> Self {
         let mut gather = CloudBuilder::new(spacing);
         for point in &self.points {
@@ -278,12 +258,10 @@ impl Cloud {
         gather.finish()
     }
 
-    /// Opposite corners of the box around the cloud's points.
     pub(super) fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
     }
 
-    /// Total area the cloud stands for.
     #[cfg(test)]
     pub(super) fn area(&self) -> f64 {
         self.points.iter().map(|point| point.area).sum()
@@ -300,7 +278,6 @@ impl Cloud {
             + x.min(self.dims[0] - 1)
     }
 
-    /// The members of one cell, or nothing outside the grid.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn members(&self, [x, y, z]: [i64; 3]) -> &[u32] {
         let inside = |value: i64, size: usize| value >= 0 && (value as usize) < size;
@@ -318,8 +295,8 @@ impl Cloud {
             || position.cmpgt(self.max + radius).any()
     }
 
-    /// The nearest representative within `radius`, with its squared distance.
-    /// Equal distances resolve to the lower ordinal.
+    /// The nearest representative within `radius` and its squared distance;
+    /// equal distances resolve to the lower ordinal.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub(super) fn nearest(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         if self.outside(position, radius) {
@@ -364,7 +341,6 @@ impl Cloud {
         best
     }
 
-    /// Every representative within `radius`, with its squared distance.
     #[allow(clippy::cast_possible_truncation)]
     pub(super) fn within(&self, position: DVec3, radius: f64, mut visit: impl FnMut(u32, f64)) {
         if self.outside(position, radius) {
@@ -389,10 +365,9 @@ impl Cloud {
         }
     }
 
-    /// Distance from `position` to the plane of the nearest representative within
-    /// one spacing beyond `radius`, with that representative. Absent when the
-    /// plane offset exceeds `radius`, or the point lies more than 1.5 spacings
-    /// beside the patch.
+    /// Distance to the plane of the nearest representative within one spacing
+    /// beyond `radius`. Absent past `radius`, or more than 1.5 spacings beside
+    /// the patch.
     pub(super) fn surface_distance(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         let (ordinal, squared) = self.nearest(position, radius + self.spacing)?;
         let point = &self.points[ordinal as usize];

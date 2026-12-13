@@ -1,9 +1,7 @@
-//! Signed, offer-only update checks for OccluView.
-//!
-//! Releases publish a `latest.json` manifest and detached minisign signatures.
-//! The client verifies the manifest, compares versions, and offers an update.
-//! After consent it verifies the installer's SHA-256 and signature before
-//! handing it to the platform installer.
+//! Signed, offer-only update checks. Releases publish a `latest.json` manifest
+//! and detached minisign signatures; the client verifies the manifest, compares
+//! versions, and offers an update. After consent it verifies the installer's
+//! SHA-256 and signature before handing it to the platform installer.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -36,22 +34,17 @@ pub const MANIFEST_SIG_URL: &str =
 /// Minisign public key that signs release manifests and artifacts.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
-/// Every key an installed copy accepts. The list permits staged key rotation;
-/// see `SECURITY.md`.
+/// Every key an installed copy accepts; the list permits staged key rotation.
 pub const UPDATE_PUBKEYS: &[&str] = &[UPDATE_PUBKEY];
 
-/// Manifest platform keys the release workflow publishes.
-///
-/// `scripts/write-latest-json.py` writes exactly these entries, and a target
-/// with no entry here has no installable update, so [`PLATFORM`] is
-/// `"unsupported"` on it. A key added on one side must be added on the other.
+/// Manifest platform keys the release workflow publishes. Must match
+/// `scripts/write-latest-json.py`; a target without an entry has no installable
+/// update.
 pub const PUBLISHED_PLATFORMS: &[&str] = &["windows-x86_64", "linux-x86_64", "macos-aarch64"];
 
-/// Wire-format version of `latest.json` this client understands.
-///
-/// Adding a field does not bump this, so older clients keep working on
-/// manifests carrying fields they do not know. A bump means an existing field
-/// changed meaning, and the client then refuses the manifest.
+/// Wire-format version of `latest.json` this client understands. Adding a
+/// field does not bump it; a bump means a field changed meaning, and the client
+/// then refuses the manifest.
 const MANIFEST_SCHEMA: u32 = 1;
 
 /// Default for a manifest written before the schema field existed.
@@ -59,16 +52,13 @@ fn default_manifest_schema() -> u32 {
     MANIFEST_SCHEMA
 }
 
-/// Manifest platform key for the running build, when the release publishes an
-/// artifact for it.
+/// Manifest platform key for the running build.
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "windows-x86_64";
-/// Manifest platform key for the running build, when the release publishes an
-/// artifact for it.
+/// Manifest platform key for the running build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
-/// Manifest platform key for the running build, when the release publishes an
-/// artifact for it.
+/// Manifest platform key for the running build.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
 /// Manifest platform key for a target the release does not package.
@@ -98,28 +88,24 @@ pub enum UpdateError {
     /// The manifest could not be parsed or carries an invalid version.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
-    /// The manifest has no entry for this platform.
     #[error("no update artifact published for {PLATFORM}")]
     NoPlatformAsset,
-    /// Filesystem failure while storing the download.
     #[error("update download I/O error: {0}")]
     Io(#[from] std::io::Error),
-    /// The directory the installer would be written into is not private to
-    /// this account.
+    /// The installer directory is not private to this account.
     #[error("refusing to download an installer into a shared directory: {0}")]
     UnsafeDownloadDir(String),
-    /// Installer handoff is not implemented for this platform.
+    /// No installer handoff on this platform.
     #[error("in-app install is not supported on this platform")]
     Unsupported,
-    /// macOS handoff only accepts a package Installer can install.
+    /// macOS handoff accepts only a `.pkg`.
     #[error("macOS update artifact must be a .pkg installer")]
     UnsupportedInstallerFormat,
 }
 
 #[derive(serde::Deserialize)]
 struct Manifest {
-    /// Wire-format version; absent in manifests written before the field
-    /// existed, which predate every schema change.
+    /// Absent in manifests written before the field existed.
     #[serde(default = "default_manifest_schema")]
     schema: u32,
     version: String,
@@ -131,13 +117,10 @@ struct Manifest {
 /// A newer release the operator can choose to install.
 #[derive(Clone, Debug)]
 pub struct AvailableUpdate {
-    /// The new version.
     pub version: semver::Version,
-    /// Release notes from the manifest, if any.
     pub notes: Option<String>,
-    /// Signed installer artifact for this platform. `None` when the release
-    /// carries no artifact for [`PLATFORM`]. The update is still announced,
-    /// but it cannot be installed in-app.
+    /// `None` when the release has no artifact for [`PLATFORM`]; the update is
+    /// still announced but cannot be installed in-app.
     artifact: Option<PlatformArtifact>,
 }
 

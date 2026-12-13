@@ -1,12 +1,9 @@
 //! The mesh data model.
 //!
-//! A [`Mesh`] is the unit of geometry flowing from a format loader, through the
-//! scene graph, into the renderer. It is GPU-API- and I/O-agnostic: the renderer
-//! owns the GPU buffers, formats owns the readers and writers, and this model
-//! provides byte estimates for the storage layout they share.
-//!
-//! Vertices store position, normal, texture coordinates and an RGBA color, with
-//! 32-bit triangle indices; a missing channel reads as its sentinel (white, zero).
+//! A [`Mesh`] is the unit of geometry flowing from loaders, through the scene
+//! graph, into the renderer. It is GPU-API and I/O agnostic: the renderer owns
+//! GPU buffers and `formats` owns readers and writers. Missing vertex channels
+//! read as their sentinel; parsing and upload live elsewhere.
 
 mod builder;
 mod bvh;
@@ -43,40 +40,29 @@ enum MeshNormalPolicy {
     PreserveAuthored,
 }
 
-/// Whether a [`Mesh`] carries triangle connectivity or is just a point cloud.
-///
-/// A point cloud has empty `indices` and is drawn as a point list.
-/// [`Mesh::empty`] is a triangle mesh with no triangles.
+/// Whether a [`Mesh`] carries triangle connectivity or is a point cloud.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshKind {
-    /// Triangle mesh: `indices` is a triangle list, possibly empty.
     #[default]
     TriangleMesh,
-    /// Point cloud: `indices` is empty; each vertex is drawn as a point.
     PointCloud,
 }
 
 /// A mesh-local ray query against a live sculpt snapshot. The cached BVH is
-/// still owned by [`Mesh`]; this value groups the live vertex view and the
-/// triangles whose bounds may have moved since that tree was built.
+/// owned by [`Mesh`].
 #[derive(Clone, Copy, Debug)]
 pub struct LiveRayPick<'a> {
-    /// Current vertex positions. The live topology may append rows.
     pub vertices: &'a [Vertex],
-    /// Triangle indices whose live bounds must be checked directly, sorted
-    /// and deduplicated.
+    /// Triangles whose live bounds must be checked directly; sorted, deduplicated.
     pub dirty_triangles: &'a [usize],
-    /// Current dense index prefix when the topology changed during the stroke.
-    /// `None` keeps the mesh's original indices.
+    /// Dense index prefix when topology changed; `None` uses the mesh's indices.
     pub indices: Option<&'a [u32]>,
-    /// Ray origin in mesh-local coordinates.
     pub origin: Vec3,
-    /// Ray direction in mesh-local coordinates.
     pub direction: Vec3,
 }
 
 impl<'a> LiveRayPick<'a> {
-    /// Construct a live ray query without copying the sculpt snapshot.
+    /// A live ray query borrowing the sculpt snapshot.
     #[must_use]
     pub const fn new(
         vertices: &'a [Vertex],
@@ -93,8 +79,7 @@ impl<'a> LiveRayPick<'a> {
         }
     }
 
-    /// Use a live topology while the cached tree continues to cover unchanged
-    /// face slots from the source mesh.
+    /// Use a live topology while the cached tree still covers unchanged faces.
     #[must_use]
     pub const fn with_indices(mut self, indices: &'a [u32]) -> Self {
         self.indices = Some(indices);
@@ -102,56 +87,32 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
-/// A triangle mesh, the central geometry type.
 #[derive(Clone, Debug)]
 pub struct Mesh {
     name: Option<String>,
     vertices: Vec<Vertex>,
     /// Triangle indices into `vertices`. Length must be a multiple of 3.
     indices: Vec<u32>,
-    /// True if any vertex carries a non-default color.
     has_vertex_colors: bool,
-    /// True when the source supplies UVs. Constructors set it from non-zero UV
-    /// coordinates; [`MeshBuilder::mark_texture_coordinates`] declares an
-    /// all-zero channel.
+    /// True when the source supplies UVs, including a declared all-zero channel.
     has_uvs: bool,
-    /// Whether this is a triangle mesh or a point cloud.
     kind: MeshKind,
-    /// Decoded texture image, if the source file provided one (glTF
-    /// `image`/`texture`). `None` for plain STL / untextured meshes.
+    /// Decoded source texture, if the file provided one.
     texture: Option<MeshTexture>,
     /// Bounding box, computed at most once and shared with every clone.
-    ///
-    /// A cell rather than a field, so filling it takes `&self`. Geometry is
-    /// immutable and the mesh itself is shared behind an `Arc`, so a caller
-    /// that only wants the box must not have to be the sole owner to fill it.
-    /// Geometry-changing constructors mint a fresh empty cell.
     cached_bbox: Arc<OnceLock<Aabb>>,
-    /// Cached principal-axis frame (centroid + orthonormal axes). Computed by
-    /// every vertex-taking constructor except [`Mesh::new_for_preview`]; undo
-    /// snapshots carry the source frame.
+    /// Principal-axis frame; `None` for [`Mesh::new_for_preview`].
     cached_principal_frame: Option<PrincipalFrame>,
-    /// Stable identity for the GPU-uploaded geometry/texture payload. Preserved
-    /// by [`Mesh::with_sculpted_vertices`] so a renderer that streamed new
-    /// positions out-of-band does not re-upload.
+    /// GPU-upload token; preserved by [`Mesh::with_sculpted_vertices`].
     topology_id: u64,
-    /// Identity of the geometric content (positions/indices). Unlike
-    /// `topology_id`, this changes on [`Mesh::with_sculpted_vertices`], so
-    /// caches that precompute from geometry (e.g. the bridge-split prepared
-    /// solid) can tell a sculpted mesh from its pre-sculpt self even though the
-    /// GPU-buffer token stays frozen.
+    /// Identity of positions and indices; changes on sculpt, unlike `topology_id`.
     geometry_id: u64,
-    /// Lazily-built ray-pick acceleration structure (see
-    /// [`Mesh::pick_ray_local`]). Shared across clones (same geometry → same
-    /// tree); geometry-changing constructors mint a fresh empty cell. `Arc` so
-    /// a material-only clone reuses the built tree instead of dropping it.
+    /// Lazily built ray-pick tree, shared across clones of the same geometry.
     bvh: Arc<OnceLock<TriangleBvh>>,
 }
 
 impl Mesh {
     /// An empty mesh: no vertices, no triangles.
-    ///
-    /// Cheap to construct; used as a placeholder.
     #[must_use]
     #[inline]
     pub fn empty() -> Self {
@@ -171,8 +132,7 @@ impl Mesh {
         }
     }
 
-    /// Construct a point cloud from vertices only (no indices). Sets
-    /// [`MeshKind::PointCloud`].
+    /// Point cloud from vertices only; sets [`MeshKind::PointCloud`].
     #[must_use]
     pub fn point_cloud(name: Option<String>, vertices: Vec<Vertex>) -> Self {
         let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
@@ -198,11 +158,10 @@ impl Mesh {
         }
     }
 
-    /// Construct from parts. Validates the index range.
+    /// Construct from parts.
     ///
     /// # Errors
-    /// - [`CoreError::IndexOutOfRange`] if any index exceeds the vertex count.
-    /// - [`CoreError::IndexCountNotMultipleOfThree`] if `indices.len() % 3 != 0`.
+    /// Index out of range, or index count not a multiple of three.
     pub fn new(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -211,14 +170,10 @@ impl Mesh {
         Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::RepairForEditing)
     }
 
-    /// Rebuild a committed sculpt snapshot without rewriting the kernel's
-    /// authored normals.
-    ///
-    /// Same validation and caches as [`Mesh::new`]; only normal repair differs.
+    /// Rebuild a sculpt snapshot without rewriting authored normals.
     ///
     /// # Errors
-    /// - [`CoreError::IndexOutOfRange`] if any index exceeds the vertex count.
-    /// - [`CoreError::IndexCountNotMultipleOfThree`] if `indices.len() % 3 != 0`.
+    /// Same as [`Mesh::new`].
     pub fn new_preserving_sculpt_normals(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -260,14 +215,11 @@ impl Mesh {
         })
     }
 
-    /// Build a mesh for an image rather than for editing.
-    ///
-    /// Keeps the normals the file wrote and fills them only when no vertex has a
-    /// usable one; derives no principal frame (no image path reads one). Cheaper
-    /// than [`Mesh::new`], which repairs normals and computes the frame.
+    /// Build a mesh for an image rather than for editing. Keeps authored normals
+    /// and derives no principal frame.
     ///
     /// # Errors
-    /// The same shape errors as [`Mesh::new`].
+    /// Same as [`Mesh::new`].
     pub fn new_for_preview(
         name: Option<String>,
         mut vertices: Vec<Vertex>,
@@ -315,7 +267,6 @@ impl Mesh {
         Ok(())
     }
 
-    /// Optional human-readable name (e.g. file stem, "upper arch").
     #[inline]
     #[must_use]
     pub fn name(&self) -> Option<&str> {
@@ -329,45 +280,38 @@ impl Mesh {
         &self.vertices
     }
 
-    /// Triangle indices (every 3 = one triangle).
     #[inline]
     #[must_use]
     pub fn indices(&self) -> &[u32] {
         &self.indices
     }
 
-    /// Number of triangles.
     #[inline]
     #[must_use]
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
     }
 
-    /// True if any vertex carries a non-default color.
     #[inline]
     #[must_use]
     pub fn has_vertex_colors(&self) -> bool {
         self.has_vertex_colors
     }
 
-    /// True when the source supplies texture coordinates, including an all-zero
-    /// channel declared through [`MeshBuilder::mark_texture_coordinates`].
-    /// Constructors derive the flag from non-zero UVs.
+    /// True when the source supplies UVs, including a declared all-zero channel.
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {
         self.has_uvs
     }
 
-    /// The decoded texture image, if the source file provided one.
     #[inline]
     #[must_use]
     pub fn texture(&self) -> Option<&MeshTexture> {
         self.texture.as_ref()
     }
 
-    /// Attach a decoded texture image (e.g. from a glTF `image`). Used by
-    /// loaders after constructing the mesh.
+    /// Attach a decoded texture image.
     #[inline]
     pub fn set_texture(&mut self, texture: MeshTexture) {
         self.texture = Some(texture);
@@ -382,74 +326,53 @@ impl Mesh {
         }
     }
 
-    /// Stable identity for the GPU-uploaded mesh payload.
-    ///
-    /// Cloning a mesh preserves this value so material-only scene edits can
-    /// reuse prepared GPU buffers. A new mesh, or a change to its texture,
-    /// gets a fresh value so renderers know to rebuild uploads.
+    /// GPU-upload token: cloning preserves it, a texture change mints a new one.
     #[inline]
     #[must_use]
     pub fn topology_id(&self) -> u64 {
         self.topology_id
     }
 
-    /// Stable identity for the geometric content (positions/indices), fresh on
-    /// every construction and on [`Mesh::with_sculpted_vertices`], unlike
-    /// [`Mesh::topology_id`], which a sculpt commit holds frozen. Content-derived
-    /// caches (the bridge-split prepared solid) key on this so a sculpted mesh is
-    /// never mistaken for its pre-sculpt self.
+    /// Identity of the geometric content; changes on [`Mesh::with_sculpted_vertices`],
+    /// unlike [`Mesh::topology_id`].
     #[inline]
     #[must_use]
     pub fn geometry_id(&self) -> u64 {
         self.geometry_id
     }
 
-    /// Whether this is a triangle mesh or a point cloud.
     #[inline]
     #[must_use]
     pub fn kind(&self) -> MeshKind {
         self.kind
     }
 
-    /// True if this geometry has no triangle connectivity (point cloud).
     #[inline]
     #[must_use]
     pub fn is_point_cloud(&self) -> bool {
         self.kind == MeshKind::PointCloud
     }
 
-    /// Bounding box computed fresh from vertices, **without** touching the
-    /// cache. Used by scene-level composition (which folds many meshes' boxes
-    /// without wanting to mutate each one).
+    /// Bounding box from the vertices, without touching the cache.
     #[must_use]
     pub fn bbox_uncached(&self) -> Aabb {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
-    /// Axis-aligned bounding box from the constructor-time cache.
-    ///
-    /// This is the read-only fast path used by scene composition. Mesh geometry
-    /// is immutable after construction, so the cached box remains valid.
+    /// Cached bounding box, no vertex walk.
     #[must_use]
     pub fn bbox_cached(&self) -> Aabb {
         self.bbox()
     }
 
-    /// Axis-aligned bounding box, computed at most once.
-    ///
-    /// Takes `&self`: the cell is shared with every clone, so whoever asks
-    /// first pays the walk and everyone after that reads it -- including
-    /// callers holding the mesh behind an `Arc`, which cannot take it
-    /// mutably without copying the geometry.
+    /// Bounding box, computed at most once and shared across clones.
     #[inline]
     #[must_use]
     pub fn bbox(&self) -> Aabb {
         *self.cached_bbox.get_or_init(|| self.bbox_uncached())
     }
 
-    /// True if this mesh carries scan color or texture data: a decoded texture
-    /// image, or non-default per-vertex colors. Display logic defers to that
-    /// data instead of a neutral/default tint.
+    /// True if the mesh carries a texture or non-default vertex colors.
     #[inline]
     #[must_use]
     pub fn carries_color_data(&self) -> bool {
@@ -457,22 +380,14 @@ impl Mesh {
     }
 
     /// Whether [`Mesh::bbox`] can answer without walking the vertices.
-    /// Non-blocking, like [`Mesh::bvh_is_ready`].
     #[inline]
     #[must_use]
     pub fn bbox_is_cached(&self) -> bool {
         self.cached_bbox.get().is_some()
     }
 
-    /// The mesh's cached principal frame: centroid plus orthonormal axes sorted
-    /// by descending variance. A stable, per-mesh signal: `axes[0]` is an arch's
-    /// mesiodistal direction, unaffected by cursor position or local bumps, and
-    /// the projected centroid-to-surface direction rotates smoothly around the arch.
-    ///
-    /// `None` for fewer than three finite points, a flat or coincident spread, an
-    /// axis that will not normalize, or [`Mesh::new_for_preview`]. A sculpt
-    /// snapshot carries the source frame; geometry is immutable, so the cache
-    /// stays valid.
+    /// Cached principal frame: centroid plus orthonormal axes by descending
+    /// variance. `None` for a degenerate spread or [`Mesh::new_for_preview`].
     #[inline]
     #[must_use]
     pub fn principal_frame_cached(&self) -> Option<PrincipalFrame> {

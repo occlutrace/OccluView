@@ -1,8 +1,6 @@
 //! Manual GPU acceptance render: a real scan pair measured and painted.
-//!
-//! Ignored by default. Set `OCCLUVIEW_CONTACT_FIXTURES` to a directory holding
-//! an `upper`/`lower` pair and run with `--ignored`; frames go to
-//! `target/contact-verify/`.
+//! Ignored by default; set `OCCLUVIEW_CONTACT_FIXTURES` to a directory holding
+//! an `upper`/`lower` pair and run with `--ignored`.
 
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -21,20 +19,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Widest packed field row, matching the app's own choice.
 const FIELD_TEXTURE_WIDTH: u32 = 1024;
-/// Frame size of the acceptance render.
+
 const SIZE_PX: u16 = 640;
-/// Where the renders are written, relative to the workspace target directory.
+
+/// Subdirectory of the workspace target directory.
 const OUTPUT_DIR: &str = "contact-verify";
 
-/// Directory holding the local scan pairs: `upper.*` and `lower.*` either at
-/// the top level or one pair per subdirectory. Set by the operator, never
-/// committed.
+/// Directory of local scan pairs: `upper.*` and `lower.*`, either at the top
+/// level or one pair per subdirectory. Never committed.
 const FIXTURE_DIR_ENV: &str = "OCCLUVIEW_CONTACT_FIXTURES";
 
-/// Every available `(case, upper, lower)` triple, found in the fixture
-/// directory at run time.
+/// Every available `(case, upper, lower)` triple in the fixture directory.
 fn available_fixtures() -> Vec<(String, PathBuf, PathBuf)> {
     let dir = std::env::var_os(FIXTURE_DIR_ENV)
         .map(PathBuf::from)
@@ -45,7 +41,6 @@ fn available_fixtures() -> Vec<(String, PathBuf, PathBuf)> {
     if let Some(pair) = pair_in(&dir, "case") {
         return vec![pair];
     }
-    // Otherwise every subdirectory holding them is a case.
     let mut cases = Vec::new();
     let entries = std::fs::read_dir(&dir).expect("contact fixture directory must be readable");
     let mut directories: Vec<PathBuf> = entries
@@ -74,7 +69,6 @@ fn available_fixtures() -> Vec<(String, PathBuf, PathBuf)> {
 }
 
 /// The `upper`/`lower` pair inside `dir`, if both meshes are there.
-/// Any extension is accepted; the loader probes the format from the file.
 fn pair_in(dir: &Path, name: &str) -> Option<(String, PathBuf, PathBuf)> {
     let read = |stem: &str| -> Option<PathBuf> {
         let entries = std::fs::read_dir(dir).expect("contact case directory must be readable");
@@ -96,13 +90,11 @@ fn pair_in(dir: &Path, name: &str) -> Option<(String, PathBuf, PathBuf)> {
     Some((name.to_owned(), read("upper")?, read("lower")?))
 }
 
-/// Load one file as a layer.
 fn load_layer(path: &Path) -> Option<SceneMesh> {
     let scene = occluview_formats::read_files(&[path.to_path_buf()]).ok()?;
     scene.meshes().first().cloned()
 }
 
-/// Flat positions and indices for one layer, the form the contact compute takes.
 fn layer_soup(mesh: &Mesh) -> (Vec<f32>, Vec<u32>) {
     let positions = mesh
         .vertices()
@@ -112,8 +104,7 @@ fn layer_soup(mesh: &Mesh) -> (Vec<f32>, Vec<u32>) {
     (positions, mesh.indices().to_vec())
 }
 
-/// A `Mesh` rebuilt from flat positions and indices; the builder recomputes
-/// the normals.
+/// A `Mesh` rebuilt from flat positions and indices; normals are recomputed.
 fn mesh_from_positions(positions: &[f32], indices: &[u32]) -> Option<Mesh> {
     let mut builder = MeshBuilder::new();
     let vertex_count = positions.len() / 3;
@@ -127,8 +118,7 @@ fn mesh_from_positions(positions: &[f32], indices: &[u32]) -> Option<Mesh> {
     builder.build().ok()
 }
 
-/// The acceptance frame's camera: a slightly off-axis occlusal view of the
-/// bite, looking at the side the contact marks face.
+/// Off-axis occlusal camera looking at the contact-marked side.
 fn occlusal_camera(center: Vec3, radius: f32) -> GpuCamera {
     let eye = center + Vec3::new(0.18, -0.14, -0.97).normalize() * radius * 2.4;
     let view = glam::camera::rh::view::look_at_mat4(eye, center, Vec3::Y);
@@ -167,8 +157,8 @@ fn render_frame(
             table.ramp[3],
             &table.stops[..usize::try_from(table.count).unwrap_or(0)],
         );
-        // The ramp is painted into the base colour as the viewer does; the
-        // measured-map path returns early and would render a flat white shell.
+        // Painted into the base colour like the viewer does; the measured-map
+        // path would render flat white.
         uniform
     };
 
@@ -192,7 +182,7 @@ fn render_frame(
         ],
     );
 
-    // Frame the pair as one scene, the same way the viewer frames a case.
+    // Frame the pair as one scene, as the viewer does.
     let bbox = subject.bbox().enclose_box(antagonist.bbox());
     let camera = occlusal_camera(bbox.center(), (bbox.max - bbox.min).length() * 0.5);
     pollster::block_on(offscreen.render_prepared_viewport_with_deadline(
@@ -224,8 +214,8 @@ fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
         "{id}: both scans must carry triangles"
     );
 
-    // Measure the raw and the patch-flattened field; both are rendered so the
-    // difference a patch toggle makes is visible.
+    // Both the raw and patch-flattened field are rendered, so a patch toggle's
+    // effect is visible.
     let cancel = occluview_align::CancelFlag::new();
     let measure = |flatten: bool| {
         compute_contact_field(
@@ -264,8 +254,7 @@ fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
     );
 }
 
-/// The two acceptance renders for one case: the raw reading, and the same
-/// reading with every patch flattened to its peak.
+/// The two renders for one case: the raw reading and the flattened one.
 fn write_renders(
     dir: &Path,
     id: &str,
@@ -317,7 +306,7 @@ fn pair_diagonal_mm(subject: &[f32], antagonist: &[f32]) -> f64 {
     (span[0] * span[0] + span[1] * span[1] + span[2] * span[2]).sqrt()
 }
 
-/// Create the render directory or fail with the case name and filesystem error.
+/// Create the render directory, naming the case on failure.
 fn prepare_output_dir(case: &str) -> PathBuf {
     let dir = output_dir();
     std::fs::create_dir_all(&dir)
@@ -325,7 +314,7 @@ fn prepare_output_dir(case: &str) -> PathBuf {
     dir
 }
 
-/// Where the renders go: the workspace target directory, never the repository.
+/// Renders go under the workspace target directory, never the repository.
 fn output_dir() -> PathBuf {
     let mut dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     dir.pop();
@@ -335,8 +324,7 @@ fn output_dir() -> PathBuf {
     dir
 }
 
-/// A pair shifted apart by its own diagonal: no contact, so a bare surface
-/// with no marks.
+/// A pair shifted apart by its own diagonal: no contact, no marks.
 #[test]
 #[ignore = "separate manual contact acceptance; requires private fixtures and a GPU, see module docs"]
 fn a_pair_that_cannot_meet_paints_nothing() {
@@ -348,8 +336,7 @@ fn a_pair_that_cannot_meet_paints_nothing() {
     let lower_entry = load_layer(&lower).unwrap_or_else(|| panic!("{id}: lower scan failed to load"));
     let (subject_positions, subject_indices) = layer_soup(&upper_entry.mesh);
     let (mut antagonist_positions, antagonist_indices) = layer_soup(&lower_entry.mesh);
-    // Shift by the pair's own bbox diagonal plus 5 mm so nothing is within the
-    // search radius.
+    // Shift past the diagonal plus 5 mm, so nothing is in the search radius.
     let extent = pair_diagonal_mm(&subject_positions, &antagonist_positions);
     #[allow(clippy::cast_possible_truncation)]
     let shift = (extent + 5.0) as f32;
@@ -402,7 +389,7 @@ fn a_pair_that_cannot_meet_paints_nothing() {
     );
 }
 
-/// The acceptance run. Every pair in the local corpus, measured and painted.
+/// The acceptance run: every pair in the local corpus.
 #[test]
 #[ignore = "separate manual contact acceptance; requires private fixtures and a GPU, see module docs"]
 fn real_scan_pairs_measure_and_render_a_readable_contact_map() {
@@ -451,9 +438,7 @@ fn check_clinical_sanity(
         "contact field measured on a real pair"
     );
 
-    // The two rules the feature rests on: only measured vertices are
-    // painted, and the deepest reading on the surface is the deepest reading the
-    // panel reports.
+    // The two rules the feature rests on.
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
     let painted = field
         .subject_signed_mm

@@ -1,15 +1,6 @@
 //! UI-owned state: dialogs, transient presentation, and the status line.
-//!
-//! `status_message*` is write-only presentation: domain code reports outcomes,
-//! and only `expire_status_message` decides what the operator still sees.
-//! Dialog flags gate input through `modal_dialog_open`; tools and hotkeys ask
-//! that predicate rather than enumerating dialogs. `repaint_ctx` is the egui
-//! handle for scheduling repaints; native window handles live in
-//! `PlatformState`.
-//!
-//! Mutation enters through `UiState::new`, dialog flows for their own flags,
-//! and any domain for its status line. The modal predicate and the status line
-//! are consumed by input routing and the panels.
+//! Domain code writes status text; only `expire_status_message` clears it.
+//! Input routing gates on `modal_dialog_open` rather than listing dialogs.
 
 use super::egui;
 use super::information_dialog::InformationDialog;
@@ -20,11 +11,8 @@ use std::time::Instant;
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(super) enum AppErrorAction {
-    /// No recovery is offered; the dialog only reports.
     #[default]
     None,
-    /// The graphics fault latch may be cleared and drawing retried; the driver
-    /// may recover on its own.
     RetryGraphics,
 }
 
@@ -51,28 +39,22 @@ pub(super) struct UiState {
     pub(super) workspace_modal_open: bool,
     /// Shared display preferences require every scene's cached frame to redraw.
     pub(super) render_preferences_changed: bool,
-    /// Runtime localizer: one catalog generation per frame. UI/presentation
-    /// ownership; persisted preference lives in [`PersistenceState`](super::state_persistence::PersistenceState).
+    /// Runtime localizer; persisted preference lives in
+    /// [`PersistenceState`](super::state_persistence::PersistenceState).
     pub(super) locale: crate::i18n::LocaleManager,
-    /// Whether the native window title was synced to the catalog yet.
-    /// Sent once on the first frame and on every manual switch afterwards.
+    /// Whether the native window title was synced to the catalog.
     pub(super) native_title_sent: bool,
     pub(super) app_error: Option<AppErrorDialog>,
     pub(super) information_dialog: InformationDialog,
-    /// Whether a popup was open at the start of this frame.
-    ///
-    /// `Popup::show` reads Escape without consuming it and closes the popup, so
-    /// a live query at handler time would be false and Escape reaches the tool.
+    /// Whether a popup was open at frame start. `Popup::show` closes it before a
+    /// live query would see it.
     pub(super) popup_open_at_frame_start: bool,
 
     pub(super) app_logo: Option<egui::TextureHandle>,
     pub(super) foreground_pulse_until: Option<Instant>,
     pub(super) viewport_orbit_cursor_grabbed: bool,
-    /// The close-guard dialog is on screen.
     pub(super) close_guard_open: bool,
-    /// The operator explicitly chose to close without saving.
     pub(super) close_confirmed: bool,
-    /// A replace-scene request waiting for the unsaved-edit guard.
     pub(super) pending_replace_open: Option<PendingReplaceOpen>,
 }
 
@@ -82,28 +64,24 @@ pub(super) struct PendingReplaceOpen {
     pub(super) scene_key: SceneKey,
     pub(super) paths: Vec<std::path::PathBuf>,
     pub(super) source: &'static str,
-    /// When this request was made, so a finishing older load cannot overwrite a
-    /// newer parked request.
+    /// Request time, so a finishing older load cannot overwrite a newer request.
     pub(super) requested_at: Instant,
 }
 
 /// Presentation that belongs to one scene and survives focus changes.
 #[derive(Default)]
 pub(super) struct SceneUiState {
-    /// The empty-viewport card was clicked: open the native Open dialog once,
-    /// after the panel pass.
+    /// The empty-viewport card was clicked: open the native Open dialog once.
     pub(super) open_dialog_requested: bool,
     pub(super) status_message: Option<String>,
     pub(super) status_message_since: Option<Instant>,
     pub(super) status_message_snapshot: Option<String>,
     pub(super) repair_report: crate::repair_report::RepairReportDialog,
-    /// A secondary-button gesture has moved far enough to count as a drag, not
-    /// a click.
+    /// A secondary-button gesture has moved far enough to count as a drag.
     pub(super) viewport_secondary_gesture_moved_since_press: bool,
     /// The viewport response the context menu was requested on, and whether it
     /// should open.
     pub(super) viewport_context_menu: Option<(egui::Response, bool)>,
-    /// Layer count the layers window was last grown for.
     pub(super) layers_window_layer_count: Option<usize>,
     tool_gate_state: Option<ToolGateState>,
     tool_gate_logged: bool,
@@ -200,13 +178,8 @@ impl UiState {
         }
     }
 
-    /// Whether a modal dialog owns the keyboard.
-    ///
-    /// Escape belongs to the dialog in front of the operator, never to a tool
-    /// behind it. Tools ask this one predicate instead of listing dialogs
-    /// inline: a list that misses a dialog lets Escape tear the tool down behind
-    /// it, and for align also run `cancel_align_session`, putting every scan
-    /// back where it started.
+    /// Whether a modal dialog owns the keyboard. Tools ask this instead of
+    /// listing dialogs, so Escape cannot reach a tool behind one.
     pub(super) fn modal_dialog_open(&self) -> bool {
         if self.workspace_modal_open {
             return true;
@@ -215,9 +188,7 @@ impl UiState {
             close_guard: self.close_guard_open,
             pending_replace: self.pending_replace_open.is_some(),
             error: self.app_error.is_some(),
-            // Any popup, read from the frame-start snapshot. The settings
-            // popup is included by that term; the comment on the field explains
-            // why a live query is too late.
+            // Any popup, from the frame-start snapshot.
             any_popup: self.popup_open_at_frame_start,
             information_dialog: self.information_dialog.is_open(),
             scene_report: self.scene_report_open,
@@ -225,15 +196,13 @@ impl UiState {
         .any()
     }
 
-    /// Accepted commands may originate inside a popup. A popup that produced
-    /// the command is not a blocking decision dialog.
+    /// Accepted commands may originate inside a popup.
     pub(super) fn command_dialog_open(&self) -> bool {
         self.foreground_dialog_open() || self.information_dialog.is_open() || self.scene_report_open
     }
 
-    /// A decision dialog takes precedence over informational content. Keep an
-    /// open information route in state so it can return after the decision is
-    /// resolved, but never let its modal consume Escape or clicks underneath.
+    /// A decision dialog takes precedence over informational content. The
+    /// information route stays open so it can return afterwards.
     pub(super) fn foreground_dialog_open(&self) -> bool {
         if self.workspace_modal_open {
             return true;
@@ -245,8 +214,7 @@ impl UiState {
         )
     }
 
-    /// Push the catalog window title to the native window once per
-    /// language generation. eframe applies `ViewportCommand::Title` live.
+    /// Push the catalog window title to the native window.
     pub(super) fn sync_native_title(&mut self, ctx: &egui::Context) {
         if !self.native_title_sent {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.locale.window_title()));

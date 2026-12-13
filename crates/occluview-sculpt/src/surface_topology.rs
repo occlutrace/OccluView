@@ -1,24 +1,15 @@
-//! Welded surface topology: groups, adjacency, and the overlay rows a
-//! topology edit appends.
-//!
-//! Base group rows are frozen after construction. Edits replace them through
-//! overlay maps; face triples are rewritten in place and restored from the
-//! session journal.
+//! Welded surface topology: groups, adjacency and overlay rows.
+//! Base rows are frozen after construction; edits replace them through overlays.
 
 use crate::hash::FxHashMap;
 
 /// Invalid caller-owned mesh buffers refused before constructing a surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SculptInputError {
-    /// Positions do not contain complete xyz triples.
     IncompletePositions,
-    /// Triangle indices do not contain complete corner triples.
     IncompleteTriangles,
-    /// At least one position is NaN or infinite.
     NonFinitePositions,
-    /// A triangle corner addresses a vertex outside the supplied buffer.
     InvalidTriangleIndex,
-    /// Vertex count or adjacency entry count cannot be represented by the kernel.
     IndexCapacityExceeded,
 }
 
@@ -50,19 +41,12 @@ pub(crate) fn position_key(point: [f32; 3]) -> (u32, u32, u32) {
 #[derive(Clone, Copy, Debug)]
 /// A welded group and its distance from a dab centre.
 pub struct SurfacePoint {
-    /// The welded group this point belongs to.
     pub group: u32,
-    /// Distance from the dab centre, millimetres.
+    /// Millimetres.
     pub distance: f64,
 }
 
-/// Exact duplicate STL corners share one surface group while the caller's
-/// original vertex and index buffers remain unchanged.
-///
-/// Overlay maps sit beside the frozen base group rows: appended groups are
-/// addressed past `base_groups`, and patched rows replace base rows wholesale.
-/// The journal truncates the appended tail and restores patched rows and face
-/// triples.
+/// Welded groups over duplicate STL corners, leaving the caller's buffers intact.
 pub struct SurfaceTopology {
     vertex_group: Vec<u32>,
     member_off: Vec<u32>,
@@ -74,16 +58,12 @@ pub struct SurfaceTopology {
     incident_triangles: Vec<u32>,
     base_groups: u32,
     added_members: Vec<u32>,
-    // Every hot adjacency read goes through these once a stroke has edited
-    // topology, so they use the fixed short-key hash, not the keyed default.
+    // Hot adjacency rows, read once a stroke edits topology: fixed short-key hash.
     neighbor_overlay: FxHashMap<u32, Vec<u32>>,
     incident_overlay: FxHashMap<u32, Vec<u32>>,
 }
 
-/// The faces on one edge, read off one end's incident row.
-///
-/// A manifold edge has one or two faces; the inline cap only guards a longer
-/// non-manifold fan, which is truncated to its first entries.
+/// The faces on one edge, truncated at `CAPACITY` for a long non-manifold fan.
 #[derive(Clone, Copy, Debug)]
 pub struct EdgeFaces {
     len: usize,
@@ -104,10 +84,8 @@ impl std::ops::Deref for EdgeFaces {
 
 impl SurfaceTopology {
     /// Weld `tris` over `verts` into groups and build adjacency.
-    ///
     /// # Errors
-    /// Refuses incomplete triples, non-finite positions, unavailable corners,
-    /// or buffers whose vertex or adjacency entry counts exceed u32 capacity.
+    /// Refuses malformed buffers, non-finite positions, bad corners or counts past u32.
     #[allow(clippy::too_many_lines)]
     pub fn new(verts: &[f32], tris: &[u32]) -> Result<SurfaceTopology, SculptInputError> {
         if !verts.len().is_multiple_of(3) {
@@ -254,7 +232,6 @@ impl SurfaceTopology {
         })
     }
 
-    /// Number of welded groups, base plus appended.
     pub fn group_count(&self) -> usize {
         self.base_groups as usize + self.added_members.len()
     }
@@ -264,25 +241,21 @@ impl SurfaceTopology {
         self.base_groups
     }
 
-    /// Number of face slots currently stored.
     pub fn triangle_len(&self) -> u32 {
         self.triangles.len() as u32
     }
 
-    /// Truncate the dense live face prefix (collapse swap-delete). Group
-    /// rows are journaled separately; this only shortens the face list.
+    /// Truncate the live face prefix; group rows are journaled separately.
     pub fn truncate_triangles(&mut self, len: u32) {
         self.triangles.truncate(len as usize);
     }
 
     #[inline]
-    /// The welded group a vertex belongs to.
     pub fn group_of(&self, vertex: u32) -> u32 {
         self.vertex_group[vertex as usize]
     }
 
     #[inline]
-    /// Every vertex id that shares this group's position.
     pub fn members(&self, group: u32) -> &[u32] {
         if group < self.base_groups {
             let start = self.member_off[group as usize] as usize;
@@ -318,9 +291,7 @@ impl SurfaceTopology {
         &self.incident_triangles[start..end]
     }
 
-    /// The BASE (opening-mesh) incident faces of a group, ignoring every
-    /// overlay rewrite, so the surroundings sampler cannot follow the session's
-    /// own edits.
+    /// Opening-mesh incident faces, ignoring overlay rewrites so the sampler stays still.
     pub fn base_incident_triangles(&self, group: u32) -> &[u32] {
         if group < self.base_group_count() {
             self.base_incident(group)
@@ -331,12 +302,8 @@ impl SurfaceTopology {
 
     #[inline]
     /// One-ring group neighbours, following any densification overlay.
-    ///
-    /// An appended group with no derived row, or a retired group with a cleared
-    /// row, has no neighbours because neither has an opening-mesh row.
     pub fn neighbors(&self, group: u32) -> &[u32] {
-        // Densification overlays are empty until a session densifies, and
-        // every per-vertex hot loop reads this row: skip the hash lookup.
+        // Overlays stay empty until a session densifies; skip the hash lookup.
         if self.neighbor_overlay.is_empty() && group < self.base_groups {
             return self.base_neighbors(group);
         }
@@ -344,10 +311,8 @@ impl SurfaceTopology {
     }
 
     #[inline]
-    /// Faces incident to a group, following any densification overlay.
     pub fn incident_triangles(&self, group: u32) -> &[u32] {
-        // Same overlay-empty shortcut as `neighbors`: the rollback scan and
-        // maintenance walk read this row for every touched group.
+        // Same overlay-empty shortcut as `neighbors`.
         if self.incident_overlay.is_empty() && group < self.base_groups {
             return self.base_incident(group);
         }
@@ -361,8 +326,7 @@ impl SurfaceTopology {
         }
     }
 
-    /// Incident row without trapping on groups that have no row yet (fresh
-    /// densification groups ahead of their first patch).
+    /// Incident row without trapping on a group that has no row yet.
     pub fn incident_or_empty(&self, group: u32) -> Vec<u32> {
         if let Some(row) = self.incident_overlay.get(&group) {
             return row.clone();
@@ -373,7 +337,6 @@ impl SurfaceTopology {
         Vec::new()
     }
 
-    /// Incident row, borrowed; empty for a fresh group that has no row yet.
     pub fn incident_triangles_or_empty(&self, group: u32) -> &[u32] {
         if let Some(row) = self.incident_overlay.get(&group) {
             return row;
@@ -384,7 +347,6 @@ impl SurfaceTopology {
         &[]
     }
 
-    /// Neighbor row, borrowed; empty for a fresh group that has no row yet.
     pub fn neighbors_or_empty(&self, group: u32) -> &[u32] {
         if let Some(row) = self.neighbor_overlay.get(&group) {
             return row;
@@ -395,9 +357,7 @@ impl SurfaceTopology {
         &[]
     }
 
-    /// The faces carrying the edge between `a` and `b`, in face order. The
-    /// edge's faces are the faces of `a` that also name `b`, so they are read
-    /// off `a`'s incident row: no edge table is stored, patched or journaled.
+    /// The faces carrying the edge between `a` and `b`, read off `a`'s incident row.
     pub fn edge_triangles(&self, a: u32, b: u32) -> EdgeFaces {
         let mut edge = EdgeFaces {
             len: 0,
@@ -423,13 +383,11 @@ impl SurfaceTopology {
     }
 
     #[inline]
-    /// The three corners of a face slot, or `None` past the live prefix.
+    /// Face corners, or `None` past the live prefix.
     pub fn triangle(&self, triangle: u32) -> Option<[u32; 3]> {
         self.triangles.get(triangle as usize).copied()
     }
 
-    /// Room for `groups` appended groups and `triangles` appended faces, and
-    /// for `rows` overlay rows of each kind.
     pub fn reserve_growth(&mut self, groups: usize, triangles: usize, rows: usize) {
         self.vertex_group.reserve(groups);
         self.added_members.reserve(groups);
@@ -438,7 +396,6 @@ impl SurfaceTopology {
         self.incident_overlay.reserve(rows);
     }
 
-    /// Append a single-vertex group and return its id.
     pub fn append_group(&mut self, vertex: u32) -> u32 {
         let group = self.base_groups + self.added_members.len() as u32;
         self.vertex_group.push(group);
@@ -446,24 +403,22 @@ impl SurfaceTopology {
         group
     }
 
-    /// Replace a neighbor row wholesale (overlay rows are kept sorted).
+    /// Replace a neighbor row wholesale; it is sorted and deduped.
     pub fn set_neighbors(&mut self, group: u32, mut row: Vec<u32>) {
         row.sort_unstable();
         row.dedup();
         self.neighbor_overlay.insert(group, row);
     }
 
-    /// Replace an incident-triangle row wholesale.
+    /// Replace an incident-triangle row wholesale; it is sorted and deduped.
     pub fn set_incident(&mut self, group: u32, mut row: Vec<u32>) {
         row.sort_unstable();
         row.dedup();
         self.incident_overlay.insert(group, row);
     }
 
-    /// Rewrite one triangle's group triple in place; a rewired corner keeps its
-    /// triangle id, and brand-new faces use [`Self::append_triangle`]. The face
-    /// count must stay in step with the session journal, or the next undo
-    /// refuses.
+    /// Rewrite one triangle's group triple in place; new faces use
+    /// [`Self::append_triangle`]. The face count must stay in step with the journal.
     pub fn rewrite_triangle(&mut self, triangle: u32, corners: [u32; 3]) {
         let slot = triangle as usize;
         if self.triangles.len() <= slot {
@@ -472,17 +427,14 @@ impl SurfaceTopology {
         self.triangles[slot] = corners;
     }
 
-    /// Append one triangle's group triple. Returns the triangle id.
     pub fn append_triangle(&mut self, corners: [u32; 3]) -> u32 {
         let id = self.triangles.len() as u32;
         self.triangles.push(corners);
         id
     }
 
-    /// Drop every appended group and triangle tail, and every overlay row
-    /// touching an appended group. The caller must truncate its own vertex and
-    /// face buffers to the same ids. Patched base rows are restored by the
-    /// caller from its journal before or after this call.
+    /// Drop appended groups, the triangle tail and overlay rows touching appended
+    /// groups. The caller truncates its own buffers to the same ids.
     pub fn truncate_appended(&mut self, base_groups: u32, base_triangles: u32) {
         let base = self.base_groups;
         self.added_members
@@ -495,9 +447,7 @@ impl SurfaceTopology {
         self.triangles.truncate(base_triangles as usize);
     }
 
-    /// Expand an explicit set of mesh vertices over exactly `rings` connected
-    /// topology one-rings. The returned ids are welded surface groups, so
-    /// duplicate STL corners at the same position are protected together.
+    /// Expand `vertices` over exactly `rings` connected one-rings into welded groups.
     pub fn vertex_ring_groups(&self, vertices: &[u32], rings: u32) -> Option<Vec<u32>> {
         let mut selected = vec![false; self.group_count()];
         let mut frontier = Vec::new();

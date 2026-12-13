@@ -1,9 +1,6 @@
 //! Adapter between the app's sculpt contract and the `occluview-sculpt` kernel.
-//!
-//! Production input is a viewport ray step; the kernel owns the raycast, path
-//! continuity, dose and remeshing; point dabs exist only for tests. The kernel
-//! carries positions and normals only, so this adapter mirrors colour and UV,
-//! blending a minted vertex from the two corners of the edge the kernel split.
+//! The kernel owns raycast, path continuity, dose and remeshing; this adapter
+//! mirrors colour and UV for the vertices it mints.
 
 use crate::sculpt::sculpt_tool::SculptTip;
 use glam::DVec3;
@@ -15,63 +12,47 @@ use occluview_sculpt::Dab;
 use occluview_sculpt::{BrushMode as KernelMode, SculptRayConstraints, SculptSession, TipStamp};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Which sculpting operation a dab performs.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum BrushMode {
-    /// Relax the surface: iron out grain and even the tessellation.
     Smooth,
-    /// Add material along the sampled dental surface sheet.
     Add,
-    /// Remove material from the sampled dental surface sheet.
     Remove,
-    /// Even small surface detail while preserving the broad form.
     Relax,
 }
 
-/// One brush dab in the layer's mesh-local space.
 #[cfg(test)]
 #[derive(Copy, Clone, Debug)]
 pub(crate) struct BrushStroke {
-    /// Mesh-local dab centre, on the surface the pointer hit.
     pub(crate) center: [f32; 3],
     /// Falloff radius in mesh-local millimetres.
     pub(crate) radius_mm: f32,
-    /// Per-dab strength, 0..1.
     pub(crate) strength: f32,
-    /// Unit view direction, from the camera into the scene.
     pub(crate) view_dir: [f32; 3],
 }
 
-/// One pointer sample in the active viewport, already transformed into the
-/// sculpt layer's local millimetre space. The kernel owns the raycast and the
-/// swept path between consecutive samples.
+/// One pointer sample in the sculpt layer's local millimetre space.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BrushRayStep {
     pub(crate) origin: [f32; 3],
     pub(crate) direction: [f32; 3],
     pub(crate) near_mm: f32,
     pub(crate) far_mm: f32,
-    /// The renderer has one active section plane. Its local-space halfspace is
-    /// represented as n·p + d >= 0, matching the kernel's visible-side test.
+    /// Active section plane as `n·p + d >= 0`, matching the kernel's test.
     pub(crate) clip_plane: Option<[f64; 4]>,
     pub(crate) radius_mm: f32,
     pub(crate) strength: f32,
     pub(crate) mode: BrushMode,
     pub(crate) tip: SculptTip,
     pub(crate) axis: Option<[f32; 3]>,
-    /// Button remains down without travel; this controls path stamping, while
-    /// the worker supplies elapsed time independently at dispatch.
+    /// Button down without travel; controls path stamping.
     pub(crate) hold: bool,
-    /// Ctrl preserves the opposite wall for every non-Relax mode.
     pub(crate) preserve_skirt: bool,
 }
 
-/// Dose input for point-dab test fixtures.
 #[cfg(test)]
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(crate) struct DabDose {
-    /// Whether this dab repeats the previous position while the button is
-    /// held. A travelled dab is never a hold.
+    /// Repeats the previous position while the button is held.
     pub(crate) hold: bool,
     /// Dwell this dab stands for, in milliseconds, when `hold`.
     pub(crate) elapsed_ms: f32,
@@ -79,14 +60,12 @@ pub(crate) struct DabDose {
 
 #[cfg(test)]
 impl DabDose {
-    /// One full dose: a dab that travelled its own spacing, or the first dab of
-    /// a stroke.
+    /// A dab that travelled its own spacing, or the first of a stroke.
     pub(crate) const FULL_DOSE: Self = Self {
         hold: false,
         elapsed_ms: 0.0,
     };
 
-    /// `elapsed_ms` of stationary dwell at the current position.
     pub(crate) fn dwell(elapsed_ms: f32) -> Self {
         Self {
             hold: true,
@@ -98,12 +77,10 @@ impl DabDose {
 /// A prepared freeform-sculpting session over one mesh.
 pub(crate) struct BrushSession {
     kernel: SculptSession,
-    /// Attribute mirror, one entry per kernel vertex, in the same order.
     vertices: Vec<EditVertex>,
     /// Live triangle indices, patched from the kernel's changed face rows.
     indices: Vec<u32>,
-    /// Whether the kernel has an open stroke. The kernel gates live remeshing
-    /// on it, so the first dab of a drag opens one and the commit closes it.
+    /// Whether the kernel has an open stroke; gates live remeshing.
     stroke_open: bool,
 }
 
@@ -116,21 +93,17 @@ struct KernelStep {
     base_index_count: usize,
 }
 
-/// One dab's result: sparse vertex ids, dirty pick faces, and an optional
-/// append/patch delta when topology changed.
+/// One dab's result: moved vertices, dirty faces, and an optional topology delta.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct BrushStrokeOutcome {
     /// Vertex ids whose position or normal changed, sorted and deduplicated.
     pub(crate) touched_vertices: Vec<usize>,
-    /// Face ids whose corners may have moved or been rewired, sorted.
     pub(crate) dirty_triangles: Vec<usize>,
-    /// Local geometry update for a topology-changing dab.
     pub(crate) topology_delta: Option<SculptTopologyDelta>,
 }
 
 impl BrushStrokeOutcome {
-    /// Whether this dab changed the triangle list, so a sparse vertex update
-    /// would leave the caller's uploaded geometry stale in size and content.
+    /// Whether this dab changed the triangle list.
     #[must_use]
     pub(crate) fn topology_changed(&self) -> bool {
         self.topology_delta.is_some()
@@ -138,12 +111,8 @@ impl BrushStrokeOutcome {
 }
 
 impl BrushSession {
-    /// Prepare a session over `mesh`'s vertices and indices.
-    ///
-    /// # Errors
-    /// Returns [`MeshEditError::MalformedMesh`] for a point cloud, for indices
-    /// that are not three-aligned, or for one that addresses a vertex the
-    /// buffer does not hold.
+    /// Prepare a session over `mesh`'s vertices and indices; errors with
+    /// [`MeshEditError::MalformedMesh`] for bad topology or indices.
     pub(crate) fn prepare(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
         if mesh.topology != MeshTopology::TriangleMesh {
             return Err(MeshEditError::MalformedMesh {
@@ -179,8 +148,6 @@ impl BrushSession {
                 reason: error.to_string(),
             }
         })?;
-        // Erode uses the opposite-wall reserve. Build its immutable opening
-        // probe on this background preparation path, never on a dab.
         kernel.prepare_wall_probe();
         Ok(Self {
             kernel,
@@ -190,8 +157,7 @@ impl BrushSession {
         })
     }
 
-    /// Apply one dab with `tip` that stands for `dose` of dwell, oriented along
-    /// `axis` when the tip is the knife.
+    /// Apply one test dab standing for `dose` of dwell, with the knife along `axis`.
     #[allow(clippy::too_many_arguments)]
     #[cfg(test)]
     pub(crate) fn apply_dab(
@@ -205,8 +171,7 @@ impl BrushSession {
         self.apply_dab_uncancellable(stroke, mode, tip, axis, dose)
     }
 
-    /// Break the swept pointer path while keeping the current stroke and its
-    /// undo record open across a viewport-owned UI overlay.
+    /// Break the swept pointer path, keeping the stroke and undo record open.
     pub(crate) fn break_ray_path(&mut self) {
         self.kernel.break_stroke_path();
     }
@@ -221,9 +186,8 @@ impl BrushSession {
         self.kernel.prime_wall_region(center, radius_mm, budget)
     }
 
-    /// Cancellable ray step. `None` means cancellation was observed, so the
-    /// partially updated session and mirror must be discarded and no outcome
-    /// published.
+    /// Cancellable ray step. `None` means the session and mirror must be
+    /// discarded and no outcome published.
     pub(crate) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,
@@ -240,8 +204,7 @@ impl BrushSession {
         Some(outcome)
     }
 
-    /// Cancellable point dab; `None` on cancellation, with the same discard rule
-    /// as [`Self::apply_ray_step_cancellable`].
+    /// Cancellable point dab; discard the session on `None`.
     #[allow(clippy::too_many_arguments)]
     #[cfg(test)]
     pub(crate) fn apply_dab_cancellable(
@@ -263,7 +226,6 @@ impl BrushSession {
         Some(outcome)
     }
 
-    /// Live vertex attributes, one entry per kernel vertex.
     pub(crate) fn vertices(&self) -> &[EditVertex] {
         &self.vertices
     }
@@ -309,8 +271,7 @@ impl BrushSession {
             f64::from(stroke.center[1]),
             f64::from(stroke.center[2]),
         );
-        // A hit drifts by a fraction of the radius; project the centre onto the
-        // surface the kernel floods around.
+        // Project the centre onto the surface the kernel floods around.
         if view.length() > 1e-12 {
             let origin = center - view.normalize_or_zero() * (radius * 2.0 + 1.0);
             if let Some((hit, _)) = self.kernel.raycast(origin, view) {
@@ -406,9 +367,6 @@ impl BrushSession {
         if cancel.load(Ordering::Relaxed) {
             return None;
         }
-        // One ray step traces a whole swept path and calls `dab` once, so these
-        // parent and dirty-face rows cover the whole returned slice.
-        // A miss leaves the previous dab's rows in place, so never mirror them.
         let applied = result.live.words[1] > 0;
         let added = if applied {
             self.kernel.dab_added_parents().to_vec()
@@ -484,9 +442,6 @@ impl BrushSession {
         outcome
     }
 
-    /// Bring the attribute mirror back in line with the kernel: copy the moved
-    /// positions and normals, then blend an attribute row for each minted
-    /// vertex.
     fn sync_mirror(&mut self, touched: &[u32], added: &[(u32, u32, u32)]) {
         let live = &self.kernel.verts;
         let normals = self.kernel.normals();
@@ -590,9 +545,7 @@ fn kernel_mode(mode: BrushMode) -> KernelMode {
     }
 }
 
-/// Starting attributes for a vertex minted by a split: mid-edge position and
-/// UVs, colour blended 50/50. Position and normal are overwritten from the
-/// kernel when available.
+/// Starting attributes for a split vertex: mid-edge position and UVs, colour 50/50.
 fn blend_parents(a: Option<&EditVertex>, b: Option<&EditVertex>) -> EditVertex {
     let (Some(a), Some(b)) = (a, b) else {
         return a.or(b).copied().unwrap_or_else(|| EditVertex::at([0.0; 3]));
@@ -617,7 +570,7 @@ fn blend_parents(a: Option<&EditVertex>, b: Option<&EditVertex>) -> EditVertex {
     }
 }
 
-// The mid-channel cannot exceed 255, so the narrowing is exact.
+// The midpoint of two u8 values cannot exceed 255, so the narrowing is exact.
 #[allow(clippy::cast_possible_truncation)]
 fn blend_channel(a: u8, b: u8) -> u8 {
     u16::midpoint(u16::from(a), u16::from(b)) as u8

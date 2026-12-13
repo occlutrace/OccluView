@@ -1,12 +1,7 @@
 //! Sensitivity of a nearest-point deviation map to rigid displacement.
-//!
 //! ```text
 //! sensitivity(ξ) = RMS(seen) / RMS(true) = sqrt( ξᵀCξ / ξᵀMξ )
 //! ```
-//!
-//! `C` is the point-to-plane normal matrix, `M` the full rigid-motion metric.
-//! The six generalized eigenvalues describe observable motion; the smallest
-//! is the least observable direction (Gelfand et al., 3DIM 2003).
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -16,73 +11,52 @@ use crate::sample::{sample_vertices, surface_query_control, vertex_at};
 use crate::{CancelFlag, Rigid, Soup, SurfaceIndex};
 use occluview_geometry::surface::SurfaceQueryScratch;
 
-/// Vertices sampled for the estimate. Caps the correspondence work; the
-/// fixed-stride sampling in `sample_vertices` spreads them over the surface.
+/// Vertices sampled for the estimate; caps the correspondence work.
 const SAMPLE_BUDGET: usize = 40_000;
 
-/// Fewer measured samples than this cannot determine six degrees of freedom
-/// with any margin. Same floor as [`crate::MIN_MEASURED`].
+/// Floor for six degrees of freedom; same as [`crate::MIN_MEASURED`].
 const MIN_SAMPLES: usize = 32;
 
-/// A Cholesky pivot at or below this means the sampled points do not span the
-/// six rigid degrees of freedom: a single point, or a line of them.
+/// Smallest trusted Cholesky pivot; below it the samples do not span six modes.
 const MIN_PIVOT: f64 = 1e-12;
 
-/// Sensitivities at or below this are rounding noise in a blind mode, not a
-/// measured response: a 1 mm displacement moves the reading by at most
-/// 10 nanometres. Dimensionless: reported RMS per true RMS.
+/// At or below this the sensitivity is rounding noise. Dimensionless.
 const BLIND_SENSITIVITY: f64 = 1e-5;
 
-/// Cyclic Jacobi sweeps per 6x6 diagonalization. Fixed rather than
-/// tolerance-driven, so the result cannot vary with rounding.
+/// Cyclic Jacobi sweeps per 6x6 diagonalization, fixed for repeatability.
 const SIX_BY_SIX_SWEEPS: usize = 32;
 
-/// A symmetric six-by-six, row-major.
 type Matrix6 = [[f64; 6]; 6];
 
-/// How much of a rigid displacement this pair of surfaces converts into
-/// measured distance.
+/// How much of a rigid displacement this pair of surfaces converts into measured distance.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Observability {
-    /// The six rigid modes' sensitivities, smallest first, each in `[0, 1]`:
-    /// millimetres of reported RMS deviation per millimetre of true RMS
-    /// displacement. `1.0` is fully visible, `0.0` is invisible.
+    /// Six rigid modes' sensitivities, smallest first: millimetres reported per millimetre true.
     pub sensitivity: [f64; 6],
-    /// Rotation part of the least visible mode, in radians about [`Self::pivot`],
-    /// scaled so the mode displaces the measured surface by 1 mm RMS.
+    /// Rotation of the least visible mode, in radians about [`Self::pivot`], at 1 mm RMS.
     pub blind_rotation: DVec3,
-    /// Translation part of the least visible mode, in millimetres, on the same
-    /// 1 mm RMS scale.
+    /// Translation of the least visible mode, in millimetres, at 1 mm RMS.
     pub blind_translation: DVec3,
-    /// Centroid of the measured points, in the fixed frame: the point
-    /// [`Self::blind_rotation`] turns about.
+    /// Centroid of the measured points, in the fixed frame.
     pub pivot: DVec3,
-    /// Sampled vertices that carried a correspondence.
     pub samples: u32,
 }
 
 impl Observability {
-    /// Fraction of a rigid displacement that reaches the number, in the
-    /// direction this pair of surfaces is blindest in.
+    /// Fraction of a rigid displacement that reaches the number in the blindest direction.
     #[must_use]
     pub fn worst_sensitivity(&self) -> f64 {
         self.sensitivity[0]
     }
 
-    /// Fraction that reaches the number in the direction it sees best.
+    /// Fraction that reaches the number in the best-seen direction.
     #[must_use]
     pub fn best_sensitivity(&self) -> f64 {
         self.sensitivity[5]
     }
 
-    /// The largest true rigid displacement, as an RMS in millimetres, that
-    /// could be hiding behind a reported RMS deviation of `reported_rms_mm`.
-    ///
-    /// Infinite when the worst sensitivity is at or below `BLIND_SENSITIVITY`,
-    /// or when `reported_rms_mm` is not finite: a free slide is unbounded.
-    ///
-    /// First order in the displacement: exact in the limit, a few percent low
-    /// at clinical offsets. A negative `reported_rms_mm` gives a negative result.
+    /// Largest true RMS displacement, in millimetres, behind `reported_rms_mm`.
+    /// Infinite below `BLIND_SENSITIVITY` or for a non-finite input. First order in the displacement.
     #[must_use]
     pub fn hidden_displacement_mm(&self, reported_rms_mm: f64) -> f64 {
         let worst = self.worst_sensitivity();
@@ -92,8 +66,7 @@ impl Observability {
         reported_rms_mm / worst
     }
 
-    /// Whether the worst sensitivity is below `0.1`: more than ten times the
-    /// reported RMS could hide behind the number on screen.
+    /// Whether more than ten times the reported RMS could hide behind the number.
     #[must_use]
     pub fn has_blind_direction(&self) -> bool {
         self.worst_sensitivity() < 0.1
@@ -101,14 +74,8 @@ impl Observability {
 }
 
 /// Measure what the deviation map for this pair can and cannot see.
-///
-/// `None` when too little of the moving mesh reaches the fixed surface, when
-/// the samples do not span six degrees of freedom (a point or a line of them),
-/// or when the run is cancelled. A planar patch does span them, with three
-/// blind modes.
-///
-/// Deterministic: matrices are folded serially in sample order, so the answer
-/// is bit-identical across thread counts.
+/// `None` when too few samples reach the fixed surface, when they do not span six
+/// degrees of freedom, or when cancelled. Deterministic across thread counts.
 #[must_use]
 pub fn observability(
     moving: Soup<'_>,
@@ -177,9 +144,7 @@ pub fn observability(
         sensitivity[slot] = values[*source].max(0.0).sqrt().min(1.0);
     }
 
-    // The eigenvector is unit in the whitened frame, where `ξᵀMξ = 1`, so the
-    // mode it names displaces the surface by `sqrt(1/N)` mm RMS. Scaling by
-    // `sqrt(N)` puts it on the 1 mm RMS scale the fields promise.
+    // Whitened eigenvectors are unit at `sqrt(1/N)` mm RMS; scale to the promised 1 mm.
     let whitened: [f64; 6] = core::array::from_fn(|row| vectors[row][order[0]]);
     let twist = unwhiten(&lower, &whitened);
     let scale = total.sqrt();
@@ -193,10 +158,8 @@ pub fn observability(
     })
 }
 
-/// Fold the correspondences into `C` (what the map sees) and `M` (what moved).
-///
-/// Serial and in sample order: a parallel reduction over floating-point sums
-/// gives a different last bit for a different thread count.
+/// Fold the correspondences into `C` (what the map sees) and `M` (what moved),
+/// serially in sample order for bit-repeatability.
 fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix6) {
     let mut seen = [[0.0f64; 6]; 6];
     let mut metric = [[0.0f64; 6]; 6];
@@ -209,8 +172,7 @@ fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix
                 *cell += row[index] * row[slot];
             }
         }
-        // `Gᵢ` maps a twist to a displacement: `δ = ω × r + v`, one row per
-        // world axis.
+        // `Gᵢ` maps a twist to a displacement `δ = ω × r + v`, one row per world axis.
         let jacobian = [
             [0.0, radius.z, -radius.y, 1.0, 0.0, 0.0],
             [-radius.z, 0.0, radius.x, 0.0, 1.0, 0.0],
@@ -227,12 +189,8 @@ fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix
     (seen, metric)
 }
 
-/// Lower-triangular `L` with `L Lᵀ = matrix`, or `None` when the matrix is not
-/// positive definite, which here means the samples do not span six degrees of
-/// freedom.
-///
-/// `MIN_PIVOT` and `is_finite` are the only rejection path: this factorisation
-/// has no damping and no retry, so an untrusted pivot must answer `None`.
+/// Lower-triangular `L` with `L Lᵀ = matrix`, or `None` when the matrix is not positive
+/// definite. `MIN_PIVOT` and `is_finite` are the only rejection path; there is no damping or retry.
 fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     let mut lower = [[0.0f64; 6]; 6];
     for row in 0..6 {
@@ -246,8 +204,7 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
                 sum -= lower[row][back] * lower[col][back];
             }
             if row == col {
-                // `is_finite` first, so a NaN pivot is rejected rather than
-                // slipping through a comparison that is false either way.
+                // `is_finite` first, so a NaN pivot is rejected rather than slipping through.
                 if !sum.is_finite() || sum <= MIN_PIVOT {
                     return None;
                 }
@@ -260,9 +217,7 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     Some(lower)
 }
 
-/// `L⁻¹ A L⁻ᵀ`, which turns the generalized problem `Cξ = λMξ` into an
-/// ordinary symmetric one: two triangular solves, by `L` down the columns,
-/// then by `Lᵀ` along the rows.
+/// `L⁻¹ A L⁻ᵀ`, turning the generalized problem `Cξ = λMξ` into an ordinary symmetric one.
 #[allow(clippy::needless_range_loop)]
 fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     let mut work = *matrix;
@@ -300,8 +255,7 @@ fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     out
 }
 
-/// Cyclic Jacobi on a symmetric 6x6: eigenvalues on the diagonal, eigenvectors
-/// in the columns.
+/// Cyclic Jacobi on a symmetric 6x6: eigenvalues on the diagonal, eigenvectors in the columns.
 fn jacobi(matrix: &Matrix6) -> ([f64; 6], Matrix6) {
     let mut work = *matrix;
     let mut vectors = [[0.0f64; 6]; 6];

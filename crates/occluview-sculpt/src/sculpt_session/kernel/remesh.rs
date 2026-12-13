@@ -1,8 +1,6 @@
-//! Module root for the local topology operators: the shared manifold
-//! predicates, the footprint edge selector, and the operation and journal
-//! budgets used by split, collapse and flip. Every edit is validated on a
-//! virtual result before commit, only the affected adjacency rows change, and
-//! split and collapse share one target spacing.
+//! Shared manifold predicates, footprint edge selection, and operation and
+//! journal budgets for split, collapse and flip. Edits are validated on a
+//! virtual result before commit.
 
 use super::*;
 use crate::RemeshPolicy;
@@ -13,13 +11,11 @@ mod local_surface;
 mod spacing;
 pub(in crate::sculpt_session) use spacing::input_spacing_mm;
 pub(super) use local_surface::LocalSurface;
-/// Tolerance for the flip gates: a valence count or a triangle-quality ratio
-/// must move by more than this to count as a change.
+/// Smallest change a flip gate counts as progress.
 const FLIP_GATE_EPSILON: f64 = 1e-6;
 
-/// Directed boundary edges of a small face set, sorted. Opposite interior
-/// edges cancel; the remaining edges still meet untouched faces. `None` when
-/// an edge is shared by more than two faces or twice in one direction.
+/// Directed boundary edges of a small face set, sorted. `None` when an edge is
+/// used twice in one direction or shared by more than two faces.
 fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     let mut edges: Vec<((u32, u32), (u32, u32))> = Vec::with_capacity(raw.len() * 3);
     for &[a, b, c] in raw {
@@ -60,10 +56,8 @@ fn replacement_preserves_raw_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -
     )
 }
 
-/// Link edges a vertex star holds without leaving the stack.
 const LINK_EDGES_INLINE_CAPACITY: usize = 32;
 
-/// Path-halving union-find root.
 fn union_root(parent: &mut [usize], mut node: usize) -> usize {
     while parent[node] != node {
         parent[node] = parent[parent[node]];
@@ -73,8 +67,7 @@ fn union_root(parent: &mut [usize], mut node: usize) -> usize {
 }
 
 /// True when the link edges form one connected 1-manifold fan: no duplicate
-/// edge, vertex degree at most 2, and 0 or 2 endpoints. Uses stack arrays up
-/// to `LINK_INLINE` edges.
+/// edge, degree at most 2, and 0 or 2 endpoints.
 fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     let count = edges.len();
     if count == 0 {
@@ -111,7 +104,6 @@ fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
         ends[index * 2 + 1] = b;
     }
     ends.sort_unstable();
-    // Degree is the run length of a vertex in the sorted endpoint list.
     let mut vertices = 0;
     let mut endpoints = 0;
     let mut run = 0;
@@ -132,7 +124,6 @@ fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     if endpoints != 0 && endpoints != 2 {
         return false;
     }
-    // One component: union the ends of every edge over the distinct vertices.
     let unique = &ends[..vertices];
     let parent = &mut parent[..vertices];
     for (index, slot) in parent.iter_mut().enumerate() {
@@ -152,34 +143,29 @@ fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
 }
 
 impl SculptSession {
-    /// Largest distance, in millimetres, a live remesh edit may put between
-    /// the surface before and after it. A quarter of the target edge length,
-    /// kept between ten microns and a tenth of a millimetre.
+    /// Largest distance in millimetres a remesh edit may put between the
+    /// surface before and after it.
     pub(in crate::sculpt_session::kernel) fn tolerance_for_target_mm(target: f64) -> f64 {
         (0.25 * target).clamp(0.010, 0.100)
     }
 
-    /// The surface direction at an interior edge, the sum of its two face normals.
-    /// `None` when either face is missing, degenerate or opposed.
+    /// Surface direction at an interior edge: the sum of its two face normals.
+    /// `None` when a face is missing, degenerate or opposed.
     pub(super) fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
         let sum = self.triangle_normal(face0)? + self.triangle_normal(face1)?;
         (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
     }
 
-    /// An open fan has fewer incident faces than neighbors.
     pub(super) fn group_is_boundary(&self, group: u32) -> bool {
         self.topology.incident_triangles(group).len() < self.topology.neighbors(group).len()
     }
 
-    /// Groups that still hold faces: every slot minted so far, less the ones
-    /// a merge retired.
+    /// Groups that still hold faces: every minted slot less retired merges.
     pub(super) fn live_group_count(&self) -> u32 {
         (self.topology.group_count() as u32).saturating_sub(self.retired_groups)
     }
 
-    /// Whether a group still holds faces after this session's edits. Out-of-range
-    /// groups read as retired. Smooth must not use a retired group as a Dirichlet
-    /// anchor.
+    /// Whether a group still holds faces; out-of-range groups read as retired.
     pub(super) fn group_is_live(&self, group: u32) -> bool {
         !self
             .group_retired
@@ -188,11 +174,9 @@ impl SculptSession {
             .unwrap_or(true)
     }
 
-    /// The exact vertex-link law: the live incident faces of `v` must form a
-    /// single cycle (interior) or a single path (boundary). `slots` is the
-    /// candidate face set, `dying` faces are removed, and `substitute` maps a
-    /// group to its post-operation identity. This is the predicate Apply
-    /// enforces, evaluated on a virtual result before any commit.
+    /// The vertex-link law Apply enforces: the live incident faces of `v` must
+    /// form one cycle (interior) or one path (boundary). `substitute` maps a
+    /// group to its post-operation identity.
     fn link_is_manifold_after(
         &self,
         v: u32,
@@ -226,8 +210,7 @@ impl SculptSession {
             }
             edges.push((others[0], others[1]));
         }
-        // An unreferenced vertex has an empty star, which is not a pinch, so
-        // an empty link is acceptable here.
+        // An unreferenced vertex has an empty star, which is not a pinch.
         if edges.is_empty() {
             return true;
         }
@@ -238,9 +221,7 @@ impl SculptSession {
     }
 
     /// Virtual result of collapsing `removed` into `survivor`: every affected
-    /// vertex's link must stay one cycle/path. Rejects shared link edges, a
-    /// tunnel, a boundary pinch and a disconnected fan that the vertex-only
-    /// common-neighbour test misses.
+    /// vertex's link must stay one cycle or path.
     fn collapse_result_is_manifold(&self, a: u32, b: u32) -> bool {
         let mut incident = self.topology.edge_triangles(a, b).to_vec();
         incident.extend_from_slice(&self.topology.edge_triangles(b, a));
@@ -262,8 +243,6 @@ impl SculptSession {
         vertices.dedup();
         let substitute = [(removed, survivor)];
         for &v in &vertices {
-            // A vertex's link is defined by all its live faces: its own
-            // incident set, extended with the removed star only for the survivor.
             let mut slots: Vec<u32> = self.topology.incident_triangles(v).to_vec();
             if v == survivor {
                 slots.extend_from_slice(self.topology.incident_triangles(removed));
@@ -277,8 +256,8 @@ impl SculptSession {
         true
     }
 
-    /// The shortest footprint edges, up to `cap`, lowest length first with ties
-    /// by group id.
+    /// The shortest footprint edges, up to `cap`, shortest first with ties by
+    /// group id.
     fn footprint_edges(&mut self, region: &[SurfacePoint], cap: usize) -> Vec<(u32, u32)> {
         let inside_stamp = self.mark_region_groups(region);
         let mut edges: Vec<(f64, (u32, u32))> = Vec::new();
@@ -286,8 +265,6 @@ impl SculptSession {
             let group = point.group;
             let here = self.group_v(group);
             for &neighbor in self.topology.neighbors(group) {
-                // Each edge once: from its lower end inside the footprint, or
-                // from its only end inside it.
                 if neighbor < group && self.group_stamp[neighbor as usize] == inside_stamp {
                     continue;
                 }
@@ -299,8 +276,7 @@ impl SculptSession {
                 edges.push(((self.group_v(neighbor) - here).length(), edge));
             }
         }
-        // Shortest first; `total_cmp` keeps a NaN from making the order
-        // depend on the sort implementation.
+        // `total_cmp` keeps a NaN from making the order sort-dependent.
         let order = |left: &(f64, (u32, u32)), right: &(f64, (u32, u32))| {
             left.0
                 .total_cmp(&right.0)
@@ -314,8 +290,7 @@ impl SculptSession {
         edges.into_iter().map(|(_, edge)| edge).collect()
     }
 
-    /// Stamp every footprint group and return the stamp, so an edge walk can
-    /// visit each edge once without a set.
+    /// Stamp every footprint group and return the stamp.
     pub(super) fn mark_region_groups(&mut self, region: &[SurfacePoint]) -> u32 {
         let inside_stamp = self.next_stamp();
         for point in region {
@@ -324,8 +299,8 @@ impl SculptSession {
         inside_stamp
     }
 
-    /// Whether the current stage may still edit: the operation ceiling and both
-    /// journal byte budgets allow it.
+    /// Whether the operation ceiling and both journal byte budgets still allow
+    /// an edit.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,
@@ -338,8 +313,8 @@ impl SculptSession {
                 < policy.max_journal_bytes_per_dab as u64
     }
 
-    /// The current stage's absolute operation ceiling; zero means the policy's
-    /// whole per-dab budget.
+    /// Absolute operation ceiling for this stage; zero means the whole per-dab
+    /// budget.
     pub(super) fn op_budget(&self, policy: &RemeshPolicy) -> usize {
         if self.op_stage_limit == 0 {
             policy.max_operations_per_dab
@@ -350,15 +325,13 @@ impl SculptSession {
         }
     }
 
-    /// Give each stage a share of the per-dab budget, counted from the work
-    /// already spent. Splitting, flipping and collapsing share one counter, and
-    /// the per-stage floor leaves each operation a chance to run.
+    /// Give each stage a share of the per-dab budget, counted from work already
+    /// spent. Every stage gets at least one operation.
     pub(super) fn begin_op_stage(&mut self, share: usize) {
         self.op_stage_base = self.dab_topo_ops;
         self.op_stage_limit = share.max(1);
     }
 
-    /// Restore the whole-dab operation budget.
     pub(super) fn end_op_stage(&mut self) {
         self.op_stage_base = 0;
         self.op_stage_limit = 0;

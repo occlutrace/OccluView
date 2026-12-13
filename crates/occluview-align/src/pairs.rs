@@ -1,98 +1,71 @@
 //! Rigid fitting from clicked surface point pairs.
 //!
-//! Three or more pairs use Horn's closed-form quaternion fit. Two pairs use
-//! the clicked surface normals to build a frame; two points alone cannot
-//! determine a rotation.
-//!
-//! Each refusal is a named [`FitRejection`] with the diagnostics needed by the
-//! caller. Underdetermined fits are never returned as valid poses.
+//! Three or more pairs use Horn's fit; two pairs use the clicked normals.
 
 use glam::{DMat3, DQuat, DVec3};
 
 use crate::registration::horn::horn_quaternion;
 use crate::Rigid;
 
-/// The smallest number of pairs any fit accepts.
 const MIN_PAIRS: usize = 2;
 
-/// Maximum pair count admitted to manual fitting. A resource limit, not a
-/// geometric threshold; all supplied point and normal arrays share this bound.
+/// Upper bound on manual-fit pairs. A resource limit, not a geometric test.
 pub const MAX_PAIRS: usize = 128;
 
-/// Below this fraction of the total spread, the points lie on a line and the
-/// rotation about that line is free.
+/// Spread share below which the points count as collinear.
 const COLLINEAR_FRACTION: f64 = 1e-6;
 
-/// Minimum RMS distance of the picks from their best-fit line, in mm. Below
-/// this the turn about the line is set by click noise instead of by the picks.
+/// Minimum RMS distance from the best-fit line, in mm.
 const MIN_OFF_LINE_SPREAD_MM: f64 = 2.0;
 
-/// Accepted ratio of median fixed pair distances to median moving pair
-/// distances. Values outside this band indicate inconsistent units.
 const UNIT_RATIO_LOW: f64 = 0.5;
-/// Upper end of the accepted distance-ratio band.
 const UNIT_RATIO_HIGH: f64 = 2.0;
 
-/// A residual must exceed this multiple of the leave-one-out RMS and
-/// [`TRIM_FLOOR_MM`] before trimming drops its pair.
 const TRIM_RMS_FACTOR: f64 = 3.0;
 
 /// Absolute residual floor for trimming, in millimetres.
 const TRIM_FLOOR_MM: f64 = 0.05;
 
-/// How nearly parallel a clicked normal may lie to the two-pair segment before
-/// the frame it would build is meaningless.
+/// Cosine above which a normal counts as parallel to the segment.
 const NORMAL_ALONG_SEGMENT_LIMIT: f64 = 0.99;
 
 /// Minimum overlap allowance for degenerate or very small bounds, in mm.
 const MIN_OVERLAP_MM: f64 = 1.0;
 
-/// A world axis is named in a degeneracy report when the undetermined
-/// direction has at least this much of its length along that axis. A unit
-/// vector always clears it on at least one axis.
 const WEAK_AXIS_SHARE: f64 = 0.5;
 
-/// Power iterations for the dominant spread direction.
 const POWER_ITERATIONS: usize = 32;
 
-/// A successful fit and the diagnostics the UI reports alongside it.
+/// A successful fit with the diagnostics the UI reports.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PairFit {
-    /// The pose carrying the moving points onto the fixed ones.
     pub rigid: Rigid,
-    /// Root-mean-square residual over the pairs that survived trimming, in mm.
+    /// RMS residual over the pairs that survived trimming, in mm.
     pub pair_rms: f64,
     /// Largest surviving residual, in mm.
     pub max_pair_err: f64,
     /// Indices of pairs dropped as outliers, ascending.
     pub rejected: Vec<u32>,
     /// Median fixed pairwise distance over median moving pairwise distance.
-    /// One means same units.
     pub unit_ratio: f64,
 }
 
-/// Why a fit is refused. Each variant carries what the operator needs to act.
+/// Why a fit is refused.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FitRejection {
-    /// More pairs were supplied than the bounded manual fit admits.
+    /// More pairs than the bounded fit admits.
     TooManyPairs {
-        /// Largest supplied point or normal array.
         have: usize,
-        /// Maximum pair count admitted by this fit.
         max: usize,
     },
     /// Fewer complete pairs than any fit can use.
     TooFewPairs {
-        /// Complete pairs supplied.
         have: usize,
-        /// Minimum this fit requires.
         need: usize,
     },
-    /// The point lists differ in length, so at least one point has no partner.
+    /// The point lists differ in length.
     Unpaired {
-        /// Points supplied on the moving side.
         moving: usize,
-        /// Points supplied on the fixed side.
         fixed: usize,
     },
     /// The configuration does not determine a rotation.
@@ -102,43 +75,33 @@ pub enum FitRejection {
     },
     /// The two sets are in different units.
     UnitMismatch {
-        /// Median fixed pairwise distance over median moving pairwise
-        /// distance.
+        /// Median fixed pair distance over median moving pair distance.
         ratio: f64,
     },
-    /// The fit does not leave the two scans on top of each other: a
-    /// mis-click, not a registration.
+    /// The fit leaves the scans apart: a mis-click, not a registration.
     Apart {
-        /// How far apart the two scans end up, centre to centre, in
-        /// millimetres.
+        /// Centre-to-centre separation, in mm.
         separation: f64,
-        /// The largest separation at which they still overlap at all, in
-        /// millimetres.
+        /// Largest separation at which the bounds still overlap, in mm.
         allowed: f64,
     },
-    /// A supplied point or normal is not finite.
+    /// A supplied point, normal, or bound is not finite.
     NonFinite,
-    /// Two clicked normals cannot both face the fixed surface after their roll
-    /// estimates are averaged. `error_mm` converts the worst angular mismatch
-    /// to the lateral displacement it implies over the pair spacing.
+    /// Two clicked normals disagree after their roll estimates are averaged.
     Inconsistent {
-        /// Equivalent lateral displacement, in millimetres.
+        /// Implied lateral displacement, in mm.
         error_mm: f64,
     },
 }
 
-/// Every axis undetermined: the report for a configuration that constrains
-/// nothing at all.
 const ALL_AXES_WEAK: FitRejection = FitRejection::Degenerate {
     weak_axes: [true, true, true],
 };
 
-/// Bounds used by the overlap guard. Each centre is in its own mesh's frame,
-/// so the guard transforms the moving centre by the pose before comparing.
+/// Bounds for the overlap guard; each centre is in its own mesh's frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FitBounds {
-    /// Bounding-box centre of the moving mesh, in the moving layer's local
-    /// frame, the same frame the moving points are in.
+    /// Bounding-box centre of the moving mesh, in its local frame.
     pub moving_center: DVec3,
     /// Bounding-box diagonal of the moving mesh, in millimetres.
     pub moving_extent: f64,
@@ -149,11 +112,8 @@ pub struct FitBounds {
 }
 
 impl FitBounds {
-    /// Whether `rigid` leaves the two scans overlapping, and by how far it
-    /// misses when it does not.
-    ///
-    /// Returns the transformed centre separation and the maximum separation
-    /// allowed for the two bounding spheres to overlap.
+    /// Overlap miss for `rigid`: separation and allowance, or `None` when the
+    /// scans still overlap.
     fn overlap_violation(&self, rigid: &Rigid) -> Result<Option<(f64, f64)>, FitRejection> {
         let separation = (rigid.apply(self.moving_center) - self.fixed_center).length();
         #[expect(
@@ -161,8 +121,7 @@ impl FitBounds {
             reason = "preserve established last-bit overlap threshold"
         )]
         let allowed = ((self.moving_extent + self.fixed_extent) * 0.5).max(MIN_OVERLAP_MM);
-        // Finite inputs can still overflow while measuring separation or
-        // adding extents. An uncomputable overlap cannot validate a pose.
+        // Extent arithmetic can overflow; uncomputable overlap cannot validate.
         if !separation.is_finite() || !allowed.is_finite() {
             return Err(FitRejection::NonFinite);
         }
@@ -170,16 +129,10 @@ impl FitBounds {
     }
 }
 
-/// Fit `moving` onto `fixed`.
+/// Fit `moving` onto `fixed` and return the pose with its diagnostics.
 ///
-/// `normals` supplies the clicked normals per side for the two-pair case;
-/// `bounds` gives the mesh positions and sizes, and an apart fit is refused.
-/// Pair residuals are diagnostics: surface refinement's trust gate decides
-/// whether the pose may authorize a deviation map.
-///
-/// # Errors
-///
-/// Returns the [`FitRejection`] describing why no trustworthy pose exists.
+/// `normals` supplies the clicked normals for the two-pair case. Returns the
+/// [`FitRejection`] explaining a refusal.
 pub fn fit_pairs(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -276,12 +229,8 @@ fn complete_fit(
     })
 }
 
-/// Horn's closed-form fit over the pairs named by `keep`.
-///
-/// The quaternion form can only produce a proper rotation, so a mirrored point
-/// set yields the best real rotation.
-///
-/// Collinear clicks leave rotation about the line undetermined.
+/// Horn's closed-form fit over the pairs named by `keep`. Collinear clicks
+/// leave rotation about the line undetermined.
 fn horn_fit(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -309,12 +258,7 @@ fn horn_fit(
     ))
 }
 
-/// Whether the kept points lie on a line (or coincide), and which world axes
-/// to name if they do.
-///
-/// This is a rank test on the spread itself, not a per-world-axis check: a
-/// diagonal line has spread along every world axis and would sail through the
-/// naive test while determining no rotation at all.
+/// Whether the kept points lie on a line, and which world axes to name if so.
 fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<FitRejection> {
     let mut spread = DMat3::ZERO;
     let mut total = 0.0f64;
@@ -351,8 +295,7 @@ fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<
     Some(FitRejection::Degenerate { weak_axes })
 }
 
-/// Unit direction of greatest spread, by power iteration from the strongest
-/// diagonal: deterministic, and enough for a rank test.
+/// Unit direction of greatest spread, by power iteration.
 fn dominant_direction(spread: &DMat3) -> DVec3 {
     let diagonal = [
         spread.x_axis.x.abs(),
@@ -376,8 +319,7 @@ fn dominant_direction(spread: &DMat3) -> DVec3 {
     vector
 }
 
-/// The two-pair fit: a right-handed frame per side from the segment and the
-/// clicked surface normal.
+/// Two-pair fit: a right-handed frame per side from the segment and normal.
 fn two_pair_frame(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -403,8 +345,7 @@ fn two_pair_frame(
     {
         return Err(ALL_AXES_WEAK);
     }
-    // Both clicked normals estimate the same roll about the segment; averaging
-    // cuts the click error.
+    // Both normals estimate the same roll; averaging cuts click error.
     let estimate = |index: usize| -> Option<DQuat> {
         let moving_frame = frame_from_segment(moving[0], moving[1], moving_normals[index]).ok()?;
         let fixed_frame = frame_from_segment(fixed[0], fixed[1], fixed_normals[index]).ok()?;
@@ -433,7 +374,6 @@ fn two_pair_frame(
     Ok(rigid)
 }
 
-/// A right-handed basis from a segment and a surface normal at its start.
 fn frame_from_segment(start: DVec3, end: DVec3, normal: DVec3) -> Result<DMat3, FitRejection> {
     let along = (end - start).normalize_or_zero();
     let unit_normal = normal.normalize_or_zero();
@@ -452,7 +392,6 @@ fn frame_from_segment(start: DVec3, end: DVec3, normal: DVec3) -> Result<DMat3, 
     Ok(DMat3::from_cols(along, up, along.cross(up)))
 }
 
-/// Mean of the points named by `keep`.
 fn centroid(points: &[DVec3], keep: &[usize]) -> DVec3 {
     if keep.is_empty() {
         return DVec3::ZERO;
@@ -465,8 +404,7 @@ fn centroid(points: &[DVec3], keep: &[usize]) -> DVec3 {
     sum / count
 }
 
-/// Outer product `left ⊗ right`, the matrix whose entry `(i, j)` is
-/// `left[i] * right[j]`.
+/// Outer product `left ⊗ right`.
 fn outer(left: DVec3, right: DVec3) -> DMat3 {
     DMat3::from_cols(left * right.x, left * right.y, left * right.z)
 }
@@ -478,10 +416,8 @@ fn residuals_of(rigid: &Rigid, moving: &[DVec3], fixed: &[DVec3], keep: &[usize]
         .collect()
 }
 
-/// Position within `keep` of the pair worth dropping. Each pair is left out
-/// in turn and the rest refitted; the candidate is dropped when the refit
-/// misses it by more than [`TRIM_RMS_FACTOR`] times that set's RMS residual
-/// and more than [`TRIM_FLOOR_MM`].
+/// Position within `keep` of the pair worth dropping, if any. Each pair is left
+/// out in turn and the rest refitted.
 fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<usize> {
     let mut best: Option<(usize, f64, f64)> = None;
     for position in 0..keep.len() {
@@ -509,8 +445,7 @@ fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<us
     (miss > TRIM_FLOOR_MM && miss > rest_rms * TRIM_RMS_FACTOR).then_some(position)
 }
 
-/// Median fixed pairwise distance over median moving pairwise distance.
-/// Medians, not means: one mis-clicked pair drags a mean and trips the gate.
+/// Median fixed pair distance over median moving pair distance.
 fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
     let mut moving_gaps = Vec::new();
     let mut fixed_gaps = Vec::new();
@@ -527,8 +462,7 @@ fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
     median(&mut fixed_gaps) / moving_median
 }
 
-/// Upper median (element at `len / 2`) of `values`, which is sorted in place.
-/// Zero when empty.
+/// Upper median (element at `len / 2`). Zero when empty; sorts in place.
 fn median(values: &mut [f64]) -> f64 {
     if values.is_empty() {
         return 0.0;

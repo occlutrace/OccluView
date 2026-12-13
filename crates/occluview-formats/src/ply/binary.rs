@@ -1,17 +1,10 @@
-//! PLY binary data reader (little- and big-endian).
-//!
-//! Integer indices go through `u32::try_from`; PLY scalars are narrowed to
-//! `f32` and colors are clamped to `u8`, and the one float-to-integer cast is
-//! range-checked first, which is why the cast lints are allowed module-wide.
+//! PLY binary data reader for little- and big-endian files.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
-//!
-//! The vertex and face logic is the same as [`super::ascii`], reading packed
-//! records instead of text. Endianness comes from the header `format` line, so
-//! a big-endian file reads correctly on a little-endian host.
+//! The vertex and face logic matches [`super::ascii`], reading packed records.
 
 use super::plan::FieldPlan;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
@@ -21,19 +14,11 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 /// Read a little-endian binary PLY.
-///
-/// # Errors
-/// Returns [`FormatError::Truncated`] if the data section ends mid-record,
-/// [`FormatError::Malformed`] for a structurally invalid element or property,
-/// or [`FormatError::Core`] if the mesh cannot be built.
 pub fn read_le(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
     read_le_shaded(parsed, crate::MeshShading::Reconstructed)
 }
 
-/// As [`read_le`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read_le`].
+/// As [`read_le`], choosing how vertex normals are produced. Errors as [`read_le`].
 pub fn read_le_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -41,18 +26,12 @@ pub fn read_le_shaded(
     read_endian(parsed, Endian::Little, shading)
 }
 
-/// Read a big-endian binary PLY.
-///
-/// # Errors
-/// Same as [`read_le`].
+/// Read a big-endian binary PLY. Errors as [`read_le`].
 pub fn read_be(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
     read_be_shaded(parsed, crate::MeshShading::Reconstructed)
 }
 
-/// As [`read_be`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read_le`].
+/// As [`read_be`], choosing how vertex normals are produced. Errors as [`read_le`].
 pub fn read_be_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -97,10 +76,8 @@ impl<'a> Cursor<'a> {
     }
 
     fn read_scalar(&mut self, ty: ScalarType) -> Result<ScalarValue, FormatError> {
-        // `take_array<N>` reads exactly N bytes and returns a fixed-size array,
-        // so the rest of this function is panic-free and `unwrap`-free.
+        // `take_array<N>` returns a fixed-size array, so this cannot panic.
         Ok(match ty {
-            // One byte: endianness does not apply.
             ScalarType::Char => {
                 ScalarValue::Int(i64::from(i8::from_ne_bytes([self.take_byte()?])))
             }
@@ -129,8 +106,7 @@ impl<'a> Cursor<'a> {
                     self.pos - 4,
                 )?)
             }
-            // PLY `double` is narrowed to f32; values outside f32 range fail
-            // `finite_coordinate`.
+            // PLY `double` narrows to f32; out-of-range values fail `finite_coordinate`.
             ScalarType::Double => {
                 let a = self.take_array::<8>()?;
                 ScalarValue::Float(crate::finite_coordinate(
@@ -205,8 +181,8 @@ impl Endian {
     }
 }
 
-/// A scalar tagged integer or float, so colors (integers) and positions
-/// (floats) can be routed without re-reading the declared type.
+/// A scalar tagged integer or float, so colors and positions route without
+/// re-reading the declared type.
 #[derive(Clone, Copy, Debug)]
 enum ScalarValue {
     Int(i64),
@@ -229,8 +205,7 @@ fn read_endian(
         builder_init.as_point_cloud()
     };
 
-    // Face `texcoord` lists are gathered in `FaceTexCoords` and applied once every
-    // element has been read.
+    // Face `texcoord` lists are collected and applied after all elements.
     let mut uvs = FaceTexCoords::new(parsed.keep_corner_uvs, parsed.flip_uv_v);
     for element in &parsed.elements {
         match element.name.as_str() {
@@ -335,21 +310,16 @@ fn read_faces(
     builder: &mut MeshBuilder,
     uvs: &mut FaceTexCoords,
 ) -> Result<(), FormatError> {
-    // Locate the `vertex_indices` list by name. A face may carry further
-    // lists (`texcoord`, confidence), and every list must be consumed so the
+    // Locate the `vertex_indices` list by name. Every list is consumed so the
     // next row's bytes line up.
-    // No `vertex_indices` list means nothing to triangulate, but the element's
-    // bytes still have to be consumed or a later element reads from the wrong
-    // offset. Every list row is consumed by the branches below.
     let indices_prop_idx = element
         .properties
         .iter()
         .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
         .unwrap_or(usize::MAX);
 
-    // A row must consume at least one byte or the loop cannot advance. A face
-    // element with no property has no row to read, so a nonzero count is
-    // refused rather than walked.
+    // A row must consume at least one byte, so a nonzero count with no property
+    // is refused.
     if element.properties.is_empty() {
         if element.count == 0 {
             return Ok(());
@@ -364,8 +334,7 @@ fn read_faces(
         });
     }
 
-    // Scratch space reused per row: the corners of this face and, when the row
-    // carries a `texcoord` list, their coordinates.
+    // Scratch space reused per row.
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
     let texcoord_prop_idx = element
@@ -374,8 +343,8 @@ fn read_faces(
         .position(|p| matches!(p, Property::List { name, .. } if name == "texcoord"));
 
     for _ in 0..element.count {
-        // Consume every declared property in order. Only vertex_indices and
-        // texcoord are kept.
+        // Consume every declared property in order; only indices and texcoords
+        // are kept.
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
@@ -391,8 +360,7 @@ fn read_faces(
             };
             let poly_n = read_u32_field(cursor, *count_ty)?;
             if i == indices_prop_idx {
-                // The geometry list. Read every corner before fan-triangulating:
-                // `FaceTexCoords` needs them whatever the polygon size.
+                // Read every corner before fan-triangulating.
                 for _ in 0..poly_n {
                     corners.push(read_u32_field(cursor, *elem_ty)?);
                 }
@@ -410,14 +378,13 @@ fn read_faces(
                     });
                 }
             } else {
-                // Non-geometry list (confidence, ...): discard n values.
+                // Discard non-geometry lists.
                 for _ in 0..poly_n {
                     let _ = cursor.read_scalar(*elem_ty)?;
                 }
             }
         }
-        // The coordinate list is `u v` per corner, in the same order as the
-        // corner indices, and may have been declared before or after them.
+        // Coordinates are `u v` per corner, in corner order.
         if texcoord_prop_idx.is_some() && indices_prop_idx != usize::MAX {
             uvs.face(&corners, &coords)?;
         }

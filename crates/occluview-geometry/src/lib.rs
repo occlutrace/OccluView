@@ -1,8 +1,5 @@
 //! Shared geometry constants and pure math for OccluView kernels.
-//!
-//! Bottom layer: depends on `glam` only, so any crate may depend on it
-//! without a cycle. `occluview-core` and `occluview-mesh-edit` share the
-//! welding and shading tolerances defined here.
+//! Depends on `glam` only, so any crate may use it without a cycle.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic, clippy::unwrap_used))]
@@ -15,12 +12,11 @@ pub use sculpt_field::{
     KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
 };
 
-/// Shared triangle-surface queries: the borrowed mesh view, the deterministic
-/// nearest-surface index, and the cooperative cancellation flag.
+/// Triangle-surface queries: mesh view, nearest-surface index, cancellation flag.
 pub mod surface;
 
 /// Average a coincident-position normal run. A zero output means that member
-/// keeps its source direction. Large runs use bounded directional clusters.
+/// keeps its source direction.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,
@@ -90,17 +86,11 @@ fn average_duplicate_normal_clusters(
     }
 }
 
-/// Scale-free facet-shape threshold on `(2 * area / longest_edge^2)^2`, which
-/// is unchanged when the facet is scaled. A facet above this value contributes
-/// a normal.
-///
-/// `DEGENERATE_SIN` in `occluview-mesh-edit`'s repair module is a different
-/// test (`f64 = 1e-5`) and must not be merged with this one.
+/// Scale-free facet-shape threshold on `(2 * area / longest_edge^2)^2`.
+/// A facet above it contributes a normal.
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
-/// Whether a facet is not degenerate under [`DEGENERATE_AREA_SIN`]: its
-/// face-normal length squared (twice its area, squared) exceeds the threshold
-/// times its longest edge to the fourth power.
+/// Whether a facet is not degenerate under [`DEGENERATE_AREA_SIN`].
 #[inline]
 #[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
@@ -122,35 +112,21 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
 }
 
 /// Above this many vertices at one position, normal agreement is judged by
-/// directional clustering rather than pairwise.
-///
-/// Well past any real vertex valence (a fan around one point is tens of
-/// triangles, not hundreds), so no scan reaches it and a crafted file cannot
-/// spend minutes here. Shared by the loader and the edit kernels so both bound
-/// the same work.
+/// directional clustering rather than pairwise. Bounds the work per group.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
-/// How many directional clusters one coincident group may hold before the
-/// pass leaves it alone. A group that really points sixteen ways is not a
-/// surface any averaging can help. Shared with `occluview-mesh-edit`.
+/// Cluster limit for one coincident group; a group past it is left alone.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
-/// Dot-product threshold for two normals to count as the same direction when
-/// averaging a coincident-position group. Shared by `occluview-mesh-edit` and
-/// `occluview-core` so both apply the same threshold.
+/// Dot-product threshold for two normals to count as the same direction.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
-/// Lattice step for deciding that two positions are the same point when
-/// welding normals. Core and mesh-edit share it so a scan shades the same
-/// after a load and after an edit; a different tolerance would make the same
-/// scan shade one way after a load and another after an edit, a seam that
-/// appears mid-session.
+/// Lattice step for deciding two positions are the same point when welding
+/// normals. Shared by the loader and the edit kernels.
 pub const COINCIDENT_POSITION_EPS_MM: f32 = 0.002;
 
 /// Quantize a position onto the [`COINCIDENT_POSITION_EPS_MM`] lattice.
-///
-/// Equal keys mean "the same point" for normal welding. Shared by the loader
-/// and the edit kernels so both sides of an edit agree.
+/// Equal keys mean the same point for normal welding.
 #[must_use]
 pub fn coincident_position_key(position: [f32; 3]) -> [i32; 3] {
     [
@@ -177,14 +153,8 @@ fn position_lane_key(value: f32) -> i32 {
 }
 
 /// Area-weighted vertex normals from a triangle list and a position lookup.
-///
-/// Out-of-range corners are skipped; facets below [`DEGENERATE_AREA_SIN`] of
-/// their own longest edge squared contribute nothing, so a vertex that only
-/// touches degenerate facets keeps the zero normal the caller's fallback fills
-/// in.
-///
-/// `occluview-align` keeps its own `f64` implementation on purpose: routing
-/// it here would change what the deviation fit measures.
+/// Out-of-range corners and facets below [`DEGENERATE_AREA_SIN`] contribute
+/// nothing, leaving a zero normal for the caller's fallback.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -218,22 +188,16 @@ pub fn accumulate_smooth_normals(
     normals
 }
 
-/// Which part of a triangle contains its closest point: the open face, an edge
-/// (edge `k` joins corner `k` to corner `(k + 1) % 3`), or a corner.
+/// Which part of a triangle contains its closest point. Edge `k` joins corner
+/// `k` to corner `(k + 1) % 3`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClosestTriangleFeature {
-    /// The closest point lies inside the triangle face.
     Face,
-    /// The closest point lies on the indexed edge.
     Edge(u8),
-    /// The closest point is the indexed corner.
     Corner(u8),
 }
 
 /// Closest point on a triangle to `point`, and the feature containing it.
-///
-/// Ericson's region test handles the face, the three edges, and the three
-/// corners without branching on a projection that may fall outside.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -294,9 +258,7 @@ pub fn closest_feature_on_triangle(
     (a + ab * (vb / total) + ac * (vc / total), Face)
 }
 
-/// Closest point on a triangle to `point`, using the shared feature query.
-///
-/// The sculpt mesh kernels call this same routine.
+/// Closest point on a triangle to `point`.
 #[must_use]
 pub fn closest_point_on_triangle(point: DVec3, a: DVec3, b: DVec3, c: DVec3) -> DVec3 {
     closest_feature_on_triangle(point, a, b, c).0
@@ -308,8 +270,6 @@ mod tests {
 
     #[test]
     fn one_tolerance_decides_which_vertices_share_a_normal() {
-        // Guards the seam described on `COINCIDENT_POSITION_EPS_MM`: the
-        // loader and the edit kernels must key positions identically.
         let origin = [0.0_f32, 0.0, 0.0];
         let inside = [COINCIDENT_POSITION_EPS_MM * 0.4, 0.0, 0.0];
         let outside = [COINCIDENT_POSITION_EPS_MM * 4.0, 0.0, 0.0];
@@ -324,8 +284,7 @@ mod tests {
             coincident_position_key(outside),
             "positions well outside it must not be"
         );
-        // Non-finite input has to answer something rather than panic: it
-        // arrives from files.
+        // Non-finite input arrives from files and must not panic.
         assert_eq!(
             coincident_position_key([f32::NAN, f32::INFINITY, 0.0]),
             [0, 0, 0]
@@ -334,11 +293,6 @@ mod tests {
 
     #[test]
     fn degenerate_gate_matches_the_accumulator() {
-        // A right triangle with unit legs has cross-product length 1.0 (twice
-        // its area) and longest edge squared 2, so it is healthy: the gate is
-        // `len_sq > longest_edge_sq^2 * DEGENERATE_AREA_SIN`. A sliver 1e-6
-        // wide has cross length ~1e-6 and the same longest edge, so it is
-        // degenerate.
         let right: [f32; 3] = [0.0, 0.0, 0.0];
         let sliver: [f32; 3] = [1e-6, 0.0, 0.0];
         let third: [f32; 3] = [0.0, 1.0, 0.0];

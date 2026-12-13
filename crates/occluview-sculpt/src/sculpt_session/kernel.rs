@@ -1,5 +1,4 @@
-//! One dab: prepare, deform, run one remesh cycle, then maintain spatial rows,
-//! budgets and normals.
+//! One dab: prepare, deform, remesh, then maintain rows, budgets and normals.
 
 use super::*;
 use occluview_geometry::closest_point_on_triangle;
@@ -25,25 +24,20 @@ use dose::{compounded_share, layer_depth_mm, smooth_rate};
 
 /// Auto-smooth rim-taper width as a fraction of the radius.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
-/// Taubin auto-smooth pairs per Add/Remove dab.
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
-/// Taubin λ/μ for the clay auto-smooth: a shrink pass then an inflate pass
-/// removes grain without the volume loss of a plain Laplacian.
+/// Taubin λ/μ for the clay auto-smooth.
 const TAUBIN_LAMBDA: f64 = 0.36;
 const TAUBIN_MU: f64 = -0.38;
-/// Minimum work size for independent Rayon loops over session data. Only the
-/// `parallel` build performs those loops, so the constant does not exist in
-/// the single-threaded configuration.
+/// Minimum work size for parallel loops. Only present with the `parallel` feature.
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
 /// Grid cells spanned by one brush radius.
 pub(super) const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
-/// Sheet guard for region growth across a fold: a quarter-turn ridge
-/// (dot ~= 0) remains traversable while a reverse face (dot ~= -1) does not.
+/// Sheet guard: a quarter-turn ridge stays traversable, a reverse face does not.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
 impl SculptSession {
     /// Apply one dab; returns every vertex whose position or display normal
-    /// changed. Returning the normal-only one-ring keeps GPU shading in sync.
+    /// changed, including the normal-only one-ring.
     pub fn dab(&mut self, dab: &Dab) -> Vec<u32> {
         self.dab_dirty_triangles.clear();
         self.dab_added_parents.clear();
@@ -51,9 +45,7 @@ impl SculptSession {
             return Vec::new();
         }
 
-        // The displacement and one isotropic cycle share one dab: the remesh sees
-        // the shape this dab made, and the relaxation in that cycle uses the
-        // connectivity the remesh produced.
+        // Displacement and one isotropic cycle share the dab.
         let region_points = std::mem::take(&mut self.region_points);
         self.assign_sheet_axes(dab, &region_points);
         let facing = facing_sign(
@@ -68,8 +60,7 @@ impl SculptSession {
         self.live_kin.radius = dab.radius as f32;
         self.live_kin.strength = dab.strength as f32;
         let region_len = region_points.len();
-        // Count a no-move dab separately from an empty region to diagnose
-        // missing weights.
+        // Count a no-move dab separately from an empty region.
         match dab.mode {
             BrushMode::Smooth => self.dab_smooth(dab, &region_points),
             BrushMode::Deposit => self.dab_clay(dab, &region_points, facing, 1.0),
@@ -78,11 +69,7 @@ impl SculptSession {
             BrushMode::Relax => self.dab_relax(dab, &region_points),
         }
         self.region_points = region_points;
-        // Smooth, Deposit, Erode and Relax validate through commit_even_layer;
-        // Flatten writes positions directly and is exempt. No second rollback runs
-        // over the layer commit: a scalar pass touches unmoved vertices, so a
-        // pre-existing sliver could reset the dab's real work. Peak travel is a
-        // full pass, not any(), so peak_move_mm is the dab maximum.
+        // Flatten writes positions directly and is exempt from commit_even_layer.
         let mut peak = 0.0f64;
         for &group in &self.dab_groups {
             let travel = (self.group_v(group) - self.pre_group(group)).length();
@@ -91,11 +78,7 @@ impl SculptSession {
             }
         }
         let moved_any = peak > 1e-12;
-        // One bounded isotropic cycle runs after the displacement so it repairs
-        // the surface the operator made; the per-dab cap keeps a pointer sample
-        // inside its frame, and the maintenance pass below refreshes the
-        // `topo_touched` rows. Topology eligibility ignores shape displacement: a
-        // dense patch may need retessellation even when its position field failed.
+        // One bounded isotropic cycle repairs the surface the dab made.
         if self.live_topology_open() {
             let policy = self.step_remesh_policy();
             let target = self.target_edge_mm(dab.radius, &policy);
@@ -126,9 +109,7 @@ impl SculptSession {
     }
 
     pub(super) fn prepare_dab(&mut self, dab: &Dab) -> bool {
-        // The wall axis belongs to one dab. Erode then guarantees its frozen
-        // probe is ready even for direct library callers that skipped the
-        // worker's explicit background preparation hook.
+        // The wall axis belongs to one dab; Erode still guarantees its frozen probe.
         self.wall_facing = None;
         if !dab.center.is_finite()
             || !dab.view.is_finite()
@@ -152,9 +133,7 @@ impl SculptSession {
             (closest - dab.center).length() <= (dab.radius * 1e-3).max(1e-4)
         });
         if !seed_is_current {
-            // Direct/native callers may provide a surface point without first
-            // using the picking API. A previous pick can also belong to a
-            // different sheet, so validate it against this dab's center.
+            // Validate the seed against this dab's centre, or re-pick.
             let view = dab.view.normalize_or_zero();
             let origin = dab.center - (view * (dab.radius * 2.0 + 1.0));
             let _ = self.raycast(origin, view);
@@ -163,22 +142,16 @@ impl SculptSession {
             diag::bump(|diag| diag.seed_missing += 1);
             return false;
         };
-        // One sheet reference for the whole dab: the triangle the ray hit. It
-        // checks region growth for every mode, and it is what tells clay which
-        // way "front" points (see `facing_sign`).
+        // One sheet reference for the whole dab, also the clay "front" direction.
         let sheet_normal = self.triangle_normal(seed_triangle);
-        // Every mode floods exactly what it paints: explicit passes read
-        // only the welded one-ring, so Smooth needs no wider context band.
-        // The falloff reaches zero at the paint edge and the held rim blends
-        // the dab into the surface around it.
+        // Every mode floods exactly what it paints.
         let flood_radius = dab.radius;
         self.build_region(seed_triangle, dab.center, flood_radius, sheet_normal);
         if self.region_points.is_empty() {
             diag::bump(|diag| diag.region_empty += 1);
             return false;
         }
-        // Publish marks always: a skipped topology dab must still return
-        // the current live count and revision, never a stale slice.
+        // Publish marks even when the topology dab is skipped.
         {
             let journal = &self.topo_journal;
             self.dab_topo_mark = (
@@ -192,9 +165,7 @@ impl SculptSession {
         true
     }
 
-    /// Keep the brush grid usable for a dab of `radius`: rebuild with a cell size
-    /// matched to the radius only when the stored cell size has become too coarse
-    /// or fine for it.
+    /// Rebuild the brush grid when its cell size is too coarse or fine for `radius`.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
         if self.brush_grid_radius <= 0.0 {
             self.brush_grid_radius = radius;
@@ -208,9 +179,7 @@ impl SculptSession {
         self.brush_grid_radius = radius;
     }
 
-    /// Connected brush footprint inside `radius`: grid or swept-path candidates,
-    /// then a bounded path walk that orders sheet transport and rejects reverse
-    /// seams.
+    /// Connected brush footprint inside `radius`, ordered by a bounded path walk.
     #[allow(clippy::too_many_lines)]
     pub(super) fn build_region(
         &mut self,
@@ -248,9 +217,7 @@ impl SculptSession {
         let mut queue = std::mem::take(&mut self.region_heap);
         queue.clear();
         let seed_normal = sheet_normal.unwrap_or(DVec3::ZERO).normalize_or_zero();
-        // A swept footprint grows from every face the pointer crossed, not
-        // only from its end: a long step over a fold must still reach its
-        // start through its own sheet.
+        // A swept footprint grows from every face the pointer crossed.
         let mut seeds: Vec<(u32, DVec3)> = seed_groups
             .into_iter()
             .map(|group| (group, seed_normal))
@@ -286,14 +253,12 @@ impl SculptSession {
             }
             let carried = self.region_normal[group as usize];
             let carried = DVec3::new(carried[0] as f64, carried[1] as f64, carried[2] as f64);
-            // Positions never move mid-flood, so the popped group's position
-            // is loop-invariant: read it once, not once per relaxed edge.
+            // Positions never move mid-flood, so read the popped position once.
             let here = self.group_v(group);
             let neighbor_count = self.topology.neighbors(group).len();
             for slot in 0..neighbor_count {
                 let neighbor = self.topology.neighbors(group)[slot];
-                // Retired groups hold no faces: the flood routes around
-                // them, so no brush weight can ever address one.
+                // Retired groups hold no faces, so the flood routes around them.
                 if self
                     .group_retired
                     .get(neighbor as usize)
@@ -331,8 +296,7 @@ impl SculptSession {
             if self.group_stamp[group as usize] == in_disc && distance.is_finite() {
                 points.push(SurfacePoint {
                     group,
-                    // Path distance picks the patch; the tip law stays isotropic
-                    // around the hit center.
+                    // Path distance picks the patch; the tip law stays isotropic.
                     distance: self.support_distance(self.group_v(group), center),
                 });
             }
@@ -342,8 +306,7 @@ impl SculptSession {
         self.region_points = points;
     }
 
-    /// Transport the selected sheet normal one edge at a time. A welded route
-    /// into an opposite sheet carries no compatible face.
+    /// Transport the sheet normal one edge; an opposite sheet has no compatible face.
     fn carried_edge_normal(&self, a: u32, b: u32, carried: DVec3) -> Option<DVec3> {
         let mut best = None;
         let mut best_dot = f64::NEG_INFINITY;
@@ -361,8 +324,7 @@ impl SculptSession {
         best
     }
 
-    /// Snapshot the region's pre-dab positions for the inversion rollback and
-    /// the deferred grid and bucket maintenance.
+    /// Snapshot the region's pre-dab positions for rollback and maintenance.
     fn snapshot_region(&mut self) {
         let generation = self.next_snapshot_stamp();
         self.dab_groups.clear();
@@ -377,8 +339,7 @@ impl SculptSession {
         }
     }
 
-    /// Weight every region point into `out`, dropping zero weights. The closure
-    /// reads shared state only, so parallel and serial runs produce the same order.
+    /// Weight every region point into `out`, dropping zero weights, in a stable order.
     pub(super) fn weigh_region_into(
         region: &[SurfacePoint],
         out: &mut Vec<(u32, f64)>,
@@ -410,9 +371,8 @@ impl SculptSession {
         self.stamp_weight_at(point, dab) * self.sheet_share(point.group)
     }
 
-    /// Tip support on the already-connected footprint. Shape smoothing has no push
-    /// direction, so an averaged normal at a fin or crease must not erase an
-    /// otherwise selected vertex's dose.
+    /// Tip support on the connected footprint. Smoothing has no push direction,
+    /// so a fin normal must not erase a selected vertex's dose.
     pub(super) fn stamp_weight_at(&self, point: SurfacePoint, dab: &Dab) -> f64 {
         let position = self.group_v(point.group);
         let f = if self.path_is_active() {

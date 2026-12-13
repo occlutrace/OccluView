@@ -1,24 +1,20 @@
 //! Densify: the split stage of the isotropic cycle, run under the live dab.
 //!
 //! Edges over the policy target split at their f32-rounded midpoint, so no
-//! existing vertex moves and no displacement guard is involved. The journal
-//! records each rewire with its before/after corners, each appended face and the
-//! minted vertex, so undo truncates the tail and redo replays it deterministically.
-//! Adjacency rows are derived from the faces and are never journaled.
+//! existing vertex moves. The journal records each rewire, appended face and
+//! minted vertex; adjacency rows are derived from the faces and never journaled.
 
 use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-/// Minimum quality a split child may have; the same floor the other topology
-/// operators use.
+/// Minimum quality a split child may have.
 const SPLIT_MIN_CHILD_QUALITY: f64 = crate::SLIVER_QUALITY_FLOOR;
 
 use super::topology_journal::*;
 
 fn midpoint_f32(a: DVec3, b: DVec3) -> Option<DVec3> {
     let mid = (a + b) * 0.5;
-    // Same rounding law as open-time preparation (`stored_position`): rounded
-    // edge midpoints, never projected or relaxed.
+    // f32-rounded like open-time positions, never projected or relaxed.
     let rounded = DVec3::new(
         mid.x as f32 as f64,
         mid.y as f32 as f64,
@@ -38,9 +34,7 @@ fn position_key(p: DVec3) -> (u32, u32, u32) {
 }
 
 impl SculptSession {
-    /// Actionable rewire plan for the welded edge (a, b): every incident
-    /// triangle that still carries the edge, with its slot. Empty when the
-    /// edge went stale (an earlier sweep already rewired it).
+    /// Incident triangles of edge (a, b) with their slot; empty when stale.
     fn edge_split_plan(&self, a_group: u32, b_group: u32) -> Vec<(u32, usize, (u32, u32), [u32; 3])> {
         let mut plan = Vec::new();
         for tri in self.topology.edge_triangles(a_group, b_group).to_vec() {
@@ -68,8 +62,7 @@ impl SculptSession {
         plan
     }
 
-    /// The two halves of one cut, from the stored cyclic order, preserve each
-    /// face's winding when the edge midpoint replaces a corner.
+    /// The two halves of one cut, each keeping the stored winding.
     #[allow(clippy::too_many_arguments)]
     fn split_corners(
         before: [u32; 3],
@@ -96,11 +89,8 @@ impl SculptSession {
         }
     }
 
-    /// Triangles of the welded edge (a, b) split at `split_vertex` /
-    /// `split_group`: rewire in place (winding-preserving, see unit tests),
-    /// append the second halves, patch rows. The split point is a new midpoint
-    /// vertex or a snapped existing group; a child below the quality floor
-    /// refuses the whole edge, since a half-split edge is a T-junction crack.
+    /// Rewire the incident triangles of edge (a, b) onto `split_vertex`. A child
+    /// below the quality floor refuses the whole edge.
     #[allow(clippy::too_many_arguments)]
     fn rewire_edge_split(
         &mut self,
@@ -120,15 +110,13 @@ impl SculptSession {
                 self.topology.group_of(before[1]),
                 self.topology.group_of(before[2]),
             ];
-            // The stored cyclic order decides the cut (see `split_corners`).
             let (in_place, added) =
                 Self::split_corners(before, s, pair, a_group, b_group, split_vertex);
             self.tris[offset] = in_place[0];
             self.tris[offset + 1] = in_place[1];
             self.tris[offset + 2] = in_place[2];
-            // The group triple follows the same cut as the vertex triple:
-            // recompute it from the written vertices instead of trusting any
-            // derivation, so soup duplicates can never disagree with topology.
+            // Recompute from the written vertices so soup duplicates agree with
+            // topology.
             let written = [
                 self.topology.group_of(in_place[0]),
                 self.topology.group_of(in_place[1]),
@@ -149,20 +137,14 @@ impl SculptSession {
                 after: in_place,
             });
             journal.push_added_tri(added);
-            // Appends extend the dense live prefix in journal order: later
-            // collapse swaps never touch the appended region (enforced by
-            // the collapse candidate filter), so the display mirror and the
-            // bucket rows stay aligned without an order table.
+            // Appends extend the dense live prefix, so collapses never touch them.
             self.live_tris += 1;
             journal.live_tris += 1;
             let origin = self.face_origin[tri as usize];
             self.face_origin.push(origin);
             journal.added_origins.push(origin);
             new_tris.push(new_id);
-            // Incident rows, maintained precisely: a rewired triangle leaves
-            // the rows of corners it does not touch (stale membership breaks
-            // the solver's symmetry and diverges the conjugate gradients), and
-            // joins the rows of its new corners.
+            // Keep incident rows exact; stale membership breaks solver symmetry.
             let added_triple = [
                 self.topology.group_of(added[0]),
                 self.topology.group_of(added[1]),
@@ -178,9 +160,6 @@ impl SculptSession {
                 .chain(written.iter())
                 .chain(added_triple.iter())
             {
-                // Membership is per triangle id: the in-place id stays only
-                // when the rewritten triple still touches the member (the
-                // appended id is handled by the loop below, never here).
                 let mut row = self.topology.incident_or_empty(member);
                 let was_listed = row.contains(&tri);
                 if written.contains(&member) && !was_listed {
@@ -202,8 +181,7 @@ impl SculptSession {
         Self::refresh_neighbor_rows(&mut self.topology, &scope);
     }
 
-    /// Validate children against their live parent. Material coordinates are
-    /// carried for wall protection; they are not the shape of a remeshed face.
+    /// Validate both children against the live parent.
     fn split_children_pass_quality(&self, a_group: u32, b_group: u32, mid: DVec3) -> bool {
         let position = |corner: u32| {
             if corner == u32::MAX {
@@ -232,11 +210,7 @@ impl SculptSession {
         true
     }
 
-    /// Region-independent T-junction weld: an exact-position vertex anywhere in
-    /// the spatial index welds instead of duplicating, if it shares the edge's
-    /// sheet component and is not retired. Equal positions are already one
-    /// surface point under the exact-weld law; a twin would crack under the next
-    /// dab. Fully masked vertices never weld, so protection gains no new faces.
+    /// Exact-position vertex on the edge's sheet that the midpoint can weld onto.
     fn grid_snapped_group(&self, mid: DVec3, a_group: u32, b_group: u32) -> Option<u32> {
         let mut nearby = Vec::new();
         self.brush_grid.query_radius(mid, 1e-4, &mut nearby);
@@ -261,8 +235,7 @@ impl SculptSession {
         found
     }
 
-    /// Split the welded edge (a, b) at its midpoint. Returns the split
-    /// group (new, or a snapped exact-position existing one).
+    /// Split welded edge (a, b) at its midpoint; returns the split group.
     #[allow(clippy::too_many_arguments)]
     fn split_welded_edge(
         &mut self,
@@ -276,9 +249,7 @@ impl SculptSession {
         if self.topology.edge_triangles(a_group, b_group).len() > 2 {
             return None;
         }
-        // Plan first: a stale edge (or a midpoint that rounds onto an
-        // endpoint) mints nothing: no vertex without a rewire behind it, so a
-        // skipped split can never strand a row-less group.
+        // Plan before minting so a skipped split strands no row-less group.
         if self.edge_split_plan(a_group, b_group).is_empty() {
             return None;
         }
@@ -311,7 +282,7 @@ impl SculptSession {
                     })
             })
         {
-            // Never mint a duplicate at an exact current-space weld.
+            // Never mint a duplicate at an exact weld.
             let vertex = self.topology.representative(existing);
             self.rewire_edge_split(journal, a_group, b_group, vertex, existing, new_tris);
             return Some(existing);
@@ -333,8 +304,7 @@ impl SculptSession {
             reference_mid.y as f32,
             reference_mid.z as f32,
         ]);
-        // Birth must not reset the parent's consumed wall reserve. Interpolate
-        // the opening material frame, never the already sculpted position.
+        // Keep the parent's wall reserve; interpolate the opening frame.
         let reference_normal =
             (self.reference_group_n(a_group) + self.reference_group_n(b_group)).normalize_or_zero();
         let reference_normal = if reference_normal.length() > 1e-12 {
@@ -349,15 +319,12 @@ impl SculptSession {
         ]);
         let group = self.topology.append_group(vertex);
         self.grow_group_slot();
-        // Splits never cross sheets: the child inherits the edge component
-        // (the candidate gate below already proved both endpoints share it).
+        // The child inherits the edge's sheet component.
         self.sheet_component[group as usize] = self.sheet_component[a_group as usize];
         self.inherit_stroke_normal(group, a_group, b_group);
         self.inherit_wall_reading(group, a_group, b_group);
-        // The record must sit at the vertex's true chronological position: the
-        // split rewires faces onto this group immediately, so a later event
-        // would replay the rewires before the vertex exists. The finalize pass
-        // fills its evidence (normal/budget/area) in place.
+        // Record the vertex before the rewires that reference it; finalize fills
+        // its evidence.
         let record = journal.added_verts.len() as u32;
         journal.push_added_vert(TopoAddedVert {
             vertex,
@@ -381,11 +348,7 @@ impl SculptSession {
 }
 
 impl SculptSession {
-    /// A split midpoint may only weld onto an existing group when the weld
-    /// keeps one fan: the group is isolated, or it already touches both
-    /// endpoints, so inserting it into the edge closes its own fan instead of
-    /// merging two wedges at one vertex into a bowtie. Otherwise the split
-    /// mints a fresh midpoint.
+    /// Whether welding `existing` into the edge keeps one fan.
     fn weld_is_manifold_preserving(&self, existing: u32, a: u32, b: u32) -> bool {
         if self
             .group_retired
@@ -416,10 +379,7 @@ impl SculptSession {
         if target <= 1e-9 {
             return;
         }
-        // Two ceilings, both live. The stroke one bounds a single gesture; the
-        // session one bounds the whole session, because the stroke baseline is
-        // re-armed on every `start_stroke` and would otherwise let an operator
-        // grow the mesh without limit by lifting the pointer between strokes.
+        // The stroke ceiling re-arms per stroke, so the session ceiling also applies.
         let stroke_base = journal.base_groups.saturating_sub(self.stroke_retired_base);
         if policy.remaining_group_growth(
             self.live_group_count(),
@@ -429,8 +389,7 @@ impl SculptSession {
         {
             return;
         }
-        // Footprint groups only: the context band stays untouched (its
-        // vertices would take zero weight and only cost growth).
+        // Footprint groups only; the context band would take zero weight.
         let mut region_set: HashSet<u32> = HashSet::default();
         let mut region_list: Vec<u32> = Vec::new();
         for point in &self.region_points {
@@ -466,10 +425,7 @@ impl SculptSession {
             let mut candidates: Vec<(f64, (u32, u32))> = Vec::new();
             for &group in &region_list {
                 for &neighbor in self.topology.neighbors(group) {
-                    // Either endpoint may sit outside the path-connected region;
-                    // the midpoint under the cursor decides. A disc-straddling edge
-                    // is the seam the operator points at. The outside endpoint's rows
-                    // are patched but it takes no weight and never moves.
+                    // Either endpoint may lie outside the region; the midpoint decides.
                     let key = if group <= neighbor {
                         (group, neighbor)
                     } else {
@@ -478,9 +434,7 @@ impl SculptSession {
                     if !seen.insert(key) {
                         continue;
                     }
-                    // Retired groups are gone: no incident faces, no splits.
-                    // Separate sheets never fuse through a split: both
-                    // endpoints and any snap target share one component.
+                    // Retired groups have no faces; separate sheets never fuse.
                     if self
                         .group_retired
                         .get(group as usize)
@@ -496,25 +450,19 @@ impl SculptSession {
                     {
                         continue;
                     }
-                    // The shared topology budget (split, collapse and flip draw
-                    // one counter) is tested once per sweep, at the top of the
-                    // sweep loop. Nothing in this collection loop spends it, so
-                    // a second test here could never fire.
+                    // The shared topology budget is tested once per sweep.
                     let length = (self.group_v(group) - self.group_v(neighbor)).length();
                     if !policy.should_split(length, target) {
                         continue;
                     }
-                    // Collect all candidates before sorting so the operation
-                    // budget selects the longest edges across the full region.
+                    // Collect all candidates first so the cap picks the longest edges.
                     candidates.push((length, key));
                 }
             }
             if candidates.is_empty() {
                 break;
             }
-            // Longest first, then the cap: the budget goes to the edges that
-            // most need splitting. `total_cmp` keeps a NaN from making the
-            // order depend on the sort implementation.
+            // Longest first; `total_cmp` keeps NaN from affecting the order.
             let order = |left: &(f64, (u32, u32)), right: &(f64, (u32, u32))| {
                 right
                     .0
@@ -582,13 +530,10 @@ impl SculptSession {
             self.tri_marks.push(0);
             self.ray_test_marks.push(0);
         }
-        // Index appended faces first: later sweeps may rewire earlier
-        // sweeps' appends, so every id below must be addressable before any
-        // cell update runs.
+        // Index appended faces before any cell update; later sweeps may rewire them.
         self.rays
             .insert_triangles(&self.verts, &self.tris, tri_base, self.live_tris);
-        // Rewired faces move cells: ids from this dab's journal slice
-        // (later sweeps can rewire earlier appends, all indexed above).
+        // Rewired faces move cells.
         {
             let mut rewired: Vec<u32> = journal.rewired[rewired_mark..]
                 .iter()
@@ -601,9 +546,7 @@ impl SculptSession {
                     .update_triangles(&self.verts, &self.tris, &rewired);
             }
         }
-        // Finalize minted groups: face-averaged normal (endpoint fallback),
-        // Voronoi-share area, ring budget, grid slot, and journal evidence. The
-        // split record is appended when the group is minted, then updated here.
+        // Finalize minted groups: normal, area, budget, grid slot, journal evidence.
         for &(group, a, b, record) in &fresh {
             let mut sum = DVec3::ZERO;
             let mut area = 0.0f64;
@@ -626,10 +569,7 @@ impl SculptSession {
                 self.brush_normals[vertex + 1] = normal.y as f32;
                 self.brush_normals[vertex + 2] = normal.z as f32;
             }
-            // Subdivision changes sampling, not the physical dose the surface
-            // may accept. Inherit the parent field and only ratchet upward if
-            // this split actually spans a longer safe edge; seeding the child
-            // from its new half-edge can throttle the next deposit.
+            // Subdivision changes sampling, not the dose: inherit the parent field.
             let inherited_budget =
                 f32::midpoint(self.step_budget[a as usize], self.step_budget[b as usize]);
             let budget = inherited_budget.max(self.shortest_incident_edge(group) as f32);
@@ -654,17 +594,12 @@ impl SculptSession {
                 entry.component = self.sheet_component[group as usize];
             }
         }
-        // Refresh per-group areas before the next solve builds its mass matrix,
-        // so split-induced incident changes use current masses; the same pass
-        // reshades normals and joins the rewire's vertices to the dirty set.
+        // Refresh areas and normals before the next solve.
         {
             let fresh_groups: Vec<u32> = fresh.iter().map(|(group, _, _, _)| *group).collect();
             let scope = self.collect_normal_scope(&fresh_groups);
             self.refresh_scope_normals(&scope);
-            // A split rewires faces, so a vertex whose position did not move
-            // can still change its display normal. Join the maintenance dirty
-            // scope exactly like a flip or collapse does; without this the GPU
-            // report omits vertices the rewire reshaded.
+            // A rewire can change a display normal without moving the vertex.
             self.topo_touched.extend_from_slice(&scope);
             self.normal_scope = scope;
         }

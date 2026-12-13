@@ -6,13 +6,11 @@ use super::{
 /// Split selected triangles into edge-connected components.
 ///
 /// Soup input is welded first; triangles joined only at a vertex stay separate.
-/// Components are ordered by their lowest triangle index and each member list is
-/// ascending. Members are lists, not full masks, so a fragmented selection costs
-/// O(selected) memory. Triangle order and count survive the weld.
+/// Components and their members are ascending.
 ///
 /// # Errors
-/// Returns typed errors for point clouds, malformed triangles, or a selection
-/// whose length does not match the triangle count.
+/// Fails on point clouds, malformed triangles, or a selection length that does
+/// not match the triangle count.
 pub fn selected_connected_components(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
@@ -25,13 +23,12 @@ pub fn selected_connected_components(
         return Ok(Vec::new());
     }
 
-    // Weld first; triangle order and count are preserved.
     let welded = weld_soup_topology(mesh)?;
     let indices: &[u32] = welded
         .as_ref()
         .map_or(mesh.indices.as_slice(), |w| &w.indices);
 
-    // Dense-index the selection so the union-find sizes to it, not the mesh.
+    // Size the union-find to the selection, not the mesh.
     let dense: Vec<usize> = selection
         .as_slice()
         .iter()
@@ -44,8 +41,7 @@ pub fn selected_connected_components(
     Ok(group_by_root(&dense, &mut union_find))
 }
 
-/// Emit every selected triangle's three undirected edges as a packed key, sort
-/// them, and union triangles that share an edge key.
+/// Union triangles sharing an undirected edge.
 fn union_shared_edges(
     indices: &[u32],
     dense: &[usize],
@@ -82,8 +78,7 @@ fn union_shared_edges(
     Ok(())
 }
 
-/// Bucket dense triangles by union-find root; ascending iteration keeps members
-/// and components ordered.
+/// Bucket dense triangles by root, keeping members and components ascending.
 fn group_by_root(dense: &[usize], union_find: &mut UnionFind) -> Vec<Vec<usize>> {
     let mut root_slot = vec![usize::MAX; dense.len()];
     let mut components: Vec<Vec<usize>> = Vec::new();
@@ -102,13 +97,11 @@ fn group_by_root(dense: &[usize], union_find: &mut UnionFind) -> Vec<Vec<usize>>
     components
 }
 
-/// Pack an undirected edge (unordered index pair) into a sortable `u64`.
 fn packed_edge_key(a: u32, b: u32) -> u64 {
     let (lo, hi) = (a.min(b), a.max(b));
     (u64::from(lo) << 32) | u64::from(hi)
 }
 
-/// Disjoint-set forest with path halving and union by size.
 struct UnionFind {
     parent: Vec<usize>,
     size: Vec<usize>,
@@ -186,9 +179,6 @@ mod tests {
 
     #[test]
     fn a_texture_seam_does_not_split_an_object() {
-        // A 2x1 grid as a textured scan stores it: the shared edge is two
-        // vertices, each copied once because its triangles meet two different
-        // texture coordinates.
         let mut mesh = grid(2, 1);
         let copies: Vec<u32> = [1_u32, 4]
             .iter()
@@ -214,8 +204,6 @@ mod tests {
 
     #[test]
     fn fragmented_selection_yields_ascending_ordered_components() {
-        // 4x4 grid, 32 triangles. Select even rows (0 and 2). Each selected row
-        // is its own component because the odd row between breaks connectivity.
         let mesh = grid(4, 4);
         let tris_per_row = 8;
         let selection = mask(mesh.triangle_count(), |t| (t / tris_per_row) % 2 == 0);
@@ -223,10 +211,8 @@ mod tests {
             selected_connected_components(&mesh, &selection).expect("components computed");
 
         assert_eq!(components.len(), 2, "two disconnected selected rows");
-        // Deterministic order: component 0 owns the lowest triangle indices.
         assert_eq!(components[0], (0..8).collect::<Vec<_>>());
         assert_eq!(components[1], (16..24).collect::<Vec<_>>());
-        // Every member is ascending and every selected triangle appears once.
         let mut flat: Vec<usize> = components.iter().flatten().copied().collect();
         flat.sort_unstable();
         assert_eq!(flat, (0..8).chain(16..24).collect::<Vec<_>>());
@@ -234,7 +220,6 @@ mod tests {
 
     #[test]
     fn edge_connected_run_merges_into_one_component() {
-        // Whole first row of a 5x1 grid is edge-connected -> single component.
         let mesh = grid(5, 1);
         let selection = mask(mesh.triangle_count(), |_| true);
         let components =
@@ -287,8 +272,6 @@ mod tests {
 
     #[test]
     fn soup_selection_welds_to_one_component_not_confetti() {
-        // An edge-connected patch exploded to STL soup must weld back to one
-        // connected island.
         let welded = grid(5, 5);
         let soup = explode_to_soup(&welded);
         assert_eq!(
@@ -309,10 +292,6 @@ mod tests {
 
     #[test]
     fn soup_two_disjoint_walls_yield_two_components_in_order() {
-        // A through-selection case: two disjoint marked patches (an
-        // outer and an inner wall) exploded to soup weld to exactly two islands,
-        // ordered by lowest source-triangle index. 4x4 grid: even rows 0 and 2
-        // are two disconnected strips (odd row 1 breaks connectivity).
         let welded = grid(4, 4);
         let soup = explode_to_soup(&welded);
         let tris_per_row = 8;
@@ -326,13 +305,8 @@ mod tests {
 
     #[test]
     fn mixed_soup_and_welded_input_recovers_true_topology() {
-        // A partially welded mesh (some corners shared, some duplicated) still
-        // welds to the true island count. Build a welded strip, then duplicate
-        // one triangle's corners so the buffer is neither pure soup nor pure
-        // welded; connectivity must still see one island.
         let welded = grid(4, 1);
         let mut mesh = welded.clone();
-        // Duplicate the corners of triangle 0 as fresh vertices, repointing it.
         let base = mesh.vertices.len() as u32;
         let tri0 = [mesh.indices[0], mesh.indices[1], mesh.indices[2]];
         for &c in &tri0 {
@@ -394,9 +368,6 @@ mod tests {
 
     #[test]
     fn duplicate_and_nan_vertices_do_not_panic() {
-        // Two identical (duplicate) triangles plus a triangle carrying a NaN
-        // coordinate must not panic: `to_bits` keys NaN deterministically, and
-        // the weld/union-find never indexes out of range.
         let nan = f32::NAN;
         let mesh = MeshEditBuffers {
             vertices: vec![
@@ -415,9 +386,6 @@ mod tests {
         };
         let components =
             selected_connected_components(&mesh, &mask(3, |_| true)).expect("must not panic");
-        // The two identical triangles weld to a shared, degenerate face (all
-        // three corners collapse to the same ids) which shares no edge with the
-        // isolated NaN triangle. The result is well-formed and panic-free.
         assert!(!components.is_empty());
         let mut flat: Vec<usize> = components.iter().flatten().copied().collect();
         flat.sort_unstable();

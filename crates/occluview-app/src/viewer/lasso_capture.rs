@@ -1,12 +1,9 @@
-//! Pure frame-to-event decision logic for the armed mesh-edit lasso.
+//! Frame-to-event decision logic for the armed mesh-edit lasso.
 //!
-//! The lasso captures on the primary press edge because egui reports a click
-//! only when the pointer moves less than `max_click_dist` between press and
-//! release; a fast hand exceeds that and egui calls it a drag. Freehand points
-//! are sampled while the button stays held.
-//!
-//! The machine has no egui side effects: it takes one frame's pointer and key
-//! facts and returns one [`LassoEvent`], so it is testable without a context.
+//! Capture starts on the primary press edge, not on egui's click, so a fast hand
+//! still places a point. Freehand points are sampled while the button stays held.
+//! No egui side effects: one frame of pointer and key facts in, one
+//! [`LassoEvent`] out, so it is testable without a context.
 
 use eframe::egui::Pos2;
 
@@ -16,62 +13,48 @@ pub(crate) const MIN_LASSO_POINTS: usize = 3;
 /// Pressing this close (screen px) to the first point closes the outline.
 pub(crate) const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
 
-/// Minimum cursor travel before a freehand sample and for coincident-press dedup, in screen px.
+/// Minimum cursor travel before a freehand sample and for press dedup, in screen px.
 pub(crate) const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
 
-/// One frame's worth of the pointer/keyboard facts the machine needs, plus a
-/// summary of the outline collected so far. All geometry is in screen points.
+/// One frame of pointer and key facts plus an outline summary. Screen points.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LassoFrameInput {
-    /// Primary button went down this frame (`i.pointer.button_pressed`).
     pub pressed: bool,
-    /// Primary button is currently held (`i.pointer.button_down`).
     pub down: bool,
-    /// egui classified a double-click this frame; one of the close triggers.
     pub double_clicked: bool,
-    /// Enter was pressed this frame (explicit close).
     pub enter: bool,
-    /// Esc was pressed this frame (abandon the outline).
     pub escape: bool,
-    /// The pointer is over the viewport response and not covered by any egui
-    /// window/panel. Guards against a press on the mesh-editor window adding a
-    /// stray point.
+    /// Pointer is over the viewport and not covered by an egui window or panel.
     pub over_viewport: bool,
-    /// Current pointer position: the press position on a press frame, else the cursor.
+    /// Press position on a press frame, else the cursor.
     pub pointer_pos: Option<Pos2>,
-    /// First captured point, if an outline is in progress (the close handle).
+    /// First captured point, if any. Pressing near it closes the outline.
     pub first_point: Option<Pos2>,
-    /// Last captured point, if any (for spacing / dedup).
+    /// Last captured point, used for spacing and dedup.
     pub last_point: Option<Pos2>,
-    /// Number of points captured so far.
     pub point_count: usize,
 }
 
-/// What the viewport adapter should do with the current frame.
+/// Action the viewport adapter should take for the current frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LassoEvent {
-    /// Append an explicit vertex at this position (first press or a click
-    /// corner). Creates the outline if none exists yet.
+    /// Append an explicit vertex, creating the outline if none exists.
     AddPoint(Pos2),
-    /// Append a freehand sample point at this position (drag).
+    /// Append a freehand sample from a drag.
     Sample(Pos2),
-    /// Close the outline and commit the selection.
     Close,
-    /// Abandon the outline (Esc); the lasso stays armed.
+    /// Abandon the outline; the lasso stays armed.
     Drop,
-    /// Nothing to change this frame.
     None,
 }
 
-/// Decide what a single frame of input means for the armed lasso.
+/// Decide what one frame of input means.
 ///
-/// Precedence: Esc (abandon) → explicit close (Enter / double-click) → primary
-/// press (close-on-first-point or add a vertex) → freehand sampling while held.
+/// Precedence: Esc, then Enter or double-click, then primary press, then freehand.
 pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
     let outline_active = input.point_count > 0;
 
-    // Esc always abandons an in-progress outline and never leaks elsewhere.
     if input.escape {
         return if outline_active {
             LassoEvent::Drop
@@ -81,8 +64,7 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
     }
 
     if input.enter || input.double_clicked {
-        // Explicit close needs a real polygon; too few points is refused, leaving
-        // the outline the operator has drawn intact.
+        // Too few points refuses the close and keeps the drawn outline.
         if outline_active && input.point_count >= MIN_LASSO_POINTS {
             return LassoEvent::Close;
         }
@@ -91,13 +73,11 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
 
     if input.pressed {
         if !input.over_viewport {
-            // The press belongs to an egui window/panel, not the viewport.
             return LassoEvent::None;
         }
         let Some(pos) = input.pointer_pos else {
             return LassoEvent::None;
         };
-        // Pressing back onto the first-point handle closes the loop.
         if outline_active
             && input.point_count >= MIN_LASSO_POINTS
             && input
@@ -112,8 +92,7 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
         return LassoEvent::None;
     }
 
-    // Freehand: while the button is held and the cursor travels past the min
-    // spacing, drop sample points so a drag draws a smooth outline.
+    // Freehand sampling while the button is held.
     if input.down && outline_active && input.over_viewport {
         if let Some(pos) = input.pointer_pos {
             if point_is_new(pos, input.last_point) {
@@ -125,8 +104,7 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
     LassoEvent::None
 }
 
-/// A point is worth keeping if it is the first one, or if it is at least the
-/// freehand spacing away from the previous point.
+/// True for the first point, or when at least the freehand spacing from `last`.
 fn point_is_new(pos: Pos2, last: Option<Pos2>) -> bool {
     last.is_none_or(|last| last.distance(pos) >= FREEHAND_MIN_SPACING_PX)
 }
@@ -136,7 +114,7 @@ mod tests {
     use super::*;
     use eframe::egui::pos2;
 
-    /// Builder for a quiet frame with an optional in-progress outline.
+    /// A frame with no input and the given outline.
     fn frame(points: &[Pos2]) -> LassoFrameInput {
         LassoFrameInput {
             over_viewport: true,
@@ -208,7 +186,7 @@ mod tests {
         let input = LassoFrameInput {
             pressed: true,
             down: true,
-            pointer_pos: Some(pos2(103.0, 101.0)), // within CLOSE_FIRST_RADIUS_PX
+            pointer_pos: Some(pos2(103.0, 101.0)),
             ..frame(&points)
         };
         assert_eq!(decide(&input), LassoEvent::Close);

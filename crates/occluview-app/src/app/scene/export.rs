@@ -17,9 +17,8 @@ use occluview_formats::write::{
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-/// The format a merged scene is written as: PLY when the payload needs colour,
-/// a texture or a mapping, and for any point cloud; STL only for a triangle
-/// mesh with nothing to lose.
+/// PLY when the payload needs colour, a texture or a mapping, and for any point
+/// cloud; STL only for a triangle mesh with nothing to lose.
 fn scene_export_format(mesh: &Mesh) -> MeshWriteFormat {
     representable_export_format(format_for_mesh_payload(mesh), mesh)
 }
@@ -58,10 +57,8 @@ fn merge_drops_visible_texture(scene: &Scene) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// Write every visible layer, in its current pose, as one file.
-    ///
-    /// A merged file carries geometry and vertex colour. A texture belongs to
-    /// one mesh and is dropped from a merge; the status line says so.
+    /// Write every visible layer, in its current pose, as one file. A texture
+    /// belongs to one mesh and is dropped from a merge; the status line says so.
     pub(in crate::app) fn save_scene_dialog(&mut self) {
         let ctx = self.ui.repaint_ctx.clone();
         if self.refuse_export_during_stroke(&ctx) {
@@ -116,8 +113,7 @@ impl SceneContext<'_> {
             return;
         };
 
-        // Only the visible layers are written, so only their edits are marked
-        // saved; a hidden layer keeps its unsaved edits.
+        // Only visible layers are marked saved; hidden layers keep their edits.
         let written: Vec<SceneMeshId> = scene
             .meshes()
             .iter()
@@ -165,11 +161,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Write every visible layer to its own file in a chosen folder, each in
-    /// its current pose.
-    ///
-    /// One batch: partial successes, warnings, unsaved-edit state and the final
-    /// error dialog are reported together.
+    /// Write every visible layer to its own file in a chosen folder, each in its
+    /// current pose. Partial success and warnings are reported in one batch.
     #[expect(clippy::too_many_lines)]
     pub(in crate::app) fn save_each_layer_dialog(&mut self) {
         let ctx = self.ui.repaint_ctx.clone();
@@ -206,8 +199,7 @@ impl SceneContext<'_> {
         let specs: Vec<(String, MeshWriteFormat)> = visible
             .iter()
             .map(|(index, entry)| {
-                // A point cloud is clamped off STL so every proposed name in
-                // the batch stays writable.
+                // A point cloud is clamped off STL so every name stays writable.
                 let format = representable_export_format(
                     automatic_export_format(&paths, *index, &entry.mesh),
                     &entry.mesh,
@@ -219,8 +211,7 @@ impl SceneContext<'_> {
             })
             .collect();
         let destinations = unique_layer_export_paths(&directory, &specs);
-        // A destination whose stem is not the layer's own was renamed to avoid
-        // a file already in the folder; the status line reports the rename.
+        // A stem that differs from the layer's own was renamed around an existing file.
         let mut renamed = destinations
             .iter()
             .zip(&specs)
@@ -257,12 +248,10 @@ impl SceneContext<'_> {
         let failed = failures.len();
 
         if written > 0 {
-            // Remember the folder even after a partial batch.
             self.persistence.last_export_dir = Some(directory.clone());
         }
         if !successful_layers.is_empty() {
-            // Keep failed layers dirty; do not make the operator export the
-            // successful ones again.
+            // Failed layers stay dirty; successful ones need no second export.
             self.document.forget_unsaved_edits(&successful_layers);
         }
         let dir_text = directory.display().to_string();
@@ -312,9 +301,8 @@ impl SceneContext<'_> {
     }
 }
 
-/// Write one batch layer without replacing an existing file. Another process
-/// can claim the planned name first, so `create_new` is the authority and a
-/// collision advances to the next numbered name.
+/// Write one batch layer without replacing an existing file. A collision advances
+/// to the next numbered name.
 fn write_layer_export_new_with_retry(
     initial_path: &Path,
     directory: &Path,
@@ -351,17 +339,13 @@ fn export_path_already_exists(error: &occluview_formats::FormatError) -> bool {
 }
 
 /// The layer's mesh with its scene transform baked into positions and normals.
-///
-/// The layer transform holds the alignment, so writing the source mesh would
-/// discard it. The bake runs in `f64` and narrows once at the end.
+/// The bake runs in `f64` and narrows once at the end.
 pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     if entry.transform == Affine3A::IDENTITY {
         return (*entry.mesh).clone();
     }
     let affine = double_affine(entry.transform);
-    // Normals transform by the inverse transpose. For a rigid pose that is
-    // just the rotation, but a placement can carry scale and the general form
-    // costs nothing here.
+    // Normals transform by the inverse transpose; a placement may carry scale.
     let normal_basis = affine.matrix3.inverse().transpose();
     let vertices: Vec<Vertex> = entry
         .mesh
@@ -385,8 +369,8 @@ pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     if entry.mesh.is_point_cloud() {
         return Mesh::point_cloud(name, vertices);
     }
-    // Vertex count and indices are unchanged, so validation cannot fail here.
-    // A failure keeps the posed vertices as a point cloud, not the source mesh.
+    // Indices are unchanged, so validation cannot fail; on failure keep the posed
+    // vertices rather than the source mesh.
     let Ok(mut posed) = Mesh::new(
         name.clone(),
         vertices.clone(),
@@ -400,10 +384,8 @@ pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     posed
 }
 
-/// Every visible layer merged into one mesh, each in its own pose.
-///
-/// Returns `None` when nothing visible remains. A merge drops textures, one
-/// mesh carries one; a single visible layer is exported as itself.
+/// Every visible layer merged into one posed mesh, or `None` when nothing visible
+/// remains. A merge drops textures; a single visible layer is exported as itself.
 fn merged_scene_mesh(scene: &Scene) -> Result<Option<Mesh>, SceneMergeError> {
     let visible: Vec<&SceneMesh> = scene
         .meshes()
@@ -419,7 +401,6 @@ fn merged_scene_mesh(scene: &Scene) -> Result<Option<Mesh>, SceneMergeError> {
     Ok(Some(posed_mesh(only)))
 }
 
-/// The visible layers merged into one mesh.
 fn merged_layers(visible: &[&SceneMesh]) -> Result<Option<Mesh>, SceneMergeError> {
     if visible.is_empty() {
         return Ok(None);
@@ -461,7 +442,6 @@ fn merged_layers(visible: &[&SceneMesh]) -> Result<Option<Mesh>, SceneMergeError
         .map_err(|_| SceneMergeError::InvalidGeometry)
 }
 
-/// Promote a single-precision affine to double precision.
 fn double_affine(transform: Affine3A) -> DAffine3 {
     let basis = transform.matrix3;
     DAffine3::from_mat3_translation(
@@ -474,7 +454,6 @@ fn double_affine(transform: Affine3A) -> DAffine3 {
     )
 }
 
-/// Promote a stored `[f32; 3]` attribute to double precision.
 fn double_vec(value: [f32; 3]) -> DVec3 {
     DVec3::new(
         f64::from(value[0]),
@@ -686,8 +665,6 @@ mod tests {
 
     #[test]
     fn two_layers_with_the_same_file_name_get_two_files() {
-        // caseA/upper.stl and caseB/upper.stl in one batch: two labels, one
-        // stem.
         let layers = vec![
             ("upper".to_owned(), MeshWriteFormat::StlBinary),
             ("upper".to_owned(), MeshWriteFormat::StlBinary),
@@ -723,8 +700,6 @@ mod tests {
 
     #[test]
     fn a_name_that_differs_only_in_case_still_counts_as_taken() {
-        // Windows and macOS resolve these to one file; treating them as
-        // distinct would put the collision back on the filesystem.
         let layers = vec![
             ("Upper".to_owned(), MeshWriteFormat::StlBinary),
             ("upper".to_owned(), MeshWriteFormat::StlBinary),
@@ -738,8 +713,6 @@ mod tests {
 
     #[test]
     fn a_file_already_in_the_directory_is_not_overwritten() {
-        // The operator picked a folder, so no overwrite prompt is shown and the
-        // same case exported twice lands on the same name.
         let directory =
             std::env::temp_dir().join(format!("occluview-export-{}", std::process::id()));
         std::fs::create_dir_all(&directory).expect("create the test directory");
@@ -755,7 +728,6 @@ mod tests {
             "the export already in the folder must survive the next one"
         );
 
-        // And the case-insensitive rule holds against the filesystem too.
         std::fs::write(directory.join("Lower.stl"), b"previous export")
             .expect("write the previous export");
         let layers = vec![("lower".to_owned(), MeshWriteFormat::StlBinary)];

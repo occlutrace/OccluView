@@ -1,7 +1,6 @@
 //! Tests for contact state, antagonist selection, and the pointer readout.
 
-// Exact float comparisons are intentional: means of uniform gradients and
-// shared sentinels.
+// Exact float comparisons are intentional: means of gradients and shared sentinels.
 #![allow(
     clippy::expect_used,
     clippy::float_cmp,
@@ -68,8 +67,6 @@ fn scene_of(meshes: Vec<Mesh>) -> Scene {
     scene
 }
 
-/// The pair the menu opens on a two-scan case: the clicked layer against the
-/// other one, whichever it is.
 #[test]
 fn the_antagonist_is_the_only_other_surface_when_there_is_one() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(1.0, 0.0)]);
@@ -78,7 +75,6 @@ fn the_antagonist_is_the_only_other_surface_when_there_is_one() {
     assert_eq!(antagonist_for(&scene, ids[1]), Some(ids[0]));
 }
 
-/// Nearest surface wins.
 #[test]
 fn the_antagonist_is_the_nearest_surface_not_merely_another_one() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0), slab(9.0, 0.0)]);
@@ -86,9 +82,6 @@ fn the_antagonist_is_the_nearest_surface_not_merely_another_one() {
     assert_eq!(antagonist_for(&scene, ids[0]), Some(ids[1]));
 }
 
-/// The list the picker shows is the list the rule walks: nearest first, ties by
-/// id, and the automatic choice is its head. A scene with two uppers is the
-/// case the rule cannot decide, so the operator gets the order, not a guess.
 #[test]
 fn the_candidates_are_ordered_nearest_first_and_the_pick_leads_them() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0), slab(9.0, 0.0)]);
@@ -105,8 +98,7 @@ fn the_candidates_are_ordered_nearest_first_and_the_pick_leads_them() {
         "the automatic pick is the head of the list the operator is shown"
     );
 
-    // Two layers at the same distance resolve by id, not by scene order, so the
-    // same scene always produces the same list.
+    // Equal distances resolve by id, so the order is deterministic.
     let tied = scene_of(vec![slab(0.0, 0.0), slab(1.0, 0.0), slab(-1.0, 0.0)]);
     let tied_ids: Vec<SceneMeshId> = tied.meshes().iter().map(SceneMesh::id).collect();
     let mut expected = vec![tied_ids[1], tied_ids[2]];
@@ -114,8 +106,6 @@ fn the_candidates_are_ordered_nearest_first_and_the_pick_leads_them() {
     assert_eq!(antagonist_candidates(&tied, tied_ids[0]), expected);
 }
 
-/// A layer with vertices but no triangles cannot be measured, so it is not a
-/// candidate.
 #[test]
 fn a_surface_without_triangles_is_not_a_candidate() {
     let mut scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0), slab(9.0, 0.0)]);
@@ -141,8 +131,6 @@ fn a_surface_without_triangles_is_not_a_candidate() {
     assert_eq!(candidates, vec![ids[1], ids[2]]);
 }
 
-/// Choosing another antagonist drops the measurement it replaces, so the
-/// replaced pair's colours never sit on the new pair while its answer is computed.
 #[test]
 fn choosing_another_antagonist_drops_the_measurement_it_replaces() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0), slab(9.0, 0.0)]);
@@ -183,8 +171,6 @@ fn choosing_another_antagonist_drops_the_measurement_it_replaces() {
     );
 }
 
-/// A hidden scan is not a candidate. Its geometry would measure perfectly well
-/// and the colours would land on a surface that is not visible.
 #[test]
 fn a_hidden_scan_is_never_the_antagonist() {
     let mut scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0), slab(9.0, 0.0)]);
@@ -193,7 +179,6 @@ fn a_hidden_scan_is_never_the_antagonist() {
     assert_eq!(antagonist_for(&scene, ids[0]), Some(ids[2]));
 }
 
-/// A point cloud has no surface to measure to, so it is never the antagonist.
 #[test]
 fn a_point_cloud_is_never_the_antagonist() {
     let cloud = Mesh::point_cloud(None, vec![Vertex::at(Vec3::ZERO)]);
@@ -204,8 +189,6 @@ fn a_point_cloud_is_never_the_antagonist() {
     assert_eq!(antagonist_for(&scene, ids[0]), Some(ids[1]));
 }
 
-/// One scan is not a case a reading can be opened on, and the menu has to know
-/// that before it offers the entry.
 #[test]
 fn a_lone_scan_cannot_be_read() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
@@ -214,8 +197,6 @@ fn a_lone_scan_cannot_be_read() {
     assert_eq!(antagonist_for(&scene, id), None);
 }
 
-/// A hidden subject cannot be read either: the marks would land on an invisible
-/// layer while the visible one stays as it was.
 #[test]
 fn a_hidden_subject_cannot_be_read() {
     let mut scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -224,8 +205,6 @@ fn a_hidden_subject_cannot_be_read() {
     assert!(!can_read_contacts(&scene, id));
 }
 
-/// A display change must not produce new job keys: the load depth is not part of
-/// the key, so nudging the slider cannot re-run the vertex search.
 #[test]
 fn a_display_change_produces_no_new_job_keys() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -257,8 +236,6 @@ fn a_display_change_produces_no_new_job_keys() {
     assert_eq!(state.load_mm(), ContactMode::Approach.law().load_mm);
 }
 
-/// Moving a scan changes every distance in the map, so the keys change and the
-/// reading is re-measured rather than left stale under a live legend.
 #[test]
 fn moving_a_scan_produces_new_job_keys() {
     let mut scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -273,7 +250,6 @@ fn moving_a_scan_produces_new_job_keys() {
     assert_ne!(before, after, "a pose change must re-measure");
 }
 
-/// The patch rule is an input to the measurement, so it belongs in the key.
 #[test]
 fn the_patch_rule_is_part_of_the_measurement_identity() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -288,8 +264,6 @@ fn the_patch_rule_is_part_of_the_measurement_identity() {
     );
 }
 
-/// A reading whose scan leaves the scene stops existing, and says which layers
-/// have to stop wearing marks.
 #[test]
 fn a_reading_is_forgotten_when_a_scan_leaves_the_scene() {
     let mut scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -305,8 +279,6 @@ fn a_reading_is_forgotten_when_a_scan_leaves_the_scene() {
     assert!(!state.is_open());
 }
 
-/// The load depth is clamped to the range the panel offers, so a settings file
-/// from a future version cannot put the ramp somewhere no legend describes.
 #[test]
 fn the_load_depth_is_clamped_to_the_panel_range() {
     let mut state = ContactState::default();
@@ -318,8 +290,6 @@ fn the_load_depth_is_clamped_to_the_panel_range() {
     assert_eq!(state.load_mm(), LOAD_MIN_MM);
 }
 
-/// Opening a reading starts from the law's own load depth, not from wherever the
-/// previous case left the slider.
 #[test]
 fn opening_a_reading_resets_the_load_depth_to_the_law() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -333,8 +303,6 @@ fn opening_a_reading_resets_the_load_depth_to_the_law() {
     assert_eq!(state.load_mm(), TIGHTNESS.load_mm);
 }
 
-/// The scale follows the reading: the two laws call different depths "loaded",
-/// and carrying a number across would silently re-scale the map.
 #[test]
 fn switching_the_reading_takes_its_own_load_depth() {
     let mut state = ContactState::default();
@@ -343,9 +311,6 @@ fn switching_the_reading_takes_its_own_load_depth() {
     assert_eq!(state.scale().law().id, "clinical");
 }
 
-/// Two crates spell the "nothing measured here" sentinel and must agree: the
-/// crate that measures owns the rule, the crate that uploads needs its own copy
-/// of the constant, and the app is the only place both are visible.
 #[test]
 fn the_field_sentinel_is_one_number_in_both_crates() {
     assert_eq!(
@@ -354,7 +319,6 @@ fn the_field_sentinel_is_one_number_in_both_crates() {
     );
 }
 
-/// Extreme triangle indices must return no reading.
 #[test]
 fn contact_readout_refuses_extreme_triangle_indices() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
@@ -380,13 +344,10 @@ fn the_readout_interpolates_across_the_triangle() {
         (value - 0.3).abs() < 1.0e-5,
         "the centroid of a uniform gradient is the mean of its corners: {value}"
     );
-    // At a corner the reading is that corner's own value.
     let at_a = field_value_at(&field, entry, 0, a).expect("a measured triangle");
     assert!(at_a.abs() < 1.0e-5, "corner a carries 0.0, got {at_a}");
 }
 
-/// A triangle whose corners were all unmeasured has no reading, and the readout
-/// says nothing rather than reporting the sentinel as a distance.
 #[test]
 fn an_unmeasured_triangle_has_no_reading() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
@@ -400,7 +361,6 @@ fn an_unmeasured_triangle_has_no_reading() {
     assert!(field_value_at(&field, entry, 0, centroid).is_none());
 }
 
-/// One unmeasured corner still yields a finite reading.
 #[test]
 fn one_unmeasured_corner_still_yields_a_reading() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
@@ -414,7 +374,6 @@ fn one_unmeasured_corner_still_yields_a_reading() {
     );
 }
 
-/// The readout uses the layer's world pose.
 #[test]
 fn the_readout_follows_a_moved_layer() {
     let mut scene = scene_of(vec![slab(0.0, 0.0)]);
@@ -426,15 +385,11 @@ fn the_readout_follows_a_moved_layer() {
     assert!((value - 0.3).abs() < 1.0e-5, "got {value}");
 }
 
-/// Degenerate triangles have no barycentric coordinates, and the readout must
-/// answer nothing rather than dividing by zero.
 #[test]
 fn a_degenerate_triangle_has_no_barycentric_coordinates() {
     assert!(barycentric(Vec3::ZERO, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO).is_none());
 }
 
-/// The reading's own sign rule comes from the contact crate, so the chip and the
-/// paint cannot disagree about which side of touch a value is on.
 #[test]
 fn the_reading_splits_gap_from_penetration_at_touch() {
     use occluview_contact::ContactReadingKind;
@@ -453,7 +408,6 @@ fn the_reading_splits_gap_from_penetration_at_touch() {
     assert!(reading_of(f32::NAN).is_none());
 }
 
-/// A refusal is remembered until the job keys change.
 #[test]
 fn a_refusal_is_not_retried_until_something_changes() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -485,12 +439,11 @@ fn a_refusal_is_not_retried_until_something_changes() {
         "a refusal must not be retried on the next frame"
     );
 
-    // The patch rule is an input, so turning it is a reason to try again.
+    // Changing the patch rule changes the keys, so it earns a retry.
     assert!(state.set_flatten_patches(true));
     let retry = contact_job_keys(&scene, pair, true).expect("a pair in the scene");
     assert!(state.needs_measurement(retry));
 
-    // And a measurement that landed is not re-run either.
     state.mark_submitted(request(2, retry, pair), ContactStatus::Measuring);
     assert!(state.store_measured(
         request(2, retry, pair),
@@ -501,17 +454,14 @@ fn a_refusal_is_not_retried_until_something_changes() {
     assert!(!state.needs_measurement(retry));
 }
 
-/// An unpainted value has no swatch: `color_at` returns zero alpha, not black.
 #[test]
 fn a_reading_outside_the_painted_band_has_no_swatch_to_show() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
-    // Inside the band: painted, and the colour is the touch blue.
     assert!(scale.is_painted(0.0));
     let [red, green, blue, alpha] = scale.color_at(0.0);
     assert_eq!([red, green, blue], [29, 78, 216], "the touch stop");
     assert_eq!(alpha, 255, "and it is fully painted there");
-    // Outside it: the surface paints nothing, and `color_at` says so with a
-    // zero alpha rather than with a colour.
+    // Outside the band the surface paints nothing.
     let gap = 0.3;
     assert!(
         !scale.is_painted(gap),
@@ -525,8 +475,6 @@ fn a_reading_outside_the_painted_band_has_no_swatch_to_show() {
     );
 }
 
-/// The panel distinguishes which of the two scans stopped being readable: a
-/// sentence about the wrong one sends the operator to unhide the wrong layer.
 #[test]
 fn the_unreadable_scan_status_names_the_right_scan() {
     assert_ne!(
@@ -535,8 +483,6 @@ fn the_unreadable_scan_status_names_the_right_scan() {
     );
 }
 
-/// Only a refusal earns a retry button. A hidden scan is fixed by showing it
-/// again, and a pair that does not meet is a valid reading, not a failure.
 #[test]
 fn only_a_refusal_offers_a_retry() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -572,14 +518,11 @@ fn only_a_refusal_offers_a_retry() {
     assert!(state.refused(), "a job that produced nothing earns a retry");
 }
 
-/// Each painted surface carries its own signed reading.
 #[test]
 fn both_painted_arches_carry_their_own_reading() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.05, 0.0)]);
     let entries: Vec<&SceneMesh> = scene.meshes().iter().collect();
     let centroid = Vec3::new(1.0 / 3.0, 1.0 / 3.0, 0.0);
-    // The lower plate sits 50 um above the upper one, so the upper is inside it
-    // and the lower is clear of it.
     let upper_field = vec![-0.05_f32; 3];
     let lower_field = vec![0.05_f32; 3];
     let Some(upper) = field_value_at(&upper_field, entries[0], 0, centroid) else {
@@ -600,7 +543,6 @@ fn both_painted_arches_carry_their_own_reading() {
     );
 }
 
-/// A hand drag defers measurement and clears fields until the pose is stable.
 #[test]
 fn a_hand_drag_holds_the_reading_back_and_takes_the_marks_down() {
     let scene = scene_of(vec![slab(0.0, 0.0), slab(0.2, 0.0)]);
@@ -683,21 +625,15 @@ fn a_held_completion_is_refused_and_can_be_retried_after_the_drag() {
     );
 }
 
-/// A field texture must fit the device the scan is drawn on. The packed field is
-/// `ceil(n / width)` rows tall; at the preferred 1024-wide row, a scan of more
-/// than 8.4 million vertices asks for more rows than the texture dimension this
-/// app requests, so the field widens its rows instead of failing to create the
-/// texture.
+/// A scan too large for the preferred row width widens its rows within the device limit.
 #[test]
 fn a_large_field_widens_its_rows_instead_of_overflowing_the_texture_limit() {
     let limit = crate::app_bootstrap::MAX_RENDER_TEXTURE_DIMENSION;
 
-    // The ordinary case keeps the preferred near-square shape.
     assert_eq!(
         contact_field_width(1_115_757, limit),
         Some(CONTACT_FIELD_TEXTURE_WIDTH)
     );
-    // A tiny field is one short row rather than a wide padded one.
     assert_eq!(contact_field_width(300, limit), Some(300));
 
     let huge = usize::try_from(limit).expect("limit fits usize") * 1024 + 1;
@@ -709,7 +645,6 @@ fn a_large_field_widens_its_rows_instead_of_overflowing_the_texture_limit() {
     );
     assert!(width > CONTACT_FIELD_TEXTURE_WIDTH);
 
-    // And a scan too large to pack at all is refused rather than half-packed.
     assert_eq!(contact_field_width(usize::MAX, limit), None);
     assert_eq!(contact_field_width(0, limit), None);
 }

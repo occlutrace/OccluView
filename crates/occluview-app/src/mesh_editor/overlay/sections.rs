@@ -1,6 +1,5 @@
 //! Mesh editor panel sections: tab strip, selection, edit commands, close holes
-//! and sculpt controls. Command cells emit at most one `MeshEditorAction`; tip
-//! and hole-limit controls update scene state directly.
+//! and sculpt controls.
 
 use eframe::egui;
 
@@ -11,15 +10,12 @@ use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-/// Height of the tab strip and the tabs.
 const TAB_H: f32 = 28.0;
 
-/// Height of one tool cell (glyph over caption); text buttons share it so rows
-/// align.
+/// Height of one tool cell; text buttons share it.
 pub(super) const ROW_H: f32 = 46.0;
 
-/// The Sculpt / Mesh Editing tab strip plus the window close button. Doubles as
-/// the window's top bar (the native title bar is off).
+/// The tab strip plus the window close button, doubling as the window's top bar.
 pub(super) fn tab_strip(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
@@ -58,7 +54,6 @@ pub(super) fn tab_strip(
     action
 }
 
-/// One rounded tab pill: accent-filled when active, a faint accent wash on hover.
 fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, TAB_H), egui::Sense::click());
     let fill = if active {
@@ -94,7 +89,7 @@ fn tab_pill(ui: &mut egui::Ui, label: &str, width: f32, active: bool) -> egui::R
     response
 }
 
-/// The window close cross cancels the session; `Done` is the only commit.
+/// Close cross cancels the session; `Done` is the only commit.
 fn close_button(
     ui: &mut egui::Ui,
     size: f32,
@@ -124,8 +119,7 @@ fn close_button(
     response.on_hover_text(label)
 }
 
-/// Selection mode (lasso, surface/through radio pair) and the All / None /
-/// Invert commands.
+/// Selection mode controls and the All / None / Invert commands.
 pub(super) fn selection(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
@@ -138,9 +132,8 @@ pub(super) fn selection(
         locale,
         crate::i18n::message_id!("meshedit-section-selection"),
     );
-    // Surface / Through refine Lasso and Marquee, but not Object (a whole
-    // connected component is picked regardless of facing), so they grey out
-    // while Object pick is armed.
+    // Object pick greys out the depth modes: it selects whole components
+    // regardless of facing.
     let depth_enabled = enabled && !state.object_mode;
     cell_row(ui, 4, |ui, width| {
         if tool_cell(
@@ -156,8 +149,7 @@ pub(super) fn selection(
         {
             action = Some(MeshEditorAction::ToggleLasso);
         }
-        // Object pick: click one whole object of a multi-object STL. Mutually
-        // exclusive with Lasso; both fall back to the marquee when toggled off.
+        // Object pick is mutually exclusive with Lasso.
         if tool_cell(
             ui,
             width,
@@ -171,8 +163,6 @@ pub(super) fn selection(
         {
             action = Some(MeshEditorAction::ToggleObject);
         }
-        // Surface / Through are a radio pair: clicking the inactive one flips
-        // the mode, clicking the active one is a no-op.
         if tool_cell(
             ui,
             width,
@@ -205,7 +195,6 @@ pub(super) fn selection(
     action.or(mark_row(ui, enabled, locale))
 }
 
-/// The All / None / Invert bulk-marking row.
 fn mark_row(
     ui: &mut egui::Ui,
     enabled: bool,
@@ -256,8 +245,7 @@ fn mark_row(
     action
 }
 
-/// Destructive, selection-scoped commands (Delete / Crop / Cut / Divide),
-/// disabled until something is marked.
+/// Destructive, selection-scoped commands, disabled until something is marked.
 pub(super) fn selection_commands(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
@@ -328,9 +316,8 @@ pub(super) fn selection_commands(
     action
 }
 
-/// Repair safe interior holes surrounded by marked faces on visible layers. The
-/// optional perimeter limit is off by default because the kernel already protects
-/// outer scan borders.
+/// Close holes enclosed by marked faces on visible layers. The perimeter limit
+/// is off by default; the kernel already protects outer scan borders.
 pub(super) fn close_holes(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -370,9 +357,8 @@ pub(super) fn close_holes(
     action
 }
 
-/// Sculpt controls: the Add/Remove knife (Shift carves), the Smooth relaxer
-/// (Shift forces), the tip stamps, and the shared size and strength sliders.
-/// Arming a tool takes the primary drag from the selection gestures.
+/// Sculpt controls: brush knifes, tip stamps, and the shared size and strength
+/// sliders. Arming a tool takes the primary drag from the selection gestures.
 pub(super) fn sculpt(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -419,8 +405,7 @@ pub(super) fn sculpt(
     action
 }
 
-/// One cell per tip stamp. The tip changes the dab's shape, so the row sits
-/// between the brush selector and the size sliders it is used with.
+/// One cell per tip stamp, between the brush selector and the size sliders.
 fn sculpt_tip_row(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -530,7 +515,6 @@ fn sculpt_slider_row(
     control: SculptSliderControl<'_>,
 ) -> egui::Response {
     let row_height = ui.spacing().interact_size.y;
-    // Caption on its own line; the rail keeps the full content width.
     let slider_width = sculpt_slider_width(ui.available_width());
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(control.label).size(11.0).weak());
@@ -540,9 +524,8 @@ fn sculpt_slider_row(
     });
     let response = ui
         .add_enabled_ui(enabled, |ui| {
-            // `Slider` sizes itself from `ui.spacing().slider_width`, which
-            // `add_sized` does not update; the default would hold the rail at
-            // egui's 100 px.
+            // `Slider` reads `ui.spacing().slider_width`, which `add_sized` does
+            // not update; the default would hold the rail at 100 px.
             ui.spacing_mut().slider_width = slider_width;
             ui.add_sized(
                 [slider_width, row_height],
@@ -568,8 +551,7 @@ fn sculpt_slider_row(
     response.on_hover_text(control.tooltip)
 }
 
-/// Full available content width for the slider rail; negative input clamps to
-/// zero.
+/// Full available content width, clamped at zero.
 fn sculpt_slider_width(available_width: f32) -> f32 {
     available_width.max(0.0)
 }
@@ -653,8 +635,8 @@ fn section_heading(
     ui.add_space(2.0);
 }
 
-/// Split a row of `available` width into `count` equal columns separated by
-/// `spacing`, never narrower than the 24 px minimum.
+/// Split a row of `available` width into `count` equal columns, at least 24 px
+/// each.
 #[allow(clippy::cast_precision_loss)]
 fn cell_width(available: f32, count: usize, spacing: f32) -> f32 {
     // Row counts are tiny (2-4 controls); the cast is exact.
@@ -662,8 +644,7 @@ fn cell_width(available: f32, count: usize, spacing: f32) -> f32 {
     ((available - spacing * (denominator - 1.0)) / denominator).max(24.0)
 }
 
-/// Lay out `count` equal-width controls on one row. The closure receives the
-/// per-control width so every group renders as an aligned grid.
+/// Lay out `count` equal-width controls on one row, passing each its width.
 fn cell_row(ui: &mut egui::Ui, count: usize, add_contents: impl FnOnce(&mut egui::Ui, f32)) {
     ui.horizontal(|ui| {
         let spacing = ui.spacing().item_spacing.x;
@@ -673,7 +654,6 @@ fn cell_row(ui: &mut egui::Ui, count: usize, add_contents: impl FnOnce(&mut egui
     ui.add_space(2.0);
 }
 
-/// One icon tool cell of the given width and the shared row height.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn tool_cell(
     ui: &mut egui::Ui,
@@ -695,8 +675,7 @@ pub(super) fn tool_cell(
     )
 }
 
-/// A text-only session button at `ROW_H`. `primary` renders the solid accent
-/// commit style used by `Done`.
+/// Text-only session button; `primary` renders the solid accent commit style.
 pub(super) fn text_button(
     ui: &mut egui::Ui,
     width: f32,
@@ -725,7 +704,6 @@ mod tests {
     #[test]
     fn cell_width_splits_a_row_into_equal_columns() {
         let width = cell_width(212.0, 4, 6.0);
-        // (212 - 3*6) / 4 = 48.5.
         assert!((width - 48.5).abs() < 0.01, "unexpected cell width {width}");
         assert!((4.0 * width + 3.0 * 6.0 - 212.0).abs() < 0.01);
         assert!(

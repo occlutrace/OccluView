@@ -1,35 +1,29 @@
 use super::{Mesh, Vertex};
 use crate::error::CoreError;
 
-/// Builder for a [`Mesh`]. Useful when a loader streams vertices/indices.
+/// Builder for a [`Mesh`], for loaders that stream vertices and indices.
 #[derive(Default, Debug)]
 pub struct MeshBuilder {
     name: Option<String>,
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
-    /// If true, `build()` produces a [`crate::MeshKind::PointCloud`] regardless of
-    /// indices. Set by loaders that know there is no face element.
+    /// Make `build()` produce a [`crate::MeshKind::PointCloud`] regardless of indices.
     force_point_cloud: bool,
     uvs_declared: bool,
-    /// Bytes of geometry this builder may hold, from the size of the file the
-    /// reader was handed. `None` for callers that build a mesh from nothing.
+    /// Geometry-byte budget derived from the source file size; `None` is unbounded.
     mesh_byte_budget: Option<u64>,
     outgrew_source: bool,
 }
 
-/// Bytes charged per vertex when enforcing the input budget (`Vertex` is 36
-/// bytes).
+/// Bytes charged per vertex in the input budget.
 const BYTES_PER_VERTEX: u64 = 36;
-/// Bytes charged per index when enforcing the input budget (`u32`).
+/// Bytes charged per index in the input budget.
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
-    /// Largest ratio of geometry bytes to input bytes a reader may build: 12.
-    ///
-    /// The densest encoding a scanner writes, a text OBJ, reaches 3.2.
+    /// Largest allowed ratio of geometry bytes to input bytes.
     pub const MAX_GEOMETRY_BYTES_PER_INPUT_BYTE: u64 = 12;
 
-    /// Construct an empty builder.
     #[inline]
     #[must_use]
     pub fn new() -> Self {
@@ -37,7 +31,6 @@ impl MeshBuilder {
     }
 
     /// Mark the result as a point cloud (no triangle connectivity).
-    /// Loaders call this when the source format declares vertices but no faces.
     #[inline]
     #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {
@@ -45,13 +38,11 @@ impl MeshBuilder {
         self
     }
 
-    /// Record that the source supplies texture coordinates, including an
-    /// all-zero coordinate channel. Zero is a valid atlas location.
+    /// Record that the source supplies texture coordinates, including an all-zero channel.
     pub fn mark_texture_coordinates(&mut self) {
         self.uvs_declared = true;
     }
 
-    /// Set the optional name.
     #[inline]
     #[must_use]
     pub fn with_name(mut self, name: impl Into<String>) -> Self {
@@ -59,11 +50,8 @@ impl MeshBuilder {
         self
     }
 
-    /// Bound the geometry by the size of the file it is being read from.
-    ///
-    /// Over-budget pushes are dropped and `build` returns
-    /// [`CoreError::MeshOutgrewItsSource`], so a hostile file cannot abort the
-    /// process through an allocation failure.
+    /// Bound the geometry by the source file size. Over-budget pushes are dropped
+    /// and `build` returns [`CoreError::MeshOutgrewItsSource`].
     #[inline]
     #[must_use]
     pub const fn from_input_of(mut self, input_bytes: usize) -> Self {
@@ -84,7 +72,6 @@ impl MeshBuilder {
             + (self.indices.len() as u64).saturating_mul(BYTES_PER_INDEX)
     }
 
-    /// Reserve space for `n` vertices and `i` indices.
     #[inline]
     #[must_use]
     pub fn reserve(mut self, vertices: usize, indices: usize) -> Self {
@@ -93,10 +80,8 @@ impl MeshBuilder {
         self
     }
 
-    /// Push a vertex; returns its index.
-    ///
-    /// Over budget the vertex is dropped and the result is not a new index;
-    /// [`MeshBuilder::build`] then reports the failure.
+    /// Push a vertex; returns its index. Over budget the vertex is dropped, the
+    /// returned index is reused, and `build` reports the failure.
     #[inline]
     pub fn push_vertex(&mut self, v: Vertex) -> u32 {
         if !self.within_budget(BYTES_PER_VERTEX) {
@@ -108,13 +93,9 @@ impl MeshBuilder {
         idx
     }
 
-    /// Give every face corner its own texture coordinate.
-    ///
-    /// `uvs` holds one coordinate per index, in index order. A vertex whose
-    /// corners agree keeps its slot; one whose corners disagree (a texture
-    /// seam) is copied once per distinct coordinate, so the surface keeps its
-    /// exact shape and only the vertex table grows. A list whose length differs
-    /// from the current index count is ignored.
+    /// Give every face corner its own texture coordinate, one per index in index
+    /// order. A seam vertex is copied once per distinct coordinate. A list whose
+    /// length differs from the index count is ignored.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
         use std::collections::hash_map::Entry;
         use std::collections::HashMap;
@@ -173,7 +154,6 @@ impl MeshBuilder {
         }
     }
 
-    /// Push a triangle by vertex indices.
     #[inline]
     pub fn push_triangle(&mut self, a: u32, b: u32, c: u32) {
         if !self.within_budget(BYTES_PER_INDEX * 3) {
@@ -183,10 +163,7 @@ impl MeshBuilder {
         self.indices.extend_from_slice(&[a, b, c]);
     }
 
-    /// Finalize into a [`Mesh`], validating indices.
-    ///
-    /// # Errors
-    /// See [`Mesh::new`].
+    /// Finalize into a [`Mesh`], validating indices. Errors are those of [`Mesh::new`].
     pub fn build(self) -> Result<Mesh, CoreError> {
         if self.outgrew_source {
             return Err(CoreError::MeshOutgrewItsSource {
@@ -204,12 +181,8 @@ impl MeshBuilder {
         Ok(mesh)
     }
 
-    /// Finalize into a mesh meant for an image rather than for editing.
-    ///
-    /// See [`Mesh::new_for_preview`] for what is skipped.
-    ///
-    /// # Errors
-    /// See [`Mesh::new_for_preview`].
+    /// Finalize into a mesh for rendering rather than editing. Errors are those of
+    /// [`Mesh::new_for_preview`].
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {
         if self.outgrew_source {
             return Err(CoreError::MeshOutgrewItsSource {

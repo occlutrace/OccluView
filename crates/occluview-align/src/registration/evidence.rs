@@ -1,9 +1,5 @@
-//! What a pose is worth: shared surface and how well that surface agrees.
-//!
-//! Each probe is taken to the other scan's surface; only surface within
-//! `COMMON_MM` facing the right way is common. Surface with no counterpart
-//! is left out of the residuals rather than counted as error, and both
-//! directions are read.
+//! Shared surface between two scans and how well it agrees.
+//! Probes with no counterpart are left out of the residuals; both directions are read.
 
 use super::seat::{pairs, seat, Meet, Probe, Schedule, Target};
 use super::solve::{eigen, positive, solve_symmetric};
@@ -14,42 +10,35 @@ use glam::DVec3;
 use rayon::prelude::*;
 use std::collections::HashSet;
 
-/// Surface closer than this to the other scan belongs to the common region.
+/// Surface closer than this to the other scan is common.
 pub(super) const COMMON_MM: f64 = 0.5;
 /// Common surface closer than this is seated.
 pub(super) const SEATED_MM: f64 = 0.2;
-/// Least cosine between the normals of surfaces that face the same way.
+/// Least cosine between normals that face the same way.
 pub(super) const FACING: f64 = 0.5;
-/// Fewer pairs than this do not tell a size.
+/// Fewer pairs than this do not determine a size.
 const SIZE_PAIRS: usize = 200;
-/// A common region no wider than this holds no rotation worth the name.
+/// Common regions this narrow hold no rotation.
 const MIN_RADIUS_MM: f64 = 0.5;
-/// A weak direction of motion has less than this share of the strongest.
+/// Directions below this share of the strongest are weak.
 const WEAK_SHARE: f64 = 1e-6;
 
-/// One probe of the common region under the pose that was read.
+/// One probe of the common region under the read pose.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shared {
-    /// Where the probe stands, in the target's frame.
     pub at: DVec3,
-    /// Normal of the target surface there.
     pub normal: DVec3,
     pub distance: f64,
     pub area: f64,
-    /// The probe took part in seating the pose.
     pub trained: bool,
 }
 
 /// One direction's reading of a pose.
 #[derive(Default)]
 pub(super) struct Reading {
-    /// Area of all probes.
     pub queried: f64,
-    /// Area within the common distance, whichever way it faces.
     pub near: f64,
-    /// Area of the common region.
     pub common: f64,
-    /// Area of the common region that is seated.
     pub seated: f64,
     /// Common area, each probe counted less the farther it stands off.
     pub score: f64,
@@ -58,8 +47,7 @@ pub(super) struct Reading {
     pub correspondences: Vec<Shared>,
 }
 
-/// Read `probes` under `pose` against `target`. `trained` tells which probes
-/// seated the pose.
+/// Read `probes` under `pose` against `target`; `trained` marks the probes that seated it.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn read_pose<T: Target>(
     probes: &[Probe],
@@ -114,7 +102,6 @@ pub(super) fn read_pose<T: Target>(
     reading
 }
 
-/// Area-weighted median, root mean square and 95th percentile of distances.
 fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<ResidualSummary> {
     let mut values: Vec<(f64, f64)> = shared.map(|s| (s.distance, s.area)).collect();
     values.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -140,10 +127,7 @@ fn residual_summary<'a>(shared: impl Iterator<Item = &'a Shared>) -> Option<Resi
     })
 }
 
-/// Which motions the common region holds and which it lets slide: the
-/// area-weighted mean of the plane constraints of its probes, rotations taken
-/// about the region's centre and scaled by its radius, as rising eigenvalues
-/// with their vectors.
+/// Motions the common region holds, about its centre, as eigenvalues and vectors.
 pub(super) struct Hold {
     pub values: [f64; 6],
     pub vectors: [[f64; 6]; 6],
@@ -200,9 +184,7 @@ pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
     })
 }
 
-/// Share by which the moving surface would have to grow to fit the fixed
-/// surface around `pose`. Two scans of one object read zero; a scan in other
-/// units or of a deformed object does not, and no rigid pose removes that.
+/// Share by which the moving surface must grow to fit the fixed surface near `pose`.
 /// `None` when the surface does not determine it.
 pub(super) fn size_trend<T: Target>(
     probes: &[Probe],
@@ -255,10 +237,8 @@ pub(super) fn size_trend<T: Target>(
     solve_symmetric(&matrix, &right).map(|found| found[6] / radius)
 }
 
-/// Largest drift of `centre`, in millimetres, and largest turn, in degrees,
-/// when `pose` is seated again with each eighth of the surface around
-/// `centre` left out. A pose that rests on one part of the common surface
-/// moves when that part is taken away. Absent when a seating fails.
+/// Largest drift in millimetres and turn in degrees when each eighth of the surface
+/// is left out of seating. Absent when a seating fails.
 pub(super) fn left_out_drift<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -299,8 +279,7 @@ pub(super) fn left_out_drift<T: Target>(
     Some(drift)
 }
 
-/// Join the two directions into the evidence of one pose. `areas` are the
-/// eligible areas of the moving and the fixed scan.
+/// Join both directions into the evidence of one pose; `areas` are the eligible areas.
 pub(super) fn combine_readings(forward: &Reading, backward: &Reading, areas: [f64; 2]) -> CandidateEvidence {
     let mut evidence = CandidateEvidence {
         eligible_area_mm2: Metric::Measured(areas),
@@ -329,7 +308,6 @@ pub(super) fn combine_readings(forward: &Reading, backward: &Reading, areas: [f6
         evidence.reciprocal_fraction =
             Metric::Measured(common / forward.common.max(backward.common));
     }
-    // Probes that seated the pose against probes that did not.
     let rms = |trained: bool| residual_summary(both().filter(|s| s.trained == trained)).map(|s| s.rms);
     if let (Some(training), Some(holdout)) = (rms(true), rms(false)) {
         evidence.holdout_ratio = Metric::Measured(holdout / training.max(0.02));
