@@ -338,8 +338,7 @@ fn export_path_already_exists(error: &occluview_formats::FormatError) -> bool {
     )
 }
 
-/// The layer's mesh with its scene transform baked into positions and normals.
-/// The bake runs in `f64` and narrows once at the end.
+/// The layer's mesh with its scene transform baked into positions and normals in `f64`.
 pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
     if entry.transform == Affine3A::IDENTITY {
         return (*entry.mesh).clone();

@@ -1,5 +1,5 @@
-//! Boundary-loop discovery and planar ear-clip capping for hole filling.
-//! Owns the rim machinery; orchestration stays in `holes.rs`.
+//! Boundary-loop discovery and planar ear-clip capping; orchestration stays in
+//! `holes.rs`.
 
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
@@ -7,10 +7,8 @@ use std::collections::{HashMap, HashSet};
 
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
-/// Every directed edge of a mesh, sorted with its owning triangle. Vertex
-/// indices fit `u32`.
+/// Every directed edge of a mesh, sorted with its owning triangle.
 pub(crate) struct DirectedEdgeOwners {
-    /// `(packed edge, owning triangle)`, sorted by key, one entry per edge.
     edges: Vec<(u64, u32)>,
 }
 
@@ -73,13 +71,12 @@ impl DirectedEdgeOwners {
 pub(crate) enum BoundaryWalk {
     /// The chain closed back on its start: a simple rim, in ring order.
     Rim(Vec<usize>),
-    /// The chain did not close. `path` is its coverage; `stopped_at` is the
-    /// vertex with no free successor.
+    /// The chain did not close; `stopped_at` is the vertex with no free successor.
     Open { path: Vec<usize>, stopped_at: usize },
 }
 
-/// Follow the boundary half-edge chain from `start` until it closes. Every
-/// touched vertex is recorded in `visited` whether it closes or not.
+/// Follow the boundary half-edge chain from `start` until it closes; every
+/// touched vertex enters `visited`.
 pub(crate) fn walk_boundary_loop(
     start: usize,
     next_boundary_vertex: &BoundaryNextMap,
@@ -119,9 +116,8 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a walked rim wherever it passes through two indices at the same exact
-/// position, so a hole touching the scan border or another hole caps its own
-/// rim. Each part keeps both copies and closes over the zero-length edge.
+/// Split a walked rim at two indices with identical positions, so a hole
+/// touching the border or another hole caps its own rim.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
@@ -138,7 +134,6 @@ pub(crate) fn split_loop_at_coincident_positions(
         }
         match first_valid_coincident_pair(mesh, &current) {
             Some((first, second)) => {
-                // Inclusive on both sides: the pair closes each part.
                 let inner: Vec<usize> = current[first..=second].to_vec();
                 let mut outer: Vec<usize> = current[second..].to_vec();
                 outer.extend_from_slice(&current[..=first]);
@@ -148,13 +143,12 @@ pub(crate) fn split_loop_at_coincident_positions(
             None => finished.push(current),
         }
     }
-    // Deterministic order by lowest original vertex index.
     finished.sort_by_key(|part| part.first().copied().unwrap_or(usize::MAX));
     finished
 }
 
-/// The lexicographically smallest index pair with identical positions whose
-/// split keeps 3+ edges on both sides.
+/// The lexicographically smallest pair with identical positions and 3+ edges
+/// on both sides.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -200,7 +194,6 @@ fn first_valid_coincident_pair(
 }
 
 /// Boundary successor map, directed-edge owners, and sorted boundary starts.
-/// Fails with `MalformedMesh` on an invalid triangle index.
 pub(crate) fn build_boundary_maps(
     mesh: &MeshEditBuffers,
 ) -> Result<(BoundaryNextMap, DirectedEdgeOwners, Vec<usize>), MeshEditError> {
@@ -218,8 +211,7 @@ pub(crate) fn build_boundary_maps(
         }
     }
 
-    // Only one-in-one-out vertices get a successor, so walks dead-end at
-    // junctions instead of merging rims.
+    // Only one-in-one-out vertices get a successor, so walks dead-end at junctions.
     let is_manifold_boundary =
         |vertex: usize| out_degree.get(&vertex) == Some(&1) && in_degree.get(&vertex) == Some(&1);
 

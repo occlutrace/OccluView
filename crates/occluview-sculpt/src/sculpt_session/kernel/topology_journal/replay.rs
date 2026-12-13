@@ -229,8 +229,7 @@ impl TopoJournal {
 }
 
 impl SculptSession {
-    /// Apply one journal record in one direction, refusing on any mismatch. A new
-    /// event kind needs an arm for both directions.
+    /// Apply one journal record in one direction, refusing on any mismatch.
     #[allow(
         clippy::too_many_lines,
         reason = "one arm per record and direction; splitting it hides the pairing"
@@ -390,8 +389,7 @@ impl SculptSession {
                 let Some(slot) = journal.collapsed.get(index as usize) else {
                     return false;
                 };
-                // The paired rewire moved the tail face into the removed slot; check
-                // the tail, then truncate the dense prefix.
+                // The paired rewire moved the tail face into the removed slot; check the tail.
                 if self.tris.len() / 3 != slot.last as usize + 1 {
                     return false;
                 }
@@ -487,8 +485,7 @@ impl SculptSession {
         groups
     }
 
-    /// Undo one split-stroke: restore rewired corners, truncate the appended tail,
-    /// then rebuild the touched adjacency. Fails closed on any inconsistency.
+    /// Undo one split-stroke: restore rewired corners and truncate the appended tail.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_inverse(&mut self, journal: &TopoJournal) -> bool {
         // Dense live prefix: the vec length is the live count.
@@ -503,8 +500,7 @@ impl SculptSession {
         {
             return false;
         }
-        // Validate before replaying: a corner past the array would panic in
-        // `topology.group_of`.
+        // Validate first: a corner past the array would panic in `topology.group_of`.
         {
             let present = self.verts.len() / 3;
             let live_groups = self.topology.group_count();

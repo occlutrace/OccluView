@@ -82,7 +82,6 @@ impl RepairOptions {
     }
 }
 
-/// Summary of one [`repair_mesh`] run.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RepairReport {
     pub input_vertices: usize,

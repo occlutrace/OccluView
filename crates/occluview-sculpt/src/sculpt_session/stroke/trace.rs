@@ -3,16 +3,13 @@ use std::sync::atomic::AtomicBool;
 
 use super::super::{diag, visible_ray};
 
-/// Travel one dab footprint stands for, as a share of the brush radius; it
-/// sizes remesh work by area crossed, not by material dose.
+/// Travel one dab stands for, as a share of the brush radius.
 const KNIFE_SPACING_SHARE: f64 = 0.10;
 const BALL_SPACING_SHARE: f64 = 0.15;
 /// Floor for dab spacing and path sampling, millimetres.
 const MIN_SPACING_MM: f64 = 0.03;
 
-/// Remesh budget spacing along the travel path for `tip` at `radius_mm`, mm.
-/// The knife has a narrower footprint, so its swept path needs denser remesh
-/// work. The floor keeps budget estimates finite for tiny brushes.
+/// Remesh budget spacing along the travel path, mm.
 #[must_use]
 pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     let share = match tip {
@@ -22,34 +19,22 @@ pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     (radius_mm.abs() * share).max(MIN_SPACING_MM)
 }
 
-/// Path samples as a share of the radius. Between samples the step reads the
-/// surface as a straight chord; half a radius keeps that chord under the
-/// footprint on a curved surface.
+/// Path samples per radius; half keeps the chord under the footprint.
 const PATH_SAMPLE_SHARE: f64 = 0.5;
-/// Step travel in millimetres: `STEP_TRAVEL_MM` capped by
-/// `MAX_STEP_TRAVEL_SHARE` radii, then floored at `MIN_STEP_TRAVEL_SHARE`
-/// radii, which wins above 1.5 mm radius.
+/// Step travel in millimetres, clamped to these radius shares.
 const STEP_TRAVEL_MM: f64 = 3.0;
 const MIN_STEP_TRAVEL_SHARE: f64 = 2.0;
 const MAX_STEP_TRAVEL_SHARE: f64 = 4.0;
-/// Attempts to find the start of the last sweepable tail of a long pointer
-/// jump. Interpolated rays do not move linearly over the surface, so retries
-/// move the start toward the endpoint by the ratio the surface span overshot.
+/// Attempts to find the start of the last sweepable tail of a long jump.
 const STRETCH_START_TRIES: usize = 3;
-/// Bisection levels one sample interval may take before the path counts as
-/// broken. Three levels follow a steep flank or a ridge at an eighth of the
-/// sample spacing, finer than the continuity bound on any surface the
-/// pointer can see, so only a real gap or a turn onto a facing sheet breaks.
+/// Bisection levels per sample interval before the path counts as broken.
 const PATH_REFINE_DEPTH: u32 = 3;
 
 /// How a traced path ended.
 enum PathTrace {
-    /// It reached this call's endpoint.
     Continuous,
     /// A sample missed the surface or crossed a gap; the prefix stands.
     Broken,
-    /// The pointer travelled farther than one step may sweep and no reachable
-    /// tail led to its endpoint.
     TooFar,
 }
 
@@ -99,9 +84,7 @@ impl SculptSession {
         (ray_origin, ray_dir)
     }
 
-    /// Apply one ray step: raycast, trace the path from the previous step,
-    /// deform and remesh, then publish one journal slice. The caller sets
-    /// elapsed brush time; `hold` stamps once at the current ray.
+    /// Apply one ray step: trace, deform, remesh, publish one journal slice.
     #[allow(clippy::too_many_arguments)]
     pub fn dab_at_ray(
         &mut self,
@@ -123,8 +106,7 @@ impl SculptSession {
         )
     }
 
-    /// One call is one step: it ends where the pointer is and reports
-    /// `complete == true`; no work is carried to the next call.
+    /// One call is one step; no work carries to the next call.
     #[allow(clippy::too_many_arguments)]
     pub fn dab_at_ray_visible(
         &mut self,
@@ -151,10 +133,9 @@ impl SculptSession {
         }
     }
 
-    /// Cancellable form of [`Self::dab_at_ray_visible`]. `None` means a stop
-    /// was observed and the caller must discard the session and its display
-    /// mirror. `Some` with `hit == None` covers a ray miss, a missing hit
-    /// triangle, and a path break, including one after an applied prefix.
+    /// Cancellable form; `None` means a stop was observed and the session must be
+    /// discarded. `Some` with `hit == None` covers a miss, a missing hit triangle,
+    /// or a path break.
     #[allow(clippy::too_many_arguments)]
     pub fn dab_at_ray_visible_cancellable(
         &mut self,
@@ -201,8 +182,7 @@ impl SculptSession {
         }
         let dir = dir.normalize_or_zero();
         ensure_not_cancelled(cancel, CancelCheckpoint::Entry)?;
-        // Everything this call commits publishes as one journal slice, in
-        // order.
+        // Everything this call commits publishes as one journal slice.
         let (slice_mark, slice_base) = self.topo_slice_point();
         let diag_before = diag::peek();
         self.live_kin = LiveKinematics::default();
@@ -254,10 +234,8 @@ impl SculptSession {
         })
     }
 
-    /// Break ray-path continuity without closing the active stroke or its
-    /// undo record. Callers use this when pointer routing temporarily skips a
-    /// sample, such as while a drag is over a UI overlay. The next ray starts
-    /// with a fresh dab instead of sweeping across the skipped region.
+    /// Break ray-path continuity without closing the stroke or its undo record.
+    /// The next ray starts a fresh dab instead of sweeping across the gap.
     pub fn break_stroke_path(&mut self) {
         self.stroke_path = None;
         self.dab_path.clear();
@@ -265,9 +243,8 @@ impl SculptSession {
         self.dab_axis = None;
     }
 
-    /// Raycast, sweep from the previous step (or stamp once for a press or
-    /// hold), then deform and remesh. Returns dirty vertices, the endpoint hit
-    /// and whether a dab was attempted; a miss or break clears the path.
+    /// Raycast, sweep, deform and remesh; returns dirty vertices, the endpoint hit
+    /// and whether a dab ran.
     #[allow(clippy::too_many_arguments)]
     #[allow(clippy::too_many_lines)]
     fn stroke_step<C: Cancellation>(
@@ -287,8 +264,7 @@ impl SculptSession {
             self.raycast_visible_for_brush_with_cancel(origin, dir, constraints, cancel)?;
         ensure_not_cancelled(cancel, CancelCheckpoint::Entry)?;
         let Some((endpoint, endpoint_normal)) = endpoint_hit else {
-            // A miss is "the pointer left the surface": the cursor must
-            // clear, not stay on the last applied dab.
+            // A miss means the pointer left the surface: clear the cursor.
             self.stroke_path = None;
             self.dab_axis = None;
             return Ok((Vec::new(), None, false));
@@ -297,8 +273,7 @@ impl SculptSession {
             self.stroke_path = None;
             return Ok((Vec::new(), None, false));
         };
-        // A camera interval that changed without both ends finite cannot be
-        // interpolated across: the step restarts from this ray.
+        // A camera interval that changed without both ends finite cannot be interpolated.
         if let Some(previous) = self.stroke_path {
             let both_finite = previous.far.is_finite() && constraints.far.is_finite();
             if !both_finite
@@ -339,8 +314,7 @@ impl SculptSession {
                 self.dab_axis = None;
                 return Ok((Vec::new(), None, false));
             }
-            // The pointer did not move along the surface: nothing to sweep.
-            // A still hand doses through the caller's hold command.
+            // Pointer did not move along the surface; a still hand doses via hold.
             self.stroke_path = Some(StrokePathState {
                 origin,
                 dir,
@@ -360,9 +334,8 @@ impl SculptSession {
         self.hit_triangle = Some(triangle);
         if swept {
             self.dab_path_spacing = spacing;
-            // The knife reads each segment's own bearing inside the sweep; the
-            // memory keeps the step's travel on the stable view plane for the
-            // next press or hold.
+            // The knife reads each segment's bearing; the memory keeps the step's
+            // travel on the view plane for the next press or hold.
             let travel = center - self.dab_path[0].point;
             let on_plane = travel - (view_axis * travel.dot(view_axis));
             if on_plane.length() > 1e-9 {
@@ -386,8 +359,7 @@ impl SculptSession {
         ensure_not_cancelled(cancel, CancelCheckpoint::AfterDab)?;
         self.dab_path.clear();
         if !continuous {
-            // The swept prefix is applied; the break itself starts a new
-            // stroke segment on the next call.
+            // The swept prefix is applied; the break starts a new segment next call.
             self.stroke_path = None;
             self.dab_axis = None;
             return Ok((moved, None, true));
@@ -415,10 +387,8 @@ impl SculptSession {
         ))
     }
 
-    /// Sample the pointer path on the current surface from the previous step's
-    /// end to this ray's hit into `dab_path`, using rays interpolated between
-    /// the two pointer rays, so the path follows the surface the operator sees.
-    /// A long jump starts at a bounded recent tail.
+    /// Sample the pointer path on the current surface into `dab_path` with
+    /// interpolated rays. A long jump starts at a bounded recent tail.
     #[allow(clippy::too_many_arguments)]
     fn trace_path<C: Cancellation>(
         &mut self,
@@ -500,8 +470,7 @@ impl SculptSession {
         Ok(PathTrace::Continuous)
     }
 
-    /// The surface under the pointer ray `amount` of the way from the
-    /// previous step's ray to this call's, with the face it hit.
+    /// The surface under an interpolated ray and the face it hit.
     fn path_ray_hit<C: Cancellation>(
         &mut self,
         previous: StrokePathState,
@@ -539,9 +508,8 @@ impl SculptSession {
         Ok(Some((hit, normal, triangle)))
     }
 
-    /// Append `to` after `from`. While the two hits are too far apart for one
-    /// continuous stretch, the ray interval between them is bisected, so a
-    /// steep flank or a ridge crossing keeps its path instead of breaking it.
+    /// Append `to` after `from`, bisecting the ray interval while the hits are
+    /// too far apart for one continuous stretch.
     #[allow(clippy::too_many_arguments)]
     fn join_path<C: Cancellation>(
         &mut self,

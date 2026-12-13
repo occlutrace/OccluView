@@ -24,7 +24,6 @@ impl EditVertex {
     }
 }
 
-/// Whether the input carries triangle connectivity or just points.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshTopology {
     #[default]
@@ -43,7 +42,6 @@ pub struct MeshEditBuffers {
 }
 
 impl MeshEditBuffers {
-    /// Number of triangles represented by `indices`.
     #[must_use]
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
@@ -150,7 +148,6 @@ impl FaceSelection {
         self.selected_faces.is_empty()
     }
 
-    /// Number of selected faces.
     #[must_use]
     pub fn selected_count(&self) -> usize {
         self.selected_faces

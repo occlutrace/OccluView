@@ -18,12 +18,10 @@ use crate::{align::align_panel_map, ui::ui_theme};
 /// Window width, matching the mesh editor.
 const WINDOW_WIDTH: f32 = 320.0;
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
-/// Height of a small labelled control.
 pub(crate) const CHIP_HEIGHT: f32 = 26.0;
 /// Corner radius shared by every window control.
 pub(crate) const CHIP_ROUNDING: f32 = 5.0;
 
-/// Pointer interactions exposed by the window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AlignTab {
     #[default]
@@ -490,7 +488,6 @@ fn status(ui: &mut egui::Ui, status: Option<&str>) {
     );
 }
 
-/// Cancel and Done, the pair the mesh editor also ends on.
 fn commit(
     ui: &mut egui::Ui,
     moved: bool,

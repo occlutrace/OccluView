@@ -21,8 +21,7 @@ pub(super) struct LayerRowIds<'a> {
     pub(super) hover: Option<&'a str>,
     /// Layer currently open in the mesh editor.
     pub(super) active: bool,
-    /// Generic Layers focus, separate from editor ownership so a click cannot
-    /// retarget an open editor.
+    /// Generic Layers focus, separate from editor ownership.
     pub(super) focused: bool,
 }
 

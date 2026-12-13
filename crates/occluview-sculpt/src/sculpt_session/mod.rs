@@ -1,9 +1,5 @@
-//! Mutable sculpt session over one mesh: brush topology, current-surface
-//! raycast, sparse undo, anti-inversion rollback and thin-wall reserve.
-//!
-//! Declares the brush vocabulary (`BrushMode`, `Dab`, `DabDiagnostics`,
-//! `StrokePathResult`), the `SculptSession` state and the geometry helpers its
-//! sibling modules share.
+//! Mutable sculpt session over one mesh: brush topology, current-surface raycast,
+//! sparse undo, anti-inversion rollback and thin-wall reserve.
 
 use glam::DVec3;
 use std::cmp::Ordering;
@@ -11,9 +7,7 @@ use std::collections::BinaryHeap;
 
 pub use crate::TipStamp;
 
-/// Brush time one full dab dose stands for, in milliseconds. Every call uses
-/// this interval whether its ray rests or travels; elapsed time is capped
-/// against it so a delayed sample cannot release a burst.
+/// Brush time one full dab dose stands for, in milliseconds; elapsed time is capped against it.
 pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 
 /// The same full-dose interval in seconds, for callers that pace in seconds.
@@ -34,9 +28,7 @@ pub(crate) use kernel::PAR_FLOOR;
 use ray_buckets::TriBuckets;
 use sdf::WallProbe;
 use sheet::SpineSample;
-/// Counters are thread-local: the per-vertex clamp runs under `&self` and the
-/// parallel build requires `SculptSession: Sync`. One session lives on one
-/// worker thread.
+/// Thread-local dab counters, so `SculptSession` stays `Sync` under `&self`.
 pub(super) mod diag {
     use super::DabDiagnostics;
     use std::cell::Cell;
@@ -68,25 +60,20 @@ pub(super) mod diag {
         })
     }
 
-    /// Copy the running counters without resetting them. Live dab traces
-    /// subtract this snapshot from the post-call totals so one pointer
-    /// segment reports its own refusals, not the whole stroke.
+    /// Copy the running counters without resetting them.
     pub(super) fn peek() -> DabDiagnostics {
         DAB.with(Cell::get)
     }
 }
 
-/// Per-stroke dab counters. Slots 4, 5 and 7 are reserved for wire
-/// compatibility: no dab writes them, and `encode` keeps their positions.
+/// Per-stroke dab counters; slots 4, 5 and 7 are reserved for wire compatibility.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DabDiagnostics {
     /// No seed triangle for the dab (stale pick, ray left the surface).
     pub seed_missing: u32,
     /// The region flood came back empty (sheet gate, clip, isolated patch).
     pub region_empty: u32,
-    /// Vertices whose step budget is zero or unusable: no move at all.
     pub clamp_zero: u32,
-    /// Vertices whose move the per-vertex budget truncated.
     pub clamp_truncated: u32,
     /// RESERVED. Always zero; kept so the wire order does not shift.
     pub gain_scaled_dabs: u32,
@@ -96,12 +83,9 @@ pub struct DabDiagnostics {
     pub rollback_resets: u32,
     /// RESERVED. Never written; always zero.
     pub already_unsafe_dabs: u32,
-    /// Dabs that committed no movement, including dabs whose weights are zero.
-    /// This reports the operator's "the brush does nothing" symptom separately
-    /// from per-guard refusals.
+    /// Dabs that committed no movement, including zero-weight dabs.
     pub no_move_dabs: u32,
-    /// Region points the dabs walked, so "no movement" can be read against how
-    /// much surface the brush actually covered.
+    /// Region points the dabs walked, so no movement can be read against coverage.
     pub region_points_total: u32,
 }
 
@@ -122,8 +106,7 @@ impl DabDiagnostics {
         }
     }
 
-    /// Flat wire order shared with the operator report. Slots 4, 5 and 7 are
-    /// reserved and must be ignored; `new` writes 1000 into slot 5.
+    /// Flat wire order shared with the operator report; reserved slots are ignored.
     pub fn encode(self) -> [u32; 10] {
         [
             self.seed_missing,
@@ -150,8 +133,7 @@ pub use visible_ray::SculptRayConstraints;
 
 pub use crate::{RemeshPolicy, SurfacePoint, SurfaceTopology, TopologyRevision};
 use grid::GroupGrid;
-/// Densification journal types, exposed for consumers that mirror a
-/// session's topology as it changes.
+/// Densification journal types, exposed for consumers mirroring topology.
 pub use kernel::{TopoJournal, TopoSlice};
 
 /// Brush modes. The discriminants are part of the wire contract.
@@ -163,8 +145,7 @@ pub enum BrushMode {
     Erode = 1,
     /// Explicit local relaxation, a few passes per dab.
     Smooth = 2,
-    /// Level toward the selection plane. Discriminant 3 is stable on the wire;
-    /// the viewer UI does not expose it.
+    /// Level toward the selection plane.
     Flatten = 3,
     /// Gently even small surface detail while preserving the broad form.
     Relax = 4,
@@ -184,19 +165,16 @@ impl BrushMode {
     }
 }
 
-/// One dab's inputs. `view` picks the hit and the side of the selected sheet
-/// the operator works from. It does not orient brush weights or displacement.
+/// One dab's inputs; `view` picks the hit and the side of the selected sheet.
 #[derive(Clone, Copy)]
 pub struct Dab {
     /// Mesh-local dab centre, millimetres.
     pub center: DVec3,
     /// Falloff radius in mesh-local millimetres.
     pub radius: f64,
-    /// 0..1; the default Deposit strength ships at 0.8. Brush time scales the
-    /// effect independently through [`SculptSession::set_dab_elapsed_ms`].
+    /// 0..1 dab strength; the default Deposit ships at 0.8.
     pub strength: f64,
-    /// Ray direction from the camera into the scene; used for picking and the
-    /// clicked-side sign of Add and Remove.
+    /// Ray direction from the camera into the scene.
     pub view: DVec3,
     /// The operation this dab performs.
     pub mode: BrushMode,
@@ -209,8 +187,7 @@ struct StrokePathState {
     view_axis: DVec3,
     hit: DVec3,
     normal: DVec3,
-    /// The face under `hit` after the last step's edits, so the next step's
-    /// footprint can grow from the start of its path.
+    /// The face under `hit` after the last step's edits.
     triangle: u32,
     near: f64,
     far: f64,
@@ -254,25 +231,20 @@ impl Ord for RegionQueueEntry {
 
 /// What one pointer segment produced.
 pub struct StrokePathResult {
-    /// Where the pointer ray landed on the edited surface, with its welded
-    /// brush normal. Public `raycast` methods retain split display normals.
+    /// Where the pointer ray landed, with its welded brush normal.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal changed, sorted and deduplicated.
     pub moved: Vec<u32>,
     /// Whether the call reached the pointer's end rather than breaking early.
     pub complete: bool,
-    /// The ordered journal slice this call published: the split/collapse/flip
-    /// records its own isotropic cycle committed, so the display mirror grows
-    /// by exactly the operations the kernel ran.
+    /// The ordered journal slice this call published.
     pub topo: TopoSlice,
-    /// Per-call evidence for the operator console: what the kernel did and
-    /// what the live surface looks like after this pointer segment.
+    /// What the kernel did and what the surface looks like after this segment.
     pub live: LiveTrace,
 }
 
-/// Hermite smoothstep from 0 to 1 as `t` goes 0 to `edge`, then 1. `edge` and
-/// `t` share the caller's units; a non-positive `edge` returns 1 for positive
-/// `t`.
+/// Hermite smoothstep from 0 to 1 as `t` goes 0 to `edge`, then 1. A
+/// non-positive `edge` returns 1 for positive `t`.
 fn smoothstep(edge: f64, t: f64) -> f64 {
     if edge <= 0.0 {
         return if t > 0.0 { 1.0 } else { 0.0 };
@@ -281,8 +253,7 @@ fn smoothstep(edge: f64, t: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Sign that makes "front" face the camera for this dab, decided once from the
-/// hit triangle so both sides of a thin wall use the clicked side.
+/// Sign that makes "front" face the camera, taken from the hit triangle.
 fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
     match sheet {
         Some(normal) if normal.dot(view) > 0.0 => -1.0,
@@ -309,8 +280,7 @@ fn triangle_quality(points: [DVec3; 3], double_area: f64) -> f64 {
     }
 }
 
-/// Round a candidate position to the f32 coordinates `set_v` stores before
-/// checking a geometry invariant against it.
+/// Round a candidate position to the f32 coordinates `set_v` stores.
 fn stored_position(position: DVec3) -> DVec3 {
     DVec3::new(
         position.x as f32 as f64,

@@ -5,26 +5,13 @@ use crate::error::FormatError;
 use glam::{Mat4, Quat, Vec3};
 use occluview_core::MeshBuilder;
 
-/// Nodes already entered by this traversal.
-///
-/// glTF requires a strict tree (one parent, no cycles), but nothing enforces
-/// it and `children` is attacker-controlled, so a self-listing or mutually
-/// listing pair recurses until the stack overflows: a guard-page fault, not a
-/// panic, so the `catch_unwind` barriers around the COM entry points cannot
-/// intercept it. `.glb` is registered machine-wide for thumbnails and preview,
-/// so one crafted file in a folder ends Explorer and every thumbnail around it.
-/// Refusing a second entry also bounds diamonds, where shared children multiply with depth.
+/// Nodes already entered by this traversal. glTF requires a strict tree and
+/// nothing enforces it, so refusing a second entry bounds cycles and diamonds.
 pub(super) struct VisitedNodes(Vec<bool>);
 
-/// Maximum node-hierarchy depth, root at level 0.
-///
-/// [`VisitedNodes`] bounds revisits, not depth: a chain `0 -> 1 -> 2 -> ...` is
-/// a strict tree that passes the check and recurses once per link, so a 1.2 MB
-/// file of 60000 chained nodes aborts the CLI and 139 KB overflows the 2 MiB
-/// stack the viewer parses on; the overflow is uncatchable.
-///
-/// 256 nodes may sit on one chain and the 257th is refused; real exports nest
-/// a handful of levels; a 1600-byte unoptimised frame puts the worst near 400 KiB.
+/// Maximum node-hierarchy depth, root at level 0. [`VisitedNodes`] bounds
+/// revisits, not depth: a long chain is still a strict tree, and the resulting
+/// stack overflow is uncatchable.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {
@@ -32,8 +19,7 @@ impl VisitedNodes {
         Self(vec![false; doc.nodes.len()])
     }
 
-    /// Mark `node_idx` as entered, or report the document as malformed if it
-    /// was entered before.
+    /// Mark `node_idx` as entered; a revisit is malformed.
     fn enter(&mut self, node_idx: usize) -> Result<(), FormatError> {
         match self.0.get_mut(node_idx) {
             Some(seen) if *seen => Err(malformed("node graph is cyclic or shares a child node")),
@@ -41,17 +27,14 @@ impl VisitedNodes {
                 *seen = true;
                 Ok(())
             }
-            // Out of range is left to the lookup that follows; the caller
-            // reports its own error.
+            // Out of range is left to the lookup that follows.
             None => Ok(()),
         }
     }
 }
 
-/// Material index of the first primitive under `node_idx`, depth-first.
-///
-/// Bounded by [`MAX_NODE_DEPTH`] and marks nodes in `visited`; `visited` spans
-/// every root of one read.
+/// Material index of the first primitive under `node_idx`, depth-first. Bounded
+/// by [`MAX_NODE_DEPTH`]; marks nodes in `visited`.
 pub(super) fn first_primitive_material(
     doc: &schema::Document,
     node_idx: usize,
@@ -66,18 +49,14 @@ fn search_primitive_material(
     visited: &mut VisitedNodes,
     depth: u32,
 ) -> Option<usize> {
-    // Past the depth bound there is no material to report. The walk rejects
-    // such a document outright; this traversal is independent of it and has to
-    // stop on its own rather than trust the order the two are called in.
+    // This traversal is independent of the walk and stops at the bound itself.
     if depth >= MAX_NODE_DEPTH {
         return None;
     }
     visited.enter(node_idx).ok()?;
     let node = doc.nodes.get(node_idx)?;
-    // Every `?` here has to fall out of the lookup, not out of the function:
-    // this node having no material is not the same as there being none. Ending
-    // the search on a mesh with no primitives, or an out-of-range mesh index,
-    // leaves the scan untextured with nothing said.
+    // A node without a material is not the same as no material anywhere; keep
+    // searching.
     if let Some(material) = node
         .mesh
         .and_then(|mesh_idx| doc.meshes.get(mesh_idx))
@@ -101,10 +80,8 @@ enum SceneMaterial {
     Assigned(usize),
 }
 
-/// One traversal of a document: visit set, builder and material state.
-///
-/// The visit set spans every root; a node reached from two roots is as invalid
-/// as a cycle.
+/// One traversal of a document: visit set, builder and material state. The
+/// visit set spans every root.
 pub(super) struct SceneWalk<'a> {
     doc: &'a schema::Document,
     bin_chunk: &'a [u8],

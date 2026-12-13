@@ -1,14 +1,12 @@
-//! Orthographic cameras for the cut view. Fixed view and projection fitted to
-//! the cross-section; not steerable, unlike the orbital
-//! [`occluview_core::Camera`].
+//! Orthographic cameras for the cut view: fixed view and projection fitted to
+//! the cross-section, not steerable like the orbital [`occluview_core::Camera`].
 
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use glam::Vec3;
 use occluview_core::Aabb;
 
-/// Builds an orthographic camera along the plane normal at the bbox center,
-/// framed to the projected cross-section.
+/// Orthographic camera along the normal at the bbox center, framed to the section.
 #[must_use]
 pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     if bbox.is_empty() {
@@ -25,11 +23,9 @@ pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     // Half-diagonal bounds the section without projecting corners.
     let half_diag = bbox.half_diagonal().max(1.0);
 
-    // Look into the cut from the cut-away side.
     let eye_standoff = half_diag * 4.0;
     let eye = center - normal * eye_standoff;
 
-    // Non-parallel up vector.
     let up = if normal.dot(Vec3::Y).abs() < 0.9 {
         Vec3::Y
     } else {
@@ -37,7 +33,6 @@ pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     };
 
     let view = glam::camera::rh::view::look_at_mat4(eye, center, up);
-    // 20% margin so the section fits.
     let half_extent = half_diag * 1.2;
     let proj = glam::camera::rh::proj::directx::orthographic(
         -half_extent,
@@ -61,18 +56,16 @@ fn slice_up_hint(normal: Vec3) -> Vec3 {
     }
 }
 
-/// World-space `(right, up)` axes for a plane normal, matching the basis
-/// `look_at_mat4` induces when the eye looks along `normal`. Point `p` on the
-/// section projects to offsets `(right · (p - focus), up · (p - focus))` in mm.
+/// World-space `(right, up)` axes matching the basis `look_at_mat4` induces when
+/// looking along `normal`. Panel offsets are `(right·d, up·d)` in world mm.
 #[must_use]
 pub fn slice_view_basis(normal: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
     slice_view_basis_with_up(forward, slice_up_hint(forward))
 }
 
-/// In-plane axes for a section with the supplied world-space up hint, which is
-/// projected into the plane. A fixed fallback keeps a degenerate hint from
-/// producing NaNs.
+/// In-plane axes with `up_hint` projected into the plane; a fixed fallback
+/// avoids NaNs from a degenerate hint.
 #[must_use]
 pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
@@ -89,9 +82,8 @@ pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     (right, up)
 }
 
-/// Builds the focused cut camera along the normal at `focus`, framed to
-/// `half_extent` on each side. `scene_extent` is the mesh half-diagonal, which
-/// sizes the standoff and far plane.
+/// Focused camera along the normal at `focus`, framed to `half_extent`;
+/// `scene_extent` sizes the standoff and far plane.
 #[must_use]
 pub fn cut_view_camera_focused(
     plane: &ClipPlane,
@@ -109,8 +101,8 @@ pub fn cut_view_camera_focused(
     )
 }
 
-/// Focused camera with an explicit in-plane up direction. Pass the basis that
-/// drew the section contour so image and contour align.
+/// Focused camera with an explicit up direction; pass the basis that drew the
+/// contour so image and contour align.
 #[must_use]
 pub fn cut_view_camera_focused_with_up(
     plane: &ClipPlane,

@@ -7,8 +7,7 @@ use occluview_core::SceneMeshId;
 
 use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 
-/// What the layer context menu needs about one layer. Shared by the overlay rows
-/// and the viewport right-click menu.
+/// What the layer context menu needs about one layer.
 // Five independent display/state flags, not a state machine, see SceneMesh.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone)]
@@ -20,7 +19,6 @@ pub(crate) struct LayerMenuTarget {
     pub(crate) visible: bool,
     pub(crate) wireframe: bool,
     pub(crate) face_editable: bool,
-    /// Point clouds are exportable as PLY/OBJ even though they are not face-editable.
     pub(crate) can_export: bool,
     /// Scan colours shown instead of the flat neutral material.
     pub(crate) show_vertex_colors: bool,
@@ -427,8 +425,7 @@ fn layer_menu_button(
     response
 }
 
-/// One custom-painted context-menu row: a vector glyph in a fixed left gutter,
-/// then the label. Fully painted so every row aligns on the same gutter.
+/// One custom-painted context-menu row: a vector glyph in a fixed gutter, then the label.
 pub(super) fn menu_item(
     ui: &mut egui::Ui,
     icon: AppIcon,

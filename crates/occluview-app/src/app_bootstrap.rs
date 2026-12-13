@@ -35,7 +35,6 @@ use graphics::{
     validate_graphics_environment,
 };
 
-/// Log lines kept in the crash-report ring buffer.
 const CRASH_LOG_CAPACITY: usize = 50;
 /// Startup boundaries kept in `startup-journal.log` (metadata only, no paths).
 const STARTUP_JOURNAL_CAPACITY: usize = 64;
@@ -654,7 +653,6 @@ fn notify_desktop(title: &str, report: &str, urgency: &str) -> &'static str {
                 return channel;
             }
             Ok(false) => {
-                // The program ran and refused: try the next channel.
                 tracing::warn!(channel, "the desktop did not accept the notice");
             }
             Err(error) => {

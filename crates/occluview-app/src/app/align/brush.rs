@@ -1,11 +1,8 @@
-//! Painting the markings that best-fit matching ignores, on either scan of
-//! the pair. Dabs reuse the cached geometry positions, edit the mask in place,
-//! and re-colour only the vertices they touched.
+//! Painting the markings that best-fit matching ignores, on either scan of the
+//! pair.
 //!
 //! The Mesh selection opens on both scans, so a stroke lands on whichever scan
-//! is under the pointer; an overlapping second scan is marked too rather than
-//! skipped. Naming one scan stays available for the overlapping case, where
-//! nearest-hit picking alone would put the stroke on the wrong one.
+//! is under the pointer; naming one scan stays available for overlaps.
 use glam::DVec3;
 use occluview_align::{MaskEdit, Rigid};
 use occluview_core::{SceneMesh, SceneMeshId};
@@ -28,8 +25,7 @@ fn resize_align_brush_from_wheel(
     brush: &mut crate::align::align_brush::AlignBrush,
     ctx: &egui::Context,
 ) -> bool {
-    // Some platforms turn a shifted wheel into horizontal scroll, so read
-    // whichever axis actually moved.
+    // Shifted wheels arrive as horizontal scroll on some platforms.
     let raw = super::super::app_input::raw_wheel_delta(ctx);
     let scroll = if raw.y.abs() >= raw.x.abs() {
         raw.y
@@ -45,8 +41,7 @@ fn resize_align_brush_from_wheel(
 }
 
 impl SceneContext<'_> {
-    /// Paint or clear under the pointer. Returns whether the brush owns this
-    /// frame's pointer.
+    /// Paint or clear under the pointer; returns whether the brush owns the pointer.
     #[expect(
         clippy::too_many_lines,
         reason = "one stroke transaction pairs hit capture with mask invalidation"
@@ -62,9 +57,8 @@ impl SceneContext<'_> {
         let primary_down =
             ctx.input(|input| input.pointer.button_down(egui::PointerButton::Primary));
         if !primary_down {
-            // The stroke ended. The markings changed what would be matched and
-            // measured, so a map drawn before them is stale. Drop it rather
-            // than recompute it behind the operator's hand.
+            // Markings changed what would be matched, so drop the stale map instead
+            // of recomputing it.
             if self.tools.align.markings.close_stroke() {
                 self.invalidate_deviation_map(
                     &self
@@ -72,12 +66,10 @@ impl SceneContext<'_> {
                         .locale
                         .tr(crate::i18n::message_id!("align-status-markings-changed")),
                 );
-                // The release frame still reads as a click. An armed brush owns
-                // it, or one dab would also drop an alignment arrow.
+                // An armed brush owns the release click, or a dab would also drop an arrow.
                 return true;
             }
-            // A complete tap may arrive within one frame with the button up.
-            // It still belongs to the brush and must not place an arrow.
+            // A complete tap may arrive with the button up; it still belongs to the brush.
             if !response.clicked_by(egui::PointerButton::Primary) {
                 return false;
             }
@@ -88,15 +80,12 @@ impl SceneContext<'_> {
         else {
             return false;
         };
-        // The brush's own size slider sits inches from the cursor, and its
-        // window floats over the mesh. Without this, dragging that slider
-        // would paint a dab per frame on whatever is behind the window.
+        // The brush's own slider floats over the mesh; dragging it must not paint.
         if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
             return false;
         }
-        // The cloned scene handle is dropped at the end of this block, before
-        // the preview colours are attached below, so `Arc::make_mut` does not
-        // copy the vertex array on this per-frame path.
+        // Drop the scene clone before the preview colours attach, so `Arc::make_mut`
+        // does not copy the vertices.
         let target = self.tools.align.brush.target();
         let erases = self
             .tools
@@ -109,9 +98,7 @@ impl SceneContext<'_> {
             let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) else {
                 return false;
             };
-            // Every side the Mesh selection covers takes the dab where the
-            // cursor's ray meets that side's surface; with Both (the default)
-            // an overlapping second scan is marked too rather than skipped.
+            // Every covered side takes the dab where the cursor ray meets it.
             let named: Vec<(AlignSide, SceneMeshId)> = target
                 .sides()
                 .iter()
@@ -138,8 +125,7 @@ impl SceneContext<'_> {
                     f64::from(hit.point.y),
                     f64::from(hit.point.z),
                 );
-                // Cached: rebuilding positions per dab copies the whole vertex
-                // array.
+                // Cached: rebuilding positions per dab copies the whole vertex array.
                 let positions = self.tools.align.geometry.local_positions(entry);
                 let mesh = MarkedMesh {
                     positions: &positions,
@@ -165,8 +151,7 @@ impl SceneContext<'_> {
             self.tools.align.markings.close_stroke();
         }
         if painted_layers.is_empty() {
-            // A side that exists but is not under the pointer is not an error:
-            // with Both checked the other side usually was.
+            // A side that exists but is not under the pointer is not an error.
             return true;
         }
         let reason = self
@@ -182,9 +167,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Shift+wheel resizes the brush instead of zooming the camera, matching the
-    /// sculpt brush so the application keeps one size gesture rather than one
-    /// per tool.
+    /// Shift+wheel resizes the brush instead of zooming.
     pub(in crate::app) fn handle_align_brush_wheel(
         &mut self,
         response: &egui::Response,
@@ -193,9 +176,7 @@ impl SceneContext<'_> {
         if !self.input_allowed || !self.tools.align.brush.is_armed() {
             return false;
         }
-        // Over the viewport itself, not over a window floating on it: the
-        // brush's own size slider takes a plain wheel, and a shifted wheel
-        // there must not also resize the brush behind it.
+        // Only over the bare viewport; a wheel over the brush's slider must not resize it.
         let over_viewport = ctx
             .pointer_hover_pos()
             .is_some_and(|pointer| self.pointer_on_bare_viewport(ctx, response.rect, pointer));
@@ -234,8 +215,7 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, viewport_rect, pointer) {
             return;
         }
-        // The viewport camera is orthographic, so a millimetre maps to a fixed
-        // number of pixels regardless of depth.
+        // Orthographic camera: a millimetre maps to a fixed pixel count.
         let mm_per_pixel = crate::align::align_drag::mm_per_pixel(
             camera.orthographic_height,
             viewport_rect.height(),
@@ -244,8 +224,7 @@ impl SceneContext<'_> {
         if !radius_px.is_finite() || radius_px < 2.0 {
             return;
         }
-        // Green marks out, red erases; the ring says which this drag will be,
-        // Shift included.
+        // Green marks out, red erases; the ring reflects Shift.
         let shift = ctx.input(|input| input.modifiers.shift);
         let ink = if self.tools.align.brush.erases(shift) {
             egui::Color32::from_rgb(196, 82, 72)
@@ -258,16 +237,13 @@ impl SceneContext<'_> {
         canvas.circle_filled(pointer, 1.5, ink.gamma_multiply(0.7));
     }
 
-    /// Apply one whole-mesh command. With the Mesh selection on Both, which is
-    /// the default, every side of the pair is commanded.
+    /// Apply one whole-mesh command to every side the Mesh selection covers.
     pub(in crate::app) fn apply_align_mask_command(&mut self, command: MaskCommand) {
         // Copied out of the brush so the session can be edited in the loop.
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();
         for side in sides {
-            // One side at a time: a `SceneMesh` clone is a whole vertex array,
-            // so taking both up front doubles peak transient memory to save
-            // nothing.
+            // One side at a time: a `SceneMesh` clone is a whole vertex array.
             let taken = {
                 let Some(scene) = self.document.scene.clone() else {
                     return;
@@ -284,8 +260,7 @@ impl SceneContext<'_> {
             }
         }
         if reached_sides.is_empty() {
-            // No side reached a mask: Mark automatic is the only command that
-            // can decline, and it declines when no pair is placeable yet.
+            // Mark automatic is the only command that can decline: no placeable pair yet.
             self.tools.align.status = Some(if command == MaskCommand::MarkAutomatic {
                 self.ui
                     .locale
@@ -296,7 +271,6 @@ impl SceneContext<'_> {
             return;
         }
         // Mark automatic can empty a non-empty mask by covering the whole layer.
-        // Commands that clear the mask on purpose keep their own report.
         let emptied = command == MaskCommand::MarkAutomatic
             && reached_sides
                 .iter()
@@ -321,8 +295,6 @@ impl SceneContext<'_> {
     }
 
     /// What one whole-mesh command did, in the operator's words.
-    ///
-    /// The rule sentence names the rule; the per-side sentence names the scan.
     fn mask_command_report(&self, command: MaskCommand, reached: &[AlignSide]) -> String {
         let report = self.ui.locale.tr(command.report_key());
         if reached.len() == AlignSide::BOTH.len() {
@@ -349,8 +321,7 @@ impl SceneContext<'_> {
             .tr_with(command.report_side_key(), &[("name", &name)])
     }
 
-    /// Run one command against one side. Returns the outcome, or `None` when the
-    /// side's transform is not rigid.
+    /// Run one command against one side; `None` when the transform is not rigid.
     fn apply_mask_command_to_side(
         &mut self,
         command: MaskCommand,
@@ -358,8 +329,7 @@ impl SceneContext<'_> {
         entry: &SceneMesh,
     ) -> Option<crate::align::align_markings::MaskCommandOutcome> {
         let pose = Rigid::from_affine(&entry.transform)?;
-        // "Mark automatic" keeps a disc at each arrow end, and the arrows only
-        // touch the surface they were clicked on.
+        // Arrows only touch the surface they were clicked on.
         let keep: Vec<DVec3> = if command == MaskCommand::MarkAutomatic {
             self.side_arrow_points(side, entry)
         } else {
@@ -400,7 +370,6 @@ impl SceneContext<'_> {
             .collect()
     }
 
-    /// Which layer one side of the alignment is.
     fn side_layer(&self, side: AlignSide) -> Option<SceneMeshId> {
         match side {
             AlignSide::Moving => self.tools.align.tool.moving_layer(),
@@ -408,39 +377,30 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drop both masks. A mask is indexed by one layer's vertices, so it goes
-    /// whenever the pair changes.
+    /// Drop both masks; a mask is indexed by one layer's vertices.
     pub(in crate::app) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
-        // The preview belongs to the markings. Left attached, a cleared pair
-        // keeps blue that matches no mask, and the cached colour array stays
-        // behind for the next dab to take the sparse path and re-attach.
+        // The preview belongs to the markings; a cleared pair must not keep blue.
         if self.tools.align.overlay == AlignOverlay::Marks {
             self.clear_deviation_overlay();
         }
     }
 
-    /// Sync the markings preview with the armed state: repaint both sides while
-    /// the brush is armed, drop it when it is not.
+    /// Sync the markings preview with the armed state.
     pub(in crate::app) fn refresh_marks_overlay(&mut self) {
         if !self.tools.align.brush.is_armed() {
             if self.tools.align.overlay == AlignOverlay::Marks {
                 self.clear_deviation_overlay();
             }
-            // Opening an unmarked brush also hides the map, without attaching
-            // a region overlay. Restore any still-authorized reading on close.
+            // Opening an unmarked brush also hides the map; restore it on close.
             self.measure_if_shown();
             return;
         }
-        // A measured map and the markings are both per-vertex colours on the
-        // same layers, so only one of them can be up. The brush wins: the
-        // operator is about to change what the map measured anyway.
+        // Map and markings share the same per-vertex colours, so the brush wins.
         if self.tools.align.overlay == AlignOverlay::Map {
             self.clear_deviation_overlay();
         }
-        // A measurement already running would land on top of the markings a
-        // moment later. Retiring the generation drops it at the door instead of
-        // letting it race the brush.
+        // Retire a running measurement so it cannot land on the markings.
         if let Some(worker) = self.tools.align.worker.as_ref() {
             worker.bump_generation();
         }
@@ -451,15 +411,13 @@ impl SceneContext<'_> {
             }
         }
         if !reached {
-            // Silence here reads as a broken brush; the operator's actual
-            // problem is that no mesh has been named.
+            // Silence reads as a broken brush; the real problem is no named mesh.
             self.tools.align.status =
                 Some(self.ui.locale.tr(crate::i18n::message_id!("brush-no-mesh")));
         }
     }
 
-    /// Full rebuild, or detach when the last mark is gone. A layer with nothing
-    /// marked carries no overlay.
+    /// Full rebuild, or detach when the last mark is gone.
     fn repaint_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) -> bool {
         let marked = self
             .document
@@ -477,11 +435,8 @@ impl SceneContext<'_> {
         self.attach_overlay_colors(layer, colors, AlignOverlay::Marks)
     }
 
-    /// Patch only the vertices the last dab touched; fall back to a full
-    /// repaint when there is nothing to patch into yet.
-    ///
-    /// An erasing dab that takes the last mark off detaches the overlay, so the
-    /// layer's own display settings come back.
+    /// Patch only the vertices the last dab touched, with a full repaint as
+    /// fallback. An erasing dab that takes the last mark off detaches the overlay.
     fn patch_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) {
         let marked = self
             .document
@@ -493,9 +448,7 @@ impl SceneContext<'_> {
             self.detach_marks_overlay(layer);
             return;
         }
-        // Copy, do not `mem::take`: the markings need the list for the rest of
-        // the frame, and a per-side list is what lets a Both stroke paint both
-        // arches instead of the second dab overwriting the first.
+        // Copy, not `mem::take`: the markings need the list for the rest of the frame.
         let touched = self.tools.align.markings.touched(side).to_vec();
         let Some(patched) = self.colours_for_touched(layer, side, &touched) else {
             self.repaint_marks_overlay(layer, side);
@@ -525,8 +478,7 @@ impl SceneContext<'_> {
         )
     }
 
-    /// One colour per vertex of one side: opaque blue where the match is
-    /// excluded, the scan's own colour at paint weight 0 everywhere else.
+    /// One colour per vertex: marked blue where excluded, the scan's own colour elsewhere.
     fn colours_for_layer(&self, layer: SceneMeshId, side: AlignSide) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, layer)?;
@@ -534,8 +486,7 @@ impl SceneContext<'_> {
         let count = vertices.len();
         let mask = self.tools.align.markings.mask_for(side, mark_identity(entry));
         let mask = mask.as_ref().map(|mask| mask.as_slice());
-        // Unmarked vertices keep their own colour, texture and lighting. Only
-        // marked ones are painted by the overlay.
+        // Unmarked vertices keep their own colour, texture and lighting.
         Some(
             (0..count)
                 .map(|vertex| region_color(vertices, mask, vertex))
@@ -544,9 +495,8 @@ impl SceneContext<'_> {
     }
 }
 
-/// Overlay color for one vertex: opaque `MARKED_OUT_COLOR` when excluded, else
-/// the scan's own RGB at paint weight 0. The RGB is kept because an untextured
-/// scan takes its base color from it.
+/// Opaque `MARKED_OUT_COLOR` when excluded, else the scan's RGB at paint
+/// weight 0; untextured scans take their base colour from it.
 fn region_color(
     vertices: &[occluview_core::Vertex],
     mask: Option<&[u8]>,

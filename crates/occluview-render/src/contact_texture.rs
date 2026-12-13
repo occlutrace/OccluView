@@ -9,7 +9,6 @@
 use crate::pipeline::Renderer;
 use crate::texture::GpuTexture;
 
-/// Bytes per texel of the packed field texture (`Rgba8Unorm`).
 const FIELD_TEXEL_BYTES: usize = 4;
 
 /// Distance packed for a vertex with no opposing surface, in millimetres.
@@ -148,7 +147,6 @@ impl GpuContactMaterial {
         }
     }
 
-    /// The group-2 bind group to bind for this layer.
     pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
         &self.bind_group
     }

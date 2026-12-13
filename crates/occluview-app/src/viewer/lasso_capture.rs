@@ -1,9 +1,7 @@
 //! Frame-to-event decision logic for the armed mesh-edit lasso.
 //!
-//! Capture starts on the primary press edge, not on egui's click, so a fast hand
-//! still places a point. Freehand points are sampled while the button stays held.
-//! No egui side effects: one frame of pointer and key facts in, one
-//! [`LassoEvent`] out, so it is testable without a context.
+//! Capture starts on the primary press edge, not on egui's click; freehand points
+//! are sampled while the button is held. No egui side effects.
 
 use eframe::egui::Pos2;
 
@@ -31,7 +29,6 @@ pub(crate) struct LassoFrameInput {
     pub pointer_pos: Option<Pos2>,
     /// First captured point, if any. Pressing near it closes the outline.
     pub first_point: Option<Pos2>,
-    /// Last captured point, used for spacing and dedup.
     pub last_point: Option<Pos2>,
     pub point_count: usize,
 }
@@ -44,14 +41,11 @@ pub(crate) enum LassoEvent {
     /// Append a freehand sample from a drag.
     Sample(Pos2),
     Close,
-    /// Abandon the outline; the lasso stays armed.
     Drop,
     None,
 }
 
-/// Decide what one frame of input means.
-///
-/// Precedence: Esc, then Enter or double-click, then primary press, then freehand.
+/// Decide what one frame of input means. Precedence: Esc, close, press, freehand.
 pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
     let outline_active = input.point_count > 0;
 
@@ -64,7 +58,6 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
     }
 
     if input.enter || input.double_clicked {
-        // Too few points refuses the close and keeps the drawn outline.
         if outline_active && input.point_count >= MIN_LASSO_POINTS {
             return LassoEvent::Close;
         }
@@ -92,7 +85,6 @@ pub(crate) fn decide(input: &LassoFrameInput) -> LassoEvent {
         return LassoEvent::None;
     }
 
-    // Freehand sampling while the button is held.
     if input.down && outline_active && input.over_viewport {
         if let Some(pos) = input.pointer_pos {
             if point_is_new(pos, input.last_point) {
@@ -114,7 +106,6 @@ mod tests {
     use super::*;
     use eframe::egui::pos2;
 
-    /// A frame with no input and the given outline.
     fn frame(points: &[Pos2]) -> LassoFrameInput {
         LassoFrameInput {
             over_viewport: true,

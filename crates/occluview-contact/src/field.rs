@@ -1,12 +1,7 @@
 //! The measurement: every vertex of one surface against the other.
 //!
-//! Positive is the Euclidean gap in millimetres, zero is touch, negative is
-//! penetration onto the triangle normal, and [`NO_CONTACT_MM`] means nothing
-//! was in reach. An overlap below [`PENETRATION_EPS_MM`] reads as a gap.
-//!
-//! One index exists at a time: the opposing index is dropped before the second
-//! is built. Cancellation is checked between sides and every
-//! [`CANCEL_CHECK_STRIDE`] vertices; a cancelled call returns partial values.
+//! Positive is the gap in millimetres, zero is touch, negative is penetration;
+//! [`NO_CONTACT_MM`] means nothing was in reach. One index exists at a time.
 
 use std::time::Instant;
 
@@ -20,17 +15,11 @@ use crate::{CANCEL_CHECK_STRIDE, NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIU
 /// What to measure and how the result is post-processed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
-    /// Farthest a vertex may look for the opposing surface, in millimetres.
-    ///
-    /// The gap side is gated at this value. Penetration is never searched to
-    /// less than [`SEARCH_RADIUS_MM`]; a larger value widens both sides. A
-    /// non-finite or non-positive value falls back to [`SEARCH_RADIUS_MM`].
+    /// Farthest a vertex may look for the opposing surface, in millimetres. The
+    /// gap side is gated at this value; penetration is never searched below
+    /// [`SEARCH_RADIUS_MM`].
     pub search_radius_mm: f64,
     /// Collapse each connected penetration patch to its peak depth.
-    ///
-    /// Default false. True suits a multi-hue ramp, where intermediate depths
-    /// would otherwise paint a ring around the painted peak; false keeps the
-    /// depth variation inside a mark. Neither mode measures physical force.
     pub flatten_patches: bool,
 }
 
@@ -48,19 +37,12 @@ impl Default for ContactSettings {
 pub struct ContactDiagnostics {
     /// Wall time for the whole measurement, in milliseconds.
     pub worker_ms: f64,
-    /// Vertices on the side the marks are painted on.
     pub subject_verts: usize,
-    /// Vertices on the surface it is measured against.
     pub antagonist_verts: usize,
-    /// Subject vertices that carry a measurement.
     pub subject_measured: u32,
-    /// Antagonist vertices that carry a measurement.
     pub antagonist_measured: u32,
-    /// Subject vertices in penetration (deeper than the sign dead-band).
     pub subject_penetrating: u32,
-    /// Antagonist vertices in penetration.
     pub antagonist_penetrating: u32,
-    /// Connected contact patches on the subject surface.
     pub contacts: u32,
 }
 
@@ -71,18 +53,13 @@ pub struct ContactField {
     pub subject_signed_mm: Vec<f32>,
     /// Signed millimetres per antagonist vertex, in antagonist vertex order.
     pub antagonist_signed_mm: Vec<f32>,
-    /// What the subject surface's own field counted.
     pub stats: ContactStats,
-    /// Cost and coverage of this measurement.
     pub diagnostics: ContactDiagnostics,
 }
 
 /// Measure `subject` against `antagonist`, both already posed into world space.
-///
-/// Inputs are indexed triangles and normals come from winding, not from imported
-/// vertex normals, so the sign describes the geometry on screen. The caller
-/// composes layer transforms itself, as the align job does: this crate never
-/// sees a layer, so it cannot disagree with the renderer about where a scan is.
+/// Inputs are indexed triangles and normals come from winding, not imported
+/// vertex normals.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -104,8 +81,7 @@ pub fn compute_contact_field(
             subject_signed_mm = probe(subject.positions, &index, settings.search_radius_mm, cancel);
         }
         if !cancel.is_cancelled() {
-            // The first index is dropped by now: holding two grids from a
-            // million-vertex pair is the memory peak that decides whether this fits on a laptop.
+            // The first index is dropped by now, so only one grid is held at a time.
             if let Some(index) = SurfaceIndex::build(subject) {
                 antagonist_signed_mm = probe(
                     antagonist.positions,
@@ -142,10 +118,8 @@ pub fn compute_contact_field(
     }
 }
 
-/// Measure every vertex of `positions` against `index`.
-///
-/// Parallel and deterministic: each slot is written by exactly one task, so the
-/// result does not depend on how the work was split or how many threads ran it.
+/// Measure every vertex of `positions` against `index`. Each slot is written by
+/// one task, so the result is deterministic.
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,
@@ -196,11 +170,8 @@ fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     }
 }
 
-/// The radius the spatial index is asked for.
-///
-/// Never less than [`SEARCH_RADIUS_MM`]: penetration must reach past the deepest
-/// paintable depth, or a strong interference renders as a clean tooth in the
-/// middle of its own mark.
+/// The radius the spatial index is asked for. Never less than
+/// [`SEARCH_RADIUS_MM`], so penetration reaches past the paint depth.
 fn search_reach(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > SEARCH_RADIUS_MM {
         search_radius_mm
@@ -209,7 +180,6 @@ fn search_reach(search_radius_mm: f64) -> f64 {
     }
 }
 
-/// The gate the gap side is reported through.
 fn gap_gate(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > 0.0 {
         search_radius_mm
@@ -218,12 +188,10 @@ fn gap_gate(search_radius_mm: f64) -> f64 {
     }
 }
 
-/// How many vertices carry a measurement.
 fn measured_count(values: &[f32]) -> u32 {
     to_u32(values.iter().filter(|value| value.is_finite()).count())
 }
 
-/// How many vertices are measurably inside the opposing surface.
 fn penetrating_count(values: &[f32]) -> u32 {
     to_u32(
         values
@@ -233,8 +201,7 @@ fn penetrating_count(values: &[f32]) -> u32 {
     )
 }
 
-/// A signed measurement narrowed to `f32` for the field. Out-of-range values
-/// become infinite.
+/// A signed measurement narrowed to `f32`; out-of-range values become infinite.
 #[allow(clippy::cast_possible_truncation)]
 fn narrow_to_f32(value: f64) -> f32 {
     value as f32
