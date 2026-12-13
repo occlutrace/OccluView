@@ -1,24 +1,18 @@
-//! Units of measure.
-//!
-//! OccluView works in millimeters internally. Most public APIs carry plain
-//! `f32` values in millimeters (e.g. `radius_mm`), with the unit in the name.
-//! [`Millimeters`] is used where a unit-bearing type matters. Conversion from
-//! format-native units lives in `occluview-formats`.
+//! Units of measure. OccluView works in millimeters; most public APIs carry
+//! plain `f32` millimeters with the unit in the name. Format conversion lives
+//! in `occluview-formats`.
 
 use core::fmt;
 use core::ops::{Add, Sub};
 
-/// A length in millimeters, OccluView's canonical unit. Add and subtract only;
-/// there is no `Mul`, so a length cannot be squared by accident.
+/// A length in millimeters. Add and subtract only; no `Mul`.
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(transparent)]
 pub struct Millimeters(pub(crate) f32);
 
 impl Millimeters {
-    /// The zero length.
     pub const ZERO: Self = Self(0.0);
 
-    /// Construct from a millimeter value.
     #[inline]
     #[must_use]
     pub const fn new(mm: f32) -> Self {
@@ -39,7 +33,6 @@ impl Millimeters {
         Self(inch * 25.4)
     }
 
-    /// Return the value in millimeters.
     #[inline]
     #[must_use]
     pub const fn as_mm(self) -> f32 {
@@ -70,11 +63,9 @@ impl fmt::Display for Millimeters {
     }
 }
 
-/// The unit a source format declares, or fails to declare. It is recorded as
-/// import metadata so the applied scale is explicit.
+/// The unit a source format declares, or fails to declare.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
-    /// Coordinates are already millimeters.
     Millimeters,
     /// Coordinates are meters (glTF 2.0 declares meters).
     Meters,
@@ -85,32 +76,23 @@ pub enum SourceUnit {
 /// How much the [`UnitInterpretation::scale_to_mm`] factor can be trusted.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
-    /// The file declares its unit.
     Certain,
     /// The format declares nothing, so millimeters are assumed.
     AssumedMillimeters,
-    /// The declaration and the observed data disagree in practice (glTF
-    /// declares meters, but scanner exporters write millimeter numbers), so
-    /// no scale is applied and the operator must confirm the interpretation.
+    /// glTF declares meters but scanner exporters write millimeter numbers;
+    /// nothing is scaled and the operator must confirm.
     Ambiguous,
-    /// The operator explicitly selected the source interpretation. This is
-    /// provenance of a decision, not independent verification of the file.
+    /// Operator-selected interpretation: provenance, not verification.
     ConfirmedByOperator,
 }
 
-/// Import-unit metadata carried per layer: what the file declared, what
-/// scale brings it to millimeters, and whether that scale is trustworthy.
-/// Coordinates are normalized at import or by an explicit layer decision; a
-/// factor of `1.0` with anything but `Certain` confidence means "kept as-is,
-/// flagged", never "verified".
+/// Import-unit metadata per layer. A `1.0` factor below `Certain` confidence
+/// means kept as-is and flagged, not verified.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
-    /// What the source format declares.
     pub declared: SourceUnit,
-    /// Multiply file coordinates by this to get millimeters. Must be finite
-    /// and positive to be applied.
+    /// Multiply file coordinates by this to get millimeters; finite and positive.
     pub scale_to_mm: f32,
-    /// Whether the factor above is trustworthy.
     pub confidence: UnitConfidence,
 }
 
@@ -126,9 +108,7 @@ impl UnitInterpretation {
         }
     }
 
-    /// glTF declares meters, but scanner GLBs in practice carry millimeter
-    /// numbers, so coordinates are kept unchanged and the layer is flagged
-    /// ambiguous instead of silently scaling either way.
+    /// glTF: keep coordinates unchanged and flag the layer ambiguous.
     #[inline]
     #[must_use]
     pub const fn ambiguous_gltf() -> Self {

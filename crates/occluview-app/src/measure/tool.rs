@@ -10,8 +10,7 @@ use crate::measure::measure_ruler::{
     self, LinePlacement, Ruler, RulerEnd, RulerSegment,
 };
 
-/// Ignore hits closer than this to the probe origin (mm), so entry neighbours are
-/// not exits.
+/// Ignore hits this close to the probe origin (mm), so entry neighbours are not exits.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,8 +46,7 @@ pub(crate) struct ThicknessProbe {
     pub(crate) reading: ThicknessReading,
 }
 
-/// At most one armed mode, the completed rulers, an optional pending anchor, and
-/// the latest probe.
+/// At most one armed mode, the completed rulers, the pending anchor, and the latest probe.
 #[derive(Default)]
 pub(crate) struct MeasureTool {
     mode: Option<MeasureMode>,
@@ -69,8 +67,7 @@ impl MeasureTool {
         self.mode
     }
 
-    /// Arm `mode`, dropping a half-made pair; completed overlays stay until RMB
-    /// clears them.
+    /// Arm `mode`, dropping a half-made pair; completed overlays stay until RMB clears.
     pub(crate) fn arm(&mut self, mode: MeasureMode) {
         self.mode = Some(mode);
         self.pending = None;
@@ -88,7 +85,7 @@ impl MeasureTool {
         self.drag_start_measurement = None;
     }
 
-    /// Place a ruler anchor at `point`; the second of a pair returns its length in mm.
+    /// Place an anchor at `point`; the second of a pair returns its length in mm.
     /// Non-finite points are refused.
     pub(crate) fn place_ruler_point(&mut self, point: Vec3) -> Option<f64> {
         if !point.is_finite() {
@@ -109,8 +106,8 @@ impl MeasureTool {
         }
     }
 
-    /// Complete the pending pair on the line of ruler `base`, returning its length in mm.
-    /// Refused when nothing is pending, `base` is missing, or the place is not finite.
+    /// Complete the pending pair on the line of `base`; refused when nothing is
+    /// pending or the place is not finite.
     pub(crate) fn place_on_line(&mut self, base: usize, placement: LinePlacement) -> Option<f64> {
         if base >= self.rulers.len() || self.pending.is_none() {
             return None;
@@ -139,8 +136,7 @@ impl MeasureTool {
         ))
     }
 
-    /// Every completed ruler resolved to world endpoints, index-aligned with the stored
-    /// rulers.
+    /// Every completed ruler resolved to world endpoints, index-aligned with the stored rulers.
     pub(crate) fn ruler_segments(&self) -> Vec<RulerSegment> {
         measure_ruler::resolve_rulers(&self.rulers)
     }
@@ -178,9 +174,8 @@ impl MeasureTool {
         true
     }
 
-    /// Whether the dragged anchor follows the pointer yet. Latched after the click
-    /// tolerance until the drag ends, so a press does not re-pick the anchor onto
-    /// nearer surface.
+    /// Whether the dragged anchor follows the pointer yet; latched after the click
+    /// tolerance.
     pub(crate) fn ruler_drag_follows(&mut self, moved_past_click: bool) -> bool {
         self.drag_moved |= moved_past_click;
         self.drag_moved
@@ -232,8 +227,7 @@ impl MeasureTool {
         self.drag_moved = false;
     }
 
-    /// Cancel the live endpoint drag, restoring the original ruler and keeping
-    /// everything else.
+    /// Cancel the live endpoint drag, restoring the original ruler.
     pub(crate) fn cancel_ruler_drag(&mut self) -> bool {
         self.dragged_anchor = None;
         self.drag_moved = false;
@@ -268,8 +262,7 @@ impl MeasureTool {
     }
 }
 
-/// The stored end for `placement` on the line of `base`, or `None` for a non-finite
-/// place.
+/// The stored end for `placement` on the line of `base`, or `None` for a non-finite place.
 fn line_end(base: usize, placement: LinePlacement) -> Option<RulerEnd> {
     match placement {
         LinePlacement::At(t) => t.is_finite().then_some(RulerEnd::OnLine { base, t }),
@@ -286,8 +279,7 @@ pub(crate) fn format_angle(degrees: f64, number_format: NumberFormat) -> String 
     }
 }
 
-/// Next armed mode after clicking `clicked` (the active entry toggles off), and
-/// whether the cut tool must be disabled first.
+/// Next armed mode after clicking `clicked`, and whether the cut tool must be disabled.
 pub(crate) fn apply_menu_toggle(
     current: Option<MeasureMode>,
     cut_active: bool,
@@ -301,8 +293,7 @@ pub(crate) fn apply_menu_toggle(
     (next, next.is_some() && cut_active)
 }
 
-/// Whether the Measure entries are clickable; needs a pickable layer and no edit
-/// session.
+/// Whether the Measure entries are clickable; needs a pickable layer and no edit session.
 pub(crate) fn measure_menu_enabled(has_pickable_layer: bool, edit_session_active: bool) -> bool {
     has_pickable_layer && !edit_session_active
 }
@@ -334,9 +325,7 @@ pub(crate) fn format_length(
     }
 }
 
-/// Wall thickness at `point` on triangle `triangle_index`, casting inward along
-/// the interpolated normal to the nearest exit. `None` when the normal is
-/// undeterminable.
+/// Wall thickness at `point` on `triangle_index`; `None` when the normal is undeterminable.
 pub(crate) fn probe_wall_thickness(
     entry: &SceneMesh,
     triangle_index: usize,
@@ -373,8 +362,8 @@ fn world_triangle(entry: &SceneMesh, tri: &[u32]) -> Option<[Vec3; 3]> {
     Some(out)
 }
 
-/// Interpolated world-space surface normal at `point`, falling back to the face
-/// normal; `None` when both are degenerate.
+/// Interpolated world-space normal at `point`, falling back to the face normal; `None`
+/// if both degenerate.
 fn surface_normal_at(
     entry: &SceneMesh,
     tri: &[u32],
@@ -398,8 +387,7 @@ fn surface_normal_at(
     (face.is_finite() && face.length_squared() > 0.5).then_some(face)
 }
 
-/// Barycentric weights of `point`, clamped and renormalized; a degenerate triangle
-/// yields equal thirds.
+/// Barycentric weights of `point`, clamped and renormalized; equal thirds if degenerate.
 fn barycentric_weights(point: Vec3, corner_a: Vec3, corner_b: Vec3, corner_c: Vec3) -> [f32; 3] {
     let edge0 = corner_b - corner_a;
     let edge1 = corner_c - corner_a;
@@ -423,16 +411,14 @@ fn barycentric_weights(point: Vec3, corner_a: Vec3, corner_b: Vec3, corner_c: Ve
     [weight_a / sum, weight_b / sum, weight_c / sum]
 }
 
-/// Nearest exit along `direction` past the entry triangle and `SELF_HIT_EPS_MM`:
-/// distance and point.
+/// Nearest exit along `direction` past the entry triangle and `SELF_HIT_EPS_MM`.
 fn nearest_exit(
     entry: &SceneMesh,
     origin_triangle: usize,
     origin: Vec3,
     direction: Vec3,
 ) -> Option<(f32, Vec3)> {
-    // Step in the BVH's local frame; world-space rounding can put the ray behind its
-    // entry wall.
+    // Step in the BVH's local frame; world-space rounding can put the ray behind its entry wall.
     let inverse = entry.transform.inverse();
     let local_direction = inverse.transform_vector3(direction);
     if !local_direction.is_finite() || local_direction.length_squared() <= f32::EPSILON {

@@ -190,9 +190,8 @@ pub(crate) fn angle_arc(
     angle_label_anchor(corner, from, to)
 }
 
-/// Where the label of the angle between two on-screen directions at `corner`
-/// goes: on the bisector, past the arc. `None` when either direction
-/// collapses. Directions pointing opposite ways bisect along the normal.
+/// Label position for the angle at `corner`: on the bisector past the arc.
+/// `None` when a direction collapses; opposing directions bisect along the normal.
 pub(crate) fn angle_label_anchor(
     corner: egui::Pos2,
     from: egui::Vec2,
@@ -203,14 +202,13 @@ pub(crate) fn angle_label_anchor(
     Some(corner + bisector * (ANGLE_ARC_RADIUS_PX + ANGLE_LABEL_GAP_PX))
 }
 
-/// `v` scaled to unit length, or `None` when it has no usable direction.
+/// `v` scaled to unit length; `None` when it has no usable direction.
 fn normalized_direction(v: egui::Vec2) -> Option<egui::Vec2> {
     let length = v.length();
     (length.is_finite() && length > 1.0e-3).then(|| v / length)
 }
 
-/// Dashed continuation of a ruler line out to a perpendicular's foot that
-/// falls beyond the ruler's ends.
+/// Dashed continuation of a ruler line to a perpendicular's foot.
 pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
@@ -221,8 +219,7 @@ pub(crate) fn extension(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos
     );
 }
 
-/// The dashed rubber band from a pending anchor: to the pointer, or to the
-/// foot of the perpendicular a click would drop.
+/// Dashed rubber band from a pending anchor to the pointer or drop foot.
 pub(crate) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2) {
     dashed(
         painter,
@@ -233,10 +230,8 @@ pub(crate) fn rubber_band(painter: &egui::Painter, from: egui::Pos2, to: egui::P
     );
 }
 
-/// A dashed stroke (dash length `dash`, gap 4 px), clipped to the painter's
-/// clip rect first. egui emits one shape per dash along the whole segment, so
-/// an end projected far off screen would otherwise cost a shape per invisible
-/// dash, and an end at an extreme coordinate would never finish.
+/// Dashed stroke (dash length `dash`, 4 px gap), clipped to the painter's clip
+/// rect first so an off-screen end costs no shapes.
 fn dashed(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, stroke: egui::Stroke, dash: f32) {
     const GAP_PX: f32 = 4.0;
     let visible = painter.clip_rect().expand(dash + GAP_PX);
@@ -245,8 +240,8 @@ fn dashed(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, stroke: egui::S
     }
 }
 
-/// The part of segment `a`-`b` inside `rect` (Liang-Barsky), or `None` when
-/// none of it is, or when the segment is not finite.
+/// Part of segment `a`-`b` inside `rect` (Liang-Barsky); `None` when none is,
+/// or when the segment is not finite.
 fn clip_segment(
     a: egui::Pos2,
     b: egui::Pos2,
@@ -283,8 +278,8 @@ fn clip_segment(
     Some((a + d * enter, a + d * leave))
 }
 
-/// The thickness ray: halo+accent chord, anchor dot at `entry`, bare accent
-/// dot at `exit`, mm pill above `entry`. The Section panel draws the same.
+/// Thickness ray: chord, anchor dot at `entry`, accent dot at `exit`, mm pill
+/// above `entry`.
 pub(crate) fn thickness_ray(
     painter: &egui::Painter,
     entry: egui::Pos2,
@@ -338,7 +333,7 @@ mod tests {
                 let _ = angle_arc(painter, a, egui::Vec2::ZERO, egui::vec2(0.0, 1.0));
                 extension(painter, a, b);
             }
-            // Empty and long labels must not panic the galley layout either.
+            // Empty and long labels must not panic the galley layout.
             label_chip(
                 painter,
                 egui::pos2(50.0, 50.0),
@@ -420,7 +415,6 @@ mod tests {
             let label = angle_arc(painter, corner, along, up_left).expect("an arc");
             let offset = label - corner;
             assert!((offset.length() - (ANGLE_ARC_RADIUS_PX + ANGLE_LABEL_GAP_PX)).abs() < 1.0e-3);
-            // 135 degrees between them; the bisector points up and right of up.
             let bisector_angle = offset.y.atan2(offset.x).to_degrees();
             assert!((bisector_angle + 67.5).abs() < 1.0e-3, "{bisector_angle}");
             assert!(angle_arc(painter, corner, egui::Vec2::ZERO, along).is_none());

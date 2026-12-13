@@ -1,6 +1,5 @@
-//! Rim pre-cleaning: heal the cut line before the hole-fill walk. Drops
-//! dangling needle/lone triangles and welds near-coincident boundary vertices.
-//! Opt-in through `MeshEditOptions::heal_boundary_rims`; topology only.
+//! Rim pre-cleaning: heal dangling triangles and near-coincident boundary
+//! vertices before the hole-fill walk. Opt-in, topology only.
 
 use std::collections::HashMap;
 
@@ -17,7 +16,6 @@ const RIM_WELD_FRACTION: f32 = 0.05;
 /// Healed buffers, the per-original-triangle keep mask, and the defect count.
 pub(crate) struct RimHealOutcome {
     pub(crate) mesh: MeshEditBuffers,
-    /// `true` for each original triangle that survived, in original order.
     pub(crate) keep: Vec<bool>,
     /// Removed triangles plus welded vertices.
     pub(crate) healed: usize,
@@ -94,8 +92,7 @@ pub(crate) fn heal_boundary_rims(
     })
 }
 
-/// Directed edges of the alive triangles; a missing reverse is a boundary
-/// half-edge.
+/// Directed edges of the alive triangles; a missing reverse is a boundary half-edge.
 fn directed_edges(
     mesh: &MeshEditBuffers,
     alive: &[bool],
@@ -212,7 +209,6 @@ fn weld_boundary_vertices(
         return (remap, 0);
     }
 
-    // Only same or adjacent cells can be within `tol`.
     let mut grid: HashMap<[i64; 3], Vec<u32>> = HashMap::new();
     for &v in &boundary {
         let p = Vec3::from_array(mesh.vertices[v as usize].position);

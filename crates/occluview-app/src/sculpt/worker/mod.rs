@@ -115,7 +115,6 @@ struct WorkerState {
     publish_boundary: Mutex<()>,
     /// Odd while the worker mutates the shared display geometry.
     geometry_revision: AtomicU64,
-    /// The scene still needs to be reconciled with live sculpt output.
     geometry_dirty: AtomicBool,
     completion_wake: Condvar,
     stopping: AtomicBool,

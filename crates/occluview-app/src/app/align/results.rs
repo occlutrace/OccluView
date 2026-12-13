@@ -1,7 +1,4 @@
-//! What comes back from the align worker, and what it is allowed to change.
-//!
-//! Applies completed alignment jobs and invalidates results whose input scene
-//! has changed.
+//! Applying align-worker results, and invalidating them when the input scene changes.
 
 use eframe::egui;
 use occluview_align::FitRejection;
@@ -25,10 +22,7 @@ fn change_affects_pair(
 }
 
 impl SceneContext<'_> {
-    /// Invalidate a fit when one of the two selected surfaces changes
-    /// visibility. A material update is cheap, but it changes the set of
-    /// surfaces the operator can see and therefore the meaning of a later
-    /// measurement. Every visibility owner calls this same boundary.
+    /// Invalidate the fit when a selected surface changes visibility.
     pub(in crate::app) fn invalidate_alignment_for_visibility_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -46,15 +40,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Invalidate the fit when either selected layer's mesh is replaced in place.
-    ///
-    /// The structural mesh edits (repair, close holes, crop, cut, separate, a
-    /// bridge-split commit, a cancelled mesh-edit session) rebuild a scene draft
-    /// and pass through `set_scene`, which already forgets the fit. The live
-    /// sculpt commit is the one path that swaps the layer's mesh in place, so it
-    /// has to ask here. The map and the refined claim describe the measured
-    /// surface; once that surface is a different mesh, neither is true any more.
-    /// Both roles count, because the deviation is a property of the pair.
+    /// Invalidate the fit when a selected layer's mesh is replaced in place.
     pub(in crate::app) fn invalidate_alignment_for_geometry_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -81,8 +67,7 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(AlignWorker::has_failed);
         if worker_failed {
-            // A failed worker ends the fit for this session. Markings are
-            // operator input, so they stay.
+            // A failed worker ends the fit; operator markings stay.
             self.tools.align.fitted = None;
             self.tools.align.pending_fit = None;
             self.tools.align.settings.show_deviation = false;
@@ -94,8 +79,7 @@ impl SceneContext<'_> {
                     .locale
                     .tr(crate::i18n::message_id!("align-status-worker-unavailable")),
             );
-            // Drop the stopped worker so the next requested job can create a
-            // fresh one. Its result is discarded, and its thread has exited.
+            // Drop the stopped worker so the next job can spawn a fresh one.
             self.tools.align.worker = None;
             ctx.request_repaint();
             return;
@@ -108,8 +92,7 @@ impl SceneContext<'_> {
             return;
         }
         for completion in completions {
-            // Re-read the generation per completion: applying one result can
-            // invalidate the remaining jobs.
+            // Re-read the generation: applying one result can invalidate the rest.
             let current = self
                 .tools
                 .align
@@ -134,8 +117,7 @@ impl SceneContext<'_> {
                 if !self.apply_fit_correction(correction) {
                     return;
                 }
-                // A point fit moves the pose and drops the previous map. Best
-                // fit matching measures next.
+                // A point fit drops the previous map; best-fit matching measures next.
                 self.forget_align_fit(
                     &self
                         .ui
@@ -190,9 +172,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Seat the moving scan in the best pose the search found and show how well
-    /// it fits. The first candidate wins. The operator judges it on the heatmap
-    /// and can undo it.
+    /// Seat the moving scan in the first candidate pose and show the fit.
     fn apply_best_fit(&mut self, found: &occluview_align::AlignmentSearchResult) {
         let Some(best) = found.candidates.first() else {
             self.tools.align.pending_fit = None;
@@ -201,8 +181,7 @@ impl SceneContext<'_> {
         if !self.apply_fit_correction(best.pose) {
             return;
         }
-        // The commit drops derived claims, so record the fit only now, against
-        // the pose that landed.
+        // The commit drops derived claims, so record the fit against the landed pose.
         self.tools.align.fitted =
             self.current_fit_key()
                 .map(|key| crate::align::align_state::FittedAlignment {
@@ -235,8 +214,7 @@ impl SceneContext<'_> {
         if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
             return;
         }
-        // The brush owns the per-vertex colour channel while it is open, and
-        // the caller repaints after every outcome.
+        // The brush owns the per-vertex colour channel while open.
         if self.tools.align.brush.is_armed() {
             self.tools.align.status = Some(
                 self.ui
@@ -245,9 +223,8 @@ impl SceneContext<'_> {
             );
             return;
         }
-        // Keep the legend in sync with the scale used for colouring.
+        // The legend must show the scale used for colouring.
         self.tools.align.settings.scale_mm = scale_mm;
-        // Do not paint a map when no valid summary exists.
         let Some(_summary) = stats.summary else {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -259,9 +236,7 @@ impl SceneContext<'_> {
             );
             return;
         };
-        // Keep this presentation-side guard even though the worker rejects the
-        // same state. It protects the invariant if a future worker path forgets
-        // to use `paint`, and it removes any previous map before returning.
+        // Presentation-side guard: clear any previous map before returning.
         if seen.is_none() {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -274,9 +249,7 @@ impl SceneContext<'_> {
         }
         self.tools.align.deviation_stats = Some(stats);
         if !self.apply_deviation_colors(colors) {
-            // A generation mismatch should normally discard this completion, but
-            // the layer can vanish between the worker snapshot and this poll. Never
-            // leave a refined or visible claim behind a measurement that did not attach.
+            // The layer can vanish between the worker snapshot and this poll.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -311,10 +284,9 @@ impl SceneContext<'_> {
 
     /// Drop the map and any jobs for the pose it described.
     pub(in crate::app) fn invalidate_deviation_map(&mut self, reason: &str) {
-        // Cancel work based on the previous pose before clearing its map.
+        // Cancel work for the previous pose before clearing its map.
         self.abandon_align_jobs();
-        // A map and a refined-match claim describe the same pose and surface.
-        // Invalidate the claim even when no map is currently visible.
+        // The claim describes the same pose, so clear it even with no visible map.
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
         // Preserve operator markings; only the derived map is stale.
@@ -336,8 +308,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Commit the open drag, revoke the fit in both directions, and clear
-    /// tab-owned overlays.
+    /// Commit the open drag, revoke the fit, and clear tab-owned overlays.
     pub(in crate::app) fn settle_align_tab_change(&mut self) {
         // Commit any open drag before changing which tab owns pointer input.
         self.finish_align_drag();
@@ -345,8 +316,7 @@ impl SceneContext<'_> {
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
-        // A partial update can leave a colour cache or faded companion alive
-        // after the enum itself has been reset.
+        // A partial update can leave a colour cache or ghost alive.
         let had_derived_overlay = self.tools.align.overlay != AlignOverlay::Nothing
             || self.align_overlay_is_up()
             || !self.tools.align.ghosted.is_empty();
@@ -362,8 +332,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Commit the pose as one undo step. Returns false if the layer left or
-    /// history is busy.
+    /// Commit the pose as one undo step; false if the layer left or history is busy.
     pub(in crate::app) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
@@ -382,8 +351,7 @@ impl SceneContext<'_> {
             super::mutation::PoseMutation::Changed(next) => next,
         };
         self.set_scene(next, false);
-        // The pose is the work product and the close guard reads this flag,
-        // so an aligned scan counts as unsaved work.
+        // An aligned scan is unsaved work; the close guard reads this flag.
         self.document.mark_mesh_edits_unsaved(moving_id);
         true
     }
@@ -393,19 +361,15 @@ impl SceneContext<'_> {
         self.commit_align_affine(pose.to_affine())
     }
 
-    /// Forget the fit: outlier marks, map, and in-flight jobs. Called where the
-    /// pose stops being the one the fit produced, such as a hand drag or a step
-    /// through history. The red "ignored as an outlier" marks index pairs by
-    /// position and describe one particular fit, so they cannot outlive it:
-    /// after a Ctrl+Z they would mark pairs rejected by a fit that is undone.
+    /// Forget the fit: outlier marks, map, and in-flight jobs.
+    /// Rejected marks index pairs by position, so they cannot outlive the fit.
     pub(in crate::app) fn forget_align_fit(&mut self, reason: &str) {
         self.tools.align.rejected.clear();
         self.invalidate_deviation_map(reason);
     }
 }
 
-/// Catalog coordinates for a typed align failure, resolved here at the
-/// presentation boundary.
+/// Catalog key and placeholder values for a typed align failure.
 fn align_failure_parts(failure: AlignFailure) -> (crate::i18n::MessageId, String, String) {
     match failure {
         AlignFailure::Fit(rejection) => fit_rejection_parts(rejection),
@@ -453,11 +417,8 @@ fn fit_rejection_parts(rejection: FitRejection) -> (crate::i18n::MessageId, Stri
 }
 
 impl SceneContext<'_> {
-    /// The align worker, replaced when its thread has failed. `AlignWorker::submit`
-    /// refuses every job once the thread has failed, and a worker can fail on a
-    /// panic inside the refinement. Without a replacement, Align would stay dead
-    /// for the rest of the session: armed, Best fit pressed, no job ever running.
-    /// The contact worker respawns the same way.
+    /// The align worker, respawned when its thread has failed; a failed worker
+    /// refuses every job.
     pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
         if self
             .tools
@@ -495,10 +456,7 @@ mod tests {
 
     use super::Rigid;
 
-    /// Typed failures map to their catalog keys at the presentation boundary.
-    ///
-    /// The generated message type rejects unknown keys at compile time. This
-    /// table checks that each typed failure selects its intended message.
+    /// Each typed failure resolves to its intended catalog key.
     #[test]
     fn typed_failures_resolve_to_their_catalog_keys() {
         let cases = [
@@ -577,7 +535,6 @@ mod tests {
         }
     }
 
-    /// A committed pose must be visible, undoable, and marked unsaved.
     #[test]
     fn a_committed_pose_is_applied_undoable_and_unsaved_work() {
         use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
@@ -631,7 +588,6 @@ mod tests {
         );
     }
 
-    /// Only a change in one of the selected layers affects the pair.
     #[test]
     fn change_invalidation_is_scoped_to_the_selected_pair() {
         use super::change_affects_pair;

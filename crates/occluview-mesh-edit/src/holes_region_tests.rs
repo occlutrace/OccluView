@@ -1,6 +1,5 @@
-//! A marked fill works on what lies in the mark's box: which rims it closes,
-//! what it leaves alone, what it takes out of a hole it closes, and what the
-//! cap looks like where the scan was cut.
+//! Tests for a marked fill: which rims it closes, what it leaves alone, and the
+//! cap shape where the scan was cut.
 
 use crate::{
     fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology,
@@ -8,7 +7,7 @@ use crate::{
 use glam::Vec3;
 use std::collections::{HashMap, HashSet};
 
-/// The Close Holes options: healed cut line, compacted vertices.
+/// Close Holes options: healed cut line, compacted vertices.
 fn close_holes_options() -> MeshEditOptions {
     MeshEditOptions {
         compact_vertices: true,
@@ -17,9 +16,8 @@ fn close_holes_options() -> MeshEditOptions {
     }
 }
 
-/// A flat sheet of `nu` by `nv` quads, each split in two, with the quads for
-/// which `open` holds left out. Returns the mesh and, per triangle, the quad
-/// it came from.
+/// A flat `nu` by `nv` quad sheet without the quads `open` selects; also returns
+/// each triangle's quad.
 fn sheet(
     nu: usize,
     nv: usize,
@@ -78,8 +76,7 @@ fn open_edges(mesh: &MeshEditBuffers) -> usize {
         .count()
 }
 
-/// A slot 40 quads long in a sheet. `marked_to` is the column the mark stops
-/// short of; the mark starts well clear of the sheet's own border.
+/// A long slot in a sheet, with a mark that stops at column `marked_to`.
 fn slot_and_mark(marked_to: usize) -> (MeshEditBuffers, FaceSelection) {
     let (mesh, quads) = sheet(64, 24, |i, j| {
         (12..52).contains(&i) && (10..14).contains(&j)
@@ -91,9 +88,6 @@ fn slot_and_mark(marked_to: usize) -> (MeshEditBuffers, FaceSelection) {
     (mesh, FaceSelection::new(mark))
 }
 
-/// A lasso over six tenths of a hole: more than half the rim is marked, but the
-/// rest of it runs out of the mark, so the hole stays open and the report says
-/// a rim was only partly marked.
 #[test]
 fn a_hole_that_runs_out_of_the_mark_stays_open() {
     let (mesh, mark) = slot_and_mark(36);
@@ -108,8 +102,6 @@ fn a_hole_that_runs_out_of_the_mark_stays_open() {
     assert_eq!(result.mesh, mesh, "nothing changes");
 }
 
-/// The same hole with the mark stopping a few faces short of its far end: the
-/// faces a lasso misses at its edge do not keep the hole open.
 #[test]
 fn a_hole_the_mark_all_but_covers_closes() {
     let (mesh, mark) = slot_and_mark(48);
@@ -117,12 +109,9 @@ fn a_hole_the_mark_all_but_covers_closes() {
     let result = fill_selected_holes(&mesh, &mark, close_holes_options()).expect("fill");
     assert_eq!(result.report.filled_holes, 1);
     assert_eq!(result.report.skipped_partial_rims, 0);
-    // The slot's rim is gone; the sheet's own border is all that is open.
     assert_eq!(before - open_edges(&result.mesh), 2 * (40 + 4));
 }
 
-/// Far from the mark, scan corners must come back unchanged: position, normal
-/// and triangle indices.
 #[test]
 fn faces_the_mark_does_not_reach_come_back_untouched() {
     let (welded, quads) = sheet(60, 40, |i, j| (8..12).contains(&i) && (8..12).contains(&j));
@@ -163,7 +152,6 @@ fn faces_the_mark_does_not_reach_come_back_untouched() {
             );
         }
     }
-    // Where the fill worked, the surface is welded and closed.
     assert_eq!(open_edges(&result.mesh), open_edges(&welded) - 4 * 4);
 }
 
@@ -204,9 +192,6 @@ fn tube(sectors: usize, rings: usize, radius: f32, row_height: f32) -> MeshEditB
     }
 }
 
-/// A tooth cut square across is a tube of wall with an open top. The cap rises
-/// from the rim the way the wall arrives and rounds over: no crease at the
-/// seam, no flat lid.
 #[test]
 fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
     let (sectors, rings, radius, row_height) = (96, 12, 4.0_f32, 0.26_f32);
@@ -254,8 +239,7 @@ fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
         );
     }
 
-    // No crease at the seam: across every edge of the cut rim the wall and
-    // the cap go on within a few degrees of each other.
+    // No crease at the seam: wall and cap normals agree across every rim edge.
     let normal = |triangle: &[u32]| {
         let [a, b, c] = [triangle[0], triangle[1], triangle[2]]
             .map(|index| Vec3::from_array(result.mesh.vertices[index as usize].position));
@@ -285,12 +269,9 @@ fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
     }
 }
 
-/// Faces hanging on the rim by one edge are cut away with the cap, which
-/// shares no triangle with the scan. The rim runs along their roots.
 #[test]
 fn the_teeth_of_a_cut_line_go_with_the_cap() {
-    // A hole whose left edge keeps the upper triangle of every other quad:
-    // each hangs by its left edge and has two sides on the rim.
+    // Every other quad keeps its upper triangle, hanging by one edge on the rim.
     let (mut mesh, _) = sheet(30, 30, |i, j| {
         (10..20).contains(&i) && (10..20).contains(&j)
     });
@@ -355,9 +336,6 @@ fn the_teeth_of_a_cut_line_go_with_the_cap() {
     }
 }
 
-/// The mark covers both ends of a forty-quad-wide hole but none of its middle.
-/// The rim still lies inside the mark's box and more than half of it is
-/// marked, so the hole closes.
 #[test]
 fn a_hole_whose_unmarked_rim_lies_inside_the_marks_box_closes() {
     let (mesh, quads) = sheet(64, 24, |i, j| {
@@ -375,9 +353,8 @@ fn a_hole_whose_unmarked_rim_lies_inside_the_marks_box_closes() {
     assert_eq!(before - open_edges(&result.mesh), 2 * (40 + 4));
 }
 
-/// A square hole in a sheet, the faces `extra` added to it, and a mark on the
-/// sheet around the hole that leaves the added faces out unless `marked`.
-/// Returns the mesh, the mark, and how many triangles the sheet has.
+/// A square hole, the faces `extra` added to it, and a mark around it; also
+/// returns the sheet's triangle count.
 fn hole_with(extra: &[[u32; 3]], marked: bool) -> (MeshEditBuffers, FaceSelection, usize) {
     let (mut mesh, _) = sheet(30, 30, |i, j| {
         (10..20).contains(&i) && (10..20).contains(&j)
@@ -403,12 +380,10 @@ fn hole_with(extra: &[[u32; 3]], marked: bool) -> (MeshEditBuffers, FaceSelectio
     (mesh, FaceSelection::new(mark), surface)
 }
 
-/// Vertex of the 30 by 30 sheet at column `i`, row `j`.
 fn sheet_vertex(i: usize, j: usize) -> u32 {
     (j * 31 + i) as u32
 }
 
-/// The two triangles of the sheet's quad at column `i`, row `j`.
 fn sheet_quad(i: usize, j: usize) -> [[u32; 3]; 2] {
     [
         [
@@ -424,8 +399,6 @@ fn sheet_quad(i: usize, j: usize) -> [[u32; 3]; 2] {
     ]
 }
 
-/// A rag of faces left hanging in the hole by one edge cannot be marked. It
-/// goes as one healed defect, and the hole closes along the rim it hung on.
 #[test]
 fn a_rag_the_cut_left_hanging_in_the_hole_goes() {
     // Two quads in a row, joined to the hole's left rim by one edge.
@@ -456,8 +429,6 @@ fn a_rag_the_cut_left_hanging_in_the_hole_goes() {
     );
 }
 
-/// The unmarked rest of a tube below a marked band is not a rag: nothing is
-/// healed or removed, and its far end stays open.
 #[test]
 fn unmarked_surface_outside_the_hole_is_not_a_rag() {
     let (sectors, rings) = (48, 10);
@@ -477,8 +448,6 @@ fn unmarked_surface_outside_the_hole_is_not_a_rag() {
     );
 }
 
-/// A flake floating in the hole, joined to nothing, goes with the cap whether
-/// it is marked or not. Capped alone it would be a blister.
 #[test]
 fn a_flake_floating_in_the_hole_goes_with_the_cap() {
     for marked in [true, false] {
@@ -509,8 +478,6 @@ fn a_flake_floating_in_the_hole_goes_with_the_cap() {
     }
 }
 
-/// Teeth of a rim the mark holds go with its cap whether they are marked or
-/// not: a surface lasso misses the ones that look away.
 #[test]
 fn teeth_the_mark_missed_go_with_the_cap() {
     let teeth: Vec<[u32; 3]> = (10..20)
@@ -541,8 +508,8 @@ fn teeth_the_mark_missed_go_with_the_cap() {
     assert_eq!(open_edges(&result.mesh), 4 * 30);
 }
 
-/// Largest turn, in degrees, between two neighbouring triangles of the faces
-/// a fill added to `before`, and how many vertices it added.
+/// Largest turn in degrees between neighbouring added triangles, and the vertex
+/// count added.
 fn cap_crease(before: &MeshEditBuffers, after: &MeshEditBuffers) -> (f32, usize) {
     let had: HashSet<[u32; 3]> = before.indices.as_chunks::<3>().0.iter().copied().collect();
     let normal = |triangle: &[u32; 3]| {
@@ -577,14 +544,10 @@ fn cap_crease(before: &MeshEditBuffers, after: &MeshEditBuffers) -> (f32, usize)
     (worst, after.vertices.len() - before.vertices.len())
 }
 
-/// A slit more than half way round a tube leaves a rim of over five hundred
-/// edges that no single plane sees whole. The cap must close it in one piece
-/// with no crease.
 #[test]
 fn a_rim_past_the_limit_of_the_cover_closes_without_a_crease() {
     let (sectors, rings, radius, row_height) = (480, 24, 5.0_f32, 0.065_f32);
     let mut mesh = tube(sectors, rings, radius, row_height);
-    // The slit: 198 degrees of the tube, four rows high, 536 edges round.
     let slit = |triangle: usize| {
         let (row, sector) = (triangle / (2 * sectors), (triangle / 2) % sectors);
         (10..14).contains(&row) && sector < 264
@@ -624,8 +587,6 @@ fn a_rim_past_the_limit_of_the_cover_closes_without_a_crease() {
     assert_eq!(result.report.filled_holes, 1, "the slit closes");
     let (crease, added) = cap_crease(&mesh, &result.mesh);
     assert!(added > 500, "a cap at the tube's density: {added} vertices");
-    // On a tube of radius 5 mm, two triangles 0.09 mm across turn by about a
-    // degree where the cap goes on round it. The bound is the one the seam of
-    // a cut tooth is held to above.
+    // Same bound as the cut-tooth seam above.
     assert!(crease < 15.0, "a {crease:.0} degree crease in the cap");
 }

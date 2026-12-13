@@ -1,18 +1,7 @@
-//! PLY (Polygon File Format) reader.
+//! PLY (Polygon File Format) reader: ASCII and binary, little- or big-endian.
 //!
-//! ASCII and binary (little- or big-endian) PLY are supported; the header
-//! `format` line selects the parser. Property order, names and extra
-//! properties come from the header; unknown ones are ignored.
-//!
-//! ```text
-//! ply
-//! format ascii 1.0   # or binary_little_endian 1.0 / binary_big_endian 1.0
-//! element vertex <N>
-//!   property float x   # property <type> <name>
-//! element face <M>
-//!   property list uchar int vertex_indices
-//! end_header
-//! ```
+//! The header's `format` line selects the parser; property names, order and
+//! unknown properties all come from the header.
 
 pub(crate) mod ascii;
 pub(crate) mod binary;
@@ -23,19 +12,14 @@ mod plan;
 use crate::error::FormatError;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture};
 
-/// Texture coordinates gathered from a face element's `texcoord` list.
-///
-/// The per-corner list is a working convention (`CloudCompare`, Agisoft and
-/// `MeshLab` all write it), not a field the PLY spec defines. A vertex whose
-/// corners disagree sits on a seam and the builder copies it once per
-/// coordinate; the growth only pays when a picture exists, so coordinates are
-/// dropped when none is found.
+/// Per-corner texture coordinates from a face element's `texcoord` list.
+/// A vertex whose corners disagree is copied once per coordinate.
 #[derive(Default)]
 pub(crate) struct FaceTexCoords {
     flip_v: bool,
     /// Whether a picture exists for the coordinates to address.
     has_picture: bool,
-    /// One coordinate per triangle corner, in the order triangles were pushed.
+    /// One coordinate per triangle corner, in triangle order.
     corners: Vec<[f32; 2]>,
 }
 
@@ -49,10 +33,7 @@ impl FaceTexCoords {
     }
 
     /// Record one polygon's corner coordinates, fanned as the readers fan it.
-    ///
-    /// # Errors
-    /// [`FormatError::Malformed`] unless the list length is exactly two per corner,
-    /// including when the coordinates are being dropped.
+    /// Fails unless the list holds exactly two coordinates per corner.
     pub(crate) fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
         if corners.len().checked_mul(2) != Some(coords.len()) {
             return Err(FormatError::Malformed {
@@ -86,22 +67,12 @@ impl FaceTexCoords {
     }
 }
 
-/// Read a PLY from raw bytes.
-///
-/// Dispatches to ASCII or binary (LE/BE) based on the header's `format` line.
-/// A picture the file carries in its own header keeps the face coordinates; for
-/// one that sits beside the file, read it through [`crate::read_file`].
-///
-/// # Errors
-/// Malformed input yields [`FormatError`] instead of panicking.
+/// Read a PLY from raw bytes, dispatching on the header's `format` line.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
 /// As [`read`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Ply,
@@ -112,10 +83,7 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
 }
 
 /// Read a PLY whose memory has been admitted.
-///
-/// `atlas_beside` says the caller found the picture the header names, so the
-/// per-corner coordinates are worth keeping even though the file itself holds
-/// no image.
+/// `atlas_beside` says the caller found the picture the header names.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -124,8 +92,7 @@ pub(crate) fn read_admitted(
     // A leading UTF-8 BOM is metadata, not content: strip it before the signature check.
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let mut parsed = header::parse(bytes)?;
-    // Whether the coordinates have a picture to address decides whether they
-    // are read at all, so the header's own image is decoded first.
+    // Coordinates are read only when something can address them; decode the header's image first.
     let embedded = embedded_texture(&parsed.texture);
     parsed.keep_corner_uvs = atlas_beside || embedded.is_some();
     let mut mesh = match parsed.format {
@@ -133,8 +100,7 @@ pub(crate) fn read_admitted(
         header::Format::BinaryLittleEndian => binary::read_le_shaded(&parsed, shading)?,
         header::Format::BinaryBigEndian => binary::read_be_shaded(&parsed, shading)?,
     };
-    // Only a mesh with coordinates can apply an image; attaching one to a mesh
-    // without them paints a single flat texel over the whole layer.
+    // An image on a mesh without coordinates paints one flat texel over the layer.
     if mesh.has_uvs() {
         if let Some(texture) = embedded {
             mesh.set_texture(texture);
@@ -155,8 +121,7 @@ pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> 
                 .any(|property| matches!(property, header::Property::Scalar { .. }))
     });
     if empty_vertex_rows {
-        // The reader rejects a row with no scalar input before it iterates or
-        // allocates from the declared count, so that count adds no peak memory.
+        // The reader rejects such a row before allocating, so the count adds no peak.
         return Ok(0);
     }
     Ok(declared_memory_bytes(&parsed))
@@ -214,35 +179,26 @@ fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
     })
 }
 
-/// The most base64 this reader decodes from a header comment: four thirds of
-/// the companion-image cap, so a header cannot make the reader allocate from
-/// input length alone while the file buffer is still held.
+/// Most base64 decoded from a header: four thirds of the companion-image cap.
 pub(crate) fn max_encoded_bytes() -> usize {
     let bytes = usize::try_from(crate::companions::MAX_COMPANION_IMAGE_BYTES).unwrap_or(0);
     bytes / 3 * 4
 }
 
 /// Decode the texture an export carried in its own header.
-///
-/// A header that names a file but carries no image yields `None`: the image
-/// would be beside the file, and this reader takes bytes only, so a file that
-/// another process replaces mid-import cannot change what is parsed. A corrupt
-/// embedded image is ignored; the geometry in the same file still opens.
+/// A header that names a file but carries no image yields `None`; a corrupt image is ignored.
 fn embedded_texture(comments: &header::TextureComments) -> Option<MeshTexture> {
     if let Some(format) = comments.format.as_deref() {
         if format != "png" && format != "jpeg" {
             return None;
         }
     }
-    // The header parser already refused to accumulate past the ceiling; a
-    // payload that tripped it has no bytes to decode.
+    // Capped during parsing; a payload that tripped it has nothing to decode.
     if comments.encoded_too_long {
         return None;
     }
     let encoded = comments.encoded.as_deref()?;
-    // A caller can build `TextureComments` without the parser, and a header may
-    // carry as much text as the file holds; this second bound keeps the decode
-    // inside the picture budget while the file buffer is still held.
+    // A caller can build `TextureComments` directly, so bound the decode again.
     if encoded.len() > max_encoded_bytes() {
         return None;
     }

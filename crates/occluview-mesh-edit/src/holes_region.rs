@@ -126,7 +126,6 @@ impl MarkedRegion {
         // f64 -> f32: a mean of finite f32 lengths.
         #[allow(clippy::cast_possible_truncation)]
         let mean_edge = (edge_sum / edge_count.max(1.0)) as f32;
-        // Grown by the reach plus the rings a rim at the end of it needs.
         let mut margin = mean_edge * (MARK_REACH_MEAN_EDGES + f32::from(EDGE_RINGS));
         if !(margin.is_finite() && margin > 0.0) {
             // No lengths to measure by: every face, where nothing is cut off.

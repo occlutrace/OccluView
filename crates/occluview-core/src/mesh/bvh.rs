@@ -1,27 +1,21 @@
-//! Lazy triangle BVH for mesh-local ray picking, cached on `Mesh` and refitted
-//! to new vertex positions after a sculpt stroke.
+//! Lazy triangle BVH for mesh-local ray picking, refit after a sculpt stroke.
 
-// Triangle ordinals are u32 by construction (`order`), so the count casts below
-// are exact; a/b/c and u/v are the usual ray-math names.
+// Triangle ordinals are u32 by construction; a/b/c and u/v are the usual ray-math names.
 #![allow(clippy::cast_possible_truncation, clippy::many_single_char_names)]
 
 use super::{LiveRayPick, Vertex};
 use glam::Vec3;
 use rayon::prelude::*;
 
-/// Maximum triangles per leaf; nodes above it are split. Changing the value
-/// changes the tree shape and can change which of two equidistant hits wins.
+/// Maximum triangles per leaf; changing it can change which of two equidistant hits wins.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
-/// One triangle hit in mesh-local space.
 pub(crate) struct BvhHit {
     /// Triangle index (chunk index into the mesh's `indices`).
     pub(crate) triangle_index: usize,
-    /// Hit position in mesh-local space.
     pub(crate) point: Vec3,
-    /// Ray parameter (distance along the unit local direction).
     pub(crate) distance: f32,
 }
 
@@ -38,8 +32,7 @@ struct Node {
     max: Vec3,
     /// Leaf: start offset into `order`. Internal: left child node index.
     left_or_start: u32,
-    /// Leaf: triangle count (> 0). Internal: right child node index, `is_leaf`
-    /// tells them apart.
+    /// Leaf: triangle count. Internal: right child index.
     right_or_count: u32,
     is_leaf: bool,
 }
@@ -48,7 +41,6 @@ struct Node {
 #[derive(Clone, Debug)]
 pub(crate) struct TriangleBvh {
     nodes: Vec<Node>,
-    /// Triangle indices in leaf order.
     order: Vec<u32>,
 }
 
@@ -59,8 +51,7 @@ impl TriangleBvh {
         u64::try_from(node_bytes.saturating_add(order_bytes)).unwrap_or(u64::MAX)
     }
 
-    /// Upper bound on bytes held during [`TriangleBvh::build`] for
-    /// `triangle_count` triangles.
+    /// Upper bound on bytes held during [`TriangleBvh::build`].
     pub(crate) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
         let node_capacity = triangle_count.max(1).saturating_mul(2);
         let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
@@ -72,9 +63,7 @@ impl TriangleBvh {
             .saturating_add(u64::try_from(bounds_bytes).unwrap_or(u64::MAX))
     }
 
-    /// Build over `indices` (triangle list) and `vertices` (local positions).
-    ///
-    /// Indices must be in range; `Mesh` validates the shape before calling.
+    /// Build over the triangle list and local positions; indices must be in range.
     pub(crate) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
         let bounds: Vec<TriangleBounds> = (0..triangle_count)
@@ -100,11 +89,8 @@ impl TriangleBvh {
         Self { nodes, order }
     }
 
-    /// Recompute node bounds from the current `vertices` after positions moved
-    /// and topology did not. Tree shape and leaf order stay valid.
-    ///
-    /// Children must be refitted before parents: node indices are allocated
-    /// parent-first (see `build_recursive`), so a reverse sweep does this.
+    /// Recompute node bounds after vertex positions moved and topology did not.
+    /// Nodes are allocated parent-first, so a reverse sweep refits children first.
     pub(crate) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];
@@ -138,9 +124,7 @@ impl TriangleBvh {
         }
     }
 
-    /// Nearest triangle hit of the local ray `origin + t·direction` whose local
-    /// point satisfies `keep`. `direction` need not be unit; the returned
-    /// distance is along the normalized direction.
+    /// Nearest triangle hit along the local ray whose point satisfies `keep`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn pick<K>(
         &self,
@@ -237,9 +221,7 @@ impl TriangleBvh {
         best
     }
 
-    /// Pick with a live vertex array while the tree still covers the original
-    /// topology. Unchanged triangles use the tree; moved ones are checked
-    /// directly, since their new positions may have left their node bounds.
+    /// Pick with a live vertex array; moved triangles are checked directly.
     pub(crate) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
@@ -290,7 +272,6 @@ struct TriangleBounds {
     centroid: Vec3,
 }
 
-/// Build the subtree for `order[start..end]`, returning its node index.
 fn build_recursive(
     nodes: &mut Vec<Node>,
     order: &mut [u32],
@@ -329,7 +310,6 @@ fn build_recursive(
         return node_index;
     }
 
-    // Split on the axis of greatest centroid spread, at the median centroid.
     let extent = cmax - cmin;
     let axis = if extent.x >= extent.y && extent.x >= extent.z {
         0
@@ -359,11 +339,8 @@ fn vertex_position(vertices: &[Vertex], raw: u32) -> Vec3 {
     Vec3::from_array(vertices[raw as usize].position)
 }
 
-/// Reciprocal of a ray-direction component. For an axis-parallel component
-/// (near zero) it returns a large finite value rather than infinity: `INFINITY`
-/// would make `0 · ∞ = NaN` in the slab test whenever a box face lies exactly on
-/// the ray origin's coordinate, silently dropping that node (and any hit inside
-/// it). A huge finite reciprocal keeps the slab math correct and NaN-free.
+/// Reciprocal of a ray-direction component, finite for near-zero values.
+/// An infinite reciprocal would make `0 · ∞` NaN in the slab test.
 fn finite_inverse(value: f32) -> f32 {
     const NEAR_ZERO_RECIPROCAL: f32 = 1.0e30;
     if value.abs() > f32::EPSILON {
@@ -375,8 +352,7 @@ fn finite_inverse(value: f32) -> f32 {
     }
 }
 
-/// Ray-AABB slab test: the entry `t` (clamped to 0 if the origin is inside), or
-/// `None` on a miss. `inv_dir` comes from `safe_inv` and is finite.
+/// Ray-AABB slab test: entry `t` clamped to 0, or `None` on a miss.
 fn ray_box_entry(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
     let t0 = (min - origin) * inv_dir;
     let t1 = (max - origin) * inv_dir;
@@ -387,8 +363,7 @@ fn ray_box_entry(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f3
     (exit >= enter.max(0.0)).then(|| enter.max(0.0))
 }
 
-/// Möller-Trumbore ray-triangle intersection (front and back faces), returning
-/// `(distance, point)` for a forward hit.
+/// Möller-Trumbore ray-triangle intersection, front and back faces.
 fn ray_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, Vec3)> {
     const EPSILON: f32 = 1e-6;
     let edge0 = b - a;

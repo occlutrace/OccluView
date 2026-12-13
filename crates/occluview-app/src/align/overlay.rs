@@ -149,7 +149,6 @@ fn marker(
     );
 }
 
-/// Steps the legend bar is drawn in, enough to read smooth at its width.
 const LEGEND_STEPS: usize = 64;
 
 /// The deviation in millimetres at `step` of `steps`; only the signed ramp crosses zero.

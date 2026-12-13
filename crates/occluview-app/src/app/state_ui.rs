@@ -1,5 +1,4 @@
 //! UI-owned state: dialogs, transient presentation, and the status line.
-//! Domain code writes status text; only `expire_status_message` clears it.
 //! Input routing gates on `modal_dialog_open` rather than listing dialogs.
 
 use super::egui;
@@ -79,8 +78,7 @@ pub(super) struct SceneUiState {
     pub(super) repair_report: crate::repair_report::RepairReportDialog,
     /// A secondary-button gesture has moved far enough to count as a drag.
     pub(super) viewport_secondary_gesture_moved_since_press: bool,
-    /// The viewport response the context menu was requested on, and whether it
-    /// should open.
+    /// The viewport response the context menu was requested on, and whether it opens.
     pub(super) viewport_context_menu: Option<(egui::Response, bool)>,
     pub(super) layers_window_layer_count: Option<usize>,
     tool_gate_state: Option<ToolGateState>,
@@ -201,8 +199,7 @@ impl UiState {
         self.foreground_dialog_open() || self.information_dialog.is_open() || self.scene_report_open
     }
 
-    /// A decision dialog takes precedence over informational content. The
-    /// information route stays open so it can return afterwards.
+    /// A decision dialog takes precedence over informational content.
     pub(super) fn foreground_dialog_open(&self) -> bool {
         if self.workspace_modal_open {
             return true;

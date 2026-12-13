@@ -1,17 +1,7 @@
 //! Document-owned scene state: current scene, selection, unsaved tracking, and the load pipeline.
-//!
-//! `scene` is the only content handle; in-place edits go through
-//! `DocumentState::live_scene_mut` or `taken_scene_mut`, so a second handle
-//! fails a test instead of passing silently. `unsaved_edit_layer_ids`
-//! is written by every applied mesh edit and its undo/redo. `unsaved_drag_pose`
-//! tracks an open Align drag separately from committed edits, so returning to
-//! the starting pose cannot clear earlier work; `unsaved_sculpt_stroke` tracks a
-//! live Sculpt stroke until its result is committed or discarded. `edit_mode`
-//! owns selection and undo/redo; structural swaps re-sync it. Imports carry a
-//! scene lifetime key; camera-reset decisions stay with the target document.
-//! Mutation enters through `DocumentState::new`, scene-commit and layer-edit
-//! helpers, or the loading pipeline. Committed scenes feed the render mirrors;
-//! undo entries feed the UI.
+//! `scene` is the only content handle; in-place edits go through `live_scene_mut`
+//! or `taken_scene_mut`, and `edit_mode` owns selection and undo/redo.
+//! Camera-reset decisions stay with the target document.
 
 use super::egui;
 use crate::edit_mode::EditModeController;
@@ -22,34 +12,26 @@ use std::sync::Arc;
 pub(super) struct DocumentState {
     pub(super) scene: Option<Arc<Scene>>,
     pub(super) current_paths: Vec<std::path::PathBuf>,
-    /// Source paths of layers that left the scene while its history can still
-    /// bring them back. A history step restores a layer's mesh, and without
-    /// this the layer would return with no name and no file to save to.
+    /// Source paths of layers that history can still restore.
     pub(super) departed_layer_paths: std::collections::HashMap<SceneMeshId, std::path::PathBuf>,
     pub(super) focused_layer_id: Option<SceneMeshId>,
     edit_metadata: Option<EditMetadata>,
     /// Bumped when committed scene content or unsaved mesh edits change.
     pub(super) content_revision: u64,
     pub(super) edit_mode: EditModeController,
-    /// Layers whose in-memory mesh differs from disk; written by applied edits
-    /// and undo/redo, read by save and close guards.
+    /// Layers whose in-memory mesh differs from disk.
     pub(super) unsaved_edit_layer_ids: std::collections::BTreeSet<SceneMeshId>,
-    /// Layers hidden via Ctrl+MiddleClick in hide order; Shift+Ctrl+Middle
-    /// restores the most recent one.
+    /// Layers hidden via Ctrl+MiddleClick, in hide order.
     pub(super) hidden_layer_stack: Vec<SceneMeshId>,
-    /// Original opacity of layers made translucent via Shift+MiddleClick,
-    /// restored on a second toggle.
+    /// Original opacity of translucent layers, restored on toggle.
     pub(super) translucent_layer_restore: std::collections::HashMap<SceneMeshId, f32>,
     pub(super) mesh_selection_drag: Option<MeshSelectionDrag>,
     pub(super) load_queue_camera_reset: LoadQueueCameraReset,
     pub(super) camera_modified_during_load: bool,
-    /// Whether an open Align drag differs from its starting pose.
     pub(super) unsaved_drag_pose: bool,
     pub(super) unsaved_sculpt_stroke: bool,
 }
 
-/// Document metadata checkpointed with the Edit scene baseline, so Cancel can
-/// restore paths and dirty flags.
 struct EditMetadata {
     paths: Vec<std::path::PathBuf>,
     dirty_layer_ids: std::collections::BTreeSet<SceneMeshId>,
@@ -58,8 +40,7 @@ struct EditMetadata {
     focused: Option<SceneMeshId>,
 }
 
-/// In-progress mesh selection drag: a rectangle with origin and current corner,
-/// or a lasso outline.
+/// In-progress mesh selection drag: rectangle or lasso.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum MeshSelectionDrag {
     Rect {
@@ -101,9 +82,7 @@ fn report_shared_scene_edit(handles: usize) {
     );
 }
 
-/// The take-edit-restore path: the scene handle is out of the document for the
-/// duration of the edit, so the same single-owner invariant applies. See
-/// [`DocumentState::live_scene_mut`] for what a second handle means and costs.
+/// The take-edit-restore path; the single-owner rule of `live_scene_mut` applies.
 pub(super) fn taken_scene_mut(scene: &mut Arc<Scene>) -> &mut Scene {
     let handles = Arc::strong_count(scene);
     debug_assert_eq!(
@@ -139,9 +118,7 @@ impl DocumentState {
         }
     }
 
-    /// Mutate the document's scene while it holds the only scene handle.
-    /// A second handle would read an outdated scene after `Arc::make_mut`.
-    /// Mesh geometry remains shared through `Arc<Mesh>`.
+    /// Mutate the scene, which must hold the only scene handle.
     pub(super) fn live_scene_mut(&mut self) -> Option<&mut Scene> {
         let scene = self.scene.as_mut()?;
         let handles = Arc::strong_count(scene);
@@ -157,9 +134,7 @@ impl DocumentState {
         Some(Arc::make_mut(scene))
     }
 
-    /// Record that `layer_id` now differs from what was loaded from disk.
-    /// Every mesh-edit success path (including undo/redo) routes through here
-    /// so the save flow knows which layers to offer for export.
+    /// Record that `layer_id` differs from disk; every mesh-edit success routes here.
     pub(super) fn mark_mesh_edits_unsaved(&mut self, layer_id: SceneMeshId) {
         self.content_revision = self.content_revision.wrapping_add(1);
         self.unsaved_edit_layer_ids.insert(layer_id);
@@ -172,24 +147,20 @@ impl DocumentState {
             || self.unsaved_sculpt_stroke
     }
 
-    /// Whether replacing the scene now would discard work that is still only
-    /// in memory.
+    /// Whether replacing the scene would discard in-memory work.
     pub(super) fn replacement_needs_guard(&self) -> bool {
         self.edit_mode.has_active_session() || self.has_unsaved_mesh_edits()
     }
 
-    /// Committed edits use the per-layer save state; edit-mode dirtiness counts
-    /// only while its checkpoint is live.
+    /// Whether closing would discard work; edit-mode dirtiness counts only while
+    /// its checkpoint is live.
     pub(super) fn close_needs_guard(&self) -> bool {
         self.has_unsaved_mesh_edits()
             || (self.edit_mode.has_active_session() && self.edit_mode.is_dirty())
             || self.edit_mode.is_busy()
     }
 
-    /// Recheck a Replace against the authorisation captured when the operator
-    /// accepted it. `replace_result_requires_guard` stays the pure revision
-    /// contract; this owns the document-side active-session and dirty checks
-    /// that are the same at dispatch and completion.
+    /// Recheck a Replace against the authorisation captured at dispatch.
     pub(super) fn replace_request_requires_guard(
         &self,
         content_revision_at_request: u64,
@@ -210,17 +181,14 @@ impl DocumentState {
         self.content_revision = self.content_revision.wrapping_add(1);
     }
 
-    /// Point edit-mode selection and history at an incoming scene.
     pub(super) fn sync_edit_mode_to_scene(&mut self, scene: &Scene) {
         self.edit_mode.sync_to_scene(scene);
     }
 
-    /// Replace the document's scene content after the structural owners have
-    /// dropped their claims on the outgoing scene.
+    /// Replace the scene content after the structural owners dropped the outgoing one.
     pub(super) fn install_scene_content(&mut self, mut scene: Scene) {
         self.unsaved_sculpt_stroke = false;
-        // A measured map describes one pose. The incoming scene install clears
-        // the alignment result, so its restored overlay must not survive.
+        // A measured map describes one pose, so it must not survive an install.
         for entry in scene.meshes_mut() {
             if entry.overlay_kind() == Some(occluview_core::OverlayKind::Measured) {
                 entry.clear_overlay();
@@ -234,19 +202,17 @@ impl DocumentState {
         self.scene = Some(Arc::new(scene));
     }
 
-    /// Detach an interaction that indexes the scene mesh list.
     pub(super) fn clear_mesh_selection_drag(&mut self) {
         self.mesh_selection_drag = None;
     }
 
-    /// Begin clearing a scene. The caller keeps the returned handle alive until
-    /// align/worker owners revoke their claims for this generation.
+    /// Take the scene; the caller keeps the handle alive until owners revoke.
     pub(super) fn take_scene_for_clear(&mut self) -> Option<Arc<Scene>> {
         self.content_revision = self.content_revision.wrapping_add(1);
         self.scene.take()
     }
 
-    /// Drops scene content and its per-layer unsaved tracking after the departing handle is released.
+    /// Drop scene content and per-layer unsaved tracking.
     pub(super) fn clear_scene_content(&mut self) {
         self.unsaved_sculpt_stroke = false;
         self.clear_unsaved_mesh_edits();
@@ -255,7 +221,6 @@ impl DocumentState {
         self.scene = None;
     }
 
-    /// Drop paths that belonged to the cleared scene.
     pub(super) fn clear_scene_paths(&mut self) {
         self.current_paths.clear();
         self.departed_layer_paths.clear();
@@ -269,14 +234,12 @@ impl DocumentState {
         self.edit_mode.clear();
     }
 
-    /// Forgets unsaved tracking for the layers just written to disk.
     pub(super) fn forget_unsaved_edits(&mut self, layers: &[SceneMeshId]) {
         for layer in layers {
             self.unsaved_edit_layer_ids.remove(layer);
         }
     }
 
-    /// Forget all unsaved-edit tracking (scene replaced, closed, or saved).
     pub(super) fn clear_unsaved_mesh_edits(&mut self) {
         self.unsaved_edit_layer_ids.clear();
     }

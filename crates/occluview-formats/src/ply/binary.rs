@@ -1,10 +1,9 @@
-//! PLY binary data reader for little- and big-endian files.
+//! PLY binary data reader for little- and big-endian files; matches [`super::ascii`].
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
-//! The vertex and face logic matches [`super::ascii`], reading packed records.
 
 use super::plan::FieldPlan;
 use super::header::{Element, ParsedHeader, Property, ScalarType};
@@ -181,8 +180,7 @@ impl Endian {
     }
 }
 
-/// A scalar tagged integer or float, so colors and positions route without
-/// re-reading the declared type.
+/// A scalar tagged integer or float, routed without the declared type.
 #[derive(Clone, Copy, Debug)]
 enum ScalarValue {
     Int(i64),
