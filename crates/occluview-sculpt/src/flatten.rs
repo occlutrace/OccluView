@@ -2,7 +2,9 @@
 
 use glam::DVec3;
 
+/// Surface that supplies vertex positions to a flatten dab.
 pub trait FlattenSurface {
+    /// Position of `vertex` in mesh space.
     fn flatten_position(&self, vertex: u32) -> DVec3;
 }
 

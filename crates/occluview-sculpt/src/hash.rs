@@ -1,8 +1,8 @@
-//! Fixed-seed FxHash for integer-keyed maps, so iteration order is reproducible.
+//! Fixed-seed `FxHash` for integer-keyed maps, so iteration order is reproducible.
 
 use std::hash::{BuildHasherDefault, Hasher};
 
-/// FxHash 64-bit multiplier; fixed so keys hash alike on every target.
+/// `FxHash` 64-bit multiplier; fixed so keys hash alike on every target.
 const SEED: u64 = 0x51_7c_c1_b7_27_22_0a_95;
 
 /// Multiply-xor hasher over `u64` words, identical on 32- and 64-bit targets.

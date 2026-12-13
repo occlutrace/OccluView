@@ -27,7 +27,7 @@ pub enum Completion {
     Complete,
     /// The wall allowance ran out.
     Deadline,
-    /// The caller cancelled.
+    /// The caller canceled.
     Cancelled,
     /// One scan had no eligible area.
     NoUsableSurface,
@@ -161,7 +161,7 @@ pub enum RefinementTermination {
     Singular,
     /// A step produced a non-finite pose.
     NumericalTrialRejected,
-    /// The caller cancelled.
+    /// The caller canceled.
     Cancelled,
     /// The wall allowance ran out.
     Deadline,

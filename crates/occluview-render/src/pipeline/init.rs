@@ -97,6 +97,9 @@ impl Renderer {
     }
 
     /// Build the pipeline on an owned device and queue.
+    ///
+    /// # Errors
+    /// [`RenderError::Surface`] if the camera uniform size is zero.
     #[allow(clippy::too_many_lines)]
     pub fn with_device(
         device: wgpu::Device,
@@ -107,6 +110,9 @@ impl Renderer {
     }
 
     /// Build the pipeline on a device and queue shared behind `Arc`.
+    ///
+    /// # Errors
+    /// [`RenderError::Surface`] if the camera uniform size is zero.
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,

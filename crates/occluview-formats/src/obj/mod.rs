@@ -8,6 +8,10 @@ use occluview_core::{Mesh, MeshBuilder};
 mod parse;
 
 /// Read an OBJ; a malformed line or out-of-range face index errors.
+///
+/// # Errors
+/// [`FormatError`] for malformed syntax, a face index out of range, a second
+/// material used by faces, an exceeded memory budget, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -58,6 +62,10 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
 }
 
 /// As [`read`], choosing how vertex normals are produced.
+///
+/// # Errors
+/// [`FormatError`] for malformed syntax, an exceeded memory budget, or a mesh
+/// build failure.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Obj,
