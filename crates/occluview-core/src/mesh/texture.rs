@@ -8,8 +8,7 @@ pub struct MeshTexture {
 }
 
 impl MeshTexture {
-    /// Construct from decoded RGBA8 pixels. Panics unless `rgba.len()` is
-    /// `width * height * 4`.
+    /// Construct from RGBA8 pixels; panics unless `rgba.len()` is `width * height * 4`.
     #[must_use]
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Self {
         let expected_len = (width as usize)

@@ -163,7 +163,6 @@ impl FaceSelectionState {
         if polygon_bbox.width() <= f32::EPSILON || polygon_bbox.height() <= f32::EPSILON {
             return None;
         }
-        // Project once; every triangle reuses it.
         let polygon_pts: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
 
         // One basis per call; `toward_viewer` is the constant view direction.

@@ -29,7 +29,6 @@ pub(super) fn mesh_without_faces(
     }
 }
 
-/// The box of a rim's vertices.
 pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for &vertex in rim {

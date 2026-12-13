@@ -1,7 +1,6 @@
 //! Connected components over 3D points: patches, marks, and contacts.
-//!
-//! Points join when a chain of hops, each at most the radius, links them.
-//! Grouping is distance-based, not mesh-topological.
+//! Points join when a chain of hops, each at most the radius, links them;
+//! grouping is distance-based, not mesh-topological.
 
 use std::collections::HashMap;
 
@@ -9,10 +8,8 @@ use glam::DVec3;
 
 pub(crate) use crate::flatten::flatten_penetration_patches;
 
-/// One component label per point.
-///
-/// A non-finite or non-positive radius, or any non-finite point, makes every
-/// point its own component.
+/// One component label per point. A non-finite or non-positive radius, or a
+/// non-finite point, makes every point its own component.
 pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usize>, usize) {
     let count = points.len();
     if count == 0 {
@@ -32,7 +29,6 @@ pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usi
         &mut cell_of_point,
     );
     let mut parent: Vec<usize> = (0..cells.len()).collect();
-    // Self-join over the tree: each unordered pair of leaf cells is tested once.
     tree.join_neighbors(
         &tree,
         &mut ComponentLinks {
@@ -57,12 +53,10 @@ pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usi
     (labels, total)
 }
 
-/// Distance comparison that cannot overflow or underflow when squared.
 fn within_radius(delta: DVec3, radius: f64) -> bool {
     delta.abs().max_element() <= radius && (delta / radius).length_squared() <= 1.0
 }
 
-/// Shared inputs and union state for one join traversal.
 struct ComponentLinks<'a> {
     points: &'a [DVec3],
     cells: &'a [Vec<usize>],
@@ -166,7 +160,6 @@ impl ComponentTree {
     }
 }
 
-/// Whether any pair across two spatial partitions falls inside the radius.
 fn cells_touch(points: &[DVec3], left: &[usize], right: &[usize], radius: f64) -> bool {
     left.iter().any(|first| {
         right
@@ -194,7 +187,6 @@ fn find(parent: &mut [usize], mut node: usize) -> usize {
     node
 }
 
-/// Join two cells' components, keeping the lower root.
 fn union(parent: &mut [usize], a: usize, b: usize) {
     let root_a = find(parent, a);
     let root_b = find(parent, b);
@@ -216,7 +208,6 @@ mod tests {
 
     #[test]
     fn spatial_partition_labels_match_the_distance_graph() {
-        // Fixed primes keep the scatter off a lattice.
         let points: Vec<_> = (0..96u32)
             .map(|n| {
                 DVec3::new(

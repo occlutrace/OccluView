@@ -139,13 +139,11 @@ fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>) {
     let _ = unregister_progid(ext);
 }
 
-/// Tell Explorer that file associations and shell handlers changed.
 pub fn notify_shell_associations_changed() {
     // SAFETY: SHChangeNotify accepts null item pointers for SHCNE_ASSOCCHANGED.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
 }
 
-/// Path to this DLL on disk.
 fn own_dll_path() -> windows::core::Result<HSTRING> {
     let module = own_module_handle()?;
     let mut buf = [0u16; 1024];

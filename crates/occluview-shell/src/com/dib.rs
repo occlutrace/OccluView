@@ -28,8 +28,7 @@ pub(super) fn pixels_to_hbitmap(pixels: &[u8], width: u32, height: u32) -> windo
     create_top_down_bgra_dib(width, height, &bgra)
 }
 
-/// Allocate a top-down 32bpp BGRA DIB and copy `bgra` into it; the caller owns
-/// the handle.
+/// Allocate a top-down 32bpp BGRA DIB and copy `bgra` into it; caller owns the handle.
 pub(super) fn create_top_down_bgra_dib(
     width: u32,
     height: u32,
@@ -61,8 +60,7 @@ pub(super) fn create_top_down_bgra_dib(
         let _ = unsafe { DeleteObject(HGDIOBJ(hbmp.0)) };
         return Err(e_fail());
     }
-    // SAFETY: CreateDIBSection allocated `width*height*4` bytes and `bgra` has
-    // exactly that many initialized bytes.
+    // SAFETY: CreateDIBSection allocated exactly `width*height*4` bytes and `bgra` is that long.
     unsafe { std::ptr::copy_nonoverlapping(bgra.as_ptr(), bits.cast::<u8>(), bgra.len()) };
     Ok(hbmp)
 }

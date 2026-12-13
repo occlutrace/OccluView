@@ -18,22 +18,17 @@ struct CutGraph {
     has_lineage: bool,
 }
 
-/// How a cut rim is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CutPolicy {
-    /// Refuse a collapsed, opposing, branching or open rim. Used for closed-solid
-    /// splitting, where dropping a generated edge would hide a topology defect.
+    /// Refuse a collapsed, opposing, branching or open rim.
     Strict,
-    /// Skip a collapsed segment. Open and branching components are the caller's
-    /// business, not a defect.
+    /// Skip a collapsed segment; open and branching rims are the caller's business.
     Lenient,
 }
 
-/// The single reading of `cut_edges` both walkers start from.
+/// Read `cut_edges` against `mesh` once for both walkers.
 struct CutScan {
-    /// The lowest vertex index seen at each geometric position.
     representative: BTreeMap<PositionKey, usize>,
-    /// Segments as the caller listed them; the recovery path canonicalizes them.
     directed: BTreeSet<CutEdge>,
     lineage_representatives: BTreeMap<PositionKey, BTreeMap<LineageKey, usize>>,
     ambiguous_positions: BTreeSet<PositionKey>,
@@ -262,8 +257,7 @@ fn build_cut_loops_internal(
     Ok(loops)
 }
 
-/// Recover closed cycles plus bounds-only records for rejected components. Open
-/// or branching components stay bounds-only so a rim is never filled across a void.
+/// Recover closed cycles plus bounds-only records for rejected components.
 #[cfg(test)]
 pub(super) fn build_closed_cut_loops(
     mesh: &MeshEditBuffers,
@@ -464,7 +458,6 @@ fn reject_lineage_loop(
 }
 
 fn rejected_cut_loop(vertices: Vec<usize>) -> CutLoop {
-    // Keep a closed cycle's coordinates so containment still protects its region.
     CutLoop {
         lineages: vec![None; vertices.len()],
         vertices,

@@ -239,8 +239,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Run one closed screen-space outline through the shared selection API; Shift
-    /// un-marks.
+    /// Run one closed screen-space outline through the shared selection API; Shift un-marks.
     fn commit_screen_polygon_selection(
         &mut self,
         ctx: &egui::Context,

@@ -4,14 +4,13 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Follow a destination symlink chain to the file an overwrite targets. Returns
-/// `path` unchanged for a missing path or a regular file.
+/// Follow a destination symlink chain to the file an overwrite targets; a missing
+/// path or regular file is returned unchanged.
 ///
 /// # Errors
 ///
 /// [`std::io::ErrorKind::InvalidInput`] for a chain of 8 unresolved links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
-    /// Symlink hops followed before the chain is treated as unresolved.
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();
     for depth in 0..=MAX_DESTINATION_LINKS {
@@ -77,17 +76,15 @@ pub(super) fn create_export_temp(path: &Path) -> Result<(PathBuf, File), FormatE
 
 #[cfg(not(windows))]
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
-    // `hard_link` fails with AlreadyExists instead of replacing a file.
     match std::fs::hard_link(temporary, destination) {
         Ok(()) => {
-            // The destination now owns the complete inode; a cleanup failure
-            // must not fail a published export.
+            // The destination owns the complete inode; a cleanup failure must not
+            // fail the export.
             let _ = std::fs::remove_file(temporary);
             Ok(())
         }
         Err(error) if !should_publish_by_copy(&error) => Err(error),
-        // No `link(2)` on this mount: keep create-new semantics with an exclusive
-        // copy.
+        // No `link(2)` on this mount: keep create-new semantics with an exclusive copy.
         Err(_) => publish_by_exclusive_copy(temporary, destination),
     }
 }
@@ -123,15 +120,13 @@ pub(super) fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) ->
 
 #[cfg(windows)]
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
-    // `MoveFileExW` without `REPLACE_EXISTING` keeps create-new semantics without
-    // hard links.
+    // `MoveFileExW` without `REPLACE_EXISTING` keeps create-new semantics without hard links.
     move_export_file(temporary, destination, false)
 }
 
 #[cfg(not(windows))]
 pub(super) fn replace_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
-    // Both paths are created in the destination directory, so rename replaces
-    // atomically on the supported Unix filesystems.
+    // Both paths are in the destination directory, so rename replaces atomically.
     std::fs::rename(temporary, destination)
 }
 
@@ -177,8 +172,8 @@ fn move_export_file(
             flags,
         )
     }
-    // Callers detect a create-new collision by `ErrorKind::AlreadyExists`, so map
-    // the Win32 codes; keep the Win32 text for the operator either way.
+    // Callers detect a create-new collision by `ErrorKind::AlreadyExists`, so map the
+    // Win32 codes; keep the Win32 text for the operator.
     .map_err(|error| {
         let code = error.code();
         if code == ERROR_ALREADY_EXISTS.to_hresult() || code == ERROR_FILE_EXISTS.to_hresult() {

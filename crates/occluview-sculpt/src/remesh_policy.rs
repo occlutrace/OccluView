@@ -1,8 +1,6 @@
-//! Topology-edit policy: the density laws a remesh obeys, its budgets, and the
-//! revision fence that tells a consumer the topology moved.
+//! Topology-edit policy: density laws, work budgets, and the revision fence.
 
-/// Fenced topology revision: one increment per topology-changing dab; undo
-/// rewinds it.
+/// Fenced topology revision: one increment per topology-changing dab; undo rewinds it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct TopologyRevision(pub u32);
 
@@ -14,8 +12,7 @@ impl TopologyRevision {
     }
 }
 
-/// One versioned policy for the whole dab: target spacing with hysteresis and
-/// per-dab work budgets.
+/// One versioned policy for the whole dab: target spacing and work budgets.
 #[derive(Clone, Copy, Debug)]
 pub struct RemeshPolicy {
     pub target_fraction_of_radius: f64,
@@ -24,8 +21,7 @@ pub struct RemeshPolicy {
     /// under the split threshold.
     pub collapse_hysteresis: f64,
     pub max_candidates_per_dab: usize,
-    /// Committed operations per dab; exhaustion skips topology work, Smooth keeps
-    /// running.
+    /// Committed operations per dab; exhaustion skips topology work, Smooth keeps running.
     pub max_operations_per_dab: usize,
     /// Longest-edge split sweeps per densify call.
     pub max_densify_sweeps: usize,

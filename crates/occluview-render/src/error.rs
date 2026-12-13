@@ -11,18 +11,13 @@ pub enum RenderError {
 
     /// A GPU readback did not finish before its deadline.
     ///
-    /// Not a device failure: a healthy device can miss a deadline on a loaded
-    /// machine, so callers may retry.
+    /// A healthy device can miss a deadline under load, so callers may retry.
     #[error("offscreen GPU readback timed out after {timeout:?}")]
     ReadbackTimeout {
-        /// The requested wait, not elapsed time: `Duration::ZERO` means the
-        /// deadline had already passed and `Duration::MAX` marks an
-        /// unrepresentable deadline.
+        /// The requested wait, not elapsed time; `ZERO` means already passed.
         timeout: Duration,
     },
 
-    /// No suitable GPU adapter was found, and the software fallback is
-    /// unavailable.
     #[error("no GPU adapter available and software fallback unavailable")]
     NoAdapter,
 }
@@ -31,7 +26,6 @@ pub enum RenderError {
 mod tests {
     use super::*;
 
-    /// Names every variant so a new one cannot be added without a case here.
     fn variant_name(error: &RenderError) -> &'static str {
         match error {
             RenderError::Surface(_) => "Surface",

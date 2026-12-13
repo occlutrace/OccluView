@@ -20,7 +20,6 @@ impl SculptSession {
             let Some(corners) = self.topology.triangle(triangle) else {
                 continue;
             };
-            // The two corners that are not `group`.
             let mut opposite = [DVec3::ZERO; 2];
             let mut count = 0;
             for &corner in &corners {

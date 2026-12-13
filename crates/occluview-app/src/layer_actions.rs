@@ -231,7 +231,6 @@ pub(crate) fn all_layer_tints() -> impl Iterator<Item = ([f32; 4], crate::i18n::
         .chain(LAYER_OVERLAY_TINT_PRESETS)
 }
 
-/// The next tint in the full palette, wrapping to the first.
 pub(crate) fn next_layer_tint(current: [f32; 4]) -> [f32; 4] {
     let tints: Vec<([f32; 4], crate::i18n::MessageId)> = all_layer_tints().collect();
     let current_index = tints
@@ -241,7 +240,6 @@ pub(crate) fn next_layer_tint(current: [f32; 4]) -> [f32; 4] {
     tints[(current_index + 1) % tints.len()].0
 }
 
-/// Whether `tint` is one of the overlay colours.
 fn is_overlay_tint(tint: [f32; 4]) -> bool {
     LAYER_OVERLAY_TINT_PRESETS
         .iter()

@@ -1,8 +1,6 @@
 //! Per-layer section contours for a `Scene`, in world space (`f64`).
-//!
 //! [`SceneSection::compute`] maps the world plane into each visible triangle
-//! layer's local space; point clouds contribute none. [`SectionCache`] keys on
-//! plane, layer ids, `geometry_id` and transform, so camera motion reuses it.
+//! layer's local space; point clouds contribute none. [`SectionCache`] keys on content.
 
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
@@ -106,9 +104,8 @@ fn to_daffine3(transform: &Affine3A) -> DAffine3 {
     DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
 }
 
-/// Key of the inputs `compute` consumes.
-/// Recomputes on geometry, transform, visibility or plane changes; reuses on
-/// material-only changes (which preserve `geometry_id`).
+/// Key of the inputs `compute` consumes; recomputes on geometry, transform,
+/// visibility or plane changes.
 #[derive(Clone, PartialEq, Eq)]
 struct SectionKey {
     plane: [u32; 4],
@@ -185,7 +182,6 @@ impl SectionCache {
         section
     }
 
-    /// Drop any cached section (e.g. on scene clear).
     pub fn clear(&mut self) {
         self.cached = None;
     }

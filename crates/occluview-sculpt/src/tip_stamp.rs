@@ -21,9 +21,8 @@ const GAUSS_WEIGHTS: [f64; 5] = [
 ];
 
 /// The stamp swept along a straight travel segment: the tip's share integrated
-/// over the segment, in millimetres of travel. `offset` runs from the segment
-/// start to the vertex, `segment` from start to end; the knife takes the segment
-/// as its bearing.
+/// over the segment, in millimetres. `offset` runs from segment start to vertex,
+/// `segment` from start to end; the knife takes the segment as its bearing.
 pub fn segment_stamp_weight(tip: TipStamp, offset: DVec3, segment: DVec3, radius_mm: f64) -> f64 {
     let length = segment.length();
     if !(length > 1e-12) || !(radius_mm > 0.0) || !offset.is_finite() || !length.is_finite() {

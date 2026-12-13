@@ -86,6 +86,7 @@ pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
+#[must_use]
 pub fn stamp_weight(
     tip: TipStamp,
     offset: DVec3,

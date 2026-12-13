@@ -50,7 +50,6 @@ fn repair_layer_action_repairs_defects_and_records_single_undo() {
         edit_mode.finish_layer_edit_success(token),
         crate::edit_mode::BusyFinish::Applied
     );
-    // The whole pipeline is one undo step.
     assert_eq!(edit_mode.undo_len(), 1);
     assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
 }
@@ -66,7 +65,6 @@ fn repair_layer_noop_pushes_no_undo_and_preserves_redo() {
     let dirty_layer_id = scene.meshes()[0].id();
     let mut edit_mode = EditModeController::new(4, 1_000_000);
 
-    // Build a redo entry: repair the defective layer, then undo it.
     let Some(token) = edit_mode.begin_layer_edit(&scene.meshes()[0], EditModeCommand::RepairMesh)
     else {
         panic!("required test setup or expected result was missing");
@@ -81,8 +79,6 @@ fn repair_layer_noop_pushes_no_undo_and_preserves_redo() {
     assert_eq!(edit_mode.undo_len(), 0);
     assert_eq!(edit_mode.redo_layer_id(), Some(dirty_layer_id));
 
-    // Repairing the already-clean layer is a content no-op: no undo step is
-    // recorded, and the redo history survives unchanged.
     let Some(token) = edit_mode.begin_layer_edit(&scene.meshes()[1], EditModeCommand::RepairMesh)
     else {
         panic!("required test setup or expected result was missing");
@@ -129,14 +125,12 @@ fn repair_layer_action_ignores_stale_layer_identity_without_mutating_scene() {
 fn repair_status_lines_report_only_what_happened() {
     use occluview_mesh_edit::{MeshEditWarning, RepairReport};
 
-    // Already clean, no open rims.
     let clean = RepairReport::default();
     assert_eq!(
         super::super::repair::clean_mesh_status("scan.stl", &clean, &test_locale()),
         "Mesh is already clean: \u{2068}scan.stl\u{2069}"
     );
 
-    // Already clean, but the natural boundary stays open: say so.
     let with_rims = RepairReport {
         open_rims_left: 2,
         ..RepairReport::default()
@@ -155,9 +149,7 @@ fn repair_status_lines_report_only_what_happened() {
         "Mesh is already clean: \u{2068}scan.stl\u{2069}, \u{2068}\u{2068}1\u{2069} open rim left\u{2069}"
     );
 
-    // Only non-zero counts appear, in pipeline order, with correct
-    // singular/plural and the skipped-rims tail when warnings exist;
-    // interpolated numbers carry Fluent bidi isolation marks.
+    // Only non-zero counts appear, in pipeline order, with Fluent bidi isolation marks.
     let multi = RepairReport {
         welded_vertices: 1240,
         removed_degenerate_triangles: 86,
@@ -196,7 +188,6 @@ fn repair_stale_index_resolves_without_touching_undo() {
         panic!("commit fixture builds");
     };
     let (document, _, _, _) = owners();
-    // Index past the end: the entry lookup misses and the outcome is stale.
     let mut scene = scene;
     let stale_request = LayerContextRequest {
         index: 7,

@@ -5,7 +5,6 @@ use windows::Win32::System::Registry::{
     REG_VALUE_TYPE,
 };
 
-/// An owned registry handle, closed on every exit path.
 pub(super) struct RegistryKey(HKEY);
 
 impl RegistryKey {
@@ -26,7 +25,6 @@ pub(super) const ERROR_SUCCESS: u32 = 0;
 pub(super) const ERROR_FILE_NOT_FOUND: u32 = 2;
 pub(super) const ERROR_PATH_NOT_FOUND: u32 = 3;
 
-/// Create or open a registry key under HKCR.
 pub(super) fn create_key(subkey: &HSTRING) -> windows::core::Result<RegistryKey> {
     create_key_at(HKEY_CLASSES_ROOT, subkey)
 }
@@ -72,7 +70,6 @@ pub(super) fn open_key_for_value_update_at(
     }
 }
 
-/// Set a `REG_SZ` value. `name=None` sets the key's default value.
 pub(super) fn set_string(
     hkey: HKEY,
     name: Option<&HSTRING>,
@@ -116,7 +113,6 @@ pub(super) fn set_dword(hkey: HKEY, name: &HSTRING, value: u32) -> windows::core
     }
 }
 
-/// Delete a single registry value under `subkey`; `name=None` deletes the default.
 pub(super) fn delete_value(subkey: &HSTRING, name: Option<&HSTRING>) -> windows::core::Result<()> {
     delete_value_at(HKEY_CLASSES_ROOT, subkey, name)
 }
@@ -139,7 +135,6 @@ pub(super) fn delete_value_at(
     }
 }
 
-/// Delete a value only when it still equals `expected`.
 pub(super) fn delete_value_if_matches(
     subkey: &HSTRING,
     name: Option<&HSTRING>,
@@ -151,8 +146,7 @@ pub(super) fn delete_value_if_matches(
     let current = query_string_value(hkey.raw(), name)?;
     if current.as_ref().is_some_and(|value| value == expected) {
         let name_pcwstr = value_name_pcwstr(name);
-        // SAFETY: `hkey` is open and `name_pcwstr` is either null or a live
-        // HSTRING pointer.
+        // SAFETY: `hkey` is open and `name_pcwstr` is null or a live HSTRING pointer.
         let r = unsafe { RegDeleteValueW(hkey.raw(), name_pcwstr) };
         if r.0 == ERROR_SUCCESS || r.0 == ERROR_FILE_NOT_FOUND {
             Ok(())
@@ -236,7 +230,6 @@ fn value_name_pcwstr(name: Option<&HSTRING>) -> PCWSTR {
     }
 }
 
-/// Recursively delete a key; `ERROR_FILE_NOT_FOUND` is success.
 pub(super) fn delete_tree(subkey: &HSTRING) -> windows::core::Result<()> {
     delete_tree_at(HKEY_CLASSES_ROOT, subkey)
 }
