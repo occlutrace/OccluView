@@ -1,29 +1,42 @@
-//! Pseudonormals and open-border flags for indexed triangles.
-//! Side comes from the closest face, edge, or vertex; a missing normal falls back to the face.
+//! Edge and vertex pseudonormals, open-border flags and winding coherence for an
+//! indexed triangle set.
+//!
+//! Kept triangles occupy slots; zero-area connectors contribute edge incidence only.
+//! Normals are in the build frame and unit unless their summed contributions cancel:
+//! an edge normal averages the face normals of the triangles that use the edge, and a
+//! vertex normal is angle-weighted.
 
 use std::collections::HashMap;
 
 use glam::{DVec3, Vec3};
 
-use super::control::allocated_vec;
 use crate::ClosestTriangleFeature;
+use super::control::allocated_vec;
 use super::{GeometryControl, GeometryStop};
 
-/// Per-slot and per-vertex topology of the triangles an index kept.
+/// Per-slot and per-welded-vertex data for the triangles an index kept.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
+    /// Welded vertex ids of each kept slot.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
+    /// Unit pseudonormal of edge `k` of each slot; zero when the summed normals cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
-    /// Bit `k` set when edge `k` of the slot is on the open border.
+    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle.
     pub(super) edge_border: Vec<u8>,
+    /// Angle-weighted unit pseudonormal of each welded vertex; zero when the sum cancels.
     pub(super) vertex_normals: Vec<Vec3>,
+    /// Whether the welded vertex ends an edge used by exactly one triangle.
     pub(super) vertex_border: Vec<bool>,
+    /// Whether no edge is used more than twice and no twice-used edge has a net
+    /// traversal direction; connector uses carry no direction, so an edge shared by a
+    /// kept triangle and a connector has a net direction and makes this false.
     pub(super) orientation_coherent: bool,
 }
 
 impl Topology {
-    /// Outward normal to sign against at `feature` of `slot`, and whether that
-    /// feature lies on the open border.
+    /// Unit pseudonormal at `feature` of `slot` and whether that feature is an open
+    /// border. An unusable stored edge or vertex normal falls back to `face`; a face
+    /// feature is never a border.
     pub(super) fn feature_normal(
         &self,
         slot: usize,
@@ -72,14 +85,19 @@ impl Topology {
     }
 }
 
+/// Incidence of one undirected edge: uses, summed kept face normals and signed traversal.
 #[derive(Clone, Copy, Default)]
 struct EdgeUse {
+    /// Uses by kept and connector triangles.
     count: u32,
+    /// Sum of the unit face normals of the kept uses.
     normal_sum: DVec3,
+    /// Kept uses from the lower to the higher welded id minus the reverse uses.
     direction_sum: i32,
 }
 
-/// Collects kept and connector triangles and remaps welded ids to dense ids.
+/// Accumulates edge incidence for kept and connector triangles, remaps welded ids
+/// to dense ids and builds the finished [`Topology`].
 #[derive(Default)]
 pub(super) struct TopologyBuilder {
     dense_ids: HashMap<usize, u32>,
@@ -89,6 +107,8 @@ pub(super) struct TopologyBuilder {
 }
 
 impl TopologyBuilder {
+    /// Reserve for at most `vertices` welded vertices and `triangles` triangles; a
+    /// refused reservation returns the control's stop reason.
     pub(super) fn with_capacity(
         vertices: usize,
         triangles: usize,
@@ -124,7 +144,8 @@ impl TopologyBuilder {
         (a.min(b), a.max(b))
     }
 
-    /// A zero-area triangle that still joins its neighbours along its edges.
+    /// Record a zero-area triangle; its edges count toward border detection but add no
+    /// normal and no winding direction.
     pub(super) fn add_connector(
         &mut self,
         welded: [usize; 3],
@@ -141,7 +162,9 @@ impl TopologyBuilder {
         Ok(())
     }
 
-    /// An indexed triangle, in slot order before any reordering.
+    /// Append a non-degenerate triangle; `corners` are its points in `welded` order and
+    /// `unit_normal` is its unit face normal in the build frame. The slot is the next
+    /// insertion index.
     pub(super) fn add_kept(
         &mut self,
         welded: [usize; 3],
@@ -175,6 +198,9 @@ impl TopologyBuilder {
         Ok(())
     }
 
+    /// Consume the builder and produce edge and vertex pseudonormals, open-border
+    /// flags and the winding verdict. Fails when the control stops or an allocation
+    /// is refused.
     pub(super) fn finish(self, control: &GeometryControl) -> Result<Topology, GeometryStop> {
         let mut vertex_border = allocated_vec(self.vertex_sums.len(), control)?;
         let mut vertex_normals = allocated_vec(self.vertex_sums.len(), control)?;
@@ -218,5 +244,80 @@ impl TopologyBuilder {
             vertex_border,
             orientation_coherent,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TopologyBuilder;
+    use crate::surface::GeometryControl;
+    use glam::{DVec3, Vec3};
+
+    fn unlimited() -> GeometryControl {
+        GeometryControl::unlimited()
+    }
+
+    #[test]
+    fn one_triangle_reports_three_open_edges_and_the_face_normal() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(3, 1, &control).unwrap();
+        let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
+        builder
+            .add_kept([0, 1, 2], &corners, DVec3::Z, &control)
+            .unwrap();
+        let topology = builder.finish(&control).unwrap();
+        assert_eq!(topology.edge_border, vec![0b111]);
+        assert_eq!(topology.vertex_border, vec![true, true, true]);
+        assert!(topology.orientation_coherent);
+        for normal in topology.edge_normals[0] {
+            assert!((normal - Vec3::Z).length() < 1e-6);
+        }
+        for normal in &topology.vertex_normals {
+            assert!((*normal - Vec3::Z).length() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn opposite_winding_across_a_shared_edge_is_coherent() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
+        let corners = [
+            DVec3::ZERO,
+            DVec3::X,
+            DVec3::X + DVec3::Y,
+            DVec3::Y,
+        ];
+        builder
+            .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
+            .unwrap();
+        builder
+            .add_kept([0, 2, 3], &[corners[0], corners[2], corners[3]], DVec3::Z, &control)
+            .unwrap();
+        let topology = builder.finish(&control).unwrap();
+        assert!(topology.orientation_coherent);
+        assert_eq!(topology.edge_border, vec![0b011, 0b110]);
+        for normal in [topology.edge_normals[0][2], topology.edge_normals[1][0]] {
+            assert!((normal - Vec3::Z).length() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn same_winding_across_a_shared_edge_is_incoherent() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(4, 2, &control).unwrap();
+        let corners = [
+            DVec3::ZERO,
+            DVec3::X,
+            DVec3::X + DVec3::Y,
+            DVec3::Y,
+        ];
+        builder
+            .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
+            .unwrap();
+        // The same +Z normal is reused; only the index order decides coherence.
+        builder
+            .add_kept([2, 0, 3], &[corners[2], corners[0], corners[3]], DVec3::Z, &control)
+            .unwrap();
+        assert!(!builder.finish(&control).unwrap().orientation_coherent);
     }
 }

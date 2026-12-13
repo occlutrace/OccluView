@@ -85,7 +85,9 @@ pub(super) fn brute_nearest(index: &SurfaceIndex, point: DVec3, radius: f64) -> 
             best = Some((distance, source, candidate, slot, feature));
         }
     }
-    best.map(|(_, triangle, point, slot, feature)| index.surface_hit(slot, triangle, point, feature))
+    best.map(|(_, triangle, point, slot, feature)| {
+        index.surface_hit(slot, triangle, point, feature)
+    })
 }
 
 pub(super) fn assert_same(index: &SurfaceIndex, point: DVec3, radius: f64) {

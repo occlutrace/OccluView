@@ -257,9 +257,14 @@ fn deadline_and_work_caps_are_honest_in_builds() {
                 ..Default::default()
             },
         );
-        assert!(
-            matches!(SurfaceIndex::build_controlled(soup(&positions, &indices), DAffine3::IDENTITY, &control), BuildOutcome::Partial { value: None, reason } if reason == expected)
-        );
+        assert!(matches!(
+            SurfaceIndex::build_controlled(
+                soup(&positions, &indices),
+                DAffine3::IDENTITY,
+                &control
+            ),
+            BuildOutcome::Partial { value: None, reason } if reason == expected
+        ));
         assert!(control.counters().operations <= operations);
         assert!(control.counters().peak_memory_bytes <= memory_bytes as u64);
         assert_eq!(control.counters().memory_bytes, 0);
@@ -416,6 +421,7 @@ fn overlapping_buckets_reuse_distances_without_changing_exact_hits() {
         assert!(control.counters().triangle_tests <= 72);
     }
 }
+
 #[test]
 fn small_index_query_evaluates_each_triangle_at_most_once() {
     let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];

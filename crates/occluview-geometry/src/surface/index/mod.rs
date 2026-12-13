@@ -528,7 +528,9 @@ impl SurfaceIndex {
         let outcome = self.query(point, radius, &mut traversal);
         let hit = traversal
             .best
-            .map(|found: Candidate| self.surface_hit(found.slot, found.source, found.point, found.feature));
+            .map(|found: Candidate| {
+                self.surface_hit(found.slot, found.source, found.point, found.feature)
+            });
         scratch.hint = traversal.best.and_then(|found| {
             self.corners
                 .get(found.slot)
@@ -626,7 +628,8 @@ impl SurfaceIndex {
         }
     }
 
-    /// Lower bound on squared distance to any cell of shell `ring`; infinity when the shell is empty in the window.
+    /// Lower bound on squared distance to any cell of shell `ring`; infinity
+    /// when the shell is empty in the window.
     #[allow(clippy::cast_precision_loss)]
     fn ring_floor(&self, query: &QueryWindow, ring: i64) -> f64 {
         let point = query.point.to_array();
@@ -926,8 +929,11 @@ impl SurfaceIndex {
                     let occupied = self.starts.get(cell) != self.starts.get(cell + 1);
                     cell += 1;
                     if occupied {
-                        if let Some(entry) = flat_index(blocks, [x / COARSE_BLOCK, y / COARSE_BLOCK, z / COARSE_BLOCK])
-                            .and_then(|flat| gaps.get_mut(flat))
+                        if let Some(entry) = flat_index(
+                            blocks,
+                            [x / COARSE_BLOCK, y / COARSE_BLOCK, z / COARSE_BLOCK]
+                        )
+                        .and_then(|flat| gaps.get_mut(flat))
                         {
                             *entry = 0;
                         }
