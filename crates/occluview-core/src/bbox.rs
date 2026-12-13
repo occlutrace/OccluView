@@ -1,29 +1,20 @@
-//! Axis-aligned bounding box.
-//!
-//! Computed from a mesh's vertices; used for camera framing and scale-bar
-//! sizing. Reported dimensions are in the [`crate::units::Millimeters`] unit.
+//! Axis-aligned bounding box, used for camera framing and scale-bar sizing.
+//! Reported dimensions are in [`crate::units::Millimeters`].
 
 use crate::units::Millimeters;
 use glam::Vec3;
 
-/// An axis-aligned bounding box in OccluView's canonical frame (Y-up, RH).
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Aabb {
-    /// Minimum corner.
     pub min: Vec3,
-    /// Maximum corner.
     pub max: Vec3,
 }
 
 impl Aabb {
-    /// Where a ray first meets this box, or `None` if it misses; a slab test.
-    /// A ray starting inside returns its own origin, so a click within the model
-    /// resolves to the click point. Both the viewport and the Explorer preview
-    /// use this for a click that misses every triangle, so the two agree; the
-    /// tests here cover the Windows-only preview.
+    /// Where a ray first meets this box, or `None` on a miss. A ray starting
+    /// inside returns its own origin.
     ///
-    /// An empty box has no surface: an oblique ray returns `Some(origin)`.
-    /// Check [`Aabb::is_empty`] before calling this on a possibly empty box.
+    /// An empty box is not rejected: check [`Aabb::is_empty`] first.
     #[must_use]
     pub fn ray_entry(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         let mut t_min = 0.0_f32;
@@ -59,20 +50,18 @@ impl Aabb {
         }
     }
 
-    /// An empty bounding box - the identity for [`Aabb::enclose_point`].
+    /// The identity for [`Aabb::enclose_point`].
     pub const EMPTY: Self = Self {
         min: Vec3::splat(f32::INFINITY),
         max: Vec3::splat(f32::NEG_INFINITY),
     };
 
-    /// Construct from explicit min/max corners.
     #[must_use]
     #[inline]
     pub const fn from_min_max(min: Vec3, max: Vec3) -> Self {
         Self { min, max }
     }
 
-    /// Enclose a single point, returning the new box.
     #[inline]
     #[must_use]
     pub fn enclose_point(mut self, p: Vec3) -> Self {
@@ -81,15 +70,14 @@ impl Aabb {
         self
     }
 
-    /// Enclose an iterator of points. Returns [`Aabb::EMPTY`] if empty.
+    /// Returns [`Aabb::EMPTY`] if `points` is empty.
     #[inline]
     #[must_use]
     pub fn enclose_points(points: impl IntoIterator<Item = Vec3>) -> Self {
         points.into_iter().fold(Self::EMPTY, Aabb::enclose_point)
     }
 
-    /// Enclose another bounding box, returning the union. Treats an empty
-    /// box as the identity (enclosing `EMPTY` is a no-op).
+    /// Union with `other`; an empty box is the identity.
     #[inline]
     #[must_use]
     pub fn enclose_box(self, other: Aabb) -> Self {
@@ -102,21 +90,18 @@ impl Aabb {
         self.enclose_point(other.min).enclose_point(other.max)
     }
 
-    /// True if no points have been enclosed yet.
     #[inline]
     #[must_use]
     pub fn is_empty(self) -> bool {
         self.min.x > self.max.x
     }
 
-    /// Geometric center.
     #[inline]
     #[must_use]
     pub fn center(self) -> Vec3 {
         (self.min + self.max) * 0.5
     }
 
-    /// Per-axis extent (max - min).
     #[inline]
     #[must_use]
     pub fn size(self) -> Vec3 {
@@ -131,7 +116,7 @@ impl Aabb {
         [Millimeters(s.x), Millimeters(s.y), Millimeters(s.z)]
     }
 
-    /// Half-diagonal length from the center: the radius of the tightest sphere.
+    /// Radius of the tightest sphere around the box.
     #[inline]
     #[must_use]
     pub fn half_diagonal(self) -> f32 {
@@ -175,7 +160,6 @@ mod tests {
 
     #[test]
     fn half_diagonal_of_unit_cube() {
-        // Unit cube: half-diagonal = |(0.5, 0.5, 0.5)| = sqrt(3)/2.
         let b = Aabb::from_min_max(Vec3::ZERO, Vec3::ONE);
         let expected = 0.5_f32 * 3.0_f32.sqrt();
         assert!(
@@ -199,9 +183,6 @@ mod tests {
 
     #[test]
     fn a_ray_starting_inside_resolves_to_its_own_origin() {
-        // `t_min` starts at zero, so a ray already inside the box answers with
-        // the point it started from rather than the far face: a click inside
-        // the model resolves to where the click was.
         let box_ = Aabb {
             min: Vec3::splat(-1.0),
             max: Vec3::splat(1.0),
@@ -217,7 +198,6 @@ mod tests {
             max: Vec3::splat(1.0),
         };
         assert!(box_.ray_entry(Vec3::new(5.0, 5.0, 5.0), Vec3::X).is_none());
-        // Parallel to a slab and outside it.
         assert!(box_.ray_entry(Vec3::new(0.0, 9.0, 0.0), Vec3::X).is_none());
     }
 }

@@ -2,8 +2,6 @@
 
 use super::*;
 
-/// A grab far outside the scan still turns it in place rather than freezing
-/// the gesture or swinging it about a point at infinity.
 #[test]
 fn an_absurd_grab_still_produces_a_usable_step() {
     let (mut app, id, camera) = rig("absurd-grab");
@@ -32,11 +30,9 @@ fn an_absurd_grab_still_produces_a_usable_step() {
     );
 }
 
-/// A layer that vanished mid-gesture refuses the step instead of panicking.
 #[test]
 fn a_step_for_a_missing_layer_produces_nothing() {
     let (mut app, id, camera) = rig("missing-layer");
-    // Drop the scene out from under the open gesture.
     app.workspace.scenes[0].document.scene = None;
     let drag = AlignDrag {
         layer: id,
@@ -52,7 +48,6 @@ fn a_step_for_a_missing_layer_produces_nothing() {
     );
 }
 
-/// A non-rotation frame is a translation and must not touch the rotation.
 #[test]
 fn a_plain_drag_step_translates_instead_of_turning() {
     let (mut app, id, camera) = rig("plain-drag");
@@ -73,8 +68,6 @@ fn a_plain_drag_step_translates_instead_of_turning() {
     );
 }
 
-/// The actual press ray must select the surface point the Ctrl turn carries
-/// with the cursor, while the scan turns in place.
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -85,7 +78,6 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
     use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
     use std::sync::Arc;
 
-    /// A wide triangle, so a click lands well off the mesh centre.
     fn wide_scene() -> (Scene, SceneMeshId) {
         let mesh = Mesh::new(
             Some("jaw".to_string()),
@@ -118,7 +110,6 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
     app.workspace.scenes[0].tools.align.tab = AlignTab::Manually;
 
     let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
-    // A point on the surface, far from the centre at (20, 20, 0).
     let target = Vec3::new(30.0, 5.0, 0.0);
     let (press_at, _) = crate::viewer::project_world_to_viewport(&camera, rect, target)
         .expect("a surface point must project into the viewport");
@@ -146,10 +137,7 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
         .drop_without_applying_deltas();
     };
 
-    // Frame 0: register the viewport widget so egui can hit-test the press.
     frame(vec![]);
-    // Frame 1 delivers press and move together; the grab must come from the
-    // press position, not from the frame's final pointer position.
     frame(vec![
         egui::Event::ModifiersChanged(modifiers),
         egui::Event::PointerMoved(press_at),
@@ -161,9 +149,6 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
         },
         egui::Event::PointerMoved(press_at + egui::vec2(60.0, 20.0)),
     ]);
-    // Frame 2: a secondary press lands elsewhere. egui keeps a single
-    // `press_origin` for every button, so this is what would displace the
-    // grab if it read that shared slot.
     frame(vec![
         egui::Event::PointerButton {
             pos: press_at + egui::vec2(-120.0, -60.0),
@@ -173,8 +158,6 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
         },
         egui::Event::PointerMoved(press_at + egui::vec2(90.0, 40.0)),
     ]);
-    // Frame 3: no button is being pressed now, so egui promotes the held
-    // primary to a drag and the grab is resolved.
     frame(vec![
         egui::Event::ModifiersChanged(modifiers),
         egui::Event::PointerMoved(press_at + egui::vec2(100.0, 45.0)),
@@ -191,14 +174,12 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
     let entry = scene.meshes().iter().find(|e| e.id() == id).expect("layer");
     let centre = entry.mesh.bbox_cached().center();
 
-    // The grab must be the surface point under the cursor, not the centre.
     assert!(
         (drag.grab_local - target).length() < 0.5,
         "the grab stored {:?} but the operator pressed on {target:?}",
         drag.grab_local
     );
 
-    // The scan turns in place, and the pressed point is what the turn moves.
     let centre_world = entry.transform.transform_point3(centre);
     assert!(
         (centre_world - drag.start.transform_point3(centre)).length() < 1e-2,
@@ -213,9 +194,6 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
     );
 }
 
-/// A fast gesture can be delivered entirely in one egui frame. The raw
-/// event stream must still open, move, and close one Ctrl turn of the point
-/// under the press, with one history entry.
 #[test]
 fn a_coalesced_ctrl_press_move_release_turns_and_records_one_drag() {
     let (mut app, id, ctx, rect, press_at, modifiers, viewport_id, target) =
@@ -262,8 +240,6 @@ fn a_coalesced_ctrl_press_move_release_turns_and_records_one_drag() {
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 1);
 }
 
-/// The actual pointer path has to ray-pick in a transformed instance, not
-/// just use a grab a unit test placed into `AlignDrag` itself.
 #[test]
 fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
     let (mut app, id, ctx, rect, _, modifiers, viewport_id, _) =
@@ -354,8 +330,6 @@ fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 1);
 }
 
-/// Once a surface press owns a drag, moving and releasing outside the
-/// viewport still belongs to the align gesture rather than to the camera.
 #[test]
 fn a_surface_drag_can_release_outside_the_viewport() {
     let (mut app, id, ctx, rect, press_at, _modifiers, viewport_id, _) =
@@ -409,14 +383,10 @@ fn a_surface_drag_can_release_outside_the_viewport() {
     );
 }
 
-/// Pressing and releasing without motion starts no edit, so an already
-/// landed fit remains valid until the operator actually changes the pose.
 #[test]
 fn a_surface_click_without_motion_keeps_the_landed_fit() {
     let (mut app, _, ctx, rect, press_at, _modifiers, viewport_id, _) =
         drag_fixture("align-grab-without-move");
-    // A fit is about a pair, so the grabbed scan needs a partner; it stands
-    // well clear of the press.
     let mut scene = app.workspace.scenes[0]
         .document
         .scene
@@ -461,13 +431,9 @@ fn a_surface_click_without_motion_keeps_the_landed_fit() {
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
 }
 
-/// The final `InputState::modifiers` value applies to the whole egui pass,
-/// not to each event in order. Replaying a move before and after Ctrl changes
-/// must therefore start from the modifier state held by the previous frame.
+/// egui applies the pass's final modifiers to every event, so replay follows raw event order.
 #[test]
 fn modifier_changes_keep_raw_move_order_across_frames() {
-    // Plain translation, then Ctrl rotation in one batch that ends with
-    // Ctrl down. Its first move must still translate the scan, centre and all.
     let (mut app, _, ctx, rect, press_at, ctrl, viewport_id, _) =
         drag_fixture("translate-before-ctrl-same-batch");
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
@@ -519,8 +485,6 @@ fn modifier_changes_keep_raw_move_order_across_frames() {
     );
     assert_ne!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
 
-    // The reverse ordering starts with Ctrl down, then releases it before
-    // the second move in a batch whose final modifiers are NONE.
     let (mut app, _, ctx, rect, press_at, ctrl, viewport_id, _) =
         drag_fixture("ctrl-before-translation-same-batch");
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
@@ -573,9 +537,6 @@ fn modifier_changes_keep_raw_move_order_across_frames() {
     assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 1);
 }
 
-/// Cancel discards the open gesture before restoring the session snapshot.
-/// The restoration is one undoable cancellation entry; undoing it recovers
-/// the pose the active drag had reached.
 #[test]
 fn cancel_discards_an_open_ctrl_drag_and_records_only_the_restore() {
     let (mut app, id, ctx, rect, press_at, modifiers, viewport_id, _) =

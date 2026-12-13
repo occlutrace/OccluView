@@ -209,9 +209,7 @@ impl FaceSelectionState {
                 continue;
             }
 
-            // Surface mode: skip back-facing triangles. Degeneracy is judged
-            // relative to the triangle's own edge scale so micro-facets still
-            // select.
+            // Surface mode drops back-facing and degenerate triangles.
             if !request.through_mesh {
                 let e1 = (b - a).as_dvec3();
                 let e2 = (c - a).as_dvec3();
@@ -247,9 +245,8 @@ impl FaceSelectionState {
     }
 }
 
-/// Connected-component triangle indices for `triangle_index` on `entry`'s mesh,
-/// resolved by the welded-topology kernel so a soup STL yields whole objects.
-/// `None` on a point cloud, faceless mesh or bad index, never a panic.
+/// Connected-component triangle indices from the welded-topology kernel;
+/// `None` on a point cloud, faceless mesh or bad index.
 fn component_triangles(entry: &SceneMesh, triangle_index: usize) -> Option<Vec<usize>> {
     occluview_mesh_edit::component_at_triangle_in_mesh(&entry.mesh, triangle_index)
         .ok()
@@ -271,7 +268,7 @@ fn triangle_world_points(
     ])
 }
 
-/// Orthographic projection basis, resolved once per region-selection call.
+/// Orthographic projection basis for one selection call.
 struct OrthoProjector {
     eye: Vec3,
     forward: Vec3,
@@ -286,8 +283,7 @@ struct OrthoProjector {
 }
 
 impl OrthoProjector {
-    /// Resolve the camera and viewport basis, or `None` when either input is
-    /// nonfinite or degenerate.
+    /// `None` when the camera or viewport is non-finite or degenerate.
     fn new(camera: &Camera, viewport: egui::Rect) -> Option<Self> {
         let width = viewport.width();
         let height = viewport.height();
@@ -336,8 +332,7 @@ impl OrthoProjector {
         })
     }
 
-    /// Project a world point to (screen pixel, depth); `None` for non-finite
-    /// input or output.
+    /// World point to screen pixel and depth; `None` if non-finite.
     #[inline]
     fn project(&self, point: Vec3) -> Option<(egui::Pos2, f32)> {
         if !point.is_finite() {
@@ -361,14 +356,13 @@ impl OrthoProjector {
         screen.is_finite().then_some((screen, depth))
     }
 
-    /// The constant direction from the surface back toward the camera (ortho).
+    /// Constant direction from the surface toward the camera.
     #[inline]
     fn toward_viewer(&self) -> Vec3 {
         -self.forward
     }
 }
 
-/// Test-only egui wrapper over [`point_in_polygon_pts`].
 #[cfg(test)]
 fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
     let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();

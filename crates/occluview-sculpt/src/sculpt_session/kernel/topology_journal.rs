@@ -16,7 +16,6 @@ pub(crate) struct TopoRewire {
     pub(crate) after: [u32; 3],
 }
 
-/// One appended vertex with everything a redo needs to reproduce it.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoAddedVert {
     pub(crate) vertex: u32,

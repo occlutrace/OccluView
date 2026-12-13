@@ -17,8 +17,7 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// A stream job lane reserved before shell bytes are copied into memory, which
-/// bounds how many large streams a mixed folder materializes at once.
+/// A stream job lane reserved before shell bytes are copied into memory.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub struct ThumbnailJobReservation {
     permit: ThumbnailJobPermit,
@@ -44,8 +43,6 @@ pub fn reserve_thumbnail_stream_job_for_request(
 }
 
 /// Render a thumbnail or return the deterministic fallback placeholder.
-/// This is the COM-facing safe path: Explorer receives a bitmap even when the
-/// file is malformed, unsupported, or rendering fails.
 #[must_use]
 pub fn render_thumbnail_or_placeholder(
     extension: Option<&str>,
@@ -62,8 +59,7 @@ pub fn render_thumbnail_or_placeholder(
     )
 }
 
-/// Render with a bounded wait or return the deterministic placeholder. A worker
-/// may finish after the caller returns; its result only reaches the process cache.
+/// Render with a bounded wait or return the deterministic placeholder.
 #[must_use]
 pub fn render_thumbnail_or_placeholder_with_timeout(
     extension: Option<&str>,
