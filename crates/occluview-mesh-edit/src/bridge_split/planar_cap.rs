@@ -1,11 +1,15 @@
-//! Planar cap triangulation for nested cut rims: loops are projected onto the
-//! separator plane, grouped by containment, and filled with their direct holes.
+//! Planar caps for nested cut rims.
+//!
+//! Rims are projected onto the separator plane, ordered by containment depth and
+//! filled per region with their direct holes by ear clipping. A region is refused
+//! when a rim is not coplanar, is self-crossing, touches another rim, or overlaps a
+//! rim that was rejected; in best-effort mode a refused region is skipped instead.
 
 use earcutr::earcut;
 use glam::DVec3;
 
 use super::planar_geometry::{
-    loop_self_intersects, loops_cross, point_in_or_on_polygon, polygon_area, Point2,
+    loop_self_intersects, loops_cross, point_in_or_on_polygon, signed_polygon_area, Point2,
 };
 use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError};
 
@@ -253,7 +257,7 @@ fn project_loop(
         let relative = point - basis.origin;
         points.push([relative.dot(basis.u), relative.dot(basis.v)]);
     }
-    let signed_area = polygon_area(&points);
+    let signed_area = signed_polygon_area(&points);
     if !signed_area.is_finite() || signed_area.abs() <= f64::EPSILON {
         return Err(cap_failed("planar cut loop has zero area"));
     }
