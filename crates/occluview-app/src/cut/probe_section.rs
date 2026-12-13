@@ -1,33 +1,20 @@
-//! Section-plane geometry for the wall-thickness probe.
-//!
-//! [`disc_pose_through_chord`] builds the cut disc that contains a probe chord,
-//! so the wall reads edge-on in the section panel.
-//! [`slice_wall_thickness`] measures the in-slice wall by a ray cast along the
-//! contour normal to the exact nearest segment crossing, not a vertex.
+//! Section-plane geometry for the wall-thickness probe: [`disc_pose_through_chord`]
+//! builds the cut disc containing a probe chord, and [`slice_wall_thickness`]
+//! measures the in-slice wall.
 
 use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
 use glam::{Vec2, Vec3};
 use occluview_render::slice_view_basis;
 
-/// A chord shorter than this (mm) is treated as degenerate: entry == exit gives
-/// no direction to build a plane from, so no cut view is planted.
+/// Chords shorter than this (mm) are degenerate: no direction to build a plane from.
 const MIN_CHORD_MM: f32 = 1.0e-4;
-/// Skip ray hits closer than this (mm) to the origin so the probe never reports
-/// its own segment (or a segment sharing the entry vertex) as the opposite wall.
+/// Hits closer than this (mm) are the probe's own segment, not the opposite wall.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;
 /// Radius of the planted disc relative to the measured wall thickness.
 const RADIUS_PER_THICKNESS: f32 = 4.0;
 
-/// Build a world cut disc whose plane contains the probe chord `entry -> exit`.
-///
-/// The normal is perpendicular to the chord, oriented deterministically:
-/// `chord x ref`, where `ref` is the world axis least parallel to the chord (a
-/// stable tie-break). The disc is centered on `entry` and sized from the chord
-/// length, capped by `scale_hint` (e.g. the mesh half-diagonal) so it never
-/// dwarfs the model.
-///
-/// Returns `None` for a degenerate or non-finite chord; an Open reading has no
-/// exit and must never reach this path.
+/// Build a world cut disc whose plane contains the probe chord, centered on
+/// `entry` and capped by `scale_hint`; `None` for a degenerate chord.
 #[must_use]
 pub(crate) fn disc_pose_through_chord(
     entry: Vec3,
@@ -58,8 +45,7 @@ pub(crate) fn disc_pose_through_chord(
     })
 }
 
-/// The world axis (`X`/`Y`/`Z`) least parallel to `dir`, chosen deterministically
-/// (ties resolve X < Y < Z) so the plane orientation is reproducible.
+/// The world axis least parallel to `dir`; ties resolve X < Y < Z.
 fn least_parallel_axis(dir: Vec3) -> Vec3 {
     let (ax, ay, az) = (dir.x.abs(), dir.y.abs(), dir.z.abs());
     if ax <= ay && ax <= az {
@@ -74,18 +60,13 @@ fn least_parallel_axis(dir: Vec3) -> Vec3 {
 /// One in-slice wall-thickness reading, in world coordinates on the section plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceProbe {
-    /// Entry point on the clicked contour segment.
     pub(crate) entry: Vec3,
-    /// Exit point on the nearest opposite contour segment.
     pub(crate) exit: Vec3,
-    /// In-slice wall thickness (mm) = the entry->exit distance.
+    /// In-slice wall thickness in mm.
     pub(crate) thickness_mm: f32,
 }
 
-/// One-click in-slice probe in world space: projects the click and the
-/// world-space `segments` into the section basis and runs [`wall_thickness_2d`].
-///
-/// Returns `None` when nothing is hit.
+/// One-click in-slice probe in world space; `None` when nothing is hit.
 #[must_use]
 pub(crate) fn slice_wall_thickness(
     click_world: Vec3,
@@ -114,7 +95,6 @@ pub(crate) fn slice_wall_thickness(
     })
 }
 
-/// The 2D result of an in-slice wall probe.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct WallProbe2d {
     pub(crate) entry: Vec2,
@@ -122,8 +102,8 @@ pub(crate) struct WallProbe2d {
     pub(crate) thickness_mm: f32,
 }
 
-/// Snap `click` to the nearest segment and cast along its normal to the
-/// nearest other segment. `None` when there is no segment or no opposite edge.
+/// Snap `click` to the nearest segment and cast along its normal to the nearest
+/// other segment; `None` when there is no opposite edge.
 #[must_use]
 pub(crate) fn wall_thickness_2d(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<WallProbe2d> {
     let (origin_index, entry) = nearest_segment_point(click, segments)?;
@@ -162,8 +142,7 @@ fn nearest_segment_point(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<(usiz
     best.map(|(_, index, point)| (index, point))
 }
 
-/// Nearest ray parameter `t > eps` where the ray `origin + t*dir` crosses a
-/// segment other than `skip_index`. `dir` is unit, so `t` is a world distance.
+/// Nearest `t > eps` where the ray crosses another segment; `dir` is unit.
 fn nearest_ray_crossing(
     origin: Vec2,
     dir: Vec2,
@@ -185,10 +164,7 @@ fn nearest_ray_crossing(
     nearest
 }
 
-/// Ray parameter `t` where ray `origin + t*dir` meets segment `seg_a -> seg_b`,
-/// or `None` on a parallel/degenerate configuration or a miss. Standard 2D
-/// line-segment intersection; the segment parameter in `[0, 1]` keeps the hit on
-/// the segment.
+/// Ray parameter `t` where the ray meets the segment; `None` on parallel or miss.
 fn ray_segment_t(origin: Vec2, dir: Vec2, seg_a: Vec2, seg_b: Vec2) -> Option<f32> {
     let edge = seg_b - seg_a;
     let denom = cross_2d(dir, edge);
@@ -204,7 +180,6 @@ fn ray_segment_t(origin: Vec2, dir: Vec2, seg_a: Vec2, seg_b: Vec2) -> Option<f3
     Some(ray_t)
 }
 
-/// 2D scalar cross product `u.x*v.y - u.y*v.x`.
 fn cross_2d(u: Vec2, v: Vec2) -> f32 {
     u.x * v.y - u.y * v.x
 }
@@ -214,16 +189,12 @@ mod tests {
     #![allow(clippy::float_cmp, clippy::expect_used)]
     use super::*;
 
-    // ---- disc_pose_through_chord (probe-chord plane) -----------------------
-
     #[test]
     fn plane_contains_the_chord_and_centers_on_entry() {
         let entry = Vec3::new(1.0, 2.0, 3.0);
         let exit = Vec3::new(1.0, 2.0, 1.0); // 2 mm chord along -Z
         let pose = disc_pose_through_chord(entry, exit, 40.0).expect("pose");
         assert_eq!(pose.center, entry, "disc centers on the entry point");
-        // Plane contains the chord: its normal is perpendicular to entry->exit,
-        // and both endpoints lie on the plane through `center`.
         let chord = exit - entry;
         assert!(
             pose.plane_normal.dot(chord).abs() < 1.0e-5,
@@ -263,18 +234,14 @@ mod tests {
 
     #[test]
     fn radius_tracks_thickness_and_is_capped_by_scale() {
-        // A 2 mm wall with a generous scale hint: radius follows the thickness.
         let thin =
             disc_pose_through_chord(Vec3::ZERO, Vec3::new(0.0, 0.0, 2.0), 100.0).expect("pose");
         assert!((thin.radius_mm - 8.0).abs() < 1.0e-4, "2mm*4 = 8mm radius");
-        // A tiny model caps the radius so the disc never dwarfs it.
         let capped =
             disc_pose_through_chord(Vec3::ZERO, Vec3::new(0.0, 0.0, 5.0), 6.0).expect("pose");
         assert!(capped.radius_mm <= 3.0 + 1.0e-4, "scale_hint*0.5 caps it");
         assert!(capped.radius_mm >= MIN_DISC_RADIUS_MM);
     }
-
-    // ---- wall_thickness_2d (in-slice probe) --------------------------------
 
     /// Two parallel horizontal walls 2 mm apart, each spanning x in [0, 10].
     fn parallel_walls() -> Vec<(Vec2, Vec2)> {
@@ -286,8 +253,6 @@ mod tests {
 
     #[test]
     fn parallel_walls_measure_the_gap_across_the_normal() {
-        // Click just below the lower wall's interior: entry snaps to (5, 0), the
-        // inward normal points +y, and the ray hits the upper wall at (5, 2).
         let probe = wall_thickness_2d(Vec2::new(5.0, -0.3), &parallel_walls()).expect("probe");
         assert!((probe.entry - Vec2::new(5.0, 0.0)).length() < 1.0e-4);
         assert!((probe.exit - Vec2::new(5.0, 2.0)).length() < 1.0e-4);
@@ -298,8 +263,7 @@ mod tests {
         );
     }
 
-    /// An L: a horizontal leg y=0 (x in [0,10]) and a vertical leg x=10
-    /// (y in [0,10]) meeting at the corner (10, 0), plus a far parallel wall.
+    /// An L of two legs meeting at (10, 0), plus a far parallel wall.
     fn l_with_far_wall() -> Vec<(Vec2, Vec2)> {
         vec![
             (Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)),
@@ -311,10 +275,8 @@ mod tests {
 
     #[test]
     fn in_slice_probe_picks_the_true_nearest_opposite_segment() {
-        // Click on the horizontal leg near x=3: entry (3,0). Casting +y hits the
-        // far wall at (3,6) => 6 mm. The vertical leg (the other near segment)
-        // is skipped as it is parallel to the ray, and the reading is the exact
-        // segment intersection, not the nearest vertex.
+        // The vertical leg is parallel to the ray and skipped; the exit is the
+        // exact segment intersection, not the nearest vertex.
         let probe = wall_thickness_2d(Vec2::new(3.0, 0.1), &l_with_far_wall()).expect("probe");
         assert!((probe.entry - Vec2::new(3.0, 0.0)).length() < 1.0e-4);
         assert!(
@@ -327,7 +289,6 @@ mod tests {
 
     #[test]
     fn open_edge_with_no_opposite_wall_reads_nothing() {
-        // A lone segment: casting either normal direction hits nothing.
         let lone = vec![(Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0))];
         assert!(wall_thickness_2d(Vec2::new(5.0, 0.2), &lone).is_none());
     }
@@ -339,8 +300,7 @@ mod tests {
 
     #[test]
     fn world_probe_round_trips_through_the_plane_basis() {
-        // Two parallel walls 2 mm apart in the world z=0 plane (normal +Z). The
-        // world probe must recover a 2 mm thickness and endpoints on the plane.
+        // Two parallel walls 2 mm apart in the z=0 plane; the world probe recovers both.
         let normal = Vec3::Z;
         let segments = vec![
             (Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 0.0, 0.0)),

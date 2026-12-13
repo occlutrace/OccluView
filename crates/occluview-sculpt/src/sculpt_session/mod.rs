@@ -10,7 +10,6 @@ pub use crate::TipStamp;
 /// Brush time one full dab dose stands for, in milliseconds; elapsed time is capped against it.
 pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 
-/// The full-dose interval in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
 mod grid;
@@ -89,7 +88,7 @@ pub struct DabDiagnostics {
 }
 
 impl DabDiagnostics {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             seed_missing: 0,
             region_empty: 0,

@@ -1,7 +1,5 @@
 //! Triangle-grid ray caster for the Remove wall reserve.
-//!
-//! A CSR cell grid over the session-opening mesh lets each cone ray visit only
-//! the cells it crosses. The session memoizes one median thickness per group.
+//! A CSR cell grid lets each cone ray visit only the cells it crosses.
 
 use glam::DVec3;
 
@@ -9,16 +7,14 @@ use glam::DVec3;
 const SELF_SKIN_MM: f64 = 0.02;
 /// Golden angle in radians; spaces successive cone rays in azimuth.
 const GOLDEN_ANGLE_RAD: f64 = 2.399_963_229_728_653;
-/// Minimum cosine between a face normal and the inward ray for the hit to
-/// count as an opposing wall: 0.5, i.e. 60 degrees.
+/// Minimum cosine between a face normal and the inward ray to count as an opposing wall.
 const OPPOSING_WALL_COS: f64 = 0.5;
 /// Starting cell edge in mm; the constructor grows it to fit the cell budget.
 const PROBE_CELL_MM: f64 = 0.3;
 /// Maximum probe cell count; the cell edge grows until the grid fits.
 const MAX_PROBE_CELLS: f64 = 16_000_000.0;
 
-/// Finite bounds of the vertex buffer, or `(ZERO, ZERO)` when no vertex is
-/// finite.
+/// Finite bounds of the vertex buffer, or `(ZERO, ZERO)` when none is finite.
 fn reference_bounds(verts: &[f32]) -> (DVec3, DVec3) {
     let mut lo = DVec3::splat(f64::INFINITY);
     let mut hi = DVec3::splat(f64::NEG_INFINITY);
@@ -36,8 +32,7 @@ fn reference_bounds(verts: &[f32]) -> (DVec3, DVec3) {
     }
 }
 
-/// Möller-Trumbore hit along a ray: distance `t` and `det < 0`, true when the
-/// ray runs along the face normal rather than against it.
+/// Möller-Trumbore hit: distance `t`, and `true` when the ray runs along the face normal.
 fn ray_hit_exit(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<(f64, bool)> {
     let e1 = b - a;
     let e2 = c - a;
@@ -61,34 +56,25 @@ fn ray_hit_exit(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
     (t > 1e-9).then_some((t, det < 0.0))
 }
 
-/// Prepared ray caster over the immutable session-opening mesh.
 pub(super) struct WallProbe {
     /// Interleaved xyz vertex coordinates, millimetres.
     verts: Vec<f32>,
-    /// Triangle corner indices, three per face.
     tris: Vec<u32>,
     /// Reading cap and per-ray reach, millimetres.
     max_mm: f64,
-    /// Cone ray count; at least 1.
     n_rays: usize,
-    /// Cone half-angle in radians.
     cone_rad: f64,
-    /// Cell edge in mm, `PROBE_CELL_MM` or larger.
     cell_size: f64,
-    /// Grid origin in mm, one cell below the mesh bounds.
     origin: DVec3,
-    /// Cell counts along x, y and z.
     dimensions: (i32, i32, i32),
-    /// CSR offsets into `cell_tris`, one entry per cell plus the end.
+    /// CSR offsets into `cell_triangles`, one entry per cell plus the end.
     cell_offsets: Vec<u32>,
-    /// Triangle ids grouped by cell, ascending within each cell.
+    /// Triangle ids grouped by cell.
     cell_triangles: Vec<u32>,
 }
 
 impl WallProbe {
-    /// Build the probe over the session-opening mesh. `max_mm` caps a reading
-    /// in millimetres, `cone_deg` is the cone half-angle; a negative `max_mm`
-    /// becomes 0 and a zero `n_rays` becomes 1.
+    /// Build over the session-opening mesh; negative `max_mm` becomes 0 and zero `n_rays` becomes 1.
     pub(super) fn new(
         verts: Vec<f32>,
         tris: Vec<u32>,
@@ -108,8 +94,6 @@ impl WallProbe {
         };
         let (mut lo, hi) = reference_bounds(&verts);
 
-        // Grow the cell until the grid fits the cell budget; each triangle
-        // still stamps every cell its bounding box covers.
         let span = hi - lo;
         let mut cell = PROBE_CELL_MM;
         while (span.x / cell + 3.0) * (span.y / cell + 3.0) * (span.z / cell + 3.0)
@@ -312,9 +296,6 @@ impl WallProbe {
 
     /// Orthonormal axes perpendicular to `inward` for the cone directions.
     fn cone_frame(inward: DVec3) -> (DVec3, DVec3) {
-        // Match the donor's `plane_basis`: the helper axis fixes the golden-angle
-        // ray directions. Another orthonormal frame rotates the cone and can
-        // change an irregular wall's median thickness.
         let helper = if inward.x.abs() < 0.9 {
             DVec3::X
         } else {
@@ -325,10 +306,7 @@ impl WallProbe {
         (u, w)
     }
 
-    /// Cone-median wall thickness at a material position and normal, in mm. A
-    /// zero-length normal returns `max_mm`; an even hit count takes the upper
-    /// median. Takes an explicit pose because remeshed ids can exceed the
-    /// opening snapshot.
+    /// Cone-median wall thickness in mm; a zero normal or too few hits return `max_mm`.
     pub(super) fn thickness_at_pose(&self, origin: DVec3, normal: DVec3) -> f32 {
         let length = normal.length();
         if length < 1e-12 {

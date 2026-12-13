@@ -85,8 +85,8 @@ impl MeasureTool {
         self.drag_start_measurement = None;
     }
 
-    /// Place an anchor at `point`; the second of a pair returns its length in mm. Non-finite
-    /// points are refused.
+    /// Place an anchor at `point`; the second of a pair returns its length in mm.
+    /// Non-finite points are refused.
     pub(crate) fn place_ruler_point(&mut self, point: Vec3) -> Option<f64> {
         if !point.is_finite() {
             return None;
@@ -106,8 +106,8 @@ impl MeasureTool {
         }
     }
 
-    /// Complete the pending pair on the line of `base`; refused when nothing is
-    /// pending or the place is not finite.
+    /// Complete the pending pair on the line of `base`; refused when nothing is pending,
+    /// `base` is missing, or the place is not finite.
     pub(crate) fn place_on_line(&mut self, base: usize, placement: LinePlacement) -> Option<f64> {
         if base >= self.rulers.len() || self.pending.is_none() {
             return None;
@@ -278,7 +278,7 @@ pub(crate) fn format_angle(degrees: f64, number_format: NumberFormat) -> String 
     }
 }
 
-/// Next armed mode after clicking `clicked`, and whether the cut tool must be disabled.
+/// Next armed mode after clicking `clicked` (active toggles off), and whether to disable cut.
 pub(crate) fn apply_menu_toggle(
     current: Option<MeasureMode>,
     cut_active: bool,
@@ -292,7 +292,6 @@ pub(crate) fn apply_menu_toggle(
     (next, next.is_some() && cut_active)
 }
 
-/// Whether the Measure entries are clickable; needs a pickable layer and no edit session.
 pub(crate) fn measure_menu_enabled(has_pickable_layer: bool, edit_session_active: bool) -> bool {
     has_pickable_layer && !edit_session_active
 }

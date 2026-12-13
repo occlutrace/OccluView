@@ -27,8 +27,7 @@ impl CoverWeight {
     }
 }
 
-/// Fold frame of the triangle across an edge: unit normal with a zero `w`, or
-/// `W` where there is no triangle.
+/// Fold frame: unit normal with a zero `w`, or `W` where no triangle crosses.
 fn fold_frame(normal: Vec3) -> Vec4 {
     if normal == Vec3::ZERO {
         Vec4::W
@@ -37,8 +36,8 @@ fn fold_frame(normal: Vec3) -> Vec4 {
     }
 }
 
-/// The best cover of every rim part, `W[i][j]` at `i * n + j`, and the triangle
-/// each puts on the edge between its endpoints.
+/// Best cover of every rim part, `W[i][j]` at `i * n + j`, and its spanning
+/// triangle.
 #[derive(Clone)]
 struct CoverTable {
     straightness: Vec<f32>,
@@ -63,9 +62,8 @@ impl CoverTable {
     }
 }
 
-/// Triangulate rim `points` (ring order) at minimum weight, using none of
-/// `taken`. `edges[i]` is the unit normal across the edge from point `i` to the
-/// next, zero when unknown.
+/// Triangulate rim `points` (ring order) at minimum weight, using none of `taken`.
+/// `edges[i]` is the unit normal across edge `i` to the next, zero when unknown.
 ///
 /// Returns local-index triangles in watertight winding `[i, j, k]`, or `None`
 /// when the rim is out of range or degenerate, or no cover avoids `taken`.
@@ -89,8 +87,7 @@ pub(super) fn min_weight_triangulation(
             .collect()
     };
 
-    // Kept twice, by row and by column, so the inner loop reads both operands
-    // in step.
+    // Kept twice, by row and column, so the inner loop reads both operands in step.
     let mut by_row = CoverTable::edges(n * n);
     for i in 0..(n - 1) {
         by_row.across[i * n + i + 1] = edge(i);
@@ -126,8 +123,7 @@ pub(super) fn min_weight_triangulation(
                 }
                 let doubled = chord.cross(points[k] - points[i]);
                 let length = doubled.length();
-                // The triangle's folds, each times `length`; zero area folds
-                // nowhere.
+                // The triangle's folds, each times `length`; zero area folds nowhere.
                 let facing = doubled.extend(length);
                 let mut fold = facing
                     .dot(by_row.across[row + k])
@@ -156,8 +152,7 @@ pub(super) fn min_weight_triangulation(
             split[row + j] = best_k;
         }
     }
-    // A complete cover needs positive area, even when an indexed seam forces
-    // zero-area connector faces.
+    // A complete cover needs positive area, even when a seam forces zero-area faces.
     let whole = by_row.area[n - 1];
     if !whole.is_finite() || whole <= 0.0 {
         return None;
@@ -171,8 +166,7 @@ pub(super) fn min_weight_triangulation(
             continue;
         }
         let k = split[i * n + j];
-        // [i, j, k] twins the reversed rim edges, matching the surrounding
-        // faces' directed boundary edges.
+        // [i, j, k] twins the reversed rim edges of the surrounding boundary.
         triangles.push([i, j, k]);
         stack.push((i, k));
         stack.push((k, j));

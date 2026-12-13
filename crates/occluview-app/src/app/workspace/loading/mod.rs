@@ -1,16 +1,14 @@
 //! One decoder queue for every live scene in the workspace.
 //!
 //! Requests and results carry the scene lifetime that accepted them, so a scene
-//! switch cannot redirect an in-flight load. Closing a scene retires its queued
-//! work; the active decoder keeps its slot until its thread returns.
+//! switch cannot redirect an in-flight load.
 
 use crate::app::workspace::id::SceneKey;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
 use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::TryRecvError;
 
-/// Workspace-owned import scheduler. At most one active decoder or parked
-/// result exists, so no parse overlaps another.
+/// Workspace-owned import scheduler: at most one active decoder or parked result.
 #[derive(Default)]
 pub(crate) struct LoadCoordinator {
     active: Option<PendingSceneLoad>,
@@ -19,21 +17,14 @@ pub(crate) struct LoadCoordinator {
 }
 
 /// One poll of the active decoder for `scene_key`.
-///
-/// The coordinator owns the receiver and the active slot, so the caller cannot
-/// observe a half-handed-off result or take another scene's work.
 pub(crate) enum DecoderPoll {
-    /// No active decoder belongs to the requested scene.
     Idle,
-    /// The requested scene's decoder is still running.
     Pending,
     /// The decoder returned, but a newer Replace retired its result.
     Superseded,
-    /// A result (including a disconnected receiver) is ready to hand off.
     Decoded(DecodedSceneLoad),
 }
 
-/// Copy-only request metadata for the parked result.
 #[derive(Clone, Copy)]
 pub(crate) struct ParkedLoadMeta {
     pub(crate) mode: SceneLoadMode,
@@ -43,9 +34,7 @@ pub(crate) struct ParkedLoadMeta {
 }
 
 impl LoadCoordinator {
-    /// Insert `request` in `requested_at` order. A Replace retires only earlier
-    /// work for its own scene lifetime. Appends accepted after a Replace stay
-    /// behind it so a successful Replace can rebind them to the new lifetime.
+    /// Insert `request` in `requested_at` order; a Replace retires only earlier work for its scene.
     pub(crate) fn enqueue(&mut self, request: SceneLoadRequest) {
         if request.mode == SceneLoadMode::Replace {
             self.supersede_before_replace(request.scene_key, request.requested_at);
@@ -58,9 +47,7 @@ impl LoadCoordinator {
         self.queued.insert(position, request);
     }
 
-    /// A delayed Replace may be confirmed after Appends were accepted while its
-    /// guard was open. Retire active, queued, and parked work accepted at or
-    /// before `requested_at` for `scene_key`; keep later Appends in request order.
+    /// Retire active, queued, and parked work at or before `requested_at` for `scene_key`.
     fn supersede_before_replace(&mut self, scene_key: SceneKey, requested_at: std::time::Instant) {
         if let Some(active) = self.active.as_mut() {
             if active.scene_key == scene_key && active.requested_at <= requested_at {
@@ -78,9 +65,7 @@ impl LoadCoordinator {
         }
     }
 
-    /// Rebind Appends for `old_key` accepted after `requested_at` to `new_key` and
-    /// drop every other request for `old_key`; requests for other scenes keep
-    /// their positions in the shared queue.
+    /// Rebind later Appends for `old_key` to `new_key`; drop every other `old_key` request.
     pub(crate) fn advance_scene_lifetime_after_replace(
         &mut self,
         old_key: SceneKey,
@@ -99,16 +84,12 @@ impl LoadCoordinator {
         });
     }
 
-    /// Put a decoded Replace back ahead of later work when another global modal
-    /// currently owns the workspace. This retry does not supersede requests
-    /// accepted after that Replace.
+    /// Put a decoded Replace back at the front without superseding later requests.
     pub(crate) fn requeue_front(&mut self, request: SceneLoadRequest) {
         self.queued.push_front(request);
     }
 
-    /// Invalidate pending work for one target, including a decoded result
-    /// waiting behind an Edit checkpoint. The active worker remains in its slot
-    /// until it exits, preserving the single-decoder guarantee.
+    /// Invalidate pending work for one target; the active worker keeps its slot until it exits.
     pub(crate) fn supersede_scene(&mut self, scene_key: SceneKey) {
         if let Some(active) = self.active.as_mut() {
             if active.scene_key == scene_key {
@@ -125,9 +106,8 @@ impl LoadCoordinator {
         }
     }
 
-    /// Take the earliest eligible request, but only when it belongs to `scene_key`.
-    /// A blocked Append never blocks another scene and never lets a later
-    /// same-scene request overtake it.
+    /// Take the earliest eligible request if it belongs to `scene_key`. A blocked Append
+    /// never blocks another scene and never lets a later same-scene request overtake it.
     pub(crate) fn take_next_for(
         &mut self,
         scene_key: SceneKey,
@@ -154,12 +134,11 @@ impl LoadCoordinator {
     }
 
     /// Whether the one decoder/parked-result slot is occupied.
-    pub(crate) fn is_busy(&self) -> bool {
+
         self.active.is_some() || self.decoded.is_some()
     }
 
-    /// Immutable request metadata for the parked result of `scene_key`, if
-    /// any. The receiver and result stay inside the coordinator.
+    /// Request metadata for the parked result of `scene_key`, if any.
     pub(crate) fn parked_meta_for(&self, scene_key: SceneKey) -> Option<ParkedLoadMeta> {
         let decoded = self.decoded.as_ref()?;
         (decoded.pending.scene_key == scene_key).then_some(ParkedLoadMeta {
@@ -184,9 +163,7 @@ impl LoadCoordinator {
             .flatten()
     }
 
-    /// Poll the active decoder only when it belongs to `scene_key`. A completed
-    /// superseded result releases the slot but is not handed to the caller; the
-    /// next eligible request can start after the caller advances the queue.
+    /// Poll the active decoder only when it belongs to `scene_key`. A superseded result releases the slot.
     pub(crate) fn poll_decoder(&mut self, scene_key: SceneKey) -> DecoderPoll {
         if !self.active_for(scene_key) {
             return DecoderPoll::Idle;
@@ -268,17 +245,14 @@ impl LoadCoordinator {
         }
     }
 
-    /// A request can only start for the scene owning the earliest eligible item.
-    /// Called after `take_next_for` succeeds and the single decoder slot is
-    /// still empty.
+    /// Install a request after `take_next_for`; both slots must be empty.
     pub(crate) fn install_active(&mut self, active: PendingSceneLoad) {
         debug_assert!(self.active.is_none());
         debug_assert!(self.decoded.is_none());
         self.active = Some(active);
     }
 
-    /// Park one decoded result until its target can accept it. The next decoder
-    /// stays blocked meanwhile.
+    /// Park one decoded result; the next decoder stays blocked meanwhile.
     pub(crate) fn park_decoded(&mut self, decoded: DecodedSceneLoad) {
         debug_assert!(self.active.is_none());
         debug_assert!(self.decoded.is_none());
@@ -292,7 +266,6 @@ impl LoadCoordinator {
         })
     }
 
-    /// Whether queued work exists for one exact scene lifetime.
     pub(crate) fn has_queued_for(&self, scene_key: SceneKey) -> bool {
         self.queued
             .iter()
@@ -303,24 +276,20 @@ impl LoadCoordinator {
         self.active_for(scene_key) || self.decoded_for(scene_key) || self.has_queued_for(scene_key)
     }
 
-    /// Number of queued requests.
     pub(crate) fn queued_len(&self) -> usize {
         self.queued.len()
     }
 
-    /// Test-only access to the active slot.
     #[cfg(test)]
     pub(crate) fn active_for_test(&self) -> Option<&PendingSceneLoad> {
         self.active.as_ref()
     }
 
-    /// Test-only access to the parked slot.
     #[cfg(test)]
     pub(crate) fn decoded_for_test(&self) -> Option<&DecodedSceneLoad> {
         self.decoded.as_ref()
     }
 
-    /// Test-only take of the active slot.
     #[cfg(test)]
     pub(crate) fn take_active_for_test(
         &mut self,
@@ -329,7 +298,6 @@ impl LoadCoordinator {
         self.take_active_for(scene_key)
     }
 
-    /// Test-only access to the queue.
     #[cfg(test)]
     pub(crate) fn queued_for_test(&self) -> &VecDeque<SceneLoadRequest> {
         &self.queued

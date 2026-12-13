@@ -16,14 +16,11 @@ const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 pub struct StrokeRecord {
     /// Vertices this stroke moved, ascending.
     pub indices: Vec<u32>,
-    /// Positions before the stroke, xyz per entry.
-    pub before: Vec<f32>,
     pub after: Vec<f32>,
     /// Display normals for `indices`, refreshed per dab.
     pub normal_indices: Vec<u32>,
     pub normal_values: Vec<f32>,
     pub journal: TopoJournal,
-    /// Per-stroke dab counters.
     pub dab: DabDiagnostics,
 }
 
@@ -174,7 +171,6 @@ impl SculptSession {
     fn reserve_session_growth(&mut self) {
         let groups = RemeshPolicy::standard().max_added_groups_per_session;
         let faces = 2 * groups;
-        // Overlay rows: editing more groups rehashes once more, not per stroke.
         let rows = groups / 2;
         self.verts.reserve(3 * groups);
         self.brush_normals.reserve(3 * groups);
@@ -284,7 +280,6 @@ impl SculptSession {
         (normal.length() > 1e-12).then_some(normal)
     }
 
-    /// Next stamp generation for the shared group-stamp buffer; resets on u32 wrap.
     pub(super) fn next_stamp(&mut self) -> u32 {
         self.stamp_generation = self.stamp_generation.wrapping_add(1);
         if self.stamp_generation == 0 {
@@ -345,7 +340,6 @@ impl SculptSession {
         self.refresh_all_display_normals();
     }
 
-    /// Recompute per-vertex display normals, averaging duplicates per welded group.
     fn refresh_all_display_normals(&mut self) {
         use glam::Vec3;
         use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
@@ -439,7 +433,6 @@ impl SculptSession {
         finished
     }
 
-    /// Representative position of one welded group.
     #[inline]
     pub(super) fn group_v(&self, group: u32) -> DVec3 {
         self.v(self.topology.representative(group))

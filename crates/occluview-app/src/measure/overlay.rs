@@ -22,11 +22,10 @@ pub(crate) use crate::ui::toolbar_toggle::{
 };
 
 const RULER_ANCHOR_GRAB_RADIUS_PX: f32 = 10.0;
-/// How close to a drawn ruler line the pointer must be for a click to end the
-/// pending ruler on it. Tighter than the anchor grab radius, so an end stays a
-/// drag handle.
+/// Pointer distance that ends the pending ruler on a drawn line. Tighter than the
+/// anchor grab radius, so an end stays a drag handle.
 const RULER_LINE_SNAP_PX: f32 = 6.0;
-/// A free angle within this of 90 degrees is drawn with the right-angle mark.
+/// A free angle within this of 90 degrees gets the right-angle mark.
 const SQUARE_TOLERANCE_DEG: f64 = 0.05;
 
 /// Catalog key naming a [`RulerLineAngle`] choice.
@@ -37,10 +36,7 @@ pub(crate) const fn ruler_line_angle_key(angle: RulerLineAngle) -> crate::i18n::
     }
 }
 
-/// Paint every live measurement overlay: completed rulers, the pending anchor
-/// with its rubber band to the hover position (or, over a ruler line, the
-/// ruler a click would end there, as `line_angle` places it), and the
-/// thickness probe.
+/// Paint every live measurement overlay.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn paint_measurements(
     painter: &egui::Painter,
@@ -64,8 +60,7 @@ pub(crate) fn paint_measurements(
         .and_then(|pointer| ruler_line_target(camera, viewport_rect, tool, pointer, line_angle))
         .and_then(|(base, placement)| tool.line_preview(base, placement));
     for (index, segment) in segments.iter().enumerate() {
-        // A ruler ending on this ruler's line, placed or previewed: this
-        // label moves to the far side so the two never overlap at the end.
+        // A ruler ending on this line: move the label to the far side.
         let crossing = segments
             .iter()
             .chain(&preview)
@@ -100,16 +95,10 @@ pub(crate) fn ruler_anchor_at(
     let radius_sq = RULER_ANCHOR_GRAB_RADIUS_PX * RULER_ANCHOR_GRAB_RADIUS_PX;
     let mut closest: Option<(f32, RulerAnchorRef)> = None;
     for (ruler_index, segment) in tool.ruler_segments().iter().enumerate() {
-        // An end on another ruler's line is a handle too: it slides along it.
-        for (endpoint, point) in [(RulerEndpoint::A, segment.a), (RulerEndpoint::B, segment.b)] {
-            let Some((screen, depth)) = project_world_to_viewport(camera, viewport_rect, point)
-            else {
-                continue;
-            };
-            if depth <= 0.0 {
-                continue;
-            }
-            let distance_sq = screen.distance_sq(pointer);
+        if depth <= 0.0 {
+            continue;
+        }
+        let distance_sq = screen.distance_sq(pointer);
             if distance_sq <= radius_sq && closest.is_none_or(|(best, _)| distance_sq < best) {
                 closest = Some((
                     distance_sq,
@@ -124,10 +113,7 @@ pub(crate) fn ruler_anchor_at(
     closest.map(|(_, anchor)| anchor)
 }
 
-/// Where a click at `pointer` would end the pending ruler: the nearest ruler
-/// line within [`RULER_LINE_SNAP_PX`], at the place `line_angle` picks. Needs
-/// a pending anchor and is not taken over an end handle. Input and hover
-/// preview share this, so a click places what was previewed.
+/// Where a click at `pointer` would end the pending ruler, or `None`. Needs a pending anchor.
 pub(crate) fn ruler_line_target(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -145,10 +131,7 @@ pub(crate) fn ruler_line_target(
     Some((base, placement))
 }
 
-/// How a ruler ending on `base` meets it with the pointer at `pointer`: the
-/// foot of the perpendicular, or the place on the line nearest the pointer's
-/// ray (exact under perspective). `None` when the line is seen end-on and no
-/// place along it is under the pointer.
+/// Where a ruler ending on `base` meets it; `None` when the line is seen end-on or missed.
 pub(crate) fn line_placement(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -166,8 +149,7 @@ pub(crate) fn line_placement(
     }
 }
 
-/// The drawn ruler line within [`RULER_LINE_SNAP_PX`] of `pointer`, nearest
-/// first.
+/// The drawn ruler line within [`RULER_LINE_SNAP_PX`] of `pointer`, nearest first.
 fn ruler_line_index_under(
     camera: &Camera,
     viewport_rect: egui::Rect,
@@ -194,7 +176,6 @@ fn ruler_line_index_under(
     closest.map(|(_, index)| index)
 }
 
-/// A ruler ending on a line, projected: its two ends and its base's two ends.
 #[derive(Clone, Copy)]
 struct ProjectedLineRuler {
     start: egui::Pos2,
@@ -203,9 +184,7 @@ struct ProjectedLineRuler {
     base_b: egui::Pos2,
 }
 
-/// What every ruler needs to paint itself: the painter, the world-to-screen
-/// projection, every resolved ruler (a ruler on a line reads its base), the
-/// display unit and the locale's number separators.
+/// Everything a ruler needs to paint: painter, projection, segments, unit, number format.
 struct RulerPainter<'a, P> {
     painter: &'a egui::Painter,
     project: P,
@@ -215,9 +194,7 @@ struct RulerPainter<'a, P> {
 }
 
 impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
-    /// One completed ruler. A free segment: halo underlay + accent line,
-    /// endpoint dots, and the `NN.NN mm` chip lifted off the midpoint (beside
-    /// it, on the far side from `crossing`, when a ruler ends on its line).
+    /// One completed ruler, with its length chip beside `crossing` when set.
     fn ruler(&self, segment: &RulerSegment, crossing: Option<egui::Pos2>) {
         if segment.foot.is_some() {
             self.on_line(segment, false);
@@ -247,10 +224,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
         );
     }
 
-    /// A ruler ending on another ruler's line: segment from start to end, a
-    /// dashed extension when the end falls past the base, the angle at the end,
-    /// and the length beside the segment. `preview` draws it dashed with a bare
-    /// end dot; a placed end is a handle.
+    /// A ruler ending on another ruler's line. `preview` draws it dashed with a bare end dot.
     fn on_line(&self, ruler: &RulerSegment, preview: bool) {
         let painter = self.painter;
         let project = &self.project;
@@ -295,9 +269,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
         );
     }
 
-    /// The angle mark where `ruler` meets its base line, on screen at `end`.
-    /// Returns where the angle value was labelled; a perpendicular gets the
-    /// right-angle mark but no value.
+    /// The angle mark where `ruler` meets its base. Returns where the value was labelled.
     fn angle_at_end(
         &self,
         ruler: &RulerSegment,
@@ -327,8 +299,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
                 return None;
             }
         } else if (ruler.a - ruler.b).dot(base.b - base.a) < 0.0 {
-            // The smaller angle opens toward the half of the line the ruler
-            // leans over.
+            // Open the angle toward the half of the line the ruler leans over.
             along = -along;
         }
         let angle = foot.angle_deg?;
@@ -347,8 +318,7 @@ impl<P: Fn(Vec3) -> Option<egui::Pos2>> RulerPainter<'_, P> {
     }
 }
 
-/// The thickness probe: entry marker, the wall chord to the exit (when one
-/// exists), and a label that reads "open" when there is no opposite wall.
+/// The thickness probe: entry marker, wall chord, and a label that reads "open" with no exit.
 #[allow(
     clippy::too_many_arguments,
     reason = "a painter, a camera, a viewport rect, the probe, its unit and the locale"
@@ -421,7 +391,6 @@ mod tests {
         }
     }
 
-    /// Orbits keep a world anchor on the same model point.
     #[test]
     fn world_anchor_reprojects_onto_the_same_model_point_across_orbits() {
         let anchor = Vec3::new(3.0, -2.0, 4.0);
@@ -478,7 +447,6 @@ mod tests {
             .0
     }
 
-    /// A transverse ruler plus a pending incisal anchor (Korkhaus setup).
     fn tool_with_pending_over_a_ruler() -> MeasureTool {
         let mut tool = MeasureTool::default();
         tool.arm(MeasureMode::Ruler);
@@ -535,7 +503,6 @@ mod tests {
         }
     }
 
-    /// With any angle allowed, the end follows the pointer along the line.
     #[test]
     fn with_any_angle_the_end_follows_the_pointer_along_the_line() {
         let camera = camera();
@@ -590,8 +557,7 @@ mod tests {
 
     #[test]
     fn painting_every_overlay_state_does_not_panic() {
-        // Real test `Ui`: the label chips lay out text, which needs the font
-        // atlas a bare `Context::debug_painter` does not have yet.
+        // Label chips lay out text, which needs the font atlas of a real `Ui`.
         egui::__run_test_ui(|ui| {
             let painter = ui.painter();
             let rect = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(640.0, 480.0));
@@ -599,7 +565,7 @@ mod tests {
             tool.arm(MeasureMode::Ruler);
             tool.place_ruler_point(Vec3::ZERO);
             tool.place_ruler_point(Vec3::new(5.0, 5.0, 0.0));
-            tool.place_ruler_point(Vec3::new(1.0, 2.0, 3.0)); // pending anchor
+            tool.place_ruler_point(Vec3::new(1.0, 2.0, 3.0));
             tool.set_probe(ThicknessProbe {
                 entry: Vec3::new(2.0, 0.0, 0.0),
                 reading: ThicknessReading::Wall {
@@ -631,10 +597,6 @@ mod tests {
                 RulerLineAngle::Free,
                 &LocaleManager::for_tests(),
             );
-            // A pending anchor hovering a ruler line previews the ruler it
-            // would place, in either choice; placed ones whose end falls beyond
-            // the base draw the extension, and a free angle of exactly 90 or 0
-            // degrees, or a zero-length ruler on the line, paints too.
             let mut on_lines = tool_with_pending_over_a_ruler();
             let hover = screen(Vec3::new(4.0, 0.0, 0.0));
             for angle in RulerLineAngle::OPTIONS {
@@ -672,7 +634,6 @@ mod tests {
                 RulerLineAngle::Free,
                 &LocaleManager::for_tests(),
             );
-            // Zero-length ruler (same point twice) labels 0.00 mm, never NaN.
             tool.clear_measurements();
             tool.place_ruler_point(Vec3::X);
             tool.place_ruler_point(Vec3::X);

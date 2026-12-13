@@ -3,16 +3,14 @@ use glam::DVec3;
 use super::job::FairingJob;
 use super::{MAX_SOLVE_STEPS, MIN_VERTEX_AREA_MM2, SMOOTH_SCALE_FRACTION};
 
-/// Dab scale in mm; `strength` is ignored.
 pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
     radius_mm * SMOOTH_SCALE_FRACTION
 }
 
-/// Surface under a selection: positions in mm, area in mm², one-ring adjacency.
 pub trait FairingSurface {
     fn vertex_count(&self) -> usize;
     fn position(&self, vertex: u32) -> DVec3;
-    /// Vertex area in mm²; the mass matrix diagonal.
+    /// Area in mm²; the mass matrix diagonal.
     fn vertex_area(&self, vertex: u32) -> f64;
     fn neighbors(&self, vertex: u32) -> &[u32];
 }
@@ -27,17 +25,15 @@ pub struct FairingScratch {
 }
 
 /// Sparse symmetric system for one selection; held rows fold into the right-hand side.
+/// `u32::MAX` marks a fixed vertex, and `false` in `free` marks the held rim.
 #[derive(Default)]
 pub(super) struct FairingSystem {
     row_start: Vec<u32>,
-    /// Column index into the selection's rows; `u32::MAX` marks a fixed neighbour.
     column: Vec<u32>,
     weight: Vec<f64>,
     pub(super) position: Vec<DVec3>,
-    /// `false` marks the held rim.
     pub(super) free: Vec<bool>,
     mass: Vec<f64>,
-    /// Row index among the free rows, or `u32::MAX`.
     pub(super) free_row: Vec<u32>,
 }
 
@@ -110,7 +106,6 @@ pub(super) fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
 }
 
 impl FairingSystem {
-    /// Right-hand side `b = M p` with the fixed rim folded in, and the free-row diagonal.
     pub(super) fn right_hand_side(&self, time: f64) -> (Vec<DVec3>, Vec<f64>) {
         let mut b = Vec::new();
         let mut diagonal = Vec::new();
@@ -142,8 +137,8 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
 }
 
 /// Fair one selection, writing `(vertex, target)` to `out` for every vertex that moves.
-/// `selection` pairs a vertex id with its 0..1 share of the correction: zero holds the vertex.
-/// `feature_size_mm` is the size of the detail removed, not a gain or pass count.
+/// `selection` holds 0..1 correction shares (zero holds the vertex); `feature_size_mm` is the
+/// detail size removed, not a gain or pass count.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -204,8 +199,7 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(surface: &S, select
         })
 }
 
-/// Reverse breadth-first order per component, ties by (degree, vertex id);
-/// the order fixes the float summation order of the solve.
+/// Reverse breadth-first order per component; it fixes the float summation order of the solve.
 pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -290,7 +284,6 @@ pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     ordered
 }
 
-/// Uniform-adjacency system (area mass, weight 1 per edge); `None` when nothing is free.
 pub(super) fn build_system<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -354,7 +347,7 @@ pub(super) fn build_system<S: FairingSurface + ?Sized>(
                 continue;
             }
             column.push(slot);
-            // Equal weights keep adjacency symmetric; area mass carries the physical scale.
+            // Unit weights keep adjacency symmetric; area mass carries the physical scale.
             weight.push(1.0);
         }
         row_start.push(column.len() as u32);

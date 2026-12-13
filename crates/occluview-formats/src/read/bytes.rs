@@ -5,17 +5,14 @@ use occluview_core::Mesh;
 use std::io::Read;
 use std::path::Path;
 
-/// Owned file bytes. Parsing must not depend on a file that another process
-/// may replace or truncate while the import is in progress.
+/// Owned file bytes, unaffected by another process replacing the file mid-import.
 pub struct FileBytes {
     extension: String,
     bytes: Vec<u8>,
 }
 
-/// Owned primary bytes and the open handle they were read from.
-///
-/// The handle allows a metadata re-check after hashing; companion files stay
-/// path based and are resolved by the canonical dispatcher.
+/// Owned primary bytes and the handle they were read from, for a metadata
+/// re-check after hashing.
 pub struct OpenedFileBytes {
     file: std::fs::File,
     initial_metadata: std::fs::Metadata,
@@ -23,7 +20,6 @@ pub struct OpenedFileBytes {
 }
 
 impl OpenedFileBytes {
-    /// Borrow the owned bytes read from the opened file.
     #[must_use]
     pub fn file_bytes(&self) -> &FileBytes {
         &self.bytes
@@ -35,32 +31,26 @@ impl OpenedFileBytes {
         &self.initial_metadata
     }
 
-    /// Query the same opened file handle again.
-    ///
-    /// # Errors
-    /// Returns [`FormatError::Io`] if the handle cannot be queried.
+    /// Query the opened handle again; fails with [`FormatError::Io`] if it cannot
+    /// be queried.
     pub fn current_metadata(&self) -> Result<std::fs::Metadata, FormatError> {
         self.file.metadata().map_err(FormatError::Io)
     }
 }
 
 impl FileBytes {
-    /// Return the normalized lowercase extension used for dispatch.
+    /// Normalized lowercase extension used for dispatch.
     #[must_use]
     pub fn extension(&self) -> &str {
         &self.extension
     }
 
-    /// Borrow the file contents as a byte slice.
     #[must_use]
     pub fn as_slice(&self) -> &[u8] {
         &self.bytes
     }
 
-    /// Dispatch the loaded bytes through the canonical format readers.
-    ///
-    /// # Errors
-    /// See [`dispatch_by_extension`].
+    /// Dispatch the loaded bytes; errors come from [`dispatch_by_extension`].
     pub fn dispatch(&self) -> Result<Mesh, FormatError> {
         dispatch_by_extension(self.extension(), self.as_slice())
     }
@@ -75,41 +65,21 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
         })
 }
 
-/// Read a file into owned bytes, refusing anything above [`MAX_IMPORT_BYTES`].
-///
-/// A concurrent short read reports `UnexpectedEof`; a later truncation cannot
-/// invalidate this buffer.
-///
-/// # Errors
-/// - [`FormatError::Io`] if the file cannot be opened or read.
-/// - [`FormatError::TooLarge`] if the file exceeds the limit.
-/// - [`FormatError::Unsupported`] when the file has no UTF-8 extension.
+/// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`]. A concurrent
+/// short read is `UnexpectedEof`; a later truncation cannot invalidate the buffer.
 pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
     read_file_bytes_with_limit(path, MAX_IMPORT_BYTES)
 }
 
-/// As [`read_file_bytes`], with a caller-chosen limit.
-///
-/// The opened length and the bytes actually read are both checked against the
-/// limit; the owned byte count must also match the opened length.
-///
-/// # Errors
-/// See [`read_file_bytes`].
+/// As [`read_file_bytes`], with a caller-chosen limit; the opened length and the
+/// bytes read are both checked against it.
 pub fn read_file_bytes_with_limit(path: &Path, limit: u64) -> Result<FileBytes, FormatError> {
     read_opened_file_bytes_with_limit(path, limit).map(|opened| opened.bytes)
 }
 
 /// Open a file once and read its primary bytes into an owned, bounded buffer.
-///
-/// The returned handle supports a later metadata check after content hashing.
-/// The byte count must exactly match the length observed on that handle before
-/// the read; a short read reports `UnexpectedEof`, and a changed length or mtime
-/// reports an I/O interruption. Reads are capped at `limit + 1` bytes.
-///
-/// # Errors
-/// - [`FormatError::Io`] if opening, reading, or metadata access fails.
-/// - [`FormatError::TooLarge`] if the opened file or bytes read exceed `limit`.
-/// - [`FormatError::Unsupported`] when the file has no UTF-8 extension.
+/// The byte count must match the length seen on the handle, and a changed length
+/// or mtime reports an I/O interruption. Reads are capped at `limit + 1`.
 pub fn read_opened_file_bytes_with_limit(
     path: &Path,
     limit: u64,

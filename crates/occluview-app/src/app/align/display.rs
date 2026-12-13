@@ -1,9 +1,6 @@
 //! Attach and upload per-vertex alignment colours without replacing scene
-//! geometry. Both layers may carry an overlay.
-//!
-//! An overlay lives on the live scene entry, never in the mesh's own vertex
-//! colours, so an export does not capture it. A scene install drops a measured
-//! overlay it carries.
+//! geometry. An overlay lives on the live scene entry, never in the mesh's own
+//! vertex colours, so an export does not capture it.
 
 use std::sync::Arc;
 
@@ -17,23 +14,16 @@ const GHOST_OPACITY: f32 = 0.16;
 
 use super::super::SceneContext;
 
-/// Meaning of the current per-vertex colours.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum AlignOverlay {
-    /// The meshes show their own colours.
     #[default]
     Nothing,
-    /// Measured distances to the other mesh.
     Map,
-    /// Which surface takes part in the match.
     Marks,
 }
 
 impl SceneContext<'_> {
-    /// Attach the measured colours to the mapped layer.
-    ///
-    /// The upload is left to the viewport sync, which runs once per frame and
-    /// knows whether the prepared scene it would write into still exists.
+    /// Attach the measured colours to the mapped layer. The upload is left to viewport sync.
     pub(in crate::app) fn apply_deviation_colors(&mut self, colors: Vec<[u8; 4]>) -> bool {
         let Some(layer) = self.tools.align.tool.moving_layer() else {
             return false;
@@ -45,9 +35,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Put per-vertex colours on one layer and record what they mean.
-    ///
-    /// Returns whether they were attached.
+    /// Put per-vertex colours on one layer, recording what they mean. Returns whether attached.
     pub(in crate::app) fn attach_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -70,6 +58,7 @@ impl SceneContext<'_> {
         else {
             return false;
         };
+        // A colour array must match the layer's vertex count.
         // A colour array must match the layer's vertex count.
         if entry.mesh.vertices().len() != shared.len() {
             return false;
@@ -114,9 +103,7 @@ impl SceneContext<'_> {
             return false;
         }
 
-        // One sorted, in-range index per colour, and reject before mutating the
-        // scratch buffer so a partial preview cannot pass as a stroke. The
-        // renderer coalesces contiguous runs.
+        // One sorted, in-range index per colour; validate before mutating the scratch buffer.
         if touched.len() != patched.len() {
             return false;
         }
@@ -187,8 +174,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Take one layer's overlay off and restore its own vertex colours. Used
-    /// when the last mark on that side is cleared.
+    /// Take one layer's overlay off and restore its own vertex colours.
     pub(in crate::app) fn detach_marks_overlay(&mut self, layer: SceneMeshId) {
         self.tools
             .align
@@ -213,13 +199,8 @@ impl SceneContext<'_> {
         self.render.invalidation.overlay_tools_changed();
     }
 
-    /// Replace every overlaid layer's uploaded vertex colours. The CPU meshes
-    /// are never touched, so a scan keeps its own colours and an export is
-    /// unaffected by what happens to be on screen.
-    ///
-    /// Returns whether every pending layer reached the GPU. They do not when
-    /// there is no prepared scene to write into yet; the caller re-pushes after
-    /// the viewport has built one.
+    /// Replace every overlaid layer's uploaded vertex colours without touching the CPU meshes.
+    /// Returns false when a layer has no prepared scene; the caller re-pushes.
     pub(in crate::app) fn push_deviation_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
@@ -228,8 +209,7 @@ impl SceneContext<'_> {
             return false;
         };
         if self.tools.align.overlay_colors.is_empty() {
-            // clear_deviation_overlay already restored the live viewport. A
-            // queued no-op lets its caller retire the pending flag cleanly.
+            // Already restored; return true so the caller retires the pending flag.
             return true;
         }
         let pending = self.tools.align.overlay_colors.clone();
@@ -262,8 +242,7 @@ impl SceneContext<'_> {
         self.tools.align.deviation_stats = None;
         let had_overlay = !self.tools.align.overlay_colors.is_empty();
         self.tools.align.overlay_colors.clear();
-        // The live path restores now. The offscreen path needs one queued write
-        // because its prepared scene is intentionally retained.
+        // The offscreen path needs one queued write; its prepared scene is retained.
         self.tools.align.painted.clear();
         let Some(live) = self.document.live_scene_mut() else {
             self.tools.align.deviation_push_pending = had_overlay;
@@ -292,8 +271,7 @@ impl SceneContext<'_> {
         !self.tools.align.overlay_colors.is_empty()
     }
 
-    /// Put the meshes' own vertex colours back on the GPU, for the layers that
-    /// were carrying an overlay. No other layer is rewritten.
+    /// Put the meshes' own vertex colours back on the GPU for `layers`; no other layer.
     fn restore_layer_colors(&mut self, layers: &[SceneMeshId]) {
         if layers.is_empty() {
             return;
@@ -317,8 +295,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Fade the other scan while the map is up, so the coincident surfaces do
-    /// not read as interpenetrating patches. The layer's own opacity is untouched.
+    /// Fade the other scan while the map is up. The layer's own opacity is untouched.
     pub(in crate::app) fn ghost_other_layer(&mut self) {
         if !self.tools.align.ghosted.is_empty() {
             return;
@@ -347,8 +324,7 @@ impl SceneContext<'_> {
         self.mark_scene_materials_changed();
     }
 
-    /// The opacity a layer is drawn with this frame: `own`, capped at the ghost
-    /// opacity while it is faded.
+    /// The opacity a layer is drawn with: `own`, capped at the ghost opacity while faded.
     pub(in crate::app) fn displayed_opacity(&self, layer: SceneMeshId, own: f32) -> f32 {
         if self.tools.align.ghosted.contains(&layer) {
             own.min(GHOST_OPACITY)
