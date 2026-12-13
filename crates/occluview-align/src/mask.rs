@@ -1,16 +1,24 @@
-//! The per-vertex exclusion mask: bytes that keep vertices out of matching and deviation statistics.
+//! The per-vertex exclusion mask: one byte per vertex, nonzero keeps a vertex
+//! out of matching and deviation statistics, 0 keeps it in. A mask shorter than
+//! the position array leaves the remaining vertices included.
+//!
+//! Brushes are applied in the posed frame and report changed indices in
+//! ascending order so a caller can apply the changes in order.
 
 use glam::DVec3;
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
 
 use crate::sample::vertex_at;
-use crate::Rigid;
+use crate::{RegionPolicy, Rigid, Soup};
 
-/// Whether every corner of one triangle is inside the mesh and unmasked; returns the region tag, always 0.
-pub fn eligible_region(
-    soup: crate::Soup<'_>,
+/// `Some(0)` when every corner index is within the mesh and unmasked, `None`
+/// otherwise. The tag is always 0 and callers only test the `Option`. The policy
+/// argument is not read: the reference-region restriction is carried by the
+/// soup's exclusion mask.
+pub(crate) fn eligible_region(
+    soup: Soup<'_>,
     corners: [u32; 3],
-    _policy: crate::RegionPolicy,
+    _policy: RegionPolicy,
 ) -> Option<u16> {
     corners
         .iter()
@@ -28,17 +36,24 @@ pub const INCLUDED: u8 = 0;
 /// One brush dab applied by [`apply_brush`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MaskEdit {
-    /// Brush centre in the posed (world) frame.
+    /// Brush center in the posed (world) frame; a non-finite value makes the dab a no-op.
     pub center: DVec3,
-    /// Brush radius in millimetres.
+    /// Brush radius in millimeters; the dab does nothing unless it is finite and positive.
     pub radius_mm: f64,
-    /// True clears exclusion inside the brush, false sets it.
+    /// True includes vertices inside the brush, false excludes them.
     pub erase: bool,
 }
 
 const VERTICES_PER_CHUNK: usize = 8_192;
 
-/// Apply one dab in the posed frame, appending changed vertices to `touched` in ascending order; returns the number changed.
+/// Applies one dab in the posed frame, appends the indices of vertices that
+/// changed to `touched` in ascending order, and returns their count.
+///
+/// The brush radius is inclusive. A non-finite center or
+/// radius, or a radius at or below zero, changes nothing. Vertices whose index
+/// is outside `mask` or whose posed position is not finite are skipped;
+/// vertices already holding the target value are not reported. `touched` is
+/// appended to, not cleared.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

@@ -1,6 +1,18 @@
 //! Scan-to-scan registration and deviation metrology for dental meshes.
 //!
-//! [`search_alignment`] and [`fit_pairs`] return motions; neither edits a scene.
+//! [`search_alignment`] searches for rigid corrections and returns candidates
+//! with their evidence; [`fit_pairs`] fits one correction from clicked point
+//! pairs. Neither function edits a scene.
+//!
+//! [`deviation`] compares every unmasked moving vertex with the nearest fixed
+//! triangle in millimeters and records why a vertex has no value; [`Orientation`]
+//! sets the sign. The closest-surface residual is one-sided: tangential motion
+//! and missing coverage hide displacement. Read the statistics together with
+//! [`observability`], the unmeasured counts in [`DeviationStats`] and the
+//! per-vertex [`Validity`] before treating a small deviation as agreement.
+//!
+//! Geometry is borrowed in the caller's authored frame. Only the exclusion mask
+//! is written, and a [`CancelFlag`] stops long passes.
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::float_cmp))]
 
@@ -23,7 +35,7 @@ pub use deviation::{
     Unmeasured, Validity, MIN_MEASURED, NO_DATA_COLOR,
 };
 pub use deviation_display::{display_map, display_map_cancellable, DISPLAY_PASSES};
-pub use mask::{apply_brush, eligible_region, invert, set_all, MaskEdit, EXCLUDED, INCLUDED};
+pub use mask::{apply_brush, invert, set_all, MaskEdit, EXCLUDED, INCLUDED};
 pub use observability::{observability, Observability};
 pub use occluview_geometry::surface::{CancelFlag, Soup, SurfaceHit, SurfaceIndex};
 pub use pairs::{fit_pairs, FitBounds, FitRejection, PairFit, MAX_PAIRS};
