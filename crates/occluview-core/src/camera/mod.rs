@@ -15,12 +15,13 @@ pub use input::{
 };
 pub use presets::{CameraAxisView, CameraPreset};
 
-/// Smallest orthographic height in mm; zoom clamps to it.
+/// Smallest orthographic view height in millimeters; zoom and framing clamp to it.
 pub const MIN_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
 
-/// Fraction of the framed height a fitted bounding sphere fills.
+/// Share of the orthographic view height the framed diameter occupies.
 pub const BBOX_FRAME_FILL: f32 = 0.7;
-/// Zoom-out ceiling in mm; keeps the projection matrix finite.
+
+/// Largest orthographic view height in millimeters; zoom clamps to it.
 pub(super) const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
 
 /// Projection model used to render the camera.
@@ -37,7 +38,7 @@ pub struct Camera {
     pub target: Vec3,
     /// Point the orbit rotates around, in millimeters.
     pub orbit_pivot: Vec3,
-    /// Eye distance from `target` along the view direction, in millimeters.
+    /// Distance from `target` to the eye in millimeters.
     pub distance: f32,
     /// Horizontal orbit angle in radians.
     pub yaw: f32,
@@ -49,7 +50,8 @@ pub struct Camera {
     pub projection: CameraProjection,
     /// Visible height of the orthographic view in millimeters.
     pub orthographic_height: f32,
-    /// Vertical field of view in radians.
+    /// Vertical field of view in radians; the orthographic projection ignores it
+    /// and framing derives the eye distance from it.
     pub fovy: f32,
     /// Near clip distance in millimeters; orthographic `near` may be negative.
     pub near: f32,

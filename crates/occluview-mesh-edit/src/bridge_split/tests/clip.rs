@@ -225,6 +225,16 @@ fn miss_and_tangent_contact_are_typed_failures() {
 }
 
 #[test]
+fn plane_past_the_positive_side_of_the_mesh_is_reported_as_a_miss() {
+    let mut miss = request();
+    miss.center.x = -3.0;
+    assert!(matches!(
+        clip_bridge_open(&closed_cube(), miss),
+        Err(BridgeSplitError::NoIntersection)
+    ));
+}
+
+#[test]
 fn finite_disc_uses_slab_polygon_extent_not_triangle_centroids() {
     let mut mesh = closed_cube();
     for vertex in &mut mesh.vertices {

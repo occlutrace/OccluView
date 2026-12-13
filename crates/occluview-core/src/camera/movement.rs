@@ -81,12 +81,14 @@ impl Camera {
         new_height != old_height
     }
 
-    /// Pan the view by a screen-space delta in pixels, with Y down; invalid input is ignored.
+    /// Pan the view by a screen-space delta in pixels, with Y down; non-finite
+    /// input and a non-positive viewport height are ignored.
     pub fn pan_screen(&mut self, delta_px: Vec2, viewport_px: Vec2) {
-        let viewport_height = viewport_px.y.max(1.0);
-        if !delta_px.is_finite() || !viewport_px.is_finite() {
+        if !delta_px.is_finite() || !viewport_px.is_finite() || viewport_px.y <= 0.0 {
             return;
         }
+
+        let viewport_height = viewport_px.y.max(1.0);
         // Panning multiplies the height into the target, so a bad one would spread.
         if !self.orthographic_height.is_finite() {
             return;
