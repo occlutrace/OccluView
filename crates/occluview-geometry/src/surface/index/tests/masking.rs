@@ -1,8 +1,9 @@
-use super::super::{Soup, SurfaceIndex};
-use super::support::plane;
 use glam::DVec3;
 
-/// Masked triangles stay out of the index, so queries never hit excluded geometry.
+use super::super::{Soup, SurfaceIndex};
+use super::support::plane;
+
+/// Masked triangles stay out of the index, so a query does not hit excluded geometry.
 #[test]
 fn marked_triangles_are_left_out_of_the_index_entirely() {
     let (positions, indices) = plane(8, 1.0);

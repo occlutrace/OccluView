@@ -1,6 +1,7 @@
+use glam::{DAffine3, DVec3, Vec3};
+
 use super::super::SurfaceIndex;
 use super::support::{plane, soup};
-use glam::DVec3;
 
 #[test]
 fn cached_facet_bounds_fit_resident_admission() {
@@ -10,7 +11,7 @@ fn cached_facet_bounds_fit_resident_admission() {
     let control = GeometryControl::unlimited();
     let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(
         soup(&positions, &indices),
-        glam::DAffine3::IDENTITY,
+        DAffine3::IDENTITY,
         &control,
     ) else {
         panic!("finite synthetic grid must build");
@@ -30,12 +31,12 @@ fn cached_facet_bounds_fit_resident_admission() {
         capacity_bytes(index.topology.triangle_vertices.capacity(), size_of::<[u32; 3]>()),
         capacity_bytes(
             index.topology.edge_normals.capacity(),
-            size_of::<[glam::Vec3; 3]>(),
+            size_of::<[Vec3; 3]>(),
         ),
         index.topology.edge_border.capacity(),
         capacity_bytes(
             index.topology.vertex_normals.capacity(),
-            size_of::<glam::Vec3>(),
+            size_of::<Vec3>(),
         ),
         capacity_bytes(index.topology.vertex_border.capacity(), size_of::<bool>()),
     ];

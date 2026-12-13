@@ -1,6 +1,7 @@
+use glam::DVec3;
+
 use super::super::SurfaceIndex;
 use super::support::{assert_same, awkward_mesh, plane, sheet_3_4_5, soup, Xorshift};
-use glam::DVec3;
 
 #[test]
 fn nearest_on_a_plane_is_the_foot_of_the_perpendicular() {
@@ -30,6 +31,28 @@ fn a_query_beside_the_sheet_snaps_to_its_edge() {
         hit.point.x.abs() < 1e-6,
         "expected the x = 0 border, got {hit:?}"
     );
+}
+
+#[test]
+fn triangle_winding_sets_the_normal_sign() {
+    let (positions, indices) = plane(4, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let hit = index.nearest(DVec3::new(1.5, 1.5, 3.0), 10.0).unwrap();
+    assert!(
+        hit.normal.dot(DVec3::Z) > 0.99,
+        "counter-clockwise winding must give a +Z normal, got {:?}",
+        hit.normal
+    );
+}
+
+#[test]
+fn border_flag_is_set_only_for_open_border_features() {
+    let (positions, indices) = plane(4, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let interior = index.nearest(DVec3::new(1.5, 1.5, 3.0), 10.0).unwrap();
+    assert!(!interior.on_border, "an interior face hit is not on the border");
+    let border = index.nearest(DVec3::new(-3.0, 2.0, 0.0), 10.0).unwrap();
+    assert!(border.on_border, "a point on the x = 0 edge is on the border");
 }
 
 #[test]

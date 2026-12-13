@@ -1,31 +1,36 @@
-use super::super::{Soup, SurfaceIndex};
+use std::time::{Duration, Instant};
+
+use glam::{DAffine3, DVec3};
+
+use crate::surface::{
+    BuildOutcome, CancelFlag, GeometryControl, GeometryLimits, GeometryStop, QueryOutcome,
+    Soup, SurfaceIndex, SurfaceQueryScratch,
+};
+use super::super::radical_inverse;
 use super::support::{awkward_mesh, brute_nearest, plane, soup};
-use glam::DVec3;
 
 #[test]
 fn controlled_queries_agree_on_ten_thousand_probes() {
-    use super::super::super::GeometryLimits;
-    use super::super::{BuildOutcome, GeometryControl, QueryOutcome};
     let (positions, indices) = awkward_mesh();
     let mesh = soup(&positions, &indices);
     let unrestricted = SurfaceIndex::build(mesh).unwrap();
     let control = GeometryControl::new(
-        super::super::super::CancelFlag::new(),
-        std::time::Duration::from_secs(10),
+        CancelFlag::new(),
+        Duration::from_secs(10),
         GeometryLimits::default(),
     );
     let BuildOutcome::Complete(index) =
-        SurfaceIndex::build_controlled(mesh, glam::DAffine3::IDENTITY, &control)
+        SurfaceIndex::build_controlled(mesh, DAffine3::IDENTITY, &control)
     else {
         panic!("exact synthetic index");
     };
     for i in 0..10_000usize {
         let point = DVec3::new(
-            super::super::radical_inverse(i + 1, 2) * 70. - 20.,
-            super::super::radical_inverse(i + 1, 3) * 70. - 20.,
-            super::super::radical_inverse(i + 1, 5) * 12. - 6.,
+            radical_inverse(i + 1, 2) * 70. - 20.,
+            radical_inverse(i + 1, 3) * 70. - 20.,
+            radical_inverse(i + 1, 5) * 12. - 6.,
         );
-        let radius = 0.1 + super::super::radical_inverse(i + 1, 7) * 15.;
+        let radius = 0.1 + radical_inverse(i + 1, 7) * 15.;
         let QueryOutcome::Complete(actual) = index.nearest_controlled(point, radius, &control)
         else {
             panic!("bounded ordinary query");
@@ -44,8 +49,6 @@ fn controlled_queries_agree_on_ten_thousand_probes() {
 
 #[test]
 fn reusable_query_scratch_preserves_exactness_and_forgets_prior_surfaces() {
-    use super::super::super::{CancelFlag, GeometryLimits, GeometryStop, QueryOutcome};
-    use super::super::{GeometryControl, SurfaceQueryScratch};
     let (positions, indices) = awkward_mesh();
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let shifted: Vec<_> = positions
@@ -58,18 +61,18 @@ fn reusable_query_scratch_preserves_exactness_and_forgets_prior_surfaces() {
     let cancel = CancelFlag::new();
     let control = GeometryControl::new(
         cancel.clone(),
-        std::time::Duration::from_secs(10),
+        Duration::from_secs(10),
         GeometryLimits::default(),
     );
     let mut scratch = SurfaceQueryScratch::new(&control).unwrap();
     for i in 0..10_000usize {
         let selected = if i % 2 == 0 { &index } else { &other };
         let point = DVec3::new(
-            super::super::radical_inverse(i + 1, 2) * 70. - 20.,
-            super::super::radical_inverse(i + 1, 3) * 70. - 20.,
-            super::super::radical_inverse(i + 1, 5) * 12. - 6.,
+            radical_inverse(i + 1, 2) * 70. - 20.,
+            radical_inverse(i + 1, 3) * 70. - 20.,
+            radical_inverse(i + 1, 5) * 12. - 6.,
         );
-        let radius = 0.1 + super::super::radical_inverse(i + 1, 7) * 15.;
+        let radius = 0.1 + radical_inverse(i + 1, 7) * 15.;
         assert_eq!(
             selected.nearest_with_scratch(point, radius, &mut scratch),
             QueryOutcome::Complete(brute_nearest(selected, point, radius))
@@ -98,8 +101,6 @@ fn reusable_query_scratch_preserves_exactness_and_forgets_prior_surfaces() {
 
 #[test]
 fn temporal_facet_hints_preserve_exact_queries_across_population_passes() {
-    use super::super::super::{CancelFlag, GeometryLimits, GeometryStop, QueryOutcome};
-    use super::super::{GeometryControl, SurfaceQueryScratch};
     let (positions, indices) = awkward_mesh();
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let shifted: Vec<_> = positions
@@ -116,8 +117,8 @@ fn temporal_facet_hints_preserve_exact_queries_across_population_passes() {
         let selected = if pass == 5 { &other } else { &index };
         for (i, hint) in hints.iter_mut().enumerate() {
             let point = DVec3::new(
-                super::super::radical_inverse(i + 1, 2) * 40.,
-                super::super::radical_inverse(i + 1, 3) * 40.,
+                radical_inverse(i + 1, 2) * 40.,
+                radical_inverse(i + 1, 3) * 40.,
                 2. + f64::from(pass) * 0.01,
             );
             scratch.set_facet_hint(*hint);
@@ -132,7 +133,7 @@ fn temporal_facet_hints_preserve_exact_queries_across_population_passes() {
     let cancel = CancelFlag::new();
     let limited = GeometryControl::new(
         cancel.clone(),
-        std::time::Duration::MAX,
+        Duration::MAX,
         GeometryLimits::default(),
     );
     let mut scratch = SurfaceQueryScratch::new(&limited).unwrap();
@@ -151,13 +152,11 @@ fn temporal_facet_hints_preserve_exact_queries_across_population_passes() {
 
 #[test]
 fn local_query_stop_does_not_poison_later_exact_queries() {
-    use super::super::super::{CancelFlag, GeometryLimits, GeometryStop, QueryOutcome};
-    use super::super::GeometryControl;
     let (positions, indices) = plane(4, 1.);
     let mut index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let parent = GeometryControl::new(
         CancelFlag::new(),
-        std::time::Duration::from_secs(10),
+        Duration::from_secs(10),
         GeometryLimits::default(),
     );
     index.set_query_control(parent.clone());
@@ -179,13 +178,12 @@ fn local_query_stop_does_not_poison_later_exact_queries() {
 
 #[test]
 fn per_query_test_cap_does_not_stop_the_shared_control() {
-    use crate::surface::{CancelFlag, GeometryControl, GeometryLimits, GeometryStop, QueryOutcome};
     let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];
     let indices: Vec<u32> = (0..4_000).flat_map(|_| [0, 1, 2]).collect();
     let mut index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let control = GeometryControl::new(
         CancelFlag::new(),
-        std::time::Duration::from_secs(10),
+        Duration::from_secs(10),
         GeometryLimits {
             single_query_tests: 1,
             ..GeometryLimits::default()
@@ -208,14 +206,12 @@ fn per_query_test_cap_does_not_stop_the_shared_control() {
 /// A dense bucket's upper bound is not exact nearest evidence.
 #[test]
 fn deadline_and_work_caps_are_honest_in_dense_queries() {
-    use super::super::super::{CancelFlag, GeometryLimits, GeometryStop};
-    use super::super::{GeometryControl, QueryOutcome};
     let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];
     let indices: Vec<u32> = (0..20_000).flat_map(|_| [0, 1, 2]).collect();
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let control = GeometryControl::new(
         CancelFlag::new(),
-        std::time::Duration::from_secs(10),
+        Duration::from_secs(10),
         GeometryLimits::default(),
     );
     let result = index.nearest_controlled(DVec3::new(2., 2., 1.), 2., &control);
@@ -230,7 +226,7 @@ fn deadline_and_work_caps_are_honest_in_dense_queries() {
     assert_eq!(control.counters().query_calls, 1);
     let expired = GeometryControl::new(
         CancelFlag::new(),
-        std::time::Duration::ZERO,
+        Duration::ZERO,
         GeometryLimits::default(),
     );
     assert!(matches!(
@@ -247,8 +243,6 @@ fn deadline_and_work_caps_are_honest_in_dense_queries() {
 /// Fallible memory and topology/bucket work stop before exceeding caps.
 #[test]
 fn deadline_and_work_caps_are_honest_in_builds() {
-    use super::super::super::{CancelFlag, GeometryLimits, GeometryStop};
-    use super::super::{BuildOutcome, GeometryControl};
     let (positions, indices) = plane(50, 0.5);
     for (memory_bytes, operations, expected) in [
         (4096, 80_000_000, GeometryStop::ResourceLimit),
@@ -256,7 +250,7 @@ fn deadline_and_work_caps_are_honest_in_builds() {
     ] {
         let control = GeometryControl::new(
             CancelFlag::new(),
-            std::time::Duration::from_secs(10),
+            Duration::from_secs(10),
             GeometryLimits {
                 operations,
                 memory_bytes,
@@ -264,7 +258,7 @@ fn deadline_and_work_caps_are_honest_in_builds() {
             },
         );
         assert!(
-            matches!(SurfaceIndex::build_controlled(soup(&positions, &indices), glam::DAffine3::IDENTITY, &control), BuildOutcome::Partial { value: None, reason } if reason == expected)
+            matches!(SurfaceIndex::build_controlled(soup(&positions, &indices), DAffine3::IDENTITY, &control), BuildOutcome::Partial { value: None, reason } if reason == expected)
         );
         assert!(control.counters().operations <= operations);
         assert!(control.counters().peak_memory_bytes <= memory_bytes as u64);
@@ -277,12 +271,11 @@ const CANCEL_ATTEMPTS: usize = 16;
 
 /// Run `work` while a thread cancels it once `due` holds; returns the delay after cancel.
 fn run_then_cancel<R>(
-    control: &super::super::GeometryControl,
-    flag: super::super::super::CancelFlag,
-    due: impl Fn(&super::super::GeometryControl) -> bool + Send,
+    control: &GeometryControl,
+    flag: CancelFlag,
+    due: impl Fn(&GeometryControl) -> bool + Send,
     work: impl FnOnce() -> R,
-) -> (R, std::time::Duration) {
-    use std::time::{Duration, Instant};
+) -> (R, Duration) {
     let (sent, received) = std::sync::mpsc::channel();
     std::thread::scope(|scope| {
         let echo = control.clone();
@@ -304,9 +297,6 @@ fn run_then_cancel<R>(
 
 #[test]
 fn cancel_every_stage_of_surface_index() {
-    use super::super::super::{CancelFlag, GeometryLimits, GeometryStop};
-    use super::super::{BuildOutcome, GeometryControl};
-    use std::time::Duration;
     let (positions, indices) = plane(90, 0.4);
     let baseline = GeometryControl::new(
         CancelFlag::new(),
@@ -315,7 +305,7 @@ fn cancel_every_stage_of_surface_index() {
     );
     let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(
         soup(&positions, &indices),
-        glam::DAffine3::IDENTITY,
+        DAffine3::IDENTITY,
         &baseline,
     ) else {
         panic!("baseline index");
@@ -338,7 +328,7 @@ fn cancel_every_stage_of_surface_index() {
                 || {
                     SurfaceIndex::build_controlled(
                         soup(&positions, &indices),
-                        glam::DAffine3::IDENTITY,
+                        DAffine3::IDENTITY,
                         &control,
                     )
                 },
@@ -367,9 +357,6 @@ fn cancel_every_stage_of_surface_index() {
 }
 
 fn assert_inner_query_cancelled() {
-    use super::super::super::{CancelFlag, GeometryLimits, GeometryStop};
-    use super::super::{GeometryControl, QueryOutcome};
-    use std::time::Duration;
     let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];
     let indices: Vec<u32> = (0..40_000).flat_map(|_| [0, 1, 2]).collect();
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
@@ -408,15 +395,13 @@ fn assert_inner_query_cancelled() {
 
 #[test]
 fn overlapping_buckets_reuse_distances_without_changing_exact_hits() {
-    use super::super::super::{CancelFlag, GeometryLimits};
-    use super::super::{GeometryControl, QueryOutcome};
     let (positions, indices) = plane(6, 1.);
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     for lift in [0., 0.5, 2.] {
         let point = DVec3::new(index.cell_size(), index.cell_size(), lift);
         let control = GeometryControl::new(
             CancelFlag::new(),
-            std::time::Duration::from_secs(10),
+            Duration::from_secs(10),
             GeometryLimits {
                 triangle_tests: 72,
                 single_query_tests: 72,
@@ -433,7 +418,6 @@ fn overlapping_buckets_reuse_distances_without_changing_exact_hits() {
 }
 #[test]
 fn small_index_query_evaluates_each_triangle_at_most_once() {
-    use super::super::{GeometryControl, QueryOutcome};
     let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];
     let indices: Vec<_> = (0..512).flat_map(|_| [0, 1, 2]).collect();
     let index = SurfaceIndex::build(Soup {
@@ -459,7 +443,6 @@ fn small_index_query_evaluates_each_triangle_at_most_once() {
 
 #[test]
 fn triangle_bounds_preserve_exact_queries_under_distance_cap() {
-    use crate::surface::{CancelFlag, GeometryControl, GeometryLimits, QueryOutcome};
     let mut positions = Vec::new();
     let mut indices = Vec::new();
     for triangle in 0..256u32 {
@@ -477,7 +460,7 @@ fn triangle_bounds_preserve_exact_queries_under_distance_cap() {
     let expected = index.nearest(point, 1.).unwrap();
     let control = GeometryControl::new(
         CancelFlag::new(),
-        std::time::Duration::MAX,
+        Duration::MAX,
         GeometryLimits {
             triangle_tests: 16,
             ..GeometryLimits::default()
@@ -491,8 +474,6 @@ fn triangle_bounds_preserve_exact_queries_under_distance_cap() {
 
 #[test]
 fn coherent_queries_reuse_a_recomputed_facet_bound() {
-    use super::super::super::QueryOutcome;
-    use super::super::{GeometryControl, SurfaceQueryScratch};
     let (positions, indices) = awkward_mesh();
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let point = DVec3::new(18.25, 18.75, 4.);
@@ -521,8 +502,6 @@ fn coherent_queries_reuse_a_recomputed_facet_bound() {
 
 #[test]
 fn recomputed_hint_is_tested_once_without_losing_source_ties() {
-    use super::super::super::QueryOutcome;
-    use super::super::{GeometryControl, SurfaceQueryScratch};
     let positions = [0., 0., 0., 1., 0., 0., 0., 1., 0.];
     let index = SurfaceIndex::build(soup(&positions, &[0, 1, 2])).unwrap();
     let control = GeometryControl::unlimited();
