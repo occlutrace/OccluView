@@ -5,9 +5,7 @@
 /// Fallback tag: plain English, always available.
 pub const FALLBACK_TAG: &str = "en";
 
-/// Canonical tags the resolver may return.
-/// Only a subset is embedded (see [`crate::EMBEDDED_TAGS`]).
-/// Unavailable tags resolve here but render English (tag retained).
+/// Canonical tags the resolver may return. Unavailable tags render English.
 pub const KNOWN_TAGS: &[&str] = &[
     "en", "ru", "de", "es", "fr", "it", "pt-BR", "zh-Hans", "ja", "ko",
 ];
@@ -17,19 +15,16 @@ const DENYLIST: &[&str] = &["c", "posix"];
 
 /// Canonicalize a raw locale identifier to BCP-47 shape.
 ///
-/// Accepts `-`/`_` separators and any letter case (`ru_Cyrl_RU` →
-/// `ru-Cyrl-RU`). Returns `None` for malformed input, `C`/`POSIX`, and
-/// private-use tags. Never panics.
+/// Accepts `-`/`_` separators and any case (`ru_Cyrl_RU` → `ru-Cyrl-RU`).
+/// `None` for malformed input, `C`/`POSIX`, and private-use tags.
 pub fn canonicalize(raw: &str) -> Option<String> {
-    // Strip Unix locale suffixes (`ru_RU.UTF-8`, `de_DE@euro`) first:
-    // they are platform conventions, not part of BCP-47.
+    // Strip Unix locale suffixes (`ru_RU.UTF-8`) first; they are not BCP-47.
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix
         .split(['-', '_'])
         .filter(|part| !part.is_empty())
         .collect();
-    // Drop extension/private-use tails at the first singleton subtag
-    // (`de-DE-u-co-phonebk` → `de-DE`); a leading singleton truncates to nothing.
+    // Drop extension/private-use tails at the first singleton subtag.
     if let Some(cut) = parts.iter().position(|part| part.len() == 1) {
         parts.truncate(cut);
     }
@@ -84,9 +79,7 @@ fn split_tag(tag: &str) -> (&str, Option<&str>, Option<&str>) {
     (language, script, region)
 }
 
-/// Map one canonical tag to a known catalog tag.
-/// Returns `None` when this item must not select anything
-/// (caller continues with the next preferred language).
+/// Map one canonical tag to a catalog tag, or `None` to try the next language.
 fn map_canonical(tag: &str) -> Option<&'static str> {
     if let Some(known) = KNOWN_TAGS
         .iter()
@@ -130,15 +123,11 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
     }
 }
 
-/// Resolve an ordered preferred-language list to a catalog tag.
-///
-/// Tries each item as an exact catalog match, then an approved base mapping,
-/// then the next item. Falls back to `en` only after the list is exhausted.
-/// Never uses IP/geolocation and never guesses regional equivalence.
+/// Resolve the first preferred language that maps; `en` once the list is exhausted.
+/// Never uses IP/geolocation or guesses regional equivalence.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
-        // Colon-separated `LANGUAGE`-style lists survive into any source;
-        // try each member in order. `:` is never valid BCP-47.
+        // `LANGUAGE`-style lists separate members with `:`, never valid BCP-47.
         for member in raw.as_ref().split(':') {
             if let Some(canonical) = canonicalize(member) {
                 if let Some(mapped) = map_canonical(&canonical) {
@@ -150,7 +139,7 @@ pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     FALLBACK_TAG
 }
 
-/// Validate a persisted explicit tag: canonical shape + known catalog.
+/// Validate a persisted explicit tag: canonical shape plus known catalog.
 pub fn validate_explicit(raw: &str) -> Option<&'static str> {
     let canonical = canonicalize(raw.trim())?;
     KNOWN_TAGS

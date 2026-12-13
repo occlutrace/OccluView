@@ -1,8 +1,7 @@
 use super::*;
 
 impl TopoJournal {
-    /// Encoded size in 32-bit words, counted without allocating wire buffers.
-    /// The result matches the two encoders and feeds the stroke and dab budgets.
+    /// Encoded size in 32-bit words, matching both encoders.
     pub fn encoded_size_words(&self) -> usize {
         if self.is_empty() {
             return 0;
@@ -10,13 +9,9 @@ impl TopoJournal {
         let rewired = self.rewired.len() * 7;
         let added_tris = self.added_tris.len() * 3;
         let origins = self.added_origins.len();
-        // Per collapse slot: removed, last, three removed corners, the removed
-        // origin, three last corners, the last origin.
         let collapsed = 1 + self.collapsed.len() * 10;
         let retired = 1 + self.retired.len();
-        // Chronological event list: count plus (kind, index) per event.
         let events = 1 + self.events.len() * 2;
-        // Optional material section: count plus one vertex id per edit.
         let material = if self.material.is_empty() {
             0
         } else {
@@ -24,17 +19,13 @@ impl TopoJournal {
         };
         let u32_words =
             11 + rewired + added_tris + origins + collapsed + retired + events + material;
-        // One 32-bit word per f32: 15 per vertex, 6 per material edit.
         let f32_words = self.added_verts.len() * 15 + self.material.len() * 6;
         u32_words + f32_words
     }
 
-    /// Flat wire layout: an 11-word header, rewired triples (7 words each),
-    /// appended corner triples and origins, collapsed slots (10 words each),
-    /// retired group ids, the ordered event list (2 words each), then an
-    /// optional material section. Header word 4 is the row count, always zero:
-    /// adjacency is derived from the faces and never journaled. `encode_f32`
-    /// carries the appended vertex payloads.
+    /// Flat wire layout: 11-word header, rewired triples, appended corners and
+    /// origins, collapsed slots, retired ids, events, then optional material.
+    /// Header word 4 is the row count, always zero.
     pub fn encode_u32(&self) -> Vec<u32> {
         if self.is_empty() {
             return Vec::new();
@@ -80,8 +71,6 @@ impl TopoJournal {
             out.push(kind);
             out.push(index);
         }
-        // Trailing and optional, so a journal without material edits keeps
-        // the exact older layout.
         if !self.material.is_empty() {
             out.push(self.material.len() as u32);
             out.extend(self.material.iter().map(|edit| edit.vertex));
@@ -89,9 +78,7 @@ impl TopoJournal {
         out
     }
 
-    /// 15 floats per appended vertex: pos, normal, reference normal,
-    /// reference position, step budget, area, sheet component. Then 6 per
-    /// material edit: before, after.
+    /// 15 floats per appended vertex, then 6 per material edit.
     pub fn encode_f32(&self) -> Vec<f32> {
         let mut out = Vec::with_capacity(self.added_verts.len() * 15 + self.material.len() * 6);
         for added in &self.added_verts {
@@ -111,9 +98,7 @@ impl TopoJournal {
     }
 
     /// Encode only the records past `mark` as a standalone journal based at
-    /// `base`. Event indexes are rebased onto the slice's own streams so the
-    /// slice keeps the full journal's "each record reachable once, in order"
-    /// contract. Empty when no record and no revision step is past `mark`.
+    /// `base`, with event indexes rebased onto the slice's own streams.
     pub fn encode_slice_u32(
         &self,
         mark: &TopoSliceMark,
@@ -126,7 +111,6 @@ impl TopoJournal {
         let added_tris = self.added_tris.len().saturating_sub(mark.added_tris);
         let collapsed = self.collapsed.len().saturating_sub(mark.collapsed);
         let retired = self.retired.len().saturating_sub(mark.retired);
-        // A revision step still publishes, so the mirror's fence follows it.
         if rewired + added_verts + added_tris + collapsed + retired == 0
             && base.revision == next_revision
         {
@@ -167,8 +151,7 @@ impl TopoJournal {
         }
         out.push(retired as u32);
         out.extend_from_slice(&self.retired[mark.retired.min(self.retired.len())..]);
-        // Events stay chronological; each index is rebased by its kind's mark count.
-        // mark.events is this list's offset, so only the slice's records are walked.
+        // Events stay chronological; indexes are rebased by each kind's mark count.
         let tail = &self.events[mark.event_offset.min(self.events.len())..];
         let count_at = out.len();
         out.push(0);
@@ -206,8 +189,7 @@ impl TopoJournal {
         out
     }
 
-    /// Fail-closed decode: any truncation or count mismatch refuses the whole
-    /// journal rather than applying half a topology.
+    /// Fail-closed decode: any truncation or count mismatch refuses the journal.
     #[allow(clippy::too_many_lines)]
     pub fn decode(words: &[u32], floats: &[f32]) -> Option<TopoJournal> {
         if floats.iter().any(|value| !value.is_finite()) {
@@ -259,7 +241,6 @@ impl TopoJournal {
                 after: [head[4], head[5], head[6]],
             });
         }
-        // Adjacency is derived from faces, so row payloads are unsupported.
         if row_count != 0 {
             return None;
         }
@@ -315,8 +296,7 @@ impl TopoJournal {
         if cursor != words.len() || floats.len() != n_added_verts * 15 + material_vertices.len() * 6 {
             return None;
         }
-        // Every record must be reachable exactly once, in record order, or the
-        // journal is refused.
+        // Every record must be reachable exactly once, in record order.
         let mut next = [0u32; 5];
         for event in &journal.events {
             let (kind, index) = event.encode();

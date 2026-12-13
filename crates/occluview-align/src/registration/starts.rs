@@ -1,5 +1,4 @@
-//! The motions a search starts from: the ones it is given and the ones the
-//! two surfaces suggest.
+//! Search start motions: the ones given and the ones the two surfaces suggest.
 
 use super::cloud::Cloud;
 use super::consensus::{consensus, Hypothesis, Pairing};
@@ -28,19 +27,15 @@ const COMPARED: usize = 512;
 pub(super) struct Start {
     pub pose: Rigid,
     pub origin: SeedOrigin,
-    /// Ordinal among the motions of its origin.
     pub proposal: u32,
     /// -1 when the surfaces are to meet facing opposite ways.
     pub sign: f64,
-    /// Given by the operator or the current placement; kept past `most` unless
-    /// it duplicates a kept start.
+    /// Kept past `most` unless it duplicates a kept start.
     pub given: bool,
-    /// Common area under the pose, as last read.
     pub support: f64,
     pub termination: RefinementTermination,
 }
 
-/// The starts of one search, numbered within each origin as they are added.
 #[derive(Default)]
 pub(super) struct Starts(pub Vec<Start>);
 
@@ -58,15 +53,14 @@ impl Starts {
         });
     }
 
-    /// Starts of one origin.
+    /// Ordinal for the next start of `origin`.
     pub(super) fn next_proposal(&self, origin: SeedOrigin) -> u32 {
         let count = self.0.iter().filter(|start| start.origin == origin).count();
         u32::try_from(count).unwrap_or(u32::MAX)
     }
 }
 
-/// Root mean square distance between where two poses put the probes; zero
-/// when `probes` is empty.
+/// RMS distance between where two poses put the probes; zero when `probes` is empty.
 pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     let stride = probes.len().div_ceil(COMPARED).max(1);
     let (mut sum, mut count) = (0., 0.);
@@ -83,8 +77,7 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best supported `most` starts that are more than `same` apart,
-/// plus every given start that is not a twin of a kept one.
+/// Keep the best-supported `most` starts more than `same` apart, plus given starts.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -105,8 +98,7 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// The proper rotations that carry the principal axes of one cloud onto
-/// those of the other, with the centres brought together.
+/// Proper rotations carrying the principal axes of one cloud onto the other's, centres together.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);
@@ -144,14 +136,12 @@ pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     .collect()
 }
 
-/// A cloud with a description of the surface around each of its points.
 pub(super) struct Described<'a> {
     pub cloud: &'a Cloud,
     pub descriptions: Vec<Descriptor>,
 }
 
 impl<'a> Described<'a> {
-    /// `sign` is -1 when the surface is to be read facing the other way.
     pub(super) fn new(cloud: &'a Cloud, sign: f64) -> Self {
         let radii = DESCRIBE_SPACINGS.map(|spacings| spacings * cloud.spacing);
         Self {
@@ -161,9 +151,8 @@ impl<'a> Described<'a> {
     }
 }
 
-/// Motions on which look-alike places of the two clouds agree. `sign` is -1
-/// when the surfaces are to meet facing opposite ways; `stop` is polled around
-/// the descriptor match and between consensus seeds.
+/// Motions where look-alike places of the two clouds agree. `sign` is -1 when the
+/// surfaces are to meet facing opposite ways; `stop` is polled during the search.
 pub(super) fn look_alike(
     moving: &Cloud,
     fixed: &Described<'_>,
@@ -196,8 +185,7 @@ pub(super) fn look_alike(
     consensus(&pairs, fixed.cloud.spacing, MOTION_LIMIT, stop)
 }
 
-/// The operator's landmarks as a motion in the work frame, or why they give
-/// none. Absent when there are no landmarks.
+/// The operator's landmarks as a motion in the work frame, or why they give none.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,
@@ -294,8 +282,6 @@ mod tests {
         ];
         shortlist(&mut starts, &probes, 1., 2);
         let shifts: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
-        // The twin of the best is dropped, the fourth does not fit, the given
-        // one stays.
         assert_eq!(shifts, [0.1, 5., 20.]);
         assert!((apart(&starts[0].pose, &starts[1].pose, &probes) - 4.9).abs() < 1e-12);
     }
@@ -314,7 +300,6 @@ mod tests {
 
     #[test]
     fn principal_frames_bring_a_turned_box_home() {
-        // A 12 x 6 x 2 mm box surface, and the same box turned and moved.
         let truth = Rigid::new(
             DQuat::from_axis_angle(DVec3::new(0.3, 0.8, -0.5).normalize(), 1.3),
             DVec3::new(7., -4., 2.),
@@ -341,8 +326,6 @@ mod tests {
         let (moving, fixed) = (cloud(Rigid::IDENTITY), cloud(truth));
         let found = principal(&moving, &fixed);
         assert_eq!(found.len(), 4);
-        // One of the four turns is the true one; the others are the box's own
-        // half turns.
         let probe = DVec3::new(12., 6., 2.);
         let best = found
             .iter()

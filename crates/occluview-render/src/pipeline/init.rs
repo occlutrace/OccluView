@@ -22,36 +22,26 @@ use std::{
     },
 };
 
-/// Depth/stencil format of the live render pass.
-///
-/// eframe resolves the application's `depth_buffer: 24` / `stencil_buffer: 8`
-/// to this format, and egui's own pipelines are built for the same one.
+/// Depth/stencil format of the live render pass. eframe resolves
+/// `depth_buffer: 24` / `stencil_buffer: 8` to this.
 #[must_use]
 pub const fn live_depth_format() -> wgpu::TextureFormat {
     wgpu::TextureFormat::Depth24PlusStencil8
 }
 
 impl Renderer {
-    /// Create a renderer against a headless device (no surface); used by
-    /// offscreen thumbnails and headless tests.
-    ///
-    /// `target_format` is the output texture's color format (caller-chosen).
+    /// Create a renderer against a headless device.
     ///
     /// # Errors
-    /// - [`RenderError::NoAdapter`] when no adapter is available.
-    /// - [`RenderError::Surface`] for device-creation failure.
+    /// [`RenderError::NoAdapter`] or [`RenderError::Surface`].
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }
 
     /// Create a headless renderer on one explicit adapter kind.
     ///
-    /// Makes exactly one adapter request; fallback and verification belong to
-    /// the offscreen policy layer.
-    ///
     /// # Errors
-    /// [`RenderError::NoAdapter`] when the machine offers no adapter of that
-    /// kind, and the errors of [`Self::new_headless`].
+    /// [`RenderError::NoAdapter`] for the wrong adapter kind.
     pub(crate) async fn new_headless_on_adapter(
         target_format: wgpu::TextureFormat,
         expected: crate::offscreen::AdapterResult,
@@ -79,8 +69,7 @@ impl Renderer {
             })
             .await
             .map_err(|_| RenderError::NoAdapter)?;
-        // The adapter kind is known before any device exists, so a mismatch is
-        // refused before any pipeline is built.
+        // Refuse a mismatched adapter before any device or pipeline exists.
         let adapter_result =
             crate::offscreen::adapter_result_for_device_type(adapter.get_info().device_type);
         if expected.is_some_and(|expected| expected != adapter_result) {
@@ -92,9 +81,7 @@ impl Renderer {
                 label: Some("occluview headless device"),
                 required_features: wgpu::Features::empty(),
                 // `downlevel_defaults` caps textures at 2048 px and buffers at
-                // 256 MiB; raise both to the adapter's limits. `using_resolution`
-                // copies only the texture dimensions, so `max_buffer_size` is
-                // raised separately (a 3M-triangle scan needs ~309 MiB).
+                // 256 MiB; raise both to the adapter's limits.
                 required_limits: wgpu::Limits {
                     max_buffer_size: adapter.limits().max_buffer_size,
                     ..wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
@@ -109,12 +96,7 @@ impl Renderer {
         Self::with_device(device, queue, target_format)
     }
 
-    /// Build the pipeline on an owned device/queue with the default
-    /// single-sample pass.
-    ///
-    /// # Errors
-    /// Returns [`RenderError::Surface`] only if the camera uniform size is
-    /// zero (impossible in practice).
+    /// Build the pipeline on an owned device and queue.
     #[allow(clippy::too_many_lines)]
     pub fn with_device(
         device: wgpu::Device,
@@ -124,14 +106,7 @@ impl Renderer {
         Self::with_shared_device(Arc::new(device), Arc::new(queue), target_format)
     }
 
-    /// Build the pipeline on a device/queue already shared behind `Arc`, with
-    /// the default single-sample pass. The live app passes eframe's
-    /// surface-paired device, so the viewport draws into the same swapchain
-    /// render pass.
-    ///
-    /// # Errors
-    /// Returns [`RenderError::Surface`] only if the camera uniform size is
-    /// zero (impossible in practice).
+    /// Build the pipeline on a device and queue shared behind `Arc`.
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,
@@ -141,12 +116,9 @@ impl Renderer {
         Self::with_shared_device_sample_count(device, queue, target_format, 1)
     }
 
-    /// Build the pipeline against a shared device/queue with an explicit
-    /// render-pass sample count.
-    ///
-    /// The live egui viewport needs the pass's count here: when eframe creates
-    /// a multisampled pass, custom pipelines must match its `sample_count` or
-    /// wgpu validation rejects the draw. A `sample_count` of 0 is treated as 1.
+    /// Build the pipeline with an explicit render-pass sample count.
+    /// The count must match the pass eframe creates, or wgpu validation rejects
+    /// the draw; 0 is treated as 1.
     ///
     /// # Errors
     /// [`RenderError::Surface`] only if the camera uniform size is zero.
@@ -162,9 +134,7 @@ impl Renderer {
         let multisample = multisample_state(sample_count);
 
         // Record uncaptured wgpu errors instead of letting the default handler
-        // panic, which is a process abort under the release `panic = "abort"`
-        // profile. Every renderer-creation path funnels through here, so the
-        // live viewport and offscreen thumbnails share this safety net.
+        // panic, which aborts under the release profile.
         let gpu_error: super::GpuErrorLatch = Arc::new(std::sync::Mutex::new(None));
         let gpu_faulted = Arc::new(AtomicBool::new(false));
         {
@@ -175,10 +145,8 @@ impl Renderer {
             }));
         }
         {
-            // Device-lost is distinct from an uncaptured error: a laptop GPU
-            // reset (TDR) or a driver update mid-session tears the device down.
-            // `Destroyed` fires on normal teardown (device dropped) and is
-            // not a fault; anything else is a real loss to surface.
+            // Device-lost is not an uncaptured error; `Destroyed` fires on
+            // normal teardown and is not a fault.
             let sink = Arc::clone(&gpu_error);
             let faulted = Arc::clone(&gpu_faulted);
             device.set_device_lost_callback(move |reason, message| {
@@ -286,10 +254,8 @@ impl Renderer {
                 entry_point: Some("fs_main"),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: target_format,
-                    // The point shader emits a smooth coverage alpha for the
-                    // outer part of each screen-space splat. Replacing the
-                    // target ignores that alpha and leaves a hard disc edge
-                    // even when live MSAA is available.
+                    // The point shader emits coverage alpha; REPLACE would
+                    // leave a hard disc edge.
                     blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
@@ -421,8 +387,6 @@ impl Renderer {
             cache: None,
         });
 
-        // Cut-view ghost pass: same shader module, alpha-blended, depth-tested,
-        // no depth write.
         let ghost_pipeline = super::ghost::build_ghost_pipeline(
             &device,
             &pipeline_layout,
@@ -436,8 +400,7 @@ impl Renderer {
             label: Some("occluview sculpt feedback shader"),
             source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SCULPT_FEEDBACK_SHADER_SRC)),
         });
-        // Tint only the depth-tested brush footprint on the target mesh.
-        // Destination alpha belongs to the material and remains unchanged.
+        // Tint only the depth-tested brush footprint; destination alpha stays.
         let sculpt_feedback_pipeline =
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("occluview sculpt surface feedback pipeline"),
@@ -492,11 +455,8 @@ impl Renderer {
             label: Some("occluview sculpt tool shader"),
             source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(SCULPT_TOOL_SHADER_SRC)),
         });
-        // The tool volume is depth-tested like any solid (a fragment behind the
-        // surface already drawn is rejected), but it never writes depth, so it
-        // cannot occlude what is drawn after it or affect picking. It still has to
-        // declare the live pass's depth format because eframe places this draw in
-        // the same Depth24PlusStencil8 render pass.
+        // Depth-tested but never writes depth, so it cannot occlude later draws
+        // or affect picking. It must declare the live pass's depth format.
         let sculpt_tool_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("occluview sculpt tool volume pipeline"),
             layout: Some(&sculpt_tool_pipeline_layout),
@@ -524,7 +484,6 @@ impl Renderer {
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: depth_format,
                 depth_write_enabled: Some(false),
-                // Occlude the body behind geometry like any other solid.
                 depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
@@ -585,11 +544,8 @@ impl Renderer {
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: depth_format,
-                    // These passes build only the stencil mask. Writing their
-                    // mesh depth would make the final opaque pass's `Less`
-                    // test reject the same surface as equal before it can
-                    // paint, and would also leave no usable depth for the
-                    // cut-plane cap.
+                    // Builds only the stencil mask; writing depth would make the
+                    // opaque pass's `Less` test reject the same surface.
                     depth_write_enabled: Some(false),
                     depth_compare: Some(wgpu::CompareFunction::LessEqual),
                     stencil: wgpu::StencilState {
@@ -637,8 +593,6 @@ impl Renderer {
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: depth_format,
-                    // Stencil winding is an occlusion mask, not a depth pass;
-                    // preserve the clear depth for the cap and shaded draw.
                     depth_write_enabled: Some(false),
                     depth_compare: Some(wgpu::CompareFunction::LessEqual),
                     stencil: wgpu::StencilState {
@@ -857,15 +811,10 @@ impl Renderer {
     }
 
     /// Create an independent viewport renderer on the same device and queue.
-    ///
-    /// Immutable pipelines and layouts are shared; camera, point-splat viewport
-    /// and Sculpt uniform state are new, so writes for one pane cannot overwrite
-    /// another pane's state. The fault latch is shared and no device callbacks
-    /// are installed.
+    /// Pipelines and layouts are shared; camera and uniform state are new.
     ///
     /// # Errors
-    /// [`RenderError::Surface`] if the shared device is faulted or the camera
-    /// layout is zero-sized.
+    /// [`RenderError::Surface`] if the shared device is faulted.
     #[allow(clippy::too_many_lines)]
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {

@@ -1,7 +1,5 @@
-//! UI locale resolution and Fluent catalogs.
-//!
-//! Startup reads the sidecar preference and OS locale once. Each missing
-//! message falls back to English; a missing English key renders `⟦id⟧`.
+//! UI locale resolution and Fluent catalogs. Each missing message falls back to
+//! English; a missing English key renders `⟦id⟧`.
 
 pub(crate) mod catalog;
 #[cfg(test)]
@@ -24,7 +22,6 @@ use fluent_bundle::FluentArgs;
 use preference::{SidecarDiagnostic, UiLanguagePreference};
 use tags::FALLBACK_TAG;
 
-/// Diagnostic marker for a missing English key.
 fn missing_marker(id: &str) -> String {
     format!("⟦{id}⟧")
 }
@@ -42,10 +39,8 @@ impl MessageId {
     }
 }
 
-/// Render the command modifier with the platform's key name.
-///
-/// The catalogs keep Ctrl/Strg terminology; on macOS every localized tooltip
-/// and status message is rewritten to the native ⌘ glyph.
+/// Render the command modifier with the platform's key name; on macOS every
+/// Ctrl/Strg occurrence becomes the native ⌘ glyph.
 pub(crate) fn platform_shortcut_text(text: &str) -> String {
     #[cfg(target_os = "macos")]
     {
@@ -91,19 +86,15 @@ pub(crate) fn endonym(tag: &'static str) -> &'static str {
 /// Resolved locale state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StartupSnapshot {
-    /// Stored preference.
     pub preference: UiLanguagePreference,
-    /// Tag resolved from the OS list.
     pub auto_resolved: &'static str,
     /// Effective tag, including unsupported tags.
     pub active_tag: &'static str,
-    /// Embedded catalog for rendering the UI.
+    /// Embedded catalog used for rendering.
     pub render_tag: &'static str,
-    /// Sidecar diagnostic for logs.
     pub diagnostic: Option<SidecarDiagnostic>,
 }
 
-/// Locale state for the app.
 pub(crate) struct LocaleManager {
     catalogs: HashMap<&'static str, Catalog>,
     fallback: Catalog,
@@ -111,7 +102,7 @@ pub(crate) struct LocaleManager {
 }
 
 impl LocaleManager {
-    /// Builds embedded catalogs; invalid catalogs fall back safely at runtime.
+    /// Builds embedded catalogs; an invalid catalog falls back at runtime.
     fn build_all() -> (HashMap<&'static str, Catalog>, Catalog) {
         let mut catalogs = HashMap::new();
         for tag in EMBEDDED_TAGS {
@@ -177,7 +168,6 @@ impl LocaleManager {
         Self::startup(None, &Empty).0
     }
 
-    /// Current locale state.
     pub(crate) fn snapshot(&self) -> &StartupSnapshot {
         &self.snapshot
     }
@@ -187,19 +177,16 @@ impl LocaleManager {
         self.render_tag_for(self.snapshot.auto_resolved)
     }
 
-    /// Decimal and grouping separators of the catalog on screen.
-    ///
-    /// An unavailable locale renders English, so its numbers do too.
+    /// Decimal and grouping separators of the catalog on screen; an unavailable
+    /// locale renders English numbers.
     pub(crate) fn number_format(&self) -> catalog::NumberFormat {
         self.active_catalog().number_format()
     }
 
-    /// Native window title in the active catalog.
     pub(crate) fn window_title(&self) -> String {
         self.text(NATIVE_TITLE_KEY)
     }
 
-    /// Switches to a manual language.
     pub(crate) fn set_preference(&mut self, preference: UiLanguagePreference) {
         let active_tag = preference.effective_tag(self.snapshot.auto_resolved);
         self.snapshot.preference = preference;
@@ -207,7 +194,7 @@ impl LocaleManager {
         self.snapshot.render_tag = self.render_tag_for(active_tag);
     }
 
-    /// Re-reads the OS and selects System.
+    /// Re-reads the OS locale and selects System.
     pub(crate) fn use_system_language(&mut self, source: &dyn os::OsLocaleSource) {
         let auto_resolved = os::resolve_with(source);
         self.snapshot.preference = UiLanguagePreference::Auto;
@@ -235,17 +222,14 @@ impl LocaleManager {
         self.text_with(id, None)
     }
 
-    /// Short alias for [`Self::text`].
     pub(crate) fn tr(&self, id: MessageId) -> String {
         self.text(id)
     }
 
-    /// Resolves text with inline string arguments.
     pub(crate) fn tr_with(&self, id: MessageId, pairs: &[(&str, &str)]) -> String {
         self.text_with(id, Some(&catalog::args(pairs)))
     }
 
-    /// Resolves a plural message with arguments.
     pub(crate) fn tr_plural(
         &self,
         id: MessageId,
@@ -255,7 +239,6 @@ impl LocaleManager {
         self.text_with(id, Some(&catalog::plural_args(strings, numbers)))
     }
 
-    /// Localized text with Fluent arguments.
     pub(crate) fn text_with(&self, id: MessageId, args: Option<&FluentArgs<'_>>) -> String {
         let id = id.as_str();
         if let Some(rendered) = self.active_catalog().format(id, args) {

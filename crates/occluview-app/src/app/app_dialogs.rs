@@ -50,7 +50,7 @@ impl SceneContext<'_> {
             .iter()
             .map(|(key, active)| toolbar_toggle_width(ui, &self.ui.locale.tr(*key), *active))
             .sum();
-        // Recent-files chevron, group dividers, and spacing between controls.
+        // Recent-files chevron, dividers and control spacing.
         let chrome_width = 18.0 + 4.0 + 3.0 * 13.0 + 14.0 * ui.spacing().item_spacing.x;
         let scenes_width = toolbar_toggle_width(
             ui,
@@ -74,7 +74,7 @@ impl SceneContext<'_> {
         {
             egui::Popup::close_id(&ctx, settings_popup_id());
         }
-        // The only wired file shortcut, which the Open tooltip names.
+        // Ctrl+O, the shortcut the Open tooltip names.
         let open_shortcut = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::O);
         // Plain-letter toolbar hotkeys, ignored while a modal dialog is open.
         let cut_shortcut = egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::C);
@@ -111,17 +111,13 @@ impl SceneContext<'_> {
                 toggle_edit_mesh = true;
             }
         }
-        // F1 opens the keyboard and mouse reference; the toolbar has no Help
-        // button, so that width goes to the tools.
         let mut open_shortcuts = false;
         if !self.ui.modal_dialog_open() && !ctx.egui_wants_keyboard_input() {
             open_shortcuts =
                 ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::F1));
         }
         let mut do_add = false;
-        // Ctrl+O obeys the same gate as every other shortcut: without it the
-        // native dialog opens over an information modal and, with unsaved edits,
-        // parks an open behind a guard the modal layer leaves unclickable.
+        // Ctrl+O obeys the same modal and keyboard-focus gate as the other shortcuts.
         let mut do_open = !self.ui.modal_dialog_open()
             && !ctx.egui_wants_keyboard_input()
             && ctx.input_mut(|input| input.consume_shortcut(&open_shortcut));
@@ -167,7 +163,6 @@ impl SceneContext<'_> {
                     {
                         do_open = true;
                     }
-                    // Recent files use a chevron popup attached to Open.
                     let can_show_recent = !self.persistence.recent_files.is_empty()
                         || !self.persistence.recent_files_writable;
                     ui.add_enabled_ui(can_show_recent, |ui| {
@@ -371,8 +366,6 @@ impl SceneContext<'_> {
                     }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // Help stays reachable from Settings, F1 and the viewport
-                        // hint line; the toolbar keeps that width for tools.
                         let response = show_settings_toolbar_toggle(
                             ui,
                             !self.ui.close_guard_open,
@@ -391,8 +384,7 @@ impl SceneContext<'_> {
             *self.preserve_on_transfer_undo = true;
         }
 
-        // The Edit button and its E hotkey share one entry path; a second
-        // session over a live one would discard the first one's selection.
+        // Edit button and E share one entry path; a second session would discard the first's selection.
         if toggle_edit_mesh {
             let edit_active = self.document.edit_mode.has_active_session();
             let first_layer = self.document.scene.as_ref().and_then(|scene| {
@@ -490,8 +482,7 @@ impl SceneContext<'_> {
         self.ui.app_logo.as_ref()
     }
 
-    /// The native Open dialog, shared by the toolbar Open button, the Ctrl+O
-    /// shortcut and the empty-viewport call to action.
+    /// Native Open dialog shared by the toolbar, Ctrl+O and the empty-viewport action.
     pub(super) fn open_files_dialog(&mut self) {
         if let Some(paths) = rfd::FileDialog::new()
             .add_filter("3D files", OPEN_DIALOG_EXTENSIONS)
@@ -517,8 +508,6 @@ impl SceneContext<'_> {
         ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             ui.set_width(rect.width());
             ui.horizontal(|ui| {
-                // A scene load is invisible otherwise: the row gains a small
-                // spinner for its duration, alongside any transient status.
                 if self.loader.has_work_for(self.scene_key) {
                     ui.add(egui::Spinner::new().size(13.0));
                     ui.add(
@@ -554,14 +543,12 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Ask how to handle unsaved edits before opening the parked paths. Save
-    /// writes each edited layer, then opens, matching the close guard's labels.
+    /// Ask how to handle unsaved edits before opening the parked paths.
     pub(super) fn guard_pending_replace_open(&mut self, ctx: &egui::Context) {
         if self.ui.pending_replace_open.is_none() {
             return;
         }
-        // Never stack over the close guard; it takes precedence (the app is
-        // trying to exit). The parked open waits until that resolves.
+        // The close guard takes precedence; the parked open waits.
         if self.ui.close_guard_open {
             return;
         }
@@ -620,7 +607,6 @@ impl SceneContext<'_> {
         }
 
         if do_cancel {
-            // Drop the parked open; keep the current scene and session.
             self.ui.pending_replace_open = None;
             return;
         }
@@ -652,17 +638,13 @@ impl SceneContext<'_> {
                         );
                     }
                 }
-                // A cancelled export dialog or a failed write keeps the open
-                // parked so the operator can retry. Never open on top of edits
-                // they believe are saved.
+                // Keep the open parked on abort so the operator can retry.
                 super::mesh_edit::export::SaveEditedLayersOutcome::Aborted => {}
             }
         }
     }
 
-    /// Human label for the live session's layer, for the open guard message.
-    /// `None` when no session is active (the guard can fire on unsaved edits
-    /// left by a closed session) or when the layer has left the scene.
+    /// Label for the live session's layer, or `None` when there is no such layer.
     fn active_session_layer_label(&self) -> Option<String> {
         let id = self.document.edit_mode.session_layer_id()?;
         let scene = self.document.scene.as_ref()?;
@@ -864,8 +846,6 @@ mod tests {
                 !busy && matches!(key, egui::Key::M | egui::Key::T)
             );
             assert_eq!(scene.align_active(), !busy && key == egui::Key::A);
-            // Cut View is refused while any editing session is open, and the
-            // refusal must leave that session in place rather than apply it.
             assert!(!scene.tools.cut_view.is_active());
             assert_eq!(
                 scene.document.edit_mode.has_active_session(),

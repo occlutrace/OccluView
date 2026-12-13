@@ -88,8 +88,7 @@ unsafe fn preview_window_proc_body(
                 handler.begin_drag(PreviewDragMode::Orbit, point);
                 // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
                 let _ = unsafe { SetKeyboardFocus(Some(hwnd)) };
-                // SAFETY: the capture is released on the thread that owns it.
-                unsafe { SetCapture(hwnd) };
+                unsafe { SetCapture(hwnd) }; // SAFETY: released on the owning thread.
                 return LRESULT(0);
             }
         }
@@ -99,8 +98,7 @@ unsafe fn preview_window_proc_body(
                 handler.begin_drag(PreviewDragMode::Pan, point);
                 // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
                 let _ = unsafe { SetKeyboardFocus(Some(hwnd)) };
-                // SAFETY: the capture is released on the thread that owns it.
-                unsafe { SetCapture(hwnd) };
+                unsafe { SetCapture(hwnd) }; // SAFETY: released on the owning thread.
                 return LRESULT(0);
             }
         }
@@ -118,8 +116,7 @@ unsafe fn preview_window_proc_body(
                 // A right drag orbits; only a stationary right-click opens the menu.
                 let dragged = handler.drag_moved.get();
                 handler.end_drag();
-                // SAFETY: the capture was set on this thread for this window.
-                let _ = unsafe { ReleaseCapture() };
+                let _ = unsafe { ReleaseCapture() }; // SAFETY: set on this thread for this window.
                 if !dragged {
                     handler.show_context_menu(hwnd, point);
                 }
@@ -146,8 +143,7 @@ unsafe fn preview_window_proc_body(
                 let point = point_from_lparam(lparam);
                 let dragged = handler.drag_moved.get();
                 handler.end_drag();
-                // SAFETY: the capture was set on this thread for this window.
-                let _ = unsafe { ReleaseCapture() };
+                let _ = unsafe { ReleaseCapture() }; // SAFETY: set on this thread for this window.
                 if !dragged {
                     let _ = handler.focus_preview_point(point);
                 }
@@ -179,8 +175,7 @@ unsafe fn preview_window_proc_body(
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 handler.end_drag();
                 handler.drag_moved.set(false);
-                // SAFETY: the capture was set on this thread for this window.
-                let _ = unsafe { ReleaseCapture() };
+                let _ = unsafe { ReleaseCapture() }; // SAFETY: set on this thread for this window.
                 return LRESULT(0);
             }
         }

@@ -3,7 +3,7 @@ use glam::{Vec2, Vec3};
 use super::{Camera, MAX_ORTHOGRAPHIC_HEIGHT_MM, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
 impl Camera {
-    /// Focus the view and subsequent orbit gestures on a picked world-space point.
+    /// Focus the view and orbit gestures on a world-space point.
     pub fn focus_on(&mut self, point: Vec3) {
         if point.is_finite() {
             self.target = point;
@@ -12,11 +12,7 @@ impl Camera {
     }
 
     /// Multiply the orthographic height by `scale`; non-positive or non-finite
-    /// factors are ignored.
-    ///
-    /// The height is clamped to `MIN_ORTHOGRAPHIC_HEIGHT_MM..=MAX_ORTHOGRAPHIC_HEIGHT_MM`
-    /// so the projection matrix stays finite; a non-finite height heals to the
-    /// ceiling on the next zoom, before a pan can spread it into the target.
+    /// factors are ignored. The result is clamped to the height limits.
     pub fn zoom_by(&mut self, scale: f32) {
         if !scale.is_finite() || scale <= 0.0 {
             return;
@@ -29,14 +25,7 @@ impl Camera {
         };
     }
 
-    /// Zoom around a screen point instead of the camera target.
-    ///
-    /// Orthographic zoom changes the view-plane scale but does not move the
-    /// eye, so the point under the cursor would otherwise slide toward the
-    /// viewport centre. Move the target by the exact difference between the
-    /// old and new view-plane offsets; the world point under the cursor then
-    /// stays under it for both zoom-in and zoom-out.
-    ///
+    /// Zoom around a screen point, keeping the world point under it fixed.
     /// Returns `true` when the clamped height changed.
     #[expect(
         clippy::float_cmp,
@@ -76,8 +65,7 @@ impl Camera {
             return new_height != old_height;
         }
 
-        // Normalized screen coordinates use +Y up, matching the camera's
-        // view-plane basis rather than egui's downward screen Y.
+        // +Y up to match the view-plane basis; the pointer comes in with Y down.
         let ndc = Vec2::new(
             pointer_px.x / viewport_px.x * 2.0 - 1.0,
             1.0 - pointer_px.y / viewport_px.y * 2.0,
@@ -95,15 +83,13 @@ impl Camera {
         new_height != old_height
     }
 
-    /// Pan the camera target in the current view plane using screen-space
-    /// pixels. Positive X/Y deltas match pointer movement directions.
+    /// Pan the target in the view plane by screen-space pixels, following the pointer.
     pub fn pan_screen(&mut self, delta_px: Vec2, viewport_px: Vec2) {
         let viewport_height = viewport_px.y.max(1.0);
         if !delta_px.is_finite() || !viewport_px.is_finite() {
             return;
         }
-        // A poisoned height must not spread: panning multiplies it into the
-        // target, which would NaN-poison the camera permanently.
+        // Panning multiplies the height into the target, so a bad one would spread.
         if !self.orthographic_height.is_finite() {
             return;
         }

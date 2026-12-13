@@ -1,12 +1,7 @@
-//! Embedded Fluent catalogs, per-message English fallback, contract
-//! validation, and pseudo-localization.
-//!
-//! Catalogs live in `crates/occluview-i18n/i18n/*.ftl`, are compiled by the
-//! shared i18n crate, and are validated against `en` at test time. At runtime
-//! a missing message, attribute, variable, or whole catalog falls back to
-//! English for that message, without panicking or blanking. The fallback is
-//! per message, so a frame may mix languages; a key missing even in `en`
-//! renders the ⟦id⟧ marker.
+//! Embedded Fluent catalogs, per-message English fallback, contract validation
+//! and pseudo-localization. A missing message, attribute, variable or catalog
+//! falls back to English per message; a key missing even in `en` renders the
+//! ⟦id⟧ marker.
 
 #[cfg(test)]
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -36,8 +31,7 @@ pub(super) fn pseudo_catalog() -> Result<Catalog, String> {
     Catalog::from_source(PSEUDO_TAG, &pseudo_source(source))
 }
 
-/// Pseudo-localize an FTL source: expand plain-text runs, keep syntax
-/// (message keys, variant keys, `{...}`, comments) byte-identical.
+/// Pseudo-localize an FTL source, keeping syntax byte-identical.
 #[cfg(test)]
 fn pseudo_source(source: &str) -> String {
     let mut out = String::with_capacity(source.len() + source.len() / 2);
@@ -50,8 +44,7 @@ fn pseudo_source(source: &str) -> String {
         }
         let (prefix, body) = split_pseudo_prefix(line, in_placeable);
         out.push_str(prefix);
-        // Text expands per line unless a placeable is open on that line; the
-        // carried depth only marks an open multiline select.
+        // Text expands per line unless a placeable is open on that line.
         let mut opened = false;
         let mut chunk = String::new();
         for ch in body.chars() {
@@ -77,9 +70,7 @@ fn pseudo_source(source: &str) -> String {
     out
 }
 
-/// Split a line into (syntax prefix to keep, body to expand): `key = value`
-/// keeps `key =`, select-variant lines (`[one]`/`*[other]`) keep the variant
-/// key. Continuation lines inside a placeable expand whole.
+/// Split a line into the syntax prefix to keep and the body to expand.
 #[cfg(test)]
 fn split_pseudo_prefix(line: &str, in_placeable: usize) -> (&str, &str) {
     if in_placeable == 0 {
@@ -88,8 +79,7 @@ fn split_pseudo_prefix(line: &str, in_placeable: usize) -> (&str, &str) {
             return (key, rest);
         }
     }
-    // Select-variant keys stay byte-identical at any depth; without this
-    // the expansion would corrupt `[one]`/`*[other]` and break parsing.
+    // Variant keys stay byte-identical, or the expansion breaks parsing.
     let trimmed = line.trim_start();
     if trimmed.starts_with('[') || trimmed.starts_with("*[") {
         if let Some(end) = trimmed.find(']') {
@@ -103,7 +93,6 @@ fn split_pseudo_prefix(line: &str, in_placeable: usize) -> (&str, &str) {
 #[cfg(test)]
 fn flush_pseudo_value(out: &mut String, chunk: &mut String) {
     if chunk.trim().is_empty() {
-        // Blank runs (indentation, empty values) pass through unbracketed.
         out.push_str(chunk);
         chunk.clear();
         return;
@@ -134,7 +123,6 @@ fn pseudo_char(ch: char) -> char {
     }
 }
 
-/// Message contract: which attributes and variables each key exposes.
 #[cfg(test)]
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Contract {
@@ -147,10 +135,7 @@ struct ContractEntry {
     has_value: bool,
     attributes: BTreeSet<String>,
     variables: BTreeSet<String>,
-    /// One sorted variant-name set per select expression, in source order,
-    /// across the value and attributes. Non-`ru` catalogs mirror `en`; `ru`
-    /// must add one/few/many wherever `en` selects on a count, since a flat
-    /// string would silently drop pluralization.
+    /// One sorted variant-name set per select expression, in source order.
     select_shapes: Vec<BTreeSet<String>>,
 }
 
@@ -310,8 +295,7 @@ fn collect_inline_vars(inline: &ast::InlineExpression<&str>, out: &mut BTreeSet<
     }
 }
 
-/// Russian must carry the full one/few/many set wherever English
-/// selects on a count; every other locale must mirror `en` exactly.
+/// Whether `entry` mirrors `base`, with `ru` requiring the full plural set.
 #[cfg(test)]
 fn select_shapes_match(tag: &str, base: &[BTreeSet<String>], entry: &[BTreeSet<String>]) -> bool {
     if base.len() != entry.len() {
@@ -330,9 +314,7 @@ fn select_shapes_match(tag: &str, base: &[BTreeSet<String>], entry: &[BTreeSet<S
         })
 }
 
-/// English key set for the tests that check every id the UI resolves
-/// exists in `en` (a missing one renders the ⟦id⟧ marker instead of
-/// failing loudly, so the test fails first).
+/// English key set for the tests that check UI-resolved ids exist in `en`.
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 pub(crate) fn embedded_en_keys() -> BTreeSet<String> {
@@ -348,9 +330,7 @@ pub(crate) fn embedded_en_keys() -> BTreeSet<String> {
         .collect()
 }
 
-/// Validate every embedded catalog against `en`. Returns human-readable
-/// problems; empty means the contract holds. Fails on parse errors, junk,
-/// duplicate keys, missing/extra keys, attribute drift, and variable drift.
+/// Validate every embedded catalog against `en`; empty means the contract holds.
 #[cfg(test)]
 pub(crate) fn validate_embedded() -> Vec<String> {
     let mut contracts: HashMap<&str, Contract> = HashMap::new();
@@ -428,8 +408,7 @@ mod tests {
     #[test]
     fn keys_never_contain_dots() {
         // `Catalog::format` splits ids on the first `.` for `key.attribute`
-        // lookup, so a dotted key could never resolve at runtime. The
-        // contract validator compares keys opaquely and would not catch it.
+        // lookup, so a dotted key could never resolve; the validator misses it.
         for (tag, source) in SOURCES {
             let contract = contract_of(source).expect("parses");
             for key in contract.entries.keys() {
@@ -449,13 +428,11 @@ mod tests {
         let base_contract = contract_of(base).expect("base parses");
         let missing_contract = contract_of(missing_var).expect("parses");
         let extra_contract = contract_of(extra_key).expect("parses");
-        // Dropped variable is visible as a set difference ...
         assert!(!base_contract.entries["hello"]
             .variables
             .difference(&missing_contract.entries["hello"].variables)
             .collect::<Vec<_>>()
             .is_empty());
-        // ... and an unknown key is absent from the baseline.
         assert!(!base_contract.entries.contains_key("extra"));
         assert!(extra_contract.entries.contains_key("extra"));
     }
@@ -468,8 +445,7 @@ mod tests {
 
     #[test]
     fn validator_catches_flat_string_where_en_selects() {
-        // A flat string where `en` selects on a count has the same
-        // variable set, so only the select count catches it.
+        // A flat string has the same variable set; only the select shape catches it.
         let base = contract_of(
             "n = { $count ->\n    [one] { $count } thing\n   *[other] { $count } things\n}\n",
         )
@@ -482,8 +458,7 @@ mod tests {
 
     #[test]
     fn validator_catches_variant_name_drift() {
-        // Shape compares variant names, not just the select count: a `ru`
-        // catalog missing `[many]` must fail even though counts match.
+        // Shape compares variant names, not just the select count.
         let base = contract_of(
             "n = { $count ->\n    [one] { $count } thing\n   *[other] { $count } things\n}\n",
         )
@@ -525,8 +500,7 @@ mod tests {
         let rendered = catalog
             .format("about-version", Some(&args(&[("version", "1.1.1")])))
             .expect("formats");
-        // Fluent isolates interpolated variables with bidi marks
-        // (U+2068/U+2069) by design; see the locale policy on RTL deferral.
+        // Fluent isolates interpolated variables with bidi marks.
         assert_eq!(rendered, "Version \u{2068}1.1.1\u{2069}");
     }
 
@@ -539,7 +513,6 @@ mod tests {
 
     #[test]
     fn russian_plural_contract_is_expressible() {
-        // Russian one/few/many/other via select on a numeric variable.
         let source = "found = { $count ->\n    [one] Найден { $count } контакт\n    [few] Найдено { $count } контакта\n    [many] Найдено { $count } контактов\n   *[other] Найдено { $count } контактов\n}\n";
         let contract = contract_of(source).expect("parses");
         assert!(contract.entries["found"].variables.contains("count"));
@@ -551,8 +524,7 @@ mod tests {
         bundle.add_resource(resource).expect("add");
         let message = bundle.get_message("found").expect("message");
         let pattern = message.value().expect("value");
-        // Interpolated numbers carry bidi isolation marks, so assert on
-        // the surrounding word forms, not the digits.
+        // Numbers carry bidi marks, so assert on the word forms.
         for (count, expected) in [
             // Trailing space: "Найден " is not a substring of "Найдено ".
             (1.0, "Найден "),
@@ -580,16 +552,13 @@ mod tests {
             .text("settings-language-label")
             .expect("renders");
         assert!(rendered.len() > plain.len());
-        // Syntax survives: variables still format.
         let version = pseudo
             .format("about-version", Some(&args(&[("version", "9.9")])))
             .expect("formats");
         assert!(version.contains("9.9"));
     }
 
-    /// Every English key renders in the pseudo-locale: bracketed, expanded,
-    /// with all variables substituted. A key missing here means a surface
-    /// that layout tests cannot exercise.
+    /// Every English key renders in the pseudo-locale, bracketed and expanded.
     #[test]
     fn pseudo_locale_covers_every_embedded_key() {
         let (_, source) = SOURCES
@@ -608,8 +577,7 @@ mod tests {
             for variable in &entry.variables {
                 format_args.set(variable.as_str(), FluentValue::from("0"));
             }
-            // Multiline selects bracket per variant line, so membership
-            // (not a leading bracket) proves expansion happened.
+            // Multiline selects bracket per variant line; membership proves expansion.
             match pseudo.format(key, Some(&format_args)) {
                 Some(rendered) if rendered.contains('⟦') => {}
                 other => failures.push(format!("{key}: {other:?}")),
@@ -618,10 +586,6 @@ mod tests {
         assert!(failures.is_empty(), "pseudo gaps:\n{}", failures.join("\n"));
     }
 
-    /// The `en` keys no tracked Rust source names as a quoted literal.
-    ///
-    /// `message_id!` only rejects a key a source actually writes; a key no
-    /// source mentions is never resolved and never missed.
     fn unreferenced_english_keys(keys: &BTreeSet<String>, sources: &[String]) -> Vec<String> {
         let sources = sources.join("\n");
         keys.iter()
@@ -630,7 +594,6 @@ mod tests {
             .collect()
     }
 
-    /// Walk the tracked workspace sources so a dead `en` key fails the suite.
     #[test]
     fn every_english_key_is_referenced_by_a_tracked_source() {
         let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));

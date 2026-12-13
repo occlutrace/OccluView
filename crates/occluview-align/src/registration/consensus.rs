@@ -1,30 +1,23 @@
-//! Motions on which many look-alike pairs agree.
-//!
-//! A pair's length and normal angles are rigid-motion invariants; pairs of
-//! the true motion agree with each other, so shared-partner counts rank the
-//! seeds (point-pair features, Drost et al. 2010; SC2-PCR, Chen et al. 2022).
-//! Nothing is drawn at random.
+//! Motions on which many look-alike pairs agree. Shared-partner counts rank the
+//! seeds; nothing is drawn at random.
 
 use super::solve::rigid_from_pairs;
 use crate::Rigid;
 use glam::DVec3;
 use rayon::prelude::*;
 
-/// Pairs closer than this many spacings carry no usable angle.
+/// Minimum separation between two pairs, in spacings.
 const MIN_APART: f64 = 4.;
 /// Largest change of distance between two agreeing pairs, in spacings.
 const LENGTH_TOLERANCE: f64 = 1.2;
 /// Largest change of a cosine between two agreeing pairs.
 const ANGLE_TOLERANCE: f64 = 0.35;
-/// Supporters taken for the first fit of a seed.
 const SUPPORTERS: usize = 16;
 /// A pair within this many spacings of its partner follows the motion.
 const FOLLOW: f64 = 1.5;
-/// Fits repeated on the pairs that follow.
 const REFITS: usize = 3;
 /// A seed with fewer agreeing partners than this is not a motion.
 const MIN_PARTNERS: u32 = 3;
-/// Seeds whose order is refined by their agreeing triples.
 const LEADING: usize = 192;
 
 /// A moving point and the fixed point it may correspond to.
@@ -62,7 +55,7 @@ fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
         )
 }
 
-/// Which pairs agree with which, one bit per ordered pair of pairs.
+/// Which pairs agree with which, one bit per ordered pair.
 struct AgreementBits {
     words: usize,
     bits: Vec<u64>,
@@ -98,7 +91,6 @@ impl AgreementBits {
         })
     }
 
-    /// Partners that `i` and `j` have in common.
     fn shared(&self, i: usize, j: usize) -> u32 {
         self.row(i)
             .iter()
@@ -120,8 +112,7 @@ pub(super) fn consensus(
         return Vec::new();
     }
     let agreement = AgreementBits::new(pairs, spacing);
-    // Rank seeds by partner count, then refine the best by their agreeing
-    // triples.
+    // Rank seeds by partner count, then refine the leaders by agreeing triples.
     let partner_counts: Vec<u32> = (0..pairs.len())
         .map(|i| agreement.row(i).iter().map(|word| word.count_ones()).sum())
         .collect();
@@ -160,7 +151,6 @@ pub(super) fn consensus(
         if partners.first().is_none_or(|best| best.0 < MIN_PARTNERS) {
             continue;
         }
-        // The seed's best supporters that also agree with one another.
         let mut group = vec![seed];
         for &(_, j) in &partners {
             if group.iter().all(|&member| agreement.has(member, j)) {
@@ -194,7 +184,7 @@ pub(super) fn consensus(
             taken[i] = true;
         }
         let support = u32::try_from(followers.len()).unwrap_or(u32::MAX);
-        // A motion found again from another seed is the same answer.
+        // The same motion found from another seed is one answer.
         let again = found.iter().any(|other| {
             pairs
                 .iter()
@@ -234,7 +224,6 @@ mod tests {
         (0..right + wrong)
             .map(|i| {
                 let (moving, moving_normal) = surface(i);
-                // A wrong pair points at an unrelated place of the surface.
                 let (to, to_normal) = if i < right {
                     (moving, moving_normal)
                 } else {
@@ -262,7 +251,6 @@ mod tests {
         assert!(best.support >= 40, "{}", best.support);
         for i in 0..40 {
             let (point, _) = surface(i);
-            // A wrong pair that follows the motion by chance may nudge the fit.
             assert!(best.pose.apply(point).distance(truth.apply(point)) < 0.5);
         }
     }

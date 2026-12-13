@@ -1,26 +1,21 @@
 use crate::sculpt::sculpt_kernel::BrushMode;
 
-/// Exponent of the Smooth Shift dose curve, applied as 1 - (1 - strength)^N.
 const SHIFT_STRENGTH_CURVE_POWER: i32 = 3;
-/// Multiplier applied to the radius on each wheel detent.
 const RADIUS_DETENT_RATIO: f64 = 1.2;
-/// Multiplier applied to the strength on each wheel detent.
 const STRENGTH_DETENT_RATIO: f64 = 1.3;
 
-/// The available sculpt tools.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SculptToolKind {
     /// Shape material, or carve it away with Shift held.
     #[default]
     AddRemove,
-    /// Relaxer: flatten/even the surface; Shift boosts the selected strength.
+    /// Relax the surface; Shift boosts the selected strength.
     Smooth,
 }
 
 impl SculptToolKind {
-    /// Strength range for this mode, in the kernel's 0..1 units. The slider and
-    /// persisted values use the same physical scale.
+    /// Strength range for this mode, in the kernel's 0..1 units.
     pub(crate) const fn strength_range(self) -> (f32, f32) {
         match self {
             Self::AddRemove => (0.05, 1.0),
@@ -42,8 +37,7 @@ impl SculptToolKind {
         }
     }
 
-    /// Step strength by the 1.3 wheel ratio, snapped to the slider step, with
-    /// at least one step of progress at the range edge.
+    /// Step strength by the wheel ratio, snapped to the slider step, with at least one step at the range edge.
     pub(crate) fn step_strength(self, current: f32, direction: f32) -> f32 {
         let (min, max) = self.strength_range();
         snap_detent_by_ratio(
@@ -69,8 +63,7 @@ impl SculptToolKind {
         }
     }
 
-    /// Kernel strength for one dab. Smooth with Shift applies the dose curve;
-    /// every other case returns the clamped slider value.
+    /// Kernel strength for one dab; Smooth with Shift applies the dose curve.
     pub(crate) fn dab_strength(self, intensity01: f32, shift: bool) -> f32 {
         let strength = intensity01.clamp(0.0, 1.0);
         match self {
@@ -80,8 +73,7 @@ impl SculptToolKind {
     }
 }
 
-/// One catalog wheel detent. Canonicalise the decimal value before clamping so
-/// repeated notches do not accumulate binary-float drift.
+/// One catalog wheel detent, canonicalised to decimals so repeated notches do not drift.
 #[derive(Clone, Copy)]
 struct DetentCatalog {
     min: f32,
@@ -101,8 +93,7 @@ fn snap_detent_by_ratio(value: f32, catalog: DetentCatalog, direction: f32, rati
         default,
         step,
     } = catalog;
-    // Snap catalog values to six decimals in f64 so ratio and step arithmetic
-    // do not accumulate f32 noise.
+    // Six decimals in f64 so ratio and step arithmetic do not accumulate f32 noise.
     let catalog_decimal = |value: f32| (f64::from(value) * 1_000_000.0).round() / 1_000_000.0;
     let min = catalog_decimal(min);
     let max = catalog_decimal(max);
@@ -134,12 +125,9 @@ fn snap_detent_by_ratio(value: f32, catalog: DetentCatalog, direction: f32, rati
     next.clamp(min, max) as f32
 }
 
-/// The brush tip a dab is stamped with. `kernel_stamp` returns the numeric tag
-/// defined by `occluview_geometry::TipStamp`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SculptTip {
-    /// Spherical falloff: the all-round shaping stamp.
     #[default]
     Ball,
     /// Narrow, travel-aligned blade with a blended transverse shoulder.
@@ -152,7 +140,6 @@ impl SculptTip {
     /// Every tip, in the order the Sculpt panel offers them.
     pub(crate) const ALL: [Self; 3] = [Self::Ball, Self::Knife, Self::Cylinder];
 
-    /// Catalog radius range in physical millimetres.
     pub(crate) const fn radius_range_mm(self) -> (f32, f32) {
         match self {
             Self::Ball => (0.25, 4.0),
@@ -172,7 +159,6 @@ impl SculptTip {
         0.05
     }
 
-    /// Step the radius by the 1.2 wheel ratio within the tip's physical range.
     pub(crate) fn step_radius_mm(self, current: f32, direction: f32) -> f32 {
         let (min, max) = self.radius_range_mm();
         snap_detent_by_ratio(

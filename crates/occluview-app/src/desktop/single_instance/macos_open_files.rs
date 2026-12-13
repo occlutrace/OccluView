@@ -26,9 +26,7 @@ static OBSERVER_REGISTRATION: Once = Once::new();
 const OBJECT_PAIR_METHOD_ENCODING: &[u8] = b"v@:@@\0";
 
 define_class!(
-    // SAFETY:
-    // - `NSObject` has no subclassing requirements.
-    // - The observer has no Rust fields or destructor.
+    // SAFETY: `NSObject` has no subclassing requirements; the observer has no fields.
     #[unsafe(super = NSObject)]
     #[name = "OccluViewLaunchObserver"]
     #[thread_kind = MainThreadOnly]
@@ -74,8 +72,7 @@ fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     let class_ptr = std::ptr::from_ref(class).cast_mut();
     let encoding = OBJECT_PAIR_METHOD_ENCODING.as_ptr().cast::<c_char>();
 
-    // SAFETY: the class is the live delegate and both implementations match the
-    // selector ABI.
+    // SAFETY: the class is the live delegate and both implementations match the ABI.
     unsafe {
         if !ffi::class_addMethod(class_ptr, urls_selector, urls_imp, encoding).as_bool() {
             return Err("could not add application:openURLs:");
@@ -101,8 +98,7 @@ fn register_launch_observer() {
     // SAFETY: `new` is inherited from NSObject and returns a retained instance.
     let observer: Retained<LaunchObserver> = unsafe { msg_send![LaunchObserver::class(), new] };
     let center = NSNotificationCenter::defaultCenter();
-    // SAFETY: the center does not retain selector observers; `mem::forget` below
-    // keeps this one alive for the process.
+    // SAFETY: the center does not retain selector observers; `mem::forget` keeps it alive.
     unsafe {
         center.addObserver_selector_name_object(
             observer.as_super().as_super(),

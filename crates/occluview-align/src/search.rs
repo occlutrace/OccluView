@@ -1,8 +1,6 @@
-//! The reviewable search: the input is checked, the search runs, and every
-//! pose it returns is classed by its evidence.
-//!
-//! A finite request always yields at least one finite pose. A pose the
-//! evidence does not support is returned as `Weak` with the reasons.
+//! The reviewable search: the input is checked, the search runs, and every pose
+//! it returns is classed by its evidence. A finite request always yields at
+//! least one pose; unsupported poses return as `Weak` with the reasons.
 
 use crate::registration::{register, SearchResult};
 use crate::search_result::{
@@ -14,27 +12,18 @@ use crate::search_result::{
 use crate::{Rigid, SearchControl};
 use glam::DQuat;
 
-/// Most triangles and vertices one scan may have.
 const MAX_TRIANGLES: usize = 8_000_000;
 const MAX_VERTICES: usize = 12_000_000;
-/// Most seeds and landmark pairs one request may carry.
 const MAX_SEEDS: usize = 32;
 const MAX_LANDMARKS: usize = 128;
-/// Scalars checked between two looks at the clock.
 const CHECK_BLOCK: usize = 4_096;
-/// A moving surface that reads this much larger or smaller than the fixed
-/// one is another object or in other units.
+/// Relative size mismatch that suggests different units.
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
 ///
-/// Geometry and authored affines are immutable; accepting a pose is a
-/// separate act of the application.
-///
 /// # Errors
-/// Returns the field and index of an encountered NaN or infinity. Nothing
-/// else is an error: an input the search cannot use, or a search ended early,
-/// returns the poses it has with the reasons.
+/// Returns the field and index of a non-finite scalar.
 pub fn search_alignment(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -131,7 +120,6 @@ fn initial_result(
     }
 }
 
-/// Turn the search's poses into reviewable candidates and class each one.
 fn classify_candidates(
     registration: SearchResult,
     settings: &SearchSettings,
@@ -216,7 +204,6 @@ fn classify_candidates(
     result.work.retained_poses = u32::try_from(result.candidates.len()).unwrap_or(u32::MAX);
 }
 
-/// Scalars of a request, in the order they are checked.
 fn scalar_count(input: &AlignmentInput<'_>) -> usize {
     let landmarks = input
         .landmarks
@@ -240,9 +227,8 @@ fn scalar_count(input: &AlignmentInput<'_>) -> usize {
         .saturating_add(landmarks)
 }
 
-/// Check every supplied scalar, excluded geometry included. Ends early only
-/// when the clock or the caller ends the search; the coverage reached is
-/// then recorded.
+/// Check every supplied scalar, excluded geometry included; coverage is
+/// recorded when the clock or the caller ends the search early.
 fn validate(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -321,8 +307,8 @@ fn validate(
     Ok(None)
 }
 
-/// A seed with a unit rotation of fixed sign; a zero rotation becomes the
-/// identity and is reported.
+/// A seed with a unit rotation of fixed sign; zero becomes identity and is
+/// reported.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     let max = q.into_iter().map(f64::abs).fold(0., f64::max);

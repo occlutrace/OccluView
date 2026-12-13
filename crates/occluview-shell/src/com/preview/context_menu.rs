@@ -1,5 +1,4 @@
 //! Win32 right-click menu for the preview pane; the model lives in `crate::preview_menu`.
-//! A right-drag orbits, so the menu opens only on release without movement.
 
 use super::window::window_owns_handler;
 use super::PreviewHandler;
@@ -26,7 +25,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const BASE_ICON_PX: u32 = 16;
 
 impl PreviewHandler {
-    /// Track the context menu at a client-space point and run the chosen command.
     #[allow(clippy::too_many_lines)]
     pub(super) fn show_context_menu(&self, hwnd: HWND, client_point: POINT) {
         let wireframe_on = self
@@ -135,8 +133,7 @@ impl PreviewHandler {
             let _ = unsafe { DeleteObject(HGDIOBJ(bitmap.0)) };
         }
 
-        // Unload can destroy the window during the modal pump; act only if it still
-        // points at this handler.
+        // Unload can destroy the window during the modal pump; act only if it points here.
         if !window_owns_handler(hwnd, std::ptr::from_ref(self)) {
             return;
         }
@@ -210,7 +207,6 @@ fn menu_icon_size_px(hwnd: HWND) -> u32 {
     ((BASE_ICON_PX * dpi) / 96).clamp(BASE_ICON_PX, 48)
 }
 
-/// Rasterise, tint and premultiply a glyph into a 32bpp top-down bitmap.
 fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
     let mask = icon.rasterize(size_px);
     // SAFETY: a pure system-colour query with no resources involved.

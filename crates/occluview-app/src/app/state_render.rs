@@ -31,7 +31,6 @@ pub(super) struct RenderState {
     pub(super) prepared_scene: Option<PreparedScene>,
     pub(super) prepared_selection_overlay: Option<PreparedScene>,
     pub(super) render_extent_px: [u16; 2],
-    /// Aspect of the displayed canvas, independent of texture allocation limits.
     pub(super) viewport_aspect: f32,
     pub(super) rendered: Option<RenderedFrame>,
     /// Typed redraw and cache-staleness state; see [`RenderInvalidation`].

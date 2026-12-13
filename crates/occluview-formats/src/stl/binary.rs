@@ -1,5 +1,4 @@
 //! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records.
-//!
 //! Tolerates a non-ASCII header and an overstated count; refuses trailing bytes.
 
 use crate::error::FormatError;
@@ -50,8 +49,7 @@ pub(crate) fn read_admitted(
 
     check_geometry_memory(triangle_count, bytes.len())?;
 
-    // Scanners sometimes write a wrong count: keep the full triangles present,
-    // but a partial record is truncation.
+    // Scanners may write a wrong count: keep full triangles, but a partial record is truncation.
     let declared_end = FIRST_TRIANGLE_OFFSET + triangle_count * TRIANGLE_SIZE;
     if bytes.len() > declared_end {
         return Err(FormatError::Malformed {
@@ -84,7 +82,6 @@ pub(crate) fn read_admitted(
     read_triangles(bytes, triangle_count, shading)
 }
 
-/// Decode the 50-byte record at `start` into its normal and three corners.
 fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]), FormatError> {
     let rec = bytes
         .get(start..start + TRIANGLE_SIZE)

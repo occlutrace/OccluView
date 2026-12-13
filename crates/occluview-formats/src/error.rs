@@ -2,8 +2,7 @@
 
 use thiserror::Error;
 
-/// Error type of every reader. Messages go to the load-failure dialog and never
-/// name an internal crate.
+/// Error type of every reader; messages go to the load-failure dialog.
 #[derive(Debug, Error)]
 pub enum FormatError {
     /// The input does not start with the format's signature.
@@ -13,7 +12,6 @@ pub enum FormatError {
         offset: usize,
     },
 
-    /// Fewer bytes than the declared length.
     #[error("truncated {format} file: expected {expected} bytes, got {got}")]
     Truncated {
         format: &'static str,
@@ -36,7 +34,6 @@ pub enum FormatError {
         path: String,
     },
 
-    /// The input is longer than the per-file limit.
     #[error("file is {bytes} bytes, larger than the {limit} byte limit this build reads")]
     TooLarge {
         bytes: u64,
@@ -52,7 +49,6 @@ pub enum FormatError {
         limit: u64,
     },
 
-    /// The extension/magic did not match any known format.
     #[error("unsupported format (extension={extension:?})")]
     Unsupported {
         /// Lowercase, without leading dot.
@@ -70,7 +66,6 @@ pub enum FormatError {
     #[error(transparent)]
     Core(#[from] occluview_core::CoreError),
 
-    /// An I/O error from the caller's byte source.
     #[error("io error: {0}")]
     Io(#[from] std::io::Error),
 }

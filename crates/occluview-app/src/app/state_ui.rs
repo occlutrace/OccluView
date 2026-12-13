@@ -38,15 +38,12 @@ pub(super) struct UiState {
     pub(super) workspace_modal_open: bool,
     /// Shared display preferences require every scene's cached frame to redraw.
     pub(super) render_preferences_changed: bool,
-    /// Runtime localizer; persisted preference lives in
-    /// [`PersistenceState`](super::state_persistence::PersistenceState).
+    /// Runtime localizer; persisted preference lives in [`PersistenceState`](super::state_persistence::PersistenceState).
     pub(super) locale: crate::i18n::LocaleManager,
     /// Whether the native window title was synced to the catalog.
     pub(super) native_title_sent: bool,
     pub(super) app_error: Option<AppErrorDialog>,
     pub(super) information_dialog: InformationDialog,
-    /// Whether a popup was open at frame start. `Popup::show` closes it before a
-    /// live query would see it.
     pub(super) popup_open_at_frame_start: bool,
 
     pub(super) app_logo: Option<egui::TextureHandle>,
@@ -186,7 +183,7 @@ impl UiState {
             close_guard: self.close_guard_open,
             pending_replace: self.pending_replace_open.is_some(),
             error: self.app_error.is_some(),
-            // Any popup, from the frame-start snapshot.
+            // Any popup, from the frame-start snapshot; a live query is too late.
             any_popup: self.popup_open_at_frame_start,
             information_dialog: self.information_dialog.is_open(),
             scene_report: self.scene_report_open,

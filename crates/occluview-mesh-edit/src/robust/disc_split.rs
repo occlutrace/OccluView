@@ -19,12 +19,11 @@ struct PhysicalComponent {
     cut_loops: usize,
 }
 
-/// Split a prepared local-space solid at one placement without rebuilding its
-/// shell union.
+/// Split a prepared solid at one placement without rebuilding its shell union.
 ///
 /// # Errors
-/// Returns [`RobustCsgError`] for invalid placement, missed or ambiguous cuts,
-/// native failures, or a result that cannot be grouped into two logical sides.
+/// Invalid placement, missed or ambiguous cut, or components that do not group
+/// into two sides.
 pub fn split_prepared_with_separator_disc(
     prepared: &PreparedRobustSolid,
     transform: &[f64; 12],
@@ -114,13 +113,11 @@ pub fn split_prepared_with_separator_disc(
     })
 }
 
-/// Split one raw mesh with an identity placement.
-///
-/// Preparation runs on every call. Reuse [`PreparedRobustSolid`] with
-/// [`split_prepared_with_separator_disc`] for repeated placements.
+/// Split one raw mesh with an identity placement; preparation runs on every
+/// call.
 ///
 /// # Errors
-/// Returns [`RobustCsgError`] when preparation or splitting fails.
+/// Preparation or splitting failure.
 pub fn split_with_separator_disc(
     mesh: &RobustMesh,
     disc: SeparatorDisc,
@@ -129,24 +126,21 @@ pub fn split_with_separator_disc(
     split_prepared_with_separator_disc(&prepared, &identity_transform(), disc)
 }
 
-/// Rebuild a closed mesh after storage-position quantization and return its
-/// positions and indices.
+/// Rebuild a closed mesh after storage-position quantization.
 ///
 /// # Errors
-/// Returns [`RobustCsgError`] if the mesh cannot be converted to a kernel
-/// manifold.
+/// The mesh cannot be converted to a kernel manifold.
 pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, RobustCsgError> {
     let manifold = manifold_from_mesh(mesh)?;
     part_from_manifold(manifold)
 }
 
-/// Verify that a closed world-space result mesh does not enter the separator
-/// body. `tolerance_mm` shrinks the tested cylinder on its cap and lateral
-/// surfaces so quantization and exact cap contact are not read as overlap;
-/// any non-empty intersection is rejected.
+/// Verify that a closed world-space mesh does not enter the separator body.
+/// `tolerance_mm` shrinks the tested cylinder so quantization contact is not
+/// read as overlap.
 ///
 /// # Errors
-/// Returns [`RobustCsgError`] for malformed input or a rejected clearance.
+/// Malformed input, or a rejected clearance.
 pub fn validate_separator_clearance(
     mesh: &RobustMesh,
     disc: SeparatorDisc,
@@ -202,8 +196,7 @@ fn classify_cut_component(
         (false, false) => {}
     }
 
-    // A cap-free component from an affected native solid is accepted only
-    // when it lies wholly on one side; spanning the kerf is an invalid result.
+    // A cap-free component must lie wholly on one side of the kerf.
     let (minimum, maximum) = projection_extent(part, disc);
     let half_kerf = disc.kerf_mm * 0.5;
     let tolerance = separator_extent_tolerance(disc);
@@ -220,9 +213,7 @@ fn classify_cut_component(
 
 fn classify_untouched_component(part: &RobustMeshPart, disc: SeparatorDisc) -> LogicalSide {
     let (minimum, maximum) = projection_extent(part, disc);
-    // The finite cutter already proved zero intersection with this physical
-    // component. Preserve it intact on the side containing the midpoint of
-    // its normal-axis extent; an exact tie is stable and goes to Part A.
+    // Zero intersection is proven; use the midpoint of the normal-axis extent.
     if minimum + maximum >= 0.0 {
         LogicalSide::Positive
     } else {

@@ -1,9 +1,6 @@
-//! The Brush tool window for excluding parts from matching.
-//!
-//! A separate movable window, opened from the "Exclude selected parts" checkbox
-//! on the automatic tab. It is not a section of the main window and not a mode
-//! of the manual tab: the operator paints on the mesh while reading the
-//! alignment controls, so the two stay positionable independently.
+//! The Brush tool window for excluding parts from matching, opened from the
+//! "Exclude selected parts" checkbox. A separate movable window, not a section
+//! of the main window or a mode of the manual tab.
 
 use eframe::egui;
 
@@ -14,16 +11,13 @@ use crate::align::align_panel_roles::AlignRoles;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-/// Fixed window width. Narrower than the main window: it holds one slider's
-/// worth of content and floats over the mesh being painted.
+/// Fixed window width; holds one slider's worth of content.
 const WINDOW_WIDTH: f32 = 236.0;
 
 /// What the Brush tool window asked for this frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BrushPanelAction {
-    /// Run a whole-mesh command.
     Mask(MaskCommand),
-    /// Close the window: the same as clearing the checkbox that opened it.
     Close,
 }
 
@@ -42,8 +36,7 @@ pub(crate) fn show(
     scope: egui::Id,
     view: BrushPanelView<'_>,
 ) -> Option<BrushPanelAction> {
-    // Opens to the left of the main window's default corner, so the two do not
-    // land on top of each other the first time the checkbox is ticked.
+    // Left of the main window's default corner, so the two do not overlap at first open.
     let default_pos = view.viewport_rect.right_top() + egui::vec2(-WINDOW_WIDTH - 300.0, 16.0);
     let mut action = None;
     let mut open = true;
@@ -74,7 +67,6 @@ pub(crate) fn show(
     action
 }
 
-/// The window body.
 fn body(
     ui: &mut egui::Ui,
     brush: &mut AlignBrush,
@@ -95,11 +87,7 @@ fn body(
     action
 }
 
-/// Choose which mesh the brush edits.
-///
-/// The scans overlap, so nearest-surface picking can paint the wrong scan;
-/// an explicit target keeps the stroke unambiguous. Defaults to Both, which
-/// matches the common case of excluding parts on either surface.
+/// Choose which mesh the brush edits; defaults to Both.
 fn mesh_selection(
     ui: &mut egui::Ui,
     brush: &mut AlignBrush,

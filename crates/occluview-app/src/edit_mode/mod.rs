@@ -120,12 +120,10 @@ impl EditModeController {
         token
     }
 
-    /// Whether the freehand lasso owns the primary viewport drag.
     pub(crate) fn lasso_armed(&self) -> bool {
         matches!(self.gesture, SelectGesture::Lasso)
     }
 
-    /// Whether the Object pick owns the primary click.
     pub(crate) fn object_mode(&self) -> bool {
         matches!(self.gesture, SelectGesture::Object)
     }
@@ -148,7 +146,6 @@ impl EditModeController {
         })
     }
 
-    /// Switch the primary gesture, returning whether it changed.
     fn set_gesture(&mut self, next: SelectGesture) -> bool {
         if self.gesture == next {
             return false;
@@ -157,7 +154,6 @@ impl EditModeController {
         true
     }
 
-    /// Current lasso selection mode (false = surface/front-facing, true = through-mesh).
     pub(crate) fn through_mesh(&self) -> bool {
         self.through_mesh
     }

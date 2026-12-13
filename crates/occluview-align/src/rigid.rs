@@ -20,7 +20,6 @@ impl Default for Rigid {
 }
 
 impl Rigid {
-    /// The pose that changes nothing.
     pub const IDENTITY: Self = Self {
         rotation: DQuat::IDENTITY,
         translation: DVec3::ZERO,
@@ -54,14 +53,12 @@ impl Rigid {
         )
     }
 
-    /// The pose that undoes this one.
     #[must_use]
     pub fn inverse(&self) -> Self {
         let rotation = self.rotation.conjugate();
         Self::new(rotation, -(rotation * self.translation))
     }
 
-    /// Whether every component is finite.
     #[must_use]
     pub fn is_finite(&self) -> bool {
         self.translation.is_finite()

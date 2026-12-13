@@ -1,9 +1,7 @@
 //! Performance harness for sculpt, repair, session prepare and upload budget.
 //!
 //! Run: `cargo test -p occluview-app --lib perf_harness -- --ignored --nocapture`
-//! Synthetic fixtures are built in code; the private-scan cases read a local
-//! scan named by `OCCLUVIEW_SCULPT_PERF_SCAN` and never store it in the
-//! repository.
+//! Private-scan cases read a local scan from `OCCLUVIEW_SCULPT_PERF_SCAN`.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -73,8 +71,6 @@ fn grid_mesh(rows: usize, cols: usize, spacing_mm: f32) -> Mesh {
 
 fn session_for(mesh: &Mesh) -> SculptSession {
     let entry = SceneMesh::new(mesh.clone());
-    // The live-remesh kernel prepares its own welded topology, spatial grid,
-    // step budgets and area weights from the mesh's edit buffers.
     let brush = BrushSession::prepare(&mesh_edit_buffers_from_mesh(mesh)).expect("prepare");
     SculptSession {
         layer_id: entry.id(),
@@ -270,8 +266,7 @@ fn perf_sculpt_private_scan_remesh() {
     steady_remesh_dabs.sort_unstable();
     let median = steady_remesh_dabs[steady_remesh_dabs.len() / 2];
     let maximum = steady_remesh_dabs[steady_remesh_dabs.len() - 1];
-    // Per-dab ceiling: a warmed 8 mm Smooth dab stays under 60 ms while
-    // whole-mesh work costs 400 ms or more.
+    // A warmed 8 mm Smooth dab stays under 60 ms.
     let budget = std::time::Duration::from_millis(60);
     steady_full_dabs.sort_unstable();
     let full_median = steady_full_dabs[steady_full_dabs.len() / 2];
@@ -467,9 +462,7 @@ fn perf_repair_dirty_tetrahedron() {
     assert_perf_ceiling(elapsed, "perf_repair_dirty_tetrahedron");
 }
 
-/// A held brush must lay an even layer: bounded lift and cut along the brush
-/// axis and no pit against the axis. New single-use edges are counted and
-/// printed for review.
+/// A held brush lays an even layer: bounded lift and cut, no pit on the axis.
 #[test]
 #[ignore = "private scan acceptance: run with OCCLUVIEW_SCULPT_PERF_SCAN"]
 fn sculpt_private_scan_hold_lays_an_even_layer() {
@@ -489,8 +482,7 @@ fn sculpt_private_scan_hold_lays_an_even_layer() {
         remove.deepest < 0.0,
         "a held Remove brush must lower the surface"
     );
-    // A full dose per hold frame would move the surface about four times as
-    // far; each bound separates that from the intended layer.
+    // A full dose per frame would move the surface several times as far.
     assert!(
         add.peak < 2.5,
         "one second of a 4 mm half-strength Add hold lifted {:.4} mm, past the measured layer",
@@ -501,9 +493,8 @@ fn sculpt_private_scan_hold_lays_an_even_layer() {
         "one second of a 4 mm half-strength Remove hold cut {:.4} mm deep, past the measured layer",
         remove.deepest
     );
-    // The denoise field is clamped to the dab's own dose, so only vertices the
-    // live remesh projection moved end up against the brush. That scale is
-    // under a tenth of a millimetre; a pit is millimetres deep.
+    // The denoise field is clamped to the dab's dose, so only remesh projection
+    // moves vertices against the brush, by under a tenth of a millimetre.
     assert!(
         add.deepest >= -0.1,
         "a held Add brush dug {:.4} mm against its own axis",
@@ -518,16 +509,14 @@ fn sculpt_private_scan_hold_lays_an_even_layer() {
 
 /// What one held stroke left behind.
 struct HoldResult {
-    /// Farthest displacement along the brush's push axis, in millimetres.
+    /// Farthest displacement along the brush axis, in millimetres.
     peak: f32,
-    /// Deepest displacement against the brush's push axis, in millimetres.
+    /// Deepest displacement against the brush axis, in millimetres.
     deepest: f32,
-    /// Vertices the live remesh minted.
     minted: usize,
 }
 
-/// Hold a 4 mm half-strength brush for one second at the scheduler's 30 ms
-/// dwell cadence on the highest upward-facing point of `mesh`.
+/// Hold a 4 mm half-strength brush for one second at the 30 ms dwell cadence.
 fn held_stroke(mesh: &Mesh, mode: BrushMode, before: &SurfaceEdges) -> HoldResult {
     use glam::Vec3;
 
@@ -593,9 +582,7 @@ fn held_stroke(mesh: &Mesh, mode: BrushMode, before: &SurfaceEdges) -> HoldResul
         after.non_manifold, 0,
         "a held stroke must not leave a non-manifold edge"
     );
-    // Count new single-use edges over the whole surface. A scan rim can gain a
-    // few when the remesh retessellates float gaps, so this is printed rather
-    // than asserted.
+    // Scan rims can gain a few when the remesh retessellates, so print, do not assert.
     let new_boundary = after.boundary.difference(&before.boundary).count();
     println!(
         "  {mode:?}: {new_boundary} single-use edge(s) retessellated, total {}",
@@ -608,12 +595,10 @@ fn held_stroke(mesh: &Mesh, mode: BrushMode, before: &SurfaceEdges) -> HoldResul
     }
 }
 
-/// The surface's single-use edges and its weld map. Vertices are welded by
-/// position like the session welds its input, so STL corner repeats do not count.
+/// Single-use and non-manifold edges of a surface.
 struct SurfaceEdges {
     /// Edges used by exactly one face, as welded group ids.
     boundary: std::collections::BTreeSet<(u32, u32)>,
-    /// Edges used by more than two faces.
     non_manifold: usize,
 }
 

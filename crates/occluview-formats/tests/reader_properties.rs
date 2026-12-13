@@ -1,6 +1,4 @@
-//! Properties every reader must hold over inputs that parse.
-//!
-//! A reader may reject input, but a mesh it returns must have in-range indices,
+//! Properties every reader must hold: a returned mesh has in-range indices,
 //! finite attributes, and deterministic values.
 
 #![allow(clippy::expect_used, clippy::float_cmp)]
@@ -138,8 +136,8 @@ mod non_finite_positions {
     }
 }
 
-/// A binary STL holding one triangle per twelve coordinates; a trailing
-/// partial group is ignored.
+/// A binary STL with one triangle per twelve coordinates; a trailing partial
+/// group is dropped.
 fn binary_stl(coordinates: &[f32]) -> Vec<u8> {
     let triangles = coordinates.len() / 12;
     let mut bytes = vec![0u8; 80];
@@ -150,8 +148,8 @@ fn binary_stl(coordinates: &[f32]) -> Vec<u8> {
     bytes
 }
 
-/// An OBJ with `vertices` positions and faces built from `face_indices`, which
-/// are allowed to point anywhere.
+/// An OBJ with `vertices` positions and faces from `face_indices`, which may
+/// point anywhere.
 fn obj(vertices: &[f32], face_indices: &[u32]) -> String {
     use std::fmt::Write as _;
     let mut text = String::new();
@@ -167,7 +165,6 @@ fn obj(vertices: &[f32], face_indices: &[u32]) -> String {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(128))]
 
-    /// A binary STL always parses, and what comes back has to be consistent.
     #[test]
     fn a_binary_stl_reads_into_a_mesh_that_indexes_only_its_own_vertices(
         coordinates in proptest::collection::vec(-1.0e3_f32..1.0e3, 12..=120),
@@ -194,8 +191,6 @@ proptest! {
         }
     }
 
-    /// An OBJ whose faces point anywhere must be refused or clamped, never
-    /// returned with an index past the end.
     #[test]
     fn an_obj_with_arbitrary_face_indices_is_refused_or_consistent(
         vertices in proptest::collection::vec(-1.0e3_f32..1.0e3, 3..=60),
@@ -217,8 +212,6 @@ proptest! {
         }
     }
 
-    /// The same bytes read twice give the same mesh, bit for bit, whatever the
-    /// thread scheduling.
     #[test]
     fn reading_the_same_bytes_twice_gives_the_same_mesh(
         coordinates in proptest::collection::vec(-1.0e3_f32..1.0e3, 12..=240),
@@ -236,7 +229,6 @@ proptest! {
         }
     }
 
-    /// Arbitrary bytes under any supported extension must not panic.
     #[test]
     fn arbitrary_bytes_under_any_extension_are_answered_not_survived(
         extension_choice in 0_usize..5,
@@ -247,10 +239,7 @@ proptest! {
     }
 }
 
-/// A UTF-8 BOM is metadata a Windows tool writes in front of an otherwise
-/// valid file. It must not hide the signature from the probe or the reader:
-/// a good PLY would become "not a PLY file" and an ASCII STL would be
-/// misrouted into the binary reader and reported as malformed.
+/// A UTF-8 BOM must not hide the signature from the probe or the reader.
 mod byte_order_mark {
     const BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
     const PLY: &str = "ply\nformat ascii 1.0\nelement vertex 3\n\
@@ -289,8 +278,7 @@ mod byte_order_mark {
 
     #[test]
     fn a_bom_prefixed_file_still_dispatches_by_extension_when_the_magic_is_silent() {
-        // The one path where the extension decides: a binary STL with a
-        // free-form 80-byte header. A BOM in front must not defeat it.
+        // Extension-only dispatch: free-form binary STL header, behind a BOM.
         let mut bytes = BOM.to_vec();
         bytes.extend_from_slice(&[0u8; 80]);
         bytes.extend_from_slice(&1u32.to_le_bytes());
@@ -304,11 +292,7 @@ mod byte_order_mark {
     }
 }
 
-/// A header with an enormous element count must terminate.
-///
-/// A reader that consumes no input per row would loop forever on a tiny file.
-/// In the Explorer thumbnail host that is a hang, not a crash: the process is
-/// never killed and the preview never appears.
+/// A header with an enormous element count must still terminate.
 #[test]
 fn a_pathological_element_count_terminates_for_every_ply_variant() {
     let huge = "18446744073709551615";
@@ -328,8 +312,7 @@ fn a_pathological_element_count_terminates_for_every_ply_variant() {
              property float x\nend_header\n"
         ),
     ] {
-        // The assertion is the return itself: a reader that spins never
-        // completes, which the harness reports as a hang, not a pass.
+        // Returning is the assertion; a spin shows up as a hang.
         let _ = occluview_formats::ply::read(bytes.as_bytes());
     }
 }

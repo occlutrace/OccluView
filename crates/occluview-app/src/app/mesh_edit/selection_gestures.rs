@@ -25,8 +25,6 @@ impl SceneContext<'_> {
                 );
             }
             MeshSelectionDrag::Lasso { points } => {
-                // Dashed ribbon with no fill; the cursor adds a rubber band and
-                // a fainter hint back to the first point.
                 let Some(&first) = points.first() else {
                     return;
                 };
@@ -56,9 +54,7 @@ impl SceneContext<'_> {
                         ));
                     }
                 }
-                // Close target: once the outline has lasso_capture::MIN_LASSO_POINTS
-                // points, a press within CLOSE_FIRST_RADIUS_PX of the first closes
-                // it; the circle marks the handle.
+                // The circle marks the close handle.
                 ui.painter().circle_stroke(first, 4.0, stroke);
             }
         }
@@ -71,15 +67,13 @@ impl SceneContext<'_> {
         viewport_rect: egui::Rect,
         pan_drag_active: bool,
     ) -> bool {
-        // The armed lasso owns primary clicks; the default mode is the marquee
-        // rectangle drag below.
+        // The armed lasso owns primary clicks; otherwise the marquee drag runs.
         if self.document.edit_mode.lasso_armed() && self.document.edit_mode.has_active_session() {
             return self.track_polygon_lasso(ctx, response, viewport_rect, pan_drag_active);
         }
 
-        // Object pick owns no drag: a stationary primary click (handled in
-        // `handle_primary_face_selection_click`) selects the whole component;
-        // a drag falls through so the camera keeps orbit/pan/zoom.
+        // Object pick owns no drag; a click selects the component, a drag falls
+        // through to the camera.
         if self.document.edit_mode.object_mode() {
             return false;
         }
@@ -108,8 +102,7 @@ impl SceneContext<'_> {
 
         let finalized = self.document.mesh_selection_drag.take();
         let changed = match finalized {
-            // The marquee is the same region select as the lasso, expressed as
-            // a 4-point polygon: one inclusion rule, Surface/Through honored.
+            // Marquee is the lasso's region select as a 4-point polygon.
             Some(MeshSelectionDrag::Rect { origin, current }) => {
                 let rect = egui::Rect::from_two_pos(origin, current);
                 let corners = [
@@ -126,12 +119,8 @@ impl SceneContext<'_> {
         changed
     }
 
-    /// One frame of egui input in, one `lasso_capture::decide` event out; the
-    /// decisions belong in that state machine, not here.
-    ///
-    /// Press-edge capture, not click-release (egui drops a moved click as a
-    /// drag). A press adds a corner, a held drag samples freehand, and Enter, a
-    /// double-click or the first-point handle closes; Esc drops and stays armed.
+    /// One frame of input in, one `lasso_capture::decide` event out; the
+    /// decisions belong in that state machine.
     fn track_polygon_lasso(
         &mut self,
         ctx: &egui::Context,
@@ -155,10 +144,8 @@ impl SceneContext<'_> {
                 _ => (false, 0, None, None),
             };
 
-        // Enter/Esc are consumed only while an outline is in progress, so they
-        // keep their normal meaning elsewhere. The modal check comes first: the
-        // dialog consumes Escape later in the same frame, so eating it here would
-        // leave the modal open while dropping the outline.
+        // Consumed only while an outline is in progress. The modal check comes
+        // first: the dialog also consumes Escape later in the same frame.
         let (enter, escape) = if outline_active && !self.ui.modal_dialog_open() {
             ctx.input_mut(|input| {
                 (
@@ -184,9 +171,8 @@ impl SceneContext<'_> {
             double_clicked,
             enter,
             escape,
-            // `contains_pointer` stays true through a drag but is false when an
-            // egui window covers the cursor, so a press on the mesh-editor window
-            // never adds a lasso point.
+            // `contains_pointer` stays true through a drag but is false under an
+            // egui window.
             over_viewport: response.contains_pointer(),
             pointer_pos,
             first_point,
@@ -194,10 +180,8 @@ impl SceneContext<'_> {
             point_count,
         };
 
-        // True when the lasso owns this frame's primary gesture, so a primary
-        // press or double-click does not reach the face pick or the camera's
-        // double-click focus. RMB orbit, MMB retarget and wheel zoom set none of
-        // these, so they still fall through.
+        // Whether the lasso owns this frame's primary gesture, keeping it from
+        // the face pick and the camera's double-click focus.
         let owns_primary = (pressed && frame.over_viewport) || double_clicked;
 
         match lasso_capture::decide(&frame) {
@@ -238,8 +222,7 @@ impl SceneContext<'_> {
                 true
             }
             LassoEvent::None => {
-                // A close gesture with too few points: tell the operator and keep
-                // the outline so they can add more.
+                // Too few points to close: say so and keep the outline.
                 if outline_active
                     && (enter || double_clicked)
                     && point_count < lasso_capture::MIN_LASSO_POINTS
@@ -251,7 +234,6 @@ impl SceneContext<'_> {
                     );
                 }
                 if outline_active {
-                    // Keep the rubber-band segment tracking the live cursor.
                     ctx.request_repaint();
                 }
                 owns_primary
@@ -259,8 +241,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Run one closed screen-space outline through the shared selection API.
-    /// Dental CAD convention: outlines accumulate; holding Shift un-marks.
+    /// Run one closed screen-space outline through the shared selection API;
+    /// Shift un-marks.
     fn commit_screen_polygon_selection(
         &mut self,
         ctx: &egui::Context,
@@ -303,7 +285,6 @@ impl SceneContext<'_> {
         let camera = self.render.camera;
         let scene = self.document.scene.clone();
         let pointer = response.interact_pointer_pos();
-        // A click marks the face; Shift-click un-marks it.
         let unmark = ctx.input(|input| input.modifiers.shift);
         let Some(((camera, scene), pointer)) = camera.zip(scene).zip(pointer) else {
             return false;
@@ -311,8 +292,7 @@ impl SceneContext<'_> {
         let Some(hit) = pick_scene_hit(&camera, response.rect, pointer, &scene) else {
             return false;
         };
-        // Object pick selects the whole component under the cursor; the default
-        // single-face click marks just the picked facet. Shift un-marks in both.
+        // Object pick selects the whole component; the default marks one facet.
         let acted = if self.document.edit_mode.object_mode() {
             self.document
                 .edit_mode

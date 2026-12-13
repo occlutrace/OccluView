@@ -2,7 +2,6 @@
 
 use crate::error::FormatError;
 
-/// The kind of format detected for a file.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormatKind {
     Stl,
@@ -29,14 +28,11 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`. `magic` must be the
-/// whole file: binary STL is recognised by exact size.
-///
-/// # Errors
-/// [`FormatError::Unsupported`] when neither matches.
+/// Detect the format, preferring `magic` over `extension`. `magic` must be the whole
+/// file: binary STL is recognised by exact size. Errors with [`FormatError::Unsupported`]
+/// when neither matches.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
-    // A binary STL header is free-form and may begin with a BOM, so strip it
-    // only for the text signatures.
+    // A binary STL header may begin with a BOM; strip it only for text signatures.
     let text_magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
 
     if crate::stl::binary_layout_matches(magic) {

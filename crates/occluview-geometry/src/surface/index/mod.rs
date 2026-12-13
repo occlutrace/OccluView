@@ -657,7 +657,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Visit every cell of shell `ring` in the query window; a shell is a cube surface, not a ball.
+    /// Visit every cell of shell `ring` in the query window; a shell is a cube surface.
     fn visit_ring(
         &self,
         query: &QueryWindow,
