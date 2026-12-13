@@ -21,7 +21,6 @@ pub(crate) use catalog::{SculptTip, SculptToolKind};
 pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
-/// Bound caller-side retries while the worker's smaller queue is saturated.
 pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
 /// The armed tool plus the persistent kernel session and the live drag.
 #[derive(Default)]
@@ -65,7 +64,6 @@ struct PendingSculptPreparation {
 }
 
 impl SculptTool {
-    /// Toggle a tool; a switch ends the drag and clears queued presses.
     pub(crate) fn toggle(&mut self, kind: SculptToolKind) {
         self.stroke = None;
         self.pending_presses.clear();
@@ -130,7 +128,6 @@ impl SculptTool {
         self.pending_preparation.is_some() || !self.retired_preparations.is_empty()
     }
 
-    /// Queue a press; `false` when the backlog is full.
     pub(crate) fn queue_pending_press(&mut self, press: PendingSculptPress) -> bool {
         const MAX_PENDING_SCULPT_PRESSES: usize = 64;
         if self.pending_presses.len() >= MAX_PENDING_SCULPT_PRESSES {
@@ -275,7 +272,6 @@ impl Drop for SculptTool {
     }
 }
 
-/// A prepared kernel session over one layer, transferred into the worker.
 pub(crate) struct SculptSession {
     pub(crate) layer_id: SceneMeshId,
     /// Topology identity when prepared; a change forces re-preparation.
@@ -301,7 +297,6 @@ pub(crate) struct SculptPickState {
     pub(crate) indices: Vec<u32>,
 }
 
-/// Why a dab could not be published.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum DabFailure {
     /// The shadow lock was poisoned; no consistent undo baseline exists.
@@ -542,7 +537,6 @@ impl SculptSession {
             let source = live[vertex_id];
             let target = &mut shadow[vertex_id];
             target.position = source.position;
-            // Moved ids normally carry normals; copy both to stay self-contained.
             target.normal = source.normal;
         }
         for &vertex_id in normal_vertices {

@@ -21,38 +21,29 @@ struct MeshOverlay {
     colors: Arc<Vec<[u8; 4]>>,
 }
 
-/// Per-instance mesh entry in a scene.
 // Five orthogonal display toggles, not a state machine.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
 pub struct SceneMesh {
     id: SceneMeshId,
-    /// Shared across scene copies; cloning copies metadata, not buffers.
     pub mesh: Arc<Mesh>,
     pub transform: Affine3A,
-    /// Multiplied into the shaded colour; white when the mesh carries colour or texture.
     pub tint: [f32; 4],
     pub opacity: f32,
     pub visible: bool,
     pub wireframe: bool,
-    /// Paint back-facing fragments solid red.
     pub show_orientation: bool,
-    /// Shade with vertex colours; display only.
     pub show_vertex_colors: bool,
-    /// Sample the attached texture; display only.
     pub show_texture: bool,
-    /// One colour per mesh vertex.
     overlay: Option<MeshOverlay>,
     /// `None` when this entry is itself a source layer.
     source_layer_id: Option<SceneMeshId>,
     /// Declared units and the scale applied to reach millimetres.
     import_units: UnitInterpretation,
-    /// Bounds before placement or edits.
     import_bbox: Option<crate::Aabb>,
 }
 
 impl SceneMesh {
-    /// Entry with identity transform, default tint, opaque and visible.
     #[inline]
     #[must_use]
     pub fn new(mesh: impl Into<Arc<Mesh>>) -> Self {
@@ -77,7 +68,6 @@ impl SceneMesh {
         }
     }
 
-    /// Set import units and record the current mesh bounds.
     #[inline]
     #[must_use]
     pub fn with_import_units(mut self, units: UnitInterpretation) -> Self {
@@ -92,13 +82,11 @@ impl SceneMesh {
         self.import_units
     }
 
-    /// Import bounds in the local frame; current bounds when unrecorded.
     #[must_use]
     pub fn import_bbox(&self) -> crate::Aabb {
         self.import_bbox.unwrap_or_else(|| self.mesh.bbox())
     }
 
-    /// Copy source-unit provenance from `source`.
     #[must_use]
     pub fn with_import_provenance(mut self, source: &Self) -> Self {
         self.import_units = source.import_units;
@@ -106,9 +94,8 @@ impl SceneMesh {
         self
     }
 
-    /// Confirm an explicit source unit. `false` when the units are already
-    /// settled, the unit is unitless, the scale repeats, or the result is not finite.
-    /// Undo history must hold the layer before the call.
+    /// Confirm an explicit source unit; `false` when settled, unitless, repeated,
+    /// or not finite. Undo history must hold the layer before the call.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(self.import_units.confidence,
@@ -154,13 +141,11 @@ impl SceneMesh {
         true
     }
 
-    /// Attach or clear an overlay in place.
     #[inline]
     pub fn set_overlay(&mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) {
         self.overlay = colors.map(|colors| MeshOverlay { kind, colors });
     }
 
-    /// Attach or clear an overlay, naming what its colours mean.
     #[inline]
     #[must_use]
     pub fn with_overlay(mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) -> Self {
@@ -179,7 +164,6 @@ impl SceneMesh {
         self.overlay.as_ref().map(|overlay| &overlay.colors)
     }
 
-    /// Estimate the CPU bytes retained, including display paint.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let overlay_bytes = self
@@ -266,7 +250,6 @@ impl SceneMesh {
         self
     }
 
-    /// Same identity and display toggles, new geometry.
     #[inline]
     #[must_use]
     pub fn with_mesh(&self, mesh: impl Into<Arc<Mesh>>) -> Self {

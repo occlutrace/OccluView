@@ -16,8 +16,7 @@ pub struct SectionResult {
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane`. Out-of-range indices and non-finite
-/// positions skip their triangle; the output is deterministic.
+/// Intersect a triangle mesh with `plane`; invalid vertices skip their triangle.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -100,8 +99,7 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
         .unwrap_or(0)
 }
 
-/// Plane crossing on edge `from -> to`. On-plane endpoints return the stored
-/// vertex, so adjacent triangles agree bit for bit.
+/// Plane crossing on edge `from -> to`; on-plane endpoints return the stored vertex.
 #[allow(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {

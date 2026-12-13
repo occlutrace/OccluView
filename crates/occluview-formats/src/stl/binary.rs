@@ -11,13 +11,11 @@ const COUNT_SIZE: usize = 4;
 const TRIANGLE_SIZE: usize = 50;
 const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 
-/// Read a binary STL from `bytes`. Errors are [`FormatError::Truncated`],
-/// [`FormatError::Malformed`], or a memory-budget failure.
+/// Read a binary STL from `bytes`; errors are `Truncated`, `Malformed`, or a memory-budget failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
-/// As [`read`], choosing how vertex normals are produced.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)
@@ -88,7 +86,6 @@ fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]
             got: bytes.len(),
         })?;
 
-    // 12 little-endian f32, then an ignored 2-byte attribute trailer.
     let mut floats = [0.0_f32; 12];
     for (slot, chunk) in floats.iter_mut().zip(rec.as_chunks::<4>().0.iter()) {
         let arr = *chunk;
@@ -101,7 +98,6 @@ fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]
     Ok((normal, [a, b, c]))
 }
 
-/// Build a [`Mesh`] from the first `count` records.
 fn read_triangles(
     bytes: &[u8],
     count: usize,
@@ -126,7 +122,6 @@ fn read_triangles(
                 let start = FIRST_TRIANGLE_OFFSET + i * TRIANGLE_SIZE;
                 let (normal, [a, b, c]) = decode_triangle_record(bytes, start)?;
 
-                // Triangle soup: every corner keeps the face normal.
                 vertex_chunk[0] = Vertex::at(a).with_normal(normal);
                 vertex_chunk[1] = Vertex::at(b).with_normal(normal);
                 vertex_chunk[2] = Vertex::at(c).with_normal(normal);

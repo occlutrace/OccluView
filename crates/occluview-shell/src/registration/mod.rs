@@ -41,7 +41,6 @@ use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 use windows::core::{HRESULT, HSTRING};
 
-/// `regsvr32` entry point; `com_entry` contains panics across the FFI boundary.
 #[no_mangle]
 pub extern "system" fn DllRegisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -72,8 +71,7 @@ pub extern "system" fn DllUnregisterServer() -> HRESULT {
     )
 }
 
-/// Write every registry entry. Idempotent; ProgID registration needs the app exe
-/// next to the DLL.
+/// Write every registry entry; idempotent, and ProgID registration needs the app exe beside the DLL.
 fn register_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path()?;
     register_clsid(&dll_path)?;
@@ -109,7 +107,6 @@ fn register_all() -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Remove every registry entry. Missing keys are not an error.
 fn unregister_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path().unwrap_or_default();
     let app_path = app_exe_path(&dll_path);
@@ -125,7 +122,6 @@ fn unregister_all() -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Best-effort removal: one missing key must not stop the remaining entries.
 fn unregister_extension_entries(ext: &str, app_path: Option<&HSTRING>) {
     let _ = unregister_extension(ext);
     let _ = unregister_preview_extension(ext);

@@ -20,7 +20,6 @@ pub(crate) struct SeatedPose {
     /// Correction of the moving scan's authored placement.
     pub pose: Rigid,
     pub origin: SeedOrigin,
-    /// Ordinal among the motions of its origin.
     pub proposal: u32,
     pub evidence: CandidateEvidence,
     pub termination: RefinementTermination,
@@ -31,7 +30,6 @@ pub(crate) struct SearchResult {
     /// Best first; never empty when both surfaces are usable and the search reached its starts.
     pub found: Vec<SeatedPose>,
     pub stopped: Option<Completion>,
-    /// Eligible areas of the moving and the fixed scan.
     pub areas: [f64; 2],
     /// Triangles left out for naming a missing vertex, moving then fixed.
     pub omitted: [usize; 2],
@@ -39,7 +37,6 @@ pub(crate) struct SearchResult {
     pub rounds: u64,
     /// Whether each scan's triangles face one way across shared edges; unknown when unindexed.
     pub coherent: [Option<bool>; 2],
-    /// Why the operator's landmarks gave no motion, if they did not.
     pub landmark_rejection: Option<FitRejection>,
 }
 

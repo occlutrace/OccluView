@@ -55,7 +55,6 @@ impl Scene {
         index
     }
 
-    /// Append every entry from `other`; this scene's order and settings are kept.
     #[inline]
     pub fn append_scene(&mut self, other: Scene) {
         self.meshes.extend(other.meshes);
@@ -116,7 +115,6 @@ impl Scene {
 }
 
 fn transform_bbox(bbox: Aabb, t: Affine3A) -> Aabb {
-    // EMPTY corners are infinite, so keep it as the fold identity.
     if bbox.is_empty() {
         return Aabb::EMPTY;
     }

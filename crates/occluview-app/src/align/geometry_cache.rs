@@ -6,7 +6,6 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, Vertex};
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice, ParallelSliceMut};
 
-/// Arrays cached per kind: two layers, local and world.
 const SLOTS: usize = 4;
 
 pub(crate) fn transform_key(transform: Affine3A) -> u64 {
@@ -91,12 +90,10 @@ fn remember_keyed<K: PartialEq + Copy, T, F: FnOnce() -> T>(
 
 #[derive(Default)]
 struct PaintedSlot {
-    /// Geometry the arrays below came from.
     geometry: Option<u64>,
     vertices: Vec<Vertex>,
 }
 
-/// Whole-vertex arrays for overlay uploads; two slots cover an alignment.
 #[derive(Default)]
 pub(crate) struct PaintedVertexCache {
     slots: [PaintedSlot; 2],

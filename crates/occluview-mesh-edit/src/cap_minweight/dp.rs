@@ -3,10 +3,8 @@ use crate::cap_support::TakenTriangles;
 use glam::{Vec3, Vec4};
 use std::collections::HashSet;
 
-/// What a cover of part of a rim weighs.
-#[derive(Copy, Clone)]
 struct CoverWeight {
-    /// Cosine of the sharpest fold, against neighbours and the scan across the rim.
+    /// Cosine of the sharpest fold.
     straightness: f32,
     /// Cover area in mm²; infinite when no cover exists.
     area: f64,
@@ -18,7 +16,7 @@ impl CoverWeight {
         area: f64::INFINITY,
     };
 
-    /// Better folds less; on equal folds, smaller area wins.
+    /// Straighter wins; equal folds prefer smaller area.
     fn beats(self, other: Self) -> bool {
         #[allow(clippy::float_cmp)]
         let alike = self.straightness == other.straightness;
@@ -44,7 +42,6 @@ struct CoverTable {
 }
 
 impl CoverTable {
-    /// State of a single edge: no cover, nothing across.
     fn edges(cells: usize) -> Self {
         Self {
             straightness: vec![1.0; cells],
@@ -60,10 +57,8 @@ impl CoverTable {
     }
 }
 
-/// Triangulate rim `points` (ring order) at minimum weight, using none of `taken`.
-/// `edges[i]` is the unit normal across edge `i` to the next, zero when unknown.
-/// Returns watertight `[i, j, k]` triangles, or `None` when degenerate or fully
-/// taken.
+/// Triangulate rim `points` at minimum weight, using none of `taken`.
+/// `edges[i]` is the normal across edge `i`; `None` when uncoverable.
 pub(super) fn min_weight_triangulation(
     points: &[Vec3],
     rim_index: &[usize],
@@ -118,7 +113,7 @@ pub(super) fn min_weight_triangulation(
                 }
                 let doubled = chord.cross(points[k] - points[i]);
                 let length = doubled.length();
-                // The triangle's folds, each times `length`; zero area folds nowhere.
+                // Folds scaled by `length`; a zero-area triangle folds nowhere.
                 let facing = doubled.extend(length);
                 let mut fold = facing
                     .dot(by_row.across[row + k])
@@ -153,7 +148,6 @@ pub(super) fn min_weight_triangulation(
         return None;
     }
 
-    // Explicit stack; the kernel takes no recursion.
     let mut triangles = Vec::with_capacity(n - 2);
     let mut stack = vec![(0_usize, n - 1)];
     while let Some((i, j)) = stack.pop() {

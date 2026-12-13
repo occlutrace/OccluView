@@ -29,14 +29,12 @@ pub(crate) struct AlignState {
     pub(crate) overlay_colors: Vec<(SceneMeshId, Arc<Vec<[u8; 4]>>)>,
     pub(crate) geometry: AlignGeometry,
     pub(crate) painted: PaintedVertexCache,
-    /// New colours attached but not yet sent to the GPU.
     pub(crate) deviation_push_pending: bool,
     /// What the operator marked out of the match, with its revision and coverage counts.
     pub(crate) markings: Markings,
     pub(crate) drag: Option<AlignDrag>,
     pub(crate) drag_last_pointer_pos: Option<egui::Pos2>,
     pub(crate) drag_modifiers: Option<egui::Modifiers>,
-    /// Set only after a pointer segment changes the live pose.
     pub(crate) drag_pose_changed: bool,
     pub(crate) constraint: DragConstraint,
     pub(crate) brush: AlignBrush,
@@ -47,7 +45,6 @@ pub(crate) struct AlignState {
     pub(crate) ghosted: Vec<SceneMeshId>,
 }
 
-/// Inputs one fit was computed from, compared whole.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FitKey {
     pub(crate) content_revision: u64,

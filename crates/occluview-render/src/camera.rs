@@ -30,7 +30,6 @@ impl GpuCamera {
     }
 }
 
-/// Right-handed view matrix for the shared orbital camera.
 #[must_use]
 pub fn camera_view_matrix(camera: &occluview_core::Camera) -> Mat4 {
     glam::camera::rh::view::look_at_mat4(camera.eye(), camera.target, camera.view_up())

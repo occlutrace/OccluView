@@ -1,5 +1,4 @@
-//! Mutable sculpt session over one mesh: brush topology, current-surface raycast,
-//! sparse undo, anti-inversion rollback and thin-wall reserve.
+//! Mutable sculpt session over one mesh: brush topology, raycast, sparse undo, rollback, wall reserve.
 
 use glam::DVec3;
 use std::cmp::Ordering;
@@ -7,7 +6,7 @@ use std::collections::BinaryHeap;
 
 pub use crate::TipStamp;
 
-/// Brush time one full dab dose stands for, in milliseconds; elapsed time is capped against it.
+/// Brush time one full dab dose stands for, in milliseconds.
 pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
@@ -36,12 +35,10 @@ pub(super) mod diag {
         static DAB: Cell<DabDiagnostics> = const { Cell::new(DabDiagnostics::new()) };
     }
 
-    /// Start a stroke's counters over.
     pub(super) fn reset() {
         DAB.with(|slot| slot.set(DabDiagnostics::new()));
     }
 
-    /// Add to the running counters.
     pub(super) fn bump(edit: impl FnOnce(&mut DabDiagnostics)) {
         DAB.with(|slot| {
             let mut current = slot.get();
@@ -50,7 +47,6 @@ pub(super) mod diag {
         });
     }
 
-    /// Take the counters for the stroke that just ended.
     pub(super) fn take() -> DabDiagnostics {
         DAB.with(|slot| {
             let current = slot.get();
@@ -59,7 +55,6 @@ pub(super) mod diag {
         })
     }
 
-    /// Copy the running counters without resetting them.
     pub(super) fn peek() -> DabDiagnostics {
         DAB.with(Cell::get)
     }
@@ -68,9 +63,7 @@ pub(super) mod diag {
 /// Per-stroke dab counters; slots 4, 5 and 7 are reserved for wire compatibility.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DabDiagnostics {
-    /// No seed triangle for the dab (stale pick, ray left the surface).
     pub seed_missing: u32,
-    /// The region flood came back empty (sheet gate, clip, isolated patch).
     pub region_empty: u32,
     pub clamp_zero: u32,
     pub clamp_truncated: u32,
@@ -78,11 +71,9 @@ pub struct DabDiagnostics {
     pub gain_scaled_dabs: u32,
     /// RESERVED. Never written; `new` sets 1000, derived `Default` sets 0.
     pub gain_min_permille: u32,
-    /// Dabs whose anti-inversion waves pulled moved vertices back.
     pub rollback_resets: u32,
     /// RESERVED. Never written; always zero.
     pub already_unsafe_dabs: u32,
-    /// Dabs that committed no movement, including zero-weight dabs.
     pub no_move_dabs: u32,
     pub region_points_total: u32,
 }
@@ -103,7 +94,6 @@ impl DabDiagnostics {
         }
     }
 
-    /// Flat wire order shared with the operator report; reserved slots are ignored.
     pub fn encode(self) -> [u32; 10] {
         [
             self.seed_missing,
@@ -130,17 +120,13 @@ pub use visible_ray::SculptRayConstraints;
 
 pub use crate::{RemeshPolicy, SurfacePoint, SurfaceTopology, TopologyRevision};
 use grid::GroupGrid;
-/// Densification journal types, exposed for consumers mirroring topology.
 pub use kernel::{TopoJournal, TopoSlice};
 
 /// Brush modes. The discriminants are part of the wire contract.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BrushMode {
-    /// Add material along the selected sheet axis.
     Deposit = 0,
-    /// Remove material against the selected sheet axis.
     Erode = 1,
-    /// Explicit local relaxation, a few passes per dab.
     Smooth = 2,
     /// Level toward the selection plane.
     Flatten = 3,
@@ -149,7 +135,6 @@ pub enum BrushMode {
 }
 
 impl BrushMode {
-    /// The mode a wire payload names, or `None` for an unknown value.
     pub fn from_u32(v: u32) -> Option<BrushMode> {
         match v {
             0 => Some(BrushMode::Deposit),
@@ -162,14 +147,11 @@ impl BrushMode {
     }
 }
 
-/// One dab's inputs; `view` picks the hit and the side of the selected sheet.
 #[derive(Clone, Copy)]
 pub struct Dab {
-    /// Mesh-local dab centre, millimetres.
     pub center: DVec3,
     /// Falloff radius in mesh-local millimetres.
     pub radius: f64,
-    /// 0..1 dab strength; the default Deposit ships at 0.8.
     pub strength: f64,
     pub view: DVec3,
     pub mode: BrushMode,
@@ -182,13 +164,11 @@ struct StrokePathState {
     view_axis: DVec3,
     hit: DVec3,
     normal: DVec3,
-    /// The face under `hit` after the last step's edits.
     triangle: u32,
     near: f64,
     far: f64,
 }
 
-/// One surface point of a swept step and the face the pointer ray hit there.
 #[derive(Clone, Copy)]
 struct PathSample {
     point: DVec3,
@@ -224,22 +204,17 @@ impl Ord for RegionQueueEntry {
     }
 }
 
-/// What one pointer segment produced.
 pub struct StrokePathResult {
-    /// Where the pointer ray landed, with its welded brush normal.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal changed, sorted and deduplicated.
     pub moved: Vec<u32>,
     /// Whether the call reached the pointer's end rather than breaking early.
     pub complete: bool,
-    /// The ordered journal slice this call published.
     pub topo: TopoSlice,
-    /// What the kernel did and what the surface looks like after this segment.
     pub live: LiveTrace,
 }
 
-/// Hermite smoothstep from 0 to 1 as `t` goes 0 to `edge`, then 1. A
-/// non-positive `edge` returns 1 for positive `t`.
+/// Hermite smoothstep from 0 to 1 as `t` goes 0 to `edge`; a non-positive edge returns 1 for positive `t`.
 fn smoothstep(edge: f64, t: f64) -> f64 {
     if edge <= 0.0 {
         return if t > 0.0 { 1.0 } else { 0.0 };
@@ -248,7 +223,6 @@ fn smoothstep(edge: f64, t: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
-/// Sign that makes "front" face the camera, taken from the hit triangle.
 fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
     match sheet {
         Some(normal) if normal.dot(view) > 0.0 => -1.0,
@@ -275,7 +249,6 @@ fn triangle_quality(points: [DVec3; 3], double_area: f64) -> f64 {
     }
 }
 
-/// Round a candidate position to the f32 coordinates `set_v` stores.
 fn stored_position(position: DVec3) -> DVec3 {
     DVec3::new(
         position.x as f32 as f64,
@@ -325,7 +298,6 @@ pub struct SculptSession {
     reference_wall_mm: Vec<f32>,
     reference_wall_at: Vec<[f32; 3]>,
     wall_facing: Option<f64>,
-    /// Stroke stamp of each vertex's first material move.
     material_mark: Vec<u32>,
     input_spacing_mm: f64,
     reference_normals: Vec<f32>,
@@ -342,21 +314,18 @@ pub struct SculptSession {
     normal_face_slots: Vec<u32>,
     normal_group_faces: Vec<DVec3>,
     normal_display_faces: Vec<glam::Vec3>,
-    /// Spatial index over group representative positions, relocated incrementally.
     brush_grid: GroupGrid,
     brush_grid_radius: f64,
     group_stamp: Vec<u32>,
     stamp_generation: u32,
     selection_stamp: Vec<u32>,
     selection_generation: u32,
-    /// Immutable membership of the pre-dab position snapshot.
     snapshot_stamp: Vec<u32>,
     dab_groups: Vec<u32>,
     pre_pos: Vec<[f32; 3]>,
     snapshot_generation: u32,
     /// Anti-inversion step budget per group, refreshed for the touched region.
     step_budget: Vec<f32>,
-    /// Distance Smooth has moved each group this stroke, in mm.
     smooth_stroke_travel: Vec<f32>,
     /// Current stroke's undo record, stamp-deduped per vertex in first-touched order.
     stroke_mark: Vec<u32>,
@@ -381,7 +350,6 @@ pub struct SculptSession {
     dirty_touched: Vec<u32>,
     tri_marks: Vec<u32>,
     tri_epoch: u32,
-    /// Reusable region, proposal and per-group computation buffers.
     region_points: Vec<SurfacePoint>,
     region_candidates: Vec<u32>,
     region_heap: BinaryHeap<RegionQueueEntry>,
@@ -392,9 +360,7 @@ pub struct SculptSession {
     rollback_factor: Vec<f32>,
     weights: Vec<(u32, f64)>,
     proposals: Vec<(u32, DVec3)>,
-    /// Deduplicated incident faces reused across whole-layer line search trials.
     layer_triangles: Vec<u32>,
-    /// Scratch buffers reused between dabs.
     layer_origins: Vec<DVec3>,
     layer_groups: Vec<u32>,
     layer_unsafe: Vec<u32>,
@@ -404,21 +370,16 @@ pub struct SculptSession {
     normal_scratch: Vec<(f32, Option<DVec3>)>,
     #[cfg(feature = "parallel")]
     budget_scratch: Vec<f32>,
-    /// Dabs of brush time the current call stands for.
     dab_dose: f64,
     session_base_groups: u32,
-    /// Group slots retired by merges, session-wide; slots are never reused.
     retired_groups: u32,
     stroke_retired_base: u32,
     brush_tip: TipStamp,
     /// Stroke direction in the stable view plane for the current dab.
     dab_axis: Option<DVec3>,
-    /// Last travel-derived knife bearing, so a press dabs along the previous gesture.
     dab_axis_memory: Option<DVec3>,
-    /// Ctrl shape-preserve: extend the dab past its footprint with a smoothstep skirt.
     preserve_skirt: bool,
     normal_scope: Vec<u32>,
-    /// Approximate (1/3 incident) area per group, refreshed for touched groups.
     group_area: Vec<f32>,
     fairing_scratch: crate::FairingScratch,
     denoise_amount: Vec<f64>,
@@ -436,24 +397,19 @@ pub struct SculptSession {
     group_retired: Vec<bool>,
     topo_revision: TopologyRevision,
     stroke_topo_bytes: u64,
-    /// True while the topology journal is under the per-stroke byte budget.
     topo_budget_open: bool,
     dab_topo_ops: usize,
-    /// Per-stage ceiling `op_stage_base + op_stage_limit`; zero means the whole budget.
     op_stage_base: usize,
     op_stage_limit: usize,
     remesh_armed: bool,
     live_kin: LiveKinematics,
-    /// Enables the allocation-heavy footprint report; never changes a geometry verdict.
     live_trace_audit: bool,
     topo_touched: Vec<u32>,
     dab_dirty_triangles: Vec<u32>,
-    /// Vertices this dab minted, each with the corner ids of the edge it split.
     dab_added_parents: Vec<(u32, u32, u32)>,
 }
 
 impl SculptSession {
-    /// Rebuild the brush grid over current group positions with an explicit cell size.
     fn rebuild_brush_grid(&mut self, cell_size: f64) {
         let origin = self.brush_grid.origin();
         let topology = &self.topology;

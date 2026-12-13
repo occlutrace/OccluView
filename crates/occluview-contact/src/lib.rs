@@ -1,7 +1,5 @@
 //! Occlusal contacts: where two dental surfaces meet, how hard, in what colour.
-//!
-//! Each vertex of one posed `Soup` is measured against the other, signed by
-//! winding: positive gap, zero touch, negative penetration.
+//! Each posed vertex is signed by winding: positive gap, zero touch, negative penetration.
 #![forbid(unsafe_code)]
 
 mod components;

@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 pub struct Document {
     #[serde(default)]
     pub extensions_required: Vec<String>,
-    /// Unsupported by the static reader.
     #[serde(default)]
     pub animations: Vec<serde_json::Value>,
     #[serde(default)]
@@ -20,14 +19,12 @@ pub struct Document {
     pub nodes: Vec<Node>,
     #[serde(default)]
     pub meshes: Vec<Mesh>,
-    /// Opaque; the reader inspects base-colour texture links.
     #[serde(default)]
     pub materials: Vec<serde_json::Value>,
     #[serde(default)]
     pub accessors: Vec<Accessor>,
     #[serde(default)]
     pub buffer_views: Vec<BufferView>,
-    /// Only the embedded GLB BIN chunk (buffer 0, no URI) is supported.
     #[serde(default)]
     pub buffers: Vec<Buffer>,
     #[serde(default)]
@@ -52,7 +49,6 @@ pub struct Scene {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Node {
-    /// Unsupported by the static reader.
     #[serde(default)]
     pub skin: Option<usize>,
     #[serde(default)]
@@ -83,14 +79,12 @@ pub struct Mesh {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Primitive {
-    /// Morph targets are unsupported.
     #[serde(default)]
     pub targets: Vec<serde_json::Value>,
     #[serde(default)]
     pub attributes: VertexAttributes,
     #[serde(default)]
     pub indices: Option<usize>,
-    /// The reader accepts 4 (triangles) only.
     #[serde(default)]
     pub mode: Option<u32>,
     #[serde(default)]
@@ -113,7 +107,6 @@ pub struct VertexAttributes {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Accessor {
-    /// Unsupported; a non-empty value is a read error.
     #[serde(default)]
     pub sparse: Option<serde_json::Value>,
     #[serde(default)]
@@ -132,7 +125,6 @@ pub struct Accessor {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BufferView {
-    /// Only 0 (the embedded GLB BIN chunk) is accepted.
     pub buffer: usize,
     #[serde(default)]
     pub byte_offset: Option<usize>,
@@ -152,7 +144,7 @@ pub struct Buffer {
     pub byte_length: u32,
 }
 
-/// Asset metadata. `version` is not validated.
+/// Asset metadata; `version` is not validated.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Asset {
@@ -177,7 +169,6 @@ pub struct Image {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Texture {
-    /// Filtering and wrapping are not applied.
     #[serde(default)]
     pub sampler: Option<usize>,
     #[serde(default)]

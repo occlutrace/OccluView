@@ -7,14 +7,11 @@ pub enum FormatKind {
     Stl,
     Ply,
     Obj,
-    /// JSON or binary glTF 2.0.
     Gltf,
     Threemf,
-    /// Object File Format (Princeton).
     Off,
 }
 
-/// Map a file extension (lowercase, no dot) to a [`FormatKind`].
 #[must_use]
 pub fn by_extension(ext: &str) -> Option<FormatKind> {
     match ext {

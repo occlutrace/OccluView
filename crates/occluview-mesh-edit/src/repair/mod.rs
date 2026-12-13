@@ -235,7 +235,7 @@ fn position_f64(mesh: &MeshEditBuffers, index: u32) -> DVec3 {
     )
 }
 
-/// Triangle area in `f64` (0 for non-finite input).
+/// Triangle area in `f64`.
 pub(super) fn triangle_area_f64(mesh: &MeshEditBuffers, triangle: usize) -> f64 {
     let base = triangle * 3;
     let a = position_f64(mesh, mesh.indices[base]);

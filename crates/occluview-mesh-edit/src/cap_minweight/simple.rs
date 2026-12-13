@@ -5,7 +5,6 @@ const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 /// Pair comparisons one rim test may spend; exhaustion counts as not simple.
 const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 20_000_000;
 
-/// Whether the 3D rim polyline is simple; O(n²), bounded by the pair budget.
 pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     let n = points.len();
     if n < 4 {

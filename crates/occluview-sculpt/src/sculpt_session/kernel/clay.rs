@@ -1,11 +1,9 @@
 //! Clay, flatten and skirt solvers: the dab-shape family beside Smooth.
-//!
 //! Region build, weights, budgets, walls and undo stay in the parent module.
 
 use super::*;
 use crate::hash::FxHashMap;
 
-/// Session surface as the shared flatten and knot adapters see it.
 struct LiveGroupSurface<'s> {
     session: &'s SculptSession,
 }
@@ -27,7 +25,6 @@ impl crate::KnotSurface for LiveGroupSurface<'_> {
         self.session.topology.neighbors(vertex)
     }
 }
-/// Dijkstra frontier entry for the preserve skirt, ordered by `order` for determinism.
 #[derive(Clone, Copy)]
 struct SkirtFrontier {
     order: (u64, u32),
@@ -53,8 +50,8 @@ impl Ord for SkirtFrontier {
 }
 
 impl SculptSession {
-    /// Ctrl shape-preserve skirt: motion continues past the footprint with a
-    /// smoothstep falloff over `0.75 * radius` mm. Skirt vertices join `weighted`.
+    /// Ctrl shape-preserve skirt: smoothstep falloff over `0.75 * radius` mm;
+    /// skirt vertices join `weighted`.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;

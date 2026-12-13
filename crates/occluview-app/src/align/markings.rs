@@ -79,7 +79,6 @@ impl MaskCommand {
     }
 }
 
-/// Mesh a mask was painted on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MaskIdentity {
     pub(crate) geometry: u64,

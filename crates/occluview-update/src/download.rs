@@ -12,8 +12,7 @@ use super::{
     MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, PLATFORM, UPDATE_PUBKEYS,
 };
 
-/// Fetch and verify the manifest; `Ok(None)` when current or newer. Errors are
-/// network, signature, or manifest-shape failures; callers stay quiet.
+/// Fetch and verify the manifest; `Ok(None)` when current or newer.
 pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>, UpdateError> {
     check_with(
         MANIFEST_URL,
@@ -23,7 +22,6 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
     )
 }
 
-/// [`check_for_update`] with injectable endpoints (tests); see it for errors.
 pub fn check_with(
     manifest_url: &str,
     manifest_sig_url: &str,
@@ -64,8 +62,8 @@ pub fn check_with(
     }))
 }
 
-/// Download the installer into `dest_dir`, verifying hash and signature before
-/// returning the final path. `progress` gets `(bytes_downloaded, total_bytes)`.
+/// Download the installer into `dest_dir`, verifying hash and signature first.
+/// `progress` gets `(bytes_downloaded, total_bytes)`.
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -74,7 +72,6 @@ pub fn download_update(
     download_with(update, UPDATE_PUBKEYS, dest_dir, progress)
 }
 
-/// [`download_update`] with an injectable public key (tests); see it for errors.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],
@@ -124,14 +121,12 @@ pub fn download_with(
     }
 }
 
-/// Inputs for one streamed download verification.
 pub(super) struct ArtifactVerification<'a> {
     pub(super) artifact: &'a PlatformArtifact,
     pub(super) pubkeys: &'a [&'a str],
     pub(super) max_bytes: u64,
 }
 
-/// Stream the body into `temp_path`, verify it, and leave it for the caller to rename.
 pub(super) fn stream_and_verify(
     response: ureq::http::Response<ureq::Body>,
     temp_path: &Path,
@@ -171,7 +166,7 @@ pub(super) fn stream_and_verify(
         downloaded += read as u64;
         progress(downloaded, total);
     }
-    // Flush + sync so a buffered write failure surfaces before the hash is trusted.
+    // Flush and sync so a buffered write failure surfaces before the hash is trusted.
     std::io::Write::flush(&mut file)?;
     file.sync_all()?;
     drop(file);
@@ -190,7 +185,7 @@ pub(super) fn stream_and_verify(
 }
 
 /// Create the download directory; on Unix refuse a symlink, a non-directory, or
-/// one other accounts can write. The verified installer waits here.
+/// one other accounts can write.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
@@ -282,7 +277,6 @@ pub(super) fn fetch_bytes(
     Ok(bytes)
 }
 
-/// Accept the signature if any trusted key verifies it.
 pub(super) fn verify_signature(
     pubkeys: &[&str],
     message: &[u8],

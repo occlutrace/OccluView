@@ -106,7 +106,6 @@ pub(super) fn border_perimeter_threshold(
     (largest * BORDER_RIM_RATIO).max(diagonal * BORDER_BBOX_FRACTION)
 }
 
-/// Bbox diagonal of referenced vertices, so unreferenced debris cannot inflate it.
 fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     let mut referenced = vec![false; mesh.vertices.len()];
     for &index in &mesh.indices {

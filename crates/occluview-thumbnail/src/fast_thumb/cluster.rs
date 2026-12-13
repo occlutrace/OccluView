@@ -52,7 +52,7 @@ impl RobustBoundsSampler {
     }
 }
 
-/// Sort a finite axis sample and trim ~1% off each end so outliers cannot set the bounds.
+/// Range of a sorted axis sample after trimming outliers from each end.
 pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
     if values.is_empty() {
         return None;
@@ -83,7 +83,6 @@ pub(super) struct SurfaceGridCluster {
 impl SurfaceGridCluster {
     pub(super) fn new(name: &'static str, min: Vec3, max: Vec3, grid: u32) -> Self {
         let grid = grid.max(1);
-        // Guard against an inverted or degenerate box before deriving scale.
         let max = max.max(min);
         let extent = max - min;
         let axis_scale = |e: f32| {

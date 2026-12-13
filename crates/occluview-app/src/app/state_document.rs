@@ -16,7 +16,6 @@ pub(super) struct DocumentState {
     /// Bumped when committed scene content or unsaved mesh edits change.
     pub(super) content_revision: u64,
     pub(super) edit_mode: EditModeController,
-    /// Layers whose in-memory mesh differs from disk.
     pub(super) unsaved_edit_layer_ids: std::collections::BTreeSet<SceneMeshId>,
     pub(super) hidden_layer_stack: Vec<SceneMeshId>,
     pub(super) translucent_layer_restore: std::collections::HashMap<SceneMeshId, f32>,

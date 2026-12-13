@@ -70,7 +70,6 @@ fn source_texture(source: &Mesh) -> Option<MeshTexture> {
     source.texture().cloned()
 }
 
-/// Convert a core mesh into product-neutral editable buffers.
 #[must_use]
 pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
     MeshEditBuffers {
@@ -87,7 +86,6 @@ pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
     }
 }
 
-/// Rebuild a core mesh from editable buffers, taking metadata from `source`.
 pub fn mesh_from_edit_buffers_like(
     source: &Mesh,
     buffers: MeshEditBuffers,

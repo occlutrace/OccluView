@@ -9,7 +9,6 @@ mod local_surface;
 mod spacing;
 pub(in crate::sculpt_session) use spacing::input_spacing_mm;
 pub(super) use local_surface::LocalSurface;
-/// Smallest change a flip gate counts as progress.
 const FLIP_GATE_EPSILON: f64 = 1e-6;
 
 /// Directed boundary edges of a small face set, sorted; `None` if not manifold.
@@ -45,7 +44,6 @@ fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     Some(boundary)
 }
 
-/// A local remesh must keep the directed boundary exactly.
 fn replacement_preserves_raw_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -> bool {
     matches!(
         (directed_raw_boundary(before), directed_raw_boundary(after)),
@@ -63,7 +61,6 @@ fn union_root(parent: &mut [usize], mut node: usize) -> usize {
     node
 }
 
-/// True when the link edges form one connected 1-manifold fan.
 fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     let count = edges.len();
     if count == 0 {
@@ -158,7 +155,6 @@ impl SculptSession {
         (self.topology.group_count() as u32).saturating_sub(self.retired_groups)
     }
 
-    /// Whether a group still holds faces; out-of-range groups read as retired.
     pub(super) fn group_is_live(&self, group: u32) -> bool {
         !self
             .group_retired
@@ -212,8 +208,7 @@ impl SculptSession {
         true
     }
 
-    /// Virtual result of collapsing `removed` into `survivor`; every affected
-    /// vertex's link must stay one cycle or path.
+    /// Virtual result of collapsing `removed` into `survivor`; affected links must stay one cycle or path.
     fn collapse_result_is_manifold(&self, a: u32, b: u32) -> bool {
         let mut incident = self.topology.edge_triangles(a, b).to_vec();
         incident.extend_from_slice(&self.topology.edge_triangles(b, a));
@@ -281,7 +276,6 @@ impl SculptSession {
         edges.into_iter().map(|(_, edge)| edge).collect()
     }
 
-    /// Stamp every footprint group and return the stamp.
     pub(super) fn mark_region_groups(&mut self, region: &[SurfacePoint]) -> u32 {
         let inside_stamp = self.next_stamp();
         for point in region {
@@ -290,7 +284,6 @@ impl SculptSession {
         inside_stamp
     }
 
-    /// Whether the operation ceiling and both journal byte budgets allow an edit.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,

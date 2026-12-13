@@ -16,7 +16,6 @@ use crate::error::FormatError;
 use occluview_core::Mesh;
 use std::path::Path;
 
-/// Largest single file the viewer reads into memory, above the shell cap.
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;
 
 /// Bytes in flight while one import batch parses; the first file is always accepted.
@@ -28,12 +27,10 @@ pub fn read_file(path: &Path) -> Result<Mesh, FormatError> {
     read_file_loaded(path).map(|loaded| loaded.mesh)
 }
 
-/// Read a file, also reporting the probed kind and units.
 pub fn read_file_loaded(path: &Path) -> Result<LoadedMesh, FormatError> {
     read_file_loaded_shaded(path, crate::MeshShading::Reconstructed)
 }
 
-/// As [`read_file`], choosing how vertex normals are produced.
 pub fn read_file_shaded(path: &Path, shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     read_file_loaded_shaded(path, shading).map(|loaded| loaded.mesh)
 }

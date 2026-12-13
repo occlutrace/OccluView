@@ -19,7 +19,6 @@ pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatEr
     dispatch_by_kind_shaded(kind, bytes, crate::MeshShading::Reconstructed)
 }
 
-/// A parsed mesh with its detected format and unit policy.
 #[derive(Clone, Debug)]
 pub struct LoadedMesh {
     pub mesh: Mesh,
@@ -60,7 +59,6 @@ pub fn dispatch_by_kind_shaded(
     dispatch_by_kind_loaded(kind, bytes, shading).map(|loaded| loaded.mesh)
 }
 
-/// As [`dispatch_by_kind_shaded`], also reporting the detected kind and units.
 pub fn dispatch_by_kind_loaded(
     kind: FormatKind,
     bytes: &[u8],
@@ -87,7 +85,7 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
         }),
         FormatKind::Gltf => crate::gltf::read_admitted(bytes),
         FormatKind::Off => crate::off::read_admitted(bytes),
-        // Shown verbatim in the load-failure dialog, so name the format, not the crate.
+        // Name the format here; this text reaches the load-failure dialog.
         FormatKind::Threemf => Err(FormatError::Deferred {
             format: "3MF",
             reason: "this build has no 3MF reader; export the model as STL, PLY, OBJ, or GLB"

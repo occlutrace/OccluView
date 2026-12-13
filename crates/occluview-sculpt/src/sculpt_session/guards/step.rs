@@ -127,7 +127,6 @@ impl SculptSession {
         self.hold_neighbour_distance(group, here, clamped)
     }
 
-    /// Shorten the step at its first neighbour-clearance contact.
     fn hold_neighbour_distance(&self, group: u32, here: DVec3, proposed: DVec3) -> DVec3 {
         let step = proposed - here;
         let length_squared = step.dot(step);

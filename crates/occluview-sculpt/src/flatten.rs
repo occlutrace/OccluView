@@ -2,7 +2,6 @@
 
 use glam::DVec3;
 
-/// What flattening needs from the caller's surface.
 pub trait FlattenSurface {
     fn flatten_position(&self, vertex: u32) -> DVec3;
 }
