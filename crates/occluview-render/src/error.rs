@@ -3,11 +3,9 @@
 use std::time::Duration;
 use thiserror::Error;
 
-/// Errors raised by the renderer.
 #[derive(Debug, Error)]
 pub enum RenderError {
-    /// A wgpu device-creation, buffer-map or readback operation failed. The
-    /// payload is diagnostic.
+    /// A wgpu surface, buffer-map or readback operation failed.
     #[error("wgpu surface error: {0}")]
     Surface(String),
 
