@@ -11,8 +11,10 @@ use occluview_core::{Mesh, MeshKind};
 
 impl Offscreen {
     /// Render `mesh` with the given camera into an RGBA8 buffer. The mesh draws with
-    /// the identity model matrix, so the camera must frame it. Errors on device loss
-    /// or readback timeout.
+    /// the identity model matrix, so the camera must frame it.
+    ///
+    /// # Errors
+    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -86,7 +88,10 @@ impl Offscreen {
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render `mesh` with an active clip plane. Errors on device loss or readback timeout.
+    /// Render `mesh` with an active clip plane.
+    ///
+    /// # Errors
+    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -195,7 +200,10 @@ impl Offscreen {
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render a cut view with an auto-framed orthographic camera. Errors on device loss or readback timeout.
+    /// Render a cut view with an auto-framed orthographic camera.
+    ///
+    /// # Errors
+    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
     #[allow(clippy::unused_async)]
     pub async fn render_cut_view_with_deadline(
         &self,
@@ -219,7 +227,9 @@ impl Offscreen {
     }
 
     /// Render `mesh` with a cut cross-section, stencil-capped unless `cut.show_hollow`.
-    /// Errors on device loss or readback timeout.
+    ///
+    /// # Errors
+    /// Returns `Surface` on device loss, or `ReadbackTimeout` when the readback misses the deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"

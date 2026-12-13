@@ -1,6 +1,7 @@
 use crate::error::RenderError;
 use std::time::{Duration, Instant};
 
+/// Time budget for one offscreen render and its readback.
 #[derive(Clone, Copy, Debug)]
 pub struct RenderDeadline {
     deadline: Instant,
@@ -20,6 +21,7 @@ impl RenderDeadline {
         }
     }
 
+    /// Fixed deadline instant with no requested timeout recorded.
     #[must_use]
     pub const fn at(deadline: Instant) -> Self {
         Self {
@@ -38,6 +40,7 @@ impl RenderDeadline {
         }
     }
 
+    /// The absolute instant at which the budget expires.
     #[must_use]
     pub const fn expires_at(self) -> Instant {
         self.deadline
@@ -45,6 +48,9 @@ impl RenderDeadline {
 
     /// Remaining budget; `Duration::MAX` when unbounded and `ReadbackTimeout`
     /// once elapsed.
+    ///
+    /// # Errors
+    /// Returns `ReadbackTimeout` once the deadline has passed; unbounded deadlines never fail.
     pub fn remaining(self) -> Result<Duration, RenderError> {
         if self.unbounded {
             Ok(Duration::MAX)

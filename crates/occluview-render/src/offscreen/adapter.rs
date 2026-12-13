@@ -7,12 +7,16 @@ use crate::error::RenderError;
 pub enum AdapterPolicy {
     /// Verified hardware with a probe, falling back if it cannot meet the deadline.
     HardwareThenFallback,
+    /// Software or virtual adapter only, with no hardware probe.
     FallbackOnly,
 }
 
+/// Adapter class a headless renderer ended up using.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterResult {
+    /// Integrated or discrete GPU.
     Hardware,
+    /// CPU, virtual, or other adapter.
     Fallback,
 }
 

@@ -10,6 +10,7 @@ pub fn format_contact_value(magnitude_mm: f64) -> String {
     }
 }
 
+/// Format `magnitude_mm` in `unit`; inches keep four decimals and non-finite input reads `-- in`.
 #[must_use]
 pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> String {
     match unit {
@@ -23,9 +24,12 @@ pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> St
     }
 }
 
+/// Unit used to present contact gap and penetration readouts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ContactLengthUnit {
+    /// Readouts in millimeters, switching to µm below 1 mm.
     #[default]
     Millimeters,
+    /// Readouts in inches, converted from millimeters.
     Inches,
 }

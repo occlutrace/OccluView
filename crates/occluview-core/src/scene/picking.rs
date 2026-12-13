@@ -1,12 +1,16 @@
 use super::{Scene, SceneMesh, SceneMeshId};
 use glam::Vec3;
 
+/// Triangle hit by a world-space ray.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScenePickHit {
+    /// Position of the hit mesh in the scene's mesh list.
     pub layer_index: usize,
     /// Stable identity that lets stale edit operations be rejected.
     pub layer_id: SceneMeshId,
+    /// Index of the hit triangle within the layer's mesh.
     pub triangle_index: usize,
+    /// Hit position in world space.
     pub point: Vec3,
     /// Positive ray distance from the origin to `point`.
     pub distance: f32,
@@ -19,6 +23,9 @@ impl Scene {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
     }
 
+    /// Nearest visible triangle along a world-space ray, with hit details.
+    ///
+    /// Returns `None` for a non-finite origin, a zero-length direction, or no visible triangle.
     #[must_use]
     pub fn pick_ray_hit(&self, origin: Vec3, direction: Vec3) -> Option<ScenePickHit> {
         self.pick_ray_hit_with(origin, direction, |_| true)
