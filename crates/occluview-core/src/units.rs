@@ -75,8 +75,8 @@ pub enum SourceUnit {
     Unitless,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 /// How firmly the source unit is established.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
     /// The source declares a unit the reader trusts.
     Certain,
