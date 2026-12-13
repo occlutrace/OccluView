@@ -1,3 +1,5 @@
+//! Display color table and per-value color lookup; no statistics.
+
 use super::{DeviationMap, DeviationStats, RampMode, RampSettings, Validity, NO_DATA_COLOR};
 
 /// Ramp stops: position as a fraction of the display scale, sRGB bytes.
@@ -13,7 +15,8 @@ pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
     (1.0, [222, 77, 57]),
 ];
 
-/// One RGBA color per entry of `map`; non-finite or unmeasured samples use `NO_DATA_COLOR`.
+/// One sRGB RGBA color per entry of `map.signed_mm`; entries that are not
+/// [`Validity::Measured`] or not finite use `NO_DATA_COLOR`. Color is display-only.
 #[must_use]
 pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
@@ -30,7 +33,11 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
         .collect()
 }
 
-/// Colour for one measured deviation; tolerance is not part of this mapping.
+/// Display sRGB color for one deviation value in millimeters.
+///
+/// Tolerance does not affect the mapping. A non-finite value maps to a table end:
+/// magnitude mode reads hot, signed mode reads the end for the sign bit of
+/// `value_mm`. `bands` quantizes the position and `mode` selects magnitude or signed.
 #[must_use]
 pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     let magnitude = value_mm.abs();
@@ -40,7 +47,7 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
         let low = ramp.min_mm.max(0.0).min(ramp.scale_mm);
         ((magnitude - low) / (ramp.scale_mm - low).max(f64::EPSILON)).clamp(0.0, 1.0)
     } else if magnitude == 0.0 {
-        // Zero range: exact zero stays blue, any non-zero deviation reads hot.
+        // Zero range: exact zero maps to the cool stop; any nonzero magnitude maps to the hot stop.
         0.0
     } else {
         1.0
@@ -59,6 +66,7 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     [red, green, blue, 255]
 }
 
+/// Piecewise-linear sRGB lookup in the stop table; a position outside `0..=1` reads the end stops.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
     let mut low = stops[0];
@@ -85,7 +93,10 @@ fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
     out
 }
 
-/// Display scale from p95: rounded up to a listed step, floored at 0.01 mm.
+/// Display scale from the summary p95, rounded up to a listed step.
+///
+/// The scale is at least 0.01 mm; above the last listed step it rounds up to a whole
+/// millimetre. Without a summary, or with a non-finite p95, it returns 0.01 mm.
 #[must_use]
 pub fn suggested_scale_mm(stats: &DeviationStats) -> f64 {
     const FLOOR_MM: f64 = 0.01;

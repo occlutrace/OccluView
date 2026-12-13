@@ -1,3 +1,5 @@
+//! Per-vertex nearest-surface measurement and sign assignment.
+
 use glam::DVec3;
 use occluview_geometry::surface::{QueryOutcome, SurfaceQueryScratch};
 use rayon::prelude::*;
@@ -6,11 +8,17 @@ use super::{DeviationMap, DeviationSettings, Orientation, Validity};
 use crate::sample::{surface_query_control, vertex_at};
 use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
 
+/// Shortest usable mapped normal; below it the hit reads [`Validity::DegenerateNormal`].
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
+/// cos(15 degrees): inside this cone from the rim normal a rim hit counts as standing over the rim.
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Measure moving vertices; cancel reads [`Validity::OutOfReach`].
+/// Measure every moving vertex against the fixed surface.
+///
+/// `pose` places moving vertices in the fixed frame; distances are in millimeters.
+/// A vertex without a valid measurement still has an entry: its value is `0.0` and
+/// `validity` says why. Cancellation and interrupted queries read [`Validity::OutOfReach`].
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,
