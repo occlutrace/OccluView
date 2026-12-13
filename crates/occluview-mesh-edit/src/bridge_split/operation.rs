@@ -132,9 +132,3 @@ fn cap_surface_rims_best_effort(
         },
     }
 }
-
-#[allow(clippy::cast_possible_truncation)]
-pub(super) fn finite_f64_to_f32(value: f64) -> f32 {
-    debug_assert!(value.is_finite());
-    value as f32
-}

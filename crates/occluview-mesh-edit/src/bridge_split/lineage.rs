@@ -7,23 +7,23 @@ use crate::{BridgeSplitError, MeshEditError};
 /// Provenance key of a source corner or edge; ids are canonical-topology ids.
 /// `fan` is the corner fan id, or for an edge 0 when manifold and the face id otherwise.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum LineageKey {
+pub(super) enum LineageKey {
     SourceCorner { vertex: u32, fan: usize },
     SourceEdge { edge: (u32, u32), fan: usize },
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct VertexLineage {
-    pub(crate) key: LineageKey,
+pub(super) struct VertexLineage {
+    pub(super) key: LineageKey,
     /// True when the source corner is not unique; cap aliasing must skip it.
-    pub(crate) ambiguous: bool,
+    pub(super) ambiguous: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ClipProvenance {
+pub(super) struct ClipProvenance {
     /// Source-fan lineage of each emitted triangle corner.
-    pub(crate) corner_lineages: Vec<VertexLineage>,
-    pub(crate) cut_edge_lineages: Vec<[VertexLineage; 2]>,
+    pub(super) corner_lineages: Vec<VertexLineage>,
+    pub(super) cut_edge_lineages: Vec<[VertexLineage; 2]>,
 }
 
 pub(super) struct SourceLineage {

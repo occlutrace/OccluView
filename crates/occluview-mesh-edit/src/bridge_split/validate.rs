@@ -1,5 +1,5 @@
 use super::BridgeSplitRequest;
-use super::operation::finite_f64_to_f32;
+use super::clip::finite_f64_to_f32;
 use crate::topology::{canonical_topology, indexed_topology, TopologyWeldPolicy};
 use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshEditError};
