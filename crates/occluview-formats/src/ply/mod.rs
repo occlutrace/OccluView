@@ -60,10 +60,18 @@ impl FaceTexCoords {
     }
 }
 
+/// Read a PLY into a mesh, reconstructing normals.
+///
+/// # Errors
+/// [`FormatError`] on a bad signature, malformed or truncated data, or an estimate above the memory budget.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
+/// Read a PLY with the requested normal handling.
+///
+/// # Errors
+/// [`FormatError`] on a bad signature, malformed or truncated data, or an estimate above the memory budget.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Ply,

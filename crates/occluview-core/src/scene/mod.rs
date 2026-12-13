@@ -17,8 +17,8 @@ use crate::Aabb;
 use glam::{Affine3A, Vec3};
 use material::srgb_to_linear;
 
-#[derive(Clone, Debug)]
 /// Ordered meshes plus scene-wide display state.
+#[derive(Clone, Debug)]
 pub struct Scene {
     meshes: Vec<SceneMesh>,
     /// Scene-wide background colour, linear sRGB.

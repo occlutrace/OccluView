@@ -4,8 +4,8 @@
 use crate::units::Millimeters;
 use glam::Vec3;
 
-#[derive(Copy, Clone, Debug, PartialEq)]
 /// Axis-aligned box in millimetres.
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Aabb {
     /// Corner with the smallest coordinate on every axis.
     pub min: Vec3,

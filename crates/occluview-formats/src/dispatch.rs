@@ -14,18 +14,27 @@ use crate::units::{UnitInterpretation, policy_for};
 use occluview_core::Mesh;
 use std::path::Path;
 
+/// Read `bytes` as `kind` with reconstructed shading.
+/// # Errors
+/// Returns an error when the reader rejects the bytes or the estimated peak memory exceeds the budget.
 pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatError> {
     dispatch_by_kind_shaded(kind, bytes, crate::MeshShading::Reconstructed)
 }
 
 #[derive(Clone, Debug)]
+/// A decoded mesh with the detected format kind and unit policy.
 pub struct LoadedMesh {
+    /// Mesh geometry including any attached texture.
     pub mesh: Mesh,
+    /// Format detected from the extension and bytes.
     pub kind: FormatKind,
+    /// Unit interpretation applied to the file's coordinates.
     pub units: UnitInterpretation,
 }
 
 /// Dispatch bytes the caller already owns; `path` only locates companion images.
+/// # Errors
+/// Returns an error when dispatch fails or a companion image cannot be located.
 pub fn dispatch_file_bytes_loaded_shaded_with_companions(
     path: &Path,
     bytes: &FileBytes,
@@ -50,6 +59,8 @@ pub fn dispatch_file_bytes_loaded_shaded_with_companions(
 }
 
 /// Read `bytes` as `kind`. STL, PLY and OBJ apply `shading`; Gltf and Off always reconstruct.
+/// # Errors
+/// Returns an error when the reader rejects the bytes or the estimated peak memory exceeds the budget.
 pub fn dispatch_by_kind_shaded(
     kind: FormatKind,
     bytes: &[u8],
@@ -58,6 +69,9 @@ pub fn dispatch_by_kind_shaded(
     dispatch_by_kind_loaded(kind, bytes, shading).map(|loaded| loaded.mesh)
 }
 
+/// Read `bytes` as `kind` and return the mesh with its kind and units.
+/// # Errors
+/// Returns an error when the reader rejects the bytes or the estimated peak memory exceeds the budget.
 pub fn dispatch_by_kind_loaded(
     kind: FormatKind,
     bytes: &[u8],
@@ -98,10 +112,16 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
     })
 }
 
+/// Read `bytes` using `extension` to pick the reader, with reconstructed shading.
+/// # Errors
+/// Returns an error when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension(extension: &str, bytes: &[u8]) -> Result<Mesh, FormatError> {
     dispatch_by_extension_shaded(extension, bytes, crate::MeshShading::Reconstructed)
 }
 
+/// Read `bytes` using `extension` to pick the reader and the requested shading.
+/// # Errors
+/// Returns an error when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension_shaded(
     extension: &str,
     bytes: &[u8],
@@ -111,6 +131,8 @@ pub fn dispatch_by_extension_shaded(
 }
 
 /// As [`dispatch_by_extension_shaded`], also reporting the probed kind and units.
+/// # Errors
+/// Returns an error when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension_loaded(
     extension: &str,
     bytes: &[u8],

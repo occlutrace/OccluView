@@ -6,10 +6,15 @@ use crate::hash::FxHashMap;
 /// Invalid caller-owned mesh buffers refused before constructing a surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SculptInputError {
+    /// Position buffer length is not a multiple of three.
     IncompletePositions,
+    /// Index buffer length is not a multiple of three.
     IncompleteTriangles,
+    /// A position coordinate is NaN or infinite.
     NonFinitePositions,
+    /// A triangle corner addresses a vertex past the position count.
     InvalidTriangleIndex,
+    /// Vertex or index counts do not fit in `u32`.
     IndexCapacityExceeded,
 }
 
@@ -41,6 +46,7 @@ pub(crate) fn position_key(point: [f32; 3]) -> (u32, u32, u32) {
 #[derive(Clone, Copy, Debug)]
 /// A welded group and its distance from a dab centre.
 pub struct SurfacePoint {
+    /// Welded group shared by duplicate corners.
     pub group: u32,
     /// Millimetres from the dab centre.
     pub distance: f64,
@@ -232,6 +238,7 @@ impl SurfaceTopology {
         })
     }
 
+    /// Number of welded groups, including appended densification groups.
     pub fn group_count(&self) -> usize {
         self.base_groups as usize + self.added_members.len()
     }
@@ -241,6 +248,7 @@ impl SurfaceTopology {
         self.base_groups
     }
 
+    /// Number of live faces.
     pub fn triangle_len(&self) -> u32 {
         self.triangles.len() as u32
     }
@@ -251,11 +259,13 @@ impl SurfaceTopology {
     }
 
     #[inline]
+    /// Welded group holding `vertex`.
     pub fn group_of(&self, vertex: u32) -> u32 {
         self.vertex_group[vertex as usize]
     }
 
     #[inline]
+    /// Vertex ids welded into `group`, in ascending order.
     pub fn members(&self, group: u32) -> &[u32] {
         if group < self.base_groups {
             let start = self.member_off[group as usize] as usize;
@@ -311,6 +321,7 @@ impl SurfaceTopology {
     }
 
     #[inline]
+    /// Faces touching `group`, following overlay rewrites.
     pub fn incident_triangles(&self, group: u32) -> &[u32] {
         // Same overlay-empty shortcut as `neighbors`.
         if self.incident_overlay.is_empty() && group < self.base_groups {
@@ -337,6 +348,7 @@ impl SurfaceTopology {
         Vec::new()
     }
 
+    /// Incident faces for `group`, without the base-row fast path of [`Self::incident_triangles`].
     pub fn incident_triangles_or_empty(&self, group: u32) -> &[u32] {
         if let Some(row) = self.incident_overlay.get(&group) {
             return row;
@@ -347,6 +359,7 @@ impl SurfaceTopology {
         &[]
     }
 
+    /// One-ring neighbours of `group`, without the base-row fast path of [`Self::neighbors`].
     pub fn neighbors_or_empty(&self, group: u32) -> &[u32] {
         if let Some(row) = self.neighbor_overlay.get(&group) {
             return row;
@@ -388,6 +401,7 @@ impl SurfaceTopology {
         self.triangles.get(triangle as usize).copied()
     }
 
+    /// Reserve capacity for `groups` more groups, `triangles` more faces and `rows` overlay rows.
     pub fn reserve_growth(&mut self, groups: usize, triangles: usize, rows: usize) {
         self.vertex_group.reserve(groups);
         self.added_members.reserve(groups);
@@ -396,6 +410,7 @@ impl SurfaceTopology {
         self.incident_overlay.reserve(rows);
     }
 
+    /// Append a group carried by `vertex` and return its id.
     pub fn append_group(&mut self, vertex: u32) -> u32 {
         let group = self.base_groups + self.added_members.len() as u32;
         self.vertex_group.push(group);
@@ -427,6 +442,7 @@ impl SurfaceTopology {
         self.triangles[slot] = corners;
     }
 
+    /// Append a face and return its id.
     pub fn append_triangle(&mut self, corners: [u32; 3]) -> u32 {
         let id = self.triangles.len() as u32;
         self.triangles.push(corners);

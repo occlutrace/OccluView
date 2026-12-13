@@ -224,7 +224,7 @@ impl GeometryControl {
     ///
     /// # Errors
     ///
-    /// Returns an error when cancelled, past the deadline, or the operation ceiling or local allowance would be exceeded.
+    /// Returns an error when cancelled, past the deadline, or out of operation budget.
     pub fn charge_operations(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(local) = &self.2 {
             if self
@@ -289,7 +289,7 @@ impl GeometryControl {
     ///
     /// # Errors
     ///
-    /// Returns an error when cancelled, past the deadline, or the point-pair ceiling or local allowance would be exceeded.
+    /// Returns an error when cancelled, past the deadline, or out of point-pair budget.
     pub fn charge_point_pairs(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);

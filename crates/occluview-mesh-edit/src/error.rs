@@ -74,7 +74,7 @@ pub enum BridgeSplitError {
         non_manifold_edges: usize,
         /// Edges whose two faces traverse them in the same direction.
         inconsistent_winding_edges: usize,
-        /// Vertices whose incident faces form more than one fan; counted only for an otherwise closed manifold edge mesh.
+        /// Vertices whose faces form more than one fan; counted only for a closed manifold edge mesh.
         non_manifold_vertices: usize,
     },
 

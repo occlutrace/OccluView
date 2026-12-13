@@ -33,7 +33,7 @@ pub struct Observability {
     pub blind_rotation: DVec3,
     /// Translation of the least visible mode, in millimetres at 1 mm RMS.
     pub blind_translation: DVec3,
-    /// Centroid of the measured hits, in world millimetres; the centre blind rotations act about.
+    /// Centroid of the measured hits, in world millimetres, about which blind rotations act.
     pub pivot: DVec3,
     /// Number of sampled vertices that reached the fixed surface.
     pub samples: u32,

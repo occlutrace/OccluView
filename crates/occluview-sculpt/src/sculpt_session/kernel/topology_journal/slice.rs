@@ -20,12 +20,16 @@ pub struct TopoSliceBase {
 }
 
 #[derive(Clone, Debug, Default)]
+/// Journal records past a mark, packed into integer and float streams.
 pub struct TopoSlice {
+    /// Integer stream: slice header plus rewrite, face, collapse, retire and event records.
     pub words: Vec<u32>,
+    /// Fifteen floats per appended vertex: position, normals, reference, budget, area and component.
     pub floats: Vec<f32>,
 }
 
 impl TopoSlice {
+    /// Return whether both streams carry no records.
     pub fn is_empty(&self) -> bool {
         self.words.is_empty() && self.floats.is_empty()
     }

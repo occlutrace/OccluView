@@ -38,8 +38,8 @@ enum MeshNormalPolicy {
     PreserveAuthored,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 /// Whether a mesh holds indexed triangles or loose points.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshKind {
     /// Triangles addressed by three indices each.
     #[default]
@@ -89,8 +89,8 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
-#[derive(Clone, Debug)]
 /// Triangle mesh or point cloud with lazily built bounds, principal frame and BVH.
+#[derive(Clone, Debug)]
 pub struct Mesh {
     name: Option<String>,
     vertices: Vec<Vertex>,
@@ -363,7 +363,7 @@ impl Mesh {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
-    /// Enclosing box through the shared cache, alias of [`Mesh::bbox`].
+    /// Enclosing box read through the shared cache, equal to [`Mesh::bbox`].
     #[must_use]
     pub fn bbox_cached(&self) -> Aabb {
         self.bbox()

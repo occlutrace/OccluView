@@ -22,8 +22,8 @@ mod weld;
 #[cfg(test)]
 mod tests;
 
-#[derive(Copy, Clone, Debug, PartialEq)]
 /// Tunables for the repair pipeline.
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub struct RepairOptions {
     /// Weld quantization step, in mm; capped at `1e-3` of the mesh diagonal.
     pub weld_epsilon: f32,
@@ -82,8 +82,8 @@ impl RepairOptions {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
 /// Counts and warnings from one repair run.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RepairReport {
     /// Vertex count before repair.
     pub input_vertices: usize,
@@ -95,7 +95,7 @@ pub struct RepairReport {
     pub output_triangles: usize,
     /// Vertices merged into a surviving representative.
     pub welded_vertices: usize,
-    /// Triangles dropped for zero height or repeated indices.
+    /// Triangles dropped for near-zero height or repeated indices.
     pub removed_degenerate_triangles: usize,
     /// Triangles dropped for repeating an earlier face.
     pub removed_duplicate_triangles: usize,
@@ -139,8 +139,8 @@ impl RepairReport {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
 /// Repaired mesh with the counts from the run that produced it.
+#[derive(Clone, Debug, PartialEq)]
 pub struct RepairResult {
     /// Repaired buffers, or an exact clone when nothing changed.
     pub mesh: MeshEditBuffers,

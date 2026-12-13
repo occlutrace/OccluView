@@ -7,12 +7,16 @@ use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 /// Packed live dab evidence. Native operator diagnostics consume this wire order.
 #[derive(Clone, Copy, Debug)]
 pub struct LiveTrace {
+    /// Integer counters and flags in the order diagnostics decode them.
     pub words: [u32; Self::WORDS],
+    /// Float measurements in the order diagnostics decode them.
     pub floats: [f32; Self::FLOATS],
 }
 
 impl LiveTrace {
+    /// Length of the fixed integer half of the record.
     pub const WORDS: usize = 51;
+    /// Length of the fixed float half of the record.
     pub const FLOATS: usize = 24;
 }
 
