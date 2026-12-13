@@ -12,7 +12,7 @@ pub const LOAD_MIN_MM: f64 = 0.05;
 /// Maximum settable penetration depth, in millimeters.
 pub const LOAD_MAX_MM: f64 = 0.60;
 
-/// Maximum stops in a compiled GPU table; matches the shader array length.
+/// Maximum stops in a compiled stop table; matches the shader array length.
 pub const MAX_CONTACT_STOPS: usize = 16;
 
 /// Named contact color law with band edges and display stops.
@@ -80,7 +80,7 @@ pub static CLINICAL: ContactLaw = ContactLaw {
     oklab: OnceLock::new(),
 };
 
-/// Compiled law as a fixed-size `Copy` GPU payload.
+/// A law compiled to scaled stop positions and Oklab colors; the renderer copies the stops and paint gate into its own GPU uniform.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StopTable {
     /// `(mm, L, a, b)` per stop, descending; unused slots zeroed.
@@ -127,8 +127,9 @@ impl ContactScale {
         self.law.load_mm * self.load_scale
     }
 
-    /// Position of stop `index` after scaling, in millimeters; a negative stop is
-    /// capped at `SEARCH_RADIUS_MM`, and an out-of-range `index` reads `0.0`.
+    /// Position of stop `index` after scaling, in millimeters; a negative stop
+    /// is clamped no deeper than `-SEARCH_RADIUS_MM`, and an out-of-range
+    /// `index` reads `0.0`.
     pub fn stop_mm(&self, index: usize) -> f64 {
         self.law.stops.get(index).map_or(0.0, |(mm, _)| {
             if *mm < 0.0 {
@@ -162,7 +163,7 @@ impl ContactScale {
         [red, green, blue, to_u8(weight)]
     }
 
-    /// Compile the scaled stops into a fixed-size GPU payload.
+    /// Compile the scaled stops and paint gate into fixed-size arrays for the renderer.
     pub fn stop_table(&self) -> StopTable {
         let mut table = StopTable {
             stops: [[0.0; 4]; MAX_CONTACT_STOPS],

@@ -9,10 +9,10 @@ use crate::NO_CONTACT_MM;
 
 /// A finite corner value at or below this counts as touching, in millimeters;
 /// penetration of any depth counts.
-pub(crate) const TOUCH_MM: f32 = 0.02;
+const TOUCH_MM: f32 = 0.02;
 
 /// Chaining radius for grouping contact centroids, in mm; not the flatten radius.
-pub(crate) const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
+const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 
 /// What one contact reading counted.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -32,6 +32,8 @@ pub struct ContactStats {
 
 /// Contact reading for the subject surface; `values` holds one signed field entry
 /// per vertex. A shape mismatch returns the default, not a partial count.
+/// A triangle with an out-of-range corner index or a non-finite corner position
+/// is skipped.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],

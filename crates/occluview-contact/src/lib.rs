@@ -45,6 +45,3 @@ pub const SEARCH_RADIUS_MM: f64 = 0.6;
 
 /// Penetration no deeper than this reads as a gap, in millimeters.
 pub(crate) const PENETRATION_EPS_MM: f32 = 0.001;
-
-/// Vertex-index interval at which a probe consults the cancellation flag.
-pub(crate) const CANCEL_CHECK_STRIDE: usize = 4096;
