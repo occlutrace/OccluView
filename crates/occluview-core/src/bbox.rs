@@ -1,10 +1,13 @@
-//! Axis-aligned bounding box, used for camera framing and scale-bar sizing.
-//! Reported dimensions are in [`crate::units::Millimeters`].
+//! Axis-aligned bounding box, used for camera framing, scale-bar sizing and
+//! ray picking.
+//! Coordinates and reported sizes are in millimeters. `center`, `size` and
+//! `half_diagonal` assume a non-empty box.
 
-use crate::units::Millimeters;
 use glam::Vec3;
 
-/// Axis-aligned box in millimetres.
+use crate::units::Millimeters;
+
+/// Axis-aligned box in millimeters.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Aabb {
     /// Corner with the smallest coordinate on every axis.
@@ -15,11 +18,18 @@ pub struct Aabb {
 
 impl Aabb {
     /// Where a ray first meets this box, or `None` on a miss. A ray starting
-    /// inside returns its own origin.
-    ///
-    /// An empty box is not rejected: check [`Aabb::is_empty`] first.
+    /// inside returns its own origin. Empty boxes and non-finite input return
+    /// `None`.
     #[must_use]
     pub fn ray_entry(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
+        if self.is_empty()
+            || !self.min.is_finite()
+            || !self.max.is_finite()
+            || !origin.is_finite()
+            || !direction.is_finite()
+        {
+            return None;
+        }
         let mut t_min = 0.0_f32;
         let mut t_max = f32::INFINITY;
         for axis in 0..3 {
@@ -53,7 +63,7 @@ impl Aabb {
         }
     }
 
-    /// The identity for [`Aabb::enclose_point`].
+    /// The identity for [`Aabb::enclose_point`] and [`Aabb::enclose_box`].
     pub const EMPTY: Self = Self {
         min: Vec3::splat(f32::INFINITY),
         max: Vec3::splat(f32::NEG_INFINITY),
@@ -102,21 +112,21 @@ impl Aabb {
         self.min.x > self.max.x
     }
 
-    /// Midpoint between `min` and `max`, in millimetres.
+    /// Midpoint between `min` and `max`, in millimeters.
     #[inline]
     #[must_use]
     pub fn center(self) -> Vec3 {
         (self.min + self.max) * 0.5
     }
 
-    /// Extent along each axis, in millimetres.
+    /// Extent along each axis, in millimeters.
     #[inline]
     #[must_use]
     pub fn size(self) -> Vec3 {
         self.max - self.min
     }
 
-    /// Per-axis dimensions in millimetres as `(width, height, depth)`.
+    /// Per-axis dimensions in millimeters as `[width, height, depth]`.
     #[inline]
     #[must_use]
     pub fn dimensions_mm(self) -> [Millimeters; 3] {
@@ -207,5 +217,16 @@ mod tests {
         };
         assert!(box_.ray_entry(Vec3::new(5.0, 5.0, 5.0), Vec3::X).is_none());
         assert!(box_.ray_entry(Vec3::new(0.0, 9.0, 0.0), Vec3::X).is_none());
+    }
+
+    #[test]
+    fn ray_entry_rejects_empty_boxes_and_non_finite_input() {
+        let box_ = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+        let nan_box = Aabb::from_min_max(Vec3::splat(f32::NAN), Vec3::splat(1.0));
+
+        assert!(Aabb::EMPTY.ray_entry(Vec3::ZERO, Vec3::X).is_none());
+        assert!(nan_box.ray_entry(Vec3::ZERO, Vec3::X).is_none());
+        assert!(box_.ray_entry(Vec3::new(f32::NAN, 0.0, 0.0), Vec3::X).is_none());
+        assert!(box_.ray_entry(Vec3::ZERO, Vec3::new(0.0, f32::INFINITY, 0.0)).is_none());
     }
 }

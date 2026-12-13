@@ -7,8 +7,9 @@ pub const CAD_ORBIT_DRAG_GAIN: f32 = 3.0;
 pub const CAD_ZOOM_SCROLL_SENSITIVITY: f32 = 0.0024;
 
 /// Multiplicative zoom factor for a wheel scroll in points; below 1 zooms in.
+/// Zero and non-finite scroll return 1.0.
 pub fn zoom_factor_from_scroll(scroll_y: f32) -> f32 {
-    if scroll_y.abs() <= f32::EPSILON {
+    if !scroll_y.is_finite() || scroll_y.abs() <= f32::EPSILON {
         return 1.0;
     }
     (-scroll_y * CAD_ZOOM_SCROLL_SENSITIVITY).exp()
@@ -70,5 +71,12 @@ mod tests {
             (1.25..2.0).contains(&per_notch),
             "per-notch zoom drifted out of the crisp band: {per_notch}"
         );
+    }
+
+    #[test]
+    fn non_finite_scroll_is_no_zoom() {
+        assert_eq!(zoom_factor_from_scroll(f32::NAN), 1.0);
+        assert_eq!(zoom_factor_from_scroll(f32::INFINITY), 1.0);
+        assert_eq!(zoom_factor_from_scroll(f32::NEG_INFINITY), 1.0);
     }
 }
