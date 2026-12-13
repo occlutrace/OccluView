@@ -109,8 +109,8 @@ pub fn compute_contact_field(
     }
 
     if settings.flatten_patches {
-        crate::components::flatten_penetration_patches(subject.positions, &mut subject_signed_mm);
-        crate::components::flatten_penetration_patches(
+        crate::flatten::flatten_penetration_patches(subject.positions, &mut subject_signed_mm);
+        crate::flatten::flatten_penetration_patches(
             antagonist.positions,
             &mut antagonist_signed_mm,
         );
