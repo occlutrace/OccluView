@@ -9,6 +9,7 @@ pub use crate::TipStamp;
 /// Brush time one full dab dose stands for, in milliseconds.
 pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 
+/// Same dose expressed in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
 mod grid;
@@ -63,22 +64,30 @@ pub(super) mod diag {
 /// Per-stroke dab counters; slots 4, 5 and 7 are reserved for wire compatibility.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DabDiagnostics {
+    /// Dabs rejected because no seed triangle was hit.
     pub seed_missing: u32,
+    /// Dabs rejected because the flood region held no points.
     pub region_empty: u32,
+    /// Steps held in place by a missing or non-positive budget.
     pub clamp_zero: u32,
+    /// Steps shortened to the altitude budget.
     pub clamp_truncated: u32,
     /// RESERVED. Always zero; kept so the wire order does not shift.
     pub gain_scaled_dabs: u32,
     /// RESERVED. Never written; `new` sets 1000, derived `Default` sets 0.
     pub gain_min_permille: u32,
+    /// Steps that triggered rollback of unsafe corners.
     pub rollback_resets: u32,
     /// RESERVED. Never written; always zero.
     pub already_unsafe_dabs: u32,
+    /// Dabs that left every vertex in place.
     pub no_move_dabs: u32,
+    /// Region points summed over all dabs.
     pub region_points_total: u32,
 }
 
 impl DabDiagnostics {
+    /// Counters with every field zero except `gain_min_permille`, which starts at 1000.
     pub const fn new() -> Self {
         Self {
             seed_missing: 0,
@@ -94,6 +103,7 @@ impl DabDiagnostics {
         }
     }
 
+    /// Pack the counters in wire order.
     pub fn encode(self) -> [u32; 10] {
         [
             self.seed_missing,
@@ -125,8 +135,11 @@ pub use kernel::{TopoJournal, TopoSlice};
 /// Brush modes. The discriminants are part of the wire contract.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BrushMode {
+    /// Raise the surface along the sheet axis.
     Deposit = 0,
+    /// Lower the surface along the sheet axis.
     Erode = 1,
+    /// Fair the region toward a smoother surface.
     Smooth = 2,
     /// Level toward the selection plane.
     Flatten = 3,
@@ -135,6 +148,7 @@ pub enum BrushMode {
 }
 
 impl BrushMode {
+    /// Map a wire discriminant back to its mode; unknown values give `None`.
     pub fn from_u32(v: u32) -> Option<BrushMode> {
         match v {
             0 => Some(BrushMode::Deposit),
@@ -148,12 +162,17 @@ impl BrushMode {
 }
 
 #[derive(Clone, Copy)]
+/// One brush dab and the parameters that shape it.
 pub struct Dab {
+    /// Brush center in mesh-local millimetres.
     pub center: DVec3,
     /// Falloff radius in mesh-local millimetres.
     pub radius: f64,
+    /// Requested intensity from 0 to 1; each brush clamps it.
     pub strength: f64,
+    /// View direction in mesh-local space; sets the seed ray and facing.
     pub view: DVec3,
+    /// Deformation to apply.
     pub mode: BrushMode,
 }
 
@@ -204,13 +223,17 @@ impl Ord for RegionQueueEntry {
     }
 }
 
+/// Outcome of one pointer step along a stroke.
 pub struct StrokePathResult {
+    /// Endpoint position and surface normal in mesh-local millimetres; `None` on a miss.
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal changed, sorted and deduplicated.
     pub moved: Vec<u32>,
     /// Whether the call reached the pointer's end rather than breaking early.
     pub complete: bool,
+    /// Topology edits committed during this step.
     pub topo: TopoSlice,
+    /// Counters and measurements for this step.
     pub live: LiveTrace,
 }
 
@@ -285,6 +308,7 @@ fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
     }
 }
 
+/// Kernel state for sculpting one welded mesh, including undo and topology.
 pub struct SculptSession {
     /// Live vertex positions, interleaved xyz in millimetres.
     pub verts: Vec<f32>,

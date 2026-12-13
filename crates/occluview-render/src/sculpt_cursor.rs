@@ -73,11 +73,11 @@ pub struct SculptBrushUniform {
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
-    /// Unused padding for uniform alignment.
+    /// Unused; part of the 96-byte uniform tail.
     pub padding_0: u32,
-    /// Unused padding for uniform alignment.
+    /// Unused; part of the 96-byte uniform tail.
     pub padding_1: u32,
-    /// Unused padding for uniform alignment.
+    /// Unused; part of the 96-byte uniform tail.
     pub padding_2: u32,
 }
 

@@ -29,8 +29,8 @@ impl EditVertex {
 /// Connectivity model of an edit payload.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshTopology {
-    #[default]
     /// Indexed triangles, three indices per face.
+    #[default]
     TriangleMesh,
     /// Face edits reject it.
     PointCloud,
