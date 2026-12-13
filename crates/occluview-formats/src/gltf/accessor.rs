@@ -150,7 +150,6 @@ pub(super) fn read_color(
             Ok(out)
         }
         5121 => {
-            // The raw byte is already the stored 0..=255 channel.
             let bytes = read_accessor_elements(doc, acc_idx, comp_per_elem, bin_chunk)?;
             let mut out = Vec::with_capacity(acc.count);
             for i in 0..acc.count {
@@ -398,7 +397,6 @@ mod tests {
 
     #[test]
     fn hostile_accessor_count_errors_instead_of_aborting() {
-        // `count * stride` overflows here; it must be rejected, not wrap.
         let doc: schema::Document = serde_json::from_str(
             r#"{"asset":{"version":"2.0"},
                 "accessors":[{"bufferView":0,"count":18446744073709551615,"type":"VEC3","componentType":5126}],

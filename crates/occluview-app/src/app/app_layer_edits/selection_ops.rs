@@ -1,5 +1,4 @@
-//! Selection-scoped ops (Delete / Crop and the Cut / Separate entry): guards
-//! for empty and whole-mesh selections, then routing to the executors.
+//! Selection-scoped ops: guards for empty and whole-mesh selections, then routing.
 
 use super::super::{
     AppErrorAction, AppErrorDialog, EditModeController, LayerContextAction, LayerContextApply,
@@ -129,7 +128,7 @@ pub(super) fn apply_selection_action_with_status(
         return LayerContextApply::default();
     }
 
-    // Refuse an oversized Separate before the undo snapshot is taken.
+    // Check the component cap before taking the undo snapshot.
     if request.action == LayerContextAction::SeparateSelectedComponents {
         if let Some(parts) = separate_component_overflow(scene, &request, &app.document.edit_mode) {
             app.scene_ui.status_message = Some(app.ui.locale.tr_with(
@@ -140,7 +139,6 @@ pub(super) fn apply_selection_action_with_status(
         }
     }
 
-    // Spawned layers have no file yet; snapshot pre-op ids to mark them unsaved.
     let ids_before: Vec<_> = scene
         .meshes()
         .iter()
@@ -211,8 +209,7 @@ pub(super) fn apply_selection_action_with_status(
     }
 }
 
-/// Run a context-menu action on the layers the operator marked and are visible.
-/// Falls back to the single-layer path when no visible selection exists.
+/// Apply a context-menu action to visible marked layers, falling back to one layer.
 pub(super) fn apply_visible_selection_batch_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -228,7 +225,6 @@ pub(super) fn apply_visible_selection_batch_with_status(
     }
     let plan = app.document.edit_mode.visible_selection_plan(scene);
     if plan.is_empty() {
-        // No visible marks: fall back to the single-layer path so refusal copy stays exact.
         return apply_selection_action_with_status(app, scene, paths, request);
     }
     let ids_before: Vec<SceneMeshId> = scene
@@ -334,7 +330,7 @@ pub(super) fn apply_selection_action(
     if selection.selected_count() == 0 {
         return Ok(LayerContextApply::default());
     }
-    // A whole-mesh selection would leave an empty layer (delete/cut/separate) or change nothing (crop).
+    // A whole-mesh selection would empty or change nothing.
     if selection_covers_whole_mesh(scene, &request, edit_mode) {
         return Ok(LayerContextApply::default());
     }
@@ -416,7 +412,6 @@ fn apply_single_layer_selected_face_edit(
         }
     };
 
-    // Callers guarantee a non-empty, non-whole-mesh selection, so this write is a real change.
     entry.mesh = Arc::new(edited.mesh);
     let _ = edit_mode.finish_layer_edit_success(context.token);
     Ok(structural_apply())
@@ -444,8 +439,7 @@ pub(super) fn run_face_edit(
                 ..MeshEditOptions::default()
             },
         ),
-        // Only the two face-edit actions reach this adapter; anything else is an internal routing error.
-        // Report it as a failed edit instead of panicking.
+        // Only face-edit actions reach this adapter; report anything else as a failed edit.
         other => {
             tracing::error!(?other, "non-face-edit action routed to face-edit adapter");
             Err(CoreError::Geometry(format!(
@@ -455,8 +449,6 @@ pub(super) fn run_face_edit(
     }
 }
 
-/// Number of connected components to report when Separate is refused for exceeding
-/// MAX_SEPARATE_COMPONENTS; None for other actions or when within the cap.
 fn separate_component_overflow(
     scene: &Scene,
     request: &LayerContextRequest,

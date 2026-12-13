@@ -76,7 +76,7 @@ pub(super) fn zoom_camera_from_wheel(
 ) -> bool {
     let wheel_zoom = zoom_factor_from_scroll(super::app_input::raw_wheel_delta(ctx).y);
     // egui-winit reports macOS pinch as `Event::Zoom`, opposite to the camera's
-    // height scale: spreading fingers emits > 1, while the camera needs < 1.
+    // height scale.
     let pinch_zoom = ctx.input(|input| {
         input.raw.events.iter().fold(1.0, |factor, event| {
             let egui::Event::Zoom(gesture_factor) = event else {
@@ -109,8 +109,7 @@ pub(super) fn zoom_camera_from_wheel(
     false
 }
 
-/// The cursor commands one orbit-lock state owes: grab and hide together, so a
-/// hidden pointer is never left ungrabbed.
+/// The cursor commands one orbit-lock state owes: grab and hide together.
 #[must_use]
 fn orbit_cursor_commands(locked: bool) -> (egui::CursorGrab, bool) {
     let grab = if locked {
@@ -153,8 +152,8 @@ impl SceneContext<'_> {
     }
 
     pub(super) fn maybe_render_cut_view(&mut self, ctx: &egui::Context) {
-        // `take_needs_render` always clears the flag; the offscreen slice runs
-        // only in Mesh mode.
+        // `take_needs_render` always clears the flag; the offscreen slice runs only
+        // in Mesh mode.
         if self.tools.cut_view.take_needs_render()
             && self.tools.cut_view.is_active()
             && self.tools.cut_view.wants_offscreen_slice()
@@ -215,8 +214,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Modified middle clicks manage per-layer visibility; true means the click
-    /// was consumed.
+    /// Modified middle clicks manage per-layer visibility; true means consumed.
     fn handle_viewport_middle_click_modifiers(
         &mut self,
         ctx: &egui::Context,

@@ -1,7 +1,6 @@
 //! Which modal dialogs are in front of the viewport.
 
-/// Dialogs that can sit in front of the viewport. Tools ask this set so Escape
-/// always belongs to the dialog in front.
+/// Dialogs that can sit in front of the viewport.
 // Independent flags: an error can arrive while the unsaved-changes prompt is up.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy)]
@@ -9,7 +8,6 @@ pub(super) struct OpenDialogs {
     pub(super) close_guard: bool,
     pub(super) pending_replace: bool,
     pub(super) error: bool,
-    /// Any egui popup is open (settings, recent files, either context menu).
     pub(super) any_popup: bool,
     pub(super) information_dialog: bool,
     pub(super) scene_report: bool,
@@ -26,7 +24,6 @@ impl OpenDialogs {
             || self.scene_report
     }
 
-    /// Every flag, paired with the name a failing test should print.
     #[cfg(test)]
     fn terms(self) -> [(&'static str, bool); 6] {
         [
@@ -72,9 +69,6 @@ mod open_dialogs_tests {
 
     #[test]
     fn every_dialog_on_its_own_holds_escape_back() {
-        // Dropping any single term lets Escape reach the tool behind that
-        // dialog when it is the only one up; for Align Scans that puts every
-        // scan back where it started.
         for index in 0..OpenDialogs::none_open().terms().len() {
             let dialogs = OpenDialogs::with_term(index);
             let (name, _) = dialogs.terms()[index];
@@ -87,8 +81,6 @@ mod open_dialogs_tests {
 
     #[test]
     fn nothing_open_lets_escape_through_to_the_tool() {
-        // The other half: a predicate that always says "a dialog is open"
-        // would pass the test above and make Escape useless everywhere.
         assert!(!OpenDialogs::none_open().any());
     }
 }

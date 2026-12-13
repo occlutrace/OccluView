@@ -85,7 +85,6 @@ impl Stitcher {
     /// Walk every polyline in deterministic order.
     fn run(mut self) -> SectionResult {
         let mut polylines = Vec::new();
-        // Endpoints and non-manifold junctions first.
         for node in 0..self.points.len() {
             if self.degree(node) == 2 {
                 continue;
@@ -94,7 +93,6 @@ impl Stitcher {
                 polylines.push(self.walk(node, seg));
             }
         }
-        // What remains are pure loops.
         for seg in 0..self.seg_nodes.len() {
             if self.used[seg] {
                 continue;

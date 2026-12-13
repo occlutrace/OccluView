@@ -3,8 +3,7 @@ use super::super::{
 };
 
 impl SceneContext<'_> {
-    /// Draw one scene into its assigned canvas; the workspace root owns the
-    /// shared `CentralPanel`.
+    /// Draw one scene into its assigned canvas; the workspace root owns the `CentralPanel`.
     pub(in crate::app) fn show_pane(
         &mut self,
         root_ui: &mut egui::Ui,
@@ -73,8 +72,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Draw this pane's overlays and arbitrate their input; the Layers panel
-    /// belongs to the workspace root.
+    /// Draw this pane's overlays and arbitrate their input; the Layers panel is the root's.
     fn show_viewport_overlays(
         &mut self,
         ui: &mut egui::Ui,
@@ -82,7 +80,6 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
         input_allowed: bool,
     ) {
-        // Advertise the drop target while files hover, without a border over the model.
         Self::set_drop_hover_cursor_if_hovering(ctx);
         if self
             .document
@@ -198,8 +195,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Keep annotations visible while controls belong to another pane, without
-    /// advancing its input.
+    /// Keep annotations visible while controls belong to another pane, without advancing its input.
     fn paint_passive_tool_overlays(
         &mut self,
         ui: &mut egui::Ui,

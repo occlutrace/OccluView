@@ -52,7 +52,6 @@ fn palette(background: ViewportBackground) -> AxisGizmoPalette {
     }
 }
 
-/// Everything the triad painter needs for one viewport.
 pub(crate) struct AxisGizmoInput<'a> {
     pub(crate) ui: &'a egui::Ui,
     pub(crate) image_rect: egui::Rect,

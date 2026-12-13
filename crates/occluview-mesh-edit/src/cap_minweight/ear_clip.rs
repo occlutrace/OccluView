@@ -1,17 +1,14 @@
 use crate::cap_support::TakenTriangles;
 use glam::Vec3;
 
-/// An ear whose shortest altitude is under this fraction of its longest edge is
-/// a needle.
+/// An ear whose shortest altitude is under this fraction of its longest edge is a needle.
 const EAR_NEEDLE_FRACTION: f32 = 0.02;
 
-/// A rim being clipped: the live points as a ring, and the triangle across each
-/// edge.
+/// A rim being clipped: the live points as a ring and the triangle across each edge.
 pub(super) struct EarRing {
     prev: Vec<usize>,
     next: Vec<usize>,
-    /// Unit normal of the triangle across the edge to the next point; zero for
-    /// none.
+    /// Unit normal of the triangle across the edge to the next point; zero for none.
     pub(super) across: Vec<Vec3>,
     pub(super) alive: Vec<bool>,
     len: usize,
@@ -29,9 +26,8 @@ impl EarRing {
         }
     }
 
-    /// The ear at `point`: its winding, doubled area vector, and the cosine of
-    /// the sharper fold against the triangles across its rim edges. `None` for a
-    /// needle.
+    /// The ear at `point`: winding, doubled area vector, and fold cosine against
+    /// the rim edges. `None` for a needle.
     fn ear(&self, points: &[Vec3], point: usize) -> Option<([usize; 3], Vec3, f32)> {
         let (before, after) = (self.prev[point], self.next[point]);
         let chord = points[after] - points[before];
@@ -73,9 +69,8 @@ impl EarRing {
     }
 }
 
-/// Clip ears off `ring` until `target` points remain, appending them to
-/// `triangles`. Only ears that do not fold back over the scan or an earlier ear
-/// are clipped.
+/// Clip ears off `ring` until `target` points remain, appending them to `triangles`.
+/// Skips ears that fold back over the scan or an earlier ear.
 pub(super) fn clip_ears(
     points: &[Vec3],
     ring: &mut EarRing,

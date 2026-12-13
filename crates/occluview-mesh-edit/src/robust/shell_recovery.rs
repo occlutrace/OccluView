@@ -12,8 +12,6 @@ use super::{invalid_input, position_bounds, RobustCsgError, RobustMesh};
 /// Positions after merging coincident vertices, with remapped triangles.
 type CanonicalMesh = (Vec<[f64; 3]>, Vec<[u64; 3]>);
 
-/// One closed, consistently wound shell with cached bounds and signed volume.
-#[derive(Clone)]
 pub(super) struct Shell {
     positions: Vec<[f64; 3]>,
     indices: Vec<u64>,
@@ -108,8 +106,7 @@ fn recover_from_topology(
     }
 
     let mut components = DisjointSet::new(triangles.len());
-    // Pair two-face edges before fan edges so fan pairing can reuse the shell
-    // identity recovered away from geometric contacts.
+    // Pair two-face edges first so fan pairing can reuse the recovered shell identity.
     for uses in edges.values() {
         if let [left, right] = uses.as_slice() {
             pair_edge(&mut components, *left, *right)?;

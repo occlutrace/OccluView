@@ -40,9 +40,7 @@ impl WorkspaceHistory {
             .ok_or(HistoryRecordError::BudgetExceeded)?;
         Ok(id)
     }
-    /// Call only after the caller has atomically changed both documents.
-    /// `validate_navigation` is the UI-thread preflight; this method rechecks
-    /// the edit-checkpoint guard before it mutates history.
+    /// Call after the caller has changed both documents; rechecks the edit guard.
     pub(crate) fn commit_transfer(
         &mut self,
         id: HistoryCommandId,
@@ -61,9 +59,7 @@ impl WorkspaceHistory {
                 return Err(HistoryRecordError::EditSessionActive(*scope));
             }
         }
-        // Recheck the prepared eviction plan before changing any history; a
-        // concurrent change can alter the oldest safe command, so adopt the
-        // fresh plan only when it differs.
+        // Adopt the fresh eviction plan when a concurrent change altered it.
         let current_evictions = self
             .evict_for(0, 0, None)
             .ok_or(HistoryRecordError::BudgetExceeded)?;
@@ -126,9 +122,7 @@ impl WorkspaceHistory {
         update(record);
         true
     }
-    /// Check the narrow auto-created-pane Redo case before the caller mutates
-    /// its workspace. The deleted destination's stable `SceneId` is reserved,
-    /// but its fresh `SceneEpoch` prevents old async work from targeting it.
+    /// Check the auto-created-pane Redo case before the caller mutates its workspace.
     pub(crate) fn validate_destination_rekey(
         &self,
         id: HistoryCommandId,
@@ -169,8 +163,7 @@ impl WorkspaceHistory {
         }
         Ok(())
     }
-    /// Re-key an auto-created destination after its `SceneSession` is
-    /// recreated. Content and journal heads are unchanged.
+    /// Re-key an auto-created destination after its `SceneSession` is recreated.
     pub(crate) fn replace_destination_key(
         &mut self,
         id: HistoryCommandId,

@@ -91,7 +91,6 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
                 // The spec lets clients ignore unknown chunks.
             }
         }
-        // Padding is part of the declared chunk length.
         cursor = payload_end;
         chunk_index += 1;
     }

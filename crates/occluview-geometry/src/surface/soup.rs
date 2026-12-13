@@ -1,32 +1,26 @@
-/// A borrowed triangle mesh: xyz triples, triangle indices, and an optional
-/// per-vertex exclusion mask where a non-zero byte means "excluded from
-/// matching".
+/// A borrowed triangle mesh: consecutive xyz triples, u32 indices, and an
+/// optional per-vertex exclusion mask.
 #[derive(Clone, Copy, Debug)]
 pub struct Soup<'a> {
-    /// Vertex positions as consecutive xyz triples.
     pub positions: &'a [f32],
-    /// Triangle indices into `positions`, three per triangle.
     pub indices: &'a [u32],
-    /// Optional per-vertex exclusion mask; `None` means nothing is excluded.
-    /// A mask shorter than the vertex list leaves the rest included.
+    /// Non-zero excludes the vertex; a short mask leaves the rest included.
     pub mask: Option<&'a [u8]>,
 }
 
 impl Soup<'_> {
-    /// Number of whole vertices, ignoring any trailing partial triple.
+    /// Whole vertices only; a trailing partial triple is ignored.
     #[must_use]
     pub fn vertex_count(&self) -> usize {
         self.positions.len() / 3
     }
 
-    /// Number of whole triangles.
     #[must_use]
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
     }
 
-    /// Whether `vertex` is excluded from matching by the mask. A missing mask
-    /// or an out-of-range index is not excluded.
+    /// Missing mask or an out-of-range index counts as included.
     #[must_use]
     pub fn is_excluded(&self, vertex: usize) -> bool {
         self.mask

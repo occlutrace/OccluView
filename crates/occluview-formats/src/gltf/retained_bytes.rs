@@ -555,7 +555,6 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
     }
 }
 
-/// Node count for `entries` entries.
 fn btree_node_count(entries: u64) -> u64 {
     if entries == 0 {
         0

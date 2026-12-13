@@ -1,7 +1,6 @@
 //! Tangential vertex-spacing relaxation for the live remesh loop.
 //!
-//! Proposes targets only; the session owns step limits, masks, surface checks
-//! and undo.
+//! Proposes targets only; the session owns step limits, masks and undo.
 
 use glam::DVec3;
 

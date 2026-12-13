@@ -9,20 +9,13 @@ use super::{
 /// Which faces a filter keeps.
 #[derive(Clone, Copy)]
 enum FaceKeep {
-    /// Keep the selected faces.
     Selected,
-    /// Keep the unselected faces.
     Unselected,
 }
 
-/// Delete all selected faces from a triangle mesh.
-///
-/// When `options.compact_vertices` is true, the output drops unreferenced
-/// vertices and remaps indices without welding same-position vertices.
-///
+/// Delete the selected faces; compaction drops unreferenced vertices without welding.
 /// # Errors
-/// Typed validation errors for point clouds, malformed triangles, selection
-/// length mismatch, or invalid options.
+/// Validation errors for point clouds, malformed triangles, selection mismatch, or options.
 pub fn delete_selected_faces(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
@@ -31,14 +24,9 @@ pub fn delete_selected_faces(
     edit_faces(mesh, selection, options, FaceKeep::Unselected)
 }
 
-/// Keep only the selected faces from a triangle mesh.
-///
-/// When `options.compact_vertices` is true, the output drops unreferenced
-/// vertices and remaps indices without welding same-position vertices.
-///
+/// Keep only the selected faces; compaction drops unreferenced vertices without welding.
 /// # Errors
-/// Typed validation errors for point clouds, malformed triangles, selection
-/// length mismatch, or invalid options.
+/// Validation errors for point clouds, malformed triangles, selection mismatch, or options.
 pub fn crop_to_selected_faces(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,
@@ -47,7 +35,6 @@ pub fn crop_to_selected_faces(
     edit_faces(mesh, selection, options, FaceKeep::Selected)
 }
 
-/// Shared face filter for delete and crop.
 fn edit_faces(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,

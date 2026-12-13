@@ -2,15 +2,13 @@
 
 use glam::{Vec2, Vec3};
 
-/// The vertex of `triangle` that is not on edge `(u, v)`.
 pub(super) fn apex_of(triangle: [usize; 3], u: usize, v: usize) -> Option<usize> {
     triangle
         .into_iter()
         .find(|&vertex| vertex != u && vertex != v)
 }
 
-/// Rebuild `triangle` with `edge.1` replaced by the new apex; unchanged when
-/// `edge.1` is absent.
+/// Replace the first `edge.1` with `new_apex`; unchanged when absent.
 pub(super) fn replace_edge_apex(
     triangle: [usize; 3],
     edge: (usize, usize),
@@ -32,20 +30,15 @@ pub(super) fn double_signed_area(uv: &[Vec2], triangle: [usize; 3]) -> f32 {
     (b - a).perp_dot(c - a)
 }
 
-/// Circumcircle classification of `query` against triangle `(tri_a, tri_b,
-/// tri_c)`: inside, outside, or numerically cocircular. The caller decides a tie
-/// (`cap_lawson`), not this predicate.
+/// Circumcircle classification; `Tie` means numerically cocircular.
 pub(super) enum CircleVerdict {
     Inside,
     Outside,
     Tie,
 }
 
-/// Standard in-circle determinant, evaluated relative to `query`, with a
-/// relative tie band: the determinant scales with the fourth power of the
-/// quad size, so an absolute epsilon misclassifies every tie on real-world
-/// coordinates. The sign is taken against the triangle's own winding so the
-/// predicate is orientation-agnostic.
+/// In-circle determinant with a relative tie band, since the determinant scales
+/// with the quad size. The sign is taken against the triangle's winding.
 pub(super) fn circumcircle_verdict(
     tri_a: Vec2,
     tri_b: Vec2,
@@ -73,10 +66,8 @@ pub(super) fn circumcircle_verdict(
     }
 }
 
-/// Project a cap quad into its own tangent plane for a projection-free Delaunay
-/// test. Boundary `u -> apex1 -> v -> apex2`; the two owners share `u..v` with
-/// opposite orientation. `None` when an edge, the normal, or the basis is
-/// non-finite or near zero, which skips the flip.
+/// Project the quad `u -> apex1 -> v -> apex2` into its own tangent plane.
+/// `None` when an edge, the normal, or the basis is degenerate.
 pub(super) fn quad_from_positions(
     positions: &[Vec3],
     u: usize,
@@ -95,8 +86,7 @@ pub(super) fn quad_from_positions(
         return None;
     }
     let e1 = e1.normalize();
-    // Newell normal over the quad boundary: robust for a non-planar quad and
-    // deterministic in the ring order.
+    // Newell normal: robust for a non-planar quad.
     let ring = [pu, pa1, pv, pa2];
     let mut normal = Vec3::ZERO;
     for i in 0..4 {
@@ -120,8 +110,7 @@ pub(super) fn quad_from_positions(
     normalized_quad([project(pu), project(pv), project(pa1), project(pa2)])
 }
 
-/// The quad translated to its first corner and divided by its largest
-/// coordinate extent, or `None` when it is degenerate or not finite.
+/// Translate to the first corner and divide by the largest extent; `None` if degenerate.
 pub(super) fn normalized_quad(points: [Vec2; 4]) -> Option<[Vec2; 4]> {
     let origin = points[0];
     let extent = points

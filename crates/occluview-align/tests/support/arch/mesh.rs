@@ -89,9 +89,7 @@ fn triangle(mesh: &mut SyntheticMesh, mut t: [u32; 3], region: u16, invert: bool
 }
 
 /// Closed prosthesis shell around `gum`: reversed intaglio plus an outer surface
-/// offset `thickness_mm` along +z.
-///
-/// Panics if `outer_spec` yields different vertex or triangle counts than `gum`.
+/// offset `thickness_mm` along +z. Panics if `outer_spec` mismatches `gum`.
 pub fn prosthesis_shell(
     gum: &SyntheticMesh,
     thickness_mm: f64,

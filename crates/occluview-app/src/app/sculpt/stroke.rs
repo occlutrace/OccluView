@@ -1,5 +1,3 @@
-//! Viewport-ray conversion and brush settings for interactive sculpting.
-
 use super::super::{egui, mesh_editor_overlay};
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::sculpt_kernel::BrushRayStep;
@@ -59,8 +57,7 @@ struct WheelNotch {
     direction: f32,
 }
 
-/// Claim and translate modified wheel input once per egui frame so a UI replay
-/// cannot change the brush or reach zoom.
+/// Claim and translate modified wheel input once per egui frame.
 #[allow(
     clippy::float_cmp,
     reason = "Wheel zero is a protocol sentinel; any nonzero sub-notch travel accumulates."
@@ -99,13 +96,11 @@ fn collect_sculpt_wheel_notches(
                 continue;
             }
             consumed = true;
-            // On common platforms Shift moves vertical wheel travel to X.
             let scroll = if delta.y == 0.0 { delta.x } else { delta.y };
             if scroll == 0.0 {
                 continue;
             }
-            // egui-winit keeps native scroll signs; positive Y is this
-            // viewport's zoom-in direction, opposite to DOM `deltaY`.
+            // egui-winit keeps native scroll signs: positive Y zooms in.
             let direction = match unit {
                 egui::MouseWheelUnit::Point => {
                     if scroll.abs() >= WHEEL_NOTCH_PX {
@@ -147,9 +142,7 @@ fn collect_sculpt_wheel_notches(
     })
 }
 
-/// Construct the exact local ray and visible interval the kernel will use.
-/// Clip coefficients are transformed as a plane covector, so the keep side
-/// remains unchanged under the layer's rigid or uniform-scale transform.
+/// Exact local ray and visible interval for the kernel; the clip plane is transformed as a covector.
 pub(super) struct LocalBrushRayInput<'a> {
     pub(super) camera: &'a Camera,
     pub(super) viewport_rect: egui::Rect,
@@ -297,9 +290,6 @@ struct LocalizedVisibleRay {
     far_mm: f32,
 }
 
-/// Move the ray origin onto the camera's near plane. This preserves the exact
-/// visible interval while satisfying the kernel's nonnegative near contract,
-/// including cameras whose orthographic near plane is behind the eye.
 struct VisibleRayTransform {
     camera_near: f32,
     camera_far: f32,
@@ -307,6 +297,7 @@ struct VisibleRayTransform {
     local_per_world: f32,
 }
 
+/// Move the ray origin to the camera near plane, preserving the visible interval.
 fn localize_visible_ray(
     world_origin: Vec3,
     world_direction: Vec3,

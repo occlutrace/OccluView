@@ -1,7 +1,4 @@
-//! A textured scan keeps its colour when exported as PLY.
-//!
-//! PLY has no texture element, so the image is baked into per-vertex RGBA and
-//! only one file is written.
+//! A textured PLY export bakes colour into per-vertex RGBA.
 
 #![allow(clippy::expect_used, clippy::panic)]
 
@@ -11,8 +8,7 @@ use occluview_formats::{
     MeshWriteOptions,
 };
 
-/// A quad whose four UVs land on four different texels, so a mirrored or
-/// reordered image cannot pass by accident.
+/// A quad whose four UVs land on four different texels.
 fn textured_mesh() -> Mesh {
     let mut mesh = Mesh::new(
         Some("arch".to_string()),
@@ -65,7 +61,6 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
         report.warnings
     );
 
-    // One file, and nothing beside it.
     let entries: Vec<String> = std::fs::read_dir(&directory)?
         .filter_map(Result::ok)
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
@@ -96,20 +91,17 @@ fn a_textured_glb_exported_as_ply_carries_its_colour() -> Result<(), Box<dyn std
         "the colour must be per vertex, the way a scanner writes it:\n{header}"
     );
 
-    // The same file read back on its own still carries its colour.
     let reopened = dispatch_by_extension("ply", &bytes)?;
     assert!(reopened.has_vertex_colors(), "the colour came back");
     assert!(
         reopened.texture().is_none(),
         "no phantom image is attached to the reopened mesh"
     );
-    // The image did not travel, so no coordinates point at one. Writing them
-    // would make a reader enter an empty texture mode and draw a white shell.
+    // No image travels, so writing UVs would open an empty texture mode.
     assert!(
         !header.contains("property float s"),
         "no dangling coordinates are written:\n{header}"
     );
-    // Each corner holds the colour the viewer showed at that UV.
     assert_eq!(reopened.vertices()[0].color, [255, 0, 0, 255]);
     assert_eq!(reopened.vertices()[1].color, [0, 255, 0, 255]);
     assert_eq!(reopened.vertices()[2].color, [255, 255, 0, 255]);

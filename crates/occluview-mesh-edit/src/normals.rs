@@ -53,7 +53,6 @@ pub fn recompute_all_normals(
     }
 
     for (vertex, normal) in vertices.iter_mut().zip(normals) {
-        // Only a nonzero magnitude matters; normalize carries the direction.
         vertex.normal = if normal.length_squared() > 0.0 && normal.is_finite() {
             normal.normalize().as_vec3().to_array()
         } else {
@@ -66,7 +65,7 @@ pub fn recompute_all_normals(
 }
 
 /// Average one coincident group by direction cluster, so a hard crease keeps
-/// two normals instead of welding to its bisector.
+/// two normals.
 fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut [Vec3]) {
     let mut sums: Vec<Vec3> = Vec::new();
     let mut assigned: Vec<(usize, usize)> = Vec::with_capacity(indices.len());
@@ -84,7 +83,6 @@ fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut
             assigned.push((index, cluster));
         } else {
             if sums.len() == MAX_DUPLICATE_CLUSTERS {
-                // Too many directions to be a surface; keep them as they arrived.
                 return;
             }
             sums.push(current);
@@ -100,7 +98,6 @@ fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut
     }
 }
 
-/// Duplicate-position averaging only; the caller presets the normals.
 #[cfg(test)]
 pub(crate) fn smooth_duplicate_position_normals_for_tests(vertices: &mut [EditVertex]) {
     smooth_duplicate_position_normals(vertices);
@@ -188,7 +185,6 @@ mod shared_tolerance_tests {
 
     #[test]
     fn one_tolerance_decides_which_vertices_share_a_normal() {
-        // The same scan must shade the same way open and after an edit.
         let origin = [0.0_f32, 0.0, 0.0];
         let inside = [COINCIDENT_POSITION_EPS_MM * 0.4, 0.0, 0.0];
         let outside = [COINCIDENT_POSITION_EPS_MM * 4.0, 0.0, 0.0];
@@ -203,7 +199,6 @@ mod shared_tolerance_tests {
             coincident_position_key(outside),
             "positions well outside it must not be"
         );
-        // Non-finite input answers instead of panicking.
         assert_eq!(
             coincident_position_key([f32::NAN, f32::INFINITY, 0.0]),
             [0, 0, 0]

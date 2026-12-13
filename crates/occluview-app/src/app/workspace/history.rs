@@ -1,8 +1,4 @@
 //! One bounded command journal shared by every scene in an app workspace.
-//!
-//! A record lives once in `entries`; scene timelines only contain its command
-//! id. A transfer is therefore one command referenced by both timelines, and
-//! navigation can validate and advance both sides as one operation.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -27,9 +23,8 @@ use self::journal::{EditCheckpoint, HistoryEntry, PendingEntry, SceneTimeline};
 pub(crate) use self::budget::MemoryContribution;
 pub(crate) use self::payload::HistoryPayload;
 
-/// Retention target, allocated only as snapshots are actually recorded.
+/// Retention target, allocated only as snapshots are recorded.
 pub(crate) const DEFAULT_HISTORY_BYTES: usize = 1024 * 1024 * 1024;
-/// Default command-count budget (unlimited).
 pub(crate) const DEFAULT_HISTORY_COUNT: usize = usize::MAX;
 
 pub(crate) type WorkspaceHistoryHandle = Rc<RefCell<WorkspaceHistory>>;
@@ -92,7 +87,7 @@ pub(crate) struct AutoCreatedDestination {
     pub(crate) layout_with_destination: WorkspaceLayout,
     /// Undo keeps the auto-created scene while it still has this user activity.
     pub(crate) preserve_on_undo: bool,
-    /// Captured by Undo and consumed by Redo to restore the same scene state.
+    /// Captured by Undo and consumed by Redo.
     pub(crate) retained_after_undo: bool,
 }
 
@@ -102,7 +97,6 @@ pub(crate) struct TransferRecord {
     pub(crate) destination: SceneKey,
     pub(crate) layers: Vec<TransferredLayer>,
     pub(crate) auto_created_destination: Option<AutoCreatedDestination>,
-    /// Undo returns a pre-existing pane that had no scene to that state.
     pub(crate) destination_was_uninitialized: bool,
     pub(crate) source_focused_layer_before: Option<SceneMeshId>,
     pub(crate) destination_focused_layer_before: Option<SceneMeshId>,
@@ -117,8 +111,7 @@ pub(crate) struct PayloadSnapshot<T> {
 
 pub(crate) type HistorySnapshot<T> = PayloadSnapshot<T>;
 
-/// One command store with a timeline view per scene. A `None` scope is a
-/// standalone controller's local timeline.
+/// One command store with a timeline view per scene; a `None` scope is local.
 pub(crate) struct WorkspaceHistory {
     timelines: HashMap<Option<SceneKey>, SceneTimeline>,
     entries: HashMap<HistoryCommandId, HistoryEntry>,

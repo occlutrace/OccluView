@@ -9,15 +9,13 @@ use super::cap_fair::RimSupport;
 use super::cap_guard::VertexTriangleIncidence;
 use super::MeshEditBuffers;
 
-/// Triangles already on the rim's vertices, as sorted rim-local triples; a cap
-/// triangle on one would be its reverse twin.
+/// Triangles already on the rim's vertices, as sorted rim-local triples.
 pub(super) type TakenTriangles = HashSet<[usize; 3]>;
 
 /// Surface rings outside the rim the guard checks a cap against.
 const GUARD_RING_DEPTH: usize = 2;
 
-/// Vertex-vertex adjacency from triangle connectivity; out-of-range indices are
-/// skipped, as earlier buffer validation reports them.
+/// Vertex-vertex adjacency; out-of-range indices are skipped.
 pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> {
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); mesh.vertices.len()];
     for triangle in mesh.indices.as_chunks::<3>().0 {

@@ -15,7 +15,6 @@ pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
 pub(crate) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
 /// Cosine under which the live trace counts a face as edge-on. Diagnostic only.
 pub(crate) const EDGE_ON_COS: f64 = 0.15;
-/// Per-move approach floor on the current edge.
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {

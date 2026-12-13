@@ -40,7 +40,6 @@ fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
     ])
 }
 
-/// Share `weight` between the two bins nearest `value` in `0..1`.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

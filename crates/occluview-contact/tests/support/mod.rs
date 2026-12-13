@@ -133,7 +133,6 @@ pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) 
     )
 }
 
-/// Measure with the cancel flag already pulled.
 pub fn field_cancelled(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     let cancel = CancelFlag::new();
     cancel.cancel();

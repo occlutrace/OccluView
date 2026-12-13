@@ -12,7 +12,6 @@ use crate::{display_map, Soup};
 
 #[test]
 fn statistics_count_only_measured_vertices() {
-    // 40 vertices: one goes out of reach and 39 still clear MIN_MEASURED.
     const COUNT: usize = 40;
     let mut moving = lifted(&many_positions(COUNT), 0.1);
     moving[2] = 40.0;
@@ -63,7 +62,6 @@ fn remeshing_sampling_density_changes_vertex_summary_not_raw_readings() {
     }
 
     let raw_before_display = coarse_map.clone();
-    // 0.1 mm separates the fixture's two readings (0.0 and 0.2).
     let coarse_stats = deviation_stats(&coarse_map, 0.1);
     let dense_stats = deviation_stats(&dense_map, 0.1);
     assert_eq!(

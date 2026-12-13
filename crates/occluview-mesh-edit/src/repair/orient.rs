@@ -1,8 +1,7 @@
 //! Pass 6: coherent triangle orientation.
 //!
-//! Per component: BFS over shared edges enforcing opposing directed edges, then
-//! an area-weighted majority flip, then an outward volume check for closed
-//! components.
+//! Per component: BFS enforcing opposing directed edges, an area-weighted
+//! majority flip, then an outward volume check for closed components.
 
 use std::collections::VecDeque;
 
@@ -50,8 +49,8 @@ pub(super) fn run(
     }
 }
 
-/// BFS from `seed`, which keeps its winding. A neighbor must traverse the shared
-/// edge opposite to the current effective direction, or it gets a flip flag.
+/// BFS from `seed`, flagging each neighbor that does not traverse the shared edge
+/// opposite to the current effective direction.
 fn propagate_orientation(
     mesh: &MeshEditBuffers,
     incidence: &[EdgeIncidence],
@@ -77,7 +76,6 @@ fn propagate_orientation(
     }
 }
 
-/// Invert the flags when the BFS flagged more area than it kept.
 fn flip_to_dominant_side(mesh: &MeshEditBuffers, members: &[usize], flip: &mut [bool]) {
     let mut kept_area = 0.0_f64;
     let mut flipped_area = 0.0_f64;
@@ -116,7 +114,6 @@ fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -
 }
 
 /// Six times the signed volume, in `f64` with pending flips applied.
-/// Cancellation is severe far from the origin; the sign is reliable only near it.
 fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -> f64 {
     let mut six_volume = 0.0_f64;
     for &triangle in members {
@@ -134,8 +131,6 @@ fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bo
     six_volume
 }
 
-/// The three canonical edges of a triangle, with `true` when the winding walks
-/// the edge from its lower to its higher index.
 fn directed_edges(indices: &[u32], triangle: usize) -> [((u32, u32), bool); 3] {
     let base = triangle * 3;
     let (a, b, c) = (indices[base], indices[base + 1], indices[base + 2]);
@@ -150,7 +145,6 @@ fn directed_edge(from: u32, to: u32) -> ((u32, u32), bool) {
     ((from.min(to), from.max(to)), from < to)
 }
 
-/// Whether `triangle` traverses `edge` from its lower to its higher index.
 fn traverses_forward(indices: &[u32], triangle: usize, edge: (u32, u32)) -> bool {
     directed_edges(indices, triangle)
         .into_iter()
