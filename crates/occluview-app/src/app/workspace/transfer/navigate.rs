@@ -22,8 +22,7 @@ pub(super) struct HistoryNavigationRollback<'a> {
 }
 
 impl OccluViewApp {
-    /// Undo or redo the active scene's journal head. A transfer step applies to
-    /// both participant documents as one transaction.
+    /// Undo or redo the active scene's journal head; transfers move both documents.
     pub(in crate::app) fn navigate_workspace_history(
         &mut self,
         scene_key: SceneKey,

@@ -42,7 +42,6 @@ fn assert_all_corners_within_clip(camera: &Camera, bbox: Aabb, ctx: &str) {
     }
 }
 
-/// Combined bbox of about ten small objects spread across the scene.
 fn spread_multi_object_bbox() -> Aabb {
     Aabb::from_min_max(
         Vec3::new(-100.0, -3.0, -100.0),

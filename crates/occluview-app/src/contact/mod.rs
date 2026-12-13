@@ -1,5 +1,4 @@
-//! Contact readings between opposing surfaces: clinical state in `state`,
-//! measurement off the frame thread in `worker`.
+//! Contact readings between opposing surfaces.
 
 #[cfg(test)]
 mod render_tests;

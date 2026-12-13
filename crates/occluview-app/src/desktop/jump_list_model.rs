@@ -6,7 +6,6 @@
 use crate::desktop::recent_files::{RecentEntry, RecentFiles};
 use std::path::Path;
 
-/// A custom Jump List destination for one recent scene.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct JumpListItem {
     pub title: String,

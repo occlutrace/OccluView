@@ -1,13 +1,11 @@
 use crate::ThumbnailError;
 use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
 
-/// The production Shell policy: verify hardware output before it is allowed
-/// to enter Explorer's cache, then use the software adapter when it cannot.
+/// Production policy: hardware first, software fallback.
 pub(crate) const fn shell_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::HardwareThenFallback
 }
 
-/// Deterministic GPU fixtures never depend on a workstation's hardware.
 pub(crate) const fn test_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::FallbackOnly
 }

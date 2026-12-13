@@ -7,7 +7,6 @@ fn smooth_brings_a_post_wall_down_instead_of_leaving_a_well() {
     let height =
         |session: &SculptSession, vertex: u32| session.group_v(session.topology.group_of(vertex)).z;
     let (rim_before, centre_before) = (height(&session, rim), height(&session, centre));
-    // The brush sits on the post's top.
     let dab = Dab {
         center: DVec3::new(0.0, 0.0, 2.0),
         ..centered_dab(2.0, BrushMode::Smooth, 1.0)
@@ -20,7 +19,6 @@ fn smooth_brings_a_post_wall_down_instead_of_leaving_a_well() {
         rim_after < rim_before - 0.5,
         "the post's top rim stayed at {rim_after} (was {rim_before}); the walls did not come down"
     );
-    // A well is the centre sinking under a rim that stays up.
     assert!(
         centre_after > rim_after - 0.5,
         "a well: the centre fell to {centre_after} under a rim at {rim_after}"
@@ -166,4 +164,3 @@ fn erode_after_smooth_remesh_undo_and_redo_retains_wall_protection() {
         "first post-undo Remove crossed its wall"
     );
 }
-

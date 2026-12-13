@@ -91,9 +91,7 @@ fn thumbnail_uniform_keeps_textured_mesh_colors_neutral() {
     assert_eq!(uniform.has_texture, 1);
 }
 
-/// A thumbnail keeps the normals stored in the file.
-/// A cube's facet normals are axis aligned, so averaging across welded
-/// corners shows up immediately.
+/// Facet normals stay axis aligned, so welded averages show.
 #[test]
 fn the_thumbnail_loader_keeps_the_normals_the_file_wrote() {
     let bytes = fixtures::binary_stl_cube();

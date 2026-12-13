@@ -32,7 +32,7 @@ fn same_positions_different_colors_are_not_welded() {
 fn degenerate_triangles_are_removed_with_exact_counts() {
     let mut broken = cube();
     broken.vertices.push(v([2.0, 0.0, 0.0]));
-    broken.indices.extend_from_slice(&[0, 1, 8]); // exactly collinear sliver
+    broken.indices.extend_from_slice(&[0, 1, 8]); // collinear
     broken.indices.extend_from_slice(&[0, 0, 1]); // repeated index
     let result = repair(&broken);
     assert_eq!(result.report.removed_degenerate_triangles, 2);
@@ -44,8 +44,8 @@ fn degenerate_triangles_are_removed_with_exact_counts() {
 #[test]
 fn duplicate_faces_same_and_opposite_winding_are_removed() {
     let mut doubled = cube();
-    doubled.indices.extend_from_slice(&[4, 5, 6]); // same winding
-    doubled.indices.extend_from_slice(&[4, 6, 5]); // opposite winding
+    doubled.indices.extend_from_slice(&[4, 5, 6]);
+    doubled.indices.extend_from_slice(&[4, 6, 5]);
     let result = repair(&doubled);
     assert_eq!(result.report.removed_duplicate_triangles, 2);
     assert_eq!(result.mesh.triangle_count(), 12);
@@ -54,9 +54,7 @@ fn duplicate_faces_same_and_opposite_winding_are_removed() {
 
 #[test]
 fn nonmanifold_fin_is_split_to_border() {
-    // A small fin triangle glued onto an interior grid edge: that edge gets
-    // three incident faces. The two larger grid faces must keep the original
-    // edge; the fin is re-pointed onto duplicated vertices.
+    // Fin on an interior edge gives it three incident faces.
     let mut finned = grid(10);
     let apex = finned.vertices.len() as u32;
     finned.vertices.push(v([0.55, 0.45, 0.1]));

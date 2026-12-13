@@ -1,5 +1,4 @@
-//! Mesh editor tool window: the overlay shell, its section controls and the
-//! editor icons.
+//! Mesh editor tool window: overlay shell, section controls and icons.
 
 pub(crate) mod icons;
 pub(crate) mod overlay;

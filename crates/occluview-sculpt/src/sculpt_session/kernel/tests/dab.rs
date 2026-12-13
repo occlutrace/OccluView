@@ -140,8 +140,6 @@ fn held_add_keeps_its_stroke_axis_through_remesh_and_history() {
         session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
         let center = session.group_v(center_group);
         let view = if step == 1 {
-            // Still aimed through the same surface point, but at a different
-            // camera angle while the held stroke remains open.
             (-stroke_axis + DVec3::Y * 0.35).normalize_or_zero()
         } else {
             -stroke_axis
@@ -521,4 +519,3 @@ fn add_remove_amplitude_is_radius_relative_and_time_scaled() {
     let expected = layer_depth_mm(radius, strength);
     assert!((f64::from(session.live_kin.amplitude) - expected).abs() < 1e-7);
 }
-

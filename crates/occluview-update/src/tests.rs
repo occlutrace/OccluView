@@ -1,6 +1,4 @@
-//! Verification-path tests: signature roundtrip (sign with the full minisign
-//! crate, verify with the shipping verify-only path), version gating,
-//! manifest-shape errors, download verification, and installer handoff.
+//! Verification-path tests for signatures, versions, manifests, downloads, and installer handoff.
 
 use super::*;
 
