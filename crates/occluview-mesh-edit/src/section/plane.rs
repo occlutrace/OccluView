@@ -3,8 +3,8 @@ use thiserror::Error;
 
 const UNIT_NORMAL_TOLERANCE: f32 = 1.0e-4;
 
-#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 /// Rejected section plane input.
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum SectionError {
     /// A normal or distance component was not finite.
     #[error("section plane input was not finite")]

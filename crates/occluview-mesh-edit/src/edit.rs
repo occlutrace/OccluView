@@ -6,15 +6,21 @@ use crate::{
 };
 use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
 
+/// A core mesh rebuilt after a face edit, with its report.
 #[derive(Clone, Debug)]
 pub struct CoreMeshEditResult {
+    /// Rebuilt mesh carrying the edit.
     pub mesh: Mesh,
+    /// Counts from the kernel edit.
     pub report: MeshEditReport,
 }
 
+/// A core mesh rebuilt by the repair pipeline, with its report.
 #[derive(Clone, Debug)]
 pub struct CoreMeshRepairResult {
+    /// Repaired mesh.
     pub mesh: Mesh,
+    /// Counts from every repair pass that ran.
     pub report: RepairReport,
 }
 
@@ -68,6 +74,7 @@ fn source_texture(source: &Mesh) -> Option<MeshTexture> {
     source.texture().cloned()
 }
 
+/// Copy a core mesh into editable vertex, index, and topology buffers.
 #[must_use]
 pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
     MeshEditBuffers {
@@ -84,6 +91,10 @@ pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
     }
 }
 
+/// Rebuild a core mesh from edit buffers, keeping the source name.
+///
+/// # Errors
+/// Returns `CoreError` when the buffers hold invalid indices or a point cloud carries indices.
 pub fn mesh_from_edit_buffers_like(
     source: &Mesh,
     buffers: MeshEditBuffers,
@@ -91,12 +102,18 @@ pub fn mesh_from_edit_buffers_like(
     mesh_from_edit_buffers_with_name(source, buffers, source.name().map(str::to_owned))
 }
 
+/// Vertex and index slices of a live sculpt session.
 pub trait SculptSessionBuffers {
+    /// Vertices currently held by the session.
     fn sculpt_vertices(&self) -> &[EditVertex];
+    /// Triangle indices currently held by the session.
     fn sculpt_indices(&self) -> &[u32];
 }
 
 /// Rebuild a core mesh from a live sculpt session; mints a fresh `topology_id`.
+///
+/// # Errors
+/// Returns `CoreError` when the session indices do not form a valid triangle mesh.
 pub fn mesh_from_sculpt_session_like<S: SculptSessionBuffers + ?Sized>(
     source: &Mesh,
     session: &S,
@@ -174,6 +191,9 @@ fn rebuild_mesh_from_edit_buffers(
 }
 
 /// Delete selected faces from a core mesh.
+///
+/// # Errors
+/// Returns `CoreError` when the selection, mesh, or options fail validation, or the rebuild fails.
 pub fn delete_selected_faces_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -185,6 +205,9 @@ pub fn delete_selected_faces_in_mesh(
 }
 
 /// Keep only selected faces from a core mesh.
+///
+/// # Errors
+/// Returns `CoreError` when the selection, mesh, or options fail validation, or the rebuild fails.
 pub fn crop_mesh_to_selected_faces(
     source: &Mesh,
     selection: &FaceSelection,
@@ -196,6 +219,9 @@ pub fn crop_mesh_to_selected_faces(
 }
 
 /// Fill conservative boundary holes in a core mesh; `None` selects every face.
+///
+/// # Errors
+/// Returns `CoreError` when the mesh, selection, or options fail validation, or the rebuild fails.
 pub fn fill_holes_in_mesh(
     source: &Mesh,
     selection: Option<&FaceSelection>,
@@ -205,6 +231,9 @@ pub fn fill_holes_in_mesh(
 }
 
 /// Close only holes covered by an explicit face selection.
+///
+/// # Errors
+/// Returns `CoreError` when the mesh, selection, or options fail validation, or the rebuild fails.
 pub fn fill_selected_holes_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -216,6 +245,9 @@ pub fn fill_selected_holes_in_mesh(
 }
 
 /// Flip selected triangle winding, or the whole mesh when no selection is given.
+///
+/// # Errors
+/// Returns `CoreError` when the mesh or optional selection fails validation, or the rebuild fails.
 pub fn invert_mesh_orientation(
     source: &Mesh,
     selection: Option<&FaceSelection>,
@@ -223,6 +255,10 @@ pub fn invert_mesh_orientation(
     run_mesh_edit(source, |buffers| invert_orientation(buffers, selection))
 }
 
+/// Connected face components within `selection`, each and both ascending.
+///
+/// # Errors
+/// Returns `CoreError` when the mesh is a point cloud, malformed, or the selection length is wrong.
 pub fn selected_connected_components_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -233,6 +269,9 @@ pub fn selected_connected_components_in_mesh(
 
 /// Triangle indices of the connected component owning `triangle_index`, ascending.
 /// Out-of-range or faceless input gives `Ok(None)`.
+///
+/// # Errors
+/// Returns `CoreError` when the mesh is a point cloud or malformed.
 pub fn component_at_triangle_in_mesh(
     source: &Mesh,
     triangle_index: usize,
@@ -242,6 +281,9 @@ pub fn component_at_triangle_in_mesh(
 }
 
 /// Run the full mesh-repair pipeline on a core mesh.
+///
+/// # Errors
+/// Returns `CoreError` when repair validation fails or the mesh rebuild fails.
 pub fn repair_mesh_in_mesh(
     source: &Mesh,
     options: RepairOptions,
