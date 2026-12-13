@@ -6,7 +6,6 @@ use occluview_render::sculpt_tool_length;
 
 const SCULPT_IRON_HEIGHT_SHARE: f32 = 0.22;
 
-/// Cursor colour per brush mode.
 pub(super) fn sculpt_cursor_color(mode: BrushMode) -> egui::Color32 {
     match mode {
         BrushMode::Add => egui::Color32::from_rgb(22, 136, 74),
@@ -16,10 +15,7 @@ pub(super) fn sculpt_cursor_color(mode: BrushMode) -> egui::Color32 {
     }
 }
 
-/// Brush colour in linear space, washed 75% toward white so it stays a pale
-/// mark on a lit surface.
 pub(super) fn sculpt_cursor_linear_rgba(color: egui::Color32) -> [f32; 4] {
-    /// Share of the way to white, in linear space.
     const WHITE_WASH: f32 = 0.75;
     let linear = egui::Rgba::from(color);
     let washed = |channel: f32| channel + (1.0 - channel) * WHITE_WASH;

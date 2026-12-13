@@ -1,7 +1,6 @@
 use super::readback::draw_sculpt_into_a_live_shaped_pass;
 
-/// The live pass is `Depth24PlusStencil8`; asserting the literal here keeps a
-/// drifting pass/pipeline pair from staying green.
+/// Asserts the live pass keeps `Depth24PlusStencil8`.
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {
@@ -18,7 +17,6 @@ fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {
     draw_sculpt_into_a_live_shaped_pass(&renderer);
 }
 
-/// Same check at the 4x profile, which the window uses when the adapter supports it.
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
@@ -29,8 +27,7 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
     let device = std::sync::Arc::clone(&single.device);
     let queue = std::sync::Arc::clone(&single.queue);
 
-    // MSAA is enabled only when both attachments support 4x; report a skip on
-    // adapters without it instead of a pipeline defect.
+    // Skip when the adapter cannot create 4x targets.
     let size = wgpu::Extent3d {
         width: 32,
         height: 24,
@@ -57,10 +54,7 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
     let depth_probe = probe("live multisample depth probe", crate::live_depth_format());
     drop((color_probe, depth_probe));
     if let Some(error) = single.take_gpu_error() {
-        // This adapter never selects the multisampled profile in the
-        // application, so the single-sample pass is the configuration that has
-        // to be proven here, which the test above already does. Adapter lanes
-        // that require GPU coverage fail instead of treating this as a pass.
+        // This adapter does not use the multisampled profile; the single-sample test covers it.
         let reason = format!("adapter cannot create 4x live targets: {error}");
         occluview_core::test_support::report_gpu_test_skip(
             "sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass",

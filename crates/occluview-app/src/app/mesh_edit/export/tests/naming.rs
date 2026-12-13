@@ -58,7 +58,6 @@ fn a_read_only_source_format_falls_to_what_the_scan_holds() -> Result<()> {
         "encrypted-scan-edited.stl"
     );
 
-    // The same scan with colour becomes PLY, under the same base name.
     let mut coloured = plain;
     coloured.set_texture(occluview_core::MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
     let format = automatic_export_format(&paths, 0, &coloured);
@@ -113,9 +112,7 @@ fn export_directory_prefers_the_exact_layer_source() {
 
 #[test]
 fn a_split_part_prefers_its_source_over_an_earlier_case() {
-    // Splits insert the new part right after its source layer, so with a
-    // second case open the backwards neighbour is the source scan, not
-    // whichever case sits first in the scene.
+    // Split parts sit right after their source, so the backward neighbour is the source scan.
     let paths = vec![
         PathBuf::from("/other-case/scan.stl"),
         PathBuf::from("/case/scans/bridge.stl"),

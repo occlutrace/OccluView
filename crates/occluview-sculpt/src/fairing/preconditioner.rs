@@ -1,6 +1,4 @@
-//! Row-sum-preserving modified incomplete Cholesky (MIC(0)) for the free-row
-//! system. The factor only accelerates the solve; the physical operator is
-//! unchanged.
+//! Modified incomplete Cholesky preconditioner for the free-row system.
 
 use glam::DVec3;
 
@@ -38,7 +36,6 @@ impl ModifiedIncompleteCholesky {
             }
             factor.row_start.push(factor.lower.len());
         }
-        // Temporary column view: the same lower entries, indexed by column.
         let mut column_start = vec![0usize; diagonal.len() + 1];
         for &j in &factor.column {
             column_start[j + 1] += 1;
@@ -56,10 +53,7 @@ impl ModifiedIncompleteCholesky {
             }
         }
         for k in 0..diagonal.len() {
-            // Strict diagonal dominance follows from positive masses and
-            // nonnegative edge weights. Dropped negative Schur entries are
-            // transferred to both diagonals, preserving this row-sum law.
-            // A roundoff floor affects P only, never the physical matrix A.
+            // Row-sum preserving: dropped entries go to both diagonals; the floor touches the factor only.
             let pivot = factor.pivot[k].max(diagonal[k] * 1e-12).sqrt();
             factor.pivot[k] = pivot;
             let column = &by_column[column_start[k]..column_start[k + 1]];

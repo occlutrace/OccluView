@@ -20,8 +20,6 @@ fn mesh_edit_layer_action_replaces_geometry_and_preserves_layer_material() {
 
     assert!(apply.scene_changed);
     assert!(apply.structural_scene_change);
-    // Geometry is replaced (winding flipped) while the triangle count and every
-    // display attribute survive unchanged.
     assert_ne!(scene.meshes()[0].mesh.indices(), before_indices.as_slice());
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 3);
     assert_eq!(scene.meshes()[0].transform, before_transform);

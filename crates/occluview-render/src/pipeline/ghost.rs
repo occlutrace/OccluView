@@ -1,13 +1,8 @@
-//! Ghost pipeline for the cut view.
-//!
-//! Reuses the mesh shader (`vs_main` + `fs_ghost`) to draw the cut-away side
-//! as a translucent shell: a cut fades geometry instead of removing it.
+//! Translucent shell pipeline for the cut view.
 
 use crate::gpu::GpuMesh;
 
-/// Build the ghost pipeline, sharing `layout` and `shader` with the opaque
-/// mesh pipeline. Blending is standard (non-premultiplied) source-alpha so the
-/// fixed-alpha output from `fs_ghost` composites over the kept side.
+/// Build the ghost pipeline; it shares `layout` and `shader` with the mesh pipeline.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_ghost_pipeline(
     device: &wgpu::Device,
@@ -41,8 +36,7 @@ pub(crate) fn build_ghost_pipeline(
             cull_mode: None,
             ..Default::default()
         },
-        // Test against the opaque depth so the kept side correctly occludes the
-        // ghost, but do not write depth: the ghost must never block anything.
+        // Depth-tested against the opaque side, but never writes depth.
         depth_stencil: Some(wgpu::DepthStencilState {
             format: depth_format,
             depth_write_enabled: Some(false),
