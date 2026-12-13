@@ -25,6 +25,8 @@ impl MeshBuilder {
         Self::default()
     }
 
+    #[inline]
+    #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {
         self.force_point_cloud = true;
         self

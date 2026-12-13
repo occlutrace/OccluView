@@ -1,5 +1,4 @@
-//! Manual load-path performance baselines, ignored because shared-runner timing
-//! is too noisy for a CI gate.
+//! Manual load-path performance baselines; ignored because runner timing is noisy.
 //! ```text
 //! cargo test -p occluview-formats --release -- --ignored --nocapture load_
 //! ```

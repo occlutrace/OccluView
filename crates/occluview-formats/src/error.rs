@@ -68,7 +68,6 @@ pub enum FormatError {
 mod error_contract {
     use super::*;
 
-    /// Exhaustive match so a new variant fails to compile.
     fn variant_name(error: &FormatError) -> &'static str {
         match error {
             FormatError::BadSignature { .. } => "BadSignature",

@@ -1,7 +1,6 @@
 //! Group-2 material for a layer that paints an occlusal contact field.
 //!
 //! One signed distance per vertex in millimetres, packed one `f32` per texel.
-//! The colour ramp lives in `GpuMeshUniform`.
 
 use crate::pipeline::Renderer;
 use crate::texture::GpuTexture;
@@ -15,9 +14,7 @@ pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 pub struct ContactFieldTexels {
     /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
     pub rgba: Vec<u8>,
-    /// Row stride in texels.
     pub width: u32,
-    /// Row count; padding may exceed the vertex count.
     pub height: u32,
 }
 
@@ -74,7 +71,6 @@ impl ContactFieldTexels {
     }
 }
 
-/// Group-2 material for a layer that paints a contact field.
 pub struct GpuContactMaterial {
     #[allow(dead_code)]
     base_owned: Option<WhiteBase>,
@@ -95,7 +91,6 @@ struct WhiteBase {
 }
 
 impl GpuContactMaterial {
-    /// Upload one packed field and build the group-2 bind group; `base` is bound unchanged.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,

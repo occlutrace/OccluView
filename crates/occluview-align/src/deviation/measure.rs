@@ -10,8 +10,8 @@ const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Measure each moving vertex against the fixed surface; vertices left
-/// unvisited when `cancel` fires read [`Validity::OutOfReach`].
+/// Measure each moving vertex against the fixed surface; cancelled reads
+/// [`Validity::OutOfReach`].
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,

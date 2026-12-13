@@ -20,7 +20,6 @@ impl RenderDeadline {
         }
     }
 
-    /// Wrap an absolute deadline; timeout errors report `Duration::ZERO`.
     #[must_use]
     pub const fn at(deadline: Instant) -> Self {
         Self {

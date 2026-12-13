@@ -98,7 +98,6 @@ fn to_daffine3(transform: &Affine3A) -> DAffine3 {
     DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
 }
 
-/// Inputs `compute` depends on; a change forces a recompute.
 #[derive(Clone, PartialEq, Eq)]
 struct SectionKey {
     plane: [u32; 4],
@@ -149,6 +148,8 @@ fn affine_bits(transform: &Affine3A) -> [u32; 12] {
     bits
 }
 
+/// Memoizes the last [`SceneSection`] by input fingerprint.
+#[derive(Default)]
 pub struct SectionCache {
     cached: Option<(SectionKey, Arc<SceneSection>)>,
 }

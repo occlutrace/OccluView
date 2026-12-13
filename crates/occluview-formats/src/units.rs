@@ -18,8 +18,7 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
     }
 }
 
-/// Scale suggestion from the largest raw extent; under 1.0 is meters, over 10.0
-/// millimeters.
+/// Scale suggestion from raw extent: under 1.0 meters, over 10.0 millimeters.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
     MetersToMillimeters,

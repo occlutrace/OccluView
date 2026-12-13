@@ -14,7 +14,6 @@ pub(super) struct PlatformState {
     pub(super) _single_instance: Option<single_instance::SingleInstance>,
     pub(super) incoming_open_requests: single_instance::OpenRequestListener,
     pub(super) raise_target: single_instance::RaiseTarget,
-    /// Latest activation token, the provenance for the raise.
     pub(super) pending_raise_token: Option<String>,
 }
 
@@ -39,17 +38,14 @@ impl PlatformState {
         }
     }
 
-    /// Drain second-instance open requests.
     pub(super) fn drain_open_requests(&self) -> Vec<single_instance::OpenRequest> {
         self.incoming_open_requests.take_requests()
     }
 
-    /// Keep the most recent forwarded activation token.
     pub(super) fn remember_raise_token(&mut self, token: Option<String>) {
         remember_token(&mut self.pending_raise_token, token);
     }
 
-    /// Consume the pending activation provenance for a raise attempt.
     pub(super) fn take_raise_token(&mut self) -> Option<String> {
         self.pending_raise_token.take()
     }

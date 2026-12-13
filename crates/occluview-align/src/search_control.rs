@@ -1,12 +1,10 @@
-//! The lifetime of one search: caller cancellation and the wall clock. A deadline
-//! or cancellation can end a search early.
+//! The lifetime of one search: caller cancellation and the wall clock.
 
 use crate::{CancelFlag, Completion, SearchSettings};
 use occluview_geometry::surface::{GeometryControl, GeometryLimits};
 use std::time::{Duration, Instant};
 
-/// Resident-memory ceiling of one scan's exact surface; larger scans are sampled
-/// on an even cloud.
+/// Resident-memory ceiling of one scan's exact surface; larger scans are sampled.
 const SURFACE_MEMORY_BYTES: usize = 1 << 30;
 
 #[derive(Clone, Debug)]
@@ -45,7 +43,6 @@ impl SearchControl {
         self.started.elapsed()
     }
 
-    /// Geometry control for one scan's exact surface, sharing this start instant and cancel flag.
     pub(crate) fn surface_control(&self, settings: &SearchSettings) -> GeometryControl {
         GeometryControl::from_start(
             self.cancel.clone(),

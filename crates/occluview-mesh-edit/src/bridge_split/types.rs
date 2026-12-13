@@ -1,8 +1,7 @@
 use crate::MeshEditBuffers;
 use glam::Vec3;
 
-/// Separator-disc placement for one bridge split; part A is the positive side
-/// of the kerf slab, part B the negative.
+/// Separator-disc placement; part A is the positive side of the kerf slab.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BridgeSplitRequest {
     pub center: Vec3,
@@ -33,8 +32,7 @@ pub struct BridgeSplitResult {
     pub report: BridgeSplitReport,
 }
 
-/// Two pieces from an open surface; borders are kept, so `report.parts_closed`
-/// is false.
+/// Two pieces from an open surface; borders kept, so parts are never closed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SurfaceSplitResult {
     pub part_a: MeshEditBuffers,
