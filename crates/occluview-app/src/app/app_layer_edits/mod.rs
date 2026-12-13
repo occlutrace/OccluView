@@ -230,19 +230,14 @@ pub(super) fn with_undoable_note(
 
 pub(super) enum LayerEditResolution {
     /// Applied; `changed` selects the undoable commit over the content no-op.
-pub(super) enum LayerEditResolution {
-    /// Applied; `changed` selects the undoable commit (unsaved-tracked,
-    /// undoability-noted status) from the content no-op (snapshot discarded,
-    /// status as written).
     Applied { changed: bool, status: String },
-    /// Refused by the kernel; rendered into the shared failure dialog.
+    /// Refused by the kernel; rendered into the failure dialog.
     Failed {
         error: CoreError,
         layer_label: String,
     },
 }
 
-/// Refuse the edit because another session is busy.
 pub(super) fn refuse_busy_layer_edit(
     scene_ui: &mut SceneUiState,
     locale: &crate::i18n::LocaleManager,
@@ -252,9 +247,8 @@ pub(super) fn refuse_busy_layer_edit(
     LayerContextApply::default()
 }
 
-/// Commit one resolved layer edit: finish the session, mark the layer unsaved
-/// when content changed, set the status message, and open the error dialog on
-/// failure.
+/// Commit one resolved layer edit: finish the session, mark unsaved, set the
+/// status, and open the error dialog on failure.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn commit_layer_edit(
     document: &mut DocumentState,

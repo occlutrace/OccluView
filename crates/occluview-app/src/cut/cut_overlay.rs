@@ -1,8 +1,7 @@
-//! Painting for the cut view: section contour polylines and the disc
-//! manipulator (dashed rim, center dot, rim handles).
+//! Cut-view painting: section contour polylines and the disc manipulator
+//! (dashed rim, center dot, rim handles).
 //!
-//! Geometry is reprojected from world space with
-//! [`project_world_to_viewport`]; camera motion never recomputes the contour.
+//! Contours reproject from world space; camera motion never recomputes them.
 
 use crate::cut::cut_manipulator::DiscPose;
 use crate::viewer::project_world_to_viewport;
@@ -11,15 +10,15 @@ use glam::Vec3;
 use occluview_core::{Camera, SceneMeshId};
 use occluview_mesh_edit::scene::SceneSection;
 
-/// White halo drawn under every stroke (scale-bar style).
+/// White halo under every stroke.
 const HALO: egui::Color32 = egui::Color32::from_rgba_premultiplied(214, 219, 224, 168);
-/// Slate used for the disc and as the darkening target for contour tints.
+/// Disc stroke colour and contour darkening target.
 const SLATE: egui::Color32 = egui::Color32::from_rgb(15, 23, 42);
-/// Halo width (px) under the 2px contour / disc strokes.
+/// Halo width in px.
 const HALO_WIDTH: f32 = 4.0;
-/// Main contour / disc stroke width (px).
+/// Contour and disc stroke width in px.
 const STROKE_WIDTH: f32 = 2.0;
-/// Samples around the disc rim for the projected outline.
+/// Rim samples per disc outline.
 const DISC_SEGMENTS: u16 = 72;
 
 /// Paint the world-space section contour of every intersected layer.
@@ -38,7 +37,7 @@ pub(crate) fn paint_section_contour(
                 let world = point.as_vec3();
                 match project_world_to_viewport(camera, rect, world) {
                     Some((pos, depth)) if depth > 0.0 => screen.push(pos),
-                    // A vertex behind the camera breaks the run into a new one.
+                    // A vertex behind the camera starts a new run.
                     _ => {
                         draw_polyline(painter, &screen, false, color);
                         screen.clear();
@@ -74,8 +73,7 @@ fn draw_polyline(
     ));
 }
 
-/// Paint the disc manipulator: dashed rim, translucent center dot, and the
-/// four rim handles when planted.
+/// Paint the disc rim, center dot, and the four rim handles when planted.
 pub(crate) fn paint_disc(
     painter: &egui::Painter,
     camera: &Camera,
@@ -95,7 +93,7 @@ pub(crate) fn paint_disc(
     }
     rim.push(rim[0]);
 
-    // Dashed outline over a solid white halo so it reads on any background.
+    // Halo under the dashes so the rim reads on any background.
     painter.add(egui::Shape::line(
         rim.clone(),
         egui::Stroke::new(HALO_WIDTH, HALO),
@@ -141,9 +139,8 @@ fn plane_basis(normal: Vec3) -> (Vec3, Vec3) {
     (u, v)
 }
 
-/// Darken a layer tint toward slate for the contour stroke, keeping enough
-/// hue to tell two layers apart. `tint` is already in the renderer's display
-/// space, so no colour-space transfer is applied.
+/// Darken a layer tint toward slate, keeping layers distinguishable.
+/// `tint` is already display-encoded, so no colour-space transfer is applied.
 pub(crate) fn contour_color(tint: [f32; 4]) -> egui::Color32 {
     let channel = |value: f32| -> u8 {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -182,14 +179,13 @@ mod tests {
     fn contour_color_darkens_toward_slate() {
         let c = contour_color([1.0, 1.0, 1.0, 1.0]);
         assert!(c.r() < 200 && c.r() > 80, "r={}", c.r());
-        // A red-tinted layer keeps a red bias.
         let red = contour_color([1.0, 0.0, 0.0, 1.0]);
         assert!(red.r() > red.g() && red.r() > red.b());
     }
 
     #[test]
     fn the_contour_is_the_tint_it_outlines_and_not_a_brighter_one() {
-        // Drawn beside a surface painted from the same numbers: no transfer.
+        // No transfer: the surface uses the same numbers.
         let cobalt = [0.03_f32, 0.15, 0.79, 1.0];
         let contour = contour_color(cobalt);
         for (channel, drawn) in [(0_usize, contour.r()), (1, contour.g()), (2, contour.b())] {
@@ -205,7 +201,6 @@ mod tests {
 
     #[test]
     fn two_neighbouring_stone_shades_still_get_different_contours() {
-        // Warm stone shades must stay distinguishable.
         let stone = contour_color([0.82, 0.68, 0.42, 1.0]);
         let plaster = contour_color([0.86, 0.83, 0.76, 1.0]);
         let spread = i32::from(stone.b()).abs_diff(i32::from(plaster.b()));

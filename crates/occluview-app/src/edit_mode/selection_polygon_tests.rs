@@ -61,7 +61,6 @@ fn screen_polygon_selection_rejects_nonfinite_outlines_without_changing_marks() 
 
 #[test]
 fn screen_polygon_selection_takes_faces_overlapping_outline_not_disjoint_ones() {
-    // Triangle 0 overlaps the outline; triangle 1 is far off and pruned.
     let mesh = Mesh::new(
         Some("lasso".into()),
         vec![
@@ -105,7 +104,6 @@ fn screen_polygon_selection_takes_faces_overlapping_outline_not_disjoint_ones() 
 
 #[test]
 fn screen_polygon_selection_surface_mode_excludes_back_faces() {
-    // Two triangles at the center: 0 faces the camera, 1 faces away.
     let mesh = Mesh::new(
         Some("facing".into()),
         vec![
@@ -116,7 +114,7 @@ fn screen_polygon_selection_surface_mode_excludes_back_faces() {
             Vertex::at(Vec3::new(4.0, -1.0, 0.0)),
             Vertex::at(Vec3::new(3.0, 1.0, 0.0)),
         ],
-        // [3,5,4] reverses [3,4,5] → triangle 1 faces -z.
+        // [3,5,4] reverses [3,4,5], so triangle 1 faces -z.
         vec![0, 1, 2, 3, 5, 4],
     );
     assert!(mesh.is_ok(), "mesh should construct");
@@ -167,7 +165,6 @@ fn screen_polygon_selection_surface_mode_excludes_back_faces() {
 
 #[test]
 fn screen_polygon_selection_accumulates_and_shift_unmarks() {
-    // Outlines accumulate; unmark (Shift) clears the interior.
     let mesh = Mesh::new(
         Some("two".into()),
         vec![
@@ -192,8 +189,6 @@ fn screen_polygon_selection_accumulates_and_shift_unmarks() {
     };
     let camera = ortho_camera_above();
     let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
-    // World +/-10 maps near screen x 160 / 240. Tall boxes cover both screen-y
-    // directions (egui y is down), so each triangle stays in its own polygon.
     let left = box_polygon(egui::pos2(110.0, 100.0), egui::pos2(195.0, 320.0));
     let right = box_polygon(egui::pos2(205.0, 100.0), egui::pos2(290.0, 320.0));
 
@@ -227,7 +222,6 @@ fn screen_polygon_selection_accumulates_and_shift_unmarks() {
     );
     assert_eq!(selection.selected_faces, vec![true, true]);
 
-    // Shift outline un-marks its interior.
     assert_eq!(
         selection.select_screen_polygon(
             &scene,
@@ -243,7 +237,6 @@ fn screen_polygon_selection_accumulates_and_shift_unmarks() {
     );
     assert_eq!(selection.selected_faces, vec![true, false]);
 
-    // Un-marking an already-clear region reports no change.
     assert_eq!(
         selection.select_screen_polygon(
             &scene,
@@ -261,7 +254,6 @@ fn screen_polygon_selection_accumulates_and_shift_unmarks() {
 
 #[test]
 fn screen_polygon_marquee_selects_every_enclosed_face_on_dense_mesh() {
-    // An 8x8 quad grid; every enclosed front face must be taken.
     let side: u32 = 8;
     let mut vertices = Vec::new();
     for y in 0..=side {
@@ -294,7 +286,6 @@ fn screen_polygon_marquee_selects_every_enclosed_face_on_dense_mesh() {
     };
     let camera = ortho_camera_above();
     let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
-    // The grid spans world +/-4 => comfortably inside this pixel rect.
     let marquee = box_polygon(egui::pos2(50.0, 50.0), egui::pos2(350.0, 350.0));
 
     let changed = selection.select_screen_polygon(
@@ -344,7 +335,7 @@ fn polygon_selected(
 
 #[test]
 fn micro_triangle_selects_in_surface_mode_when_zoomed() {
-    // A ~15 um scanner facet: degeneracy must be judged relative to its own scale.
+    // Degeneracy is judged at the facet's own scale.
     let micro = Mesh::new(
         Some("micro-tri".into()),
         vec![
@@ -358,7 +349,6 @@ fn micro_triangle_selects_in_surface_mode_when_zoomed() {
     let Ok(micro) = micro else {
         panic!("required test setup or expected result was missing");
     };
-    // Zoom the orthographic camera until the 15 um triangle spans ~60 px.
     let mut camera = ortho_camera_above();
     camera.orthographic_height = 0.1;
     let lasso = box_polygon(egui::pos2(150.0, 150.0), egui::pos2(250.0, 250.0));
@@ -372,7 +362,6 @@ fn micro_triangle_selects_in_surface_mode_when_zoomed() {
 
 #[test]
 fn zero_area_triangle_still_skipped_in_surface_mode() {
-    // Collinear corners have no orientation; surface mode skips the triangle.
     let sliver = Mesh::new(
         Some("zero-area".into()),
         vec![
@@ -395,7 +384,6 @@ fn zero_area_triangle_still_skipped_in_surface_mode() {
 
 #[test]
 fn small_lasso_on_a_huge_flat_quad_marks_both_triangles() {
-    // A small central lasso encloses no quad vertex but straddles the shared diagonal.
     let quad = Mesh::new(
         Some("flat-quad".into()),
         vec![
@@ -404,14 +392,12 @@ fn small_lasso_on_a_huge_flat_quad_marks_both_triangles() {
             Vertex::at(Vec3::new(-40.0, 40.0, 0.0)),
             Vertex::at(Vec3::new(40.0, 40.0, 0.0)),
         ],
-        // Both triangles wound to face +z (toward the camera above).
         vec![0, 1, 2, 1, 3, 2],
     );
     assert!(quad.is_ok(), "quad mesh should construct");
     let Ok(quad) = quad else {
         panic!("required test setup or expected result was missing");
     };
-    // A small box at the screen center; every quad vertex projects to a far corner.
     let lasso = box_polygon(egui::pos2(180.0, 180.0), egui::pos2(220.0, 220.0));
     let (sel, total) = polygon_selected(quad, &ortho_camera_above(), &lasso, false);
     assert_eq!(total, 2, "quad is two triangles");
@@ -423,9 +409,6 @@ fn small_lasso_on_a_huge_flat_quad_marks_both_triangles() {
 
 #[test]
 fn lasso_fully_inside_one_giant_triangle_marks_it() {
-    // The lasso sits wholly inside one huge triangle, touching no edge and
-    // enclosing no triangle vertex, so only the outline-vertex-inside-triangle
-    // test can catch it.
     let triangle = Mesh::new(
         Some("giant-tri".into()),
         vec![
@@ -447,7 +430,6 @@ fn lasso_fully_inside_one_giant_triangle_marks_it() {
 
 #[test]
 fn lasso_edge_crossing_big_triangle_marks_it() {
-    // A thin band across the middle: no vertex of either shape lies inside the other.
     let triangle = Mesh::new(
         Some("cross-tri".into()),
         vec![
@@ -461,7 +443,6 @@ fn lasso_edge_crossing_big_triangle_marks_it() {
     let Ok(triangle) = triangle else {
         panic!("required test setup or expected result was missing");
     };
-    // Screen y in [290, 310]; both corner x values fall outside the triangle there.
     let lasso = box_polygon(egui::pos2(10.0, 290.0), egui::pos2(390.0, 310.0));
     let (sel, total) = polygon_selected(triangle, &ortho_camera_above(), &lasso, false);
     assert_eq!(total, 1);
@@ -471,7 +452,6 @@ fn lasso_edge_crossing_big_triangle_marks_it() {
     );
 }
 
-// A dense circular outline: `point_count` samples at the given screen radius.
 fn circular_lasso(point_count: u32, radius: f32) -> Vec<egui::Pos2> {
     let center = egui::pos2(200.0, 200.0);
     let point_count_f = f32::from(u16::try_from(point_count).unwrap_or(1)).max(1.0);
@@ -520,7 +500,6 @@ pub(super) fn dense_lasso_fixture() -> (Scene, SceneMeshId, Camera, egui::Rect) 
     (scene, layer_id, camera, viewport)
 }
 
-/// Run one 200-point lasso of `radius` over the fixture.
 pub(super) fn lasso_over_dense_mesh(
     scene: &Scene,
     layer_id: SceneMeshId,
@@ -565,6 +544,6 @@ fn point_in_polygon_handles_box_and_concave_outlines() {
     assert!(point_in_polygon(egui::pos2(15.0, 20.0), &box_poly));
     assert!(!point_in_polygon(egui::pos2(5.0, 20.0), &box_poly));
     assert!(!point_in_polygon(egui::pos2(25.0, 20.0), &box_poly));
-    // Points exactly on the outline are not asserted; only strict interior/exterior.
+    // Only strict interior and exterior are asserted.
     assert!(!point_in_polygon(egui::pos2(15.0, 40.0), &box_poly));
 }

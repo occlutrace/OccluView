@@ -15,7 +15,6 @@ use glam::{DMat3, DQuat, DVec3};
 const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
 /// Points of each side that ask for a look-alike.
 const ASKED_PER_SIDE: usize = 4_000;
-/// Look-alike pairs taken to the consensus.
 const MATCH_LIMIT: usize = 6_000;
 /// Motions taken from the consensus.
 const MOTION_LIMIT: usize = 12;
@@ -151,8 +150,7 @@ impl<'a> Described<'a> {
     }
 }
 
-/// Motions where look-alike places of the two clouds agree. `sign` is -1 when the
-/// surfaces are to meet facing opposite ways; `stop` is polled during the search.
+/// Motions where look-alike places agree; `sign` -1 faces the surfaces opposite ways.
 pub(super) fn look_alike(
     moving: &Cloud,
     fixed: &Described<'_>,

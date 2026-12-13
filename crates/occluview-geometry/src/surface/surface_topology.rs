@@ -1,11 +1,5 @@
 //! Pseudonormals and open-border flags for indexed triangles.
-//!
-//! The side of the surface comes from the closest feature: face normal inside
-//! a face, mean of the faces on an edge, angle-weighted mean at a vertex
-//! (Bærentzen & Aanæs, IEEE TVCG 2005). An edge used by one kept triangle
-//! marks the open border, and masked triangles do not count. A zero-area
-//! connector still joins its neighbours and counts as an edge user, but
-//! contributes no normal.
+//! Side comes from the closest face, edge, or vertex; a missing normal falls back to the face.
 
 use std::collections::HashMap;
 
@@ -18,24 +12,18 @@ use super::{GeometryControl, GeometryStop};
 /// Per-slot and per-vertex topology of the triangles an index kept.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
-    /// Dense welded-vertex id of each corner, per slot.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
-    /// Unit pseudonormal of each edge of each slot (edge `k` joins corner `k`
-    /// to corner `k + 1`).
     pub(super) edge_normals: Vec<[Vec3; 3]>,
     /// Bit `k` set when edge `k` of the slot is on the open border.
     pub(super) edge_border: Vec<u8>,
-    /// Unit angle-weighted pseudonormal per welded vertex.
     pub(super) vertex_normals: Vec<Vec3>,
-    /// Whether a welded vertex lies on the open border.
     pub(super) vertex_border: Vec<bool>,
     pub(super) orientation_coherent: bool,
 }
 
 impl Topology {
-    /// The outward normal to sign against at `feature` of `slot`, and whether
-    /// that feature lies on the open border. Falls back to `face` wherever a
-    /// pseudonormal is missing or collapsed (a vertex whose faces cancel).
+    /// Outward normal to sign against at `feature` of `slot`, and whether that
+    /// feature lies on the open border.
     pub(super) fn feature_normal(
         &self,
         slot: usize,
@@ -91,9 +79,7 @@ struct EdgeUse {
     direction_sum: i32,
 }
 
-/// Collects kept and connector triangles in source order and remaps welded
-/// vertex ids to dense ids, so per-vertex arrays are sized by distinct
-/// positions even when the soup repeats every corner.
+/// Collects kept and connector triangles and remaps welded ids to dense ids.
 #[derive(Default)]
 pub(super) struct TopologyBuilder {
     dense_ids: HashMap<usize, u32>,
@@ -138,8 +124,7 @@ impl TopologyBuilder {
         (a.min(b), a.max(b))
     }
 
-    /// A triangle that is not indexed (zero area) but still joins its
-    /// neighbours along its edges.
+    /// A zero-area triangle that still joins its neighbours along its edges.
     pub(super) fn add_connector(
         &mut self,
         welded: [usize; 3],

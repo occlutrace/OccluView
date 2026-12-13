@@ -1,5 +1,4 @@
-//! Colour-space tests: a texture, a vertex colour and a layer tint must reach
-//! an unencoded `Rgba8Unorm` target unchanged.
+//! Colour tests: texture, vertex colour and tint reach an unencoded RGBA8 target unchanged.
 
 #![allow(clippy::expect_used)]
 
@@ -47,7 +46,6 @@ fn dark_thumbnail_spec() -> ThumbnailSpec {
 }
 
 fn textured_triangle_mesh() -> Mesh {
-    // UV-mapped triangle covering UV space [0,0]-[1,1].
     let mut b = MeshBuilder::new();
     let a = b.push_vertex(
         Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
@@ -68,12 +66,10 @@ fn textured_triangle_mesh() -> Mesh {
     b.build().expect("valid textured mesh")
 }
 
-/// A uniform 1x1 texture of a known RGBA colour, for channel-order assertions.
 fn uniform_texture(rgba: [u8; 4]) -> MeshTexture {
     MeshTexture::new(1, 1, rgba.to_vec())
 }
 
-/// Render the textured triangle with `texture` and return the RGBA8 pixels.
 fn render_uniform_textured(texture: &MeshTexture) -> Vec<u8> {
     let _gpu = gpu_test_lock();
     let mesh = textured_triangle_mesh();
@@ -112,12 +108,9 @@ fn render_uniform_textured(texture: &MeshTexture) -> Vec<u8> {
     .expect("render scene")
 }
 
-/// Channel order survives for warm-white and blue textures. Upload uses
-/// `Rgba8Unorm` and not an sRGB-typed format, which would decode the stored
-/// bytes twice. Sampling reads `tex.rgb`, and readback only flips vertically.
+/// Channel order survives; uploads are `Rgba8Unorm`, not sRGB-typed.
 #[test]
 fn textured_render_preserves_channel_order() {
-    // Warm white dental enamel (R >= G > B).
     let warm = render_uniform_textured(&uniform_texture([250, 240, 225, 255]));
     let mut warm_lit = 0usize;
     let mut warm_ok = 0usize;
@@ -138,7 +131,6 @@ fn textured_render_preserves_channel_order() {
         warm_lit - warm_ok
     );
 
-    // Pure blue must stay blue (B > R), never flip to red.
     let blue = render_uniform_textured(&uniform_texture([0, 0, 255, 255]));
     let mut blue_lit = 0usize;
     let mut blue_ok = 0usize;
@@ -160,7 +152,6 @@ fn textured_render_preserves_channel_order() {
     );
 }
 
-/// The same triangle, coloured through the vertex path instead of a texture.
 fn render_uniform_vertex_colored(rgba: [u8; 4]) -> Vec<u8> {
     let _gpu = gpu_test_lock();
     let mut builder = MeshBuilder::new();
@@ -223,12 +214,8 @@ fn brightest_lit_pixel(pixels: &[u8]) -> Option<[u8; 4]> {
         .map(|px| [px[0], px[1], px[2], px[3]])
 }
 
-/// The same nominal colour must reach the screen the same way through a
-/// texture and through a vertex: both paths store the bytes unchanged.
-///
-/// `TOLERANCE` (20) covers the lighting model's own difference between the two
-/// branches, about a dozen levels, and is far below a colour-space error, which
-/// is forty to eighty levels.
+/// A nominal colour reaches the screen the same way through a texture and a vertex.
+/// `TOLERANCE` covers the lighting difference between branches, not colour-space error.
 #[test]
 fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
     const TOLERANCE: i32 = 20;
@@ -255,8 +242,6 @@ fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
     }
 }
 
-/// Render a white vertex-coloured triangle under `tint` and report the
-/// brightest lit pixel.
 fn render_tinted_white(tint: [f32; 4]) -> Vec<u8> {
     let _gpu = gpu_test_lock();
     let mut builder = MeshBuilder::new();
@@ -310,12 +295,7 @@ fn render_tinted_white(tint: [f32; 4]) -> Vec<u8> {
     .expect("render scene")
 }
 
-/// A layer tint reaches the screen as the number it is, not as a number in
-/// some other colour space.
-///
-/// The layer list draws a swatch beside the tint's name, and that swatch is
-/// the only place the colour is ever labelled. If the swatch applies a
-/// transfer function the renderer does not, the two disagree.
+/// A layer tint reaches the screen as the value it holds.
 #[test]
 fn a_layer_tint_reaches_the_screen_as_the_value_it_holds() {
     const TOLERANCE: f32 = 20.0;

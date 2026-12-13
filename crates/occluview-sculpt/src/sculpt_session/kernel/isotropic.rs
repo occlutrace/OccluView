@@ -1,18 +1,14 @@
 //! Live isotropic remeshing of the surface the current dab produced.
-//! A proposed relocation lands on, and is checked against, the local
-//! surface it replaces before it is committed. Release records history only;
-//! it cannot start another geometry operation.
+//! A relocation lands on and is checked against the local surface it replaces.
 
 use super::remesh::LocalSurface;
 use super::*;
 use crate::RemeshPolicy;
 
-/// Respace settle passes per isotropic cycle.
 const LIVE_RESPACE_PASSES: usize = 2;
-/// Stop the cycle when the largest accepted move is at or below 2% of the
-/// target spacing.
+/// Settle when the largest accepted move is at most 2% of the target spacing.
 const LIVE_RESPACE_SETTLED_SHARE: f64 = 0.02;
-/// Skip a vertex when its pull is at or below 5% of the target spacing.
+/// Skip a vertex whose pull is at most 5% of the target spacing.
 const LIVE_RESPACE_VERTEX_SETTLED_SHARE: f64 = 0.05;
 
 impl SculptSession {
@@ -56,9 +52,8 @@ impl SculptSession {
         self.topo_budget_open = bytes < policy.max_journal_bytes_per_stroke as u64;
     }
 
-    /// Refresh the brush normals of the groups the remesh stages touched. A
-    /// collapse also moves its survivor, and the relaxation slides along these
-    /// normals, so it must read current ones.
+    /// Refresh brush normals for the groups the remesh stages touched.
+    /// Relaxation slides along them, so they must be current.
     fn refresh_remesh_brush_normals(&mut self) {
         if self.topo_touched.is_empty() {
             return;
@@ -101,9 +96,7 @@ impl SculptSession {
             {
                 let surface = LiveSpacing { session: &*self };
                 for &group in &groups {
-                    // Restrict this to live groups, the same domain collapse
-                    // and flip use, so every vertex this cycle may rewire is
-                    // also one it may move.
+                    // Same live-group domain as collapse and flip.
                     if !self.group_is_live(group) {
                         continue;
                     }
@@ -134,8 +127,7 @@ impl SculptSession {
             for (group, target) in steps {
                 let here = self.group_v(group);
                 let target = self.clamp_step_at(group, here, target);
-                // Land on the surface the vertex slides across: its own star
-                // as it stands before the move.
+                // Land on the star the vertex slides across.
                 if !self.fill_local_surface(&[group], &mut star) {
                     continue;
                 }
@@ -150,10 +142,7 @@ impl SculptSession {
                 if step <= 1e-12 {
                     continue;
                 }
-                // A slide must preserve every incident live face and keep each new
-                // face on the star it replaces. A new face differs from that star
-                // only in the moved corner, and its samples are within half a step
-                // of the same points, so a step within tolerance needs no cover test.
+                // A step within tolerance keeps each new face on the star it replaces.
                 let covered = step <= tolerance;
                 let mut safe = true;
                 for &tri in self.topology.incident_triangles(group) {
@@ -180,8 +169,6 @@ impl SculptSession {
                 if !safe {
                     continue;
                 }
-                // Read before the move: the correspondence is the star the
-                // vertex slides across.
                 let material = self.star_material(group, target);
                 self.write_group_position(group, target);
                 if let Some(material) = material {
@@ -193,8 +180,7 @@ impl SculptSession {
             if pass_moved == 0 || largest_pull <= settled_scale {
                 break;
             }
-            // Refresh the whole respace footprint before the next pass derives
-            // its tangential directions.
+            // Refresh the footprint before the next pass derives tangential directions.
             let touched = self.collect_normal_scope(&groups);
             self.refresh_brush_normals_from_positions(&touched);
             self.normal_scope = touched;
@@ -202,7 +188,6 @@ impl SculptSession {
     }
 }
 
-/// Borrowed view of the live welded surface for the shared spacing operator.
 struct LiveSpacing<'a> {
     session: &'a SculptSession,
 }

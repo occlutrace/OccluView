@@ -1,8 +1,6 @@
-//! ASCII STL reader.
-//!
-//! Keywords are case-insensitive and separated by any ASCII whitespace. A
-//! missing trailing `endsolid` is tolerated at end of file; any other
-//! unexpected token is a malformed file.
+//! ASCII STL reader. Keywords are case-insensitive and separated by any ASCII
+//! whitespace. A missing trailing `endsolid` is tolerated at end of file; any
+//! other unexpected token is a malformed file.
 //!
 //! ```text
 //! solid <optional name>
@@ -18,10 +16,8 @@ use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-/// True when `bytes` starts with `solid` plus whitespace and its first 512
-/// bytes are printable ASCII or ASCII whitespace. Binary STL can carry the same
-/// text by chance, so this only selects the ASCII reader, which fails cleanly
-/// on real binary.
+/// Whether `bytes` is text starting with `solid`; binary STL can carry that
+/// prefix by chance, so this only selects the ASCII reader.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
@@ -39,19 +35,12 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
         .all(|&b| b.is_ascii_graphic() || b.is_ascii_whitespace())
 }
 
-/// Read an ASCII STL from `bytes`.
-///
-/// # Errors
-/// - [`FormatError::BadSignature`] if `bytes` does not start with `solid`.
-/// - [`FormatError::Malformed`] on a non-UTF-8 file or a broken token sequence.
+/// Read an ASCII STL from `bytes`; a bad signature or broken token sequence
+/// returns [`FormatError`].
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
-/// As [`read`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)
@@ -84,7 +73,7 @@ pub(crate) fn read_admitted(
     let mut facets = 0_usize;
 
     expect_keyword(&mut tokens, "solid")?;
-    // Optional name (anything until the next `facet` or `endsolid`).
+    // Optional name, up to the next `facet` or `endsolid`.
     while tokens.peek().is_some_and(|next| {
         !next.eq_ignore_ascii_case("facet") && !next.eq_ignore_ascii_case("endsolid")
     }) {
@@ -105,8 +94,7 @@ pub(crate) fn read_admitted(
             .is_some_and(|t| t.eq_ignore_ascii_case("normal"))
         {
             tokens.next();
-            // Some writers write `normal 0 0 0` for "unset"; keep as-is, the
-            // viewer can recompute if needed.
+            // Some writers write `normal 0 0 0` for unset; keep as-is.
             read_vec3(&mut tokens)?
         } else {
             Vec3::ZERO
@@ -261,12 +249,11 @@ endsolid example\n";
 
     #[test]
     fn looks_like_ascii_rejects_binary_with_solid_prefix() {
-        // Binary STL whose 80-byte header happens to begin with "solid", but
-        // whose body contains raw (non-printable) float bytes.
+        // Header says "solid"; the body holds non-printable float bytes.
         let mut bytes = vec![0u8; 200];
         bytes[..5].copy_from_slice(b"solid");
         bytes[5] = b' ';
-        bytes[84] = 0xFF; // raw float junk inside the body
+        bytes[84] = 0xFF;
         bytes[85] = 0x00;
         bytes[86] = 0x80;
         bytes[87] = 0x3F;

@@ -46,9 +46,9 @@ fn camera_looking_at_origin() -> GpuCamera {
 fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     GpuMeshUniform {
         model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
             0.0, 0.0, 0.0, 1.0,
         ],
         tint,
@@ -62,12 +62,7 @@ fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     }
 }
 
-/// A shallow dome in one uniform colour.
-///
-/// The curvature is required: a flat triangle has uniform luminance under any
-/// lighting, so a shading test built on one would pass whatever the shader did.
-/// The raised centre makes the normals, and therefore the shading, vary across
-/// the surface.
+/// A shallow dome in one uniform colour; the curvature makes the shading vary.
 fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     const RING: usize = 12;
     let mut builder = MeshBuilder::new();
@@ -94,8 +89,7 @@ fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     builder.build().expect("valid dome mesh")
 }
 
-/// A dome whose rim sweeps a colour ramp, so the surface carries a real
-/// transition instead of one flat colour.
+/// A dome whose rim sweeps a colour ramp.
 fn ramped_dome_mesh(stops: &[[u8; 4]]) -> Mesh {
     const RING: usize = 24;
     let mut builder = MeshBuilder::new();
@@ -128,7 +122,7 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
     let uniform = GpuMeshUniform {
         measured_map: 1,
-        // The default scan tint is warm stone. A measured map must ignore it.
+        // A measured map must ignore the default scan tint.
         ..identity_uniform([0.98, 0.90, 0.80, 1.0], 1.0)
     };
     let entries = [occluview_render::SceneDrawEntry {
@@ -145,15 +139,11 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
     .expect("render scene")
 }
 
-/// The deviation ramp endpoints in this file. They mirror `occluview-align`;
-/// nothing checks that they stay equal.
+/// Deviation ramp endpoints; they mirror `occluview-align`, unchecked.
 const DEVIATION_ZERO: [u8; 4] = [49, 111, 216, 255];
 const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];
 
-/// The colours that reach the screen are the colours that were uploaded.
-///
-/// The shader may scale all channels by one shade factor but must not tint or
-/// blend the measured colour.
+/// Uploaded colours reach the screen unchanged apart from one uniform shade factor.
 #[test]
 fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     let _gpu = gpu_test_lock();
@@ -161,22 +151,18 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
         let pixels = render_measured_dome(&colored_dome_mesh(uploaded));
         let mut covered = 0usize;
         for px in pixels.as_chunks::<4>().0 {
-            // A single-sample target leaves background pixels at exactly the
-            // clear colour, so anything else is a fragment of the dome.
+            // A single-sample target leaves background at the clear colour.
             if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
                 continue;
             }
             covered += 1;
-            // The shade that explains the brightest uploaded channel, then the
-            // same shade has to explain the other two.
+            // One shade factor must explain all three channels.
             let (slot, brightest) = (0..3)
                 .map(|slot| (slot, uploaded[slot]))
                 .max_by_key(|(_, value)| *value)
                 .expect("a brightest channel");
             let shade = f64::from(px[slot]) / f64::from(brightest);
-            // The shader keeps the factor within 0.96..=1.05; the channel is
-            // stored in eight bits, so the ratio read back is off by up to one
-            // step of the brightest channel either way.
+            // Shade stays within 0.96..=1.05, plus one 8-bit step of the brightest channel.
             let step = 1.0 / f64::from(brightest);
             assert!(
                 (0.96 - step..=1.06 + step).contains(&shade),
@@ -195,7 +181,7 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     }
 }
 
-/// A surface whose deviation sweeps the ramp must keep the transition on screen.
+/// A swept deviation keeps its transition on screen.
 #[test]
 fn a_swept_deviation_arrives_on_screen_as_a_transition() {
     let _gpu = gpu_test_lock();

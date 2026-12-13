@@ -120,24 +120,20 @@ fn slice_cam() -> SliceCam {
     }
 }
 
-/// A slice preview must reuse one texture id across pose changes; a new id per
-/// render frees a painted texture before submit.
 #[test]
 fn slice_preview_reuses_one_texture_id_across_pose_changes() {
     let ctx = egui::Context::default();
     let eye = Vec3::new(0.0, 0.0, 100.0);
     let mut tool = CutTool::default();
     tool.enable();
-    // Mesh mode owns the offscreen texture; Lines has none to keep alive.
+    // Mesh mode owns the offscreen texture.
     tool.section.set_display_mode(SectionDisplay::Mesh);
 
-    // First hover + slice render.
     tool.update(&hover(Vec3::ZERO), eye);
     tool.store_slice(&ctx, slice_image(), slice_cam());
     let first_id = tool.section.texture_id().expect("slice texture");
     assert!(tool.slice_visible(), "a rendered slice is shown");
 
-    // A new hover pose hides the stale slice but keeps the handle alive.
     tool.update(&hover(Vec3::new(1.0, 0.0, 0.0)), eye);
     assert!(
         !tool.slice_visible(),
@@ -148,7 +144,6 @@ fn slice_preview_reuses_one_texture_id_across_pose_changes() {
         "the handle survives the pose change (stable id, no free)"
     );
 
-    // Re-render the slice for the new pose: same id, so nothing is freed.
     tool.store_slice(&ctx, slice_image(), slice_cam());
     let second_id = tool.section.texture_id().expect("slice texture");
     assert_eq!(
@@ -177,8 +172,7 @@ fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
     let ctx = egui::Context::default();
     let mut handle: Option<egui::TextureHandle> = None;
 
-    // Two frames that mirror the app's slice lifecycle: update the texture in
-    // place, paint it, then update it again in place.
+    // Mirrors the app's slice lifecycle: update in place, paint, update in place.
     for _ in 0..2 {
         let out = ctx.run_ui(egui::RawInput::default(), |ui| {
             match handle.as_mut() {
@@ -195,7 +189,6 @@ fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
             }
             let id = handle.as_ref().expect("handle").id();
             ui.image((id, egui::vec2(4.0, 4.0)));
-            // Second render pass: update in place, do not reallocate.
             handle
                 .as_mut()
                 .expect("handle")
@@ -212,10 +205,7 @@ fn a_painted_slice_texture_is_never_freed_in_the_same_frame() {
     }
 }
 
-/// Control for the invariant test above: a fresh `load_texture` per render,
-/// dropping the just-painted handle, does put the painted id into this frame's
-/// `textures_delta.free`. If this stops reproducing, the invariant test is
-/// vacuous.
+/// Control: a fresh `load_texture` per render frees the painted id in-frame.
 #[test]
 fn load_texture_per_render_frees_the_painted_id_in_frame() {
     use egui::epaint::Primitive;
@@ -224,14 +214,13 @@ fn load_texture_per_render_frees_the_painted_id_in_frame() {
     let ctx = egui::Context::default();
     let mut handle: Option<egui::TextureHandle> = None;
     let out = ctx.run_ui(egui::RawInput::default(), |ui| {
-        // Allocate and paint the first texture.
         handle = Some(
             ui.ctx()
                 .load_texture("slice", slice_image(), egui::TextureOptions::LINEAR),
         );
         let painted_id = handle.as_ref().expect("handle").id();
         ui.image((painted_id, egui::vec2(4.0, 4.0)));
-        // Replacing it drops the texture that was painted in this frame.
+        // Replacing drops the texture painted this frame.
         handle = Some(
             ui.ctx()
                 .load_texture("slice", slice_image(), egui::TextureOptions::LINEAR),
@@ -267,7 +256,6 @@ fn section_display_defaults_to_lines_and_resets_on_disable() {
     tool.enable();
     tool.section.set_display_mode(SectionDisplay::Mesh);
     tool.section.set_magnet(false);
-    // Prefs persist across pose changes within one cut session.
     let eye = Vec3::new(0.0, 0.0, 100.0);
     tool.update(&hover(Vec3::new(1.0, 0.0, 0.0)), eye);
     assert_eq!(
@@ -277,7 +265,6 @@ fn section_display_defaults_to_lines_and_resets_on_disable() {
     );
     assert!(!tool.section.magnet(), "magnet persists in session");
 
-    // Disabling the tool restores the defaults.
     tool.disable();
     assert_eq!(tool.section.display_mode(), SectionDisplay::Lines);
     assert!(tool.section.magnet());
@@ -285,7 +272,7 @@ fn section_display_defaults_to_lines_and_resets_on_disable() {
 
 #[test]
 fn lines_mode_shows_the_panel_from_the_live_pose_without_a_render() {
-    let mut tool = CutTool::default(); // Lines by default.
+    let mut tool = CutTool::default();
     tool.enable();
     assert!(!tool.slice_visible(), "no pose yet, nothing to show");
     assert!(!tool.wants_offscreen_slice(), "Lines skips the GPU slice");
@@ -308,7 +295,6 @@ fn mesh_mode_wants_the_offscreen_slice() {
     tool.enable();
     tool.section.set_display_mode(SectionDisplay::Mesh);
     assert!(tool.wants_offscreen_slice());
-    // Entering Mesh hides any stale slice until a fresh render lands.
     assert!(!tool.section.slice_ready());
     assert!(tool.section.needs_render());
 }
@@ -336,15 +322,12 @@ fn probe_plant_is_world_fixed_seeds_the_thickness_and_keeps_the_main_view_whole(
     );
     assert!(tool.is_active() && tool.is_planted() && tool.is_probe_linked());
     assert_eq!(tool.pose().expect("pose"), pose);
-    // Additional view, not a slice of the main model: the clip stays off so the
-    // 3D model and its thickness marker stay whole.
+    // Additional view, not a slice of the main model: the clip stays off.
     assert_eq!(tool.viewport_clip_plane(bbox()).enabled, 0);
-    // The panel shows from the live pose and carries the same wall reading.
     assert!(tool.slice_visible());
     assert_eq!(tool.section.ruler().thickness_reading_mm(), Some(2.0));
     assert_eq!(tool.section.measure_mode(), SliceMeasureMode::Thickness);
 
-    // An orbit must not move the planted probe disc or its reading.
     let eye = Vec3::new(0.0, 0.0, 100.0);
     let out = tool.update(&frame(None, false), eye);
     assert!(!out.pose_changed, "orbit must not sweep the probe section");

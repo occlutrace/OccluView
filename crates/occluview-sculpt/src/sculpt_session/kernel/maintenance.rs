@@ -6,10 +6,7 @@ use super::*;
 const NO_FACE_SLOT: u32 = u32::MAX;
 
 impl SculptSession {
-    /// Post-dab upkeep, bounded to the dab footprint: update the ray buckets
-    /// for rewired and moved faces, refresh the step budget and normals, and
-    /// report the dirty vertices. The brush grid is relocated by the write and
-    /// merge sites.
+    /// Post-dab upkeep bounded to the dab footprint; returns the dirty vertex groups.
     pub(crate) fn after_dab_maintenance(&mut self) -> Vec<u32> {
         let mut changed = std::mem::take(&mut self.region_candidates);
         changed.clear();
@@ -28,14 +25,11 @@ impl SculptSession {
             self.region_candidates = changed;
             return Vec::new();
         }
-        // The remesh cycle leaves the ray grid to this one pass. Merges shorten
-        // the face list, so the ids past its end leave the grid first.
+        // Merges shorten the face list, so the ids past its end leave the grid first.
         if self.rays.triangle_cells.len() > self.live_tris as usize {
             self.rays.drop_triangles(self.live_tris);
         }
-        // Pure rewires move no vertex, so the snapshot compare above misses
-        // them: their incident triangles still change corners, normals, and
-        // ray spans. Refresh those rows explicitly (footprint-bounded).
+        // Pure rewires move no vertex, so the snapshot compare above misses them.
         let topo_groups = std::mem::take(&mut self.topo_touched);
         if !topo_groups.is_empty() {
             let topo_tri_generation = self.next_tri_stamp();
@@ -53,8 +47,7 @@ impl SculptSession {
                     .update_triangles(&self.verts, &self.tris, &topo_triangles);
             }
         }
-        // Faces a caller's own pick tree must re-test against the live
-        // positions: every incident face of a moved or rewired group.
+        // Every incident face of a moved or rewired group, for callers' pick trees.
         let dirty_generation = self.next_tri_stamp();
         let mut dirty = std::mem::take(&mut self.dab_dirty_triangles);
         dirty.clear();
@@ -69,7 +62,6 @@ impl SculptSession {
         dirty.sort_unstable();
         dirty.dedup();
         self.dab_dirty_triangles = dirty;
-        // Update only triangles whose cell span changed.
         let tri_generation = self.next_tri_stamp();
         let mut respan_triangles = std::mem::take(&mut self.normal_scope);
         respan_triangles.clear();
@@ -98,8 +90,7 @@ impl SculptSession {
         }
         if !respan_triangles.is_empty() {
             respan_triangles.sort_unstable();
-            // The grid widens to hold whatever moved; it never re-bins the mesh
-            // mid-stroke.
+            // The grid widens to hold what moved; it never re-bins mid-stroke.
             self.rays
                 .update_triangles(&self.verts, &self.tris, &respan_triangles);
         }
@@ -140,7 +131,6 @@ impl SculptSession {
         scope
     }
 
-    /// Refresh welded brush normals and split display normals for the scope.
     pub(crate) fn refresh_scope_normals(&mut self, scope: &[u32]) {
         if scope.is_empty() {
             return;
@@ -312,10 +302,7 @@ impl SculptSession {
                     display_normals[offset + 2],
                 )
                 .normalize_or_zero();
-                // A vertex whose incident faces are all filtered out of the
-                // display field accumulates nothing, and publishing that zero
-                // shades it as a spike. Fall back to the welded brush normal,
-                // which is the geometry the brush itself works from.
+                // All faces filtered out leaves a zero normal, which shades as a spike.
                 let normal = if normal.length_squared() > f32::EPSILON {
                     normal
                 } else {
@@ -359,9 +346,7 @@ impl SculptSession {
         }
     }
 
-    /// Refresh normals used by the geometry kernel before respace. The
-    /// display-only split normals wait until post-dab maintenance, after the
-    /// final positions for the dab are fixed.
+    /// Refresh kernel normals before respace; display split normals wait for post-dab upkeep.
     pub(crate) fn refresh_brush_normals_from_positions(&mut self, scope: &[u32]) {
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
@@ -431,9 +416,7 @@ impl SculptSession {
         }
     }
 
-    /// Area of every group: Voronoi-approximate, one third of each incident
-    /// triangle, one share per corner occurrence; the accumulation matches
-    /// [`Self::refresh_scope_normals`]. Called once when the session opens.
+    /// Area of every group: one third of each incident triangle per corner. Called once at open.
     pub(crate) fn compute_all_group_areas(&self) -> Vec<f32> {
         let mut areas = vec![0.0f32; self.topology.group_count()];
         for t in self.tris.as_chunks::<3>().0 {

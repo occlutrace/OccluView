@@ -18,7 +18,6 @@ pub(super) struct HistoryEntry {
     pub(super) bytes: usize,
     pub(super) on_undo_stack: bool,
 }
-/// A reserved command awaiting commit.
 pub(super) struct PendingEntry {
     pub(super) id: HistoryCommandId,
     pub(super) participants: Vec<SceneKey>,
@@ -62,8 +61,7 @@ pub(super) struct EditCheckpoint {
 }
 
 impl WorkspaceHistory {
-    /// Whether this scene still owns history references besides `except`.
-    /// Checkpoint snapshots and pending reservations also count.
+    /// Whether this scene still owns history references besides `except`, including checkpoints and pending reservations.
     pub(crate) fn has_other_commands_for_scene(
         &self,
         scope: SceneKey,

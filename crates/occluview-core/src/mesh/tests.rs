@@ -123,10 +123,6 @@ fn a_live_vertex_pick_checks_triangles_that_left_the_original_bvh_bounds() {
 
 #[test]
 fn an_uncached_sculpt_snapshot_holds_the_same_geometry_without_the_caches() {
-    // Same content, none of the derived work: this is the form used for an undo
-    // baseline, which is stored and usually dropped. On a million-vertex layer
-    // the cached form costs 46 ms and this one 24 ms, and the difference lands
-    // on the first dab of every stroke.
     let mesh = Mesh::new(
         Some("tri".into()),
         vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
@@ -151,22 +147,13 @@ fn an_uncached_sculpt_snapshot_holds_the_same_geometry_without_the_caches() {
         !snapshot.bvh_is_ready(),
         "the undo baseline must not pay for a BVH refit"
     );
-    // Uncached does not mean wrong: every derived value is still available.
     let box_of_snapshot = snapshot.bbox_cached();
     assert!((box_of_snapshot.min.z - 5.0).abs() < 1e-5);
     assert!((box_of_snapshot.max.z - 5.0).abs() < 1e-5);
 
-    // A length mismatch is still refused, same as the cached form.
     assert!(mesh.with_sculpted_vertices_uncached(Vec::new()).is_none());
 }
 
-/// Pairwise agreement within a pile of coincident vertices costs k^2 dot
-/// products on the loading thread, with no cancellation: measured 19 ms at
-/// k=2000, 214 ms at k=8000 and 1.30 s at k=20000, which extrapolates to
-/// minutes at k=200000 -- inside `dllhost`, holding a thumbnail lane long after
-/// Explorer has given up on the request. Judging agreement against the group
-/// mean above a threshold makes it linear: the same three sizes cost 2.3 ms,
-/// 4.9 ms and 11.4 ms.
 #[test]
 fn a_huge_coincident_vertex_group_stays_linear() {
     let group = 20_000usize;
@@ -192,16 +179,10 @@ fn a_huge_coincident_vertex_group_stays_linear() {
     let elapsed = started.elapsed();
 
     assert_eq!(mesh.vertices().len(), group * 3);
-    // The ceiling has to sit between the two forms, so both were measured in
-    // the test profile at this k: linear 8.6 ms, quadratic 1.14 s -- 130x
-    // apart. 300 ms leaves the linear form 35x of headroom, which survives a
-    // much slower runner, and still catches the quadratic form on a machine
-    // three times faster -- 1.14 s over three is still past it.
     assert!(
         elapsed < std::time::Duration::from_millis(300),
         "coincident-group normal smoothing took {elapsed:?}; expected the linear path"
     );
-    // The coherent group agrees, so every member keeps a usable normal.
     let shared = mesh
         .vertices()
         .iter()
@@ -335,7 +316,6 @@ fn bbox_is_computed_and_cached() {
     let b = mesh.bbox();
     assert_eq!(b.min, Vec3::new(-1.0, -2.0, 0.0));
     assert_eq!(b.max, Vec3::new(3.0, 4.0, 0.0));
-    // Cached: second call must return the same value.
     assert_eq!(mesh.bbox(), b);
 }
 
@@ -394,8 +374,7 @@ fn vertex_no_uv_is_not_detected() {
 
 #[test]
 fn vertex_layout_has_uv_appended() {
-    // 36 bytes: position@0, normal@12, color@24, uv@28 ([f32;2] = 8 bytes
-    // after `color`), no padding holes, all naturally aligned (max align = 4).
+    // Layout: position@0, normal@12, color@24, uv@28, 36 bytes.
     assert_eq!(size_of::<Vertex>(), 36);
     let sample = Vertex {
         position: [1.0, 2.0, 3.0],
@@ -479,22 +458,16 @@ fn topology_id_survives_clone_but_changes_for_new_mesh() {
 #[test]
 #[should_panic(expected = "assertion")]
 fn a_texture_buffer_of_the_wrong_size_is_rejected() {
-    // `MeshTexture::new` states the length requirement in its documentation. A
-    // debug-only check would let a release build hold a buffer shorter than the
-    // dimensions the renderer indexes it with.
     drop(MeshTexture::new(2, 2, vec![0; 15]));
 }
 
 #[test]
 #[should_panic(expected = "texture dimensions overflow RGBA8 byte length")]
 fn a_texture_with_overflowing_dimensions_is_rejected() {
-    // Overflowing dimensions must be refused, not wrapped. On 32-bit targets the
-    // overflow happens one multiply earlier than on 64-bit.
     drop(MeshTexture::new(1_u32 << 31, 1_u32 << 31, Vec::new()));
 }
 
-/// A mesh with enough spread for a principal frame to exist: a flat strip
-/// longer than it is wide, which is the shape a dental arch reduces to.
+/// A flat strip longer than it is wide, like a dental arch.
 fn arch_like_mesh() -> Mesh {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -513,8 +486,6 @@ fn arch_like_mesh() -> Mesh {
 
 #[test]
 fn the_cold_snapshot_keeps_the_principal_frame_and_loses_only_the_box() {
-    // The cold snapshot drops the box but keeps the principal frame, which
-    // cannot be recomputed.
     let mesh = arch_like_mesh();
     let frame = mesh
         .principal_frame_cached()
