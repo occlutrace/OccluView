@@ -1,7 +1,4 @@
-//! PLY (Polygon File Format) reader: ASCII and binary, little- or big-endian.
-//!
-//! The header's `format` line selects the parser; property names, order and
-//! unknown properties all come from the header.
+//! PLY reader: ASCII and binary, little- or big-endian.
 
 pub(crate) mod ascii;
 pub(crate) mod binary;
@@ -12,14 +9,11 @@ mod plan;
 use crate::error::FormatError;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture};
 
-/// Per-corner texture coordinates from a face element's `texcoord` list.
-/// A vertex whose corners disagree is copied once per coordinate.
+/// Per-corner texture coordinates from a face's `texcoord` list.
 #[derive(Default)]
 pub(crate) struct FaceTexCoords {
     flip_v: bool,
-    /// Whether a picture exists for the coordinates to address.
     has_picture: bool,
-    /// One coordinate per triangle corner, in triangle order.
     corners: Vec<[f32; 2]>,
 }
 
@@ -32,8 +26,7 @@ impl FaceTexCoords {
         }
     }
 
-    /// Record one polygon's corner coordinates, fanned as the readers fan it.
-    /// Fails unless the list holds exactly two coordinates per corner.
+    /// Record one polygon's corner coordinates; fails unless two coordinates per corner.
     pub(crate) fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
         if corners.len().checked_mul(2) != Some(coords.len()) {
             return Err(FormatError::Malformed {
@@ -67,12 +60,10 @@ impl FaceTexCoords {
     }
 }
 
-/// Read a PLY from raw bytes, dispatching on the header's `format` line.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
-/// As [`read`], choosing how vertex normals are produced.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Ply,
@@ -83,7 +74,6 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
 }
 
 /// Read a PLY whose memory has been admitted.
-/// `atlas_beside` says the caller found the picture the header names.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -92,7 +82,6 @@ pub(crate) fn read_admitted(
     // A leading UTF-8 BOM is metadata, not content: strip it before the signature check.
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     let mut parsed = header::parse(bytes)?;
-    // Coordinates are read only when something can address them; decode the header's image first.
     let embedded = embedded_texture(&parsed.texture);
     parsed.keep_corner_uvs = atlas_beside || embedded.is_some();
     let mut mesh = match parsed.format {
@@ -100,7 +89,7 @@ pub(crate) fn read_admitted(
         header::Format::BinaryLittleEndian => binary::read_le_shaded(&parsed, shading)?,
         header::Format::BinaryBigEndian => binary::read_be_shaded(&parsed, shading)?,
     };
-    // An image on a mesh without coordinates paints one flat texel over the layer.
+    // An image on a mesh without coordinates paints one flat texel.
     if mesh.has_uvs() {
         if let Some(texture) = embedded {
             mesh.set_texture(texture);
@@ -121,7 +110,6 @@ pub(crate) fn estimate_declared_bytes(bytes: &[u8]) -> Result<u64, FormatError> 
                 .any(|property| matches!(property, header::Property::Scalar { .. }))
     });
     if empty_vertex_rows {
-        // The reader rejects such a row before allocating, so the count adds no peak.
         return Ok(0);
     }
     Ok(declared_memory_bytes(&parsed))
@@ -186,14 +174,12 @@ pub(crate) fn max_encoded_bytes() -> usize {
 }
 
 /// Decode the texture an export carried in its own header.
-/// A header that names a file but carries no image yields `None`; a corrupt image is ignored.
 fn embedded_texture(comments: &header::TextureComments) -> Option<MeshTexture> {
     if let Some(format) = comments.format.as_deref() {
         if format != "png" && format != "jpeg" {
             return None;
         }
     }
-    // Capped during parsing; a payload that tripped it has nothing to decode.
     if comments.encoded_too_long {
         return None;
     }

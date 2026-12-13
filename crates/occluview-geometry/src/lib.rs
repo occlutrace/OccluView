@@ -85,18 +85,15 @@ fn average_duplicate_normal_clusters(
 }
 
 /// Scale-free facet-shape threshold on `(2 * area / longest_edge^2)^2`.
-/// A facet above it contributes a normal.
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
-/// Whether a facet is not degenerate under [`DEGENERATE_AREA_SIN`].
 #[inline]
 #[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
     face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN
 }
 
-/// Closest parameter on segment `a -> b` to `point`, and squared distance to
-/// that point. A degenerate segment yields parameter zero.
+/// Closest parameter on segment `a -> b` to `point`, and squared distance.
 #[must_use]
 pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let along = b - a;
@@ -109,22 +106,17 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
     (t, point.distance_squared(a + along * t))
 }
 
-/// Above this many vertices at one position, normal agreement is judged by
-/// directional clustering rather than pairwise. Bounds the work per group.
+/// Above this many coincident vertices, normal agreement uses clustering.
 pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
 
-/// Cluster limit for one coincident group; a group past it is left alone.
 pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 
-/// Dot-product threshold for two normals to count as the same direction.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
-/// Lattice step for deciding two positions are the same point when welding
-/// normals. Shared by the loader and the edit kernels.
+/// Lattice step for deciding two positions are the same point.
 pub const COINCIDENT_POSITION_EPS_MM: f32 = 0.002;
 
 /// Quantize a position onto the [`COINCIDENT_POSITION_EPS_MM`] lattice.
-/// Equal keys mean the same point for normal welding.
 #[must_use]
 pub fn coincident_position_key(position: [f32; 3]) -> [i32; 3] {
     [
@@ -150,9 +142,7 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
-/// Area-weighted vertex normals from a triangle list and a position lookup.
-/// Out-of-range corners and facets below [`DEGENERATE_AREA_SIN`] contribute
-/// nothing, leaving a zero normal for the caller's fallback.
+/// Area-weighted vertex normals; degenerate facets leave zero.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,
@@ -186,8 +176,7 @@ pub fn accumulate_smooth_normals(
     normals
 }
 
-/// Which part of a triangle contains its closest point. Edge `k` joins corner
-/// `k` to corner `(k + 1) % 3`.
+/// Which part of a triangle contains its closest point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClosestTriangleFeature {
     Face,
@@ -195,7 +184,6 @@ pub enum ClosestTriangleFeature {
     Corner(u8),
 }
 
-/// Closest point on a triangle to `point`, and the feature containing it.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
@@ -256,7 +244,6 @@ pub fn closest_feature_on_triangle(
     (a + ab * (vb / total) + ac * (vc / total), Face)
 }
 
-/// Closest point on a triangle to `point`.
 #[must_use]
 pub fn closest_point_on_triangle(point: DVec3, a: DVec3, b: DVec3, c: DVec3) -> DVec3 {
     closest_feature_on_triangle(point, a, b, c).0
@@ -282,7 +269,6 @@ mod tests {
             coincident_position_key(outside),
             "positions well outside it must not be"
         );
-        // Non-finite input arrives from files and must not panic.
         assert_eq!(
             coincident_position_key([f32::NAN, f32::INFINITY, 0.0]),
             [0, 0, 0]

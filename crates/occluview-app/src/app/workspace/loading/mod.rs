@@ -98,8 +98,7 @@ impl LoadCoordinator {
         }
     }
 
-    /// Take the earliest eligible request if it belongs to `scene_key`. A blocked Append
-    /// never blocks another scene and never lets a later same-scene request overtake it.
+    /// Take the earliest eligible request for `scene_key`; a blocked Append holds its place.
     pub(crate) fn take_next_for(
         &mut self,
         scene_key: SceneKey,
@@ -203,7 +202,6 @@ impl LoadCoordinator {
             .flatten()
     }
 
-    /// Mark work for dead scene lifetimes. A running decoder keeps its slot until it returns.
     pub(crate) fn reap_retired(&mut self, live_keys: &[SceneKey]) {
         self.queued
             .retain(|request| live_keys.contains(&request.scene_key));
@@ -235,14 +233,12 @@ impl LoadCoordinator {
         }
     }
 
-    /// Install a request after `take_next_for`; both slots must be empty.
     pub(crate) fn install_active(&mut self, active: PendingSceneLoad) {
         debug_assert!(self.active.is_none());
         debug_assert!(self.decoded.is_none());
         self.active = Some(active);
     }
 
-    /// Park one decoded result; the next decoder stays blocked meanwhile.
     pub(crate) fn park_decoded(&mut self, decoded: DecodedSceneLoad) {
         debug_assert!(self.active.is_none());
         debug_assert!(self.decoded.is_none());

@@ -46,8 +46,8 @@ impl MeshBuilder {
         self
     }
 
-    /// Bound the geometry by the source file size; over-budget pushes are dropped and
-    /// `build` returns [`CoreError::MeshOutgrewItsSource`].
+    /// Bound the geometry by the source size; over-budget pushes are dropped and
+    /// `build` fails.
     #[inline]
     #[must_use]
     pub const fn from_input_of(mut self, input_bytes: usize) -> Self {
@@ -76,8 +76,7 @@ impl MeshBuilder {
         self
     }
 
-    /// Push a vertex; returns its index. Over budget the vertex is dropped, the
-    /// returned index repeats the previous one, and `build` reports the failure.
+    /// Push a vertex; over budget it is dropped, the returned index repeats, and `build` fails.
     #[inline]
     pub fn push_vertex(&mut self, v: Vertex) -> u32 {
         if !self.within_budget(BYTES_PER_VERTEX) {
@@ -90,7 +89,6 @@ impl MeshBuilder {
     }
 
     /// Give every face corner its own texture coordinate, splitting seam vertices.
-    /// A list whose length differs from the index count is ignored.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
         use std::collections::hash_map::Entry;
         use std::collections::HashMap;
@@ -176,8 +174,7 @@ impl MeshBuilder {
         Ok(mesh)
     }
 
-    /// Finalize for rendering rather than editing; errors are those of
-    /// [`Mesh::new_for_preview`].
+    /// Finalize for rendering rather than editing; errors are those of [`Mesh::new_for_preview`].
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {
         if self.outgrew_source {
             return Err(CoreError::MeshOutgrewItsSource {
