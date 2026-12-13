@@ -402,6 +402,8 @@ fn clip_triangle(
     Ok(output)
 }
 
+/// Plane side, canonical edge and both endpoint payloads, so intersections that
+/// differ only by side or payload stay distinct and are not welded.
 fn intersection_key(
     plane: PlaneSide,
     first_canonical: u32,
@@ -560,7 +562,8 @@ fn push_vertex(vertices: &mut Vec<EditVertex>, vertex: EditVertex) -> Result<u32
     Ok(index)
 }
 
-/// On-plane snap tolerance in millimetres, bounded relative to the kerf.
+/// On-plane snap tolerance in millimeters: the bounding-box diagonal, at least 1,
+/// times `8 * f32::EPSILON`, floored at `64 * f64::EPSILON` and capped at 5 % of the kerf.
 fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
