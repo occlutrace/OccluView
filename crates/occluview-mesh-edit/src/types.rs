@@ -5,7 +5,7 @@ use super::MeshEditError;
 pub struct EditVertex {
     /// Position in mesh space, in millimeters.
     pub position: [f32; 3],
-    /// Shading normal, zero for a vertex with no faces.
+    /// Shading normal in mesh space; zero when unset.
     pub normal: [f32; 3],
     /// sRGBA, packed 0..=255; white often means no color.
     pub color: [u8; 4],
@@ -26,8 +26,8 @@ impl EditVertex {
     }
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 /// Connectivity model of an edit payload.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshTopology {
     #[default]
     /// Indexed triangles, three indices per face.
@@ -36,8 +36,8 @@ pub enum MeshTopology {
     PointCloud,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
 /// Vertex and index buffers with the topology they follow.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MeshEditBuffers {
     /// Vertex payloads.
     pub vertices: Vec<EditVertex>,
@@ -55,15 +55,15 @@ impl MeshEditBuffers {
     }
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 /// Source of attributes for vertices created during an edit.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GeneratedVertexPolicy {
     /// Average color and UV from the two boundary endpoints.
     InterpolateBoundary,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 /// Attribute rules applied when an edit creates geometry.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct MeshEditAttributePolicy {
     /// Policy for each generated vertex.
     pub generated_vertex_policy: GeneratedVertexPolicy,
@@ -77,6 +77,7 @@ impl Default for MeshEditAttributePolicy {
     }
 }
 
+/// Options that control a mesh edit and its output.
 // No `Eq`: `max_rim_perimeter_mm` is an `f32`.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct MeshEditOptions {
@@ -130,8 +131,8 @@ impl MeshEditOptions {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
 /// Per-triangle selection mask.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FaceSelection {
     /// One flag per triangle; `true` means selected.
     selected_faces: Vec<bool>,
@@ -188,15 +189,15 @@ impl FaceSelection {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
 /// Non-fatal issue detected during an edit.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MeshEditWarning {
     /// A boundary loop was skipped as border, oversize, or damaged.
     DegenerateGeometry,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
 /// Counts and warnings describing one edit.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MeshEditReport {
     /// Vertex count before the edit.
     pub input_vertices: usize,
@@ -212,7 +213,7 @@ pub struct MeshEditReport {
     pub filled_holes: usize,
     /// Rims left open because they are the scan border.
     pub skipped_border_rims: usize,
-    /// Rims left open because they exceed a size cap.
+    /// Rims left open because they exceed the loop or perimeter cap.
     pub skipped_oversize_rims: usize,
     /// Rims left open because their cap could not be built.
     pub skipped_damaged_rims: usize,
@@ -224,8 +225,8 @@ pub struct MeshEditReport {
     pub warnings: Vec<MeshEditWarning>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
 /// Edited mesh together with its report.
+#[derive(Clone, Debug, PartialEq)]
 pub struct MeshEditResult {
     /// Output geometry.
     pub mesh: MeshEditBuffers,

@@ -31,7 +31,7 @@ pub struct SceneMesh {
     pub mesh: Arc<Mesh>,
     /// Placement applied to the mesh geometry.
     pub transform: Affine3A,
-    /// RGBA multiplier applied to the layer's base colour.
+    /// RGBA multiplier applied to the layer's base color.
     pub tint: [f32; 4],
     /// Alpha multiplier; the builder clamps it to `0..=1`.
     pub opacity: f32,
@@ -39,9 +39,9 @@ pub struct SceneMesh {
     pub visible: bool,
     /// Draw triangle edges over the surface.
     pub wireframe: bool,
-    /// Colour back-facing triangles red as an orientation check.
+    /// Color back-facing triangles red as an orientation check.
     pub show_orientation: bool,
-    /// Whether vertex colours and textures may replace the neutral material.
+    /// Whether vertex colors and textures may replace the neutral material.
     pub show_vertex_colors: bool,
     /// Sample the attached texture when the layer has one.
     pub show_texture: bool,
@@ -87,7 +87,7 @@ impl SceneMesh {
         self
     }
 
-    /// Returns the declared units and the scale applied to reach millimetres.
+    /// Returns the declared units and the scale applied to reach millimeters.
     #[inline]
     #[must_use]
     pub fn import_units(&self) -> UnitInterpretation {
@@ -155,13 +155,13 @@ impl SceneMesh {
         true
     }
 
-    /// Replace the overlay colours, or clear them when `colors` is `None`.
+    /// Replace the overlay colors, or clear them when `colors` is `None`.
     #[inline]
     pub fn set_overlay(&mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) {
         self.overlay = colors.map(|colors| MeshOverlay { kind, colors });
     }
 
-    /// Set overlay colours and return the layer.
+    /// Set overlay colors and return the layer.
     #[inline]
     #[must_use]
     pub fn with_overlay(mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) -> Self {
@@ -261,7 +261,7 @@ impl SceneMesh {
         self
     }
 
-    /// Set whether per-vertex colours are drawn.
+    /// Set whether per-vertex colors are drawn.
     #[inline]
     #[must_use]
     pub fn with_show_vertex_colors(mut self, show_vertex_colors: bool) -> Self {

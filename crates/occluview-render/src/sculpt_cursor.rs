@@ -49,7 +49,7 @@ pub enum SculptFeedbackStyle {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptBrushUniform {
-    /// World-space centre of the footprint.
+    /// World-space center of the footprint.
     pub center: [f32; 3],
     /// Footprint radius in world units.
     pub radius: f32,

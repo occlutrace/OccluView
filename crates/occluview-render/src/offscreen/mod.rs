@@ -58,11 +58,11 @@ impl Offscreen {
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
     }
 
-    /// Create a renderer that tries hardware first and falls back to software.
+    /// Create a renderer that probes hardware first and falls back when it cannot draw.
     ///
     /// # Errors
     ///
-    /// Returns an error when neither a hardware adapter nor the software fallback can be initialized.
+    /// Returns an error when neither a hardware adapter nor the fallback adapter can be initialized.
     pub async fn new_prefer_hardware() -> Result<Self, RenderError> {
         Self::new_with_adapter_policy(
             AdapterPolicy::HardwareThenFallback,

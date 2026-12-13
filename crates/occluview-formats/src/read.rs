@@ -34,7 +34,7 @@ pub fn read_file(path: &Path) -> Result<Mesh, FormatError> {
     read_file_loaded(path).map(|loaded| loaded.mesh)
 }
 
-/// Read one file into a mesh with its format and unit interpretation, using reconstructed shading.
+/// Read one file into geometry plus its format and unit interpretation, using reconstructed shading.
 ///
 /// # Errors
 ///
@@ -52,7 +52,7 @@ pub fn read_file_shaded(path: &Path, shading: crate::MeshShading) -> Result<Mesh
     read_file_loaded_shaded(path, shading).map(|loaded| loaded.mesh)
 }
 
-/// Read one file into a mesh with its format and unit interpretation, applying the chosen shading.
+/// Read one file into geometry plus its format and unit interpretation, applying the chosen shading.
 ///
 /// # Errors
 ///
