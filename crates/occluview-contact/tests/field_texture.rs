@@ -3,8 +3,6 @@
 
 #![allow(
     clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
     clippy::float_cmp,
     clippy::assertions_on_constants
 )]
@@ -83,7 +81,7 @@ fn an_empty_field_packs_one_sentinel_texel() {
 }
 
 #[test]
-fn the_sentinel_is_a_value_no_law_paints_and_no_probe_stops_at() {
+fn the_sentinel_stays_outside_every_law_paint_range() {
     assert!(FIELD_FAR_SENTINEL_MM.is_finite());
     for law in [&occluview_contact::TIGHTNESS, &occluview_contact::CLINICAL] {
         let scale = occluview_contact::ContactScale::new(law, law.load_mm);

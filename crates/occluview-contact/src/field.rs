@@ -9,7 +9,7 @@ use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
 use rayon::prelude::*;
 
 use crate::stats::{self, ContactStats};
-use crate::{CANCEL_CHECK_STRIDE, NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
+use crate::{NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 
 /// Tuning for one contact measurement.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -132,6 +132,9 @@ pub fn compute_contact_field(
         diagnostics,
     }
 }
+
+/// Vertex-index interval at which a probe item consults the cancellation flag.
+const CANCEL_CHECK_STRIDE: usize = 4096;
 
 /// Measure every vertex of `positions` against `index`; deterministic per slot.
 /// Only vertex indices divisible by [`CANCEL_CHECK_STRIDE`] consult the flag,

@@ -1,14 +1,7 @@
 //! What a reading counts: patches, contacts and area. Each test asserts a value
 //! known by construction from its geometry.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
 mod support;
 
@@ -40,7 +33,7 @@ fn a_single_contact_reads_its_own_area_and_one_mark() {
     );
 }
 
-/// Two contacts four millimetres apart stay two.
+/// Two contacts four millimeters apart stay two.
 #[test]
 fn two_contacts_four_millimetres_apart_stay_two() {
     // Half-millimetre cells: a triangle straddling a contact edge spreads its
