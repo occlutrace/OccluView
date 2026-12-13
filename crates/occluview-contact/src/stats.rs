@@ -143,7 +143,6 @@ fn to_f64(value: usize) -> f64 {
 }
 
 /// A count narrowed for the panel, saturating rather than wrapping.
-#[allow(clippy::cast_possible_truncation)]
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }

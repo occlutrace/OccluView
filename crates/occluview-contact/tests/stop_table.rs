@@ -2,13 +2,12 @@
 
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
-use occluview_contact::{ContactScale, LOAD_MAX_MM, MAX_CONTACT_STOPS, TIGHTNESS};
+use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, MAX_CONTACT_STOPS, TIGHTNESS};
 
 #[test]
 fn the_table_is_the_shape_the_shader_reads() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
     let table = scale.stop_table();
-    assert_eq!(table.stops.len(), MAX_CONTACT_STOPS);
     assert_eq!(table.count, u32::try_from(TIGHTNESS.stops.len()).unwrap());
     for slot in table.count as usize..MAX_CONTACT_STOPS {
         assert_eq!(
@@ -25,7 +24,7 @@ fn the_table_is_the_shape_the_shader_reads() {
             pair[1][0]
         );
     }
-    // The gap slot stays zero. Its length lives in the renderer's uniform.
+    // `gap` is reserved and stays zero; the shader's two gap edges arrive as `ramp[2]` and `ramp[3]`.
     assert_eq!(table.gap, [0.0, 0.0]);
     // The ramp restates the stops' ends and the law's gate.
     let far = table.stops[0][0];
@@ -69,5 +68,24 @@ fn only_penetration_stops_move_with_the_slider() {
                 "the Oklab colour of a stop is the law's, not the slider's"
             );
         }
+    }
+}
+
+#[test]
+fn every_shipped_law_fits_the_table_the_shader_reads() {
+    for law in [&TIGHTNESS, &CLINICAL] {
+        assert!(
+            law.stops.len() <= MAX_CONTACT_STOPS,
+            "{} has {} stops; the shader reads at most {MAX_CONTACT_STOPS}",
+            law.id,
+            law.stops.len()
+        );
+        let table = ContactScale::new(law, law.load_mm).stop_table();
+        assert_eq!(
+            table.count as usize,
+            law.stops.len(),
+            "{}: stop_table must not drop a stop",
+            law.id
+        );
     }
 }

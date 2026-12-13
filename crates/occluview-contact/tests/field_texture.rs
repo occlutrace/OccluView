@@ -92,7 +92,13 @@ fn the_sentinel_stays_outside_every_law_paint_range() {
             law.id
         );
     }
-    assert!(FIELD_FAR_SENTINEL_MM > 0.0);
+    for law in [&occluview_contact::TIGHTNESS, &occluview_contact::CLINICAL] {
+        assert!(
+            law.stops.iter().all(|(mm, _)| f64::from(FIELD_FAR_SENTINEL_MM) > *mm),
+            "{} has a stop at or beyond the sentinel",
+            law.id
+        );
+    }
 }
 
 #[test]

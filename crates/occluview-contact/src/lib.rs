@@ -34,8 +34,9 @@ pub use field_texture::{FIELD_FAR_SENTINEL_MM, FieldTexels, pack_field_texels};
 pub use stats::ContactStats;
 
 /// No measurement: the opposing surface was out of reach or beyond the gap
-/// gate, or the vertex could not be probed. Infinite because a finite value
-/// would be a measurement.
+/// gate, or the vertex could not be probed. Infinite so it cannot be mistaken
+/// for a measurement; texture packing replaces it with
+/// [`FIELD_FAR_SENTINEL_MM`].
 pub const NO_CONTACT_MM: f32 = f32::INFINITY;
 
 /// Default search radius and minimum penetration-search reach, in millimeters.

@@ -11,6 +11,7 @@ use occluview_geometry::surface::{CancelFlag, Soup};
 pub struct Mesh {
     /// Interleaved xyz positions, in millimeters.
     pub positions: Vec<f32>,
+    /// Triangle vertex indices, three per triangle.
     pub indices: Vec<u32>,
 }
 
@@ -28,6 +29,7 @@ impl Mesh {
         }
     }
 
+    /// Triangle soup over this mesh with no mask, so every vertex is included.
     pub fn soup(&self) -> Soup<'_> {
         Soup {
             positions: &self.positions,
@@ -91,6 +93,7 @@ pub fn plate(
 }
 
 /// One quad: two triangles spanning `[x0, x1] × [y0, y1]` at height `z_mm`.
+/// The normal is +z when `flip` is false.
 // Six independent geometry parameters; the threshold is five in clippy.toml.
 #[allow(clippy::too_many_arguments)]
 pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
@@ -125,23 +128,23 @@ pub fn field(subject: &Mesh, antagonist: &Mesh) -> ContactField {
 }
 
 pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) -> ContactField {
-    compute_contact_field(
-        subject.soup(),
-        antagonist.soup(),
-        settings,
-        &CancelFlag::new(),
-    )
+    measure(subject, antagonist, settings, &CancelFlag::new())
 }
 
 pub fn field_cancelled(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     let cancel = CancelFlag::new();
     cancel.cancel();
-    compute_contact_field(
-        subject.soup(),
-        antagonist.soup(),
-        ContactSettings::default(),
-        &cancel,
-    )
+    measure(subject, antagonist, ContactSettings::default(), &cancel)
+}
+
+/// One measurement with the given settings and cancellation flag.
+fn measure(
+    subject: &Mesh,
+    antagonist: &Mesh,
+    settings: ContactSettings,
+    cancel: &CancelFlag,
+) -> ContactField {
+    compute_contact_field(subject.soup(), antagonist.soup(), settings, cancel)
 }
 
 /// How far along a run of `count` samples index `index` sits, in 0..=1.
@@ -167,6 +170,7 @@ pub fn bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|value| value.to_bits()).collect()
 }
 
+/// Rotate 90 degrees about +z: (x, y, z) becomes (-y, x, z).
 pub fn rotate_z_90(mesh: &Mesh) -> Mesh {
     let points: Vec<[f64; 3]> = mesh
         .positions
