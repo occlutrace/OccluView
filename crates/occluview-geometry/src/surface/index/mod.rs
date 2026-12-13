@@ -1,8 +1,6 @@
 //! Nearest-surface queries over a triangle soup.
 //!
-//! A grid with a coarse occupancy map answers exact nearest points and source-id
-//! tie-breaks as a full scan would; normals come from the mapped triangle winding.
-//! A previous facet is reused only as a recomputed upper bound.
+//! Exact nearest points with source-id tie-breaks; normals come from triangle winding.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -16,19 +14,14 @@ use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOu
 
 mod build;
 
-/// Triangles with doubled query-frame area at or below this are dropped.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
-/// Cell size as a multiple of the mean longest triangle edge.
 const CELL_EDGE_FACTOR: f64 = 2.0;
 
-/// Upper bound on total grid cells; the cell grows until the count fits.
 const MAX_CELLS: usize = 4_000_000;
 
-/// Fine cells per coarse block along each axis.
 pub(super) const COARSE_BLOCK: i64 = 4;
 
-/// Running answer during one query; distances are squared.
 #[derive(Clone, Copy)]
 struct Candidate {
     distance_sq: f64,
@@ -38,7 +31,6 @@ struct Candidate {
     feature: ClosestTriangleFeature,
 }
 
-/// Shared accounting and upper bound throughout one nested traversal.
 struct Traversal<'a> {
     best: Option<Candidate>,
     tests: u64,
@@ -64,13 +56,11 @@ impl Traversal<'_> {
     }
 }
 
-/// Facet upper bound from a previous query, reused only as a recomputed bound.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceQueryHint {
     facet_slot_and_corners: (usize, [DVec3; 3]),
 }
 
-/// Reusable bounded scratch for a serial sequence of exact queries.
 pub struct SurfaceQueryScratch {
     tested: [u64; 1024],
     generation: u32,
@@ -80,10 +70,8 @@ pub struct SurfaceQueryScratch {
 }
 
 impl SurfaceQueryScratch {
-    /// Reserve the scratch once and release it on drop.
-    ///
-    /// # Errors
-    /// Returns cancellation, deadline or allocation admission exhaustion.
+    /// Reserve the scratch once and release it on drop; fails on cancellation, deadline
+    /// or resource limits.
     pub fn new(control: &GeometryControl) -> Result<Self, GeometryStop> {
         let memory = control.reserve(size_of::<Self>())?;
         Ok(Self {
@@ -95,7 +83,6 @@ impl SurfaceQueryScratch {
         })
     }
 
-    /// The preceding query's facet as a recomputable upper bound.
     pub fn facet_hint(&self) -> Option<SurfaceQueryHint> {
         self.hint.map(|facet| SurfaceQueryHint { facet_slot_and_corners: facet })
     }
@@ -123,7 +110,6 @@ impl SurfaceQueryScratch {
     }
 }
 
-/// One query's fixed terms: point, squared radius and allowed cell window.
 struct QueryWindow {
     point: DVec3,
     limit_sq: f64,
@@ -144,22 +130,17 @@ impl QueryWindow {
     }
 }
 
-/// The nearest point found on a surface, with the geometry that produced it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SurfaceHit {
-    /// The closest point on the surface, in the query frame.
     pub point: DVec3,
     /// Unit mapped normal; a singular frame falls back to the triangle cross product.
     pub normal: DVec3,
-    /// Index of that triangle within the source soup.
     pub triangle: u32,
     /// Outward normal of the closest feature; `(query - point) · pseudo_normal` gives the side.
     pub pseudo_normal: DVec3,
-    /// Closest feature lies on an open border, including a masked rim.
     pub on_border: bool,
 }
 
-/// A deterministic triangle representative for bounded overlap checks.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct SurfaceSample {
@@ -168,7 +149,6 @@ pub struct SurfaceSample {
     pub component: usize,
 }
 
-/// One roughly uniform surface representative for global shape matching.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct FeaturePoint {
@@ -177,7 +157,6 @@ pub struct FeaturePoint {
 }
 
 #[doc(hidden)]
-/// Grid size in millimetres for deduplicating sampled surface features.
 pub const FEATURE_VOXEL_MM: f64 = 0.7;
 
 /// Voxel key for the feature grid; a non-finite or huge coordinate yields `None`.
@@ -206,7 +185,6 @@ fn bounded_grid(extent: DVec3, mean_edge: f64) -> (f64, [i64; 3]) {
     (cell, dims)
 }
 
-/// Van der Corput sequence value in [0, 1) for `index` in `base`.
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
     let mut result = 0.0;
@@ -219,7 +197,6 @@ pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
     result
 }
 
-/// A spatial index answering "what is the closest surface point to this?".
 #[derive(Debug)]
 pub struct SurfaceIndex {
     corners: Vec<[DVec3; 3]>,
@@ -245,8 +222,7 @@ pub struct SurfaceIndex {
 }
 
 impl SurfaceIndex {
-    /// Build an index over every usable triangle in `soup`; degenerate and excluded
-    /// geometry is omitted. Returns `None` when nothing usable survives.
+    /// Build a full index; `None` when no usable triangle survives.
     #[must_use]
     pub fn build(soup: Soup<'_>) -> Option<Self> {
         match Self::build_controlled(soup, DAffine3::IDENTITY, &GeometryControl::unlimited()) {
@@ -271,12 +247,10 @@ impl SurfaceIndex {
         }
     }
 
-    /// Attach a control to [`Self::nearest`]; interrupted answers become `None`.
     pub fn set_query_control(&mut self, control: GeometryControl) {
         self.query_control = Some(control);
     }
 
-    /// Conservative resident bytes of a borrowed cached index, excluding mesh buffers.
     pub fn resident_size_bytes(&self) -> u64 {
         self.memory.iter().fold(0u64, |sum, allocation| {
             sum.saturating_add(allocation.bytes())
@@ -287,7 +261,6 @@ impl SurfaceIndex {
         self.query_control.as_ref()
     }
 
-    /// Source triangles in stable source order; points are already f64 query coordinates.
     pub fn triangles(&self) -> impl Iterator<Item = (u32, [DVec3; 3], DVec3)> + '_ {
         self.sources
             .iter()
@@ -303,7 +276,6 @@ impl SurfaceIndex {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
 
-    /// Grid cell size in query-frame units, derived from the mean triangle edge.
     #[must_use]
     pub fn cell_size(&self) -> f64 {
         self.cell
@@ -314,26 +286,23 @@ impl SurfaceIndex {
         self.corners.len()
     }
 
-    /// Total area of the indexed surface in query-frame square units.
     #[must_use]
     pub fn surface_area_mm2(&self) -> f64 {
         self.surface_area_mm2
     }
 
-    /// The axis-aligned bounds of the indexed surface in its own frame.
     #[must_use]
     pub fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
     }
 
-    /// Bounds per connected component, ordered by ascending root vertex id.
     #[must_use]
     pub fn component_bounds(&self) -> &[(DVec3, DVec3)] {
         &self.components
     }
 
-    /// Deterministic area samples by 0.7 mm voxel, at most 4096. Empty below 10,000
-    /// triangles or on charge failure; only the scan is charged.
+    /// Deterministic area samples by 0.7 mm voxel, at most 4096; empty below 10,000
+    /// triangles or on charge failure.
     #[allow(clippy::cast_precision_loss)]
     #[doc(hidden)]
     pub fn feature_cloud(&self) -> Vec<FeaturePoint> {
@@ -421,7 +390,6 @@ impl SurfaceIndex {
             .collect()
     }
 
-    /// At most `budget` deterministic triangle representatives for an overlap signal only.
     #[must_use]
     #[doc(hidden)]
     pub fn representative_samples(&self, budget: usize) -> Vec<SurfaceSample> {
@@ -496,8 +464,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Exact nearest answer, or an explicit interrupted best-so-far. Invalid point or
-    /// radius yields exact absence, never interruption.
+    /// Exact answer or interrupted best-so-far; invalid input yields exact absence.
     pub fn nearest_controlled(
         &self,
         point: DVec3,
@@ -511,7 +478,6 @@ impl SurfaceIndex {
         self.nearest_with_scratch(point, radius, &mut scratch)
     }
 
-    /// Exact query on admitted serial scratch, with the contract of [`Self::nearest_controlled`].
     pub fn nearest_with_scratch(
         &self,
         point: DVec3,
@@ -560,7 +526,6 @@ impl SurfaceIndex {
         if !point.is_finite() || !radius.is_finite() || radius <= 0.0 {
             return Ok(());
         }
-        // A point farther from the mesh box than the radius cannot reach a triangle.
         if (point.clamp(self.min, self.max) - point).length_squared() > radius * radius {
             return Ok(());
         }
@@ -601,9 +566,7 @@ impl SurfaceIndex {
             high: self.cell_of(point + reach),
         };
 
-        // Shells the coarse level proved empty are not walked.
         for ring in self.first_ring(query.home)..=query.rings() {
-            // Skip a shell only when its floor exceeds the best distance; an equal distance may still win on index.
             traversal.control.charge_operations(1)?;
             let ceiling = traversal.best.map_or(query.limit_sq, |found| found.distance_sq);
             if self.ring_floor(&query, ring) > ceiling {
@@ -657,7 +620,6 @@ impl SurfaceIndex {
         }
     }
 
-    /// Visit every cell of shell `ring` in the query window; a shell is a cube surface.
     fn visit_ring(
         &self,
         query: &QueryWindow,
@@ -880,7 +842,6 @@ impl SurfaceIndex {
         Ok(())
     }
 
-    /// Grid coordinates of `point`, clamped into the grid.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     fn cell_of(&self, point: DVec3) -> [i64; 3] {
         let local = (point - self.min) / self.cell;
@@ -896,7 +857,6 @@ impl SurfaceIndex {
         flat_index(self.dims, cell)
     }
 
-    /// First shell that can hold something, from the coarse gap count around `home`.
     fn first_ring(&self, home: [i64; 3]) -> i64 {
         let block = [home[0] / COARSE_BLOCK, home[1] / COARSE_BLOCK, home[2] / COARSE_BLOCK];
         let Some(gap) = flat_index(self.blocks, block).and_then(|flat| self.gaps.get(flat)) else {
@@ -915,7 +875,6 @@ impl SurfaceIndex {
         clear.saturating_add(1).max(0)
     }
 
-    /// Nearest occupied block distance per coarse block, so open space is skipped.
     fn with_gaps(mut self, control: &GeometryControl) -> Result<Self, GeometryStop> {
         let blocks = [
             block_count(self.dims[0]),

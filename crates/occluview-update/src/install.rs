@@ -8,15 +8,13 @@ use super::download::verify_signature;
 use super::{AvailableUpdate, UpdateError, UPDATE_PUBKEYS};
 
 /// Verify an installer on disk against the signed manifest.
-///
 /// # Errors
-/// [`UpdateError`] on a missing asset, unreadable file, bad hash or bad signature.
+/// Missing asset, unreadable file, bad hash or bad signature.
 pub fn verify_installer(update: &AvailableUpdate, installer: &Path) -> Result<(), UpdateError> {
     verify_installer_with(update, UPDATE_PUBKEYS, installer)
 }
 
 /// [`verify_installer`] with an injectable public key (tests).
-///
 /// # Errors
 /// See [`verify_installer`].
 pub fn verify_installer_with(
@@ -44,7 +42,6 @@ pub fn verify_installer_with(
 }
 
 /// Verify the installer again, then hand it to the OS.
-///
 /// # Errors
 /// See [`verify_installer`] and [`launch_installer`].
 pub fn verify_and_launch_installer(
@@ -74,7 +71,6 @@ pub(super) fn macos_installer_command(
 }
 
 /// Hand the verified installer to the OS: `msiexec /i`, `xdg-open` or `open`.
-///
 /// # Errors
 /// Spawn failure, a non-`.pkg` macOS payload, or [`UpdateError::Unsupported`].
 pub fn launch_installer(installer: &Path) -> Result<(), UpdateError> {

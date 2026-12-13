@@ -1,8 +1,6 @@
-//! "Repair mesh" pipeline: a fixed pass order over a working copy of the input,
-//! from welding through debris removal and tiny-hole fill to compaction.
-//!
-//! No vertex moves; rims over `tiny_hole_max_edges` stay open; a run that changes
-//! nothing returns an exact clone of the input.
+//! "Repair mesh" pipeline: fixed pass order over a working copy.
+//! No vertex moves; rims over `tiny_hole_max_edges` stay open; an unchanged run
+//! returns an exact clone.
 
 use glam::DVec3;
 
@@ -24,7 +22,6 @@ mod weld;
 #[cfg(test)]
 mod tests;
 
-/// Options for [`repair_mesh`].
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct RepairOptions {
     /// Weld quantization step, in mm; capped at `1e-3` of the mesh diagonal.
@@ -32,9 +29,7 @@ pub struct RepairOptions {
     pub exact_weld_only: bool,
     /// Largest rim, in edges, that gets filled; larger rims stay open.
     pub tiny_hole_max_edges: usize,
-    /// Debris face count as a fraction of the largest component's; `0.0` disables.
     pub debris_face_fraction: f32,
-    /// Debris diameter as a fraction of the mesh diagonal; `0.0` disables.
     pub debris_diameter_fraction: f32,
     pub attribute_policy: MeshEditAttributePolicy,
 }
@@ -53,10 +48,7 @@ impl Default for RepairOptions {
 }
 
 impl RepairOptions {
-    /// Validate option values before a repair run.
-    ///
-    /// # Errors
-    /// Returns [`MeshEditError::InvalidOptions`] if a value is nonsensical.
+    /// Validate option values; [`MeshEditError::InvalidOptions`] when nonsensical.
     pub fn validate(self) -> Result<Self, MeshEditError> {
         if !self.weld_epsilon.is_finite() || self.weld_epsilon <= 0.0 {
             return Err(MeshEditError::InvalidOptions {
@@ -88,16 +80,11 @@ pub struct RepairReport {
     pub input_triangles: usize,
     pub output_vertices: usize,
     pub output_triangles: usize,
-    /// Vertices welded onto a representative with the same position, color and UV.
     pub welded_vertices: usize,
-    /// Triangles removed for repeated indices or (relatively) zero area.
     pub removed_degenerate_triangles: usize,
-    /// Duplicate faces removed (same- and opposite-winding together).
     pub removed_duplicate_triangles: usize,
     pub split_nonmanifold_edges: usize,
-    /// Vertices shared by multiple disjoint face fans that were split.
     pub split_bowtie_vertices: usize,
-    /// Triangle winding flips; whole-component flips count separately.
     pub reoriented_triangles: usize,
     pub flipped_components: usize,
     pub removed_debris_components: usize,
@@ -133,8 +120,7 @@ pub struct RepairResult {
     pub report: RepairReport,
 }
 
-/// Run the full repair pipeline in the module's pass order. If nothing changed,
-/// the returned mesh is an exact clone of the input.
+/// Run the full repair pipeline in pass order; an unchanged run returns a clone.
 ///
 /// # Errors
 /// Validation, unsupported-topology, and index-overflow errors.
@@ -173,7 +159,6 @@ pub fn repair_mesh(
     Ok(RepairResult { mesh: work, report })
 }
 
-/// Passes 1–7, sharing one connected-components computation.
 fn run_repair_passes(
     work: &mut MeshEditBuffers,
     options: &RepairOptions,
@@ -192,7 +177,6 @@ fn run_repair_passes(
     Ok(())
 }
 
-/// Pass 8: close tiny rims through the shared hole machinery.
 fn run_fill_pass(
     work: &mut MeshEditBuffers,
     options: &RepairOptions,
@@ -205,7 +189,6 @@ fn run_fill_pass(
         // Edge count only: never a perimeter cap, never the scan-border guard.
         max_rim_perimeter_mm: None,
         protect_scan_border: false,
-        // Conservative walk: the earlier passes already cleaned the rim.
         heal_boundary_rims: false,
     };
     let (result, stats) = fill_holes_with_outcome(work, None, fill_options)?;
@@ -218,7 +201,6 @@ fn run_fill_pass(
     Ok(())
 }
 
-/// Pass 9: drop vertices no triangle references; survivors keep their order.
 fn compact_unreferenced_vertices(
     work: &mut MeshEditBuffers,
     report: &mut RepairReport,

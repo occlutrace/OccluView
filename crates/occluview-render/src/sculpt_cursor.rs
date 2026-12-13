@@ -1,6 +1,5 @@
-//! Display-only GPU state for the live Sculpt brush cursor: a footprint
-//! projected onto the picked surface and a translucent tool volume above it.
-//! Neither participates in picking, dab scheduling, or mesh writes.
+//! Display-only GPU state for the Sculpt brush cursor: a footprint on the
+//! picked surface and a translucent tool volume above it.
 
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
@@ -11,10 +10,8 @@ use std::f32::consts::TAU;
 
 pub use occluview_geometry::TipStamp as SculptTipStamp;
 
-/// Cylinder plateau quantized for the GPU's f32 field inputs.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
-/// Knife transverse reach quantized for the GPU's f32 field inputs.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 const SEGMENTS: usize = 32;
@@ -46,22 +43,17 @@ pub enum SculptFeedbackStyle {
 pub struct SculptBrushUniform {
     pub center: [f32; 3],
     pub radius: f32,
-    /// Oriented toward the camera.
     pub normal: [f32; 3],
-    /// Includes a non-zero idle footprint.
     pub intensity: f32,
-    /// Stroke bearing the knife footprint elongates along; zero gives a radial footprint.
     pub axis: [f32; 3],
     /// Tip stamp: `0` ball, `1` knife, `2` cylinder.
     pub tip: u32,
     pub color: [f32; 4],
-    /// `1` while the cursor is valid; `0` is a no-op.
     pub visible: u32,
     pub knife_cross_share: f32,
     pub cylinder_plateau: f32,
     pub knife_axis_min_length: f32,
     pub edge_style: u32,
-    /// Tail padding to 96 bytes, matching the WGSL struct.
     pub padding_0: u32,
     pub padding_1: u32,
     pub padding_2: u32,
@@ -121,9 +113,7 @@ pub struct SculptToolUniform {
     pub model: [f32; 16],
     pub color: [f32; 4],
     pub opacity: f32,
-    /// `SculptToolShape` tag.
     pub shape: u32,
-    /// Morph weights for pressing and flattening the tip profile.
     pub action: [f32; 2],
 }
 

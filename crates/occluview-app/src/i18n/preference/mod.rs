@@ -28,13 +28,10 @@ impl UiLanguagePreference {
     }
 }
 
-/// Diagnostic code for sidecar problems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SidecarDiagnostic {
     Malformed,
-    /// Preference value is not a usable tag.
     InvalidValue,
-    /// File could not be read.
     Unreadable,
     /// Unknown schema version; the file is left in place.
     UnsupportedVersion,

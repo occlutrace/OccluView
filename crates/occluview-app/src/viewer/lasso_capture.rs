@@ -1,6 +1,5 @@
 //! Frame-to-event decisions for the armed mesh-edit lasso. Capture starts on the
-//! press edge, not egui's click; freehand points are sampled while held. No egui
-//! side effects.
+//! press edge, not egui's click; freehand points are sampled while held.
 
 use eframe::egui::Pos2;
 
@@ -31,7 +30,6 @@ pub(crate) struct LassoFrameInput {
     pub point_count: usize,
 }
 
-/// Action the viewport adapter should take for the current frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LassoEvent {
     /// Append an explicit vertex, creating the outline if none exists.

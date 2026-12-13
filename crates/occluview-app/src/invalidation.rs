@@ -1,6 +1,5 @@
 //! Typed render invalidation for the viewport.
 
-/// Redraw and cache-staleness state for the viewport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RenderInvalidation {
     frame: u64,

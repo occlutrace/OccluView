@@ -37,13 +37,11 @@ pub(super) struct RenderState {
 }
 
 impl RenderState {
-    /// Drop GPU mirrors that describe the outgoing scene.
     pub(super) fn drop_prepared_scene(&mut self) {
         self.prepared_scene = None;
         self.prepared_selection_overlay = None;
     }
 
-    /// Drop the camera and presented frame, and reset the cursors.
     pub(super) fn clear_camera_and_frame(&mut self) {
         self.camera = None;
         self.rendered = None;

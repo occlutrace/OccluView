@@ -1,5 +1,5 @@
-//! Incremental Lawson repair for cap refinement: a cap triangulation with a
-//! live edge→owner map, a sorted suspect worklist, and conforming 2:4 bisection.
+//! Incremental Lawson repair for cap refinement: a live edge→owner map, a sorted
+//! suspect worklist, and conforming 2:4 bisection.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -11,7 +11,7 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
-/// Flips per repair call: 32 per triangle, floor 1024; stops degenerate cycling.
+/// Caps flips per call so degenerate input cannot cycle.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
 #[inline]
@@ -63,7 +63,6 @@ impl CapMesh {
         edges
     }
 
-    /// The two owner slots of an interior edge; `None` for any other count.
     pub(super) fn owner_pair(&self, edge: (usize, usize)) -> Option<[usize; 2]> {
         match self.owners.get(&edge).map(Vec::as_slice) {
             Some(&[t1, t2]) => Some([t1, t2]),
@@ -111,8 +110,8 @@ impl CapMesh {
         }
     }
 
-    /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`,
-    /// already pushed by the caller. Quad edges and spokes join `suspects`.
+    /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`;
+    /// quad edges and spokes join `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -148,23 +147,21 @@ impl CapMesh {
         suspects.extend([edge_key(u, midpoint_index), edge_key(v, midpoint_index)]);
     }
 
-    /// Lawson repair in the cap's planar parameterization `uv`; re-seeds every
-    /// flip's quad edges.
+    /// Lawson repair in the planar parameterization `uv`.
     pub(super) fn lawson(&mut self, uv: &[Vec2], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             normalized_quad([uv[u], uv[v], uv[apex1], uv[apex2]])
         });
     }
 
-    /// Lawson repair in each quad's own tangent frame, for caps with no planar
-    /// parameterization.
+    /// Lawson repair in each quad's own tangent frame.
     pub(super) fn lawson_in_space(&mut self, positions: &[Vec3], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             quad_from_positions(positions, u, v, apex1, apex2)
         });
     }
 
-    /// Shared flip loop. `quad_of` projects a quad to 2D unit scale, or `None`
+    /// Shared flip loop; `quad_of` projects a quad to 2D unit scale, or `None`
     /// when degenerate.
     fn lawson_with<F>(&mut self, mut suspects: BTreeSet<(usize, usize)>, quad_of: F)
     where

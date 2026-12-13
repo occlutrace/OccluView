@@ -1,8 +1,5 @@
 //! Painting the markings that best-fit matching ignores, on either scan of the
-//! pair.
-//!
-//! The Mesh selection opens on both scans, so a stroke lands on whichever scan
-//! is under the pointer; naming one scan stays available for overlaps.
+//! pair. A stroke lands on whichever scan is under the pointer.
 use glam::DVec3;
 use occluview_align::{MaskEdit, Rigid};
 use occluview_core::{SceneMesh, SceneMeshId};
@@ -67,7 +64,6 @@ impl SceneContext<'_> {
                 // An armed brush owns the release click, or a dab would also drop an arrow.
                 return true;
             }
-            // A complete tap may arrive with the button up; it still belongs to the brush.
             if !response.clicked_by(egui::PointerButton::Primary) {
                 return false;
             }
@@ -78,6 +74,7 @@ impl SceneContext<'_> {
         else {
             return false;
         };
+        // The brush's own slider floats over the mesh; dragging it must not paint.
         // The brush's own slider floats over the mesh; dragging it must not paint.
         if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
             return false;
@@ -95,7 +92,6 @@ impl SceneContext<'_> {
             let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) else {
                 return false;
             };
-            // Every covered side takes the dab where the cursor ray meets it.
             let named: Vec<(AlignSide, SceneMeshId)> = target
                 .sides()
                 .iter()
@@ -148,7 +144,6 @@ impl SceneContext<'_> {
             self.tools.align.markings.close_stroke();
         }
         if painted_layers.is_empty() {
-            // A side that exists but is not under the pointer is not an error.
             return true;
         }
         let reason = self
@@ -173,7 +168,6 @@ impl SceneContext<'_> {
         if !self.input_allowed || !self.tools.align.brush.is_armed() {
             return false;
         }
-        // Only over the bare viewport; a wheel over the brush's slider must not resize it.
         let over_viewport = ctx
             .pointer_hover_pos()
             .is_some_and(|pointer| self.pointer_on_bare_viewport(ctx, response.rect, pointer));
@@ -255,7 +249,6 @@ impl SceneContext<'_> {
             }
         }
         if reached_sides.is_empty() {
-            // Mark automatic is the only command that can decline: no placeable pair yet.
             self.tools.align.status = Some(if command == MaskCommand::MarkAutomatic {
                 self.ui
                     .locale
@@ -265,7 +258,6 @@ impl SceneContext<'_> {
             });
             return;
         }
-        // Mark automatic can empty a non-empty mask by covering the whole layer.
         let emptied = command == MaskCommand::MarkAutomatic
             && reached_sides
                 .iter()
@@ -323,7 +315,6 @@ impl SceneContext<'_> {
         entry: &SceneMesh,
     ) -> Option<crate::align::align_markings::MaskCommandOutcome> {
         let pose = Rigid::from_affine(&entry.transform)?;
-        // Arrows only touch the surface they were clicked on.
         let keep: Vec<DVec3> = if command == MaskCommand::MarkAutomatic {
             self.side_arrow_points(side, entry)
         } else {
@@ -373,7 +364,6 @@ impl SceneContext<'_> {
     /// Drop both masks; a mask is indexed by one layer's vertices.
     pub(in crate::app) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
-        // The preview belongs to the markings; a cleared pair must not keep blue.
         if self.tools.align.overlay == AlignOverlay::Marks {
             self.clear_deviation_overlay();
         }
@@ -385,15 +375,13 @@ impl SceneContext<'_> {
             if self.tools.align.overlay == AlignOverlay::Marks {
                 self.clear_deviation_overlay();
             }
-            // Opening an unmarked brush also hides the map; restore it on close.
             self.measure_if_shown();
             return;
         }
-        // Map and markings share the same per-vertex colours, so the brush wins.
         if self.tools.align.overlay == AlignOverlay::Map {
             self.clear_deviation_overlay();
         }
-        // Retire a running measurement so it cannot land on the markings.
+
         if let Some(worker) = self.tools.align.worker.as_ref() {
             worker.bump_generation();
         }
@@ -404,7 +392,6 @@ impl SceneContext<'_> {
             }
         }
         if !reached {
-            // Silence reads as a broken brush; the real problem is no named mesh.
             self.tools.align.status =
                 Some(self.ui.locale.tr(crate::i18n::message_id!("brush-no-mesh")));
         }
@@ -478,7 +465,6 @@ impl SceneContext<'_> {
         let count = vertices.len();
         let mask = self.tools.align.markings.mask_for(side, mark_identity(entry));
         let mask = mask.as_ref().map(|mask| mask.as_slice());
-        // Unmarked vertices keep their own colour, texture and lighting.
         Some(
             (0..count)
                 .map(|vertex| region_color(vertices, mask, vertex))

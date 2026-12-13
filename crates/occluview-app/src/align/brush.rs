@@ -1,6 +1,5 @@
 //! Exclusion-brush state: open flag, radius, stroke direction, and target scan.
 
-/// Smallest brush radius, in mm; the panel sliders share this bound.
 pub(crate) const MIN_RADIUS_MM: f32 = 0.1;
 pub(crate) const MAX_RADIUS_MM: f32 = 20.0;
 /// Starting radius, about a cusp, in mm.
@@ -20,7 +19,6 @@ pub(crate) enum BrushTarget {
 }
 
 impl BrushTarget {
-    /// Every target, in panel order.
     pub(crate) const ALL: [Self; 3] = [Self::Both, Self::Moving, Self::Fixed];
 
     pub(crate) fn sides(self) -> &'static [AlignSide] {

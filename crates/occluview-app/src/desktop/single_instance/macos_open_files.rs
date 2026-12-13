@@ -1,7 +1,5 @@
-//! Finder document-open callbacks on winit's AppKit delegate.
-//!
-//! Finder delivers launch documents before eframe creates the window, so the
-//! selectors go on the live delegate class from `applicationWillFinishLaunching:`.
+//! Finder document-open callbacks on winit's AppKit delegate, installed before
+//! eframe creates the window because Finder delivers documents at launch.
 
 use objc2::ffi;
 use objc2::rc::Retained;
@@ -110,7 +108,6 @@ fn register_launch_observer() {
     std::mem::forget(observer);
 }
 
-/// Add the document handlers to winit's delegate. Later calls do nothing.
 pub(super) fn install() {
     INSTALL.call_once(install_now);
 }

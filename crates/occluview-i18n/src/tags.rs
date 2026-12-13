@@ -1,5 +1,5 @@
-//! BCP-47 canonicalization and preferred-language resolution. Inputs are
-//! caller-provided lists; no OS calls.
+//! BCP-47 canonicalization and preferred-language resolution; inputs are
+//! caller-provided, no OS calls.
 
 /// Fallback tag, always available.
 pub const FALLBACK_TAG: &str = "en";
@@ -9,11 +9,10 @@ pub const KNOWN_TAGS: &[&str] = &[
     "en", "ru", "de", "es", "fr", "it", "pt-BR", "zh-Hans", "ja", "ko",
 ];
 
-/// Tags explicitly refused even though they look structurally valid.
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier to BCP-47 shape; accepts `-`/`_` and any case.
-/// `None` for malformed input, `C`/`POSIX`, and private-use tags.
+/// Canonicalize a raw locale identifier to BCP-47 shape; `None` for malformed
+/// input, `C`/`POSIX`, and private-use tags.
 pub fn canonicalize(raw: &str) -> Option<String> {
     // Strip Unix locale suffixes (`ru_RU.UTF-8`) first; they are not BCP-47.
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
@@ -96,7 +95,6 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
             if region.is_some_and(|region| region.eq_ignore_ascii_case("BR")) {
                 Some("pt-BR")
             } else {
-                // Only pt-BR is available; other Portuguese regions do not resolve.
                 None
             }
         }

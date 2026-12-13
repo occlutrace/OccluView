@@ -1,7 +1,7 @@
 use crate::MeshEditBuffers;
 use glam::Vec3;
 
-/// Separator-disc placement; part A is the positive side, part B the negative.
+/// Separator-disc placement for one bridge split.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct BridgeSplitRequest {
     pub center: Vec3,

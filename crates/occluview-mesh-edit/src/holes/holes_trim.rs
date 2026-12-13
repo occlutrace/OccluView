@@ -43,9 +43,7 @@ pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
 
 /// One rim about to be capped, with its teeth and debris removed.
 pub(super) struct TrimmedRim {
-    /// The rim's vertices in ring order, tooth tips left out.
     pub(super) vertices: Vec<usize>,
-    /// The rim's teeth and the loose pieces in its hole, as original triangles.
     pub(super) removed_faces: Vec<usize>,
 }
 

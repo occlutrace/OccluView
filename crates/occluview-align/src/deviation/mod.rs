@@ -1,5 +1,4 @@
-//! Signed nearest-surface deviation maps, statistics and colour. Only measured
-//! vertices supply the summary; unmeasured vertices are counted by cause.
+//! Signed nearest-surface deviation maps, statistics and colour.
 
 mod measure;
 mod ramp;

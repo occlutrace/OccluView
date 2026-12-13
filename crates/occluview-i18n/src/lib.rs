@@ -1,8 +1,7 @@
 #![forbid(unsafe_code)]
 
-//! Shared Fluent catalogs and locale resolution for the app and shell.
-//! A requested language resolves to a known tag; missing tags and messages
-//! fall back to English.
+//! Shared Fluent catalogs and locale resolution. A requested language resolves to
+//! a known tag; missing tags and messages fall back to English.
 
 pub mod tags;
 
@@ -60,7 +59,6 @@ impl NumberFormat {
         }
     }
 
-    /// Render `value` with `fraction_digits` decimals and grouping.
     #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
         let rendered = format!("{value:.fraction_digits$}");

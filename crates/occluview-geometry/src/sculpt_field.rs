@@ -5,16 +5,13 @@ use glam::DVec3;
 #[repr(u32)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TipStamp {
-    /// Spherical falloff.
     Ball = 0,
     /// Narrow, travel-aligned edge with a blended transverse shoulder.
     Knife = 1,
-    /// Flat-ended stamp with a blended rim.
     Cylinder = 2,
 }
 
 impl TipStamp {
-    /// Decode a wire tag, or return `None` for an unknown value.
     #[must_use]
     pub const fn from_u32(value: u32) -> Option<Self> {
         match value {
@@ -66,7 +63,6 @@ pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     ball_weight(along.hypot(across / cross_share), radius_mm)
 }
 
-/// Flat stamp: full weight inside the plateau, smoothstep to zero at the radius.
 #[must_use]
 pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm

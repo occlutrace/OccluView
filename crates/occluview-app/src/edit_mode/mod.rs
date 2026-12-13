@@ -39,7 +39,6 @@ pub(crate) use undo_snapshot::StructuralHistoryStep;
 const DEFAULT_UNDO_COUNT: usize = crate::app::workspace::history::DEFAULT_HISTORY_COUNT;
 const DEFAULT_UNDO_BYTES: usize = crate::app::workspace::history::DEFAULT_HISTORY_BYTES;
 
-/// Why a valid layer could not be opened in an Edit session.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum EditSessionStartFailure {
     /// The shared history could not retain the baseline required by Cancel.

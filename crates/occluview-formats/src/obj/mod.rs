@@ -115,7 +115,6 @@ pub(crate) fn read_admitted(
             "vt" => {
                 texcoords.push(parse::texcoord_line(&mut tokens, line_no, line)?);
             }
-            // Directives that carry no geometry.
             #[allow(clippy::match_same_arms)]
             "g" | "o" | "s" | "mtllib" | "newmtl" | "bevel" | "cstype" | "deg" | "curv"
             | "curv2" | "surf" | "parm" | "trim" | "hole" | "scrv" | "sp" | "end" | "con"

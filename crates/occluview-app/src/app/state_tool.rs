@@ -22,7 +22,6 @@ pub(super) enum ViewportTool {
 }
 
 impl SceneContext<'_> {
-    /// Whether edit, sculpt or align rules out Cut View.
     fn editing_blocks_cut_view(&self) -> bool {
         self.document.edit_mode.has_active_session()
             || self.tools.sculpt.armed.is_some()

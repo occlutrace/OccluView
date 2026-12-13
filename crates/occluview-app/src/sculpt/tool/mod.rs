@@ -20,19 +20,15 @@ mod scale;
 pub(crate) use catalog::{SculptTip, SculptToolKind};
 pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 
-/// Minimum dwell, in seconds, before a stationary dab is submitted.
-pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 /// Bound caller-side retries while the worker's smaller queue is saturated.
 pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
 /// The armed tool plus the persistent kernel session and the live drag.
 #[derive(Default)]
 pub(crate) struct SculptTool {
-    /// The armed tool; `None` turns sculpting off.
     pub(crate) armed: Option<SculptToolKind>,
     /// Background kernel kept alive across strokes on the same layer.
     pub(crate) worker: Option<SculptWorker>,
     pub(crate) stroke: Option<StrokeState>,
-    /// Presses captured while an earlier stroke or preparation finishes.
     pub(crate) pending_presses: VecDeque<PendingSculptPress>,
     pub(crate) finish_requested: bool,
     pub(crate) finish_retry: bool,
@@ -133,6 +129,7 @@ impl SculptTool {
         self.pending_preparation.is_some() || !self.retired_preparations.is_empty()
     }
 
+    /// Queue a press; `false` when the backlog is full.
     /// Queue a press; `false` when the backlog is full.
     pub(crate) fn queue_pending_press(&mut self, press: PendingSculptPress) -> bool {
         const MAX_PENDING_SCULPT_PRESSES: usize = 64;
@@ -284,13 +281,10 @@ pub(crate) struct SculptSession {
     /// Topology identity when prepared; a change forces re-preparation.
     pub(crate) topology_id: u64,
     pub(crate) session: BrushSession,
-    /// Immutable template for committed meshes.
     pub(crate) base_mesh: Arc<Mesh>,
     /// Display vertices patched per dab; also the committed mesh source.
     pub(crate) shadow: Arc<RwLock<Vec<Vertex>>>,
-    /// GPU topology of the sculpted mesh, for the sparse vertex write.
     pub(crate) topology: PreparedSceneTopology,
-    /// World → mesh-local transform for dab centers and the view direction.
     pub(crate) world_to_local: Affine3A,
     /// Mesh-local mm per world mm.
     pub(crate) local_per_world: f32,
@@ -299,7 +293,6 @@ pub(crate) struct SculptSession {
     pub(crate) stroke_start_mesh: Option<Arc<Mesh>>,
 }
 
-/// Pick state: the mesh BVH plus live shadow vertices.
 pub(crate) struct SculptPickState {
     pub(crate) mesh: Arc<Mesh>,
     pub(crate) shadow: Arc<RwLock<Vec<Vertex>>>,
@@ -313,12 +306,10 @@ pub(crate) struct SculptPickState {
 pub(crate) enum DabFailure {
     /// The shadow lock was poisoned; no consistent undo baseline exists.
     ShadowPoisoned,
-    /// Shadow and kernel vertex counts disagree.
     ShadowShapeMismatch {
         shadow_count: usize,
         live_count: usize,
     },
-    /// The kernel returned an id outside its prepared vertex array.
     InvalidVertexIndex {
         vertex_id: usize,
         vertex_count: usize,
@@ -334,8 +325,6 @@ pub(crate) struct DabOutcome {
 }
 
 impl SculptSession {
-    /// Apply one dab in local space; returns touched ids and the topology delta.
-    #[cfg(test)]
     pub(crate) fn apply_dab(&mut self, stroke: BrushStroke, mode: BrushMode) -> DabOutcome {
         self.apply_dab_inner(stroke, mode, None, SculptTip::Ball, None, DabDose::FULL_DOSE)
             .unwrap_or_default()
@@ -565,18 +554,13 @@ impl SculptSession {
 
 /// Bookkeeping for one live drag: last submitted ray and dwell timer.
 pub(crate) struct StrokeState {
-    /// Layer the drag started on; dabs elsewhere are ignored.
     pub(crate) layer_id: SceneMeshId,
     pub(crate) last_pointer: [f32; 2],
-    /// Latest pointer queued or retained.
     pub(crate) input_pointer: [f32; 2],
-    /// Last ray captured by the input layer.
     pub(crate) last_ray: Option<BrushRayStep>,
     pub(crate) hold_seconds: f32,
-    /// Queue a kernel path break before the next accepted ray.
     pub(crate) path_break_pending: bool,
     pub(crate) release_pending: bool,
-    /// Ordered samples refused by the worker queue.
     pub(crate) retained_samples: VecDeque<RetainedSculptSample>,
 }
 

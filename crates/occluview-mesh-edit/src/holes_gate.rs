@@ -1,5 +1,4 @@
-//! Fill gating: loop collection with pinch splitting, the scan-border guard,
-//! size caps, and rim ownership.
+//! Fill gating: loop collection with pinch splitting, the scan-border guard, size caps, rim ownership.
 
 use std::collections::{HashMap, HashSet};
 
@@ -16,23 +15,18 @@ use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
 /// A rim must reach this share of the largest rim's perimeter to count as border.
 const BORDER_RIM_RATIO: f64 = 0.5;
 
-/// A rim must also reach this share of the bbox diagonal: a small rim is a hole,
-/// even when it is the largest.
+/// Share of the bbox diagonal a border rim must also reach.
 const BORDER_BBOX_FRACTION: f64 = 0.5;
 
-/// Sole-rim case: the diagonal test alone decides, and the share is the whole
-/// diagonal, so a molar socket stays a hole.
+/// With one rim, the diagonal test alone decides.
 const SOLE_RIM_BBOX_FRACTION: f64 = 1.0;
 
 pub(super) struct MarkedCorners {
-    /// Corners of marked faces.
     pub(super) marked_corners: Vec<bool>,
-    /// Corners of faces at the region edge; boundary chains stop there.
     pub(super) edge_corners: Vec<bool>,
 }
 
-/// Walk boundary chains into loops with their perimeters in mm, splitting pinch loops.
-/// Open chains are tallied in `stats`; a chain reaching the region edge is a rim.
+/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops.
 pub(super) fn collect_boundary_loops(
     mesh: &MeshEditBuffers,
     next_boundary_vertex: &BoundaryNextMap,
@@ -42,7 +36,6 @@ pub(super) fn collect_boundary_loops(
 ) -> Result<Vec<(Vec<usize>, f64)>, MeshEditError> {
     let flagged = |flags: &[bool], vertex: usize| flags.get(vertex).copied().unwrap_or(false);
     let mut visited = HashSet::new();
-    // Rims that reach the region edge: vertex to rim, plus a counted flag per rim.
     let mut rim_for_vertex: HashMap<usize, usize> = HashMap::new();
     let mut rim_counted: Vec<bool> = Vec::new();
     let mut loops: Vec<(Vec<usize>, f64)> = Vec::new();
@@ -79,7 +72,6 @@ pub(super) fn collect_boundary_loops(
                     }
                     rim_for_vertex.extend(path.into_iter().map(|vertex| (vertex, rim_slot)));
                 } else if pointed_at {
-                    // Non-simple or stalled chain: not a fillable loop.
                     stats.skipped_degenerate += 1;
                 }
                 continue;
@@ -89,8 +81,7 @@ pub(super) fn collect_boundary_loops(
             stats.skipped_degenerate += usize::from(pointed_at);
             continue;
         }
-        // A hole pinched onto the border walks as one merged loop; split it into
-        // sub-loops so it is not mistaken for the border.
+        // A pinched loop merges with the border; split it.
         for part in split_loop_at_coincident_positions(mesh, boundary_loop) {
             let perimeter = rim_perimeter_mm(mesh, &part)?;
             loops.push((part, perimeter));
@@ -99,8 +90,7 @@ pub(super) fn collect_boundary_loops(
     Ok(loops)
 }
 
-/// Perimeter at or above which a rim counts as the scan border. With one rim the
-/// diagonal share alone decides.
+/// Perimeter at or above which a rim counts as the scan border.
 pub(super) fn border_perimeter_threshold(
     mesh: &MeshEditBuffers,
     loops: &[(Vec<usize>, f64)],
@@ -146,7 +136,6 @@ fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     }
 }
 
-/// Whether a rim is too large to cap under the effective size policy.
 pub(super) fn rim_exceeds_size_cap(
     boundary_loop: &[usize],
     perimeter_mm: f64,
@@ -173,8 +162,7 @@ pub(super) enum RimHold {
     Untouched,
 }
 
-/// Whether the mark holds a rim: at least half its edges owned by marked faces,
-/// and every owning face inside the mark.
+/// Whether the mark holds a rim: half its edges marked and every owner inside.
 pub(super) fn rim_hold(
     boundary_loop: &[usize],
     owner_by_edge: &DirectedEdgeOwners,
@@ -185,7 +173,6 @@ pub(super) fn rim_hold(
     for index in 0..loop_len {
         let a = boundary_loop[index];
         let b = boundary_loop[(index + 1) % loop_len];
-        // The zero-length edge between split junction copies has no face and is never marked.
         let Some(owner) = owner_by_edge.owner(a, b) else {
             continue;
         };
@@ -221,7 +208,6 @@ pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEdi
     if triangles < SOUP_MIN_TRIANGLES {
         return Ok(());
     }
-    // Refuse when distinct vertices approach one per two corners; a welded surface stays below.
     let mut seen = vec![false; mesh.vertices.len()];
     let mut distinct = 0usize;
     for &index in &mesh.indices {

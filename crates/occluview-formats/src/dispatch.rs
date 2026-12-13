@@ -1,6 +1,4 @@
 //! Dispatch a file to its format reader by extension.
-//!
-//! The integration seam for `occluview-app`, `occluview-cli`, and `occluview-shell`.
 
 use crate::error::FormatError;
 use crate::memory::{check_estimate, estimate_file_peak_bytes};
@@ -24,11 +22,8 @@ pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatEr
 /// A parsed mesh with its detected format and unit policy.
 #[derive(Clone, Debug)]
 pub struct LoadedMesh {
-    /// Geometry in file-native coordinates.
     pub mesh: Mesh,
-    /// Format chosen by magic probing, falling back to the extension.
     pub kind: FormatKind,
-    /// Import-unit policy for the detected kind.
     pub units: UnitInterpretation,
 }
 
@@ -75,7 +70,6 @@ pub fn dispatch_by_kind_loaded(
     dispatch_by_kind_loaded_admitted(kind, bytes, shading, false)
 }
 
-/// `atlas_beside` says the caller found the picture a PLY names beside its file.
 pub(crate) fn dispatch_by_kind_loaded_admitted(
     kind: FormatKind,
     bytes: &[u8],
@@ -107,12 +101,10 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
     })
 }
 
-/// Read `bytes` by extension and content signature.
 pub fn dispatch_by_extension(extension: &str, bytes: &[u8]) -> Result<Mesh, FormatError> {
     dispatch_by_extension_shaded(extension, bytes, crate::MeshShading::Reconstructed)
 }
 
-/// As [`dispatch_by_extension`], choosing how vertex normals are produced.
 pub fn dispatch_by_extension_shaded(
     extension: &str,
     bytes: &[u8],
@@ -122,7 +114,6 @@ pub fn dispatch_by_extension_shaded(
 }
 
 /// As [`dispatch_by_extension_shaded`], also reporting the probed kind and units.
-/// Units follow the probed kind, not the raw extension.
 pub fn dispatch_by_extension_loaded(
     extension: &str,
     bytes: &[u8],
@@ -132,7 +123,6 @@ pub fn dispatch_by_extension_loaded(
 }
 
 /// Read a path-backed file whose companion picture shares the memory budget.
-/// `find_atlas` receives the probed kind and reports whether it was found.
 pub(crate) fn dispatch_by_extension_loaded_with_companion_budget(
     extension: &str,
     bytes: &[u8],
@@ -174,8 +164,7 @@ pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, Fo
     }
 }
 
-/// True when `bytes` starts an object: how a `.gltf` (JSON) file begins and a GLB never does.
-/// A leading byte-order mark is skipped, as `probe` does before routing.
+/// Whether `bytes` starts a JSON object; a leading BOM is skipped.
 pub(crate) fn looks_like_json(bytes: &[u8]) -> bool {
     matches!(
         strip_utf8_bom(bytes)
@@ -185,7 +174,6 @@ pub(crate) fn looks_like_json(bytes: &[u8]) -> bool {
     )
 }
 
-/// `bytes` without a leading UTF-8 BOM.
 fn strip_utf8_bom(bytes: &[u8]) -> &[u8] {
     match bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         Some(rest) => rest,

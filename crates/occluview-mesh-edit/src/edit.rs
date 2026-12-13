@@ -72,6 +72,35 @@ fn source_texture(source: &Mesh) -> Option<MeshTexture> {
 
 /// Convert a core mesh into product-neutral editable buffers.
 #[must_use]
+pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
+    MeshEditBuffers {
+        vertices: mesh
+            .vertices()
+            .iter()
+            .map(EditVertex::from)
+            .collect(),
+        indices: mesh.indices().to_vec(),
+        topology: match mesh.kind() {
+            MeshKind::TriangleMesh => MeshTopology::TriangleMesh,
+            MeshKind::PointCloud => MeshTopology::PointCloud,
+        },
+    }
+}
+
+/// Rebuild a core mesh from editable buffers, taking metadata from `source`.
+pub fn mesh_from_edit_buffers_like(
+    source: &Mesh,
+    buffers: MeshEditBuffers,
+) -> Result<Mesh, CoreError> {
+    mesh_from_edit_buffers_with_name(source, buffers, source.name().map(str::to_owned))
+}
+
+pub trait SculptSessionBuffers {
+    fn sculpt_vertices(&self) -> &[EditVertex];
+    fn sculpt_indices(&self) -> &[u32];
+}
+
+/// Rebuild a core mesh from a live sculpt session; mints a fresh `topology_id`.
 pub fn mesh_from_sculpt_session_like<S: SculptSessionBuffers + ?Sized>(
     source: &Mesh,
     session: &S,
@@ -149,7 +178,6 @@ fn rebuild_mesh_from_edit_buffers(
 }
 
 /// Delete selected faces from a core mesh.
-/// Any kernel failure becomes [`CoreError`].
 pub fn delete_selected_faces_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -161,7 +189,6 @@ pub fn delete_selected_faces_in_mesh(
 }
 
 /// Keep only selected faces from a core mesh.
-/// Any kernel failure becomes [`CoreError`].
 pub fn crop_mesh_to_selected_faces(
     source: &Mesh,
     selection: &FaceSelection,
@@ -173,7 +200,6 @@ pub fn crop_mesh_to_selected_faces(
 }
 
 /// Fill conservative boundary holes in a core mesh; `None` selects every face.
-/// Any kernel failure becomes [`CoreError`].
 pub fn fill_holes_in_mesh(
     source: &Mesh,
     selection: Option<&FaceSelection>,
@@ -182,8 +208,7 @@ pub fn fill_holes_in_mesh(
     run_mesh_edit(source, |buffers| fill_holes(buffers, selection, options))
 }
 
-/// Close only holes covered by an explicit face selection on a core mesh.
-/// Any kernel failure becomes [`CoreError`].
+/// Close only holes covered by an explicit face selection.
 pub fn fill_selected_holes_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -194,8 +219,7 @@ pub fn fill_selected_holes_in_mesh(
     })
 }
 
-/// Flip selected triangle winding, or the whole mesh when no selection is provided.
-/// Any kernel failure becomes [`CoreError`].
+/// Flip selected triangle winding, or the whole mesh when no selection is given.
 pub fn invert_mesh_orientation(
     source: &Mesh,
     selection: Option<&FaceSelection>,
@@ -203,8 +227,7 @@ pub fn invert_mesh_orientation(
     run_mesh_edit(source, |buffers| invert_orientation(buffers, selection))
 }
 
-/// Split a selected face mask into connected components of ascending triangle indices.
-/// Any kernel failure becomes [`CoreError`].
+/// Split a selected face mask into connected components, each list ascending.
 pub fn selected_connected_components_in_mesh(
     source: &Mesh,
     selection: &FaceSelection,
@@ -214,7 +237,7 @@ pub fn selected_connected_components_in_mesh(
 }
 
 /// Triangle indices of the connected component owning `triangle_index`, ascending.
-/// Out-of-range or faceless input gives `Ok(None)`; kernel failure becomes [`CoreError`].
+/// Out-of-range or faceless input gives `Ok(None)`.
 pub fn component_at_triangle_in_mesh(
     source: &Mesh,
     triangle_index: usize,
@@ -224,7 +247,6 @@ pub fn component_at_triangle_in_mesh(
 }
 
 /// Run the full mesh-repair pipeline on a core mesh.
-/// Any kernel failure becomes [`CoreError`].
 pub fn repair_mesh_in_mesh(
     source: &Mesh,
     options: RepairOptions,
