@@ -48,7 +48,7 @@ glam              = { workspace = true }
 # clipboard copy (DataExchange, Memory, Ole) and the pinned module handle
 # (LibraryLoader) complete the set.
 [target.'cfg(windows)'.dependencies.windows]
-version = "0.62.2"
+version = "0.101.0"
 features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",
@@ -70,7 +70,7 @@ features = [
 # microsoft/windows-rs#3038). An explicit `windows-core` dependency of the
 # same version makes those paths resolve.
 [target.'cfg(windows)'.dependencies.windows-core]
-version = "0.62.2"
+version = "0.101.0"
 
 [dev-dependencies]
 occluview-core = { workspace = true, features = ["test-support"] }
@@ -79,7 +79,7 @@ serde_yaml_ng = { workspace = true }
 serde_json = { workspace = true }
 
 [target.'cfg(windows)'.dev-dependencies.windows]
-version = "0.62.2"
+version = "0.101.0"
 # IShellItem_Impl's attribute signature is needed by the reentrant test item.
 features = ["Win32_System_SystemServices"]
 

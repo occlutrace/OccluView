@@ -20,7 +20,7 @@ thiserror = { workspace = true }
 ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
 
 [dev-dependencies]
-minisign = "0.10.0"
+minisign = "0.11.0"
 
 [lints]
 workspace = true
