@@ -320,6 +320,14 @@ fn the_field_sentinel_is_one_number_in_both_crates() {
 }
 
 #[test]
+fn the_stop_table_capacity_matches_the_shader_uniform() {
+    assert_eq!(
+        occluview_contact::MAX_CONTACT_STOPS,
+        occluview_render::CONTACT_STOP_CAPACITY
+    );
+}
+
+#[test]
 fn contact_readout_refuses_extreme_triangle_indices() {
     let scene = scene_of(vec![slab(0.0, 0.0)]);
     let entry = &scene.meshes()[0];
