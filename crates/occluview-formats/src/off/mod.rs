@@ -23,6 +23,9 @@ fn bounded_capacity<T>(declared: usize, remaining_bytes: usize) -> usize {
 }
 
 /// Read an OFF file from raw bytes.
+///
+/// # Errors
+/// Returns [`FormatError`] when the memory estimate exceeds the import budget, the signature is neither ASCII nor binary OFF, or the body cannot be parsed.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Off,

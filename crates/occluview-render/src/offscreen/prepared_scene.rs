@@ -20,6 +20,7 @@ pub struct SculptSurfaceFeedbackRequest<'a> {
 }
 
 impl<'a> SculptSurfaceFeedbackRequest<'a> {
+    /// Build a request for the display-only Sculpt surface feedback pass on one prepared entry.
     #[must_use]
     pub fn new(
         renderer: &'a Renderer,

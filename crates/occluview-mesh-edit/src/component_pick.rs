@@ -6,6 +6,9 @@ use super::{MeshEditBuffers, MeshEditError};
 /// Ascending triangle indices of the object that owns `triangle_index`, in the
 /// caller's buffers. `Ok(None)` when the index is out of range or the mesh has
 /// no triangles.
+///
+/// # Errors
+/// Returns [`MeshEditError::UnsupportedPointCloud`] for point clouds and [`MeshEditError::MalformedMesh`] when the buffers are inconsistent.
 pub fn component_at_triangle(
     mesh: &MeshEditBuffers,
     triangle_index: usize,

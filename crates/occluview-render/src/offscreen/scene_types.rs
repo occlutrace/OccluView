@@ -12,7 +12,7 @@ pub struct SceneDrawEntry<'a> {
     pub mesh: &'a Mesh,
     /// Model transform, tint, opacity, and styling for this mesh.
     pub uniform: &'a GpuMeshUniform,
-    /// Albedo texture, or `None` to use the renderer's fallback texture.
+    /// Optional mesh texture, or `None` to use the renderer's fallback texture.
     pub texture: Option<&'a GpuTexture>,
 }
 
@@ -192,7 +192,7 @@ impl Default for ThumbnailSpec {
 /// Output size and clear colour for a viewport render.
 #[derive(Clone, Copy, Debug)]
 pub struct ViewportSpec {
-    /// Output width and height in pixels, each at least 1.
+    /// Output width and height in pixels.
     pub size_px: [u16; 2],
     /// Clear colour as RGBA components in 0.0 to 1.0.
     pub background: [f64; 4],

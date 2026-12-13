@@ -21,19 +21,29 @@ struct MeshOverlay {
     colors: Arc<Vec<[u8; 4]>>,
 }
 
+/// A mesh layer with its display state and import provenance.
 // Five orthogonal display toggles, not a state machine.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
 pub struct SceneMesh {
     id: SceneMeshId,
+    /// Geometry; clones share the same allocation.
     pub mesh: Arc<Mesh>,
+    /// Placement applied to the mesh geometry.
     pub transform: Affine3A,
+    /// RGBA multiplier applied to the layer's base colour.
     pub tint: [f32; 4],
+    /// Alpha multiplier; the builder clamps it to `0..=1`.
     pub opacity: f32,
+    /// Whether the layer is drawn.
     pub visible: bool,
+    /// Draw triangle edges over the surface.
     pub wireframe: bool,
+    /// Colour back-facing triangles red as an orientation check.
     pub show_orientation: bool,
+    /// Whether vertex colours and textures may replace the neutral material.
     pub show_vertex_colors: bool,
+    /// Sample the attached texture when the layer has one.
     pub show_texture: bool,
     overlay: Option<MeshOverlay>,
     source_layer_id: Option<SceneMeshId>,
@@ -43,6 +53,7 @@ pub struct SceneMesh {
 }
 
 impl SceneMesh {
+    /// Creates a layer with a new id and default display settings.
     #[inline]
     #[must_use]
     pub fn new(mesh: impl Into<Arc<Mesh>>) -> Self {
@@ -67,6 +78,7 @@ impl SceneMesh {
         }
     }
 
+    /// Set the unit interpretation and capture the mesh bounds before scaling.
     #[inline]
     #[must_use]
     pub fn with_import_units(mut self, units: UnitInterpretation) -> Self {
@@ -75,17 +87,20 @@ impl SceneMesh {
         self
     }
 
+    /// Returns the declared units and the scale applied to reach millimetres.
     #[inline]
     #[must_use]
     pub fn import_units(&self) -> UnitInterpretation {
         self.import_units
     }
 
+    /// Bounds captured before unit scaling, falling back to the current mesh bounds.
     #[must_use]
     pub fn import_bbox(&self) -> crate::Aabb {
         self.import_bbox.unwrap_or_else(|| self.mesh.bbox())
     }
 
+    /// Copy unit interpretation and import bounds from `source`.
     #[must_use]
     pub fn with_import_provenance(mut self, source: &Self) -> Self {
         self.import_units = source.import_units;
@@ -140,11 +155,13 @@ impl SceneMesh {
         true
     }
 
+    /// Replace the overlay colours, or clear them when `colors` is `None`.
     #[inline]
     pub fn set_overlay(&mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) {
         self.overlay = colors.map(|colors| MeshOverlay { kind, colors });
     }
 
+    /// Set overlay colours and return the layer.
     #[inline]
     #[must_use]
     pub fn with_overlay(mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) -> Self {
@@ -152,17 +169,20 @@ impl SceneMesh {
         self
     }
 
+    /// Remove the overlay.
     #[inline]
     pub fn clear_overlay(&mut self) {
         self.overlay = None;
     }
 
+    /// Overlay RGBA values, if an overlay is set.
     #[inline]
     #[must_use]
     pub fn overlay_colors(&self) -> Option<&Arc<Vec<[u8; 4]>>> {
         self.overlay.as_ref().map(|overlay| &overlay.colors)
     }
 
+    /// Estimated mesh and overlay memory in bytes.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let overlay_bytes = self
@@ -173,18 +193,21 @@ impl SceneMesh {
             .saturating_add(u64::try_from(overlay_bytes).unwrap_or(u64::MAX))
     }
 
+    /// Overlay semantics, if an overlay is set.
     #[inline]
     #[must_use]
     pub fn overlay_kind(&self) -> Option<OverlayKind> {
         self.overlay.as_ref().map(|overlay| overlay.kind)
     }
 
+    /// Stable identity assigned when the layer is created.
     #[inline]
     #[must_use]
     pub fn id(&self) -> SceneMeshId {
         self.id
     }
 
+    /// Layer this one was derived from, if any.
     #[inline]
     #[must_use]
     pub fn source_layer_id(&self) -> Option<SceneMeshId> {
@@ -198,6 +221,7 @@ impl SceneMesh {
         self.source_layer_id.unwrap_or(self.id)
     }
 
+    /// Record the layer this one was derived from.
     #[inline]
     #[must_use]
     pub fn with_source_layer_id(mut self, source_layer_id: SceneMeshId) -> Self {
@@ -205,6 +229,7 @@ impl SceneMesh {
         self
     }
 
+    /// Replace the placement transform.
     #[inline]
     #[must_use]
     pub fn with_transform(mut self, t: Affine3A) -> Self {
@@ -228,6 +253,7 @@ impl SceneMesh {
         self
     }
 
+    /// Set whether triangle edges are drawn over the surface.
     #[inline]
     #[must_use]
     pub fn with_wireframe(mut self, wireframe: bool) -> Self {
@@ -235,6 +261,7 @@ impl SceneMesh {
         self
     }
 
+    /// Set whether per-vertex colours are drawn.
     #[inline]
     #[must_use]
     pub fn with_show_vertex_colors(mut self, show_vertex_colors: bool) -> Self {
@@ -242,6 +269,7 @@ impl SceneMesh {
         self
     }
 
+    /// Set whether the attached texture is sampled.
     #[inline]
     #[must_use]
     pub fn with_show_texture(mut self, show_texture: bool) -> Self {
@@ -249,6 +277,7 @@ impl SceneMesh {
         self
     }
 
+    /// Return a copy with new geometry; the overlay is dropped.
     #[inline]
     #[must_use]
     pub fn with_mesh(&self, mesh: impl Into<Arc<Mesh>>) -> Self {

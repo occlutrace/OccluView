@@ -13,6 +13,7 @@ pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
     (1.0, [222, 77, 57]),
 ];
 
+/// One RGBA color per entry of `map`; non-finite or unmeasured samples use `NO_DATA_COLOR`.
 #[must_use]
 pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm

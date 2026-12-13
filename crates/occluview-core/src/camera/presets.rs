@@ -4,6 +4,7 @@ use glam::Vec3;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
+/// Named clinical viewpoints around the occlusal, buccal, lingual, mesial, and distal aspects.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
     /// Occlusal, looking onto the occlusal plane.
@@ -18,17 +19,25 @@ pub enum CameraPreset {
     Distal,
 }
 
+/// Principal axis direction used by the axis gizmo and axis snapping.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraAxisView {
+    /// Eye on the positive X side of the pivot.
     PositiveX,
+    /// Eye on the negative X side of the pivot.
     NegativeX,
+    /// Eye on the positive Y side of the pivot.
     PositiveY,
+    /// Eye on the negative Y side of the pivot.
     NegativeY,
+    /// Eye on the positive Z side of the pivot.
     PositiveZ,
+    /// Eye on the negative Z side of the pivot.
     NegativeZ,
 }
 
 impl CameraAxisView {
+    /// Every axis view in label order.
     pub const ALL: [Self; 6] = [
         Self::PositiveX,
         Self::NegativeX,
@@ -38,6 +47,7 @@ impl CameraAxisView {
         Self::NegativeZ,
     ];
 
+    /// Display label such as `"+X"`.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -50,6 +60,7 @@ impl CameraAxisView {
         }
     }
 
+    /// Unit vector from the pivot toward the eye.
     #[must_use]
     pub const fn direction(self) -> Vec3 {
         match self {
@@ -76,6 +87,7 @@ impl CameraAxisView {
 }
 
 impl CameraPreset {
+    /// Every preset in toolbar order.
     pub const ALL: [Self; 5] = [
         Self::Occlusal,
         Self::Buccal,
@@ -84,6 +96,7 @@ impl CameraPreset {
         Self::Distal,
     ];
 
+    /// Display label matching the variant name.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {

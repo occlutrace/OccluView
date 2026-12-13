@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Follow a symlink chain to the overwrite target; `InvalidInput` after 8 unresolved links.
+///
+/// # Errors
+/// Returns [`std::io::ErrorKind::InvalidInput`] when the chain exceeds 8 links, or the I/O error from reading a link.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();

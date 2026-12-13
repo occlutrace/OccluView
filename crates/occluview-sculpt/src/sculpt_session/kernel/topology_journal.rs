@@ -47,6 +47,7 @@ pub(crate) struct MaterialEdit {
     pub(crate) after: [f32; 3],
 }
 
+/// Topology edits for one stroke, replayed forward for redo and backward for undo.
 #[derive(Clone, Debug, Default)]
 pub struct TopoJournal {
     pub(crate) base_verts: usize,

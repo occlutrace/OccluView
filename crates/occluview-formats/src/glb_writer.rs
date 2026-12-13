@@ -52,6 +52,9 @@ struct AccessorSchema {
 
 /// Encode one textured triangle mesh as a self-contained GLB 2.0 document, or
 /// [`FormatError`] when the mesh cannot be represented.
+///
+/// # Errors
+/// Returns [`FormatError::Malformed`] when the mesh is not a finite textured triangle mesh, PNG encoding fails, or a size exceeds the 32-bit GLB limits.
 pub fn write_textured_glb(mesh: &Mesh) -> Result<Vec<u8>, FormatError> {
     let texture = validate_mesh(mesh)?;
     let payload = encode_binary_payload(mesh, texture)?;

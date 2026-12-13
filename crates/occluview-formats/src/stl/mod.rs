@@ -23,7 +23,7 @@ use occluview_core::Mesh;
 /// Read an STL, detecting binary or ASCII layout from the bytes.
 ///
 /// # Errors
-/// [`FormatError`] on a bad signature, malformed or truncated data, or an estimate above the memory budget.
+/// [`FormatError`] on a bad signature, malformed or truncated data, a memory estimate above the budget, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -31,7 +31,7 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
 /// Read an STL with the requested normal handling.
 ///
 /// # Errors
-/// [`FormatError`] on a bad signature, malformed or truncated data, or an estimate above the memory budget.
+/// [`FormatError`] on a bad signature, malformed or truncated data, a memory estimate above the budget, or a mesh build failure.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)

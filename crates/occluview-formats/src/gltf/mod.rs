@@ -27,6 +27,9 @@ use occluview_core::Mesh;
 pub(crate) use admission::estimate_peak_bytes;
 
 /// Read a GLB into a [`Mesh`]; fails on bad signature, malformed JSON, truncation or invalid data.
+///
+/// # Errors
+/// Returns [`FormatError`] when the GLB is rejected or its memory estimate exceeds the import budget.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes, 0)?)?;
     read_admitted(bytes)
