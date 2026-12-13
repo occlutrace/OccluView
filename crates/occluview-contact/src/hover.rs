@@ -44,11 +44,11 @@ impl ContactReading {
     }
 }
 
-/// Field value at a point inside a triangle, blended from its corners, or
-/// `None` when a corner index or value is missing, no corner with a non-zero
-/// weight was measured, or the weights sum to a non-positive value. Corners
-/// with a non-finite or zero weight are skipped; other weights need not be
-/// normalized, and a participating unmeasured corner enters as
+/// Signed field value in millimeters at a point inside a triangle, blended from
+/// its corners, or `None` when a corner index or value is missing, no corner
+/// with a non-zero weight was measured, or the weights sum to a non-positive
+/// value. Corners with a non-finite or zero weight are skipped; other weights
+/// need not be normalized, and a participating unmeasured corner enters as
 /// [`FIELD_FAR_SENTINEL_MM`].
 pub fn interpolate_field_at_triangle(
     values: &[f32],

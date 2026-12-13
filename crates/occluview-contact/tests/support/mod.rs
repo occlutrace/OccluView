@@ -111,6 +111,7 @@ pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
     Mesh::new(&points, &indices)
 }
 
+/// Concatenates `meshes` in order, offsetting each mesh's indices by the vertices already added.
 pub fn combine(meshes: &[Mesh]) -> Mesh {
     let mut combined = Mesh::default();
     for mesh in meshes {
@@ -166,6 +167,7 @@ fn to_f64(value: usize) -> f64 {
     value as f64
 }
 
+/// Raw bit patterns of `values`, for exact equality checks.
 pub fn bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|value| value.to_bits()).collect()
 }
