@@ -32,6 +32,7 @@ const POWER_ITERATIONS: usize = 32;
 /// A successful fit with its diagnostics.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PairFit {
+    /// Pose mapping moving points onto fixed points.
     pub rigid: Rigid,
     /// RMS residual over surviving pairs, in mm.
     pub pair_rms: f64,
@@ -39,38 +40,54 @@ pub struct PairFit {
     pub max_pair_err: f64,
     /// Indices of dropped pairs, ascending.
     pub rejected: Vec<u32>,
+    /// Median fixed pair spacing over median moving pair spacing.
     pub unit_ratio: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+/// Reason a pair fit was refused, carrying the measured cause.
 pub enum FitRejection {
+    /// More pairs or normals than [`MAX_PAIRS`] allows.
     TooManyPairs {
+        /// Number of pairs or normals supplied.
         have: usize,
+        /// Cap that was exceeded.
         max: usize,
     },
+    /// Fewer pairs than a fit needs.
     TooFewPairs {
+        /// Number of pairs supplied.
         have: usize,
+        /// Smallest accepted count.
         need: usize,
     },
+    /// Moving and fixed point counts differ.
     Unpaired {
+        /// Number of moving points.
         moving: usize,
+        /// Number of fixed points.
         fixed: usize,
     },
+    /// Point spread or normals leave some rotation undetermined.
     Degenerate {
         /// Per world axis, whether rotation about it is undetermined.
         weak_axes: [bool; 3],
     },
+    /// Pair spacing ratio lies outside the accepted unit range.
     UnitMismatch {
         /// Median fixed pair distance over median moving pair distance.
         ratio: f64,
     },
+    /// Transformed scans no longer overlap.
     Apart {
         /// Centre-to-centre separation, in mm.
         separation: f64,
         /// Largest separation at which the bounds still overlap, in mm.
         allowed: f64,
     },
+    /// Input holds a non-finite value.
     NonFinite,
+    /// Clicked normals contradict the rotation fitted from the points.
     Inconsistent {
         /// Implied lateral displacement, in mm.
         error_mm: f64,
@@ -84,9 +101,13 @@ const ALL_AXES_WEAK: FitRejection = FitRejection::Degenerate {
 /// Overlap-guard bounds; each centre is in its own mesh's frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FitBounds {
+    /// Bounding-box centre of the moving mesh, in millimetres.
     pub moving_center: DVec3,
+    /// Bounding-box diagonal of the moving mesh, in mm.
     pub moving_extent: f64,
+    /// Bounding-box centre of the fixed mesh, in millimetres.
     pub fixed_center: DVec3,
+    /// Bounding-box diagonal of the fixed mesh, in mm.
     pub fixed_extent: f64,
 }
 
@@ -109,6 +130,9 @@ impl FitBounds {
 
 /// Fit `moving` onto `fixed`, returning the pose and its diagnostics.
 /// `normals` supplies the clicked normals for the two-pair case.
+///
+/// # Errors
+/// Returns [`FitRejection`] when counts, unit scale, finiteness, geometry, normals, or overlap fail validation.
 pub fn fit_pairs(
     moving: &[DVec3],
     fixed: &[DVec3],
