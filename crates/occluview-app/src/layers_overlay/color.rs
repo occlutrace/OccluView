@@ -2,13 +2,8 @@ use eframe::egui;
 
 /// The swatch colour for a layer tint.
 ///
-/// A tint is multiplied into the shaded colour in the renderer's own space,
-/// and nothing encodes on the way out of the shader, so no transfer sits
-/// between the number the layer carries and the screen. Measured on a white
-/// triangle, the tint [0.03, 0.15, 0.79] renders as (12, 42, 200). The swatch
-/// converts the same tint to (8, 38, 201), rounded to bytes. The swatch is the
-/// only place the colour is ever labelled, so it must not apply a transfer the
-/// renderer does not.
+/// The renderer multiplies the tint into the shaded colour, so the swatch
+/// shows the same number without a transfer.
 pub(crate) fn color32_from_tint(color: [f32; 4]) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(
         unit_float_to_u8(color[0]),
@@ -29,8 +24,6 @@ mod tests {
 
     #[test]
     fn the_swatch_shows_the_number_the_renderer_receives() {
-        // The render crate's colour test holds the tint to its own value
-        // within tolerance, so the swatch and the viewport agree.
         let swatch = color32_from_tint([0.03, 0.15, 0.79, 1.0]);
         assert_eq!(
             [swatch.r(), swatch.g(), swatch.b()],

@@ -4,15 +4,13 @@ use super::super::{egui, LayerContextAction, SceneContext};
 impl SceneContext<'_> {
     /// `_unguarded`, not `_impl`: calling it skips the dialog check.
     pub(in crate::app) fn handle_edit_shortcuts_unguarded(&mut self, ctx: &egui::Context) {
-        // Sculpt tool hotkeys (1 = Add/Remove, 2 = Smooth). Mesh Editor only,
-        // handled before the other shortcuts so they claim the digit keys first.
+        // Sculpt hotkeys first so they claim the digit keys.
         if self.handle_sculpt_hotkeys(ctx) {
             ctx.request_repaint();
             return;
         }
 
-        // Cmd+A is consumed while a session is open; the selection call still
-        // refuses while busy or when no face is visible.
+        // Cmd+A is consumed only while a session is open.
         let select_all_pressed = self.document.edit_mode.has_active_session()
             && ctx.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::A));
         let selected_all =
@@ -36,8 +34,7 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Delete/Backspace removes the selected faces during an edit session.
-        // Consumed only when it can actually act.
+        // Delete removes selected faces; consumed only when it can act.
         let delete_pressed = self.document.edit_mode.has_active_session()
             && self.document.scene.as_ref().is_some_and(|scene| {
                 self.document.edit_mode.visible_selected_face_count(scene) > 0

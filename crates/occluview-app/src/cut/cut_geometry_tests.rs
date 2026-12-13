@@ -79,8 +79,7 @@ fn follow_normal_changes_continuously_near_the_occlusal_view_without_an_arch_fra
 
 #[test]
 fn follow_normal_is_the_local_arch_tangent_at_the_hit_point() {
-    // Right extreme of the arch: spoke is +X, occlusal axis is +Z, so the
-    // tangent is Y. The surface-normal argument is deliberately unused.
+    // Spoke +X, occlusal +Z: the tangent is Y; the surface normal is ignored.
     let frame = ArchFrame {
         centroid: Vec3::ZERO,
         axis0: Vec3::X,
@@ -174,7 +173,7 @@ fn follow_normal_falls_back_to_local_surface_when_no_arch_frame_is_available() {
         axis0: Vec3::X,
         axis1: Vec3::Y,
     };
-    let real_point = Vec3::new(5.0, 0.0, 0.0); // off the centroid: a real direction exists
+    let real_point = Vec3::new(5.0, 0.0, 0.0);
     let with_frame = follow_plane_normal(Some(frame), real_point, Vec3::Y, Vec3::NEG_Z, Vec3::X);
     let without_frame = follow_plane_normal(None, real_point, Vec3::Y, Vec3::NEG_Z, Vec3::X);
     // At the centroid there is no local direction; behave as if frameless.
@@ -194,7 +193,7 @@ fn follow_normal_rotates_as_the_point_moves_around_a_curved_arch() {
         axis0: Vec3::X,
         axis1: Vec3::Y,
     };
-    let camera_right = Vec3::Z; // unused by the arch path; only the fallback reads it.
+    let camera_right = Vec3::Z;
     let at_angle = |degrees: f32| -> Vec3 {
         let radians = degrees.to_radians();
         let point = (Vec3::X * radians.cos() + Vec3::Y * radians.sin()) * 30.0;
@@ -228,8 +227,6 @@ fn local_arch_normal_ignores_the_out_of_plane_component() {
         axis0: Vec3::X,
         axis1: Vec3::Y,
     };
-    // Offset mostly along Z (perpendicular to the arch plane, e.g. the
-    // occlusal-gingival height) plus a bit along X: the result must be pure X.
     let point = Vec3::new(5.0, 0.0, 100.0);
     let n = local_arch_normal(frame, point).expect("well-defined direction");
     assert!(
@@ -393,8 +390,7 @@ fn arcball_rotation_tilts_the_normal() {
     );
 }
 
-/// An L-shaped contour in the z = 0 plane, projected to panel pixels by an
-/// identity XY map; the two legs share the corner (10, 0).
+/// L-shaped contour in the z = 0 plane; the legs share the corner (10, 0).
 fn l_segments() -> [(Vec3, Vec3); 2] {
     [
         (Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 0.0, 0.0)),
@@ -419,13 +415,11 @@ fn snap_picks_the_true_nearest_segment_point_not_a_vertex() {
 
 #[test]
 fn snap_returns_none_when_no_segment_is_within_radius() {
-    // 4 px and 5 px away from the two legs, outside a 3 px radius.
     assert!(snap_to_contour(pos2(5.0, 4.0), l_segments(), xy, 3.0).is_none());
 }
 
 #[test]
 fn snap_radius_is_panel_pixels_so_zoom_tightens_it() {
-    // A 2x zoom doubles the 5-unit gap past the 8 px radius.
     let line = [(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 10.0, 0.0))];
     let world_click = Vec3::new(5.0, 3.0, 0.0);
     for (scale, expect_snap) in [(1.0_f32, true), (2.0_f32, false)] {
@@ -446,7 +440,6 @@ fn snap_radius_is_panel_pixels_so_zoom_tightens_it() {
 
 #[test]
 fn closest_param_clamps_to_the_segment_ends() {
-    // Past either end clamps to t = 1 or t = 0.
     let (t_far, _) = closest_param_on_segment(pos2(20.0, 0.0), pos2(0.0, 0.0), pos2(10.0, 0.0));
     assert!((t_far - 1.0).abs() < 1e-6);
     let (t_near, _) = closest_param_on_segment(pos2(-5.0, 0.0), pos2(0.0, 0.0), pos2(10.0, 0.0));

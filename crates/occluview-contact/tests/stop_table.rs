@@ -1,7 +1,4 @@
-//! The compiled stop table the shader reads.
-//!
-//! Shape, slot count, descending order and the gap slot are asserted here;
-//! CPU/GPU agreement is checked against the real shader in `occluview-render`.
+//! The compiled stop table the shader reads; CPU/GPU agreement is checked in `occluview-render`.
 
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
@@ -19,8 +16,7 @@ fn the_table_is_the_shape_the_shader_reads() {
             "unused slots are zeroed so a stale stop cannot be read"
         );
     }
-    // Descending in millimetres, which is the order the shader's span search
-    // relies on.
+    // Descending, as the shader's span search requires.
     for pair in table.stops[..table.count as usize].windows(2) {
         assert!(
             pair[0][0] > pair[1][0],
@@ -29,9 +25,7 @@ fn the_table_is_the_shape_the_shader_reads() {
             pair[1][0]
         );
     }
-    // The gap slot is reserved and stays empty: the field texture's row length
-    // lives in the renderer's own uniform, and a wrong length is a wrong vertex,
-    // so it is not guessed here.
+    // The gap slot stays zero; its length lives in the renderer's uniform.
     assert_eq!(table.gap, [0.0, 0.0]);
     // The ramp restates the stops' ends and the law's gate.
     let far = table.stops[0][0];
@@ -51,7 +45,6 @@ fn the_table_is_the_shape_the_shader_reads() {
     assert!((f64::from(table.ramp[3]) - TIGHTNESS.far_fade_mm).abs() < 1e-6);
 }
 
-/// The slider reaches the GPU: penetration stops move, gap stops do not.
 #[test]
 fn only_penetration_stops_move_with_the_slider() {
     let base = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm).stop_table();

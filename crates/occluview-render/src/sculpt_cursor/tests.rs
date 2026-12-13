@@ -1,8 +1,4 @@
 //! Tests for the Sculpt cursor field and tool geometry.
-//!
-//! The pure field tests cover footprint shape, tool length and surface glow.
-//! The GPU test runs the same probes through the WGSL `sculpt_brush_field`
-//! kernel and compares the results with the CPU `stamp_weight` stamp.
 
 use super::{
     cylinder_geometry, sculpt_footprint_field, sculpt_surface_light_intensity, sculpt_tool_length,
@@ -17,7 +13,7 @@ fn cursor_uniforms_have_the_wgsl_alignment_their_bindings_require() {
     assert_eq!(size_of::<SculptToolUniform>(), 96);
 }
 
-/// Brightest at the centre, falling monotonically to zero at and beyond 1 r.
+/// Brightest at the centre, zero at and beyond 1 r.
 #[test]
 fn ball_footprint_fades_from_the_centre_to_the_rim() {
     let field = |radius_share: f32| {
@@ -36,7 +32,6 @@ fn ball_footprint_fades_from_the_centre_to_the_rim() {
     assert_eq!(field(1.5), 0.0);
 }
 
-/// At 0.6 r the knife still cuts along its bearing but has ended across it.
 #[test]
 fn knife_footprint_is_longer_along_its_axis_than_across() {
     let axis = [1.0, 0.0, 0.0];
@@ -45,7 +40,6 @@ fn knife_footprint_is_longer_along_its_axis_than_across() {
     assert!(along > 0.0, "the blade must still cut along its bearing");
     assert_eq!(across, 0.0, "the blade is narrower than 0.6 r across");
     assert!(across < along);
-    // Transverse reach is a fixed share of the along reach.
     assert!(sculpt_footprint_field(SculptTipStamp::Knife, [0.0, 0.5, 0.0], 1.0, axis) > 0.0);
     assert_eq!(
         sculpt_footprint_field(
@@ -56,7 +50,6 @@ fn knife_footprint_is_longer_along_its_axis_than_across() {
         ),
         0.0
     );
-    // With no bearing the knife falls back to a narrow radial footprint below 0.8 r.
     let no_axis = sculpt_footprint_field(SculptTipStamp::Knife, [0.0, 0.6, 0.0], 1.0, [0.0; 3]);
     let ball = sculpt_footprint_field(SculptTipStamp::Ball, [0.0, 0.6, 0.0], 1.0, [0.0; 3]);
     assert!(
@@ -73,7 +66,6 @@ fn knife_footprint_is_longer_along_its_axis_than_across() {
     );
 }
 
-/// A cylinder is flat inside its plateau and falls to zero across the rim band.
 #[test]
 fn cylinder_footprint_is_a_plateau_with_a_soft_rim() {
     let field = |radius_share: f32| {

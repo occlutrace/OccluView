@@ -6,12 +6,10 @@ use super::RepairReport;
 use crate::{EditVertex, MeshEditBuffers};
 
 /// A triangle is degenerate when its height over the longest edge is at most
-/// this fraction of that edge (`|cross| <= DEGENERATE_SIN * longest_edge^2`).
-/// Dimensionless and scale-free, so fine scans keep healthy small triangles.
+/// this fraction of that edge. Dimensionless, so small triangles survive.
 const DEGENERATE_HEIGHT_RATIO: f64 = 1e-5;
 
-/// Pass 2: drop triangles with repeated indices (post-weld) or relatively
-/// zero area.
+/// Pass 2: drop triangles with repeated indices or relatively zero area.
 pub(super) fn remove_triangles(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let mut kept = Vec::with_capacity(mesh.indices.len());
     let mut removed = 0_usize;
@@ -40,7 +38,6 @@ fn is_degenerate_triangle(vertices: &[EditVertex], tri: &[u32]) -> bool {
         .max((c - a).length_squared())
         .max((c - b).length_squared());
     if longest_sq <= 0.0 {
-        // All three positions coincide (distinct only in attributes).
         return true;
     }
     let cross_sq = (b - a).cross(c - a).length_squared();
@@ -52,9 +49,8 @@ fn position_f64(vertices: &[EditVertex], index: u32) -> DVec3 {
     DVec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))
 }
 
-/// Pass 3: drop duplicate faces. Faces are keyed by their sorted index triple,
-/// so same- and opposite-winding duplicates collapse onto the lowest-index
-/// occurrence.
+/// Pass 3: drop duplicate faces, keyed by sorted index triple so either winding
+/// collapses onto the lowest-index occurrence.
 pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let triangle_count = mesh.triangle_count();
     if triangle_count < 2 {

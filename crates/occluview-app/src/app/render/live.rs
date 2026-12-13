@@ -6,8 +6,7 @@ use super::super::{
 
 impl SceneContext<'_> {
     pub(in crate::app) fn sync_live_viewport(&mut self) {
-        // A rebuild uploads the scan's own colours, so a live deviation map
-        // has to be pushed again or it vanishes on the next scene change.
+        // A rebuild re-uploads scan colours, so the deviation map must be pushed again.
         let restore_deviation = self.align_overlay_is_up();
         let Some(live_viewport) = self.render.live_viewport.clone() else {
             return;
@@ -100,12 +99,9 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Clear the latched graphics fault and request a repaint. The latch means
-    /// "stop feeding a broken device", not "the device is gone": a driver reset
-    /// or recovered eGPU can leave it set on a working renderer, and this retry
-    /// is the only recovery the UI offers; the next frame draws or re-raises it.
+    /// Clear the latched graphics fault and request a repaint. The latch can
+    /// stay set on a working device after a driver reset.
     pub(in crate::app) fn retry_gpu_after_fault(&mut self, ctx: &egui::Context) {
-        // Clear the offscreen latch first: without a live viewport it is the only viewport.
         self.render.offscreen_failed = false;
         self.render.offscreen_retry_after = None;
         if let Some(live_viewport) = self.render.live_viewport.as_ref() {
@@ -127,8 +123,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Surface the live viewport's GPU error once per frame: status line always,
-    /// dialog only when no other error is showing.
+    /// Surface a GPU error: status line always, dialog only when none is showing.
     pub(in crate::app) fn poll_gpu_errors(&mut self) -> bool {
         let Some(live_viewport) = self.render.live_viewport.as_ref() else {
             return false;
