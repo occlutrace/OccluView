@@ -67,8 +67,7 @@ fn average_color(colors: &[egui::Color32; 3]) -> egui::Color32 {
     let third = |sum: u32| u8::try_from(sum / 3).unwrap_or(u8::MAX);
     egui::Color32::from_rgba_unmultiplied(third(r), third(g), third(b), third(a))
 }
-/// Paint tessellated primitives, with magenta text boxes from the
-/// pre-tessellation shapes; the tessellator may merge text runs into one mesh.
+/// Paint tessellated primitives with magenta text boxes from the pre-tessellation shapes.
 pub(crate) fn paint_wireframe(
     primitives: &[egui::ClippedPrimitive],
     texts: &[(egui::Rect, String)],

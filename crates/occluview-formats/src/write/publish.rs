@@ -4,11 +4,10 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Follow a destination symlink chain to the file an overwrite targets; a missing
-/// path or regular file is returned unchanged.
+/// Follow a destination symlink chain to the file an overwrite targets; a
+/// missing path or regular file is returned unchanged.
 ///
 /// # Errors
-///
 /// [`std::io::ErrorKind::InvalidInput`] for a chain of 8 unresolved links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     const MAX_DESTINATION_LINKS: usize = 8;
@@ -78,8 +77,8 @@ pub(super) fn create_export_temp(path: &Path) -> Result<(PathBuf, File), FormatE
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     match std::fs::hard_link(temporary, destination) {
         Ok(()) => {
-            // The destination owns the complete inode; a cleanup failure must not
-            // fail the export.
+            // The destination owns the complete inode; a cleanup failure must not fail
+            // the export.
             let _ = std::fs::remove_file(temporary);
             Ok(())
         }
@@ -172,8 +171,7 @@ fn move_export_file(
             flags,
         )
     }
-    // Callers detect a create-new collision by `ErrorKind::AlreadyExists`, so map the
-    // Win32 codes; keep the Win32 text for the operator.
+    // Map Win32 collisions to `AlreadyExists`; callers detect create-new that way.
     .map_err(|error| {
         let code = error.code();
         if code == ERROR_ALREADY_EXISTS.to_hresult() || code == ERROR_FILE_EXISTS.to_hresult() {

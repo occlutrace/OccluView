@@ -109,7 +109,6 @@ impl IdAllocator {
         Self::take_next(&mut self.scene).map(SceneId)
     }
 
-    /// The `SceneId` that `allocate_scene_id` would return next.
     pub(crate) fn peek_scene_id(&self) -> Option<SceneId> {
         self.scene.map(SceneId)
     }
@@ -139,7 +138,6 @@ impl IdAllocator {
     }
 }
 
-/// The workspace exhausted a monotonic identity counter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct IdExhausted;
 

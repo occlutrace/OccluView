@@ -1,13 +1,11 @@
 //! Uniform-grid spatial index over surface-group positions for brush-radius
-//! queries. Cell size follows a deliberate change; strokes relocate only the
-//! touched groups.
+//! queries; strokes relocate only the touched groups.
 
 use crate::hash::FxHashMap;
 use glam::DVec3;
 
 type CellKey = (i32, i32, i32);
 
-/// Cell size as a fraction of the mesh's bounding-box diagonal.
 const CELLS_ACROSS_DIAGONAL: f64 = 96.0;
 
 /// Per-axis cell reach a radius query scans before a linear pass.
@@ -36,7 +34,6 @@ fn cell_key(position: DVec3, origin: DVec3, cell_size: f64) -> CellKey {
 }
 
 impl GroupGrid {
-    /// Build with one position per group and a cell size from the mesh's own scale.
     pub(super) fn build(positions: impl Iterator<Item = DVec3> + Clone) -> GroupGrid {
         let mut lo = DVec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let mut hi = DVec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
@@ -59,7 +56,6 @@ impl GroupGrid {
         Self::build_with_cell_size(positions, lo, cell_size)
     }
 
-    /// Build with an explicit cell size, e.g. matched to the brush radius.
     pub(super) fn build_with_cell_size(
         positions: impl Iterator<Item = DVec3>,
         origin: DVec3,
@@ -93,8 +89,7 @@ impl GroupGrid {
         self.origin
     }
 
-    /// Positions are advisory: membership follows the stored key, so repeated
-    /// moves in one transaction cannot strand a group.
+    /// Positions are advisory: membership follows the stored key.
     pub(super) fn relocate(&mut self, group: u32, to: DVec3) {
         let key = cell_key(to, self.origin, self.cell_size);
         if self.keys[group as usize] == key {
@@ -142,8 +137,7 @@ impl GroupGrid {
         self.keys.truncate(from_group as usize);
     }
 
-    /// Every group id in cells covering `radius` around `center`: a conservative
-    /// superset. Callers dedupe or distance-filter.
+    /// Every group id in cells covering `radius` around `center`; a conservative superset.
     pub(super) fn query_radius(&self, center: DVec3, radius: f64, found: &mut Vec<u32>) {
         found.clear();
         if !(radius.is_finite() && radius > 0.0) {

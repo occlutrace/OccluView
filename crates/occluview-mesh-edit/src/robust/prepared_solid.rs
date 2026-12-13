@@ -18,7 +18,7 @@ pub struct PreparedRobustSolid {
     inner: Arc<PreparedSolidInner>,
 }
 
-/// Native solids plus the local meshes the mirrored placement path rebuilds them from.
+/// Native solids plus the local meshes the mirrored path rebuilds them from.
 struct PreparedSolidInner {
     solids: Vec<Manifold>,
     local_meshes: Vec<RobustMesh>,
@@ -34,7 +34,6 @@ impl std::fmt::Debug for PreparedRobustSolid {
 }
 
 /// Build a reusable local-space solid from a closed mesh.
-///
 /// # Errors
 /// Same as [`PreparedRobustSolid::new`].
 pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, RobustCsgError> {
@@ -43,10 +42,8 @@ pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, Ro
 
 impl PreparedRobustSolid {
     /// Prepare one raw indexed mesh without discarding valid small shells.
-    ///
     /// # Errors
-    /// Returns [`RobustCsgError`] when the source cannot represent a closed,
-    /// consistently oriented additive solid with unambiguous nested voids.
+    /// [`RobustCsgError`] if the mesh is not a closed, consistently oriented solid.
     pub fn new(mesh: &RobustMesh) -> Result<Self, RobustCsgError> {
         validate_indexed_triangles(mesh)?;
         let mut shells = recover_shells(mesh)?;
@@ -54,8 +51,7 @@ impl PreparedRobustSolid {
         let solids = match build_oriented_solids(&shells) {
             Ok(solids) => solids,
             Err(original_error) => {
-                // Reversed winding is the last resort; the original error is
-                // reported when the retry also fails.
+                // Retry with reversed winding; the original error wins if that fails too.
                 for shell in &mut shells {
                     shell.reverse_winding();
                 }
@@ -95,13 +91,9 @@ impl PreparedRobustSolid {
         self.inner.solids.iter().map(Manifold::volume).sum()
     }
 
-    /// Split this prepared solid at one local-to-world placement, a
-    /// column-major affine 4x3 matrix. A negative determinant marks a mirrored
-    /// placement: the local meshes are rebuilt with reversed winding instead of
-    /// transforming the native solids.
-    ///
+    /// Split at a local-to-world column-major 4x3 transform; a negative determinant mirrors.
     /// # Errors
-    /// Returns [`RobustCsgError`] for an invalid transform, separator, or CSG result.
+    /// [`RobustCsgError`] for an invalid transform, separator, or CSG result.
     pub fn split_with_separator_disc(
         &self,
         transform: &[f64; 12],

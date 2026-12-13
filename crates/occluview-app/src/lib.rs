@@ -1,9 +1,8 @@
 //! `occluview-app`: the desktop viewer library behind the `occluview` binary.
-//! `main.rs` holds only platform attributes and calls [`main_entry`]; the
-//! module graph, startup, single-instance handoff and panic boundary live here.
+//! `main.rs` holds only platform attributes and calls [`main_entry`]; the module
+//! graph, startup, single-instance handoff and panic boundary live here.
 //!
-//! Opens the files named on the CLI through `occluview-formats` and draws the
-//! scene through the shared `occluview-render` wgpu pipeline.
+//! Opens CLI files through `occluview-formats` and draws through `occluview-render`.
 
 // Test setup failures must fail the test instead of passing through an early return.
 #![cfg_attr(test, allow(clippy::panic))]

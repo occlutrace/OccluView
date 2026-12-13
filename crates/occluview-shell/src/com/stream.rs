@@ -1,6 +1,5 @@
-//! Apartment-local adapter from COM streams to the bounded byte reader.
-//!
-//! All COM calls stay on the calling apartment.
+//! Apartment-local adapter from COM streams to the bounded byte reader; all COM
+//! calls stay on the calling apartment.
 
 use crate::stream_read::{
     read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds,
@@ -18,15 +17,12 @@ pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Read a stream synchronously under the normal size cap, with no time budget.
 pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
     read_inner(stream, None)
 }
 
-/// Read under the caller's absolute budget.
-///
-/// Checked before `Stat` and between chunks; it cannot interrupt a synchronous
-/// COM call.
+/// Read under the caller's absolute budget, checked before `Stat` and between
+/// chunks; a synchronous COM call is not interrupted.
 pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<StreamRead> {
     if Instant::now() >= deadline {
         return Ok(StreamRead::TimedOut);
@@ -35,8 +31,7 @@ pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::
 }
 
 /// Rewind and read under the caller's absolute budget.
-///
-/// Also checks before `Seek`; a call already in progress is not cancelled.
+/// Also checks before `Seek`; a call in progress is not cancelled.
 pub(super) fn rewind_and_read_until(
     stream: &IStream,
     deadline: Instant,
@@ -49,13 +44,11 @@ pub(super) fn rewind_and_read_until(
 }
 
 fn read_inner(stream: &IStream, deadline: Option<Instant>) -> windows::core::Result<StreamRead> {
-    // SAFETY: `stat` is a zeroed stack STATSTG; STATFLAG_NONAME avoids an
-    // allocation to free.
+    // SAFETY: `stat` is a zeroed stack STATSTG; STATFLAG_NONAME avoids an allocation.
     let mut stat: STATSTG = unsafe { std::mem::zeroed() };
     // SAFETY: passing a valid pointer to our zeroed STATSTG.
     unsafe { stream.Stat(&mut stat, STATFLAG(1))? };
     let declared = if stat.cbSize > 0 {
-        // STATSTG.cbSize is the u64 `_ULARGE_INTEGER` member.
         #[allow(clippy::cast_possible_truncation)]
         let n = stat.cbSize as u64;
         n

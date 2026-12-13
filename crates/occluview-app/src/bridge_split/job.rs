@@ -15,7 +15,6 @@ use std::sync::{Arc, Mutex, Weak};
 use std::sync::OnceLock;
 use std::thread;
 
-/// Prepared sources kept per worker before the least recently used is evicted.
 const SOURCE_CACHE_CAPACITY: usize = 8;
 const MAX_ACTIVE_BRIDGE_JOBS: usize = 2;
 
@@ -396,8 +395,7 @@ impl BridgeSplitWorker {
         Ok(())
     }
 
-    /// Invalidate the current session. Queued work is discarded; a running job
-    /// keeps its admission slot until the compute returns.
+    /// Invalidate the current session; queued work is discarded, a running job keeps its slot.
     pub(crate) fn cancel(&mut self) {
         let mut scheduler = lock_recover(&self.scheduler.state);
         {
@@ -764,7 +762,6 @@ fn pump_scheduler(
 
 fn invoke_wakes(wakes: Vec<Arc<dyn Fn() + Send + Sync>>) {
     for wake in wakes {
-        // A panicking wake callback must not stop the remaining wakes.
         let _ = catch_unwind(AssertUnwindSafe(|| wake()));
     }
 }

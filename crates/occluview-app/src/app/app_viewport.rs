@@ -199,8 +199,7 @@ impl SceneContext<'_> {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = false;
         }
 
-        // Any camera motion suppresses the context menu, even below egui's drag
-        // threshold.
+        // Any camera motion suppresses the context menu, even below egui's drag threshold.
         if sample.released && !sample.pressed && sample.motion.length_sq() > f32::EPSILON {
             self.scene_ui.viewport_secondary_gesture_moved_since_press = true;
         }
@@ -297,8 +296,7 @@ impl SceneContext<'_> {
             None
         };
 
-        // Modified wheel changes brush settings only while Sculpt is idle; a live
-        // drag keeps the camera wheel, and panels keep their own scroll.
+        // Modified wheel changes brush settings only while Sculpt is idle.
         let sculpt_wheel_used = self.adjust_sculpt_brush_from_wheel(ctx, response);
 
         // An armed sculpt brush owns primary gestures ahead of mesh selection.
@@ -322,8 +320,7 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Single-click face picks belong to the Edit Mesh tab's un-armed tool; an
-        // axis-gizmo click is a view change and must not pick the facet behind.
+        // Single-click face picks belong to the Edit Mesh tab's un-armed tool.
         if self.tools.editor_tab == mesh_editor_overlay::EditorTab::EditMesh
             && !gizmo_click
             && !self.document.edit_mode.lasso_armed()
