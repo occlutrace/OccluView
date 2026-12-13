@@ -3,18 +3,24 @@ use glam::DVec3;
 use super::job::FairingJob;
 use super::{MAX_SOLVE_STEPS, MIN_VERTEX_AREA_MM2, SMOOTH_SCALE_FRACTION};
 
+/// Smoothing scale in millimeters for a brush radius; `strength` has no effect.
 pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
     radius_mm * SMOOTH_SCALE_FRACTION
 }
 
+/// Surface geometry the fairing solve reads.
 pub trait FairingSurface {
+    /// Number of vertices addressable by index.
     fn vertex_count(&self) -> usize;
+    /// Vertex position in millimeters.
     fn position(&self, vertex: u32) -> DVec3;
     /// Area in mm²; the mass matrix diagonal.
     fn vertex_area(&self, vertex: u32) -> f64;
+    /// One-ring neighbor indices of `vertex`.
     fn neighbors(&self, vertex: u32) -> &[u32];
 }
 
+/// Reusable buffers that avoid reallocating across repeated fairing solves.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,

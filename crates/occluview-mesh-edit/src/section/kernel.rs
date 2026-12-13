@@ -4,8 +4,8 @@ use glam::DVec3;
 
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
-#[derive(Clone, Debug, PartialEq)]
 /// One connected contour where the plane crosses the mesh.
+#[derive(Clone, Debug, PartialEq)]
 pub struct SectionPolyline {
     /// Contour vertices in walk order; the repeated closing point is omitted.
     pub points: Vec<DVec3>,
@@ -13,8 +13,8 @@ pub struct SectionPolyline {
     pub closed: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
 /// Contours from one plane cut through a mesh.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SectionResult {
     /// Contours, ordered by their first point.
     pub polylines: Vec<SectionPolyline>,

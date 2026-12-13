@@ -19,8 +19,8 @@ pub struct TopoSliceBase {
     pub revision: u32,
 }
 
-#[derive(Clone, Debug, Default)]
 /// Journal records past a mark, packed into integer and float streams.
+#[derive(Clone, Debug, Default)]
 pub struct TopoSlice {
     /// Integer stream: slice header plus rewrite, face, collapse, retire and event records.
     pub words: Vec<u32>,
