@@ -56,7 +56,7 @@ pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> 
             }
         }
         FormatKind::Obj => fast_obj_thumbnail_mesh(bytes).ok(),
-        // Faceless point clouds only; surface PLYs go to the full reader.
+        // Faceless point clouds only. Surface PLYs go to the full reader.
         FormatKind::Ply => fast_ply_thumbnail_mesh(bytes)
             .ok()
             .filter(|mesh| !mesh.vertices().is_empty()),
@@ -64,7 +64,7 @@ pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> 
     }
 }
 
-/// File-backed fast path; `limit` overrides the viewer default for this read.
+/// File-backed fast path. `limit` overrides the viewer default for this read.
 pub fn try_read_fast_thumbnail_mesh_from_file_with_limit(path: &Path, limit: u64) -> Option<Mesh> {
     let file_bytes = read_file_bytes_with_limit(path, limit).ok()?;
     try_read_fast_thumbnail_mesh(Some(file_bytes.extension()), file_bytes.as_slice())

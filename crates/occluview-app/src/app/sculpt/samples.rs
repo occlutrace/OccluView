@@ -54,9 +54,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Admit a captured sample to the worker, retaining it locally if the
-    /// worker's bounded queue refuses it. New input cannot pass a retained
-    /// sample, and a full local FIFO cancels the unfinished stroke explicitly.
+    /// Retain the sample if the worker queue refuses it; a full local FIFO
+    /// cancels the stroke.
     pub(super) fn submit_retained_sculpt_sample(
         &mut self,
         step: BrushRayStep,

@@ -3,8 +3,7 @@ use glam::{DMat3, DVec3};
 use super::{RobustCsgError, RobustMesh};
 
 /// Apply a column-major affine transform and optionally reverse winding.
-///
-/// Each coordinate is summed in the written order; changing the order reassociates the sum.
+/// Coordinates are summed in written order.
 pub(super) fn transform_mesh(
     mesh: &RobustMesh,
     transform: &[f64; 12],
@@ -46,8 +45,7 @@ pub(super) fn transform_mesh(
 }
 
 /// Returns the linear determinant; a negative value marks a mirrored placement.
-///
-/// Transforms whose condition estimate reaches `1.0e10` are refused.
+/// Condition estimates at or above `1.0e10` are refused.
 pub(super) fn placement_handedness(transform: &[f64; 12]) -> Result<f64, RobustCsgError> {
     if transform.iter().any(|value| !value.is_finite()) {
         return Err(invalid_transform("matrix contains non-finite values"));
@@ -72,7 +70,6 @@ pub(super) fn placement_handedness(transform: &[f64; 12]) -> Result<f64, RobustC
         .length()
         .max(inverse.y_axis.length())
         .max(inverse.z_axis.length());
-    // Dimensionless product of the operator norms; this is a conditioning ceiling.
     if !inverse.is_finite() || max_axis * max_inverse_axis >= 1.0e10 {
         return Err(invalid_transform("linear transform is too ill-conditioned"));
     }

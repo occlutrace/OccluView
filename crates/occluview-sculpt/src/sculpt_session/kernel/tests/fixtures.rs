@@ -153,7 +153,7 @@ pub(super) fn closed_slab_session(half_cells: usize, spacing: f64, thickness: f6
                 index(1, x, y + 1),
                 index(1, x + 1, y + 1),
             );
-            // Top faces point out of +Z; bottom faces out of -Z.
+            // Top faces point out of +Z and bottom faces out of -Z.
             tris.extend_from_slice(&[ta, tb, td, ta, td, tc]);
             tris.extend_from_slice(&[ba, bd, bb, ba, bc, bd]);
         }
@@ -322,7 +322,7 @@ pub(super) fn assert_rows(session: &SculptSession) {
     }
 }
 
-/// Sheet with a square, vertical-walled post; returns the session, rim id and centre id.
+/// Square, vertical-walled post sheet. Returns the session, rim id and centre id.
 pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) -> (SculptSession, u32, u32) {
     use std::collections::HashMap;
     fn vertex(
@@ -437,4 +437,3 @@ pub(super) fn assert_live_surface_invariants(session: &SculptSession, target: f6
         "long edge {max_edge} exceeded the remesh band"
     );
 }
-

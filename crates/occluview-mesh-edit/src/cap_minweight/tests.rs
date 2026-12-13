@@ -32,8 +32,7 @@ fn contains_triangle(triangles: &[[usize; 3]], wanted: [usize; 3]) -> bool {
     })
 }
 
-/// A long hole in the plane `z = 0`, in the order the scan around it has
-/// its rim, with a corner of the scan standing up into it at vertex 1.
+/// Hole rim in `z = 0` with a scan corner standing up at vertex 1.
 const SPIKED_RIM: [Vec3; 5] = [
     Vec3::new(0.0, 0.0, 0.0),
     Vec3::new(1.0, 0.2, 1.0),
@@ -42,8 +41,7 @@ const SPIKED_RIM: [Vec3; 5] = [
     Vec3::new(0.0, 10.0, 0.0),
 ];
 
-/// The scan around [`SPIKED_RIM`]: the two faces of the spike, which meet
-/// behind its tip, and the sheet beyond the other edges.
+/// Scan around [`SPIKED_RIM`]: two spike faces and the sheet beyond.
 fn spiked_rim_support() -> Vec<RimSupport> {
     let rim = SPIKED_RIM;
     let behind = Vec3::new(1.0, -1.0, 0.0);
@@ -56,8 +54,7 @@ fn spiked_rim_support() -> Vec<RimSupport> {
     ]
 }
 
-/// The smallest cover of a rim with a spike lays a triangle back over the
-/// spike; the cover has to go round the tip instead.
+/// The cover goes round the spike instead of lying back over it.
 #[test]
 fn the_cover_does_not_lie_back_over_a_spike_of_the_scan() {
     let area = |triangles: &[[usize; 3]]| -> f32 {
@@ -89,8 +86,6 @@ fn the_cover_does_not_lie_back_over_a_spike_of_the_scan() {
     );
 }
 
-/// Three rim vertices in a row that the scan already joins: the cover
-/// leaves that triangle alone whatever it weighs.
 #[test]
 fn the_cover_goes_round_a_triangle_the_surface_already_has() {
     let free =
@@ -106,7 +101,6 @@ fn the_cover_goes_round_a_triangle_the_surface_already_has() {
         "the cover reuses a taken triangle: {round:?}"
     );
 
-    // A rim that is nothing but a taken triangle has no cover at all.
     let taken = TakenTriangles::from([[0, 1, 2]]);
     assert!(min_weight_triangulation_hierarchical(&SPIKED_RIM[..3], &[], &taken).is_none());
 }

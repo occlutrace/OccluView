@@ -1,4 +1,4 @@
-//! The compiled stop table the shader reads; CPU/GPU agreement is checked in `occluview-render`.
+//! The compiled stop table the shader reads. CPU/GPU agreement is checked in `occluview-render`.
 
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 
@@ -25,7 +25,7 @@ fn the_table_is_the_shape_the_shader_reads() {
             pair[1][0]
         );
     }
-    // The gap slot stays zero; its length lives in the renderer's uniform.
+    // The gap slot stays zero. Its length lives in the renderer's uniform.
     assert_eq!(table.gap, [0.0, 0.0]);
     // The ramp restates the stops' ends and the law's gate.
     let far = table.stops[0][0];

@@ -19,7 +19,7 @@ pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> V
     placeholder_thumbnail(spec)
 }
 
-/// Placeholder flavour for a failure: decode errors get the corrupt badge,
+/// Placeholder flavor for a failure: decode errors get the corrupt badge,
 /// everything else the plain cube.
 pub(super) fn placeholder_kind_for_error(error: &ThumbnailError) -> PlaceholderKind {
     match error {
@@ -34,7 +34,6 @@ pub(super) fn placeholder_kind_for_error(error: &ThumbnailError) -> PlaceholderK
             FormatError::Unsupported { .. }
             | FormatError::Deferred { .. }
             | FormatError::UnsafePath { .. }
-            // Too large is a policy refusal: the file itself is intact.
             | FormatError::TooLarge { .. }
             | FormatError::MemoryBudgetExceeded { .. }
             | FormatError::Io(_) => PlaceholderKind::Plain,

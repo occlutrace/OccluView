@@ -1,4 +1,4 @@
-//! Ordered-event replay for one frame of a hand drag; raw event order is authoritative.
+//! Ordered-event replay for one frame of a hand drag. Raw event order is authoritative.
 
 use eframe::egui;
 

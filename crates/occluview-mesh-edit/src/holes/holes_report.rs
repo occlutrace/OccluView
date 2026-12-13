@@ -5,8 +5,7 @@ use crate::{
     copy_surviving_vertices, recompute_all_normals, remap_triangle_indices,
 };
 
-/// Result when no hole was closed and nothing was healed: every input buffer
-/// preserved, with what the run counted.
+/// Result that preserves every input buffer and reports the run's counts.
 pub(super) fn unchanged_fill_result(
     mesh: &MeshEditBuffers,
     counts: FillInputCounts,
@@ -31,9 +30,7 @@ pub(super) fn unchanged_fill_result(
     }
 }
 
-/// Public contract: one [`MeshEditWarning::DegenerateGeometry`] per loop
-/// skipped as border, oversize or damaged. The report's `skipped_*` counters
-/// carry the per-reason breakdown.
+/// One [`MeshEditWarning::DegenerateGeometry`] per loop skipped as border, oversize or damaged.
 fn skip_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     vec![
         MeshEditWarning::DegenerateGeometry;
@@ -41,8 +38,7 @@ fn skip_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     ]
 }
 
-/// Assemble the result. `recompute_normals` is off when the filler already
-/// left current normals on everything it changed.
+/// Assemble the result; normals are skipped when the filler already left them current.
 pub(super) fn finalize_fill_result(
     topology: MeshTopology,
     filled: FillRun,
@@ -100,7 +96,6 @@ pub(super) fn finalize_fill_result(
     })
 }
 
-/// The vertices the triangles use, in the order they first use them.
 pub(super) fn surviving_vertex_indices(
     indices: &[u32],
     vertex_count: usize,
@@ -109,7 +104,6 @@ pub(super) fn surviving_vertex_indices(
     let mut surviving = Vec::new();
     for (triangle_index, &raw_index) in indices.iter().enumerate() {
         let index = vertex_index(raw_index, triangle_index)?;
-        // An index past the vertices is reported by the copy that follows.
         if seen.get(index).is_none_or(|seen| !*seen) {
             if let Some(seen) = seen.get_mut(index) {
                 *seen = true;

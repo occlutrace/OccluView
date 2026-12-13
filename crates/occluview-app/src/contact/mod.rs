@@ -1,7 +1,5 @@
-//! Contact readings between opposing surfaces.
-//!
-//! `state` holds the clinical contact state, the per-layer readings and the
-//! request types; `worker` runs the measurement off the frame thread.
+//! Contact readings between opposing surfaces: clinical state in `state`,
+//! measurement off the frame thread in `worker`.
 
 #[cfg(test)]
 mod render_tests;

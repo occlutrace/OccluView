@@ -1,8 +1,6 @@
 //! Platform-independent placement of a square render on the preview canvas.
 
-/// Draw a square image centred on a canvas of the pane's size.
-///
-/// Alpha-composite the square so transparent pixels retain the pane background.
+/// Draw a square image centred on the canvas, alpha-composited over `background`.
 #[must_use]
 pub(crate) fn center_square_on_canvas(
     square: &[u8],
@@ -55,7 +53,6 @@ mod tests {
 
     #[test]
     fn a_transparent_square_leaves_the_canvas_as_it_was() {
-        // A fully transparent square must leave the pane background untouched.
         let square = vec![0u8; 2 * 2 * 4];
         let canvas = center_square_on_canvas(&square, 2, 4, 4, LIGHT);
         for pixel in canvas.as_chunks::<4>().0 {
@@ -77,7 +74,6 @@ mod tests {
         let mut square = vec![0u8; 4];
         square.copy_from_slice(&[0, 0, 0, 128]);
         let canvas = center_square_on_canvas(&square, 1, 1, 1, LIGHT);
-        // Black at half coverage over 204: 204 * 127 / 255 ~= 101.
         assert!(
             (100..=103).contains(&canvas[0]),
             "expected the two to mix, got {}",

@@ -34,8 +34,7 @@ pub(crate) fn cap_open_part_with_provenance(
     cap_open_part_from_loops(mesh, loops, Some(provenance), expected_normal)
 }
 
-/// Cap each recoverable closed cut rim from a surface split independently; a
-/// failed loop must not discard another component's cap.
+/// Cap each recoverable rim independently; one failure does not discard others.
 #[cfg(test)]
 pub(crate) fn cap_surface_part_best_effort(
     mesh: MeshEditBuffers,
@@ -83,8 +82,7 @@ fn cap_open_part_from_loops_best_effort(
     expected_normal: DVec3,
 ) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
     let rings = loop_vertices(&loops);
-    // Bounds-only component vertices stay in the planner input as rejected
-    // geometry. The planner computes their AABBs without treating them as rims.
+    // Bounds-only vertices are rejected geometry, not rims.
     let rejected_geometry: Vec<_> = loops
         .iter()
         .map(|ring| !ring.cap_eligible || ring.bounds_only)
@@ -125,9 +123,8 @@ fn apply_cut_rim_aliases(
     accepted_loop_indices: &[usize],
     provenance: Option<&ClipProvenance>,
 ) -> Result<(), MeshEditError> {
-    // Only corners belonging to a cap region that actually triangulated may
-    // follow its rim representative. The sidecar is per triangle corner so a
-    // shared output row used by another fan keeps that fan's original index.
+    // Only corners in a triangulated cap follow its rim representative;
+    // shared rows keep the other fan's index.
     let Some(provenance) = provenance else {
         return Ok(());
     };

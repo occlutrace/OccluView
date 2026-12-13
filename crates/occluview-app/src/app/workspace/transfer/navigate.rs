@@ -22,8 +22,7 @@ pub(super) struct HistoryNavigationRollback<'a> {
 }
 
 impl OccluViewApp {
-    /// Undo or redo the active scene's workspace journal head. Local mesh
-    /// commands stay in their original `SceneContext`; a transfer is applied to
+    /// Undo or redo the active scene's journal head. A transfer step applies to
     /// both participant documents as one transaction.
     pub(in crate::app) fn navigate_workspace_history(
         &mut self,

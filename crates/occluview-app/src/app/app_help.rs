@@ -1,7 +1,4 @@
-//! Keyboard and pointer reference dialog and the contextual hint line.
-//!
-//! An operator reference only: it does not alter About, Settings or any
-//! editing surface.
+//! Keyboard and pointer reference dialog plus the hint line; reference only.
 
 use super::information_dialog::InformationDialog;
 use super::SceneContext;
@@ -75,7 +72,7 @@ impl SceneContext<'_> {
                 super::mesh_editor_overlay::EditorTab::Sculpt => HintContext::Sculpt,
             }
         } else if self.tools.contacts.is_open() {
-            // While a reading is open, its gestures replace the navigation hint.
+            // An open reading replaces the navigation hint.
             HintContext::Contacts
         } else {
             HintContext::Navigation
@@ -83,7 +80,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// The quick reference uses the same gesture catalogue as the tool hints.
 fn draw_help_rows(
     ui: &mut egui::Ui,
     locale: &LocaleManager,

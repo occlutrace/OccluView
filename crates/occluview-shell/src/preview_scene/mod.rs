@@ -1,7 +1,5 @@
-//! Live preview-pane scene controller.
-//!
-//! The COM layer owns Win32 windowing. This subtree owns mesh loading, camera
-//! interaction, and pixel rendering for Explorer Preview Pane.
+//! Live preview-pane scene controller: mesh loading, camera interaction, and
+//! pixel rendering. Win32 windowing lives in the COM layer.
 
 #![cfg_attr(not(windows), allow(dead_code))]
 #![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::expect_used))]
@@ -20,8 +18,7 @@ use std::sync::Arc;
 pub(crate) struct PreviewSceneState {
     pub(super) scene: Scene,
     pub(super) camera: Camera,
-    /// The process-shared renderer (see `offscreen_factory`): scene state holds
-    /// a shared handle, so successive preview loads reuse one device.
+    /// Process-shared renderer, so successive loads reuse one device.
     pub(super) offscreen: Arc<Offscreen>,
     pub(super) prepared_scene: PreparedScene,
 }

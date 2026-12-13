@@ -3,15 +3,8 @@ use super::{
     FaceSelection, MeshEditBuffers, MeshEditError, MeshEditReport, MeshEditResult,
 };
 
-/// Flip the winding of every selected triangle, or every triangle when no
-/// selection is provided.
-///
-/// The vertex payload is preserved and normals are recomputed from the flipped
-/// topology so they match the new orientation.
-///
-/// # Errors
-/// Returns typed validation errors for unsupported point clouds, malformed
-/// triangles, or invalid selection masks.
+/// Flip the winding of the selected triangles, or all triangles when `selection` is `None`.
+/// Recomputes normals; returns [`MeshEditError`] for invalid input.
 pub fn invert_orientation(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,

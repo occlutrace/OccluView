@@ -65,7 +65,7 @@ where
     let spawn = std::thread::Builder::new()
         .name("occluview-thumbnail-job".to_string())
         .spawn(move || {
-            // The read cannot be cancelled; releasing the slot early would leak burst slots.
+            // The read cannot be cancelled. Releasing the slot early would leak burst slots.
             let _permit = permit;
             let _ = panic::catch_unwind(AssertUnwindSafe(|| work(tx)));
             if timed_out_worker.load(Ordering::Relaxed) {

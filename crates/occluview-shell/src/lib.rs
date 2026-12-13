@@ -1,8 +1,5 @@
-//! `occluview-shell` -- Windows COM shell extension for OccluView.
-//!
-//! One in-process COM DLL with a thumbnail provider and a preview handler; the
-//! preview CLSID is registered with the Windows Prevhost AppID. Both render
-//! through [`occluview_render`].
+//! `occluview-shell` -- Windows COM shell extension with a thumbnail provider
+//! and a preview handler, both rendering through [`occluview_render`].
 #![cfg_attr(not(test), deny(unsafe_code))]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
 // deny rather than forbid: the Windows COM module relaxes unsafe_code for FFI.
@@ -43,6 +40,5 @@ pub use shell_contract::{
 #[cfg(windows)]
 pub use registration::notify_shell_associations_changed;
 
-/// No-op shell refresh stub on non-Windows hosts.
 #[cfg(not(windows))]
 pub fn notify_shell_associations_changed() {}

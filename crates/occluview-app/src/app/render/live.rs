@@ -84,7 +84,7 @@ impl SceneContext<'_> {
             }
         }
         if repush_deviation {
-            // A push needs a prepared scene; keep the request pending until one exists.
+            // A push needs a prepared scene. Keep the request pending until one exists.
             self.tools.align.deviation_push_pending = !self.push_deviation_colors();
         }
     }
@@ -98,7 +98,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Clear the latched graphics fault and request a repaint; the latch can survive a driver reset.
+    /// Clear the latched graphics fault and request a repaint. The latch can survive a driver reset.
     pub(in crate::app) fn retry_gpu_after_fault(&mut self, ctx: &egui::Context) {
         self.render.offscreen_failed = false;
         self.render.offscreen_retry_after = None;

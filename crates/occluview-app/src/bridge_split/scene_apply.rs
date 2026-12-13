@@ -1,7 +1,4 @@
-//! Atomic scene replacement for an accepted Bridge Split preview: the source
-//! layer keeps its stable identity as Part A so file provenance, layer selection
-//! and structural history stay coherent, and Part B is inserted immediately
-//! after it with a fresh identity and the same presentation state.
+//! Atomic scene replacement for an accepted Bridge Split preview.
 
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use occluview_mesh_edit::CoreBridgeSplitResult;

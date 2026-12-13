@@ -79,7 +79,7 @@ fn follow_normal_changes_continuously_near_the_occlusal_view_without_an_arch_fra
 
 #[test]
 fn follow_normal_is_the_local_arch_tangent_at_the_hit_point() {
-    // Spoke +X, occlusal +Z: the tangent is Y; the surface normal is ignored.
+    // Spoke +X, occlusal +Z: the tangent is Y. The surface normal is ignored.
     let frame = ArchFrame {
         centroid: Vec3::ZERO,
         axis0: Vec3::X,

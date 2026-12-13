@@ -1,9 +1,5 @@
-//! Pass 7: drop small disconnected components.
-//!
-//! A component is dropped only when its face count is below
-//! `debris_face_fraction` of the largest component's count and its
-//! bounding-box diagonal is below `debris_diameter_fraction` of the
-//! diagonal over referenced vertices. The largest component is always kept.
+//! Drop small disconnected components; the largest is always kept. Others go
+//! when both face count and bounding-box diagonal fall below their fractions.
 
 use glam::DVec3;
 
@@ -58,7 +54,6 @@ pub(super) fn remove_small_components(
     mesh.indices = kept;
 }
 
-/// Bounding-box diagonal over the vertices referenced by `triangles`.
 fn triangles_diagonal(mesh: &MeshEditBuffers, triangles: &[usize]) -> f64 {
     bbox_diagonal(
         triangles
@@ -68,7 +63,6 @@ fn triangles_diagonal(mesh: &MeshEditBuffers, triangles: &[usize]) -> f64 {
     )
 }
 
-/// Bounding-box diagonal over every vertex any triangle references.
 fn referenced_diagonal(mesh: &MeshEditBuffers) -> f64 {
     bbox_diagonal(
         mesh.indices
@@ -94,7 +88,7 @@ fn bbox_diagonal(positions: impl Iterator<Item = [f32; 3]>) -> f64 {
     }
 }
 
-/// A face count as `f64`: triangle counts stay below 2^53, so the cast is exact.
+/// Face count as `f64`; counts stay below 2^53, so the cast is exact.
 #[allow(clippy::cast_precision_loss)]
 fn count_f64(count: usize) -> f64 {
     count as f64

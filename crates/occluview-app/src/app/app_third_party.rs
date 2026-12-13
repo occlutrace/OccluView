@@ -6,12 +6,9 @@ use super::SceneContext;
 use crate::ui::ui_theme;
 use std::sync::OnceLock;
 
-/// The attribution file the artifacts ship, embedded verbatim. `include_str!`
-/// fails the build if it is missing and cannot drift from the installed copy.
 const THIRD_PARTY_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES.md");
 const NATIVE_NOTICES: &str = include_str!("../../../../THIRD-PARTY-NOTICES-NATIVE.md");
 
-/// Notice lines split once; `show_rows` paints only the visible slice.
 fn notice_lines() -> &'static [&'static str] {
     static LINES: OnceLock<Vec<&'static str>> = OnceLock::new();
     LINES.get_or_init(|| {

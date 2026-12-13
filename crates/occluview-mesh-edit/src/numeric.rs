@@ -2,11 +2,7 @@
 
 use glam::Vec3;
 
-/// A vertex count as `f32`, assembled from its big-endian bytes. Exact for
-/// counts up to 2^24; larger counts lose precision.
-///
-/// This serves support fans, whose valence is not bounded by the rim-size
-/// limit and can exceed `u16`.
+/// Vertex count as `f32`; exact to 2^24, used for fan valence above `u16`.
 pub(crate) fn count_as_f32(count: usize) -> f32 {
     count
         .to_le_bytes()
