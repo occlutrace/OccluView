@@ -1,4 +1,4 @@
-//! Tests for the nearest-surface index: the accelerated walk matches a full scan.
+//! Tests for the nearest-surface index: build rules, exact queries, masks, control and memory.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
@@ -8,10 +8,10 @@ mod masking;
 mod memory;
 mod support;
 
-use super::SurfaceIndex;
-use super::Soup;
 use glam::DVec3;
-use support::*;
+
+use super::{Soup, SurfaceIndex};
+use support::{plane, soup};
 
 #[test]
 fn widely_separated_small_triangles_keep_a_bounded_surface_grid() {
@@ -129,8 +129,8 @@ fn representative_surface_samples_are_bounded_and_keep_normals() {
 }
 
 #[test]
-fn representative_samples_keep_component_ids_after_spatial_reordering() {
-    // Component tags must follow the spatial permutation, or seeds inherit the wrong identity.
+fn representative_samples_keep_their_triangle_component() {
+    // Each sample must keep the component of the triangle it came from.
     let positions = vec![
         100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0,
         0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,

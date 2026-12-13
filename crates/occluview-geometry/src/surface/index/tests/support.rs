@@ -1,9 +1,9 @@
-use super::super::{
-    closest_feature_on_triangle, ClosestTriangleFeature, Soup, SurfaceHit, SurfaceIndex,
-};
 use glam::DVec3;
 
-/// A flat `n` x `n` grid of quads on z = 0, spacing `step`, as a soup.
+use crate::{closest_feature_on_triangle, ClosestTriangleFeature};
+use super::super::{Soup, SurfaceHit, SurfaceIndex};
+
+/// A flat `n` x `n` grid of quads on z = 0, spacing `step`, as positions and indices.
 pub(super) fn plane(n: usize, step: f64) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::with_capacity((n + 1) * (n + 1) * 3);
     for j in 0..=n {
@@ -85,7 +85,9 @@ pub(super) fn brute_nearest(index: &SurfaceIndex, point: DVec3, radius: f64) -> 
             best = Some((distance, source, candidate, slot, feature));
         }
     }
-    best.map(|(_, triangle, point, slot, feature)| index.surface_hit(slot, triangle, point, feature))
+    best.map(|(_, triangle, point, slot, feature)| {
+        index.surface_hit(slot, triangle, point, feature)
+    })
 }
 
 pub(super) fn assert_same(index: &SurfaceIndex, point: DVec3, radius: f64) {

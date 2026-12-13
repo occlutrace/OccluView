@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use glam::{DAffine3, DVec3};
 
-use super::{allocated_vec, bounded_grid, mapped_normal, MIN_DOUBLE_AREA};
-use super::{GeometryControl, GeometryStop, Soup, SurfaceIndex};
+use super::{bounded_grid, mapped_normal, GeometryControl, GeometryStop, Soup, SurfaceIndex, MIN_DOUBLE_AREA};
+use crate::surface::control::allocated_vec;
 use crate::surface::mesh::{canonical_bits, longest_edge, read_triangle};
 use crate::surface::union_find::{join_components, root_of};
 use crate::surface::surface_topology::TopologyBuilder;

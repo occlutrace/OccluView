@@ -1,5 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::atomic::{AtomicU64, AtomicU8};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -422,6 +421,19 @@ impl Drop for GeometryMemory {
             .memory
             .fetch_sub(self.bytes, Ordering::Relaxed);
     }
+}
+
+/// Empty vector with `capacity` reserved under `control`; returns the control's stop
+/// reason when the allocator or the control rejects the request.
+pub(super) fn allocated_vec<T>(
+    capacity: usize,
+    control: &GeometryControl,
+) -> Result<Vec<T>, GeometryStop> {
+    let mut values = Vec::new();
+    values
+        .try_reserve_exact(capacity)
+        .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
+    Ok(values)
 }
 
 /// Result of building a surface index.
