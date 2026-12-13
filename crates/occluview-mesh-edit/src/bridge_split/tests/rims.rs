@@ -1,4 +1,4 @@
-use crate::bridge_split::rims::build_closed_cut_loops;
+use super::super::rims::{build_closed_cut_loops};
 use crate::{EditVertex, MeshEditBuffers, MeshTopology};
 
 #[test]

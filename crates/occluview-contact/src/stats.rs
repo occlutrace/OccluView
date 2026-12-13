@@ -1,17 +1,18 @@
 //! Corner-weighted contact area, clustered patches, and deepest normal-projected
-//! penetration. The X split is against the subject's finite-vertex mean, not
-//! anatomical or force related.
+//! penetration. The X split is against the subject's finite-vertex mean, not an
+//! anatomical axis.
 
 use glam::DVec3;
 
 use crate::components::connected_components;
 use crate::NO_CONTACT_MM;
 
-/// A vertex this close to the antagonist counts as touching, in mm.
-pub(crate) const TOUCH_MM: f32 = 0.02;
+/// A finite corner value at or below this counts as touching, in millimeters;
+/// penetration of any depth counts.
+const TOUCH_MM: f32 = 0.02;
 
 /// Chaining radius for grouping contact centroids, in mm; not the flatten radius.
-pub(crate) const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
+const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 
 /// What one contact reading counted.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -20,7 +21,8 @@ pub struct ContactStats {
     pub contact_area_mm2: f64,
     /// Count of clustered contact patches.
     pub contacts: u32,
-    /// Deepest measured normal-projected penetration, in mm (>= 0).
+    /// Deepest measured normal-projected penetration, in mm (>= 0); any negative
+    /// value counts, even one shallower than the penetration epsilon.
     pub deepest_mm: f64,
     /// Contact area left of the surface's finite-vertex mean x, in mm².
     pub minus_x_area_mm2: f64,
@@ -30,6 +32,8 @@ pub struct ContactStats {
 
 /// Contact reading for the subject surface; `values` holds one signed field entry
 /// per vertex. A shape mismatch returns the default, not a partial count.
+/// A triangle with an out-of-range corner index or a non-finite corner position
+/// is skipped.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],

@@ -1,16 +1,12 @@
-//! The colour laws: stops, gate, feather and slider.
+//! The color laws: stops, gate, feather and slider.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp
-)]
+#![allow(clippy::float_cmp)]
 
 mod support;
 
 use occluview_contact::{
-    ContactScale, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, SEARCH_RADIUS_MM, TIGHTNESS,
+    ContactScale, CLINICAL, FIELD_FAR_SENTINEL_MM, LOAD_MAX_MM, LOAD_MIN_MM, SEARCH_RADIUS_MM,
+    TIGHTNESS,
 };
 
 #[test]
@@ -264,5 +260,30 @@ fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn the_far_sentinel_is_outside_every_paint_gate() {
+    let sentinel = f64::from(FIELD_FAR_SENTINEL_MM);
+    for law in [&TIGHTNESS, &CLINICAL] {
+        let scale = ContactScale::new(law, law.load_mm);
+        assert!(
+            sentinel > law.paint_far_mm,
+            "{}: the far sentinel {sentinel} mm is inside its paint gate {} mm",
+            law.id,
+            law.paint_far_mm
+        );
+        assert!(
+            !scale.is_painted(sentinel),
+            "{}: the far sentinel is inside the paint gate",
+            law.id
+        );
+        assert_eq!(
+            scale.color_at(sentinel),
+            [0, 0, 0, 0],
+            "{}: the far sentinel paints",
+            law.id
+        );
     }
 }

@@ -58,3 +58,15 @@ fn pan_screen_works_near_vertical_orbit() {
     assert!(camera.target.is_finite(), "target={}", camera.target);
     assert!(camera.target.length() > 0.1, "target={}", camera.target);
 }
+
+#[test]
+fn pan_screen_ignores_a_non_positive_viewport_height() {
+    let mut camera = Camera::default();
+    let target = camera.target;
+
+    camera.pan_screen(Vec2::new(40.0, 20.0), Vec2::new(400.0, 0.0));
+    assert_eq!(camera.target, target);
+
+    camera.pan_screen(Vec2::new(40.0, 20.0), Vec2::new(400.0, -600.0));
+    assert_eq!(camera.target, target);
+}

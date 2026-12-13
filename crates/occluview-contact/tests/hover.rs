@@ -1,16 +1,11 @@
 //! Reading a value off the surface: the number, its unit, and the corner blend.
-//! Below a millimetre the readout is micrometres, above it millimetres.
+//! Below 0.9995 mm the readout shows whole micrometers; at or above it the unit is millimeters.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp
-)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use occluview_contact::{
-    format_contact_value, interpolate_field_at_triangle, is_no_contact, ContactReading,
-    ContactReadingKind, FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM,
+    format_contact_value, format_contact_value_in, interpolate_field_at_triangle, is_no_contact,
+    ContactLengthUnit, ContactReading, ContactReadingKind, FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM,
 };
 
 #[test]
@@ -25,6 +20,53 @@ fn a_readout_is_spelled_in_the_units_a_technician_writes() {
         "-- µm",
         "an unmeasured value says so rather than printing a number it does not have"
     );
+}
+
+#[test]
+fn the_micrometer_display_switches_to_millimeters_at_09995() {
+    assert_eq!(
+        format_contact_value(0.9994),
+        "999 µm",
+        "below the boundary the display stays in whole micrometers"
+    );
+    assert_eq!(
+        format_contact_value(0.9995),
+        "1.00 mm",
+        "the boundary is already in millimeters"
+    );
+    assert_eq!(
+        format_contact_value(0.9996),
+        "1.00 mm",
+        "above the boundary the display stays in millimeters"
+    );
+}
+
+#[test]
+fn the_inch_display_converts_millimeters_and_keeps_a_placeholder_for_missing_values() {
+    assert_eq!(
+        format_contact_value_in(25.4, ContactLengthUnit::Inches),
+        "1.0000 in"
+    );
+    assert_eq!(
+        format_contact_value_in(0.082, ContactLengthUnit::Inches),
+        "0.0032 in"
+    );
+    assert_eq!(
+        format_contact_value_in(f64::NAN, ContactLengthUnit::Inches),
+        "-- in"
+    );
+    assert_eq!(
+        format_contact_value_in(f64::INFINITY, ContactLengthUnit::Millimeters),
+        "-- µm"
+    );
+}
+
+#[test]
+fn penetration_starts_only_deeper_than_the_epsilon() {
+    let at_epsilon = ContactReading::from_signed_mm(-0.001).expect("a finite reading");
+    assert_eq!(at_epsilon.kind, ContactReadingKind::Gap);
+    let below = ContactReading::from_signed_mm(-0.0011).expect("a finite reading");
+    assert_eq!(below.kind, ContactReadingKind::Penetration);
 }
 
 #[test]

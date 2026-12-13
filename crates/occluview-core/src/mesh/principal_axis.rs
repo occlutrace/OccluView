@@ -11,7 +11,12 @@ pub struct PrincipalFrame {
     pub axes: [Vec3; 3],
 }
 
-/// The frame of `points`, or `None` for under three finite points or a degenerate spread.
+/// Frame of the finite positions in `points`, in millimetres.
+///
+/// Non-finite points are skipped. The iterator is traversed twice and must yield
+/// the same sequence both times. `None` when fewer than three finite points
+/// remain, when the covariance's largest eigenvalue is at most `1e-12` mm^2, or
+/// when an axis comes out degenerate.
 #[must_use]
 pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<PrincipalFrame> {
     let mut count: u64 = 0;
@@ -100,7 +105,12 @@ const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
 /// Pair magnitude below which the rotation is skipped, in mm^2.
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
-/// Cyclic Jacobi solver for a symmetric 3x3 matrix; `None` on non-finite input.
+/// Cyclic Jacobi solver for a symmetric 3x3 matrix.
+///
+/// Returns the diagonal as eigenvalues and the orthonormal eigenvectors as the
+/// columns of the matrix; eigenvalues are not sorted. Stops after
+/// [`JACOBI_MAX_SWEEPS`] sweeps whether or not the off-diagonals reached
+/// [`JACOBI_CONVERGED_OFF_DIAGONAL`]. `None` when an entry is non-finite.
 #[allow(clippy::many_single_char_names)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {

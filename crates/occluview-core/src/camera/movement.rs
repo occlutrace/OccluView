@@ -1,9 +1,11 @@
+//! Camera focus, zoom and pan.
+
 use glam::{Vec2, Vec3};
 
 use super::{Camera, MAX_ORTHOGRAPHIC_HEIGHT_MM, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
 impl Camera {
-    /// Move the orbit target and pivot to `point`; non-finite points are ignored.
+    /// Move the orbit target and pivot to `point` in millimeters; non-finite points are ignored.
     pub fn focus_on(&mut self, point: Vec3) {
         if point.is_finite() {
             self.target = point;
@@ -11,7 +13,8 @@ impl Camera {
         }
     }
 
-    /// Scale the orthographic height, capped at the height limits; invalid factors are ignored.
+    /// Scale the orthographic view height, clamped to the height limits; invalid
+    /// factors are ignored and a non-finite stored height becomes the ceiling.
     pub fn zoom_by(&mut self, scale: f32) {
         if !scale.is_finite() || scale <= 0.0 {
             return;
@@ -24,7 +27,9 @@ impl Camera {
         };
     }
 
-    /// Zoom around a screen point, keeping the world point under it fixed; returns whether the height changed.
+    /// Zoom around a screen point in pixels, keeping the world point under it
+    /// fixed; returns whether the height changed. Non-positive or non-finite
+    /// factors, non-finite points and non-positive viewport sizes return `false`.
     #[expect(
         clippy::float_cmp,
         reason = "exact stored orthographic_height identity, not a tolerance check"
@@ -81,13 +86,15 @@ impl Camera {
         new_height != old_height
     }
 
-    /// Pan the view by a screen-space delta in pixels, with Y down; invalid input is ignored.
+    /// Pan the view by a screen-space delta in pixels, with Y down; non-finite
+    /// input and a non-positive viewport height are ignored.
     pub fn pan_screen(&mut self, delta_px: Vec2, viewport_px: Vec2) {
-        let viewport_height = viewport_px.y.max(1.0);
-        if !delta_px.is_finite() || !viewport_px.is_finite() {
+        if !delta_px.is_finite() || !viewport_px.is_finite() || viewport_px.y <= 0.0 {
             return;
         }
-        // Panning multiplies the height into the target, so a bad one would spread.
+
+        let viewport_height = viewport_px.y.max(1.0);
+        // A non-finite height would spread into the target.
         if !self.orthographic_height.is_finite() {
             return;
         }

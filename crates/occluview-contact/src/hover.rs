@@ -5,9 +5,11 @@ use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 /// Which side of touch a reading lies on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
-    /// Surfaces are apart.
+    /// Not deeper than the penetration epsilon: a gap, exact touch, or a
+    /// shallower interference.
     Gap,
-    /// Surfaces overlap; `magnitude_mm` holds the penetration depth.
+    /// Deeper than the penetration epsilon; `magnitude_mm` holds the
+    /// normal-projected depth.
     Penetration,
 }
 
@@ -16,12 +18,13 @@ pub enum ContactReadingKind {
 pub struct ContactReading {
     /// Side of touch the sample falls on.
     pub kind: ContactReadingKind,
-    /// Distance from touch in millimeters; never negative.
+    /// Magnitude of the signed field value, in millimeters; never negative.
     pub magnitude_mm: f64,
 }
 
 impl ContactReading {
-    /// Reading at a signed field value, or `None` when it is not finite.
+    /// Reading at a signed field value in millimeters, or `None` when it is not
+    /// finite.
     pub fn from_signed_mm(signed_mm: f32) -> Option<Self> {
         if !signed_mm.is_finite() {
             return None;
@@ -41,7 +44,12 @@ impl ContactReading {
     }
 }
 
-/// Field value at a point inside a triangle, or `None` when no corner was measured.
+/// Field value at a point inside a triangle, blended from its corners, or
+/// `None` when a corner index or value is missing, no corner with a non-zero
+/// weight was measured, or the weights sum to a non-positive value. Corners
+/// with a non-finite or zero weight are skipped; other weights need not be
+/// normalized, and a participating unmeasured corner enters as
+/// [`FIELD_FAR_SENTINEL_MM`].
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],

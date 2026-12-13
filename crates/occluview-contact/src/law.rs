@@ -1,4 +1,4 @@
-//! Occlusal contact colour laws: band edges and an ordered stop table.
+//! Occlusal contact color laws: band edges and an ordered stop table.
 
 use std::sync::OnceLock;
 
@@ -6,34 +6,37 @@ use crate::oklab::{
     linear_to_oklab, linear_to_srgb, oklab_to_linear, srgb_to_linear, to_u8, Oklab,
 };
 
-/// Minimum settable penetration depth, in millimetres.
+/// Minimum settable penetration depth, in millimeters.
 pub const LOAD_MIN_MM: f64 = 0.05;
 
-/// Maximum settable penetration depth, in millimetres.
+/// Maximum settable penetration depth, in millimeters.
 pub const LOAD_MAX_MM: f64 = 0.60;
 
-/// Maximum stops in a compiled GPU table; matches the shader array length.
+/// Maximum stops in a compiled stop table; matches the shader array length.
 pub const MAX_CONTACT_STOPS: usize = 16;
 
-/// Named contact colour law with band edges and display stops.
+/// Named contact color law with band edges and display stops.
 #[derive(Debug)]
 pub struct ContactLaw {
     /// Stable short identifier, such as `"clinical"`.
     pub id: &'static str,
-    /// Widest gap painted, in millimetres; farther gaps are unpainted.
+    /// Widest gap in the paint gate, in millimeters; the far edge fades to zero
+    /// opacity and farther gaps are unpainted.
     pub paint_far_mm: f64,
-    /// Width over which paint fades in from the far edge, in millimetres.
+    /// Width over which paint fades in from the far edge, in millimeters.
     pub far_fade_mm: f64,
-    /// Penetration depth this law calls fully loaded; the slider moves it.
+    /// Penetration depth mapped to the red stop, in millimeters;
+    /// [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Deepest penetration depth the law colours, in millimetres.
+    /// Deepest penetration depth the law colors, in millimeters.
     pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending from the far edge to the deep clamp.
     pub stops: &'static [(f64, [u8; 3])],
     oklab: OnceLock<Vec<Oklab>>,
 }
 
-/// Digital articulating paper: paints only where the arches meet, coloured by load.
+/// Digital articulating paper: paints only the contact band, colored by
+/// penetration depth.
 pub static TIGHTNESS: ContactLaw = ContactLaw {
     id: "tightness",
     paint_far_mm: 0.01,
@@ -41,8 +44,8 @@ pub static TIGHTNESS: ContactLaw = ContactLaw {
     load_mm: 0.22,
     clamp_mm: 0.5,
     stops: &[
-        (0.01, [29, 78, 216]), // tolerance band
-        (0.0, [29, 78, 216]),
+        (0.01, [29, 78, 216]), // far edge of the proximity band
+        (0.0, [29, 78, 216]), // zero-gap stop; same blue as the far edge
         (-0.03, [21, 149, 201]),
         (-0.06, [18, 171, 143]),
         (-0.09, [64, 192, 87]),
@@ -56,7 +59,7 @@ pub static TIGHTNESS: ContactLaw = ContactLaw {
     oklab: OnceLock::new(),
 };
 
-/// The T-Scan convention: proximity painted blue through touch and red load.
+/// Proximity law: pale blue at the far gap, yellow at touch, red at depth.
 pub static CLINICAL: ContactLaw = ContactLaw {
     id: "clinical",
     paint_far_mm: 0.2,
@@ -77,20 +80,20 @@ pub static CLINICAL: ContactLaw = ContactLaw {
     oklab: OnceLock::new(),
 };
 
-/// Compiled law as a fixed-size `Copy` GPU payload.
+/// A law compiled to scaled stop positions and Oklab colors; the renderer copies the stops and paint gate into its own GPU uniform.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StopTable {
     /// `(mm, L, a, b)` per stop, descending; unused slots zeroed.
     pub stops: [[f32; 4]; MAX_CONTACT_STOPS],
     /// Number of valid stops in `stops`.
     pub count: u32,
-    /// `(far end mm, span mm, widest painted gap mm, far-edge feather mm)`.
+    /// `(far stop mm, span mm, paint gate far edge mm, feather width mm)`.
     pub ramp: [f32; 4],
-    /// Reserved; no path reads this slot.
+    /// Reserved; written as zero and not read by the renderer.
     pub gap: [f32; 2],
 }
 
-/// A law plus the slider's penetration depth. The gap side never scales.
+/// A law plus a requested penetration depth. The gap side never scales.
 #[derive(Clone, Copy, Debug)]
 pub struct ContactScale {
     law: &'static ContactLaw,
@@ -98,7 +101,9 @@ pub struct ContactScale {
 }
 
 impl ContactScale {
-    /// Scale for `law` reaching full load at `load_mm`; non-finite uses the law's depth.
+    /// Scale for `law` that maps the law's default depth to the requested depth,
+    /// clamped to the range from [`LOAD_MIN_MM`] to [`LOAD_MAX_MM`]; a non-finite
+    /// request uses the law's default.
     pub fn new(law: &'static ContactLaw, load_mm: f64) -> Self {
         let load = if load_mm.is_finite() {
             load_mm.clamp(LOAD_MIN_MM, LOAD_MAX_MM)
@@ -116,12 +121,15 @@ impl ContactScale {
         self.law
     }
 
-    /// Clamped penetration depth where the scale reaches full load, in millimetres.
+    /// Clamped penetration depth the scale maps the law's red stop to, in
+    /// millimeters.
     pub fn load_mm(&self) -> f64 {
         self.law.load_mm * self.load_scale
     }
 
-    /// Position of stop `index` after scaling; the deepest is capped at the probe reach.
+    /// Position of stop `index` after scaling, in millimeters; a negative stop
+    /// is clamped no deeper than `-SEARCH_RADIUS_MM`, and an out-of-range
+    /// `index` reads `0.0`.
     pub fn stop_mm(&self, index: usize) -> f64 {
         self.law.stops.get(index).map_or(0.0, |(mm, _)| {
             if *mm < 0.0 {
@@ -137,7 +145,7 @@ impl ContactScale {
         self.law.paint_weight_at(signed_mm)
     }
 
-    /// Whether `signed_mm` falls inside the painted range.
+    /// Whether `signed_mm` is inside the paint gate, inclusive of the far edge.
     pub fn is_painted(&self, signed_mm: f64) -> bool {
         signed_mm.is_finite() && signed_mm <= self.law.paint_far_mm
     }
@@ -155,7 +163,7 @@ impl ContactScale {
         [red, green, blue, to_u8(weight)]
     }
 
-    /// Compile the scaled stops into a fixed-size GPU payload.
+    /// Compile the scaled stops and paint gate into fixed-size arrays for the renderer.
     pub fn stop_table(&self) -> StopTable {
         let mut table = StopTable {
             stops: [[0.0; 4]; MAX_CONTACT_STOPS],

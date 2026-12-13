@@ -1,5 +1,6 @@
-use glam::DVec3;
 use std::collections::BTreeMap;
+
+use glam::DVec3;
 
 use super::clip::{ClipProvenance, LineageKey};
 use super::planar_cap::{triangulate_regions, triangulate_regions_best_effort};
@@ -34,7 +35,6 @@ pub(crate) fn cap_open_part_with_provenance(
     cap_open_part_from_loops(mesh, loops, Some(provenance), expected_normal)
 }
 
-/// Cap each recoverable rim independently; one failure does not discard others.
 #[cfg(test)]
 pub(crate) fn cap_surface_part_best_effort(
     mesh: MeshEditBuffers,
@@ -75,6 +75,8 @@ fn cap_open_part_from_loops(
     Ok((mesh, plan.accepted_loop_indices.len()))
 }
 
+/// Cap every region whose rims project and nest cleanly; a failing region is skipped,
+/// but a projection or containment error fails the whole part.
 fn cap_open_part_from_loops_best_effort(
     mut mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,
@@ -123,8 +125,8 @@ fn apply_cut_rim_aliases(
     accepted_loop_indices: &[usize],
     provenance: Option<&ClipProvenance>,
 ) -> Result<(), MeshEditError> {
-    // Only corners in a triangulated cap follow its rim representative;
-    // shared rows keep the other fan's index.
+    // Aliasing keys on position plus source lineage, so a corner of another fan at
+    // the same position keeps its own index.
     let Some(provenance) = provenance else {
         return Ok(());
     };

@@ -1,4 +1,4 @@
-//! Errors from mesh construction and index validation.
+//! Errors from mesh construction, index validation and geometry operations.
 
 use thiserror::Error;
 
@@ -23,11 +23,11 @@ pub enum CoreError {
         index_count: usize,
     },
 
-    /// Free-form failure; the message is for users and must not be parsed.
+    /// Failure detail without a dedicated variant; diagnostic text, not localized.
     #[error("geometry invariant violated: {0}")]
     Geometry(String),
 
-    /// Geometry is larger than the file it came from.
+    /// Geometry would exceed the byte budget derived from the source size.
     #[error(
         "mesh outgrew its source: {mesh_bytes} bytes of geometry from {input_bytes} bytes of file"
     )]
@@ -61,15 +61,6 @@ mod tests {
         assert!(format!("{e}").contains('7'));
     }
 
-    fn variant_name(error: &CoreError) -> &'static str {
-        match error {
-            CoreError::IndexOutOfRange { .. } => "IndexOutOfRange",
-            CoreError::IndexCountNotMultipleOfThree { .. } => "IndexCountNotMultipleOfThree",
-            CoreError::Geometry(_) => "Geometry",
-            CoreError::MeshOutgrewItsSource { .. } => "MeshOutgrewItsSource",
-        }
-    }
-
     #[test]
     fn every_core_error_variant_renders_an_operator_message() {
         let variants = [
@@ -86,7 +77,6 @@ mod tests {
             },
         ];
         for variant in &variants {
-            assert!(!variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(

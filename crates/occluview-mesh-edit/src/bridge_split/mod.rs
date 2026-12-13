@@ -1,8 +1,14 @@
-//! Separator-disc bridge splitting for closed solids and open surfaces; lengths in millimetres.
+//! Bridge splitting by a separator disc: clip a mesh by two parallel planes
+//! `kerf_mm` apart, then cap each side.
+//!
+//! `split_bridge` requires one closed oriented manifold and returns two closed
+//! parts; `split_bridge_surface` accepts an open surface and caps only simple
+//! closed rims. All lengths are millimeters; requests are normalized and rejected
+//! up front, and closed parts are validated before they are returned.
 
 mod attributes;
 mod cap;
-pub(crate) mod clip;
+mod clip;
 mod lineage;
 mod operation;
 mod planar_cap;

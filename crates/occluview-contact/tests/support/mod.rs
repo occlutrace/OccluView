@@ -9,7 +9,7 @@ use occluview_geometry::surface::{CancelFlag, Soup};
 
 #[derive(Clone, Debug, Default)]
 pub struct Mesh {
-    /// Interleaved xyz positions, in millimetres.
+    /// Interleaved xyz positions, in millimeters.
     pub positions: Vec<f32>,
     pub indices: Vec<u32>,
 }
@@ -50,8 +50,8 @@ impl Mesh {
     }
 }
 
-/// A flat plate in the xy plane, `cells_x` by `cells_y` quads per half-extent,
-/// with the normal at +z when `flip` is false.
+/// A flat plate spanning `[-half_x, half_x]` by `[-half_y, half_y]` at height `z_mm`,
+/// split into `cells_x` by `cells_y` quads; the normal is +z unless `flip` reverses the winding.
 // Six independent geometry parameters; the threshold is five in clippy.toml.
 #[allow(clippy::too_many_arguments)]
 pub fn plate(

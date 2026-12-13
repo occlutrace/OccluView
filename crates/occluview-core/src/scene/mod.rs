@@ -1,4 +1,13 @@
-//! Scene graph: placed meshes plus scene-wide display state.
+//! Scene graph: placed mesh layers in insertion order plus scene-wide display
+//! state.
+//!
+//! A [`SceneMesh`] pairs shared geometry with a placement transform, display
+//! toggles, an optional overlay and import provenance. Cloning a [`Scene`]
+//! shares the geometry `Arc` and copies the display state; [`SceneMeshId`]
+//! values are unique per process and survive clone, removal and append.
+//!
+//! [`Scene::bbox`] unions the cached local boxes of visible layers through
+//! their placement transforms. `background` is linear-sRGB RGBA.
 
 mod id;
 mod material;
