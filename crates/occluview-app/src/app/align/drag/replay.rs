@@ -1,8 +1,4 @@
-//! Ordered-event replay for one frame of a hand drag.
-//!
-//! egui can deliver a complete press, move and release inside one frame, so the
-//! raw event order is authoritative and the final button state is only a
-//! fallback.
+//! Ordered-event replay for one frame of a hand drag; raw event order is authoritative.
 
 use eframe::egui;
 
@@ -10,8 +6,7 @@ use super::{AlignDragInput, DragReplayState};
 use crate::app::SceneContext;
 
 impl SceneContext<'_> {
-    /// Replay ordered egui events so modifier changes and coalesced gestures
-    /// retain their original sequence.
+    /// Replay the frame's events in order.
     pub(super) fn replay_align_drag_events(
         &mut self,
         response: &egui::Response,
@@ -24,7 +19,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply one event from the frame's pointer stream.
     fn replay_align_drag_event(
         &mut self,
         response: &egui::Response,
@@ -111,8 +105,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Use egui's aggregate pointer delta only when this backend omitted move
-    /// events, avoiding a second application when the raw stream was complete.
+    /// Apply egui's aggregate pointer delta only when the raw stream omitted move events.
     pub(super) fn apply_aggregate_drag_motion(
         &mut self,
         response: &egui::Response,

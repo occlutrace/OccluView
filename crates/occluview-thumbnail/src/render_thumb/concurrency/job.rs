@@ -20,8 +20,6 @@ pub(in crate::render_thumb) enum ThumbnailJobOutcome<T> {
     Failed,
 }
 
-/// Run `work` under one deadline fixed at entry, so waiting for setup and
-/// rendering share a single request budget.
 #[cfg(test)]
 pub(super) fn run_thumbnail_job_within<T, F>(
     timeout: Duration,
@@ -31,13 +29,11 @@ where
     T: Send + 'static,
     F: FnOnce(mpsc::SyncSender<ThumbnailJobProgress<T>>) + Send + 'static,
 {
-    // One budget covers slot wait and render together, so a request cannot
-    // spend twice the caller's timeout.
     let deadline = Instant::now() + timeout;
     run_thumbnail_job_by_deadline(deadline, work)
 }
 
-/// Start a thumbnail worker under an absolute deadline fixed at request entry.
+/// Run `work` on a worker under an absolute deadline.
 pub(in crate::render_thumb) fn run_thumbnail_job_by_deadline<T, F>(
     deadline: Instant,
     work: F,
@@ -52,10 +48,8 @@ where
     run_thumbnail_job_with_permit(permit, deadline, work)
 }
 
-/// Run `work` on a worker thread against the caller's deadline and permit, so a
-/// wait that already happened is spent rather than started again. The shell
-/// reserves the permit before copying an `IStream`, so copy and render spend
-/// one request budget; tests use a private gate to stay local.
+/// Run `work` with an already-acquired permit and deadline, so an earlier wait
+/// is spent rather than restarted.
 pub(in crate::render_thumb) fn run_thumbnail_job_with_permit<T, F>(
     permit: ThumbnailJobPermit,
     deadline: Instant,
@@ -71,9 +65,7 @@ where
     let spawn = std::thread::Builder::new()
         .name("occluview-thumbnail-job".to_string())
         .spawn(move || {
-            // Keep the permit with the worker after the caller times out. The
-            // decode/readback cannot be cancelled safely, and releasing the
-            // slot early would let a large folder create unbounded survivors.
+            // The read cannot be cancelled; releasing the slot early would leak burst slots.
             let _permit = permit;
             let _ = panic::catch_unwind(AssertUnwindSafe(|| work(tx)));
             if timed_out_worker.load(Ordering::Relaxed) {

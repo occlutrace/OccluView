@@ -6,14 +6,12 @@ use crate::align::align_markings::{MaskCommand, MARKED_OUT_COLOR};
 use glam::Vec3;
 use occluview_core::Vertex;
 
-/// An unmarked vertex keeps the scan's RGB at paint weight 0, never black.
 #[test]
 fn an_unmarked_vertex_keeps_its_colour_at_zero_paint_weight() {
     let vertices = [Vertex::at(Vec3::ZERO).with_color([10, 20, 30, 255])];
     assert_eq!(region_color(&vertices, None, 0), [10, 20, 30, 0]);
 }
 
-/// Marked-out surface is fully opaque at `MARKED_OUT_COLOR`.
 #[test]
 fn a_marked_out_vertex_is_fully_painted_blue() {
     let vertices = [Vertex::at(Vec3::ZERO).with_color([10, 20, 30, 255])];
@@ -24,15 +22,12 @@ fn a_marked_out_vertex_is_fully_painted_blue() {
 
 #[test]
 fn a_vertex_with_no_scan_colour_still_stays_white_when_unmarked() {
-    // An untextured scan's vertices default to white; weight 0 means the
-    // renderer keeps its own path, so the value only has to be sane.
     let vertices = [Vertex::at(Vec3::ZERO)];
     let color = region_color(&vertices, Some(&[occluview_align::INCLUDED]), 0);
     assert_eq!(color[3], 0, "an included vertex carries no paint");
     assert!(color[0] > 0 && color[1] > 0 && color[2] > 0);
 }
 
-/// The default Mesh selection covers both scans.
 #[test]
 fn a_fresh_brush_commands_both_scans() {
     let brush = AlignBrush::default();
@@ -257,7 +252,6 @@ fn a_coalesced_brush_tap_paints_without_placing_a_landmark() {
     assert_eq!(scene.document.edit_mode.undo_len(), 0);
 }
 
-/// Every whole-mesh command has its own one-scan report.
 #[test]
 fn every_command_can_report_one_named_scan() {
     for command in MaskCommand::ALL {
@@ -266,8 +260,6 @@ fn every_command_can_report_one_named_scan() {
     }
 }
 
-/// A shifted wheel resizes the brush once, on whichever axis moved. A
-/// smoothed delta must not replay the notch.
 #[test]
 fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
     fn shift_input(events: Vec<egui::Event>) -> egui::RawInput {
@@ -326,7 +318,6 @@ fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
     assert!((brush.radius_mm() - 2.25).abs() < f32::EPSILON);
 }
 
-/// A stroke drops a stale map instead of recomputing it; the markings survive.
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_stroke_drops_the_map_instead_of_recomputing_it() {
@@ -363,7 +354,6 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
         "a map is up before the stroke, or this proves nothing"
     );
 
-    // One dab opens a stroke, and the map then describes a stale comparison.
     let entry = app.workspace.scenes[0]
         .document
         .scene

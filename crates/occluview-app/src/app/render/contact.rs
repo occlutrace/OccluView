@@ -1,14 +1,12 @@
-//! Turning a finished contact reading into the per-mesh uniform the viewport
-//! draws.
-//!
-//! `render` owns the frame; this module owns one layer's material.
+//! Turns a finished contact reading into the per-mesh uniform the viewport
+//! draws. `render` owns the frame; this module owns one layer's material.
 
 use super::uniform::scene_mesh_uniform;
 use occluview_core::SceneMesh;
 use occluview_render::GpuMeshUniform;
 
-/// Per-mesh uniform for one layer, including its contact paint. The stop table
-/// travels in the uniform so a threshold change never rebuilds the field.
+/// Per-mesh uniform for one layer with its contact paint; the stop table rides
+/// along so a threshold change never rebuilds the field.
 pub(in crate::app) fn uniform_with_contact(
     scene_mesh: &SceneMesh,
     contact: Option<&occluview_contact::ContactScale>,
@@ -23,7 +21,7 @@ pub(in crate::app) fn uniform_with_contact(
             table.ramp[3],
             &table.stops[..usize::try_from(table.count).unwrap_or(0)],
         );
-        // Keep the layer's own treatment; a reading adds paint, not measured-map shading.
+        // A reading adds paint, not measured-map shading.
     }
     uniform
 }
@@ -52,7 +50,6 @@ mod tests {
         SceneMesh::new(mesh)
     }
 
-    /// A reading paints its marks and changes nothing else about the layer.
     #[test]
     fn a_reading_does_not_restyle_the_layer_it_measures() {
         use occluview_contact::ContactScale;
@@ -90,7 +87,6 @@ mod tests {
         );
     }
 
-    /// Shader row stride: it turns a vertex index into (index % width, index / width).
     #[test]
     fn the_uniform_carries_the_field_width_it_was_given() {
         use occluview_contact::ContactScale;
