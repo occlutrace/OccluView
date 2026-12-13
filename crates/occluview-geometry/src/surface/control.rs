@@ -137,6 +137,7 @@ struct PointPairAllowance {
     limit: u64,
     used: AtomicU64,
     stopped: AtomicBool,
+    parent: Option<Arc<PointPairAllowance>>,
 }
 
 impl GeometryControl {
@@ -277,7 +278,9 @@ impl GeometryControl {
         )
     }
 
-    /// Point-pair prefix that stops only its clones, capped by the parent's budget.
+    /// Allow at most `count` point-pair tests for this control's clones, clamped to
+    /// the parent allowance's remaining budget. Charges also count against the parent
+    /// allowance.
     #[must_use]
     pub fn with_point_pair_allowance(&self, count: u64) -> Self {
         let count = self.1.as_ref().map_or(count, |local| {
@@ -293,6 +296,7 @@ impl GeometryControl {
                 limit: count,
                 used: AtomicU64::new(0),
                 stopped: AtomicBool::new(false),
+                parent: self.1.clone(),
             })),
             self.2.clone(),
         )
@@ -308,7 +312,8 @@ impl GeometryControl {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
         }
-        if let Some(local) = &self.1 {
+        let mut allowance = self.1.as_ref();
+        while let Some(local) = allowance {
             if local
                 .used
                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| {
@@ -319,6 +324,7 @@ impl GeometryControl {
                 local.stopped.store(true, Ordering::Relaxed);
                 return Err(GeometryStop::WorkLimit);
             }
+            allowance = local.parent.as_ref();
         }
         self.charge(&self.0.point_pairs, self.0.limits.point_pair_tests, count)
     }
@@ -563,6 +569,16 @@ mod tests {
         assert_eq!(parent.counters().point_pair_tests, 3);
         parent.0.cancel.cancel();
         assert_eq!(local.checkpoint(), Some(GeometryStop::Cancelled));
+    }
+
+    #[test]
+    fn nested_point_pair_allowance_counts_against_the_parent_budget() {
+        let parent = GeometryControl::unlimited();
+        let outer = parent.with_point_pair_allowance(2);
+        let inner = outer.with_point_pair_allowance(2);
+        assert!(inner.charge_point_pairs(2).is_ok());
+        assert_eq!(outer.charge_point_pairs(1), Err(GeometryStop::WorkLimit));
+        assert_eq!(parent.counters().point_pair_tests, 2);
     }
 
     #[test]

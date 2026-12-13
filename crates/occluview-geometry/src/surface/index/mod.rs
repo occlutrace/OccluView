@@ -1,6 +1,9 @@
-//! Nearest-surface queries over a triangle soup.
+//! Uniform-grid index for exact nearest-point queries over a triangle soup.
 //!
-//! Exact nearest points with source-id tie-breaks; normals come from triangle winding.
+//! The grid is sized from the mean triangle edge and visited in outward shells pruned
+//! by a box lower bound. Distance ties go to the lower source triangle index. Facet
+//! normals are mapped through the inverse transpose of the build transform, and a
+//! query stopped by its control returns a best-so-far hit as an upper bound only.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -145,7 +148,7 @@ pub struct SurfaceHit {
     /// Closest point on the surface.
     pub point: DVec3,
     /// Unit normal in the query frame, mapped through the inverse transpose of the
-    /// build transform; the triangle cross product when that mapping is unusable.
+    /// build transform; the normalized triangle cross product when that mapping is unusable.
     pub normal: DVec3,
     /// Source triangle identifier.
     pub triangle: u32,
