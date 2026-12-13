@@ -28,9 +28,11 @@ pub struct ContactLaw {
     /// Penetration depth mapped to the red stop, in millimeters;
     /// [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Deepest penetration depth the law colors, in millimeters.
+    /// Deepest penetration depth of the law's own stops, in millimeters;
+    /// [`ContactScale`] can stretch it toward [`crate::SEARCH_RADIUS_MM`].
     pub clamp_mm: f64,
-    /// `(mm, display sRGB)` per stop, descending from the far edge to the deep clamp.
+    /// `(mm, display sRGB)` per stop, descending from the far edge to the
+    /// deepest stop.
     pub stops: &'static [(f64, [u8; 3])],
     oklab: OnceLock<Vec<Oklab>>,
 }
@@ -80,7 +82,8 @@ pub static CLINICAL: ContactLaw = ContactLaw {
     oklab: OnceLock::new(),
 };
 
-/// A law compiled to scaled stop positions and Oklab colors; the renderer copies the stops and paint gate into its own GPU uniform.
+/// A law compiled to scaled stop positions and Oklab colors for the renderer's
+/// GPU uniform.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StopTable {
     /// `(mm, L, a, b)` per stop, descending; unused slots zeroed.
@@ -259,7 +262,6 @@ fn to_f32(value: f64) -> f32 {
 }
 
 /// A count narrowed for the GPU payload, saturating rather than wrapping.
-#[allow(clippy::cast_possible_truncation)]
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }

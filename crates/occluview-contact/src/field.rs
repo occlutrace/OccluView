@@ -72,6 +72,10 @@ pub struct ContactField {
 /// penetration, so the same overlap then reports its Euclidean gap, not a
 /// negated depth.
 ///
+/// `Soup::mask` excludes a surface's triangles from the index built for the
+/// opposite surface. It does not filter that surface's own vertices from the
+/// field or the subject's triangles from the statistics.
+///
 /// A run cancelled before it starts measures nothing; cancellation during a
 /// probe returns a partial field whose statistics cover only the measured
 /// values.
@@ -136,7 +140,7 @@ pub fn compute_contact_field(
 /// Vertex-index interval at which a probe item consults the cancellation flag.
 const CANCEL_CHECK_STRIDE: usize = 4096;
 
-/// Measure every vertex of `positions` against `index`; deterministic per slot.
+/// Measure every vertex of `positions` against `index`; slots are independent.
 /// Only vertex indices divisible by [`CANCEL_CHECK_STRIDE`] consult the flag,
 /// so most probes still run after cancellation; a probe that returns leaves its
 /// slot at [`NO_CONTACT_MM`].
@@ -226,7 +230,6 @@ fn narrow_to_f32(value: f64) -> f32 {
     value as f32
 }
 
-#[allow(clippy::cast_possible_truncation)]
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
