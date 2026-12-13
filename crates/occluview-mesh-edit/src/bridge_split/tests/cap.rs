@@ -1,10 +1,12 @@
+use glam::{DVec3, Vec3};
+
 use crate::bridge_split::cap::{
     cap_open_part, cap_open_part_with_provenance, cap_surface_part_best_effort,
     cap_surface_part_best_effort_with_provenance,
 };
+
 use crate::bridge_split::clip::{ClipProvenance, LineageKey, VertexLineage};
 use crate::{BridgeSplitError, EditVertex, MeshEditBuffers, MeshTopology};
-use glam::{DVec3, Vec3};
 
 #[test]
 fn thin_but_nonzero_cut_cap_remains_manufacturable() {
@@ -41,10 +43,10 @@ fn surface_cap_keeps_valid_loops_when_another_loop_is_unusable() {
     let mesh = MeshEditBuffers {
         vertices: vertices
             .into_iter()
-            .map(|position| crate::EditVertex::at(position.to_array()))
+            .map(|position| EditVertex::at(position.to_array()))
             .collect(),
         indices: Vec::new(),
-        topology: crate::MeshTopology::TriangleMesh,
+        topology: MeshTopology::TriangleMesh,
     };
     let cut_edges = [
         [0, 1],
@@ -62,7 +64,10 @@ fn surface_cap_keeps_valid_loops_when_another_loop_is_unusable() {
 
     assert_eq!(loop_count, 1);
     assert_eq!(capped.indices.len(), 6);
+    assert!(capped.vertices.iter().any(|vertex| vertex.position == [0.0, 0.0, 0.0]));
+    assert!(capped.vertices.iter().any(|vertex| vertex.position == [2.0, 2.0, 0.0]));
 }
+
 #[test]
 fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
     let rings = [
@@ -91,7 +96,7 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
     for ring in rings {
         let base = u32::try_from(vertices.len()).expect("small fixture");
         for z in [0.0, 1.0] {
-            vertices.extend(ring.iter().map(|p| crate::EditVertex::at([p[0], p[1], z])));
+            vertices.extend(ring.iter().map(|p| EditVertex::at([p[0], p[1], z])));
         }
         for i in 0..4 {
             let a = base + i;
@@ -103,12 +108,12 @@ fn surface_cap_preserves_a_region_with_an_invalid_nested_rim() {
     let mut mesh = MeshEditBuffers {
         vertices,
         indices,
-        topology: crate::MeshTopology::TriangleMesh,
+        topology: MeshTopology::TriangleMesh,
     };
     const ALIAS_COLOR: [u8; 4] = [19, 81, 207, 255];
     let alias = u32::try_from(mesh.vertices.len()).expect("small fixture");
     for position in [[0.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [-1.0, 1.0, 0.0]] {
-        let mut vertex = crate::EditVertex::at(position);
+        let mut vertex = EditVertex::at(position);
         vertex.color = ALIAS_COLOR;
         mesh.vertices.push(vertex);
     }
@@ -172,7 +177,7 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
         for z in [0.0, 1.0] {
             vertices.extend(
                 ring.iter()
-                    .map(|point| crate::EditVertex::at([point[0], point[1], z])),
+                    .map(|point| EditVertex::at([point[0], point[1], z])),
             );
         }
         for edge in 0..4 {
@@ -192,7 +197,7 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
 
     let tangent = u32::try_from(vertices.len()).expect("small fixture");
     for position in [[1.0, 1.0, 0.0], [3.0, 1.0, 0.0], [3.2, 1.4, 1.0]] {
-        let mut vertex = crate::EditVertex::at(position);
+        let mut vertex = EditVertex::at(position);
         vertex.color = TANGENT_COLOR;
         vertices.push(vertex);
     }
@@ -201,7 +206,7 @@ fn ambiguous_nested_rim_keeps_its_lumen_open_and_caps_a_distant_region() {
     let mesh = MeshEditBuffers {
         vertices,
         indices,
-        topology: crate::MeshTopology::TriangleMesh,
+        topology: MeshTopology::TriangleMesh,
     };
 
     let lineage = |vertex| VertexLineage {
