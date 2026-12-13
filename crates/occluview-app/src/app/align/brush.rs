@@ -75,7 +75,6 @@ impl SceneContext<'_> {
             return false;
         };
         // The brush's own slider floats over the mesh; dragging it must not paint.
-        // The brush's own slider floats over the mesh; dragging it must not paint.
         if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
             return false;
         }
@@ -381,7 +380,6 @@ impl SceneContext<'_> {
         if self.tools.align.overlay == AlignOverlay::Map {
             self.clear_deviation_overlay();
         }
-
         if let Some(worker) = self.tools.align.worker.as_ref() {
             worker.bump_generation();
         }

@@ -139,14 +139,12 @@ fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
 }
 
 impl SculptSession {
-    /// Largest distance in millimetres a remesh edit may put between the
-    /// surface before and after it.
+    /// Largest distance in millimetres a remesh edit may move the surface.
     pub(in crate::sculpt_session::kernel) fn tolerance_for_target_mm(target: f64) -> f64 {
         (0.25 * target).clamp(0.010, 0.100)
     }
 
-    /// Surface direction at an interior edge: the sum of its two face normals.
-    /// `None` when a face is missing, degenerate or opposed.
+    /// Sum of the two face normals at an interior edge; `None` if missing, degenerate or opposed.
     pub(super) fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
         let sum = self.triangle_normal(face0)? + self.triangle_normal(face1)?;
         (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
@@ -169,8 +167,8 @@ impl SculptSession {
             .unwrap_or(true)
     }
 
-    /// The vertex-link law: live incident faces of `v` must form one cycle or
-    /// path. `substitute` maps a group to its post-operation identity.
+    /// Whether the live incident faces of `v` form one cycle or path.
+    /// `substitute` maps a group to its post-operation identity.
     fn link_is_manifold_after(
         &self,
         v: u32,
@@ -316,8 +314,7 @@ impl SculptSession {
         }
     }
 
-    /// Give each stage a share of the per-dab budget, counted from work already
-    /// spent. Every stage gets at least one operation.
+    /// Give each stage a share of the per-dab budget; at least one operation.
     pub(super) fn begin_op_stage(&mut self, share: usize) {
         self.op_stage_base = self.dab_topo_ops;
         self.op_stage_limit = share.max(1);

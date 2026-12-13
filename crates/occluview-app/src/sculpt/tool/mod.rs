@@ -20,6 +20,7 @@ mod scale;
 pub(crate) use catalog::{SculptTip, SculptToolKind};
 pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 
+pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 /// Bound caller-side retries while the worker's smaller queue is saturated.
 pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
 /// The armed tool plus the persistent kernel session and the live drag.
@@ -129,7 +130,6 @@ impl SculptTool {
         self.pending_preparation.is_some() || !self.retired_preparations.is_empty()
     }
 
-    /// Queue a press; `false` when the backlog is full.
     /// Queue a press; `false` when the backlog is full.
     pub(crate) fn queue_pending_press(&mut self, press: PendingSculptPress) -> bool {
         const MAX_PENDING_SCULPT_PRESSES: usize = 64;
