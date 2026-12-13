@@ -1,5 +1,6 @@
 //! The measurement: every vertex of one surface against the other.
-//! Positive is gap in millimetres, negative is penetration; [`NO_CONTACT_MM`] means out of reach.
+//! Positive is the Euclidean gap in millimeters, negative the normal-projected
+//! penetration depth; [`NO_CONTACT_MM`] means unmeasured.
 
 use std::time::Instant;
 
@@ -13,7 +14,10 @@ use crate::{CANCEL_CHECK_STRIDE, NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIU
 /// Tuning for one contact measurement.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
-    /// Gap search distance in millimeters; non-positive or non-finite values fall back to [`SEARCH_RADIUS_MM`].
+    /// Largest gap reported, in millimeters; farther gaps read as
+    /// [`NO_CONTACT_MM`]. Non-positive or non-finite values use
+    /// [`SEARCH_RADIUS_MM`], and a value above `SEARCH_RADIUS_MM` also widens
+    /// the index reach used to find penetration.
     pub search_radius_mm: f64,
     /// Replace each penetration patch with its peak depth when true.
     pub flatten_patches: bool,
@@ -52,18 +56,25 @@ pub struct ContactDiagnostics {
 /// Signed contact measurements for both surfaces of one pair.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactField {
-    /// Per subject vertex: gap in millimeters, negative for penetration, [`NO_CONTACT_MM`] when out of reach.
+    /// Per subject vertex: gap in millimeters, negative for penetration, [`NO_CONTACT_MM`] when unmeasured.
     pub subject_signed_mm: Vec<f32>,
     /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,
-    /// Aggregate contact statistics for the pair.
+    /// Aggregate contact statistics for the subject surface.
     pub stats: ContactStats,
     /// Per-run counters and timing.
     pub diagnostics: ContactDiagnostics,
 }
 
 /// Measure `subject` against `antagonist`, both already posed into world space.
-/// Normals come from triangle winding, not imported vertex normals.
+/// Normals come from triangle winding, not imported vertex normals. Reversing
+/// the winding of the opposing surface reverses the normal that signs
+/// penetration, so the same overlap then reports its Euclidean gap, not a
+/// negated depth.
+///
+/// A run cancelled before it starts measures nothing; cancellation during a
+/// probe returns a partial field whose statistics cover only the measured
+/// values.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -98,8 +109,8 @@ pub fn compute_contact_field(
     }
 
     if settings.flatten_patches {
-        crate::components::flatten_penetration_patches(subject.positions, &mut subject_signed_mm);
-        crate::components::flatten_penetration_patches(
+        crate::flatten::flatten_penetration_patches(subject.positions, &mut subject_signed_mm);
+        crate::flatten::flatten_penetration_patches(
             antagonist.positions,
             &mut antagonist_signed_mm,
         );
@@ -123,6 +134,9 @@ pub fn compute_contact_field(
 }
 
 /// Measure every vertex of `positions` against `index`; deterministic per slot.
+/// Only vertex indices divisible by [`CANCEL_CHECK_STRIDE`] consult the flag,
+/// so most probes still run after cancellation; a probe that returns leaves its
+/// slot at [`NO_CONTACT_MM`].
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,

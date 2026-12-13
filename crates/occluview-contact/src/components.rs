@@ -6,8 +6,6 @@ use std::collections::HashMap;
 
 use glam::DVec3;
 
-pub(crate) use crate::flatten::flatten_penetration_patches;
-
 /// One component label per point. A non-finite or non-positive radius, or a
 /// non-finite point, makes every point its own component.
 pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usize>, usize) {
