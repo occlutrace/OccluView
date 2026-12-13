@@ -1,3 +1,7 @@
+//! Recovery of closed cut rims from the clipper's cut edges.
+//!
+//! `build_cut_loops*` demands one simple directed cycle per position and fails otherwise. `build_closed_cut_loops*` walks an undirected position graph and keeps every simple cycle, downgrading an open, branching or ambiguous component to a bounds-only record that only constrains projected bounds.
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::clip::{ClipProvenance, LineageKey};
@@ -22,7 +26,7 @@ struct CutGraph {
 enum CutPolicy {
     /// Refuse a collapsed, opposing, branching or open rim.
     Strict,
-    /// Skip a collapsed segment; open and branching rims are the caller's business.
+    /// Skip a collapsed segment and keep an open, branching or ambiguous component as a bounds-only record.
     Lenient,
 }
 
@@ -40,6 +44,7 @@ struct CutScan {
 pub(crate) struct CutLoop {
     /// Ordered rim vertices, or unordered positions of a bounds-only component.
     pub(crate) vertices: Vec<usize>,
+    /// Source lineage of each rim vertex in the same order as `vertices`; all `None` without provenance.
     pub(crate) lineages: Vec<Option<LineageKey>>,
     /// False for an ambiguous closed rim or any bounds-only component.
     pub(crate) cap_eligible: bool,
@@ -47,7 +52,9 @@ pub(crate) struct CutLoop {
     pub(crate) bounds_only: bool,
 }
 
-/// Read `cut_edges` against `mesh` once for both walkers.
+/// Index every cut edge by canonical position key.
+///
+/// Fails when `cut_edges` is empty, an index is out of range, or a provenance lineage count differs from the edge count.
 fn collect_cut_scan(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -162,6 +169,9 @@ pub(crate) fn build_cut_loops_with_provenance(
     build_cut_loops_internal(mesh, cut_edges, Some(provenance))
 }
 
+/// Recover every directed cut rim as one closed cycle.
+///
+/// Rims are walked in position-key order, so the result does not depend on the order of `cut_edges`. Fails on a collapsed, opposing, branching or open rim, on an ambiguous source edge and on a ring shorter than three vertices.
 fn build_cut_loops_internal(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
