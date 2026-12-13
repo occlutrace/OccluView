@@ -5,9 +5,8 @@ use crate::components::connected_components;
 /// Chaining radius for per-patch flattening, in millimetres.
 pub(crate) const FLATTEN_CHAIN_RADIUS_MM: f64 = 0.75;
 
-/// Collapse every connected penetration patch to its peak depth.
-///
-/// Returns without touching the field on fewer than two vertices or invalid input.
+/// Collapse every connected penetration patch to its peak depth. Returns unchanged on fewer
+/// than two vertices or invalid input.
 pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f32]) {
     let mut penetrating: Vec<usize> = Vec::new();
     for (index, value) in signed_mm.iter().enumerate() {

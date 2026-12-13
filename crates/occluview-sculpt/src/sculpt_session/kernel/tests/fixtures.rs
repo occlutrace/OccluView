@@ -159,7 +159,6 @@ pub(super) fn closed_slab_session(half_cells: usize, spacing: f64, thickness: f6
         }
     }
     for x in 0..side - 1 {
-        // y-min side points toward -Y; y-max points toward +Y.
         let (a, b, c, d) = (
             index(0, x, 0),
             index(0, x + 1, 0),
@@ -176,7 +175,6 @@ pub(super) fn closed_slab_session(half_cells: usize, spacing: f64, thickness: f6
         tris.extend_from_slice(&[a, b, c, a, c, d]);
     }
     for y in 0..side - 1 {
-        // x-min side points toward -X; x-max points toward +X.
         let (a, b, c, d) = (
             index(0, 0, y + 1),
             index(0, 0, y),
@@ -324,10 +322,8 @@ pub(super) fn assert_rows(session: &SculptSession) {
     }
 }
 
-/// Sheet with a square post of half-width `post` cells and vertical walls, as
-/// a scan-marker shape. The sheet has no vertices under the post, so the walls
-/// are real vertical faces rather than a steep step in a heightfield. Returns
-/// the session, the post's top rim id and the top centre id.
+/// Sheet with a square, vertical-walled post as a scan-marker shape.
+/// Returns the session, the post's rim id and its centre id.
 pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) -> (SculptSession, u32, u32) {
     use std::collections::HashMap;
     fn vertex(
@@ -363,8 +359,7 @@ pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) 
             tris.extend_from_slice(&[a, b, d, a, d, c]);
         }
     }
-    // Each footprint edge joins the sheet below to the cap above. The winding
-    // is chosen so every wall faces out of the post.
+    // Each footprint edge joins the sheet to the cap; the winding faces out of the post.
     let mut walls = Vec::new();
     for k in -post..post {
         walls.push(((k, -post), (k + 1, -post), (0.0, -1.0)));
@@ -377,7 +372,6 @@ pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) 
         let bq = vertex(&mut ids, &mut verts, (q.0, q.1, false), spacing, height);
         let tp = vertex(&mut ids, &mut verts, (p.0, p.1, true), spacing, height);
         let tq = vertex(&mut ids, &mut verts, (q.0, q.1, true), spacing, height);
-        // The normal of this quad is the edge direction turned by 90 degrees.
         let (dx, dy) = ((q.0 - p.0) as f64, (q.1 - p.1) as f64);
         let facing = dy * outward.0 - dx * outward.1;
         if facing >= 0.0 {
@@ -445,4 +439,3 @@ pub(super) fn assert_live_surface_invariants(session: &SculptSession, target: f6
         "long edge {max_edge} exceeded the remesh band"
     );
 }
-

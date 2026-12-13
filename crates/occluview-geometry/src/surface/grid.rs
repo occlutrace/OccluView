@@ -14,7 +14,7 @@ pub(super) fn grid_dims(extent: DVec3, cell: f64) -> [i64; 3] {
     dims
 }
 
-/// Total cell count, saturating instead of overflowing on absurd dimensions.
+/// Total cell count, saturating on absurd dimensions.
 pub(super) fn cell_count(dims: [i64; 3]) -> usize {
     let product = dims[0]
         .saturating_mul(dims[1])
@@ -23,8 +23,7 @@ pub(super) fn cell_count(dims: [i64; 3]) -> usize {
     usize::try_from(product).unwrap_or(usize::MAX)
 }
 
-/// The half of the 3x3x3 neighbourhood a forward raster sweep has already
-/// visited, ending with the cell before this one on the same row.
+/// The 13 neighbours a forward sweep has already visited.
 const EARLIER_OFFSETS: [[i64; 3]; 13] = [
     [-1, -1, -1],
     [0, -1, -1],
@@ -46,8 +45,7 @@ pub(super) fn block_count(cells: i64) -> i64 {
     (cells + COARSE_BLOCK - 1) / COARSE_BLOCK
 }
 
-/// Flat index of a coordinate in a grid of `dims`, or `None` when it falls
-/// outside.
+/// Flat index of a cell, or `None` when it falls outside `dims`.
 pub(super) fn flat_index(dims: [i64; 3], cell: [i64; 3]) -> Option<usize> {
     if cell
         .iter()
@@ -59,17 +57,12 @@ pub(super) fn flat_index(dims: [i64; 3], cell: [i64; 3]) -> Option<usize> {
     usize::try_from((cell[2] * dims[1] + cell[1]) * dims[0] + cell[0]).ok()
 }
 
-/// The coordinate a flat index stands for.
 pub(super) fn coord_from_flat(dims: [i64; 3], flat: i64) -> [i64; 3] {
     let plane = dims[0] * dims[1];
     [flat % dims[0], (flat / dims[0]) % dims[1], flat / plane]
 }
 
 /// One raster sweep of the chessboard distance transform over `gaps`.
-///
-/// A chessboard distance is exactly the number of single steps through the
-/// 3x3x3 neighbourhood, so a forward sweep against the already-visited half of
-/// that neighbourhood and a backward sweep against the other half is exact.
 pub(super) fn sweep(
     dims: [i64; 3],
     gaps: &mut [u8],

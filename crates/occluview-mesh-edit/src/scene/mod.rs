@@ -1,6 +1,6 @@
 //! Per-layer section contours for a `Scene`, in world space (`f64`).
-//! [`SceneSection::compute`] maps the world plane into each visible triangle
-//! layer's local space; point clouds contribute none. [`SectionCache`] keys on content.
+//! [`SceneSection::compute`] maps the world plane into each visible triangle layer's
+//! local space; point clouds contribute none.
 
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
@@ -59,8 +59,7 @@ fn layer_positions(entry: &SceneMesh) -> Vec<[f32; 3]> {
     entry.mesh.vertices().iter().map(|v| v.position).collect()
 }
 
-/// Map the world plane `n·x = d` into `transform`'s local space; `None` for a
-/// zero-scale transform or non-finite offset.
+/// Map the world plane `n·x = d` into `transform`'s local space; `None` if degenerate.
 fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DVec3, f64)> {
     let normal = plane.normal.as_dvec3();
     let m = transform.matrix3;
@@ -163,7 +162,6 @@ pub struct SectionCache {
 }
 
 impl SectionCache {
-    /// Construct an empty cache.
     #[must_use]
     pub fn new() -> Self {
         Self::default()

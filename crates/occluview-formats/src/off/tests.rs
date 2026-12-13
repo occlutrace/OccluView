@@ -81,17 +81,15 @@ use std::mem::size_of;
 
     #[test]
     fn reads_minimal_binary_off() {
-        // OFF BINARY, 3 verts, 1 face (triangle), little-endian.
+        // OFF BINARY, 3 verts, 1 face, little-endian.
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"OFF BINARY\n");
-        bytes.extend_from_slice(&3i32.to_le_bytes()); // verts
-        bytes.extend_from_slice(&1i32.to_le_bytes()); // faces
-        bytes.extend_from_slice(&0i32.to_le_bytes()); // edges
-                                                      // 3 vertices (f64 LE): (0,0,0), (1,0,0), (0,1,0)
+        bytes.extend_from_slice(&3i32.to_le_bytes());
+        bytes.extend_from_slice(&1i32.to_le_bytes());
+        bytes.extend_from_slice(&0i32.to_le_bytes());
         for f in [0.0f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
             bytes.extend_from_slice(&f.to_le_bytes());
         }
-        // 1 triangle face: n=3, indices 0,1,2
         bytes.extend_from_slice(&3i32.to_le_bytes());
         bytes.extend_from_slice(&0i32.to_le_bytes());
         bytes.extend_from_slice(&1i32.to_le_bytes());
@@ -147,14 +145,10 @@ use std::mem::size_of;
 
     #[test]
     fn bounded_capacity_caps_an_inflated_count_but_keeps_a_truthful_one() {
-        // Truthful file: reserve exactly what the header declares.
         assert_eq!(bounded_capacity::<Vec3>(3, 4096), 3);
-        // Inflated header: a tiny file claiming billions is capped to what its
-        // bytes could encode, so the reservation cannot abort the process.
         assert_eq!(bounded_capacity::<Vec3>(4_000_000_000, 24), 2);
     }
 
-    /// The cap counts bytes, not elements.
     #[test]
     fn the_reservation_is_bounded_by_bytes_not_elements() {
         assert_eq!(bounded_capacity::<Vec3>(1_000_000, 24_000), 2_000);
@@ -168,7 +162,6 @@ use std::mem::size_of;
 
     #[test]
     fn counts_on_the_keyword_line_are_read_instead_of_an_empty_mesh() {
-        // Writers may put the three counts on the keyword line.
         let text = "OFF 3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
         let mesh = read(text.as_bytes()).expect("keyword-line counts must parse");
         assert_eq!(mesh.vertices().len(), 3);
@@ -192,15 +185,12 @@ use std::mem::size_of;
 
     #[test]
     fn ascii_vertex_count_bomb_errors_without_aborting() {
-        // A header claiming 4 billion vertices in a near-empty file must fail
-        // as a truncation, never a multi-gigabyte reservation.
         let text = "OFF\n4000000000 4000000000 0\n0 0 0\n";
         assert!(read(text.as_bytes()).is_err());
     }
 
     #[test]
     fn ascii_negative_face_degree_is_rejected_not_reserved() {
-        // A negative n-gon degree must not cast to a giant usize.
         let text = "OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n-9 0 1 2\n";
         assert!(matches!(
             read(text.as_bytes()),
@@ -240,7 +230,6 @@ use std::mem::size_of;
 
     #[test]
     fn binary_vertex_count_bomb_errors_without_aborting() {
-        // "OFF BINARY\n" + three LE i32 counts claiming ~2B vertices, no data.
         let mut bytes = b"OFF BINARY\n".to_vec();
         bytes.extend_from_slice(&2_000_000_000i32.to_le_bytes()); // v_count
         bytes.extend_from_slice(&0i32.to_le_bytes()); // f_count

@@ -1,14 +1,7 @@
 use super::adjacency::vertex_index;
 use super::{EditVertex, MeshEditError};
 
-/// Copy surviving vertices into a new dense buffer without welding
-/// same-position vertices.
-///
-/// Colour, normal, UV and position are copied verbatim; texture payloads are
-/// outside this crate.
-///
-/// # Errors
-/// Returns [`MeshEditError::MalformedMesh`] if a survivor index is invalid.
+/// Copy surviving vertices into a dense buffer without welding; errors on an out-of-range index.
 pub fn copy_surviving_vertices(
     vertices: &[EditVertex],
     surviving_vertex_indices: &[usize],
@@ -35,11 +28,7 @@ pub fn copy_surviving_vertices(
     Ok((copied_vertices, remap))
 }
 
-/// Remap triangle indices through a dense vertex remap.
-///
-/// # Errors
-/// Returns [`MeshEditError::MalformedMesh`] if an index points to a removed or
-/// out-of-range vertex.
+/// Remap triangle indices; errors when an index points to a removed or out-of-range vertex.
 pub fn remap_triangle_indices(
     indices: &[u32],
     vertex_remap: &[Option<u32>],

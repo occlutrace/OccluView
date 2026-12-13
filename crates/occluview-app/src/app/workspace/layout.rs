@@ -25,7 +25,6 @@ pub(super) fn edge_drop_band(workspace_rect: Rect, side: SplitSide) -> Rect {
     }
 }
 
-/// Requested workspace arrangement, kept apart from the effective frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum WorkspaceLayout {
     Single {

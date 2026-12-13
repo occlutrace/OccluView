@@ -100,13 +100,11 @@
             "unchanged inputs reuse the cache"
         );
 
-        // Transform change invalidates.
         let mut moved = scene.clone();
         moved.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::X);
         let third = cache.get_or_compute(&moved, xplane(0.5));
         assert!(!Arc::ptr_eq(&first, &third));
 
-        // Plane change invalidates.
         let fourth = cache.get_or_compute(&scene, xplane(0.6));
         assert!(!Arc::ptr_eq(&third, &fourth));
     }
@@ -116,7 +114,6 @@
         let scene = scene_with(cube());
         let mut cache = SectionCache::new();
         let first = cache.get_or_compute(&scene, xplane(0.5));
-        // Re-tint the layer (clones the mesh, preserving geometry_id).
         let mut retinted = scene.clone();
         retinted.meshes_mut()[0].tint = [0.1, 0.2, 0.3, 1.0];
         let second = cache.get_or_compute(&retinted, xplane(0.5));
@@ -129,8 +126,7 @@
         let mut cache = SectionCache::new();
         let first = cache.get_or_compute(&scene, xplane(0.5));
 
-        // A sculpt commit keeps `topology_id` frozen and mints a fresh
-        // `geometry_id`; the cache must key on the latter.
+        // A sculpt keeps `topology_id` but mints a new `geometry_id`; the cache keys on the latter.
         let mut sculpted = scene.clone();
         let mesh = Arc::clone(&sculpted.meshes()[0].mesh);
         let mut vertices = mesh.vertices().to_vec();
@@ -155,10 +151,7 @@
 
     #[test]
     fn far_affine_layer_contour_stays_on_the_world_plane() {
-        // Covers the f64 world-to-local pull-back. A rotated, non-uniformly
-        // scaled, far-translated layer must still yield a contour on the world
-        // plane; in f32 the `d - n·t` term cancels and the contour drifts
-        // ~0.1 unit.
+        // f64 pull-back keeps a far, rotated, non-uniformly scaled layer on the world plane.
         use glam::Quat;
         let scale = Vec3::new(3.0, 7.0, 2.0);
         let rot = Quat::from_axis_angle(Vec3::new(0.3, 0.8, 0.5).normalize(), 0.9);
@@ -168,7 +161,6 @@
         scene.add(SceneMesh::new(cube()).with_transform(transform));
 
         let n = Vec3::new(0.4, 0.5, 0.768_221).normalize();
-        // Cut through the transformed cube centroid (local (0.5, 0.5, 0.5)).
         let world_centroid = transform.transform_point3(Vec3::splat(0.5));
         let d = n.dot(world_centroid);
         let section = SceneSection::compute(&scene, SectionPlane::new(n, d).expect("unit normal"));

@@ -1,6 +1,4 @@
 //! Shape-preserving influence band outside a brush selection.
-//!
-//! Callers multiply their motion by 1.0 - preserve_alpha(...).
 
 /// Blend width in rings used by the sculpt session.
 pub const DEFAULT_PRESERVE_RINGS: usize = 3;

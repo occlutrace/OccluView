@@ -37,7 +37,6 @@ pub(super) fn soup<'a>(positions: &'a [f32], indices: &'a [u32]) -> Soup<'a> {
     }
 }
 
-/// Deterministic xorshift source for reproducible scattered queries.
 pub(super) struct Xorshift(u64);
 
 impl Xorshift {
@@ -54,15 +53,13 @@ impl Xorshift {
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    /// The next point inside the given box.
     pub(super) fn point(&mut self, low: DVec3, high: DVec3) -> DVec3 {
         let unit = DVec3::new(self.unit(), self.unit(), self.unit());
         low + (high - low) * unit
     }
 }
 
-/// The answer a full scan over every triangle gives, with the query's own
-/// tie-break. This is the definition the index must reproduce.
+/// Brute-force answer the index must reproduce.
 #[allow(clippy::float_cmp)]
 pub(super) fn brute_nearest(index: &SurfaceIndex, point: DVec3, radius: f64) -> Option<SurfaceHit> {
     if !point.is_finite() || !radius.is_finite() || radius <= 0.0 {
@@ -91,7 +88,6 @@ pub(super) fn brute_nearest(index: &SurfaceIndex, point: DVec3, radius: f64) -> 
     best.map(|(_, triangle, point, slot, feature)| index.surface_hit(slot, triangle, point, feature))
 }
 
-/// Compare the two answers on every field a caller can observe.
 pub(super) fn assert_same(index: &SurfaceIndex, point: DVec3, radius: f64) {
     let shape = |hit: SurfaceHit| {
         (
@@ -109,8 +105,7 @@ pub(super) fn assert_same(index: &SurfaceIndex, point: DVec3, radius: f64) {
     );
 }
 
-/// Even quads, a bumpy sheet with uneven triangle sizes, and two far slabs
-/// with a wide empty gap.
+/// Even quads, a bumpy sheet and two far slabs with a wide empty gap.
 pub(super) fn awkward_mesh() -> (Vec<f32>, Vec<u32>) {
     let (mut positions, mut indices) = plane(11, 0.9);
 
@@ -137,8 +132,6 @@ pub(super) fn awkward_mesh() -> (Vec<f32>, Vec<u32>) {
         }
     }
 
-    // Two isolated slabs, far enough out that most of the grid between them is
-    // empty: the case where a query has to prove a large volume holds nothing.
     for corner in [-14.0f32, 16.0] {
         let base = u32::try_from(positions.len() / 3).unwrap();
         positions.extend_from_slice(&[
@@ -160,8 +153,7 @@ pub(super) fn awkward_mesh() -> (Vec<f32>, Vec<u32>) {
     (positions, indices)
 }
 
-/// A 3-4-5 tiled sheet at height `z`. Every longest edge is 5 mm, so the grid
-/// cell is exactly 10 mm and boundaries land on round coordinates.
+/// A 3-4-5 tiled sheet at height `z`; longest edges are 5 mm.
 pub(super) fn sheet_3_4_5(z: f32, positions: &mut Vec<f32>, indices: &mut Vec<u32>) {
     let base = u32::try_from(positions.len() / 3).unwrap();
     let (columns, rows) = (4u32, 3u32);
