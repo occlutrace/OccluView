@@ -44,9 +44,7 @@ pub(crate) const LAYER_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 10] = 
     ),
 ];
 
-/// Overlay tints: saturated colours for telling two scans apart. Values are
-/// multiplied into the shaded colour, so the swatch is what the viewport draws.
-/// Ordered as contrasting pairs, strongest first.
+/// Overlay tints: saturated colours for telling two scans apart.
 pub(crate) const LAYER_OVERLAY_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId); 8] = [
     (
         [0.03, 0.15, 0.79, 1.0],
@@ -82,7 +80,7 @@ pub(crate) const LAYER_OVERLAY_TINT_PRESETS: [([f32; 4], crate::i18n::MessageId)
     ),
 ];
 
-/// Every action the layer context menu can raise.
+/// Actions the layer context menu can raise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerContextAction {
     NextTint,
@@ -100,12 +98,11 @@ pub(crate) enum LayerContextAction {
     RepairMesh,
     UndoLastMeshEdit,
     ExportLayer,
-    /// Read this layer's occlusal contacts: measure it against the scan it
-    /// bites against and paint where they meet.
+    /// Measure against the opposing scan and paint where they meet.
     Contacts,
-    /// Take the contact marks off this layer.
+    /// Clear this layer's contact marks.
     HideContacts,
-    /// Explicit source-unit choice for this layer.
+    /// Explicit source-unit choice.
     ConfirmMillimeters,
     ConfirmMeters,
     Remove,
@@ -197,8 +194,7 @@ fn toggle_wireframe(scene: &mut Scene, index: usize) -> LayerContextApply {
     }
 }
 
-/// Display-only: it only changes the per-mesh GPU uniform, never mesh
-/// topology, so no structural rebuild is needed.
+/// Display-only; no mesh rebuild needed.
 fn toggle_show_vertex_colors(scene: &mut Scene, index: usize) -> LayerContextApply {
     let Some(entry) = scene.meshes_mut().get_mut(index) else {
         return LayerContextApply::default();
@@ -217,13 +213,10 @@ fn toggle_show_texture(scene: &mut Scene, index: usize) -> LayerContextApply {
     if entry.mesh.texture().is_none() {
         return LayerContextApply::default();
     }
-    // The label reflects what is actually displayed. A tint may have hidden
-    // the scan while leaving its texture preference set, so toggling the raw
-    // texture bit would do the opposite of the visible command.
+    // The label reflects what is displayed, not the raw texture bit.
     let show = !(entry.show_texture && entry.show_vertex_colors);
     entry.show_texture = show;
-    // Turning the scan texture off shows neutral material, rather than an
-    // almost identical vertex-colour copy of the same scan.
+    // Texture off shows neutral material, not a vertex-colour copy of the scan.
     entry.show_vertex_colors = show;
     LayerContextApply {
         scene_changed: true,
@@ -231,8 +224,8 @@ fn toggle_show_texture(scene: &mut Scene, index: usize) -> LayerContextApply {
     }
 }
 
-/// Every tint the palette offers, model shades first then overlay colours —
-/// the order the popup lists them in, and the order cycling walks.
+/// Every palette tint, model shades then overlay colours; this is the order
+/// the popup lists and cycling walks.
 pub(crate) fn all_layer_tints() -> impl Iterator<Item = ([f32; 4], crate::i18n::MessageId)> {
     LAYER_TINT_PRESETS
         .into_iter()
@@ -256,8 +249,7 @@ fn is_overlay_tint(tint: [f32; 4]) -> bool {
         .any(|(color, _)| tint_matches(*color, tint))
 }
 
-/// Apply `tint` to `entry`. `clicked` marks a deliberate pick; a pick turns
-/// off texture and vertex colours so the chosen tint is what is drawn.
+/// Apply `tint`; a deliberate pick hides texture and vertex colours.
 pub(crate) fn apply_picked_tint(entry: &mut SceneMesh, tint: [f32; 4], clicked: bool) {
     let picked = clicked || !tint_matches(entry.tint, tint);
     if picked {
@@ -308,8 +300,7 @@ mod tests {
         }
     }
 
-    /// A one-triangle mesh whose vertices carry a real colour, so
-    /// `carries_color_data` is true the way a colour-bearing scan's is.
+    /// One triangle with real vertex colours, like a colour-bearing scan.
     fn coloured_mesh() -> Mesh {
         let corner = |position: [f32; 3]| occluview_core::Vertex {
             position,
@@ -331,7 +322,6 @@ mod tests {
 
     #[test]
     fn an_overlay_colour_on_a_plain_scan_keeps_the_white_base() {
-        // A colourless scan is white under the tint, so nothing needs overriding.
         let mut plain = SceneMesh::new(Mesh::empty());
         plain.show_vertex_colors = true;
 
@@ -345,7 +335,6 @@ mod tests {
 
     #[test]
     fn re_picking_the_current_overlay_colour_is_still_a_pick() {
-        // A click asks to see the colour again even when the value is unchanged.
         let mut coloured = SceneMesh::new(coloured_mesh());
         apply_picked_tint(&mut coloured, LAYER_OVERLAY_TINT_PRESETS[0].0, true);
         coloured.show_vertex_colors = true;
@@ -360,7 +349,6 @@ mod tests {
 
     #[test]
     fn a_tint_riding_along_on_another_edit_overrides_nothing() {
-        // Only a swatch click may fire the overrides.
         let mut coloured = SceneMesh::new(coloured_mesh());
         coloured.tint = LAYER_OVERLAY_TINT_PRESETS[0].0;
         coloured.show_vertex_colors = true;
@@ -372,7 +360,6 @@ mod tests {
 
     #[test]
     fn an_overlay_colour_wins_over_a_scan_that_carries_its_own_colour() {
-        // An overlay colour has to be the colour on screen, not the scan darkened.
         let mut coloured = SceneMesh::new(coloured_mesh());
         coloured.show_vertex_colors = true;
 
@@ -387,7 +374,6 @@ mod tests {
 
     #[test]
     fn a_model_shade_leaves_a_scan_its_own_colour() {
-        // Model shades are warm neutrals that sit under the scan's own colour.
         let mut coloured = SceneMesh::new(coloured_mesh());
         coloured.show_vertex_colors = true;
 
@@ -402,7 +388,6 @@ mod tests {
 
     #[test]
     fn cycling_the_tint_walks_the_overlay_colours_too() {
-        // Either group steps into the other, so cycling covers the whole palette.
         let last_model = LAYER_TINT_PRESETS[LAYER_TINT_PRESETS.len() - 1].0;
         assert!(tint_matches(
             next_layer_tint(last_model),
@@ -415,7 +400,6 @@ mod tests {
             LAYER_TINT_PRESETS[0].0,
         ));
 
-        // And every colour in the palette is reachable from any starting point.
         let total = LAYER_TINT_PRESETS.len() + LAYER_OVERLAY_TINT_PRESETS.len();
         let mut current = LAYER_TINT_PRESETS[0].0;
         let mut seen = vec![current];

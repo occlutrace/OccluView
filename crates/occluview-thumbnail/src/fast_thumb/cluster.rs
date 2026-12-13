@@ -4,14 +4,9 @@ use occluview_formats::FormatError;
 use std::collections::{HashMap, HashSet};
 
 pub(super) const FAST_POINT_CLOUD_TARGET: usize = 32_000;
-/// Deterministic sample budget, in vertex positions, for [`RobustBoundsSampler`].
-/// The clustering grid is sized from a trimmed box so a few far outliers cannot
-/// collapse the model into one cell; a strided sample keeps the allocation O(1)
-/// and stays large enough for the 1% trim to be a real percentile.
+/// Deterministic vertex sample budget for [`RobustBoundsSampler`].
 pub(super) const ROBUST_BOUNDS_SAMPLE_LIMIT: usize = 16_384;
-/// Grid resolution (cells per axis) for the clustered surface path.
-/// Sized to the default 256 px thumbnail so neighbouring cells rasterize as
-/// adjacent pixels and leave no holes.
+/// Grid resolution, in cells per axis, for the clustered surface path.
 pub(super) const CLUSTER_GRID_CELLS: u32 = 256;
 
 pub(super) fn sample_stride(total: usize, target: usize) -> usize {
@@ -23,8 +18,6 @@ pub(super) fn sample_stride(total: usize, target: usize) -> usize {
 }
 
 /// Per-axis outlier-robust box for grid sizing.
-/// Accumulates a bounded sample of finite positions and trims ~1% at each end,
-/// matching the renderer's `render_thumb::rendering::robust_range`.
 #[derive(Default)]
 pub(super) struct RobustBoundsSampler {
     xs: Vec<f32>,
@@ -41,8 +34,7 @@ impl RobustBoundsSampler {
         }
     }
 
-    /// Record one candidate position; non-finite positions are ignored so they
-    /// can never bias the grid bounds.
+    /// Record a candidate position; non-finite positions are ignored.
     pub(super) fn push(&mut self, position: [f32; 3]) {
         let v = Vec3::from_array(position);
         if v.is_finite() {
@@ -52,8 +44,7 @@ impl RobustBoundsSampler {
         }
     }
 
-    /// Reduce the sample to a robust `(min, max)` box, or `None` if no finite
-    /// position was ever recorded (fully non-finite / empty input).
+    /// Robust `(min, max)` box, or `None` if no finite position was recorded.
     pub(super) fn finish(mut self) -> Option<(Vec3, Vec3)> {
         let (min_x, max_x) = robust_axis_range(&mut self.xs)?;
         let (min_y, max_y) = robust_axis_range(&mut self.ys)?;
@@ -65,10 +56,7 @@ impl RobustBoundsSampler {
     }
 }
 
-/// Sort a finite axis sample and trim ~1% off each end so a few far outliers
-/// cannot set the axis bounds. Matches the trim policy the renderer uses for
-/// framing (`render_thumb::rendering::robust_range`): no trim below 128
-/// samples, otherwise `len/100` clamped to `[1, len/10]`.
+/// Sort a finite axis sample and trim ~1% off each end so outliers cannot set the bounds.
 pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
     if values.is_empty() {
         return None;
@@ -84,15 +72,10 @@ pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
 }
 
 /// Vertex-clustering decimator for triangle soups.
-/// Vertices weld onto a coarse grid; degenerate, duplicate, and non-finite
-/// triangles are discarded and far outliers clamp into the grid bounds.
 pub(super) struct SurfaceGridCluster {
     min: Vec3,
-    /// Upper corner of the robust box. Representatives are clamped into
-    /// `[min, max]` so a far outlier welds to the border at box scale.
     max: Vec3,
-    /// `grid / extent` per axis; 0 on a degenerate (zero-extent) axis so a flat
-    /// mesh clusters on the remaining two axes instead of collapsing to a line.
+    /// `grid / extent` per axis; zero on a degenerate axis.
     scale: Vec3,
     last_cell: u32,
     grid: u64,
@@ -105,7 +88,7 @@ pub(super) struct SurfaceGridCluster {
 impl SurfaceGridCluster {
     pub(super) fn new(name: &'static str, min: Vec3, max: Vec3, grid: u32) -> Self {
         let grid = grid.max(1);
-        // Guard against an inverted/degenerate robust box before deriving scale.
+        // Guard against an inverted or degenerate box before deriving scale.
         let max = max.max(min);
         let extent = max - min;
         let axis_scale = |e: f32| {
@@ -133,8 +116,7 @@ impl SurfaceGridCluster {
     }
 
     fn cell_key(&self, position: [f32; 3]) -> u64 {
-        // `f32 as u32` saturates negatives to 0; `.min(last_cell)` caps the
-        // upper edge, so every finite coordinate lands in a valid cell.
+        // `f32 as u32` saturates negatives to 0; `.min(last_cell)` caps the top edge.
         let axis = |value: f32, min: f32, scale: f32| -> u64 {
             u64::from((((value - min) * scale) as u32).min(self.last_cell))
         };
@@ -145,8 +127,6 @@ impl SurfaceGridCluster {
     }
 
     /// Insert a triangle corner and return its clustered vertex index.
-    /// The first vertex in a cell becomes the representative; the position is
-    /// clamped into the robust box so an outlier cannot inflate the output bbox.
     fn corner(&mut self, mut vertex: Vertex) -> u32 {
         vertex.position = Vec3::from_array(vertex.position)
             .clamp(self.min, self.max)
@@ -161,8 +141,7 @@ impl SurfaceGridCluster {
     }
 
     pub(super) fn push_triangle(&mut self, a: Vertex, b: Vertex, c: Vertex) {
-        // A non-finite corner would cast to cell 0 or the border cell and become
-        // a representative, so the whole triangle is dropped.
+        // A non-finite corner would become a representative, so drop the whole triangle.
         if !Vec3::from_array(a.position).is_finite()
             || !Vec3::from_array(b.position).is_finite()
             || !Vec3::from_array(c.position).is_finite()
@@ -181,7 +160,6 @@ impl SurfaceGridCluster {
         }
     }
 
-    /// Number of triangles emitted so far (after degenerate/duplicate culling).
     pub(super) fn triangle_count(&self) -> usize {
         self.emitted
     }

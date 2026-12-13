@@ -1,8 +1,7 @@
 use std::path::{Path, PathBuf};
 
-/// Identity of one activation of a [`DeferredSource`].
-/// Every initialize/clear advances the generation; a loader captures this token
-/// before an external call and checks it before installing any result.
+/// Identity of one activation of a [`DeferredSource`]. A loader captures it before
+/// an external call and checks it before installing a result.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceToken(u64);
 
@@ -31,12 +30,8 @@ impl<S> DeferredSource<S> {
         self.generation = self.generation.wrapping_add(1);
     }
 
-    /// Stage a stream activation.
-    ///
-    /// Returns any older pending stream so the caller can drop the retired
-    /// COM reference after its handler `RefCell` borrow has ended. A custom
-    /// `IStream::Release` can reenter Initialize/Unload just like `Seek`,
-    /// `Stat`, or `Read`.
+    /// Stage a stream activation. Returns any older pending stream so the caller
+    /// can release the retired COM reference after its handler borrow ends.
     pub(crate) fn initialize_stream(&mut self, stream: S) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.replace(stream);
@@ -45,10 +40,8 @@ impl<S> DeferredSource<S> {
         retired
     }
 
-    /// Stage a path activation.
-    ///
-    /// Returns any older pending stream so the caller can drop the retired
-    /// COM reference after its handler `RefCell` borrow has ended.
+    /// Stage a path activation. Returns the retired stream, with the same
+    /// release-after-borrow rule.
     pub(crate) fn initialize_path(&mut self, path: PathBuf, extension: Option<String>) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();
@@ -65,33 +58,26 @@ impl<S> DeferredSource<S> {
         self.extension.as_deref()
     }
 
-    /// Return the identity of the currently staged activation.
+    /// Identity of the current activation.
     pub(crate) fn token(&self) -> SourceToken {
         SourceToken(self.generation)
     }
 
-    /// True while `token` still names the current activation.
+    /// True while `token` names the current activation.
     pub(crate) fn is_current(&self, token: SourceToken) -> bool {
         self.generation == token.0
     }
 
-    /// Take the staged stream out of this source and return it with a clone of
-    /// the current extension metadata.
-    ///
-    /// The caller can release the `RefCell` borrow immediately, call the
-    /// external `IStream` methods without holding handler state borrowed, and
-    /// use the returned token to fence the result before installing it.
+    /// Take the staged stream with a copy of the extension metadata and a token
+    /// the caller can use to fence the result.
     pub(crate) fn take_pending_stream(&mut self) -> Option<(S, Option<String>, SourceToken)> {
         let stream = self.pending_stream.take()?;
-        // Clone so path and extension stay valid after a stream copy.
         let extension = self.extension.clone();
         Some((stream, extension, self.token()))
     }
 
-    /// Revoke the current activation and return any pending stream.
-    ///
-    /// The caller owns the retired COM reference and must drop it after the
-    /// handler `RefCell` borrow has ended.
+    /// Revoke the current activation and return any pending stream. The caller
+    /// owns the retired COM reference.
     pub(crate) fn clear_all(&mut self) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();

@@ -337,7 +337,7 @@ impl PreviewHandler {
         let (width, height) = self.preview_size();
         let hbmp = self.render_to_hbitmap(width, height)?;
         self.replace_preview_bitmap(hbmp);
-        // SAFETY: `hwnd` is our live preview child window.
+        // SAFETY: `hwnd` is the live preview child window owned by this object.
         if unsafe { RedrawWindow(Some(hwnd), None, None, RDW_INVALIDATE | RDW_UPDATENOW) }.0 == 0 {
             return Err(e_fail());
         }
@@ -503,7 +503,7 @@ impl PreviewHandler {
 
     pub(super) fn paint_preview(&self, hwnd: HWND) {
         let mut paint = PAINTSTRUCT::default();
-        // SAFETY: `hwnd` is our preview child window and `paint` is valid.
+        // SAFETY: `hwnd` is this object's preview child window and `paint` is valid.
         let hdc = unsafe { BeginPaint(hwnd, &mut paint) };
         if let Some(bitmap) = *self.preview_bitmap.borrow() {
             // SAFETY: `hdc` is valid for the active paint cycle.

@@ -1,6 +1,5 @@
 //! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
-//! Shared preflight rejects meshes the requested writer cannot represent;
-//! each writer appends [`MeshWriteWarning`]s for payloads it drops.
+//! Preflight rejects meshes a writer cannot represent; writers append warnings for dropped payloads.
 
 mod file;
 mod obj;
@@ -16,14 +15,10 @@ use crate::error::FormatError;
 use occluview_core::{Mesh, MeshKind};
 use std::io::Write;
 
-/// Mesh export format supported by the shared writer contract.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteFormat {
-    /// Binary STL. Triangle mesh only.
     StlBinary,
-    /// Binary little-endian PLY.
     PlyBinaryLittleEndian,
-    /// Wavefront OBJ.
     Obj,
 }
 
@@ -41,14 +36,9 @@ impl MeshWriteFormat {
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteOptions {
-    /// Write per-vertex normals when the format supports them.
     pub include_normals: bool,
-    /// Write per-vertex RGBA colors when the format supports them.
     pub include_vertex_colors: bool,
-    /// Write UV coordinates when the format supports them.
     pub include_uvs: bool,
-    /// Sample an attached texture onto the vertices when the format cannot
-    /// hold an image (PLY, OBJ).
     pub include_texture: bool,
 }
 
@@ -66,27 +56,18 @@ impl Default for MeshWriteOptions {
 /// Non-fatal export warnings emitted by the writer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteWarning {
-    /// The mesh's own per-vertex colors were present but not written: excluded
-    /// by the options, replaced by a baked atlas, or unsupported by the format.
     VertexColorsNotWritten,
-    /// UVs were present but not written.
     UvsNotWritten,
-    /// A texture image was attached but could not be carried.
     TextureImageNotWritten,
-    /// Per-vertex alpha was present but the format carries only RGB.
     VertexAlphaNotWritten,
 }
 
 /// Summary of a successful mesh write.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteReport {
-    /// The format that was written.
     pub format: MeshWriteFormat,
-    /// Number of vertices in the source mesh.
     pub vertices: usize,
-    /// Number of triangles emitted.
     pub triangles: usize,
-    /// Any non-fatal warnings produced during the write.
     pub warnings: Vec<MeshWriteWarning>,
 }
 
@@ -109,13 +90,8 @@ impl MeshWriteReport {
     }
 }
 
-/// Write a mesh to any `Write` sink.
-///
-/// # Errors
-///
-/// Returns a [`FormatError`] if the sink fails, the mesh cannot be written in
-/// the requested format, or a format-specific value overflows the target
-/// representation.
+/// Write a mesh to any `Write` sink. Fails if the sink errors or the mesh cannot
+/// be represented in the requested format.
 pub fn write_mesh<W: Write>(
     writer: &mut W,
     mesh: &Mesh,
@@ -143,9 +119,7 @@ fn write_mesh_unchecked<W: Write>(
     Ok(report)
 }
 
-/// Reject a mesh the requested format cannot represent before writing starts:
-/// shared geometry validity plus STL's triangle-mesh requirement. STL still
-/// checks its triangle count and PLY its i32 index range.
+/// Reject a mesh the requested format cannot represent before writing starts.
 fn ensure_format_can_represent(
     mesh: &Mesh,
     format: MeshWriteFormat,

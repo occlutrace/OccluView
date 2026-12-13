@@ -108,17 +108,14 @@ fn fill_holes_interpolated_cap_is_watertight_and_manifold() {
     let mesh = wavy_fan_mesh([255, 255, 255, 255]);
     let input_vertices = mesh.vertices.len();
     let options = MeshEditOptions {
-        protect_scan_border: false, // lone-fan fixture: its rim is no border
+        protect_scan_border: false, // fixture rim is no scan border
         ..MeshEditOptions::default()
     };
     let result = fill_holes(&mesh, None, options).expect("interpolated fill");
 
     assert_eq!(result.report.filled_holes, 1);
-    // The cap generated interior vertices (density-matched refinement).
     assert!(result.mesh.vertices.len() > input_vertices);
-    // Watertight by construction: no directed edge is left without its twin.
     assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
-    // Reverse-twin invariant: no directed edge is emitted twice (manifold).
     let mut directed = std::collections::HashSet::new();
     for triangle in result.mesh.indices.as_chunks::<3>().0 {
         for (a, b) in [
@@ -131,8 +128,6 @@ fn fill_holes_interpolated_cap_is_watertight_and_manifold() {
     }
 }
 
-/// The interpolated cap must have no high-valence hub: an ear-clip fan would
-/// spike one vertex to roughly the rim's edge count.
 #[test]
 fn fill_holes_interpolated_cap_has_no_sliver_fan_hub() {
     let (mesh, selection, _radius) = sphere_cap_with_apex_hole();
@@ -155,7 +150,7 @@ fn fill_holes_interpolated_cap_has_no_sliver_fan_hub() {
             }
         }
     }
-    // Delaunay interiors stay near valence 6; 12 proves no fan hub survived.
+    // Delaunay interiors stay near valence 6; 12 rules out a fan hub.
     for (index, &deg) in valence.iter().enumerate().skip(input_vertices) {
         assert!(
             deg <= 12,
@@ -170,20 +165,19 @@ fn fill_holes_interpolated_cap_interpolates_rim_attributes() {
     let mesh = wavy_fan_mesh(rim_color);
     let input_vertices = mesh.vertices.len();
     let options = MeshEditOptions {
-        protect_scan_border: false, // lone-fan fixture: its rim is no border
+        protect_scan_border: false, // fixture rim is no scan border
         ..MeshEditOptions::default()
     };
     let result = fill_holes(&mesh, None, options).expect("interpolated fill");
 
     assert!(result.mesh.vertices.len() > input_vertices);
     for vertex in &result.mesh.vertices[input_vertices..] {
-        // All cap ancestors carry the rim color, so interpolation must too.
+        // Cap ancestors all carry the rim color.
         assert_eq!(vertex.color, rim_color);
     }
 }
 
-/// Spherical cap with an open apex hole and the outer ring unselected, so only
-/// the apex hole can fill.
+/// Sphere cap with an open apex hole; only that hole is selected for filling.
 fn sphere_cap_with_apex_hole() -> (MeshEditBuffers, FaceSelection, f32) {
     let radius = 20.0_f32;
     let sectors = 40usize;
@@ -218,11 +212,9 @@ fn sphere_cap_with_apex_hole() -> (MeshEditBuffers, FaceSelection, f32) {
             let b = grid[ri][s1] as u32;
             let c = grid[ri + 1][s1] as u32;
             let d = grid[ri + 1][si] as u32;
-            // Two triangles per quad, outward winding.
             indices.extend_from_slice(&[a, d, c]);
             indices.extend_from_slice(&[a, c, b]);
-            // Leave the outermost ring of faces unselected so only the apex
-            // hole is filled (the outer boundary stays open).
+            // Outer ring unselected: only the apex hole fills.
             let interior = ri + 1 < rings;
             mask.push(interior);
             mask.push(interior);
@@ -238,8 +230,6 @@ fn sphere_cap_with_apex_hole() -> (MeshEditBuffers, FaceSelection, f32) {
     (mesh, selection, radius)
 }
 
-/// The cap must follow the surrounding curvature: a flat cap would sag ~1.1 mm
-/// below the sphere, while the fitted cap keeps generated vertices on it.
 #[test]
 fn fill_holes_interpolated_cap_follows_surrounding_curvature() {
     let (mesh, selection, radius) = sphere_cap_with_apex_hole();
@@ -264,8 +254,6 @@ fn fill_holes_interpolated_cap_follows_surrounding_curvature() {
     );
 }
 
-/// The seam between cap and surface must be smooth: every original rim edge
-/// keeps a small dihedral angle.
 #[test]
 fn fill_holes_interpolated_cap_seam_is_smooth() {
     let (mesh, selection, _radius) = sphere_cap_with_apex_hole();
@@ -354,8 +342,7 @@ fn fill_holes_skips_loops_larger_than_the_conservative_limit() {
 
 #[test]
 fn fill_holes_refuses_non_simple_self_intersecting_rim() {
-    // The 0->1->2->3 rim crosses itself, so no planar cap exists and the rim is
-    // skipped.
+    // Self-intersecting rim: no planar cap exists, so the rim is skipped.
     let mesh = MeshEditBuffers {
         vertices: vec![
             v([0.0, 0.0, 0.0]),
@@ -380,9 +367,7 @@ fn fill_holes_refuses_non_simple_self_intersecting_rim() {
 
 #[test]
 fn fill_holes_splits_and_closes_rims_sharing_a_pinch_vertex() {
-    // Two triangles joined at one vertex. The pinch is split, but each lone
-    // triangle's only cap would be a zero-volume doubled sliver, so both fills
-    // are refused.
+    // Pinch split; each lone triangle's only cap is a zero-volume sliver.
     let mesh = MeshEditBuffers {
         vertices: vec![
             v([0.0, 0.0, 0.0]),
@@ -402,9 +387,7 @@ fn fill_holes_splits_and_closes_rims_sharing_a_pinch_vertex() {
     assert_eq!(result.report.warnings.len(), 2);
 }
 
-/// A large unwelded soup is refused instead of filled: with healing off every
-/// triangle is its own three-edge rim and the duplicate scan is effectively
-/// quadratic, so the call returns `InvalidOptions` immediately.
+/// Unhealed soup: each triangle is its own three-edge rim, so the scan is quadratic.
 #[test]
 fn a_large_unwelded_soup_is_refused_rather_than_filled() {
     let triangles = 25_000usize;
@@ -435,8 +418,7 @@ fn a_large_unwelded_soup_is_refused_rather_than_filled() {
         "expected the options to be named as the problem, got {error}"
     );
 
-    // Welding cannot help here: the fixture's corners are all distinct, so the
-    // buffers stay a soup.
+    // Coinciding corners would be needed to weld this soup into a surface.
     let options = MeshEditOptions {
         heal_boundary_rims: true,
         ..MeshEditOptions::default()

@@ -1,7 +1,6 @@
 //! Searches for the rigid motion that brings a moving scan onto a fixed one.
-//! Both scans are read as even clouds and scored in both directions. Work order
-//! is fixed, so equal input gives an equal result; a stopped search returns the
-//! poses it has.
+//! Both scans are read as even clouds and scored in both directions; work order
+//! is fixed, so equal input gives an equal result. A stopped search returns its poses.
 
 mod cloud;
 mod consensus;
@@ -40,9 +39,7 @@ pub(crate) struct SearchResult {
     pub areas: [f64; 2],
     /// Triangles left out for naming a missing vertex, moving then fixed.
     pub omitted: [usize; 2],
-    /// Motions examined per origin.
     pub examined: Vec<(SeedOrigin, u32)>,
-    /// Seating rounds taken in all.
     pub rounds: u64,
     /// Whether each scan's triangles face one way across shared edges; unknown when unindexed.
     pub coherent: [Option<bool>; 2],

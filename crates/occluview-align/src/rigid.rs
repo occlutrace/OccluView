@@ -1,22 +1,15 @@
-//! The rigid pose shared by every registration stage.
-//!
-//! Kept in `f64` because vertices are `f32` and composed single-precision
-//! transforms drift. A pose becomes an [`Affine3A`] where the scene needs a
-//! single-precision transform, and is baked into geometry at export.
+//! The rigid pose shared by every registration stage, stored in f64.
 
 use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Vec3};
 
-/// How far a basis column may stray from unit length, and how far two columns
-/// may stray from perpendicular, before [`Rigid::from_affine`] refuses the
-/// transform as non-rigid. Unitless: relative length and cosine.
+/// Allowed unit-length and orthogonality error, as relative length and cosine.
 const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 
-/// A rotation followed by a translation; no scale is stored.
+/// A rotation followed by a translation; no scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rigid {
-    /// Unit rotation quaternion.
     pub rotation: DQuat,
-    /// Translation applied after the rotation, in millimetres.
+    /// In millimetres.
     pub translation: DVec3,
 }
 
@@ -33,8 +26,7 @@ impl Rigid {
         translation: DVec3::ZERO,
     };
 
-    /// Build a pose, normalizing the rotation so repeated composition cannot
-    /// let the quaternion drift off the unit sphere.
+    /// Build a pose; `rotation` is normalized.
     #[must_use]
     pub fn new(rotation: DQuat, translation: DVec3) -> Self {
         Self {
@@ -43,13 +35,11 @@ impl Rigid {
         }
     }
 
-    /// Map a point from the source frame into the target frame.
     #[must_use]
     pub fn apply(&self, point: DVec3) -> DVec3 {
         self.rotation * point + self.translation
     }
 
-    /// Rotate a direction. Translation does not apply to directions.
     #[must_use]
     pub fn apply_normal(&self, normal: DVec3) -> DVec3 {
         self.rotation * normal
@@ -71,8 +61,7 @@ impl Rigid {
         Self::new(rotation, -(rotation * self.translation))
     }
 
-    /// Whether every component is finite. Callers check this before a fitted
-    /// pose leaves the search.
+    /// Whether every component is finite.
     #[must_use]
     pub fn is_finite(&self) -> bool {
         self.translation.is_finite()
@@ -82,8 +71,7 @@ impl Rigid {
             && self.rotation.w.is_finite()
     }
 
-    /// The single-precision transform the renderer and the scene graph use.
-    /// Rounds to `f32`; a value outside the `f32` range becomes infinite.
+    /// Single-precision transform for the renderer and scene graph.
     #[must_use]
     #[allow(clippy::cast_possible_truncation)]
     pub fn to_affine(&self) -> Affine3A {
@@ -97,11 +85,8 @@ impl Rigid {
         Affine3A::from_rotation_translation(rotation, self.translation.as_vec3())
     }
 
-    /// Read a pose back from a scene transform.
-    ///
-    /// Returns `None` when the transform carries scale, shear, a mirror, or a
-    /// non-finite value. The length and orthogonality checks use
-    /// [`ORTHONORMAL_TOLERANCE`].
+    /// Read a pose back from a scene transform. Returns `None` for scale,
+    /// shear, a mirror, or a non-finite value.
     #[must_use]
     pub fn from_affine(transform: &Affine3A) -> Option<Self> {
         let basis: Mat3 = transform.matrix3.into();

@@ -2,21 +2,14 @@ use crate::numeric::basis_from_normal;
 use crate::{MeshEditBuffers, MeshEditError};
 use glam::Vec3;
 
-/// Rims of at most this many edges use the quadratic ear-clip, which keeps
-/// repair's default tiny-hole output exact; longer rims take the linked-ring,
-/// reflex-aware clipper, which avoids O(n^2) full containment scans.
+/// Rims up to this many edges use the quadratic ear-clip; longer rims use the linked ring.
 const MAX_SMALL_EARCLIP_EDGES: usize = 64;
 
-/// Total reflex-list entries the large ear-clip may visit on one rim.
-/// A clean dental rim of 20 000 edges uses a few million; a pathological
-/// spiral or a self-intersecting projection would burn quadratic time, so it
-/// is refused (deterministically) once the budget is spent.
+/// Reflex-list entries one large ear-clip may visit before the rim is refused.
 const LARGE_EARCLIP_WORK_BUDGET: u64 = 50_000_000;
 
-/// Planar ear-clip of one boundary loop, in local ring indices. The
-/// [i0, i2, i1] emit order is the reverse twin of the surrounding side faces'
-/// directed boundary edges (watertight winding by construction). An empty
-/// result means the rim was refused: degenerate, stalled, or incomplete cap.
+/// Planar ear-clip of one boundary loop, in local ring indices; emits the reverse twin
+/// of the side faces' boundary edges. An empty result means the rim was refused.
 pub(crate) fn ear_clip_cap(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -86,18 +79,15 @@ pub(crate) fn ear_clip_cap(
         cap_triangles.push([ring[0], ring[2], ring[1]]);
     }
 
-    // A simple polygon of N vertices triangulates to exactly N - 2 faces. If
-    // ear-clipping stalled (self-intersecting / numerically degenerate rim),
-    // the fan is incomplete: refuse it wholesale rather than emit a partial,
-    // non-watertight cap. The caller records this as a skipped loop.
+    // A simple polygon of N vertices gives N - 2 faces; a stalled clip is refused
+    // wholesale rather than emitted as a partial cap.
     if cap_triangles.len() != loop_len - 2 {
         return Ok(Vec::new());
     }
     Ok(cap_triangles)
 }
 
-/// Push `global` as a `u32` index, or fail with `MalformedMesh` when it
-/// exceeds `u32::MAX`.
+/// Push `global` as a `u32` index; `MalformedMesh` past `u32::MAX`.
 pub(crate) fn push_cap_index(
     new_indices: &mut Vec<u32>,
     global: usize,
@@ -110,8 +100,7 @@ pub(crate) fn push_cap_index(
     Ok(())
 }
 
-/// The position of `vertex_index`, or `MalformedMesh` when the index is out
-/// of range.
+/// Position of `vertex_index`; `MalformedMesh` when out of range.
 pub(crate) fn vertex_position(
     mesh: &MeshEditBuffers,
     vertex_index: usize,
@@ -127,13 +116,8 @@ pub(crate) fn vertex_position(
         })
 }
 
-/// Ear-clip for rims longer than [`MAX_SMALL_EARCLIP_EDGES`]. Same contract as
-/// the small path (full `n - 2` fan or nothing, same winding) with a different
-/// cost model: a doubly linked ring, and containment tested only against reflex
-/// vertices (a vertex strictly inside a candidate ear is always reflex, and
-/// clipping only shrinks interior angles). A full containment scan makes a
-/// 20 000-edge rim take minutes. Rims past `u16::MAX` are refused as a skip, not
-/// an error, so one absurd loop cannot abort the fill run.
+/// Ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]: linked ring, containment tested
+/// against reflex vertices only. Rims past `u16::MAX` are skipped, not an error.
 fn ear_clip_cap_linked_ring(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -143,15 +127,14 @@ fn ear_clip_cap_linked_ring(
         return Ok(Vec::new());
     }
 
-    // Centroid in f64 (tens of thousands of f32 sums would drift).
+    // f64 centroid: f32 sums over the loop would drift.
     let mut centroid_sum = glam::DVec3::ZERO;
     for &vertex_index in boundary_loop {
         centroid_sum += vertex_position(mesh, vertex_index)?.as_dvec3();
     }
     let centroid = (centroid_sum / centroid_denominator(loop_len)).as_vec3();
 
-    // Newell normal relative to the centroid (translation-invariant exactly;
-    // centering avoids f32 cancellation for far-from-origin rims).
+    // Newell normal about the centroid avoids f32 cancellation far from the origin.
     let mut normal = Vec3::ZERO;
     for index in 0..loop_len {
         let current = vertex_position(mesh, boundary_loop[index])? - centroid;
@@ -187,10 +170,7 @@ fn ear_clip_cap_linked_ring(
     let mut cap_triangles: Vec<[usize; 3]> = Vec::with_capacity(loop_len - 2);
     let mut alive = loop_len;
     let mut current = 0_usize;
-    // Global work bound (reflex-list entries): a clean rim needs a few
-    // hundred per clip at most; a stalled rim (self-intersecting projection)
-    // or a pathological spiral gives up deterministically and is refused
-    // instead of running for minutes.
+    // Work bound in reflex-list entries; a stalled rim is refused, not run for minutes.
     let mut work_left = LARGE_EARCLIP_WORK_BUDGET;
     while alive > 3 {
         let mut scanned = 0_usize;
@@ -209,8 +189,7 @@ fn ear_clip_cap_linked_ring(
                 ring.unlink(current);
                 is_reflex[current] = false;
                 alive -= 1;
-                // Neighbors' interior angles only shrink: reflex may turn
-                // convex, never the other way. Recheck both.
+                // Neighbours' interior angles only shrink, so reflex can turn convex.
                 for neighbor in [i0, i2] {
                     if is_reflex[neighbor]
                         && cross_z(
@@ -224,13 +203,8 @@ fn ear_clip_cap_linked_ring(
                     }
                 }
                 reflex_list.retain(|&index| is_reflex[index]);
-                // Balanced peeling: skip one vertex before the next clip.
-                // Resuming at the neighbor would clip consecutive corners and
-                // rebuild a fan of ~n near-parallel chords 1 rim-edge apart.
-                // On a near-cocircular rim the Delaunay predicate ties (no
-                // flips fix it up) and density refinement of parallel chords
-                // explodes. Skipping alternates the clips so chord lengths
-                // double per ring lap: a logarithmic, refinement-friendly cap.
+                // Skip a vertex before the next clip: consecutive corners rebuild a fan
+                // of near-parallel chords, and refinement of that fan explodes.
                 current = ring.next[i2];
                 clipped = true;
                 break;
@@ -254,12 +228,10 @@ fn ear_clip_cap_linked_ring(
     Ok(cap_triangles)
 }
 
-/// Loop length as an exact f64 divisor (`loop_len` is already `<= u16::MAX`).
 fn centroid_denominator(loop_len: usize) -> f64 {
     f64::from(u16::try_from(loop_len).unwrap_or(u16::MAX))
 }
 
-/// Doubly linked ring over `0..len` with O(1) unlink.
 struct LinkedRing {
     prev: Vec<usize>,
     next: Vec<usize>,
@@ -279,7 +251,7 @@ impl LinkedRing {
     }
 }
 
-/// 2D winding cross product at `i1` (positive = convex for a CCW ring).
+/// Winding cross product at `i1`; positive is convex for a CCW ring.
 fn cross_z(projected: &[[f32; 2]], i0: usize, i1: usize, i2: usize) -> f32 {
     let a = projected[i0];
     let b = projected[i1];
@@ -287,10 +259,8 @@ fn cross_z(projected: &[[f32; 2]], i0: usize, i1: usize, i2: usize) -> f32 {
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 
-/// Ear test against the reflex set only: a vertex strictly inside a candidate
-/// ear of a simple polygon is reflex. Each visited reflex-list entry costs one
-/// unit of `work_left`, even when skipped; on exhaustion the candidate is
-/// rejected, which stalls the clip and refuses the rim.
+/// Ear test against the reflex set only; each visited entry spends one unit of
+/// `work_left`, and exhaustion rejects the candidate.
 fn is_ear_reflex(
     projected: &[[f32; 2]],
     reflex_list: &[usize],
