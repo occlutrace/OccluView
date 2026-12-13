@@ -123,9 +123,7 @@ pub(super) struct SeparatedMeshes {
     pub(super) components: Vec<Mesh>,
 }
 
-/// Partition source into the unselected remainder and one mesh per component in
-/// one pass. Each output mesh gets compact indices and carries the source name
-/// and texture.
+/// Partition source into the remainder and one mesh per component in one pass.
 pub(super) fn split_selection_into_meshes(
     source: &Mesh,
     components: &[Vec<usize>],
@@ -151,8 +149,7 @@ pub(super) fn split_selection_into_meshes(
         }
     }
 
-    // Per bucket, the index each source vertex was copied to, so shared vertices
-    // stay shared inside an output mesh.
+    // Per bucket, the index each source vertex was copied to.
     let mut local: Vec<BTreeMap<usize, u32>> = vec![BTreeMap::new(); bucket_count];
     let mut out_vertices: Vec<Vec<Vertex>> = vec![Vec::new(); bucket_count];
     let mut out_indices: Vec<Vec<u32>> = vec![Vec::new(); bucket_count];

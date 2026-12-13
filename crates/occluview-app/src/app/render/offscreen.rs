@@ -15,25 +15,20 @@ use occluview_render::{
 use std::time::Duration;
 
 const OFFSCREEN_INITIALIZATION_TIMEOUT: Duration = Duration::from_secs(8);
-/// Maximum wait for one offscreen frame readback.
 pub(in crate::app) const OFFSCREEN_RENDER_TIMEOUT: Duration = Duration::from_secs(2);
-/// Delay before retrying a readback timeout from a healthy graphics stack.
 pub(in crate::app) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
 
-/// Readback deadlines are retryable; surface and adapter failures are terminal.
 fn terminal_offscreen_render_error(error: &RenderError) -> bool {
     matches!(error, RenderError::Surface(_) | RenderError::NoAdapter)
 }
 
-/// Only a readback deadline is retried.
 fn retryable_offscreen_render_error(error: &RenderError) -> bool {
     matches!(error, RenderError::ReadbackTimeout { .. })
 }
 
 impl SceneContext<'_> {
-    /// Whether the selection overlay may draw. A Sculpt worker shadow cannot be
-    /// followed sparsely, so the overlay is hidden whenever Sculpt is armed or
-    /// stroking; mode changes and sculpt commits invalidate it for a rebuild.
+    /// Whether the selection overlay may draw; hidden while Sculpt is armed or
+    /// stroking.
     pub(in crate::app) fn selection_overlay_visible(&self) -> bool {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
     }
@@ -81,7 +76,6 @@ impl SceneContext<'_> {
                 tracing::error!(error = ?e, "offscreen render failed");
                 self.note_render_failure(&e);
                 let terminal = self.render.offscreen_failed;
-                // Retryable failures get the status line only; a terminal failure also opens the retry dialog.
                 if terminal {
                     self.ui.app_error = Some(AppErrorDialog {
                         title: self
@@ -93,7 +87,6 @@ impl SceneContext<'_> {
                             .locale
                             .tr(crate::i18n::message_id!("render-failed-summary")),
                         details: format!("Render failed\n\n{e:#}"),
-                        // The retry button must reach the offscreen latch: here it may be the only viewport.
                         action: AppErrorAction::RetryGraphics,
                     });
                 }
@@ -110,10 +103,8 @@ impl SceneContext<'_> {
             [usize::from(spec.size_px[0]), usize::from(spec.size_px[1])],
             &pixels,
         );
-        // Keep one texture id, updated in place with `TextureHandle::set`: a
-        // fresh `load_texture` id drops the handle it replaces, which egui-wgpu
-        // frees after recording this frame's draws but before `queue.submit`, so
-        // the second viewport pass (see `state.rs`) would submit a destroyed texture.
+        // Update one texture id in place; a fresh `load_texture` id is freed before
+        // the second viewport pass submits, leaving a destroyed texture.
         if let Some(frame) = self.render.rendered.as_mut() {
             frame.texture.set(color_image, egui::TextureOptions::LINEAR);
             frame.pixels = pixels;
@@ -472,8 +463,7 @@ impl SceneContext<'_> {
         Ok((spec, pixels))
     }
 
-    /// Record a failed render: consume the redraw, then either latch the path off
-    /// or set a retry deadline.
+    /// Record a failed render: consume the redraw, then latch off or set a retry deadline.
     pub(in crate::app) fn note_render_failure(&mut self, error: &Error) {
         if let Some(render_error) = error
             .chain()
@@ -482,14 +472,12 @@ impl SceneContext<'_> {
             self.note_offscreen_failure(render_error);
             return;
         }
-        // An error with no typed render cause is not something this path can
-        // classify; keep the conservative behaviour.
+        // Untyped causes are treated as terminal.
         self.render.invalidation.consume_redraw();
         self.render.offscreen_failed = true;
         self.render.offscreen_retry_after = None;
     }
 
-    /// Whether the offscreen path may run: no terminal failure and no pending retry delay.
     pub(in crate::app) fn offscreen_available(&self) -> bool {
         if self.render.offscreen_failed {
             return false;
@@ -512,8 +500,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Replay deviation colours into the prepared offscreen buffers; the CPU mesh is untouched.
-    /// Clearing a map writes the original vertices back once.
+    /// Replay deviation colours into the prepared offscreen buffers; clearing a
+    /// map writes the original vertices back.
     pub(in crate::app) fn push_deviation_colors_offscreen(&self) -> bool {
         let (Some(scene), Some(offscreen), Some(prepared)) = (
             self.document.scene.clone(),

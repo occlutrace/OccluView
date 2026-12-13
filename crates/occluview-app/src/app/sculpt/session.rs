@@ -42,9 +42,7 @@ impl SceneContext<'_> {
             .queue_preparation(Arc::clone(scene), index)
     }
 
-    /// Prepare the active edit layer as soon as Edit Mesh/Sculpt becomes
-    /// available. The one-time O(n) weld/adjacency/grid build stays off the UI
-    /// thread and normally completes before the first brush press.
+    /// Prepare the active edit layer in the background before the first brush press.
     pub(in crate::app) fn prepare_armed_sculpt_session(&mut self) {
         let Some(scene) = self.document.scene.clone() else {
             return;
@@ -131,9 +129,7 @@ impl SceneContext<'_> {
         self.document.unsaved_sculpt_stroke
     }
 
-    /// Drop any in-flight stroke. If it had uncommitted dabs on the GPU, drop
-    /// the persistent session too and force a full re-sync so the on-screen
-    /// geometry reverts to the committed scene.
+    /// Drop any in-flight stroke, reverting uncommitted dabs to the committed scene.
     pub(in crate::app) fn abort_sculpt_stroke(&mut self) {
         self.tools.sculpt.pending_presses.clear();
         let had_stroke = self.tools.sculpt.stroke.take().is_some();
@@ -145,16 +141,12 @@ impl SceneContext<'_> {
 
     pub(super) fn invalidate_sculpt_session_silent(&mut self) {
         self.document.unsaved_sculpt_stroke = false;
-        // Cancel any worker prepared from the pre-edit scene as well as the
-        // live GPU shadow. Otherwise a stale background result could become
-        // active after an undo, layer removal, or structural mesh edit.
+        // Drop workers prepared from the pre-edit scene so a stale result cannot activate.
         self.tools.sculpt.invalidate_session();
         self.render.invalidation.sculpt_topology_changed();
     }
 
-    /// Shift/Ctrl + wheel resizes or re-intensifies the brush instead of zooming.
-    /// Returns true when the wheel was consumed. The gate is the 3D view, so a
-    /// modified scroll over a panel keeps its normal meaning.
+    /// Shift/Ctrl + wheel resizes or re-intensifies the brush. Returns true when consumed.
     pub(in crate::app) fn adjust_sculpt_brush_from_wheel(
         &mut self,
         ctx: &egui::Context,
@@ -169,13 +161,10 @@ impl SceneContext<'_> {
         if !over_viewport || !self.document.edit_mode.has_active_session() {
             return false;
         }
-        // Do not intercept the wheel during a pointer gesture.
         if self.tools.sculpt.stroke.is_some() || !self.tools.sculpt.pending_presses.is_empty() {
             return false;
         }
-        // A released stroke may still be draining its Finish command; consume the
-        // wheel without changing captured brush parameters or zooming the view
-        // under pending history.
+        // A finishing stroke still owns the wheel until its history lands.
         if self.tools.sculpt.is_busy() {
             return stroke::has_sculpt_settings_wheel(ctx, self.scene_key);
         }

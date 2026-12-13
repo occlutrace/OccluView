@@ -7,13 +7,9 @@ use super::solve::positive;
 use glam::DVec3;
 use rayon::prelude::*;
 
-/// Bins per angle.
 const BINS: usize = 12;
-/// Values of one radius: three angles.
 const PER_SCALE: usize = 3 * BINS;
-/// Radii joined into one description.
 pub(super) const SCALES: usize = 2;
-/// Values of one description.
 pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
@@ -72,7 +68,6 @@ fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     histogram[bin(low + 1.)] += weight * share;
 }
 
-/// Neighbours of every point within `radius`, with their distances.
 fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
     cloud
         .points
@@ -91,8 +86,7 @@ fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
         .collect()
 }
 
-/// One radius: each point's histograms blended with its neighbours', nearer
-/// neighbours counting more.
+/// One radius: each point's histograms blended with its neighbours' by distance.
 fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SCALE]> {
     let near = neighbours(cloud, radius);
     let own: Vec<[f64; PER_SCALE]> = near
@@ -150,7 +144,6 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
         .collect()
 }
 
-/// Bring each angle's histogram to unit sum; an empty one stays empty.
 fn normalize(histogram: &mut [f64; PER_SCALE]) {
     for angle in histogram.as_chunks_mut::<BINS>().0 {
         let sum: f64 = angle.iter().sum();
@@ -162,8 +155,7 @@ fn normalize(histogram: &mut [f64; PER_SCALE]) {
     }
 }
 
-/// Describe every point at the given radii. `sign` is -1 to read the surface
-/// facing the other way.
+/// Describe every point at the given radii; `sign` -1 reads the other side.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<Descriptor> {
     let mut out = vec![[0f32; DESCRIPTOR_LEN]; cloud.points.len()];
@@ -187,7 +179,6 @@ mod tests {
     use super::*;
     use glam::DQuat;
 
-    /// A bumpy sheet: enough shape for the description to vary.
     fn bumpy(turn: DQuat, shift: DVec3) -> Cloud {
         let height = |x: f64, y: f64| (x * 0.9).sin() * 1.5 + (y * 0.6).cos() * (x * 0.3).sin();
         let at = |i: usize, j: usize| {
@@ -231,8 +222,7 @@ mod tests {
     #[test]
     fn a_moved_surface_keeps_its_descriptions() {
         let still = bumpy(DQuat::IDENTITY, DVec3::ZERO);
-        // A motion onto the grid cells themselves keeps the points, so their
-        // descriptions must agree closely.
+        // The motion maps grid cells onto themselves, so points correspond.
         let moved = bumpy(
             DQuat::from_rotation_z(std::f64::consts::FRAC_PI_2),
             DVec3::new(100., 0., 0.),

@@ -5,8 +5,8 @@ use crate::contact_texture::{inert_field_texture, white_base};
 use crate::pipeline::Renderer;
 use occluview_core::MeshTexture;
 
-/// Box-filter `tex` by an integer factor until both sides fit `limit`. Returns
-/// `None` when it already fits or `limit` is 0.
+/// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or
+/// `limit` is 0.
 fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     if limit == 0 || (tex.width <= limit && tex.height <= limit) {
         return None;
@@ -76,9 +76,7 @@ impl GpuTexture {
         &self.sampler
     }
 
-    /// 1x1 white fallback material for a mesh with no texture. The shader
-    /// requires a bound group-2 texture, sampler and field even when
-    /// `has_texture == 0`.
+    /// 1x1 white fallback material; the shader always requires group-2 bindings.
     #[must_use]
     pub fn fallback(renderer: &Renderer, device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let (texture, view, sampler) = white_base(device, queue);
@@ -133,8 +131,7 @@ impl GpuTexture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            // `Rgba8Unorm`, not sRGB: the pipeline writes to an Unorm target
-            // without encoding.
+            // `Rgba8Unorm`, not sRGB: the pipeline writes to an Unorm target.
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],

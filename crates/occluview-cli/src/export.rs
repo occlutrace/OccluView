@@ -11,10 +11,8 @@ use occluview_mesh_edit::{
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Load a mesh (STL loads as a triangle soup), run the whole-mesh Close Holes
-/// pipeline that the app's button uses, and write the closed result.
-///
-/// Returns the kernel's edit report so the caller can print counts.
+/// Load a mesh, run the whole-mesh Close Holes pipeline the app's button uses,
+/// and write the result. Returns the kernel's edit report.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
@@ -23,10 +21,8 @@ pub(crate) fn close_holes_file(
     let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "close-holes")?;
 
-    // Match the app's button: only the mm-limited branch raises
-    // `max_boundary_loop`; a whole-mesh fill reads it directly, so no limit keeps
-    // the kernel default (8192), and 20000 would close rims the app reports as
-    // "Skipped (oversize)". A copy would pin the selection gate's maximum.
+    // Only the mm-limited branch raises `max_boundary_loop`, matching the app's
+    // button; no limit keeps the kernel default.
     let options = match limit_mm {
         Some(limit_mm) => MeshEditOptions {
             compact_vertices: true,
@@ -100,12 +96,9 @@ pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat,
     Ok((format, report))
 }
 
-/// Collapse only adjacent copies of the final extension, so `scan.stl.stl`
-/// becomes `scan.stl`; `scan.stl.obj` keeps both.
-///
-/// Native save dialogs and shell integrations can append their selected filter
-/// to an already suffixed name. Every headless writer uses this function, so the
-/// output-path contract is shared.
+/// Collapse adjacent copies of the final extension: `scan.stl.stl` becomes
+/// `scan.stl`, while `scan.stl.obj` keeps both. Save dialogs can append their
+/// filter to an already suffixed name.
 pub(crate) fn normalize_output_path(path: PathBuf) -> PathBuf {
     let Some(extension) = path.extension().map(OsStr::to_os_string) else {
         return path;
@@ -138,10 +131,8 @@ pub(crate) fn normalize_output_path(path: PathBuf) -> PathBuf {
     }
 }
 
-/// ASCII case-insensitive comparison of two OS strings.
-///
-/// Non-Unix targets compare lossy UTF-8, so two distinct non-UTF-8 names can
-/// compare equal there.
+/// ASCII case-insensitive comparison. Non-Unix targets compare lossy UTF-8, so
+/// distinct non-UTF-8 names can compare equal there.
 fn os_str_ascii_case_equal(left: &OsStr, right: &OsStr) -> bool {
     #[cfg(unix)]
     {

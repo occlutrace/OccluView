@@ -202,7 +202,6 @@ pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     }
     out
 }
-/// Trilinear lattice value at `p` with cell size `length` millimetres.
 fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     let p = p / length;
     let base = p.floor();

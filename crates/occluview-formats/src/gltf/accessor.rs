@@ -2,7 +2,6 @@ use super::error::malformed;
 use super::schema;
 use crate::error::FormatError;
 
-/// Read a FLOAT VEC3 accessor as `Vec<[f32; 3]>`.
 pub(super) fn read_f32_vec3(
     doc: &schema::Document,
     acc_idx: usize,
@@ -33,8 +32,7 @@ pub(super) fn read_f32_vec3(
     Ok(out)
 }
 
-/// Read a `TEXCOORD_0` accessor as `Vec<[f32; 2]>`; FLOAT, or normalized
-/// `UNSIGNED_BYTE` / `UNSIGNED_SHORT` VEC2.
+/// `TEXCOORD_0` as `Vec<[f32; 2]>`: FLOAT or normalized integer VEC2.
 pub(super) fn read_texcoord(
     doc: &schema::Document,
     acc_idx: usize,
@@ -111,8 +109,8 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>` with channels `0..=255`; FLOAT VEC3/VEC4 values
-/// scale from `0.0..=1.0`, and `normalized` is ignored.
+/// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT values scale from `0..=1`, and `normalized`
+/// is ignored.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
@@ -229,8 +227,7 @@ fn u32_at(b: &[u8]) -> u32 {
     u32::from_le_bytes(arr)
 }
 
-/// Copy `acc.count` elements of `bytes_per_elem` from the BIN chunk, honoring
-/// buffer-view offset and stride.
+/// Copy `acc.count` elements from the BIN chunk, honoring view offset and stride.
 fn read_accessor_elements(
     doc: &schema::Document,
     acc_idx: usize,
@@ -401,8 +398,7 @@ mod tests {
 
     #[test]
     fn hostile_accessor_count_errors_instead_of_aborting() {
-        // An accessor claiming usize::MAX elements overflows `count * stride`; it
-        // must be rejected as malformed, never panic or wrap the bounds check.
+        // `count * stride` overflows here; it must be rejected, not wrap.
         let doc: schema::Document = serde_json::from_str(
             r#"{"asset":{"version":"2.0"},
                 "accessors":[{"bufferView":0,"count":18446744073709551615,"type":"VEC3","componentType":5126}],

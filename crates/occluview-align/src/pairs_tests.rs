@@ -1,5 +1,3 @@
-//! Tests for the point-pair fit.
-
 use crate::Rigid;
 use crate::pairs::{FitBounds, FitRejection, MAX_PAIRS, PairFit, fit_pairs};
 use glam::{DMat3, DQuat, DVec3};
@@ -22,8 +20,6 @@ fn oversized_normal_arrays_are_rejected_before_numeric_scans() {
     ));
 }
 
-/// Four well-spread points: not collinear, not coincident, and far enough
-/// apart that a fit is fully determined.
 fn spread() -> Vec<DVec3> {
     vec![
         DVec3::new(0.0, 0.0, 0.0),
@@ -33,7 +29,6 @@ fn spread() -> Vec<DVec3> {
     ]
 }
 
-/// Centre of a point set: where a mesh sitting on those points would be.
 fn centre(points: &[DVec3]) -> DVec3 {
     if points.is_empty() {
         return DVec3::ZERO;
@@ -43,8 +38,7 @@ fn centre(points: &[DVec3]) -> DVec3 {
     points.iter().fold(DVec3::ZERO, |sum, point| sum + *point) / count
 }
 
-/// A fit with each mesh sitting on its own clicked points, both `extent`
-/// millimetres across.
+/// Fit with each mesh on its own points, `extent` millimetres across.
 fn fit(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -209,10 +203,6 @@ fn a_reflection_is_never_returned() {
 
 #[test]
 fn a_fit_that_throws_the_scan_clear_of_its_partner_is_refused() {
-    // Both scans sit at the origin, 40 mm across. The clicked pairs ask for a
-    // pose that parks the moving one 300 mm away: whatever the operator meant
-    // to click, the answer is not a registration, because the two scans no
-    // longer touch.
     let moving = spread();
     let fixed: Vec<DVec3> = moving
         .iter()
@@ -241,8 +231,6 @@ fn a_fit_that_throws_the_scan_clear_of_its_partner_is_refused() {
 
 #[test]
 fn turning_a_scan_over_where_it_stands_is_not_a_runaway() {
-    // Full-arch scale: an 88 mm extent whose content sits 71 mm from the file
-    // origin, with the partner 2.3 mm away under the opposite occlusal convention.
     const EXTENT: f64 = 88.23;
     let content = DVec3::new(3.0, -17.51, 68.53);
     let axis = content.cross(DVec3::X).normalize();
@@ -275,8 +263,6 @@ fn turning_a_scan_over_where_it_stands_is_not_a_runaway() {
 
 #[test]
 fn where_the_file_puts_its_zero_does_not_change_the_verdict() {
-    // Re-expressing the moving scan with its zero pushed away must not change
-    // the verdict.
     const EXTENT: f64 = 88.23;
     let moving = spread();
     let fixed = posed(&moving);
@@ -488,9 +474,6 @@ fn the_fit_is_bit_identical_across_repeats() {
 
 #[test]
 fn collinear_fixed_clicks_are_refused_like_collinear_moving_ones() {
-    // The degeneracy is symmetric. Four spread clicks against four on a line
-    // leave the rotation about that line free, and an arbitrary member of the
-    // circle of equally good rotations must not come back as a confident fit.
     let moving = spread();
     let fixed: Vec<DVec3> = (0..4)
         .map(|step| DVec3::new(f64::from(step) * 3.0, 0.0, 0.0))
@@ -506,8 +489,6 @@ fn collinear_fixed_clicks_are_refused_like_collinear_moving_ones() {
 
 #[test]
 fn one_wild_click_is_an_outlier_not_a_unit_problem() {
-    // Six clean anchors plus one wild click: the median ratio still passes,
-    // so trimming, not the unit gate, must remove it.
     let mut moving = spread();
     moving.extend([
         DVec3::new(3.0, 2.0, -4.0),
@@ -525,10 +506,6 @@ fn one_wild_click_is_an_outlier_not_a_unit_problem() {
 
 #[test]
 fn the_overlap_allowance_sits_exactly_at_touching_spheres() {
-    // Pin the guard's shape, not only its origin-independence: the boundary
-    // is the sum of the two bounding-sphere radii. A fit landing just inside
-    // passes; just outside is refused; and two tiny scans fall back to the
-    // one-millimetre floor.
     let points = spread();
     let bounds_at = |gap: f64, extent: f64| FitBounds {
         moving_center: centre(&points),
@@ -537,7 +514,6 @@ fn the_overlap_allowance_sits_exactly_at_touching_spheres() {
         fixed_extent: extent,
     };
 
-    // Identical point sets fit to the identity, so the separation IS the gap.
     assert!(
         fit_pairs(&points, &points, None, &bounds_at(39.9, 40.0)).is_ok(),
         "just inside touching must pass"

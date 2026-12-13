@@ -1,6 +1,5 @@
-//! Edge incidence, connected components, manifold-defect counts and
-//! vertex fans over validated triangle indices. Indices must be a multiple of
-//! three and in range; a trailing short chunk is ignored.
+//! Edge incidence, connected components, defect counts and vertex fans over
+//! validated triangle indices. A trailing short chunk is ignored.
 
 use std::collections::VecDeque;
 
@@ -9,8 +8,7 @@ use super::adjacency::triangle_edge_keys;
 /// One `(undirected edge, triangle)` incidence entry.
 pub(crate) type EdgeIncidence = ((u32, u32), usize);
 
-/// Sorted incidence list. Equal-edge runs contain incident faces in ascending
-/// triangle order.
+/// Sorted incidence; equal-edge runs list faces in ascending triangle order.
 pub(crate) fn edge_incidence(indices: &[u32]) -> Vec<EdgeIncidence> {
     let mut incidence = Vec::with_capacity(indices.len());
     for (triangle, face) in indices.as_chunks::<3>().0.iter().enumerate() {
@@ -22,16 +20,13 @@ pub(crate) fn edge_incidence(indices: &[u32]) -> Vec<EdgeIncidence> {
     incidence
 }
 
-/// Incident faces of one undirected edge, found by binary search.
 pub(crate) fn edge_faces(incidence: &[EdgeIncidence], edge: (u32, u32)) -> &[EdgeIncidence] {
     let start = incidence.partition_point(|entry| entry.0 < edge);
     let end = incidence.partition_point(|entry| entry.0 <= edge);
     &incidence[start..end]
 }
 
-/// Edge-connected triangle components, numbered by their lowest
-/// triangle. `members[i]` lists ascending triangle indices and `component_of`
-/// maps each triangle to its component.
+/// Edge-connected triangle components, numbered by lowest triangle.
 pub(crate) struct Components {
     pub(crate) component_of: Vec<usize>,
     pub(crate) members: Vec<Vec<usize>>,
@@ -77,8 +72,7 @@ pub(crate) struct TopologyDefects {
     pub(crate) boundary_edges: usize,
     pub(crate) non_manifold_edges: usize,
     pub(crate) inconsistent_winding_edges: usize,
-    /// Non-manifold vertex count. Computed only for a closed edge-manifold
-    /// mesh; otherwise zero.
+    /// Non-manifold vertex count; zero unless the edge mesh is closed and manifold.
     pub(crate) non_manifold_vertices: usize,
 }
 
@@ -146,7 +140,6 @@ fn count_non_manifold_vertices(indices: &[u32]) -> usize {
     count
 }
 
-/// Per-face fan cluster ids plus the number of clusters around one vertex.
 pub(crate) fn vertex_fan_clusters(
     indices: &[u32],
     vertex: u32,
@@ -173,8 +166,7 @@ pub(crate) fn vertex_fan_clusters(
         run_start = scan;
     }
 
-    // Cluster ids are assigned in first-seen face order, so they are stable
-    // across runs.
+    // Cluster ids follow first-seen face order, so they are stable.
     let mut cluster_by_root = vec![usize::MAX; faces.len()];
     let mut cluster_count = 0;
     let mut cluster_of = vec![0; faces.len()];

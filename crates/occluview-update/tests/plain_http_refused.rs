@@ -1,12 +1,8 @@
 //! The shipped updater must refuse a plain-HTTP manifest URL, including one
-//! reached by an HTTPS redirect. SECURITY.md promises two ordinary HTTPS GETs,
-//! but `ureq` follows redirects: an HTTPS host answering with an `http://`
-//! Location would be followed, inside the signature boundary but outside the
-//! promise made to the reader.
+//! reached by an HTTPS redirect.
 //!
-//! This must be an integration test. `src/download.rs` builds the agent with
-//! `.https_only(!cfg!(test))`, false only in this crate's unit tests, so a
-//! linked copy builds `https_only(true)`, as the shipped binary does.
+//! Must be an integration test: `src/download.rs` uses `.https_only(!cfg!(test))`,
+//! so only a linked copy builds the shipped setting.
 
 #![allow(clippy::expect_used)]
 
@@ -23,8 +19,6 @@ fn observing_listener() -> (String, mpsc::Receiver<()>) {
     let (connected_tx, connected_rx) = mpsc::channel();
 
     std::thread::spawn(move || {
-        // Record a connection if one arrives, then drain the stream, so the
-        // test can tell a refusal from a successful fetch.
         if let Ok((mut stream, _)) = listener.accept() {
             let _ = connected_tx.send(());
             let mut sink = Vec::new();
@@ -40,10 +34,8 @@ fn the_shipped_update_agent_refuses_to_reach_a_plain_http_manifest() {
     let (manifest_url, connected) = observing_listener();
     let signature_url = format!("{manifest_url}.minisig");
 
-    // The refusal must happen at the transport, before any key or signature is
-    // consulted. If plain HTTP were allowed, an empty key list would make the
-    // failure one of verification, which is why a connection is what the test
-    // looks for.
+    // Refusal must happen at the transport; the empty key list makes a
+    // verification failure look different.
     let outcome = check_with(&manifest_url, &signature_url, &[], "0.0.1");
 
     assert!(

@@ -1,6 +1,4 @@
-//! Undo/redo orchestration shared by the panel button and the viewport
-//! keyboard shortcuts (Ctrl+Z / Ctrl+Y): structural scene history first, then
-//! single-layer mesh history.
+//! Undo/redo orchestration: structural scene history first, then single-layer mesh history.
 
 use super::super::{
     layers_overlay, EditModeController, LayerContextAction, LayerContextApply, LayerContextRequest,
@@ -39,8 +37,7 @@ pub(in crate::app) fn apply_last_mesh_edit_undo_with_status(
     )
 }
 
-/// Re-apply the last undone mesh edit (Ctrl+Y / Ctrl+Shift+Z). Mirrors the
-/// undo path: structural (whole-scene) redo first, then single-layer redo.
+/// Re-apply the last undone mesh edit (Ctrl+Y / Ctrl+Shift+Z).
 pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -92,9 +89,7 @@ pub(in crate::app) fn apply_last_mesh_edit_redo_with_status(
         return LayerContextApply::default();
     }
     entry.mesh = restored.mesh;
-    // The restored snapshot has no cached bounding box. `Scene::bbox` walks
-    // every vertex when uncached: 2.1 ms per call on a million-vertex layer,
-    // twice a frame, so undo pays that walk once here.
+    // Fill the bbox cache once; `Scene::bbox` otherwise walks every vertex per frame.
     let _ = entry.mesh.bbox();
     app.document.mark_mesh_edits_unsaved(layer_id);
     app.scene_ui.status_message = Some(app.ui.locale.tr_with(
@@ -133,9 +128,7 @@ pub(super) fn apply_layer_undo_with_status(
     let Some((_, layer_label)) = resolve_layer(scene, paths, &request, &app.ui.locale) else {
         return LayerContextApply::default();
     };
-    // Structural (whole-scene) undo first. It refuses when the scene changed
-    // since the snapshot: a blind restore would drop a layer appended (or
-    // resurrect one removed) since.
+    // Structural undo refuses when the scene changed since the snapshot.
     match app
         .document
         .edit_mode
@@ -159,7 +152,6 @@ pub(super) fn apply_layer_undo_with_status(
         }
         StructuralHistoryStep::NotAvailable => {}
     }
-    // Single-layer undo (id-keyed, so it is append-safe on its own).
     let apply = apply_layer_undo(scene, request, &mut app.document.edit_mode);
     if apply.scene_changed {
         app.document.mark_mesh_edits_unsaved(request.layer_id);
@@ -195,8 +187,6 @@ pub(super) fn apply_layer_undo(
             *scene = restored_scene;
             return structural_apply();
         }
-        // The caller (the `_with_status` wrapper) reports the refusal; this
-        // path only leaves the scene untouched.
         StructuralHistoryStep::SceneChanged => return LayerContextApply::default(),
         StructuralHistoryStep::NotAvailable => {}
     }
@@ -210,8 +200,6 @@ pub(super) fn apply_layer_undo(
         return LayerContextApply::default();
     }
 
-    // Cold snapshot again: pay the bbox walk here, not twice a frame for the
-    // rest of the session.
     entry.mesh = restored.mesh;
     let _ = entry.mesh.bbox();
     structural_apply()

@@ -12,9 +12,7 @@ fn unique_temp_path(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("occluview-cli-thumb-{nanos}-{name}"))
 }
 
-/// One triangle per entry, as a binary STL: face normal, then the three corners.
-/// Coincident corners make the decoder refuse the file, so fixture corners must
-/// be distinct or the test never reaches the render path.
+/// One triangle per entry as a binary STL; corners must be distinct.
 fn binary_stl_bytes(triangles: &[[[f32; 3]; 3]]) -> Vec<u8> {
     let mut bytes = vec![0u8; 80];
     let count = u32::try_from(triangles.len()).expect("fixture triangle count");
@@ -31,7 +29,6 @@ fn binary_stl_bytes(triangles: &[[[f32; 3]; 3]]) -> Vec<u8> {
     bytes
 }
 
-/// A truncated binary STL fixture.
 fn corrupt_stl_bytes() -> Vec<u8> {
     let mut bytes = vec![0u8; 84];
     bytes[..7].copy_from_slice(b"corrupt");
@@ -67,7 +64,6 @@ fn thumbnail_of_corrupt_file_exits_zero_and_writes_placeholder_png() {
         .to_rgba8();
     assert_eq!(image.width(), 128);
     assert_eq!(image.height(), 128);
-    // The placeholder cube has an opaque body over a transparent background.
     let any_opaque = image.pixels().any(|px| px.0[3] == 255);
     let any_transparent = image.pixels().any(|px| px.0[3] == 0);
     assert!(any_opaque, "placeholder should have an opaque cube body");
@@ -80,9 +76,7 @@ fn thumbnail_of_corrupt_file_exits_zero_and_writes_placeholder_png() {
     let _ = std::fs::remove_file(output);
 }
 
-// A missing or inaccessible input is a command failure (non-zero exit); a
-// corrupt container is a content verdict (exit 0) and still writes the badged
-// placeholder.
+// A corrupt container exits 0 and writes a placeholder; a missing input does not.
 #[test]
 fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
     let directory = std::env::temp_dir().join(format!(
@@ -108,15 +102,12 @@ fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
         !status.success(),
         "thumbnailing a file that does not exist must not report success: {status:?}"
     );
-    // The thumbnailer contract still requires a PNG, so the failure is a
-    // picture of the failure rather than no output at all.
     let bytes = std::fs::read(&output_path).expect("a placeholder PNG is still written");
     assert!(bytes.starts_with(b"\x89PNG"), "the output must be a PNG");
 
     std::fs::remove_dir_all(&directory).ok();
 }
 
-/// A file on disk must render a real thumbnail, not the in-memory placeholder.
 #[test]
 fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
     let directory = std::env::temp_dir().join(format!(
@@ -147,9 +138,7 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
 
     let written = std::fs::read(&output_path).expect("a PNG is written");
     assert!(written.starts_with(b"\x89PNG"));
-    // A rendered mesh is shaded, so it shows more than one distinct colour. The
-    // placeholder is shaded and antialiased too, so the colour count alone does
-    // not discriminate; the comparison below does.
+    // The placeholder is shaded too, so the comparison below discriminates.
     let image = image::load_from_memory(&written)
         .expect("output parses as an image")
         .to_rgba8();
@@ -166,8 +155,6 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
          (the bytes path cannot produce this)"
     );
 
-    // A file that cannot be read as geometry must produce a different image,
-    // not the same placeholder.
     let unreadable_path = directory.join("coincident.stl");
     std::fs::write(
         &unreadable_path,

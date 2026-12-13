@@ -10,9 +10,7 @@ mod sculpt_io;
 
 use sculpt_io::sync_entry_contact;
 
-/// Inputs for the display-only Sculpt surface feedback pass. The request
-/// keeps the target layer identity beside the GPU bindings so a stale cursor
-/// cannot accidentally light a neighbouring mesh.
+/// Inputs for the display-only Sculpt surface feedback pass.
 pub struct SculptSurfaceFeedbackRequest<'a> {
     renderer: &'a Renderer,
     camera_bg: &'a wgpu::BindGroup,
@@ -22,7 +20,6 @@ pub struct SculptSurfaceFeedbackRequest<'a> {
 }
 
 impl<'a> SculptSurfaceFeedbackRequest<'a> {
-    /// Build a feedback request without copying any GPU state.
     #[must_use]
     pub fn new(
         renderer: &'a Renderer,
@@ -40,9 +37,7 @@ impl<'a> SculptSurfaceFeedbackRequest<'a> {
         }
     }
 }
-/// Above this many touched vertices, a sparse (per-run) vertex update switches
-/// to a single whole-buffer write: the scattered soup runs would otherwise
-/// cost more in per-call overhead than one big copy.
+/// Above this many touched vertices a sparse update writes the whole buffer.
 const SPARSE_WRITE_MAX_TOUCHED_VERTICES: usize = 8192;
 
 impl PreparedScene {
@@ -63,8 +58,6 @@ impl PreparedScene {
                     .texture()
                     .map(|texture| GpuTexture::upload(renderer, device, queue, texture));
                 let contact = source.contact.as_ref().map(|source| EntryContact {
-                    // The layer's own texture is bound with the field, so the
-                    // paint sits on the scan rather than replacing it.
                     material: GpuContactMaterial::upload(
                         renderer,
                         device,
@@ -97,12 +90,8 @@ impl PreparedScene {
         Self::upload(renderer, sources)
     }
 
-    /// Update per-layer uniforms, visibility, wireframe and contact paint
-    /// without re-uploading mesh buffers.
-    ///
-    /// `contact` is re-uploaded only when its revision differs from the bound
-    /// one. Returns `false` when the entry count, topology token or wireframe
-    /// capacity does not match and the scene must be rebuilt.
+    /// Update uniforms, visibility, wireframe and contact paint without
+    /// re-uploading mesh buffers. Returns `false` when the scene must be rebuilt.
     pub fn update(&mut self, renderer: &Renderer, updates: &[PreparedSceneUpdate]) -> bool {
         if self.entries.len() != updates.len() {
             return false;

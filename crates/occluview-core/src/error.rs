@@ -1,34 +1,24 @@
 //! Errors from mesh construction and index validation.
-//!
-//! Variants stay narrow so callers can map them to messages. Absence-style
-//! results (no hit, no name) use `Option` instead.
+//! Variants stay narrow so callers can map them; absence uses `Option`.
 
 use thiserror::Error;
 
 /// Errors raised by `occluview-core` or by callers validating its products.
 #[derive(Debug, Error)]
 pub enum CoreError {
-    /// A triangle index was outside the vertex array.
     #[error("index out of range at position {at_index}: {value} >= vertex_count {vertex_count}")]
     IndexOutOfRange {
-        /// Position in the index array where the bad value was found.
         at_index: usize,
-        /// The offending index value.
         value: u32,
-        /// Number of vertices available.
         vertex_count: u32,
     },
 
-    /// An index array's length was not a multiple of 3.
     #[error("index count {index_count} is not a multiple of 3")]
     IndexCountNotMultipleOfThree {
-        /// The offending length.
         index_count: usize,
     },
 
-    /// Free-form failure with a caller-facing message.
-    ///
-    /// The text is for users; callers must not parse it.
+    /// Free-form failure; the message is for users and must not be parsed.
     #[error("geometry invariant violated: {0}")]
     Geometry(String),
 
@@ -37,9 +27,7 @@ pub enum CoreError {
         "mesh outgrew its source: {mesh_bytes} bytes of geometry from {input_bytes} bytes of file"
     )]
     MeshOutgrewItsSource {
-        /// Bytes of vertices and indices built so far.
         mesh_bytes: u64,
-        /// Bytes of file the reader was given.
         input_bytes: u64,
     },
 }

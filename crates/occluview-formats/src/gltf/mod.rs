@@ -1,10 +1,7 @@
 //! GLB reader for the glTF 2.0 subset used by the viewer.
 //!
-//! Supported vertex data: `POSITION` (FLOAT VEC3), optional `NORMAL`,
-//! `COLOR_0` and `TEXCOORD_0`, and `UINT`/`USHORT`/`UBYTE` indices. Primitive
-//! mode 4 (triangles) only. External `.gltf` JSON and separate buffer or image
-//! URIs are out of scope; adding them requires the path-traversal protection
-//! described in SECURITY.md, not just parsing.
+//! Triangles with `POSITION`, optional `NORMAL`/`COLOR_0`/`TEXCOORD_0` and
+//! `UINT`/`USHORT`/`UBYTE` indices. External `.gltf`, buffers and images are out.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -31,15 +28,8 @@ use occluview_core::Mesh;
 
 pub(crate) use admission::estimate_peak_bytes;
 
-/// Read a GLB from raw bytes into a [`Mesh`].
-///
-/// # Errors
-/// - [`FormatError::MemoryBudgetExceeded`] for an estimate over the import budget.
-/// - [`FormatError::BadSignature`] if not a GLB.
-/// - [`FormatError::Malformed`] for invalid JSON or an unsupported feature.
-/// - [`FormatError::Truncated`] for a buffer view past the end of the BIN chunk.
-/// - [`FormatError::Core`] for mesh validation (`IndexOutOfRange`,
-///   `MeshOutgrewItsSource`, `Geometry`).
+/// Read a GLB from raw bytes into a [`Mesh`], failing on a bad signature,
+/// malformed JSON, truncation, an over-budget estimate, or invalid mesh data.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes, 0)?)?;
     read_admitted(bytes)

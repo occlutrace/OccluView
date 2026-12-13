@@ -4,8 +4,7 @@ use glam::Vec3;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
-/// Camera elevation above the horizon for the occlusal fit, in radians (about
-/// 34 degrees).
+/// Camera elevation above the horizon for the occlusal fit, in radians.
 const OCCLUSAL_ELEVATION_RADIANS: f32 = 0.6;
 
 impl Default for Camera {
@@ -28,12 +27,9 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Refit near/far planes around a visible scene box for the current view.
+    /// Refit near/far planes around a visible scene box.
     ///
-    /// Orthographic depth is linear and uniform, so `near` may sit behind the
-    /// eye. It is not clamped positive: with a wide scene seen from a close
-    /// orbit the nearest corners fall behind the eye, and a positive clamp
-    /// would hide every object nearer than it.
+    /// Orthographic `near` may sit behind the eye, so it is not clamped positive.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() {
             return;
@@ -57,14 +53,12 @@ impl Camera {
             return;
         }
 
-        // Margin scales with the box (not an absolute distance); the 1 mm floor
-        // only guards a degenerate zero-size box so near stays strictly < far.
+        // Margin scales with the box; the 1 mm floor guards a degenerate box.
         let bbox_radius = (bbox.size().length() * 0.5).max(1.0);
         let padding = (bbox_radius * 0.35).max(1.0);
 
         match self.projection {
-            // Orthographic depth is linear, so `near` may be negative. A
-            // perspective arm must clamp `near > 0` instead.
+            // Orthographic depth is linear, so `near` may be negative.
             CameraProjection::Orthographic => {
                 self.near = min_depth - padding;
                 self.far = (max_depth + padding).max(self.near + padding.max(10.0));
@@ -72,9 +66,7 @@ impl Camera {
         }
     }
 
-    /// Frame a bounding box in the occlusal default orientation: the camera is
-    /// raised by `OCCLUSAL_ELEVATION_RADIANS` above the horizontal rather than
-    /// looking straight down Y.
+    /// Frame a bounding box in the occlusal orientation, raised above the horizontal.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
         if bbox.is_empty() {
@@ -82,9 +74,7 @@ impl Camera {
         }
         let center = bbox.center();
         let size = bbox.size();
-        // Half-extent of the bbox in the occlusal (XZ) plane.
         let planar_half = 0.5_f32 * size.x.max(size.z);
-        // Vertical half-extent. Keeps the arch depth in view too.
         let vertical_half = 0.5_f32 * size.y;
         let radius = planar_half.hypot(vertical_half).max(1.0);
 

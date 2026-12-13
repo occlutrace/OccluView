@@ -1,9 +1,7 @@
-//! Independent reference metrics. Plane information follows Gelfand et al.
-//! (2003), <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>;
-//! centered rotation columns are divided by physical RMS patch radius.
+//! Independent reference metrics, after Gelfand et al. (2003),
+//! <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>.
 //!
-//! Units are millimetres and degrees; derived scores and eigenvalues are
-//! unitless unless a function says otherwise.
+//! Units are millimetres and degrees; scores and eigenvalues are unitless.
 use glam::DVec3;
 use occluview_align::{AlignmentSearchResult, Rigid};
 
@@ -31,18 +29,15 @@ pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2]
     }
     [(squared / probes.len().max(1) as f64).sqrt(), max]
 }
-/// Whether any candidate is within `tolerance` in `[degrees, millimetres]`.
 pub fn top_k_recall(result: &AlignmentSearchResult, truth: Rigid, tolerance: [f64; 2]) -> bool {
     result.candidates.iter().any(|c| {
         let e = pose_error(c.pose, truth);
         e[0] <= tolerance[0] && e[1] <= tolerance[1]
     })
 }
-/// Absolute overlap-score difference divided by `smaller_area`.
 pub fn overlap_error(estimated: f64, truth: f64, smaller_area: f64) -> f64 {
     (estimated - truth).abs() / smaller_area
 }
-/// Smallest probe RMS in millimetres over the listed symmetries.
 pub fn symmetry_error(
     estimated: Rigid,
     truth: Rigid,
@@ -68,14 +63,12 @@ pub fn analytic_probes(spec: &super::arch::ArchSpec) -> Vec<DVec3> {
         .collect()
 }
 
-/// Eigenvalues of unweighted point/normal pairs, sorted ascending.
 pub fn information_eigenvalues(pairs: &[(DVec3, DVec3)]) -> [f64; 6] {
     weighted_information(&pairs.iter().map(|&(p, n)| (p, n, 1.)).collect::<Vec<_>>())
 }
 
-/// Information eigenvalues for area-weighted point/normal pairs, sorted
-/// ascending. Rotational and translational rows are coupled, so a position in
-/// the sorted list does not name a degree of freedom.
+/// Eigenvalues for area-weighted point/normal pairs, ascending. Rows are coupled,
+/// so a slot does not name a degree of freedom.
 #[expect(
     clippy::many_single_char_names,
     clippy::needless_range_loop,
@@ -105,7 +98,6 @@ pub fn weighted_information(pairs: &[(DVec3, DVec3, f64)]) -> [f64; 6] {
             }
         }
     }
-    // Fixed serial largest-offdiagonal Jacobi pivots with deterministic ties.
     for _ in 0..128 {
         let mut largest = 0.;
         let mut pivot = (0, 1);
@@ -145,7 +137,6 @@ pub fn weighted_information(pairs: &[(DVec3, DVec3, f64)]) -> [f64; 6] {
     values
 }
 
-/// Independent known common-region information and occupied 1 mm cells.
 pub fn reference_information(mesh: &super::SyntheticMesh) -> ([f64; 6], usize) {
     let spec = mesh.spec.as_ref().unwrap();
     let mut cells = std::collections::BTreeSet::new();

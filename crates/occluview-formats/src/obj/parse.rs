@@ -28,7 +28,6 @@ where
     let pz = next_finite_coordinate(tokens, line_no, raw)?;
     let pos = Vec3::new(px, py, pz);
 
-    // A fourth alpha token, if present, is ignored.
     let cr = tokens.next();
     let cg = tokens.next();
     let cb = tokens.next();

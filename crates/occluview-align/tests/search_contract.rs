@@ -1,4 +1,4 @@
-//! Synthetic result-contract gates and independent fixture invariants.
+//! Result-contract gates and independent fixture invariants for the align search.
 #![allow(clippy::unwrap_used, clippy::float_cmp)]
 mod support;
 use glam::{DAffine3, DQuat, DVec3};
@@ -7,9 +7,7 @@ use support::{arch, metrics, operators};
 
 use support::alignment_input as input;
 
-/// Finite safety allowance for the ordinary correctness searches. It is a
-/// safety timeout, not a performance budget; the explicit deadline, cancel and
-/// resource contracts in this file keep their own limits.
+/// Safety timeout for the correctness searches, not a performance budget.
 const TEST_SEARCH_SAFETY_ALLOWANCE: std::time::Duration = std::time::Duration::from_secs(600);
 
 fn search(i: &AlignmentInput<'_>) -> AlignmentSearchResult {
@@ -33,7 +31,6 @@ fn proper(result: &AlignmentSearchResult) {
     }
 }
 
-/// Unusable finite geometry keeps a Weak identity correction and no fake RMS.
 #[test]
 fn finite_empty_or_masked_returns_weak() {
     let empty = Soup {
@@ -75,8 +72,8 @@ fn finite_empty_or_masked_returns_weak() {
     }
 }
 
-/// Every supplied numeric field, including excluded and trailing positions,
-/// is checked before any surface query. A partial pass is explicit.
+/// Every numeric field is checked before any surface query; a partial pass is
+/// explicit.
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -228,8 +225,6 @@ fn nonfinite_input_is_the_only_numeric_error() {
     }
 }
 
-/// More than the admitted seeds returns a bounded partial result without
-/// validating the unadmitted seeds.
 #[test]
 fn seed_limit_returns_partial_without_scanning_extra_seeds() {
     let empty = Soup {
@@ -260,8 +255,6 @@ fn seed_limit_returns_partial_without_scanning_extra_seeds() {
     proper(&result);
 }
 
-/// A nonfinite first seed cannot leak into the finite partial pose used for a
-/// resource-limited request.
 #[test]
 fn nonfinite_first_seed_uses_finite_partial_pose_when_seed_limit_is_hit() {
     let empty = Soup {
@@ -288,7 +281,6 @@ fn nonfinite_first_seed_uses_finite_partial_pose_when_seed_limit_is_hit() {
     proper(&result);
 }
 
-/// A pose the evidence does not support is returned Weak, with the reason.
 #[test]
 fn unsupported_poses_are_weak_and_say_why() {
     let plane = arch::plane();
@@ -313,9 +305,7 @@ fn unsupported_poses_are_weak_and_say_why() {
     proper(&result);
 }
 
-/// Independent negative controls on the public geometry path, locally and
-/// globally: shapes that slide on one another and arches of different patients
-/// are never certified.
+/// Negative controls: sliding shapes and different arches are never certified.
 #[test]
 fn negative_controls_remain_uncertified() {
     let shapes = [arch::plane(), arch::cylinder(), arch::sphere()];
@@ -366,8 +356,6 @@ fn negative_controls_remain_uncertified() {
     }
 }
 
-/// Equal input gives an equal result, down to the last bit of every pose and
-/// every measurement; only the elapsed time may differ.
 #[test]
 fn equal_requests_give_equal_results() {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -414,8 +402,7 @@ fn equal_requests_give_equal_results() {
     }
 }
 
-/// A search ended by the caller or the clock still returns finite poses,
-/// says why it ended, and certifies nothing.
+/// An ended search returns finite poses, says why, and certifies nothing.
 #[test]
 fn an_ended_search_returns_what_it_has() {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -511,7 +498,6 @@ fn synthetic_generator_has_measured_area_and_closed_shell() {
     assert!(metrics::probe_error(truth, truth, &probes)[0] < 1e-12);
 }
 
-/// Shared fixture preconditions are checked before any solver is run.
 #[test]
 fn synthetic_support_has_independent_truth_and_operators() {
     let spec = arch::ArchSpec::default();
@@ -565,7 +551,6 @@ fn synthetic_support_has_independent_truth_and_operators() {
     assert!(((expanded.area() - shell.area()) / gum.area() - 10.).abs() < 1e-4);
     let twin = operators::twin_surfaces(&gum);
     assert_eq!(twin.positions.len(), 2 * gum.positions.len());
-    // Exact analytic normals independently retain geometric null modes.
     let plane: Vec<_> = (0..128)
         .map(|i| {
             (
@@ -589,8 +574,8 @@ fn synthetic_support_has_independent_truth_and_operators() {
     }
 }
 
-/// Landmarks give a motion of their own; landmarks that cannot give one are
-/// reported and the search goes on without them.
+/// Landmarks supply a motion of their own; refusals are reported and the search
+/// goes on.
 #[test]
 fn landmarks_are_used_or_their_refusal_is_reported() {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -599,8 +584,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
         DVec3::new(20., 8., -11.),
     );
     let moving = operators::rigid_offset(&operators::resample_density(&fixed, 1.), truth);
-    // Three clicked places of the moving scan and where each belongs, each
-    // click a fraction of a millimetre off.
+    // Three clicked places of the moving scan, each a fraction of a millimetre off.
     let count = moving.positions.len() / 3;
     let pairs: Vec<PointPair> = [count / 7, count / 2, count * 6 / 7]
         .into_iter()

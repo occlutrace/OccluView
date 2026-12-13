@@ -1,20 +1,10 @@
 //! `occluview-render` - the wgpu renderer.
 //!
-//! Shared by the live GUI (`occluview-app`) and the offscreen thumbnail
-//! renderer (`occluview-thumbnail`): one camera, one vertex layout. The live
-//! path draws with multisampling into the window; the offscreen path draws
-//! into an `Rgba8Unorm` viewport-sized target. WGSL source lives in `shaders/`.
-//!
-//! - [`camera`], [`clipping`] - camera uniform, clip plane and cut-view spec.
-//! - [`contact_texture`], [`mesh_uniform`] - contact field and ramp uniforms.
-//! - [`cut_camera`], [`gpu`], [`texture`] - camera builders, mesh and texture
-//!   upload.
-//! - [`error`], [`pipeline`] - error type and pipeline creation.
-//! - [`offscreen`] - headless render-to-texture for thumbnails and previews.
-//! - [`sculpt_cursor`] - brush and tool uniforms, CPU field-parity call.
+//! Shared by the live GUI (`occluview-app`) and the offscreen thumbnail renderer:
+//! one camera, one vertex layout. WGSL source lives in `shaders/`.
 
 #![forbid(unsafe_code)]
-// GPU sizes cross usize, u64 and u32 by nature; the cast lints are allowed here.
+// GPU sizes cross usize, u64 and u32 by nature.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,

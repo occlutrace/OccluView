@@ -1,7 +1,6 @@
 use eframe::egui;
 
 pub(super) const LAYER_ROW_HEIGHT_PX: f32 = 28.0;
-// Title line, hairline, and room above the first row.
 pub(super) const LAYER_OVERLAY_HEADER_HEIGHT_PX: f32 = 32.0;
 pub(super) const LAYER_SCENE_FOOTER_HEIGHT_PX: f32 = 40.0;
 pub(super) const LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX: f32 = 22.0;
@@ -11,7 +10,6 @@ pub(super) const LAYER_ROW_EYE_WIDTH_PX: f32 = 18.0;
 pub(super) const LAYER_ROW_SLIDER_WIDTH_PX: f32 = 96.0;
 pub(super) const LAYER_ROW_TINT_WIDTH_PX: f32 = 18.0;
 pub(super) const LAYER_ROW_REMOVE_WIDTH_PX: f32 = 18.0;
-// Extra gap before the destructive remove control.
 pub(super) const LAYER_ROW_REMOVE_GAP_PX: f32 = 6.0;
 pub(super) const LAYER_ROW_CONTROL_WIDTH_PX: f32 = LAYER_ROW_EYE_WIDTH_PX
     + LAYER_ROW_SLIDER_WIDTH_PX
@@ -28,22 +26,19 @@ pub(crate) const LAYER_OVERLAY_TOP_OFFSET_PX: f32 = 14.0;
 /// Space kept clear at the bottom for the scale bar and status pill.
 pub(crate) const LAYER_OVERLAY_BOTTOM_RESERVE_PX: f32 = 82.0;
 
-/// Full height for `layer_count` rows without scrolling. Depends only on the
-/// count, not the viewport, so the window-growth hint can use it.
+/// Full height for `layer_count` rows without scrolling; viewport-independent.
 pub(crate) fn layer_overlay_desired_height(layer_count: usize) -> f32 {
     #[allow(clippy::cast_precision_loss)]
     let rows = layer_count.max(1) as f32;
     LAYER_OVERLAY_CHROME_HEIGHT_PX + LAYER_ROW_HEIGHT_PX * rows
 }
 
-/// Size to content: one row per layer until the space between the top edge and
-/// the bottom band, then scroll.
+/// Size to content, capped above the bottom band.
 pub(crate) fn layer_overlay_rect(viewport_rect: egui::Rect, layer_count: usize) -> egui::Rect {
     layer_overlay_rect_for_state(viewport_rect, layer_count, true)
 }
 
-/// Fixed corner for the shared Layers panel. The footer survives collapse; the
-/// body reserves no row height.
+/// Fixed corner for the shared Layers panel; the footer survives collapse.
 pub(super) fn layer_overlay_rect_for_state(
     viewport_rect: egui::Rect,
     layer_count: usize,
@@ -165,7 +160,6 @@ mod tests {
     fn layer_name_width_fills_the_space_left_by_fixed_controls() {
         assert_near(layer_name_width(280.0), 280.0 - LAYER_ROW_CONTROL_WIDTH_PX);
         assert_near(layer_name_width(216.0), 216.0 - LAYER_ROW_CONTROL_WIDTH_PX);
-        // A row narrower than the controls leaves no room for the name.
         assert_near(layer_name_width(LAYER_ROW_CONTROL_WIDTH_PX - 20.0), 0.0);
     }
 
@@ -176,7 +170,6 @@ mod tests {
             let expected = (row_width - LAYER_ROW_CONTROL_WIDTH_PX).max(0.0);
             assert_near(name, expected);
         }
-        // The narrowest panel width after its responsive calculation and frame.
         let narrow_viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 720.0));
         let narrowest_row = layer_overlay_rect(narrow_viewport, 2).width() - 20.0;
         assert!(

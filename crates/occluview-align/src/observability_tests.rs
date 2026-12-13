@@ -134,8 +134,6 @@ fn the_sensitivities_are_ordered_and_bounded() {
     }
 }
 
-/// Displace the fixture along the direction the measure calls blindest, by a
-/// known amount, and require the reported bound to come back to that amount.
 #[test]
 fn the_hidden_displacement_bound_recovers_a_known_offset_along_the_blind_mode() {
     const APPLIED_MM: f64 = 0.10;

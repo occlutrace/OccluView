@@ -95,8 +95,7 @@ pub(super) fn render_mesh_thumbnail_with_offscreen(
     Ok(dilate_sparse_thumbnail_pixels(pixels, spec.size_px))
 }
 
-/// Frame the mesh with the occlusal preset, switching when that view is nearly
-/// edge-on.
+/// Frame the mesh with the occlusal preset, switching when it is nearly edge-on.
 pub(super) fn thumbnail_camera_for_mesh(mesh: &Mesh) -> Camera {
     let bbox = mesh.bbox_cached();
     let mut camera = thumbnail_camera_for_bbox(bbox);

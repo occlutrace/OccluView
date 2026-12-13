@@ -72,8 +72,7 @@ impl SceneContext<'_> {
             return self.track_polygon_lasso(ctx, response, viewport_rect, pan_drag_active);
         }
 
-        // Object pick owns no drag; a click selects the component, a drag falls
-        // through to the camera.
+        // Object pick owns no drag; a click selects the component, a drag falls through.
         if self.document.edit_mode.object_mode() {
             return false;
         }
@@ -119,8 +118,7 @@ impl SceneContext<'_> {
         changed
     }
 
-    /// One frame of input in, one `lasso_capture::decide` event out; the
-    /// decisions belong in that state machine.
+    /// One frame of input in, one `lasso_capture::decide` event out.
     fn track_polygon_lasso(
         &mut self,
         ctx: &egui::Context,
@@ -171,8 +169,8 @@ impl SceneContext<'_> {
             double_clicked,
             enter,
             escape,
-            // `contains_pointer` stays true through a drag but is false under an
-            // egui window.
+            // `contains_pointer` is false under an egui window, so a press on the
+            // editor window never adds a lasso point.
             over_viewport: response.contains_pointer(),
             pointer_pos,
             first_point,
@@ -241,8 +239,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Run one closed screen-space outline through the shared selection API;
-    /// Shift un-marks.
+    /// Run one closed screen-space outline through the shared selection API; Shift
+    /// un-marks.
     fn commit_screen_polygon_selection(
         &mut self,
         ctx: &egui::Context,
@@ -292,7 +290,6 @@ impl SceneContext<'_> {
         let Some(hit) = pick_scene_hit(&camera, response.rect, pointer, &scene) else {
             return false;
         };
-        // Object pick selects the whole component; the default marks one facet.
         let acted = if self.document.edit_mode.object_mode() {
             self.document
                 .edit_mode

@@ -132,8 +132,6 @@ fn paint_readout(ui: &mut egui::Ui, readout: Readout<'_>) {
         galley.size().x + padding.x * 2.0 + swatch_width + swatch_gap,
         galley.size().y + padding.y * 2.0,
     );
-    // Place the chip right of the cursor if it fits, else left; clamp it inside
-    // the viewport.
     let mut origin = egui::pos2(pointer.x + READOUT_OFFSET, pointer.y - size.y / 2.0);
     if origin.x + size.x > viewport.right() - 4.0 {
         origin.x = pointer.x - READOUT_OFFSET - size.x;

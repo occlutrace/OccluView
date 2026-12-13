@@ -1,8 +1,6 @@
 //! The Ruler options strip: how a ruler ending on another ruler's line meets it.
 //!
-//! The choice is the durable `ruler_line_angle` setting, also in Settings beside
-//! the unit, and shown here while the Ruler is armed. Shift held selects the
-//! other choice, and the strip lights the choice that is live.
+//! Reflects the `ruler_line_angle` setting; Shift held selects the other choice.
 
 use super::{egui, SceneContext};
 use crate::app_settings::RulerLineAngle;
@@ -12,19 +10,14 @@ use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
 const STRIP_ID: &str = "ruler-options-strip";
-/// Gap between the strip and the viewport's top edge, the Layers panel, or
-/// the contact bar above it.
 const STRIP_GAP_PX: f32 = 10.0;
-/// Strip width before its first layout has measured it.
 const STRIP_FIRST_WIDTH_PX: f32 = 420.0;
-/// Space a chip keeps around its glyph and label.
 const CHIP_PADDING_PX: f32 = 22.0;
-/// Glyph size plus the gap to the label, as `align_panel::chip` draws it.
+/// Width the glyph adds in a chip, as `align_panel::chip` draws it.
 const CHIP_GLYPH_PX: f32 = 20.0;
 
 impl SceneContext<'_> {
-    /// The choice a ruler ending on a line uses right now: the setting, or the
-    /// other one while Shift is held.
+    /// The live choice: the setting, or its opposite while Shift is held.
     pub(super) fn ruler_line_angle(&self, ctx: &egui::Context) -> RulerLineAngle {
         let chosen = self.persistence.settings.ruler_line_angle;
         if ctx.input(|input| input.modifiers.shift) {
@@ -34,8 +27,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Paint the strip while the Ruler is armed and apply a click on it. It is
-    /// its own foreground layer, so a click on it never reaches the viewport.
+    /// Paint the strip while the Ruler is armed and apply a click on it.
+    /// It is its own foreground layer, so clicks never reach the viewport.
     pub(super) fn show_ruler_options(&mut self, ctx: &egui::Context, viewport_rect: egui::Rect) {
         if self.tools.measure.mode() != Some(MeasureMode::Ruler) {
             return;
@@ -112,9 +105,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Top-left corner for a strip `width` wide: centred over the viewport,
-    /// clear of the Layers panel on the left and below the contact bar when
-    /// that is open.
+    /// Top-left corner for a strip `width` wide above the viewport.
     fn ruler_options_origin(
         &self,
         ctx: &egui::Context,
@@ -137,9 +128,8 @@ impl SceneContext<'_> {
     }
 }
 
-/// Centre a strip `width` wide over `viewport_rect` at `top`, moved right to
-/// start at `clear_of` when that is further right, and back inside the
-/// viewport when the window is too narrow for both.
+/// Centre a strip over `viewport_rect`, pushed right past `clear_of` and kept
+/// inside.
 fn strip_origin(
     viewport_rect: egui::Rect,
     width: f32,

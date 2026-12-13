@@ -1,5 +1,5 @@
-//! The lifetime of one search: the caller's cancellation and the wall clock.
-//! A deadline or cancellation can end a search early; the result carries what
+//! The lifetime of one search: the caller's cancellation and the wall clock. A
+//! deadline or cancellation can end a search early; the result then carries what
 //! was finished.
 
 use crate::{CancelFlag, Completion, SearchSettings};
@@ -10,7 +10,6 @@ use std::time::{Duration, Instant};
 /// on an even cloud of its triangles instead.
 const SURFACE_MEMORY_BYTES: usize = 1 << 30;
 
-/// Caller cancellation and wall allowance for one search invocation.
 #[derive(Clone, Debug)]
 pub struct SearchControl {
     cancel: CancelFlag,
@@ -48,8 +47,7 @@ impl SearchControl {
     }
 
     /// Geometry control for one scan's exact surface, sharing this start instant
-    /// and cancel flag. Each scan gets its own, so one oversized scan leaves the
-    /// other readable.
+    /// and cancel flag; each scan gets its own.
     pub(crate) fn surface_control(&self, settings: &SearchSettings) -> GeometryControl {
         GeometryControl::from_start(
             self.cancel.clone(),

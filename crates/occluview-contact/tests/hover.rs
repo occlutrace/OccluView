@@ -1,6 +1,5 @@
 //! Reading a value off the surface: the number, its unit, and the corner blend.
-//!
-//! Below a millimetre the readout is in micrometres, above it in millimetres.
+//! Below a millimetre the readout is micrometres, above it millimetres.
 
 #![allow(
     clippy::unwrap_used,
@@ -14,7 +13,6 @@ use occluview_contact::{
     ContactReadingKind, FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM,
 };
 
-/// Micrometres below a millimetre, millimetres above it, always with its unit.
 #[test]
 fn a_readout_is_spelled_in_the_units_a_technician_writes() {
     assert_eq!(format_contact_value(0.082), "82 µm");
@@ -29,8 +27,6 @@ fn a_readout_is_spelled_in_the_units_a_technician_writes() {
     );
 }
 
-/// A reading knows which side of touch it is on, and an unmeasured vertex has no
-/// reading at all.
 #[test]
 fn a_reading_carries_its_side_of_touch() {
     let penetration = ContactReading::from_signed_mm(-0.082).expect("a measured vertex");
@@ -41,8 +37,6 @@ fn a_reading_carries_its_side_of_touch() {
     assert_eq!(gap.kind, ContactReadingKind::Gap);
     assert_eq!(format_contact_value(gap.magnitude_mm), "150 µm");
 
-    // Below the sign dead-band a reading is touch, not a sub-micron interference,
-    // matching the field's own decision.
     let touching = ContactReading::from_signed_mm(-0.000_5).expect("a measured vertex");
     assert_eq!(touching.kind, ContactReadingKind::Gap);
     assert!(
@@ -57,9 +51,6 @@ fn a_reading_carries_its_side_of_touch() {
     assert!(!is_no_contact(0.0), "exact touch is a measurement");
 }
 
-/// The blend under the pointer is the blend the GPU paints, with a missing
-/// corner entering as the finite far sentinel rather than poisoning the
-/// triangle.
 #[test]
 fn a_triangle_blends_its_corners_the_way_the_shader_does() {
     let values = [-0.2_f32, -0.1, 0.0];
@@ -75,8 +66,6 @@ fn a_triangle_blends_its_corners_the_way_the_shader_does() {
         .expect("a corner is measured");
     assert_eq!(corner, -0.2);
 
-    // One unmeasured corner: the blend stays finite and lands between the
-    // measured value and the far sentinel, which is what the paint shows too.
     let mixed_values = [NO_CONTACT_MM, -0.1, 0.0];
     let blended = interpolate_field_at_triangle(&mixed_values, &indices, 0, [0.5, 0.5, 0.0])
         .expect("two corners are measured");
@@ -88,8 +77,6 @@ fn a_triangle_blends_its_corners_the_way_the_shader_does() {
     assert!(blended.is_finite(), "a NaN here would poison the readout");
 }
 
-/// A triangle whose corners were all unmeasured has no reading, not a sentinel
-/// reported as a distance.
 #[test]
 fn a_triangle_with_nothing_measured_reports_nothing() {
     let values = [NO_CONTACT_MM, NO_CONTACT_MM, NO_CONTACT_MM];
@@ -98,7 +85,6 @@ fn a_triangle_with_nothing_measured_reports_nothing() {
         interpolate_field_at_triangle(&values, &indices, 0, [1.0 / 3.0; 3]),
         None
     );
-    // An out-of-range triangle or vertex is a caller bug, not a panic.
     assert_eq!(
         interpolate_field_at_triangle(&values, &indices, 7, [1.0; 3]),
         None
@@ -113,7 +99,6 @@ fn a_triangle_with_nothing_measured_reports_nothing() {
     );
 }
 
-/// An out-of-range triangle index returns nothing rather than panicking.
 #[test]
 fn an_extreme_triangle_index_reports_nothing_without_panicking() {
     let values = [-0.2, -0.1, 0.0];
@@ -125,7 +110,6 @@ fn an_extreme_triangle_index_reports_nothing_without_panicking() {
     }
 }
 
-/// A triangle that names a vertex outside the field returns nothing.
 #[test]
 fn a_missing_triangle_corner_reports_nothing() {
     assert_eq!(

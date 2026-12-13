@@ -77,10 +77,8 @@ pub fn display_map_cancellable(
     (!cancel.is_cancelled()).then_some(displayed)
 }
 
-/// The distinct positions of a mesh and the edges between them.
 struct PositionSites {
     vertex_site: Vec<u32>,
-    /// Measured value of each site, where it has one.
     values: Vec<f32>,
     measured: Vec<bool>,
     /// Neighbour lists, flattened: site `i` owns `edges[offsets[i]..offsets[i+1]]`.

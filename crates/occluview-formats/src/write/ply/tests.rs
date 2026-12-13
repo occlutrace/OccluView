@@ -15,8 +15,7 @@
         mesh
     }
 
-    /// A triangle whose three UVs land on three different texels of a 2x2
-    /// atlas, so a reordered or mirrored sample cannot pass by accident.
+    /// A triangle whose UVs land on three distinct texels of a 2x2 atlas.
     fn textured_triangle() -> Mesh {
         let mut mesh = Mesh::new(
             Some("arch".to_string()),
@@ -32,17 +31,16 @@
             2,
             2,
             vec![
-                255, 0, 0, 255, // top-left, red
-                0, 255, 0, 255, // top-right, green
-                0, 0, 255, 255, // bottom-left, blue
-                255, 255, 0, 255, // bottom-right, yellow
+                255, 0, 0, 255,
+                0, 255, 0, 255,
+                0, 0, 255, 255,
+                255, 255, 0, 255,
             ],
         ));
         mesh
     }
 
-    /// A textured export is one file: colour on the vertices, no embedded
-    /// image.
+    /// A textured export bakes colour into vertices and writes no image.
     #[test]
     fn a_scan_texture_is_baked_into_per_vertex_colour() {
         let mesh = textured_triangle();
@@ -79,14 +77,12 @@
             !header.contains("TextureFile"),
             "nothing is written beside this file, so the header must not name an image"
         );
-        // Once the colour is baked no image travels, so coordinates would point
-        // at nothing; a reader in that state draws the scan white.
+        // With the colour baked, coordinates would point at no image.
         assert!(
             !header.contains("property float s"),
             "no coordinates are written once the colour is baked:\n{header}"
         );
 
-        // The colour each vertex samples is the colour the viewer showed.
         let read = crate::ply::read(&bytes).expect("read back the exported ply");
         assert!(read.has_vertex_colors(), "the colour came back on vertices");
         assert!(read.texture().is_none(), "no phantom image is attached");
@@ -96,7 +92,6 @@
         assert_eq!(read.vertices()[2].color, [0, 0, 255, 255]);
     }
 
-    /// An atlas replaces real vertex colours; the loss is reported.
     #[test]
     fn replacing_real_vertex_colours_with_the_atlas_is_reported() {
         let mut mesh = textured_triangle();
@@ -139,7 +134,6 @@
         );
     }
 
-    /// With no atlas, the mesh's own colours are written unchanged.
     #[test]
     fn vertex_colours_alone_are_written_without_a_warning() {
         let mut mesh = textured_triangle();
@@ -170,7 +164,6 @@
         assert_eq!(read.vertices()[0].color, [10, 20, 30, 255]);
     }
 
-    /// Coordinates survive when the image does not.
     #[test]
     fn coordinates_survive_without_an_image() {
         let mut mesh = textured_triangle();
@@ -213,9 +206,6 @@
         assert_eq!(written.format, MeshWriteFormat::PlyBinaryLittleEndian);
         assert_eq!(written.vertices, 1);
         assert_eq!(written.triangles, 0);
-        // A point cloud has no faces for a texture to map through, so the image
-        // is dropped and said so. The coordinates themselves are not lost: they
-        // go out as per-vertex `s`/`t`.
         assert!(
             written
                 .warnings
@@ -237,8 +227,7 @@
         assert_eq!(&bytes[color_offset..color_offset + 4], [11, 22, 33, 44]);
     }
 
-    /// A texture whose pixel buffer disagrees with its dimensions is dropped with
-    /// a warning: sampling it would index past the end of the buffer.
+    /// Sampling an image whose buffer disagrees with its size would read past the end.
     #[test]
     fn an_image_whose_pixels_disagree_with_its_size_is_not_baked() {
         let mut mesh = textured_triangle();
@@ -272,8 +261,7 @@
             !header.contains("OccluViewTexture"),
             "an unusable image must not be promised:\n{header}"
         );
-        // The coordinates are still preserved for the next tool even though the
-        // image could not travel, so the mesh keeps its mapping.
+        // Coordinates survive even though the image cannot travel.
         assert!(!written.warnings.contains(&MeshWriteWarning::UvsNotWritten));
         assert!(header.contains("property float s"));
     }

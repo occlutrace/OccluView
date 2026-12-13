@@ -1,6 +1,5 @@
-//! Mesh editor tool window: Edit Mesh and Sculpt tabs over a shared status
-//! and commit bar. Buttons map to a [`MeshEditorAction`] the viewport applies;
-//! sliders, tip pickers and the hole limit store per-scene settings. Tool
+//! Mesh editor tool window: Edit Mesh and Sculpt tabs over a shared status and
+//! commit bar. Buttons map to a [`MeshEditorAction`] the viewport applies; tool
 //! sections render in `sections`, the bars in `session`.
 
 use eframe::egui;
@@ -20,8 +19,7 @@ pub(crate) use super::settings::{
 mod sections;
 mod session;
 
-/// The two tabs of the editor window: selection/repair tools, or the sculpt
-/// brushes. Exactly one is shown at a time.
+/// The two tabs of the editor window; exactly one is shown at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(crate) enum EditorTab {
     #[default]
@@ -29,27 +27,18 @@ pub(crate) enum EditorTab {
     Sculpt,
 }
 
-/// Actions the mesh editor window can request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MeshEditorAction {
-    /// Switch the active tab.
     SwitchTab(EditorTab),
     SelectAll,
     InvertSelection,
     ClearSelection,
-    /// Arm/disarm the freehand lasso capture (the dental CAD "Edit Mesh" lasso).
     ToggleLasso,
-    /// Arm/disarm Object pick: click one whole object of a multi-object STL.
     ToggleObject,
-    /// Switch between surface (front-facing) and through-mesh selection.
     ToggleThroughMesh,
-    /// Arm/disarm one interactive sculpt tool (the dental CAD Freeforming
-    /// workflow: the Add/Remove clay knife or the Smooth relaxer), dragged on
-    /// the surface.
+    /// Arm/disarm one interactive sculpt tool.
     ToggleSculpt(SculptToolKind),
-    /// Confirm the edit session: keep edits, close the window.
     Done,
-    /// Revert the whole edit session to the captured baseline.
     Cancel,
     Delete,
     Crop,
@@ -60,33 +49,25 @@ pub(crate) enum MeshEditorAction {
     Redo,
 }
 
-/// State the window renders from. Each bool is an independent flag (tool mode
-/// or session phase), not a bitfield of one concept.
+/// State the window renders from; each bool is an independent flag.
 #[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct MeshEditorPanelState {
-    /// Total selected faces across visible editable layers.
     pub(crate) selected_face_count: usize,
-    /// Whether an edit operation can be undone right now.
     pub(crate) can_undo: bool,
-    /// Whether an undone edit operation can be re-applied right now.
     pub(crate) can_redo: bool,
-    /// Whether the freehand lasso owns the primary viewport drag.
     pub(crate) lasso_armed: bool,
-    /// Whether Object pick is armed (a click selects a whole component).
     pub(crate) object_mode: bool,
-    /// Lasso mode: false = surface/front-facing, true = through-mesh.
+    /// Lasso mode: false = surface, true = through-mesh.
     pub(crate) through_mesh: bool,
-    /// The armed sculpt tool, if any (owns the primary drag when set).
     pub(crate) sculpt_armed: Option<SculptToolKind>,
-    /// Whether the session carries uncommitted edits (Done is meaningful).
+    /// Whether the session has uncommitted edits.
     pub(crate) dirty: bool,
-    /// Whether a mesh operation is running (all mutating buttons disabled).
+    /// Whether a mesh operation is running.
     pub(crate) busy: bool,
-    /// Whether Sculpt has an in-flight drag or worker output. Structural mesh
-    /// operations must wait for it, while Done/Cancel remain available.
+    /// Whether Sculpt has an in-flight drag or worker output; structural
+    /// operations wait for it.
     pub(crate) sculpt_pending: bool,
-    /// Which tab is showing.
     pub(crate) active_tab: EditorTab,
 }
 
@@ -100,8 +81,7 @@ fn window_width(viewport: egui::Rect) -> f32 {
         .min(max_width)
 }
 
-/// The part of the viewport the window may cover: everything above the status
-/// strip, which reports why a button refused a click.
+/// The part of the viewport the window may cover: everything above the status strip.
 fn window_bounds(viewport: egui::Rect) -> egui::Rect {
     let floor = crate::ui::app_chrome::status_overlay_rect(viewport).top() - 6.0;
     egui::Rect::from_min_max(
@@ -148,7 +128,6 @@ pub(crate) fn show(
     action
 }
 
-/// Window body: tab strip, active tab tools, then the shared status and commit bar.
 fn window_body(
     ui: &mut egui::Ui,
     scene_key: SceneKey,
@@ -158,8 +137,7 @@ fn window_body(
     ui.spacing_mut().item_spacing = egui::vec2(6.0, 3.0);
     // Snappier hover/press for this dense tool palette than the global chrome.
     ui.style_mut().animation_time = 0.05;
-    // Structural operations are disabled while a mesh operation or a sculpt
-    // write runs; Done and Cancel depend only on `busy`.
+    // Structural operations wait for a running write; Done and Cancel depend only on `busy`.
     let ops_enabled = !state.busy && !state.sculpt_pending;
 
     let mut action = sections::tab_strip(ui, &state, locale);
@@ -329,7 +307,6 @@ mod tests {
         );
     }
 
-    /// The window must open above the status row that reports its refusals.
     #[test]
     fn the_window_opens_clear_of_the_status_row() {
         let ctx = egui::Context::default();

@@ -14,17 +14,15 @@ impl WorkspaceHistory {
             .values()
             .any(|checkpoint| checkpoint.scope == Some(scope))
     }
-    /// Open a checkpoint at `baseline`. `None` if `scope` already has one or an
-    /// id is exhausted. `first_session_command` records the command id the
-    /// session starts from; the two id spaces advance independently.
+    /// Open a checkpoint at `baseline`; `None` if `scope` already has one or an id
+    /// is exhausted.
     pub(crate) fn begin_edit_checkpoint(
         &mut self,
         scope: Option<SceneKey>,
         baseline: Scene,
         baseline_bytes: usize,
     ) -> Option<EditCheckpointId> {
-        // Cancel must retain the entry scene even when the retention target
-        // is already full. Its meshes are shared with history/live geometry.
+        // Cancel must retain the entry scene even when the retention target is full.
         if self
             .checkpoints
             .values()
@@ -53,8 +51,7 @@ impl WorkspaceHistory {
         self.recount_bytes();
         Some(id)
     }
-    /// Done drops the protected baseline while leaving the journal commands
-    /// created during the session available for ordinary Undo.
+    /// Drop the protected baseline, leaving the session's commands for ordinary Undo.
     pub(crate) fn finish_edit_checkpoint(&mut self, checkpoint_id: EditCheckpointId) -> bool {
         let Some(checkpoint) = self.checkpoints.remove(&checkpoint_id) else {
             return false;
@@ -67,9 +64,7 @@ impl WorkspaceHistory {
         self.trim_to_budget();
         true
     }
-    /// Cancel restores the exact scene captured on entry and the surviving
-    /// pre-session undo/redo heads. Geometry remains available even when older
-    /// commands expired under the memory target.
+    /// Restore the scene captured on entry and the pre-session undo/redo heads.
     pub(crate) fn cancel_edit_checkpoint(
         &mut self,
         checkpoint_id: EditCheckpointId,
@@ -87,9 +82,6 @@ impl WorkspaceHistory {
                     .filter(|id| *id >= checkpoint.first_session_command),
             );
         }
-        // A transfer cannot be recorded while either side has an open Edit
-        // checkpoint. Keep this defensive closure so a stale integration can
-        // never leave a half-live cross-scene reference after Cancel.
         self.remove_commands_with_linked_prefixes(discard);
 
         if let Some(timeline) = self.timelines.get_mut(&scope) {
@@ -102,8 +94,7 @@ impl WorkspaceHistory {
         Some(checkpoint.baseline)
     }
     /// Park the pre-session redo branch on the first session edit; later edits
-    /// discard the redo branch. Without a checkpoint this only invalidates the
-    /// branch.
+    /// discard it.
     pub(super) fn invalidate_redo_before_edit(&mut self, scope: Option<SceneKey>) {
         let checkpoint_id = self
             .checkpoints
@@ -119,15 +110,12 @@ impl WorkspaceHistory {
         if !checkpoint.redo_parked {
             checkpoint.redo_parked = true;
             if let Some(timeline) = self.timelines.get_mut(&scope) {
-                // At the first committed session edit, every visible redo is
-                // from the pre-session branch. Park it; Done discards it and
-                // Cancel restores it. This preserves no-op/error semantics.
+                // At the first session edit every visible redo is from the pre-session branch.
                 timeline.redo.clear();
             }
             return;
         }
-        // Any redo now visible was created by undoing an edit from this same
-        // session, so a new edit invalidates it immediately.
+        // A visible redo was created by undoing this session's edit, so a new edit kills it.
         self.invalidate_redo_branch(scope);
     }
 }

@@ -7,9 +7,7 @@ const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionPolyline {
-    /// Contour points in input coordinate space.
     pub points: Vec<DVec3>,
-    /// Closed loop: last point joins the first.
     pub closed: bool,
 }
 
@@ -20,7 +18,6 @@ pub struct SectionResult {
 }
 
 /// Intersect a triangle mesh with `plane`.
-///
 /// Out-of-range indices and non-finite positions skip their triangle; the output
 /// is deterministic.
 #[must_use]
@@ -54,16 +51,13 @@ pub(crate) fn plane_section_f64(
     stitch(segments)
 }
 
-/// One intersection segment produced by a single crossing triangle.
 pub(super) struct Segment {
     pub(super) a: DVec3,
     pub(super) b: DVec3,
 }
 
 /// Intersection segment for one triangle, or `None` when it does not straddle
-/// the plane or its data is invalid.
-///
-/// Half-open: `proj >= offset` is the kept side.
+/// the plane. Half-open: `proj >= offset` is the kept side.
 pub(super) fn triangle_segment(
     positions: &[[f32; 3]],
     tri: [u32; 3],
@@ -81,7 +75,6 @@ pub(super) fn triangle_segment(
     if kept == 0 || kept == 3 {
         return None;
     }
-    // The apex is the minority vertex; the two crossing edges share it.
     let apex = minority_index(positive, kept);
     let other = [(apex + 1) % 3, (apex + 2) % 3];
     let first = edge_point(p[apex], p[other[0]], proj[apex], proj[other[0]], offset);
@@ -103,7 +96,6 @@ pub(super) fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
     point.is_finite().then_some(point)
 }
 
-/// Index of the minority vertex given the per-vertex kept-side booleans.
 fn minority_index(positive: [bool; 3], kept: usize) -> usize {
     let target = kept == 1;
     positive
@@ -113,7 +105,6 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
 }
 
 /// Intersection point where the plane crosses the edge `from -> to`.
-///
 /// On-plane endpoints return the exact stored vertex, so adjacent triangles
 /// agree bit for bit.
 #[allow(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
@@ -132,7 +123,6 @@ fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64)
     };
     let denom = proj_from - proj_to;
     if denom == 0.0 {
-        // Parallel edge; the caller drops the zero-length segment.
         return from;
     }
     let t = (proj_from - offset) / denom;

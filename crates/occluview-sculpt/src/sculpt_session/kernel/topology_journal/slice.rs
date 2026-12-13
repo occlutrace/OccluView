@@ -1,8 +1,6 @@
 use super::*;
 
-/// How many records of each kind the mirror has already received. Every
-/// published topology slice is the journal past this mark, so the mirror
-/// replays the same ordered operation stream the kernel ran.
+/// Record counts the mirror has already received.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TopoSliceMark {
     pub rewired: usize,
@@ -10,13 +8,11 @@ pub struct TopoSliceMark {
     pub added_tris: usize,
     pub collapsed: usize,
     pub retired: usize,
-    /// Event offset for an append-only journal. Slice encoding reads the
-    /// records at and after this offset.
+    /// Journal event offset; slice encoding reads from here.
     pub event_offset: usize,
 }
 
-/// The mirror's exact state when a slice starts. Replay depends on these
-/// counts and the ordered records, so the base and slice form one contract.
+/// The mirror's state when a slice starts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TopoSliceBase {
     pub vertex_count: u32,
@@ -25,18 +21,14 @@ pub struct TopoSliceBase {
     pub revision: u32,
 }
 
-/// One self-contained, ordered journal slice: a valid standalone journal
-/// that takes a mirror from `base` to the session's current state.
+/// An ordered journal slice taking a mirror from `base` to the current state.
 #[derive(Clone, Debug, Default)]
 pub struct TopoSlice {
-    /// Encoded integer records of the slice.
     pub words: Vec<u32>,
-    /// Encoded float payloads of the slice.
     pub floats: Vec<f32>,
 }
 
 impl TopoSlice {
-    /// Whether the slice carries no records.
     pub fn is_empty(&self) -> bool {
         self.words.is_empty() && self.floats.is_empty()
     }
@@ -64,9 +56,7 @@ impl SculptSession {
         )
     }
 
-    /// Publish every topology record recorded since `mark` as its own
-    /// ordered journal. The full stroke journal is untouched; this is the
-    /// slice the display mirror has not seen.
+    /// Publish the records since `mark` as an ordered slice.
     pub(crate) fn publish_topology_slice(
         &self,
         mark: &TopoSliceMark,

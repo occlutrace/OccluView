@@ -2,8 +2,7 @@
 //! information (Gelfand et al. 2003).
 //!
 //! The cutoffs are engineering criteria, not probabilities or clinical
-//! certification. Missing or interrupted evidence never satisfies the
-//! Verified cutoffs.
+//! certification.
 
 use crate::{
     AlignmentCandidate, Completion, Confidence, EvidenceReason, InputCheck, Metric, MissingReason,
@@ -35,7 +34,6 @@ fn push_reason(candidate: &mut AlignmentCandidate, evidence_reason: EvidenceReas
     }
 }
 
-/// Size and tightness of the common region.
 pub(crate) struct Support {
     overlap: f64,
     area: f64,
@@ -44,7 +42,6 @@ pub(crate) struct Support {
 }
 
 impl Support {
-    /// All four measures present and valid, else `None`.
     pub(crate) fn from_evidence(evidence: &crate::CandidateEvidence) -> Option<Self> {
         let Metric::Measured(cells) = evidence.effective_cells else {
             return None;
@@ -57,7 +54,6 @@ impl Support {
         })
     }
 
-    /// Cutoff for a pose that can exceed Weak; registration also uses it to skip jackknife drift.
     pub(crate) fn sufficient(&self) -> bool {
         self.overlap >= 0.20
             && self.area >= 25.
@@ -68,9 +64,8 @@ impl Support {
     }
 }
 
-/// Set the confidence class from independent evidence. Weak takes precedence
-/// over unsupported symmetry claims; acceptance and refinement termination do
-/// not affect it, and incomplete global work never yields Verified.
+/// Set the confidence class from independent evidence; incomplete work never
+/// yields Verified.
 #[expect(
     clippy::too_many_lines,
     reason = "explicit ordered confidence clauses with distinct missing-evidence semantics"
@@ -150,8 +145,7 @@ pub(crate) fn classify_candidate(
     let Some(holdout) = finite_non_negative(evidence.holdout_ratio) else {
         return;
     };
-    // A scan whose own triangles face both ways says nothing about how the
-    // two surfaces face each other.
+    // A scan facing both ways says nothing about how the surfaces face each other.
     let normals_known = !candidate.reasons.contains(&EvidenceReason::MissingNormals);
     if orientation < 0.75 && normals_known {
         push_reason(candidate, EvidenceReason::PolicyConflict);
@@ -196,7 +190,6 @@ mod tests {
     use super::*;
     use crate::{CandidateEvidence, CandidateId, RefinementTermination, Rigid, SeedOrigin};
 
-    // Evidence that satisfies every Verified cutoff; each test changes one field per case.
     fn clause_fixture() -> AlignmentCandidate {
         AlignmentCandidate {
             id: CandidateId {

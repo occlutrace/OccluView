@@ -106,8 +106,6 @@ pub(in crate::app) fn settings_popup(
             panel_header(ui, locale);
             ui.add_space(4.0);
 
-            // Keep the popup inside the remaining screen height.
-            // Keep the popup inside the remaining screen height.
             let scroll_budget = ui
                 .ctx()
                 .input(|input| input.raw.screen_rect)
@@ -371,7 +369,6 @@ pub(in crate::app) fn settings_popup(
             ui.add_space(2.0);
             ui.separator();
             ui.add_space(2.0);
-            // Two full-height buttons that open the shortcut list and About.
             let button_width = (ui.available_width() - 6.0) * 0.5;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
@@ -443,11 +440,8 @@ fn section_rule(ui: &mut egui::Ui) {
     ui.add_space(1.0);
 }
 
-/// Width kept for a slider's readout, at the right end of its label line.
 const NUMERIC_VALUE_WIDTH: f32 = 48.0;
-/// Room left at the two ends of a slider for its thumb.
 const SLIDER_END_ROOM: f32 = 10.0;
-/// Height of the label line above a slider.
 const NUMERIC_LABEL_HEIGHT: f32 = 16.0;
 
 /// Numeric slider row with immediate preview.
@@ -518,7 +512,6 @@ fn slider_f32_row_inner(
         egui::Sense::hover(),
     );
     let mut edit = value;
-    // A slider takes its length from the style, not from the room it is given.
     let slider_response = ui
         .scope(|ui| {
             ui.spacing_mut().slider_width = row_width - SLIDER_END_ROOM;
@@ -553,7 +546,6 @@ fn slider_f32_row_inner(
             label_line.max.y,
         ),
     );
-    // Child UIs keep the cursor below the slider, unlike scopes.
     ui.new_child(
         egui::UiBuilder::new()
             .max_rect(caption)
@@ -632,8 +624,7 @@ fn segmented_row<T: Copy + PartialEq>(
 }
 
 const LANGUAGE_SELECTOR_ID: &str = "settings-language-selector-v2";
-// Internal radio sentinel for the System row: never a catalog tag, so it can
-// never collide with an entry of `EMBEDDED_TAGS`.
+// Radio sentinel for the System row; never a catalog tag.
 const SYSTEM_LANGUAGE_OPTION: &str = "__system_language__";
 
 /// Inline selector. It must not open another popup.

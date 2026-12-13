@@ -39,8 +39,7 @@ fn test_ray_triangle(
     {
         return;
     }
-    // Exact equal-distance hits are resolved by dense triangle id, regardless
-    // of bucket visitation or topology-history insertion order.
+    // Equal hit distances resolve to the lower triangle id.
     if best.is_none_or(|(best_t, best_triangle)| {
         hit_t < best_t || (hit_t == best_t && triangle < best_triangle)
     }) {
@@ -50,19 +49,13 @@ fn test_ray_triangle(
 
 
 impl SculptSession {
-    /// Raycast the current deformed surface (3D-DDA through the triangle
-    /// buckets). Returns the hit point and a shading normal: corner normals
-    /// blended where they agree with the face normal, else the face normal.
-    /// Both winding sides hit (the ray decides the brush anchor, frontface
-    /// culling is per-vertex). Exact hit-distance ties select the lower live
-    /// triangle id.
+    /// Raycast the deformed surface through the triangle buckets: hit point and
+    /// shading normal. Distance ties resolve to the lower triangle id.
     pub fn raycast(&mut self, orig: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
         self.raycast_visible(orig, dir, SculptRayConstraints::default())
     }
 
-    /// Like [`Self::raycast`], restricted to a camera interval and halfspaces.
-    /// Its normal is the split display normal; brush path continuity uses the
-    /// welded-normal picker below.
+    /// [`Self::raycast`] restricted to a camera interval and halfspaces.
     pub fn raycast_visible(
         &mut self,
         orig: DVec3,
@@ -147,9 +140,7 @@ impl SculptSession {
         let verts = &self.verts;
         let tris = &self.tris;
         let mut best: Option<(f64, u32)> = None;
-        // Broad and unrepresentable triangle spans are tested even when the
-        // regular-grid slab misses. All tests share the same ray, camera and
-        // clipping predicates and use a dense id tie-break below.
+        // Spilled triangles may be broad or unrepresentable, so test them outside the walk.
         for &triangle in &self.rays.spilled_triangles {
             ensure_not_cancelled(cancel, CancelCheckpoint::Raycast)?;
             test_ray_triangle(
@@ -167,8 +158,7 @@ impl SculptSession {
 
         let mut exact_fallback = false;
         if !self.rays.cell_triangles.is_empty() {
-            // The grid bounds grow with the geometry while cell indices remain
-            // relative to its fixed origin `lo`, also the bucket key base.
+            // Indices stay relative to the fixed grid origin `lo`, also the bucket key base.
             let box_lo = DVec3::new(
                 lo.x + min_cell.0 as f64 * cell,
                 lo.y + min_cell.1 as f64 * cell,
@@ -227,10 +217,7 @@ impl SculptSession {
                     (cell / dir.y.abs()).abs(),
                     (cell / dir.z.abs()).abs(),
                 );
-                // The guard keeps traversal O(live faces): it cannot exceed three
-                // times the face count plus fixed slack. A cutover exact-tests
-                // every face the walk has not marked, so the bound cannot become a
-                // ray miss.
+                // Capped at a few times the face count; a cutover exact-tests every unmarked face.
                 let cell_span = (max_cell.0 - min_cell.0)
                     .max(max_cell.1 - min_cell.1)
                     .max(max_cell.2 - min_cell.2);
@@ -276,8 +263,7 @@ impl SculptSession {
                             );
                         }
                     }
-                    // The first cell with a confirmed hit INSIDE it ends the
-                    // walk; later cells cannot have a nearer regular hit.
+                    // A hit inside this cell ends the walk; later cells are farther.
                     if let Some((best_t, _)) = best {
                         let cell_exit = tmx.min(tmy).min(tmz);
                         if best_t < cell_exit {

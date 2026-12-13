@@ -1,5 +1,4 @@
-//! Tests for the sculpt commit boundary: terminal worker failures and the
-//! alignment state a commit revokes.
+//! Tests for the sculpt commit boundary.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -21,8 +20,7 @@ use occluview_render::PreparedSceneTopology;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-/// A 5x3 lattice at 4mm spacing folded along a sharp ridge: coarse enough that
-/// the brush has somewhere to work, small enough to finish immediately.
+/// A small folded lattice the brush can deform.
 fn coarse_ridge_mesh() -> Mesh {
     let mut vertices = Vec::new();
     for j in 0..3usize {
@@ -80,8 +78,6 @@ fn worker_for(mesh: &Mesh, layer_id: SceneMeshId) -> SculptWorker {
     })
 }
 
-/// An app with one sculptable layer, an edit session, an armed brush and a
-/// live worker.
 fn app_with_a_sculpt_worker(name: &str) -> (OccluViewApp, SceneMeshId) {
     let mut app = test_app(name);
     let mesh = coarse_ridge_mesh();
@@ -124,7 +120,6 @@ fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
         .clone()
 }
 
-/// Polls the frame path until the worker has no work left for the stroke.
 fn pump_sculpt_worker(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(60);
@@ -179,7 +174,6 @@ fn queued_ray_press(layer_id: SceneMeshId, topology_id: u64, pointer_x: f32) -> 
     }
 }
 
-/// Polls the frame path until the error dialog is shown.
 fn pump_until_failure_is_shown(app: &mut OccluViewApp) {
     let ctx = app.ui.repaint_ctx.clone();
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -195,8 +189,6 @@ fn pump_until_failure_is_shown(app: &mut OccluViewApp) {
     }
 }
 
-/// Every terminal failure must raise the error dialog, clear the armed brush
-/// and drop the worker.
 #[test]
 fn every_terminal_failure_exit_raises_the_dialog_and_disarms() {
     // The drain itself fails before any output is read.
@@ -297,8 +289,7 @@ fn two_queued_clicks_survive_the_first_remesh_as_separate_undo_units() {
         .sculpt
         .queue_pending_press(queued_ray_press(layer_id, old_topology, 180.0));
 
-    // The first in-flight stroke changes topology while both accepted presses
-    // still target the topology they were queued under.
+    // The first stroke remeshes while both queued presses target the old topology.
     {
         let worker = app.workspace.scenes[0]
             .tools
@@ -358,8 +349,7 @@ fn two_queued_clicks_survive_the_first_remesh_as_separate_undo_units() {
     assert!(app.ui.app_error.is_none());
 }
 
-/// A commit replaces the mesh in place without `set_scene`, so a fit measured
-/// against the replaced surface must be revoked.
+/// A commit replaces the mesh in place, so a fit against the old surface is revoked.
 #[test]
 fn a_sculpt_commit_revokes_the_alignment_measured_against_the_old_mesh() {
     let (mut app, layer_id) = app_with_a_sculpt_worker("sculpt-commit-revokes-align");

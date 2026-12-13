@@ -24,8 +24,6 @@ fn unavailable_alignment_controls_expose_disabled_responses_for_tooltips() {
     output.textures_delta.clear();
 }
 
-/// The panel must open clear of the Layers overlay at normal and narrow widths:
-/// a panel pinned to a corner covers the geometry the operator is clicking on.
 #[test]
 fn align_window_opens_clear_of_layers_at_normal_and_narrow_widths() {
     for width in [600.0, 1024.0, 1600.0] {
@@ -56,9 +54,7 @@ fn previously_opened_align_window_reanchors_after_narrowing() {
     assert!(!super::panel_needs_reanchor(Some(new_rect), viewport, 2));
 }
 
-/// Every label AccessKit was handed for one render of the window.
-///
-/// A control that is drawn but never registered is missing for a screen-reader user.
+/// Labels AccessKit received for one render.
 fn panel_control_labels(
     ctx: &egui::Context,
     tab: super::AlignTab,
@@ -70,9 +66,7 @@ fn panel_control_labels(
         .collect()
 }
 
-/// Every label AccessKit was handed, with whether the control was disabled.
-///
-/// `busy` disables the orientation rule, because a running job holds its settings snapshot.
+/// Labels and disabled state AccessKit received for one render.
 fn panel_controls(
     ctx: &egui::Context,
     tab: super::AlignTab,
@@ -121,7 +115,7 @@ fn panel_controls(
             locale,
         );
     });
-    // The frame is inspected, not painted; textures are dropped as in the other egui tests.
+    // Textures are unused: the frame is inspected, not painted.
     output.textures_delta.clear();
     output
         .platform_output
@@ -139,7 +133,6 @@ fn panel_controls(
         .unwrap_or_default()
 }
 
-/// The exclusion brush belongs to the automatic tab only: a fit needs a target surface to exclude from.
 #[test]
 fn the_exclusion_brush_is_offered_on_the_automatic_tab_only() {
     let locale = crate::i18n::LocaleManager::for_tests();
@@ -164,9 +157,7 @@ fn the_exclusion_brush_is_offered_on_the_automatic_tab_only() {
     }
 }
 
-/// The orientation rule is disabled while a fit runs, because the job holds the settings snapshot it was submitted with.
-///
-/// The check runs at the `facing` control itself: the panel's window node does not expose per-control disabled state.
+/// The `facing` control is checked directly because the window node has no per-control state.
 #[test]
 fn the_orientation_rule_is_disabled_while_a_fit_runs() {
     use occluview_align::Orientation;
@@ -214,7 +205,6 @@ fn the_orientation_rule_is_disabled_while_a_fit_runs() {
     );
 }
 
-/// Reads the coarse-fit button through AccessKit across busy, failed and recovered frames.
 #[test]
 fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
     use crate::align::align_tool::{AlignPoint, AlignTool};

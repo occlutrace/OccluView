@@ -31,8 +31,7 @@ enum NativeRecentFilesV2 {
     },
 }
 
-/// A stored list can be newer than this binary. Callers must leave that file
-/// untouched until the operator explicitly clears recent files.
+/// A stored list newer than this binary; callers must leave its file untouched.
 pub(crate) enum RecentFilesDecode {
     Supported(RecentFiles),
     Unsupported,
@@ -65,7 +64,6 @@ impl RecentEntry {
         &self.paths
     }
 
-    /// The first path in the scene, used as the compact menu label anchor.
     #[must_use]
     pub fn primary_path(&self) -> Option<&Path> {
         self.paths.first().map(PathBuf::as_path)
@@ -80,7 +78,6 @@ pub struct RecentFiles {
 }
 
 impl RecentFiles {
-    /// Construct an empty recent-file list.
     #[must_use]
     pub fn new(limit: usize) -> Self {
         Self {
@@ -89,8 +86,7 @@ impl RecentFiles {
         }
     }
 
-    /// Decode the supported legacy and native formats without treating an
-    /// unknown NUL-prefixed envelope as an empty list that may be saved over.
+    /// Decode legacy and native storage; an unknown NUL-prefixed envelope is unsupported.
     pub(crate) fn deserialize_storage(limit: usize, stored: &str) -> RecentFilesDecode {
         if stored.starts_with('\0') {
             let Some(payload) = stored.strip_prefix(NATIVE_V2_HEADER) else {
@@ -119,14 +115,11 @@ impl RecentFiles {
         recent
     }
 
-    /// Add a single path as the most recent entry; test convenience over
-    /// [`Self::push_paths`].
     #[cfg(test)]
     pub fn push<P: Into<PathBuf>>(&mut self, path: P) {
         self.push_paths(&[path.into()]);
     }
 
-    /// Add a scene entry as the most recent item.
     pub fn push_paths(&mut self, paths: &[PathBuf]) {
         let Some(entry) = RecentEntry::from_paths(paths) else {
             return;
@@ -137,24 +130,20 @@ impl RecentFiles {
         self.entries.truncate(self.limit);
     }
 
-    /// Remove all entries.
     pub fn clear(&mut self) {
         self.entries.clear();
     }
 
-    /// Borrow scene entries in most-recent-first order.
     #[must_use]
     pub fn entries(&self) -> &[RecentEntry] {
         &self.entries
     }
 
-    /// Whether the list has no entries.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    /// Convert to the compact app-storage format.
     pub fn serialize(&self) -> Result<String, serde_json::Error> {
         if self
             .entries
@@ -187,10 +176,8 @@ impl RecentFiles {
     }
 
     fn serialize_native_v2(&self) -> Result<String, serde_json::Error> {
-        // V1 remains byte-identical for all-Unicode paths. The NUL-prefixed
-        // v2 envelope begins with a byte no real path can contain. An older
-        // build cannot restore these entries but may overwrite them on save,
-        // so clear recent files before rolling back.
+        // V2 uses a NUL-prefixed envelope no real path can contain. An older build
+        // cannot restore these entries and may overwrite them on save.
         #[cfg(unix)]
         let envelope = NativeRecentFilesV2::UnixBytes {
             version: NATIVE_V2_VERSION,

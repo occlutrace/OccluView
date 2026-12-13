@@ -20,11 +20,8 @@ struct AdmittedInput {
     kind: FormatKind,
 }
 
-/// Group files into the batches a multi-file import parses together.
-///
-/// A batch takes files while it has room for their bytes and has not reached
-/// the concurrency limit. The first file always joins, so a file larger than
-/// the budget is parsed on its own rather than refused.
+/// Group files into parse batches by byte budget and concurrency. A batch always
+/// takes its first file, so one oversized file is parsed alone.
 pub(crate) fn import_batches(
     sizes: &[u64],
     budget: u64,
@@ -51,23 +48,13 @@ pub(crate) fn import_batches(
     batches
 }
 
-/// Read multiple files into a [`Scene`].
-///
-/// # Errors
-/// The `Err` variant carries the path that failed and its [`FormatError`].
+/// Read multiple files into a [`Scene`]. Errors carry the failing path.
 pub fn read_files(paths: &[PathBuf]) -> Result<Scene, (PathBuf, FormatError)> {
     read_files_with_memory_budget(paths, 0)
 }
 
-/// Read files into a scene while reserving memory for layers already retained
-/// by the caller.
-///
-/// Each parse batch is admitted from per-format peak estimates before readers
-/// allocate geometry. The caller supplies the current scene estimate so Add
-/// and Open account for the layers kept alive during decoding.
-///
-/// # Errors
-/// The `Err` variant carries the path that failed and its [`FormatError`].
+/// Read files into a scene, reserving `retained_scene_bytes` for layers the caller holds.
+/// Errors carry the failing path and its [`FormatError`].
 pub fn read_files_with_memory_budget(
     paths: &[PathBuf],
     retained_scene_bytes: u64,

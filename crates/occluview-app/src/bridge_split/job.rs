@@ -1,7 +1,4 @@
-//! Bridge Split worker: a per-worker mailbox whose work moves from pending to
-//! scheduled to active to completed, an LRU cache of prepared sources, and a
-//! global admission scheduler that runs at most `MAX_ACTIVE_BRIDGE_JOBS` preview
-//! or warm jobs at once.
+//! Bridge Split worker: per-worker mailboxes, a prepared-source LRU cache, and a bounded scheduler.
 use super::state::{BridgeSplitGuard, BridgeSplitToolError, BridgeSplitWarmGuard};
 #[cfg(test)]
 use super::state::BridgeSplitTarget;
@@ -20,7 +17,6 @@ use std::thread;
 
 /// Prepared sources kept per worker before the least recently used is evicted.
 const SOURCE_CACHE_CAPACITY: usize = 8;
-/// Preview or warm jobs that may run at once across all workers.
 const MAX_ACTIVE_BRIDGE_JOBS: usize = 2;
 
 #[derive(Debug)]
@@ -54,9 +50,7 @@ impl BridgeSplitSourceCache {
             occluview_mesh_edit::CoreBridgeSplitError,
         >,
     ) -> Result<Arc<PreparedBridgeSplitSource>, BridgeSplitToolError> {
-        // Keyed by geometry_id, which changes on every geometry edit. A sculpt
-        // commit keeps topology_id frozen for the renderer but changes positions,
-        // so a topology-keyed cache would return a pre-sculpt prepared solid.
+        // Keyed by geometry_id: sculpt moves vertices without changing topology_id.
         let geometry_id = source.geometry_id();
         {
             let mut cache = cache
@@ -195,20 +189,16 @@ struct WorkerMailbox {
 
 #[derive(Default)]
 struct SchedulerState {
-    // Registry entries are weak and are removed by worker Drop. `ready` carries
-    // worker IDs only, with `queued` enforcing one queue entry per live worker.
     workers: BTreeMap<u64, Weak<WorkerMailbox>>,
     ready: VecDeque<u64>,
     queued: BTreeSet<u64>,
-    // Reservations cover preview and warm jobs from dispatch until completion.
     active: usize,
     next_worker_id: u64,
 }
 
 #[derive(Default)]
 struct BridgeSplitScheduler {
-    // Mutating paths lock this first and a worker mailbox second. Mailbox-only
-    // reads never acquire the scheduler afterwards.
+    // Mutating paths lock the scheduler first, then a mailbox; mailbox-only reads lock nothing else.
     state: Mutex<SchedulerState>,
 }
 
@@ -407,7 +397,7 @@ impl BridgeSplitWorker {
     }
 
     /// Invalidate the current session. Queued work is discarded; a running job
-    /// keeps its admission slot and input until the compute returns.
+    /// keeps its admission slot until the compute returns.
     pub(crate) fn cancel(&mut self) {
         let mut scheduler = lock_recover(&self.scheduler.state);
         {

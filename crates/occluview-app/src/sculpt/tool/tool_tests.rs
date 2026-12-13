@@ -255,8 +255,7 @@ fn invalid_shadow_mapping_fails_before_partial_publish() {
     assert_eq!(*shadow.read().expect("shadow read"), original);
 }
 
-/// Preparation must read as busy so a Done or undo edit cannot invalidate the
-/// session being built.
+/// Preparation reads as busy so a Done or undo edit cannot invalidate the session being built.
 #[test]
 fn sculpt_preparation_counts_as_busy_before_the_worker_exists() {
     let mut tool = SculptTool::default();
@@ -301,8 +300,7 @@ fn sculpt_preparation_counts_as_busy_before_the_worker_exists() {
     );
 }
 
-/// The undo baseline is snapshotted cold so the first dab builds no undo-only
-/// caches.
+/// The undo baseline is snapshotted cold, so the first dab builds no undo-only caches.
 #[test]
 fn the_stroke_baseline_is_snapshotted_cold() {
     let mesh = quad_mesh(Some("cold-baseline")).expect("test mesh");
@@ -401,7 +399,6 @@ fn shadow_shape_mismatch_is_not_treated_as_an_empty_dab() {
     );
 }
 
-/// A preparation abandoned by disarm must never install a worker.
 #[test]
 fn an_abandoned_preparation_never_installs_its_session() {
     let mut tool = SculptTool::default();
@@ -442,8 +439,7 @@ fn an_abandoned_preparation_never_installs_its_session() {
     );
 }
 
-/// A regular 1 mm grid over the given extent, in the test mesh's own layout.
-// A fixture: the grid indices and coordinates are far below any precision limit.
+/// Regular 1 mm grid over `side` points, in the test mesh's layout.
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 fn flat_grid(side: usize) -> Mesh {
     let mut vertices = Vec::with_capacity(side * side);
@@ -487,7 +483,6 @@ fn session_over(mesh: &Mesh) -> (SculptSession, Arc<RwLock<Vec<Vertex>>>) {
 fn ray_dab_preserves_the_shadow_shape_failure_reason() {
     let mesh = quad_mesh(None).expect("mesh");
     let (mut session, shadow) = session_over(&mesh);
-    // An open stroke already captured its baseline before a later shadow failure.
     session.stroke_start_mesh = Some(Arc::clone(&session.base_mesh));
     shadow.write().expect("shadow").clear();
     let step = BrushRayStep {
@@ -574,8 +569,7 @@ fn moved_spread(shadow: &Arc<RwLock<Vec<Vertex>>>, original: &[Vertex]) -> (f32,
     (x, y)
 }
 
-/// The tip and the stroke bearing reach the kernel: a knife dab cuts further
-/// along its bearing than across it, while a ball dab spreads evenly.
+/// Knife cuts further along its bearing than across; a ball spreads evenly.
 #[test]
 fn the_knife_tip_cuts_along_its_bearing() {
     let mesh = flat_grid(9);
@@ -612,7 +606,6 @@ fn the_knife_tip_cuts_along_its_bearing() {
     );
 }
 
-/// One hold interval in milliseconds, which is what the scheduler reports.
 fn hold_ms() -> f32 {
     HOLD_DAB_INTERVAL_SEC * 1000.0
 }
@@ -678,8 +671,7 @@ fn four_hold_dabs_deposit_one_full_dose() {
     );
 }
 
-/// A hold dab that carries no dwell would still stand for a full dose; this
-/// pins the dose the kernel actually receives, not the scheduler's plan.
+/// Pins the dose the kernel receives, not the scheduler's plan.
 #[test]
 fn a_hold_dab_doses_less_than_a_travelled_dab() {
     let mesh = flat_grid(9);
@@ -718,8 +710,7 @@ fn a_hold_dab_doses_less_than_a_travelled_dab() {
     );
 }
 
-/// Strength scales the dose, Add and Remove mirror at equal strength, and
-/// extreme settings stay bounded.
+/// Strength scales the dose, Add and Remove mirror, extremes stay bounded.
 #[test]
 fn the_dose_controls_depth_symmetry_and_strength() {
     let mesh = flat_grid(9);

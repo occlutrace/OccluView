@@ -1,25 +1,17 @@
-//! Bake an attached texture into per-vertex colour for PLY and OBJ.
-//!
-//! Neither format has an embedded texture element: OBJ can only name an image
-//! beside the file, PLY cannot name one at all. Both writers bake the atlas
-//! into per-vertex colour through the shared rule below.
+//! Bake an attached texture into per-vertex colour for PLY and OBJ, neither of
+//! which embeds a texture image.
 
 use super::MeshWriteOptions;
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 
-/// Sample the attached atlas into one RGBA colour per vertex.
-///
-/// Returns `None` when colours or the texture are excluded, or when the mesh
-/// has no UVs/faces or the texture buffer does not match its dimensions.
-/// Callers report `MeshWriteWarning::TextureImageNotWritten` for an unusable
-/// attached texture.
+/// One RGBA colour per vertex, sampled from the attached atlas. `None` when
+/// colours or the texture are excluded, or the mesh has no usable UVs and faces.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<[u8; 4]>> {
     if !options.include_vertex_colors || !options.include_texture {
         return None;
     }
     let texture = mesh.texture()?;
-    // Without faces there is nothing for the UVs to index, and without UVs
-    // there is nothing to sample: the image would be dropped anyway.
+    // Without faces or UVs the image would be dropped anyway.
     if mesh.kind() != MeshKind::TriangleMesh || !mesh.has_uvs() || mesh.indices().is_empty() {
         return None;
     }
@@ -41,9 +33,7 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
 }
 
 /// Bilinear sample at normalized `uv`, matching the viewer's linear
-/// `ClampToEdge` sampler. `(0, 0)` is the texture's top-left edge and `(1, 1)`
-/// its bottom-right; the half-texel shift maps that onto texel centres.
-/// Non-finite coordinates return opaque white.
+/// `ClampToEdge` sampler; non-finite coordinates return opaque white.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -60,8 +50,7 @@ pub(super) fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> [u8; 4] {
     }
     let x = f64::from(uv[0]) * width as f64 - 0.5;
     let y = f64::from(uv[1]) * height as f64 - 0.5;
-    // Floor and fraction come from the raw coordinate; each texel address is
-    // clamped on its own, as `ClampToEdge` does.
+    // Each texel address is clamped on its own, as `ClampToEdge` does.
     let floor_x = x.floor();
     let floor_y = y.floor();
     let fx = x - floor_x;

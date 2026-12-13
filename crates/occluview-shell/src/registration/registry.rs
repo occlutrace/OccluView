@@ -26,8 +26,7 @@ pub(super) const ERROR_SUCCESS: u32 = 0;
 pub(super) const ERROR_FILE_NOT_FOUND: u32 = 2;
 pub(super) const ERROR_PATH_NOT_FOUND: u32 = 3;
 
-/// Create or open a registry key under HKCR, returning the handle. Errors
-/// propagate as `windows::core::Error`.
+/// Create or open a registry key under HKCR.
 pub(super) fn create_key(subkey: &HSTRING) -> windows::core::Result<RegistryKey> {
     create_key_at(HKEY_CLASSES_ROOT, subkey)
 }
@@ -43,8 +42,6 @@ pub(super) fn create_key_at(root: HKEY, subkey: &HSTRING) -> windows::core::Resu
     }
 }
 
-/// Open an existing registry key for value query/delete. Missing keys are a
-/// successful no-op for unregister paths.
 pub(super) fn open_key_for_value_update(
     subkey: &HSTRING,
 ) -> windows::core::Result<Option<RegistryKey>> {
@@ -88,8 +85,7 @@ pub(super) fn set_string(
     // Include the trailing NUL wide char in the byte length.
     let units: &[u16] = value;
     let byte_len = (units.len() + 1) * 2;
-    // SAFETY: `value`'s wide buffer is valid for byte_len bytes; the trailing
-    // NUL is implicit in HSTRING's allocation.
+    // SAFETY: `value`'s buffer is valid for byte_len bytes; the trailing NUL is in HSTRING's allocation.
     let r = unsafe {
         RegSetValueExW(
             hkey,
@@ -120,8 +116,7 @@ pub(super) fn set_dword(hkey: HKEY, name: &HSTRING, value: u32) -> windows::core
     }
 }
 
-/// Delete a single registry value under `subkey`. `name=None` deletes the
-/// default value; missing keys/values are successful no-ops.
+/// Delete a single registry value under `subkey`; `name=None` deletes the default.
 pub(super) fn delete_value(subkey: &HSTRING, name: Option<&HSTRING>) -> windows::core::Result<()> {
     delete_value_at(HKEY_CLASSES_ROOT, subkey, name)
 }
@@ -135,8 +130,7 @@ pub(super) fn delete_value_at(
         return Ok(());
     };
     let name_pcwstr = value_name_pcwstr(name);
-    // SAFETY: `hkey` is open and `name_pcwstr` is either null for the default
-    // value or points at a live HSTRING.
+    // SAFETY: `hkey` is open and `name_pcwstr` is null or a live HSTRING pointer.
     let r = unsafe { RegDeleteValueW(hkey.raw(), name_pcwstr) };
     if r.0 == ERROR_SUCCESS || r.0 == ERROR_FILE_NOT_FOUND {
         Ok(())
@@ -145,8 +139,7 @@ pub(super) fn delete_value_at(
     }
 }
 
-/// Delete a value only when it still equals `expected`, so unregistration never
-/// clears a handler another app has claimed.
+/// Delete a value only when it still equals `expected`.
 pub(super) fn delete_value_if_matches(
     subkey: &HSTRING,
     name: Option<&HSTRING>,
@@ -243,15 +236,13 @@ fn value_name_pcwstr(name: Option<&HSTRING>) -> PCWSTR {
     }
 }
 
-/// Recursively delete a key. `ERROR_FILE_NOT_FOUND` is treated as success.
+/// Recursively delete a key; `ERROR_FILE_NOT_FOUND` is success.
 pub(super) fn delete_tree(subkey: &HSTRING) -> windows::core::Result<()> {
     delete_tree_at(HKEY_CLASSES_ROOT, subkey)
 }
 
-/// Recursively delete a key under `root`. Missing keys are successful no-ops.
 pub(super) fn delete_tree_at(root: HKEY, subkey: &HSTRING) -> windows::core::Result<()> {
-    // SAFETY: `subkey` is a valid PCWSTR; RegDeleteTreeW recursively removes
-    // the key and all subkeys.
+    // SAFETY: `subkey` is a valid PCWSTR; RegDeleteTreeW removes the key and its subkeys.
     let r = unsafe { RegDeleteTreeW(root, PCWSTR(subkey.as_ptr())) };
     if r.0 == ERROR_SUCCESS || r.0 == ERROR_FILE_NOT_FOUND {
         Ok(())

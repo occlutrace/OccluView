@@ -1,8 +1,7 @@
-//! BCP-47 canonicalization and preferred-language resolution.
-//!
-//! Inputs are caller-provided lists; no OS calls.
+//! BCP-47 canonicalization and preferred-language resolution. Inputs are
+//! caller-provided lists; no OS calls.
 
-/// Fallback tag: plain English, always available.
+/// Fallback tag, always available.
 pub const FALLBACK_TAG: &str = "en";
 
 /// Canonical tags the resolver may return. Unavailable tags render English.

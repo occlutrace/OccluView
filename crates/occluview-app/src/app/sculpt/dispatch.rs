@@ -1,8 +1,5 @@
-//! One frame of the sculpt pointer gesture.
-//!
-//! Raw pointer events are dispatched in order, then presses wait in a queue
-//! until a worker is quiescent. A held primary button repeats dabs at
-//! `HOLD_DAB_INTERVAL_SEC`; the release performs the final drain and commit.
+//! One frame of the sculpt pointer gesture: events in order, presses queued until
+//! the worker is quiescent, then the release drains and commits.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -17,9 +14,7 @@ use crate::sculpt::sculpt_kernel::BrushRayStep;
 use crate::sculpt::sculpt_tool::{PendingSculptPress, StrokeState, HOLD_DAB_INTERVAL_SEC};
 
 impl SceneContext<'_> {
-    /// One frame of the sculpt gesture. Returns `true` only while the primary
-    /// button drives a sculpt this frame, so RMB orbit / MMB / wheel keep
-    /// working with a brush armed.
+    /// Returns `true` while the primary button drives a sculpt this frame.
     pub(in crate::app) fn handle_sculpt_drag(
         &mut self,
         ctx: &egui::Context,
@@ -38,7 +33,6 @@ impl SceneContext<'_> {
             return false;
         };
         if pan_drag_active {
-            // LMB+RMB pan takes the primary away; end the drag cleanly.
             self.tools.sculpt.pending_presses.clear();
             if !self.commit_sculpt_stroke(ctx) {
                 return true;
@@ -56,8 +50,7 @@ impl SceneContext<'_> {
             let has_press_event = pointer_events.iter().any(|event| {
                 matches!(event, SculptPointerEvent::PrimaryButton { pressed: true, .. })
             });
-            // Synthetic input can move PointerState without a raw
-            // PointerButton event.
+            // Synthetic input can move PointerState without a raw button event.
             if input.pointer.button_pressed(egui::PointerButton::Primary) && !has_press_event {
                 if let Some(position) = input.pointer.interact_pos() {
                     pointer_events.insert(
@@ -118,8 +111,7 @@ impl SceneContext<'_> {
             self.break_path();
         }
 
-        // The press ray remains immutable; only the eventual endpoint follows
-        // camera and brush changes while preparation is pending.
+        // Only the endpoint follows camera and brush changes; the press ray is fixed.
         let pending_index = self
             .tools
             .sculpt
@@ -316,7 +308,6 @@ impl SceneContext<'_> {
             .as_ref()
             .map(|stroke| stroke.layer_id)
         else {
-            // A held button without its recorded press cannot start a stroke.
             ctx.request_repaint();
             return true;
         };
@@ -403,8 +394,7 @@ impl SceneContext<'_> {
             return false;
         };
         if release_pending {
-            // The physical release performs the final drain and retries on
-            // failure.
+            // The release performs the final drain and retries on failure.
             let _ = self.commit_sculpt_stroke(ctx);
             return true;
         }

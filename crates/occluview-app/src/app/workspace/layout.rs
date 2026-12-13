@@ -7,13 +7,10 @@ use eframe::egui::{pos2, vec2, Rect};
 const MIN_RATIO: f32 = 0.05;
 const MAX_RATIO: f32 = 0.95;
 const DEFAULT_RATIO: f32 = 0.5;
-/// Width fraction from each outer edge that creates a new scene on release;
-/// the middle fifth stays a cancellation where a layer can be dropped back.
+/// Width fraction from each outer edge that creates a new scene on release.
 const EDGE_DROP_ZONE_FRACTION: f32 = 0.4;
 
-/// The band along one outer edge of the workspace that creates a scene on
-/// release. It spans `EDGE_DROP_ZONE_FRACTION` of the workspace width, so the
-/// middle stays a cancellation and a layer can still be dropped back.
+/// Band along one outer edge that creates a scene on release.
 pub(super) fn edge_drop_band(workspace_rect: Rect, side: SplitSide) -> Rect {
     let width = workspace_rect.width() * EDGE_DROP_ZONE_FRACTION;
     match side {
@@ -28,8 +25,7 @@ pub(super) fn edge_drop_band(workspace_rect: Rect, side: SplitSide) -> Rect {
     }
 }
 
-/// Requested workspace arrangement. It is kept separately from the effective
-/// frame so a narrow window can show one pane without losing the split ratio.
+/// Requested workspace arrangement, kept apart from the effective frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum WorkspaceLayout {
     Single {
@@ -75,8 +71,7 @@ impl WorkspaceLayout {
         }
     }
 
-    /// Compute this frame's pane rectangles. A narrow frame falls back to the
-    /// active pane while leaving `self` untouched for restoration on resize.
+    /// Pane rectangles for this frame; a narrow frame falls back to the active pane without changing `self`.
     #[must_use]
     pub(crate) fn effective_rects(
         self,
@@ -129,7 +124,6 @@ impl WorkspaceLayout {
     }
 }
 
-/// UI-derived sizing constraints; tool-panel requirements stay with the UI.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct LayoutConstraints {
     pub(crate) divider_width: f32,
@@ -145,15 +139,13 @@ impl Default for LayoutConstraints {
     }
 }
 
-/// Rect assigned to one stable pane identity.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct PaneRect {
     pub(crate) pane: PaneId,
     pub(crate) rect: Rect,
 }
 
-/// Effective geometry for a frame; differs from requested layout only when
-/// the available width cannot preserve both panes' minimum usable width.
+/// Frame geometry, which falls back to one pane when the width is too small.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum EffectiveLayout {
     Single {

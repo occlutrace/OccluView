@@ -19,8 +19,7 @@ pub(crate) const EDGE_ON_COS: f64 = 0.15;
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {
-    /// Pre-dab position of a group: the snapshot where this dab stamped it,
-    /// otherwise the current position.
+    /// Pre-dab position: the snapshot where this dab stamped the group, else current.
     pub(super) fn pre_group(&self, group: u32) -> DVec3 {
         if self.snapshot_stamp[group as usize] == self.snapshot_generation {
             let p = self.pre_pos[group as usize];
@@ -74,8 +73,7 @@ impl SculptSession {
     }
 }
 
-/// Rounding slack for f32 cross products, so a rigid translation is not read as
-/// new collapse.
+/// Rounding slack so a rigid translation is not read as new collapse.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

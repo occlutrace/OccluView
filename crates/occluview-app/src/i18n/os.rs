@@ -1,22 +1,14 @@
-//! OS locale source abstraction.
-//!
-//! Resolution reads no ambient locale directly: sources are injected, so tests
-//! are hermetic. Linux reads the gettext environment; other platforms use
-//! `sys-locale`.
+//! OS locale source abstraction. Sources are injected so tests are hermetic.
+//! Linux reads the gettext environment; other platforms use `sys-locale`.
 
 /// A provider of the ordered OS preferred UI language list.
 pub(crate) trait OsLocaleSource {
-    /// Ordered preferred languages, most-preferred first.
-    /// Items may use any common shape (`ru-RU`, `ru_RU`, `ru`,
-    /// `LANGUAGE`-style `de:fr` lists, split before matching).
+    /// Preferred languages, most-preferred first; any common tag shape is accepted.
     fn preferred_languages(&self) -> Vec<String>;
 }
 
 /// Production source.
-///
-/// On Linux the gettext locale environment is authoritative, in order:
-/// `LANGUAGE` (colon-separated priority list) > `LC_ALL` > `LC_MESSAGES` >
-/// `LANG`. Elsewhere `sys-locale` provides the preferred list.
+/// Linux reads `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG` in that order; `sys-locale` elsewhere.
 pub(crate) struct SystemLocaleSource;
 
 impl OsLocaleSource for SystemLocaleSource {
@@ -40,7 +32,6 @@ impl OsLocaleSource for SystemLocaleSource {
     }
 }
 
-/// Pure Linux environment folding, tested without touching ambient env.
 #[cfg(target_os = "linux")]
 fn linux_preferred_from_env(
     language: Option<String>,
@@ -61,7 +52,6 @@ fn linux_preferred_from_env(
     out
 }
 
-/// Split a colon-separated `LANGUAGE`-style value, dropping empties.
 #[cfg(target_os = "linux")]
 fn split_env_list(value: &str) -> Vec<String> {
     value
@@ -72,8 +62,7 @@ fn split_env_list(value: &str) -> Vec<String> {
         .collect()
 }
 
-/// Prefer the gettext environment; fall back to `sys-locale` when it
-/// yields nothing (bare container, unset locale variables).
+/// Gettext environment wins; `sys-locale` fills in when it is empty.
 #[cfg(target_os = "linux")]
 fn preferred_from_env_or_system(env: Vec<String>, system: Vec<String>) -> Vec<String> {
     if env.is_empty() {
@@ -105,8 +94,6 @@ mod tests {
 
     #[test]
     fn system_source_resolves_without_ambient_dependence() {
-        // Must return a usable tag on any machine; the exact value depends
-        // on ambient OS locale, so only shape is asserted here.
         let tag = resolve_with(&SystemLocaleSource);
         assert!(!tag.is_empty());
     }
@@ -121,8 +108,6 @@ mod tests {
 
     #[test]
     fn linux_env_shapes_are_accepted() {
-        // `LC_MESSAGES=ru_RU.UTF-8`-style values and Unix `@euro`
-        // variants; suffixes are stripped before canonicalization.
         let source = Fixed(vec!["ru_RU.UTF-8", "de"]);
         assert_eq!(resolve_with(&source), "ru");
         let variant = Fixed(vec!["de_DE@euro"]);
@@ -131,7 +116,6 @@ mod tests {
 
     #[test]
     fn colon_separated_language_lists_fall_through_in_order() {
-        // `LANGUAGE=pt_PT:de_DE` must resolve German, not English.
         let source = Fixed(vec!["pt_PT:de_DE"]);
         assert_eq!(resolve_with(&source), "de");
         let source = Fixed(vec!["xx:ru-RU"]);

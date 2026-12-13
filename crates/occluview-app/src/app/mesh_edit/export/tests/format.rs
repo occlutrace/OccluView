@@ -39,7 +39,6 @@ fn default_layer_export_name_uses_source_format() -> Result<()> {
     Ok(())
 }
 
-// A scan keeps the writable format of the file it came from.
 #[test]
 fn a_scan_keeps_its_own_writable_format() {
     let Ok(scene) = exportable_scene() else {
@@ -61,7 +60,6 @@ fn a_scan_keeps_its_own_writable_format() {
     }
 }
 
-// A point cloud cannot be written as STL, so a forced STL is offered as PLY.
 #[test]
 fn a_forced_stl_falls_back_to_ply_for_a_point_cloud() {
     let cloud = Mesh::point_cloud(Some("points".to_owned()), vec![Vertex::at(Vec3::ZERO)]);
@@ -69,7 +67,6 @@ fn a_forced_stl_falls_back_to_ply_for_a_point_cloud() {
         representable_export_format(MeshWriteFormat::StlBinary, &cloud),
         MeshWriteFormat::PlyBinaryLittleEndian
     );
-    // And the automatic choice never asks for STL in the first place.
     let paths = vec![PathBuf::from("points.stl")];
     assert_eq!(
         automatic_export_format(&paths, 0, &cloud),
@@ -90,12 +87,10 @@ fn a_forced_stl_falls_back_to_ply_for_a_point_cloud() {
     );
 }
 
-// STL cannot carry colour, so a coloured scan is offered as PLY.
 #[test]
 fn a_forced_stl_falls_back_to_ply_so_colour_is_not_thrown_away() {
     use occluview_core::MeshTexture;
 
-    // A textured scan: the atlas and its mapping both live only in PLY.
     let Ok(scene) = exportable_scene() else {
         panic!("required test setup or expected result was missing");
     };
@@ -107,7 +102,6 @@ fn a_forced_stl_falls_back_to_ply_so_colour_is_not_thrown_away() {
         "a textured scan must not be proposed as STL"
     );
 
-    // A scan whose colour is per-vertex, with no atlas at all.
     let coloured = Mesh::new(
         Some("coloured".to_owned()),
         vec![
@@ -125,7 +119,6 @@ fn a_forced_stl_falls_back_to_ply_so_colour_is_not_thrown_away() {
         "a vertex-coloured scan must not be proposed as STL"
     );
 
-    // A scan with a mapping but no image keeps it only in PLY too.
     let mapped = Mesh::new(
         Some("mapped".to_owned()),
         vec![
@@ -143,7 +136,6 @@ fn a_forced_stl_falls_back_to_ply_so_colour_is_not_thrown_away() {
         "a mapped scan must not be proposed as STL"
     );
 
-    // PLY and OBJ are never second-guessed: only STL loses the payload.
     assert_eq!(
         representable_export_format(MeshWriteFormat::PlyBinaryLittleEndian, &coloured),
         MeshWriteFormat::PlyBinaryLittleEndian
@@ -154,14 +146,12 @@ fn a_forced_stl_falls_back_to_ply_so_colour_is_not_thrown_away() {
     );
 }
 
-// A source format with no writer is replaced by the format that carries the payload.
 #[test]
 fn a_read_only_input_is_offered_the_format_that_carries_what_it_holds() {
     use occluview_core::MeshTexture;
 
     let paths = vec![PathBuf::from("/scans/upper.glb")];
 
-    // A textured scan must come out PLY.
     let Ok(scene) = exportable_scene() else {
         panic!("required test setup or expected result was missing");
     };
@@ -176,7 +166,6 @@ fn a_read_only_input_is_offered_the_format_that_carries_what_it_holds() {
     );
     assert_eq!(mesh_write_extension(proposed), "ply");
 
-    // The same scan with colour on its vertices, no atlas.
     let coloured = Mesh::new(
         Some("upper".to_owned()),
         vec![
@@ -192,7 +181,6 @@ fn a_read_only_input_is_offered_the_format_that_carries_what_it_holds() {
         MeshWriteFormat::PlyBinaryLittleEndian
     );
 
-    // A scan with a mapping but no image: STL would lose the mapping too.
     let mapped = Mesh::new(
         Some("upper".to_owned()),
         vec![
@@ -208,7 +196,6 @@ fn a_read_only_input_is_offered_the_format_that_carries_what_it_holds() {
         MeshWriteFormat::PlyBinaryLittleEndian
     );
 
-    // A geometry-only .glb loses nothing as STL, so STL is what it gets.
     let Ok(plain) = exportable_scene().map(|scene| (*scene.meshes()[0].mesh).clone()) else {
         panic!("required test setup or expected result was missing");
     };
@@ -221,8 +208,6 @@ fn a_read_only_input_is_offered_the_format_that_carries_what_it_holds() {
     );
 }
 
-/// A writable source format is kept, unless it cannot carry what the scan
-/// holds: OBJ has no image, STL has no colour at all.
 #[test]
 fn a_source_format_that_cannot_carry_the_payload_yields_to_ply() {
     use occluview_core::MeshTexture;
@@ -249,7 +234,6 @@ fn a_source_format_that_cannot_carry_the_payload_yields_to_ply() {
         "PLY already is the format that holds it"
     );
 
-    // A vertex-coloured scan: STL yields, OBJ keeps (it carries RGB).
     let coloured = Mesh::new(
         Some("upper".to_owned()),
         vec![

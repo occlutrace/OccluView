@@ -119,7 +119,6 @@ impl LocaleManager {
         (catalogs, fallback)
     }
 
-    /// Starts from the sidecar preference and an OS locale source.
     pub(crate) fn startup(
         state_dir: Option<&Path>,
         source: &dyn os::OsLocaleSource,

@@ -2,8 +2,6 @@ use super::{Offscreen, RenderDeadline};
 use crate::error::RenderError;
 use std::sync::mpsc;
 
-/// Bytes per row for a copy out of a width-pixel RGBA8 texture, rounded up to
-/// wgpu's 256-byte row alignment.
 pub(super) fn padded_bytes_per_row(width: u32) -> u32 {
     let unpadded = width * 4;
     unpadded.div_ceil(256) * 256
@@ -56,10 +54,9 @@ impl Offscreen {
         )
     }
 
-    /// Copy the mapped rows out of a readback buffer, skipping row padding.
-    /// `padded_bytes_per_row` must be at least `width * 4` and the buffer must
-    /// hold `padded_bytes_per_row * height` bytes; a mismatch panics on the row
-    /// slice.
+    /// Copy mapped rows out of a readback buffer in framebuffer order, skipping
+    /// row padding. Panics if `row_stride_bytes` is under `width * 4` or the
+    /// buffer does not hold `row_stride_bytes * height` bytes.
     pub(super) fn read_back_extent(
         &self,
         output_buffer: &wgpu::Buffer,
@@ -78,10 +75,8 @@ impl Offscreen {
             submission_index: None,
             timeout: poll_timeout,
         });
-        // Drain the GPU error latch before reading pixels: `poll` does not
-        // surface a refused allocation or lost device, so without this check
-        // the frame reads as a valid empty image and Explorer caches that
-        // thumbnail against the file timestamp, never recomputing it.
+        // `poll` does not surface a refused allocation or lost device, and a
+        // blank frame would be cached as a valid thumbnail.
         if let Some(error) = self.renderer.take_gpu_error() {
             output_buffer.unmap();
             return Err(RenderError::Surface(error));
@@ -100,9 +95,7 @@ impl Offscreen {
             ))),
         };
         if let Err(error) = mapped {
-            // `unmap` cancels an outstanding map operation, so the local
-            // readback buffer is not dropped while wgpu still considers it
-            // mapped or pending.
+            // Cancel the pending map before the buffer is dropped.
             output_buffer.unmap();
             return Err(error);
         }
@@ -123,10 +116,6 @@ impl Offscreen {
         })();
         output_buffer.unmap();
         let pixels = pixels_result?;
-
-        // Rows are returned top-down in framebuffer order. Consumers paint them
-        // without flipping, so reversing here would mirror every thumbnail and
-        // preview.
         Ok(pixels)
     }
 }

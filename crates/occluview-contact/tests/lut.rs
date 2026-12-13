@@ -1,6 +1,4 @@
-//! Packing the field for the GPU.
-//!
-//! Every measured value must survive the round trip unchanged; a non-finite
+//! Packing the field for the GPU. Values round-trip bit for bit; a non-finite
 //! value becomes [`FIELD_FAR_SENTINEL_MM`].
 
 #![allow(
@@ -13,8 +11,7 @@
 
 use occluview_contact::{pack_field_texels, FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM};
 
-/// A spread of real readings round-trips bit for bit, and a non-finite one
-/// becomes the finite far sentinel.
+/// Finite readings round-trip; non-finite ones become the far sentinel.
 #[test]
 fn every_measured_value_survives_the_round_trip() {
     let values = [
@@ -53,15 +50,12 @@ fn every_measured_value_survives_the_round_trip() {
         );
     }
 
-    // The last row is padding, and a padding texel has to be harmless: a huge
-    // penetration depth there would paint a stray mark if the vertex stage ever
-    // read past the end.
+    // Padding texels stay harmless if the vertex stage reads past the end.
     for texel in values.len()..usize::try_from(packed.width * packed.height).unwrap() {
         assert_eq!(decode(&packed.rgba, texel), FIELD_FAR_SENTINEL_MM);
     }
 }
 
-/// The row length is the caller's device limit, narrowed to the data.
 #[test]
 fn the_row_length_never_widens_past_the_value_count() {
     let values = vec![0.0_f32; 6];
@@ -79,7 +73,6 @@ fn the_row_length_never_widens_past_the_value_count() {
     assert_eq!(one.height, 6);
 }
 
-/// An empty field is still a texture the shader can bind.
 #[test]
 fn an_empty_field_packs_one_sentinel_texel() {
     let packed = pack_field_texels(&[], 4096);
@@ -89,8 +82,6 @@ fn an_empty_field_packs_one_sentinel_texel() {
     assert_eq!(decode(&packed.rgba, 0), FIELD_FAR_SENTINEL_MM);
 }
 
-/// The sentinel is finite, past every law's painted range, and inside the
-/// search radius: the three properties the packing depends on.
 #[test]
 fn the_sentinel_is_a_value_no_law_paints_and_no_probe_stops_at() {
     assert!(FIELD_FAR_SENTINEL_MM.is_finite());
@@ -106,7 +97,6 @@ fn the_sentinel_is_a_value_no_law_paints_and_no_probe_stops_at() {
     assert!(FIELD_FAR_SENTINEL_MM > 0.0);
 }
 
-/// The little-endian byte order the shader's shift-and-or decode assumes.
 #[test]
 fn a_texel_is_the_little_endian_f32_bit_pattern() {
     let packed = pack_field_texels(&[-0.25_f32], 1);
@@ -114,7 +104,6 @@ fn a_texel_is_the_little_endian_f32_bit_pattern() {
     assert_eq!(packed.rgba, (-0.25_f32).to_le_bytes().to_vec());
 }
 
-/// One texel, decoded the way the shader decodes it.
 fn decode(rgba: &[u8], texel: usize) -> f32 {
     let offset = texel * 4;
     let bytes = [

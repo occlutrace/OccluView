@@ -5,8 +5,7 @@ use crate::align::align_tool::{AlignPoint, AlignTool, ClickOutcome};
 use glam::Vec3;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 
-/// Three distinct scene layer ids. Ids are issued by the scene, so this builds
-/// a real scene rather than inventing them.
+/// Three distinct layer ids from a real scene.
 fn ids() -> [SceneMeshId; 3] {
     let mut scene = Scene::new();
     for _ in 0..3 {
@@ -76,8 +75,7 @@ fn a_click_on_another_layer_completes_the_first_pair() {
 fn a_completed_pair_keeps_each_half_on_its_own_layer() {
     let [a, b, _] = ids();
     let mut tool = armed();
-    // Click the fixed side first on the second pair: the pair must still be
-    // stored moving-first, or a fit would run backwards.
+    // Click the fixed side first; the pair must still store moving-first.
     tool.click(point(a, Vec3::ZERO));
     tool.click(point(b, Vec3::X));
     tool.click(point(b, Vec3::Y));
@@ -239,7 +237,6 @@ fn disarming_drops_the_session() {
     assert_eq!(tool.moving_layer(), None);
 }
 
-/// Two scans imply a pair from scene order; the first clicked scan becomes the mover.
 #[test]
 fn the_first_clicked_scan_is_the_one_that_moves_even_after_a_guess() {
     let [a, b, _] = ids();
@@ -264,7 +261,6 @@ fn the_first_clicked_scan_is_the_one_that_moves_even_after_a_guess() {
     );
 }
 
-/// Clicking the scan the guess already had right changes nothing.
 #[test]
 fn a_guess_the_operator_agrees_with_is_left_alone() {
     let [a, b, _] = ids();
@@ -279,7 +275,6 @@ fn a_guess_the_operator_agrees_with_is_left_alone() {
     );
 }
 
-/// A click that reverses the guessed pair must report the swap exactly once.
 #[test]
 fn a_click_that_turns_the_pair_around_reports_the_swap_once() {
     let [a, b, _] = ids();
@@ -295,9 +290,6 @@ fn a_click_that_turns_the_pair_around_reports_the_swap_once() {
     );
 }
 
-/// A second click never re-decides. The roles are settled by the first point,
-/// and a pair is placed by clicking alternately, so re-deciding on every click
-/// would flip the direction on the way to placing one arrow.
 #[test]
 fn only_the_first_click_decides_the_direction() {
     let [a, b, _] = ids();
@@ -310,9 +302,6 @@ fn only_the_first_click_decides_the_direction() {
     assert_eq!(tool.pairs().len(), 1);
 }
 
-/// Swapping trades the roles and takes the placed arrows with them. A pair holds
-/// "the moving point and its partner", so leaving the halves alone would fit the
-/// scans with every correspondence reversed.
 #[test]
 fn swapping_the_pair_turns_the_arrows_round_too() {
     let [a, b, _] = ids();
@@ -361,7 +350,6 @@ fn a_half_named_pair_cannot_be_turned_round() {
     assert_eq!(tool.moving_layer(), Some(a));
 }
 
-/// Clear drops the guess, so the next click decides from scratch.
 #[test]
 fn clearing_a_guessed_pair_leaves_nothing_guessed() {
     let [a, b, c] = ids();

@@ -3,8 +3,6 @@ use std::collections::HashMap;
 
 #[test]
 fn a_crease_survives_a_group_past_the_pairwise_threshold() {
-    // Two clusters ninety degrees apart at one position: averaging the whole
-    // group would put the mean on the bisector, 45 degrees off each side.
     let group = MAX_PAIRWISE_DUPLICATE_GROUP + 144;
     let mut vertices = Vec::with_capacity(group);
     for i in 0..group {
@@ -44,8 +42,6 @@ fn a_crease_survives_a_group_past_the_pairwise_threshold() {
 
 #[test]
 fn a_coherent_group_past_the_threshold_still_averages_to_one_normal() {
-    // The counterweight: clustering must not stop a genuinely coherent
-    // pile from being smoothed, which is what the bounded path is for.
     let group = MAX_PAIRWISE_DUPLICATE_GROUP + 144;
     let mut vertices = Vec::with_capacity(group);
     for i in 0..group {
@@ -68,8 +64,7 @@ fn a_coherent_group_past_the_threshold_still_averages_to_one_normal() {
     }
 }
 
-/// Deterministic LCG (not the `rand` crate) so parity tests are
-/// reproducible without a dependency.
+/// Deterministic LCG so parity tests need no `rand` dependency.
 struct Lcg(u64);
 
 impl Lcg {
@@ -89,8 +84,7 @@ impl Lcg {
     }
 }
 
-/// HashMap grouping in vertex-index order; reference for the sort-based
-/// path.
+/// HashMap grouping; reference for the sort-based path.
 fn brute_force_smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     let mut groups: HashMap<[i32; 3], Vec<usize>> = HashMap::with_capacity(vertices.len());
     for (index, vertex) in vertices.iter().enumerate() {
@@ -161,8 +155,7 @@ fn assert_bitwise_equal_normals(a: &[Vertex], b: &[Vertex]) {
 #[test]
 fn sort_based_matches_brute_force_on_randomized_soup() {
     let mut rng = Lcg(0x1234_5678_9abc_def0);
-    // A small pool of quantized positions reused across many vertices
-    // guarantees plenty of duplicate-position groups of varying size.
+    // A small position pool guarantees duplicate groups of varying size.
     let pool: Vec<[f32; 3]> = (0..12)
         .map(|_| {
             [
@@ -199,10 +192,7 @@ fn sort_based_matches_brute_force_on_randomized_soup() {
 
 #[test]
 fn sort_based_matches_brute_force_with_disagreeing_normals_across_threshold() {
-    // Same quantized position, four vertices: two normals that agree,
-    // one that disagrees (dot near zero), and a near-duplicate position
-    // within the quantization epsilon. This exercises both branches of the
-    // dot-threshold check and the position tolerance.
+    // Agreeing, disagreeing and near-duplicate positions in one group.
     let base = Vec3::new(0.1, -0.2, 0.3);
     let agree_a = Vec3::new(0.0, 0.0, 1.0);
     let agree_b = Vec3::new(0.05, 0.0, 0.999).normalize();

@@ -1,10 +1,6 @@
-//! Launch-time update check and the "update available" notice.
-//!
-//! Policy: offer, never install silently. A background check runs at launch
-//! when enabled and can be requested from Settings. A newer release shows a
-//! corner notice offering Download, then Install & restart. Network and
-//! verification work lives in `occluview-update`, and this module is only the
-//! state machine and egui glue. `OCCLUVIEW_NO_UPDATE_CHECK=1` disables it.
+//! Launch-time update check and notice: offer, never install silently. Network
+//! and verification live in `occluview-update`; `OCCLUVIEW_NO_UPDATE_CHECK=1`
+//! disables the check.
 
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -18,7 +14,7 @@ fn schedule_worker_poll(ctx: &egui::Context) {
     ctx.request_repaint_after(WORKER_POLL_INTERVAL);
 }
 
-/// Path of the "skip this version" marker; one semver string, plain text.
+/// Path of the "skip this version" marker; one semver string.
 fn skipped_version_path() -> Option<PathBuf> {
     crate::desktop::app_paths::app_state_dir().map(|dir| dir.join("skipped-update"))
 }
@@ -40,8 +36,7 @@ fn store_skipped_version(version: &str) {
             return;
         }
     }
-    // A failed write means the release is offered again next launch; log it,
-    // do not show a dialog.
+    // A failed write only means the release is offered again next launch.
     if let Err(error) = std::fs::write(path, version) {
         tracing::warn!(error = ?error, "could not remember the skipped version");
     }
@@ -88,7 +83,6 @@ pub(crate) enum UpdateCheckStatus {
 
 type CheckResult = Result<Option<AvailableUpdate>, String>;
 
-/// Launch-time update notice state; owned by the app, drawn every frame.
 pub(crate) struct UpdateNotice {
     phase: Phase,
     check_status: UpdateCheckStatus,
@@ -96,15 +90,14 @@ pub(crate) struct UpdateNotice {
     download_rx: Option<mpsc::Receiver<DownloadEvent>>,
 }
 
-/// Directory for a downloaded installer awaiting install. Must be private to
-/// this account so the verified file cannot be swapped before install.
+/// Download directory for an installer awaiting install; must be private to
+/// this account so the verified file cannot be swapped.
 fn update_download_dir() -> Option<PathBuf> {
     crate::desktop::app_paths::app_state_dir().map(|dir| dir.join("updates"))
 }
 
 impl UpdateNotice {
-    /// Start the once-per-launch background check. The env var is a hard
-    /// override (CI, packaging); the setting only applies when it is unset.
+    /// Start the once-per-launch check. The env var overrides the setting.
     pub(crate) fn begin_check(setting_enabled: bool) -> Self {
         let mut notice = Self::idle();
         if std::env::var_os("OCCLUVIEW_NO_UPDATE_CHECK").is_some() {
@@ -233,7 +226,6 @@ impl UpdateNotice {
                 self.download_rx = None;
             }
         }
-        // A download in flight animates a progress bar: keep frames coming.
         if matches!(self.phase, Phase::Downloading { .. }) {
             schedule_worker_poll(ctx);
         }
@@ -513,8 +505,7 @@ fn draw_ready(
         ))
         .strong(),
     );
-    // The handoff wording is platform-specific:
-    // `update-ready-hint-windows` / `update-ready-hint-other`.
+    // Handoff wording is platform-specific.
     let handoff_hint = if cfg!(target_os = "windows") {
         locale.tr(crate::i18n::message_id!("update-ready-hint-windows"))
     } else {
@@ -545,9 +536,8 @@ fn draw_ready(
             )
             .clicked()
         {
-            // Verified again here, not only at download time: what was
-            // checked and what is about to reach a privileged installer are
-            // separated by this click.
+            // Verified again here: this click separates the check from a
+            // privileged install.
             match occluview_update::verify_and_launch_installer(update, installer) {
                 Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                 Err(error) => *next_phase = Some(Phase::Failed(error.to_string())),
@@ -586,8 +576,7 @@ fn draw_failed(
     }
 }
 
-/// Downloaded fraction in `0.0..=1.0`. The ratio is computed in integer
-/// permille, then scaled by `1000.0` in `f32`.
+/// Downloaded fraction in `0.0..=1.0`.
 fn progress_fraction(received: u64, total: Option<u64>) -> f32 {
     let Some(total) = total.filter(|&total| total > 0) else {
         return 0.0;

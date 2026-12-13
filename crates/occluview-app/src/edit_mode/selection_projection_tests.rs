@@ -39,8 +39,8 @@ fn selection_projection_rejects_invalid_camera_scale_and_viewport() {
     }
 }
 
-// Run a full-viewport polygon over `mesh` and return (selected, total); only
-// the front-facing test can reject a face.
+// Full-viewport polygon over `mesh`, returning (selected, total); only the
+// front-facing test can reject a face.
 fn surface_selected(mesh: Mesh, camera: &Camera) -> (usize, usize) {
     let triangle_count = mesh.triangle_count();
     let mut scene = Scene::new();
@@ -76,8 +76,7 @@ fn rot_y(p: Vec3, a: f32) -> Vec3 {
     Vec3::new(p.x * c + p.z * s, p.y, -p.x * s + p.z * c)
 }
 
-/// Flat grid facing +z, rotated by `rotate` and translated by `offset`.
-/// Outward-wound (normal +z before rotation).
+/// Flat grid facing +z before `rotate`, outward-wound.
 fn grid_plane(side: u32, extent: f32, rotate: impl Fn(Vec3) -> Vec3, offset: Vec3) -> Mesh {
     let side_f = f32::from(u16::try_from(side).unwrap_or(1)).max(1.0);
     let mut vertices = Vec::new();
@@ -100,9 +99,8 @@ fn grid_plane(side: u32, extent: f32, rotate: impl Fn(Vec3) -> Vec3, offset: Vec
     Mesh::new(Some("grid".into()), vertices, indices).unwrap_or_else(|_| Mesh::empty())
 }
 
-/// Outward-wound annular cap from 10 to 75 degrees off the pole; `front` faces
-/// the camera. The range avoids the coincident-pole degenerate fan and the
-/// grazing equator, so every face is a clean, non-degenerate front/back face.
+/// Outward-wound annular cap away from the pole and equator, so every face is
+/// non-degenerate.
 fn hemisphere(rings: u32, segs: u32, radius: f32, front: bool) -> Mesh {
     let sign = if front { 1.0 } else { -1.0 };
     let phi_min = 10.0_f32.to_radians();
@@ -139,8 +137,6 @@ fn hemisphere(rings: u32, segs: u32, radius: f32, front: bool) -> Mesh {
 
 #[test]
 fn surface_selects_flat_plane_facing_camera() {
-    // A flat grid squarely facing the camera: every front face is enclosed
-    // and selected. Guards against ever culling a plainly-visible flat area.
     let (sel, total) = surface_selected(
         grid_plane(16, 30.0, |p| p, Vec3::ZERO),
         &ortho_camera_above(),
@@ -150,8 +146,6 @@ fn surface_selects_flat_plane_facing_camera() {
 
 #[test]
 fn surface_selects_tilted_planes() {
-    // Rotated about X across a wide oblique range; still fully front-facing
-    // (normal keeps a positive component toward the viewer), so all select.
     for &tilt in &[30.0_f32, 60.0, 85.0] {
         let a = tilt.to_radians();
         let (sel, total) = surface_selected(
@@ -164,8 +158,6 @@ fn surface_selects_tilted_planes() {
 
 #[test]
 fn surface_selects_oblique_flat_patch_offset_from_view_axis() {
-    // An oblique, laterally offset flat patch: with one constant view direction
-    // every face stays front-facing.
     for &beta in &[70.0_f32, 78.0, 84.0] {
         let a = beta.to_radians();
         for &off_x in &[20.0_f32, 30.0] {
@@ -183,9 +175,6 @@ fn surface_selects_oblique_flat_patch_offset_from_view_axis() {
 
 #[test]
 fn surface_selects_dome_front_but_not_back() {
-    // A dome facing the camera fully selects (all front-facing); the same
-    // dome turned away selects nothing (all back-facing). The front-facing
-    // gate must keep culling true back faces.
     let (front_sel, front_total) =
         surface_selected(hemisphere(16, 24, 30.0, true), &ortho_camera_above());
     assert_eq!(front_sel, front_total, "front dome must fully select");
@@ -197,9 +186,7 @@ fn surface_selects_dome_front_but_not_back() {
 
 #[test]
 fn surface_selects_by_geometry_ignoring_stored_vertex_normals() {
-    // A plane built with authored -z normals. Mesh::new repairs them to +z on a
-    // mesh this size, so this selects the repaired plane; keeping authored
-    // normals needs Mesh::new_preserving_sculpt_normals.
+    // Mesh::new repairs authored -z normals to +z at this mesh size.
     let side: u32 = 16;
     let side_f = f32::from(u16::try_from(side).unwrap_or(1)).max(1.0);
     let extent = 20.0_f32;

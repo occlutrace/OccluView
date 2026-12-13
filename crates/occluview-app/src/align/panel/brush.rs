@@ -21,7 +21,6 @@ pub(crate) enum BrushPanelAction {
     Close,
 }
 
-/// Inputs for one Brush window frame.
 pub(crate) struct BrushPanelView<'a> {
     pub(crate) viewport_rect: egui::Rect,
     pub(crate) brush: &'a mut AlignBrush,
@@ -147,7 +146,6 @@ fn mesh_selection(
     }
 }
 
-/// Whole-mesh mask commands, driven off [`MaskCommand::ALL`].
 fn mask_commands(
     ui: &mut egui::Ui,
     enabled: bool,
@@ -179,7 +177,6 @@ fn mask_commands(
     action
 }
 
-/// Brush size and the standing stroke direction.
 fn brush_size(
     ui: &mut egui::Ui,
     brush: &mut AlignBrush,
@@ -220,7 +217,6 @@ fn brush_size(
     }
 }
 
-/// The automatic-marking radius.
 fn auto_radius(
     ui: &mut egui::Ui,
     brush: &mut AlignBrush,

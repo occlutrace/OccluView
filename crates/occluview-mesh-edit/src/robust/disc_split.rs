@@ -22,8 +22,7 @@ struct PhysicalComponent {
 /// Split a prepared solid at one placement without rebuilding its shell union.
 ///
 /// # Errors
-/// Invalid placement, missed or ambiguous cut, or components that do not group
-/// into two sides.
+/// Invalid placement, missed or ambiguous cut, or ungroupable components.
 pub fn split_prepared_with_separator_disc(
     prepared: &PreparedRobustSolid,
     transform: &[f64; 12],
@@ -113,8 +112,7 @@ pub fn split_prepared_with_separator_disc(
     })
 }
 
-/// Split one raw mesh with an identity placement; preparation runs on every
-/// call.
+/// Split one raw mesh with an identity placement; preparation runs every call.
 ///
 /// # Errors
 /// Preparation or splitting failure.
@@ -135,9 +133,8 @@ pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, Robust
     part_from_manifold(manifold)
 }
 
-/// Verify that a closed world-space mesh does not enter the separator body.
-/// `tolerance_mm` shrinks the tested cylinder so quantization contact is not
-/// read as overlap.
+/// Verify that a closed world-space mesh does not enter the separator body;
+/// `tolerance_mm` shrinks the tested cylinder.
 ///
 /// # Errors
 /// Malformed input, or a rejected clearance.

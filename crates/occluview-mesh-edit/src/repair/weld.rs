@@ -1,27 +1,23 @@
 //! Pass 1: weld duplicate vertices.
 //!
-//! The weld key is position plus color and UV bits; a position duplicated
-//! with different attributes stays split. The lowest original index of an
-//! equal-key run is the representative, and other references are re-pointed
-//! to it. No position changes and nothing is averaged.
+//! Vertices weld only when position, color and UV all match; the lowest original
+//! index represents the run. No position changes and nothing is averaged.
 
 use glam::DVec3;
 
 use super::RepairReport;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError};
 
-/// Position + color + UV bit patterns. Equal keys weld.
+/// Position + color + UV bit patterns; equal keys weld.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum WeldKey {
     Exact([u32; 3], [u8; 4], [u32; 2]),
     Quantized([u64; 3], [u8; 4], [u32; 2]),
 }
 
-/// Weld vertices whose position, color, and UV payload match.
-///
-/// The position key is quantized with a step of `weld_epsilon`, capped at
-/// `1e-3` of the full vertex bounding-box diagonal. `exact_only` requires
-/// bit-identical positions instead, with signed zero normalized.
+/// Weld vertices whose position, color, and UV payload match. Position keys
+/// quantize by `weld_epsilon`, capped at `1e-3` of the bounding-box diagonal;
+/// `exact_only` requires bit-identical positions, with signed zero normalized.
 pub(super) fn merge_vertices(
     mesh: &mut MeshEditBuffers,
     weld_epsilon: f32,
@@ -42,8 +38,7 @@ pub(super) fn merge_vertices(
         .collect();
     keyed.sort_unstable();
 
-    // Equal-key runs; the run head (lowest original index, since the index is
-    // the sort tiebreaker) is the representative every member maps onto.
+    // The run head is the lowest original index and becomes the representative.
     let mut representative_of: Vec<usize> = (0..vertex_count).collect();
     let mut run_start = 0;
     for scan in 1..=keyed.len() {
@@ -68,7 +63,6 @@ pub(super) fn merge_vertices(
         return Ok(());
     }
 
-    // Compact: representatives keep their relative order; duplicates vanish.
     let mut new_index = vec![0_u32; vertex_count];
     let mut kept: Vec<EditVertex> = Vec::with_capacity(vertex_count - welded);
     for (index, &representative) in representative_of.iter().enumerate() {
@@ -88,8 +82,7 @@ pub(super) fn merge_vertices(
     Ok(())
 }
 
-/// `weld_epsilon` capped at `1e-3` of the bounding-box diagonal, so a huge
-/// caller epsilon cannot merge distinct anatomy on a small mesh.
+/// `weld_epsilon` capped at `1e-3` of the bounding-box diagonal.
 fn effective_epsilon(vertices: &[EditVertex], weld_epsilon: f32) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
@@ -137,7 +130,6 @@ fn exact_position_key(value: f32) -> u32 {
     }
 }
 
-/// Bit pattern of the rounded grid coordinate; distant positions stay distinct.
 fn axis_key(value: f32, epsilon: f64) -> u64 {
     if !value.is_finite() {
         return 0;

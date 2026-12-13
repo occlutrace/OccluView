@@ -10,7 +10,6 @@ use super::{
 };
 
 impl WorkspaceHistory {
-    /// Reserve a pending edit command; transfers are rejected.
     pub(crate) fn push_pending_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
@@ -34,8 +33,7 @@ impl WorkspaceHistory {
         })?;
         Some(id)
     }
-    /// Mutate a pending payload in place; `false` if the id is missing or the
-    /// payload type differs.
+    /// Mutate a pending payload in place; `false` if the id is missing or the type differs.
     pub(crate) fn update_pending<T: Any>(
         &mut self,
         id: HistoryCommandId,
@@ -51,8 +49,7 @@ impl WorkspaceHistory {
         self.recount_bytes();
         true
     }
-    /// Move a pending edit into the undo timeline; `false` if it is absent or a
-    /// transfer.
+    /// Move a pending edit into the undo timeline; `false` if absent or a transfer.
     pub(crate) fn commit_pending_edit(&mut self, id: HistoryCommandId) -> bool {
         let Some(pending) = self.pending.remove(&id) else {
             return false;
@@ -80,7 +77,6 @@ impl WorkspaceHistory {
         self.trim_to_budget_keep(Some(id));
         self.entries.contains_key(&id)
     }
-    /// Drop a pending command; `false` if it is absent.
     pub(crate) fn discard_pending(&mut self, id: HistoryCommandId) -> bool {
         let Some(_pending) = self.pending.remove(&id) else {
             return false;
@@ -88,8 +84,7 @@ impl WorkspaceHistory {
         self.recount_bytes();
         true
     }
-    /// Top of the undo/redo stack, or `None` when the scope is empty or the step
-    /// predates an open checkpoint.
+    /// Top of the stack, or `None` when empty or before an open checkpoint.
     pub(crate) fn top_step(
         &self,
         scope: Option<SceneKey>,
@@ -117,12 +112,10 @@ impl WorkspaceHistory {
             participants,
         })
     }
-    /// Borrow the committed payload as `T`; `None` if the type differs.
     pub(crate) fn payload<T: Any>(&self, id: HistoryCommandId) -> Option<&T> {
         self.entries.get(&id)?.payload.downcast_ref::<T>()
     }
-    /// Swap the live value with the stored payload; `None` if the id is not at
-    /// the head.
+    /// Swap the live value with the stored payload; `None` unless the id is at the head.
     pub(crate) fn navigate_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
@@ -158,8 +151,7 @@ impl WorkspaceHistory {
         self.trim_to_budget_keep(Some(id));
         Some(restored)
     }
-    /// Remove every entry and pending command owned by `scope`, then trim to
-    /// budget. `None` touches standalone commands only.
+    /// Remove every entry and pending command owned by `scope`; `None` means standalone only.
     pub(crate) fn clear_scope(&mut self, scope: Option<SceneKey>) {
         let ids = self
             .entries
@@ -194,8 +186,7 @@ impl WorkspaceHistory {
         }
         self.trim_to_budget();
     }
-    /// Retire a scene lifetime. Unlike `clear_scope`, this also releases an
-    /// active edit baseline because the caller is removing the scene itself.
+    /// Retire a scene lifetime, releasing its edit baseline.
     pub(crate) fn close_scope(&mut self, scope: Option<SceneKey>) {
         let checkpoint_ids = self
             .checkpoints

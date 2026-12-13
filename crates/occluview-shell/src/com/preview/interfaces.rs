@@ -20,7 +20,6 @@ impl IPreviewHandler_Impl for PreviewHandler_Impl {
                 }
                 // SAFETY: `prc` is a caller-owned RECT pointer valid for this call.
                 *self.this.rect.borrow_mut() = unsafe { *prc };
-                // `MoveWindow` delivers `WM_SIZE` synchronously; that handler re-renders.
                 self.this.resize_preview_window()?;
                 Ok(())
             },
@@ -213,11 +212,9 @@ impl IInitializeWithItem_Impl for PreviewHandler_Impl {
             || {
                 let activation = self.this.source.borrow().token();
                 let item = psi.ok()?;
-                // SAFETY: `GetDisplayName(SIGDN_FILESYSPATH)` returns a CoTaskMem
-                // path.
+                // SAFETY: `GetDisplayName(SIGDN_FILESYSPATH)` returns a CoTaskMem path.
                 let path_ptr = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH)? };
-                // SAFETY: GetDisplayName returned a live NUL-terminated path;
-                // copy it before freeing the allocation.
+                // SAFETY: GetDisplayName returned a live NUL-terminated path; copy it.
                 let path = std::ffi::OsString::from_wide(unsafe { path_ptr.as_wide() });
                 // SAFETY: freeing the COM-owned pointer returned by GetDisplayName.
                 unsafe { CoTaskMemFree(Some(path_ptr.as_ptr().cast())) };

@@ -41,8 +41,7 @@ pub(super) fn restore_sculpt_preferences(
     if let Some(share) = settings.sculpt_radius_share {
         crate::mesh_editor::mesh_editor_overlay::set_sculpt_radius_share(ctx, scene_key, share);
     } else {
-        // Older settings stored only millimetres; seed the shared size from the
-        // saved radius.
+        // Older settings stored only millimetres; seed from the saved radius.
         crate::mesh_editor::mesh_editor_overlay::set_sculpt_radius_mm(
             ctx,
             scene_key,
@@ -284,8 +283,7 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Draw the active information route; a choice made inside About opens its
-    /// target on the next frame.
+    /// Draw the active information route; a choice inside About opens its target next frame.
     pub(super) fn show_information_dialog(&mut self, ctx: &egui::Context) {
         if self.ui.foreground_dialog_open() {
             return;

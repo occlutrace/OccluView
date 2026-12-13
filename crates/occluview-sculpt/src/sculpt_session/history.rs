@@ -1,5 +1,4 @@
-//! Stroke records and the undo/redo entry points that restore positions and
-//! replay or invert the topology journal.
+//! Stroke records and undo/redo for positions and the topology journal.
 
 use super::*;
 use crate::hash::FxHashSet as HashSet;
@@ -85,8 +84,7 @@ impl SculptSession {
         }
     }
 
-    /// Write back positions for a stroke that never split. Returns `None` for
-    /// malformed positions or unavailable vertices, without writing.
+    /// Write back positions for a stroke that never split; `None` on invalid input.
     pub fn restore(&mut self, indices: &[u32], positions: &[f32]) -> Option<Vec<u32>> {
         if !position_history_is_valid(indices, positions, self.vertex_count()) {
             return None;
@@ -94,8 +92,7 @@ impl SculptSession {
         Some(self.restore_inner(indices, positions))
     }
 
-    /// Replay (`redo`) or invert one stroke. Returns `None` on a stale revision
-    /// or topology mismatch, before any write.
+    /// Replay (`redo`) or invert one stroke; `None` on a stale revision or mismatch.
     pub fn restore_topo(
         &mut self,
         indices: &[u32],
@@ -176,8 +173,7 @@ impl SculptSession {
         });
     }
 
-    /// Write positions back, update spatial indices and normals, and return the
-    /// dirty vertices.
+    /// Write positions back, update indices and normals, return the dirty vertices.
     fn restore_inner(&mut self, indices: &[u32], positions: &[f32]) -> Vec<u32> {
         let generation = self.next_stamp();
         let mut groups: Vec<u32> = Vec::with_capacity(indices.len());

@@ -27,7 +27,6 @@ pub(super) struct LiveViewport {
     clip_bind_group: wgpu::BindGroup,
     /// Whether a cross-section is placed; drives the extra ghost pass.
     clip_enabled: bool,
-    /// Whether the cut-away ghost pass may draw at all.
     show_ghost: bool,
     prepared_scene: Option<PreparedScene>,
     selection_overlay: Option<PreparedScene>,
@@ -35,7 +34,6 @@ pub(super) struct LiveViewport {
 }
 
 impl LiveViewport {
-    /// Forward the device's real texture edge.
     pub(super) fn granted_texture_dimension(&self) -> u32 {
         self.renderer.granted_texture_dimension()
     }

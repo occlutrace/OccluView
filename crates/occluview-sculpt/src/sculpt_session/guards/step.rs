@@ -1,20 +1,18 @@
 use super::*;
 
-/// Largest displacement step as a share of the group's inversion bound: the
-/// smallest altitude to the opposite edge of an incident triangle.
+/// Largest step share of the group's inversion bound (its smallest altitude).
 const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
 
 impl SculptSession {
-    /// How far each group may travel before inverting an incident triangle, in
-    /// millimetres; uncapped, so the caller applies [`MAX_STEP_SHARE_OF_ALTITUDE`].
+    /// How far each group may travel before inverting a triangle, in millimetres;
+    /// uncapped.
     pub(in crate::sculpt_session) fn compute_step_budgets_mm(&self) -> Vec<f32> {
         (0..self.topology.group_count() as u32)
             .map(|group| self.step_budget_mm_for(group) as f32)
             .collect()
     }
 
-    /// Smallest altitude from `group` to the opposite edge, or 1 mm with no
-    /// triangle.
+    /// Smallest altitude from `group` to the opposite edge; 1 mm with no triangle.
     pub(super) fn step_budget_mm_for(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut smallest = f64::MAX;
@@ -22,7 +20,7 @@ impl SculptSession {
             let Some(corners) = self.topology.triangle(triangle) else {
                 continue;
             };
-            // The edge opposite `group`: the two corners that are not it.
+            // The two corners that are not `group`.
             let mut opposite = [DVec3::ZERO; 2];
             let mut count = 0;
             for &corner in &corners {
@@ -34,7 +32,6 @@ impl SculptSession {
                 }
             }
             if count != 2 {
-                // A welded triangle naming this group twice has no such edge.
                 continue;
             }
             let base = opposite[1] - opposite[0];
@@ -54,8 +51,7 @@ impl SculptSession {
         smallest
     }
 
-    /// Shortest incident edge in millimetres, capped at 1 mm; 1 mm with no
-    /// neighbour.
+    /// Shortest incident edge in millimetres, capped at 1 mm.
     pub(in crate::sculpt_session) fn shortest_incident_edge(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut shortest = f64::MAX;
@@ -71,8 +67,7 @@ impl SculptSession {
         shortest.min(1.0)
     }
 
-    /// Recompute budgets for `scope`, ratcheting upward only. The per-vertex
-    /// clamp and rollback guard still check live geometry.
+    /// Recompute budgets for `scope`, ratcheting upward only.
     pub(in crate::sculpt_session) fn refresh_step_budget(&mut self, scope: &[u32]) {
         // Callers pass the deduplicated changed groups plus their one-ring.
         #[cfg(feature = "parallel")]
@@ -107,14 +102,13 @@ impl SculptSession {
         self.clamp_step_scaled(group, here, proposed, 1.0)
     }
 
-    /// Per-group triangle-altitude bound for operators that clamp per vertex.
-    /// Smooth and Relax do not use this as a dose limit.
+    /// Per-group altitude bound for operators that clamp per vertex.
     pub(super) fn step_limit_mm(&self, group: u32, dabs: f64) -> f64 {
         self.step_budget[group as usize] as f64 * MAX_STEP_SHARE_OF_ALTITUDE * dabs.max(1.0)
     }
 
-    /// Clamp `proposed` to the per-group altitude bound scaled for `dabs`, then
-    /// preserve one-ring clearance.
+    /// Clamp `proposed` to the altitude bound scaled for `dabs`, then to one-ring
+    /// clearance.
     pub(super) fn clamp_step_scaled(
         &self,
         group: u32,
