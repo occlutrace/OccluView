@@ -8,15 +8,22 @@ use glam::{Mat4, Vec3};
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 #[allow(clippy::struct_field_names, dead_code)]
 pub struct GpuCamera {
+    /// Column-major world-to-view matrix.
     pub view: [f32; 16],
+    /// Column-major view-to-clip matrix.
     pub projection: [f32; 16],
+    /// Direction toward the light used for shading.
     pub light_dir: [f32; 3],
+    /// Point-splat viewport width in pixels, zero from [`GpuCamera::new`].
     pub pad0: f32,
+    /// Eye position in world space.
     pub camera_pos: [f32; 3],
+    /// Point-splat viewport height in pixels, zero from [`GpuCamera::new`].
     pub pad1: f32,
 }
 
 impl GpuCamera {
+    /// Fill the uniform from camera matrices, a light direction and an eye position.
     #[must_use]
     pub fn new(view: Mat4, projection: Mat4, light_dir: Vec3, camera_pos: Vec3) -> Self {
         Self {

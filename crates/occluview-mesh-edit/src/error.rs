@@ -3,23 +3,30 @@ use thiserror::Error;
 /// Errors raised by mesh edit validation and preparation helpers.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum MeshEditError {
+    /// Face editing requires a triangle mesh, not a point cloud.
     #[error("mesh edit operations do not support point clouds")]
     UnsupportedPointCloud,
 
     /// A face-selection mask did not match the triangle count.
     #[error("selection length {actual} does not match triangle count {expected}")]
     InvalidSelectionLength {
+        /// Triangle count the selection must match.
         expected: usize,
+        /// Number of selection entries supplied.
         actual: usize,
     },
 
+    /// Mesh data has invalid counts, indices, or vertex values.
     #[error("malformed mesh: {reason}")]
     MalformedMesh {
+        /// Detail identifying the malformed data.
         reason: String,
     },
 
+    /// Edit or repair options are outside their accepted ranges.
     #[error("invalid mesh edit options: {reason}")]
     InvalidOptions {
+        /// Detail naming the rejected option value.
         reason: String,
     },
 }
@@ -27,25 +34,32 @@ pub enum MeshEditError {
 /// Errors raised while preparing or executing a bridge split.
 #[derive(Clone, Debug, Error, PartialEq)]
 pub enum BridgeSplitError {
+    /// Wraps a failure from the underlying mesh edit layer.
     #[error(transparent)]
     Mesh(#[from] MeshEditError),
 
     /// The disc plane or kerf settings are not finite and physically meaningful.
     #[error("invalid bridge split request: {reason}")]
     InvalidRequest {
+        /// Detail naming the rejected request field.
         reason: String,
     },
 
+    /// The source mesh has no triangles.
     #[error("bridge split requires a non-empty triangle mesh")]
     EmptyInput,
 
+    /// Input contains zero-area faces.
     #[error("bridge split input contains {faces} degenerate face(s)")]
     DegenerateInput {
+        /// Count of zero-area faces found.
         faces: usize,
     },
 
+    /// Input spans more than one connected component.
     #[error("bridge split requires one connected mesh, found {components}")]
     DisconnectedInput {
+        /// Number of connected components found.
         components: usize,
     },
 
@@ -54,54 +68,75 @@ pub enum BridgeSplitError {
         "bridge split requires a closed oriented manifold (boundary edges: {boundary_edges}, non-manifold edges: {non_manifold_edges}, inconsistent edges: {inconsistent_winding_edges}, non-manifold vertices: {non_manifold_vertices})"
     )]
     OpenOrNonManifold {
+        /// Edges used by exactly one face.
         boundary_edges: usize,
+        /// Edges shared by more than two faces.
         non_manifold_edges: usize,
+        /// Edges whose two faces traverse them in the same direction.
         inconsistent_winding_edges: usize,
+        /// Vertices whose incident faces form more than one fan; counted only for an otherwise closed manifold edge mesh.
         non_manifold_vertices: usize,
     },
 
+    /// No mesh geometry lies within the kerf slab around the disc plane.
     #[error("separator disc does not intersect the bridge")]
     NoIntersection,
 
+    /// The disc grazes the bridge instead of crossing its full cross-section.
     #[error("separator disc only touches the bridge; move it farther into the connector")]
     TangentContact,
 
+    /// The radius needed to span the bridge exceeds the configured ceiling.
     #[error(
         "required separator radius {required_radius_mm:.3} mm exceeds the {max_radius_mm:.3} mm limit"
     )]
     DiscLimitExceeded {
+        /// Radius needed to span the full kerf cross-section, in millimeters.
         required_radius_mm: f32,
+        /// Configured upper bound on the disc radius, in millimeters.
         max_radius_mm: f32,
     },
 
+    /// The selected disc radius cannot span the bridge cross-section.
     #[error(
         "separator disc radius {disc_radius_mm:.3} mm is below the {required_radius_mm:.3} mm needed to split the bridge"
     )]
     DiscTooSmall {
+        /// Radius selected for the separator disc, in millimeters.
         disc_radius_mm: f32,
+        /// Radius needed to span the full kerf cross-section, in millimeters.
         required_radius_mm: f32,
     },
 
+    /// The cut rim is malformed or has ambiguous source lineage.
     #[error("damaged bridge split rim: {reason}")]
     DamagedCutRim {
+        /// Detail identifying the damaged rim.
         reason: String,
     },
 
+    /// Capping a cut opening failed.
     #[error("bridge split cap failed: {reason}")]
     CapFailed {
+        /// Detail describing why the cap could not be built.
         reason: String,
     },
 
     /// A capped side failed final manufacturability validation.
     #[error("invalid bridge split output {side}: {reason}")]
     InvalidOutput {
+        /// Which part failed, such as `Part A` or `Part B`.
         side: &'static str,
+        /// Detail from the underlying validation failure.
         reason: String,
     },
 
+    /// The split parts are closer than the requested kerf.
     #[error("bridge split gap {observed_mm:.4} mm is below requested {requested_mm:.4} mm")]
     SeparationViolation {
+        /// Measured gap between the parts, in millimeters.
         observed_mm: f32,
+        /// Minimum gap requested as the kerf, in millimeters.
         requested_mm: f32,
     },
 }

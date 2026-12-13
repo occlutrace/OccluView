@@ -18,6 +18,7 @@ use glam::{Affine3A, Vec3};
 use material::srgb_to_linear;
 
 #[derive(Clone, Debug)]
+/// Ordered meshes plus scene-wide display state.
 pub struct Scene {
     meshes: Vec<SceneMesh>,
     /// Scene-wide background colour, linear sRGB.
@@ -34,12 +35,14 @@ impl Default for Scene {
 }
 
 impl Scene {
+    /// Create an empty scene with the default background.
     #[inline]
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Append `entry` and return its index.
     #[inline]
     pub fn add(&mut self, entry: SceneMesh) -> usize {
         let i = self.meshes.len();
@@ -55,11 +58,13 @@ impl Scene {
         index
     }
 
+    /// Move every mesh from `other` to the end of this scene.
     #[inline]
     pub fn append_scene(&mut self, other: Scene) {
         self.meshes.extend(other.meshes);
     }
 
+    /// Remove the mesh at `index`, or `None` when it is out of range.
     #[inline]
     pub fn remove(&mut self, index: usize) -> Option<SceneMesh> {
         if index < self.meshes.len() {
@@ -69,12 +74,14 @@ impl Scene {
         }
     }
 
+    /// Every mesh, in draw order.
     #[inline]
     #[must_use]
     pub fn meshes(&self) -> &[SceneMesh] {
         &self.meshes
     }
 
+    /// Every mesh mutably, in draw order.
     #[inline]
     pub fn meshes_mut(&mut self) -> &mut [SceneMesh] {
         &mut self.meshes
@@ -95,6 +102,7 @@ impl Scene {
         })
     }
 
+    /// Number of meshes whose `visible` flag is set.
     #[inline]
     #[must_use]
     pub fn visible_count(&self) -> usize {

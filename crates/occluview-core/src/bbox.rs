@@ -5,8 +5,11 @@ use crate::units::Millimeters;
 use glam::Vec3;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
+/// Axis-aligned box in millimetres.
 pub struct Aabb {
+    /// Corner with the smallest coordinate on every axis.
     pub min: Vec3,
+    /// Corner with the largest coordinate on every axis.
     pub max: Vec3,
 }
 
@@ -56,12 +59,14 @@ impl Aabb {
         max: Vec3::splat(f32::NEG_INFINITY),
     };
 
+    /// Box spanning `min` to `max`, without checking their order.
     #[must_use]
     #[inline]
     pub const fn from_min_max(min: Vec3, max: Vec3) -> Self {
         Self { min, max }
     }
 
+    /// Grow the box to contain `p`.
     #[inline]
     #[must_use]
     pub fn enclose_point(mut self, p: Vec3) -> Self {
@@ -90,18 +95,21 @@ impl Aabb {
         self.enclose_point(other.min).enclose_point(other.max)
     }
 
+    /// True when the box bounds no points, as [`Aabb::EMPTY`] does.
     #[inline]
     #[must_use]
     pub fn is_empty(self) -> bool {
         self.min.x > self.max.x
     }
 
+    /// Midpoint between `min` and `max`, in millimetres.
     #[inline]
     #[must_use]
     pub fn center(self) -> Vec3 {
         (self.min + self.max) * 0.5
     }
 
+    /// Extent along each axis, in millimetres.
     #[inline]
     #[must_use]
     pub fn size(self) -> Vec3 {

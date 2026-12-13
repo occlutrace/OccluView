@@ -20,14 +20,19 @@ pub fn eligible_region(
         .then_some(0)
 }
 
+/// Mask value that keeps a vertex out of matching and deviation statistics.
 pub const EXCLUDED: u8 = 1;
+/// Mask value that keeps a vertex in matching and deviation statistics.
 pub const INCLUDED: u8 = 0;
 
+/// One brush dab applied by [`apply_brush`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MaskEdit {
     /// Brush centre in the posed (world) frame.
     pub center: DVec3,
+    /// Brush radius in millimetres.
     pub radius_mm: f64,
+    /// True clears exclusion inside the brush, false sets it.
     pub erase: bool,
 }
 
@@ -84,6 +89,7 @@ pub fn apply_brush(
     changed
 }
 
+/// Set every vertex to `EXCLUDED` or `INCLUDED`.
 pub fn set_all(mask: &mut [u8], excluded: bool) {
     let value = if excluded { EXCLUDED } else { INCLUDED };
     for slot in mask.iter_mut() {
@@ -91,6 +97,7 @@ pub fn set_all(mask: &mut [u8], excluded: bool) {
     }
 }
 
+/// Swap excluded and included on every vertex.
 pub fn invert(mask: &mut [u8]) {
     for slot in mask.iter_mut() {
         *slot = if *slot == INCLUDED {

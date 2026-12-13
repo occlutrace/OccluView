@@ -39,25 +39,32 @@ enum MeshNormalPolicy {
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+/// Whether a mesh holds indexed triangles or loose points.
 pub enum MeshKind {
+    /// Triangles addressed by three indices each.
     #[default]
     TriangleMesh,
+    /// Unconnected points with an empty index buffer.
     PointCloud,
 }
 
 /// A ray query against a live sculpt snapshot; the BVH is owned by [`Mesh`].
 #[derive(Clone, Copy, Debug)]
 pub struct LiveRayPick<'a> {
+    /// Snapshot positions, at least as many as the mesh holds.
     pub vertices: &'a [Vertex],
     /// Triangles whose live bounds are checked directly; sorted and deduplicated.
     pub dirty_triangles: &'a [usize],
     /// Live topology when it changed; `None` uses the mesh's indices.
     pub indices: Option<&'a [u32]>,
+    /// Ray origin in mesh-local coordinates.
     pub origin: Vec3,
+    /// Ray direction in mesh-local coordinates, normalized internally.
     pub direction: Vec3,
 }
 
 impl<'a> LiveRayPick<'a> {
+    /// Build a pick that uses the mesh's cached indices.
     #[must_use]
     pub const fn new(
         vertices: &'a [Vertex],
@@ -83,6 +90,7 @@ impl<'a> LiveRayPick<'a> {
 }
 
 #[derive(Clone, Debug)]
+/// Triangle mesh or point cloud with lazily built bounds, principal frame and BVH.
 pub struct Mesh {
     name: Option<String>,
     vertices: Vec<Vertex>,
@@ -102,6 +110,7 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Empty triangle mesh with default state and fresh ids.
     #[must_use]
     #[inline]
     pub fn empty() -> Self {
@@ -121,6 +130,7 @@ impl Mesh {
         }
     }
 
+    /// Point cloud from vertices alone, with bounds and principal frame precomputed.
     #[must_use]
     pub fn point_cloud(name: Option<String>, vertices: Vec<Vertex>) -> Self {
         let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
@@ -147,6 +157,9 @@ impl Mesh {
     }
 
     /// Build from parts; fails on out-of-range indices or a count not divisible by three.
+    ///
+    /// # Errors
+    /// [`CoreError::IndexCountNotMultipleOfThree`] or [`CoreError::IndexOutOfRange`] for malformed input.
     pub fn new(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -156,6 +169,9 @@ impl Mesh {
     }
 
     /// Rebuild a sculpt snapshot, keeping authored normals; fails like [`Mesh::new`].
+    ///
+    /// # Errors
+    /// Same shape errors as [`Mesh::new`].
     pub fn new_preserving_sculpt_normals(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -199,6 +215,9 @@ impl Mesh {
 
     /// Build a preview mesh: authored normals kept, no principal frame; fails like
     /// [`Mesh::new`].
+    ///
+    /// # Errors
+    /// Same shape errors as [`Mesh::new`].
     pub fn new_for_preview(
         name: Option<String>,
         mut vertices: Vec<Vertex>,
@@ -246,6 +265,7 @@ impl Mesh {
         Ok(())
     }
 
+    /// Optional name supplied by the source.
     #[inline]
     #[must_use]
     pub fn name(&self) -> Option<&str> {
@@ -259,42 +279,49 @@ impl Mesh {
         &self.vertices
     }
 
+    /// Triangle indices, three per triangle.
     #[inline]
     #[must_use]
     pub fn indices(&self) -> &[u32] {
         &self.indices
     }
 
+    /// Number of complete triangles.
     #[inline]
     #[must_use]
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
     }
 
+    /// True when any vertex color differs from opaque white.
     #[inline]
     #[must_use]
     pub fn has_vertex_colors(&self) -> bool {
         self.has_vertex_colors
     }
 
+    /// True when any vertex UV differs from zero.
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {
         self.has_uvs
     }
 
+    /// Attached texture, if one was set.
     #[inline]
     #[must_use]
     pub fn texture(&self) -> Option<&MeshTexture> {
         self.texture.as_ref()
     }
 
+    /// Attach a texture and mint a new topology id.
     #[inline]
     pub fn set_texture(&mut self, texture: MeshTexture) {
         self.texture = Some(texture);
         self.topology_id = next_mesh_topology_id();
     }
 
+    /// Remove the texture and mint a new topology id when one was present.
     #[inline]
     pub fn clear_texture(&mut self) {
         if self.texture.take().is_some() {
@@ -316,28 +343,33 @@ impl Mesh {
         self.geometry_id
     }
 
+    /// Geometry kind this mesh was built as.
     #[inline]
     #[must_use]
     pub fn kind(&self) -> MeshKind {
         self.kind
     }
 
+    /// True for a point cloud with no triangle indices.
     #[inline]
     #[must_use]
     pub fn is_point_cloud(&self) -> bool {
         self.kind == MeshKind::PointCloud
     }
 
+    /// Enclosing box computed from vertices without reading or filling the cache.
     #[must_use]
     pub fn bbox_uncached(&self) -> Aabb {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
+    /// Enclosing box through the shared cache, alias of [`Mesh::bbox`].
     #[must_use]
     pub fn bbox_cached(&self) -> Aabb {
         self.bbox()
     }
 
+    /// Enclosing box, computed once and shared with clones.
     #[inline]
     #[must_use]
     pub fn bbox(&self) -> Aabb {
@@ -351,6 +383,7 @@ impl Mesh {
         self.texture.is_some() || self.has_vertex_colors
     }
 
+    /// True once the enclosing box has been computed.
     #[inline]
     #[must_use]
     pub fn bbox_is_cached(&self) -> bool {

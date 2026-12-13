@@ -17,14 +17,17 @@ const BYTES_PER_VERTEX: u64 = 36;
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
+    /// Multiplier applied to the input size by [`Self::from_input_of`].
     pub const MAX_GEOMETRY_BYTES_PER_INPUT_BYTE: u64 = 12;
 
+    /// Create an empty builder with no byte budget.
     #[inline]
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Finalize as a point cloud, ignoring any pushed indices.
     #[inline]
     #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {
@@ -37,6 +40,7 @@ impl MeshBuilder {
         self.uvs_declared = true;
     }
 
+    /// Name the mesh produced by `build`.
     #[inline]
     #[must_use]
     pub fn with_name(mut self, name: impl Into<String>) -> Self {
@@ -65,6 +69,7 @@ impl MeshBuilder {
             + (self.indices.len() as u64).saturating_mul(BYTES_PER_INDEX)
     }
 
+    /// Reserve space for `vertices` vertices and `indices` indices.
     #[inline]
     #[must_use]
     pub fn reserve(mut self, vertices: usize, indices: usize) -> Self {
@@ -144,6 +149,7 @@ impl MeshBuilder {
         }
     }
 
+    /// Append one triangle, dropped when it would exceed the byte budget.
     #[inline]
     pub fn push_triangle(&mut self, a: u32, b: u32, c: u32) {
         if !self.within_budget(BYTES_PER_INDEX * 3) {
@@ -154,6 +160,11 @@ impl MeshBuilder {
     }
 
     /// Finalize into a [`Mesh`], validating indices. Errors are those of [`Mesh::new`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::MeshOutgrewItsSource`] if a push exceeded the byte budget,
+    /// or an error from [`Mesh::new`] for invalid indices.
     pub fn build(self) -> Result<Mesh, CoreError> {
         if self.outgrew_source {
             return Err(CoreError::MeshOutgrewItsSource {
@@ -172,6 +183,11 @@ impl MeshBuilder {
     }
 
     /// Finalize for rendering rather than editing; errors are those of [`Mesh::new_for_preview`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::MeshOutgrewItsSource`] if a push exceeded the byte budget,
+    /// or an error from [`Mesh::new_for_preview`] for invalid indices.
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {
         if self.outgrew_source {
             return Err(CoreError::MeshOutgrewItsSource {

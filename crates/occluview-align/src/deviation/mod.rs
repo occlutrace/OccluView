@@ -11,23 +11,35 @@ pub use measure::deviation;
 pub use ramp::{deviation_colors, ramp_color, suggested_scale_mm};
 pub use stats::deviation_stats;
 
+/// Direction convention for signing a measured distance against the fixed surface normal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Orientation {
+    /// Sign by the fixed surface normal, so a vertex outside reads positive.
     #[default]
     Match,
+    /// Negate that sign, so a vertex inside reads positive.
     Inverted,
+    /// Use unsigned distance, so every value is non-negative.
     Ignored,
 }
 
+/// Opaque grey RGBA written where no deviation was measured.
 pub const NO_DATA_COLOR: [u8; 4] = [128, 128, 128, 255];
 
+/// Reason a vertex did or did not produce a deviation value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Validity {
+    /// A finite deviation was measured within the influence radius.
     Measured,
+    /// No fixed surface lies within the influence radius, or the search was cancelled.
     OutOfReach,
+    /// Nearest point lies on the fixed mesh rim, with the vertex not standing over it.
     BeyondBorder,
+    /// The nearest fixed surface normal has near-zero length.
     DegenerateNormal,
+    /// A vertex coordinate or the distance is not finite.
     NonFinite,
+    /// The vertex is masked out of measurement.
     Excluded,
 }
 
