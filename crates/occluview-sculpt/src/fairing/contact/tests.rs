@@ -32,8 +32,7 @@
 
     #[test]
     fn contacting_rows_slide_along_different_obstacles() {
-        // A = [[2,-1],[-1,2]]. Freezing the contact positions at the origin
-        // leaves nonzero tangent forces and an artificial crease.
+        // Freezing both contacts at the origin leaves tangent forces and a crease.
         let rhs = [DVec3::new(-2.0, 1.0, 0.0), DVec3::new(1.0, -2.0, 0.0)];
         let mut positions = [DVec3::ZERO; 2];
         solve(&pair(), &rhs, &mut positions, |row, p| {
@@ -94,8 +93,6 @@
             }
             c
         });
-        // Eliminating row 1 gives 1.5*x = (0.1,0.2,0.2). Outside the
-        // unit sphere, its minimum is the radial point (1,2,2)/3.
         let expected = DVec3::new(1. / 3., 2. / 3., 2. / 3.);
         assert!((positions[0] - expected).length() < 1e-6, "{positions:?}");
         assert!((positions[1] - ((expected + rhs[1]) * 0.5)).length() < 1e-6);

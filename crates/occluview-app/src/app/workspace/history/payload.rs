@@ -5,8 +5,7 @@ use std::any::Any;
 use super::{MemoryContribution, TransferRecord};
 
 pub(crate) trait HistoryPayload: Any {
-    /// Separate exclusive metadata from shared allocations, which the journal
-    /// deduplicates. An undeclared shared buffer undercounts the ledger.
+    /// Allocation contribution; an undeclared shared buffer undercounts the ledger.
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution;
 }
 

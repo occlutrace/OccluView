@@ -5,8 +5,7 @@ use super::uniform::scene_mesh_uniform;
 use occluview_core::SceneMesh;
 use occluview_render::GpuMeshUniform;
 
-/// Per-mesh uniform for one layer with its contact paint; the stop table rides
-/// along so a threshold change never rebuilds the field.
+/// Per-mesh uniform for one layer with its contact paint; stops ride along.
 pub(in crate::app) fn uniform_with_contact(
     scene_mesh: &SceneMesh,
     contact: Option<&occluview_contact::ContactScale>,

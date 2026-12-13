@@ -378,7 +378,6 @@ fn write_verdict_fixture(name: &str, bytes: &[u8]) -> PathBuf {
     fixtures::write_temp_fixture(name, bytes)
 }
 
-/// One request in the mixed-format burst.
 type BurstRequest = (
     &'static str,
     Box<dyn FnOnce() -> ThumbnailAttempt + Send>,
@@ -390,7 +389,6 @@ enum BurstExpectation {
     ExactPlaceholder(Vec<u8>),
 }
 
-// Every request in the burst returns its real bitmap or its exact placeholder.
 #[test]
 fn mixed_format_burst_resolves_every_verdict_concurrently() {
     let spec = ThumbnailSpec {
@@ -514,7 +512,6 @@ fn assert_burst_verdict(
     }
 }
 
-/// A deferred format is a transient failure.
 #[test]
 fn an_unsupported_package_is_transient() {
     let spec = ThumbnailSpec {

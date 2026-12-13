@@ -32,9 +32,7 @@ pub(crate) fn layer_label(
     )
 }
 
-/// ASCII fallback stem for default export filenames. Not localized: a default
-/// filename must survive any filesystem locale (the operator-visible name comes
-/// from the `layer-unnamed` catalog key).
+/// Locale-independent stem for default export filenames.
 pub(crate) fn ascii_layer_stem(index: usize) -> String {
     format!("layer-{}", index + 1)
 }

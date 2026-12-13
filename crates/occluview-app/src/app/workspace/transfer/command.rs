@@ -12,8 +12,8 @@ use crate::app::workspace::state::SceneSession;
 use crate::app::OccluViewApp;
 
 impl OccluViewApp {
-    /// Moves layers into an existing scene or an atomically created peer. The
-    /// one fallible history step is reserved before either document changes.
+    /// Moves layers into a scene or an atomically created peer; the one fallible
+    /// history step is reserved before either document changes.
     #[allow(clippy::too_many_lines)]
     pub(in crate::app) fn transfer_layers(
         &mut self,
@@ -210,8 +210,7 @@ impl OccluViewApp {
             .borrow_mut()
             .commit_transfer(history_id);
         if let Err(error) = commit_result {
-            // The reservation makes this commit infallible after preflight; the
-            // reverse path covers only a change in journal accounting.
+            // The reservation makes this commit infallible after preflight.
             let rollback = self.apply_transfer_transaction(&record, MoveDirection::Undo);
             self.workspace
                 .history

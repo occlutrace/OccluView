@@ -1,7 +1,5 @@
-//! macOS single-instance ownership.
-//!
-//! A kernel-managed advisory lock on the application state directory; file-open
-//! handoff uses the shared request protocol and state-directory queue.
+//! macOS single-instance ownership: an advisory lock on the app state
+//! directory, with file opens delivered through the shared request queue.
 
 use super::SingleInstance;
 use anyhow::{Context, Result};

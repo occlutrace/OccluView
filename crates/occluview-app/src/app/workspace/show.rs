@@ -16,8 +16,7 @@ const DIVIDER_WIDTH: f32 = 8.0;
 const MIN_PANE_WIDTH: f32 = 320.0;
 
 impl OccluViewApp {
-    /// Scenes with a visible viewport. Hidden peers stay idle with their
-    /// invalidation pending until they become visible again.
+    /// Scenes with a visible viewport; hidden peers keep their invalidation pending.
     pub(in crate::app) fn visible_scene_keys(&self, ctx: &egui::Context) -> Vec<SceneKey> {
         let active_pane = self.workspace.input.active().pane;
         let effective = self.workspace.layout.effective_rects(

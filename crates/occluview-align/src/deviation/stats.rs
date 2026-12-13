@@ -1,8 +1,6 @@
 use super::{DeviationMap, DeviationStats, DeviationSummary, Unmeasured, Validity, MIN_MEASURED};
 
-/// Directed statistics: moving vertices against the fixed surface, nothing
-/// about uncovered fixed surface, and a lower bound on displacement. Report with
-/// [`crate::observability()`] and the [`Unmeasured`] counts.
+/// Directed moving-to-fixed statistics; `None` below [`MIN_MEASURED`].
 #[must_use]
 pub fn deviation_stats(map: &DeviationMap, tolerance_mm: f64) -> DeviationStats {
     let mut values: Vec<f64> = map

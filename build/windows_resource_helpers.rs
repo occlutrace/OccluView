@@ -1,6 +1,4 @@
-// Helpers shared by the Windows build scripts that embed VERSIONINFO.
-// Include from a build script two directories below the repository root, inside a
-// private module; an included file cannot start with an inner doc comment.
+// VERSIONINFO helpers embedded by Windows build scripts; an included file cannot start with an inner doc comment.
 
 use std::env;
 use std::fs;

@@ -176,7 +176,7 @@ fn follow_normal_falls_back_to_local_surface_when_no_arch_frame_is_available() {
     let real_point = Vec3::new(5.0, 0.0, 0.0);
     let with_frame = follow_plane_normal(Some(frame), real_point, Vec3::Y, Vec3::NEG_Z, Vec3::X);
     let without_frame = follow_plane_normal(None, real_point, Vec3::Y, Vec3::NEG_Z, Vec3::X);
-    // At the centroid there is no local direction; behave as if frameless.
+    // At the centroid there is no local direction, so behave as if frameless.
     let at_centroid =
         follow_plane_normal(Some(frame), frame.centroid, Vec3::Y, Vec3::NEG_Z, Vec3::X);
     assert_eq!(at_centroid, without_frame);
@@ -390,7 +390,7 @@ fn arcball_rotation_tilts_the_normal() {
     );
 }
 
-/// L-shaped contour in the z = 0 plane; the legs share the corner (10, 0).
+/// L-shaped contour in the z = 0 plane. The legs share the corner (10, 0).
 fn l_segments() -> [(Vec3, Vec3); 2] {
     [
         (Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 0.0, 0.0)),

@@ -167,12 +167,8 @@ fn native_request_is_claimed_until_queue_ack_is_published() -> Result<()> {
     Ok(())
 }
 
-/// The poller must exit once its listener is dropped, even if it never
-/// delivered a request.
 #[test]
 fn disk_fallback_listener_exits_when_listener_is_dropped() {
-    // Isolate the poller's request directory so the test exercises the
-    // idle path deterministically: no request file may be present.
     let state_dir =
         std::env::temp_dir().join(format!("occluview-fallback-exit-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&state_dir);

@@ -1,6 +1,4 @@
-/// Component root with two-pass path compression. Iterative because a
-/// recursive form needs a frame per level and a stack overflow aborts the
-/// process, so `catch_unwind` around a worker body would never see it.
+/// Component root with two-pass path compression.
 pub(super) fn root_of(parent: &mut [usize], node: usize) -> usize {
     let mut root = node;
     while parent[root] != root {

@@ -6,7 +6,7 @@ fn cube_bbox() -> Aabb {
     Aabb::from_min_max(Vec3::new(-10.0, -10.0, -10.0), Vec3::new(10.0, 10.0, 10.0))
 }
 
-/// View-depth of every bbox corner: distance along the forward axis from the eye.
+/// View-depth of every bbox corner along the camera's forward axis.
 fn corner_view_depths(camera: &Camera, bbox: Aabb) -> [f32; 8] {
     let eye = camera.eye();
     let forward = camera.view_direction();
@@ -25,8 +25,6 @@ fn corner_view_depths(camera: &Camera, bbox: Aabb) -> [f32; 8] {
     .map(|corner| (corner - eye).dot(forward))
 }
 
-/// Assert that after a refit every bbox corner's view-depth lies within
-/// `[near, far]`, so nothing is clipped.
 fn assert_all_corners_within_clip(camera: &Camera, bbox: Aabb, ctx: &str) {
     assert!(
         camera.far > camera.near,

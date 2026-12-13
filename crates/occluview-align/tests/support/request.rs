@@ -2,8 +2,7 @@
 
 use occluview_align::Soup;
 
-/// Immutable authored-frame request shared by registration test binaries:
-/// moving revision 1, fixed revision 2.
+/// Moving revision 1, fixed revision 2.
 pub fn alignment_input<'a>(
     moving: Soup<'a>,
     fixed: Soup<'a>,

@@ -237,7 +237,7 @@ mod tests {
         let base_right = base_forward.cross(base_up).normalize_or_zero();
         assert!(right_state.orbit_drag_delta(Vec2::new(64.0, 0.0), viewport));
         assert!(left_state.orbit_drag_delta(Vec2::new(-64.0, 0.0), viewport));
-        // The eye's view-up coordinate is invariant under a horizontal orbit...
+        // The eye's view-up coordinate is invariant under horizontal orbit.
         assert!(
             ((right_state.camera.eye() - base_eye).dot(base_up)).abs() < 1e-4
                 && ((left_state.camera.eye() - base_eye).dot(base_up)).abs() < 1e-4,

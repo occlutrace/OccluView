@@ -1,6 +1,5 @@
-//! Mesh editor tool window: the window shell (`overlay`), the section controls
-//! and commit bar it declares (`overlay::sections`, `overlay::session`), and the
-//! editor's icon set (`icons`).
+//! Mesh editor tool window: the overlay shell, its section controls and the
+//! editor icons.
 
 pub(crate) mod icons;
 pub(crate) mod overlay;

@@ -44,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn dll_resource_script() -> Result<String, Box<dyn std::error::Error>> {
     let version = env::var("CARGO_PKG_VERSION")?;
     let version_parts = versioninfo::version_tuple(&version);
-    // FILETYPE 0x2 is VFT_DLL; everything else mirrors the exe resource.
+    // FILETYPE 0x2 is VFT_DLL. Everything else mirrors the exe resource.
     Ok(format!(
         r#"1 VERSIONINFO
  FILEVERSION {major},{minor},{patch},0
