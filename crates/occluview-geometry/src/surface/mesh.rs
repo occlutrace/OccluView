@@ -1,6 +1,9 @@
+//! Triangle input helpers for index construction: welded position bits, validated
+//! corner reads and longest-edge measurement.
+
 use glam::DVec3;
 
-/// Canonicalise signed zero so repeated STL coordinates weld; all other bits stay exact.
+/// Canonicalize signed zero so repeated STL coordinates weld; all other bits stay exact.
 pub(super) fn canonical_bits(value: f64) -> u64 {
     if value == 0.0 {
         0

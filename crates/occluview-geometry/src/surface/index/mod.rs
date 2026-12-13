@@ -15,10 +15,14 @@ use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOu
 
 mod build;
 
+/// Minimum cross-product length (twice the triangle area) for an indexed facet;
+/// flatter facets only join the topology.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
+/// Grid cell edge relative to the mean longest triangle edge.
 const CELL_EDGE_FACTOR: f64 = 2.0;
 
+/// Ceiling on grid cells; `bounded_grid` doubles the cell until the count fits.
 const MAX_CELLS: usize = 4_000_000;
 
 #[derive(Clone, Copy)]
@@ -140,7 +144,8 @@ impl QueryWindow {
 pub struct SurfaceHit {
     /// Closest point on the surface.
     pub point: DVec3,
-    /// Unit mapped normal; a singular frame falls back to the triangle cross product.
+    /// Unit normal in the query frame, mapped through the inverse transpose of the
+    /// build transform; the triangle cross product when that mapping is unusable.
     pub normal: DVec3,
     /// Source triangle identifier.
     pub triangle: u32,
@@ -257,7 +262,8 @@ impl SurfaceIndex {
         }
     }
 
-    /// Store `control` for use by subsequent queries.
+    /// Use `control` for later [`Self::nearest`] calls; the per-call query methods use
+    /// the control passed to them. The setting cannot be cleared.
     pub fn set_query_control(&mut self, control: GeometryControl) {
         self.query_control = Some(control);
     }
@@ -284,8 +290,8 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether shared edges have consistent winding and manifold incidence; false
-    /// for a singular frame.
+    /// Whether shared edges have consistent winding and manifold incidence and every
+    /// facet normal could be mapped; false for a singular frame.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
@@ -302,7 +308,8 @@ impl SurfaceIndex {
         self.corners.len()
     }
 
-    /// Summed area of the indexed triangles, in square millimeters.
+    /// Summed area of the indexed triangles in the build frame; square millimeters when
+    /// that frame is rigid and measured in millimeters.
     #[must_use]
     pub fn surface_area_mm2(&self) -> f64 {
         self.surface_area_mm2
@@ -472,8 +479,9 @@ impl SurfaceIndex {
             .collect()
     }
 
-    /// Closest surface point within `radius`, or `None` when nothing is in reach.
-    /// Ties break on the lower source triangle index; interrupted queries return `None`.
+    /// Closest surface point within `radius` (inclusive, query-frame units), or
+    /// `None` when nothing is in reach or `radius` is not positive and finite. Ties
+    /// break on the lower source triangle index; interrupted queries return `None`.
     #[must_use]
     pub fn nearest(&self, point: DVec3, radius: f64) -> Option<SurfaceHit> {
         let control = self.query_control.as_ref().unwrap_or(&self.default_control);
@@ -483,7 +491,8 @@ impl SurfaceIndex {
         }
     }
 
-    /// Exact answer or interrupted best-so-far; invalid input yields exact absence.
+    /// Exact answer or interrupted best-so-far; a non-finite query or a non-positive
+    /// radius returns `Complete(None)` unless the control is already stopped.
     pub fn nearest_controlled(
         &self,
         point: DVec3,
@@ -550,7 +559,7 @@ impl SurfaceIndex {
         if (point.clamp(self.min, self.max) - point).length_squared() > radius * radius {
             return Ok(());
         }
-        // The hint facet bounds the nearest distance from above; matching corners make reuse safe.
+        // The hint facet gives an upper bound; it is reused only when its stored corners match.
         if let Some((slot, corners)) = traversal.hint {
             if self.corners.get(slot) == Some(&corners) {
                 traversal.control.triangle_test(&mut traversal.tests)?;
