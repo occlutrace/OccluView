@@ -24,14 +24,12 @@ pub(crate) struct TopoAddedVert {
     pub(crate) pos: [f32; 3],
     pub(crate) nrm: [f32; 3],
     pub(crate) ref_nrm: [f32; 3],
-    /// Position on the opening surface, which is not the live pose after undo/redo.
     pub(crate) reference: [f32; 3],
     pub(crate) budget: f32,
     pub(crate) area: f32,
 }
 
-/// One swap-deleted face, journaled both ways. The last live face moves into the
-/// removed slot; undo writes both slots back and extends the live prefix.
+/// One swap-deleted face; the last live face moves into the removed slot.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
@@ -42,7 +40,6 @@ pub(crate) struct TopoCollapsedSlot {
     pub(crate) at_last_origin: u32,
 }
 
-/// A material coordinate the stroke moved, before and after.
 #[derive(Clone, Debug)]
 pub(crate) struct MaterialEdit {
     pub(crate) vertex: u32,
@@ -50,7 +47,6 @@ pub(crate) struct MaterialEdit {
     pub(crate) after: [f32; 3],
 }
 
-/// Everything one stroke changed in live topology, plus the material coordinates it moved.
 #[derive(Clone, Debug, Default)]
 pub struct TopoJournal {
     pub(crate) base_verts: usize,
@@ -73,7 +69,6 @@ pub struct TopoJournal {
     pub(crate) material: Vec<MaterialEdit>,
 }
 
-/// Where a record sits in the stroke's order; `index` names it inside its own vector.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TopoEvent {
     AddedVert(u32),

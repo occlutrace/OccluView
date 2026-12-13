@@ -1,7 +1,6 @@
 use crate::error::RenderError;
 use std::time::{Duration, Instant};
 
-/// Absolute instant at which one offscreen render expires.
 #[derive(Clone, Copy, Debug)]
 pub struct RenderDeadline {
     deadline: Instant,
@@ -10,8 +9,7 @@ pub struct RenderDeadline {
 }
 
 impl RenderDeadline {
-    /// Create a deadline relative to now.
-    /// An unrepresentable interval expires immediately with the normal timeout error.
+    /// Deadline `timeout` from now; an unrepresentable interval expires immediately.
     #[must_use]
     pub fn after(timeout: Duration) -> Self {
         let now = Instant::now();
@@ -22,7 +20,7 @@ impl RenderDeadline {
         }
     }
 
-    /// Wrap an existing absolute deadline; timeout errors report `Duration::ZERO`.
+    /// Wrap an absolute deadline; timeout errors report `Duration::ZERO`.
     #[must_use]
     pub const fn at(deadline: Instant) -> Self {
         Self {
@@ -32,7 +30,6 @@ impl RenderDeadline {
         }
     }
 
-    /// No elapsed-time budget; a Preview Pane first frame must return a real result.
     #[must_use]
     pub(crate) fn unbounded() -> Self {
         Self {
@@ -42,20 +39,17 @@ impl RenderDeadline {
         }
     }
 
-    /// Absolute expiry instant, or the creation instant when unbounded.
     #[must_use]
     pub const fn expires_at(self) -> Instant {
         self.deadline
     }
 
-    /// Remaining budget, or `Duration::MAX` when unbounded.
-    /// # Errors
-    /// [`RenderError::ReadbackTimeout`] once the deadline has elapsed.
+    /// Remaining budget; `Duration::MAX` when unbounded and `ReadbackTimeout`
+    /// once elapsed.
     pub fn remaining(self) -> Result<Duration, RenderError> {
         if self.unbounded {
             Ok(Duration::MAX)
         } else {
-            // An exactly-reached deadline has no budget left either.
             self.deadline
                 .checked_duration_since(Instant::now())
                 .filter(|left| !left.is_zero())

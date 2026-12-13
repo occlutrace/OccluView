@@ -1,23 +1,18 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-/// A vertex, `#[repr(C)]` so it uploads to the GPU verbatim via
-/// `bytemuck::cast_slice`. Layout is position, normal, color, uv, 36 bytes, no
-/// padding.
+/// `#[repr(C)]` GPU vertex, 36 bytes, no padding; positions in millimetres.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default, Pod, Zeroable, PartialEq)]
 pub struct Vertex {
-    /// Position in OccluView's canonical frame, in millimeters.
     pub position: [f32; 3],
-    /// Unit normal in the canonical frame. Zero when the file supplied none.
+    /// Zero when the file supplied none.
     pub normal: [f32; 3],
-    /// Packed sRGBA.
     pub color: [u8; 4],
     pub uv: [f32; 2],
 }
 
 impl Vertex {
-    /// Position only; normal zeroed, colour white, UV zeroed.
     #[inline]
     #[must_use]
     pub fn at(position: Vec3) -> Self {

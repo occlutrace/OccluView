@@ -8,7 +8,6 @@ pub struct Soup<'a> {
 }
 
 impl Soup<'_> {
-    /// Whole vertices only; a trailing partial triple is ignored.
     #[must_use]
     pub fn vertex_count(&self) -> usize {
         self.positions.len() / 3
@@ -19,7 +18,6 @@ impl Soup<'_> {
         self.indices.len() / 3
     }
 
-    /// Missing mask or an out-of-range index counts as included.
     #[must_use]
     pub fn is_excluded(&self, vertex: usize) -> bool {
         self.mask

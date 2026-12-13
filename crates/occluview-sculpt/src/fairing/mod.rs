@@ -1,5 +1,4 @@
-//! Implicit uniform fairing over an area-weighted selected surface. One sparse
-//! symmetric system computes shape smoothing; zero-weight vertices hold the boundary.
+//! Implicit uniform fairing over the selected surface; zero-weight vertices hold the boundary.
 
 mod contact;
 mod job;

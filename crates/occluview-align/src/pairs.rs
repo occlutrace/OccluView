@@ -1,6 +1,4 @@
-//! Rigid fitting from clicked surface point pairs.
-//!
-//! Three or more pairs use Horn's fit; two pairs use the clicked normals.
+//! Rigid fitting from clicked surface point pairs: Horn's fit for three or more, clicked normals for two.
 
 use glam::{DMat3, DQuat, DVec3};
 
@@ -9,13 +7,11 @@ use crate::Rigid;
 
 const MIN_PAIRS: usize = 2;
 
-/// Upper bound on manual-fit pairs. A resource limit, not a geometric test.
+/// Resource cap on manual-fit pairs, not a geometric test.
 pub const MAX_PAIRS: usize = 128;
 
-/// Spread share below which the points count as collinear.
 const COLLINEAR_FRACTION: f64 = 1e-6;
 
-/// Minimum RMS distance from the best-fit line, in mm.
 const MIN_OFF_LINE_SPREAD_MM: f64 = 2.0;
 
 const UNIT_RATIO_LOW: f64 = 0.5;
@@ -23,36 +19,31 @@ const UNIT_RATIO_HIGH: f64 = 2.0;
 
 const TRIM_RMS_FACTOR: f64 = 3.0;
 
-/// Absolute residual floor for trimming, in millimetres.
 const TRIM_FLOOR_MM: f64 = 0.05;
 
-/// Cosine above which a normal counts as parallel to the segment.
 const NORMAL_ALONG_SEGMENT_LIMIT: f64 = 0.99;
 
-/// Minimum overlap allowance for degenerate or very small bounds, in mm.
 const MIN_OVERLAP_MM: f64 = 1.0;
 
 const WEAK_AXIS_SHARE: f64 = 0.5;
 
 const POWER_ITERATIONS: usize = 32;
 
-/// A successful fit with the diagnostics the UI reports.
+/// A successful fit with its diagnostics.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PairFit {
     pub rigid: Rigid,
-    /// RMS residual over the pairs that survived trimming, in mm.
+    /// RMS residual over surviving pairs, in mm.
     pub pair_rms: f64,
     /// Largest surviving residual, in mm.
     pub max_pair_err: f64,
-    /// Indices of pairs dropped as outliers, ascending.
+    /// Indices of dropped pairs, ascending.
     pub rejected: Vec<u32>,
     pub unit_ratio: f64,
 }
 
-/// Why a fit is refused.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FitRejection {
-    /// More pairs than the bounded fit admits.
     TooManyPairs {
         have: usize,
         max: usize,
@@ -69,21 +60,17 @@ pub enum FitRejection {
         /// Per world axis, whether rotation about it is undetermined.
         weak_axes: [bool; 3],
     },
-    /// The two sets are in different units.
     UnitMismatch {
         /// Median fixed pair distance over median moving pair distance.
         ratio: f64,
     },
-    /// The fit leaves the scans apart: a mis-click, not a registration.
     Apart {
         /// Centre-to-centre separation, in mm.
         separation: f64,
         /// Largest separation at which the bounds still overlap, in mm.
         allowed: f64,
     },
-    /// A supplied point, normal, or bound is not finite.
     NonFinite,
-    /// Two clicked normals disagree after their roll estimates are averaged.
     Inconsistent {
         /// Implied lateral displacement, in mm.
         error_mm: f64,
@@ -94,20 +81,17 @@ const ALL_AXES_WEAK: FitRejection = FitRejection::Degenerate {
     weak_axes: [true, true, true],
 };
 
-/// Bounds for the overlap guard; each centre is in its own mesh's frame.
+/// Overlap-guard bounds; each centre is in its own mesh's frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FitBounds {
-    /// Bounding-box centre of the moving mesh, in its local frame.
     pub moving_center: DVec3,
     pub moving_extent: f64,
-    /// Bounding-box centre of the fixed mesh, in world.
     pub fixed_center: DVec3,
     pub fixed_extent: f64,
 }
 
 impl FitBounds {
-    /// Overlap miss for `rigid`: separation and allowance, or `None` when the
-    /// scans still overlap.
+    /// Separation and allowance when the fit leaves the scans apart.
     fn overlap_violation(&self, rigid: &Rigid) -> Result<Option<(f64, f64)>, FitRejection> {
         let separation = (rigid.apply(self.moving_center) - self.fixed_center).length();
         #[expect(
@@ -123,8 +107,7 @@ impl FitBounds {
     }
 }
 
-/// Fit `moving` onto `fixed` and return the pose with its diagnostics.
-///
+/// Fit `moving` onto `fixed`, returning the pose and its diagnostics.
 /// `normals` supplies the clicked normals for the two-pair case.
 pub fn fit_pairs(
     moving: &[DVec3],
@@ -192,7 +175,6 @@ pub fn fit_pairs(
     complete_fit(rigid, &residuals, rejected, unit_ratio, bounds)
 }
 
-/// Apply the overlap guard and package the diagnostics.
 fn complete_fit(
     rigid: Rigid,
     residuals: &[f64],
@@ -222,8 +204,6 @@ fn complete_fit(
     })
 }
 
-/// Horn's closed-form fit over the pairs named by `keep`. Collinear clicks
-/// leave rotation about the line undetermined.
 fn horn_fit(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -251,7 +231,6 @@ fn horn_fit(
     ))
 }
 
-/// Whether the kept points lie on a line, and which world axes to name if so.
 fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<FitRejection> {
     let mut spread = DMat3::ZERO;
     let mut total = 0.0f64;
@@ -288,7 +267,6 @@ fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<
     Some(FitRejection::Degenerate { weak_axes })
 }
 
-/// Unit direction of greatest spread, by power iteration.
 fn dominant_direction(spread: &DMat3) -> DVec3 {
     let diagonal = [
         spread.x_axis.x.abs(),
@@ -312,7 +290,6 @@ fn dominant_direction(spread: &DMat3) -> DVec3 {
     vector
 }
 
-/// Two-pair fit: a right-handed frame per side from the segment and normal.
 fn two_pair_frame(
     moving: &[DVec3],
     fixed: &[DVec3],
@@ -397,20 +374,17 @@ fn centroid(points: &[DVec3], keep: &[usize]) -> DVec3 {
     sum / count
 }
 
-/// Outer product `left ⊗ right`.
 fn outer(left: DVec3, right: DVec3) -> DMat3 {
     DMat3::from_cols(left * right.x, left * right.y, left * right.z)
 }
 
-/// Residual distance per kept pair, in the order of `keep`.
 fn residuals_of(rigid: &Rigid, moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Vec<f64> {
     keep.iter()
         .map(|&index| (rigid.apply(moving[index]) - fixed[index]).length())
         .collect()
 }
 
-/// Position within `keep` of the pair worth dropping, if any. Each pair is left
-/// out in turn and the rest refitted.
+/// Position within `keep` of the pair worth dropping, if any.
 fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<usize> {
     let mut best: Option<(usize, f64, f64)> = None;
     for position in 0..keep.len() {
@@ -438,7 +412,6 @@ fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<us
     (miss > TRIM_FLOOR_MM && miss > rest_rms * TRIM_RMS_FACTOR).then_some(position)
 }
 
-/// Median fixed pair distance over median moving pair distance.
 fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
     let mut moving_gaps = Vec::new();
     let mut fixed_gaps = Vec::new();
@@ -455,7 +428,6 @@ fn distance_ratio(moving: &[DVec3], fixed: &[DVec3]) -> f64 {
     median(&mut fixed_gaps) / moving_median
 }
 
-/// Upper median (element at `len / 2`). Zero when empty; sorts in place.
 fn median(values: &mut [f64]) -> f64 {
     if values.is_empty() {
         return 0.0;

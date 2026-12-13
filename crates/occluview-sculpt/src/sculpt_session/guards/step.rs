@@ -1,11 +1,9 @@
 use super::*;
 
-/// Largest step share of the group's inversion bound (its smallest altitude).
 const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
 
 impl SculptSession {
-    /// How far each group may travel before inverting a triangle, in millimetres;
-    /// uncapped.
+    /// How far each group may travel before inverting a triangle, in millimetres; uncapped.
     pub(in crate::sculpt_session) fn compute_step_budgets_mm(&self) -> Vec<f32> {
         (0..self.topology.group_count() as u32)
             .map(|group| self.step_budget_mm_for(group) as f32)
@@ -101,13 +99,11 @@ impl SculptSession {
         self.clamp_step_scaled(group, here, proposed, 1.0)
     }
 
-    /// Per-group altitude bound for operators that clamp per vertex.
     pub(super) fn step_limit_mm(&self, group: u32, dabs: f64) -> f64 {
         self.step_budget[group as usize] as f64 * MAX_STEP_SHARE_OF_ALTITUDE * dabs.max(1.0)
     }
 
-    /// Clamp `proposed` to the altitude bound scaled for `dabs`, then to one-ring
-    /// clearance.
+    /// Clamp `proposed` to the altitude bound scaled for `dabs`, then to one-ring clearance.
     pub(super) fn clamp_step_scaled(
         &self,
         group: u32,

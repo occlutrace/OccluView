@@ -1,16 +1,13 @@
-//! The Smooth brush: weighted implicit fairing of the footprint, with the painted
-//! one-ring held and per-group travel capped.
+//! The Smooth brush: weighted implicit fairing of the footprint, with the painted one-ring held.
 
 use super::*;
 
-/// How far, as a fraction of its own length, a neighbour may sit off the tangent
-/// plane before the surface counts as a crease.
+/// Off-tangent offset, as a fraction of neighbour distance, that marks a crease.
 const CREASE_OFFSET_RATIO: f64 = 0.25;
 
 /// Cap on one group's travel per stroke, as a multiple of the local smoothing scale.
 const SMOOTH_STROKE_TRAVEL_SHARE: f64 = 2.0;
 
-/// Borrowed view of the live welded surface, one vertex per welded group.
 struct GroupSurface<'a> {
     session: &'a SculptSession,
 }
@@ -67,7 +64,6 @@ impl SculptSession {
         }
 
         let mut selection: Vec<(u32, f64)> = Vec::with_capacity(weighted.len() * 3);
-        // Distinct from `snapshot_stamp`, which `pre_group` reads.
         let generation = self.next_selection_stamp();
         for &(group, weight) in &weighted {
             self.selection_stamp[group as usize] = generation;

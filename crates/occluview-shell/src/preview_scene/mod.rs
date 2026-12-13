@@ -1,5 +1,4 @@
-//! Live preview-pane scene controller: mesh loading, camera interaction, and
-//! pixel rendering. Win32 windowing lives in the COM layer.
+//! Preview-pane scene controller: mesh loading, camera, rendering; Win32 in the COM layer.
 
 #![cfg_attr(not(windows), allow(dead_code))]
 #![cfg_attr(test, allow(clippy::cast_possible_truncation, clippy::expect_used))]

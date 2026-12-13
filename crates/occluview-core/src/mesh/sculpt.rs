@@ -5,9 +5,8 @@ use glam::Vec3;
 use std::sync::{Arc, OnceLock};
 
 impl Mesh {
-    /// Rebuild the mesh from new geometry, keeping the name. Returns `None` for an
-    /// empty triangle list or an out-of-range index; the texture is copied only
-    /// when the result has UVs.
+    /// Rebuild from new geometry, keeping the name; `None` on empty or
+    /// out-of-range indices. The texture is copied only when it has UVs.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
         if indices.is_empty()
@@ -27,9 +26,8 @@ impl Mesh {
         Some(mesh)
     }
 
-    /// Copy with new vertex positions and normals, keeping [`Mesh::topology_id`]
-    /// so an already-streamed buffer is reused. `vertices` must match the current
-    /// length and order; the bounding box and principal frame are recomputed.
+    /// Copy with new positions and normals, keeping [`Mesh::topology_id`];
+    /// `vertices` must match the current length and order.
     #[must_use]
     pub fn with_sculpted_vertices(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {
@@ -63,8 +61,7 @@ impl Mesh {
         })
     }
 
-    /// Sculpt snapshot with no bounding box or BVH. The principal frame is carried
-    /// rather than recomputed; for undo snapshots, which are usually dropped.
+    /// Sculpt snapshot with no bounding box or BVH; the principal frame is carried.
     #[must_use]
     pub fn with_sculpted_vertices_uncached(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

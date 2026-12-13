@@ -32,8 +32,7 @@ pub(crate) fn own_module_handle() -> windows::core::Result<HMODULE> {
     let mut module = HMODULE::default();
     let flags =
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-    // SAFETY: With FROM_ADDRESS, lpmodulename is an address inside this DLL;
-    // DllRegisterServer is exported here and UNCHANGED_REFCOUNT keeps loader lifetime.
+    // SAFETY: With FROM_ADDRESS the pointer must lie in this DLL; `DllRegisterServer` is exported here.
     unsafe {
         GetModuleHandleExW(
             flags,

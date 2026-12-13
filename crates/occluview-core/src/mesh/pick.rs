@@ -3,8 +3,7 @@ use super::{LiveRayPick, Mesh, MeshKind, Vertex};
 use glam::Vec3;
 
 impl Mesh {
-    /// Nearest triangle hit along a mesh-local ray, filtered by `keep`; `None`
-    /// for a point cloud, an empty mesh, or a miss.
+    /// Nearest triangle hit along a mesh-local ray, filtered by `keep`.
     pub fn pick_ray_local<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<(usize, Vec3)>
     where
         K: Fn(Vec3) -> bool,
@@ -19,8 +18,7 @@ impl Mesh {
             .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Nearest hit against live editor vertices. `None` when the BVH is cold or
-    /// the arrays are malformed; never builds the tree, so it is UI-safe.
+    /// Nearest hit against live editor vertices; never builds the BVH.
     pub fn pick_ray_local_with_vertices<K>(
         &self,
         query: LiveRayPick<'_>,
@@ -49,8 +47,7 @@ impl Mesh {
         .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Geometric normal of `triangle` from a live vertex array; `None` if the
-    /// input is malformed.
+    /// Geometric normal of `triangle` from a live vertex array.
     #[must_use]
     pub fn triangle_normal_local_with_vertices(
         &self,
@@ -60,7 +57,6 @@ impl Mesh {
         self.triangle_normal_local_with_geometry(vertices, &self.indices, triangle)
     }
 
-    /// Normal of `triangle` from live vertices and indices.
     #[must_use]
     pub fn triangle_normal_local_with_geometry(
         &self,
@@ -85,7 +81,7 @@ impl Mesh {
         (normal.length_squared() > f32::EPSILON && normal.is_finite()).then_some(normal)
     }
 
-    /// Build the picking BVH now so the first pick does not pay for it on the UI thread.
+    /// Build the picking BVH now to keep the first pick off the UI thread.
     pub fn warm_bvh(&self) {
         if self.kind == MeshKind::TriangleMesh && !self.indices.is_empty() {
             self.bvh
@@ -93,7 +89,6 @@ impl Mesh {
         }
     }
 
-    /// Whether the picking BVH is built.
     #[inline]
     #[must_use]
     pub fn bvh_is_ready(&self) -> bool {

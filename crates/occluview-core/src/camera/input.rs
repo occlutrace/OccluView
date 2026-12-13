@@ -1,14 +1,12 @@
 use glam::Vec2;
 
-/// Orbit radians per viewport radius, shared by the app viewport and the shell
-/// preview.
+/// Orbit radians per viewport radius, shared with the shell preview.
 pub const CAD_ORBIT_DRAG_GAIN: f32 = 3.0;
 
 /// Wheel sensitivity in e-folds per scroll point, shared with the shell preview.
 pub const CAD_ZOOM_SCROLL_SENSITIVITY: f32 = 0.0024;
 
-/// Multiplicative zoom factor for `Camera::zoom_by` from a wheel scroll in
-/// points; a factor below 1 zooms in.
+/// Multiplicative zoom factor for a wheel scroll in points; below 1 zooms in.
 pub fn zoom_factor_from_scroll(scroll_y: f32) -> f32 {
     if scroll_y.abs() <= f32::EPSILON {
         return 1.0;
@@ -16,8 +14,7 @@ pub fn zoom_factor_from_scroll(scroll_y: f32) -> f32 {
     (-scroll_y * CAD_ZOOM_SCROLL_SENSITIVITY).exp()
 }
 
-/// View-relative orbit from a per-frame pointer delta in pixels; `None` for
-/// non-finite input or a zero-radius viewport.
+/// View-relative orbit from a pointer delta; `None` for non-finite input or zero radius.
 pub fn orbit_delta_from_pointer_motion(delta_px: Vec2, viewport_size_px: Vec2) -> Option<Vec2> {
     if !delta_px.is_finite() || !viewport_size_px.is_finite() {
         return None;

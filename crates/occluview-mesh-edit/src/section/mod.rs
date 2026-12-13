@@ -1,6 +1,4 @@
-//! Plane-mesh cross-section kernel: intersects triangles with `n·p = d` and
-//! returns stitched, first-point-sorted polylines. Pure, serial, deterministic;
-//! positions promote to `f64` and vertices on the plane count as above.
+//! Plane-mesh cross-section kernel; deterministic, on-plane vertices count as positive.
 
 mod kernel;
 mod plane;

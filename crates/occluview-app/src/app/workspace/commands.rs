@@ -6,14 +6,12 @@ use super::layout::WorkspaceLayout;
 use eframe::egui;
 use occluview_core::SceneMeshId;
 
-/// Which side of the anchor scene receives a newly created view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SplitSide {
     Left,
     Right,
 }
 
-/// An existing destination or one created with the move.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TransferDestination {
     Existing(SceneKey),
@@ -49,7 +47,6 @@ pub(crate) struct LayerDragPayload {
     pub(crate) tint: [f32; 4],
 }
 
-/// Where a drag would land if released now.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LayerDropTarget {
     SceneTab { key: SceneKey, rect: egui::Rect },
@@ -69,10 +66,8 @@ impl LayerDropTarget {
     }
 }
 
-/// One user intent.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum WorkspaceCommand {
-    /// Clear the graphics fault latch in every scene and retry drawing.
     RetryGraphics,
     CreateScene {
         anchor: SceneKey,
@@ -86,7 +81,6 @@ pub(crate) enum WorkspaceCommand {
     CloseScene {
         scene: SceneKey,
     },
-    /// Move `layers`, ordered and non-empty, from `source` to `destination`.
     Transfer {
         source: SceneKey,
         destination: TransferDestination,

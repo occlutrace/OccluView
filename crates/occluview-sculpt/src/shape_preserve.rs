@@ -1,10 +1,8 @@
 //! Shape-preserving influence band outside a brush selection.
 
-/// Blend width in rings used by the sculpt session.
 pub const DEFAULT_PRESERVE_RINGS: usize = 3;
 
-/// Preserved share of the original shape `rings_out` rings outside the selection edge.
-/// 0 at the rim, 1 at `falloff_rings` and beyond; a zero falloff holds everything immediately.
+/// Preserved share `rings_out` rings outside the selection: 0 at the rim, 1 at `falloff_rings`.
 pub fn preserve_alpha(rings_out: u32, falloff_rings: usize) -> f64 {
     if rings_out == 0 {
         return 0.0;

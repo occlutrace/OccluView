@@ -3,7 +3,6 @@
 use crate::error::FormatError;
 use std::str::FromStr;
 
-/// The data encoding declared by the `format` line.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Format {
     Ascii,
@@ -11,7 +10,6 @@ pub enum Format {
     BinaryBigEndian,
 }
 
-/// A scalar property type; accepts PLY names and intN/uintN/floatN aliases.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum ScalarType {
     Char,
@@ -25,7 +23,6 @@ pub enum ScalarType {
 }
 
 impl ScalarType {
-    /// Size in bytes when encoded in binary.
     #[must_use]
     pub const fn byte_size(self) -> usize {
         match self {
@@ -55,15 +52,12 @@ impl FromStr for ScalarType {
     }
 }
 
-/// A single property declaration inside an element.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Property {
-    /// `property <type> <name>`.
     Scalar {
         name: String,
         ty: ScalarType,
     },
-    /// `property list <count_ty> <elem_ty> <name>`; faces use it for indices.
     List {
         name: String,
         count_ty: ScalarType,
@@ -80,11 +74,9 @@ impl Property {
     }
 }
 
-/// One element block of the header.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Element {
     pub name: String,
-    /// Instances of this element in the data section.
     pub count: usize,
     pub properties: Vec<Property>,
 }
@@ -95,20 +87,16 @@ pub struct TextureComments {
     /// `Some(true)` for top-left, `Some(false)` for bottom-left, `None` if undeclared.
     pub uv_top_left: Option<bool>,
     pub file: Option<String>,
-    /// Lowercased payload format, e.g. `png`.
     pub format: Option<String>,
     pub encoded: Option<String>,
-    /// Set when the payload exceeded the reader's ceiling.
     pub encoded_too_long: bool,
 }
 
-/// A fully parsed PLY header plus a view onto the data that follows.
 #[derive(Clone, Debug)]
 pub struct ParsedHeader<'a> {
     /// Convert file UVs to the renderer's top-left convention.
     pub flip_uv_v: bool,
     pub format: Format,
-    /// Declared in header order.
     pub elements: Vec<Element>,
     pub texture: TextureComments,
     /// Bytes after `end_header`.
@@ -154,7 +142,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
             } else {
                 return Err(FormatError::Truncated {
                     format: "PLY",
-                    expected: 0, // header terminator missing
+                    expected: 0,
                     got: bytes.len(),
                 });
             }
@@ -181,7 +169,6 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     let mut format: Option<Format> = None;
     let mut elements: Vec<Element> = Vec::new();
     let mut texture = TextureComments::default();
-    // Same ceiling the decoder applies, so the payload is refused before it is copied.
     let encoded_ceiling = super::max_encoded_bytes();
 
     for line in header_text.lines() {
@@ -205,7 +192,6 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         if let Some(rest) = line.strip_prefix("property ") {
             push_property(&mut elements, rest)?;
         }
-        // Unknown header keyword: ignored rather than rejected.
     }
 
     let format = format.ok_or(FormatError::Malformed {
@@ -222,7 +208,6 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         });
     }
 
-    // Native exports use top-left, including embedded images; external PLY uses bottom-left.
     let flip_uv_v = !texture.uv_top_left.unwrap_or(texture.encoded.is_some());
     Ok(ParsedHeader {
         flip_uv_v,
@@ -234,7 +219,6 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     })
 }
 
-/// Record the texture keys of one `comment` or `obj_info` line.
 fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usize) {
     let mut tokens = line.split_whitespace();
     let _ = tokens.next();
@@ -268,7 +252,6 @@ fn read_comment(line: &str, texture: &mut TextureComments, encoded_ceiling: usiz
             texture.format = Some(name.to_ascii_lowercase());
         }
     } else if keyword.eq_ignore_ascii_case("occluviewtexturebase64") {
-        // One image spans many lines; chunks are concatenated in header order.
         if texture.encoded_too_long {
             return;
         }

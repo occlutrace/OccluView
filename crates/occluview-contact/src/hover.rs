@@ -1,5 +1,4 @@
-//! Surface-value readouts: which side of touch a hover sits on, and the field
-//! blend at a point inside a triangle.
+//! Surface-value readouts: which side of touch a hover sits on, and the field blend inside a triangle.
 
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
@@ -12,7 +11,6 @@ pub enum ContactReadingKind {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactReading {
     pub kind: ContactReadingKind,
-    /// Unsigned distance from touch, in millimetres.
     pub magnitude_mm: f64,
 }
 
@@ -29,7 +27,6 @@ impl ContactReading {
                 magnitude_mm,
             })
         } else {
-            // Sub-micron interference reads as touch, matching the field's dead-band.
             Some(Self {
                 kind: ContactReadingKind::Gap,
                 magnitude_mm,
@@ -39,9 +36,6 @@ impl ContactReading {
 }
 
 /// Field value at a point inside a triangle, or `None` when no corner was measured.
-///
-/// `barycentric` is in triangle index order and need not be normalised. An
-/// unmeasured corner contributes `FIELD_FAR_SENTINEL_MM`.
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],
@@ -78,8 +72,7 @@ pub fn interpolate_field_at_triangle(
     Some(to_f32(blended))
 }
 
-/// Whether a field value is unmeasured (infinite or NaN). The packed
-/// `FIELD_FAR_SENTINEL_MM` stand-in counts as measured.
+/// Whether a field value is unmeasured (infinite or NaN); the sentinel counts as measured.
 pub fn is_no_contact(signed_mm: f32) -> bool {
     !signed_mm.is_finite()
 }

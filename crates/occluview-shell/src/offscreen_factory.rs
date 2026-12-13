@@ -14,7 +14,6 @@ pub(crate) fn create_shell_offscreen() -> Result<Offscreen, ShellError> {
     pollster::block_on(Offscreen::new()).map_err(Into::into)
 }
 
-/// A hardware renderer, but only when it can draw a frame.
 fn hardware_offscreen_that_draws() -> Option<Offscreen> {
     if !should_prefer_hardware_offscreen() {
         return None;
@@ -27,7 +26,6 @@ fn hardware_offscreen_that_draws() -> Option<Offscreen> {
     None
 }
 
-/// One offscreen renderer per process, created under this lock.
 static SHARED_SHELL_OFFSCREEN: OnceLock<Mutex<Option<Arc<Offscreen>>>> = OnceLock::new();
 
 fn shared_shell_offscreen_slot() -> &'static Mutex<Option<Arc<Offscreen>>> {
@@ -46,7 +44,6 @@ pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
     Ok(offscreen)
 }
 
-/// Warm the shared preview renderer ahead of the first `DoPreview`.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn prewarm_shared_shell_offscreen() {
     let _ = shared_shell_offscreen();

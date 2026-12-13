@@ -1,7 +1,4 @@
 //! Occlusal contact colour laws: band edges and an ordered stop table.
-//!
-//! Both laws compile to one [`StopTable`], so the CPU evaluator and the shader
-//! interpolate the same Oklab stops.
 
 use std::sync::OnceLock;
 
@@ -9,18 +6,14 @@ use crate::oklab::{
     linear_to_oklab, linear_to_srgb, oklab_to_linear, srgb_to_linear, to_u8, Oklab,
 };
 
-/// Narrowest "heavy at" depth the slider offers (mm).
 pub const LOAD_MIN_MM: f64 = 0.05;
 
-/// Widest "heavy at" depth the slider offers (mm).
 pub const LOAD_MAX_MM: f64 = 0.60;
 
-/// Most stops a compiled [`StopTable`] carries. A law with more stops would
-/// truncate on the GPU while the CPU interpolates every one.
+/// Most stops a compiled [`StopTable`] carries; extras would truncate on the GPU.
 pub const MAX_CONTACT_STOPS: usize = 16;
 
-/// One colour law as data. Only `static` instances exist, because the Oklab form
-/// is memoised inside.
+/// One colour law as data; only `static` instances exist.
 #[derive(Debug)]
 pub struct ContactLaw {
     pub id: &'static str,
@@ -28,17 +21,13 @@ pub struct ContactLaw {
     pub far_fade_mm: f64,
     /// Penetration depth this law calls fully loaded; the slider moves it.
     pub load_mm: f64,
-    /// Penetration past this clamps to the deepest stop.
     pub clamp_mm: f64,
-    /// `(mm, display sRGB)` per stop, descending from the far edge to the deep
-    /// clamp. The evaluator relies on that order.
+    /// `(mm, display sRGB)` per stop, descending from the far edge to the deep clamp.
     pub stops: &'static [(f64, [u8; 3])],
-    /// Oklab form of `stops`, built once on first use.
     oklab: OnceLock<Vec<Oklab>>,
 }
 
 /// Digital articulating paper: paints only where the arches meet, coloured by load.
-/// Off contact nothing is painted; the far edge is a measurement tolerance.
 pub static TIGHTNESS: ContactLaw = ContactLaw {
     id: "tightness",
     paint_far_mm: 0.01,
@@ -56,7 +45,7 @@ pub static TIGHTNESS: ContactLaw = ContactLaw {
         (-0.18, [251, 106, 26]),
         (-0.22, [239, 62, 54]),
         (-0.32, [193, 39, 45]),
-        (-0.5, [122, 18, 18]), // gross interference
+        (-0.5, [122, 18, 18]),
     ],
     oklab: OnceLock::new(),
 };
@@ -69,7 +58,7 @@ pub static CLINICAL: ContactLaw = ContactLaw {
     load_mm: 0.12,
     clamp_mm: 0.35,
     stops: &[
-        (0.2, [165, 216, 255]), // far fade edge
+        (0.2, [165, 216, 255]),
         (0.12, [77, 171, 247]),
         (0.06, [59, 201, 219]),
         (0.025, [105, 219, 124]),
@@ -77,16 +66,15 @@ pub static CLINICAL: ContactLaw = ContactLaw {
         (-0.025, [255, 146, 43]),
         (-0.06, [250, 82, 82]),
         (-0.12, [224, 49, 49]),
-        (-0.35, [140, 17, 17]), // deep interference
+        (-0.35, [140, 17, 17]),
     ],
     oklab: OnceLock::new(),
 };
 
-/// The compiled law as the GPU consumes it: a fixed-size `Copy` uniform payload.
+/// Compiled law as a fixed-size `Copy` GPU payload.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StopTable {
-    /// `(mm, L, a, b)` per stop, descending; unused slots zeroed. `mm` already has
-    /// the slider applied.
+    /// `(mm, L, a, b)` per stop, descending; unused slots zeroed.
     pub stops: [[f32; 4]; MAX_CONTACT_STOPS],
     pub count: u32,
     /// `(far end mm, span mm, widest painted gap mm, far-edge feather mm)`.
@@ -99,13 +87,11 @@ pub struct StopTable {
 #[derive(Clone, Copy, Debug)]
 pub struct ContactScale {
     law: &'static ContactLaw,
-    /// Multiplier on the penetration-side stop positions only.
     load_scale: f64,
 }
 
 impl ContactScale {
-    /// The scale for `law` with the ramp reaching full load at `load_mm`.
-    /// Non-finite falls back to the law's depth, otherwise clamped to the slider range.
+    /// Scale for `law` reaching full load at `load_mm`; non-finite uses the law's depth.
     pub fn new(law: &'static ContactLaw, load_mm: f64) -> Self {
         let load = if load_mm.is_finite() {
             load_mm.clamp(LOAD_MIN_MM, LOAD_MAX_MM)
@@ -126,8 +112,7 @@ impl ContactScale {
         self.law.load_mm * self.load_scale
     }
 
-    /// Position of stop `index` after slider scaling. Only penetration stops scale;
-    /// the deepest is capped at the probe reach, and an index past the end reads 0.0.
+    /// Position of stop `index` after scaling; the deepest is capped at the probe reach.
     pub fn stop_mm(&self, index: usize) -> f64 {
         self.law.stops.get(index).map_or(0.0, |(mm, _)| {
             if *mm < 0.0 {
@@ -148,8 +133,7 @@ impl ContactScale {
         signed_mm.is_finite() && signed_mm <= self.law.paint_far_mm
     }
 
-    /// Colour at a signed field value: display sRGB, the far feather in alpha.
-    /// A non-finite value is unpainted.
+    /// Display sRGB with the far feather in alpha; non-finite is unpainted.
     pub fn color_at(&self, signed_mm: f64) -> [u8; 4] {
         let weight = self.paint_weight_at(signed_mm);
         if weight <= 0.0 {
@@ -239,8 +223,7 @@ impl ContactScale {
 }
 
 impl ContactLaw {
-    /// Paint opacity at `signed_mm` from the law's own bands; the gap side does not
-    /// scale with the slider.
+    /// Paint opacity at `signed_mm` from the law's bands; the gap side does not scale.
     pub fn paint_weight_at(&self, signed_mm: f64) -> f64 {
         if !signed_mm.is_finite() || signed_mm > self.paint_far_mm {
             return 0.0;
@@ -254,7 +237,6 @@ impl ContactLaw {
     }
 }
 
-/// A stop position or colour channel narrowed for the GPU payload.
 #[allow(clippy::cast_possible_truncation)]
 fn to_f32(value: f64) -> f32 {
     value as f32

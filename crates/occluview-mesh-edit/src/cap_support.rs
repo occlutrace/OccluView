@@ -1,5 +1,5 @@
-//! What a cap reads of the surface around its rim: vertex adjacency, the guard
-//! neighbourhood, and the outside umbrellas its shape continues across the seam.
+//! Surface data a cap reads around its rim: adjacency, guard rings and outside
+//! support across the seam.
 
 use std::collections::{HashMap, HashSet};
 
@@ -12,10 +12,8 @@ use super::MeshEditBuffers;
 /// Triangles already on the rim's vertices, as sorted rim-local triples.
 pub(super) type TakenTriangles = HashSet<[usize; 3]>;
 
-/// Surface rings outside the rim the guard checks a cap against.
 const GUARD_RING_DEPTH: usize = 2;
 
-/// Vertex-vertex adjacency; out-of-range indices are skipped.
 pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> {
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); mesh.vertices.len()];
     for triangle in mesh.indices.as_chunks::<3>().0 {
@@ -38,7 +36,6 @@ pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> 
     adjacency
 }
 
-/// The rim plus every vertex within [`GUARD_RING_DEPTH`] rings outside it.
 pub(super) fn rim_neighbourhood(
     boundary_loop: &[usize],
     adjacency: &[Vec<usize>],
@@ -62,8 +59,7 @@ pub(super) fn rim_neighbourhood(
     seen
 }
 
-/// For each rim edge, the fixed hinge side the scan triangle across it adds, so a
-/// cap's shape can continue the scan across the seam.
+/// For each rim edge, the fixed hinge side the scan triangle across it adds.
 pub(super) fn rim_outside_support(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

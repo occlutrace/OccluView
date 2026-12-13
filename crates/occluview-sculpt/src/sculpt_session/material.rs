@@ -1,10 +1,8 @@
 //! Material coordinates: the opening-surface point each live vertex stands for.
-//! Guards and remesh slide it with the vertex.
 
 use super::kernel::topology_journal::{MaterialEdit, TopoJournal};
 use super::*;
 
-/// Barycentric weights of `point` in `triangle`'s plane; `None` if degenerate.
 fn plane_barycentric(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {
     let (v0, v1, v2) = (
         (triangle[1] - triangle[0]),
@@ -55,7 +53,7 @@ impl SculptSession {
         material.is_finite().then_some(material)
     }
 
-    /// Move every member of `group` to `material`, journaling each first move in this stroke.
+    /// Move every member of `group` to `material`, journaling the first move per stroke.
     pub(super) fn set_group_material(
         &mut self,
         journal: &mut TopoJournal,
@@ -101,7 +99,7 @@ impl SculptSession {
         }
     }
 
-    /// Write a history step's material points back (before for undo, after for redo), skipping removed vertices.
+    /// Write a history step's material points back (before for undo, after for redo).
     pub(super) fn restore_material(&mut self, journal: &TopoJournal, redo: bool) {
         let live = self.verts.len() / 3;
         for edit in &journal.material {

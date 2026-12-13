@@ -1,6 +1,5 @@
 use super::DVec3;
 
-/// Interpolate two camera-clipped rays, in millimetres along unit directions.
 pub(super) fn interpolate_visible_segment(
     start: (DVec3, DVec3, f64, f64),
     end: (DVec3, DVec3, f64, f64),
@@ -52,7 +51,6 @@ impl SculptRayConstraints<'_> {
                     && DVec3::new(p[0], p[1], p[2]).length() > 0.0
             })
     }
-    /// Point satisfies every clip halfspace. `near` and `far` are not checked.
     pub(super) fn contains(self, p: DVec3) -> bool {
         self.clip_planes
             .iter()

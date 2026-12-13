@@ -1,10 +1,8 @@
 use super::{Scene, SceneMesh, SceneMeshId};
 use glam::Vec3;
 
-/// Nearest triangle hit returned by scene picking.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScenePickHit {
-    /// Index into [`Scene::meshes`] at the time of the pick.
     pub layer_index: usize,
     /// Stable identity that lets stale edit operations be rejected.
     pub layer_id: SceneMeshId,
@@ -15,8 +13,7 @@ pub struct ScenePickHit {
 }
 
 impl Scene {
-    /// Nearest visible triangle along a world-space ray. `None` for clouds,
-    /// hidden layers, invalid rays, or misses.
+    /// Nearest visible triangle along a world-space ray.
     #[must_use]
     pub fn pick_ray(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
@@ -28,9 +25,8 @@ impl Scene {
         self.pick_ray_hit_with(origin, direction, |_| true)
     }
 
-    /// Pick a visible triangle on one layer, ignoring every other layer, so a
-    /// nearer scan cannot steal the placement. Hidden, cloud, stale or invalid
-    /// targets return `None`.
+    /// Pick a visible triangle on one layer, ignoring every other layer, so a nearer
+    /// scan cannot steal the placement.
     #[must_use]
     pub fn pick_layer_ray_hit(
         &self,

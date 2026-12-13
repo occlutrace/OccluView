@@ -5,14 +5,13 @@ use occluview_core::Mesh;
 use std::io::Read;
 use std::path::Path;
 
-/// Owned file bytes, unaffected by another process replacing the file mid-import.
+/// File bytes read once; a later replacement on disk does not change them.
 pub struct FileBytes {
     extension: String,
     bytes: Vec<u8>,
 }
 
-/// Owned primary bytes and the handle they were read from, for a metadata
-/// re-check after hashing.
+/// Bytes plus the handle they came from, for a metadata re-check after hashing.
 pub struct OpenedFileBytes {
     file: std::fs::File,
     initial_metadata: std::fs::Metadata,
@@ -25,21 +24,18 @@ impl OpenedFileBytes {
         &self.bytes
     }
 
-    /// Metadata observed on the same handle before its bounded read.
     #[must_use]
     pub fn initial_metadata(&self) -> &std::fs::Metadata {
         &self.initial_metadata
     }
 
-    /// Query the opened handle again; fails with [`FormatError::Io`] if it cannot
-    /// be queried.
+    /// Re-query the opened handle; [`FormatError::Io`] if it cannot be queried.
     pub fn current_metadata(&self) -> Result<std::fs::Metadata, FormatError> {
         self.file.metadata().map_err(FormatError::Io)
     }
 }
 
 impl FileBytes {
-    /// Normalized lowercase extension used for dispatch.
     #[must_use]
     pub fn extension(&self) -> &str {
         &self.extension
@@ -50,7 +46,7 @@ impl FileBytes {
         &self.bytes
     }
 
-    /// Dispatch the loaded bytes; errors come from [`dispatch_by_extension`].
+    /// Read the file into a `Mesh`.
     pub fn dispatch(&self) -> Result<Mesh, FormatError> {
         dispatch_by_extension(self.extension(), self.as_slice())
     }
@@ -65,21 +61,17 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
         })
 }
 
-/// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`]. A concurrent
-/// short read is `UnexpectedEof`; a later truncation cannot invalidate the buffer.
+/// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`].
 pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
     read_file_bytes_with_limit(path, MAX_IMPORT_BYTES)
 }
 
-/// As [`read_file_bytes`], with a caller-chosen limit; the opened length and the
-/// bytes read are both checked against it.
+/// As [`read_file_bytes`], with a caller-chosen limit on opened length and bytes read.
 pub fn read_file_bytes_with_limit(path: &Path, limit: u64) -> Result<FileBytes, FormatError> {
     read_opened_file_bytes_with_limit(path, limit).map(|opened| opened.bytes)
 }
 
-/// Open a file once and read its primary bytes into an owned, bounded buffer.
-/// The byte count must match the length seen on the handle, and a changed length
-/// or mtime reports an I/O interruption. Reads are capped at `limit + 1`.
+/// Open a file once into a bounded buffer; a length or mtime change during the read errors.
 pub fn read_opened_file_bytes_with_limit(
     path: &Path,
     limit: u64,

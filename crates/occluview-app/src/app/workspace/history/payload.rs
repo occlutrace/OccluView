@@ -1,11 +1,9 @@
-//! Every retained command declares its own allocation contribution.
-
 use std::any::Any;
 
 use super::{MemoryContribution, TransferRecord};
 
 pub(crate) trait HistoryPayload: Any {
-    /// Allocation contribution; an undeclared shared buffer undercounts the ledger.
+    /// An undeclared shared buffer undercounts the ledger.
     fn memory_contribution(&self, declared_bytes: usize) -> MemoryContribution;
 }
 

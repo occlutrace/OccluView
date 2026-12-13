@@ -4,7 +4,6 @@ use glam::Vec3;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
-/// Camera elevation above the horizon for the occlusal fit, in radians.
 const OCCLUSAL_ELEVATION_RADIANS: f32 = 0.6;
 
 impl Default for Camera {
@@ -14,7 +13,6 @@ impl Default for Camera {
             orbit_pivot: Vec3::ZERO,
             distance: 100.0,
             yaw: 0.0,
-            // Looking down from above; the occlusal fit sets its own elevation.
             pitch: 1.0,
             orientation: None,
             projection: CameraProjection::Orthographic,
@@ -27,8 +25,7 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Refit near/far planes around a visible scene box. Orthographic `near` may
-    /// sit behind the eye, so it is not clamped positive.
+    /// Refit near/far planes around `bbox`; orthographic `near` may be negative.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() {
             return;
@@ -52,12 +49,10 @@ impl Camera {
             return;
         }
 
-        // Margin scales with the box; the 1 mm floor guards a degenerate box.
         let bbox_radius = (bbox.size().length() * 0.5).max(1.0);
         let padding = (bbox_radius * 0.35).max(1.0);
 
         match self.projection {
-            // Orthographic depth is linear, so `near` may be negative.
             CameraProjection::Orthographic => {
                 self.near = min_depth - padding;
                 self.far = (max_depth + padding).max(self.near + padding.max(10.0));

@@ -1,6 +1,4 @@
-//! The per-vertex exclusion mask: bytes that keep vertices out of matching and out
-//! of the deviation statistics. `positions` are in the mesh frame; `MaskEdit::center`
-//! is in the posed frame. When lengths differ, only shared vertices are touched.
+//! The per-vertex exclusion mask: bytes that keep vertices out of matching and deviation statistics.
 
 use glam::DVec3;
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
@@ -8,8 +6,7 @@ use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
 use crate::sample::vertex_at;
 use crate::Rigid;
 
-/// Whether every corner of one triangle is inside the mesh and unmasked.
-/// Returns the region tag, always 0; `RegionPolicy` is not applied.
+/// Whether every corner of one triangle is inside the mesh and unmasked; returns the region tag, always 0.
 pub fn eligible_region(
     soup: crate::Soup<'_>,
     corners: [u32; 3],
@@ -30,15 +27,13 @@ pub const INCLUDED: u8 = 0;
 pub struct MaskEdit {
     /// Brush centre in the posed (world) frame.
     pub center: DVec3,
-    /// Brush radius in millimetres.
     pub radius_mm: f64,
     pub erase: bool,
 }
 
 const VERTICES_PER_CHUNK: usize = 8_192;
 
-/// Apply one dab in the posed frame, appending changed vertices to `touched` in
-/// ascending order. Returns the number of bytes changed; an invalid brush changes nothing.
+/// Apply one dab in the posed frame, appending changed vertices to `touched` in ascending order; returns the number changed.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],
@@ -89,7 +84,6 @@ pub fn apply_brush(
     changed
 }
 
-/// Set every byte to `EXCLUDED` or `INCLUDED`.
 pub fn set_all(mask: &mut [u8], excluded: bool) {
     let value = if excluded { EXCLUDED } else { INCLUDED };
     for slot in mask.iter_mut() {

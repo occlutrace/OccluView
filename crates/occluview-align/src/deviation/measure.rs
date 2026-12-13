@@ -6,14 +6,12 @@ use super::{DeviationMap, DeviationSettings, Orientation, Validity};
 use crate::sample::{surface_query_control, vertex_at};
 use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
 
-/// Below this normal length a hit carries no usable direction.
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// Minimum offset alignment with the normal for a border hit to count (cos 15°).
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Measure each moving vertex against the fixed surface under `pose`.
-/// Unvisited vertices read [`Validity::OutOfReach`] when `cancel` fires.
+/// Measure each moving vertex against the fixed surface; vertices left
+/// unvisited when `cancel` fires read [`Validity::OutOfReach`].
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,
@@ -29,7 +27,6 @@ pub fn deviation(
         .map_init(
             || SurfaceQueryScratch::new(&query_control).ok(),
             |scratch, vertex| {
-                // Per-vertex so a cancelled mesh stops promptly.
                 if cancel.is_cancelled() {
                     return (0.0, Validity::OutOfReach);
                 }
@@ -72,7 +69,6 @@ fn measure_vertex(
     };
     let offset = point - hit.point;
     let distance = offset.length();
-    // At an edge, a face normal can point away from an outside point.
     let signed = match settings.orientation {
         Orientation::Ignored => distance,
         Orientation::Match => signed_along(offset, hit.pseudo_normal, distance),
@@ -111,7 +107,6 @@ pub(crate) fn measured_hit_with_scratch(
     Ok(hit)
 }
 
-/// `distance` signed by which side of `normal` the offset lies on.
 fn signed_along(offset: DVec3, normal: DVec3, distance: f64) -> f64 {
     if offset.dot(normal) >= 0.0 {
         distance

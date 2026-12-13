@@ -1,8 +1,8 @@
-//! Shell-extension error type.
+//! Shell extension error type.
 
 use thiserror::Error;
 
-/// Errors raised by the shell extension; transient failures must not be cached.
+/// Errors raised by the shell extension.
 #[derive(Debug, Error)]
 pub enum ShellError {
     #[error(transparent)]
@@ -11,7 +11,7 @@ pub enum ShellError {
     #[error(transparent)]
     Render(#[from] occluview_render::RenderError),
 
-    /// A Win32, file, or preview-state failure; carries the operator message.
+    /// Win32, file, or preview-state failure carrying an operator message.
     #[error("win32 error: {0}")]
     Platform(String),
 }
@@ -29,7 +29,6 @@ impl From<occluview_thumbnail::ThumbnailError> for ShellError {
 mod error_contract {
     use super::*;
 
-    /// Exhaustive variant list for the contract test.
     fn variant_name(error: &ShellError) -> &'static str {
         match error {
             ShellError::Format(_) => "Format",

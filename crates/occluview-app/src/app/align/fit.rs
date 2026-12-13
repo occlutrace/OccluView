@@ -1,5 +1,4 @@
-//! Applying a finished fit, and what a landed fit is allowed to authorize.
-//! A fit applies only while the scene matches the snapshot it came from.
+//! Applying a finished fit; it applies only while the scene matches its snapshot.
 use super::super::SceneContext;
 use crate::align::align_state::FitKey;
 use occluview_align::Rigid;
@@ -29,8 +28,7 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Move the moving scan by a fit's correction as one undo step.
-    /// Returns false and leaves the scene alone when no pending key matches the snapshot.
+    /// Apply a fit's correction as one undo step; false when no pending key matches the scene.
     pub(in crate::app) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;
@@ -65,5 +63,4 @@ impl SceneContext<'_> {
 #[cfg(test)]
 mod test_support;
 
-/// How far a unit quaternion's squared length may sit from one.
 const UNIT_ROTATION_TOLERANCE: f64 = 2e-12;

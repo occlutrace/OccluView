@@ -1,16 +1,13 @@
-//! Manual load-path performance baselines.
-//!
-//! Ignored because shared-runner timing is not stable enough for a CI gate.
+//! Manual load-path performance baselines, ignored because shared-runner timing
+//! is too noisy for a CI gate.
 //! ```text
 //! cargo test -p occluview-formats --release -- --ignored --nocapture load_
 //! ```
 
-// A perf harness whose whole output is a printed number.
 #![allow(clippy::print_stdout, clippy::expect_used)]
 
 use std::time::{Duration, Instant};
 
-/// A binary STL of `triangles` facets with unwelded scanner-style vertices.
 fn binary_stl(triangles: usize) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(84 + triangles * 50);
     bytes.extend_from_slice(&[0_u8; 80]);

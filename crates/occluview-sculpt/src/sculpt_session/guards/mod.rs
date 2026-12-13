@@ -1,5 +1,4 @@
-//! Live displacement and triangle safety. Clay, Smooth and Relax commit through
-//! `guards::layer`; Flatten writes positions directly and has no layer rollback.
+//! Live displacement and triangle safety; Flatten has no layer rollback.
 
 use super::*;
 
@@ -7,13 +6,10 @@ mod layer;
 mod step;
 mod triangle;
 
-/// Waves of the tapered rollback before the layer guard restores the whole dab.
 const MAX_ROLLBACK_WAVES: usize = 24;
-/// Fraction of its parent face or the session surface a face may keep.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
-/// One-sided GPU draw floor, against double area in mm squared.
+/// One-sided draw floor, in mm squared of doubled area.
 pub(crate) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
-/// Cosine under which the live trace counts a face as edge-on. Diagnostic only.
 pub(crate) const EDGE_ON_COS: f64 = 0.15;
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
@@ -29,7 +25,6 @@ impl SculptSession {
     }
 
     /// Clamp an Erode target to its share of the opposing-wall allowance.
-    /// Improving a point or moving it outward is free.
     pub(super) fn guard_remove_wall(
         &mut self,
         group: u32,
@@ -72,7 +67,6 @@ impl SculptSession {
     }
 }
 
-/// Rounding slack so a rigid translation is not read as new collapse.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

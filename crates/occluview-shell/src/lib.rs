@@ -1,5 +1,4 @@
-//! `occluview-shell` -- Windows COM shell extension with a thumbnail provider
-//! and a preview handler, both rendering through [`occluview_render`].
+//! Windows COM shell extension: thumbnail provider and preview handler.
 #![cfg_attr(not(test), deny(unsafe_code))]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
 // deny rather than forbid: the Windows COM module relaxes unsafe_code for FFI.

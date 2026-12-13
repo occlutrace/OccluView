@@ -1,5 +1,4 @@
-//! Vertex-fan splitting: duplicate a vertex per incident face fan.
-//! Used for bowtie vertices and boundary junctions; only vertices are duplicated.
+//! Vertex-fan splitting for bowtie vertices and boundary junctions; only vertices are duplicated.
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,8 +20,7 @@ pub(crate) fn push_duplicate_vertex(
     Ok(duplicate)
 }
 
-/// Cluster `faces` (all incident to `vertex`) by shared edges through that vertex.
-/// `faces` must be sorted ascending. Returns whether the vertex was actually split.
+/// Split `vertex` into one vertex per face fan; `faces` is sorted ascending. Returns whether it split.
 pub(crate) fn split_vertex_fans(
     mesh: &mut MeshEditBuffers,
     vertex: u32,
@@ -51,9 +49,8 @@ pub(crate) fn split_vertex_fans(
     Ok(true)
 }
 
-/// Split each boundary-junction vertex per incident fan so rims that meet at one
-/// vertex become simple loops. `frozen` names vertices to leave alone. Returns the
-/// rewritten mesh and split count, or `None` when nothing pinches.
+/// Split boundary-junction vertices per incident fan so meeting rims become simple
+/// loops. `frozen` names vertices to leave alone; `None` when nothing pinches.
 pub(crate) fn split_boundary_pinch_vertices(
     mesh: &MeshEditBuffers,
     frozen: Option<&[bool]>,
@@ -67,7 +64,6 @@ pub(crate) fn split_boundary_pinch_vertices(
     }
 
     let mut work = mesh.clone();
-    // Sorted incidence: runs of equal vertices give each vertex's faces in ascending order.
     let mut incidence: Vec<(u32, usize)> = Vec::with_capacity(work.indices.len());
     for (triangle, tri) in work.indices.as_chunks::<3>().0.iter().enumerate() {
         for &vertex in tri {
@@ -102,7 +98,6 @@ pub(crate) fn split_boundary_pinch_vertices(
     Ok(Some((work, split_count)))
 }
 
-/// Vertices whose boundary in- or out-degree exceeds one: two rims meet there.
 fn boundary_junction_vertices(mesh: &MeshEditBuffers) -> HashSet<u32> {
     let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
     for tri in mesh.indices.as_chunks::<3>().0 {

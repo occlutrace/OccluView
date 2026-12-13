@@ -1,10 +1,8 @@
-//! One pointer call raycasts the live surface and processes a bounded swept
-//! segment: nearby hits include the path, a long jump sweeps only its reachable tail.
+//! One pointer call raycasts the live surface and processes a bounded swept segment.
 
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
-/// Cancellation checkpoints along ray and path work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CancelCheckpoint {
     Entry,

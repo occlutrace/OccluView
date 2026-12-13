@@ -16,23 +16,19 @@ use crate::error::FormatError;
 use occluview_core::Mesh;
 use std::path::Path;
 
-/// Largest single file the viewer reads into memory: 1 GiB, above the shell cap.
+/// Largest single file the viewer reads into memory, above the shell cap.
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;
 
-/// Bytes in flight while one import batch parses. The first file is always
-/// accepted, so one file may exceed this.
+/// Bytes in flight while one import batch parses; the first file is always accepted.
 pub const IMPORT_BATCH_BUDGET_BYTES: u64 = 512 << 20;
 
-/// Files parsed at once during a multi-file import.
 pub const IMPORT_PARALLELISM: usize = 2;
 
-/// Read a file through the canonical format readers. Errors are the read or
-/// format-detection failure.
 pub fn read_file(path: &Path) -> Result<Mesh, FormatError> {
     read_file_loaded(path).map(|loaded| loaded.mesh)
 }
 
-/// As [`read_file`], also reporting the probed kind and units.
+/// Read a file, also reporting the probed kind and units.
 pub fn read_file_loaded(path: &Path) -> Result<LoadedMesh, FormatError> {
     read_file_loaded_shaded(path, crate::MeshShading::Reconstructed)
 }
@@ -42,7 +38,6 @@ pub fn read_file_shaded(path: &Path, shading: crate::MeshShading) -> Result<Mesh
     read_file_loaded_shaded(path, shading).map(|loaded| loaded.mesh)
 }
 
-/// Read a file with the requested shading, keeping its kind and units.
 pub fn read_file_loaded_shaded(
     path: &Path,
     shading: crate::MeshShading,
@@ -50,9 +45,8 @@ pub fn read_file_loaded_shaded(
     read_file_loaded_shaded_with_limit(path, shading, MAX_IMPORT_BYTES)
 }
 
-/// Read shaded geometry and companion textures, bounding the primary file read.
-/// The limit covers the opened file and the bytes read, including growth after a
-/// caller's preflight; companions keep their own limits.
+/// Read shaded geometry and companion textures, bounding the primary read. The
+/// limit includes growth after a caller's preflight; companions keep their own.
 pub fn read_file_loaded_shaded_with_limit(
     path: &Path,
     shading: crate::MeshShading,

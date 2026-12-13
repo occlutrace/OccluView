@@ -1,9 +1,8 @@
-/// CPU-side RGBA8 image sampled through [`crate::Vertex`] UVs.
 #[derive(Clone, Debug)]
 pub struct MeshTexture {
     pub width: u32,
     pub height: u32,
-    /// Row-major RGBA8 pixels, `width * height * 4` bytes.
+    /// Row-major RGBA8, `width * height * 4` bytes.
     pub rgba: Vec<u8>,
 }
 
@@ -26,7 +25,6 @@ impl MeshTexture {
         }
     }
 
-    /// A 1x1 opaque white image.
     #[must_use]
     pub fn white_1x1() -> Self {
         Self {

@@ -4,11 +4,7 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Follow a destination symlink chain to the file an overwrite targets; a
-/// missing path or regular file is returned unchanged.
-///
-/// # Errors
-/// [`std::io::ErrorKind::InvalidInput`] for a chain of 8 unresolved links.
+/// Follow a symlink chain to the overwrite target; `InvalidInput` after 8 unresolved links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();
@@ -87,14 +83,12 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
     }
 }
 
-/// True when the link failure was not a destination collision.
 #[cfg(not(windows))]
 pub(super) fn should_publish_by_copy(error: &std::io::Error) -> bool {
     error.kind() != std::io::ErrorKind::AlreadyExists
 }
 
-/// Publish the finished temporary into a reserved destination name by copy.
-/// Keeps create-new semantics but not atomicity: a crash can leave a partial export.
+/// Publish by copy into a reserved name: create-new holds, atomicity does not.
 #[cfg(not(windows))]
 pub(super) fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     let mut source = File::open(temporary)?;
@@ -118,13 +112,11 @@ pub(super) fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) ->
 
 #[cfg(windows)]
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
-    // `MoveFileExW` without `REPLACE_EXISTING` keeps create-new semantics without hard links.
     move_export_file(temporary, destination, false)
 }
 
 #[cfg(not(windows))]
 pub(super) fn replace_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
-    // Both paths are in the destination directory, so rename replaces atomically.
     std::fs::rename(temporary, destination)
 }
 
@@ -170,7 +162,6 @@ fn move_export_file(
             flags,
         )
     }
-    // Map Win32 collisions to `AlreadyExists`; callers detect create-new that way.
     .map_err(|error| {
         let code = error.code();
         if code == ERROR_ALREADY_EXISTS.to_hresult() || code == ERROR_FILE_EXISTS.to_hresult() {

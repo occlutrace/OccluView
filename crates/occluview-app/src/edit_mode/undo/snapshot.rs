@@ -4,13 +4,12 @@ use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId};
 
 use crate::app::workspace::history::{HistoryPayload, MemoryContribution};
 
-/// Pre-operation payload for one undo step: a single layer or a whole scene.
 #[derive(Clone, Debug)]
 pub(crate) enum MeshEditUndoSnapshot {
     Layer(SceneMesh),
     Scene {
         scene: Scene,
-        /// Layer ids the live scene must hold exactly before restoring.
+        /// Layer ids the live scene must hold before restoring.
         guard_ids: Vec<SceneMeshId>,
     },
 }
@@ -30,7 +29,6 @@ pub(super) fn scene_layer_ids(scene: &Scene) -> Vec<SceneMeshId> {
     scene.meshes().iter().map(SceneMesh::id).collect()
 }
 
-/// Whether the live scene holds exactly the guarded ids, in any order.
 pub(super) fn scene_matches_guard(scene: &Scene, guard_ids: &[SceneMeshId]) -> bool {
     scene.meshes().len() == guard_ids.len()
         && scene

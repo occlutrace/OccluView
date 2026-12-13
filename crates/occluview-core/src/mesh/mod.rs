@@ -1,9 +1,7 @@
-//! The mesh data model.
+//! Mesh data model.
 //!
-//! A [`Mesh`] is the unit of geometry flowing from loaders, through the scene
-//! graph, into the renderer. It is GPU-API and I/O agnostic: the renderer owns
-//! GPU buffers and `formats` owns readers and writers. Missing vertex channels
-//! read as their sentinel; parsing and upload live elsewhere.
+//! [`Mesh`] carries geometry from loaders through the scene graph to the
+//! renderer. GPU buffers, file parsing and normal repair live elsewhere.
 
 mod builder;
 mod bvh;
@@ -40,7 +38,6 @@ enum MeshNormalPolicy {
     PreserveAuthored,
 }
 
-/// Whether a [`Mesh`] carries triangle connectivity or is a point cloud.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshKind {
     #[default]
@@ -48,21 +45,19 @@ pub enum MeshKind {
     PointCloud,
 }
 
-/// A mesh-local ray query against a live sculpt snapshot. The cached BVH is
-/// owned by [`Mesh`].
+/// A ray query against a live sculpt snapshot; the BVH is owned by [`Mesh`].
 #[derive(Clone, Copy, Debug)]
 pub struct LiveRayPick<'a> {
     pub vertices: &'a [Vertex],
-    /// Triangles whose live bounds must be checked directly; sorted, deduplicated.
+    /// Triangles whose live bounds are checked directly; sorted and deduplicated.
     pub dirty_triangles: &'a [usize],
-    /// Dense index prefix when topology changed; `None` uses the mesh's indices.
+    /// Live topology when it changed; `None` uses the mesh's indices.
     pub indices: Option<&'a [u32]>,
     pub origin: Vec3,
     pub direction: Vec3,
 }
 
 impl<'a> LiveRayPick<'a> {
-    /// A live ray query borrowing the sculpt snapshot.
     #[must_use]
     pub const fn new(
         vertices: &'a [Vertex],
@@ -91,28 +86,22 @@ impl<'a> LiveRayPick<'a> {
 pub struct Mesh {
     name: Option<String>,
     vertices: Vec<Vertex>,
-    /// Triangle indices into `vertices`. Length must be a multiple of 3.
+    /// Indices into `vertices`; length is a multiple of 3.
     indices: Vec<u32>,
     has_vertex_colors: bool,
-    /// True when the source supplies UVs, including a declared all-zero channel.
+    /// True when the source supplies UVs, including an all-zero channel.
     has_uvs: bool,
     kind: MeshKind,
-    /// Decoded source texture, if the file provided one.
     texture: Option<MeshTexture>,
-    /// Bounding box, computed at most once and shared with every clone.
+    /// Computed once and shared with clones.
     cached_bbox: Arc<OnceLock<Aabb>>,
-    /// Principal-axis frame; `None` for [`Mesh::new_for_preview`].
     cached_principal_frame: Option<PrincipalFrame>,
-    /// GPU-upload token; preserved by [`Mesh::with_sculpted_vertices`].
     topology_id: u64,
-    /// Identity of positions and indices; changes on sculpt, unlike `topology_id`.
     geometry_id: u64,
-    /// Lazily built ray-pick tree, shared across clones of the same geometry.
     bvh: Arc<OnceLock<TriangleBvh>>,
 }
 
 impl Mesh {
-    /// An empty mesh: no vertices, no triangles.
     #[must_use]
     #[inline]
     pub fn empty() -> Self {
@@ -132,7 +121,6 @@ impl Mesh {
         }
     }
 
-    /// Point cloud from vertices only; sets [`MeshKind::PointCloud`].
     #[must_use]
     pub fn point_cloud(name: Option<String>, vertices: Vec<Vertex>) -> Self {
         let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
@@ -158,10 +146,7 @@ impl Mesh {
         }
     }
 
-    /// Construct from parts.
-    ///
-    /// # Errors
-    /// Index out of range, or index count not a multiple of three.
+    /// Build from parts; fails on out-of-range indices or a count not divisible by three.
     pub fn new(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -170,10 +155,7 @@ impl Mesh {
         Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::RepairForEditing)
     }
 
-    /// Rebuild a sculpt snapshot without rewriting authored normals.
-    ///
-    /// # Errors
-    /// Same as [`Mesh::new`].
+    /// Rebuild a sculpt snapshot, keeping authored normals; fails like [`Mesh::new`].
     pub fn new_preserving_sculpt_normals(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -215,11 +197,8 @@ impl Mesh {
         })
     }
 
-    /// Build a mesh for an image rather than for editing. Keeps authored normals
-    /// and derives no principal frame.
-    ///
-    /// # Errors
-    /// Same as [`Mesh::new`].
+    /// Build a preview mesh: authored normals kept, no principal frame; fails like
+    /// [`Mesh::new`].
     pub fn new_for_preview(
         name: Option<String>,
         mut vertices: Vec<Vertex>,
@@ -298,7 +277,6 @@ impl Mesh {
         self.has_vertex_colors
     }
 
-    /// True when the source supplies UVs, including a declared all-zero channel.
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {
@@ -311,14 +289,12 @@ impl Mesh {
         self.texture.as_ref()
     }
 
-    /// Attach a decoded texture image.
     #[inline]
     pub fn set_texture(&mut self, texture: MeshTexture) {
         self.texture = Some(texture);
         self.topology_id = next_mesh_topology_id();
     }
 
-    /// Drop the decoded texture image, keeping the geometry and coordinates.
     #[inline]
     pub fn clear_texture(&mut self) {
         if self.texture.take().is_some() {
@@ -326,15 +302,14 @@ impl Mesh {
         }
     }
 
-    /// GPU-upload token: cloning preserves it, a texture change mints a new one.
+    /// GPU-upload token; cloning preserves it, a texture change mints one.
     #[inline]
     #[must_use]
     pub fn topology_id(&self) -> u64 {
         self.topology_id
     }
 
-    /// Identity of the geometric content; changes on [`Mesh::with_sculpted_vertices`],
-    /// unlike [`Mesh::topology_id`].
+    /// Identity of positions and indices; changes on sculpt, unlike [`Mesh::topology_id`].
     #[inline]
     #[must_use]
     pub fn geometry_id(&self) -> u64 {
@@ -353,19 +328,16 @@ impl Mesh {
         self.kind == MeshKind::PointCloud
     }
 
-    /// Bounding box from the vertices, without touching the cache.
     #[must_use]
     pub fn bbox_uncached(&self) -> Aabb {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
-    /// Cached bounding box, no vertex walk.
     #[must_use]
     pub fn bbox_cached(&self) -> Aabb {
         self.bbox()
     }
 
-    /// Bounding box, computed at most once and shared across clones.
     #[inline]
     #[must_use]
     pub fn bbox(&self) -> Aabb {
@@ -379,15 +351,13 @@ impl Mesh {
         self.texture.is_some() || self.has_vertex_colors
     }
 
-    /// Whether [`Mesh::bbox`] can answer without walking the vertices.
     #[inline]
     #[must_use]
     pub fn bbox_is_cached(&self) -> bool {
         self.cached_bbox.get().is_some()
     }
 
-    /// Cached principal frame: centroid plus orthonormal axes by descending
-    /// variance. `None` for a degenerate spread or [`Mesh::new_for_preview`].
+    /// Cached centroid and principal axes; `None` for degenerate input or preview.
     #[inline]
     #[must_use]
     pub fn principal_frame_cached(&self) -> Option<PrincipalFrame> {

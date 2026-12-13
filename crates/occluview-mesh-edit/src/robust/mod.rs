@@ -1,5 +1,4 @@
-//! Robust finite-disc CSG fallback: a cylinder subtracted from a closed solid,
-//! leaving two parts. The native Manifold kernel sits behind `robust-csg`.
+//! Robust finite-disc CSG fallback: subtract a cylinder from a closed solid.
 
 use thiserror::Error;
 
@@ -20,18 +19,14 @@ pub struct RobustMeshPart {
 pub struct RobustSplitReport {
     pub part_a_physical_components: usize,
     pub part_b_physical_components: usize,
-    /// Separator boundary loops found on Part A, counted as boundary-edge components.
     pub part_a_cut_loops: usize,
-    /// Separator boundary loops found on Part B, counted as boundary-edge components.
     pub part_b_cut_loops: usize,
 }
 
 /// Two logical parts left after removing a finite cylindrical separator disc.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RobustSplit {
-    /// The part on the disc's positive side.
     pub part_a: RobustMeshPart,
-    /// The part on the disc's negative side.
     pub part_b: RobustMeshPart,
     pub report: RobustSplitReport,
 }
@@ -46,7 +41,6 @@ pub struct SeparatorDisc {
     pub radius_mm: f64,
 }
 
-/// Failure from the robust native CSG boundary.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum RobustCsgError {
     #[error("invalid robust CSG input: {reason}")]
@@ -63,15 +57,12 @@ pub enum RobustCsgError {
     },
     #[error("separator disc misses the prepared solid or only touches it")]
     SeparatorMiss,
-    /// A physical result component still crosses the kerf slab.
     #[error("physical result component {component} spans the separator kerf")]
     KerfSpanningComponent {
         component: usize,
     },
-    /// A stored result intrudes into the finite separator volume.
     #[error("result mesh intersects the interior of the separator clearance")]
     SeparatorClearanceLost,
-    /// An inward or mixed-winding shell was not accepted by the prepared-solid slice.
     #[error("inward shell {shell} is not supported by the robust prepared-solid slice: {reason}")]
     AmbiguousShellWinding {
         shell: usize,

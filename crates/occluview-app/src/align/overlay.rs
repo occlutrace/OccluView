@@ -1,7 +1,5 @@
 //! Painting for Align Scans: clicked pairs and the deviation legend.
-//!
-//! Markers re-project from each point's local coordinates, so they stay on
-//! their surface after a fit moves a scan.
+//! Markers re-project from local coordinates, so a fit leaves them on their surface.
 
 use eframe::egui;
 use glam::Affine3A;
@@ -15,10 +13,8 @@ use crate::measure::measure_draw;
 use crate::ui::ui_theme;
 use crate::viewer::project_world_to_viewport;
 
-/// Radius of a numbered pair marker.
 const MARKER_RADIUS_PX: f32 = 6.0;
 
-/// Fill behind a marker's number, chosen to stay legible over any scan.
 fn marker_fill(theme: ui_theme::ThemeTokens) -> egui::Color32 {
     if theme.is_dark() {
         egui::Color32::from_rgb(44, 49, 58)
@@ -36,7 +32,7 @@ pub(crate) struct PairPaint<'a> {
     pub(crate) hover: Option<egui::Pos2>,
 }
 
-/// Paint every pair, the half-placed point, and the rubber band to the cursor.
+/// Paint all pairs, the pending point, and the rubber band.
 pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     let theme = ui_theme::ThemeTokens::from_painter(painter);
     let PairPaint {
@@ -73,7 +69,7 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
         } else {
             theme.accent()
         };
-        // Arrow with its head at the fixed point, the end the fit moves toward.
+        // Head at the fixed point, the end the fit moves toward.
         let stroke = egui::Stroke::new(1.1_f32, ink.gamma_multiply(0.7));
         painter.line_segment([moving, fixed], stroke);
         arrowhead(painter, moving, fixed, stroke);
@@ -96,7 +92,7 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     }
 }
 
-/// Paint the ball a Ctrl-drag turns: centre plus the outline where a drag rolls the scan.
+/// Paint the Ctrl-drag turn ball and its centre dot.
 pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f32) {
     painter.circle_stroke(
         centre,
@@ -106,16 +102,13 @@ pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radiu
     measure_draw::anchor_dot(painter, centre);
 }
 
-/// A head on the `from`→`to` line, set back to clear the marker disc at the tip.
 fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: egui::Stroke) {
-    /// Length of each barb, in pixels.
     const BARB_PX: f32 = 7.0;
-    /// Half-angle between a barb and the shaft.
     const SPREAD: f32 = 0.45;
 
     let along = to - from;
     let length = along.length();
-    // Two markers this close already touch; a head would smear between them.
+    // Closer than this the markers touch and a head would smear.
     if length < MARKER_RADIUS_PX * 3.0 {
         return;
     }
@@ -151,7 +144,6 @@ fn marker(
 
 const LEGEND_STEPS: usize = 64;
 
-/// The deviation in millimetres at `step` of `steps`; only the signed ramp crosses zero.
 pub(crate) fn legend_value_mm(step: usize, steps: usize, mode: RampMode, scale_mm: f64) -> f64 {
     #[allow(clippy::cast_precision_loss)]
     let fraction = step as f64 / (steps.max(2) - 1) as f64;
@@ -161,15 +153,13 @@ pub(crate) fn legend_value_mm(step: usize, steps: usize, mode: RampMode, scale_m
     }
 }
 
-/// The number written under each end of the legend bar, in millimetres.
+/// Numbers under the legend ends, in millimetres.
 fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> (String, String) {
     match mode {
-        // Zero maximum: the hot end means "any non-zero deviation".
         RampMode::Magnitude if scale_mm <= 0.0 => (
             format!("{} mm", number_format.decimal(0.0, 3)),
             format!("> {} mm", number_format.decimal(0.0, 3)),
         ),
-        // Values clamp at the upper stop, so the end label is an inequality.
         RampMode::Magnitude => (
             format!("{} mm", number_format.decimal(0.0, 3)),
             format!("≥ {} mm", number_format.decimal(scale_mm, 3)),
@@ -181,8 +171,7 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
     }
 }
 
-/// The colour the bar carries at `step` of `steps`. A zero scale paints the
-/// ramp ends directly instead of sweeping.
+/// Colour the bar carries at `step` of `steps`; a zero scale paints the ramp ends.
 pub(crate) fn legend_color_at(
     step: usize,
     steps: usize,
@@ -197,7 +186,6 @@ pub(crate) fn legend_color_at(
                     f64::INFINITY
                 }
             }
-            // No range: the centre keeps exact zero and the ends saturate.
             RampMode::Signed => {
                 let centre = steps / 2;
                 match step.cmp(&centre) {
@@ -219,7 +207,7 @@ pub(crate) fn legend_color_at(
     occluview_align::ramp_color(value, ramp)
 }
 
-/// Paint the deviation legend: the colour ramp with the numeric bounds of its scale.
+/// Paint the deviation legend and its numeric bounds.
 pub(crate) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,
@@ -235,7 +223,7 @@ pub(crate) fn paint_legend(
         min_mm: settings.min_display_mm,
         scale_mm: settings.scale_mm,
         tolerance_mm: settings.tolerance_mm,
-        // Continuous like the map; a persisted band count must not disagree.
+        // Continuous, like the map.
         bands: None,
         mode: settings.ramp_mode,
     };
@@ -276,7 +264,7 @@ pub(crate) fn paint_legend(
     no_data_key(ui, locale);
 }
 
-/// The grey swatch with its name; grey means a bridge present on one arch only.
+/// Grey swatch and label: no data, a bridge on one arch only.
 fn no_data_key(ui: &mut egui::Ui, locale: &crate::i18n::LocaleManager) {
     const SWATCH: f32 = 9.0;
 

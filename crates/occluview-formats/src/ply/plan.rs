@@ -1,7 +1,6 @@
 use super::header::{Element, Property, ScalarType};
 use crate::error::FormatError;
 
-/// How one vertex property is read and where its value lands.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum FieldPlan {
     Position(usize),
@@ -33,7 +32,6 @@ impl FieldPlan {
         Ok(plan)
     }
 
-    /// Build a plan from a vertex element's property list.
     pub(crate) fn vertex_plan(element: &Element) -> Vec<(FieldPlan, ScalarType)> {
         element
             .properties

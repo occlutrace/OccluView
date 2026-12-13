@@ -11,11 +11,8 @@ const COUNT_SIZE: usize = 4;
 const TRIANGLE_SIZE: usize = 50;
 const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 
-/// Read a binary STL from `bytes`.
-///
-/// # Errors
-/// [`FormatError::Truncated`], [`FormatError::Malformed`],
-/// [`FormatError::MemoryBudgetExceeded`], or [`FormatError::Core`].
+/// Read a binary STL from `bytes`. Errors are [`FormatError::Truncated`],
+/// [`FormatError::Malformed`], or a memory-budget failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -49,7 +46,7 @@ pub(crate) fn read_admitted(
 
     check_geometry_memory(triangle_count, bytes.len())?;
 
-    // Scanners may write a wrong count: keep full triangles, but a partial record is truncation.
+    // Scanners may write a wrong count: keep full triangles, reject a partial record.
     let declared_end = FIRST_TRIANGLE_OFFSET + triangle_count * TRIANGLE_SIZE;
     if bytes.len() > declared_end {
         return Err(FormatError::Malformed {
@@ -91,7 +88,7 @@ fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]
             got: bytes.len(),
         })?;
 
-    // 12 little-endian f32, then a 2-byte attribute trailer that is ignored.
+    // 12 little-endian f32, then an ignored 2-byte attribute trailer.
     let mut floats = [0.0_f32; 12];
     for (slot, chunk) in floats.iter_mut().zip(rec.as_chunks::<4>().0.iter()) {
         let arr = *chunk;
@@ -129,7 +126,7 @@ fn read_triangles(
                 let start = FIRST_TRIANGLE_OFFSET + i * TRIANGLE_SIZE;
                 let (normal, [a, b, c]) = decode_triangle_record(bytes, start)?;
 
-                // STL is a triangle soup; every corner keeps the face normal.
+                // Triangle soup: every corner keeps the face normal.
                 vertex_chunk[0] = Vertex::at(a).with_normal(normal);
                 vertex_chunk[1] = Vertex::at(b).with_normal(normal);
                 vertex_chunk[2] = Vertex::at(c).with_normal(normal);

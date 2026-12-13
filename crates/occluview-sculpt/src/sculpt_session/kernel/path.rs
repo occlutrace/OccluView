@@ -1,10 +1,8 @@
 //! One swept stroke step and the dose laws shared by each brush.
-//! Brush dose is elapsed time, capped to one full interval by the caller.
 
 use super::*;
 use crate::RemeshPolicy;
 
-/// Remesh budget of one swept step, in dabs.
 const MAX_STEP_DABS: f64 = 16.0;
 
 fn point_segment_distance(point: DVec3, a: DVec3, b: DVec3) -> f64 {
@@ -32,7 +30,6 @@ impl SculptSession {
         }
     }
 
-    /// Remesh policy scaled to the dabs the current step stands for.
     pub(super) fn step_remesh_policy(&self) -> RemeshPolicy {
         let mut policy = RemeshPolicy::standard();
         let dabs = self.step_dabs();
@@ -42,7 +39,6 @@ impl SculptSession {
         policy
     }
 
-    /// Dabs the current step stands for, clamped to [`MAX_STEP_DABS`].
     pub(super) fn step_dabs(&self) -> usize {
         if !self.path_is_active() || !(self.dab_path_spacing > 0.0) {
             return 1;

@@ -6,7 +6,6 @@ use super::{
     MeshEditOptions, MeshEditReport, MeshEditResult,
 };
 
-/// Which faces a filter keeps.
 #[derive(Clone, Copy)]
 enum FaceKeep {
     Selected,
@@ -85,7 +84,6 @@ fn edit_faces(
         (mesh.vertices.clone(), kept_triangle_indices)
     };
 
-    // `validate_face_edit_buffers` above already refused every point cloud.
     recompute_all_normals(&mut vertices, &indices)?;
 
     let output_triangles = indices.len() / 3;

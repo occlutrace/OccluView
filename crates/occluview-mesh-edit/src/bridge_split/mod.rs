@@ -1,6 +1,4 @@
-//! Separator-disc bridge splitting: [`split_bridge`] for closed solids and
-//! [`split_bridge_surface`] for open surfaces. Request lengths are millimetres.
-//! Geometry only; no UI or rendering.
+//! Separator-disc bridge splitting for closed solids and open surfaces; lengths in millimetres.
 
 mod attributes;
 mod cap;

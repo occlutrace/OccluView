@@ -55,9 +55,8 @@ pub(super) struct TrimmedRims {
     pub(super) rims: Vec<TrimmedRim>,
 }
 
-/// Take the teeth off the rims about to be capped and the loose pieces out of
-/// their holes, in one round. A rim on a loose piece inside another rim's hole
-/// is not capped.
+/// Take teeth off the rims and loose pieces out of their holes in one round.
+/// A rim on a loose piece inside another rim's hole is not capped.
 pub(super) fn trim_rim_teeth(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -136,8 +135,7 @@ pub(super) fn trim_rim_teeth(
     }
 }
 
-/// For each rim, the faces of loose pieces in its hole; `None` when the rim is
-/// itself on such a piece.
+/// For each rim, the faces of loose pieces in its hole; `None` when the rim is on one.
 fn debris_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -160,7 +158,6 @@ fn debris_by_rim(
             piece_of[joined] = lowest;
         }
     }
-    // Per piece, its box and whether it is loose.
     let mut boxes = vec![(Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)); mesh.vertices.len()];
     let mut loose = vec![false; mesh.vertices.len()];
     let mut goes_on = vec![false; mesh.vertices.len()];
@@ -177,7 +174,6 @@ fn debris_by_rim(
         }
     }
 
-    // The first rim that has this loose piece in its hole.
     let mut hole_of: Vec<Option<usize>> = vec![None; mesh.vertices.len()];
     for (slot, rim) in rims.iter().enumerate() {
         let Some(&first) = rim.first() else {

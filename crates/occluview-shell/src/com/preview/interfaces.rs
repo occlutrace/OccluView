@@ -115,7 +115,6 @@ impl IObjectWithSite_Impl for PreviewHandler_Impl {
             "IObjectWithSite::SetSite",
             || Err(e_fail()),
             || {
-                // Take the incoming COM reference before replacing the site.
                 let generation = self.this.site_generation.get().wrapping_add(1);
                 self.this.site_generation.set(generation);
                 let site = punksite.as_ref().cloned().map(Rc::new);
@@ -166,7 +165,6 @@ impl IInitializeWithStream_Impl for PreviewHandler_Impl {
             "preview IInitializeWithStream",
             || Err(e_fail()),
             || {
-                // Acquire the owned reference before borrowing the handler.
                 let activation = self.this.source.borrow().token();
                 let stream = pstream.ok()?.clone();
                 let still_current = self.this.source.borrow().is_current(activation);

@@ -1,6 +1,5 @@
-//! The shipped updater must refuse a plain-HTTP manifest URL, including one
-//! reached by an HTTPS redirect. Must be an integration test: `src/download.rs`
-//! uses `.https_only(!cfg!(test))`, so only a linked copy builds the shipped setting.
+//! The shipped updater refuses a plain-HTTP manifest URL, including one reached by
+//! an HTTPS redirect. Integration test only: `download.rs` sets `.https_only(!cfg!(test))`.
 
 #![allow(clippy::expect_used)]
 
@@ -10,7 +9,6 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::time::Duration;
 
-/// A listener that reports whether anything ever connects to it.
 fn observing_listener() -> (String, mpsc::Receiver<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback listener");
     let port = listener.local_addr().expect("local addr").port();
@@ -32,8 +30,7 @@ fn the_shipped_update_agent_refuses_to_reach_a_plain_http_manifest() {
     let (manifest_url, connected) = observing_listener();
     let signature_url = format!("{manifest_url}.minisig");
 
-    // Refusal must happen at the transport; the empty key list makes a
-    // verification failure look different.
+    // Empty key list: the refusal must happen at the transport, not in verification.
     let outcome = check_with(&manifest_url, &signature_url, &[], "0.0.1");
 
     assert!(

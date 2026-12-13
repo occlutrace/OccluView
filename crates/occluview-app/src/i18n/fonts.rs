@@ -1,5 +1,3 @@
-//! Default-font coverage tests for the embedded catalog scripts.
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
@@ -20,7 +18,6 @@ mod tests {
 
     #[test]
     fn default_proportional_font_covers_catalog_scripts() {
-        // Cyrillic block.
         let cyrillic: String = ('\u{410}'..='\u{44f}').collect();
         assert_eq!(missing(UBUNTU_LIGHT, &cyrillic), String::new());
         assert_eq!(
@@ -44,7 +41,6 @@ mod tests {
                 "unexpected CJK coverage for {probe:?}"
             );
         }
-        // Emoji fallback exists for filenames, not for CJK.
         assert!(has_glyph(NOTO_EMOJI_REGULAR, '\u{1f600}'));
     }
 }

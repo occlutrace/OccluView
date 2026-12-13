@@ -1,6 +1,4 @@
-//! `occluview-core`: I/O-free logic for OccluView.
-//! Units, math, mesh, scene and camera in millimetres, right-handed Y-up.
-//! Fallible operations return typed errors; public types are `Send + Sync`.
+//! `occluview-core`: I/O-free units, math, mesh, scene and camera logic in millimetres, right-handed Y-up.
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]

@@ -1,11 +1,9 @@
-//! Align Scans point-pair selection: the first point selects the moving scan,
-//! the next on another layer the fixed scan. Points are stored in their layer's
-//! local frame, so markers stay welded when a fit moves the scan.
+//! Align Scans point-pair selection. Points are stored in their layer's local
+//! frame, so markers stay welded when a fit moves the scan.
 
 use glam::Vec3;
 use occluview_core::SceneMeshId;
 
-/// Pairs needed before a fit; two bare points cannot determine a rotation.
 pub(crate) const MIN_PAIRS_TO_ALIGN: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,7 +14,6 @@ pub(crate) struct AlignPoint {
     pub(crate) normal: Vec3,
 }
 
-/// One correspondence: a moving-scan point and its fixed-scan partner.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct AlignPair {
     pub(crate) moving: AlignPoint,
@@ -27,9 +24,7 @@ pub(crate) struct AlignPair {
 pub(crate) enum ClickOutcome {
     Ignored,
     StartedPair,
-    /// A pair completed; carries its index.
     CompletedPair(usize),
-    /// Moved the pending point instead of building a malformed pair.
     MovedPending,
     RefusedThirdLayer,
 }
@@ -43,12 +38,11 @@ pub(crate) struct AlignTool {
     pending: Option<AlignPoint>,
     /// Whether the roles are still the arm-time guess.
     implied: bool,
-    /// Set when a click traded the roles, and cleared by [`Self::take_role_swap`].
+    /// Set when a click traded the roles; cleared by [`Self::take_role_swap`].
     role_swap_pending: bool,
 }
 
 impl AlignTool {
-    /// Arm the tool.
     pub(crate) fn arm(&mut self) {
         self.armed = true;
     }
@@ -62,12 +56,10 @@ impl AlignTool {
         self.armed
     }
 
-    /// The scan that will move.
     pub(crate) fn moving_layer(&self) -> Option<SceneMeshId> {
         self.moving
     }
 
-    /// The scan that stays put.
     pub(crate) fn fixed_layer(&self) -> Option<SceneMeshId> {
         self.fixed
     }
@@ -84,13 +76,11 @@ impl AlignTool {
         self.pairs.len() >= MIN_PAIRS_TO_ALIGN
     }
 
-    /// Whether a deviation map can be measured: one point on each layer is
-    /// enough, with no alignment required.
+    /// Whether both layers are known, enough for a deviation map.
     pub(crate) fn can_measure(&self) -> bool {
         self.moving.is_some() && self.fixed.is_some()
     }
 
-    /// Adopt the pair implied by exactly two eligible layers, as a guess.
     pub(crate) fn imply_pair(&mut self, eligible: &[SceneMeshId]) {
         if !self.armed || self.moving.is_some() || eligible.len() != 2 {
             return;
@@ -105,7 +95,6 @@ impl AlignTool {
         self.implied
     }
 
-    /// Trade the roles, keeping every point in place, and mark them chosen.
     pub(crate) fn swap_roles(&mut self) -> bool {
         if self.moving.is_none() || self.fixed.is_none() {
             return false;
@@ -118,24 +107,21 @@ impl AlignTool {
         true
     }
 
-    /// Whether clicks have traded the roles since the last ask.
     pub(crate) fn take_role_swap(&mut self) -> bool {
         std::mem::take(&mut self.role_swap_pending)
     }
 
-    /// Place a clicked surface point.
     pub(crate) fn click(&mut self, point: AlignPoint) -> ClickOutcome {
         if !self.armed {
             return ClickOutcome::Ignored;
         }
         let layer = point.layer;
 
-        // The first layer the operator touches overrides the arm-time guess.
+        // The first layer touched overrides the arm-time guess.
         if self.implied {
             self.implied = false;
             if self.fixed == Some(layer) {
-                // A swap changes which direction the map measures; report it and
-                // let the application invalidate.
+                // Report the swap so the application can invalidate the map.
                 self.role_swap_pending = self.swap_roles();
             }
         }
@@ -151,7 +137,6 @@ impl AlignTool {
             return ClickOutcome::MovedPending;
         }
 
-        // The second surface names the fixed scan.
         let Some(fixed) = self.fixed else {
             if layer == moving {
                 self.pending = Some(point);
@@ -173,7 +158,6 @@ impl AlignTool {
         }
     }
 
-    /// Combine the pending point and `point`, moving half oriented to the moving layer.
     fn close_pair(&mut self, point: AlignPoint) -> ClickOutcome {
         let Some(pending) = self.pending.take() else {
             self.pending = Some(point);
@@ -205,7 +189,6 @@ impl AlignTool {
         self.implied = false;
     }
 
-    /// Forget a layer that left the scene, resetting if it was named.
     pub(crate) fn forget_layer(&mut self, layer: SceneMeshId) {
         if self.moving == Some(layer) || self.fixed == Some(layer) {
             self.clear();

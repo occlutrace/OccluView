@@ -5,11 +5,10 @@ use std::time::{Duration, Instant};
 pub const DEFAULT_THUMBNAIL_TIMEOUT: Duration = Duration::from_millis(6_000);
 /// Prewarm setup budget; a real request keeps its own shorter deadline.
 const THUMBNAIL_RENDERER_PREWARM_TIMEOUT: Duration = Duration::from_secs(15);
-/// Cache-warm floor for a worker that outlived its response deadline.
+/// Cache-warm floor for a worker that outlived its deadline.
 const BACKGROUND_CACHE_WARM_TIMEOUT: Duration = DEFAULT_THUMBNAIL_TIMEOUT;
 
-/// Timing and adapter policy for one request.
-/// Both deadlines are fixed at entry; a detached worker may only write to the cache.
+/// Timing and adapter policy for one request; both deadlines are fixed at construction.
 #[derive(Clone, Copy, Debug)]
 pub struct ThumbnailRenderRequest {
     response_deadline: Instant,
@@ -53,7 +52,6 @@ impl ThumbnailRenderRequest {
         self.cache_warm_deadline
     }
 
-    /// Configured response budget, for diagnostics only.
     #[must_use]
     pub const fn response_timeout(self) -> Duration {
         self.response_timeout
@@ -65,8 +63,7 @@ impl ThumbnailRenderRequest {
     }
 }
 
-/// Create the shared thumbnail renderer before the first Explorer request.
-/// Called from a background warmup, never from the COM render callback.
+/// Warm the shared renderer before the first Explorer request; never call from the COM callback.
 pub fn prewarm_thumbnail_renderer() {
     let _ = ThumbnailRendererPool::shared().with_renderer(
         RenderDeadline::after(THUMBNAIL_RENDERER_PREWARM_TIMEOUT),

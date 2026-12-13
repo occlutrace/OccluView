@@ -1,18 +1,15 @@
-//! Flatten (Minus) dab displacement, shared by every sculpt session.
-//!
-//! Moves each selected vertex toward the plane along its normal by its weighted
-//! share of the signed distance. Selection, protection and undo belong to the caller.
+//! Flatten (Minus) dab displacement. Selection, protection and undo belong to
+//! the caller.
 
 use glam::DVec3;
 
 /// What flattening needs from the caller's surface.
 pub trait FlattenSurface {
-    /// Position of a vertex in the caller's index space.
     fn flatten_position(&self, vertex: u32) -> DVec3;
 }
 
 /// Displacement toward the plane, scaled by `clamp(strength, 0, 1)` and `weight`;
-/// zero for a non-positive weight, a non-finite input, or a normal under 1e-12 mm.
+/// zero on non-finite input or a non-positive weight.
 #[allow(clippy::too_many_arguments)]
 pub fn flatten_displacement<S: FlattenSurface>(
     surface: &S,

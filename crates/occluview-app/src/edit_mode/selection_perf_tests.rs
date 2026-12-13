@@ -4,9 +4,7 @@ use super::*;
 
 use super::polygon_tests::{dense_lasso_fixture, lasso_over_dense_mesh};
 
-// The perf smoke reports timings to the test log.
 #[allow(clippy::print_stderr)]
-/// Wall-clock smoke for the outline bbox prune; ignored by default.
 #[test]
 #[ignore = "wall-clock smoke: run deliberately, on a quiet machine"]
 fn dense_lasso_prune_keeps_a_regional_lasso_twice_as_fast() {

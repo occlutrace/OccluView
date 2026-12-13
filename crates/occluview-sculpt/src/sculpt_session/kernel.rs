@@ -22,18 +22,14 @@ pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
 
-/// Auto-smooth rim-taper width as a fraction of the radius.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
-/// Taubin λ/μ for the clay auto-smooth.
 const TAUBIN_LAMBDA: f64 = 0.36;
 const TAUBIN_MU: f64 = -0.38;
-/// Minimum work size for parallel loops. Only present with the `parallel` feature.
 #[cfg(feature = "parallel")]
 pub(crate) const PAR_FLOOR: usize = 8192;
-/// Grid cells spanned by one brush radius.
 pub(super) const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
-/// Sheet guard: a quarter-turn ridge stays traversable, a reverse face does not.
+/// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
 impl SculptSession {
     /// Apply one dab; returns vertices whose position or display normal changed.
@@ -44,7 +40,6 @@ impl SculptSession {
             return Vec::new();
         }
 
-        // Displacement and one isotropic cycle share the dab.
         let region_points = std::mem::take(&mut self.region_points);
         self.assign_sheet_axes(dab, &region_points);
         let facing = facing_sign(
@@ -76,7 +71,6 @@ impl SculptSession {
             }
         }
         let moved_any = peak > 1e-12;
-        // One bounded isotropic cycle repairs the surface the dab made.
         if self.live_topology_open() {
             let policy = self.step_remesh_policy();
             let target = self.target_edge_mm(dab.radius, &policy);
@@ -107,7 +101,6 @@ impl SculptSession {
     }
 
     pub(super) fn prepare_dab(&mut self, dab: &Dab) -> bool {
-        // The wall axis belongs to one dab; Erode still guarantees its frozen probe.
         self.wall_facing = None;
         if !dab.center.is_finite()
             || !dab.view.is_finite()
@@ -131,7 +124,6 @@ impl SculptSession {
             (closest - dab.center).length() <= (dab.radius * 1e-3).max(1e-4)
         });
         if !seed_is_current {
-            // Validate the seed against this dab's centre, or re-pick.
             let view = dab.view.normalize_or_zero();
             let origin = dab.center - (view * (dab.radius * 2.0 + 1.0));
             let _ = self.raycast(origin, view);
@@ -140,9 +132,7 @@ impl SculptSession {
             diag::bump(|diag| diag.seed_missing += 1);
             return false;
         };
-        // One sheet reference for the whole dab, also the clay "front" direction.
         let sheet_normal = self.triangle_normal(seed_triangle);
-        // Every mode floods exactly what it paints.
         let flood_radius = dab.radius;
         self.build_region(seed_triangle, dab.center, flood_radius, sheet_normal);
         if self.region_points.is_empty() {
@@ -163,7 +153,7 @@ impl SculptSession {
         true
     }
 
-    /// Rebuild the brush grid when its cell size is too coarse or fine for `radius`.
+    /// Rebuild the brush grid when its cell size no longer suits `radius`.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
         if self.brush_grid_radius <= 0.0 {
             self.brush_grid_radius = radius;
@@ -215,7 +205,6 @@ impl SculptSession {
         let mut queue = std::mem::take(&mut self.region_heap);
         queue.clear();
         let seed_normal = sheet_normal.unwrap_or(DVec3::ZERO).normalize_or_zero();
-        // A swept footprint grows from every face the pointer crossed.
         let mut seeds: Vec<(u32, DVec3)> = seed_groups
             .into_iter()
             .map(|group| (group, seed_normal))
@@ -256,7 +245,6 @@ impl SculptSession {
             let neighbor_count = self.topology.neighbors(group).len();
             for slot in 0..neighbor_count {
                 let neighbor = self.topology.neighbors(group)[slot];
-                // Retired groups hold no faces, so the flood routes around them.
                 if self
                     .group_retired
                     .get(neighbor as usize)
@@ -294,7 +282,6 @@ impl SculptSession {
             if self.group_stamp[group as usize] == in_disc && distance.is_finite() {
                 points.push(SurfacePoint {
                     group,
-                    // Path distance picks the patch; the tip law stays isotropic.
                     distance: self.support_distance(self.group_v(group), center),
                 });
             }
@@ -364,12 +351,10 @@ impl SculptSession {
         }
     }
 
-    /// Brush weight: tip falloff times the selected sheet's support.
     pub(super) fn weight(&self, point: SurfacePoint, dab: &Dab) -> f64 {
         self.stamp_weight_at(point, dab) * self.sheet_share(point.group)
     }
 
-    /// Tip support on the connected footprint; smoothing must not erase a vertex's dose.
     pub(super) fn stamp_weight_at(&self, point: SurfacePoint, dab: &Dab) -> f64 {
         let position = self.group_v(point.group);
         let f = if self.path_is_active() {
@@ -389,7 +374,6 @@ impl SculptSession {
         f
     }
 
-    /// Move every soup member of a group, recording pre-stroke positions.
     pub(super) fn write_group_position(&mut self, group: u32, position: DVec3) {
         let member_count = self.topology.members(group).len();
         for member_index in 0..member_count {
@@ -400,7 +384,6 @@ impl SculptSession {
         self.brush_grid.relocate(group, stored_position(position));
     }
 
-    /// Area- and falloff-weighted sheet axis of a brush footprint.
     fn footprint_axis(&self, weighted: &[(u32, f64)]) -> DVec3 {
         let mut sum = DVec3::ZERO;
         for &(group, weight) in weighted {

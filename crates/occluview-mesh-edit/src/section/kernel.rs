@@ -2,7 +2,6 @@ use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
 use glam::DVec3;
 
-/// Segments shorter than 1e-9 units are dropped.
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -17,9 +16,8 @@ pub struct SectionResult {
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane`.
-/// Out-of-range indices and non-finite positions skip their triangle; the output
-/// is deterministic.
+/// Intersect a triangle mesh with `plane`. Out-of-range indices and non-finite
+/// positions skip their triangle; the output is deterministic.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -56,8 +54,7 @@ pub(super) struct Segment {
     pub(super) b: DVec3,
 }
 
-/// Intersection segment for one triangle, or `None` when it does not straddle
-/// the plane. Half-open: `proj >= offset` is the kept side.
+/// Segment where one triangle straddles the plane; `proj >= offset` is the kept side.
 pub(super) fn triangle_segment(
     positions: &[[f32; 3]],
     tri: [u32; 3],
@@ -88,7 +85,6 @@ pub(super) fn triangle_segment(
     })
 }
 
-/// Promote a finite vertex position to `f64`, or reject invalid data.
 pub(super) fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
     let index = usize::try_from(index).ok()?;
     let v = positions.get(index)?;
@@ -104,9 +100,8 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
         .unwrap_or(0)
 }
 
-/// Intersection point where the plane crosses the edge `from -> to`.
-/// On-plane endpoints return the exact stored vertex, so adjacent triangles
-/// agree bit for bit.
+/// Plane crossing on edge `from -> to`. On-plane endpoints return the stored
+/// vertex, so adjacent triangles agree bit for bit.
 #[allow(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {
@@ -115,7 +110,6 @@ fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64)
     if proj_to == offset {
         return to;
     }
-    // Evaluate in one coordinate order so adjacent faces agree bit for bit.
     let (from, to, proj_from, proj_to) = if cmp_point(from, to).is_gt() {
         (to, from, proj_to, proj_from)
     } else {

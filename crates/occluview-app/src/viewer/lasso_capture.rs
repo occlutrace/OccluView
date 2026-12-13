@@ -1,20 +1,18 @@
-//! Frame-to-event decision logic for the armed mesh-edit lasso.
-//!
-//! Capture starts on the primary press edge, not on egui's click; freehand points
-//! are sampled while the button is held. No egui side effects.
+//! Frame-to-event decisions for the armed mesh-edit lasso. Capture starts on the
+//! press edge, not egui's click; freehand points are sampled while held. No egui
+//! side effects.
 
 use eframe::egui::Pos2;
 
-/// A closed outline needs at least a triangle's worth of points.
 pub(crate) const MIN_LASSO_POINTS: usize = 3;
 
 /// Pressing this close (screen px) to the first point closes the outline.
 pub(crate) const CLOSE_FIRST_RADIUS_PX: f32 = 8.0;
 
-/// Minimum cursor travel before a freehand sample and for press dedup, in screen px.
+/// Minimum cursor travel between samples and presses, in screen px.
 pub(crate) const FREEHAND_MIN_SPACING_PX: f32 = 4.0;
 
-/// One frame of pointer and key facts plus an outline summary. Screen points.
+/// One frame of pointer and key input. Screen points.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LassoFrameInput {

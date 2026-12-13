@@ -1,19 +1,15 @@
-//! Principal axes (PCA) of a point cloud: centroid plus the eigenvectors of the
-//! position covariance, sorted by descending variance.
+//! Principal axes of a point cloud: centroid and eigenvectors by descending variance.
 
 use glam::Vec3;
 
-/// Three orthonormal axes sorted by descending variance, right-handed
-/// (`axes[2] == axes[0].cross(axes[1])`), with the centroid they were computed about.
+/// Right-handed orthonormal axes by descending variance, with their centroid.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PrincipalFrame {
     pub centroid: Vec3,
-    /// Greatest, middle and least variance directions.
     pub axes: [Vec3; 3],
 }
 
-/// The [`PrincipalFrame`] of `points`. `None` with fewer than 3 finite points,
-/// a degenerate spread, or an axis that cannot be normalized.
+/// The frame of `points`, or `None` for under three finite points or a degenerate spread.
 #[must_use]
 pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<PrincipalFrame> {
     let mut count: u64 = 0;
@@ -31,7 +27,6 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     #[allow(clippy::cast_precision_loss)]
     let centroid = centroid / count as f32;
 
-    // Covariance in f64; only the upper triangle is accumulated.
     let mut cov = [[0.0_f64; 3]; 3];
     let mut finite_count: u64 = 0;
     for p in points {
@@ -56,7 +51,7 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
 
     let (eigenvalues, eigenvectors) = jacobi_eigen_symmetric_3x3(cov)?;
 
-    // All points coincident: Jacobi returns the identity basis, so reject it.
+    // Coincident points leave Jacobi at an identity basis; reject it.
     let largest_eigenvalue = eigenvalues.iter().copied().fold(0.0_f64, f64::max);
     if largest_eigenvalue <= 1e-12 {
         return None;
@@ -82,8 +77,7 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     if a0.length_squared() <= f32::EPSILON || a1_raw.length_squared() <= f32::EPSILON {
         return None;
     }
-    // Re-orthogonalize against drift; the cross product keeps the frame
-    // right-handed.
+    // Re-orthogonalize against drift; the cross product keeps it right-handed.
     let a1 = (a1_raw - a0 * a0.dot(a1_raw)).normalize_or_zero();
     if a1.length_squared() <= f32::EPSILON {
         return None;
@@ -98,15 +92,13 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     })
 }
 
-/// Hard sweep bound for [`jacobi_eigen_symmetric_3x3`].
 const JACOBI_MAX_SWEEPS: usize = 64;
 /// Off-diagonal sum counted as converged, in mm^2.
 const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
 /// Pair magnitude below which the rotation is skipped, in mm^2.
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
-/// Cyclic Jacobi eigenvalue solver for a symmetric 3x3 matrix. Returns
-/// `(eigenvalues, eigenvectors)`; `None` if any input entry is non-finite.
+/// Cyclic Jacobi solver for a symmetric 3x3 matrix; `None` on non-finite input.
 #[allow(clippy::many_single_char_names)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {

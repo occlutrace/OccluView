@@ -1,6 +1,5 @@
 //! Deterministic random state and noise specification for registration tests.
 
-/// Gaussian displacement: `sigma_mm` standard deviation, `seed`, optional correlation length in mm.
 #[derive(Clone, Copy, Debug)]
 pub struct NoiseSpec {
     pub sigma_mm: f64,

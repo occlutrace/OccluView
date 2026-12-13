@@ -1,7 +1,5 @@
 //! The measurement: every vertex of one surface against the other.
-//!
-//! Positive is the gap in millimetres, zero is touch, negative is penetration;
-//! [`NO_CONTACT_MM`] means nothing was in reach. One index exists at a time.
+//! Positive is gap in millimetres, negative is penetration; [`NO_CONTACT_MM`] means out of reach.
 
 use std::time::Instant;
 
@@ -15,9 +13,7 @@ use crate::{CANCEL_CHECK_STRIDE, NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIU
 /// What to measure and how the result is post-processed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
-    /// Farthest a vertex may look for a gap, in millimetres; penetration reaches at least [`SEARCH_RADIUS_MM`].
     pub search_radius_mm: f64,
-    /// Collapse each connected penetration patch to its peak depth.
     pub flatten_patches: bool,
 }
 
@@ -30,10 +26,8 @@ impl Default for ContactSettings {
     }
 }
 
-/// Cost and coverage of one measurement.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactDiagnostics {
-    /// Wall time for the whole measurement, in milliseconds.
     pub worker_ms: f64,
     pub subject_verts: usize,
     pub antagonist_verts: usize,
@@ -44,20 +38,16 @@ pub struct ContactDiagnostics {
     pub contacts: u32,
 }
 
-/// One measurement: both signed fields, contact statistics, and diagnostics.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactField {
-    /// Signed millimetres per subject vertex, in subject vertex order.
     pub subject_signed_mm: Vec<f32>,
-    /// Signed millimetres per antagonist vertex, in antagonist vertex order.
     pub antagonist_signed_mm: Vec<f32>,
     pub stats: ContactStats,
     pub diagnostics: ContactDiagnostics,
 }
 
 /// Measure `subject` against `antagonist`, both already posed into world space.
-/// Inputs are indexed triangles and normals come from winding, not imported
-/// vertex normals.
+/// Normals come from triangle winding, not imported vertex normals.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -116,7 +106,7 @@ pub fn compute_contact_field(
     }
 }
 
-/// Measure every vertex of `positions` against `index`. Each slot is written by
+/// Measure every vertex of `positions` against `index`; each slot is written by
 /// one task, so the result is deterministic.
 fn probe(
     positions: &[f32],
@@ -168,8 +158,7 @@ fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     }
 }
 
-/// The radius the spatial index is asked for. Never less than
-/// [`SEARCH_RADIUS_MM`], so penetration reaches past the paint depth.
+/// The radius the spatial index is asked for; never less than [`SEARCH_RADIUS_MM`].
 fn search_reach(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > SEARCH_RADIUS_MM {
         search_radius_mm
@@ -205,7 +194,6 @@ fn narrow_to_f32(value: f64) -> f32 {
     value as f32
 }
 
-/// A count narrowed for the diagnostics, saturating rather than wrapping.
 #[allow(clippy::cast_possible_truncation)]
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)

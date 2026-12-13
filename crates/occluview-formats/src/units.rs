@@ -1,8 +1,6 @@
 //! Import-unit policy: the scale that brings each format to millimeters.
 //!
-//! STL, PLY, OBJ, OFF and 3MF read as millimeters. glTF declares meters, but
-//! scanner GLBs usually carry millimeter numbers, so it stays ambiguous and
-//! nothing is scaled silently. [`recommend_glb_scale`] is advisory only.
+//! glTF stays ambiguous; [`recommend_glb_scale`] is advisory only.
 
 use crate::probe::FormatKind;
 pub use occluview_core::units::UnitInterpretation;
@@ -20,8 +18,8 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
     }
 }
 
-/// Scale suggestion from a bounding box. `max_extent` is the largest raw-file
-/// dimension; below 1.0 reads as meters, above 10.0 as millimeters.
+/// Scale suggestion from the largest raw extent; under 1.0 is meters, over 10.0
+/// millimeters.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
     MetersToMillimeters,
@@ -29,8 +27,6 @@ pub enum GlbScaleRecommendation {
     Unclear,
 }
 
-/// Suggest a scale from the largest bounding-box extent in raw file units;
-/// callers must not apply it silently.
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {

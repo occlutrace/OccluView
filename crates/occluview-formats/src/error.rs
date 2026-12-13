@@ -5,7 +5,6 @@ use thiserror::Error;
 /// Error type of every reader; messages go to the load-failure dialog.
 #[derive(Debug, Error)]
 pub enum FormatError {
-    /// The input does not start with the format's signature.
     #[error("not a {format} file: bad signature at offset {offset}")]
     BadSignature {
         format: &'static str,
@@ -19,7 +18,6 @@ pub enum FormatError {
         got: usize,
     },
 
-    /// A structural field has an implausible value.
     #[error("malformed {format} at offset {offset}: {reason}")]
     Malformed {
         format: &'static str,
@@ -27,7 +25,6 @@ pub enum FormatError {
         reason: String,
     },
 
-    /// An archive path that escapes the file's directory.
     #[error("unsafe path in {format}: {path} attempts directory traversal")]
     UnsafePath {
         format: &'static str,
@@ -40,7 +37,6 @@ pub enum FormatError {
         limit: u64,
     },
 
-    /// The estimated scene and active import exceed the memory budget.
     #[error(
         "import needs an estimated {estimated_bytes} bytes, above the {limit} byte memory limit"
     )]
@@ -55,14 +51,12 @@ pub enum FormatError {
         extension: String,
     },
 
-    /// A format this build recognizes but does not read.
     #[error("{format} was recognized but not read: {reason}")]
     Deferred {
         format: &'static str,
         reason: String,
     },
 
-    /// An error propagated from `occluview-core` (e.g. bad indices).
     #[error(transparent)]
     Core(#[from] occluview_core::CoreError),
 
@@ -74,7 +68,7 @@ pub enum FormatError {
 mod error_contract {
     use super::*;
 
-    /// Keeps the match below exhaustive.
+    /// Exhaustive match so a new variant fails to compile.
     fn variant_name(error: &FormatError) -> &'static str {
         match error {
             FormatError::BadSignature { .. } => "BadSignature",

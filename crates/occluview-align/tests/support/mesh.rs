@@ -1,5 +1,3 @@
-//! The assembled test mesh shared by the registration test binaries.
-
 use super::arch;
 use glam::DVec3;
 use occluview_align::Soup;
@@ -15,7 +13,6 @@ pub struct SyntheticMesh {
     pub spec: Option<arch::ArchSpec>,
 }
 impl SyntheticMesh {
-    /// Mesh as a read-only soup; `mask` is always `None`.
     pub fn soup(&self) -> Soup<'_> {
         Soup {
             positions: &self.positions,
@@ -31,7 +28,6 @@ impl SyntheticMesh {
             f64::from(self.positions[3 * i + 2]),
         )
     }
-    /// Total triangle area in square millimetres.
     pub fn area(&self) -> f64 {
         self.triangles
             .as_chunks::<3>()
@@ -45,7 +41,6 @@ impl SyntheticMesh {
             })
             .sum()
     }
-    /// Append `other` in the same frame; the merged mesh keeps `self.spec`.
     pub fn append(&mut self, other: &Self) {
         let offset = (self.positions.len() / 3) as u32;
         self.positions.extend_from_slice(&other.positions);

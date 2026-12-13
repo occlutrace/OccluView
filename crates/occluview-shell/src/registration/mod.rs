@@ -1,8 +1,6 @@
-//! COM self-registration for `occluview_shell.dll`: `DllRegisterServer` writes
-//! the Explorer thumbnail, preview and "Open with" entries;
-//! `DllUnregisterServer` removes them.
+//! COM self-registration for `occluview_shell.dll`.
 
-// Registry FFI needs raw pointers and ABI casts, so the FFI lints are relaxed here.
+// FFI needs raw pointers and ABI casts; the matching lints are relaxed here.
 #![allow(
     unsafe_code,
     clippy::missing_safety_doc,
@@ -43,7 +41,7 @@ use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 use windows::core::{HRESULT, HSTRING};
 
-/// `regsvr32` calls this; `com_entry` contains panics across the FFI boundary.
+/// `regsvr32` entry point; `com_entry` contains panics across the FFI boundary.
 #[no_mangle]
 pub extern "system" fn DllRegisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -59,7 +57,6 @@ pub extern "system" fn DllRegisterServer() -> HRESULT {
     )
 }
 
-/// `regsvr32 /u` entry point; removes all entries.
 #[no_mangle]
 pub extern "system" fn DllUnregisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -75,8 +72,8 @@ pub extern "system" fn DllUnregisterServer() -> HRESULT {
     )
 }
 
-/// Write every registry entry. Idempotent. ProgID registration needs the app
-/// exe next to the DLL.
+/// Write every registry entry. Idempotent; ProgID registration needs the app exe
+/// next to the DLL.
 fn register_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path()?;
     register_clsid(&dll_path)?;
@@ -147,8 +144,7 @@ pub fn notify_shell_associations_changed() {
 fn own_dll_path() -> windows::core::Result<HSTRING> {
     let module = own_module_handle()?;
     let mut buf = [0u16; 1024];
-    // SAFETY: GetModuleFileNameW writes up to `buf.len()` wide chars into our
-    // stack array. `module` is resolved from an address inside this DLL.
+    // SAFETY: writes at most `buf.len()` wide chars; `module` is this DLL.
     let n = unsafe { GetModuleFileNameW(Some(module), buf.as_mut_slice()) };
     if n == 0 {
         return Err(windows::core::Error::from_thread());

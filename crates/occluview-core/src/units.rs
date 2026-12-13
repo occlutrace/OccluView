@@ -1,6 +1,5 @@
-//! Units of measure. OccluView works in millimeters; most public APIs carry
-//! plain `f32` millimeters with the unit in the name. Format conversion lives
-//! in `occluview-formats`.
+//! Units of measure. OccluView works in millimeters; most APIs carry plain `f32`
+//! millimeters with the unit in the name. Conversion lives in `occluview-formats`.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -64,7 +63,6 @@ impl fmt::Display for Millimeters {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
     Millimeters,
-    /// Coordinates are meters (glTF 2.0 declares meters).
     Meters,
     /// The format declares no unit (STL, OBJ, PLY, OFF).
     Unitless,
@@ -73,17 +71,14 @@ pub enum SourceUnit {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
     Certain,
-    /// The format declares nothing, so millimeters are assumed.
     AssumedMillimeters,
-    /// glTF declares meters but scanner exporters write millimeter numbers;
-    /// nothing is scaled and the operator must confirm.
+    /// glTF declares meters but exporters write millimeters; nothing is scaled.
     Ambiguous,
     /// Operator-selected interpretation: provenance, not verification.
     ConfirmedByOperator,
 }
 
-/// Import-unit metadata per layer. A `1.0` factor below `Certain` confidence
-/// means kept as-is and flagged, not verified.
+/// Per-layer import units; a `1.0` factor below `Certain` is kept as-is and flagged.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
     pub declared: SourceUnit,
@@ -93,7 +88,6 @@ pub struct UnitInterpretation {
 }
 
 impl UnitInterpretation {
-    /// Unitless formats (STL, OBJ, PLY, OFF) are read as millimeters.
     #[inline]
     #[must_use]
     pub const fn assumed_millimeters() -> Self {
@@ -104,7 +98,7 @@ impl UnitInterpretation {
         }
     }
 
-    /// glTF: keep coordinates unchanged and flag the layer ambiguous.
+    /// glTF coordinates are kept as-is and flagged ambiguous.
     #[inline]
     #[must_use]
     pub const fn ambiguous_gltf() -> Self {

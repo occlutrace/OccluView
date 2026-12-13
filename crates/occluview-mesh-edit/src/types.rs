@@ -1,7 +1,6 @@
 use super::MeshEditError;
 
-/// A product-neutral vertex payload used by mesh-edit kernels. Kernels must not
-/// weld by position alone: formats duplicate a position with different payloads.
+/// Product-neutral vertex payload. Kernels must not weld by position alone.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub struct EditVertex {
     pub position: [f32; 3],
@@ -32,11 +31,9 @@ pub enum MeshTopology {
     PointCloud,
 }
 
-/// Product-neutral editable mesh buffers.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MeshEditBuffers {
     pub vertices: Vec<EditVertex>,
-    /// Triangle indices into `vertices`.
     pub indices: Vec<u32>,
     pub topology: MeshTopology,
 }
@@ -53,7 +50,6 @@ pub enum GeneratedVertexPolicy {
     InterpolateBoundary,
 }
 
-/// Attribute policy shared by mesh edit kernels.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct MeshEditAttributePolicy {
     pub generated_vertex_policy: GeneratedVertexPolicy,
@@ -67,21 +63,17 @@ impl Default for MeshEditAttributePolicy {
     }
 }
 
-/// Options shared by mesh edit kernels.
 // No `Eq`: `max_rim_perimeter_mm` is an `f32`.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct MeshEditOptions {
     pub compact_vertices: bool,
-    /// Hard ceiling on boundary loop length, in edges. A selection raises it
-    /// to at least `CLOSE_HOLES_EDGE_CEILING`. Defaults to 8192.
+    /// Hard ceiling on boundary loop length, in edges; a selection raises it.
     pub max_boundary_loop: usize,
     pub attribute_policy: MeshEditAttributePolicy,
-    /// Optional cap on a rim's perimeter, in millimetres. `None` means no cap;
-    /// applies to whole-mesh and selected filling both.
+    /// Optional rim perimeter cap in millimetres; `None` means no cap.
     pub max_rim_perimeter_mm: Option<f32>,
     /// Whole-mesh fill only: leave the scan's natural outer boundary open.
     pub protect_scan_border: bool,
-    /// Hole filling only: heal the cut line before the boundary walk.
     pub heal_boundary_rims: bool,
 }
 
@@ -99,10 +91,7 @@ impl Default for MeshEditOptions {
 }
 
 impl MeshEditOptions {
-    /// Validate option values before an edit operation.
-    ///
-    /// # Errors
-    /// Returns [`MeshEditError::InvalidOptions`] if a value is nonsensical.
+    /// Validate option values; [`MeshEditError::InvalidOptions`] when nonsensical.
     pub fn validate(self) -> Result<Self, MeshEditError> {
         if self.max_boundary_loop == 0 {
             return Err(MeshEditError::InvalidOptions {
@@ -120,7 +109,6 @@ impl MeshEditOptions {
     }
 }
 
-/// A face-selection mask, stored in triangle order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FaceSelection {
     selected_faces: Vec<bool>,
@@ -156,10 +144,7 @@ impl FaceSelection {
             .count()
     }
 
-    /// Validate the mask length against a triangle count.
-    ///
-    /// # Errors
-    /// Returns [`MeshEditError::InvalidSelectionLength`] on mismatch.
+    /// Require one entry per triangle; [`MeshEditError::InvalidSelectionLength`] on mismatch.
     pub fn validate_for_triangle_count(&self, triangle_count: usize) -> Result<(), MeshEditError> {
         let actual = self.len();
         if actual != triangle_count {
@@ -172,13 +157,11 @@ impl FaceSelection {
     }
 }
 
-/// Non-fatal notes produced by edit kernels.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MeshEditWarning {
     DegenerateGeometry,
 }
 
-/// Summary information for a mesh edit operation.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MeshEditReport {
     pub input_vertices: usize,
@@ -187,15 +170,11 @@ pub struct MeshEditReport {
     pub output_triangles: usize,
     pub removed_triangles: usize,
     pub filled_holes: usize,
-    /// Hole filling: rims left open as the mesh's natural border.
     pub skipped_border_rims: usize,
-    /// Hole filling: rims left open by the edge ceiling or perimeter cap.
     pub skipped_oversize_rims: usize,
     pub skipped_damaged_rims: usize,
-    /// Hole filling: rims a selection touches but does not hold. Zero without a
-    /// selection.
+    /// Hole filling: rims a selection touches but does not hold.
     pub skipped_partial_rims: usize,
-    /// Hole filling: cut-line defects healed before capping.
     pub healed_rims: usize,
     pub warnings: Vec<MeshEditWarning>,
 }

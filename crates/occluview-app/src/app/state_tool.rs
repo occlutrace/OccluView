@@ -1,7 +1,6 @@
-//! Tool-owned state: edit, sculpt, align, cut, bridge-split, measure, and the
-//! mesh-editor tab routing. Each tool owns its workflow state, and worker
-//! identity is checked at the tool boundary so stale results are rejected.
-//! Selection and undo live in `DocumentState`, not here.
+//! Tool-owned state for edit, sculpt, align, cut, bridge-split, measure and the
+//! mesh-editor tab. Stale worker results are rejected at the tool boundary.
+//! Selection and undo live in `DocumentState`.
 
 use super::{egui, SceneContext};
 use crate::align::align_state::AlignState;
@@ -23,7 +22,7 @@ pub(super) enum ViewportTool {
 }
 
 impl SceneContext<'_> {
-    /// Whether an open editing session, sculpt tool or alignment rules out Cut View.
+    /// Whether edit, sculpt or align rules out Cut View.
     fn editing_blocks_cut_view(&self) -> bool {
         self.document.edit_mode.has_active_session()
             || self.tools.sculpt.armed.is_some()
@@ -45,7 +44,7 @@ impl SceneContext<'_> {
             ctx.request_repaint();
             return false;
         }
-        // Cut View must not end an open editing session; refuse and leave it as is.
+        // Cut View must not end an open edit session; refuse.
         if next == ViewportTool::Cut && self.editing_blocks_cut_view() {
             self.scene_ui.status_message = Some(
                 self.ui
@@ -60,7 +59,7 @@ impl SceneContext<'_> {
         }
         if next != ViewportTool::Align && self.tools.align.tool.is_armed() {
             if next == ViewportTool::Edit {
-                // Like Bridge Split entry, editing keeps the current scan poses.
+                // Editing keeps the current scan poses, like Bridge Split entry.
                 self.finish_align_session(ctx);
             } else {
                 self.cancel_align_session(ctx);
@@ -132,18 +131,15 @@ impl SceneContext<'_> {
 
 pub(super) struct ToolState {
     pub(super) cut_view: CutTool,
-    /// Bridge-separator controller; separate from Cut View, which clips.
+    /// Bridge Split, separate from Cut View's clipping.
     pub(super) bridge_split: BridgeSplitController,
     pub(super) bridge_split_disc: CutManipulator,
-    /// Passive Cut View panel driven by the Bridge Split disc, which owns the pose.
+    /// Read-only section panel; the Bridge Split disc owns the pose.
     pub(super) bridge_split_section: SectionView,
     /// Ruler and wall-thickness probe; mutually exclusive with `cut_view`.
     pub(super) measure: MeasureTool,
-    /// Interactive sculpt-brush tool and active stroke state.
     pub(super) sculpt: SculptTool,
-    /// The Align Scans tool's whole state.
     pub(super) align: AlignState,
-    /// The occlusal contact reading: pair, law, load depth, packed fields and worker.
     pub(super) contacts: crate::contact::state::ContactState,
     pub(super) editor_tab: EditorTab,
 }

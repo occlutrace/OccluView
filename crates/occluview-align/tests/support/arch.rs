@@ -1,6 +1,4 @@
-//! Synthetic dental-arch surfaces with analytic normals and derivatives,
-//! assembled test meshes, and primitive negative controls. Lengths are
-//! millimetres; the geometry is not anatomical or clinical.
+//! Synthetic dental-arch test surfaces and meshes in millimetres; not anatomical.
 mod mesh;
 mod surface;
 

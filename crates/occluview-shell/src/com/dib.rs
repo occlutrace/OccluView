@@ -52,8 +52,7 @@ pub(super) fn create_top_down_bgra_dib(
         ..Default::default()
     };
     let mut bits = std::ptr::null_mut();
-    // SAFETY: `bitmap_info` is a valid 32bpp BI_RGB descriptor and `bits` is an
-    // out-pointer written by GDI.
+    // SAFETY: `bitmap_info` is a valid 32bpp BI_RGB descriptor; `bits` is an out-pointer GDI writes.
     let hbmp = unsafe { CreateDIBSection(None, &bitmap_info, DIB_RGB_COLORS, &mut bits, None, 0) }?;
     if bits.is_null() {
         // SAFETY: `hbmp` was just allocated above and is not owned elsewhere.

@@ -1,7 +1,6 @@
-//! GLB reader for the glTF 2.0 subset used by the viewer.
-//!
-//! Triangles with `POSITION`, optional `NORMAL`/`COLOR_0`/`TEXCOORD_0` and
-//! `UINT`/`USHORT`/`UBYTE` indices. External `.gltf`, buffers and images are out.
+//! GLB reader for the glTF 2.0 subset used by the viewer: triangles with
+//! `POSITION`, optional `NORMAL`/`COLOR_0`/`TEXCOORD_0`, and integer indices.
+//! External `.gltf`, buffers and images are out.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -28,8 +27,7 @@ use occluview_core::Mesh;
 
 pub(crate) use admission::estimate_peak_bytes;
 
-/// Read a GLB from raw bytes into a [`Mesh`], failing on a bad signature,
-/// malformed JSON, truncation, an over-budget estimate, or invalid mesh data.
+/// Read a GLB into a [`Mesh`]; fails on bad signature, malformed JSON, truncation or invalid data.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes, 0)?)?;
     read_admitted(bytes)

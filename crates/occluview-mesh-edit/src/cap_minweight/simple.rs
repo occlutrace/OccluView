@@ -1,16 +1,15 @@
 use glam::{DVec3, Vec3};
 
-/// Relative proximity threshold for non-adjacent rim segments.
 const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 
-/// Pair comparisons one simplicity test may spend; exhaustion refuses the rim.
+/// Pair comparisons one rim test may spend; exhaustion counts as not simple.
 const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 20_000_000;
 
-/// Whether the 3D rim polyline is simple; O(n²) and bounded by the pair budget.
+/// Whether the 3D rim polyline is simple; O(n²), bounded by the pair budget.
 pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     let n = points.len();
     if n < 4 {
-        return true; // Triangles cannot self-cross.
+        return true;
     }
     let points: Vec<DVec3> = points.iter().map(|point| point.as_dvec3()).collect();
     let edge_len: Vec<f64> = (0..n)
@@ -33,7 +32,6 @@ pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
             }
             pairs_left -= 1;
             let (b0, b1) = (points[j], points[(j + 1) % n]);
-            // Tube radius follows the smaller edge, so it never dwarfs a tiny seam edge.
             let local_scale = edge_len[i].min(edge_len[j]);
             let threshold = local_scale * RIM_PROXIMITY_FRACTION;
             if segment_distance(a0, a1, b0, b1) < threshold {
@@ -48,7 +46,6 @@ pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     true
 }
 
-/// Minimum distance between two segments (clamped closest-point form).
 fn segment_distance(a0: DVec3, a1: DVec3, b0: DVec3, b1: DVec3) -> f64 {
     let dir_a = a1 - a0;
     let dir_b = b1 - b0;

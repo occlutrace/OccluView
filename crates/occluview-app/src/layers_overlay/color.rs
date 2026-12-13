@@ -1,9 +1,6 @@
 use eframe::egui;
 
-/// The swatch colour for a layer tint.
-///
-/// The renderer multiplies the tint into the shaded colour, so the swatch
-/// shows the same number without a transfer.
+/// Swatch colour for a layer tint, with no transfer applied.
 pub(crate) fn color32_from_tint(color: [f32; 4]) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(
         unit_float_to_u8(color[0]),

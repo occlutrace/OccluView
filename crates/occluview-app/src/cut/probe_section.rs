@@ -1,20 +1,16 @@
-//! Section-plane geometry for the wall-thickness probe: [`disc_pose_through_chord`]
-//! builds the cut disc containing a probe chord, and [`slice_wall_thickness`]
-//! measures the in-slice wall.
+//! Section-plane geometry for the wall-thickness probe: the cut disc through a
+//! probe chord and the in-slice wall measurement.
 
 use crate::cut::cut_manipulator::{DiscPose, MAX_DISC_RADIUS_MM, MIN_DISC_RADIUS_MM};
 use glam::{Vec2, Vec3};
 use occluview_render::slice_view_basis;
 
-/// Chords shorter than this (mm) are degenerate: no direction to build a plane from.
 const MIN_CHORD_MM: f32 = 1.0e-4;
-/// Hits closer than this (mm) are the probe's own segment, not the opposite wall.
+/// Hits closer than this are the probe's own segment, not the far wall.
 const SELF_HIT_EPS_MM: f32 = 1.0e-3;
-/// Radius of the planted disc relative to the measured wall thickness.
 const RADIUS_PER_THICKNESS: f32 = 4.0;
 
-/// Build a world cut disc whose plane contains the probe chord, centered on
-/// `entry` and capped by `scale_hint`; `None` for a degenerate chord.
+/// Cut disc whose plane contains the probe chord; `None` for a degenerate chord.
 #[must_use]
 pub(crate) fn disc_pose_through_chord(
     entry: Vec3,
@@ -57,12 +53,11 @@ fn least_parallel_axis(dir: Vec3) -> Vec3 {
     }
 }
 
-/// One in-slice wall-thickness reading, in world coordinates on the section plane.
+/// One in-slice wall reading, in world coordinates on the section plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceProbe {
     pub(crate) entry: Vec3,
     pub(crate) exit: Vec3,
-    /// In-slice wall thickness in mm.
     pub(crate) thickness_mm: f32,
 }
 
@@ -129,7 +124,7 @@ pub(crate) fn wall_thickness_2d(click: Vec2, segments: &[(Vec2, Vec2)]) -> Optio
     })
 }
 
-/// The `(segment index, closest point)` of the segment nearest `click`.
+/// The `(segment index, closest point)` nearest `click`.
 fn nearest_segment_point(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<(usize, Vec2)> {
     let mut best: Option<(f32, usize, Vec2)> = None;
     for (index, &(a, b)) in segments.iter().enumerate() {
@@ -142,7 +137,7 @@ fn nearest_segment_point(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<(usiz
     best.map(|(_, index, point)| (index, point))
 }
 
-/// Nearest `t > eps` where the ray crosses another segment; `dir` is unit.
+/// Nearest `t > SELF_HIT_EPS_MM` where the ray crosses another segment; `dir` is unit.
 fn nearest_ray_crossing(
     origin: Vec2,
     dir: Vec2,
@@ -192,7 +187,7 @@ mod tests {
     #[test]
     fn plane_contains_the_chord_and_centers_on_entry() {
         let entry = Vec3::new(1.0, 2.0, 3.0);
-        let exit = Vec3::new(1.0, 2.0, 1.0); // 2 mm chord along -Z
+        let exit = Vec3::new(1.0, 2.0, 1.0);
         let pose = disc_pose_through_chord(entry, exit, 40.0).expect("pose");
         assert_eq!(pose.center, entry, "disc centers on the entry point");
         let chord = exit - entry;
@@ -243,7 +238,6 @@ mod tests {
         assert!(capped.radius_mm >= MIN_DISC_RADIUS_MM);
     }
 
-    /// Two parallel horizontal walls 2 mm apart, each spanning x in [0, 10].
     fn parallel_walls() -> Vec<(Vec2, Vec2)> {
         vec![
             (Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)),
@@ -268,7 +262,6 @@ mod tests {
         vec![
             (Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)),
             (Vec2::new(10.0, 0.0), Vec2::new(10.0, 10.0)),
-            // A far opposite wall 6 mm above the horizontal leg.
             (Vec2::new(0.0, 6.0), Vec2::new(10.0, 6.0)),
         ]
     }

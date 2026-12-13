@@ -1,5 +1,4 @@
-//! Cached flat arrays and painted vertices for align and overlay jobs, keyed by
-//! geometry identity and pose, never by layer id.
+//! Cached flat arrays and painted vertices for align jobs, keyed by geometry and pose.
 
 use std::sync::Arc;
 
@@ -7,10 +6,9 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, Vertex};
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice, ParallelSliceMut};
 
-/// Arrays cached per kind; two layers in local and world.
+/// Arrays cached per kind: two layers, local and world.
 const SLOTS: usize = 4;
 
-/// Cheap identity for a transform.
 pub(crate) fn transform_key(transform: Affine3A) -> u64 {
     let mut key = 0u64;
     for value in transform.to_cols_array() {
@@ -24,11 +22,9 @@ pub(crate) fn transform_key(transform: Affine3A) -> u64 {
 
 type Slot<K, T> = Vec<(K, Arc<T>)>;
 
-/// Flat position and index arrays cached by geometry and pose.
 #[derive(Default)]
 pub(crate) struct AlignGeometry {
     local: Slot<u64, Vec<f32>>,
-    /// Positions posed into world, keyed by geometry identity and pose.
     world: Slot<(u64, u64), Vec<f32>>,
     indices: Slot<u64, Vec<u32>>,
 }
@@ -144,7 +140,7 @@ impl PaintedVertexCache {
         Some(&slot.vertices)
     }
 
-    /// Rewrite only the vertices in `touched`, reusing the cached array; returns `None` if the map or an index is invalid.
+    /// Rewrite only the vertices in `touched`; `None` if the map or an index is invalid.
     pub(crate) fn patch(
         &mut self,
         mesh: &Mesh,
@@ -171,7 +167,6 @@ impl PaintedVertexCache {
         Some(&slot.vertices)
     }
 
-    /// Whether this mesh has a slot ready to be patched.
     pub(crate) fn has_slot_for(&self, mesh: &Mesh, count: usize) -> bool {
         let id = mesh.geometry_id();
         self.slots
@@ -187,4 +182,3 @@ impl PaintedVertexCache {
 #[cfg(test)]
 #[path = "geometry_cache_tests.rs"]
 mod tests;
-

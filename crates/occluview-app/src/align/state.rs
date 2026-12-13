@@ -1,5 +1,4 @@
 //! State for the Align Scans tool: click model, worker, settings, overlay and drag.
-//! Methods live in `impl OccluViewApp` blocks under `app/align/`.
 
 use crate::align::align_brush::AlignBrush;
 use crate::align::align_drag::DragConstraint;
@@ -28,9 +27,7 @@ pub(crate) struct AlignState {
     pub(crate) pending_fit: Option<FitKey>,
     pub(crate) rejected: Vec<u32>,
     pub(crate) overlay_colors: Vec<(SceneMeshId, Arc<Vec<[u8; 4]>>)>,
-    /// Flat arrays the align worker takes, kept across jobs.
     pub(crate) geometry: AlignGeometry,
-    /// Vertex buffer that deviation maps are uploaded through.
     pub(crate) painted: PaintedVertexCache,
     /// New colours attached but not yet sent to the GPU.
     pub(crate) deviation_push_pending: bool,
@@ -50,7 +47,7 @@ pub(crate) struct AlignState {
     pub(crate) ghosted: Vec<SceneMeshId>,
 }
 
-/// The scene and matching settings one fit was computed from. Compared whole.
+/// Inputs one fit was computed from, compared whole.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FitKey {
     pub(crate) content_revision: u64,
@@ -63,7 +60,6 @@ pub(crate) struct FitKey {
     pub(crate) orientation: occluview_align::Orientation,
 }
 
-/// A landed Best fit: its key and confidence.
 pub(crate) struct FittedAlignment {
     pub(crate) key: FitKey,
     pub(crate) confidence: occluview_align::Confidence,

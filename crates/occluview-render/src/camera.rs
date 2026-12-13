@@ -1,11 +1,11 @@
-//! GPU camera uniform shared by the mesh, sculpt and cap shaders.
-//!
-//! Field order and padding satisfy the WGSL uniform-layout alignment rule.
+//! GPU camera uniform shared by the mesh, sculpt and cap shaders. Field order
+//! and padding follow the WGSL uniform-layout alignment rule.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
-/// GPU uniform filled by `Renderer::set_camera`.
+/// GPU uniform filled by `Renderer::set_camera`; `pad0` and `pad1` carry the
+/// point-splat viewport size.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 #[allow(clippy::struct_field_names, dead_code)]
@@ -13,10 +13,8 @@ pub struct GpuCamera {
     pub view: [f32; 16],
     pub projection: [f32; 16],
     pub light_dir: [f32; 3],
-    /// Point-splat viewport width; `cap.wgsl` ignores it.
     pub pad0: f32,
     pub camera_pos: [f32; 3],
-    /// Point-splat viewport height; `cap.wgsl` ignores it.
     pub pad1: f32,
 }
 

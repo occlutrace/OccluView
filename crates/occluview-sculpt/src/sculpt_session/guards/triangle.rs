@@ -3,7 +3,6 @@ use super::*;
 /// Collapse threshold as a fraction of the pre-dab area, squared.
 const COLLAPSE_FRACTION_SQUARED: f64 = 1e-4;
 
-/// Cross, double area (mm squared) and quality of one triangle.
 #[derive(Clone, Copy)]
 pub(super) struct TriangleMeasure {
     pub(super) points: [DVec3; 3],
@@ -37,12 +36,10 @@ impl SculptSession {
         let pre_area_squared = pre.cross.dot(pre.cross);
         let collapsed = pre_area_squared > 1e-24
             && now.cross.dot(now.cross) <= pre_area_squared * COLLAPSE_FRACTION_SQUARED;
-        // A coherent move may rotate a small triangle; a fold needs a collapse or reversal.
         collapsed || Self::winding_reversed(pre, now)
     }
 
-    /// Whether this face may be published: size may change, winding and usable
-    /// shape must hold. Public so other writers of session geometry share it.
+    /// Whether this face may be published; public so other writers of session geometry share it.
     pub fn triangle_final_is_safe(baseline: [DVec3; 3], candidate: [DVec3; 3]) -> bool {
         Self::triangle_final_is_safe_measured(
             TriangleMeasure::new(baseline),
@@ -58,7 +55,6 @@ impl SculptSession {
             return false;
         }
         if Self::winding_reversed(baseline, candidate) {
-            // Unnormalized dots keep near-degenerate crosses from deciding direction.
             return false;
         }
         true
@@ -83,8 +79,7 @@ impl SculptSession {
             .all(|(a, b)| (candidate.points[b] - candidate.points[a]).length() > MIN_EDGE_MM)
     }
 
-    /// Live Smooth, Relax and Erode use this: the move must satisfy the final-face
-    /// contract and keep a paintable face above [`LIVE_PAINTABLE_AREA`].
+    /// Live Smooth, Relax and Erode use this: the final-face contract plus a face above [`LIVE_PAINTABLE_AREA`].
     pub(super) fn triangle_editable_after_move_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
@@ -95,7 +90,6 @@ impl SculptSession {
                 return false;
             }
         } else {
-            // A baseline below the generic floors stays editable unless it gets worse.
             let tolerance = area_roundoff_mm2(baseline, candidate);
             let shortest = |measure: TriangleMeasure| {
                 [(0, 1), (1, 2), (2, 0)]

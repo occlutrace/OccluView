@@ -1,6 +1,4 @@
-//! Surface sculpting kernel for dental scan meshes: tip stamps, dab solvers, live
-//! remesh, smoothing and fairing, sparse stroke history and
-//! [`sculpt_session::SculptSession`]. No UI, renderer or file format.
+//! Surface sculpting kernel for dental scan meshes. No UI, renderer or file format.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]

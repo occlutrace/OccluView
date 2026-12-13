@@ -1,9 +1,7 @@
 //! Errors from mesh construction and index validation.
-//! Variants stay narrow so callers can map them; absence uses `Option`.
 
 use thiserror::Error;
 
-/// Errors raised by `occluview-core` or by callers validating its products.
 #[derive(Debug, Error)]
 pub enum CoreError {
     #[error("index out of range at position {at_index}: {value} >= vertex_count {vertex_count}")]
@@ -22,7 +20,6 @@ pub enum CoreError {
     #[error("geometry invariant violated: {0}")]
     Geometry(String),
 
-    /// The built mesh is larger than the input file could describe.
     #[error(
         "mesh outgrew its source: {mesh_bytes} bytes of geometry from {input_bytes} bytes of file"
     )]
@@ -54,7 +51,6 @@ mod tests {
         assert!(format!("{e}").contains('7'));
     }
 
-    /// Variant name; the exhaustive match keeps this list complete.
     fn variant_name(error: &CoreError) -> &'static str {
         match error {
             CoreError::IndexOutOfRange { .. } => "IndexOutOfRange",

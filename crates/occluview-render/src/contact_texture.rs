@@ -1,34 +1,29 @@
 //! Group-2 material for a layer that paints an occlusal contact field.
 //!
-//! The field is one signed distance per vertex, in millimetres (positive gap,
-//! zero touch, negative penetration), packed as one f32 bit pattern per
-//! `Rgba8Unorm` texel and read by vertex index. A layer without contacts binds
-//! an inert 1x1 field so the three-binding layout stays complete. The colour
-//! ramp lives in `GpuMeshUniform`.
+//! One signed distance per vertex in millimetres, packed one `f32` per texel.
+//! The colour ramp lives in `GpuMeshUniform`.
 
 use crate::pipeline::Renderer;
 use crate::texture::GpuTexture;
 
 const FIELD_TEXEL_BYTES: usize = 4;
 
-/// Distance packed for a vertex with no opposing surface, in millimetres.
-/// Replaces the kernel's `+inf` and sits past every law's paint edge.
+/// Distance for a vertex with no opposing surface, in millimetres; past every paint edge.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
-/// A packed signed contact field ready to upload: four bytes per `f32` texel.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactFieldTexels {
     /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
     pub rgba: Vec<u8>,
-    /// Row stride in texels; the shader addresses `(index % width, index / width)`.
+    /// Row stride in texels.
     pub width: u32,
-    /// Texel rows; `width * height` may exceed the vertex count (padding).
+    /// Row count; padding may exceed the vertex count.
     pub height: u32,
 }
 
 impl ContactFieldTexels {
-    /// Build a field from packed bytes. `None` unless both dimensions are
-    /// non-zero and `rgba` is exactly `width * height * 4` bytes.
+    /// Build a field from packed bytes; `None` unless both dimensions are non-zero
+    /// and `rgba.len() == width * height * 4`.
     #[must_use]
     pub fn new(rgba: Vec<u8>, width: u32, height: u32) -> Option<Self> {
         if width == 0 || height == 0 {
@@ -46,8 +41,8 @@ impl ContactFieldTexels {
         })
     }
 
-    /// Pack one millimetre value per vertex into rows at most `max_width` wide.
-    /// Pads a partial last row and stores non-finite values as the sentinel.
+    /// Pack one millimetre value per vertex into rows at most `max_width` wide;
+    /// non-finite values become the sentinel.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
         if values.is_empty() || max_width == 0 {
@@ -69,7 +64,6 @@ impl ContactFieldTexels {
         Self::new(rgba, width, height)
     }
 
-    /// The 1x1 sentinel field bound when a layer has no field.
     #[must_use]
     pub fn inert() -> Self {
         Self {
@@ -93,7 +87,6 @@ pub struct GpuContactMaterial {
     bind_group: wgpu::BindGroup,
 }
 
-/// A 1×1 white base texture with the view and sampler a bind group needs.
 struct WhiteBase {
     #[allow(dead_code)]
     texture: wgpu::Texture,
@@ -104,8 +97,7 @@ struct WhiteBase {
 }
 
 impl GpuContactMaterial {
-    /// Upload one packed field and build the group-2 bind group. `field.rgba` is
-    /// copied verbatim; `base` is the layer's own texture, bound unchanged.
+    /// Upload one packed field and build the group-2 bind group; `base` is bound unchanged.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -130,8 +122,7 @@ impl GpuContactMaterial {
                 bind_group,
             };
         }
-        // An untextured layer still needs a complete group; the white 1x1 keeps
-        // the shader's `has_texture == 0` branch in charge.
+        // Untextured layers still need a complete group.
         let (texture, view, sampler) = white_base(device, queue);
         let (field_texture, field_view, bind_group) =
             build_bind_group(renderer, device, queue, field, &view, &sampler);
@@ -152,7 +143,6 @@ impl GpuContactMaterial {
     }
 }
 
-/// Builds the group-2 bind group: base texture, sampler, packed field.
 #[allow(clippy::too_many_arguments)]
 fn build_bind_group(
     renderer: &Renderer,
@@ -184,7 +174,6 @@ fn build_bind_group(
     (field_texture, field_view, bind_group)
 }
 
-/// The shared 1x1 white base texture and sampler for a layer with no atlas.
 pub(crate) fn white_base(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -236,7 +225,6 @@ pub(crate) fn white_base(
     (texture, view, sampler)
 }
 
-/// The 1x1 sentinel field bound when a layer has no contact field.
 pub(crate) fn inert_field_texture(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -244,7 +232,6 @@ pub(crate) fn inert_field_texture(
     upload_field_texture(device, queue, &ContactFieldTexels::inert())
 }
 
-/// Upload `field` as an `Rgba8Unorm` texture, one texel per four bytes.
 fn upload_field_texture(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -260,8 +247,7 @@ fn upload_field_texture(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        // Not sRGB: the texels are `f32` bytes, and the format must stay filterable
-        // because group 2 holds a filtering sampler.
+        // Not sRGB: the texels are `f32` bytes and group 2 holds a filtering sampler.
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],

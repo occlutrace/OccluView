@@ -1,8 +1,5 @@
-//! Numeric helpers shared by the hole-filling kernels.
-
 use glam::Vec3;
 
-/// Vertex count as `f32`; exact to 2^24, used for fan valence above `u16`.
 pub(crate) fn count_as_f32(count: usize) -> f32 {
     count
         .to_le_bytes()

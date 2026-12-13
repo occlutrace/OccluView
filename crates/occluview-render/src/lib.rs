@@ -1,6 +1,4 @@
-//! `occluview-render` - the wgpu renderer, shared by the live GUI and the
-//! offscreen thumbnail renderer: one camera, one vertex layout. WGSL source
-//! lives in `shaders/`.
+//! `occluview-render`: the wgpu renderer for the live GUI and offscreen thumbnails; WGSL in `shaders/`.
 
 #![forbid(unsafe_code)]
 // GPU sizes cross usize, u64 and u32 by nature.

@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 
-/// Identity of one activation of a [`DeferredSource`]. A loader captures it before
-/// an external call and checks it before installing a result.
+/// Identity of one activation; a loader checks it before installing a result.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceToken(u64);
 
@@ -30,8 +29,7 @@ impl<S> DeferredSource<S> {
         self.generation = self.generation.wrapping_add(1);
     }
 
-    /// Stage a stream activation. Returns any older pending stream so the caller
-    /// can release the retired COM reference after its handler borrow ends.
+    /// Stage a stream activation; returns the retired stream to release after the borrow.
     pub(crate) fn initialize_stream(&mut self, stream: S) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.replace(stream);
@@ -40,8 +38,7 @@ impl<S> DeferredSource<S> {
         retired
     }
 
-    /// Stage a path activation. Returns the retired stream, with the same
-    /// release-after-borrow rule.
+    /// Stage a path activation; returns the retired stream under the same rule.
     pub(crate) fn initialize_path(&mut self, path: PathBuf, extension: Option<String>) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();
@@ -66,16 +63,13 @@ impl<S> DeferredSource<S> {
         self.generation == token.0
     }
 
-    /// Take the staged stream with a copy of the extension metadata and a token
-    /// the caller can use to fence the result.
+    /// Take the staged stream with its extension and fencing token.
     pub(crate) fn take_pending_stream(&mut self) -> Option<(S, Option<String>, SourceToken)> {
         let stream = self.pending_stream.take()?;
         let extension = self.extension.clone();
         Some((stream, extension, self.token()))
     }
 
-    /// Revoke the current activation and return any pending stream. The caller
-    /// owns the retired COM reference.
     pub(crate) fn clear_all(&mut self) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.take();

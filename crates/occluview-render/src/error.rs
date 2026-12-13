@@ -3,13 +3,10 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum RenderError {
-    /// A wgpu surface, buffer-map or readback operation failed.
     #[error("wgpu surface error: {0}")]
     Surface(String),
 
-    /// A GPU readback did not finish before its deadline.
-    ///
-    /// A healthy device can miss a deadline under load, so callers may retry.
+    /// A GPU readback did not finish before its deadline; retryable under load.
     #[error("offscreen GPU readback timed out after {timeout:?}")]
     ReadbackTimeout {
         /// The requested wait, not elapsed time; `ZERO` means already passed.

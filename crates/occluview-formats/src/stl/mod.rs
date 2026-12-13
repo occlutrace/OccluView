@@ -1,5 +1,4 @@
-//! STL reading: binary when the size formula matches, otherwise ASCII when the
-//! text begins with `solid`.
+//! STL reading: binary when the size formula matches, ASCII when the text starts with `solid`.
 
 pub mod ascii;
 pub mod binary;
@@ -21,12 +20,10 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
 use crate::error::FormatError;
 use occluview_core::Mesh;
 
-/// Read an STL from raw bytes. Returns [`FormatError`] on malformed input.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
-/// As [`read`], choosing how vertex normals are produced.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)
@@ -51,7 +48,6 @@ pub(crate) fn read_admitted(
     }
 }
 
-/// True when `bytes` has exactly `84 + 50 * count` bytes for its declared count.
 pub(crate) fn binary_layout_matches(bytes: &[u8]) -> bool {
     const HEADER: usize = 80;
     const COUNT: usize = 4;

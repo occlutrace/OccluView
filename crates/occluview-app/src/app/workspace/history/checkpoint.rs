@@ -8,7 +8,6 @@ use super::journal::EditCheckpoint;
 use super::{EditCheckpointId, SceneKey, WorkspaceHistory};
 
 impl WorkspaceHistory {
-    /// Whether an Edit checkpoint is open for the given scene.
     pub(crate) fn has_active_edit_checkpoint(&self, scope: SceneKey) -> bool {
         self.checkpoints
             .values()
@@ -50,7 +49,6 @@ impl WorkspaceHistory {
         self.recount_bytes();
         Some(id)
     }
-    /// Drop the protected baseline, leaving the session's commands for ordinary Undo.
     pub(crate) fn finish_edit_checkpoint(&mut self, checkpoint_id: EditCheckpointId) -> bool {
         let Some(checkpoint) = self.checkpoints.remove(&checkpoint_id) else {
             return false;
@@ -108,12 +106,10 @@ impl WorkspaceHistory {
         if !checkpoint.redo_parked {
             checkpoint.redo_parked = true;
             if let Some(timeline) = self.timelines.get_mut(&scope) {
-                // At the first session edit every visible redo is from the pre-session branch.
                 timeline.redo.clear();
             }
             return;
         }
-        // A visible redo was created by undoing this session's edit, so a new edit kills it.
         self.invalidate_redo_branch(scope);
     }
 }

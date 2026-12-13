@@ -1,7 +1,4 @@
-//! Camera model and the dental occlusal default framing.
-//!
-//! The default camera looks onto the occlusal plane, fit to the mesh bounding
-//! box; the app and the thumbnail renderer share it.
+//! Camera model and the dental occlusal default framing, shared by the app and the thumbnail renderer.
 
 mod framing;
 mod input;
@@ -18,8 +15,6 @@ pub use input::{
 };
 pub use presets::{CameraAxisView, CameraPreset};
 
-/// Smallest orthographic height anything will fit to. Public so the Explorer
-/// preview fits its own camera to the same floor.
 pub const MIN_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
 
 /// Fraction of the framed height a fitted bounding sphere fills.
@@ -27,13 +22,11 @@ pub const BBOX_FRAME_FILL: f32 = 0.7;
 /// Zoom-out ceiling in mm; keeps the projection matrix finite.
 pub(super) const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
 
-/// Projection model used by the inspection camera.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraProjection {
     Orthographic,
 }
 
-/// Orbital inspection camera.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Camera {
     pub target: Vec3,

@@ -1,6 +1,5 @@
 use super::*;
 
-/// Record counts the mirror has already received.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TopoSliceMark {
     pub rewired: usize,
@@ -8,11 +7,10 @@ pub struct TopoSliceMark {
     pub added_tris: usize,
     pub collapsed: usize,
     pub retired: usize,
-    /// Journal event offset; slice encoding reads from here.
+    /// Journal event offset where the slice starts.
     pub event_offset: usize,
 }
 
-/// The mirror's state when a slice starts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TopoSliceBase {
     pub vertex_count: u32,
@@ -21,7 +19,6 @@ pub struct TopoSliceBase {
     pub revision: u32,
 }
 
-/// An ordered journal slice taking a mirror from `base` to the current state.
 #[derive(Clone, Debug, Default)]
 pub struct TopoSlice {
     pub words: Vec<u32>,
@@ -35,7 +32,6 @@ impl TopoSlice {
 }
 
 impl SculptSession {
-    /// The slice mark and base for the session's current state.
     pub(crate) fn topo_slice_point(&self) -> (TopoSliceMark, TopoSliceBase) {
         let journal = &self.topo_journal;
         (

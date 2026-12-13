@@ -1,6 +1,5 @@
-//! Versioned atomic sidecar for the manual UI language preference. It lives
-//! outside `settings.json`, which an older binary would rewrite without the
-//! field, and corruption degrades to `Auto` without touching `Settings`.
+//! Versioned atomic sidecar for the manual UI language preference, stored outside
+//! `settings.json` so an older binary cannot drop it. Corruption degrades to `Auto`.
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -9,7 +8,6 @@ use std::path::Path;
 
 use super::tags;
 
-/// Sidecar file name, stored in the state directory.
 pub(crate) const SIDECAR_FILE: &str = "ui-language-preference.json";
 pub(crate) const SIDECAR_SCHEMA_VERSION: u32 = 1;
 
@@ -22,7 +20,6 @@ pub(crate) enum UiLanguagePreference {
 }
 
 impl UiLanguagePreference {
-    /// Catalog tag for this preference; `Explicit` wins.
     pub(crate) fn effective_tag(&self, auto_resolved: &'static str) -> &'static str {
         match self {
             Self::Auto => auto_resolved,
@@ -31,15 +28,15 @@ impl UiLanguagePreference {
     }
 }
 
-/// Locale-invariant diagnostic code for sidecar problems.
+/// Diagnostic code for sidecar problems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SidecarDiagnostic {
     Malformed,
-    /// File parses but the stored preference value is not usable.
+    /// Preference value is not a usable tag.
     InvalidValue,
-    /// File could not be read (permissions, directory missing, ...).
+    /// File could not be read.
     Unreadable,
-    /// Schema version other than the current one; the file is left in place.
+    /// Unknown schema version; the file is left in place.
     UnsupportedVersion,
 }
 
