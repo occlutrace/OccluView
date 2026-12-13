@@ -1,14 +1,9 @@
 //! Adjacency and group allocation maintained by topology transactions.
-//!
-//! Adjacency rows are a function of the faces. The remesh keeps them current
-//! as it edits, and history derives them again from the faces it restores, so
-//! no row is ever journaled: a journal holds only faces, vertices and flags.
 
 use super::*;
 
 impl SculptSession {
-    /// Grow every per-group slot by one. Callers must extend the vertex arrays
-    /// beside this call.
+    /// Grow every per-group slot by one. Callers must extend the vertex arrays.
     pub(super) fn grow_group_slot(&mut self) {
         self.sheet_component.push(u32::MAX);
         self.group_retired.push(false);
@@ -33,8 +28,7 @@ impl SculptSession {
         debug_assert_eq!(self.group_stamp.len(), self.topology.group_count());
     }
 
-    /// Replace a group's incident-face row. An unchanged row is left alone,
-    /// so a no-op edit does not grow the overlay.
+    /// Replace a group's incident-face row, leaving an unchanged row alone.
     pub(super) fn set_incident_row(topology: &mut SurfaceTopology, group: u32, mut row: Vec<u32>) {
         row.sort_unstable();
         row.dedup();
@@ -70,8 +64,6 @@ impl SculptSession {
     }
 
     /// Incident and neighbor rows of `groups`, derived from the live faces.
-    /// History replays faces only, so the caller names every group whose rows
-    /// the stroke changed.
     pub(super) fn rebuild_rows(&mut self, groups: &[u32]) {
         let group_count = self.topology.group_count();
         let stamp = self.next_selection_stamp();

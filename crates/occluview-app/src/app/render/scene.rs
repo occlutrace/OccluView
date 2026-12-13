@@ -3,8 +3,8 @@ use super::super::{
 };
 
 impl SceneContext<'_> {
-    /// Draw one scene into its assigned canvas. The workspace root owns the
-    /// shared `CentralPanel`, so scene rendering never changes global layout.
+    /// Draw one scene into its assigned canvas; the workspace root owns the
+    /// shared `CentralPanel`.
     pub(in crate::app) fn show_pane(
         &mut self,
         root_ui: &mut egui::Ui,
@@ -26,8 +26,7 @@ impl SceneContext<'_> {
         let live_viewport = self.render.live_viewport.clone();
         if let Some(live_viewport) = live_viewport {
             let response = root_ui.allocate_rect(viewport_rect, sense);
-            // The callback paints into this rect in the egui render pass; its
-            // camera and GPU state belong to this scene only.
+            // The callback paints this rect in the render pass; its GPU state is scene-local.
             let live_px = response.rect.size() * ctx.pixels_per_point();
             let live_viewport_px = [
                 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -74,8 +73,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Draws this pane's overlays and arbitrates their input. The shared
-    /// Layers panel belongs to the workspace root, after every scene surface.
+    /// Draw this pane's overlays and arbitrate their input; the Layers panel
+    /// belongs to the workspace root.
     fn show_viewport_overlays(
         &mut self,
         ui: &mut egui::Ui,
@@ -83,8 +82,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
         input_allowed: bool,
     ) {
-        // Advertise the viewport as a drop target while files hover, without
-        // painting a border over the model.
+        // Advertise the drop target while files hover, without a border over the model.
         Self::set_drop_hover_cursor_if_hovering(ctx);
         if self
             .document
@@ -92,9 +90,6 @@ impl SceneContext<'_> {
             .as_ref()
             .is_none_or(|scene| scene.meshes().is_empty())
         {
-            // No scene: a centered call to action. The camera- and scene-
-            // dependent overlays below stay absent, so the viewport menu still
-            // opens here.
             self.show_empty_state(ui, response, ctx);
         }
         let mut axis_snap = None;
@@ -149,8 +144,7 @@ impl SceneContext<'_> {
         }
         self.show_mesh_editor_overlay(response.rect, ctx);
         self.paint_mesh_selection_drag_overlay_impl(ui);
-        // Resolve the contact strip and its dynamically sized details panel
-        // before scene tools inspect raw press positions on this same layer.
+        // Contact strip first, so scene tools see its consumed presses.
         self.drain_contacts_worker(ctx);
         self.sync_contacts_with_scene(ctx);
         let contact_ui_consumed = self.show_contact_bar(ui, response.rect, ctx);
@@ -179,9 +173,7 @@ impl SceneContext<'_> {
         {
             self.handle_viewport_input(ctx, response, response.rect, axis_snap.is_some());
         }
-        // Input resolves and caches the authoritative sculpt hit first. The
-        // visual cursor then reuses it for held drags and publishes its GPU
-        // uniforms before the callback's render pass executes.
+        // The sculpt hit resolves once and is reused by the cursor and its GPU uniforms.
         self.paint_sculpt_cursor_impl(ui, response);
     }
 
@@ -206,8 +198,8 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Keep scene annotations visible while controls belong to another pane.
-    /// Painting the saved result must never advance the inactive tool's input.
+    /// Keep annotations visible while controls belong to another pane, without
+    /// advancing its input.
     fn paint_passive_tool_overlays(
         &mut self,
         ui: &mut egui::Ui,
@@ -255,8 +247,7 @@ impl SceneContext<'_> {
                 self.sync_live_viewport();
             } else if !self.offscreen_available() {
                 self.render.invalidation.consume_redraw();
-                // The deferred retry has no other wake-up; without the
-                // scheduled repaint a still window never retries.
+                // The deferred retry has no other wake-up.
                 if let Some(deadline) = self.render.offscreen_retry_after {
                     let remaining = deadline.saturating_duration_since(Instant::now());
                     ctx.request_repaint_after(remaining);

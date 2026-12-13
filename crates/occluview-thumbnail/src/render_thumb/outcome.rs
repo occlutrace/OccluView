@@ -5,26 +5,18 @@ use occluview_formats::FormatError;
 use occluview_render::ThumbnailSpec;
 use std::time::{Duration, Instant};
 
-/// Result of one thumbnail request.
-///
-/// `Bitmap` is a verdict Explorer may cache. `TransientFailure` must become a
-/// failure `HRESULT`, because Explorer keeps any returned bitmap until the file
-/// changes. Only verdicts that will reproduce on every future attempt may
-/// become pixels.
+/// Result of one thumbnail request. `TransientFailure` must become a failure
+/// `HRESULT`; only verdicts that reproduce may become pixels.
 #[derive(Debug, Eq, PartialEq)]
 pub enum ThumbnailAttempt {
-    /// Pixels the shell may cache: a real render or a deterministic placeholder.
+    /// Pixels the shell may cache.
     Bitmap(Vec<u8>),
-    /// No verdict inside the caller's budget, so the COM layer answers with a
-    /// failure `HRESULT`.
+    /// No verdict inside the budget; the COM layer returns a failure `HRESULT`.
     TransientFailure,
 }
 
 impl ThumbnailAttempt {
-    /// Collapse to pixels, substituting the deterministic placeholder for a
-    /// transient failure. This is the freedesktop-thumbnailer contract (the CLI
-    /// must always emit a PNG) and the pre-cache-aware compatibility behavior of
-    /// the `*_or_placeholder` entry points.
+    /// Collapse to pixels, substituting the deterministic placeholder for a transient failure.
     #[must_use]
     pub fn into_pixels_or_placeholder(self, spec: ThumbnailSpec) -> Vec<u8> {
         match self {
@@ -82,8 +74,7 @@ pub(super) fn thumbnail_attempt_for_thumbnail_worker_outcome(
     }
 }
 
-/// Decode verdicts become pixels. Anything a retry could plausibly fix, such
-/// as a GPU fault or a mid-decode I/O error, becomes `TransientFailure`.
+/// Decode verdicts become pixels; retryable errors become `TransientFailure`.
 pub(super) fn thumbnail_attempt_for_job_outcome(
     outcome: ThumbnailJobOutcome<Result<Vec<u8>, ThumbnailError>>,
     spec: ThumbnailSpec,
@@ -93,8 +84,7 @@ pub(super) fn thumbnail_attempt_for_job_outcome(
     match outcome {
         ThumbnailJobOutcome::Finished(Ok(pixels)) => ThumbnailAttempt::Bitmap(pixels),
         ThumbnailJobOutcome::Finished(Err(error)) => match &error {
-            // Deferred depends on this process's supported formats or keys, so
-            // a cached placeholder would outlive the condition.
+            // A cached placeholder would outlive the condition that deferred this source.
             ThumbnailError::Format(FormatError::Deferred { .. }) => {
                 tracing::warn!(
                     ?error,

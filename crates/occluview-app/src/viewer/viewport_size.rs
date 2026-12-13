@@ -1,13 +1,10 @@
 use eframe::egui;
 
-/// Initial render-target extent, in pixels, before the first viewport measurement.
 pub(crate) const DEFAULT_RENDER_EXTENT_PX: [u16; 2] = [768, 512];
 
-/// Smallest render-target edge, in pixels.
 const MIN_RENDER_EXTENT_PX: u16 = 256;
-/// Largest render-target edge, in pixels.
 const MAX_RENDER_EXTENT_PX: u16 = 2560;
-/// Axis change, in pixels, that justifies a rerender; smaller changes are hysteresis.
+/// Axis change that triggers a rerender; smaller changes are hysteresis.
 const RENDER_SIZE_UPDATE_THRESHOLD_PX: u16 = 32;
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -27,14 +24,12 @@ pub(crate) fn desired_render_extent_px(
     Some(fitted_render_extent_px(width_px, height_px))
 }
 
-/// Scale both axes uniformly to preserve the viewport aspect ratio.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn fitted_render_extent_px(width_px: f32, height_px: f32) -> [u16; 2] {
     let ceiling = f32::from(MAX_RENDER_EXTENT_PX);
     let floor = f32::from(MIN_RENDER_EXTENT_PX);
     let shrink = (ceiling / width_px).min(ceiling / height_px).min(1.0);
     let grow = (floor / width_px).max(floor / height_px).max(1.0);
-    // Grow to the floor first; only an aspect past ceiling/floor gets squared off.
     let scale = if grow > 1.0 { grow } else { shrink };
     [
         clamped_render_dimension_px(width_px * scale),
@@ -48,7 +43,7 @@ fn clamped_render_dimension_px(px: f32) -> u16 {
         .clamp(f32::from(MIN_RENDER_EXTENT_PX), f32::from(MAX_RENDER_EXTENT_PX)) as u16
 }
 
-/// True when either axis moved by at least `RENDER_SIZE_UPDATE_THRESHOLD_PX`.
+/// True when either axis moved by at least the threshold.
 pub(crate) fn render_extent_change_requires_rerender(current: [u16; 2], desired: [u16; 2]) -> bool {
     current[0].abs_diff(desired[0]) >= RENDER_SIZE_UPDATE_THRESHOLD_PX
         || current[1].abs_diff(desired[1]) >= RENDER_SIZE_UPDATE_THRESHOLD_PX
@@ -60,8 +55,6 @@ mod tests {
 
     #[test]
     fn desired_render_extent_clamps_to_reasonable_bounds() {
-        // Both clamped cases keep the viewport's aspect ratio (2:3 and 16:9):
-        // the bounds scale both axes together instead of clamping each one.
         assert_eq!(
             desired_render_extent_px(egui::vec2(120.0, 180.0), 1.0),
             Some([256, 384])
@@ -102,18 +95,16 @@ mod tests {
         }
     }
 
-    /// The widest viewport the bounds can express without changing its shape:
-    /// the ceiling over the floor, so one axis can sit on each.
+    /// Widest aspect the bounds can express: ceiling over floor.
     const EXPRESSIBLE_ASPECT: f64 = MAX_RENDER_EXTENT_PX as f64 / MIN_RENDER_EXTENT_PX as f64;
 
     #[test]
     fn every_viewport_shape_survives_the_bounds() {
-        // Shapes inside the expressible aspect keep their shape within the bounds.
         for width in [300.0_f32, 800.0, 1920.0, 2560.0, 3840.0, 5120.0] {
             for height in [300.0_f32, 600.0, 1080.0, 1440.0, 2160.0] {
                 let asked = f64::from(width) / f64::from(height);
                 if !(1.0 / EXPRESSIBLE_ASPECT..=EXPRESSIBLE_ASPECT).contains(&asked) {
-                    continue; // its own case, below
+                    continue;
                 }
                 let points = egui::vec2(width, height);
                 let [got_width, got_height] =
@@ -138,7 +129,6 @@ mod tests {
 
     #[test]
     fn a_viewport_too_long_for_the_bounds_lands_on_them_rather_than_degenerating() {
-        // Past the expressible aspect the shape cannot be kept; both axes land on a bound.
         let [width, height] =
             desired_render_extent_px(egui::vec2(3840.0, 300.0), 1.0).unwrap_or([0, 0]);
 

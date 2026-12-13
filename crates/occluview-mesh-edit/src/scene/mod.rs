@@ -1,9 +1,8 @@
 //! Per-layer section contours for a `Scene`, in world space (`f64`).
 //!
 //! [`SceneSection::compute`] maps the world plane into each visible triangle
-//! layer's local space and runs the section kernel; point clouds contribute none.
-//! [`SectionCache`] keys on plane bits, layer ids, `geometry_id` and
-//! transform bits, so camera motion reuses the result.
+//! layer's local space; point clouds contribute none. [`SectionCache`] keys on
+//! plane, layer ids, `geometry_id` and transform, so camera motion reuses it.
 
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
@@ -21,7 +20,6 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 pub struct LayerSection {
     /// Stable identity of the source layer.
     pub layer_id: SceneMeshId,
-    /// World-space contour polylines for this layer.
     pub polylines: Vec<SectionPolyline>,
 }
 
@@ -33,10 +31,8 @@ pub struct SceneSection {
 }
 
 impl SceneSection {
-    /// Compute world-space section contours for every included layer.
-    ///
-    /// Invisible and point-cloud layers, layers with a degenerate transform and
-    /// layers whose contour is empty are omitted.
+    /// Compute world-space contours for every included layer.
+    /// Invisible, point-cloud, degenerate-transform and empty layers are omitted.
     #[must_use]
     pub fn compute(scene: &Scene, plane: SectionPlane) -> Self {
         let mut per_layer = Vec::new();
@@ -61,19 +57,12 @@ impl SceneSection {
     }
 }
 
-/// Collect a layer's vertex positions for the kernel.
 fn layer_positions(entry: &SceneMesh) -> Vec<[f32; 3]> {
     entry.mesh.vertices().iter().map(|v| v.position).collect()
 }
 
-/// Map the world plane `n·x = d` into `transform`'s local space.
-///
-/// For `x = M·p + t` this solves `(Mᵀn)·p = d - n·t`, renormalizing the
-/// normal by `|Mᵀn|`. Returns `None` for a zero-scale transform or a
-/// non-finite local offset.
-///
-/// Computed in `f64`: at a 1e6 offset the `d - n·t` subtraction cancels
-/// catastrophically in `f32` and shifts the local plane by about 0.1 unit.
+/// Map the world plane `n·x = d` into `transform`'s local space; `None` for a
+/// zero-scale transform or non-finite offset.
 fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DVec3, f64)> {
     let normal = plane.normal.as_dvec3();
     let m = transform.matrix3;
@@ -94,7 +83,6 @@ fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DV
         .then_some((local_normal / length, offset))
 }
 
-/// Apply a layer transform to its contour polylines in `f64`.
 fn to_world(polylines: Vec<SectionPolyline>, transform: &Affine3A) -> Vec<SectionPolyline> {
     let affine = to_daffine3(transform);
     polylines
@@ -108,7 +96,6 @@ fn to_world(polylines: Vec<SectionPolyline>, transform: &Affine3A) -> Vec<Sectio
         .collect()
 }
 
-/// The transform promoted to `DAffine3`.
 fn to_daffine3(transform: &Affine3A) -> DAffine3 {
     let m = transform.matrix3;
     let matrix = DMat3::from_cols(
@@ -119,18 +106,15 @@ fn to_daffine3(transform: &Affine3A) -> DAffine3 {
     DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
 }
 
-/// Key of the inputs `SceneSection::compute` consumes: the plane bits and,
-/// per visible triangle layer, its id, `geometry_id` and transform bits.
-///
-/// Sound value key: recomputes on geometry, transform, visibility or plane
-/// changes and reuses on material-only changes (which preserve `geometry_id`).
+/// Key of the inputs `compute` consumes.
+/// Recomputes on geometry, transform, visibility or plane changes; reuses on
+/// material-only changes (which preserve `geometry_id`).
 #[derive(Clone, PartialEq, Eq)]
 struct SectionKey {
     plane: [u32; 4],
     layers: Vec<LayerFingerprint>,
 }
 
-/// Per-layer fingerprint: identity, geometry id, and transform.
 #[derive(Clone, PartialEq, Eq)]
 struct LayerFingerprint {
     id: u64,
@@ -158,7 +142,6 @@ fn section_key(scene: &Scene, plane: SectionPlane) -> SectionKey {
     SectionKey { plane, layers }
 }
 
-/// The three matrix columns and the translation, as `f32` bits.
 fn affine_bits(transform: &Affine3A) -> [u32; 12] {
     let m = transform.matrix3;
     let cols = [

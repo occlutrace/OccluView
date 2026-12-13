@@ -1,16 +1,12 @@
 /// A colour in Oklab, the space the stops are interpolated through.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Oklab {
-    /// Perceptual lightness.
     pub(super) lightness: f64,
-    /// Green to red axis.
     pub(super) green_red: f64,
-    /// Blue to yellow axis.
     pub(super) blue_yellow: f64,
 }
 
 impl Oklab {
-    /// The straight perceptual line from `self` to `other` at `t`.
     pub(super) fn mix(self, other: Self, t: f64) -> Self {
         Self {
             lightness: self.lightness + (other.lightness - self.lightness) * t,
@@ -20,8 +16,7 @@ impl Oklab {
     }
 }
 
-/// Display sRGB bytes to linear light, using the sRGB transfer function
-/// (IEC 61966-2-1).
+/// Display sRGB bytes to linear light (IEC 61966-2-1 transfer function).
 pub(super) fn srgb_to_linear(srgb: [u8; 3]) -> [f64; 3] {
     srgb.map(|channel| {
         let value = f64::from(channel) / 255.0;
@@ -33,7 +28,6 @@ pub(super) fn srgb_to_linear(srgb: [u8; 3]) -> [f64; 3] {
     })
 }
 
-/// Linear light back to display sRGB bytes.
 pub(super) fn linear_to_srgb(linear: [f64; 3]) -> [u8; 3] {
     linear.map(|value| {
         let clipped = value.clamp(0.0, 1.0);
@@ -46,7 +40,6 @@ pub(super) fn linear_to_srgb(linear: [f64; 3]) -> [u8; 3] {
     })
 }
 
-/// Linear light to Oklab, using the matrices from the Oklab definition.
 pub(super) fn linear_to_oklab(linear: [f64; 3]) -> Oklab {
     let [red, green, blue] = linear;
     let long = 0.412_221_470_8 * red + 0.536_332_536_3 * green + 0.051_445_992_9 * blue;
@@ -60,11 +53,7 @@ pub(super) fn linear_to_oklab(linear: [f64; 3]) -> Oklab {
     }
 }
 
-/// Oklab back to linear light, each channel clamped into the displayable gamut.
-///
-/// The clamp lives here rather than after the sRGB encode because an
-/// out-of-gamut Oklab value has no sRGB representation at all: letting the
-/// encode saturate instead would skew the hue of every saturated stop.
+/// Oklab back to linear light, clamped to the displayable gamut.
 pub(super) fn oklab_to_linear(colour: Oklab) -> [f64; 3] {
     let long = colour.lightness
         + 0.396_337_777_4 * colour.green_red
@@ -85,7 +74,6 @@ pub(super) fn oklab_to_linear(colour: Oklab) -> [f64; 3] {
     ]
 }
 
-/// A paint weight, clamped and rounded into a byte.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub(super) fn to_u8(value: f64) -> u8 {
     (value.clamp(0.0, 1.0) * 255.0).round() as u8

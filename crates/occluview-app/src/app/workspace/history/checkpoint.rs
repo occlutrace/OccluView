@@ -14,8 +14,7 @@ impl WorkspaceHistory {
             .values()
             .any(|checkpoint| checkpoint.scope == Some(scope))
     }
-    /// Open a checkpoint at `baseline`; `None` if `scope` already has one or an id
-    /// is exhausted.
+    /// Open a checkpoint at `baseline`; `None` if `scope` has one or ids run out.
     pub(crate) fn begin_edit_checkpoint(
         &mut self,
         scope: Option<SceneKey>,
@@ -93,8 +92,7 @@ impl WorkspaceHistory {
         self.trim_to_budget();
         Some(checkpoint.baseline)
     }
-    /// Park the pre-session redo branch on the first session edit; later edits
-    /// discard it.
+    /// Park the pre-session redo branch on the first session edit; later edits discard it.
     pub(super) fn invalidate_redo_before_edit(&mut self, scope: Option<SceneKey>) {
         let checkpoint_id = self
             .checkpoints

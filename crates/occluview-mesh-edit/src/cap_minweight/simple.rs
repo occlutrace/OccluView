@@ -1,17 +1,12 @@
 use glam::{DVec3, Vec3};
 
-/// Relative proximity threshold for non-adjacent rim segments. Scaling by the
-/// local pair avoids rejecting short seam edges near long segments.
+/// Relative proximity threshold for non-adjacent rim segments.
 const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 
-/// Pair comparisons one simplicity test may spend. The test is O(n^2), about
-/// 2·10^8 pairs at the 20 000-edge ceiling, so it is budgeted; an exhausted
-/// budget refuses the rim, keeping the outcome deterministic.
+/// Pair comparisons one simplicity test may spend; exhaustion refuses the rim.
 const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 20_000_000;
 
-/// Whether the 3D rim polyline is simple. Curved but simple rims use the
-/// minimum-weight fallback; self-crossing rims remain rejected. O(n²) in pair
-/// count, bounded by [`RIM_SIMPLICITY_PAIR_BUDGET`].
+/// Whether the 3D rim polyline is simple; O(n²) and bounded by the pair budget.
 pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     let n = points.len();
     if n < 4 {
@@ -29,26 +24,20 @@ pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     for i in 0..n {
         let (a0, a1) = (points[i], points[(i + 1) % n]);
         for j in (i + 2)..n {
-            // Skip segments adjacent to segment i (they share an endpoint);
-            // (n - 1, 0) wraps around to touch segment 0.
+            // Adjacent segments share an endpoint; the last wraps to segment 0.
             if i == 0 && j == n - 1 {
                 continue;
             }
-            // Refuse rather than stretch: an unbudgeted quadratic scan on a
-            // 20 000-edge rim is ~2·10^8 closest-point evaluations.
             if pairs_left == 0 {
                 return false;
             }
             pairs_left -= 1;
             let (b0, b1) = (points[j], points[(j + 1) % n]);
-            // Local tube: proportional to the smaller of the two edges, so the
-            // radius never dwarfs a tiny seam edge sitting near a long one.
+            // Tube radius follows the smaller edge, so it never dwarfs a tiny seam edge.
             let local_scale = edge_len[i].min(edge_len[j]);
             let threshold = local_scale * RIM_PROXIMITY_FRACTION;
             if segment_distance(a0, a1, b0, b1) < threshold {
-                // Exactly coincident endpoints are seam data (dental formats
-                // duplicate positions with distinct indices on purpose), not
-                // a crossing: only a mid-segment contact is damage.
+                // Coincident endpoints are seam data; only mid-segment contact is damage.
                 let endpoint_touch = a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1;
                 if !endpoint_touch {
                     return false;
@@ -59,8 +48,7 @@ pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     true
 }
 
-/// Minimum distance between segments `a0..a1` and `b0..b1` (clamped
-/// closest-point form, Ericson "Real-Time Collision Detection" §5.1.9).
+/// Minimum distance between two segments (clamped closest-point form).
 fn segment_distance(a0: DVec3, a1: DVec3, b0: DVec3, b1: DVec3) -> f64 {
     let dir_a = a1 - a0;
     let dir_b = b1 - b0;

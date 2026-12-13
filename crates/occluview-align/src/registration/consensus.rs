@@ -20,7 +20,6 @@ const REFITS: usize = 3;
 const MIN_PARTNERS: u32 = 3;
 const LEADING: usize = 192;
 
-/// A moving point and the fixed point it may correspond to.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pairing {
     pub moving: DVec3,
@@ -29,7 +28,6 @@ pub(super) struct Pairing {
     pub fixed_normal: DVec3,
 }
 
-/// A motion and the number of pairs that follow it.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Hypothesis {
     pub pose: Rigid,

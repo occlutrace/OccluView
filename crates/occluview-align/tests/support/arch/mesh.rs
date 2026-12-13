@@ -5,8 +5,7 @@ use super::surface::{band, palate, ArchSpec};
 use glam::DVec3;
 use std::collections::BTreeMap;
 
-/// Triangulate the band and optional palate. The grid is clamped to `2..=300`
-/// and `2..=60` cells per axis.
+/// Triangulate the band and optional palate, clamping the grid.
 pub fn dental_arch(spec: &ArchSpec) -> SyntheticMesh {
     let [nt, nv] = spec.grid;
     let nt = nt.clamp(2, 300);
@@ -89,12 +88,10 @@ fn triangle(mesh: &mut SyntheticMesh, mut t: [u32; 3], region: u16, invert: bool
     mesh.region_ids.push(region);
 }
 
-/// Closed prosthesis shell around `gum`: reversed intaglio and an outer
-/// surface offset `thickness_mm` along +z.
+/// Closed prosthesis shell around `gum`: reversed intaglio plus an outer surface
+/// offset `thickness_mm` along +z.
 ///
-/// Panics if `outer_spec` does not produce the same vertex and triangle
-/// counts as `gum`. Stitching assumes matching topology and shared rims, not
-/// just equal counts.
+/// Panics if `outer_spec` yields different vertex or triangle counts than `gum`.
 pub fn prosthesis_shell(
     gum: &SyntheticMesh,
     thickness_mm: f64,
@@ -132,20 +129,15 @@ pub fn prosthesis_shell(
     shell
 }
 
-/// Flat plane spanning x and y in `-20..=20`.
 pub fn plane() -> SyntheticMesh {
     primitive(0)
 }
-/// Cylinder of radius 10 mm and height 30 mm.
 pub fn cylinder() -> SyntheticMesh {
     primitive(1)
 }
-/// Sphere of radius 15 mm.
 pub fn sphere() -> SyntheticMesh {
     primitive(2)
 }
-/// Grid mesh for `kind`: 0 plane, 1 cylinder, 2 sphere; any other value gives
-/// a sphere.
 fn primitive(kind: u8) -> SyntheticMesh {
     let mut mesh = SyntheticMesh {
         positions: Vec::new(),
@@ -185,8 +177,7 @@ fn primitive(kind: u8) -> SyntheticMesh {
     }
     mesh
 }
-/// Frozen, independently specified arches with different width, depth and cusp
-/// layout; the fixtures do not depend on solver output.
+/// Frozen, independently specified pair with different width, depth and cusp layout.
 pub fn negative_arch_pair(seed: u64) -> (SyntheticMesh, SyntheticMesh) {
     let a = ArchSpec {
         asymmetry_seed: seed,

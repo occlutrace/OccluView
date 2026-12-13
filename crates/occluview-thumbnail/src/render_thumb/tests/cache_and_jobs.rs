@@ -372,8 +372,6 @@ fn stream_thumbnail_cache_evicts_oldest_entries_to_stay_bounded() {
 
 #[test]
 fn a_job_that_finishes_inside_its_budget_returns_its_value() {
-    // A private gate, so this test does not compete for the shared one; the
-    // runner under test is the production one.
     let gate = concurrency::ThumbnailJobGate::new(1);
     let permit = gate
         .acquire_timeout(Duration::from_millis(200))
@@ -398,8 +396,6 @@ fn a_job_that_outruns_its_budget_after_preparing_is_a_render_timeout() {
     let (release_worker, wait_for_release) = std::sync::mpsc::channel::<()>();
     let outcome = run_thumbnail_job_with_permit(
         permit,
-        // The worker publishes Prepared and then parks, so the outcome is a render
-        // timeout, not a setup timeout.
         Instant::now() + Duration::from_secs(2),
         move |progress| {
             let _ = progress.send(ThumbnailJobProgress::Prepared);
@@ -413,8 +409,6 @@ fn a_job_that_outruns_its_budget_after_preparing_is_a_render_timeout() {
 
 #[test]
 fn a_timed_out_worker_keeps_its_lane_until_it_really_finishes() {
-    // A timed-out worker keeps its permit until it returns, so late renders
-    // cannot pile up behind callers that already returned.
     let gate = concurrency::ThumbnailJobGate::new(1);
     let (release_worker, wait_for_release) = std::sync::mpsc::channel::<()>();
     let permit = gate
@@ -684,9 +678,7 @@ fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplica
     };
     let run_count = Arc::new(AtomicUsize::new(0));
 
-    // `render_coalesced_thumbnail` registers the in-flight entry before calling
-    // the render closure, so receiving this signal guarantees the next request
-    // observes the entry and takes the follower path deterministically.
+    // The in-flight entry exists before the render closure runs.
     let (leader_entered_render, leader_registered) = std::sync::mpsc::channel::<()>();
     let (release_leader, wait_for_release) = std::sync::mpsc::channel::<()>();
     let leader_key = key.clone();
@@ -716,9 +708,7 @@ fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplica
     let leader = leader.join().expect("leader should complete");
 
     assert_eq!(leader, ThumbnailAttempt::Bitmap(vec![9, 8, 7, 6]));
-    // A follower that outwaits its budget reports TransientFailure: the COM
-    // layer can answer with an error HRESULT, and invented pixels would be
-    // cached by Explorer as the file's icon.
+    // An invented bitmap would be cached by Explorer as the file's icon.
     assert_eq!(follower, ThumbnailAttempt::TransientFailure);
     assert_eq!(run_count.load(Ordering::SeqCst), 1);
 }
@@ -742,15 +732,11 @@ fn oversize_obj_stream_returns_placeholder_via_size_guard_before_parser() {
     assert_eq!(pixels, placeholder_thumbnail(spec));
 }
 
-/// A scan whose only changed bytes lie in the interior must still get a
-/// distinct content key, or the second file is served the first one's picture.
 #[test]
 fn a_scan_that_differs_only_inside_gets_its_own_thumbnail() {
     let triangles = 350_000_u32;
     let first = fixtures::dense_binary_stl_strip(triangles);
 
-    // Move a run of triangles a quarter of the way in, far enough to change the
-    // silhouette.
     let mut second = first.clone();
     let quarter = 84 + (usize::try_from(triangles).unwrap_or(0) / 4) * 50;
     for triangle in 0..20_000_usize {
@@ -799,7 +785,6 @@ fn a_scan_that_differs_only_inside_gets_its_own_thumbnail() {
     let _ = fs::remove_file(second_path);
 }
 
-/// Large copies share pixels, but changed interior geometry receives a new key.
 #[test]
 fn large_content_keys_track_geometry_across_moments_and_copies() {
     use std::io::{Seek, SeekFrom, Write};

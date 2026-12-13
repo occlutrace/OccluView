@@ -20,11 +20,7 @@ impl EditModeController {
         self.begin_layer_edit_with_snapshot(layer, layer.mesh.clone(), command)
     }
 
-    /// Begin a layer edit from a prebuilt mesh snapshot. Layer identity and
-    /// display settings come from the live entry, so undo restores the same
-    /// instance. The mesh is shared, not copied: geometry is immutable, so the
-    /// history and the live scene can hold the same vertices until one of them
-    /// is replaced.
+    /// Begin a layer edit from a prebuilt mesh snapshot. The mesh is shared, not copied.
     pub(crate) fn begin_layer_edit_with_snapshot(
         &mut self,
         layer: &SceneMesh,
@@ -73,8 +69,7 @@ impl EditModeController {
             HistoryStepKind::SceneEdit { layer_id },
             MeshEditUndoSnapshot::Scene {
                 scene: scene.clone(),
-                // Pre-op id-set. The success path overwrites it with the
-                // post-op id-set.
+                // Pre-op id-set; success overwrites it with the post-op set.
                 guard_ids: scene_layer_ids(scene),
             },
             scene_snapshot_bytes(scene),
@@ -88,7 +83,7 @@ impl EditModeController {
         if finish != BusyFinish::Applied {
             return finish;
         }
-        // Commit the pre-op snapshot and drop the redo history it displaces.
+        // Commit the pre-op snapshot and drop the displaced redo history.
         self.last_snapshot_stored = self
             .pending_history_command
             .take()
@@ -97,9 +92,7 @@ impl EditModeController {
         finish
     }
 
-    /// Finish a structural op that changed the scene. Stamps the pushed scene
-    /// snapshot with the live post-op id-set so a later undo can detect changes
-    /// before restoring it wholesale.
+    /// Finish a structural op that changed the scene, stamping the post-op id-set.
     pub(crate) fn finish_scene_edit_success(
         &mut self,
         token: EditSessionToken,
@@ -145,9 +138,7 @@ impl EditModeController {
         finish
     }
 
-    /// Finish a busy op that turned out to change nothing: the pre-op undo
-    /// snapshot is discarded (no phantom undo step) and the session's dirty
-    /// state stays exactly as it was before the op.
+    /// Finish a busy op that changed nothing, discarding the pre-op snapshot.
     pub(crate) fn finish_layer_edit_noop(&mut self, token: EditSessionToken) -> BusyFinish {
         let finish = self.state.finish_busy_success(token, false);
         if finish == BusyFinish::Applied {

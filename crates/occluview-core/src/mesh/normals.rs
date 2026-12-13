@@ -118,7 +118,6 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
         .collect();
     keyed.par_sort_unstable();
 
-    // Group results are written back after the parallel pass finishes reading.
     let mut source_normals: Vec<Vec3> = vertices
         .iter()
         .map(|vertex| {
@@ -131,7 +130,6 @@ fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
         })
         .collect();
 
-    // Contiguous equal-key runs; single members need no averaging.
     let mut runs: Vec<(usize, usize)> = Vec::new();
     let mut run_start = 0usize;
     for i in 1..=keyed.len() {

@@ -1,7 +1,4 @@
-//! Passive Section view: framing, ruler, panel controls, and texture.
-//!
-//! A tool supplies the world-space disc pose and plane normal; the panel owns
-//! no viewport gesture state.
+//! Passive Section view: framing, ruler, panel controls, and texture; a tool supplies the pose and normal.
 
 use crate::cut::cut_manipulator::{pose_moved, DiscPose};
 use crate::cut::cut_ruler::{
@@ -50,16 +47,14 @@ impl Default for SectionPrefs {
     }
 }
 
-/// A world-space section driven by an external tool. The pose determines panel
-/// framing while `normal` determines the oriented clipping and section plane.
+/// A world-space section driven by an external tool; `normal` orients the clipping plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SectionViewFrame {
     pose: DiscPose,
     normal: Vec3,
 }
 
-/// The current primary viewport orientation, reduced to the two screen axes
-/// needed to orient the existing section panel in the same way as the main view.
+/// Primary viewport orientation reduced to its two screen axes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SectionMainView {
     right: Vec3,
@@ -106,8 +101,7 @@ impl SectionViewFrame {
     }
 }
 
-/// One passive section-panel session shared by tools that already own their own
-/// placement interaction. It has no manipulator or viewport clip.
+/// Passive section-panel session shared by tools that own their own placement.
 #[derive(Default)]
 pub(crate) struct SectionView {
     texture: Option<egui::TextureHandle>,
@@ -135,8 +129,7 @@ impl SectionView {
     pub(crate) fn sync(&mut self, frame: Option<SectionViewFrame>) -> bool {
         let changed = frames_moved(self.current_frame, frame)
             || (self.slice_ready && frames_moved(self.rendered_frame, frame));
-        // Reset pan and zoom only when the plane moves; the framing follows the
-        // disc radius live, and the section wheel resizes the disc.
+        // Reset pan and zoom only when the plane moves; disc resizing keeps the framing.
         let replanted = plane_moved(self.current_frame, frame);
         self.current_frame = frame;
         if let Some(frame) = frame {
@@ -152,9 +145,7 @@ impl SectionView {
         changed
     }
 
-    /// Reorient the existing section image to the primary camera. Lines mode
-    /// uses the new basis immediately; Mesh mode schedules one matching
-    /// offscreen render so the texture and vector overlays cannot diverge.
+    /// Reorient the section image to the primary camera; Mesh mode re-renders offscreen.
     pub(crate) fn sync_main_view(&mut self, main_view: SectionMainView) -> bool {
         let Some(frame) = self.current_frame else {
             return false;
@@ -245,7 +236,6 @@ impl SectionView {
         })
     }
 
-    /// How far the section window is zoomed in. One is the framing it opens at.
     pub(crate) fn slice_zoom(&self) -> f32 {
         self.slice_view.zoom
     }
@@ -260,8 +250,7 @@ impl SectionView {
         self.zoom_at_cursor_with_frame(viewport_rect, pointer, notches, |_, _| frame)
     }
 
-    /// Anchor the cursor using the final framing, including any disc resize
-    /// supplied by the tool after the zoom has been clamped.
+    /// Anchor the cursor using the final framing after the zoom clamps.
     pub(crate) fn zoom_at_cursor_with_frame(
         &mut self,
         viewport_rect: egui::Rect,
@@ -479,8 +468,7 @@ impl SectionView {
     }
 }
 
-/// Whether the plane centre or facing changed. The disc radius is ignored:
-/// a wider disc cuts the same plane.
+/// Whether the plane centre or facing changed; the disc radius is ignored.
 fn plane_moved(lhs: Option<SectionViewFrame>, rhs: Option<SectionViewFrame>) -> bool {
     const POS_EPS: f32 = 1.0e-4;
     const NORMAL_EPS: f32 = 1.0e-5;

@@ -1,22 +1,18 @@
-//! Passes 4+5: split non-manifold edges and bowtie vertices.
+//! Passes 4 and 5: split non-manifold edges and bowtie vertices.
 //!
-//! Both passes duplicate vertices and re-point indices (see `crate::pinch`); no
-//! position changes and no triangle is dropped.
+//! Both duplicate vertices and re-point indices; positions do not change.
 
 use super::{edge_incidence, triangle_area_f64, RepairReport};
 use crate::pinch::{push_duplicate_vertex, split_vertex_fans};
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Pass 4: for every undirected edge with more than two incident faces, keep
-/// the two largest-area faces on the original edge and re-point each extra
-/// face onto duplicated copies of the edge's two vertices (split-to-border).
+/// Split each edge with more than two faces, keeping the two largest.
 pub(super) fn split_edges(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,
 ) -> Result<(), MeshEditError> {
     let incidence = edge_incidence(&mesh.indices);
-    // (triangle, original vertex) pairs to detach; deduplicated so a face
-    // that is extra on two edges sharing a vertex duplicates it only once.
+    // (triangle, original vertex) pairs to detach.
     let mut detach: Vec<(usize, u32)> = Vec::new();
 
     let mut run_start = 0;
@@ -47,8 +43,7 @@ pub(super) fn split_edges(
     detach.sort_unstable();
     detach.dedup();
 
-    // Match against a snapshot: once a slot is re-pointed to a duplicate, its
-    // original value is overwritten in the live buffer.
+    // Match against a snapshot; re-pointing overwrites the live slot.
     let snapshot = mesh.indices.clone();
     for &(triangle, vertex) in &detach {
         let duplicate = push_duplicate_vertex(mesh, vertex)?;
@@ -65,9 +60,7 @@ pub(super) fn split_edges(
     Ok(())
 }
 
-/// Pass 5: cluster each vertex's incident faces by edge-connectivity through
-/// that vertex; the cluster containing the lowest triangle index keeps the
-/// original vertex, every other cluster gets a duplicated copy.
+/// Split each vertex's faces into edge-connected fans, keeping the lowest index.
 pub(super) fn split_bowties(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,
@@ -92,8 +85,6 @@ pub(super) fn split_bowties(
                 .iter()
                 .map(|&(_, triangle)| triangle)
                 .collect();
-            // Shared fan-clustering split (see `crate::pinch`). Each vertex
-            // that resolves into more than one fan counts once.
             if split_vertex_fans(mesh, vertex, &faces)? {
                 report.split_bowtie_vertices += 1;
             }

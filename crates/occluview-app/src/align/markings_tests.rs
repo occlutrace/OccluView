@@ -6,10 +6,8 @@ use super::{Markings, AlignSide, AutomaticKeep, MarkedMesh, MaskIdentity, MaskCo
 use glam::DVec3;
 use occluview_align::{MaskEdit, Rigid, EXCLUDED, INCLUDED};
 
-/// The one mesh identity every test below paints on.
 const SUBJECT: u64 = 7;
 
-/// The identity of a mesh with this many vertices, as production builds it.
 fn on(vertex_count: usize) -> MaskIdentity {
     MaskIdentity {
         geometry: SUBJECT,
@@ -17,7 +15,6 @@ fn on(vertex_count: usize) -> MaskIdentity {
     }
 }
 
-/// Whether one vertex is marked out of the match, read through the identity-checked mask.
 fn marked(markings: &Markings, side: AlignSide, vertices: usize, vertex: usize) -> bool {
     markings
         .mask_for(side, on(vertices))
@@ -25,7 +22,7 @@ fn marked(markings: &Markings, side: AlignSide, vertices: usize, vertex: usize) 
         .is_some_and(|slot| slot == EXCLUDED)
 }
 
-/// A flat grid of vertices one millimetre apart, centred on the origin.
+/// A flat grid of vertices 1 mm apart, centred on the origin.
 fn grid(side_vertices: usize) -> Vec<f32> {
     let mut positions = Vec::with_capacity(side_vertices * side_vertices * 3);
     #[allow(clippy::cast_precision_loss)]
@@ -39,7 +36,6 @@ fn grid(side_vertices: usize) -> Vec<f32> {
     positions
 }
 
-/// The mesh handle the marking calls take.
 fn mesh(positions: &[f32]) -> MarkedMesh<'_> {
     MarkedMesh {
         positions,
@@ -49,7 +45,6 @@ fn mesh(positions: &[f32]) -> MarkedMesh<'_> {
     }
 }
 
-/// One dab at the origin.
 fn dab_at(center: DVec3, radius_mm: f64, erase: bool) -> MaskEdit {
     MaskEdit {
         center,
@@ -60,7 +55,6 @@ fn dab_at(center: DVec3, radius_mm: f64, erase: bool) -> MaskEdit {
 
 #[test]
 fn both_scans_can_be_marked_and_neither_has_to_be_chosen_first() {
-    // Each scan holds its own mask.
     let positions = grid(16);
     let mut markings = Markings::default();
 
@@ -134,7 +128,6 @@ fn fit_everywhere_leaves_nothing_marked_and_fit_nowhere_leaves_everything() {
 
 #[test]
 fn mark_automatic_refuses_without_a_single_arrow() {
-    // No arrow discs means the whole mesh would be marked out.
     let positions = grid(8);
     let handle = mesh(&positions);
     let mut markings = Markings::default();
@@ -186,7 +179,6 @@ fn mark_automatic_keeps_the_discs_and_marks_out_the_rest() {
 
 #[test]
 fn a_dab_that_changes_nothing_does_not_bump_the_revision() {
-    // Every downstream cache keys on the revision.
     let positions = grid(8);
     let handle = mesh(&positions);
     let mut markings = Markings::default();
@@ -250,7 +242,6 @@ fn clearing_an_unmarked_pair_costs_no_re_measure() {
 
 #[test]
 fn a_mask_taken_on_other_geometry_is_not_a_reading_about_this_mesh() {
-    // A mask from another mesh indexes different vertices.
     let positions = grid(8);
     let handle = mesh(&positions);
     let mut markings = Markings::default();
@@ -264,7 +255,6 @@ fn a_mask_taken_on_other_geometry_is_not_a_reading_about_this_mesh() {
         "a mask from a mesh of another size was handed out for this one"
     );
 
-    // Same vertex count, different mesh: the case length alone cannot catch.
     let same_size_other_mesh = MaskIdentity {
         geometry: SUBJECT + 1,
         vertex_count: handle.vertex_count,
@@ -291,7 +281,6 @@ fn a_mask_taken_on_other_geometry_is_not_a_reading_about_this_mesh() {
 
 #[test]
 fn a_stroke_closes_exactly_once() {
-    // The measurement runs once per stroke close.
     let positions = grid(8);
     let handle = mesh(&positions);
     let mut markings = Markings::default();
@@ -313,7 +302,6 @@ fn a_stroke_closes_exactly_once() {
 
 #[test]
 fn clearing_drops_the_markings_on_both_scans_together() {
-    // Clear both scans together so no hidden region stays excluded.
     let positions = grid(8);
     let handle = mesh(&positions);
     let mut markings = Markings::default();
@@ -352,7 +340,6 @@ fn an_erase_reports_the_vertices_it_cleared() {
 
 #[test]
 fn each_side_keeps_its_own_touched_list() {
-    // One frame can dab both scans; each side needs its own touched list.
     let positions = grid(16);
     let handle = mesh(&positions);
     let mut markings = Markings::default();
@@ -389,7 +376,6 @@ fn each_side_keeps_its_own_touched_list() {
 #[test]
 #[allow(clippy::float_cmp)]
 fn a_mask_stops_counting_as_marks_once_the_last_one_is_erased() {
-    // A mask that marks nothing must not keep the brush overlay up.
     let positions = grid(16);
     let handle = mesh(&positions);
     let on = handle.identity();
@@ -418,7 +404,6 @@ fn a_mask_stops_counting_as_marks_once_the_last_one_is_erased() {
 
 #[test]
 fn swapping_the_roles_takes_the_marking_and_its_touched_list_with_it() {
-    // The mask belongs to the surface, so it moves with the role swap.
     let positions = grid(16);
     let handle = mesh(&positions);
     let on = handle.identity();
@@ -446,7 +431,6 @@ fn swapping_the_roles_takes_the_marking_and_its_touched_list_with_it() {
 
 #[test]
 fn every_command_is_reachable_from_the_brush_window() {
-    // The window builds its buttons from `ALL`.
     assert_eq!(MaskCommand::ALL.len(), 4);
     for command in MaskCommand::ALL {
         assert!(!command.label_key().as_str().is_empty());

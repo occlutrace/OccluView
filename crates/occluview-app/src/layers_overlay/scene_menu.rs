@@ -1,8 +1,5 @@
-//! The scene context menu: what a right-click on empty viewport space offers.
-//!
-//! Right-clicking a mesh opens the layer menu instead, so this menu carries
-//! only whole-scene actions, above all saving: the only way an alignment
-//! survives the session, since the viewer has no project file.
+//! Whole-scene context menu for empty viewport space. Right-clicking a mesh
+//! opens the layer menu instead.
 
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
@@ -11,20 +8,14 @@ use eframe::egui;
 use super::menu::menu_item;
 use super::CONTEXT_MENU_WIDTH;
 
-/// What a right-click on empty space can ask for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SceneContextAction {
-    /// Write every visible layer, in its current pose, as one file.
     SaveScene,
-    /// Write every visible layer to its own file in a chosen folder.
     SaveEachLayer,
-    /// Return every layer to the identity pose.
     ResetPositions,
-    /// Frame the whole scene.
     FitView,
 }
 
-/// Render the scene context menu into `ui`.
 pub(crate) fn show_scene_context_menu(
     ui: &mut egui::Ui,
     has_layers: bool,

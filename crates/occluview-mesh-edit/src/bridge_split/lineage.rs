@@ -4,9 +4,8 @@ use crate::topology::CanonicalTopology;
 use crate::topology_analysis::{edge_faces, edge_incidence, vertex_fan_clusters};
 use crate::{BridgeSplitError, MeshEditError};
 
-/// Provenance key of a source corner or edge. `vertex` and `edge` are
-/// canonical-topology ids, not buffer indices. `fan` is the corner fan id; a
-/// `SourceEdge` uses fan 0 when the edge is manifold and the face id otherwise.
+/// Provenance key of a source corner or edge; ids are canonical-topology ids.
+/// `fan` is the corner fan id, or for an edge 0 when manifold and the face id otherwise.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum LineageKey {
     SourceCorner { vertex: u32, fan: usize },
@@ -16,18 +15,14 @@ pub(crate) enum LineageKey {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct VertexLineage {
     pub(crate) key: LineageKey,
-    /// True when the source corner cannot be identified uniquely (duplicate
-    /// face or non-manifold fan); cap aliasing must skip it.
+    /// True when the source corner is not unique; cap aliasing must skip it.
     pub(crate) ambiguous: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ClipProvenance {
-    /// Source-fan lineage of each emitted triangle corner; parallel to this
-    /// part's indices.
+    /// Source-fan lineage of each emitted triangle corner.
     pub(crate) corner_lineages: Vec<VertexLineage>,
-    /// Source-fan lineage of each cut edge endpoint; parallel to this part's
-    /// cut edges.
     pub(crate) cut_edge_lineages: Vec<[VertexLineage; 2]>,
 }
 
@@ -36,8 +31,6 @@ pub(super) struct SourceLineage {
     pub(super) edges: Vec<VertexLineage>,
 }
 
-/// Per-corner and per-edge source-fan keys for the canonical topology, with an
-/// ambiguous flag for duplicate faces and non-manifold edges.
 pub(super) fn build_source_lineage(
     topology: &CanonicalTopology,
 ) -> Result<SourceLineage, BridgeSplitError> {
@@ -125,9 +118,7 @@ pub(super) fn build_source_lineage(
         {
             ambiguous_edges.insert(edge);
         }
-        // `vertex_fan_clusters` unions faces that share an edge even when it
-        // has more than two incidences, so a cluster is not proof that corner
-        // aliases are safe: mark every incident corner fan ambiguous.
+        // A cluster can span a non-manifold edge, so mark every incident corner fan ambiguous.
         if incident_faces.len() > 2 {
             for &(_, face) in incident_faces {
                 for corner in 0..3 {

@@ -9,8 +9,7 @@ use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
 /// Below this normal length a hit carries no usable direction.
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// Minimum offset alignment with the surface normal for a border hit to count
-/// (cos 15°).
+/// Minimum offset alignment with the normal for a border hit to count (cos 15°).
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
 /// Measure each moving vertex against the fixed surface under `pose`.

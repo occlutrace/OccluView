@@ -1,8 +1,6 @@
 //! Conservative confidence classes from independent geometric support and
-//! information (Gelfand et al. 2003).
-//!
-//! The cutoffs are engineering criteria, not probabilities or clinical
-//! certification.
+//! information (Gelfand et al. 2003). Cutoffs are engineering criteria, not
+//! probabilities or clinical certification.
 
 use crate::{
     AlignmentCandidate, Completion, Confidence, EvidenceReason, InputCheck, Metric, MissingReason,
@@ -64,8 +62,7 @@ impl Support {
     }
 }
 
-/// Set the confidence class from independent evidence; incomplete work never
-/// yields Verified.
+/// Set the confidence class from independent evidence; incomplete work never verifies.
 #[expect(
     clippy::too_many_lines,
     reason = "explicit ordered confidence clauses with distinct missing-evidence semantics"

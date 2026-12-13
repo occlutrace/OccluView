@@ -41,9 +41,7 @@ pub struct BridgeSplitResult {
 /// not capped.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SurfaceSplitResult {
-    /// Geometry on the positive side of the kerf slab.
     pub part_a: MeshEditBuffers,
-    /// Geometry on the negative side of the kerf slab.
     pub part_b: MeshEditBuffers,
     /// `parts_closed` is always false on this path.
     pub report: BridgeSplitReport,

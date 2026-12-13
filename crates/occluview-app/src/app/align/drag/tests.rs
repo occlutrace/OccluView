@@ -7,7 +7,6 @@ use crate::app::app_test_support::{named_scene, test_app};
 use glam::Quat;
 use occluview_core::Camera;
 
-/// A layer and a camera looking down at it, active enough to drag.
 fn rig(name: &str) -> (OccluViewApp, SceneMeshId, Camera) {
     let mut app = test_app(name);
     app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(named_scene("jaw", 0.0)));
@@ -97,7 +96,6 @@ fn drag_fixture(
     (app, id, ctx, rect, press_at, modifiers, viewport_id, target)
 }
 
-/// Bounds centre of the triangle `actual_drag_fixture` loads.
 const FIXTURE_CENTRE: Vec3 = Vec3::new(20.0, 20.0, 0.0);
 
 fn pointer_button(pos: egui::Pos2, pressed: bool, modifiers: egui::Modifiers) -> egui::Event {
@@ -149,12 +147,6 @@ fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui
     )
 }
 
-/// A Ctrl-drag turns a transformed scan in place: its centre stays where it
-/// is and the grabbed point goes with the cursor.
-///
-/// This exercises the transformed layer pose, camera-relative step, and
-/// world-space centre together. The translation constraints must not alter
-/// the Ctrl turn.
 #[test]
 fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
     let mut steps = Vec::new();
@@ -193,7 +185,6 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
         camera.orbit_view_by(0.35, -0.2);
         app.workspace.scenes[0].render.camera = Some(camera);
 
-        // A valid off-centre point in the mesh's local frame.
         let grabbed_local = Vec3::new(0.75, 0.1, 0.0);
         let drag = AlignDrag {
             layer: id,
@@ -225,8 +216,6 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
         );
         steps.push(first_step);
     }
-    // The translation chips are labelled for movement; none of them may
-    // change a Ctrl turn.
     for step in &steps[1..] {
         assert_eq!(
             *step, steps[0],
@@ -235,9 +224,6 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
     }
 }
 
-/// On screen, a point of the scan's ball moves exactly as far as the cursor:
-/// the step uses the live camera, the layer's centre and radius, and the pixel
-/// scale, and a slip in any of them shows here.
 #[test]
 fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
     let (mut app, id, mut camera) = rig("ctrl-step-follows-cursor");
@@ -253,7 +239,6 @@ fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
         .mesh
         .bbox_cached();
     let radius = bounds.size().length() * 0.5;
-    // A point of the ball over the scan, on the side facing the viewer.
     let view = camera.view_direction();
     let right = view.cross(camera.view_up()).normalize();
     let offset = egui::vec2(0.2, -0.1) * radius;
@@ -269,7 +254,6 @@ fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
             .expect("the point projects into the viewport")
             .0
     };
-    // Short enough that the per-step cap on the turn does not cut in.
     let motion = egui::vec2(1.2, -0.9);
     let step = app
         .active_context()
@@ -292,8 +276,6 @@ fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
     );
 }
 
-/// Switching modifiers during one held gesture keeps turning about the scan's
-/// centre wherever the plain movement has carried it.
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -443,4 +425,3 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
 
 #[path = "gesture_tests.rs"]
 mod gesture_tests;
-

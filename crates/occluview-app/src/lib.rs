@@ -1,23 +1,13 @@
 //! `occluview-app`: the desktop viewer library behind the `occluview` binary.
 //! `main.rs` holds only platform attributes and calls [`main_entry`]; the
-//! module graph, startup order, single-instance handoff and panic boundary
-//! live here, so composition is testable without parsing the binary source.
+//! module graph, startup, single-instance handoff and panic boundary live here.
 //!
 //! Opens the files named on the CLI through `occluview-formats` and draws the
-//! scene through the shared `occluview-render` wgpu pipeline. The viewport
-//! uses a live eframe/wgpu callback when available; the offscreen path stays
-//! for thumbnails, cut-view previews and fallback.
-//!
-//! Native desktop app for Windows and Linux. `app` and `viewer` hold the
-//! application state and viewport; `scene_loading`, `align`, `edit_mode`,
-//! `sculpt`, `cut` and `measure` change or inspect the model; `layer_*`,
-//! `mesh_editor` and `ui` drive the panels and chrome; `desktop` owns the
-//! single-instance handoff, shell surfaces, recent files and update notice.
+//! scene through the shared `occluview-render` wgpu pipeline.
 
 // Test setup failures must fail the test instead of passing through an early return.
 #![cfg_attr(test, allow(clippy::panic))]
-// Platform FFI modules opt in with their own `#![allow(unsafe_code)]`; the rest
-// of the crate stays unsafe-free.
+// Platform FFI modules opt in with their own `#![allow(unsafe_code)]`.
 #![deny(unsafe_code)]
 
 pub mod invalidation;

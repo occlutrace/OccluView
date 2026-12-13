@@ -12,7 +12,6 @@ use windows::Win32::System::Registry::RegDeleteValueW;
 /// Legacy ProgID prefix, used only by unregister cleanup.
 pub(super) const LEGACY_OCCLUVIEW_PROGID: &str = "OccluView.Mesh";
 
-/// Register `HKCR\.{ext}\ShellEx\{category}` -> our CLSID.
 pub(super) fn register_extension(ext: &str, our_clsid: &HSTRING) -> windows::core::Result<()> {
     let key_path = HSTRING::from(format!(".{ext}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}"));
     let hk = create_key(&key_path)?;
@@ -75,11 +74,9 @@ pub(super) fn unregister_system_preview_extension(ext: &str) -> windows::core::R
     delete_value_if_matches(&key_path, None, &preview_clsid)
 }
 
-/// Register the per-format ProgID with `shell\open\command` and `DefaultIcon`.
 pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::Result<()> {
     let progid_string = format_progid(ext);
     let progid = HSTRING::from(&progid_string);
-    // Top-level: friendly name.
     let hk = create_key(&progid)?;
     let type_name = HSTRING::from(format_file_type_name(ext));
     set_string(hk.raw(), None, &type_name)?;
@@ -92,14 +89,12 @@ pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::R
     register_progid_thumbnail_handler(&progid_string, &our_clsid)?;
     register_progid_preview_handler(&progid_string, &preview_clsid)?;
 
-    // DefaultIcon: installed `occluview-3d.ico` when present, otherwise the exe
-    // icon so manual regsvr32 from a raw build directory still has an icon.
+    // Falls back to the exe icon when the .ico is absent, so a raw build still has one.
     let icon_key = HSTRING::from(format!("{progid_string}\\DefaultIcon"));
     let hk = create_key(&icon_key)?;
     let icon_val = format_icon_value(app_path);
     set_string(hk.raw(), None, &icon_val)?;
 
-    // shell\open\command: "<app.exe>" "%1"
     let cmd_key = HSTRING::from(format!("{progid_string}\\shell\\open\\command"));
     let hk = create_key(&cmd_key)?;
     let cmd_val = HSTRING::from(format!("\"{}\" \"%1\"", utf16_to_string(app_path)));
@@ -107,9 +102,7 @@ pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::R
     Ok(())
 }
 
-/// Register direct extension fallback values used when Windows has no
-/// protected per-user default for the extension. Windows owns the UserChoice
-/// value.
+/// Register direct extension fallback values; Windows owns `UserChoice`.
 pub(super) fn register_extension_fallback(
     ext: &str,
     app_path: &HSTRING,
@@ -148,7 +141,6 @@ pub(super) fn register_progid_preview_handler(
     Ok(())
 }
 
-/// Remove only extension fallback values that still point to OccluView.
 pub(super) fn unregister_extension_fallback(
     ext: &str,
     app_path: Option<&HSTRING>,
@@ -171,7 +163,6 @@ pub(super) fn unregister_extension_fallback(
     Ok(())
 }
 
-/// Remove the ProgID entirely (cascades to DefaultIcon, shell\open\command).
 pub(super) fn unregister_progid(ext: &str) -> windows::core::Result<()> {
     let progid = HSTRING::from(format_progid(ext));
     delete_tree(&progid)?;
@@ -179,8 +170,7 @@ pub(super) fn unregister_progid(ext: &str) -> windows::core::Result<()> {
     delete_tree(&legacy)
 }
 
-/// Register `HKCR\.{ext}\OpenWithProgids` with the ProgID as a named value.
-/// The value data is empty string; the shell keys on the value *name*.
+/// Register the ProgID in `OpenWithProgids`; the shell keys on the value name.
 pub(super) fn register_open_with(ext: &str) -> windows::core::Result<()> {
     let progid = HSTRING::from(format_progid(ext));
     let key_path = HSTRING::from(format!(".{ext}\\OpenWithProgids"));
@@ -190,7 +180,6 @@ pub(super) fn register_open_with(ext: &str) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Remove only OccluView's named value from `HKCR\.{ext}\OpenWithProgids`.
 pub(super) fn unregister_open_with(ext: &str) -> windows::core::Result<()> {
     let key_path = HSTRING::from(format!(".{ext}\\OpenWithProgids"));
     let progid = HSTRING::from(format_progid(ext));

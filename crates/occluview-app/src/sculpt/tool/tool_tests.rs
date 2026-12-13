@@ -439,7 +439,6 @@ fn an_abandoned_preparation_never_installs_its_session() {
     );
 }
 
-/// Regular 1 mm grid over `side` points, in the test mesh's layout.
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 fn flat_grid(side: usize) -> Mesh {
     let mut vertices = Vec::with_capacity(side * side);
@@ -663,7 +662,6 @@ fn four_hold_dabs_deposit_one_full_dose() {
     let full_peak = peak(&one_full);
     let holds_peak = peak(&four_holds);
     assert!(full_peak > 0.0, "the full-dose dab must lift the surface");
-    // Four separate kernel steps land near one full dose; a 4x stamp is rejected.
     let ratio = holds_peak / full_peak;
     assert!(
         (ratio - 1.0).abs() < 0.2,
@@ -671,7 +669,6 @@ fn four_hold_dabs_deposit_one_full_dose() {
     );
 }
 
-/// Pins the dose the kernel receives, not the scheduler's plan.
 #[test]
 fn a_hold_dab_doses_less_than_a_travelled_dab() {
     let mesh = flat_grid(9);

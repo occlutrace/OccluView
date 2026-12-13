@@ -16,7 +16,6 @@ mod poison_recovery_tests {
         }
     }
 
-    /// Panic while holding `mutex`'s guard, poisoning it.
     fn poison<T>(mutex: &Mutex<T>) {
         let _ = panic::catch_unwind(AssertUnwindSafe(|| {
             let _guard = mutex.lock().expect("fresh mutex is not poisoned");
@@ -33,7 +32,6 @@ mod poison_recovery_tests {
             *guard += 1;
         }
         poison(&mutex);
-        // Recovery still yields a usable guard with the last-written value.
         let mut guard = lock_recover(&mutex);
         assert_eq!(*guard, 42);
         *guard = 7;
@@ -67,7 +65,6 @@ mod poison_recovery_tests {
             permit.is_some(),
             "a poisoned gate must still hand out permits"
         );
-        // Dropping the permit must release it despite the poison.
         drop(permit);
         let again = gate.acquire_timeout(Duration::from_millis(50));
         assert!(
@@ -120,8 +117,7 @@ mod poison_recovery_tests {
         let pool = ThumbnailRendererPool::new(2);
         poison(&pool.state);
 
-        // A poisoned pool must still create/serve a renderer instead of failing
-        // every checkout for the rest of the process.
+        // A poisoned pool must still create and serve a renderer.
         let renderer = pool
             .checkout_renderer_within_budget(Duration::from_secs(20))
             .expect("a poisoned renderer pool must still serve a renderer");
@@ -129,7 +125,6 @@ mod poison_recovery_tests {
             let lease = ThumbnailRendererLease::new(&pool, renderer);
             drop(lease);
         }
-        // The returned renderer is idle again, not leaked.
         let idle = lock_recover(&pool.state).idle.len();
         assert_eq!(
             idle, 1,
@@ -226,7 +221,6 @@ mod renderer_pool_recovery_tests {
         }
     }
 
-    /// A panicking create must return its slot so later checkouts still run.
     #[test]
     #[allow(clippy::expect_used)]
     fn a_panicking_create_leaves_the_pool_able_to_try_again() {
@@ -243,12 +237,10 @@ mod renderer_pool_recovery_tests {
         }
     }
 
-    /// The wait is bounded, so a renderer that never returns cannot park a
-    /// request forever.
+    /// The wait is bounded, so a missing renderer cannot park a request.
     #[test]
     fn waiting_for_a_renderer_gives_up_instead_of_parking_the_lane() {
         let pool = ThumbnailRendererPool::with_create(1, refuses);
-        // Claim the only slot and never give it back.
         {
             let mut state = super::lock_recover(&pool.state);
             state.total_renderers = 1;
@@ -263,7 +255,6 @@ mod renderer_pool_recovery_tests {
         );
     }
 
-    /// A panicking render must retire its device, not park it for the next request.
     #[test]
     #[allow(clippy::expect_used)]
     fn a_panicking_render_retires_its_device_instead_of_reusing_it() {
@@ -308,12 +299,10 @@ mod one_budget_tests {
     };
     use std::time::{Duration, Instant};
 
-    /// Slot wait and render must spend one request budget, not two.
     #[test]
     fn a_wait_for_a_slot_comes_out_of_the_request_budget() {
         let budget = Duration::from_millis(600);
         let gate = ThumbnailJobGate::shared();
-        // Fill every lane, and let them go part-way through the budget.
         let mut held = Vec::new();
         while let Some(permit) = gate.acquire_timeout(Duration::from_millis(50)) {
             held.push(permit);
@@ -323,7 +312,6 @@ mod one_budget_tests {
         }
         let release_at = Instant::now() + Duration::from_millis(400);
         std::thread::spawn(move || {
-            // Spend part of the request budget while the gate remains full.
             std::thread::sleep(release_at.saturating_duration_since(Instant::now()));
             drop(held);
         });
@@ -331,7 +319,6 @@ mod one_budget_tests {
         let started = Instant::now();
         let outcome: ThumbnailJobOutcome<()> =
             run_thumbnail_job_within(budget, |progress| {
-                // The render must outlast the remaining request budget.
                 std::thread::sleep(Duration::from_millis(500));
                 let _ = progress.send(ThumbnailJobProgress::Finished(()));
             });

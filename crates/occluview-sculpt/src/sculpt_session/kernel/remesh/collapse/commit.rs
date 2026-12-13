@@ -1,7 +1,7 @@
 use super::*;
 
 impl SculptSession {
-    /// Apply a validated collapse. The plan already passed every geometry check.
+    /// Apply a validated collapse; the plan passed every geometry check.
     #[allow(clippy::too_many_lines)]
     pub(super) fn commit_collapse_edge(
         &mut self,
@@ -18,10 +18,8 @@ impl SculptSession {
             rewires,
             removals,
         } = plan;
-        // The survivor and the retired slot take the planned target: its own
-        // position for a pinned survivor, the midpoint otherwise. Relocate both
-        // in the brush grid first: later maintenance and undo read these cells
-        // and fault on stale ones.
+        // Relocate both slots in the brush grid first: later maintenance and undo
+        // read these cells.
         self.record_stroke_vertex(survivor_raw);
         self.record_stroke_vertex(retired_raw);
         self.set_v(survivor_raw, survivor_target);
@@ -53,7 +51,6 @@ impl SculptSession {
                 after: *after,
             });
         }
-        // Swap-delete the two dying faces in captured order.
         for removal in &removals {
             let rem_off = removal.slot as usize * 3;
             journal.push_rewire(topology_journal::TopoRewire {
@@ -84,10 +81,8 @@ impl SculptSession {
             self.live_tris = removal.last;
             journal.live_tris = removal.last;
         }
-        // Retire the group: grid entries stay; consumers gate on the bitmap and
-        // the emptied rows. The ray grid catches up at the end of the step, where
-        // nothing casts a ray. Rows are not journaled: replay derives them, so
-        // each group's final row is written once, with faces under their final slots.
+        // Retire the group: consumers gate on the bitmap and emptied rows, not the
+        // grid. Rows are not journaled, replay derives them.
         let group_triple = |session: &Self, raw: &[u32; 3]| -> [u32; 3] {
             [
                 session.topology.group_of(raw[0]),
@@ -116,8 +111,7 @@ impl SculptSession {
                 }
             }
         }
-        // Every corner of a rewired or swap-deleted face needs new neighbor
-        // and edge rows, including the retired group whose old rows must clear.
+        // Every affected corner needs new neighbor and edge rows, retired group included.
         let scope = affected;
         for &group in &scope {
             let mut row = self.topology.incident_or_empty(group);
@@ -135,13 +129,11 @@ impl SculptSession {
             }
             for removal in &removals {
                 if removal.slot == removal.last {
-                    // Tail removal: the face dies outright.
                     row.retain(|&t| t != removal.slot);
                     continue;
                 }
                 let in_moved = group_triple(self, &removal.tail_corners).contains(&group);
-                // Drop both slots first: the removed slot takes new
-                // content below and the tail slot dies here.
+                // Drop both slots: the removed slot takes new content, the tail dies.
                 row.retain(|&t| t != removal.slot && t != removal.last);
                 if in_moved && !row.contains(&removal.slot) {
                     row.push(removal.slot);

@@ -1,6 +1,5 @@
 //! The Ruler options strip: how a ruler ending on another ruler's line meets it.
-//!
-//! Reflects the `ruler_line_angle` setting; Shift held selects the other choice.
+//! Reflects `ruler_line_angle`; Shift held picks the other choice.
 
 use super::{egui, SceneContext};
 use crate::app_settings::RulerLineAngle;
@@ -128,8 +127,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Centre a strip over `viewport_rect`, pushed right past `clear_of` and kept
-/// inside.
+/// Centre a strip over `viewport_rect`, right of `clear_of`, kept inside.
 fn strip_origin(
     viewport_rect: egui::Rect,
     width: f32,
@@ -144,7 +142,6 @@ fn strip_origin(
     egui::pos2(left, top)
 }
 
-/// A small key cap reading "Shift", lit while Shift has switched the choice.
 fn shift_keycap(ui: &mut egui::Ui, held: bool) {
     let font = egui::FontId::proportional(10.5);
     let ink = if held {

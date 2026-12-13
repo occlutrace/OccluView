@@ -2,8 +2,7 @@
 
 use occluview_formats::{FormatError, FormatKind, probe};
 
-/// Infer the file format for a thumbnail render, including pathless streams and
-/// OBJ, which has no magic.
+/// Infer a thumbnail render's format from an optional extension and bytes.
 ///
 /// # Errors
 /// Returns [`FormatError::Unsupported`] for unknown or deferred thumbnail formats.
@@ -30,8 +29,7 @@ pub fn infer_thumbnail_format(
         Ok(FormatKind::Threemf) => unsupported("3mf"),
         Ok(FormatKind::Gltf) if !bytes.starts_with(b"glTF") => unsupported("gltf"),
         Ok(kind) => Ok(kind),
-        // Only ask the text probe when the shared probe has no answer: a binary
-        // STL header must not be read as OBJ.
+        // Ask the text probe only when the shared probe has no answer.
         Err(error) => {
             if looks_like_obj_text(bytes) {
                 return Ok(FormatKind::Obj);
@@ -55,12 +53,10 @@ fn is_zip_magic(bytes: &[u8]) -> bool {
     bytes.len() >= 4 && bytes[..4] == [0x50, 0x4B, 0x03, 0x04]
 }
 
-/// Whether the first meaningful line is an OBJ record. Reads a bounded window,
-/// so cost is independent of file size.
+/// Whether the first meaningful line is an OBJ record; reads a bounded window.
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
     // A record line in a real OBJ is short; anything longer is not one.
     const MAX_RECORD_BYTES: usize = 4096;
-    // Splitting a newline-free input is linear, so the probe reads a bounded window.
     const PROBE_WINDOW_BYTES: usize = 64 * 1024;
 
     let window = &bytes[..bytes.len().min(PROBE_WINDOW_BYTES)];

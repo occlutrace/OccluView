@@ -494,7 +494,7 @@ fn sculpt_private_scan_hold_lays_an_even_layer() {
         remove.deepest
     );
     // The denoise field is clamped to the dab's dose, so only remesh projection
-    // moves vertices against the brush, by under a tenth of a millimetre.
+    // moves vertices against the brush.
     assert!(
         add.deepest >= -0.1,
         "a held Add brush dug {:.4} mm against its own axis",
@@ -507,7 +507,6 @@ fn sculpt_private_scan_hold_lays_an_even_layer() {
     );
 }
 
-/// What one held stroke left behind.
 struct HoldResult {
     /// Farthest displacement along the brush axis, in millimetres.
     peak: f32,
@@ -597,7 +596,6 @@ fn held_stroke(mesh: &Mesh, mode: BrushMode, before: &SurfaceEdges) -> HoldResul
 
 /// Single-use and non-manifold edges of a surface.
 struct SurfaceEdges {
-    /// Edges used by exactly one face, as welded group ids.
     boundary: std::collections::BTreeSet<(u32, u32)>,
     non_manifold: usize,
 }

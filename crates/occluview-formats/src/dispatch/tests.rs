@@ -39,10 +39,6 @@
 
     #[test]
     fn a_zip_without_a_reader_is_deferred_with_a_user_facing_message() {
-        // Every ZIP reaches the 3MF arm: `probe` classifies the container by
-        // its magic, whatever the file is named. The message is shown in the
-        // load-failure dialog, so it must name neither an internal crate nor a
-        // Rust variant.
         let zip = zip_with_file("[Content_Types].xml", b"<Types/>");
         let error = dispatch_by_extension("zip", &zip)
             .expect_err("a recognized container with no reader must not read");
@@ -64,9 +60,6 @@
 
     #[test]
     fn a_gltf_json_file_is_deferred_with_a_glb_export_hint() {
-        // `.gltf` (JSON) is not among the v1 open extensions because the
-        // reader accepts only the GLB container. The refusal still has to tell
-        // the operator what to do next.
         let error = dispatch_by_extension("gltf", br#"{"asset":{"version":"2.0"}}"#)
             .expect_err(".gltf (JSON) has no reader");
         assert!(matches!(error, FormatError::Deferred { .. }));
@@ -83,7 +76,6 @@
 
     #[test]
     fn obj_dispatches_and_reads() {
-        // A minimal OBJ with one triangle and vertex colors (dental CAD extension).
         let obj = b"v 0 0 0 255 128 0\nv 1 0 0 0 255 0\nv 0 1 0 0 0 255\nf 1 2 3\n";
         let mesh = dispatch_by_extension("obj", obj).expect("OBJ should read");
         assert_eq!(mesh.triangle_count(), 1);
@@ -92,7 +84,6 @@
 
     #[test]
     fn ply_dispatches_and_reads() {
-        // A minimal ASCII PLY with one colored vertex.
         let ply = b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face 0\nproperty list uchar int vertex_indices\nend_header\n1.0 2.0 3.0 255 128 0\n";
         let mesh = dispatch_by_extension("ply", ply).expect("PLY should read");
         assert_eq!(mesh.vertices().len(), 1);
@@ -101,12 +92,9 @@
 
     #[test]
     fn mislabeled_extension_falls_back_to_magic() {
-        // A binary STL renamed to `.ply`: the 80-byte STL header is free-form,
-        // so magic must win over the extension.
         let mut header = [0u8; 80];
         let label = b"OccluTrace Native binary STL";
         header[..label.len()].copy_from_slice(label);
-        // One triangle: normal +Z, three vertices.
         let tri: [f32; 12] = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
         let bytes = occluview_core::test_support::binary_stl_with_header(&header, &[tri]);
 

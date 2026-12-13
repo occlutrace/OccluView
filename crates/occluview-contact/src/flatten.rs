@@ -2,18 +2,12 @@ use glam::DVec3;
 
 use crate::components::connected_components;
 
-/// Chaining radius for per-patch penetration flattening, in millimetres.
-///
-/// Wide enough to bridge the speckle holes inside one spot, narrow enough not
-/// to fuse neighbouring cusps. Not the contact cluster radius (3.0 mm,
-/// `stats`) or the touch gate (0.02 mm).
+/// Chaining radius for per-patch flattening, in millimetres.
 pub(crate) const FLATTEN_CHAIN_RADIUS_MM: f64 = 0.75;
 
 /// Collapse every connected penetration patch to its peak depth.
 ///
-/// Returns without touching the field when fewer than two vertices penetrate,
-/// when an index is out of range, or when a position is not finite. The caller
-/// decides whether to enable it.
+/// Returns without touching the field on fewer than two vertices or invalid input.
 pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f32]) {
     let mut penetrating: Vec<usize> = Vec::new();
     for (index, value) in signed_mm.iter().enumerate() {
@@ -57,10 +51,7 @@ pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f3
     }
 }
 
-/// The vertex positions named by `members`, or `None` when an index is out of
-/// range or a position is not finite. Any such failure aborts the whole pass,
-/// because undefined spatial comparisons could move a peak onto another part
-/// of the tooth.
+/// Vertex positions for `penetrating`, or `None` on an out-of-range index or non-finite position.
 fn collect_member_points(positions: &[f32], penetrating: &[usize]) -> Option<Vec<DVec3>> {
     let mut points = Vec::with_capacity(penetrating.len());
     for vertex in penetrating {

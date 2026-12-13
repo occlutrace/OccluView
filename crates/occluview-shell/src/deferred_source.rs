@@ -58,12 +58,10 @@ impl<S> DeferredSource<S> {
         self.extension.as_deref()
     }
 
-    /// Identity of the current activation.
     pub(crate) fn token(&self) -> SourceToken {
         SourceToken(self.generation)
     }
 
-    /// True while `token` names the current activation.
     pub(crate) fn is_current(&self, token: SourceToken) -> bool {
         self.generation == token.0
     }

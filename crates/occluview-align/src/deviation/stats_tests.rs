@@ -31,9 +31,6 @@ fn statistics_count_only_measured_vertices() {
     assert!((summary.mean_abs - 0.1).abs() < 1e-4);
 }
 
-/// The same piecewise-planar scan gets a different vertex-weighted summary
-/// when the flat, higher-deviation half is sampled more densely. The actual
-/// readings, raw map, display copy and no-data entry stay distinct.
 #[test]
 fn remeshing_sampling_density_changes_vertex_summary_not_raw_readings() {
     let (mut coarse_positions, coarse_indices) = offset_profile_grid(&[0.0, 5.0, 10.0]);
@@ -41,9 +38,6 @@ fn remeshing_sampling_density_changes_vertex_summary_not_raw_readings() {
     dense_x.extend((0_u16..=32).map(|step| 5.0 + f32::from(step) * (5.0 / 32.0)));
     let (mut dense_positions, dense_indices) = offset_profile_grid(&dense_x);
 
-    // The same detached point in both inputs is deliberately beyond the fixed
-    // sheet's influence radius, so it remains no-data rather than entering
-    // either vertex-weighted population.
     coarse_positions.extend_from_slice(&[5.0, 5.0, 50.0]);
     dense_positions.extend_from_slice(&[5.0, 5.0, 50.0]);
 
@@ -155,7 +149,6 @@ fn an_even_sized_map_uses_both_middle_values_for_its_median() {
     assert!((summary.median - 0.08).abs() < 1e-7, "{summary:?}");
 }
 
-/// A map with nothing measured has no summary, not a zero summary.
 #[test]
 fn a_map_where_nothing_was_measured_reports_no_summary() {
     let map = DeviationMap {
@@ -171,8 +164,6 @@ fn a_map_where_nothing_was_measured_reports_no_summary() {
     );
 }
 
-/// The exact floor `MIN_MEASURED` promises: one vertex short of it must read
-/// as unsummarized, and the floor itself must read as summarized.
 #[test]
 fn fewer_than_min_measured_yields_none_and_the_floor_itself_yields_some() {
     let below = deviation_stats(&all_measured(MIN_MEASURED - 1), 0.2);
@@ -189,7 +180,6 @@ fn fewer_than_min_measured_yields_none_and_the_floor_itself_yields_some() {
     );
 }
 
-/// The unmeasured causes are counted separately, not as one total.
 #[test]
 fn every_reason_a_vertex_is_grey_is_counted_on_its_own() {
     let map = DeviationMap {
@@ -214,8 +204,6 @@ fn every_reason_a_vertex_is_grey_is_counted_on_its_own() {
     assert_eq!(stats.unmeasured.total(), 5, "and they still add up");
 }
 
-/// The count is kept even when there is too little measured surface to summarise,
-/// which is where the operator needs to know why.
 #[test]
 fn the_reasons_survive_a_measurement_too_small_to_summarise() {
     let map = DeviationMap {

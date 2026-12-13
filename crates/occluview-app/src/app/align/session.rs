@@ -9,10 +9,7 @@ use crate::edit_mode::EditModeCommand;
 use glam::Affine3A;
 
 impl SceneContext<'_> {
-    /// Close the tool and put every scan back where the session found it.
     pub(in crate::app) fn cancel_align_session(&mut self, ctx: &egui::Context) {
-        // Cancel discards the open gesture; the restore records the whole
-        // cancellation as one undo step.
         let Some(restored) = self.restore_session_poses() else {
             self.abandon_align_jobs();
             self.scene_ui.status_message = Some(
@@ -36,7 +33,6 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Close the tool and keep what it did.
     pub(in crate::app) fn finish_align_session(&mut self, ctx: &egui::Context) {
         let moved = self.align_session_moved();
         // Read before teardown cancels the worker, so the status can report a

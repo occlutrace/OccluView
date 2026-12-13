@@ -25,8 +25,7 @@ end_header
 3 0 1 2\n";
     #[test]
     fn a_face_element_before_the_vertices_keeps_its_coordinates() {
-        // Legal, if unusual: the corner indices arrive before the vertices
-        // they name, so their coordinates have to wait rather than be dropped.
+        // Corner indices may precede the vertices they name.
         let text = "ply\nformat ascii 1.0\n\
              element face 1\n\
              property list uchar int vertex_indices\n\
@@ -134,8 +133,7 @@ end_header
 
     #[test]
     fn face_with_texcoord_list_parses() {
-        // Two list properties per face: the texcoord list must be consumed or
-        // the next row misparses.
+        // An unconsumed texcoord list makes the next row misparse.
         let ply = "ply
 format ascii 1.0
 element vertex 3
@@ -213,11 +211,7 @@ end_header
         assert_eq!(vs[2].uv, [0.0, 0.0]);
     }
 
-    /// A header declaring `element vertex u64::MAX` with no property must
-    /// be refused before the row loop runs. Each row would consume no token,
-    /// so the truncation check is never reached and the loop never ends.
-    /// The builder's input budget already stops vertex growth, so the
-    /// failure being prevented is the hang.
+    /// A property-less vertex element is refused instead of looping forever.
     #[test]
     fn a_vertex_element_with_no_properties_is_refused_not_allocated() {
         for header in [

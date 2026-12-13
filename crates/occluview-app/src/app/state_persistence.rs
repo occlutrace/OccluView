@@ -74,7 +74,6 @@ impl PersistenceState {
         save_recent_files(&self.recent_files, self.recent_files_writable);
     }
 
-    /// Clear is the explicit action that allows stored recent files to be replaced.
     pub(super) fn clear_recent_files(&mut self) {
         mark_recent_files_cleared(&mut self.recent_files, &mut self.recent_files_writable);
         self.save_recent_files();

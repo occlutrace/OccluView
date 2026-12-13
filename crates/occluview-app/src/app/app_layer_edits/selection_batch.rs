@@ -22,7 +22,6 @@ pub(crate) struct SelectionBatchOutcome {
     pub(crate) holes: Vec<(SceneMeshId, MeshEditReport)>,
     /// Layers whose mesh changed and that are still in the scene.
     pub(crate) changed_layers: Vec<SceneMeshId>,
-    /// Layers a whole-mesh deletion took out of the scene.
     pub(crate) removed_layers: usize,
 }
 
@@ -66,7 +65,7 @@ enum PlannedEdit {
         layer_id: SceneMeshId,
         mesh: Mesh,
     },
-    /// Every face of the layer was marked for deletion, so the layer goes.
+    /// Every face was marked for deletion, so the layer goes.
     Remove {
         layer_id: SceneMeshId,
     },
@@ -92,16 +91,12 @@ impl PlannedEdit {
         }
     }
 
-    /// Whether the layer is still in the scene after the edit.
     fn keeps_layer(&self) -> bool {
         !matches!(self, Self::Remove { .. })
     }
 }
 
-/// Apply one selection operation to every visible, selected layer. The plan is
-/// read from the controller in scene order; validation and mesh construction run
-/// before the history token opens, and the plan is applied to a clone and
-/// swapped in only after every layer succeeds.
+/// Apply one selection operation to every visible, selected layer, all or nothing.
 #[cfg(test)]
 pub(crate) fn apply_visible_selected_face_mesh_edit_action_for_test(
     scene: &mut Scene,
@@ -111,8 +106,6 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_for_test(
     apply_visible_selected_face_mesh_edit_action_with_limit(scene, edit_mode, action, None)
 }
 
-/// Apply a Mesh Editor operation across the scene: only marked faces on visible
-/// layers enter the plan; an empty selection is a no-op.
 pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
     scene: &mut Scene,
     edit_mode: &mut EditModeController,
@@ -166,7 +159,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
         }
     }
 
-    // Refuse when the plan would empty the scene; closing the scene belongs to Remove.
+    // Closing the scene belongs to Remove.
     let removed = planned.iter().filter(|edit| !edit.keeps_layer()).count();
     if removed == scene.meshes().len() {
         return Ok(SelectionBatchOutcome::refused(
@@ -183,7 +176,6 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
     ))
 }
 
-/// Plan the edit for one layer, or the refusal that leaves it untouched.
 fn plan_layer_edit(
     source: &occluview_core::SceneMesh,
     selection: &FaceSelection,
@@ -194,7 +186,7 @@ fn plan_layer_edit(
         return Ok(Err(SelectionBatchRefusal::NoSelection));
     }
     if selection.selected_count() == source.mesh.triangle_count() {
-        // A fully marked Delete removes the layer; the other actions refuse a whole mesh.
+        // Delete removes the layer; other actions refuse a whole mesh.
         return Ok(if action == LayerContextAction::DeleteSelectedFaces {
             Ok(PlannedEdit::Remove { layer_id })
         } else {
@@ -242,8 +234,7 @@ fn commit_selection_plan(
     command: EditModeCommand,
     planned: Vec<PlannedEdit>,
 ) -> SelectionBatchOutcome {
-    // A history step needs a layer present before and after it, so a plan that
-    // removes its focus records the step under a surviving layer.
+    // A plan that removes its focus records the step under a surviving layer.
     let stays = |id: SceneMeshId| {
         planned
             .iter()
@@ -277,8 +268,7 @@ fn commit_selection_plan(
     let mut draft = scene.clone();
     for edit in planned {
         if !apply_planned_edit(&mut draft, edit) {
-            // This can only indicate an internal stale-plan mismatch. The
-            // caller's scene is still untouched, so discard the token cleanly.
+            // Stale-plan mismatch; the caller's scene is untouched.
             let _ = edit_mode.finish_layer_edit_noop(token);
             return SelectionBatchOutcome::refused(SelectionBatchRefusal::StaleSelection);
         }

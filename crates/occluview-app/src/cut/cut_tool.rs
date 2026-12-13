@@ -1,8 +1,5 @@
 //! Cut View tool: placement, clipping, and section view.
-//!
-//! Owns the cut manipulator and forwards viewport input to it. The reusable
-//! Section panel lives in [`crate::cut::section_view`], so another tool can own
-//! placement while presenting the same slice.
+//! Owns the cut manipulator; the Section panel lives in [`crate::cut::section_view`].
 
 use crate::cut::cut_manipulator::{CutFrameInput, CutManipulator, CutUpdate, DiscPose};
 use crate::cut::probe_section::SliceProbe;
@@ -16,8 +13,7 @@ use occluview_mesh_edit::scene::{SceneSection, SectionPlane};
 use occluview_render::{ClipPlane, CutViewSpec};
 
 const CUT_PREVIEW_RENDER_SIZE_PX: u16 = 512;
-/// Gingiva-warm pink #E84C4B as sRGB fractions, matching the renderer default.
-/// The render target is gamma space, so the values are written unencoded.
+/// Gingiva-warm pink as sRGB fractions, written unencoded to the gamma target.
 const CAP_COLOR: [f32; 4] = [0.910, 0.298, 0.294, 1.0];
 
 #[derive(Default)]
@@ -87,8 +83,7 @@ impl CutTool {
         self.probe_linked = false;
     }
 
-    /// Stop a handle drag interrupted by window focus loss without changing
-    /// the operator's planted cut pose or closing the tool.
+    /// Stop a handle drag interrupted by focus loss, keeping the planted pose.
     pub(crate) fn cancel_pointer_gesture(&mut self) -> bool {
         if !self.manipulator.cancel_pointer_gesture() {
             return false;
@@ -152,9 +147,7 @@ impl CutTool {
         self.section.slice_basis()
     }
 
-    /// Zoom the section window and take the disc with it: magnifying the
-    /// section narrows the disc onto the detail, pulling back opens it out, and
-    /// the point under the pointer stays fixed.
+    /// Zoom the section and scale the disc with it, keeping the pointer fixed.
     pub(crate) fn zoom_slice_at_cursor(
         &mut self,
         viewport_rect: egui::Rect,
@@ -198,9 +191,7 @@ impl CutTool {
         Some(CutViewSpec {
             plane: ClipPlane::new(normal.to_array(), distance),
             cap_color: CAP_COLOR,
-            // Hollow cut: fragment discard only, no stencil cap. The stencil
-            // cap path (`show_hollow: false`) is unreachable from the viewer;
-            // only the renderer's golden-image tests exercise it.
+            // Hollow cut: fragment discard only, no stencil cap.
             show_hollow: true,
         })
     }

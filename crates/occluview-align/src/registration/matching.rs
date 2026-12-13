@@ -1,32 +1,22 @@
-//! Pairs of points whose surroundings look alike.
-//!
-//! Every point of each cloud is paired with the point of the other cloud
-//! whose description is closest. Most such pairs are wrong on partly alike
-//! scans; the consensus stage decides which of them agree on one motion.
+//! Pairs of points whose surroundings look alike; the consensus stage decides
+//! which pairs agree on one motion.
 
 use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 use rayon::prelude::*;
 
-/// A moving point and the fixed point that looks most like it, or the other
-/// way round.
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Match {
     pub moving: u32,
     pub fixed: u32,
-    /// Squared distance between the two descriptions.
     pub distance: f32,
-    /// Each is the other's closest.
     pub mutual: bool,
 }
 
-/// Values compared between two looks at the running distance.
 const BLOCK: usize = 24;
-/// Sums are kept in eight fixed lanes so the result is the same on every machine.
+/// Fixed lane count keeps the sum order, and the result, machine-independent.
 const SUMS_PER_BLOCK: usize = 8;
 const _: () = assert!(DESCRIPTOR_LEN.is_multiple_of(BLOCK) && BLOCK.is_multiple_of(SUMS_PER_BLOCK));
 
-/// Squared distance between two descriptions, given up as soon as it has
-/// passed `limit`.
+/// Squared distance, abandoned once it passes `limit`.
 fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     let mut total = 0f32;
     for (left, right) in a
@@ -55,8 +45,7 @@ fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     total
 }
 
-/// For every `stride`-th description in `from`, the ordinal of the closest
-/// one in `to`. Equal distances resolve to the lower ordinal.
+/// Closest `to` description for each `stride`-th `from`, with its distance.
 fn nearest_descriptions(from: &[Descriptor], to: &[Descriptor], stride: usize) -> Vec<Option<(u32, f32)>> {
     from.par_iter()
         .enumerate()
@@ -77,9 +66,7 @@ fn nearest_descriptions(from: &[Descriptor], to: &[Descriptor], stride: usize) -
         .collect()
 }
 
-/// At most `limit` pairs: the mutual ones first, then the rest, each group
-/// by rising description distance. Each side asks for at most `asked` of its
-/// points, taken at an even stride.
+/// At most `limit` pairs, mutual ones first, then by rising distance.
 pub(super) fn match_descriptions(
     moving: &[Descriptor],
     fixed: &[Descriptor],
@@ -155,8 +142,6 @@ mod tests {
         let moving: Vec<_> = (0..20).map(description).collect();
         let fixed: Vec<_> = (5..40).rev().map(description).collect();
         let matches = match_descriptions(&moving, &fixed, 1_000, 1_000);
-        // The fifteen descriptions both sides have pair mutually at no
-        // distance, and lead the list.
         for found in &matches[..15] {
             assert!(found.mutual);
             assert_eq!(found.distance, 0.);

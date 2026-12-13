@@ -1,7 +1,4 @@
-//! Installer verification and handoff to the OS.
-//!
-//! The installer is verified again on disk, then handed to `msiexec`, `xdg-open`
-//! or `open`.
+//! Installer verification and handoff to the OS: `msiexec`, `xdg-open` or `open`.
 
 use std::path::Path;
 

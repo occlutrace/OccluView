@@ -84,8 +84,7 @@ fn compact_mode_remaps_indices_and_drops_orphan_vertices() {
 
     assert_eq!(result.mesh.vertices.len(), 3);
     assert_eq!(result.mesh.indices, vec![0, 1, 2]);
-    // Slots follow source order [1, 3, 2]. Pin position, uv and color, so a
-    // wrong remap cannot match a slot by position alone.
+    // Slot order is [1, 3, 2]; check all fields so a wrong remap cannot match on position alone.
     for (slot, source) in [(0usize, 1usize), (1, 3), (2, 2)] {
         assert_eq!(
             result.mesh.vertices[slot].position,
@@ -403,8 +402,7 @@ fn explicit_normal_recompute_overwrites_stale_valid_normals() {
 
 #[test]
 fn fill_holes_closes_a_simple_boundary_loop() {
-    // A bare bowl's rim is its only boundary; the scan-border guard is off so
-    // the planar-cap mechanics under test actually run.
+    // Only the bowl rim is a boundary here, so disable the scan-border guard.
     let mesh = bowl_mesh();
     let result = fill_holes(
         &mesh,
@@ -435,8 +433,6 @@ fn fill_holes_respects_selection_scoped_loop_gating() {
     .expect("partial fill");
     assert_eq!(partial.report.filled_holes, 0);
     assert_eq!(partial.report.output_triangles, mesh.triangle_count());
-    // A partially selected rim staying open is requested behavior, not
-    // degeneracy: no warning.
     assert!(partial.report.warnings.is_empty());
 
     let full = fill_holes(
@@ -473,8 +469,6 @@ fn coincident_group_mesh(group: usize) -> (Vec<EditVertex>, Vec<u32>) {
     (vertices, indices)
 }
 
-/// A large coincident vertex group must not make the duplicate-normal pass
-/// quadratic. Its cost is checked by the ignored wall-clock test below.
 #[test]
 fn a_huge_coincident_vertex_group_keeps_finite_normals() {
     let (mut vertices, indices) = coincident_group_mesh(20_000);
@@ -488,11 +482,8 @@ fn a_huge_coincident_vertex_group_keeps_finite_normals() {
     }
 }
 
-/// Wall-clock smoke test, ignored by default; run deliberately with
-/// `cargo test -p occluview-mesh-edit --lib -- --ignored stays_linear_perf_smoke`.
-///
-/// The 300 ms bound sits between the pairwise and clustered run times, so it
-/// only fails if the pass turns quadratic.
+/// Wall-clock smoke test, ignored by default.
+/// Fails if the duplicate-normal pass turns quadratic.
 #[test]
 #[ignore = "wall-clock smoke: run deliberately, on a quiet machine"]
 fn a_huge_coincident_vertex_group_stays_linear_perf_smoke() {
@@ -508,8 +499,6 @@ fn a_huge_coincident_vertex_group_stays_linear_perf_smoke() {
     );
 }
 
-/// A crease inside a coincident pile past the bounded threshold must survive
-/// the averaging pass.
 #[test]
 fn a_crease_survives_a_group_past_the_threshold_on_the_edit_path() {
     let group = 400usize;
@@ -536,8 +525,7 @@ fn a_crease_survives_a_group_past_the_threshold_on_the_edit_path() {
         }
     }
 
-    // Only the duplicate-averaging pass, not the recompute above it: the
-    // recompute would replace these normals with the facets' own.
+    // Skip the recompute: it would overwrite these normals with the facets' own.
     smooth_duplicate_position_normals_for_tests(&mut vertices);
 
     let shared: Vec<glam::Vec3> = vertices

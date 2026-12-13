@@ -2,24 +2,19 @@
 
 //! Headless UI wireframe screenshots for locale layout review.
 //!
-//! Test-only: renders real egui surfaces without a GPU. Shapes are solid
-//! fills; text extents are magenta boxes from real layout metrics, so the
-//! images expose text overflow (glyphs are not rasterized). PNGs go to the
-//! gitignored `target/i18n-shots/` and are never committed.
+//! Renders real egui surfaces without a GPU; text extents are magenta boxes.
 
 use resvg::tiny_skia;
 use std::path::PathBuf;
 
 use eframe::egui;
 
-/// Screenshot output directory (inside the gitignored build tree).
 pub(crate) fn shots_dir() -> PathBuf {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     manifest.join("../../target/i18n-shots")
 }
 
-/// Tessellate a finished UI pass with the context's own fonts.
-/// Drops the font-atlas delta (headless rasterizer never uploads it).
+/// Tessellate a finished UI pass; the font-atlas delta is dropped.
 pub(crate) fn tessellate(
     ctx: &egui::Context,
     mut output: egui::FullOutput,
@@ -68,15 +63,12 @@ fn average_color(colors: &[egui::Color32; 3]) -> egui::Color32 {
         b += u32::from(color.b());
         a += u32::from(color.a());
     }
-    // Each channel sums three bytes (≤ 765); thirds always fit a byte.
+    // Each channel sums three bytes, so a third always fits a byte.
     let third = |sum: u32| u8::try_from(sum / 3).unwrap_or(u8::MAX);
     egui::Color32::from_rgba_unmultiplied(third(r), third(g), third(b), third(a))
 }
-/// Paint tessellated primitives with per-run text boxes taken from
-/// pre-tessellation shapes. Solid fills for vector shapes, magenta
-/// outline boxes for text extents. The tessellator may merge text runs
-/// into one mesh (losing per-run boxes), while shapes keep exact
-/// per-run galley rects.
+/// Paint tessellated primitives, with magenta text boxes from the
+/// pre-tessellation shapes; the tessellator may merge text runs into one mesh.
 pub(crate) fn paint_wireframe(
     primitives: &[egui::ClippedPrimitive],
     texts: &[(egui::Rect, String)],
@@ -130,7 +122,6 @@ pub(crate) fn paint_wireframe(
     pixmap
 }
 
-/// Collect per-run text rects from pre-tessellation shapes.
 pub(crate) fn collect_texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(egui::Rect, String)> {
     fn walk(shape: &egui::epaint::Shape, out: &mut Vec<(egui::Rect, String)>) {
         match shape {
@@ -153,8 +144,7 @@ pub(crate) fn collect_texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(egui:
     out
 }
 
-/// Render one UI pass with per-run text boxes and save a wireframe PNG.
-/// Headless tests run at 1 physical pixel per point.
+/// Render one UI pass and save a wireframe PNG at 1 pixel per point.
 pub(crate) fn save_shot_with_texts(
     name: &str,
     ctx: &egui::Context,

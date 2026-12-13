@@ -1,7 +1,5 @@
-//! Startup composition helpers behind the library boundary.
-//!
-//! Pure argument parsing, file-extension reporting, and single-instance
-//! open-state decisions. No windowing, GPU, or filesystem effects here.
+//! Startup composition helpers behind the library boundary: argument parsing,
+//! file-extension reporting, and single-instance open-state decisions.
 
 use std::ffi::OsStr;
 use std::path::PathBuf;
@@ -10,22 +8,15 @@ use std::path::PathBuf;
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StartupArgs {
-    /// `--help` or `-h` was passed; print usage and exit before windowing.
     pub help: bool,
-    /// `--shell-refresh` was passed (Windows installer refresh path).
     pub shell_refresh: bool,
-    /// `--version` or `-V` was passed; the process prints and exits early.
     pub version: bool,
-    /// `--diagnostics` was passed; inspect the local graphics stack and exit.
     pub diagnostics: bool,
-    /// Remaining arguments, treated as files to open in order.
     pub files: Vec<PathBuf>,
 }
 
-/// Parse arguments from an iterator of values after the executable name.
-///
-/// Flags match anywhere in the sequence; everything else is kept as a file
-/// path in order. Never touches the environment or the filesystem.
+/// Parse flags and file paths from argument values after the executable name.
+/// Flags match anywhere; everything else is a file path, in order.
 pub fn parse_args_from<I, S>(args: I) -> StartupArgs
 where
     I: IntoIterator<Item = S>,
@@ -46,7 +37,6 @@ where
     parsed
 }
 
-/// Parse the real process arguments (skips the executable name).
 pub fn parse_args() -> StartupArgs {
     parse_args_from(std::env::args_os().skip(1))
 }
@@ -64,9 +54,7 @@ pub fn file_extensions(files: &[PathBuf]) -> Vec<String> {
     extensions
 }
 
-/// Whether an incoming single-instance open request appends to the current
-/// session instead of replacing it.
-///
+/// Whether an incoming single-instance open request appends rather than replaces.
 /// Append when a scene, an active load, or a queued load exists.
 pub fn should_append_incoming_open_state(
     has_scene: bool,

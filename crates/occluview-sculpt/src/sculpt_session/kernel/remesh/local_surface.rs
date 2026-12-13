@@ -1,12 +1,9 @@
-//! The surface a live remesh edit must stay on, read from the edit's own
-//! neighbourhood: the faces around one or two vertices, sampled before the
-//! edit. The checks read at most two vertex stars.
+//! The surface a live remesh edit must stay on, sampled from the edit's own
+//! neighbourhood before the edit.
 
 use super::*;
 use occluview_geometry::closest_point_on_triangle;
 
-/// Faces around one or two vertices at their positions before an edit. Fixed
-/// capacity; a patch that would exceed it is refused, not grown.
 pub(in crate::sculpt_session::kernel) struct LocalSurface {
     faces: [(u32, [DVec3; 3]); Self::CAPACITY],
     len: usize,
@@ -44,7 +41,6 @@ impl LocalSurface {
         &self.faces[..self.len]
     }
 
-    /// Closest point of the patch to `point`, with its distance.
     pub(in crate::sculpt_session::kernel) fn nearest(&self, point: DVec3) -> Option<(DVec3, f64)> {
         let mut best: Option<(DVec3, f64)> = None;
         for &(_, [a, b, c]) in self.filled() {
@@ -57,9 +53,7 @@ impl LocalSurface {
         best
     }
 
-    /// Whether `point` lies within `tolerance` of the patch. The face named by
-    /// `hint` is tried first, since a sample on an edited face usually lies on
-    /// its old position.
+    /// Whether `point` lies within `tolerance` of the patch; `hint` is tried first.
     pub(in crate::sculpt_session::kernel) fn within(
         &self,
         point: DVec3,
@@ -82,9 +76,7 @@ impl LocalSurface {
             .any(|&(face, corners)| Some(face) != hint && close(corners))
     }
 
-    /// Whether a new face stays on the patch: its edge midpoints and its
-    /// centroid all lie within `tolerance`. These are the points where a
-    /// retriangulation of points on a surface departs from that surface.
+    /// Whether a triangle stays on the patch: its edge midpoints and centroid lie within `tolerance`.
     pub(in crate::sculpt_session::kernel) fn covers(
         &self,
         triangle: [DVec3; 3],
@@ -104,8 +96,7 @@ impl LocalSurface {
 }
 
 impl SculptSession {
-    /// The live faces around `groups`, each once, at their current positions.
-    /// `None` when a face is missing from the topology or the patch is full.
+    /// The live faces around `groups`, or `None` when a face is missing or the patch is full.
     pub(in crate::sculpt_session::kernel) fn local_surface(
         &self,
         groups: &[u32],
@@ -114,9 +105,7 @@ impl SculptSession {
         self.fill_local_surface(groups, &mut patch).then_some(patch)
     }
 
-    /// Refill `patch` with every live face around `groups`, each once, at
-    /// current positions. False when a face is missing from the topology or the
-    /// patch is full.
+    /// Refill `patch` with the live faces around `groups`; false on a missing face or a full patch.
     pub(in crate::sculpt_session::kernel) fn fill_local_surface(
         &self,
         groups: &[u32],

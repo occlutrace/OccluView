@@ -3,8 +3,7 @@
 
 // CLI tool: stdout and stderr are its output.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
-// The Windows thumbnail replacement is the crate's only FFI; it lives in a
-// submodule that opts back in with a module-level allow.
+// The Windows thumbnail replacement is the crate's only FFI; its module opts back in.
 #![deny(unsafe_code)]
 
 mod commands;
@@ -26,10 +25,7 @@ fn main() {
     std::process::exit(exit_code);
 }
 
-/// Initialize CLI and thumbnailer diagnostics on stderr.
-///
-/// The default level is `warn`; `RUST_LOG` can enable more detail without
-/// mixing diagnostics with command output.
+/// Initialize CLI and thumbnailer diagnostics on stderr (`warn`, `RUST_LOG` overrides).
 fn install_tracing() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn"));
@@ -43,8 +39,6 @@ fn install_tracing() {
 
 fn run() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
-    // No arguments at all is a usage question: the usage is printed once, on
-    // stdout, with exit code 0.
     let Some(subcommand) = args.next() else {
         print_usage();
         return Ok(());
@@ -74,8 +68,6 @@ fn run() -> Result<()> {
     }
 }
 
-/// The leading positional argument of a subcommand: the file to work on, or a
-/// request for the usage text.
 #[derive(Debug)]
 enum FileArgument {
     Path(PathBuf),
@@ -83,7 +75,6 @@ enum FileArgument {
 }
 
 /// Parse the leading file argument without accepting a flag as a path.
-/// Files whose names begin with `-` remain addressable through `./name`.
 fn take_file_argument(
     args: &mut impl Iterator<Item = OsString>,
     subcommand: &str,

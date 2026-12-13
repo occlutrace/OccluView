@@ -185,8 +185,7 @@ fn sculpt_feedback_reads_the_same_uniform_prefix() {
 #[test]
 fn identity_is_400_bytes_and_aligned() {
     assert_eq!(size_of::<GpuMeshUniform>(), 400);
-    // A uniform struct must be a multiple of 16 in WGSL; 400 is, and the
-    // Rust struct itself only needs 4-byte alignment.
+    // WGSL uniform structs need a 16-byte size; Rust aligns this one to 4.
     assert_eq!(size_of::<GpuMeshUniform>() % 16, 0);
     assert_eq!(align_of::<GpuMeshUniform>(), 4);
 }
@@ -197,7 +196,6 @@ fn identity_round_trips() {
     assert_eq!(u.tint, [1.0, 1.0, 1.0, 1.0]);
     assert_eq!(u.opacity, 1.0);
     assert_eq!(u.has_texture, 0);
-    // Identity mat4: diagonal = 1, off-diagonal = 0.
     assert_eq!(u.model[0], 1.0);
     assert_eq!(u.model[5], 1.0);
     assert_eq!(u.model[10], 1.0);
@@ -205,8 +203,7 @@ fn identity_round_trips() {
     assert_eq!(u.model[1], 0.0);
 }
 
-/// Inert values behind `contact_map = 0` keep the shader arithmetic defined
-/// if a caller forgets to fill the table.
+/// Inert values keep the shader arithmetic defined when no table is bound.
 #[test]
 fn an_identity_uniform_binds_no_contact_field() {
     let u = GpuMeshUniform::identity();
@@ -238,8 +235,6 @@ fn a_ramp_wider_than_the_table_keeps_the_stops_that_fit() {
     assert_eq!(u.contact_stops[15][0], -15.0);
 }
 
-/// A ramp with no stops has nothing to paint, and the shader's
-/// `stop_count - 1` walk would index a table it was never given.
 #[test]
 fn an_empty_ramp_is_refused() {
     let mut u = GpuMeshUniform::identity();
@@ -264,8 +259,7 @@ fn an_invalid_contact_update_clears_previous_paint() {
     }
 }
 
-/// A NaN would propagate through the shader's `clamp`/`mix` and paint the
-/// layer an undefined colour instead of failing where it can be seen.
+/// Non-finite stops and edges are zeroed before they reach the shader.
 #[test]
 fn a_non_finite_stop_or_gap_edge_is_replaced_not_stored() {
     let mut u = GpuMeshUniform::identity();
@@ -280,8 +274,6 @@ fn a_non_finite_stop_or_gap_edge_is_replaced_not_stored() {
     assert_eq!(u.contact_stops[0], [-0.1, 0.0, 0.0, 0.2]);
 }
 
-/// Clearing the paint must leave the table intact so toggling contacts off
-/// and on again does not need the caller to rebuild the ramp.
 #[test]
 fn clearing_the_paint_keeps_the_ramp() {
     let mut u = GpuMeshUniform::identity();
@@ -293,8 +285,7 @@ fn clearing_the_paint_keeps_the_ramp() {
     assert_eq!(u.contact_stops[0], [0.0, 0.5, 0.0, 0.0]);
 }
 
-/// Pins the shader's hand-copied `NEUTRAL_MATERIAL_RGB` against the core
-/// untextured tint.
+/// The shader copies this constant by hand, so pin it to the core tint.
 #[test]
 fn neutral_material_matches_the_core_untextured_tint() {
     const NEUTRAL_MATERIAL_RGB: [f32; 3] = [0.82, 0.68, 0.42];

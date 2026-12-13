@@ -45,7 +45,6 @@ pub fn pack_field_texels(values: &[f32], max_width: u32) -> FieldTexels {
     }
 }
 
-/// One texel; non-finite values pack as the sentinel.
 fn pack_value(value: f32) -> [u8; 4] {
     let packed = if value.is_finite() {
         value

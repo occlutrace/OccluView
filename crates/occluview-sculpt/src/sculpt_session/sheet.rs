@@ -125,7 +125,6 @@ impl SculptSession {
         )
     }
 
-    /// Push direction at a footprint group, scaled by the clicked side `facing`.
     pub(super) fn sheet_push(&self, group: u32, facing: f64) -> DVec3 {
         self.sheet_axis_of(group) * facing
     }

@@ -1,7 +1,4 @@
-//! Disk queue for single-instance handoff.
-//!
-//! Works without a live socket or pipe peer: requests are published as files
-//! and polled into the listener channel.
+//! Disk queue for single-instance handoff: request files polled into the listener channel.
 
 use super::protocol::{
     is_fallback_ack, is_native_request, parse_request, serialize_fallback_ack, serialize_request,
@@ -37,9 +34,7 @@ pub(super) fn write_disk_open_request(request: &OpenRequest) -> Result<()> {
     publish_new_open_request_in(&dir, &payload)
 }
 
-/// Queue a Finder callback for the primary instance that is still starting.
-/// Unlike an external handoff, this caller knows the matching listener will
-/// start in this process and must not wait for its capability probe.
+/// Queue a Finder callback for a primary instance that is still starting.
 #[cfg(target_os = "macos")]
 pub(super) fn write_macos_startup_open_request(request: &OpenRequest) -> Result<()> {
     let payload = serialize_request(request).context("encoding a Finder document-open request")?;
@@ -55,9 +50,7 @@ fn publish_new_open_request_in(dir: &Path, payload: &[u8]) -> Result<()> {
     })
 }
 
-/// Negotiate with the disk-queue listener before publishing native path bytes.
-/// The same nonce binds each response to this request and prevents an old ack
-/// file from being mistaken for a new handoff.
+/// Probe the disk listener, binding each ack to the request nonce.
 pub(super) fn write_native_disk_open_request(payload: &[u8]) -> Result<NativeDiskOutcome> {
     let dir = open_request_dir().context("locating the single-instance request queue")?;
     std::fs::create_dir_all(&dir).context("creating the single-instance request queue")?;
@@ -83,9 +76,7 @@ pub(super) fn write_native_disk_open_request(payload: &[u8]) -> Result<NativeDis
     if wait_for_native_ack(&ack_path, OPEN_REQUEST_ACK, &nonce) {
         Ok(NativeDiskOutcome::Accepted)
     } else {
-        // If it has not been claimed, prevent a late delivery after returning
-        // an uncertain result. A claimed request remains in `.processing` and
-        // is never retried through another transport.
+        // Remove an unclaimed request so it cannot arrive after the uncertain result.
         let _ = std::fs::remove_file(&request_path);
         let _ = std::fs::remove_file(&ack_path);
         Ok(NativeDiskOutcome::Unconfirmed)
@@ -177,8 +168,7 @@ pub(super) fn spawn_disk_fallback_listener(
         if delivered {
             super::request_open_handoff_repaint(&repaint_ctx);
         }
-        // Exit when the listener is gone: an idle receiver never reports a
-        // failed send.
+        // An idle receiver never reports a failed send, so watch the weak handle.
         if listener_alive.upgrade().is_none() {
             return;
         }
@@ -210,8 +200,7 @@ fn take_open_requests_in(dir: &Path) -> Vec<QueuedOpenRequest> {
 
     let mut requests = Vec::new();
     for path in files {
-        // Log only the file name: the directory is private and may reach a
-        // crash report.
+        // Log the file name only; the directory is private.
         let name = path
             .file_name()
             .and_then(|name| name.to_str())
@@ -286,8 +275,7 @@ fn process_native_probes_in(dir: &Path) {
                 let ack_path = path.with_extension("ack");
                 let ack = serialize_fallback_ack(CAPABILITY_ACK, nonce);
                 if publish_atomically(&ack_path, &ack).is_ok() {
-                    // Publish the nonce-bound acceptance before deleting the
-                    // probe, so the sender can distinguish a live new peer.
+                    // Ack before deleting the probe so the sender can tell the peer is live.
                     let _ = std::fs::remove_file(path);
                 }
             }

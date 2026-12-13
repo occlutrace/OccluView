@@ -1,7 +1,6 @@
-//! COM self-registration for `occluview_shell.dll`. `regsvr32` calls
-//! `DllRegisterServer` to write the Explorer thumbnail and preview
-//! registrations and the "Open with" ProgIDs, and `DllUnregisterServer` to
-//! remove them.
+//! COM self-registration for `occluview_shell.dll`: `DllRegisterServer` writes
+//! the Explorer thumbnail, preview and "Open with" entries;
+//! `DllUnregisterServer` removes them.
 
 // Registry FFI needs raw pointers and ABI casts, so the FFI lints are relaxed here.
 #![allow(
@@ -60,7 +59,7 @@ pub extern "system" fn DllRegisterServer() -> HRESULT {
     )
 }
 
-/// `regsvr32 /u occluview_shell.dll` calls this. Removes all entries.
+/// `regsvr32 /u` entry point; removes all entries.
 #[no_mangle]
 pub extern "system" fn DllUnregisterServer() -> HRESULT {
     crate::com::com_entry(
@@ -76,9 +75,8 @@ pub extern "system" fn DllUnregisterServer() -> HRESULT {
     )
 }
 
-/// Write every registry entry. Idempotent.
-///
-/// ProgID registration is skipped when the app exe is not in the DLL's directory.
+/// Write every registry entry. Idempotent. ProgID registration needs the app
+/// exe next to the DLL.
 fn register_all() -> windows::core::Result<()> {
     let dll_path = own_dll_path()?;
     register_clsid(&dll_path)?;
@@ -98,7 +96,6 @@ fn register_all() -> windows::core::Result<()> {
     }
     if let Some(app_path) = app_exe_path(&dll_path) {
         for &ext in SUPPORTED_EXTENSIONS {
-            // The extension fallback goes in only for owned extensions.
             register_progid(ext, &app_path)?;
             if owns_extension(ext) {
                 register_extension_fallback(ext, &app_path)?;
@@ -158,8 +155,7 @@ fn own_dll_path() -> windows::core::Result<HSTRING> {
     if n == 0 {
         return Err(windows::core::Error::from_thread());
     }
-    // `GetModuleFileNameW` returns `buf.len()` instead of failing when the path
-    // does not fit, so treat that as an error.
+    // `GetModuleFileNameW` returns `buf.len()` when the path does not fit.
     if n as usize >= buf.len() {
         return Err(windows::core::Error::from_thread());
     }

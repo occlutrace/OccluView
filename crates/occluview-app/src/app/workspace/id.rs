@@ -9,10 +9,8 @@ macro_rules! define_id {
         pub(crate) struct $name(NonZeroU64);
 
         impl $name {
-            /// First identity in a workspace's lifetime.
             pub(crate) const INITIAL: Self = Self(NonZeroU64::MIN);
 
-            /// Numeric representation for logs, UI ids and tests.
             #[must_use]
             pub(crate) const fn get(self) -> u64 {
                 self.0.get()
@@ -42,10 +40,7 @@ define_id!(
     "Monotonic lifetime token that distinguishes reuse after undo or replacement."
 );
 
-/// Identity of one live lifetime of a scene.
-///
-/// An undo may restore a reserved `SceneId`, but must allocate a fresh epoch so
-/// late worker and loader replies from its former lifetime remain stale.
+/// A scene id plus the epoch of one live lifetime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct SceneKey {
     pub(crate) id: SceneId,
@@ -72,9 +67,7 @@ impl SceneKey {
     }
 }
 
-/// Checked, non-reusing identity source owned by the workspace coordinator.
-///
-/// Counters fail closed at exhaustion; they never wrap and issue a stale id.
+/// Checked identity source that never reuses or wraps a value.
 #[derive(Clone, Debug)]
 pub(crate) struct IdAllocator {
     scene: Option<NonZeroU64>,
@@ -98,8 +91,7 @@ impl IdAllocator {
         }
     }
 
-    /// Start a workspace with its required first scene and view already
-    /// allocated; subsequent IDs continue at two and cannot collide with them.
+    /// Allocates the first scene and view; later ids start at two.
     #[must_use]
     pub(crate) const fn new_with_initial_scene() -> (Self, SceneKey, PaneId) {
         (
@@ -117,8 +109,7 @@ impl IdAllocator {
         Self::take_next(&mut self.scene).map(SceneId)
     }
 
-    /// The `SceneId` that `allocate_scene_id` would return next, without
-    /// consuming it; a drag preview names the scene a drop is about to create.
+    /// The `SceneId` that `allocate_scene_id` would return next.
     pub(crate) fn peek_scene_id(&self) -> Option<SceneId> {
         self.scene.map(SceneId)
     }

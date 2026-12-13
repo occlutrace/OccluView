@@ -131,7 +131,6 @@ fn fixed_pair_normals_use_the_inverse_transpose_for_scaled_instances() {
         .align
         .tool
         .imply_pair(&[moving_id, fixed_id]);
-    // Settling roles without a swap keeps the pair in click order.
     app.workspace.scenes[0].tools.align.tool.click(AlignPoint {
         layer: moving_id,
         local: Vec3::new(1.0, 0.0, 0.0),
@@ -219,7 +218,6 @@ fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
                 ));
             }
         })
-        // This test asserts on state, not pixels.
         .drop_without_applying_deltas();
     }
     let (consumed, rect, pointer) = clicked.expect("the release frame is a click on the viewport");

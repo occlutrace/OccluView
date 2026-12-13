@@ -1,9 +1,6 @@
 //! Single-window handoff for file-association launches.
 
-// This module tree is the per-platform handoff FFI boundary: Win32 mutex and
-// pipe, X11/Wayland activation, Unix socket and lock, AppKit callbacks. Each
-// unsafe block carries its own SAFETY note; the module opts in with
-// `#![allow(unsafe_code)]` under the crate's `#![deny(unsafe_code)]`.
+// Per-platform handoff FFI; each unsafe block carries its own SAFETY note.
 #![allow(unsafe_code)]
 
 use anyhow::{Context, Result};
@@ -29,23 +26,18 @@ mod windows;
 
 pub(crate) use activation::{capture_activation_token, complete_startup_notification, RaiseTarget};
 
-/// Add the Finder document handlers as the application finishes launching.
-/// Call before the event loop runs. Nothing to do off macOS.
+/// Add the Finder document handlers before the event loop runs. macOS only.
 pub(crate) fn install_open_files_at_launch() {
     #[cfg(target_os = "macos")]
     macos_open_files::install_when_launching();
 }
 
-/// Add the Finder document handlers now, if the launch observer has not.
-/// Nothing to do off macOS.
 pub(crate) fn install_open_files() {
     #[cfg(target_os = "macos")]
     macos_open_files::install();
 }
 
-/// One file-open handoff from a second instance: the files to open plus, when
-/// available, the launcher's window-activation token for raising the running
-/// window past focus-stealing prevention. See `activation.rs`.
+/// One file-open handoff from a second instance.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct OpenRequest {
     pub(crate) paths: Vec<PathBuf>,
@@ -102,8 +94,7 @@ impl Drop for SingleInstance {
             let _ = unsafe { CloseHandle(handle) };
         }
 
-        // The descriptor owns the kernel lock. Leave the stable inode in
-        // place so a second process cannot race a pathname replacement.
+        // The descriptor owns the kernel lock; leave the inode so no pathname race.
         #[cfg(not(windows))]
         let _ = self.lock_file.take();
     }
@@ -131,9 +122,7 @@ fn write_native_path_open_request(request: &OpenRequest) -> Result<()> {
     let payload = protocol::serialize_request(request)
         .context("encoding native file paths for the single-instance handoff")?;
 
-    // The named pipe has no acceptance reply, and an older receiver may not
-    // understand native-path (v3/v4) writes, so native paths use an acknowledged
-    // transport: the Unix socket where present, the disk queue elsewhere.
+    // A pipe write has no reply, so native paths use an acknowledged transport.
     #[cfg(all(not(windows), not(target_os = "macos")))]
     match unix::send_native_socket_open_request(&payload) {
         unix::NativeSocketOutcome::Accepted => return Ok(()),
@@ -166,7 +155,6 @@ impl OpenRequestListener {
         Self::for_tests_with_sender().0
     }
 
-    /// Test listener plus the sender that feeds it.
     #[cfg(test)]
     pub(crate) fn for_tests_with_sender() -> (Self, mpsc::Sender<OpenRequest>) {
         let (sender, receiver) = mpsc::channel();

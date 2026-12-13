@@ -191,7 +191,6 @@ impl SceneContext<'_> {
             Some(AlignPanelAction::Measure) => self.run_align_measure(),
             Some(AlignPanelAction::HideMap) => {
                 self.tools.align.settings.show_deviation = false;
-                // Only measurements are abandoned; the fit stays valid.
                 self.abandon_align_jobs();
                 self.clear_deviation_overlay();
             }
@@ -212,7 +211,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Which scan the fit will move, by display name.
     pub(in crate::app) fn align_roles(
         &self,
     ) -> Option<crate::align::align_panel_roles::AlignRoles> {
@@ -260,7 +258,6 @@ impl SceneContext<'_> {
         self.forget_align_fit(&reason);
     }
 
-    /// Drop the pair without closing the tool or moving anything back.
     fn clear_align_pair(&mut self) {
         self.tools.align.tool.clear();
         self.clear_align_mask();

@@ -566,7 +566,6 @@ fn opening_a_reading_clears_the_align_heatmap() {
     );
 }
 
-/// Opening contacts from the menu must not copy the scene out from under the menu's Arc handle.
 #[test]
 fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle() {
     let (scene, first, _second, _third) = three_layer_scene();
@@ -582,7 +581,6 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
             .attach_overlay_colors(first, vec![[1, 2, 3, 4]; vertex_count], AlignOverlay::Map),
         "fixture: the heatmap has colours to clear"
     );
-    // One clone, as the menus take, then move it into the dispatcher.
     let scene = app.workspace.scenes[0]
         .document
         .scene

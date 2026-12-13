@@ -12,9 +12,7 @@ pub const KNOWN_TAGS: &[&str] = &[
 /// Tags explicitly refused even though they look structurally valid.
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier to BCP-47 shape.
-///
-/// Accepts `-`/`_` separators and any case (`ru_Cyrl_RU` → `ru-Cyrl-RU`).
+/// Canonicalize a raw locale identifier to BCP-47 shape; accepts `-`/`_` and any case.
 /// `None` for malformed input, `C`/`POSIX`, and private-use tags.
 pub fn canonicalize(raw: &str) -> Option<String> {
     // Strip Unix locale suffixes (`ru_RU.UTF-8`) first; they are not BCP-47.
@@ -110,7 +108,7 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
                 // Traditional never falls back to Simplified.
                 return None;
             }
-            // Without a script only CN and SG resolve; everything else is None.
+            // Without a script only CN and SG resolve.
             match region.map(str::to_ascii_uppercase).as_deref() {
                 Some("CN" | "SG") => Some("zh-Hans"),
                 Some(_) | None => None,
@@ -123,7 +121,6 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
 }
 
 /// Resolve the first preferred language that maps; `en` once the list is exhausted.
-/// Never uses IP/geolocation or guesses regional equivalence.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
         // `LANGUAGE`-style lists separate members with `:`, never valid BCP-47.

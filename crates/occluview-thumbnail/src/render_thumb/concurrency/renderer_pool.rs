@@ -8,16 +8,13 @@ use std::sync::{Condvar, Mutex, PoisonError};
 #[cfg(test)]
 use std::time::Duration;
 
-// Each Offscreen owns a wgpu device, and concurrent D3D device creation makes
-// the driver contend.
+// Each Offscreen owns a wgpu device; concurrent D3D creation contends.
 const MAX_THUMBNAIL_RENDERERS: usize = 1;
 
 pub(in crate::render_thumb) struct ThumbnailRendererPool {
     pub(super) state: Mutex<ThumbnailRendererPoolState>,
     ready: Condvar,
     max_renderers: usize,
-    /// Builds a renderer; a function pointer so the failure and panic paths
-    /// can be tested without a GPU.
     create_renderer: fn(RenderDeadline, AdapterPolicy) -> Result<Offscreen, ThumbnailError>,
 }
 
@@ -67,13 +64,10 @@ impl ThumbnailRendererPool {
             ));
         };
 
-        // A panic means the render did not finish and the device may be lost
-        // or mid-command, so it is discarded rather than returned to the pool.
+        // A panic or GPU error discards the device instead of returning it.
         match panic::catch_unwind(AssertUnwindSafe(|| f(offscreen))) {
             Ok(Ok(value)) => Ok(value),
             Ok(Err(error)) => {
-                // A renderer that reported a GPU/readback error may have a lost
-                // device; drop it and release the pool slot instead of reusing it.
                 lease.discard();
                 Err(error)
             }
@@ -105,9 +99,7 @@ impl ThumbnailRendererPool {
             if state.total_renderers < self.max_renderers {
                 state.total_renderers += 1;
                 drop(state);
-                // Claim the slot before the device exists so every failure
-                // path gives it back; an unwind here would otherwise hold the
-                // only renderer forever.
+                // Claim the slot before the device exists so failures release it.
                 match panic::catch_unwind(AssertUnwindSafe(|| {
                     (self.create_renderer)(deadline, adapter_policy)
                 })) {
@@ -193,7 +185,5 @@ impl Drop for ThumbnailRendererLease<'_> {
 }
 
 pub(super) const fn default_thumbnail_renderer_pool_size() -> usize {
-    // GPU device ownership stays separate from the shell's request fan-out;
-    // the pool serializes device work while decode jobs prepare in parallel.
     MAX_THUMBNAIL_RENDERERS
 }

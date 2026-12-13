@@ -1,21 +1,16 @@
-//! Repository contracts over the workspace Rust sources: no machine-specific
-//! paths and no patient case numbers.
+//! Repository contracts over workspace sources: no machine paths, no case numbers.
 
 use super::*;
 use std::path::Path;
 
-/// Home-directory names used by fixtures. Any other name after a home prefix
-/// is a private path.
+/// Home names used by fixtures; any other is a private path.
 const FIXTURE_HOME_NAMES: &[&str] = &["clinic", "me", "operator", "user"];
 
-/// The absolute-path prefixes a home directory can follow, per platform.
 const HOME_PREFIXES: &[&str] = &["/home/", "/Users/", "C:\\Users\\", "C:\\\\Users\\\\"];
 
-/// The shortest digit run that reads as a case number rather than a version,
-/// a colour or an item count.
+/// Shortest digit run that reads as a case number, not a version or count.
 const MIN_CASE_NUMBER_DIGITS: usize = 5;
 
-/// The first path segment after `prefix` at `offset`, if there is one.
 fn segment_after(text: &str, offset: usize, prefix: &str) -> Option<String> {
     let rest = text.get(offset + prefix.len()..)?;
     let segment: String = rest
@@ -30,14 +25,11 @@ fn segment_after(text: &str, offset: usize, prefix: &str) -> Option<String> {
     (!segment.is_empty()).then_some(segment)
 }
 
-/// True for a `/tmp` segment that looks like one tool run's scratch directory:
-/// a dash plus a digit, unlike `/tmp/a.stl` or `/tmp/xdg-state`.
+/// A `/tmp` segment with a dash and a digit, like a tool scratch directory.
 fn looks_like_a_session_scratchpad(segment: &str) -> bool {
     segment.contains('-') && segment.chars().any(|character| character.is_ascii_digit())
 }
 
-/// The `#<digits>` case numbers in `text`. A case number is patient data even
-/// inside a string.
 fn case_numbers_in(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for (offset, _) in text.match_indices('#') {
@@ -54,8 +46,7 @@ fn case_numbers_in(text: &str) -> Vec<String> {
     found
 }
 
-/// Every private path or case number in `text` or the file name, formatted as
-/// `path: token`.
+/// Private paths and case numbers in `text` or the file name, as `path: token`.
 fn privacy_offenders(path: &Path, text: &str) -> Vec<String> {
     let mut offenders = Vec::new();
     for &prefix in HOME_PREFIXES {
@@ -89,8 +80,7 @@ fn privacy_offenders(path: &Path, text: &str) -> Vec<String> {
     offenders
 }
 
-/// The guard's own file is the one place the forbidden shapes may be written
-/// out, so the workspace walk skips it.
+/// The guard's own file, which the workspace walk skips.
 fn is_guard_source(path: &Path) -> bool {
     path.ends_with("primary_ui_tests/source_tree.rs")
 }

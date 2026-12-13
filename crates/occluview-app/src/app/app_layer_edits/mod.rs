@@ -229,9 +229,7 @@ pub(super) fn with_undoable_note(
 }
 
 pub(super) enum LayerEditResolution {
-    /// Applied; `changed` selects the undoable commit over the content no-op.
     Applied { changed: bool, status: String },
-    /// Refused by the kernel; rendered into the failure dialog.
     Failed {
         error: CoreError,
         layer_label: String,

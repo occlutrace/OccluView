@@ -15,7 +15,6 @@ pub(crate) enum StructuralHistoryStep {
     NotAvailable,
     /// The live scene gained or lost layers since the snapshot; a restore would lose or revive one.
     SceneChanged,
-    /// The scene to swap into the viewport.
     Restored(Scene),
 }
 
@@ -56,7 +55,6 @@ impl EditModeController {
         self.apply_layer_step(current, HistoryDirection::Redo)
     }
 
-    /// Re-apply the last undone structural (whole-scene) edit.
     pub(crate) fn redo_last_scene_edit(
         &mut self,
         current: &Scene,
@@ -143,8 +141,7 @@ impl EditModeController {
         if step.kind != (HistoryStepKind::SceneEdit { layer_id }) {
             return StructuralHistoryStep::NotAvailable;
         }
-        // The step must be a scene snapshot whose guard still matches the live
-        // scene; the reverse step guards the scene being restored.
+        // The guard must still match the live scene; the reverse step guards the restore.
         let reverse_guard = {
             let history = self.history.borrow();
             let Some(MeshEditUndoSnapshot::Scene {

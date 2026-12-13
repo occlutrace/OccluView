@@ -27,9 +27,8 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Refit near/far planes around a visible scene box.
-    ///
-    /// Orthographic `near` may sit behind the eye, so it is not clamped positive.
+    /// Refit near/far planes around a visible scene box. Orthographic `near` may
+    /// sit behind the eye, so it is not clamped positive.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() {
             return;
@@ -83,7 +82,6 @@ impl Camera {
         self.projection = CameraProjection::Orthographic;
         self.fovy = fovy;
         self.orthographic_height = (radius * 2.0 / BBOX_FRAME_FILL).max(MIN_ORTHOGRAPHIC_HEIGHT_MM);
-        // Fit so the bbox radius fills `BBOX_FRAME_FILL` of the half-height.
         let half_fov = 0.5 * fovy;
         self.distance = if half_fov > 1e-5 {
             radius / half_fov.tan() / BBOX_FRAME_FILL

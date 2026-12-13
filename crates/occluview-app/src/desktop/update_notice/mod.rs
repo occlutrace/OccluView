@@ -14,7 +14,6 @@ fn schedule_worker_poll(ctx: &egui::Context) {
     ctx.request_repaint_after(WORKER_POLL_INTERVAL);
 }
 
-/// Path of the "skip this version" marker; one semver string.
 fn skipped_version_path() -> Option<PathBuf> {
     crate::desktop::app_paths::app_state_dir().map(|dir| dir.join("skipped-update"))
 }
@@ -178,7 +177,6 @@ impl UpdateNotice {
         }
     }
 
-    /// Advance background update work without drawing UI.
     pub(crate) fn poll(&mut self, ctx: &egui::Context) {
         self.drain_events(ctx);
         if self.check_status == UpdateCheckStatus::Checking {
@@ -561,7 +559,6 @@ fn draw_failed(
     ui.label(
         egui::RichText::new(locale.tr(crate::i18n::message_id!("update-failed-title"))).strong(),
     );
-    // Raw OS/IO text; not routed through the catalogs.
     ui.label(
         egui::RichText::new(message)
             .color(crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak())

@@ -1,17 +1,9 @@
 //! Manual load-path performance baselines.
 //!
-//! These tests are ignored because shared-runner timing is not stable enough
-//! for a useful CI gate. Run them before and after load-path changes:
+//! Ignored because shared-runner timing is not stable enough for a CI gate.
 //!
 //! ```text
 //! cargo test -p occluview-formats --release -- --ignored --nocapture load_
-//! ```
-//!
-//! Reference timings from a release-mode, eight-thread run:
-//!
-//! ```text
-//! load_binary_stl_500k_triangles   0.24 s
-//! load_binary_stl_2m_triangles     0.89 s
 //! ```
 
 // A perf harness whose whole output is a printed number.
@@ -19,8 +11,7 @@
 
 use std::time::{Duration, Instant};
 
-/// A binary STL of `triangles` facets, in the shape a scanner writes: separate
-/// vertices per facet, so the loader does the welding work a real scan costs.
+/// A binary STL of `triangles` facets with unwelded scanner-style vertices.
 fn binary_stl(triangles: usize) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(84 + triangles * 50);
     bytes.extend_from_slice(&[0_u8; 80]);
@@ -53,8 +44,8 @@ fn time_parse(triangles: usize) -> Duration {
     elapsed
 }
 
-/// Compare a release-mode run against a relaxed multiple of the baseline.
-/// Debug builds report timing without enforcing the release threshold.
+/// Compare a release-mode run against a relaxed multiple of the baseline;
+/// debug builds report timing without enforcing it.
 fn assert_within_baseline(what: &str, elapsed: Duration, ceiling: Duration) {
     if cfg!(debug_assertions) {
         println!(

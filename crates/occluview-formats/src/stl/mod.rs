@@ -1,8 +1,5 @@
-//! STL reading. Binary is chosen when the bytes match the exact size formula;
-//! otherwise ASCII when the text begins with `solid`; otherwise the binary
-//! reader reports the truncation.
-//!
-//! Tolerance rules live in the [`ascii`] and [`binary`] module docs.
+//! STL reading: binary when the size formula matches, otherwise ASCII when the
+//! text begins with `solid`.
 
 pub mod ascii;
 pub mod binary;
@@ -24,19 +21,12 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
 use crate::error::FormatError;
 use occluview_core::Mesh;
 
-/// Read an STL from raw bytes, choosing the parser by content: binary when the
-/// size formula matches, otherwise ASCII when the text begins with `solid`.
-///
-/// # Errors
-/// See [`FormatError`]. Parsers never panic.
+/// Read an STL from raw bytes. Returns [`FormatError`] on malformed input.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
 /// As [`read`], choosing how vertex normals are produced.
-///
-/// # Errors
-/// See [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)
@@ -46,10 +36,7 @@ pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
-    // Binary is judged on the raw bytes first: its 80-byte header may itself
-    // start with a BOM, so stripping before the size check would shift the
-    // count from offset 80 to 83. The stripped check covers a real BOM in
-    // front of a binary file or an ASCII file.
+    // Check raw bytes first: a binary header may itself start with a BOM.
     if binary_layout_matches(bytes) {
         return binary::read_admitted(bytes, shading);
     }
@@ -64,8 +51,7 @@ pub(crate) fn read_admitted(
     }
 }
 
-/// True when `bytes` has exactly the size implied by its declared count
-/// (`84 + 50 * count`).
+/// True when `bytes` has exactly `84 + 50 * count` bytes for its declared count.
 pub(crate) fn binary_layout_matches(bytes: &[u8]) -> bool {
     const HEADER: usize = 80;
     const COUNT: usize = 4;

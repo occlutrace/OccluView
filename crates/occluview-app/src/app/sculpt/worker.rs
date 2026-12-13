@@ -89,7 +89,6 @@ impl SceneContext<'_> {
             if let Some(failure) = worker.take_error() {
                 self.fail_sculpt_session(&failure, ctx);
             }
-            // Retry after the concurrent publication or drain completes.
             ctx.request_repaint();
             return;
         };
@@ -357,7 +356,6 @@ impl SceneContext<'_> {
                     .locale
                     .tr(crate::i18n::message_id!("sculpt-worker-unavailable")),
             );
-            // No worker means no completion and no Undo baseline, so drop the shadow.
             self.invalidate_sculpt_session_silent();
             ctx.request_repaint();
             return false;

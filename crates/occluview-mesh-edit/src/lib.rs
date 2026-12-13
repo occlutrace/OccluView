@@ -1,10 +1,6 @@
-//! Mesh editing for `occluview-core` meshes.
-//!
-//! This crate owns pure geometry editing and validation plus the adapter that
-//! runs those operations on the core data model: buffer conversion, the
-//! world-space bridge split, the scene section assembly, and the optional
-//! native CSG fallback. It intentionally knows nothing about the UI, renderer,
-//! shell integration decoding, or product-specific CAD state.
+//! Mesh editing for `occluview-core` meshes: pure geometry editing and
+//! validation plus the adapter that runs those operations on the core model.
+//! No UI, renderer or product CAD state.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
@@ -49,12 +45,8 @@ mod orientation;
 mod pinch;
 mod repair;
 /// Robust finite-disc CSG fallback for closed triangle meshes.
-///
-/// This module owns the native Manifold dependency directly, so enabling the
-/// `robust-csg` feature builds the C++ kernel as part of this crate.
 #[cfg(feature = "robust-csg")]
 pub mod robust;
-/// Scene section assembly over `occluview-core`'s scene graph.
 pub mod scene;
 mod section;
 mod topology;

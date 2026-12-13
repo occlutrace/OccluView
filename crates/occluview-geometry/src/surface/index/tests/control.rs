@@ -2,8 +2,6 @@ use super::super::{Soup, SurfaceIndex};
 use super::support::{awkward_mesh, brute_nearest, plane, soup};
 use glam::DVec3;
 
-/// Controlled queries must return the same hits as an uncontrolled index and a
-/// full scan.
 #[test]
 fn controlled_queries_agree_on_ten_thousand_probes() {
     use super::super::super::GeometryLimits;
@@ -179,7 +177,7 @@ fn local_query_stop_does_not_poison_later_exact_queries() {
     );
 }
 
-/// A dense bucket's upper bound never becomes exact nearest evidence.
+/// A dense bucket's upper bound is not exact nearest evidence.
 #[test]
 fn deadline_and_work_caps_are_honest_in_dense_queries() {
     use super::super::super::{CancelFlag, GeometryLimits, GeometryStop};
@@ -249,9 +247,7 @@ fn deadline_and_work_caps_are_honest_in_builds() {
 /// How many times a cancel that arrived too late is repeated.
 const CANCEL_ATTEMPTS: usize = 16;
 
-/// Run `work` while a second thread cancels it once `due` holds. Returns the
-/// result and how long after the cancel the work ended. Callers retry when
-/// the work finished before the cancel landed.
+/// Run `work` while a thread cancels it once `due` holds; returns the delay after cancel.
 fn run_then_cancel<R>(
     control: &super::super::GeometryControl,
     flag: super::super::super::CancelFlag,
@@ -278,7 +274,6 @@ fn run_then_cancel<R>(
     })
 }
 
-/// Scheduled cancellation reaches topology, buckets, occupancy and inner queries.
 #[test]
 fn cancel_every_stage_of_surface_index() {
     use super::super::super::{CancelFlag, GeometryLimits, GeometryStop};
@@ -383,8 +378,6 @@ fn assert_inner_query_cancelled() {
     assert!(stopped, "no cancel landed inside the query");
 }
 
-/// Overlapping buckets must not retest a small surface. Also checks tie,
-/// border and normal equality with the brute oracle.
 #[test]
 fn overlapping_buckets_reuse_distances_without_changing_exact_hits() {
     use super::super::super::{CancelFlag, GeometryLimits};

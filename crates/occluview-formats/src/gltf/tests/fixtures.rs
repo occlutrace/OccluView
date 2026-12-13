@@ -10,21 +10,17 @@ pub(super) fn assert_vec3_close(actual: [f32; 3], expected: [f32; 3]) {
     }
 }
 
-/// Build a minimal GLB: one triangle, FLOAT VEC3 positions + UINT indices.
 pub(super) fn one_triangle_glb() -> Vec<u8> {
     let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
     glb::build_glb(json, &bin)
 }
 
-/// Build one textured triangle with its raster embedded in the GLB BIN chunk.
-/// `declared_mime` deliberately remains separate from the bytes so callers can
-/// verify that input policy is based on the raster signature, not metadata.
+/// One textured triangle; `declared_mime` is metadata only, not the raster format.
 pub(super) fn textured_triangle_glb(raster: &[u8], declared_mime: &str) -> Vec<u8> {
     let position_start = 0usize;
     let uv_start = position_start + 36;
     let index_start = uv_start + 24;
-    // glTF bufferViews begin on four-byte boundaries. The two padding bytes
-    // between U16 indices and the image are intentionally not part of a view.
+    // glTF bufferViews start on four-byte boundaries; the two padding bytes are not a view.
     let image_start = 68usize;
     let total = image_start + raster.len();
     let json = format!(
@@ -82,10 +78,7 @@ pub(super) fn assert_whitelist_rejection(result: Result<Mesh, FormatError>) {
     );
 }
 
-/// A chain of `depth` nodes, each the single child of the previous one.
-///
-/// Legal glTF: no node is entered twice, so the cycle guard has nothing to say
-/// about it; only the depth bound does.
+/// A legal chain of `depth` nodes, each the single child of the previous one.
 pub(super) fn chain_glb(depth: usize) -> Vec<u8> {
     let mut nodes = String::new();
     for index in 0..depth {
@@ -104,8 +97,7 @@ pub(super) fn chain_glb(depth: usize) -> Vec<u8> {
     glb::build_glb(json.as_bytes(), &[])
 }
 
-/// Two one-triangle primitives sharing a position accessor, where the second
-/// primitive's index accessor carries `corner` as its first corner.
+/// Two primitives sharing positions; the second index accessor starts with `corner`.
 pub(super) fn two_primitive_glb_with_index(corner: u32) -> Vec<u8> {
     let json = br#"{"asset":{"version":"2.0"},
 "scenes":[{"nodes":[0]}],

@@ -128,8 +128,7 @@ fn new_file_collision_leaves_the_existing_export_and_no_temp_behind() {
     );
 
     let error = result.expect_err("create-new export must reject collisions");
-    // A create-new collision must stay `AlreadyExists` for the batch retry; on
-    // Windows it surfaces inside `MoveFileExW`, so the conversion must preserve it.
+    // Batch retry keys on `AlreadyExists`; Windows raises it inside `MoveFileExW`.
     assert!(
         matches!(
             &error,
@@ -144,8 +143,7 @@ fn new_file_collision_leaves_the_existing_export_and_no_temp_behind() {
         .all(|entry| { !entry.file_name().to_string_lossy().contains(".occluview-") }));
 }
 
-// Case folders are often symlinks. A rename would replace the link and leave
-// the archive copy stale.
+// A rename would replace the link and leave the archive copy stale.
 #[cfg(unix)]
 #[test]
 fn overwriting_a_symlink_updates_its_target_and_keeps_the_link() {
@@ -188,8 +186,7 @@ fn overwriting_a_symlink_updates_its_target_and_keeps_the_link() {
     );
 }
 
-// Without hard links an existing destination is still never replaced, and a
-// collision still reports AlreadyExists.
+// Without hard links a collision still reports AlreadyExists and never replaces.
 #[cfg(not(windows))]
 #[test]
 fn a_publish_without_link_support_still_never_replaces_a_destination() {
@@ -223,8 +220,7 @@ fn a_publish_without_link_support_still_never_replaces_a_destination() {
     );
 }
 
-// Only AlreadyExists means the fallback is not needed; every other link error
-// means the filesystem cannot link.
+// Only AlreadyExists skips the copy fallback.
 #[cfg(not(windows))]
 #[test]
 fn a_link_collision_stays_classified_and_other_failures_fall_back() {
@@ -244,8 +240,7 @@ fn a_link_collision_stays_classified_and_other_failures_fall_back() {
     }
 }
 
-// A chain that never reaches a regular file must fail, or the rename would
-// replace the link inode.
+// A chain with no regular file fails, so the rename cannot replace the link inode.
 #[cfg(unix)]
 #[test]
 fn an_unresolvable_link_chain_fails_instead_of_replacing_the_link() {

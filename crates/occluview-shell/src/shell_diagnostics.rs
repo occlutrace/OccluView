@@ -1,7 +1,6 @@
 //! Opt-in, privacy-safe lifecycle diagnostics for the Windows shell hosts.
-//! Events carry only fixed fields (stable enums, elapsed time, event timestamp,
-//! process id). A support bundle must never collect scan names, paths, mesh
-//! data, driver strings, or error text from a dental workstation.
+//! Events carry only fixed fields; a bundle must never collect scan names, paths,
+//! mesh data, driver strings or error text.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
 #![cfg_attr(test, allow(dead_code))]
 
@@ -40,7 +39,6 @@ const ERROR_SUCCESS: u32 = 0;
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const ERROR_FILE_NOT_FOUND: u32 = 2;
 
-/// Which independent Windows shell component emitted the event.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Component {
     Preview,
@@ -63,7 +61,6 @@ impl Component {
     }
 }
 
-/// A bounded point in one Shell activation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ShellDiagnosticStage {
     Activation,
@@ -87,7 +84,6 @@ impl ShellDiagnosticStage {
     }
 }
 
-/// Whether a stage began, completed, or failed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ShellDiagnosticOutcome {
     Started,
@@ -105,7 +101,6 @@ impl ShellDiagnosticOutcome {
     }
 }
 
-/// Adapter class, excluding a GPU name, driver, or identifiers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ShellDiagnosticAdapter {
     NotObserved,
@@ -123,7 +118,6 @@ impl ShellDiagnosticAdapter {
     }
 }
 
-/// Coarse failure category, never an operating-system or parser message.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ShellDiagnosticErrorClass {
     None,
@@ -147,7 +141,6 @@ impl ShellDiagnosticErrorClass {
     }
 }
 
-/// One fixed-field lifecycle event written by the optional diagnostic package.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ShellDiagnosticEvent {
     timestamp_unix_ms: u128,
@@ -160,7 +153,6 @@ pub(crate) struct ShellDiagnosticEvent {
     elapsed_ms: u64,
 }
 
-/// Stable event fields supplied by the shell callback.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ShellDiagnosticEventInput {
     pub(crate) component: Component,
@@ -169,7 +161,6 @@ pub(crate) struct ShellDiagnosticEventInput {
     pub(crate) elapsed_ms: u64,
 }
 
-/// Process identity captured once for one diagnostic event.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ShellDiagnosticProcess {
     pub(crate) timestamp_unix_ms: u128,
@@ -277,13 +268,12 @@ static DIAGNOSTIC_SENDER: OnceLock<mpsc::SyncSender<ShellDiagnosticEvent>> = Onc
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 static DIAGNOSTIC_WRITER_INIT: OnceLock<Mutex<()>> = OnceLock::new();
 
-/// Starts the background writer when diagnostics are enabled.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn prepare_shell_diagnostics() {
     let _ = diagnostic_sender();
 }
 
-/// Queue a fixed normal lifecycle event without I/O on the COM callback.
+/// Queue a fixed lifecycle event; no I/O on the COM callback.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_event(
     component: Component,
@@ -304,7 +294,6 @@ pub(crate) fn record_event(
     ));
 }
 
-/// Queue a classified `ShellError` without serializing the error itself.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_error(
     error: &ShellError,
@@ -322,7 +311,6 @@ pub(crate) fn record_shell_error(
     );
 }
 
-/// Queue a fixed failure category when no Rust `ShellError` exists.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_failure(
     component: Component,
@@ -364,8 +352,7 @@ fn diagnostic_sender() -> Option<&'static mpsc::SyncSender<ShellDiagnosticEvent>
         return Some(sender);
     }
 
-    // The writer thread outlives the activation, so pin the DLL module before
-    // spawning it; a failed start may be retried.
+    // The writer thread outlives the activation, so pin the DLL module before spawning it.
     crate::com::own_pinned_dll_module().ok()?;
     let (sender, receiver) = mpsc::sync_channel(DIAGNOSTIC_QUEUE_CAPACITY);
     std::thread::Builder::new()
@@ -387,8 +374,7 @@ fn diagnostic_writer_init_mutex() -> &'static Mutex<()> {
 
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 fn write_shell_event(event: ShellDiagnosticEvent) {
-    // Recheck the switch here so disabling diagnostics also discards queued
-    // events.
+    // Recheck the switch so disabling diagnostics also discards queued events.
     if !diagnostics_opt_in() {
         return;
     }
@@ -456,8 +442,7 @@ fn query_registry_dword(key: HKEY, name: PCWSTR) -> Option<u32> {
     let mut value_type = REG_VALUE_TYPE::default();
     let mut bytes = [0_u8; 4];
     let mut byte_len = u32::try_from(bytes.len()).ok()?;
-    // SAFETY: `bytes` is a four-byte output buffer and `byte_len` describes
-    // its size. `name` is a live NUL-terminated literal.
+    // SAFETY: `bytes` is a four-byte output buffer with `byte_len` set to its size; `name` is NUL-terminated.
     let query = unsafe {
         RegQueryValueExW(
             key,
@@ -481,8 +466,7 @@ fn query_registry_dword(key: HKEY, name: PCWSTR) -> Option<u32> {
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 fn local_app_data_low_directory() -> Option<std::path::PathBuf> {
     let raw_directory =
-        // SAFETY: Windows allocates a NUL-terminated result on success and the
-        // current token is selected by passing None.
+        // SAFETY: Windows allocates a NUL-terminated result on success; `None` selects the current token.
         unsafe { SHGetKnownFolderPath(&FOLDERID_LocalAppDataLow, KF_FLAG_DEFAULT, None).ok()? };
     // SAFETY: `raw_directory` is the NUL-terminated buffer returned above.
     let directory = unsafe { raw_directory.to_string().ok() };

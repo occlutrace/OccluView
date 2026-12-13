@@ -1,8 +1,5 @@
-//! Brush tip stamps: the shape of a dab, shared by every sculpt session.
-//!
-//! A tip is geometry, not a falloff curve: a mode uses one tip, so each tip
-//! has one footprint. Sessions own selection, protection, undo and safety
-//! clamps and call in here for the per-vertex share.
+//! Brush tip stamps: the shape of a dab. Sessions own selection, undo and
+//! safety clamps and call in here for the per-vertex share.
 
 use crate::{ball_weight, cylinder_weight, TipStamp, CYLINDER_PLATEAU, KNIFE_CROSS_RADIUS_SHARE};
 use glam::DVec3;
@@ -23,15 +20,10 @@ const GAUSS_WEIGHTS: [f64; 5] = [
     0.236_926_885_056_189,
 ];
 
-/// The stamp swept along a straight segment of travel: the integral of the
-/// tip's share over the segment, in millimetres of travel. `offset` runs from
-/// the segment start to the vertex; `segment` from start to end. The knife
-/// takes the segment as its bearing.
-///
-/// Every tip is a function of the along-travel offset and one fixed cross
-/// distance (radial for the ball and the cylinder, elliptical for the knife),
-/// so its support on the segment is one chord, found in closed form. The
-/// cylinder's plateau edge splits that chord so each piece is smooth.
+/// The stamp swept along a straight travel segment: the tip's share integrated
+/// over the segment, in millimetres of travel. `offset` runs from the segment
+/// start to the vertex, `segment` from start to end; the knife takes the segment
+/// as its bearing.
 pub fn segment_stamp_weight(tip: TipStamp, offset: DVec3, segment: DVec3, radius_mm: f64) -> f64 {
     let length = segment.length();
     if !(length > 1e-12) || !(radius_mm > 0.0) || !offset.is_finite() || !length.is_finite() {

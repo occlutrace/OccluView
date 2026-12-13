@@ -20,15 +20,14 @@ pub(crate) enum LoadQueueCameraReset {
 }
 
 pub(crate) struct SceneLoadRequest {
-    /// Fixed document identity captured when the user accepts the operation.
     pub(crate) scene_key: SceneKey,
     pub(crate) paths: Vec<PathBuf>,
     pub(crate) source: &'static str,
     pub(crate) mode: SceneLoadMode,
-    /// State at the authorization boundary, before this may wait in a queue.
+    /// Content revision at the authorization boundary.
     pub(crate) content_revision_at_request: u64,
     pub(crate) dirty_at_request: bool,
-    /// Ordering across requests that may wait behind the workspace decoder.
+    /// Ordering stamp across queued requests.
     pub(crate) requested_at: Instant,
 }
 
@@ -39,26 +38,20 @@ pub(crate) struct PendingSceneLoad {
     pub(crate) mode: SceneLoadMode,
     pub(crate) started_at: Instant,
     pub(crate) receiver: Receiver<Result<Scene>>,
-    /// A newer Replace is queued. This decoder still owns the only live load
-    /// slot, but its result must not be applied when it finishes.
+    /// A newer Replace is queued; this result must not be applied.
     pub(crate) superseded: bool,
-    /// Authorization state carried through the queue and decoder.
     pub(crate) content_revision_at_request: u64,
     pub(crate) dirty_at_request: bool,
-    /// When this request was made. A load finishing after a newer request was
-    /// parked uses this stamp to recognise itself as the older one.
     pub(crate) requested_at: Instant,
 }
 
-/// A worker result detached from the decoder slot. It remains reserved by the
-/// workspace until its target can commit it or its scene lifetime is retired.
+/// A worker result detached from the decoder slot, still reserved.
 pub(crate) struct DecodedSceneLoad {
     pub(crate) pending: PendingSceneLoad,
     pub(crate) result: Result<Scene>,
 }
 
-/// Whether a Replace result still needs reconfirmation. Its authorization
-/// cannot cover edits made while queued or decoding.
+/// Whether a Replace result needs reconfirmation after later edits.
 pub(crate) fn replace_result_requires_guard(
     authorized_revision: u64,
     current_revision: u64,
@@ -178,8 +171,6 @@ mod tests {
         assert!(!replace_result_requires_guard(4, 4, true, true, false));
         assert!(replace_result_requires_guard(4, 5, true, true, false));
         assert!(!replace_result_requires_guard(4, 5, true, false, false));
-        // An in-flight sculpt job may finish after the load starts without
-        // having advanced the content revision yet.
         assert!(replace_result_requires_guard(4, 4, false, false, true));
     }
 

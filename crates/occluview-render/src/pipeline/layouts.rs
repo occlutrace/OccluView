@@ -3,7 +3,7 @@ use crate::mesh_uniform::GpuMeshUniform;
 use crate::sculpt_cursor::{SculptBrushUniform, SculptToolUniform};
 use std::mem::size_of;
 
-/// Build a `wgpu::BindGroupLayout` for the camera uniform (group 0, binding 0).
+/// Camera uniform layout (group 0, binding 0).
 pub(crate) fn camera_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview camera layout"),
@@ -19,8 +19,7 @@ pub(crate) fn camera_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout
         }],
     })
 }
-/// Bind group layout for the per-mesh uniform (group 1): one uniform buffer
-/// visible to both vertex and fragment stages.
+/// Per-mesh uniform layout (group 1).
 pub(super) fn mesh_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview mesh uniform layout"),
@@ -37,7 +36,6 @@ pub(super) fn mesh_uniform_bind_layout(device: &wgpu::Device) -> wgpu::BindGroup
     })
 }
 
-/// Bind layout for the display-only surface brush field.
 pub(super) fn sculpt_brush_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview sculpt brush layout"),
@@ -54,7 +52,6 @@ pub(super) fn sculpt_brush_bind_layout(device: &wgpu::Device) -> wgpu::BindGroup
     })
 }
 
-/// Bind layout for the display-only cone/cylinder volume.
 pub(super) fn sculpt_tool_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview sculpt tool layout"),
@@ -71,9 +68,7 @@ pub(super) fn sculpt_tool_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupL
     })
 }
 
-/// Bind group layout for the clip plane (group 3): one uniform buffer
-/// holding a [`ClipPlane`], visible to the fragment stage (where discard
-/// happens) and vertex stage (future: vertex-side clip distances).
+/// Clip plane uniform layout (group 3).
 pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview clip plane layout"),
@@ -90,11 +85,8 @@ pub(super) fn clip_plane_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLa
     })
 }
 
-/// Bind group layout for group 2: color texture, filtering sampler, and the
-/// packed contact field at binding 2 (vertex and fragment). The field shares
-/// group 2 because wgpu's default `max_bind_groups` is four. It is `Rgba8Unorm`
-/// because an unfilterable format cannot sit beside a filtering sampler, and
-/// nothing samples it, so no filter can average a distance with the sentinel.
+/// Texture layout (group 2): colour, filtering sampler, and the packed
+/// contact field. The field shares this group to stay within four bind groups.
 pub(super) fn texture_bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("occluview texture layout"),

@@ -1,13 +1,8 @@
 //! Recover shared topology from STL-style triangle soups.
-//!
-//! Exact position-bits + color welding restores exporter-authored shared
-//! corners while keeping color-distinct points apart; position-only welding
-//! serves callers that compare geometry without attributes.
 
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 
-/// Weld key: exact position bits and sRGBA color. Normals and texture
-/// coordinates are excluded so copies at a shared corner or texture seam merge.
+/// Weld key: exact position bits and sRGBA color; normals and UVs are excluded.
 type SoupWeldKey = ([u32; 3], [u8; 4]);
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -134,12 +129,8 @@ pub(crate) fn canonical_topology(
     })
 }
 
-/// Weld an STL-style triangle soup back to shared topology. `Ok(None)` when
-/// nothing merges; unreferenced-only merges return `Some` with unchanged
-/// indices. Triangle order, count and vertices survive, so a face selection
-/// keyed by triangle index stays valid; the lowest id in each group is
-/// representative. `MalformedMesh` for an out-of-range index on a non-empty
-/// mesh, or a representative id above `u32::MAX`.
+/// Weld an STL-style triangle soup back to shared topology. `Ok(None)` when nothing merges;
+/// `MalformedMesh` for an out-of-range index or a representative above `u32::MAX`.
 pub(crate) fn weld_soup_topology(
     mesh: &MeshEditBuffers,
 ) -> Result<Option<MeshEditBuffers>, MeshEditError> {

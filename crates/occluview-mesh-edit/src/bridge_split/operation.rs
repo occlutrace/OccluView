@@ -11,13 +11,8 @@ use super::validate::{
 use super::{BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult};
 use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers};
 
-/// Split one closed bridge mesh with a finite separator disc and return two
-/// independently closed, manufacturable parts. The operation is all-or-nothing:
-/// no partial result escapes on any failure.
-///
-/// # Errors
-/// Returns a typed [`BridgeSplitError`] when the source, disc placement, cut
-/// loops, caps, final topology, or requested separation is invalid.
+/// Split one closed bridge mesh into two closed parts; all-or-nothing.
+/// Returns [`BridgeSplitError`] on any invalid input.
 pub fn split_bridge(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -57,14 +52,8 @@ pub fn split_bridge(
     })
 }
 
-/// Clip an open or multi-component dental surface with the same disc checks as
-/// [`split_bridge`]. Closed-topology validation is not applied; natural borders
-/// are preserved and only simple, closed cut rims are capped, so `parts_closed`
-/// stays false.
-///
-/// # Errors
-/// Returns a typed [`BridgeSplitError`] for malformed buffers, invalid disc
-/// settings, a miss, or a cut that cannot produce two non-empty surface pieces.
+/// Clip an open surface; only simple closed cut rims are capped, so `parts_closed` stays false.
+/// Returns [`BridgeSplitError`] on malformed buffers, a bad disc, or a miss.
 pub fn split_bridge_surface(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -101,9 +90,7 @@ pub fn split_bridge_surface(
     })
 }
 
-/// Clone the mesh and rebuild every normal from triangle winding, leaving the
-/// caller's buffers untouched. Positions, indices and UVs are validated
-/// inputs; corrupt importer normals never reach clipping or interpolation.
+/// Clone the mesh with normals rebuilt from winding; the caller's buffers stay untouched.
 fn clone_with_rebuilt_normals(
     mesh: &MeshEditBuffers,
 ) -> Result<MeshEditBuffers, BridgeSplitError> {
@@ -134,8 +121,7 @@ fn cap_surface_rims_best_effort(
             expected_normal,
         ) {
             Ok((capped, loops)) => (capped, loops),
-            // Open or branching cut paths stay uncapped: filling across anatomy
-            // is worse than returning the cut surface.
+            // Open or branching cut paths stay uncapped: filling across anatomy is worse.
             Err(_) => (mesh, 0),
         },
     }

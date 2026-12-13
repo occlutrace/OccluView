@@ -51,8 +51,7 @@ impl Shell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PositionKey([u64; 3]);
 
-/// Precondition: `validate_indexed_triangles` accepted `mesh`, so every index
-/// is in range and positions can be indexed directly.
+/// Precondition: `validate_indexed_triangles` accepted `mesh`, so all indices are in range.
 pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgError> {
     reject_geometrically_collapsed_faces(mesh)?;
     let raw_triangles = mesh
@@ -70,7 +69,6 @@ pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgE
     recover_from_topology(&positions, &triangles, true)
 }
 
-/// Rejects triangles with two coincident vertex positions.
 fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     for face in mesh.indices.as_chunks::<3>().0 {
         let keys = face
@@ -90,8 +88,7 @@ fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustC
     Ok(())
 }
 
-/// Groups triangles into shells by pairing edge uses; open or non-manifold edges are
-/// rejected unless fan pairing is allowed.
+/// Group triangles into shells by pairing edge uses; open or non-manifold edges are refused.
 fn recover_from_topology(
     positions: &[[f64; 3]],
     triangles: &[[u64; 3]],
@@ -146,7 +143,6 @@ fn recover_from_topology(
     Ok(shells)
 }
 
-/// Extracts one shell from a triangle component and remaps its vertices.
 fn extract_shell(
     positions: &[[f64; 3]],
     triangles: &[[u64; 3]],
@@ -190,7 +186,6 @@ fn extract_shell(
     })
 }
 
-/// Merge positions that are bit-identical after folding `-0.0`, then rebuild the indices.
 fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError> {
     let mut positions = Vec::new();
     let mut position_ids = BTreeMap::new();
@@ -233,7 +228,7 @@ fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError>
     ))
 }
 
-/// Classifies shells by signed volume, then unions additive clusters and subtracts voids.
+/// Union outward shells and subtract contained voids.
 pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, RobustCsgError> {
     let mut additives = Vec::new();
     let mut voids = Vec::new();
@@ -269,7 +264,6 @@ pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, R
     subtract_contained_voids(additive_solids, voids)
 }
 
-/// Requires exactly two opposite uses of every edge.
 fn validate_shell_topology(indices: &[u64]) -> Result<(), RobustCsgError> {
     let mut edges: BTreeMap<(u64, u64), Vec<(u64, u64)>> = BTreeMap::new();
     for triangle in indices.as_chunks::<3>().0 {
@@ -293,9 +287,7 @@ fn validate_shell_topology(indices: &[u64]) -> Result<(), RobustCsgError> {
     Ok(())
 }
 
-/// Signed volume as the tetrahedron sum over triangles, from the first vertex as origin.
-///
-/// The accumulation order and the origin choice are part of the result.
+/// Signed volume as the tetrahedron sum over triangles.
 fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustCsgError> {
     let position = |index: u64| {
         positions
@@ -320,7 +312,6 @@ fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustC
         })
 }
 
-/// Orders shells by bounds, then by triangle count.
 pub(super) fn shell_ordering(left: &Shell, right: &Shell) -> std::cmp::Ordering {
     left.minimum
         .iter()

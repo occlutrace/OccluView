@@ -4,7 +4,6 @@ use glam::Vec3;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
-/// Dental view presets.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
     /// Occlusal, looking onto the occlusal plane.
@@ -30,7 +29,6 @@ pub enum CameraAxisView {
 }
 
 impl CameraAxisView {
-    /// Stable gizmo order.
     pub const ALL: [Self; 6] = [
         Self::PositiveX,
         Self::NegativeX,
@@ -40,7 +38,6 @@ impl CameraAxisView {
         Self::NegativeZ,
     ];
 
-    /// Short axis label for the gizmo.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -79,7 +76,6 @@ impl CameraAxisView {
 }
 
 impl CameraPreset {
-    /// Stable toolbar order.
     pub const ALL: [Self; 5] = [
         Self::Occlusal,
         Self::Buccal,
@@ -88,7 +84,6 @@ impl CameraPreset {
         Self::Distal,
     ];
 
-    /// Short UI label.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {

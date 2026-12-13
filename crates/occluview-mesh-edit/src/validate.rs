@@ -1,10 +1,7 @@
 use super::adjacency::vertex_index;
 use super::{EditVertex, FaceSelection, MeshEditError, MeshEditOptions, MeshTopology};
 
-/// Validate raw triangle mesh data.
-///
-/// # Errors
-/// Returns [`MeshEditError::MalformedMesh`] if index count or ranges are invalid.
+/// Validate raw triangle mesh data; malformed counts or indices return [`MeshEditError::MalformedMesh`].
 pub fn validate_triangle_mesh_data(
     vertices: &[EditVertex],
     indices: &[u32],
@@ -30,10 +27,7 @@ pub fn validate_triangle_mesh_data(
     Ok(())
 }
 
-/// Validate a mesh-like buffer for face-edit operations.
-///
-/// # Errors
-/// Returns typed errors for unsupported point clouds or malformed triangles.
+/// Reject point clouds, then validate the triangle data.
 pub fn validate_face_edit_buffers(
     topology: MeshTopology,
     vertices: &[EditVertex],
@@ -45,10 +39,6 @@ pub fn validate_face_edit_buffers(
     validate_triangle_mesh_data(vertices, indices)
 }
 
-/// Same validation as [`FaceSelection::validate_for_triangle_count`].
-///
-/// # Errors
-/// Returns [`MeshEditError::InvalidSelectionLength`] on mismatch.
 pub fn validate_selection_against_triangle_count(
     triangle_count: usize,
     selection: &FaceSelection,
@@ -56,10 +46,6 @@ pub fn validate_selection_against_triangle_count(
     selection.validate_for_triangle_count(triangle_count)
 }
 
-/// Same validation as [`MeshEditOptions::validate`].
-///
-/// # Errors
-/// Returns [`MeshEditError::InvalidOptions`] if an option is invalid.
 pub fn validate_mesh_edit_options(
     options: MeshEditOptions,
 ) -> Result<MeshEditOptions, MeshEditError> {

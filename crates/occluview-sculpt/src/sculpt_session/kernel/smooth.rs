@@ -144,7 +144,6 @@ impl SculptSession {
             }
         }
         self.commit_even_layer(&proposals, BrushMode::Smooth);
-        // Charge only committed motion, measured against the per-dab snapshot.
         for &(group, _) in &proposals {
             let moved = (self.group_v(group) - self.pre_group(group)).length();
             if let Some(slot) = self.smooth_stroke_travel.get_mut(group as usize) {

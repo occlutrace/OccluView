@@ -67,10 +67,7 @@ fn a_zero_maximum_legend_still_shows_its_hot_side() {
     );
 }
 
-/// The signed ramp has the same zero-maximum state, and it needs the input
-/// the mapping would receive: the nominal stop at exact zero and the two
-/// saturated sides for the signed ends. A magnitude-only special case would
-/// leave it a solid nominal green bar under a red/blue surface.
+/// The signed ramp needs the same zero-maximum handling on both sides.
 #[test]
 fn a_zero_maximum_signed_legend_still_spans_both_sides() {
     let signed = ramp(RampMode::Signed, 0.0);
@@ -90,7 +87,6 @@ fn a_zero_maximum_signed_legend_still_spans_both_sides() {
     assert_eq!(bar[LEGEND_STEPS - 1], hot, "the bar must end hot");
 }
 
-/// The swatch nearest a measured value carries that value's colour.
 #[test]
 fn every_legend_swatch_carries_the_colour_of_the_value_it_stands_for() {
     for scale_mm in [0.01, 0.05, 0.10] {
@@ -123,9 +119,6 @@ fn every_legend_swatch_carries_the_colour_of_the_value_it_stands_for() {
     }
 }
 
-/// The magnitude bar must sweep its non-negative domain. A negative half
-/// would mirror the absolute ramp, put zero in the middle, and label a
-/// distance that cannot be negative.
 #[test]
 fn the_magnitude_legend_runs_cold_to_hot_and_never_mirrors() {
     let bar = bar(RampMode::Magnitude, 0.5);
@@ -143,9 +136,8 @@ fn the_magnitude_legend_runs_cold_to_hot_and_never_mirrors() {
         first, last,
         "a mirrored bar has the same colour at both ends"
     );
-    // The stops are softened, so red and blue are not strictly monotonic
-    // along the bar. Adjacent swatches must still step smoothly: a
-    // mirrored or mis-ordered bar shows up as a hard jump between them.
+    // Stops are softened, so channels are not strictly monotonic; adjacent
+    // swatches must still step smoothly.
     for pair in bar.windows(2) {
         let largest_jump = (0..3)
             .map(|channel| i16::from(pair[1][channel]).abs_diff(i16::from(pair[0][channel])))
@@ -160,8 +152,7 @@ fn the_magnitude_legend_runs_cold_to_hot_and_never_mirrors() {
     }
 }
 
-/// The signed ramp has two sides, and its bar must still show
-/// both: blue below, green at nominal, red above.
+/// The signed bar must show both sides: blue below, green nominal, red above.
 #[test]
 fn the_signed_legend_still_spans_both_sides() {
     let bar = bar(RampMode::Signed, 0.5);

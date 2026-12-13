@@ -37,6 +37,7 @@ pub fn render_thumbnail_file_or_placeholder(path: &Path, spec: ThumbnailSpec) ->
     render_thumbnail_file_or_placeholder_with_timeout(path, spec, DEFAULT_THUMBNAIL_TIMEOUT)
 }
 
+/// Render a local file with a bounded wait or return the fallback placeholder.
 #[must_use]
 pub fn render_thumbnail_file_or_placeholder_with_timeout(
     path: &Path,
@@ -110,7 +111,6 @@ fn render_file_thumbnail_worker(
             return;
         }
         Err(FileThumbnailPreflightError::Metadata(error)) => {
-            // Sharing violations and vanished files are transient, not verdicts.
             tracing::warn!(?error, extension = ?path.extension(), "thumbnail file metadata failed");
             let _ = progress.send(ThumbnailJobProgress::Finished(
                 ThumbnailAttempt::TransientFailure,
@@ -118,7 +118,6 @@ fn render_file_thumbnail_worker(
             return;
         }
         Err(FileThumbnailPreflightError::NotAFile) => {
-            // Opening a pipe with no writer would block the bounded worker.
             tracing::warn!(
                 extension = ?path.extension(),
                 "thumbnail path is not a regular file; returning placeholder"
@@ -293,7 +292,6 @@ fn thumbnail_file_source_matches(
     source: &occluview_formats::dispatch::OpenedFileBytes,
     expected: &ThumbnailFileMetadata,
 ) -> bool {
-    // Freshness compares length and timestamp, not filesystem identity.
     source
         .current_metadata()
         .ok()
@@ -410,7 +408,6 @@ fn render_file_thumbnail_mesh_job(
     if let Some(progress) = &progress {
         let _ = progress.send(ThumbnailJobProgress::Prepared);
     }
-    // Free the snapshot before waiting on renderer setup or GPU work.
     drop(source);
     let result = rendering::render_mesh_thumbnail_with_adapter_policy(
         mesh,

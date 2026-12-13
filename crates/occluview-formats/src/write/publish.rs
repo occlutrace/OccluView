@@ -4,23 +4,17 @@ use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Follow a destination symlink chain to the file an overwrite targets.
-///
-/// Returns the path unchanged for a missing path or a regular file. A chain
-/// still unresolved after 8 links is an error, because the later rename would
-/// replace the link inode and leave the target stale.
+/// Follow a destination symlink chain to the file an overwrite targets. Returns
+/// `path` unchanged for a missing path or a regular file.
 ///
 /// # Errors
 ///
-/// [`std::io::ErrorKind::InvalidInput`] when the chain cannot be resolved to a
-/// regular path.
+/// [`std::io::ErrorKind::InvalidInput`] for a chain of 8 unresolved links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     /// Symlink hops followed before the chain is treated as unresolved.
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();
     for depth in 0..=MAX_DESTINATION_LINKS {
-        // A missing path is not an error: `create_export_temp` and the rename
-        // create it, and that is what the caller wants for a new file.
         let Ok(metadata) = std::fs::symlink_metadata(&current) else {
             return Ok(current);
         };
@@ -92,25 +86,20 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
             Ok(())
         }
         Err(error) if !should_publish_by_copy(&error) => Err(error),
-        // No `link(2)` (exFAT, vfat, link-disabled mounts): reserve the
-        // destination with `create_new` and copy, keeping create-new semantics.
+        // No `link(2)` on this mount: keep create-new semantics with an exclusive
+        // copy.
         Err(_) => publish_by_exclusive_copy(temporary, destination),
     }
 }
 
-/// True when the link failure was not a destination collision, so the copy
-/// fallback must be used.
+/// True when the link failure was not a destination collision.
 #[cfg(not(windows))]
 pub(super) fn should_publish_by_copy(error: &std::io::Error) -> bool {
     error.kind() != std::io::ErrorKind::AlreadyExists
 }
 
-/// Publish the finished temporary into a reserved destination name without
-/// links.
-///
-/// Keeps the create-new contract (no replacement, a collision reports
-/// [`std::io::ErrorKind::AlreadyExists`]) but not atomicity: the destination is
-/// visible while it is copied, so a crash can leave a partial export.
+/// Publish the finished temporary into a reserved destination name by copy.
+/// Keeps create-new semantics but not atomicity: a crash can leave a partial export.
 #[cfg(not(windows))]
 pub(super) fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     let mut source = File::open(temporary)?;
@@ -126,7 +115,6 @@ pub(super) fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) ->
             Ok(())
         }
         Err(error) => {
-            // A half-written file must not be mistaken for the export.
             let _ = std::fs::remove_file(destination);
             Err(error)
         }
@@ -135,15 +123,15 @@ pub(super) fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) ->
 
 #[cfg(windows)]
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
-    // MoveFileEx without REPLACE_EXISTING keeps create-new semantics without
-    // hard links on FAT, network, and restricted Windows volumes.
+    // `MoveFileExW` without `REPLACE_EXISTING` keeps create-new semantics without
+    // hard links.
     move_export_file(temporary, destination, false)
 }
 
 #[cfg(not(windows))]
 pub(super) fn replace_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
-    // Both paths are created in the destination directory, so rename is an
-    // atomic replacement on the supported Unix filesystems.
+    // Both paths are created in the destination directory, so rename replaces
+    // atomically on the supported Unix filesystems.
     std::fs::rename(temporary, destination)
 }
 
@@ -189,11 +177,8 @@ fn move_export_file(
             flags,
         )
     }
-    // Without `MOVEFILE_REPLACE_EXISTING`, an existing destination fails here
-    // with ERROR_ALREADY_EXISTS (or ERROR_FILE_EXISTS). Callers detect a
-    // create-new collision by `ErrorKind::AlreadyExists`, so a flat
-    // `ErrorKind::Other` would make the batch retry treat every collision as a
-    // hard failure on Windows. Keep the Win32 text for the operator either way.
+    // Callers detect a create-new collision by `ErrorKind::AlreadyExists`, so map
+    // the Win32 codes; keep the Win32 text for the operator either way.
     .map_err(|error| {
         let code = error.code();
         if code == ERROR_ALREADY_EXISTS.to_hresult() || code == ERROR_FILE_EXISTS.to_hresult() {

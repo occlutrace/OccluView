@@ -86,7 +86,6 @@ fn an_axis_constrained_drag_keeps_pace_with_the_cursor() {
             "the cursor went {delta:?} and the scan moved {moved:?}"
         );
     }
-    // Seen from the front the axis is square on and the drag is one to one.
     let front =
         constrain_translation(Vec3::new(1.0, 0.0, 3.0), DragConstraint::ZOnly, -Vec3::Y);
     assert_eq!(front, Vec3::new(0.0, 0.0, 3.0));
@@ -94,13 +93,10 @@ fn an_axis_constrained_drag_keeps_pace_with_the_cursor() {
 
 #[test]
 fn a_constraint_seen_end_on_does_not_move_the_scan_in_depth() {
-    // The Z axis pointing at the viewer.
     assert_eq!(
         constrain_translation(Vec3::new(2.0, 3.0, 0.0), DragConstraint::ZOnly, Vec3::Z),
         Vec3::ZERO
     );
-    // The XY plane seen edge-on keeps only the line it shares with the
-    // view plane.
     assert_eq!(
         constrain_translation(Vec3::new(1.0, 0.0, 3.0), DragConstraint::XyPlane, -Vec3::Y),
         Vec3::new(1.0, 0.0, 0.0)
@@ -109,9 +105,6 @@ fn a_constraint_seen_end_on_does_not_move_the_scan_in_depth() {
 
 #[test]
 fn a_screen_drag_moves_the_scan_the_way_the_pointer_went() {
-    // Ten pixels right and four pixels down, at a tenth of a millimetre
-    // per pixel: one millimetre along the camera's right axis and 0.4 mm
-    // *down*, because screen y grows downward.
     let world = screen_delta_to_world(egui::vec2(10.0, 4.0), Vec3::X, Vec3::Y, 0.1);
     assert!((world.x - 1.0).abs() < 1e-6, "{world:?}");
     assert!((world.y + 0.4).abs() < 1e-6, "{world:?}");

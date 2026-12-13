@@ -1,15 +1,11 @@
 //! Applying a finished fit, and what a landed fit is allowed to authorize.
-//!
-//! A fit is computed from a snapshot of the pair. It is applied only while the
-//! scene still matches that snapshot, and a heatmap is authorized only while
-//! the scene still matches the state the fit left behind.
+//! A fit applies only while the scene matches the snapshot it came from.
 use super::super::SceneContext;
 use crate::align::align_state::FitKey;
 use occluview_align::Rigid;
 
 impl SceneContext<'_> {
-    /// Everything about the pair and the matching settings that a fit depends
-    /// on. `None` until both roles name live, distinct layers.
+    /// Everything a fit depends on; `None` until both roles name live, distinct layers.
     pub(in crate::app) fn current_fit_key(&self) -> Option<FitKey> {
         let scene = self.document.scene.as_ref()?;
         let roles = [
@@ -33,13 +29,8 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Move the moving scan by a fit's correction, as one undo step.
-    ///
-    /// The correction is composed with the submitted placement once, and only
-    /// while the pair still matches the snapshot. Consumes the pending fit key.
-    /// Returns whether the scan sits in the fitted pose; without a pending key
-    /// it returns false and does nothing, and a refusal leaves the scene alone
-    /// and sets the status.
+    /// Move the moving scan by a fit's correction as one undo step.
+    /// Returns false and leaves the scene alone when no pending key matches the snapshot.
     pub(in crate::app) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;
@@ -62,7 +53,6 @@ impl SceneContext<'_> {
         refusal.is_none()
     }
 
-    /// Whether the pair still sits exactly where the last Best fit left it.
     pub(in crate::app) fn alignment_measurement_ready(&self) -> bool {
         self.tools
             .align
@@ -75,6 +65,5 @@ impl SceneContext<'_> {
 #[cfg(test)]
 mod test_support;
 
-/// How far a unit quaternion's squared length may sit from one and still be
-/// applied.
+/// How far a unit quaternion's squared length may sit from one.
 const UNIT_ROTATION_TOLERANCE: f64 = 2e-12;

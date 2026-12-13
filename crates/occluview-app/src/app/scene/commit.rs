@@ -8,8 +8,7 @@ pub(in crate::app) fn reconcile_scene_paths(
     new_scene: &Scene,
 ) -> Vec<PathBuf> {
     let mut paths_by_id = HashMap::with_capacity(old_scene.meshes().len());
-    // Keep paths by lineage root so descendants retain the source file after
-    // the original layer leaves the scene.
+    // Path per lineage root: a derived layer keeps its file after the source leaves.
     let mut paths_by_origin = HashMap::with_capacity(old_scene.meshes().len());
     for (index, entry) in old_scene.meshes().iter().enumerate() {
         let path = old_paths.get(index).cloned().unwrap_or_default();
@@ -48,8 +47,7 @@ pub(in crate::app) fn reconcile_scene_paths(
 }
 
 impl DocumentState {
-    /// Reconcile paths and remember the path of each layer this edit drops, so
-    /// a later history step that restores it keeps its file.
+    /// Reconcile paths, keeping the file of each dropped layer for history restore.
     fn reconcile_paths_across_history(&mut self, old_scene: &Scene, draft: &Scene) -> Vec<PathBuf> {
         for (entry, path) in old_scene.meshes().iter().zip(&self.current_paths) {
             let leaves = !draft.meshes().iter().any(|kept| kept.id() == entry.id());
@@ -81,9 +79,7 @@ impl DocumentState {
 }
 
 impl SceneContext<'_> {
-    /// Install the draft as the live scene (or clear the scene when the draft is
-    /// empty) and request a repaint. The shared tail of every structural mesh-edit
-    /// commit path.
+    /// Install `draft` as the live scene, or clear the scene when it is empty.
     pub(in crate::app) fn commit_structural_scene(
         &mut self,
         previous_scene: Option<&Scene>,
@@ -119,7 +115,6 @@ mod tests {
         Vertex::at(Vec3::new(x, y, z))
     }
 
-    /// Construct the fixed test mesh or fail the test.
     fn named_layer(name: &str) -> SceneMesh {
         let mesh = Mesh::new(
             Some(name.to_string()),
@@ -138,8 +133,6 @@ mod tests {
         scene
     }
 
-    /// A layer that a history step brings back returns with the file it was
-    /// loaded from, so it keeps its name and its place to save to.
     #[test]
     fn a_layer_restored_by_history_keeps_its_source_path() {
         let lower = named_layer("Lower");
@@ -249,7 +242,6 @@ mod tests {
         );
     }
 
-    /// An empty path on a live layer must not hide its lineage path.
     #[test]
     fn an_empty_slot_falls_through_to_the_lineage_root() {
         let source = named_layer("Source");
@@ -265,7 +257,6 @@ mod tests {
         );
     }
 
-    /// A layer that never had a file keeps an empty path: no invented source.
     #[test]
     fn a_layer_without_any_lineage_file_stays_empty() {
         let generated = named_layer("Generated");

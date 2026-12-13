@@ -194,8 +194,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Toggle Object pick. Arming it disarms the lasso and drops any half-drawn
-    /// lasso or marquee.
     fn toggle_object_select_mode(&mut self, ctx: &egui::Context) {
         if !self
             .document
@@ -406,7 +404,6 @@ impl SceneContext<'_> {
     /// Undo (`redo == false`) or redo the last mesh edit and commit the draft.
     /// Shared by the panel buttons and the Ctrl+Z / Ctrl+Y shortcuts.
     pub(in crate::app) fn apply_history_navigation(&mut self, redo: bool, ctx: &egui::Context) {
-        // Settle any in-flight sculpt drag first, so undo acts on a settled scene.
         if !self.commit_sculpt_stroke(ctx) {
             if self.tools.sculpt.stroke.is_some() {
                 self.tools.sculpt.pending_history = Some(redo);

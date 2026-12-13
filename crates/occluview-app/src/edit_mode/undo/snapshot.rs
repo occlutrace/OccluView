@@ -10,10 +10,7 @@ pub(crate) enum MeshEditUndoSnapshot {
     Layer(SceneMesh),
     Scene {
         scene: Scene,
-        /// Exact layer-id set the live scene must hold to restore this snapshot:
-        /// a layer added since would be deleted, one removed since resurrected.
-        /// Stamped to the post-op id-set, or to the restored scene's id-set for
-        /// the reverse step.
+        /// Layer ids the live scene must hold exactly before restoring.
         guard_ids: Vec<SceneMeshId>,
     },
 }
@@ -29,15 +26,11 @@ impl HistoryPayload for MeshEditUndoSnapshot {
     }
 }
 
-/// Layer ids in scene order. Ids are unique, so the list is a faithful set
-/// fingerprint.
 pub(super) fn scene_layer_ids(scene: &Scene) -> Vec<SceneMeshId> {
     scene.meshes().iter().map(SceneMesh::id).collect()
 }
 
-/// Whether the live scene holds exactly the guarded id-set, in any order. Ids
-/// are unique, so equal length plus containment means no layer was added or
-/// removed since the snapshot.
+/// Whether the live scene holds exactly the guarded ids, in any order.
 pub(super) fn scene_matches_guard(scene: &Scene, guard_ids: &[SceneMeshId]) -> bool {
     scene.meshes().len() == guard_ids.len()
         && scene
@@ -67,8 +60,7 @@ pub(super) fn scene_snapshot_bytes(scene: &Scene) -> usize {
         })
 }
 
-/// Bytes charged for the Cancel baseline: scene and layer metadata only, meshes
-/// are shared.
+/// Bytes charged for the Cancel baseline; meshes are shared, not copied.
 pub(in crate::edit_mode) fn checkpoint_bytes(scene: &Scene) -> usize {
     size_of::<Scene>() + scene.meshes().len().saturating_mul(size_of::<SceneMesh>())
 }

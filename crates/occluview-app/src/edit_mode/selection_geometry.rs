@@ -1,8 +1,6 @@
 use eframe::egui;
 
-/// 2D screen-space point in f64. The intersection predicates run in f64 so
-/// large flat triangles and near-degenerate projections classify consistently
-/// (f32 orientation determinants lose sign near-collinearly).
+/// 2D screen-space point in f64 for the intersection predicates.
 #[derive(Clone, Copy)]
 pub(super) struct ScreenPoint {
     x: f64,
@@ -18,36 +16,30 @@ impl ScreenPoint {
     }
 }
 
-/// Twice the signed area of triangle (a, b, c): > 0 for one winding, < 0 for the
-/// other, 0 when collinear. The single orientation predicate every 2D
-/// intersection test below is built from.
+/// Twice the signed area of triangle (a, b, c); zero when collinear.
 #[inline]
 fn orient(a: ScreenPoint, b: ScreenPoint, c: ScreenPoint) -> f64 {
     (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 
-/// Whether the projected triangle intersects the outline: any triangle vertex
-/// inside, any outline vertex inside, or any edge pair crossing.
+/// Whether the projected triangle intersects the closed outline.
 pub(super) fn triangle_intersects_polygon(
     a: ScreenPoint,
     b: ScreenPoint,
     c: ScreenPoint,
     polygon: &[ScreenPoint],
 ) -> bool {
-    // Any triangle vertex inside the outline.
     if point_in_polygon_pts(a, polygon)
         || point_in_polygon_pts(b, polygon)
         || point_in_polygon_pts(c, polygon)
     {
         return true;
     }
-    // Any outline vertex inside the triangle (the lasso inside one large triangle).
     for &point in polygon {
         if point_in_triangle(point, a, b, c) {
             return true;
         }
     }
-    // Any outline edge crossing a triangle edge.
     let triangle_edges = [(a, b), (b, c), (c, a)];
     let vertex_count = polygon.len();
     let mut previous = vertex_count - 1;
@@ -64,8 +56,7 @@ pub(super) fn triangle_intersects_polygon(
     false
 }
 
-/// Whether `point` lies inside triangle (a, b, c), edges inclusive. A zero-area
-/// projected triangle contains nothing.
+/// Whether `point` lies inside triangle (a, b, c), edges inclusive.
 #[inline]
 fn point_in_triangle(point: ScreenPoint, a: ScreenPoint, b: ScreenPoint, c: ScreenPoint) -> bool {
     if orient(a, b, c).abs() <= f64::EPSILON {
@@ -79,8 +70,7 @@ fn point_in_triangle(point: ScreenPoint, a: ScreenPoint, b: ScreenPoint, c: Scre
     !(has_negative && has_positive)
 }
 
-/// Whether the closed segments (p1, p2) and (p3, p4) intersect, including
-/// collinear touching. Classic four-orientation test, evaluated in f64.
+/// Whether the closed segments intersect, including collinear touching.
 #[inline]
 fn segments_intersect(p1: ScreenPoint, p2: ScreenPoint, p3: ScreenPoint, p4: ScreenPoint) -> bool {
     let d1 = orient(p3, p4, p1);
@@ -107,10 +97,7 @@ fn on_segment(a: ScreenPoint, b: ScreenPoint, point: ScreenPoint) -> bool {
         && point.y <= a.y.max(b.y)
 }
 
-/// Even-odd point-in-polygon on a closed outline in f64. Orientation-agnostic,
-/// so it works in egui's y-down screen space. The straddle guard rules out the
-/// horizontal-edge divide-by-zero, so no epsilon fudge is needed. The `above`
-/// flag is carried across edges (one y-compare per vertex, not two per edge).
+/// Even-odd point-in-polygon; orientation-agnostic.
 #[inline]
 pub(super) fn point_in_polygon_pts(point: ScreenPoint, polygon: &[ScreenPoint]) -> bool {
     let vertex_count = polygon.len();

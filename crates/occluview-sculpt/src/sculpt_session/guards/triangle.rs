@@ -75,8 +75,6 @@ impl SculptSession {
         if !candidate.double_area.is_finite() || candidate.double_area <= MIN_DOUBLE_AREA_MM2 {
             return false;
         }
-        // An accepted analytic band may sit below the quality floor; sculpt may
-        // improve such a face but not worsen it.
         if candidate.quality + 1e-12 < baseline.quality.min(MIN_QUALITY) {
             return false;
         }

@@ -1,14 +1,9 @@
-//! Arming and switching sculpt tools.
-
 use super::super::{egui, SceneContext};
 use crate::mesh_editor::mesh_editor_overlay::EditorTab;
 use crate::sculpt::sculpt_tool::SculptToolKind;
 
 impl SceneContext<'_> {
-    /// Arm/disarm a sculpt tool (toggling the armed one disarms).
     pub(in crate::app) fn toggle_sculpt_tool(&mut self, kind: SculptToolKind, ctx: &egui::Context) {
-        // Finish a live stroke before switching brush modes. Other context
-        // switches use their existing abort paths.
         if !self.commit_sculpt_stroke(ctx) {
             return;
         }
@@ -20,11 +15,9 @@ impl SceneContext<'_> {
                     self.persistence.settings_persistence.mark_dirty();
                 }
             }
-            // Arming a brush means the Sculpt tab: show it and drop selection.
+            // Arming shows the Sculpt tab and drops selection.
             self.tools.editor_tab = EditorTab::Sculpt;
             self.document.mesh_selection_drag = None;
-            // Prepare the target off the UI thread. Sculpt keeps the primary
-            // button while armed.
             self.prepare_armed_sculpt_session();
         } else if !self.tools.sculpt.worker_has_pending_work() {
             // The worker owns a queued Finish until the next poll.
@@ -49,7 +42,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Switch the editor tab: Sculpt arms a brush, Edit Mesh drops it.
     pub(in crate::app) fn switch_editor_tab(
         &mut self,
         tab: EditorTab,
@@ -73,15 +65,14 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// In Mesh Editor, `1` opens Sculpt with Add/Remove and `2` with Smooth.
-    /// Text fields retain digit keys.
+    /// In Mesh Editor, `1` arms Add/Remove and `2` arms Smooth; text fields keep digits.
     pub(in crate::app) fn handle_sculpt_hotkeys(&mut self, ctx: &egui::Context) -> bool {
         if !self.document.edit_mode.has_active_session() || ctx.egui_wants_keyboard_input() {
             return false;
         }
         if ctx.input_mut(|input| {
             input.consume_key(egui::Modifiers::NONE, egui::Key::Num1)
-                // Do not let Shift change the meaning of the mode switch.
+                // Shift must not change the mode.
                 || input.consume_key(egui::Modifiers::SHIFT, egui::Key::Num1)
         }) {
             self.arm_sculpt_tool(SculptToolKind::AddRemove, ctx);
@@ -97,7 +88,7 @@ impl SceneContext<'_> {
         false
     }
 
-    /// Arm a sculpt tool idempotently; the hotkey only turns a tool on.
+    /// Arm a tool; the hotkey only ever turns one on.
     fn arm_sculpt_tool(&mut self, kind: SculptToolKind, ctx: &egui::Context) {
         if self.tools.sculpt.armed != Some(kind) {
             self.toggle_sculpt_tool(kind, ctx);

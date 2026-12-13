@@ -27,8 +27,7 @@ fn retryable_offscreen_render_error(error: &RenderError) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// Whether the selection overlay may draw; hidden while Sculpt is armed or
-    /// stroking.
+    /// Whether the selection overlay may draw; hidden while Sculpt is armed or stroking.
     pub(in crate::app) fn selection_overlay_visible(&self) -> bool {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
     }
@@ -500,8 +499,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Replay deviation colours into the prepared offscreen buffers; clearing a
-    /// map writes the original vertices back.
+    /// Replay deviation colours into the prepared buffers; clearing writes the original vertices back.
     pub(in crate::app) fn push_deviation_colors_offscreen(&self) -> bool {
         let (Some(scene), Some(offscreen), Some(prepared)) = (
             self.document.scene.clone(),

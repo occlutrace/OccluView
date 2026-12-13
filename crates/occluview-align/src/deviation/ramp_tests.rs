@@ -118,7 +118,6 @@ fn the_shared_ramp_defaults_to_absolute_deviation() {
     assert_eq!(RampSettings::default().mode, RampMode::Magnitude);
 }
 
-/// The ramp changes hue step by step from blue through green to red.
 #[test]
 fn the_magnitude_ramp_walks_blue_cyan_green_yellow_red_across_the_scale() {
     let ramp = RampSettings {
@@ -127,10 +126,7 @@ fn the_magnitude_ramp_walks_blue_cyan_green_yellow_red_across_the_scale() {
     };
     let at = |position: f64| ramp_color(position * ramp.scale_mm, &ramp);
 
-    // The channel bounds are loose because the stops are pulled in from the
-    // pure extremes: a ramp built from 0 and 255 loses its shading as soon as
-    // the shader multiplies it by any light. This checks the walk, not a
-    // particular blue.
+    // Stops are softened for shading, so check the walk, not exact hues.
     let (mut cyan, mut green, mut yellow, mut red) = (false, false, false, false);
     let mut previous = at(0.0);
     assert!(
@@ -139,9 +135,7 @@ fn the_magnitude_ramp_walks_blue_cyan_green_yellow_red_across_the_scale() {
     );
     for step in 1..=100 {
         let color = at(f64::from(step) / 100.0);
-        // The stops are softened on purpose, so red and blue are not monotonic
-        // across the whole scale. A sudden jump in any channel is what a
-        // skipped or mis-ordered stop would look like on screen.
+        // A channel jump would reveal a skipped or misordered stop.
         let largest_jump = (0..3)
             .map(|channel| i16::from(color[channel]).abs_diff(i16::from(previous[channel])))
             .max()
@@ -237,7 +231,6 @@ fn tolerance_changes_statistics_not_map_colour() {
     }
 }
 
-/// A tolerance wider than the display range must not flatten the ramp.
 #[test]
 fn a_tolerance_wider_than_the_range_still_leaves_a_ramp() {
     let ramp = RampSettings {
@@ -254,7 +247,6 @@ fn a_tolerance_wider_than_the_range_still_leaves_a_ramp() {
     );
 }
 
-/// A badly aligned pair gets a scale that covers its 3.24 mm p95.
 #[test]
 fn the_suggested_scale_follows_a_badly_aligned_pair_instead_of_capping() {
     let summary = DeviationSummary {

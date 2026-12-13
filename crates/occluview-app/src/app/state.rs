@@ -273,7 +273,6 @@ impl SceneContext<'_> {
             .is_some_and(|scene| CutTool::can_render_bbox(scene.bbox()))
     }
 
-    /// Whether the scene has a visible layer that is not a point cloud.
     pub(super) fn has_measurable_layer(&self) -> bool {
         self.document.scene.as_ref().is_some_and(|scene| {
             scene

@@ -1,18 +1,13 @@
-//! Pack a rendered frame into a packed CF_DIB payload for the clipboard.
-//!
-//! SetClipboardData(CF_DIB, ..) takes one block: a BITMAPINFOHEADER followed by
+//! Pack a rendered frame into a CF_DIB clipboard payload: a header followed by
 //! bottom-up 32bpp BI_RGB pixels.
 
-// The header packs a fixed 40-byte layout plus preview-pane dimensions into the
-// integer widths `BITMAPINFOHEADER` mandates; all values are small and bounded.
+// Fixed 40-byte layout; all values fit the widths BITMAPINFOHEADER mandates.
 #![allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
 
-/// Size of a `BITMAPINFOHEADER` in bytes.
 const HEADER_LEN: usize = 40;
 
-/// Build a packed bottom-up 32bpp `CF_DIB` from top-down RGBA pixels.
-///
-/// Returns `None` if the dimensions are zero or do not match the buffer.
+/// Build a bottom-up 32bpp `CF_DIB` from top-down RGBA. Returns `None` if a
+/// dimension is zero or the buffer does not match.
 pub(crate) fn pack_clipboard_dib(rgba_top_down: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
     let w = width as usize;
     let h = height as usize;
@@ -26,24 +21,23 @@ pub(crate) fn pack_clipboard_dib(rgba_top_down: &[u8], width: u32, height: u32) 
 
     // BITMAPINFOHEADER (little-endian).
     dib[0..4].copy_from_slice(&(HEADER_LEN as u32).to_le_bytes()); // biSize
-    dib[4..8].copy_from_slice(&(width as i32).to_le_bytes()); // biWidth
+    dib[4..8].copy_from_slice(&(width as i32).to_le_bytes());
     dib[8..12].copy_from_slice(&(height as i32).to_le_bytes()); // biHeight (+ = bottom-up)
-    dib[12..14].copy_from_slice(&1u16.to_le_bytes()); // biPlanes
+    dib[12..14].copy_from_slice(&1u16.to_le_bytes());
     dib[14..16].copy_from_slice(&32u16.to_le_bytes()); // biBitCount
     dib[16..20].copy_from_slice(&0u32.to_le_bytes()); // biCompression = BI_RGB
     dib[20..24].copy_from_slice(&(image_bytes as u32).to_le_bytes()); // biSizeImage
     // biXPelsPerMeter / biYPelsPerMeter / biClrUsed / biClrImportant stay 0.
 
-    // Pixels: bottom-up rows, RGBA -> BGRA, forced opaque.
     for row in 0..h {
         let src_row = h - 1 - row;
         for col in 0..w {
             let s = (src_row * w + col) * 4;
             let d = HEADER_LEN + (row * w + col) * 4;
-            dib[d] = rgba_top_down[s + 2]; // B
-            dib[d + 1] = rgba_top_down[s + 1]; // G
-            dib[d + 2] = rgba_top_down[s]; // R
-            dib[d + 3] = 255; // A (opaque)
+            dib[d] = rgba_top_down[s + 2];
+            dib[d + 1] = rgba_top_down[s + 1];
+            dib[d + 2] = rgba_top_down[s];
+            dib[d + 3] = 255;
         }
     }
 
@@ -99,22 +93,19 @@ mod tests {
 
     #[test]
     fn swizzles_to_bgra_and_flips_rows() {
-        // Top row: red, green. Bottom row: blue, white (all top-down RGBA).
         let rgba = vec![
-            255, 0, 0, 200, // (0,0) red
-            0, 255, 0, 200, // (1,0) green
-            0, 0, 255, 200, // (0,1) blue
-            255, 255, 255, 200, // (1,1) white
+            255, 0, 0, 200,
+            0, 255, 0, 200,
+            0, 0, 255, 200,
+            255, 255, 255, 200,
         ];
         let dib = pack_clipboard_dib(&rgba, 2, 2).expect("2x2 should pack");
         let px = |row: usize, col: usize| {
             let d = HEADER_LEN + (row * 2 + col) * 4;
             [dib[d], dib[d + 1], dib[d + 2], dib[d + 3]]
         };
-        // DIB row 0 is the image's bottom row (blue, white), stored BGRA opaque.
         assert_eq!(px(0, 0), [255, 0, 0, 255], "blue -> BGRA opaque");
         assert_eq!(px(0, 1), [255, 255, 255, 255], "white -> BGRA opaque");
-        // DIB row 1 is the image's top row (red, green).
         assert_eq!(px(1, 0), [0, 0, 255, 255], "red -> BGRA opaque");
         assert_eq!(px(1, 1), [0, 255, 0, 255], "green -> BGRA opaque");
     }

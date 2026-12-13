@@ -11,8 +11,7 @@ use occluview_mesh_edit::{
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Load a mesh, run the whole-mesh Close Holes pipeline the app's button uses,
-/// and write the result. Returns the kernel's edit report.
+/// Load, close holes with the app's whole-mesh pipeline, and write the result.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
@@ -21,8 +20,7 @@ pub(crate) fn close_holes_file(
     let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "close-holes")?;
 
-    // Only the mm-limited branch raises `max_boundary_loop`, matching the app's
-    // button; no limit keeps the kernel default.
+    // Only the mm-limited branch raises `max_boundary_loop`, matching the app's button.
     let options = match limit_mm {
         Some(limit_mm) => MeshEditOptions {
             compact_vertices: true,
@@ -97,8 +95,7 @@ pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat,
 }
 
 /// Collapse adjacent copies of the final extension: `scan.stl.stl` becomes
-/// `scan.stl`, while `scan.stl.obj` keeps both. Save dialogs can append their
-/// filter to an already suffixed name.
+/// `scan.stl`, while `scan.stl.obj` keeps both.
 pub(crate) fn normalize_output_path(path: PathBuf) -> PathBuf {
     let Some(extension) = path.extension().map(OsStr::to_os_string) else {
         return path;

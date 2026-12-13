@@ -1,7 +1,5 @@
 //! Scripted render-invalidation sessions for the live and offscreen consumers.
-//!
-//! The fixtures are synthetic and the step count is asserted, so there are no
-//! wall-clock assertions.
+//! Fixtures are synthetic and step counts are asserted, not wall-clock time.
 
 use occluview_app::invalidation::RenderInvalidation;
 
@@ -19,14 +17,11 @@ fn assert_all_clean(state: &RenderInvalidation, step: &str) {
     );
 }
 
-/// Live session: every consumer sees each change exactly once; the offscreen
-/// cursor stays behind until its own path consumes the load.
 #[test]
 fn live_session_keeps_each_consumer_exact() {
     let mut state = RenderInvalidation::new();
     let mut steps = 0;
 
-    // Frame 1: structural load stales everything; the live path consumes.
     state.scene_geometry_changed();
     steps += 1;
     assert!(state.redraw_pending());
@@ -37,7 +32,6 @@ fn live_session_keeps_each_consumer_exact() {
     state.consume_live_overlay();
     steps += 1;
 
-    // Frame 2: camera orbit repaints without touching uploaded geometry.
     state.request_redraw();
     steps += 1;
     assert!(state.redraw_pending());
@@ -49,7 +43,6 @@ fn live_session_keeps_each_consumer_exact() {
     assert!(!state.redraw_pending());
     assert!(!state.live_scene_stale() && !state.live_overlay_stale());
 
-    // Selection change stales only the overlays; the live one consumes.
     state.selection_changed();
     steps += 1;
     assert!(!state.live_scene_stale());
@@ -59,7 +52,6 @@ fn live_session_keeps_each_consumer_exact() {
     steps += 1;
     assert!(!state.live_overlay_stale());
 
-    // Mid-stroke densification: live scene stale, overlay spared.
     state.sculpt_topology_changed();
     steps += 1;
     assert!(state.live_scene_stale());
@@ -69,7 +61,6 @@ fn live_session_keeps_each_consumer_exact() {
     steps += 1;
     assert!(!state.live_scene_stale());
 
-    // Burst load: intermediate frames suppress, the final load repaints.
     state.scene_geometry_changed();
     state.suppress_redraw();
     steps += 1;
@@ -85,7 +76,6 @@ fn live_session_keeps_each_consumer_exact() {
     assert!(!state.redraw_pending());
     assert!(!state.live_scene_stale() && !state.live_overlay_stale());
 
-    // Clear resets every cursor, including the offscreen one left behind.
     state.scene_geometry_changed();
     state.reset();
     steps += 1;
@@ -94,8 +84,6 @@ fn live_session_keeps_each_consumer_exact() {
     assert_eq!(steps, 12, "the live session covers twelve cause steps");
 }
 
-/// The same synthetic session on the offscreen fallback path: only the
-/// offscreen cursors advance while the live cursor stays behind.
 #[test]
 fn offscreen_session_keeps_each_consumer_exact() {
     let mut state = RenderInvalidation::new();
@@ -154,7 +142,6 @@ fn offscreen_session_keeps_each_consumer_exact() {
     assert_eq!(steps, 12, "the offscreen session covers twelve cause steps");
 }
 
-/// Live and offscreen cursors advance independently across many generations.
 #[test]
 fn interleaved_consumers_never_hide_updates_from_each_other() {
     let mut state = RenderInvalidation::new();

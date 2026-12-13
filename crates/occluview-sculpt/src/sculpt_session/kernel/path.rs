@@ -1,5 +1,4 @@
 //! One swept stroke step and the dose laws shared by each brush.
-//! A pointer call sweeps from the previous step's end to the pointer.
 //! Brush dose is elapsed time, capped to one full interval by the caller.
 
 use super::*;
@@ -24,8 +23,7 @@ impl SculptSession {
         self.dab_path.len() >= 2
     }
 
-    /// Distance of `position` from the swept path, or from `center` for a press
-    /// or hold.
+    /// Distance of `position` from the swept path, or from `center` for a press or hold.
     pub(super) fn support_distance(&self, position: DVec3, center: DVec3) -> f64 {
         if self.path_is_active() {
             self.path_distance(position)
@@ -44,8 +42,7 @@ impl SculptSession {
         policy
     }
 
-    /// Dabs the current step stands for, clamped to [`MAX_STEP_DABS`]; a press
-    /// or hold is one.
+    /// Dabs the current step stands for, clamped to [`MAX_STEP_DABS`].
     pub(super) fn step_dabs(&self) -> usize {
         if !self.path_is_active() || !(self.dab_path_spacing > 0.0) {
             return 1;
@@ -85,8 +82,7 @@ impl SculptSession {
         }
     }
 
-    /// Candidate groups within `radius` plus half the longest segment; the
-    /// caller applies the exact support distance.
+    /// Candidate groups within `radius` plus half the longest segment; the caller filters.
     pub(super) fn path_candidates(&mut self, radius: f64, out: &mut Vec<u32>) {
         out.clear();
         let longest = self

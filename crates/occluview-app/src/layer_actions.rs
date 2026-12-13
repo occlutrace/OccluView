@@ -224,8 +224,7 @@ fn toggle_show_texture(scene: &mut Scene, index: usize) -> LayerContextApply {
     }
 }
 
-/// Every palette tint, model shades then overlay colours; this is the order
-/// the popup lists and cycling walks.
+/// Every palette tint, model shades then overlay colours; the order cycling walks.
 pub(crate) fn all_layer_tints() -> impl Iterator<Item = ([f32; 4], crate::i18n::MessageId)> {
     LAYER_TINT_PRESETS
         .into_iter()
@@ -300,7 +299,6 @@ mod tests {
         }
     }
 
-    /// One triangle with real vertex colours, like a colour-bearing scan.
     fn coloured_mesh() -> Mesh {
         let corner = |position: [f32; 3]| occluview_core::Vertex {
             position,
