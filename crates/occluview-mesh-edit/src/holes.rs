@@ -43,6 +43,10 @@ pub(crate) struct FillLoopStats {
 
 /// Close interior boundary loops except the scan border; a `selection` limits this
 /// to held rims. Fails on point clouds, malformed triangles or invalid options.
+///
+/// # Errors
+///
+/// Returns [`MeshEditError`] for a point cloud, malformed triangle buffers, an out-of-range selection, or invalid options.
 pub fn fill_holes(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -52,6 +56,10 @@ pub fn fill_holes(
 }
 
 /// Close only holes whose rim `selection` holds; fails like [`fill_holes`].
+///
+/// # Errors
+///
+/// Returns [`MeshEditError`] under the same conditions as [`fill_holes`].
 pub fn fill_selected_holes(
     mesh: &MeshEditBuffers,
     selection: &FaceSelection,

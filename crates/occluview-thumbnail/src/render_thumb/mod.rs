@@ -72,7 +72,9 @@ pub use stream::{
     try_render_thumbnail_shared_with_request, try_render_thumbnail_shared_with_reservation,
 };
 
+/// Largest in-memory thumbnail input accepted from the shell, in bytes.
 pub const MAX_THUMBNAIL_INPUT_BYTES: usize = 192 * 1024 * 1024;
+/// Largest thumbnail source file accepted from disk, in bytes.
 pub const MAX_THUMBNAIL_FILE_BYTES: usize = 512 * 1024 * 1024;
 
 static THUMBNAIL_INFLIGHT: OnceLock<

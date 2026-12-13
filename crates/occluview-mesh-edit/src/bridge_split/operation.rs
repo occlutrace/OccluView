@@ -12,7 +12,10 @@ use super::{BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult};
 use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers};
 
 /// Split one closed bridge mesh into two closed parts; all-or-nothing.
-/// Returns [`BridgeSplitError`] on any invalid input.
+///
+/// # Errors
+///
+/// Returns [`BridgeSplitError`] on malformed buffers, an invalid request, or a capped part that fails validation.
 pub fn split_bridge(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -53,7 +56,10 @@ pub fn split_bridge(
 }
 
 /// Clip an open surface; only simple closed cut rims are capped, so `parts_closed` stays false.
-/// Returns [`BridgeSplitError`] on malformed buffers, a bad disc, or a miss.
+///
+/// # Errors
+///
+/// Returns [`BridgeSplitError`] on malformed buffers, a bad disc, a missed cut, or output that fails validation.
 pub fn split_bridge_surface(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,

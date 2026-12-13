@@ -8,8 +8,10 @@ pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 /// Cutoff for every other format.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
+/// Largest file read at full fidelity on the thumbnail path, in bytes.
 pub const THUMBNAIL_FULL_FIDELITY_FILE_BYTES: u64 = FULL_FIDELITY_FILE_BYTES;
 
+/// Largest file read at full fidelity for `kind`, in bytes.
 #[must_use]
 pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
     match kind {

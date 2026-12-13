@@ -15,6 +15,10 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 /// Write a mesh to a newly created file; an existing path is an error.
+///
+/// # Errors
+///
+/// Returns [`FormatError`] when the format cannot represent the mesh or the file cannot be created, written, or published.
 pub fn write_mesh_to_new_file(
     path: &Path,
     mesh: &Mesh,
@@ -25,6 +29,10 @@ pub fn write_mesh_to_new_file(
 }
 
 /// Write a mesh to a file, truncating existing content; a symlink is followed.
+///
+/// # Errors
+///
+/// Returns [`FormatError`] when the format cannot represent the mesh or the destination cannot be resolved, written, or replaced.
 pub fn write_mesh_overwrite(
     path: &Path,
     mesh: &Mesh,
