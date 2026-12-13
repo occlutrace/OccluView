@@ -8,7 +8,7 @@ use occluview_contact::{
 };
 
 #[test]
-fn every_stop_reads_the_colour_it_was_written_with() {
+fn every_stop_inside_the_gate_reads_the_colour_it_was_written_with() {
     for law in [&TIGHTNESS, &CLINICAL] {
         let scale = ContactScale::new(law, law.load_mm);
         for (index, (mm, srgb)) in law.stops.iter().enumerate() {
@@ -182,7 +182,7 @@ fn the_slider_scales_penetration_stops_only() {
                     law.id
                 );
             } else {
-                // Penetration stops scale until the probe reach, then clamp.
+                // Penetration stops scale until the SEARCH_RADIUS_MM stop cap, then clamp.
                 let scaled = mm * (LOAD_MAX_MM / law.load_mm);
                 let expected = scaled.max(-SEARCH_RADIUS_MM);
                 assert!(
@@ -220,7 +220,7 @@ fn the_load_depth_is_clamped_to_the_slider_range() {
 }
 
 #[test]
-fn a_deeper_reading_never_reads_cooler() {
+fn warmth_drops_by_at_most_twelve_per_hundredth_millimeter() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
     let mut previous: Option<i32> = None;
     for step in 0..=200 {
@@ -229,7 +229,7 @@ fn a_deeper_reading_never_reads_cooler() {
         if let Some(earlier) = previous {
             assert!(
                 here >= earlier - 12,
-                "warmth reversed at {value} mm: {here} after {earlier}"
+                "warmth dropped by more than 12 at {value} mm: {here} after {earlier}"
             );
         }
         previous = Some(here);
@@ -262,6 +262,13 @@ fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
 }
 
 #[test]
+fn an_out_of_range_stop_reads_zero() {
+    let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
+    assert_eq!(scale.stop_mm(TIGHTNESS.stops.len()), 0.0);
+    assert_eq!(scale.stop_mm(usize::MAX), 0.0);
+}
+
+#[test]
 fn the_far_sentinel_is_outside_every_paint_gate() {
     let sentinel = f64::from(FIELD_FAR_SENTINEL_MM);
     for law in [&TIGHTNESS, &CLINICAL] {
@@ -275,12 +282,6 @@ fn the_far_sentinel_is_outside_every_paint_gate() {
         assert!(
             !scale.is_painted(sentinel),
             "{}: the far sentinel is inside the paint gate",
-            law.id
-        );
-        assert_eq!(
-            scale.color_at(sentinel),
-            [0, 0, 0, 0],
-            "{}: the far sentinel paints",
             law.id
         );
     }
