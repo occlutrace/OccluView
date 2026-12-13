@@ -58,8 +58,6 @@ impl SceneContext<'_> {
         else {
             return false;
         };
-        // A colour array must match the layer's vertex count.
-        // A colour array must match the layer's vertex count.
         if entry.mesh.vertices().len() != shared.len() {
             return false;
         }

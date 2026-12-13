@@ -1,7 +1,6 @@
 //! Headless render-to-texture for the thumbnail worker, preview pane and app
-//! fallback viewport: single-mesh and prepared multi-mesh scenes, optional clip
-//! and ghost passes, and a sculpt feedback pass. Output is RGBA8, read back in
-//! framebuffer order.
+//! fallback viewport: single- and multi-mesh scenes, clip, ghost and sculpt
+//! feedback passes. Output is RGBA8 in framebuffer order.
 
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
@@ -29,20 +28,17 @@ pub use scene_types::{
 
 use targets::make_fallback_texture_bind_group;
 
-/// Offscreen renderer. Wraps a headless [`Renderer`].
+/// Wraps a headless [`Renderer`].
 pub struct Offscreen {
     renderer: Renderer,
     adapter_result: AdapterResult,
-    /// Cached group-1 identity bind group (single-mesh path).
     mesh_bind_group: wgpu::BindGroup,
-    /// Cached group-2 fallback: white 1x1 base plus the inert contact texel,
-    /// used when an entry has no material texture.
+    /// Cached group-2 fallback: white 1x1 base plus the inert contact texel.
     texture_bind_group: wgpu::BindGroup,
 }
 
 impl Offscreen {
-    /// Refuse new work once the device has faulted, returning the recorded
-    /// device error or a fault message.
+    /// Refuse new work once the device has faulted.
     fn ensure_gpu_ready(&self) -> Result<(), RenderError> {
         if !self.renderer.is_gpu_faulted() {
             return Ok(());
@@ -53,25 +49,16 @@ impl Offscreen {
         Err(RenderError::Surface(message))
     }
 
-    /// Create a headless fallback renderer with an `Rgba8Unorm` target.
-    ///
-    /// # Errors
-    /// Returns [`RenderError::NoAdapter`] if no GPU adapter is available.
+    /// Create a headless fallback renderer with an `Rgba8Unorm` target;
+    /// [`RenderError::NoAdapter`] without a GPU adapter.
     #[allow(clippy::unused_async)]
     pub async fn new() -> Result<Self, RenderError> {
         let renderer = Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm).await?;
         Ok(Self::from_renderer(renderer, AdapterResult::Fallback))
     }
 
-    /// Create and verify the preferred adapter without a caller timeout.
-    ///
-    /// This is the synchronous Preview Pane path: it never turns an unfinished
-    /// first frame into a timer-derived result.
-    ///
-    /// # Errors
-    ///
-    /// Returns `RenderError::NoAdapter` when neither a verified hardware adapter
-    /// nor the fallback adapter can be created.
+    /// Create and verify the preferred adapter with no caller timeout;
+    /// `RenderError::NoAdapter` when neither hardware nor fallback can draw.
     pub async fn new_prefer_hardware() -> Result<Self, RenderError> {
         Self::new_with_adapter_policy(
             AdapterPolicy::HardwareThenFallback,
@@ -80,13 +67,8 @@ impl Offscreen {
         .await
     }
 
-    /// Create an offscreen renderer with the caller's adapter policy.
-    /// `HardwareThenFallback` probes the hardware adapter and falls back to
-    /// software if the probe or the deadline fails.
-    ///
-    /// # Errors
-    /// Returns the fallback error when no adapter can produce a renderer inside
-    /// `deadline`.
+    /// Create a renderer with the caller's adapter policy; returns the fallback
+    /// error when no adapter can produce a renderer inside `deadline`.
     pub async fn new_with_adapter_policy(
         policy: AdapterPolicy,
         deadline: RenderDeadline,
@@ -146,7 +128,6 @@ impl Offscreen {
     }
 
     /// Draw a known triangle and report whether any of it reached the target.
-    /// Demotes an adapter that accepts commands but renders nothing.
     #[must_use]
     pub async fn can_draw_with_deadline(&self, deadline: RenderDeadline) -> bool {
         use glam::Vec3;
@@ -182,26 +163,22 @@ impl Offscreen {
             .await
     }
 
-    /// Access the underlying renderer (for callers that need device/queue).
     pub fn renderer(&self) -> &Renderer {
         &self.renderer
     }
 
-    /// Return the adapter class that produced this renderer.
     #[must_use]
     pub const fn adapter_result(&self) -> AdapterResult {
         self.adapter_result
     }
 
-    /// Upload a multi-mesh scene once; camera-only redraws reuse its GPU
-    /// buffers.
+    /// Upload a multi-mesh scene once; camera-only redraws reuse its buffers.
     #[must_use]
     pub fn prepare_scene(&self, sources: &[PreparedSceneSource<'_>]) -> PreparedScene {
         PreparedScene::upload(&self.renderer, sources)
     }
 
-    /// The per-mesh uniform bind group layout (group 1). Exposed so callers
-    /// can build per-mesh bind groups for multi-mesh scenes.
+    /// Per-mesh uniform bind group layout (group 1).
     pub fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
         self.renderer.mesh_bind_group_layout()
     }

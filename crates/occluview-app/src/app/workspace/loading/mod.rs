@@ -133,8 +133,7 @@ impl LoadCoordinator {
         self.queued.remove(eligible_position)
     }
 
-    /// Whether the one decoder/parked-result slot is occupied.
-
+    pub(crate) fn is_busy(&self) -> bool {
         self.active.is_some() || self.decoded.is_some()
     }
 

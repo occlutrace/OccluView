@@ -496,7 +496,6 @@ fn section_segments(section: &SceneSection) -> Vec<(Vec3, Vec3)> {
     segments
 }
 
-/// Paint the shaded slice texture; returns whether one was painted.
 fn draw_slice_texture(
     painter: &egui::Painter,
     image_rect: egui::Rect,

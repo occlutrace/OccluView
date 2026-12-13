@@ -95,10 +95,15 @@ pub(crate) fn ruler_anchor_at(
     let radius_sq = RULER_ANCHOR_GRAB_RADIUS_PX * RULER_ANCHOR_GRAB_RADIUS_PX;
     let mut closest: Option<(f32, RulerAnchorRef)> = None;
     for (ruler_index, segment) in tool.ruler_segments().iter().enumerate() {
-        if depth <= 0.0 {
-            continue;
-        }
-        let distance_sq = screen.distance_sq(pointer);
+        for (endpoint, point) in [(RulerEndpoint::A, segment.a), (RulerEndpoint::B, segment.b)] {
+            let Some((screen, depth)) = project_world_to_viewport(camera, viewport_rect, point)
+            else {
+                continue;
+            };
+            if depth <= 0.0 {
+                continue;
+            }
+            let distance_sq = screen.distance_sq(pointer);
             if distance_sq <= radius_sq && closest.is_none_or(|(best, _)| distance_sq < best) {
                 closest = Some((
                     distance_sq,

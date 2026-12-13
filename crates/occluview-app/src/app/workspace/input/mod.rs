@@ -3,7 +3,6 @@
 use super::id::{PaneId, SceneKey};
 use occluview_core::SceneMeshId;
 
-/// A live scene shown in a stable pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct PaneTarget {
     pub(crate) scene: SceneKey,
@@ -41,7 +40,7 @@ impl GestureKind {
     }
 }
 
-/// Stable owner of a gesture from its start until release or cancellation.
+/// Gesture owner from press until release or cancellation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct GestureOwner {
     pub(crate) target: PaneTarget,
@@ -106,9 +105,9 @@ pub(crate) enum ReleaseResult {
     Unclaimed,
 }
 
-/// Owns the active target and fences pointer input across pane transitions.
+/// Active pane plus pointer-input fences across pane transitions.
 #[derive(Clone, Debug)]
-// Each physical button needs an independent release fence; focus is orthogonal.
+// One release fence per button; focus is tracked separately.
 #[allow(clippy::struct_excessive_bools)]
 pub(crate) struct InputArbiter {
     active: PaneTarget,
@@ -150,8 +149,7 @@ impl InputArbiter {
         self.suppress_primary_until_release
     }
 
-    /// Explicit activation (for scene controls) waits for an owned gesture to
-    /// finish so an in-progress stroke is never retargeted midway through.
+    /// Deferred while a gesture or fence owns input, so a stroke is never retargeted.
     pub(crate) fn request_activation(&mut self, target: PaneTarget) -> ActivationResult {
         if self.capture.is_some() || self.pointer_is_suppressed() {
             self.pending_activation = Some(target);
@@ -165,8 +163,7 @@ impl InputArbiter {
         }
     }
 
-    /// A primary press on an inactive pane activates it and consumes the full
-    /// press/release sequence. The next press can begin its usual tool action.
+    /// A press on an inactive pane activates it and consumes the whole press/release.
     pub(crate) fn primary_pressed(
         &mut self,
         target: PaneTarget,
@@ -194,8 +191,7 @@ impl InputArbiter {
         PressResult::Begin(owner)
     }
 
-    /// Begin a divider drag with enough context to restore its prior split on
-    /// Escape or focus loss.
+    /// Begin a divider drag, remembering the split to restore on cancel.
     pub(crate) fn begin_divider_resize(
         &mut self,
         target: PaneTarget,
@@ -213,8 +209,7 @@ impl InputArbiter {
         }
     }
 
-    /// Camera gestures are safe to start on the hovered pane, so they activate
-    /// that pane and capture ownership in the same transition.
+    /// Camera gestures activate the hovered pane and capture in one step.
     pub(crate) fn begin_safe_gesture(
         &mut self,
         target: PaneTarget,
@@ -237,8 +232,7 @@ impl InputArbiter {
         PressResult::Begin(owner)
     }
 
-    /// Discrete hover-driven input such as a wheel may activate the pane under
-    /// the pointer, except while another gesture owns input.
+    /// Hover-driven input activates the pane under the pointer unless a gesture owns input.
     pub(crate) fn activate_under_pointer(&mut self, target: PaneTarget) -> ActivationResult {
         if self.capture.is_some() || self.pointer_is_suppressed() {
             return ActivationResult::IgnoredWhileInputFenced;
@@ -259,8 +253,7 @@ impl InputArbiter {
         }
     }
 
-    /// End capture at the owning gesture's release. A deferred scene switch is
-    /// then applied as one state transition.
+    /// End capture; applies any deferred scene switch.
     pub(crate) fn gesture_finished(&mut self) -> Option<GestureOwner> {
         let owner = self.capture.take()?;
         self.apply_pending_activation_if_idle();
@@ -287,8 +280,7 @@ impl InputArbiter {
         owner
     }
 
-    /// Window focus loss cancels transient ownership. The caller supplies the
-    /// platform's current button state to avoid leaking a held press on return.
+    /// Focus loss cancels ownership; `buttons` fences presses still held.
     pub(crate) fn focus_lost(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
         self.focused = false;
         let owner = self.capture.take();
@@ -297,8 +289,7 @@ impl InputArbiter {
         owner
     }
 
-    /// Mark the next frame as focused again. A button that is already down on
-    /// return cannot begin a gesture in whichever pane happens to be active.
+    /// Mark focused again; buttons already down cannot begin a gesture.
     pub(crate) fn focus_gained(&mut self, buttons: PointerButtons) {
         let regained_focus = !self.focused;
         self.focused = true;
@@ -307,8 +298,7 @@ impl InputArbiter {
         }
     }
 
-    /// Consume a primary release. Suppressed activation clicks never reach a
-    /// tool; ordinary releases finish the captured gesture.
+    /// Consume a primary release and finish the captured gesture.
     pub(crate) fn primary_released(&mut self) -> ReleaseResult {
         if self.suppress_primary_until_release {
             self.suppress_primary_until_release = false;
@@ -329,9 +319,7 @@ impl InputArbiter {
         }
     }
 
-    /// End a safe camera gesture only when its own mouse button releases.
-    /// Releasing the other button in a chord must not transfer a held orbit or
-    /// pan to the pane now under the pointer.
+    /// Finish a camera gesture only on its own button; chords must not transfer it.
     pub(crate) fn safe_gesture_released(&mut self, kind: GestureKind) -> ReleaseResult {
         if !matches!(kind, GestureKind::CameraOrbit | GestureKind::CameraPan) {
             return ReleaseResult::Unclaimed;
@@ -344,9 +332,7 @@ impl InputArbiter {
         }
     }
 
-    /// Clear cancelled-button fences after egui reports their buttons released.
-    /// An unowned primary press is not a viewport gesture: the workspace
-    /// captures UI and divider presses explicitly before they cross panes.
+    /// Clear fences for buttons egui reports as released.
     pub(crate) fn synchronize_pointer_state(&mut self, buttons: PointerButtons) {
         if !buttons.primary {
             self.suppress_primary_until_release = false;
@@ -366,8 +352,7 @@ impl InputArbiter {
         self.suppress_middle_until_release |= buttons.middle;
     }
 
-    /// A non-primary press that starts on workspace chrome cannot become a
-    /// scene orbit or pan if the pointer later crosses into a viewport.
+    /// Stop a press that began on chrome from becoming an orbit or pan in a viewport.
     pub(crate) fn suppress_non_primary_buttons_until_release(&mut self, buttons: PointerButtons) {
         self.suppress_secondary_until_release |= buttons.secondary;
         self.suppress_middle_until_release |= buttons.middle;

@@ -56,16 +56,14 @@ impl CapMesh {
         &self.triangles
     }
 
-    /// Every edge, ascending. Splits invalidate entries; re-check with
-    /// [`Self::owner_pair`].
+    /// Every edge, ascending; splits invalidate entries.
     pub(super) fn edges_sorted(&self) -> Vec<(usize, usize)> {
         let mut edges: Vec<(usize, usize)> = self.owners.keys().copied().collect();
         edges.sort_unstable();
         edges
     }
 
-    /// The two owner slots of an interior edge; `None` for rim edges or any
-    /// other owner count.
+    /// The two owner slots of an interior edge; `None` for any other count.
     pub(super) fn owner_pair(&self, edge: (usize, usize)) -> Option<[usize; 2]> {
         match self.owners.get(&edge).map(Vec::as_slice) {
             Some(&[t1, t2]) => Some([t1, t2]),
@@ -114,8 +112,7 @@ impl CapMesh {
     }
 
     /// Conforming 2:4 bisection of interior edge `(u, v)` at `midpoint_index`,
-    /// which the caller has already pushed. Rewritten-quad edges and the new
-    /// spokes join `suspects`.
+    /// already pushed by the caller. Quad edges and spokes join `suspects`.
     pub(super) fn bisect(
         &mut self,
         edge: (usize, usize),
@@ -151,8 +148,8 @@ impl CapMesh {
         suspects.extend([edge_key(u, midpoint_index), edge_key(v, midpoint_index)]);
     }
 
-    /// Lawson repair from a seed set, judged in the cap's planar
-    /// parameterization `uv`. Re-seeds the four quad edges of every flip.
+    /// Lawson repair in the cap's planar parameterization `uv`; re-seeds every
+    /// flip's quad edges.
     pub(super) fn lawson(&mut self, uv: &[Vec2], suspects: BTreeSet<(usize, usize)>) {
         self.lawson_with(suspects, |u, v, apex1, apex2| {
             normalized_quad([uv[u], uv[v], uv[apex1], uv[apex2]])

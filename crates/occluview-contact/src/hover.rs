@@ -1,35 +1,23 @@
-//! Reading a value off the surface: what a hover reports, and how the readout
-//! is spelled.
-//!
-//! Readings are spelled with a unit: micrometres below 0.9995 mm and
-//! millimetres at or above it, or inches when the operator chose them. The
-//! value under the pointer is the barycentric blend of the triangle's corners,
-//! the same field the shader looks its colour up from, so the number and the
-//! pixels agree.
+//! Surface-value readouts: which side of touch a hover sits on, and the field
+//! blend at a point inside a triangle.
 
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
-/// Which side of touch a reading sits on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
-    /// The surfaces are apart; there is no load here.
     Gap,
-    /// The surfaces overlap; this is where the bite presses.
     Penetration,
 }
 
-/// One hover reading: which side of touch, and how far from it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactReading {
-    /// Gap or penetration.
     pub kind: ContactReadingKind,
-    /// Distance from touch, in millimetres, always unsigned.
+    /// Unsigned distance from touch, in millimetres.
     pub magnitude_mm: f64,
 }
 
 impl ContactReading {
-    /// The reading at a signed field value, or `None` when the value is not finite
-    /// (no surface found, or a corrupt buffer).
+    /// Reading at a signed field value, or `None` when it is not finite.
     pub fn from_signed_mm(signed_mm: f32) -> Option<Self> {
         if !signed_mm.is_finite() {
             return None;
@@ -41,8 +29,7 @@ impl ContactReading {
                 magnitude_mm,
             })
         } else {
-            // A sub-micron interference reads as touch, the same dead-band the
-            // field applies, so the readout and the pixels agree.
+            // Sub-micron interference reads as touch, matching the field's dead-band.
             Some(Self {
                 kind: ContactReadingKind::Gap,
                 magnitude_mm,
@@ -51,14 +38,10 @@ impl ContactReading {
     }
 }
 
-/// The signed field value at a point inside a triangle, or `None` when nothing
-/// there was measured.
+/// Field value at a point inside a triangle, or `None` when no corner was measured.
 ///
-/// `barycentric` are the three corner weights from the ray hit, in triangle
-/// index order; the blend divides by the weight sum, so normalisation is not
-/// required. An unmeasured corner enters the blend as `FIELD_FAR_SENTINEL_MM`
-/// instead of infinity, so one missing corner cannot produce a NaN. A triangle
-/// with no measured corner returns `None`.
+/// `barycentric` is in triangle index order and need not be normalised. An
+/// unmeasured corner contributes `FIELD_FAR_SENTINEL_MM`.
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],
@@ -95,15 +78,12 @@ pub fn interpolate_field_at_triangle(
     Some(to_f32(blended))
 }
 
-/// Whether a value is unmeasured: infinite or NaN.
-///
-/// `NO_CONTACT_MM` is the field's spelling. `FIELD_FAR_SENTINEL_MM` (0.5) is the
-/// packed stand-in and is not reported as unmeasured here.
+/// Whether a field value is unmeasured (infinite or NaN). The packed
+/// `FIELD_FAR_SENTINEL_MM` stand-in counts as measured.
 pub fn is_no_contact(signed_mm: f32) -> bool {
     !signed_mm.is_finite()
 }
 
-/// A blended value narrowed back to the field's own precision.
 #[allow(clippy::cast_possible_truncation)]
 fn to_f32(value: f64) -> f32 {
     value as f32

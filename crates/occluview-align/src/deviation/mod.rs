@@ -1,6 +1,5 @@
-//! Signed nearest-surface deviation maps, statistics and colour.
-//!
-//! Only measured vertices supply the summary; unmeasured are counted by cause.
+//! Signed nearest-surface deviation maps, statistics and colour. Only measured
+//! vertices supply the summary; unmeasured vertices are counted by cause.
 
 mod measure;
 mod ramp;
@@ -13,25 +12,20 @@ pub use measure::deviation;
 pub use ramp::{deviation_colors, ramp_color, suggested_scale_mm};
 pub use stats::deviation_stats;
 
-/// Which way the two surfaces face each other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Orientation {
-    /// Only where the surfaces face the same way.
     #[default]
     Match,
-    /// Only where they face opposite ways, for a fixed mesh with inverted winding.
+    /// Only where they face opposite ways; for a fixed mesh with inverted winding.
     Inverted,
     Ignored,
 }
 
-/// Colour for a vertex whose deviation could not be measured.
 pub const NO_DATA_COLOR: [u8; 4] = [128, 128, 128, 255];
 
-/// Why a vertex does or does not carry a measurement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Validity {
     Measured,
-    /// No fixed surface within the influence radius.
     OutOfReach,
     /// The nearest fixed surface is its open border, so the distance is not a
     /// deviation.
@@ -41,7 +35,6 @@ pub enum Validity {
     Excluded,
 }
 
-/// What to measure and how far to look.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviationSettings {
     /// Farthest a moving vertex may look for fixed surface, in millimetres.

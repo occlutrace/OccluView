@@ -269,7 +269,6 @@ impl SculptSession {
             self.stroke_path = None;
             return Ok((Vec::new(), None, false));
         };
-        // A camera interval that changed without both ends finite cannot be interpolated.
         if let Some(previous) = self.stroke_path {
             let both_finite = previous.far.is_finite() && constraints.far.is_finite();
             if !both_finite

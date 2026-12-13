@@ -102,7 +102,6 @@ pub enum InputCheck {
 /// Where a candidate's motion came from (order defines family ids).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeedOrigin {
-    /// Current placement, or a caller's seed.
     Start,
     Landmarks,
     /// Look-alike places, surfaces facing the same way.
@@ -112,7 +111,6 @@ pub enum SeedOrigin {
     PrincipalFrame,
 }
 
-/// Stable family and proposal ordinals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CandidateId {
     pub family: u8,
@@ -160,31 +158,25 @@ pub struct ResidualSummary {
     pub median: f64,
     /// Area-weighted RMS.
     pub rms: f64,
-    /// Area-weighted 95th percentile.
     pub p95: f64,
 }
 
-/// What one pose is worth. The common region is the surface of either scan
-/// within 0.5 mm of the other and facing the way the normal policy asks.
+/// What one pose is worth; the common region is the surface of either scan within
+/// 0.5 mm of the other, facing as the normal policy asks.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "independent evidence passes have separate completeness invariants"
 )]
 pub struct CandidateEvidence {
-    /// Moving/fixed eligible areas.
     pub eligible_area_mm2: Metric<[f64; 2]>,
     /// Whether each scan was read on its triangles or an even cloud, moving then fixed.
     pub original_surface_exact: [bool; 2],
-    /// Moving/fixed share of eligible area within 0.2 mm of the other scan.
     pub coverage_02: Metric<[f64; 2]>,
-    /// Moving/fixed share of eligible area within 0.5 mm of the other scan.
     pub coverage_05: Metric<[f64; 2]>,
     /// Lesser of the two directions' common area, in square millimetres.
     pub common_area_mm2: Metric<f64>,
-    /// Common area divided by the smaller eligible area.
     pub overlap_smaller: Metric<f64>,
-    /// Distances over the common region, both directions.
     pub euclidean_mm: Metric<ResidualSummary>,
     /// Common area within 0.2 mm divided by common area.
     pub inlier_ratio: Metric<f64>,
@@ -196,11 +188,9 @@ pub struct CandidateEvidence {
     pub reciprocal_fraction: Metric<f64>,
     /// Area-weighted plane information of the common region, as rising eigenvalues.
     pub info_eigenvalues: Metric<[f64; 6]>,
-    /// The eigenvectors paired with `info_eigenvalues`.
     pub info_eigenvectors: Metric<[[f64; 6]; 6]>,
     /// Motions the common region does not constrain.
     pub weak_twists: Vec<[f64; 6]>,
-    /// Share by which this pose's score exceeds its best rival's.
     pub rival_gap: Metric<f64>,
     /// RMS over probes that did not seat the pose over those that did, floored at 0.02 mm.
     pub holdout_ratio: Metric<f64>,
@@ -216,7 +206,6 @@ pub struct CandidateEvidence {
     pub rival_probes_complete: bool,
 }
 
-/// Search domain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum SearchProfile {
     #[default]
@@ -225,7 +214,6 @@ pub enum SearchProfile {
     Local,
 }
 
-/// Meaning of eligible registration geometry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum RegionPolicy {
     /// All geometry remaining after exclusion masks.
@@ -238,7 +226,6 @@ pub enum RegionPolicy {
 /// Caller choices for one search.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchSettings {
-    /// Correspondence facing rule.
     pub normal_policy: NormalPolicy,
     pub profile: SearchProfile,
     /// Returned pose cap, effective range 1 through 5.
@@ -270,15 +257,10 @@ pub struct SearchWork {
 /// Versioned interpretation of a result, independent of scene authority.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchProvenance {
-    /// Settings in effect, after clamping.
     pub settings: SearchSettings,
-    /// Version of the physical evidence thresholds.
     pub threshold_set_id: &'static str,
-    /// Algorithm contract version.
     pub algorithm_version: u32,
-    /// Caller moving/fixed revision tokens.
     pub input_revisions: [u64; 2],
-    /// Whether each input carries exclusions.
     pub masked: [bool; 2],
 }
 
@@ -288,7 +270,6 @@ pub struct AlignmentCandidate {
     pub id: CandidateId,
     /// Correction; absolute scene affine is pose times authored affine.
     pub pose: Rigid,
-    /// Independent geometric confidence.
     pub confidence: Confidence,
     pub evidence: CandidateEvidence,
     /// Uncertainty and interruption explanations.
@@ -309,7 +290,6 @@ pub struct AlignmentSearchResult {
 }
 
 impl SearchSettings {
-    /// The preset of a profile, including its wall allowance.
     pub fn for_profile(profile: SearchProfile) -> Self {
         Self {
             normal_policy: NormalPolicy::Match,
@@ -335,7 +315,6 @@ pub struct MeshInput<'a> {
     pub soup: Soup<'a>,
     /// Authored local-to-world affine, including scale/shear if present.
     pub world_from_local: DAffine3,
-    /// Caller-owned geometry/pose/mask revision token.
     pub revision: u64,
 }
 /// Landmark coordinates in the corresponding mesh local frames.
@@ -343,7 +322,6 @@ pub struct MeshInput<'a> {
 pub struct PointPair {
     pub moving_local: DVec3,
     pub fixed_local: DVec3,
-    /// Optional moving/fixed local normals.
     pub normals_local: Option<[DVec3; 2]>,
 }
 /// Complete immutable registration input. Empty seed list starts at identity.

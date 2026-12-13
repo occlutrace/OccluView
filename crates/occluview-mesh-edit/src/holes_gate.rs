@@ -214,7 +214,6 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
 }
 
 /// Refuse a large triangle soup whose corners are not shared: filling it is quadratic.
-/// Below `SOUP_MIN_TRIANGLES` soups fill directly.
 pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEditError> {
     let triangles = mesh.triangle_count();
     const SOUP_MIN_TRIANGLES: usize = 20_000;

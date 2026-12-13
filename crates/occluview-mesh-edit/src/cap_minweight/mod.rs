@@ -18,8 +18,7 @@ use glam::{DVec3, Vec3};
 /// Longest rim the DP covers; longer rims are ear-clipped or split down to it.
 pub(super) const MIN_WEIGHT_MAX_RIM: usize = 512;
 
-/// Ceiling for the hierarchical path; equal to
-/// [`crate::holes::CLOSE_HOLES_EDGE_CEILING`].
+/// Ceiling for the hierarchical path; equal to [`crate::holes::CLOSE_HOLES_EDGE_CEILING`].
 pub(super) const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
 /// Cover a cyclic rim of up to [`MAX_RIM_EDGES_HIERARCHICAL`] points at minimum
@@ -54,8 +53,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
     let m = core.len();
     let points_f64: Vec<DVec3> = core.iter().map(|&point| points[point].as_dvec3()).collect();
 
-    // Work items are contiguous arcs of the core; each arc's endpoints are
-    // joined by an implicit chord, so an arc is the closed polygon to cover.
+    // Work items are contiguous arcs of the core, each closed by an implicit chord.
     let mut stack: Vec<Vec<usize>> = vec![(0..m).collect()];
     // Each split shrinks the arc, so the budget only trips on NaN positions.
     let mut rounds = 0_usize;

@@ -1,6 +1,6 @@
-//! Manual GPU acceptance render: a real scan pair measured and painted.
-//! Ignored by default; set `OCCLUVIEW_CONTACT_FIXTURES` to a directory holding
-//! an `upper`/`lower` pair and run with `--ignored`.
+//! Manual GPU acceptance render: a real scan pair measured and painted. Ignored
+//! by default; set `OCCLUVIEW_CONTACT_FIXTURES` to an `upper`/`lower` pair and run
+//! with `--ignored`.
 
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -209,7 +209,6 @@ fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
         "{id}: both scans must carry triangles"
     );
 
-    // The raw and flattened fields are both rendered.
     let cancel = occluview_align::CancelFlag::new();
     let measure = |flatten: bool| {
         compute_contact_field(
@@ -300,7 +299,6 @@ fn pair_diagonal_mm(subject: &[f32], antagonist: &[f32]) -> f64 {
     (span[0] * span[0] + span[1] * span[1] + span[2] * span[2]).sqrt()
 }
 
-/// Create the render directory, naming the case on failure.
 fn prepare_output_dir(case: &str) -> PathBuf {
     let dir = output_dir();
     std::fs::create_dir_all(&dir)
@@ -308,7 +306,6 @@ fn prepare_output_dir(case: &str) -> PathBuf {
     dir
 }
 
-/// Renders go under the workspace target directory, never the repository.
 fn output_dir() -> PathBuf {
     let mut dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     dir.pop();
@@ -318,9 +315,6 @@ fn output_dir() -> PathBuf {
     dir
 }
 
-/// A pair shifted apart by its own diagonal: no contact, no marks.
-#[test]
-#[ignore = "separate manual contact acceptance; requires private fixtures and a GPU, see module docs"]
 fn a_pair_that_cannot_meet_paints_nothing() {
     let (id, upper, lower) = available_fixtures()
         .into_iter()

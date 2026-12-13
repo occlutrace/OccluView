@@ -202,7 +202,6 @@ impl SculptSession {
         if a == c || a == d || b == c || b == d || c == d {
             return None;
         }
-        // Opposite corners need only be live; the collapse rewires without moving them.
         if !self.group_is_live(c) || !self.group_is_live(d) {
             return None;
         }

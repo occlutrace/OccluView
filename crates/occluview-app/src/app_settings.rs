@@ -29,7 +29,6 @@ impl ViewportBackground {
         matches!(self, Self::Dark)
     }
 
-    /// The sRGB-encoded clear color, used by UI surfaces painted around the render.
     pub(crate) const fn srgb(self) -> egui::Color32 {
         match self {
             Self::Gray => egui::Color32::from_rgb(226, 230, 234),
@@ -50,7 +49,6 @@ impl ViewportBackground {
     }
 }
 
-/// The inverse sRGB piecewise curve for one 0..255 channel.
 fn srgb_to_linear_channel(value: u8) -> f64 {
     let c = f64::from(value) / 255.0;
     if c <= 0.040_45 {
@@ -85,7 +83,6 @@ pub(crate) enum RulerLineAngle {
     /// The end follows the pointer along the line and reads out the angle.
     #[default]
     Free,
-    /// The end is the foot of the perpendicular and stays at 90 degrees.
     Perpendicular,
 }
 
@@ -111,7 +108,6 @@ impl ThemePreference {
     pub(crate) const OPTIONS: [Self; 2] = [Self::Light, Self::Dark];
 }
 
-/// Action for pixel-unit scroll input in the 3D viewport.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum ScrollBehavior {
     #[default]

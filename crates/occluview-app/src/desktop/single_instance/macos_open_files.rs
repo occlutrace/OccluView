@@ -1,8 +1,7 @@
 //! Finder document-open callbacks on winit's AppKit delegate.
 //!
 //! Finder delivers launch documents before eframe creates the window, so the
-//! selectors are added from an `applicationWillFinishLaunching:` observer. They
-//! go on the live class so winit's type identity and lifecycle are preserved.
+//! selectors go on the live delegate class from `applicationWillFinishLaunching:`.
 
 use objc2::ffi;
 use objc2::rc::Retained;
@@ -20,9 +19,7 @@ use std::path::PathBuf;
 use std::ptr::NonNull;
 use std::sync::Once;
 
-/// Adds the document selectors at most once, whichever caller comes first.
 static INSTALL: Once = Once::new();
-/// Registers the observer once before AppKit dispatches Finder's launch files.
 static OBSERVER_REGISTRATION: Once = Once::new();
 
 /// Both optional AppKit callbacks return void and accept two object arguments.
@@ -49,30 +46,25 @@ define_class!(
 );
 
 /// Add `AppKit`'s optional URL and legacy file-open callbacks to the live class.
-///
-/// The callbacks share the `void(id, SEL, id, id)` encoding `v@:@@`.
 fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     let urls_selector = sel!(application:openURLs:);
     let files_selector = sel!(application:openFiles:);
 
-    // Refuse when either selector is already installed, so another handler is
-    // not replaced and the pair stays together.
+    // Keep the pair together rather than replace another handler.
     if class.instance_method(urls_selector).is_some()
         || class.instance_method(files_selector).is_some()
     {
         return Err("the application delegate already owns a document-open selector");
     }
 
-    // SAFETY: `application_open_urls` has the AppKit object-pair ABI the
-    // selector expects, so transmuting it to `Imp` preserves the signature.
+    // SAFETY: `application_open_urls` has the selector's object-pair ABI.
     let urls_imp = unsafe {
         std::mem::transmute::<
             unsafe extern "C-unwind" fn(&AnyObject, Sel, &NSApplication, &NSArray<NSURL>),
             Imp,
         >(application_open_urls)
     };
-    // SAFETY: `application_open_files` has the same object-pair ABI, so the
-    // transmute to `Imp` preserves the signature.
+    // SAFETY: `application_open_files` has the same object-pair ABI.
     let files_imp = unsafe {
         std::mem::transmute::<
             unsafe extern "C-unwind" fn(&AnyObject, Sel, &NSApplication, &NSArray<NSString>),
@@ -82,8 +74,8 @@ fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     let class_ptr = std::ptr::from_ref(class).cast_mut();
     let encoding = OBJECT_PAIR_METHOD_ENCODING.as_ptr().cast::<c_char>();
 
-    // SAFETY: The class is the live winit delegate and each implementation has
-    // the AppKit selector's verified object-pair ABI.
+    // SAFETY: the class is the live delegate and both implementations match the
+    // selector ABI.
     unsafe {
         if !ffi::class_addMethod(class_ptr, urls_selector, urls_imp, encoding).as_bool() {
             return Err("could not add application:openURLs:");
@@ -95,9 +87,7 @@ fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Arrange for [`install`] to run as `NSApplication` finishes launching, before
-/// `AppKit` delivers the documents of a Finder launch. Call before the event
-/// loop runs; `winit` has set its delegate by the time the notification fires.
+/// Run [`install`] as `NSApplication` finishes launching. Call before the event loop.
 pub(super) fn install_when_launching() {
     OBSERVER_REGISTRATION.call_once(register_launch_observer);
 }
@@ -108,13 +98,11 @@ fn register_launch_observer() {
         return;
     }
 
-    // SAFETY: `new` is inherited from NSObject and returns a retained instance
-    // of the registered observer class.
+    // SAFETY: `new` is inherited from NSObject and returns a retained instance.
     let observer: Retained<LaunchObserver> = unsafe { msg_send![LaunchObserver::class(), new] };
     let center = NSNotificationCenter::defaultCenter();
-    // SAFETY: the notification center does not retain selector-based
-    // observers, so this instance is kept alive for the process by the
-    // `mem::forget` below.
+    // SAFETY: the center does not retain selector observers; `mem::forget` below
+    // keeps this one alive for the process.
     unsafe {
         center.addObserver_selector_name_object(
             observer.as_super().as_super(),
@@ -126,8 +114,7 @@ fn register_launch_observer() {
     std::mem::forget(observer);
 }
 
-/// Add the document handlers to `winit`'s `NSApplication` delegate. Runs at
-/// most once; later calls do nothing.
+/// Add the document handlers to winit's delegate. Later calls do nothing.
 pub(super) fn install() {
     INSTALL.call_once(install_now);
 }
@@ -152,8 +139,7 @@ fn install_now() {
     }
 }
 
-/// Convert `AppKit`'s array of file URLs or filesystem paths without lossy UTF-8
-/// conversion. The protocol's path-count limit is checked before reserve.
+/// Collect paths without lossy UTF-8. Returns `None` above the protocol path limit.
 fn file_paths<T: Message>(
     items: &NSArray<T>,
     file_representation: impl Fn(&T) -> Option<NonNull<c_char>>,
@@ -170,8 +156,7 @@ fn file_paths<T: Message>(
         let Some(representation) = file_representation(&item) else {
             continue;
         };
-        // SAFETY: Foundation returns a NUL-terminated filesystem path for the
-        // lifetime of the retained array item.
+        // SAFETY: Foundation returns a NUL-terminated path valid for the array item.
         let bytes = unsafe { CStr::from_ptr(representation.as_ptr()) }.to_bytes();
         if !bytes.is_empty() {
             paths.push(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())));

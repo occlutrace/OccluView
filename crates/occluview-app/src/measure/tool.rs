@@ -777,7 +777,7 @@ mod tests {
         (vertices, indices)
     }
 
-    /// A closed thick-walled shell: outer cube 10 mm, cavity 6 mm (2 mm wall).
+    /// A closed shell with a 2 mm wall.
     fn shell_scene() -> Scene {
         let (mut vertices, mut indices) = cube_parts(-5.0, 5.0, 0);
         let (inner_v, inner_i) = cube_parts(-3.0, 3.0, 8);

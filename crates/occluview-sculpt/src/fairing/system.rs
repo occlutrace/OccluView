@@ -137,8 +137,7 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
 }
 
 /// Fair one selection, writing `(vertex, target)` to `out` for every vertex that moves.
-/// `selection` holds 0..1 correction shares (zero holds the vertex); `feature_size_mm` is the
-/// detail size removed, not a gain or pass count.
+/// `selection` holds 0..1 shares (zero holds); `feature_size_mm` is the detail size removed.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

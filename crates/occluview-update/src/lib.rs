@@ -41,7 +41,6 @@ pub const PUBLISHED_PLATFORMS: &[&str] = &["windows-x86_64", "linux-x86_64", "ma
 /// means a field changed meaning and the manifest is refused.
 const MANIFEST_SCHEMA: u32 = 1;
 
-/// Default for a manifest written before the schema field existed.
 fn default_manifest_schema() -> u32 {
     MANIFEST_SCHEMA
 }
@@ -103,7 +102,6 @@ struct Manifest {
     platforms: BTreeMap<String, PlatformArtifact>,
 }
 
-/// A newer release the operator can choose to install.
 #[derive(Clone, Debug)]
 pub struct AvailableUpdate {
     pub version: semver::Version,

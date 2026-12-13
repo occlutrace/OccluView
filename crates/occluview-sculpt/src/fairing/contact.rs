@@ -57,9 +57,8 @@ pub struct FairingContactStats {
 }
 
 /// Fair one selection under a caller-owned position constraint; contact removes
-/// forbidden motion only. Every row is revisited so contact may slide or release.
-/// `constrain` gets `(vertex, original, proposed)`; an untouched vertex must
-/// return its proposed position unchanged.
+/// forbidden motion only. `constrain` gets `(vertex, original, proposed)`; an
+/// untouched vertex must return its proposed position unchanged.
 #[allow(clippy::too_many_arguments)]
 pub fn fair_selection_with_constraint<S, F>(
     surface: &S,

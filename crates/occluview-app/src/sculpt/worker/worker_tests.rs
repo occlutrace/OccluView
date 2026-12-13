@@ -1,7 +1,5 @@
 //! Tests for [`super`]: worker ordering, topology identity, pick readiness,
-//! cancellation, terminal failure, and the retry/full-sync recovery contract.
-//!
-//! A `#[path]` child module of the worker module.
+//! cancellation and recovery. A `#[path]` child module.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -423,8 +421,6 @@ fn a_full_queue_retires_only_the_finishing_strokes_own_dab() {
         strength: 1.0,
         view_dir: [0.0, 0.0, -1.0],
     };
-    // The real shape of queue pressure: whole strokes of four dabs and their
-    // end marker, until the bound is reached.
     for _ in 0..13 {
         for _ in 0..MAX_RAY_STEPS_PER_STROKE {
             let _ = queue.push_apply(stroke, BrushMode::Add, SculptTip::Ball, None, DabDose::FULL_DOSE);
@@ -694,8 +690,6 @@ fn repeated_completions_survive_scene_and_edit_state_commit() {
     }
 }
 
-/// A densifying stroke publishes appended rows and rewired faces; the
-/// committed mesh gets a new topology identity.
 #[test]
 fn a_densifying_stroke_publishes_local_rows_and_keeps_a_coarse_undo_baseline() {
     let mesh = coarse_ridge_mesh().expect("ridge mesh");
@@ -766,9 +760,7 @@ fn second_ray_stroke_undo_baseline_matches_the_previous_add_commit() {
     assert_eq!(second.before.topology_id(), first.mesh.topology_id());
 }
 
-/// A densified layer must be pickable before and after the commit, or no
-/// later stroke can land: the hit test builds no scan-sized BVH on the egui
-/// thread and relies on the warmed base tree plus the dirty-face list.
+/// The next stroke needs a pickable layer before and after the commit.
 #[test]
 fn a_densified_layer_is_still_pickable_so_the_next_stroke_can_land() {
     let mesh = coarse_ridge_mesh().expect("ridge mesh");
@@ -795,7 +787,6 @@ fn a_densified_layer_is_still_pickable_so_the_next_stroke_can_land() {
     assert!(completion.mesh.bvh_is_ready());
 }
 
-/// A live-remesh dab subdivides the surface through an append and face patch.
 #[test]
 fn a_topology_changing_dab_publishes_a_local_delta() {
     let worker = test_worker();
@@ -816,8 +807,7 @@ fn a_topology_changing_dab_publishes_a_local_delta() {
     );
 }
 
-/// The worker keeps its committed buffer token until the UI accepts the
-/// finished mesh, while live rows remain available for display.
+/// The committed buffer token stays frozen until the UI accepts the mesh.
 #[test]
 fn a_pending_topology_delta_leaves_the_worker_token_frozen() {
     let worker = test_worker();
@@ -832,9 +822,8 @@ fn a_pending_topology_delta_leaves_the_worker_token_frozen() {
     assert!(worker.live_geometry().expect("live geometry").0.len() > 4);
 }
 
-/// A dirty stroke without an undo baseline, or with a shadow whose vertex count
-/// changed, must latch a failure and stop the loop: publishing either one would
-/// hand the scene a mesh that no undo step can describe.
+/// A missing undo baseline or a shadow with a changed vertex count must latch a
+/// failure.
 #[test]
 fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
     let open_queued_stroke = |worker: &SculptWorker| {
@@ -859,8 +848,7 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
     );
     assert_no_further_output(&worker);
 
-    // A display shadow whose vertex count differs from the kernel mesh: the
-    // committed mesh would disagree with the vertices already on the GPU.
+    // A display shadow whose vertex count differs from the kernel mesh.
     let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
     let mut session = session_for(&mesh);
     session.dirty_stroke = true;
@@ -877,18 +865,15 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
     assert_no_further_output(&worker);
 }
 
-/// The worker hands its shutdown token into the kernel, so a dab already
-/// running stops instead of finishing a traversal whose result is discarded.
-/// The session is dropped mid-dab on every undo, layer removal and scene
-/// replace.
+/// The worker hands its shutdown token into the kernel so a running dab stops.
+/// The session is dropped mid-dab on undo, layer removal and scene replace.
 #[test]
 fn worker_passes_its_cancellation_token_into_the_kernel() {
     let mut worker = test_worker();
     let shadow = worker.shadow();
     let before = shadow.read().expect("the display shadow").clone();
 
-    // Hold the display shadow so the dab parks inside the session's baseline
-    // snapshot: past the worker's own top-of-loop check, before the kernel.
+    // Park the dab inside the baseline snapshot, before the kernel.
     let held = shadow
         .write()
         .expect("the test holds the shadow write lock");
@@ -899,7 +884,6 @@ fn worker_passes_its_cancellation_token_into_the_kernel() {
     );
     // Give the worker time to park on the held shadow before cancellation.
     thread::sleep(Duration::from_millis(200));
-    // The same store `Drop` makes when the session goes away.
     worker.state.stopping.store(true, Ordering::Release);
     drop(held);
 
@@ -922,7 +906,6 @@ fn worker_passes_its_cancellation_token_into_the_kernel() {
     assert!(worker.take_completion().is_none());
 }
 
-/// Wait for a terminal failure, giving up after two seconds.
 fn wait_for_error(worker: &SculptWorker) -> Option<SculptFailure> {
     let Ok(queue_state) = worker.queue.state.lock() else {
         return worker.take_error();
@@ -936,8 +919,7 @@ fn wait_for_error(worker: &SculptWorker) -> Option<SculptFailure> {
     worker.take_error()
 }
 
-/// After a terminal failure, a command queued behind it is never consumed or
-/// published.
+/// After a terminal failure, a queued command is never consumed.
 fn assert_no_further_output(worker: &SculptWorker) {
     assert!(
         worker.wait_until_idle(Duration::from_secs(2)),
@@ -976,8 +958,7 @@ fn terminal_output_guard_rejects_a_worker_that_is_only_idle() {
     assert_no_further_output(&worker);
 }
 
-/// A topology patch must match the current index prefix before it changes the
-/// live picker or enters the frame output queue.
+/// A topology patch must match the current index prefix.
 #[test]
 fn malformed_topology_delta_is_rejected_before_publication() {
     let worker = test_worker();
@@ -1003,18 +984,14 @@ fn malformed_topology_delta_is_rejected_before_publication() {
     assert!(!worker.has_pending_topology_delta());
 }
 
-/// A panic in the worker body must not take the viewer down or leave the stroke
-/// looking busy forever: the `catch_unwind` boundary in `spawn` has to latch a
-/// typed failure the UI can show and report it once. The kernel cannot unwind
-/// through a normal dab, so the test-only trigger panics the worker at its
-/// command boundary.
+/// A panic in the worker body must latch a typed failure the UI can show,
+/// without taking the viewer down. `spawn_panicking` panics at the command boundary.
 #[test]
 fn worker_entry_converts_panics_to_a_visible_failure() {
     let worker = SculptWorker::spawn_panicking(session_for(
         &quad_mesh(Some("worker-test")).expect("test mesh"),
     ));
 
-    // Any command drives the worker into its body; the panic happens there.
     assert!(worker.try_apply(dab(), BrushMode::Add));
 
     let failure = wait_for_error(&worker);
