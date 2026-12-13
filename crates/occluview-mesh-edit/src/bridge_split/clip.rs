@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use glam::DVec3;
 
 use super::attributes::{interpolate_vertex, VertexAttributeKey};
-pub(crate) use super::lineage::{ClipProvenance, LineageKey, VertexLineage};
+pub(super) use super::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use super::lineage::build_source_lineage;
 use super::validate::{normalize_request, prepare_bridge_split, NormalizedBridgeSplitRequest};
 use crate::topology::{canonical_topology, CanonicalTopology, TopologyWeldPolicy};
@@ -57,14 +57,14 @@ enum PlaneClass {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct OpenBridgeSplit {
-    pub(crate) part_a: MeshEditBuffers,
-    pub(crate) part_b: MeshEditBuffers,
-    pub(crate) part_a_cut_edges: Vec<[u32; 2]>,
-    pub(crate) part_b_cut_edges: Vec<[u32; 2]>,
-    pub(crate) part_a_provenance: ClipProvenance,
-    pub(crate) part_b_provenance: ClipProvenance,
-    pub(crate) report: BridgeSplitReport,
+pub(super) struct OpenBridgeSplit {
+    pub(super) part_a: MeshEditBuffers,
+    pub(super) part_b: MeshEditBuffers,
+    pub(super) part_a_cut_edges: Vec<[u32; 2]>,
+    pub(super) part_b_cut_edges: Vec<[u32; 2]>,
+    pub(super) part_a_provenance: ClipProvenance,
+    pub(super) part_b_provenance: ClipProvenance,
+    pub(super) report: BridgeSplitReport,
 }
 
 struct PartBuilder {
@@ -191,7 +191,7 @@ impl PartBuilder {
     }
 }
 
-pub(crate) fn clip_bridge_open(
+pub(super) fn clip_bridge_open(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
 ) -> Result<OpenBridgeSplit, BridgeSplitError> {
@@ -199,7 +199,7 @@ pub(crate) fn clip_bridge_open(
     clip_with_prepared_topology(mesh, prepared.request, prepared.topology)
 }
 
-pub(crate) fn clip_bridge_surface_open(
+pub(super) fn clip_bridge_surface_open(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
 ) -> Result<OpenBridgeSplit, BridgeSplitError> {
@@ -578,8 +578,8 @@ fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
         .min(kerf_mm * 0.05)
 }
 
-#[allow(clippy::cast_possible_truncation)]
-fn finite_f64_to_f32(value: f64) -> f32 {
+#[expect(clippy::cast_possible_truncation)]
+pub(super) fn finite_f64_to_f32(value: f64) -> f32 {
     debug_assert!(value.is_finite());
     value as f32
 }

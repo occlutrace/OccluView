@@ -13,11 +13,14 @@ pub struct MeshBuilder {
     outgrew_source: bool,
 }
 
+/// Bytes charged per pushed vertex; must equal size_of::<Vertex>().
 const BYTES_PER_VERTEX: u64 = 36;
+/// Bytes charged per pushed index; must equal size_of::<u32>().
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
-    /// Multiplier applied to the input size by [`Self::from_input_of`].
+    /// Geometry budget per source byte applied by [`Self::from_input_of`]; a mesh
+    /// that exceeds it fails with [`CoreError::MeshOutgrewItsSource`].
     pub const MAX_GEOMETRY_BYTES_PER_INPUT_BYTE: u64 = 12;
 
     /// Create an empty builder with no byte budget.
@@ -69,7 +72,8 @@ impl MeshBuilder {
             + (self.indices.len() as u64).saturating_mul(BYTES_PER_INDEX)
     }
 
-    /// Reserve space for `vertices` vertices and `indices` indices.
+    /// Reserve space for `vertices` vertices and `indices` indices. The reservation
+    /// is not charged against the budget set by [`Self::from_input_of`].
     #[inline]
     #[must_use]
     pub fn reserve(mut self, vertices: usize, indices: usize) -> Self {
@@ -78,7 +82,8 @@ impl MeshBuilder {
         self
     }
 
-    /// Push a vertex; over budget it is dropped, the returned index repeats, and `build` fails.
+    /// Push a vertex and return its index. Over budget the vertex is dropped, the
+    /// last stored index is returned (0 when none is stored), and `build` fails.
     #[inline]
     pub fn push_vertex(&mut self, v: Vertex) -> u32 {
         if !self.within_budget(BYTES_PER_VERTEX) {
@@ -107,21 +112,18 @@ impl MeshBuilder {
             let Some(&vertex) = self.indices.get(corner) else {
                 break;
             };
-            let Some(slot) = usize::try_from(vertex)
-                .ok()
-                .and_then(|at| first.get_mut(at))
-            else {
-                // An index the builder never produced: `Mesh::new` refuses it.
+            let Some(at) = usize::try_from(vertex).ok() else {
+                continue;
+            };
+            let Some(slot) = first.get_mut(at) else {
+                // A triangle index the builder never produced; `Mesh::new` refuses it.
                 continue;
             };
             let wanted = key(*uv);
             match *slot {
                 None => {
                     *slot = Some(wanted);
-                    if let Some(own) = usize::try_from(vertex)
-                        .ok()
-                        .and_then(|at| self.vertices.get_mut(at))
-                    {
+                    if let Some(own) = self.vertices.get_mut(at) {
                         own.uv = *uv;
                     }
                 }
@@ -130,10 +132,7 @@ impl MeshBuilder {
                     let copy = match copies.entry((vertex, wanted)) {
                         Entry::Occupied(known) => *known.get(),
                         Entry::Vacant(room) => {
-                            let source = usize::try_from(vertex)
-                                .ok()
-                                .and_then(|at| self.vertices.get(at))
-                                .copied();
+                            let source = self.vertices.get(at).copied();
                             let Some(mut duplicate) = source else {
                                 continue;
                             };
@@ -149,7 +148,7 @@ impl MeshBuilder {
         }
     }
 
-    /// Append one triangle, dropped when it would exceed the byte budget.
+    /// Append one triangle; over the byte budget it is dropped and `build` fails.
     #[inline]
     pub fn push_triangle(&mut self, a: u32, b: u32, c: u32) {
         if !self.within_budget(BYTES_PER_INDEX * 3) {
@@ -159,6 +158,30 @@ impl MeshBuilder {
         self.indices.extend_from_slice(&[a, b, c]);
     }
 
+    fn finish(
+        self,
+        build: impl FnOnce(Option<String>, Vec<Vertex>, Vec<u32>) -> Result<Mesh, CoreError>,
+    ) -> Result<Mesh, CoreError> {
+        if let Some(error) = self.outgrew_error() {
+            return Err(error);
+        }
+        let mut mesh = if self.force_point_cloud {
+            Mesh::point_cloud(self.name, self.vertices)
+        } else {
+            build(self.name, self.vertices, self.indices)?
+        };
+        mesh.has_uvs |= self.uvs_declared;
+        Ok(mesh)
+    }
+
+    fn outgrew_error(&self) -> Option<CoreError> {
+        self.outgrew_source.then(|| CoreError::MeshOutgrewItsSource {
+            mesh_bytes: self.mesh_bytes(),
+            input_bytes: self.mesh_byte_budget.unwrap_or(0)
+                / Self::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE,
+        })
+    }
+
     /// Finalize into a [`Mesh`], validating indices. Errors are those of [`Mesh::new`].
     ///
     /// # Errors
@@ -166,20 +189,7 @@ impl MeshBuilder {
     /// Returns [`CoreError::MeshOutgrewItsSource`] if a push exceeded the byte budget,
     /// or an error from [`Mesh::new`] for invalid indices.
     pub fn build(self) -> Result<Mesh, CoreError> {
-        if self.outgrew_source {
-            return Err(CoreError::MeshOutgrewItsSource {
-                mesh_bytes: self.mesh_bytes(),
-                input_bytes: self.mesh_byte_budget.unwrap_or(0)
-                    / Self::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE,
-            });
-        }
-        let mut mesh = if self.force_point_cloud {
-            Mesh::point_cloud(self.name, self.vertices)
-        } else {
-            Mesh::new(self.name, self.vertices, self.indices)?
-        };
-        mesh.has_uvs |= self.uvs_declared;
-        Ok(mesh)
+        self.finish(Mesh::new)
     }
 
     /// Finalize for rendering rather than editing; errors are those of [`Mesh::new_for_preview`].
@@ -189,20 +199,7 @@ impl MeshBuilder {
     /// Returns [`CoreError::MeshOutgrewItsSource`] if a push exceeded the byte budget,
     /// or an error from [`Mesh::new_for_preview`] for invalid indices.
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {
-        if self.outgrew_source {
-            return Err(CoreError::MeshOutgrewItsSource {
-                mesh_bytes: self.mesh_bytes(),
-                input_bytes: self.mesh_byte_budget.unwrap_or(0)
-                    / Self::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE,
-            });
-        }
-        let mut mesh = if self.force_point_cloud {
-            Mesh::point_cloud(self.name, self.vertices)
-        } else {
-            Mesh::new_for_preview(self.name, self.vertices, self.indices)?
-        };
-        mesh.has_uvs |= self.uvs_declared;
-        Ok(mesh)
+        self.finish(Mesh::new_for_preview)
     }
 }
 

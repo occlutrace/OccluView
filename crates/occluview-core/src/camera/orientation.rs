@@ -1,16 +1,19 @@
+//! View basis, eye position and yaw/pitch conversion.
+
 use glam::{Quat, Vec3};
 
 use super::Camera;
 
 impl Camera {
-    /// Return the unit vector from the eye toward the target.
+    /// Return the unit vector from the eye toward the target; zero when the eye
+    /// coincides with the target.
     #[must_use]
     pub fn view_direction(self) -> Vec3 {
         (self.target - self.eye()).normalize_or_zero()
     }
 
-    /// Stable up vector for the current view.
-    /// Falls back to world Y when the orientation is degenerate.
+    /// Unit up vector of the current view; world Y when the orientation is
+    /// degenerate.
     #[must_use]
     pub fn view_up(self) -> Vec3 {
         self.view_basis()
@@ -57,7 +60,8 @@ impl Camera {
         self.pitch = pitch;
     }
 
-    /// Return the eye position along the view direction at `distance` from the target.
+    /// Return the eye position `distance` millimeters behind the target along
+    /// the view direction.
     #[must_use]
     pub fn eye(self) -> Vec3 {
         let dir = (self.resolved_orientation() * Vec3::Z).normalize_or_zero();
@@ -74,6 +78,7 @@ fn orientation_from_yaw_pitch(yaw: f32, pitch: f32) -> Quat {
     Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-pitch)
 }
 
+/// Split an eye direction into yaw and pitch, choosing the pitch branch nearest `reference_pitch`.
 fn yaw_pitch_from_direction_near(dir: Vec3, reference_pitch: f32) -> (f32, f32) {
     let yaw = wrap_angle_rad(dir.x.atan2(dir.z));
     let pitch = dir.y.clamp(-1.0, 1.0).asin();

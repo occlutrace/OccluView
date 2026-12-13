@@ -1,6 +1,15 @@
+//! Two-dimensional predicates for cut rims projected onto the separator plane.
+//!
+//! All coordinates are millimeters in the projected plane; loops are closed
+//! implicitly (the last vertex joins the first). The quadratic crossing tests use
+//! a pair budget and report exhaustion as a crossing, so a dense rim is refused
+//! instead of stalling.
+
+/// Point in the projected separator plane, in millimeters.
 pub(super) type Point2 = [f64; 2];
 
-pub(super) fn polygon_area(points: &[Point2]) -> f64 {
+/// Shoelace area in projected units; positive for a counter-clockwise rim.
+pub(super) fn signed_polygon_area(points: &[Point2]) -> f64 {
     points
         .iter()
         .enumerate()
@@ -12,6 +21,7 @@ pub(super) fn polygon_area(points: &[Point2]) -> f64 {
         * 0.5
 }
 
+/// Even-odd test; a point on an edge or a vertex counts as inside.
 pub(super) fn point_in_or_on_polygon(point: Point2, polygon: &[Point2]) -> bool {
     let mut inside = false;
     for index in 0..polygon.len() {
@@ -39,7 +49,8 @@ fn point_on_segment(point: Point2, a: Point2, b: Point2) -> bool {
         && ap[0] * (point[0] - b[0]) + ap[1] * (point[1] - b[1]) <= 1.0e-10 * scale * scale
 }
 
-/// Whether two projected boundaries cross; shares the pair budget below.
+/// Whether two closed rims touch or cross, using the same pair budget as
+/// `loop_self_intersects`; budget exhaustion counts as a crossing.
 pub(super) fn loops_cross(left: &[Point2], right: &[Point2]) -> bool {
     let (left_len, right_len) = (left.len(), right.len());
     let mut pairs_left = LOOP_SELF_INTERSECTION_PAIR_BUDGET;
@@ -65,6 +76,7 @@ pub(super) fn loops_cross(left: &[Point2], right: &[Point2]) -> bool {
 /// crossing, so a dense scan is refused instead of stalling.
 const LOOP_SELF_INTERSECTION_PAIR_BUDGET: u64 = 5_000_000;
 
+/// Whether a closed rim crosses itself; adjacent edges that share an endpoint are skipped.
 pub(super) fn loop_self_intersects(points: &[Point2]) -> bool {
     let len = points.len();
     let mut pairs_left = LOOP_SELF_INTERSECTION_PAIR_BUDGET;

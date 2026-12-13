@@ -61,15 +61,6 @@ mod tests {
         assert!(format!("{e}").contains('7'));
     }
 
-    fn variant_name(error: &CoreError) -> &'static str {
-        match error {
-            CoreError::IndexOutOfRange { .. } => "IndexOutOfRange",
-            CoreError::IndexCountNotMultipleOfThree { .. } => "IndexCountNotMultipleOfThree",
-            CoreError::Geometry(_) => "Geometry",
-            CoreError::MeshOutgrewItsSource { .. } => "MeshOutgrewItsSource",
-        }
-    }
-
     #[test]
     fn every_core_error_variant_renders_an_operator_message() {
         let variants = [
@@ -86,7 +77,6 @@ mod tests {
             },
         ];
         for variant in &variants {
-            assert!(!variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(

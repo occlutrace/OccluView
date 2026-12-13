@@ -1,13 +1,14 @@
-//! Mesh data model.
+//! Mesh data model: vertices, triangle indices, an optional texture, and the
+//! lazily built bounds, principal frame and picking tree that travel with it.
 //!
-//! [`Mesh`] carries geometry from loaders through the scene graph to the
-//! renderer. GPU buffers, file parsing and normal repair live elsewhere.
+//! File parsing, GPU upload and rendering live in other crates. Triangle meshes
+//! built through [`Mesh::new`] get missing or flat normals repaired here in
+//! `normals`; point clouds keep the normals they arrived with.
 
 mod builder;
 mod bvh;
 mod memory;
 mod normals;
-pub use occluview_geometry::accumulate_smooth_normals;
 mod pick;
 mod principal_axis;
 mod sculpt;
@@ -17,12 +18,17 @@ mod vertex;
 #[cfg(test)]
 mod tests;
 
-use crate::bbox::Aabb;
-use crate::error::CoreError;
-use bvh::TriangleBvh;
-use glam::Vec3;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
+
+use glam::Vec3;
+
+use crate::bbox::Aabb;
+use crate::error::CoreError;
+
+use bvh::TriangleBvh;
+
+pub use occluview_geometry::accumulate_smooth_normals;
 
 pub use builder::MeshBuilder;
 pub use principal_axis::PrincipalFrame;
@@ -53,7 +59,8 @@ pub enum MeshKind {
 pub struct LiveRayPick<'a> {
     /// Snapshot positions, at least as many as the mesh holds.
     pub vertices: &'a [Vertex],
-    /// Triangles whose live bounds are checked directly; sorted and deduplicated.
+    /// Ascending, deduplicated triangle indices whose live bounds are checked
+    /// separately; the tree skips them by binary search, so the order is required.
     pub dirty_triangles: &'a [usize],
     /// Live topology when it changed; `None` uses the mesh's indices.
     pub indices: Option<&'a [u32]>,
@@ -156,10 +163,13 @@ impl Mesh {
         }
     }
 
-    /// Build from parts; fails on out-of-range indices or a count not divisible by three.
+    /// Build an editable triangle mesh. Normals are repaired for editing: missing
+    /// ones are filled and flat facet normals replaced.
     ///
     /// # Errors
-    /// [`CoreError::IndexCountNotMultipleOfThree`] or [`CoreError::IndexOutOfRange`] for malformed input.
+    /// [`CoreError::IndexCountNotMultipleOfThree`] when the index count is not a
+    /// multiple of three, [`CoreError::IndexOutOfRange`] when an index is not
+    /// below `vertices.len()`.
     pub fn new(
         name: Option<String>,
         vertices: Vec<Vertex>,
@@ -168,7 +178,9 @@ impl Mesh {
         Self::new_with_normal_policy(name, vertices, indices, MeshNormalPolicy::RepairForEditing)
     }
 
-    /// Rebuild a sculpt snapshot, keeping authored normals; fails like [`Mesh::new`].
+    /// Build a triangle mesh and keep every authored normal as supplied.
+    ///
+    /// Validates shape like [`Mesh::new`] but skips all normal repair.
     ///
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
@@ -213,8 +225,8 @@ impl Mesh {
         })
     }
 
-    /// Build a preview mesh: authored normals kept, no principal frame; fails like
-    /// [`Mesh::new`].
+    /// Build a render-only triangle mesh: no principal frame is computed, and
+    /// normals are kept as authored unless no vertex has a usable one.
     ///
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
@@ -329,14 +341,17 @@ impl Mesh {
         }
     }
 
-    /// GPU-upload token; cloning preserves it, a texture change mints one.
+    /// GPU-upload token. A clone keeps it and the vertex-only sculpt constructors
+    /// keep it; attaching or removing a texture, or building a mesh with new
+    /// indices, mints a new one.
     #[inline]
     #[must_use]
     pub fn topology_id(&self) -> u64 {
         self.topology_id
     }
 
-    /// Identity of positions and indices; changes on sculpt, unlike [`Mesh::topology_id`].
+    /// Identity of the vertex positions and indices. A clone keeps it; every
+    /// sculpt constructor that takes new vertices or indices mints a new one.
     #[inline]
     #[must_use]
     pub fn geometry_id(&self) -> u64 {
@@ -398,7 +413,7 @@ impl Mesh {
     }
 }
 
-pub(super) fn next_mesh_topology_id() -> u64 {
+fn next_mesh_topology_id() -> u64 {
     NEXT_MESH_TOPOLOGY_ID.fetch_add(1, Ordering::Relaxed)
 }
 

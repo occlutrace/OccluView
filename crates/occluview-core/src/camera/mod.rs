@@ -22,7 +22,7 @@ pub const MIN_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
 pub const BBOX_FRAME_FILL: f32 = 0.7;
 
 /// Largest orthographic view height in millimeters; zoom clamps to it.
-pub(super) const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
+pub(in crate::camera) const MAX_ORTHOGRAPHIC_HEIGHT_MM: f32 = 1.0e6;
 
 /// Projection model used to render the camera.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
