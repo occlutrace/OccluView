@@ -1,5 +1,4 @@
-//! Scene graph: placed meshes plus scene-wide display state. Loaders produce
-//! meshes, the app composes the scene, the renderer consumes it.
+//! Scene graph: placed meshes plus scene-wide display state.
 
 mod id;
 mod material;
@@ -82,8 +81,7 @@ impl Scene {
         &mut self.meshes
     }
 
-    /// Estimated memory for this scene's layers and rendering. A mesh shared by
-    /// several layers is counted once per layer.
+    /// Estimated memory for layers and rendering; a shared mesh counts once per layer.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self
@@ -106,8 +104,7 @@ impl Scene {
 }
 
 impl Scene {
-    /// Bounding box of all visible meshes, transformed. Returns [`Aabb::EMPTY`]
-    /// when there are none.
+    /// Bounding box of all visible meshes, or [`Aabb::EMPTY`] when there are none.
     #[must_use]
     pub fn bbox(&self) -> Aabb {
         self.meshes
@@ -118,8 +115,6 @@ impl Scene {
     }
 }
 
-/// The axis-aligned box enclosing `bbox`'s transformed corners. Rotation grows
-/// the box, which is conservative and expected.
 fn transform_bbox(bbox: Aabb, t: Affine3A) -> Aabb {
     // EMPTY corners are infinite, so keep it as the fold identity.
     if bbox.is_empty() {

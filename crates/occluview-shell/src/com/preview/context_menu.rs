@@ -45,7 +45,7 @@ impl PreviewHandler {
             return;
         };
 
-        // The menu references, not copies, these bitmaps; free them after the menu.
+        // The menu references, not copies, the icon bitmaps; free them after the menu.
         let mut icons: Vec<HBITMAP> = Vec::new();
         let mut default_id: Option<u32> = None;
         for entry in PREVIEW_MENU_LAYOUT {
@@ -193,7 +193,6 @@ impl PreviewHandler {
 
     fn launch_in_app(&self, hwnd: HWND) {
         let Some(path) = self.source.borrow().path().map(PathBuf::from) else {
-            // Stream-only preview with no filesystem path: nothing to launch.
             return;
         };
         super::super::app_launch::launch_in_app(hwnd, &path);

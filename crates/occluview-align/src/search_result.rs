@@ -1,7 +1,6 @@
 //! Result types for scan-to-scan registration, in millimetres.
 //!
-//! A pose is a rigid correction of the snapshotted moving frame. Absent evidence
-//! is reported as missing, never as zero.
+//! A pose corrects the snapshotted moving frame; missing evidence is never zero.
 
 use crate::{FitRejection, Rigid, Soup};
 use glam::{DAffine3, DVec3};
@@ -10,18 +9,13 @@ use std::time::Duration;
 /// Evidence class; accepting a pose does not change this class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Confidence {
-    /// Complete independent geometric verification.
     Verified,
-    /// Useful supported geometry with remaining uncertainty.
     Probable,
-    /// Supported geometry permits competing motions.
     Ambiguous,
-    /// Insufficient independent evidence.
     #[default]
     Weak,
 }
 
-/// Why the search stopped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Completion {
     Complete,
@@ -31,17 +25,14 @@ pub enum Completion {
     ResourceLimit,
 }
 
-/// Correspondence orientation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum NormalPolicy {
     #[default]
     Match,
     Opposed,
-    /// Either facing; both are searched.
     Unsigned,
 }
 
-/// Why a measurement is unavailable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MissingReason {
     NoSupport,
@@ -49,7 +40,6 @@ pub enum MissingReason {
     NotEvaluated,
 }
 
-/// Numeric field and side for an invalid input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputField {
     MovingPositions,
@@ -63,13 +53,10 @@ pub enum InputField {
     LandmarkNormals,
 }
 
-/// The only numeric hard error; indices address scalars in the named field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AlignmentInputError {
-    /// Encountered a NaN or infinity, including in excluded geometry.
     NonFinite {
         field: InputField,
-        /// Scalar index within that field (seeds/normals are flattened).
         index: usize,
     },
 }
@@ -89,12 +76,9 @@ impl<T> Default for Metric<T> {
 /// Input validation coverage; incomplete checking forbids high confidence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputCheck {
-    /// All supplied numeric fields have been checked.
     Complete,
-    /// Validation ended before the remaining scalars were read.
     Partial {
         checked: usize,
-        /// Total scalar count, saturated if necessary.
         total: usize,
     },
 }
@@ -104,9 +88,7 @@ pub enum InputCheck {
 pub enum SeedOrigin {
     Start,
     Landmarks,
-    /// Look-alike places, surfaces facing the same way.
     FeatureSame,
-    /// Look-alike places, surfaces facing opposite ways.
     FeatureOpposed,
     PrincipalFrame,
 }
@@ -138,31 +120,25 @@ pub enum EvidenceReason {
     UnobservableMotion,
     CloseRival,
     PolicyConflict,
-    /// The two surfaces differ in size: other units, or a deformed object.
     SuspectedUnitsOrDeformation,
-    /// Triangles of a scan do not face one way; its normals are unreliable.
     MissingNormals,
     UnvalidatedInput,
     BudgetExhausted,
-    /// Finite zero seed quaternion was replaced with identity.
     InvalidSeed,
     LandmarkRejected(FitRejection),
     UniquenessNotEstablished,
     InvalidTopology,
 }
 
-/// Residual statistics on the stated population, in millimetres.
+/// Area-weighted residual statistics in millimetres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ResidualSummary {
-    /// Area-weighted median.
     pub median: f64,
-    /// Area-weighted RMS.
     pub rms: f64,
     pub p95: f64,
 }
 
-/// What one pose is worth; the common region is the surface of either scan within
-/// 0.5 mm of the other, facing as the normal policy asks.
+/// What one pose is worth: the common region within 0.5 mm, facing as the policy asks.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -174,22 +150,15 @@ pub struct CandidateEvidence {
     pub original_surface_exact: [bool; 2],
     pub coverage_02: Metric<[f64; 2]>,
     pub coverage_05: Metric<[f64; 2]>,
-    /// Lesser of the two directions' common area, in square millimetres.
     pub common_area_mm2: Metric<f64>,
     pub overlap_smaller: Metric<f64>,
     pub euclidean_mm: Metric<ResidualSummary>,
-    /// Common area within 0.2 mm divided by common area.
     pub inlier_ratio: Metric<f64>,
-    /// Lesser directional count of occupied 1 mm cells of the common region.
     pub effective_cells: Metric<u32>,
-    /// Common area divided by all area within 0.5 mm, whichever way it faces.
     pub orientation_fraction: Metric<f64>,
-    /// Lesser directional common area divided by the greater.
     pub reciprocal_fraction: Metric<f64>,
-    /// Area-weighted plane information of the common region, as rising eigenvalues.
     pub info_eigenvalues: Metric<[f64; 6]>,
     pub info_eigenvectors: Metric<[[f64; 6]; 6]>,
-    /// Motions the common region does not constrain.
     pub weak_twists: Vec<[f64; 6]>,
     pub rival_gap: Metric<f64>,
     /// RMS over probes that did not seat the pose over those that did, floored at 0.02 mm.
@@ -198,7 +167,6 @@ pub struct CandidateEvidence {
     pub jackknife_mm_deg: Metric<[f64; 2]>,
     /// Common area of both directions with a falloff by standoff; the ranking objective.
     pub score: Metric<f64>,
-    /// Fractional growth of the moving surface that would improve the fit; zero for scans of one object.
     pub size_trend: Metric<f64>,
     pub verification_complete: bool,
     pub holdout_complete: bool,
@@ -216,10 +184,8 @@ pub enum SearchProfile {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum RegionPolicy {
-    /// All geometry remaining after exclusion masks.
     #[default]
     AllEligible,
-    /// Operator reference region; outside remains measurable.
     ReferenceRoi,
 }
 
@@ -234,7 +200,6 @@ pub struct SearchSettings {
     pub wall_limit: Duration,
 }
 
-/// Motions of one origin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FamilyEvidence {
     pub family: SeedOrigin,
@@ -245,7 +210,6 @@ pub struct FamilyEvidence {
 /// Completed work; elapsed wall time is not part of the deterministic result.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SearchWork {
-    /// Motions examined and candidates returned, per origin.
     pub families: Vec<FamilyEvidence>,
     pub examined_poses: u64,
     pub retained_poses: u32,
@@ -271,9 +235,7 @@ pub struct AlignmentCandidate {
     pub pose: Rigid,
     pub confidence: Confidence,
     pub evidence: CandidateEvidence,
-    /// Uncertainty and interruption explanations.
     pub reasons: Vec<EvidenceReason>,
-    /// Where the motion came from.
     pub seeds: Vec<SeedOrigin>,
     pub refinement: RefinementTermination,
 }
@@ -312,11 +274,9 @@ impl Default for SearchSettings {
 #[derive(Clone, Copy, Debug)]
 pub struct MeshInput<'a> {
     pub soup: Soup<'a>,
-    /// Authored local-to-world affine, including scale/shear if present.
     pub world_from_local: DAffine3,
     pub revision: u64,
 }
-/// Landmark coordinates in the corresponding mesh local frames.
 #[derive(Clone, Copy, Debug)]
 pub struct PointPair {
     pub moving_local: DVec3,
@@ -330,6 +290,5 @@ pub struct AlignmentInput<'a> {
     pub fixed: MeshInput<'a>,
     /// Optional operator constraints; an unusable set is reported, not fatal.
     pub landmarks: &'a [PointPair],
-    /// Optional rigid corrections of the authored moving frame.
     pub seeds: &'a [Rigid],
 }

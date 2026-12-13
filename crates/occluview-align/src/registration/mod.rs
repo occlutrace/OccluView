@@ -1,6 +1,5 @@
 //! Searches for the rigid motion that brings a moving scan onto a fixed one.
-//! Both scans are read as even clouds and scored in both directions; work order
-//! is fixed, so equal input gives an equal result. A stopped search returns its poses.
+//! Equal input gives equal output; a stopped search returns its poses.
 
 mod cloud;
 mod consensus;
@@ -27,7 +26,6 @@ pub(crate) struct SeatedPose {
     pub termination: RefinementTermination,
 }
 
-/// The outcome of one search.
 #[derive(Default)]
 pub(crate) struct SearchResult {
     /// Best first; never empty when both surfaces are usable and the search reached its starts.

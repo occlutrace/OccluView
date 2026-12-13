@@ -10,7 +10,6 @@ pub fn format_contact_value(magnitude_mm: f64) -> String {
     }
 }
 
-/// Same reading in `unit`; inches keep four decimals.
 #[must_use]
 pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> String {
     match unit {

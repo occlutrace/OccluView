@@ -7,21 +7,16 @@ pub struct MeshBuilder {
     name: Option<String>,
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
-    /// Make `build()` produce a [`crate::MeshKind::PointCloud`] regardless of indices.
     force_point_cloud: bool,
     uvs_declared: bool,
-    /// Geometry-byte budget derived from the source file size; `None` is unbounded.
     mesh_byte_budget: Option<u64>,
     outgrew_source: bool,
 }
 
-/// Bytes charged per vertex in the input budget.
 const BYTES_PER_VERTEX: u64 = 36;
-/// Bytes charged per index in the input budget.
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
-    /// Largest allowed ratio of geometry bytes to input bytes.
     pub const MAX_GEOMETRY_BYTES_PER_INPUT_BYTE: u64 = 12;
 
     #[inline]
@@ -30,9 +25,6 @@ impl MeshBuilder {
         Self::default()
     }
 
-    /// Mark the result as a point cloud (no triangle connectivity).
-    #[inline]
-    #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {
         self.force_point_cloud = true;
         self
@@ -50,8 +42,8 @@ impl MeshBuilder {
         self
     }
 
-    /// Bound the geometry by the source file size. Over-budget pushes are dropped
-    /// and `build` returns [`CoreError::MeshOutgrewItsSource`].
+    /// Bound the geometry by the source file size; over-budget pushes are dropped and
+    /// `build` returns [`CoreError::MeshOutgrewItsSource`].
     #[inline]
     #[must_use]
     pub const fn from_input_of(mut self, input_bytes: usize) -> Self {
@@ -81,7 +73,7 @@ impl MeshBuilder {
     }
 
     /// Push a vertex; returns its index. Over budget the vertex is dropped, the
-    /// returned index is reused, and `build` reports the failure.
+    /// returned index repeats the previous one, and `build` reports the failure.
     #[inline]
     pub fn push_vertex(&mut self, v: Vertex) -> u32 {
         if !self.within_budget(BYTES_PER_VERTEX) {
@@ -93,9 +85,8 @@ impl MeshBuilder {
         idx
     }
 
-    /// Give every face corner its own texture coordinate, one per index in index
-    /// order. A seam vertex is copied once per distinct coordinate. A list whose
-    /// length differs from the index count is ignored.
+    /// Give every face corner its own texture coordinate, splitting seam vertices.
+    /// A list whose length differs from the index count is ignored.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
         use std::collections::hash_map::Entry;
         use std::collections::HashMap;
@@ -181,7 +172,7 @@ impl MeshBuilder {
         Ok(mesh)
     }
 
-    /// Finalize into a mesh for rendering rather than editing. Errors are those of
+    /// Finalize for rendering rather than editing; errors are those of
     /// [`Mesh::new_for_preview`].
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {
         if self.outgrew_source {

@@ -28,9 +28,8 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`. `magic` must be the whole
-/// file: binary STL is recognised by exact size. Errors with [`FormatError::Unsupported`]
-/// when neither matches.
+/// Detect the format, preferring `magic` over `extension`; `magic` must be the
+/// whole file because binary STL is recognised by exact size.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
     // A binary STL header may begin with a BOM; strip it only for text signatures.
     let text_magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
@@ -63,7 +62,6 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
         // Binary STL headers may also start with `solid`; the reader disambiguates.
         return Ok(FormatKind::Stl);
     }
-    // glTF JSON: optional leading whitespace before the opening brace.
     if magic.get(first_non_whitespace(magic, 0)) == Some(&b'{') {
         return Ok(FormatKind::Gltf);
     }
@@ -157,7 +155,6 @@ mod tests {
 
         assert!(!crate::stl::binary_layout_matches(&[0u8; 10]));
 
-        // A count of `u32::MAX` implies more triangles than any file holds.
         let mut bad = vec![0u8; 84];
         bad[80..84].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(!crate::stl::binary_layout_matches(&bad));

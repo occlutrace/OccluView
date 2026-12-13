@@ -1,6 +1,6 @@
-//! Render-owned state: GPU mirrors, caches, and typed invalidation cursors.
-//! `camera` is `None` exactly when there is no scene to frame. Prepared scenes
-//! and the section cache rebuild only on a cursor or content-key change.
+//! Render-owned state: GPU mirrors, caches and invalidation cursors. `camera` is
+//! `None` exactly when there is no scene to frame; prepared scenes and the section
+//! cache rebuild only on a cursor or content-key change.
 
 use super::egui;
 use super::Instant;
@@ -19,12 +19,10 @@ pub(super) struct RenderedFrame {
 pub(super) struct RenderState {
     pub(super) camera: Option<Camera>,
     pub(super) live_viewport: Option<SharedLiveViewport>,
-    /// Live viewport size in physical pixels; unclamped, so point-splat radii
-    /// use it.
+    /// Live viewport size in physical pixels, unclamped.
     pub(super) live_viewport_px: Option<[u32; 2]>,
     pub(super) offscreen: Option<Offscreen>,
-    /// Terminal offscreen GPU failure latch, so a failure is not retried every
-    /// repaint.
+    /// Latches a terminal offscreen failure, so it is not retried every repaint.
     pub(super) offscreen_failed: bool,
     /// When the last retryable offscreen failure happened; one retry per deadline.
     pub(super) offscreen_retry_after: Option<Instant>,
@@ -33,7 +31,6 @@ pub(super) struct RenderState {
     pub(super) render_extent_px: [u16; 2],
     pub(super) viewport_aspect: f32,
     pub(super) rendered: Option<RenderedFrame>,
-    /// Typed redraw and cache-staleness state; see [`RenderInvalidation`].
     pub(super) invalidation: RenderInvalidation,
     /// Content-keyed cache of the section contour for the active cut plane.
     pub(super) section_cache: occluview_mesh_edit::scene::SectionCache,
@@ -53,9 +50,8 @@ impl RenderState {
         self.invalidation.reset();
     }
 
-    /// The texture edge the device grants, not the requested one.
-    /// Sizing a buffer against the request exceeds the adapter limit and
-    /// freezes the viewport with a wgpu validation error.
+    /// The texture edge the device grants, not the requested one. Sizing against
+    /// the request exceeds the adapter limit and freezes the viewport.
     pub(super) fn granted_texture_dimension(&self) -> u32 {
         if let Some(viewport) = self.live_viewport.as_ref() {
             if let Ok(viewport) = viewport.lock() {

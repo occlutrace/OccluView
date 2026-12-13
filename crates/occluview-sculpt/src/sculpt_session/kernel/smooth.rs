@@ -119,7 +119,6 @@ impl SculptSession {
             } else {
                 here + normal * (target - here).dot(normal)
             };
-            // Near the rim the falloff shrinks the bound; past it the group is inert.
             let weight = rim_bound_weight.get(&group).copied().unwrap_or(1.0);
             let travelled = self
                 .smooth_stroke_travel
@@ -150,7 +149,6 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// Whether the surface bends off the tangent plane by more than `CREASE_OFFSET_RATIO`.
     fn is_crease(&self, group: u32, here: DVec3, normal: DVec3) -> bool {
         self.topology.neighbors(group).iter().any(|&neighbor| {
             let offset = self.group_v(neighbor) - here;

@@ -4,9 +4,7 @@ use occluview_formats::FormatError;
 use std::collections::{HashMap, HashSet};
 
 pub(super) const FAST_POINT_CLOUD_TARGET: usize = 32_000;
-/// Deterministic vertex sample budget for [`RobustBoundsSampler`].
 pub(super) const ROBUST_BOUNDS_SAMPLE_LIMIT: usize = 16_384;
-/// Grid resolution, in cells per axis, for the clustered surface path.
 pub(super) const CLUSTER_GRID_CELLS: u32 = 256;
 
 pub(super) fn sample_stride(total: usize, target: usize) -> usize {
@@ -17,7 +15,6 @@ pub(super) fn sample_stride(total: usize, target: usize) -> usize {
     }
 }
 
-/// Per-axis outlier-robust box for grid sizing.
 #[derive(Default)]
 pub(super) struct RobustBoundsSampler {
     xs: Vec<f32>,
@@ -34,7 +31,6 @@ impl RobustBoundsSampler {
         }
     }
 
-    /// Record a candidate position; non-finite positions are ignored.
     pub(super) fn push(&mut self, position: [f32; 3]) {
         let v = Vec3::from_array(position);
         if v.is_finite() {
@@ -71,7 +67,6 @@ pub(super) fn robust_axis_range(values: &mut [f32]) -> Option<(f32, f32)> {
     Some((values[trim], values[len - 1 - trim]))
 }
 
-/// Vertex-clustering decimator for triangle soups.
 pub(super) struct SurfaceGridCluster {
     min: Vec3,
     max: Vec3,
@@ -126,7 +121,6 @@ impl SurfaceGridCluster {
         cx + cy * self.grid + cz * self.grid * self.grid
     }
 
-    /// Insert a triangle corner and return its clustered vertex index.
     fn corner(&mut self, mut vertex: Vertex) -> u32 {
         vertex.position = Vec3::from_array(vertex.position)
             .clamp(self.min, self.max)

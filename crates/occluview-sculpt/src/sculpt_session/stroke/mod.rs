@@ -20,7 +20,6 @@ trait Cancellation {
     fn is_cancelled(&self, point: CancelCheckpoint) -> Option<Self::Error>;
 }
 
-/// Non-cancellable stand-in for the public API; its error type is empty.
 struct NoCancellation;
 
 impl Cancellation for NoCancellation {

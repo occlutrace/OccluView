@@ -2,7 +2,6 @@
 pub struct MeshTexture {
     pub width: u32,
     pub height: u32,
-    /// Row-major RGBA8, `width * height * 4` bytes.
     pub rgba: Vec<u8>,
 }
 

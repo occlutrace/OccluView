@@ -3,9 +3,8 @@
 use occluview_formats::{FormatError, FormatKind, probe};
 
 /// Infer a thumbnail render's format from an optional extension and bytes.
-///
 /// # Errors
-/// Returns [`FormatError::Unsupported`] for unknown or deferred thumbnail formats.
+/// [`FormatError::Unsupported`] for unknown or deferred thumbnail formats.
 pub fn infer_thumbnail_format(
     extension: Option<&str>,
     bytes: &[u8],
@@ -29,7 +28,6 @@ pub fn infer_thumbnail_format(
         Ok(FormatKind::Threemf) => unsupported("3mf"),
         Ok(FormatKind::Gltf) if !bytes.starts_with(b"glTF") => unsupported("gltf"),
         Ok(kind) => Ok(kind),
-        // Ask the text probe only when the shared probe has no answer.
         Err(error) => {
             if looks_like_obj_text(bytes) {
                 return Ok(FormatKind::Obj);
@@ -55,7 +53,6 @@ fn is_zip_magic(bytes: &[u8]) -> bool {
 
 /// Whether the first meaningful line is an OBJ record; reads a bounded window.
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
-    // A record line in a real OBJ is short; anything longer is not one.
     const MAX_RECORD_BYTES: usize = 4096;
     const PROBE_WINDOW_BYTES: usize = 64 * 1024;
 

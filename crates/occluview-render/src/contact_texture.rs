@@ -74,10 +74,8 @@ impl ContactFieldTexels {
     }
 }
 
-/// Group-2 material for a layer that paints a contact field: base texture (or a
-/// white 1x1 fallback), sampler, and the packed field.
+/// Group-2 material for a layer that paints a contact field.
 pub struct GpuContactMaterial {
-    /// The 1x1 white base built here when the layer has no texture.
     #[allow(dead_code)]
     base_owned: Option<WhiteBase>,
     #[allow(dead_code)]

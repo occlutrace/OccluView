@@ -1,19 +1,15 @@
-//! Parse-size cutoffs for the thumbnail and preview paths. The canonical readers
-//! materialise every triangle, so larger files go to `fast_thumb`; the cutoff is
-//! keyed by [`FormatKind`], never by an extension string.
+//! Parse-size cutoffs for the thumbnail and preview paths, keyed by [`FormatKind`].
 
 use occluview_formats::{FormatKind, probe};
 
 /// Largest STL the preview reads whole.
 pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 
-/// Cutoff for every other format; bounds resident vertices at a full read.
+/// Cutoff for every other format.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
-/// The thumbnail's cutoff, the same for every kind.
 pub const THUMBNAIL_FULL_FIDELITY_FILE_BYTES: u64 = FULL_FIDELITY_FILE_BYTES;
 
-/// The preview's cutoff for `kind`.
 #[must_use]
 pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
     match kind {

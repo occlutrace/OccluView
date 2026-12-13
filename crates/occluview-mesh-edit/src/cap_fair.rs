@@ -1,7 +1,5 @@
 //! Cap shape: the surface that carries the scan across a hole.
-//!
-//! Shapes a refined cap's interior onto the thin plate continuing the scan
-//! across the rim. Does not refine the cap or touch the scan.
+//! Does not refine the cap or touch the scan.
 
 use super::cap_refine::RefinedCap;
 use crate::numeric::count_as_f32;
@@ -11,19 +9,16 @@ use glam::Vec3;
 const MAX_FAIR_SWEEPS: usize = 160;
 /// Stop when the largest vertex move in a sweep falls below this fraction of [`cap_scale`].
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
-/// Cotangent clamp; past it a sliver's cotangent says nothing about the surface.
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
-/// What the scan adds to a hinge at one rim edge, fixed while the cap is shaped.
 #[derive(Copy, Clone, Debug, Default)]
 pub(super) struct RimSupport {
-    /// In the scan plane, square to the edge, edge-length long.
     pub(super) conormal: Vec3,
     pub(super) area: f32,
 }
 
 impl RimSupport {
-    /// Support of the scan triangle `(from, to, apex)` across the rim edge `from..to`.
+    /// Scan support across the rim edge `from..to`.
     pub(super) fn across(from: Vec3, to: Vec3, apex: Vec3) -> Self {
         CotangentFrame::at([from, to, apex]).map_or_else(Self::default, |face| Self {
             conormal: face.cotangents[0] * (apex - to) + face.cotangents[1] * (apex - from),
@@ -63,9 +58,7 @@ impl CotangentFrame {
 /// How a cap meets the scan at its rim.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Continuity {
-    /// The cap leaves the rim in the scan's direction, so the rim hinges count.
     Tangent,
-    /// The cap only shares the rim and turns freely on it; no scan hinge.
     Position,
 }
 
@@ -78,7 +71,7 @@ pub(super) fn shape_cap(
     continuity: Continuity,
 ) -> Vec<Vec3> {
     let rim_len = rim.len();
-    // Work around the rim's centroid so the sums do not cancel far from the origin.
+    // Work around the rim centroid so the sums do not cancel far from the origin.
     let mut origin = Vec3::ZERO;
     for &point in rim {
         origin += point;
@@ -137,14 +130,12 @@ struct Side {
     apex: usize,
 }
 
-/// Hinge terms for one cap level, built from the flat cap and held fixed while shaping.
+/// Hinge terms for one cap level, fixed while shaping.
 struct LevelHinges {
     rim_len: usize,
     weights: Vec<f32>,
     fixed: Vec<Vec3>,
-    /// Start of each vertex's entries in `corners`; one past the end last.
     offsets: Vec<usize>,
-    /// For each vertex, the hinges it is a corner of and its coefficient.
     corners: Vec<(usize, f32)>,
 }
 

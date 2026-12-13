@@ -1,13 +1,12 @@
-//! Pack a rendered frame into a CF_DIB clipboard payload: a header followed by
-//! bottom-up 32bpp BI_RGB pixels.
+//! Pack a rendered frame into a CF_DIB clipboard payload.
 
-// Fixed 40-byte layout; all values fit the widths BITMAPINFOHEADER mandates.
+// Fixed 40-byte layout; all values fit the field widths.
 #![allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
 
 const HEADER_LEN: usize = 40;
 
-/// Build a bottom-up 32bpp `CF_DIB` from top-down RGBA. Returns `None` if a
-/// dimension is zero or the buffer does not match.
+/// Build a bottom-up 32bpp `CF_DIB` from top-down RGBA; `None` on a zero
+/// dimension or a size mismatch.
 pub(crate) fn pack_clipboard_dib(rgba_top_down: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
     let w = width as usize;
     let h = height as usize;
@@ -19,7 +18,6 @@ pub(crate) fn pack_clipboard_dib(rgba_top_down: &[u8], width: u32, height: u32) 
     let image_bytes = stride * h;
     let mut dib = vec![0u8; HEADER_LEN + image_bytes];
 
-    // BITMAPINFOHEADER (little-endian).
     dib[0..4].copy_from_slice(&(HEADER_LEN as u32).to_le_bytes());
     dib[4..8].copy_from_slice(&(width as i32).to_le_bytes());
     dib[8..12].copy_from_slice(&(height as i32).to_le_bytes()); // biHeight (+ = bottom-up)
@@ -27,8 +25,6 @@ pub(crate) fn pack_clipboard_dib(rgba_top_down: &[u8], width: u32, height: u32) 
     dib[14..16].copy_from_slice(&32u16.to_le_bytes()); // biBitCount
     dib[16..20].copy_from_slice(&0u32.to_le_bytes()); // biCompression = BI_RGB
     dib[20..24].copy_from_slice(&(image_bytes as u32).to_le_bytes()); // biSizeImage
-    // biXPelsPerMeter / biYPelsPerMeter / biClrUsed / biClrImportant stay 0.
-
     for row in 0..h {
         let src_row = h - 1 - row;
         for col in 0..w {
@@ -68,7 +64,6 @@ mod tests {
             i32::from_le_bytes(dib[4..8].try_into().expect("fixed-width slice")),
             2
         );
-        // Positive height signals a bottom-up DIB.
         assert_eq!(
             i32::from_le_bytes(dib[8..12].try_into().expect("fixed-width slice")),
             2

@@ -19,14 +19,12 @@ impl Scene {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
     }
 
-    /// As [`Self::pick_ray`], also returning layer and triangle identity.
     #[must_use]
     pub fn pick_ray_hit(&self, origin: Vec3, direction: Vec3) -> Option<ScenePickHit> {
         self.pick_ray_hit_with(origin, direction, |_| true)
     }
 
-    /// Pick a visible triangle on one layer, ignoring every other layer, so a nearer
-    /// scan cannot steal the placement.
+    /// Pick a visible triangle on one layer, ignoring every other layer, so a nearer scan cannot steal the placement.
     #[must_use]
     pub fn pick_layer_ray_hit(
         &self,

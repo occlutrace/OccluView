@@ -1,14 +1,11 @@
 //! Exclusion-brush state: open flag, radius, stroke direction, and target scan.
 
-/// Smallest brush radius in millimetres; the panel sliders share this bound.
+/// Smallest brush radius, in mm; the panel sliders share this bound.
 pub(crate) const MIN_RADIUS_MM: f32 = 0.1;
-/// Largest usable brush, in millimetres.
 pub(crate) const MAX_RADIUS_MM: f32 = 20.0;
-/// Starting brush size in millimetres, about a cusp.
+/// Starting radius, about a cusp, in mm.
 const DEFAULT_RADIUS_MM: f32 = 1.5;
-/// Starting radius for automatic marking, in millimetres.
 const DEFAULT_AUTO_RADIUS_MM: f32 = 3.0;
-/// Millimetres per wheel notch.
 const WHEEL_STEP_MM: f32 = 0.25;
 
 use crate::align::align_markings::AlignSide;
@@ -23,7 +20,7 @@ pub(crate) enum BrushTarget {
 }
 
 impl BrushTarget {
-    /// Every target, in the order the Brush window lists them.
+    /// Every target, in panel order.
     pub(crate) const ALL: [Self; 3] = [Self::Both, Self::Moving, Self::Fixed];
 
     pub(crate) fn sides(self) -> &'static [AlignSide] {
@@ -109,7 +106,6 @@ impl AlignBrush {
         self.radius_mm
     }
 
-    /// Set the brush radius in millimetres, clamped to the usable range.
     pub(crate) fn set_radius_mm(&mut self, radius_mm: f32) {
         self.radius_mm = clamp_radius(radius_mm, DEFAULT_RADIUS_MM);
     }

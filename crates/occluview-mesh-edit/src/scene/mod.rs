@@ -1,6 +1,5 @@
-//! Per-layer section contours for a `Scene`, in world space (`f64`).
-//! [`SceneSection::compute`] maps the world plane into each visible triangle layer's
-//! local space; point clouds contribute none.
+//! Per-layer section contours for a `Scene`, in world space (`f64`). Point clouds
+//! and invisible layers contribute none.
 
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
@@ -8,7 +7,6 @@ use glam::{Affine3A, DAffine3, DMat3, DVec3};
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use std::sync::Arc;
 
-/// Visible triangle layer; point clouds never contribute a contour.
 fn contributes_contour(entry: &SceneMesh) -> bool {
     !entry.mesh.is_point_cloud() && entry.visible
 }
@@ -16,7 +14,6 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 /// The section contour of one scene layer, in world space (`f64`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerSection {
-    /// Stable identity of the source layer.
     pub layer_id: SceneMeshId,
     pub polylines: Vec<SectionPolyline>,
 }
@@ -24,13 +21,11 @@ pub struct LayerSection {
 /// Section contours for every intersected, included layer of a scene.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneSection {
-    /// Per-layer contours in scene draw order; layers with no contour omitted.
     pub per_layer: Vec<LayerSection>,
 }
 
 impl SceneSection {
     /// Compute world-space contours for every included layer.
-    /// Invisible, point-cloud, degenerate-transform and empty layers are omitted.
     #[must_use]
     pub fn compute(scene: &Scene, plane: SectionPlane) -> Self {
         let mut per_layer = Vec::new();
@@ -103,8 +98,7 @@ fn to_daffine3(transform: &Affine3A) -> DAffine3 {
     DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
 }
 
-/// Key of the inputs `compute` consumes; recomputes on geometry, transform,
-/// visibility or plane changes.
+/// Inputs `compute` depends on; a change forces a recompute.
 #[derive(Clone, PartialEq, Eq)]
 struct SectionKey {
     plane: [u32; 4],
@@ -155,8 +149,6 @@ fn affine_bits(transform: &Affine3A) -> [u32; 12] {
     bits
 }
 
-/// Memoizes the last computed [`SceneSection`] keyed on its content fingerprint.
-#[derive(Default)]
 pub struct SectionCache {
     cached: Option<(SectionKey, Arc<SceneSection>)>,
 }

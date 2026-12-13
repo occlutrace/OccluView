@@ -1,5 +1,4 @@
-//! Orthographic cameras for the cut view: fixed view and projection fitted to
-//! the cross-section, not steerable like the orbital [`occluview_core::Camera`].
+//! Orthographic cut-view cameras fitted to the cross-section; not steerable.
 
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
@@ -10,7 +9,6 @@ use occluview_core::Aabb;
 #[must_use]
 pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     if bbox.is_empty() {
-        // Empty bbox: default camera, renders nothing.
         let view =
             glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 100.0), Vec3::ZERO, Vec3::Y);
         let proj = glam::camera::rh::proj::directx::orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 1000.0);
@@ -56,16 +54,15 @@ fn slice_up_hint(normal: Vec3) -> Vec3 {
     }
 }
 
-/// World-space `(right, up)` axes matching the basis `look_at_mat4` induces when
-/// looking along `normal`. Panel offsets are `(right·d, up·d)` in world mm.
+/// World-space `(right, up)` matching the basis `look_at_mat4` induces along `normal`;
+/// panel offsets are `(right·d, up·d)` in world mm.
 #[must_use]
 pub fn slice_view_basis(normal: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
     slice_view_basis_with_up(forward, slice_up_hint(forward))
 }
 
-/// In-plane axes with `up_hint` projected into the plane; a fixed fallback
-/// avoids NaNs from a degenerate hint.
+/// In-plane axes from `up_hint` projected into the plane; a degenerate hint falls back.
 #[must_use]
 pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
@@ -82,8 +79,7 @@ pub fn slice_view_basis_with_up(normal: Vec3, up_hint: Vec3) -> (Vec3, Vec3) {
     (right, up)
 }
 
-/// Focused camera along the normal at `focus`, framed to `half_extent`;
-/// `scene_extent` sizes the standoff and far plane.
+/// Camera at `focus` framed to `half_extent`; `scene_extent` sizes standoff and far plane.
 #[must_use]
 pub fn cut_view_camera_focused(
     plane: &ClipPlane,
@@ -101,8 +97,7 @@ pub fn cut_view_camera_focused(
     )
 }
 
-/// Focused camera with an explicit up direction; pass the basis that drew the
-/// contour so image and contour align.
+/// As above with an explicit up; pass the basis that drew the contour.
 #[must_use]
 pub fn cut_view_camera_focused_with_up(
     plane: &ClipPlane,
@@ -119,7 +114,6 @@ pub fn cut_view_camera_focused_with_up(
     let eye = focus - normal * back_off;
     let (_, up) = slice_view_basis_with_up(normal, up_hint);
     let view = glam::camera::rh::view::look_at_mat4(eye, focus, up);
-    // Far spans the eye to the far side of the kept half.
     let far = back_off + 2.0 * scene_extent + 1.0;
     let proj = glam::camera::rh::proj::directx::orthographic(
         -half_extent,

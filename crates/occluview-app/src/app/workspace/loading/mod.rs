@@ -1,14 +1,11 @@
-//! One decoder queue for every live scene in the workspace.
-//!
-//! Requests and results carry the scene lifetime that accepted them, so a scene
-//! switch cannot redirect an in-flight load.
+//! One decoder queue for every live scene. Requests and results carry the scene
+//! lifetime that accepted them, so a scene switch cannot redirect an in-flight load.
 
 use crate::app::workspace::id::SceneKey;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, SceneLoadRequest};
 use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::TryRecvError;
 
-/// Workspace-owned import scheduler: at most one active decoder or parked result.
 #[derive(Default)]
 pub(crate) struct LoadCoordinator {
     active: Option<PendingSceneLoad>,
@@ -16,7 +13,6 @@ pub(crate) struct LoadCoordinator {
     queued: VecDeque<SceneLoadRequest>,
 }
 
-/// One poll of the active decoder for `scene_key`.
 pub(crate) enum DecoderPoll {
     Idle,
     Pending,
@@ -47,7 +43,6 @@ impl LoadCoordinator {
         self.queued.insert(position, request);
     }
 
-    /// Retire active, queued, and parked work at or before `requested_at` for `scene_key`.
     fn supersede_before_replace(&mut self, scene_key: SceneKey, requested_at: std::time::Instant) {
         if let Some(active) = self.active.as_mut() {
             if active.scene_key == scene_key && active.requested_at <= requested_at {
@@ -65,7 +60,6 @@ impl LoadCoordinator {
         }
     }
 
-    /// Rebind later Appends for `old_key` to `new_key`; drop every other `old_key` request.
     pub(crate) fn advance_scene_lifetime_after_replace(
         &mut self,
         old_key: SceneKey,
@@ -84,12 +78,10 @@ impl LoadCoordinator {
         });
     }
 
-    /// Put a decoded Replace back at the front without superseding later requests.
     pub(crate) fn requeue_front(&mut self, request: SceneLoadRequest) {
         self.queued.push_front(request);
     }
 
-    /// Invalidate pending work for one target; the active worker keeps its slot until it exits.
     pub(crate) fn supersede_scene(&mut self, scene_key: SceneKey) {
         if let Some(active) = self.active.as_mut() {
             if active.scene_key == scene_key {
@@ -137,7 +129,6 @@ impl LoadCoordinator {
         self.active.is_some() || self.decoded.is_some()
     }
 
-    /// Request metadata for the parked result of `scene_key`, if any.
     pub(crate) fn parked_meta_for(&self, scene_key: SceneKey) -> Option<ParkedLoadMeta> {
         let decoded = self.decoded.as_ref()?;
         (decoded.pending.scene_key == scene_key).then_some(ParkedLoadMeta {
@@ -258,7 +249,6 @@ impl LoadCoordinator {
         self.decoded = Some(decoded);
     }
 
-    /// Whether a later Append for `scene_key` is still queued.
     pub(crate) fn has_queued_append_for(&self, scene_key: SceneKey) -> bool {
         self.queued.iter().any(|request| {
             request.scene_key == scene_key && request.mode == SceneLoadMode::Append
