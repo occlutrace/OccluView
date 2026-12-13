@@ -7,7 +7,6 @@ use occluview_render::ThumbnailSpec;
 
 use super::cache::input_too_large_error;
 
-/// Return the policy placeholder for an input that exceeds the size ceiling.
 pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> Vec<u8> {
     let error = input_too_large_error(byte_len);
     tracing::warn!(
@@ -18,7 +17,7 @@ pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> V
     placeholder_thumbnail(spec)
 }
 
-/// Decode errors get the corrupt badge, everything else the plain cube.
+/// Only corrupt-data format errors get the corrupt badge.
 pub(super) fn placeholder_kind_for_error(error: &ThumbnailError) -> PlaceholderKind {
     match error {
         ThumbnailError::Format(format_error) => match format_error {
