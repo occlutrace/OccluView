@@ -28,8 +28,8 @@ pub struct ContactLaw {
     /// Penetration depth mapped to the red stop, in millimeters;
     /// [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Deepest penetration depth of the law's own stops, in millimeters;
-    /// [`ContactScale`] can stretch it toward [`crate::SEARCH_RADIUS_MM`].
+    /// Deepest penetration depth among the law's own stops, in millimeters.
+    /// [`ContactScale`] scales each negative stop from `stops` directly.
     pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending from the far edge to the
     /// deepest stop.

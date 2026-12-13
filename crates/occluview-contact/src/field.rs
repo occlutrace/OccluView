@@ -41,9 +41,11 @@ pub struct ContactDiagnostics {
     pub subject_verts: usize,
     /// Vertex count of the antagonist surface.
     pub antagonist_verts: usize,
-    /// Subject vertices with a finite value, meaning the antagonist was in reach.
+    /// Subject vertices with a finite value: a gap at or inside the gap gate,
+    /// or a penetration within the search reach.
     pub subject_measured: u32,
-    /// Antagonist vertices with a finite value, meaning the subject was in reach.
+    /// Antagonist vertices with a finite value: a gap at or inside the gap gate,
+    /// or a penetration within the search reach.
     pub antagonist_measured: u32,
     /// Subject vertices penetrating past `PENETRATION_EPS_MM`.
     pub subject_penetrating: u32,

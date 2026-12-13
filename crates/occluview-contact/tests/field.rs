@@ -63,6 +63,35 @@ fn the_sign_follows_the_antagonists_winding() {
 }
 
 #[test]
+fn both_surfaces_are_measured_with_opposite_signs() {
+    let subject = plate(5.0, 5.0, 10, 10, 0.0, false);
+    let antagonist = plate(5.0, 5.0, 10, 10, -0.1, false);
+    let measured = field(&subject, &antagonist);
+
+    assert_eq!(
+        measured.diagnostics.subject_measured,
+        u32::try_from(subject.vertex_count()).unwrap()
+    );
+    assert_eq!(
+        measured.diagnostics.antagonist_measured,
+        u32::try_from(antagonist.vertex_count()).unwrap()
+    );
+    assert!(measured
+        .subject_signed_mm
+        .iter()
+        .all(|value| (f64::from(*value) - 0.1).abs() < 1e-4));
+    assert!(measured
+        .antagonist_signed_mm
+        .iter()
+        .all(|value| (f64::from(*value) + 0.1).abs() < 1e-4));
+    assert_eq!(measured.diagnostics.subject_penetrating, 0);
+    assert_eq!(
+        measured.diagnostics.antagonist_penetrating,
+        u32::try_from(antagonist.vertex_count()).unwrap()
+    );
+}
+
+#[test]
 fn a_vertex_with_no_opposing_surface_is_not_measured() {
     let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
     let far = plate(5.0, 5.0, 10, 10, -5.0, false);
@@ -255,4 +284,27 @@ fn the_search_radius_setting_gates_gaps_and_widens_the_reach() {
             .all(|value| (f64::from(*value) - 1.0).abs() < 1e-4),
         "a larger setting widens the search reach"
     );
+}
+
+#[test]
+fn a_negative_or_nonfinite_search_radius_uses_the_default() {
+    let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
+    let antagonist = plate(5.0, 5.0, 10, 10, -0.1, false);
+    for radius in [-1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let measured = field_with(
+            &subject,
+            &antagonist,
+            ContactSettings {
+                search_radius_mm: radius,
+                ..ContactSettings::default()
+            },
+        );
+        assert!(
+            measured
+                .subject_signed_mm
+                .iter()
+                .all(|value| (f64::from(*value) - 0.1).abs() < 1e-4),
+            "radius {radius} must fall back to the default"
+        );
+    }
 }
