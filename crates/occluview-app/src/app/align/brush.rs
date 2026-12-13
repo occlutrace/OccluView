@@ -1,5 +1,4 @@
-//! Painting the markings that best-fit matching ignores, on either scan of the
-//! pair. A stroke lands on whichever scan is under the pointer.
+//! Painting the markings that best-fit matching ignores, on either scan of the pair.
 use glam::DVec3;
 use occluview_align::{MaskEdit, Rigid};
 use occluview_core::{SceneMesh, SceneMeshId};
@@ -74,7 +73,6 @@ impl SceneContext<'_> {
         else {
             return false;
         };
-        // The brush's own slider floats over the mesh; dragging it must not paint.
         if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
             return false;
         }
@@ -158,7 +156,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Shift+wheel resizes the brush instead of zooming.
     pub(in crate::app) fn handle_align_brush_wheel(
         &mut self,
         response: &egui::Response,
@@ -204,7 +201,6 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, viewport_rect, pointer) {
             return;
         }
-        // Orthographic camera: a millimetre maps to a fixed pixel count.
         let mm_per_pixel = crate::align::align_drag::mm_per_pixel(
             camera.orthographic_height,
             viewport_rect.height(),
@@ -213,7 +209,6 @@ impl SceneContext<'_> {
         if !radius_px.is_finite() || radius_px < 2.0 {
             return;
         }
-        // Green marks out, red erases; the ring reflects Shift.
         let shift = ctx.input(|input| input.modifiers.shift);
         let ink = if self.tools.align.brush.erases(shift) {
             egui::Color32::from_rgb(196, 82, 72)
@@ -360,7 +355,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drop both masks; a mask is indexed by one layer's vertices.
     pub(in crate::app) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
         if self.tools.align.overlay == AlignOverlay::Marks {
@@ -368,7 +362,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Sync the markings preview with the armed state.
     pub(in crate::app) fn refresh_marks_overlay(&mut self) {
         if !self.tools.align.brush.is_armed() {
             if self.tools.align.overlay == AlignOverlay::Marks {

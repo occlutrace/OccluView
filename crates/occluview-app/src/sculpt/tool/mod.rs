@@ -22,7 +22,6 @@ pub(crate) use scale::{mean_uniform_scale, uniform_scale_factor};
 
 pub(crate) const HOLD_DAB_INTERVAL_SEC: f32 = 0.03;
 pub(crate) const MAX_RETAINED_SCULPT_SAMPLES: usize = 64;
-/// The armed tool plus the persistent kernel session and the live drag.
 #[derive(Default)]
 pub(crate) struct SculptTool {
     pub(crate) armed: Option<SculptToolKind>,
@@ -85,7 +84,6 @@ impl SculptTool {
         self.cancel_pending_preparation();
     }
 
-    /// Drop the prepared session and live stroke, keeping the tool armed.
     pub(crate) fn invalidate_session(&mut self) {
         self.stroke = None;
         self.pending_presses.clear();
@@ -293,7 +291,6 @@ pub(crate) struct SculptPickState {
     pub(crate) mesh: Arc<Mesh>,
     pub(crate) shadow: Arc<RwLock<Vec<Vertex>>>,
     pub(crate) dirty_triangles: Vec<usize>,
-    /// Current live triangle rows, including appended and rewired faces.
     pub(crate) indices: Vec<u32>,
 }
 
@@ -414,7 +411,7 @@ impl SculptSession {
         })
     }
 
-    /// Apply one viewport ray sample and return its moved vertices and topology.
+    /// Apply one viewport ray sample; returns its moved vertices and topology.
     pub(crate) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,

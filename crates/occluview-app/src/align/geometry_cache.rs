@@ -1,4 +1,4 @@
-//! Cached flat arrays and painted vertices for align jobs, keyed by geometry and pose.
+//! Cached flat arrays and painted vertices for align and overlay jobs, keyed by geometry and pose.
 
 use std::sync::Arc;
 

@@ -46,8 +46,7 @@ impl MeshBuilder {
         self
     }
 
-    /// Bound the geometry by the source size; over-budget pushes are dropped and
-    /// `build` fails.
+    /// Bound the geometry by the source size; over-budget pushes are dropped and `build` fails.
     #[inline]
     #[must_use]
     pub const fn from_input_of(mut self, input_bytes: usize) -> Self {

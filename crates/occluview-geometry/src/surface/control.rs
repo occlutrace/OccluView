@@ -3,7 +3,6 @@ use std::sync::atomic::{AtomicU64, AtomicU8};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// Why a controlled operation stopped early.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GeometryStop {
     Cancelled,
@@ -36,8 +35,7 @@ impl GeometryStop {
     }
 }
 
-/// Shared ceilings for a sequence of geometry operations; work-limit prefixes
-/// are only reproducible in call order on one thread.
+/// Shared ceilings for a sequence of geometry operations.
 #[derive(Clone, Copy, Debug)]
 pub struct GeometryLimits {
     pub query_calls: u64,
@@ -148,7 +146,6 @@ impl GeometryControl {
         Self::cancellable(CancelFlag::new())
     }
 
-    /// Unlimited admission that still honours `cancel`.
     pub fn cancellable(cancel: CancelFlag) -> Self {
         Self::new(
             cancel,
@@ -185,7 +182,6 @@ impl GeometryControl {
         self.recorded_stop().or_else(|| self.local_stop())
     }
 
-    /// Current charged work; no counter exceeds its allowance.
     pub fn counters(&self) -> GeometryCounters {
         GeometryCounters {
             query_calls: self.0.queries.load(Ordering::Relaxed),
@@ -217,8 +213,7 @@ impl GeometryControl {
         self.charge(&self.0.operations, self.0.limits.operations, count)
     }
 
-    /// Work prefix that stops only this control's clones; the ceiling counts
-    /// global operations since construction.
+    /// Work prefix that stops only this control's clones.
     #[must_use]
     pub fn with_operation_allowance(&self, count: u64) -> Self {
         let ceiling = self
@@ -238,8 +233,7 @@ impl GeometryControl {
         )
     }
 
-    /// Point-pair prefix that stops only its clones, capped at creation by the
-    /// parent's unused budget.
+    /// Point-pair prefix that stops only its clones, capped by the parent's budget.
     #[must_use]
     pub fn with_point_pair_allowance(&self, count: u64) -> Self {
         let count = self.1.as_ref().map_or(count, |local| {
@@ -260,7 +254,7 @@ impl GeometryControl {
         )
     }
 
-    /// Charge point-pair tests before evaluating them.
+    /// Charge point-pair tests.
     pub fn charge_point_pairs(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);

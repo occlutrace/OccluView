@@ -1,6 +1,5 @@
 //! Faces of a mesh inside a mark's box, cut out as a mesh with the way back,
 //! plus the unmarked pieces a cut leaves inside a rim about to be capped.
-//! Faces are neighbours when they share a corner position.
 
 use std::collections::HashMap;
 
@@ -15,7 +14,6 @@ const MARK_REACH_MEAN_EDGES: f32 = 8.0;
 
 const EDGE_RINGS: u8 = 3;
 
-/// What a mark says about every face of the region cut out around it.
 pub(super) struct MarkedFaces {
     marked: Vec<bool>,
     from_edge: Vec<u8>,
@@ -60,7 +58,6 @@ impl MarkedFaces {
     }
 }
 
-/// Per vertex of `mesh`, whether it is a corner of one of the `wanted` faces.
 fn corners_of(mesh: &MeshEditBuffers, wanted: impl Iterator<Item = bool>) -> Vec<bool> {
     let mut corners = vec![false; mesh.vertices.len()];
     for (triangle, _) in mesh
@@ -89,8 +86,8 @@ pub(super) struct MarkedRegion {
 }
 
 impl MarkedRegion {
-    /// Cut the region around the marked faces of `mesh`. The selection has one entry
-    /// per triangle and marks at least one.
+    /// Cut the region around the marked faces of `mesh`; the selection has one entry
+    /// per triangle.
     pub(super) fn from_selection(mesh: &MeshEditBuffers, selection: &FaceSelection) -> (Self, MarkedFaces) {
         let corners = mesh.indices.as_chunks::<3>().0;
         let marked = selection.as_slice();
@@ -143,7 +140,6 @@ impl MarkedRegion {
                 }
             }
         }
-        // Vertices are counted in `u32`, so these conversions fit.
         let mut local_of = vec![u32::MAX; mesh.vertices.len()];
         let mut vertices: Vec<u32> = Vec::new();
         let mut region_vertices: Vec<EditVertex> = Vec::new();
@@ -295,16 +291,13 @@ fn rings_from_edge(mesh: &MeshEditBuffers, triangles: &[usize], at_edge: &[bool]
     rings
 }
 
-/// What a cut left hanging in a hole, in a region around a mark.
 #[derive(Default)]
 pub(crate) struct HoleLeftovers {
-    /// The faces of the leftover pieces, ascending.
     pub(crate) faces: Vec<usize>,
     pub(crate) piece_count: usize,
 }
 
-/// Unmarked pieces hanging inside one of `holes`: joined to marked faces by no more
-/// edges than they have open, and to nothing else. `mesh` must be welded.
+/// Unmarked pieces hanging inside one of `holes`; `mesh` must be welded.
 pub(crate) fn hole_leftovers(
     mesh: &MeshEditBuffers,
     mark: &MarkedFaces,

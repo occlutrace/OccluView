@@ -72,7 +72,6 @@ impl Default for CutViewSpec {
     }
 }
 
-/// Square cap quad in `plane`, centred on `center` projected onto the plane.
 #[must_use]
 pub fn cap_quad(
     plane: &ClipPlane,
