@@ -87,10 +87,10 @@ fn average_duplicate_normal_clusters(
 /// Scale-free facet-shape threshold on `(2 * area / longest_edge^2)^2`.
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
-#[inline]
-#[must_use]
 /// Whether the face normal is long enough to count, given the squared longest
 /// edge and squared normal length.
+#[inline]
+#[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
     face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN
 }

@@ -6,19 +6,27 @@ use crate::oklab::{
     linear_to_oklab, linear_to_srgb, oklab_to_linear, srgb_to_linear, to_u8, Oklab,
 };
 
+/// Minimum settable penetration depth, in millimetres.
 pub const LOAD_MIN_MM: f64 = 0.05;
 
+/// Maximum settable penetration depth, in millimetres.
 pub const LOAD_MAX_MM: f64 = 0.60;
 
+/// Maximum stops in a compiled GPU table; matches the shader array length.
 pub const MAX_CONTACT_STOPS: usize = 16;
 
+/// Named contact colour law with band edges and display stops.
 #[derive(Debug)]
 pub struct ContactLaw {
+    /// Stable short identifier, such as `"clinical"`.
     pub id: &'static str,
+    /// Widest gap painted, in millimetres; farther gaps are unpainted.
     pub paint_far_mm: f64,
+    /// Width over which paint fades in from the far edge, in millimetres.
     pub far_fade_mm: f64,
     /// Penetration depth this law calls fully loaded; the slider moves it.
     pub load_mm: f64,
+    /// Deepest penetration depth the law colours, in millimetres.
     pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending from the far edge to the deep clamp.
     pub stops: &'static [(f64, [u8; 3])],
@@ -74,6 +82,7 @@ pub static CLINICAL: ContactLaw = ContactLaw {
 pub struct StopTable {
     /// `(mm, L, a, b)` per stop, descending; unused slots zeroed.
     pub stops: [[f32; 4]; MAX_CONTACT_STOPS],
+    /// Number of valid stops in `stops`.
     pub count: u32,
     /// `(far end mm, span mm, widest painted gap mm, far-edge feather mm)`.
     pub ramp: [f32; 4],
@@ -102,10 +111,12 @@ impl ContactScale {
         }
     }
 
+    /// The law this scale was built from.
     pub fn law(&self) -> &'static ContactLaw {
         self.law
     }
 
+    /// Clamped penetration depth where the scale reaches full load, in millimetres.
     pub fn load_mm(&self) -> f64 {
         self.law.load_mm * self.load_scale
     }
@@ -121,6 +132,7 @@ impl ContactScale {
         })
     }
 
+    /// Paint opacity at `signed_mm`, delegated unscaled to the law.
     pub fn paint_weight_at(&self, signed_mm: f64) -> f64 {
         self.law.paint_weight_at(signed_mm)
     }
@@ -143,6 +155,7 @@ impl ContactScale {
         [red, green, blue, to_u8(weight)]
     }
 
+    /// Compile the scaled stops into a fixed-size GPU payload.
     pub fn stop_table(&self) -> StopTable {
         let mut table = StopTable {
             stops: [[0.0; 4]; MAX_CONTACT_STOPS],

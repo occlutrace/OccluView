@@ -10,8 +10,10 @@ use std::f32::consts::TAU;
 
 pub use occluview_geometry::TipStamp as SculptTipStamp;
 
+/// Fraction of the radius that holds the cylinder weight at `1.0`.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
+/// Distance from the knife axis to zero weight, as a fraction of the radius.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 const SEGMENTS: usize = 32;
@@ -21,39 +23,61 @@ pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
     include_str!("../shaders/sculpt_feedback.wgsl")
 );
 
+/// On-screen profile of the tool volume.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptToolShape {
+    /// Tapered body used for the ball tip.
     Cone = 0,
+    /// Straight-sided body.
     Cylinder = 1,
+    /// Narrow body for the knife tip.
     Knife = 2,
 }
 
+/// Line style of the footprint rim.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptFeedbackStyle {
+    /// Continuous rim line.
     Solid = 0,
+    /// Rim broken into dashes.
     Dashed = 1,
 }
 
+/// Uniform block mirroring the brush fields read by the feedback shader.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptBrushUniform {
+    /// World-space centre of the footprint.
     pub center: [f32; 3],
+    /// Footprint radius in world units.
     pub radius: f32,
+    /// Surface normal at the hit point; orients the dashed rim.
     pub normal: [f32; 3],
+    /// Tint strength; the shader scales it by 2.5 and clamps the result to `0..=1`.
     pub intensity: f32,
+    /// Knife travel direction; unused by the other tips.
     pub axis: [f32; 3],
     /// Tip stamp: `0` ball, `1` knife, `2` cylinder.
     pub tip: u32,
+    /// Brush RGB tint; alpha is ignored.
     pub color: [f32; 4],
+    /// `0` hides the footprint, any other value draws it.
     pub visible: u32,
+    /// Width of the knife edge across its axis, as a fraction of the radius.
     pub knife_cross_share: f32,
+    /// Fraction of the radius with full cylinder weight.
     pub cylinder_plateau: f32,
+    /// Shortest axis length treated as a knife direction; below it the tip falls back to a ball.
     pub knife_axis_min_length: f32,
+    /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
+    /// Unused padding for uniform alignment.
     pub padding_0: u32,
+    /// Unused padding for uniform alignment.
     pub padding_1: u32,
+    /// Unused padding for uniform alignment.
     pub padding_2: u32,
 }
 
@@ -105,17 +129,24 @@ pub fn sculpt_footprint_field(
     stamp_weight(tip, offset, offset.length(), axis, f64::from(radius)) as f32
 }
 
+/// Uniform block for the display-only tool volume.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptToolUniform {
+    /// Model matrix from the unit tool profile into world space.
     pub model: [f32; 16],
+    /// Body RGB; alpha is ignored.
     pub color: [f32; 4],
+    /// Overall body opacity; zero hides the volume.
     pub opacity: f32,
+    /// Profile code: `0` cone, `1` cylinder, `2` knife.
     pub shape: u32,
+    /// `x` invert and `y` flatten weights, each `0..=1`.
     pub action: [f32; 2],
 }
 
 impl SculptToolUniform {
+    /// Returns a uniform that draws no tool volume.
     #[must_use]
     pub const fn hidden() -> Self {
         Self {
