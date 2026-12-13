@@ -53,7 +53,6 @@ fn least_parallel_axis(dir: Vec3) -> Vec3 {
     }
 }
 
-/// One in-slice wall reading, in world coordinates on the section plane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceProbe {
     pub(crate) entry: Vec3,
@@ -61,7 +60,6 @@ pub(crate) struct SliceProbe {
     pub(crate) thickness_mm: f32,
 }
 
-/// One-click in-slice probe in world space; `None` when nothing is hit.
 #[must_use]
 pub(crate) fn slice_wall_thickness(
     click_world: Vec3,
@@ -97,8 +95,7 @@ pub(crate) struct WallProbe2d {
     pub(crate) thickness_mm: f32,
 }
 
-/// Snap `click` to the nearest segment and cast along its normal to the nearest
-/// other segment; `None` when there is no opposite edge.
+/// Snap `click` to the nearest segment and measure across its normal; `None` without an opposite edge.
 #[must_use]
 pub(crate) fn wall_thickness_2d(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<WallProbe2d> {
     let (origin_index, entry) = nearest_segment_point(click, segments)?;
@@ -124,7 +121,6 @@ pub(crate) fn wall_thickness_2d(click: Vec2, segments: &[(Vec2, Vec2)]) -> Optio
     })
 }
 
-/// The `(segment index, closest point)` nearest `click`.
 fn nearest_segment_point(click: Vec2, segments: &[(Vec2, Vec2)]) -> Option<(usize, Vec2)> {
     let mut best: Option<(f32, usize, Vec2)> = None;
     for (index, &(a, b)) in segments.iter().enumerate() {
@@ -257,7 +253,6 @@ mod tests {
         );
     }
 
-    /// An L of two legs meeting at (10, 0), plus a far parallel wall.
     fn l_with_far_wall() -> Vec<(Vec2, Vec2)> {
         vec![
             (Vec2::new(0.0, 0.0), Vec2::new(10.0, 0.0)),
@@ -268,8 +263,6 @@ mod tests {
 
     #[test]
     fn in_slice_probe_picks_the_true_nearest_opposite_segment() {
-        // The vertical leg is parallel to the ray and skipped; the exit is the
-        // exact segment intersection, not the nearest vertex.
         let probe = wall_thickness_2d(Vec2::new(3.0, 0.1), &l_with_far_wall()).expect("probe");
         assert!((probe.entry - Vec2::new(3.0, 0.0)).length() < 1.0e-4);
         assert!(
@@ -293,7 +286,6 @@ mod tests {
 
     #[test]
     fn world_probe_round_trips_through_the_plane_basis() {
-        // Two parallel walls 2 mm apart in the z=0 plane; the world probe recovers both.
         let normal = Vec3::Z;
         let segments = vec![
             (Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 0.0, 0.0)),

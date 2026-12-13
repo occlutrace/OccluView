@@ -171,7 +171,6 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
     }
 }
 
-/// Colour the bar carries at `step` of `steps`; a zero scale paints the ramp ends.
 pub(crate) fn legend_color_at(
     step: usize,
     steps: usize,
@@ -207,7 +206,7 @@ pub(crate) fn legend_color_at(
     occluview_align::ramp_color(value, ramp)
 }
 
-/// Paint the deviation legend and its numeric bounds.
+/// Paint the deviation legend and its bounds.
 pub(crate) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,
@@ -223,7 +222,6 @@ pub(crate) fn paint_legend(
         min_mm: settings.min_display_mm,
         scale_mm: settings.scale_mm,
         tolerance_mm: settings.tolerance_mm,
-        // Continuous, like the map.
         bands: None,
         mode: settings.ramp_mode,
     };

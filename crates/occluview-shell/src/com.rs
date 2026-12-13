@@ -84,7 +84,6 @@ mod preview;
 
 use preview::{PreviewHandler, PreviewHandler_Impl};
 
-/// OccluView thumbnail-provider CLSID.
 pub const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}";
 
 pub const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
@@ -201,7 +200,6 @@ pub(super) fn com_entry<T>(
     })
 }
 
-/// `DllGetClassObject`: returns the class factory for the requested CLSID.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
     rclsid: *const std::ffi::c_void,

@@ -1,5 +1,5 @@
-//! Incremental Lawson repair for cap refinement: live edge→owner map, sorted suspect
-//! worklist, 2:4 bisection.
+//! Incremental Lawson repair for cap refinement: live edge→owner map, sorted
+//! suspect worklist, 2:4 bisection.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -11,7 +11,6 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
-/// Caps flips per call so degenerate input cannot cycle.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
 #[inline]
@@ -19,7 +18,6 @@ fn edge_key(u: usize, v: usize) -> (usize, usize) {
     (u.min(v), u.max(v))
 }
 
-/// Cap triangulation with a live edge→owner map. Triangle slots are stable.
 pub(super) struct CapMesh {
     triangles: Vec<[usize; 3]>,
     owners: HashMap<(usize, usize), Vec<usize>>,

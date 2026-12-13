@@ -29,7 +29,6 @@ pub enum SculptToolShape {
     Knife = 2,
 }
 
-/// Outline treatment at the footprint edge.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptFeedbackStyle {
@@ -37,7 +36,6 @@ pub enum SculptFeedbackStyle {
     Dashed = 1,
 }
 
-/// Surface-tint input, shared by Rust and `sculpt_feedback.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptBrushUniform {
@@ -118,7 +116,6 @@ pub struct SculptToolUniform {
 }
 
 impl SculptToolUniform {
-    /// A no-op value used when the surface cursor is hidden.
     #[must_use]
     pub const fn hidden() -> Self {
         Self {
@@ -200,7 +197,6 @@ fn ring_point(segment: usize) -> (f32, f32) {
     (angle.cos(), angle.sin())
 }
 
-/// Clamp to 0..=1; NaN and -inf map to 0, +inf to 1.
 fn normalized_strength(strength: f32) -> f32 {
     if strength.is_nan() {
         0.0

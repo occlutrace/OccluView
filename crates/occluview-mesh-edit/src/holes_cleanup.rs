@@ -7,7 +7,6 @@ use glam::Vec3;
 
 use super::{FaceSelection, MeshEditBuffers};
 
-/// Needle threshold: shortest altitude over longest edge.
 const NEEDLE_ALTITUDE_FRACTION: f32 = 0.02;
 
 /// Weld tolerance as a fraction of the median boundary edge length.
@@ -16,7 +15,6 @@ const RIM_WELD_FRACTION: f32 = 0.05;
 pub(crate) struct RimHealOutcome {
     pub(crate) mesh: MeshEditBuffers,
     pub(crate) keep: Vec<bool>,
-    /// Removed triangles plus welded vertices.
     pub(crate) healed: usize,
 }
 
@@ -59,7 +57,6 @@ pub(crate) fn heal_boundary_rims(
         return None;
     }
 
-    // Rebuild survivor indices, dropping any triangle the weld collapsed.
     let mut indices: Vec<u32> = Vec::with_capacity(mesh.indices.len());
     let mut keep = vec![false; triangle_count];
     for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
@@ -89,7 +86,6 @@ pub(crate) fn heal_boundary_rims(
     })
 }
 
-/// Directed edges of the alive triangles; a missing reverse is a boundary half-edge.
 fn directed_edges(
     mesh: &MeshEditBuffers,
     alive: &[bool],
@@ -107,7 +103,6 @@ fn directed_edges(
     directed
 }
 
-/// Alive debris triangles: isolated, or a needle with two boundary edges.
 fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
     let directed = directed_edges(mesh, alive);
     let is_boundary = |a: u32, b: u32| !directed.contains(&(b, a));
@@ -154,7 +149,6 @@ fn weld_boundary_vertices(
     selection: Option<&FaceSelection>,
 ) -> (Vec<u32>, usize) {
     let vertex_count = mesh.vertices.len();
-    // All referenced ids fit u32 by validation.
     let identity = || -> Vec<u32> {
         (0..vertex_count)
             .map(|i| u32::try_from(i).unwrap_or(u32::MAX))
@@ -162,7 +156,6 @@ fn weld_boundary_vertices(
     };
     let mut remap: Vec<u32> = identity();
 
-    // Boundary vertices of the alive sub-mesh, and their edge lengths.
     let directed = directed_edges(mesh, alive);
     let mut boundary: Vec<u32> = Vec::new();
     let mut seen = vec![false; vertex_count];

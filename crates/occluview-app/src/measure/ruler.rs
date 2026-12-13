@@ -1,25 +1,20 @@
 //! Ruler records and the geometry that resolves them into drawable segments.
-//!
-//! A ruler is a two-point segment or ends on the line of an earlier ruler, at a
-//! chosen place or a perpendicular foot re-derived on read. Readings are the 3D
-//! length and the smaller angle.
+//! A ruler ends on a point, a place on an earlier ruler's line, or a perpendicular
+//! foot. Readings are the 3D length and the smaller angle.
 
 use glam::{DVec3, Vec3};
 
-/// Base lines shorter than this have no direction and measure to their point.
+/// Base lines shorter than this have no direction.
 const MIN_BASE_LENGTH_MM: f32 = 1.0e-3;
 
-/// Sine limit between pointer ray and base line; below it every place on the
-/// line sits under the same pixel.
+/// Sine limit between pointer ray and base line; below it places coincide on screen.
 const MIN_RAY_LINE_SINE: f64 = 1.0e-3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum RulerEnd {
     Point(Vec3),
-    /// A place on the line of ruler `base`: `t` is 0 at its start, 1 at its end,
-    /// and outside `[0, 1]` on the extension.
+    /// A place on ruler `base`'s line: `t` is 0 at the start, 1 at the end.
     OnLine { base: usize, t: f32 },
-    /// The foot of the perpendicular onto the line of ruler `base`.
     FootOn(usize),
 }
 
@@ -38,11 +33,9 @@ pub(crate) struct Ruler {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct RulerFoot {
     pub(crate) base: usize,
-    /// Position along the base: 0 at its start, 1 at its end.
     pub(crate) t: f32,
     pub(crate) perpendicular: bool,
-    /// Smaller angle between ruler and base line, in degrees (0 to 90); `None`
-    /// when either has no direction.
+    /// Smaller angle between ruler and base line, in degrees; `None` without direction.
     pub(crate) angle_deg: Option<f64>,
 }
 
@@ -54,14 +47,12 @@ pub(crate) struct RulerSegment {
 }
 
 impl RulerSegment {
-    /// Straight-line distance in millimeters (`f64` accumulation).
     pub(crate) fn distance_mm(&self) -> f64 {
         DVec3::from(self.a).distance(DVec3::from(self.b))
     }
 }
 
-/// Closest point to `point` on the infinite line, with its parameter along
-/// `line_a -> line_b`. A line under [`MIN_BASE_LENGTH_MM`] collapses to `line_a`.
+/// Closest point on the infinite line with its parameter; a short line collapses to `line_a`.
 pub(crate) fn foot_on_line(point: Vec3, line_a: Vec3, line_b: Vec3) -> (Vec3, f32) {
     let direction = line_b - line_a;
     let length_sq = direction.length_squared();
@@ -72,7 +63,6 @@ pub(crate) fn foot_on_line(point: Vec3, line_a: Vec3, line_b: Vec3) -> (Vec3, f3
     (line_a + direction * t, t)
 }
 
-/// The point at `t` on the line; a short line collapses to `line_a`.
 fn point_on_line(line_a: Vec3, line_b: Vec3, t: f32) -> Vec3 {
     let direction = line_b - line_a;
     let length_sq = direction.length_squared();
@@ -82,9 +72,8 @@ fn point_on_line(line_a: Vec3, line_b: Vec3, t: f32) -> Vec3 {
     line_a + direction * t
 }
 
-/// Place on the line nearest the ray, as a parameter along `line_a -> line_b`:
-/// the closest pair of points between the lines, exact under perspective. `None`
-/// for a degenerate line or ray, or a ray running along the line.
+/// Place on the line nearest the ray, as a parameter along `line_a -> line_b`;
+/// `None` for a degenerate line or ray, or a ray running along the line.
 pub(crate) fn line_place_under_ray(
     line_a: Vec3,
     line_b: Vec3,
@@ -104,7 +93,6 @@ pub(crate) fn line_place_under_ray(
         return None;
     }
     let cross_term = along.dot(ray);
-    // |along|^2 |ray|^2 sin^2 of the angle between them.
     let denominator = along_sq.mul_add(ray_sq, -(cross_term * cross_term));
     let parallel_limit = MIN_RAY_LINE_SINE * MIN_RAY_LINE_SINE * along_sq * ray_sq;
     if !denominator.is_finite() || denominator <= parallel_limit {
@@ -119,8 +107,6 @@ pub(crate) fn line_place_under_ray(
     t.is_finite().then_some(t)
 }
 
-/// Smaller angle in degrees between ruler `a -> b` and the line: 0 when
-/// parallel, 90 when perpendicular. `None` when either has no direction.
 fn angle_to_line_deg(a: Vec3, b: Vec3, line_a: Vec3, line_b: Vec3) -> Option<f64> {
     let ruler = DVec3::from(a) - DVec3::from(b);
     let line = DVec3::from(line_b) - DVec3::from(line_a);
@@ -133,7 +119,6 @@ fn angle_to_line_deg(a: Vec3, b: Vec3, line_a: Vec3, line_b: Vec3) -> Option<f64
     Some(cosine.acos().to_degrees())
 }
 
-/// The ruler from `from` that ends on the line of `base` as `placement` says.
 pub(crate) fn onto_line(
     from: Vec3,
     base: &RulerSegment,
@@ -159,8 +144,7 @@ pub(crate) fn onto_line(
     }
 }
 
-/// Resolve every ruler in order, one segment per ruler. A ruler ends on an
-/// earlier one, so one forward pass sees every base resolved.
+/// Resolve every ruler in order; one forward pass sees every earlier base.
 pub(crate) fn resolve_rulers(rulers: &[Ruler]) -> Vec<RulerSegment> {
     let mut segments: Vec<RulerSegment> = Vec::with_capacity(rulers.len());
     for ruler in rulers {

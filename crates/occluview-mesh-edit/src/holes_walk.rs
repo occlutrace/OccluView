@@ -16,7 +16,6 @@ impl DirectedEdgeOwners {
         ((from as u64) << 32) | (to as u64 & 0xffff_ffff)
     }
 
-    /// Collect the directed edges of `mesh`; last owner wins for a repeated edge.
     fn from_mesh(mesh: &MeshEditBuffers) -> Result<Self, MeshEditError> {
         let mut edges = Vec::with_capacity(mesh.triangle_count() * 3);
         for (triangle_index, triangle) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
@@ -61,14 +60,12 @@ impl DirectedEdgeOwners {
     }
 }
 
-/// Where a walk along boundary half-edges ended.
 pub(crate) enum BoundaryWalk {
     Rim(Vec<usize>),
     Open { path: Vec<usize>, stopped_at: usize },
 }
 
-/// Follow the boundary half-edge chain from `start` until it closes; every
-/// touched vertex enters `visited`.
+/// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`.
 pub(crate) fn walk_boundary_loop(
     start: usize,
     next_boundary_vertex: &BoundaryNextMap,
@@ -108,8 +105,7 @@ pub(crate) fn walk_boundary_loop(
     }
 }
 
-/// Split a walked rim at two indices with identical positions, so overlapping
-/// rims cap separately.
+/// Split a rim at two indices with identical positions, so overlapping rims cap separately.
 pub(crate) fn split_loop_at_coincident_positions(
     mesh: &MeshEditBuffers,
     boundary_loop: Vec<usize>,
@@ -139,8 +135,7 @@ pub(crate) fn split_loop_at_coincident_positions(
     finished
 }
 
-/// Lexicographically smallest pair with identical positions and 3+ edges on
-/// both sides.
+/// Lexicographically smallest pair with identical positions and 3+ edges on both sides.
 fn first_valid_coincident_pair(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -185,13 +180,11 @@ fn first_valid_coincident_pair(
     best
 }
 
-/// Boundary successor map, directed-edge owners, and sorted boundary starts.
 pub(crate) fn build_boundary_maps(
     mesh: &MeshEditBuffers,
 ) -> Result<(BoundaryNextMap, DirectedEdgeOwners, Vec<usize>), MeshEditError> {
     let owner_by_edge = DirectedEdgeOwners::from_mesh(mesh)?;
 
-    // Directed edges with no opposing twin are boundary half-edges.
     let mut boundary_edges = Vec::new();
     let mut out_degree: HashMap<usize, usize> = HashMap::new();
     let mut in_degree: HashMap<usize, usize> = HashMap::new();
@@ -213,10 +206,8 @@ pub(crate) fn build_boundary_maps(
         if is_manifold_boundary(a) {
             next_boundary_vertex.insert(a, b);
         }
-        // Seed every boundary source, so a junction surfaces as a skipped loop.
         boundary_starts.push(a);
     }
-    // Fill order decides triangulation and appended vertex numbering.
     boundary_starts.sort_unstable();
     boundary_starts.dedup();
 

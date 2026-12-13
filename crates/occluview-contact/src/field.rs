@@ -10,7 +10,6 @@ use rayon::prelude::*;
 use crate::stats::{self, ContactStats};
 use crate::{CANCEL_CHECK_STRIDE, NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 
-/// What to measure and how the result is post-processed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
     pub search_radius_mm: f64,
@@ -106,8 +105,7 @@ pub fn compute_contact_field(
     }
 }
 
-/// Measure every vertex of `positions` against `index`; each slot is written by
-/// one task, so the result is deterministic.
+/// Measure every vertex of `positions` against `index`; deterministic per slot.
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,

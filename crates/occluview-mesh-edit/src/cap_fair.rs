@@ -5,9 +5,7 @@ use super::cap_refine::RefinedCap;
 use crate::numeric::count_as_f32;
 use glam::Vec3;
 
-/// Hard bound on sweeps per level; the tolerance usually exits earlier.
 const MAX_FAIR_SWEEPS: usize = 160;
-/// Stop when the largest vertex move in a sweep falls below this fraction of [`cap_scale`].
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
@@ -55,7 +53,6 @@ impl CotangentFrame {
     }
 }
 
-/// How a cap meets the scan at its rim.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Continuity {
     Tangent,
@@ -130,7 +127,6 @@ struct Side {
     apex: usize,
 }
 
-/// Hinge terms for one cap level, fixed while shaping.
 struct LevelHinges {
     rim_len: usize,
     weights: Vec<f32>,
@@ -157,7 +153,6 @@ impl LevelHinges {
                     .flatten()
             })
             .collect();
-        // Every side of every triangle, sorted so both sides of an edge are together.
         let mut sides: Vec<Side> = Vec::with_capacity(triangles.len() * 3);
         for (face, triangle) in triangles.iter().enumerate() {
             if faces[face].is_none() {

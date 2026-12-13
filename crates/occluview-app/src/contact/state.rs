@@ -18,7 +18,6 @@ pub(crate) use super::selection::{
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ContactMode {
-    /// Where surfaces meet, coloured by load.
     #[default]
     Marks,
     /// How close the antagonist is everywhere.
@@ -26,7 +25,6 @@ pub(crate) enum ContactMode {
 }
 
 impl ContactMode {
-    /// The colour law this reading paints with.
     pub(crate) fn law(self) -> &'static ContactLaw {
         match self {
             Self::Marks => &TIGHTNESS,
@@ -73,7 +71,6 @@ pub(crate) enum ContactStatus {
     SubjectUnusable,
     /// The surface the reading runs against is hidden or is not a surface.
     AntagonistUnusable,
-    /// Every vertex was outside the search radius.
     NoOverlap,
     Failed(ContactFailure),
 }
@@ -108,7 +105,6 @@ pub(crate) struct ContactLayerField {
     pub(crate) revision: u64,
 }
 
-/// The contact view and how it is set.
 #[allow(clippy::struct_excessive_bools)]
 pub(crate) struct ContactState {
     pair: Option<ContactPair>,
@@ -118,7 +114,6 @@ pub(crate) struct ContactState {
     /// Status explains an unusable side rather than a measurement.
     unusable_override: bool,
     status: Option<ContactStatus>,
-    /// Fields on screen, at most one per layer.
     fields: Vec<ContactLayerField>,
     measured: Option<ContactJobKeys>,
     in_flight: Option<ContactRequest>,
@@ -126,7 +121,6 @@ pub(crate) struct ContactState {
     held: bool,
     stats: Option<ContactStats>,
     worker: Option<ContactWorker>,
-    /// Prepared worker arrays keyed by geometry and pose.
     pub(crate) geometry: AlignGeometry,
     next_revision: u64,
     details_open: bool,
@@ -173,7 +167,6 @@ impl ContactState {
         self.load_mm
     }
 
-    /// Whether penetration patches are collapsed to their peak.
     pub(crate) fn flatten_patches(&self) -> bool {
         self.flatten_patches
     }
@@ -190,7 +183,6 @@ impl ContactState {
         ContactScale::new(self.mode.law(), self.load_mm)
     }
 
-    /// One layer's finished field, if it has one.
     pub(crate) fn field_for(&self, layer: SceneMeshId) -> Option<&ContactLayerField> {
         self.fields.iter().find(|field| field.layer == layer)
     }
@@ -199,7 +191,6 @@ impl ContactState {
         &self.fields
     }
 
-    /// Open a reading on `pair` and clear its previous result.
     pub(crate) fn open(&mut self, pair: ContactPair) {
         self.pair = Some(pair);
         self.load_mm = self.mode.law().load_mm;
@@ -211,7 +202,6 @@ impl ContactState {
         self.status = Some(ContactStatus::Measuring);
     }
 
-    /// Close the reading, returning the pair that was on screen.
     pub(crate) fn close(&mut self) -> Option<ContactPair> {
         self.fields.clear();
         self.measured = None;
@@ -237,8 +227,7 @@ impl ContactState {
             self.status,
             Some(ContactStatus::SubjectUnusable | ContactStatus::AntagonistUnusable)
         ) {
-            // A completed job needs a fresh submission: hiding a layer changes
-            // neither geometry id nor pose, so the keys stay equal.
+            // Hiding changes neither geometry nor pose, so the old keys still match.
             if self.fields.is_empty() {
                 self.status = None;
             } else {
@@ -274,7 +263,6 @@ impl ContactState {
         true
     }
 
-    /// Read against a different layer; drops the old measurement. Returns whether the pair moved.
     pub(crate) fn set_antagonist(&mut self, antagonist: SceneMeshId) -> bool {
         let Some(pair) = self.pair.as_mut() else {
             return false;
@@ -325,7 +313,6 @@ impl ContactState {
             && self.failed != Some(keys)
     }
 
-    /// Store a completion if it answers the pending request and the pair is not held.
     pub(crate) fn store_measured(
         &mut self,
         request: ContactRequest,
@@ -357,7 +344,6 @@ impl ContactState {
         }
     }
 
-    /// Mark a request as failed; a stale request is ignored.
     pub(crate) fn mark_failed(
         &mut self,
         request_id: u64,

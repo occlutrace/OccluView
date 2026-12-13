@@ -11,7 +11,6 @@ pub(in crate::sculpt_session) use spacing::input_spacing_mm;
 pub(super) use local_surface::LocalSurface;
 const FLIP_GATE_EPSILON: f64 = 1e-6;
 
-/// Directed boundary edges of a small face set, sorted; `None` if not manifold.
 fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     let mut edges: Vec<((u32, u32), (u32, u32))> = Vec::with_capacity(raw.len() * 3);
     for &[a, b, c] in raw {
@@ -164,7 +163,6 @@ impl SculptSession {
     }
 
     /// Whether the live incident faces of `v` form one cycle or path.
-    /// `substitute` maps a group to its post-operation identity.
     fn link_is_manifold_after(
         &self,
         v: u32,
@@ -198,7 +196,6 @@ impl SculptSession {
             }
             edges.push((others[0], others[1]));
         }
-        // An unreferenced vertex has an empty star, which is not a pinch.
         if edges.is_empty() {
             return true;
         }
@@ -262,7 +259,6 @@ impl SculptSession {
                 edges.push(((self.group_v(neighbor) - here).length(), edge));
             }
         }
-        // `total_cmp` keeps a NaN from making the order sort-dependent.
         let order = |left: &(f64, (u32, u32)), right: &(f64, (u32, u32))| {
             left.0
                 .total_cmp(&right.0)

@@ -1,5 +1,4 @@
-//! Manifest fetch, signature checks, and verified artifact download. A download
-//! is written beside its destination and renamed only after verification.
+//! Manifest fetch, signature checks, and verified artifact download; the file is renamed only after verification.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -46,7 +45,6 @@ pub fn check_with(
     if !latest.cmp_precedence(&current).is_gt() {
         return Ok(None);
     }
-    // A missing platform entry is not an error; the release is still announced.
     let artifact = manifest
         .platforms
         .get(PLATFORM)
@@ -62,8 +60,7 @@ pub fn check_with(
     }))
 }
 
-/// Download the installer into `dest_dir`, verifying hash and signature first.
-/// `progress` gets `(bytes_downloaded, total_bytes)`.
+/// Download the installer into `dest_dir`; `progress` gets `(bytes_downloaded, total_bytes)`.
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -85,8 +82,7 @@ pub fn download_with(
     let agent = agent();
     let response = call_get(&agent, &artifact.url)?;
 
-    // The artifact name comes from the publisher, so accept only the last URL
-    // segment, a plain name, and not `.` or `..`.
+    // The artifact name is untrusted: take the last URL segment, a plain name.
     let file_name = artifact
         .url
         .rsplit('/')
@@ -99,8 +95,7 @@ pub fn download_with(
     let final_path = dest_dir.join(file_name);
     let temp_path = dest_dir.join(format!("{file_name}.partial"));
 
-    // Any failure past this point must not leave a `.partial` behind; a stale
-    // partial is never retried cleanly.
+    // A failure past this point must not leave a `.partial` behind.
     match stream_and_verify(
         response,
         &temp_path,
@@ -184,8 +179,7 @@ pub(super) fn stream_and_verify(
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
-/// Create the download directory; on Unix refuse a symlink, a non-directory, or
-/// one other accounts can write.
+/// Create the download directory; on Unix refuse a symlink, a non-directory, or group-writable dir.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
@@ -218,7 +212,6 @@ pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     }
     #[cfg(not(unix))]
     {
-        // Windows: the per-user profile ACL already excludes other accounts.
         std::fs::create_dir_all(dest_dir).map_err(UpdateError::Io)
     }
 }
@@ -227,8 +220,7 @@ pub(super) fn agent() -> ureq::Agent {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(HTTP_TIMEOUT))
         .max_redirects(5)
-        // HTTPS only, including redirect hops, so a manifest cannot downgrade the
-        // fetch; relaxed for tests, whose loopback fixture has no certificate.
+        // HTTPS only, including redirect hops, so a manifest cannot downgrade the fetch.
         .https_only(!cfg!(test))
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();

@@ -1,5 +1,4 @@
-//! BCP-47 canonicalization and preferred-language resolution; inputs are
-//! caller-provided, no OS calls.
+//! BCP-47 canonicalization and preferred-language resolution; no OS calls.
 
 pub const FALLBACK_TAG: &str = "en";
 
@@ -19,7 +18,6 @@ pub fn canonicalize(raw: &str) -> Option<String> {
         .split(['-', '_'])
         .filter(|part| !part.is_empty())
         .collect();
-    // Drop extension/private-use tails at the first singleton subtag.
     if let Some(cut) = parts.iter().position(|part| part.len() == 1) {
         parts.truncate(cut);
     }
@@ -119,7 +117,6 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
 /// Resolve the first preferred language that maps; `en` once the list is exhausted.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
-        // `LANGUAGE`-style lists separate members with `:`, never valid BCP-47.
         for member in raw.as_ref().split(':') {
             if let Some(canonical) = canonicalize(member) {
                 if let Some(mapped) = map_canonical(&canonical) {

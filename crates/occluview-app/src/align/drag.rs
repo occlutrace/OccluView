@@ -6,7 +6,6 @@ use glam::{Affine3A, Quat, Vec3};
 /// Largest turn one Ctrl-drag frame may apply, in radians.
 pub(crate) const MAX_TILT_STEP_RAD: f32 = 0.18;
 
-/// Which directions a hand drag may move in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum DragConstraint {
     #[default]
@@ -42,7 +41,6 @@ impl DragConstraint {
     }
 }
 
-/// Millimetres per viewport pixel for an orthographic camera; inputs are floored.
 pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f32 {
     orthographic_height.max(f32::EPSILON) / viewport_height.max(1.0)
 }
@@ -80,8 +78,7 @@ pub(crate) fn constrain_translation(
     }
 }
 
-/// World translation for a screen drag across the view plane.
-/// Zero for non-finite input, non-positive `world_per_pixel`, or an overflow.
+/// World translation for a screen drag across the view plane; zero on bad input.
 pub(crate) fn screen_delta_to_world(
     delta_px: egui::Vec2,
     camera_right: Vec3,
@@ -119,7 +116,6 @@ pub(crate) struct TurnFrame {
 }
 
 impl TurnFrame {
-    /// The camera axes as a right-handed orthonormal basis, or `None` when they are not.
     fn axes(self) -> Option<[Vec3; 3]> {
         let right = self.camera_right.normalize_or_zero();
         let up = self.camera_up.normalize_or_zero();
@@ -134,7 +130,6 @@ impl TurnFrame {
     }
 }
 
-/// Point on the virtual trackball, in camera axes.
 fn ball_point(offset: glam::Vec2, radius: f32) -> Vec3 {
     let reach = offset.length();
     let height = if reach < radius * std::f32::consts::FRAC_1_SQRT_2 {

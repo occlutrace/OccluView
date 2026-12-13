@@ -3,7 +3,6 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// World-space clipping plane; 32-byte `#[repr(C)]` Pod matching the std140 uniform.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
@@ -16,7 +15,6 @@ pub struct ClipPlane {
 }
 
 impl ClipPlane {
-    /// A plane that clips nothing.
     #[must_use]
     pub const fn disabled() -> Self {
         Self {
@@ -51,7 +49,6 @@ impl Default for ClipPlane {
     }
 }
 
-/// Configuration for a cut-view render.
 #[derive(Clone, Debug)]
 pub struct CutViewSpec {
     pub plane: ClipPlane,
@@ -65,7 +62,6 @@ impl Default for CutViewSpec {
     fn default() -> Self {
         Self {
             plane: ClipPlane::disabled(),
-            // Gingiva-warm pink as sRGB fractions.
             cap_color: [0.910, 0.298, 0.294, 1.0],
             show_hollow: false,
         }
@@ -107,7 +103,6 @@ pub fn cap_quad(
 }
 
 mod plane_basis {
-    /// Two unit vectors spanning the plane perpendicular to `normal`.
     pub(super) fn orthonormal_basis(normal: &[f32; 3]) -> ([f32; 3], [f32; 3]) {
         let helper = if normal[1].abs() < 0.9 {
             [0.0, 1.0, 0.0]

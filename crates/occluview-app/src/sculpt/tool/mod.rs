@@ -317,6 +317,7 @@ pub(crate) struct DabOutcome {
 }
 
 impl SculptSession {
+    #[cfg(test)]
     pub(crate) fn apply_dab(&mut self, stroke: BrushStroke, mode: BrushMode) -> DabOutcome {
         self.apply_dab_inner(stroke, mode, None, SculptTip::Ball, None, DabDose::FULL_DOSE)
             .unwrap_or_default()

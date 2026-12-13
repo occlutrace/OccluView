@@ -6,14 +6,12 @@ use crate::texture::GpuTexture;
 use occluview_core::{Mesh, MeshKind, Vertex};
 use std::sync::Arc;
 
-/// One mesh draw in a multi-mesh offscreen scene.
 pub struct SceneDrawEntry<'a> {
     pub mesh: &'a Mesh,
     pub uniform: &'a GpuMeshUniform,
     pub texture: Option<&'a GpuTexture>,
 }
 
-/// CPU-side source for a prepared multi-mesh scene.
 pub struct PreparedSceneSource<'a> {
     pub mesh: &'a Mesh,
     pub uniform: GpuMeshUniform,
@@ -22,7 +20,6 @@ pub struct PreparedSceneSource<'a> {
     pub contact: Option<ContactPaintSource>,
 }
 
-/// One layer's packed contact field and its publish revision.
 #[derive(Clone, Debug)]
 pub struct ContactPaintSource {
     pub field: Arc<ContactFieldTexels>,
@@ -135,7 +132,6 @@ pub(super) struct EntryContact {
     pub(super) revision: u64,
 }
 
-/// Parameters for a square offscreen render.
 #[derive(Clone, Copy, Debug)]
 pub struct ThumbnailSpec {
     /// Output dimension in pixels; at least 1.
@@ -152,7 +148,6 @@ impl Default for ThumbnailSpec {
     }
 }
 
-/// Parameters for an interactive rectangular viewport render.
 #[derive(Clone, Copy, Debug)]
 pub struct ViewportSpec {
     pub size_px: [u16; 2],

@@ -5,7 +5,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Root glTF document.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Document {
@@ -91,7 +90,6 @@ pub struct Primitive {
     pub material: Option<usize>,
 }
 
-/// Vertex attributes referenced by a primitive.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct VertexAttributes {
     #[serde(default, rename = "POSITION")]
@@ -137,14 +135,12 @@ pub struct BufferView {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Buffer {
-    /// A buffer with a URI is rejected when read.
     #[serde(default)]
     pub uri: Option<String>,
     #[serde(default)]
     pub byte_length: u32,
 }
 
-/// Asset metadata; `version` is not validated.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Asset {
@@ -175,7 +171,6 @@ pub struct Texture {
     pub source: Option<usize>,
 }
 
-/// Parsed but not applied; the viewer uses its own sampling.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Sampler {

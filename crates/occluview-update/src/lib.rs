@@ -57,7 +57,6 @@ pub const PLATFORM: &str = "macos-aarch64";
 pub const PLATFORM: &str = "unsupported";
 
 const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
-/// Hard ceiling for a downloaded installer (corrupt-manifest guard).
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
@@ -103,7 +102,6 @@ pub struct AvailableUpdate {
 #[derive(serde::Deserialize, Clone, Debug)]
 struct PlatformArtifact {
     url: String,
-    /// Detached minisign signature of the artifact (full `.minisig` contents).
     signature: String,
     sha256: String,
 }
