@@ -1,23 +1,23 @@
 use super::BridgeSplitRequest;
 use super::clip::finite_f64_to_f32;
-use crate::topology::{canonical_topology, indexed_topology, TopologyWeldPolicy};
+use crate::topology::{canonical_topology, indexed_topology, CanonicalTopology, TopologyWeldPolicy};
 use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshEditError};
 use glam::DVec3;
 
 #[derive(Copy, Clone, Debug)]
-pub(crate) struct NormalizedBridgeSplitRequest {
-    pub(crate) center: glam::DVec3,
-    pub(crate) normal: glam::DVec3,
-    pub(crate) kerf_mm: f64,
-    pub(crate) disc_radius_mm: f64,
-    pub(crate) max_disc_radius_mm: f64,
+pub(super) struct NormalizedBridgeSplitRequest {
+    pub(super) center: glam::DVec3,
+    pub(super) normal: glam::DVec3,
+    pub(super) kerf_mm: f64,
+    pub(super) disc_radius_mm: f64,
+    pub(super) max_disc_radius_mm: f64,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct PreparedBridgeSplit {
-    pub(crate) request: NormalizedBridgeSplitRequest,
-    pub(crate) topology: crate::topology::CanonicalTopology,
+pub(super) struct PreparedBridgeSplit {
+    pub(super) request: NormalizedBridgeSplitRequest,
+    pub(super) topology: CanonicalTopology,
 }
 
 /// Validate that one separator-disc request targets a single closed, oriented, manifold mesh.
@@ -55,7 +55,7 @@ pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, Bridg
     Ok(components)
 }
 
-pub(crate) fn prepare_bridge_split(
+pub(super) fn prepare_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
 ) -> Result<PreparedBridgeSplit, BridgeSplitError> {
@@ -75,9 +75,10 @@ pub(crate) fn prepare_bridge_split(
     Ok(PreparedBridgeSplit { request, topology })
 }
 
+/// Precondition: `validate_face_edit_buffers` accepted `mesh`, so every index is in range.
 fn validate_closed_topology(
     mesh: &MeshEditBuffers,
-) -> Result<(crate::topology::CanonicalTopology, usize), BridgeSplitError> {
+) -> Result<(CanonicalTopology, usize), BridgeSplitError> {
     let position_topology = canonical_topology(mesh, TopologyWeldPolicy::PositionOnly)?;
     let collapsed_faces = mesh
         .indices
@@ -86,7 +87,7 @@ fn validate_closed_topology(
         .iter()
         .filter(|face| {
             let [a, b, c] = [face[0], face[1], face[2]].map(|index| {
-                glam::DVec3::from_array(mesh.vertices[index as usize].position.map(f64::from))
+                DVec3::from_array(mesh.vertices[index as usize].position.map(f64::from))
             });
             (b - a).cross(c - a).length_squared() == 0.0
         })
@@ -107,7 +108,7 @@ fn validate_closed_topology(
 }
 
 fn closed_manifold_component_count(
-    topology: &crate::topology::CanonicalTopology,
+    topology: &CanonicalTopology,
 ) -> Result<usize, BridgeSplitError> {
     let incidence = edge_incidence(topology.indices());
 
@@ -142,7 +143,7 @@ fn closed_manifold_component_count(
     Ok(components)
 }
 
-fn degenerate_face_count(topology: &crate::topology::CanonicalTopology) -> usize {
+fn degenerate_face_count(topology: &CanonicalTopology) -> usize {
     topology
         .indices()
         .as_chunks::<3>()
@@ -152,7 +153,7 @@ fn degenerate_face_count(topology: &crate::topology::CanonicalTopology) -> usize
         .count()
 }
 
-pub(crate) fn validate_vertex_attributes(mesh: &MeshEditBuffers) -> Result<(), BridgeSplitError> {
+pub(super) fn validate_vertex_attributes(mesh: &MeshEditBuffers) -> Result<(), BridgeSplitError> {
     validate_vertex_positions_and_uvs(mesh)?;
     for (vertex_index, vertex) in mesh.vertices.iter().enumerate() {
         if !vertex.normal.into_iter().all(f32::is_finite) {
@@ -165,7 +166,7 @@ pub(crate) fn validate_vertex_attributes(mesh: &MeshEditBuffers) -> Result<(), B
     Ok(())
 }
 
-pub(crate) fn validate_vertex_positions_and_uvs(
+pub(super) fn validate_vertex_positions_and_uvs(
     mesh: &MeshEditBuffers,
 ) -> Result<(), BridgeSplitError> {
     for (vertex_index, vertex) in mesh.vertices.iter().enumerate() {
@@ -185,7 +186,7 @@ pub(crate) fn validate_vertex_positions_and_uvs(
     Ok(())
 }
 
-pub(crate) fn normalize_request(
+pub(super) fn normalize_request(
     request: BridgeSplitRequest,
 ) -> Result<NormalizedBridgeSplitRequest, BridgeSplitError> {
     if !request.center.is_finite() {
@@ -234,7 +235,10 @@ fn invalid_request(reason: &str) -> BridgeSplitError {
     }
 }
 
-pub(super) fn validate_output(side: &'static str, mesh: &MeshEditBuffers) -> Result<(), BridgeSplitError> {
+pub(super) fn validate_output(
+    side: &'static str,
+    mesh: &MeshEditBuffers,
+) -> Result<(), BridgeSplitError> {
     validate_bridge_split_part(mesh)
         .map(|_| ())
         .map_err(|error| BridgeSplitError::InvalidOutput {
