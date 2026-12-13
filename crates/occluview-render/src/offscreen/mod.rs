@@ -1,6 +1,6 @@
 //! Headless render-to-texture for the thumbnail worker, preview pane and app
 //! fallback viewport: single- and multi-mesh scenes, clip, ghost and sculpt
-//! feedback passes. Output is RGBA8 in framebuffer order.
+//! feedback passes, RGBA8 output in framebuffer order.
 
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;

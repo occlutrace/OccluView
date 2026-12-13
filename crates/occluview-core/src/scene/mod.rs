@@ -1,6 +1,5 @@
-//! The scene graph. [`Scene`] holds the placed meshes plus scene-wide display
-//! state; loaders produce meshes, the app composes the scene, the renderer
-//! consumes it. The dental case is two meshes, upper and lower arch.
+//! Scene graph: placed meshes plus scene-wide display state. Loaders produce
+//! meshes, the app composes the scene, the renderer consumes it.
 
 mod id;
 mod material;
@@ -19,12 +18,10 @@ use crate::Aabb;
 use glam::{Affine3A, Vec3};
 use material::srgb_to_linear;
 
-/// A scene: positioned, styled meshes plus a scene-wide background colour.
-/// Lighting is the renderer's, not scene state.
 #[derive(Clone, Debug)]
 pub struct Scene {
     meshes: Vec<SceneMesh>,
-    /// Scene-wide background colour, linear sRGB. Defaults to `#0a0a0a` sRGB.
+    /// Scene-wide background colour, linear sRGB.
     pub background: [f32; 4],
 }
 
@@ -32,21 +29,18 @@ impl Default for Scene {
     fn default() -> Self {
         Self {
             meshes: Vec::new(),
-            // #0a0a0a in sRGB, converted to linear below.
             background: srgb_to_linear([0.039, 0.039, 0.039, 1.0]),
         }
     }
 }
 
 impl Scene {
-    /// Construct an empty scene with the default background.
     #[inline]
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Add a mesh entry; returns its index in the scene.
     #[inline]
     pub fn add(&mut self, entry: SceneMesh) -> usize {
         let i = self.meshes.len();
@@ -54,7 +48,7 @@ impl Scene {
         i
     }
 
-    /// Insert a mesh entry at `index`, clamping out-of-range inserts to append.
+    /// Insert at `index`, clamping out-of-range values to append.
     #[inline]
     pub fn insert(&mut self, index: usize, entry: SceneMesh) -> usize {
         let index = index.min(self.meshes.len());
@@ -62,14 +56,12 @@ impl Scene {
         index
     }
 
-    /// Append every mesh entry from `other`, preserving this scene's existing
-    /// order and scene-wide settings.
+    /// Append every entry from `other`; this scene's order and settings are kept.
     #[inline]
     pub fn append_scene(&mut self, other: Scene) {
         self.meshes.extend(other.meshes);
     }
 
-    /// Remove a mesh entry by index, returning it if it existed.
     #[inline]
     pub fn remove(&mut self, index: usize) -> Option<SceneMesh> {
         if index < self.meshes.len() {
@@ -79,24 +71,19 @@ impl Scene {
         }
     }
 
-    /// All mesh entries.
     #[inline]
     #[must_use]
     pub fn meshes(&self) -> &[SceneMesh] {
         &self.meshes
     }
 
-    /// All mesh entries, mutable.
     #[inline]
     pub fn meshes_mut(&mut self) -> &mut [SceneMesh] {
         &mut self.meshes
     }
 
-    /// Estimate memory reserved for this scene's layers and rendering.
-    ///
-    /// A shared mesh referenced by multiple layers is counted for every layer.
-    /// The estimate includes CPU storage, lazy picking trees, GPU buffers and
-    /// textures, and the optional wireframe buffer for every triangle layer.
+    /// Estimated memory for this scene's layers and rendering. A mesh shared by
+    /// several layers is counted once per layer.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self
@@ -111,7 +98,6 @@ impl Scene {
         })
     }
 
-    /// Number of visible meshes.
     #[inline]
     #[must_use]
     pub fn visible_count(&self) -> usize {
@@ -120,12 +106,8 @@ impl Scene {
 }
 
 impl Scene {
-    /// The aggregate axis-aligned bounding box of all visible meshes, each
-    /// transformed by its `SceneMesh::transform`. Returns [`Aabb::EMPTY`] if
-    /// there are no visible meshes.
-    ///
-    /// Uses each mesh's cached bbox; a mesh with a cold cache pays one vertex
-    /// walk on first use.
+    /// Bounding box of all visible meshes, transformed. Returns [`Aabb::EMPTY`]
+    /// when there are none.
     #[must_use]
     pub fn bbox(&self) -> Aabb {
         self.meshes
@@ -136,11 +118,10 @@ impl Scene {
     }
 }
 
-/// Transform an [`Aabb`] by an [`Affine3A`] and return the axis-aligned box
-/// enclosing the 8 transformed corners. Rotation may grow the box (AABB of an
-/// OBB), which is expected and conservative for framing.
+/// The axis-aligned box enclosing `bbox`'s transformed corners. Rotation grows
+/// the box, which is conservative and expected.
 fn transform_bbox(bbox: Aabb, t: Affine3A) -> Aabb {
-    // EMPTY corners are infinite; keep it as the fold identity.
+    // EMPTY corners are infinite, so keep it as the fold identity.
     if bbox.is_empty() {
         return Aabb::EMPTY;
     }

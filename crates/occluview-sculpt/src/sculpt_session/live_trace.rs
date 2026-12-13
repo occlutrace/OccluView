@@ -28,11 +28,9 @@ impl Default for LiveTrace {
     }
 }
 
-/// Accumulators for one pointer call: pose fields are the last dab, counters the
-/// call union.
+/// Accumulators for one pointer call: last-dab pose plus call-union counters.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct LiveKinematics {
-    /// The mode this pointer call applied.
     pub mode: u32,
     pub radius: f32,
     pub strength: f32,
@@ -58,7 +56,6 @@ pub(crate) struct LiveKinematics {
     pub front_min: f32,
     pub front_max: f32,
     pub front_mean: f32,
-    /// Fraction of weighted groups with full sheet share.
     pub toward_frac: f32,
     pub cx: f32,
     pub cy: f32,
@@ -76,7 +73,6 @@ pub(crate) struct LiveKinematics {
 }
 
 impl SculptSession {
-    /// Snapshot what this pointer call did and the live surface after it.
     // One packed evidence record is built from its counters in one place.
     #[allow(clippy::too_many_arguments)]
     #[allow(clippy::too_many_lines)]
@@ -311,8 +307,7 @@ impl SculptSession {
                 {
                     let view = view.normalize_or_zero();
                     let now_signed = post_cross * facing;
-                    // Front faces have signed n·view < 0; GPU FrontSide draws
-                    // the reverse and edge-on faces as empty.
+                    // Front faces have signed n·view < 0; edge-on faces draw empty.
                     let post_cam = -now_signed.dot(view);
                     let now_cos = post_cam / double_area;
                     if post_cam < 0.0 {

@@ -11,10 +11,8 @@ use super::tags;
 
 /// Sidecar file name, stored in the state directory.
 pub(crate) const SIDECAR_FILE: &str = "ui-language-preference.json";
-/// Schema version of the sidecar document.
 pub(crate) const SIDECAR_SCHEMA_VERSION: u32 = 1;
 
-/// UI language preference: system-driven or an explicit canonical tag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum UiLanguagePreference {
     /// Resolve from the OS preferred-language list.
@@ -36,7 +34,6 @@ impl UiLanguagePreference {
 /// Locale-invariant diagnostic code for sidecar problems.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SidecarDiagnostic {
-    /// File exists but is not valid JSON or has the wrong schema.
     Malformed,
     /// File parses but the stored preference value is not usable.
     InvalidValue,

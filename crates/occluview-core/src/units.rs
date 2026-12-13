@@ -19,14 +19,12 @@ impl Millimeters {
         Self(mm)
     }
 
-    /// Construct from meters (1 m = 1000 mm). glTF declares meters.
     #[inline]
     #[must_use]
     pub fn from_meters(m: f32) -> Self {
         Self(m * 1000.0)
     }
 
-    /// Construct from inches (3MF sometimes declares inches).
     #[inline]
     #[must_use]
     pub fn from_inches(inch: f32) -> Self {
@@ -58,7 +56,6 @@ impl Sub for Millimeters {
 
 impl fmt::Display for Millimeters {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // Three decimal places in mm is micron precision.
         write!(f, "{:.3} mm", self.0)
     }
 }
@@ -73,7 +70,6 @@ pub enum SourceUnit {
     Unitless,
 }
 
-/// How much the [`UnitInterpretation::scale_to_mm`] factor can be trusted.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
     Certain,

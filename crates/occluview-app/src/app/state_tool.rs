@@ -145,7 +145,6 @@ pub(super) struct ToolState {
     pub(super) align: AlignState,
     /// The occlusal contact reading: pair, law, load depth, packed fields and worker.
     pub(super) contacts: crate::contact::state::ContactState,
-    /// Which mesh-editor tab is showing.
     pub(super) editor_tab: EditorTab,
 }
 

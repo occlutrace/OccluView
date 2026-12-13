@@ -147,7 +147,7 @@ impl QueryWindow {
 /// The nearest point found on a surface, with the geometry that produced it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SurfaceHit {
-    /// The closest point on the surface, in the surface's own frame.
+    /// The closest point on the surface, in the query frame.
     pub point: DVec3,
     /// Unit mapped normal; a singular frame falls back to the triangle cross product.
     pub normal: DVec3,

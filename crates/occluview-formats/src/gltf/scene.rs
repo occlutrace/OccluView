@@ -115,7 +115,6 @@ impl<'a> SceneWalk<'a> {
         self.node_at_depth(node_idx, parent_transform, 0)
     }
 
-    /// Recursive body of `node`; `depth` is the level of `node_idx`.
     fn node_at_depth(
         &mut self,
         node_idx: usize,

@@ -1,16 +1,7 @@
 //! Render-owned state: GPU mirrors, caches, and typed invalidation cursors.
 //!
 //! `camera` is `None` exactly when there is no scene to frame. Prepared scenes
-//! are rebuilt only when their invalidation cursor changes, never per frame.
-//! The section cache is content-keyed: camera motion never recomputes it; only
-//! geometry, transform, visibility, or cut-plane changes do.
-//!
-//! `rendered` is the last presented frame; `render_extent_px` sizes it.
-//! Mutation enters through `RenderState::new`, the render pipeline acting on
-//! `&mut RenderState`, and root orchestration naming a semantic invalidation
-//! cause. Worker inputs arrive as sculpt shadow uploads through the
-//! tool-to-render flush; the prepared scenes are the cross-domain output the
-//! viewport consumes.
+//! and the section cache rebuild only when their cursor or content key changes.
 
 use super::egui;
 use super::Instant;
@@ -29,17 +20,15 @@ pub(super) struct RenderedFrame {
 pub(super) struct RenderState {
     pub(super) camera: Option<Camera>,
     pub(super) live_viewport: Option<SharedLiveViewport>,
-    /// The live viewport's real size in physical pixels. Differs from
-    /// `render_extent_px`, which is clamped to 256..=2560; point-splat radii are
-    /// pixel quantities and must use this size.
+    /// Live viewport size in physical pixels. Unclamped, unlike
+    /// `render_extent_px`, so point-splat radii use it.
     pub(super) live_viewport_px: Option<[u32; 2]>,
     pub(super) offscreen: Option<Offscreen>,
-    /// A terminal offscreen GPU failure must not be retried on every egui
-    /// repaint. The live path has its own fault latch; this one covers the
-    /// fallback path and cut-view readbacks.
+    /// Terminal offscreen GPU failure latch; a failure must not be retried on
+    /// every repaint.
     pub(super) offscreen_failed: bool,
-    /// When the last retryable offscreen failure happened. A readback deadline
-    /// gets one retry, but not on every repaint.
+    /// When the last retryable offscreen failure happened; a deadline edit
+    /// gets one retry, not one per repaint.
     pub(super) offscreen_retry_after: Option<Instant>,
     pub(super) prepared_scene: Option<PreparedScene>,
     pub(super) prepared_selection_overlay: Option<PreparedScene>,
@@ -48,7 +37,6 @@ pub(super) struct RenderState {
     pub(super) viewport_aspect: f32,
     pub(super) rendered: Option<RenderedFrame>,
     /// Typed redraw and cache-staleness state; see [`RenderInvalidation`].
-    /// Render paths consume their own cursors.
     pub(super) invalidation: RenderInvalidation,
     /// Content-keyed cache of the section contour for the active cut plane.
     pub(super) section_cache: occluview_mesh_edit::scene::SectionCache,
@@ -61,24 +49,17 @@ impl RenderState {
         self.prepared_selection_overlay = None;
     }
 
-    /// Drop the camera and presented frame, and catch the cursors up to a
-    /// cleared scene.
+    /// Drop the camera and presented frame, and reset the cursors.
     pub(super) fn clear_camera_and_frame(&mut self) {
         self.camera = None;
         self.rendered = None;
         self.invalidation.reset();
     }
 
-    /// The texture edge the device accepts, not the requested one.
+    /// The texture edge the device grants, not the requested one.
     ///
-    /// `MAX_RENDER_TEXTURE_DIMENSION` is the request ceiling handed to
-    /// `or_worse_values_from`, a per-field minimum, so an adapter reporting 2048
-    /// gets 2048. Sizing a buffer against the request would make
-    /// `contact_field_width` take its one-texel-per-vertex branch up to
-    /// 1024 x 8192 and produce a height the device refuses: a wgpu validation
-    /// error and a frozen viewport instead of a contact map. The live device is
-    /// preferred because it uploads the field; the offscreen renderer is the
-    /// fallback when the live viewport could not be created.
+    /// Sizing a buffer against the request exceeds the adapter limit and
+    /// freezes the viewport with a wgpu validation error.
     pub(super) fn granted_texture_dimension(&self) -> u32 {
         if let Some(viewport) = self.live_viewport.as_ref() {
             if let Ok(viewport) = viewport.lock() {

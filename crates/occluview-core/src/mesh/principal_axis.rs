@@ -1,6 +1,5 @@
 //! Principal axes (PCA) of a point cloud: centroid plus the eigenvectors of the
-//! position covariance, sorted by descending variance. Cut orientation anchors
-//! to global shape rather than the hit triangle normal.
+//! position covariance, sorted by descending variance.
 
 use glam::Vec3;
 
@@ -8,7 +7,6 @@ use glam::Vec3;
 /// (`axes[2] == axes[0].cross(axes[1])`), with the centroid they were computed about.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PrincipalFrame {
-    /// Mean position of the points.
     pub centroid: Vec3,
     /// Greatest, middle and least variance directions.
     pub axes: [Vec3; 3],
@@ -108,8 +106,7 @@ const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
 /// Cyclic Jacobi eigenvalue solver for a symmetric 3x3 matrix. Returns
-/// `(eigenvalues, eigenvectors)` with `eigenvectors[row][col]`; `None` if any
-/// input entry is non-finite.
+/// `(eigenvalues, eigenvectors)`; `None` if any input entry is non-finite.
 #[allow(clippy::many_single_char_names)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {

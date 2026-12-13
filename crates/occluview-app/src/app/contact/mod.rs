@@ -18,7 +18,6 @@ use crate::contact::state::{
 };
 
 impl SceneContext<'_> {
-    /// Apply a contact action from the layer context menu.
     pub(super) fn apply_contact_context_action(
         &mut self,
         scene: &Scene,
@@ -60,7 +59,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Open a contact reading on `layer` against the nearest eligible layer.
     pub(super) fn begin_contacts_from_layer(&mut self, scene: &Scene, layer: SceneMeshId) -> bool {
         let Some(antagonist) = crate::contact::state::antagonist_for(scene, layer) else {
             // The scene may have changed since the menu was drawn.
@@ -89,7 +87,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Close the reading and take its marks off both scans.
     pub(super) fn close_contacts(&mut self, ctx: &egui::Context) {
         if self.tools.contacts.close().is_none() {
             return;
@@ -97,12 +94,11 @@ impl SceneContext<'_> {
         if let Some(worker) = self.tools.contacts.worker() {
             worker.bump_generation();
         }
-        // Re-prepare layers after removing the contact fields.
+        // Re-prepare layers without the contact fields.
         self.mark_scene_materials_changed();
         ctx.request_repaint();
     }
 
-    /// Reconcile the open reading with the current scene.
     pub(super) fn sync_contacts_with_scene(&mut self, ctx: &egui::Context) {
         if !self.tools.contacts.is_open() {
             return;
@@ -126,7 +122,6 @@ impl SceneContext<'_> {
             return;
         }
         self.tools.contacts.resume_after_drag();
-        // Report which side of the pair became unusable.
         if !can_read_contacts(&scene, pair.subject) {
             self.tools
                 .contacts
@@ -139,8 +134,7 @@ impl SceneContext<'_> {
                 .status_override(ContactStatus::AntagonistUnusable);
             return;
         }
-        // Both sides are readable again, so any "unusable" sentence on screen is
-        // stale: clear it before deciding whether a new measurement is needed.
+        // Clear a stale unusable status before deciding on a new measurement.
         if self.tools.contacts.clear_unusable_override() {
             ctx.request_repaint();
         }
@@ -160,8 +154,7 @@ impl SceneContext<'_> {
         self.submit_contacts_job();
     }
 
-    /// Escape closes the reading, but never steals the key from a dialog or
-    /// from the Align tool's own Escape.
+    /// Close the reading on Escape, unless a dialog or bridge split owns the key.
     pub(super) fn handle_contact_escape(&mut self, ctx: &egui::Context) {
         if !self.tools.contacts.is_open()
             || self.ui.modal_dialog_open()
@@ -182,12 +175,10 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Whether a hand drag currently changes a measured pose.
     fn align_hand_drag_active(&self) -> bool {
         self.tools.align.drag.is_some()
     }
 
-    /// Build and queue a measurement for the open pair.
     pub(super) fn submit_contacts_job(&mut self) {
         let Some(scene) = self.document.scene.clone() else {
             return;
@@ -216,7 +207,6 @@ impl SceneContext<'_> {
             return;
         };
 
-        // Reuse the prepared arrays for this geometry and pose.
         let geometry = &mut self.tools.contacts.geometry;
         let subject_positions = geometry.world_positions(subject);
         let subject_indices = geometry.indices(subject);
@@ -253,7 +243,6 @@ impl SceneContext<'_> {
             .mark_submitted(ContactRequest { id, keys, pair }, status);
     }
 
-    /// Check that a completion still matches the live scene.
     fn completion_still_describes_the_scene(&self, request: &ContactRequest) -> bool {
         let Some(scene) = self.document.scene.as_ref() else {
             return false;
@@ -262,7 +251,6 @@ impl SceneContext<'_> {
         contact_job_keys(scene, request.pair, flatten).is_some_and(|live| live == request.keys)
     }
 
-    /// Take finished measurements and put them on the scans.
     pub(super) fn drain_contacts_worker(&mut self, ctx: &egui::Context) {
         let Some((completions, worker_failed)) = self.tools.contacts.worker().map(|worker| {
             let completions = worker.drain();
@@ -306,8 +294,7 @@ impl SceneContext<'_> {
                         contacts = stats.contacts,
                         "contact field applied"
                     );
-                    // Use the device's granted texture limit, not the request ceiling: a
-                    // field sized on the ceiling is refused by wgpu and freezes the viewport.
+                    // The request ceiling is refused by wgpu; use the granted limit.
                     let texture_limit = self.render.granted_texture_dimension();
                     let Some((subject_field, antagonist_field)) = pack_fields(
                         &mut self.tools.contacts,
@@ -330,9 +317,8 @@ impl SceneContext<'_> {
                         antagonist_field,
                         stats,
                     ) {
-                        // The state refuses a matching measurement while a hand
-                        // drag is active. Release this answer, or its request stays
-                        // in flight and no later measurement can be submitted.
+                        // A hand drag refuses matching measurements; release this
+                        // answer or its request stays in flight.
                         self.tools
                             .contacts
                             .mark_answer_dropped(request.id, request.keys);
@@ -361,7 +347,6 @@ impl SceneContext<'_> {
         self.release_a_reading_whose_worker_died(worker_failed, ctx);
     }
 
-    /// Release the pending reading when its worker has failed, since a dead worker never answers.
     fn release_a_reading_whose_worker_died(&mut self, worker_failed: bool, ctx: &egui::Context) {
         if !worker_failed {
             return;
@@ -374,7 +359,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Build GPU sources for the current scene, including contact paint.
     pub(super) fn prepared_scene_sources<'a>(
         &self,
         scene: &'a Scene,
@@ -402,7 +386,6 @@ impl SceneContext<'_> {
             .collect()
     }
 
-    /// Build per-frame material and visibility updates for the current scene.
     pub(super) fn prepared_scene_updates(
         &self,
         scene: &Scene,
@@ -431,7 +414,6 @@ impl SceneContext<'_> {
     }
 }
 
-/// Pack both sides' fields and hand back the two ready-to-paint layers.
 fn pack_fields(
     state: &mut ContactState,
     pair: ContactPair,
@@ -459,20 +441,15 @@ fn pack_fields(
     ))
 }
 
-/// The GPU paint for one layer's finished field.
 fn contact_paint(field: &ContactLayerField) -> ContactPaintSource {
     ContactPaintSource::new(Arc::clone(&field.texels), field.revision)
 }
 
-/// Return the row length stored in the packed field.
 fn field_texel_width(field: Option<&ContactLayerField>) -> u32 {
     field.map_or(CONTACT_FIELD_TEXTURE_WIDTH, |field| field.texels.width)
 }
 
-/// Pack one field using the contact crate's sentinel and the device's limit.
-///
-/// `texture_limit` is the granted `max_texture_dimension_2d`, not the request
-/// ceiling; see `RenderState::granted_texture_dimension`.
+/// Pack one field. `texture_limit` is the granted `max_texture_dimension_2d`.
 fn pack_contact_field(values: &[f32], texture_limit: u32) -> Option<Arc<ContactFieldTexels>> {
     let width = crate::contact::state::contact_field_width(values.len(), texture_limit)?;
     let packed = occluview_contact::pack_field_texels(values, width);

@@ -1,9 +1,7 @@
-//! Whole-scan search on synthetic meshes: a correctness check and an
-//! opt-in benchmark. The correctness case requires the true pose with
-//! `Verified` confidence; elapsed time is not asserted.
-//!
-//! The benchmark is ignored by default and fails closed until the machine,
-//! build and source identity are declared.
+//! Whole-scan search on synthetic meshes: a correctness check and an opt-in
+//! benchmark. The correctness case requires the true pose with `Verified`
+//! confidence; elapsed time is not asserted. The benchmark is ignored by
+//! default and fails closed without a declared context.
 #![allow(
     clippy::expect_used,
     clippy::unwrap_used,
@@ -22,26 +20,19 @@ use std::time::{Duration, Instant};
 use support::identity::request_sha256;
 use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 
-/// Corpus sizes for the large-mesh search, each with whether the search reads
-/// the exact triangle surface. The exact surface is abandoned once its
-/// conservative resident estimate passes the mesh ceiling.
+/// Corpus sizes for the large-mesh search, and whether it reads the exact surface.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
 
-/// Finite safety allowance for one test search, far above the production wall
-/// limit (10 s); settings and control both carry it and the search takes the
-/// lesser. This is a safety timeout, not a performance budget or a clinical
-/// tolerance, and the deadline is cooperative, not a hard bound.
+/// Finite safety allowance per test search; the deadline is cooperative, not a hard bound.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
-/// Discarded runs before measurement; they absorb first-touch fixture and
-/// allocator cost.
+/// Discarded runs before measurement.
 const BENCH_WARMUP_RUNS: usize = 1;
-/// Measured repetitions per corpus size; every repetition is printed raw.
+/// Measured repetitions per corpus size.
 const BENCH_REPETITIONS: usize = 5;
-/// Environment variable holding the declared benchmark context.
 const BENCH_CONTEXT_VAR: &str = "OCCLUVIEW_BENCH_CONTEXT";
 
-/// The truth displacement of the moving scan; search never receives it.
+/// Truth displacement of the moving scan; search never receives it.
 fn truth_pose() -> Rigid {
     Rigid::new(
         DQuat::from_axis_angle(DVec3::new(0.4, 0.1, -0.9).normalize(), 2.6),
@@ -49,8 +40,7 @@ fn truth_pose() -> Rigid {
     )
 }
 
-/// Every triangle cut into four at the middles of its edges, the middles
-/// shared between neighbours so the surface stays one piece.
+/// Each triangle cut into four at its edge middles, shared between neighbours.
 fn quartered(mesh: &SyntheticMesh) -> SyntheticMesh {
     let mut out = mesh.clone();
     out.triangles.clear();
@@ -85,7 +75,6 @@ fn quartered(mesh: &SyntheticMesh) -> SyntheticMesh {
     out
 }
 
-/// Subdivide `mesh` in place until it holds at least `least` triangles.
 fn grow_to(mesh: &mut SyntheticMesh, least: usize) {
     while mesh.triangles.len() / 3 < least {
         let grown = quartered(mesh);
@@ -93,8 +82,7 @@ fn grow_to(mesh: &mut SyntheticMesh, least: usize) {
     }
 }
 
-/// Grow `fixed` to the requested corpus size and return the moving mesh, its
-/// truth, and the independent probes that both runs read quality through.
+/// Grow `fixed` to the corpus size; return the moving mesh, truth and probes.
 fn large_scan(least: usize, fixed: &mut SyntheticMesh) -> (SyntheticMesh, Rigid, Vec<DVec3>) {
     grow_to(fixed, least);
     let truth = truth_pose();
@@ -106,7 +94,6 @@ fn large_scan(least: usize, fixed: &mut SyntheticMesh) -> (SyntheticMesh, Rigid,
     (moving, truth, probes)
 }
 
-/// Settings carrying the test safety allowance.
 fn safety_settings() -> SearchSettings {
     SearchSettings {
         wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
@@ -114,12 +101,10 @@ fn safety_settings() -> SearchSettings {
     }
 }
 
-/// A fresh control carrying the same test safety allowance.
 fn safety_control() -> SearchControl {
     SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE)
 }
 
-/// Search each corpus whole and require the true pose with `Verified` confidence.
 #[test]
 fn large_scans_are_searched_whole() {
     let mut fixed = arch::dental_arch(&arch::ArchSpec::default());
@@ -149,7 +134,6 @@ fn large_scans_are_searched_whole() {
     }
 }
 
-/// Caller-declared CPU and RAM; the process does not probe them.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BenchMachine {
@@ -157,7 +141,6 @@ struct BenchMachine {
     ram_bytes: u64,
 }
 
-/// Caller-declared build profile, toolchain and enabled features.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BenchBuild {
@@ -166,7 +149,6 @@ struct BenchBuild {
     features: Vec<String>,
 }
 
-/// Caller-declared target; checked against the actual compile target.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BenchTarget {
@@ -174,8 +156,7 @@ struct BenchTarget {
     os: String,
 }
 
-/// The complete declared context. The JSON object must contain exactly
-/// `machine`, `build`, `source_sha` and `target`.
+/// Declared benchmark context; the JSON object must hold exactly these four keys.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BenchContext {
@@ -185,7 +166,6 @@ struct BenchContext {
     target: BenchTarget,
 }
 
-/// A full lowercase 40-character git revision.
 fn is_full_source_sha(value: &str) -> bool {
     value.len() == 40
         && value
@@ -193,9 +173,7 @@ fn is_full_source_sha(value: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Read and validate the declared benchmark context, failing closed with a
-/// named reason before any fixture or measurement when a field is missing,
-/// malformed, or contradicts the actual compile target.
+/// Read the declared context, failing closed before any fixture.
 fn read_context() -> BenchContext {
     let raw = std::env::var(BENCH_CONTEXT_VAR).unwrap_or_default();
     assert!(
@@ -238,9 +216,7 @@ fn read_context() -> BenchContext {
     context
 }
 
-/// Print the declared, derived and method header for one benchmark run. The
-/// parallelism values are passed in so the caller controls when they are
-/// sampled.
+/// Print the declared, derived and method header; the caller samples parallelism.
 fn print_benchmark_header(
     context: &BenchContext,
     available_parallelism: usize,
@@ -285,17 +261,12 @@ fn print_benchmark_header(
     );
 }
 
-/// Manual whole-scan benchmark over the same corpora as the correctness test.
-///
-/// `OCCLUVIEW_BENCH_CONTEXT` declares `machine`, `build`, `source_sha` (40
-/// lowercase hex) and `target`; `read_context` enforces the exact shape.
+/// Manual whole-scan benchmark over the correctness corpora. Set
+/// `OCCLUVIEW_BENCH_CONTEXT` to the declared JSON; `read_context` validates it.
 ///
 /// ```text
 /// cargo test -p occluview-align --release --test search_large -- --ignored --nocapture large_scan_search_benchmark
 /// ```
-///
-/// Fails closed before any fixture on bad input; `declared` and `derived` print
-/// separately, `debug_assertions` is not the build profile, no speed budget.
 #[test]
 #[ignore = "manual perf benchmark: set OCCLUVIEW_BENCH_CONTEXT, then run with --ignored --nocapture"]
 fn large_scan_search_benchmark() {
