@@ -8,7 +8,6 @@ pub(super) fn apex_of(triangle: [usize; 3], u: usize, v: usize) -> Option<usize>
         .find(|&vertex| vertex != u && vertex != v)
 }
 
-/// Replace the first `edge.1` with `new_apex`; unchanged when absent.
 pub(super) fn replace_edge_apex(
     triangle: [usize; 3],
     edge: (usize, usize),
@@ -86,7 +85,6 @@ pub(super) fn quad_from_positions(
         return None;
     }
     let e1 = e1.normalize();
-    // Newell normal: robust for a non-planar quad.
     let ring = [pu, pa1, pv, pa2];
     let mut normal = Vec3::ZERO;
     for i in 0..4 {

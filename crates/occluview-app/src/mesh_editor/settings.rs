@@ -4,9 +4,7 @@ use crate::app::workspace::id::SceneKey;
 
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 
-/// Default, minimum and maximum rim perimeter for the optional Close Holes
-/// limit, in millimetres. Off by default because the kernel preserves scan
-/// borders and repairs every safe interior hole.
+/// Close Holes rim-perimeter limit in millimetres; off by default.
 pub(crate) const CLOSE_HOLES_LIMIT_DEFAULT_MM: f32 = 15.0;
 pub(crate) const CLOSE_HOLES_LIMIT_MIN_MM: f32 = 1.0;
 pub(crate) const CLOSE_HOLES_LIMIT_MAX_MM: f32 = 100.0;
@@ -23,8 +21,7 @@ fn close_holes_limit_enabled_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_close_holes_limit_enabled", scene_key)
 }
 
-/// The Close Holes rim-perimeter limit in millimetres, or `None` when the
-/// limit is off. Stored per scene in egui memory.
+/// Close Holes rim-perimeter limit in millimetres, or `None` when off.
 pub(crate) fn close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey) -> Option<f32> {
     let enabled = ctx
         .data(|data| data.get_temp::<bool>(close_holes_limit_enabled_id(scene_key)))
@@ -52,7 +49,6 @@ fn sculpt_tip_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_sculpt_tip", scene_key)
 }
 
-/// The brush tip the Sculpt panel is offering.
 pub(crate) fn sculpt_tip(ctx: &egui::Context, scene_key: SceneKey) -> SculptTip {
     ctx.data(|data| data.get_temp::<SculptTip>(scoped_id("occluview_sculpt_tip", scene_key)))
         .unwrap_or_default()
@@ -92,9 +88,7 @@ fn radius_for_share(tip: SculptTip, share: f32) -> f32 {
     (min + steps * step).clamp(min, max) as f32
 }
 
-/// Normalized brush size in `0.0..=1.0`, shared by all tips and kept per scene
-/// in egui memory. Stored as a fraction so it never converts through another
-/// tip's coarser physical step grid.
+/// Normalized brush size in `0.0..=1.0`, kept per scene.
 pub(crate) fn sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey) -> f32 {
     ctx.data(|data| data.get_temp::<f32>(sculpt_radius_share_id(scene_key)))
         .filter(|share| share.is_finite())
@@ -113,9 +107,7 @@ pub(crate) fn set_sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey, 
     ctx.data_mut(|data| data.insert_temp(sculpt_radius_share_id(scene_key), share));
 }
 
-/// Brush radius in millimetres for `tip`, from the normalized share. Switching
-/// tips keeps the operator's fraction of the range rather than the other tip's
-/// millimetres.
+/// Brush radius in millimetres for `tip`, from the normalized share.
 pub(crate) fn sculpt_radius_mm(ctx: &egui::Context, scene_key: SceneKey, tip: SculptTip) -> f32 {
     radius_for_share(tip, sculpt_radius_share(ctx, scene_key))
 }

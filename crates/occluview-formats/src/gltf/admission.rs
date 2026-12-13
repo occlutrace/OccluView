@@ -3,7 +3,6 @@ use super::retained_bytes;
 use super::schema;
 use crate::error::FormatError;
 
-/// A channel the reader decodes into the built mesh.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum DecodedChannel {
     Position,
@@ -13,9 +12,7 @@ pub(super) enum DecodedChannel {
     Index,
 }
 
-/// Bytes one decoded element occupies: 12 for position or normal, 4 for
-/// colour, 8 for texcoord, 4 for index. Source encoding is counted
-/// separately by `source_bytes`.
+/// Bytes one decoded element occupies; source encoding is counted separately.
 pub(super) fn decoded_element_bytes(channel: DecodedChannel) -> usize {
     match channel {
         DecodedChannel::Position | DecodedChannel::Normal => size_of::<[f32; 3]>(),
@@ -25,9 +22,7 @@ pub(super) fn decoded_element_bytes(channel: DecodedChannel) -> usize {
     }
 }
 
-/// Estimate peak bytes for the GLB source, typed metadata, and the largest
-/// decoded primitive. This is an admission estimate, not an exact RSS bound;
-/// allocator overhead and parser scratch are excluded.
+/// Estimated peak bytes for the source, metadata and largest decoded primitive.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8], reserved_bytes: u64) -> Result<u64, FormatError> {
     estimate_peak_bytes_with_limit(
         bytes,
@@ -42,8 +37,7 @@ pub(super) fn estimate_peak_bytes_with_limit(
     budget_limit: u64,
 ) -> Result<u64, FormatError> {
     if !bytes.starts_with(b"glTF") {
-        // Non-GLB input is measured as its raw length; `read` checks the
-        // signature again and rejects it.
+        // Non-GLB input is measured raw; `read` rejects it later.
         return Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
     }
     let (json_chunk, bin_chunk) = glb::split(bytes)?;
@@ -55,9 +49,7 @@ pub(super) fn estimate_peak_bytes_with_limit(
         .saturating_add(bin_bytes.saturating_mul(12));
     check_estimate_with_limit(reserved_bytes.saturating_add(base_estimate), budget_limit)?;
 
-    // Deserializing below allocates every typed `Vec` in the document. Walk
-    // the JSON first so compact record arrays such as `nodes: [{}, ...]` must
-    // fit before that allocation begins.
+    // Walk the JSON before deserializing so metadata must fit before typed allocation.
     let available_metadata_bytes = budget_limit.saturating_sub(
         reserved_bytes.saturating_add(base_estimate),
     );

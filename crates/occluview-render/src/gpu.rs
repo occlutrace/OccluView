@@ -1,6 +1,5 @@
-//! GPU mesh: vertex and index buffers uploaded from `occluview_core::Mesh`.
-//!
-//! The CPU `Vertex` is `#[repr(C)]` and cast directly to the WGSL layout.
+//! GPU mesh: vertex and index buffers from `occluview_core::Mesh`. The CPU
+//! `Vertex` is `#[repr(C)]` and cast directly to the WGSL layout.
 
 use occluview_core::{Mesh, Vertex};
 
@@ -8,7 +7,6 @@ mod sculpt_delta;
 
 pub(crate) use sculpt_delta::SculptGeometry;
 
-/// A mesh resident on the GPU: vertex and index buffers plus draw counts.
 pub struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     pub(crate) index_buffer: wgpu::Buffer,
@@ -28,7 +26,6 @@ impl GpuMesh {
         Self::upload_with_wireframe(device, queue, mesh, false)
     }
 
-    /// Upload a CPU mesh and optionally build line-list wireframe indices.
     pub fn upload_with_wireframe(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -103,7 +100,6 @@ impl GpuMesh {
             wireframe_index_capacity_bytes,
         }
     }
-    /// Vertex-buffer layout describing the `Vertex` struct to wgpu.
     pub(crate) fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: size_of::<Vertex>() as u64,
@@ -153,7 +149,6 @@ impl GpuMesh {
         }
     }
 
-    /// Issue a line-list draw for a prepared triangle-mesh wireframe overlay.
     pub(crate) fn draw_wireframe(&self, rpass: &mut wgpu::RenderPass<'_>) {
         let Some(index_buffer) = self.wireframe_index_buffer.as_ref() else {
             return;

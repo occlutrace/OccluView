@@ -30,8 +30,7 @@ pub(crate) fn publish_recent_files(recent: &RecentFiles) -> windows::core::Resul
     let items = recent.jump_list_items(recent.entries().len().max(1));
     let _apartment = ComApartment::init()?;
 
-    // SAFETY: COM is initialized for this thread and the CLSIDs/IIDs are the
-    // documented shell COM classes for publishing custom Jump List categories.
+    // SAFETY: COM is initialized for this thread; the CLSIDs are the documented shell classes.
     unsafe {
         let destination_list: ICustomDestinationList =
             CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER)?;
@@ -65,13 +64,11 @@ pub(crate) fn publish_recent_files(recent: &RecentFiles) -> windows::core::Resul
 }
 
 fn shell_link_for_item(exe_path: &Path, item: &JumpListItem) -> windows::core::Result<IShellLinkW> {
-    // SAFETY: COM is initialized by publish_recent_files before this helper is
-    // called; ShellLink is an in-process shell COM class.
+    // SAFETY: COM is initialized by the caller; ShellLink is an in-process shell class.
     let link: IShellLinkW = unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)? };
     let exe_path = hstring_from_path(exe_path);
     let arguments = HSTRING::from_wide(&item.arguments);
-    // SAFETY: The HSTRING values live for the duration of each call and are
-    // copied by IShellLink.
+    // SAFETY: The HSTRINGs outlive each call and are copied by IShellLink.
     unsafe {
         link.SetPath(&exe_path)?;
         link.SetArguments(&arguments)?;
@@ -81,8 +78,7 @@ fn shell_link_for_item(exe_path: &Path, item: &JumpListItem) -> windows::core::R
 
     let property_store: IPropertyStore = link.cast()?;
     let title = OwnedPropVariant::from_bstr(&item.title);
-    // SAFETY: PKEY_Title is a stable shell property key; `title` owns the
-    // PROPVARIANT allocation until this function returns.
+    // SAFETY: `title` owns the PROPVARIANT allocation until this function returns.
     unsafe {
         property_store.SetValue(&PKEY_Title, title.as_raw())?;
         property_store.Commit()?;

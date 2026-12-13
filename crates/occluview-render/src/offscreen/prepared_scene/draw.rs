@@ -10,7 +10,6 @@ fn uses_blended_pass(opacity: f32) -> bool {
 
 impl PreparedSceneEntry {
     /// Group-2 bind group: contact field, else the layer texture, else the fallback.
-    /// All four draw paths must use this selection.
     fn material_bind_group<'a>(&'a self, fallback: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
         if let Some(contact) = self.contact.as_ref() {
             return contact.material.bind_group();
@@ -22,7 +21,6 @@ impl PreparedSceneEntry {
 }
 
 impl PreparedScene {
-    /// Draw this GPU-resident scene into an existing render pass.
     pub fn draw(
         &self,
         renderer: &Renderer,
@@ -34,8 +32,6 @@ impl PreparedScene {
         self.draw_with_clip(renderer, rpass, camera_bg, fallback_texture_bg, clip_bg);
     }
 
-    /// Draw this GPU-resident scene with an explicit clip-plane bind group.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_with_clip(
         &self,
         renderer: &Renderer,
@@ -89,8 +85,6 @@ impl PreparedScene {
     }
 
     /// Draw the display-only Sculpt surface field for one prepared entry.
-    /// Both the scene index and topology token are checked, so a cursor from a
-    /// replaced layer cannot light a neighbouring mesh.
     pub fn draw_sculpt_surface_feedback(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -117,8 +111,7 @@ impl PreparedScene {
         true
     }
 
-    /// Whether the target entry is visible, a triangle mesh, and still described
-    /// by `topology`.
+    /// Whether the target entry is visible, a triangle mesh, and matches `topology`.
     #[must_use]
     pub fn has_visible_sculpt_target(
         &self,
@@ -131,9 +124,7 @@ impl PreparedScene {
     }
 
     /// Draw the cut-away side of every visible triangle mesh as a translucent
-    /// ghost. Call after [`Self::draw_with_clip`]; `clip_bg` is the same clip
-    /// bind group and the shader inverts the test. Point clouds, wireframes and
-    /// a disabled clip are skipped.
+    /// ghost. Call after [`Self::draw_with_clip`] with the same clip bind group.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_ghost_side(
         &self,
