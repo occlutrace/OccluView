@@ -8,7 +8,8 @@ use std::ops::Range;
 use glam::{DAffine3, DMat3, DVec3};
 
 use crate::{closest_feature_on_triangle, ClosestTriangleFeature};
-use super::grid::{block_count, cell_count, flat_index, grid_dims, sweep};
+use super::control::allocated_vec;
+use super::grid::{block_count, cell_count, flat_index, grid_dims, sweep, COARSE_BLOCK};
 use super::surface_topology::Topology;
 use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOutcome, Soup};
 
@@ -19,8 +20,6 @@ const MIN_DOUBLE_AREA: f64 = 1e-12;
 const CELL_EDGE_FACTOR: f64 = 2.0;
 
 const MAX_CELLS: usize = 4_000_000;
-
-pub(super) const COARSE_BLOCK: i64 = 4;
 
 #[derive(Clone, Copy)]
 struct Candidate {
@@ -530,7 +529,7 @@ impl SurfaceIndex {
         match outcome {
             Ok(()) => QueryOutcome::Complete(hit),
             Err(reason) => {
-                if self.query_control.is_some() {
+                if self.query_control.is_some() && reason != GeometryStop::WorkLimit {
                     scratch.control.stop(reason);
                 }
                 QueryOutcome::Interrupted { best: hit, reason }
@@ -951,17 +950,6 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     }
     let normalized = (transformed / scale).normalize_or_zero();
     (normalized.is_finite() && normalized.length_squared() > 0.).then_some(normalized)
-}
-
-pub(super) fn allocated_vec<T>(
-    capacity: usize,
-    control: &GeometryControl,
-) -> Result<Vec<T>, GeometryStop> {
-    let mut values = Vec::new();
-    values
-        .try_reserve_exact(capacity)
-        .map_err(|_| control.stop(GeometryStop::ResourceLimit))?;
-    Ok(values)
 }
 
 #[cfg(test)]

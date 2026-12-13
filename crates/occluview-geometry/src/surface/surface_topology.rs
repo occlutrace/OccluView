@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use glam::{DVec3, Vec3};
 
-use super::index::allocated_vec;
+use super::control::allocated_vec;
 use crate::ClosestTriangleFeature;
 use super::{GeometryControl, GeometryStop};
 

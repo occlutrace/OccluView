@@ -1,6 +1,5 @@
 use glam::DVec3;
 
-use super::index::COARSE_BLOCK;
 use super::{GeometryControl, GeometryStop};
 
 /// Grid dimensions covering `extent` at `cell`, at least one cell per axis.
@@ -39,6 +38,9 @@ const EARLIER_OFFSETS: [[i64; 3]; 13] = [
     [1, -1, 0],
     [-1, 0, 0],
 ];
+
+/// Cells per side of one coarse block in the gap map.
+pub(super) const COARSE_BLOCK: i64 = 4;
 
 pub(super) fn block_count(cells: i64) -> i64 {
     (cells + COARSE_BLOCK - 1) / COARSE_BLOCK

@@ -177,6 +177,34 @@ fn local_query_stop_does_not_poison_later_exact_queries() {
     );
 }
 
+#[test]
+fn per_query_test_cap_does_not_stop_the_shared_control() {
+    use crate::surface::{CancelFlag, GeometryControl, GeometryLimits, GeometryStop, QueryOutcome};
+    let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];
+    let indices: Vec<u32> = (0..4_000).flat_map(|_| [0, 1, 2]).collect();
+    let mut index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let control = GeometryControl::new(
+        CancelFlag::new(),
+        std::time::Duration::from_secs(10),
+        GeometryLimits {
+            single_query_tests: 1,
+            ..GeometryLimits::default()
+        },
+    );
+    index.set_query_control(control.clone());
+    let outcome = index.nearest_controlled(DVec3::new(2., 2., 1.), 2., &control);
+    assert!(matches!(
+        outcome,
+        QueryOutcome::Interrupted {
+            reason: GeometryStop::WorkLimit,
+            ..
+        }
+    ));
+    assert_eq!(control.checkpoint(), None);
+    index.set_query_control(GeometryControl::unlimited());
+    assert!(index.nearest(DVec3::new(2., 2., 1.), 2.).is_some());
+}
+
 /// A dense bucket's upper bound is not exact nearest evidence.
 #[test]
 fn deadline_and_work_caps_are_honest_in_dense_queries() {
