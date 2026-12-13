@@ -1,11 +1,6 @@
 //! The colour laws: stops, gate, feather and slider.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp
-)]
+#![allow(clippy::float_cmp)]
 
 mod support;
 

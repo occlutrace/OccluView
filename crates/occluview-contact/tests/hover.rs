@@ -1,12 +1,7 @@
 //! Reading a value off the surface: the number, its unit, and the corner blend.
 //! Below a millimetre the readout is micrometres, above it millimetres.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp
-)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use occluview_contact::{
     format_contact_value, interpolate_field_at_triangle, is_no_contact, ContactReading,

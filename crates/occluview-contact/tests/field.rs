@@ -1,13 +1,7 @@
 //! The measurement: sign, reach, determinism and cancellation. A gap is
 //! positive, an interference negative, and repeated runs agree bit for bit.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp,
-    clippy::cast_precision_loss
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
 mod support;
 
@@ -204,5 +198,62 @@ fn the_flatten_toggle_does_not_move_a_measured_gap() {
         bits(&plain.subject_signed_mm),
         bits(&flattened.subject_signed_mm),
         "a gap is not a patch to collapse"
+    );
+}
+
+#[test]
+fn the_search_radius_setting_gates_gaps_and_widens_the_reach() {
+    let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
+    let near = plate(5.0, 5.0, 10, 10, -0.1, false);
+
+    let narrow = field_with(
+        &subject,
+        &near,
+        ContactSettings {
+            search_radius_mm: 0.05,
+            ..ContactSettings::default()
+        },
+    );
+    assert!(
+        narrow.subject_signed_mm.iter().all(|value| *value == NO_CONTACT_MM),
+        "a 0.05 mm gate must not report a 0.1 mm gap"
+    );
+
+    let fallback = field_with(
+        &subject,
+        &near,
+        ContactSettings {
+            search_radius_mm: 0.0,
+            ..ContactSettings::default()
+        },
+    );
+    assert!(
+        fallback
+            .subject_signed_mm
+            .iter()
+            .all(|value| (f64::from(*value) - 0.1).abs() < 1e-4),
+        "a non-positive setting falls back to the default radius"
+    );
+
+    let far = plate(5.0, 5.0, 10, 10, -1.0, false);
+    let default = field(&subject, &far);
+    assert!(
+        default.subject_signed_mm.iter().all(|value| *value == NO_CONTACT_MM),
+        "one millimetre is out of the default reach"
+    );
+    let wide = field_with(
+        &subject,
+        &far,
+        ContactSettings {
+            search_radius_mm: 1.5,
+            ..ContactSettings::default()
+        },
+    );
+    assert!(
+        wide
+            .subject_signed_mm
+            .iter()
+            .all(|value| (f64::from(*value) - 1.0).abs() < 1e-4),
+        "a larger setting widens the search reach"
     );
 }
