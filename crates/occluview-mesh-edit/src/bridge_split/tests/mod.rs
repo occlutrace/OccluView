@@ -1,4 +1,6 @@
-//! Shared fixtures for the bridge-split tests.
+//! Fixtures shared by the bridge-split test files; each file owns one subject.
+//!
+//! `clip`, `hostile`, `manifold` and `preflight` import the helpers below through `super`.
 
 use super::super::{BridgeSplitRequest, MeshEditBuffers};
 use crate::{EditVertex, MeshTopology};
@@ -82,40 +84,6 @@ fn exploded_cube_with_uniform_payload() -> MeshEditBuffers {
     }
 }
 
-fn hollow_cube_with_payload() -> MeshEditBuffers {
-    let outer = closed_cube();
-    let mut vertices = outer.vertices.clone();
-    let inner_offset = u32::try_from(vertices.len()).expect("small fixture");
-    vertices.extend(outer.vertices.iter().map(|source| {
-        let mut vertex = *source;
-        vertex.position = vertex.position.map(|coordinate| coordinate * 0.5);
-        vertex.color = [180, 140, 100, 255];
-        vertex.uv = [0.25, 0.75];
-        vertex
-    }));
-
-    let mut indices = outer.indices.clone();
-    indices.extend(
-        outer
-            .indices
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .flat_map(|triangle| {
-                [
-                    inner_offset + triangle[0],
-                    inner_offset + triangle[2],
-                    inner_offset + triangle[1],
-                ]
-            }),
-    );
-    MeshEditBuffers {
-        vertices,
-        indices,
-        topology: MeshTopology::TriangleMesh,
-    }
-}
-
 fn translated_cube(offset: Vec3) -> MeshEditBuffers {
     let mut cube = closed_cube();
     for vertex in &mut cube.vertices {
@@ -170,43 +138,6 @@ fn closed_tetrahedra_sharing_only_one_vertex() -> MeshEditBuffers {
     MeshEditBuffers {
         vertices: positions.into_iter().map(EditVertex::at).collect(),
         indices: first.into_iter().chain(second).collect(),
-        topology: MeshTopology::TriangleMesh,
-    }
-}
-
-fn closed_torus(major_segments: usize, minor_segments: usize) -> MeshEditBuffers {
-    let mut vertices = Vec::with_capacity(major_segments * minor_segments);
-    let major_radius = 3.0_f32;
-    let minor_radius = 1.0_f32;
-    for major in 0..major_segments {
-        let u = std::f32::consts::TAU * major as f32 / major_segments as f32;
-        for minor in 0..minor_segments {
-            let v = std::f32::consts::TAU * minor as f32 / minor_segments as f32;
-            let radial = major_radius + minor_radius * v.cos();
-            vertices.push(EditVertex::at([
-                radial * u.cos(),
-                radial * u.sin(),
-                minor_radius * v.sin(),
-            ]));
-        }
-    }
-    let vertex = |major: usize, minor: usize| -> u32 {
-        u32::try_from((major % major_segments) * minor_segments + (minor % minor_segments))
-            .expect("small fixture")
-    };
-    let mut indices = Vec::with_capacity(major_segments * minor_segments * 6);
-    for major in 0..major_segments {
-        for minor in 0..minor_segments {
-            let a = vertex(major, minor);
-            let b = vertex(major + 1, minor);
-            let c = vertex(major + 1, minor + 1);
-            let d = vertex(major, minor + 1);
-            indices.extend([a, b, c, a, c, d]);
-        }
-    }
-    MeshEditBuffers {
-        vertices,
-        indices,
         topology: MeshTopology::TriangleMesh,
     }
 }

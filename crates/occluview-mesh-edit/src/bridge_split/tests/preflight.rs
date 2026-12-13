@@ -3,8 +3,8 @@ use super::{
     exploded_cube_with_payload_seams, point_touching_cubes_with_separate_topology, request,
 };
 use crate::{
-    split_bridge, validate_bridge_split, validate_bridge_split_part, BridgeSplitError, EditVertex,
-    MeshEditBuffers, MeshEditError, MeshTopology,
+    split_bridge, validate_bridge_split, validate_bridge_split_part, validate_bridge_split_request,
+    BridgeSplitError, EditVertex, MeshEditBuffers, MeshEditError, MeshTopology,
 };
 use glam::Vec3;
 
@@ -308,5 +308,21 @@ fn near_coincident_payload_seam_is_not_tolerance_welded() {
     assert!(matches!(
         validate_bridge_split(&mesh, request()),
         Err(BridgeSplitError::OpenOrNonManifold { boundary_edges, .. }) if boundary_edges > 0
+    ));
+}
+
+#[test]
+fn standalone_request_validation_accepts_valid_geometry() {
+    validate_bridge_split_request(request()).expect("valid request");
+}
+
+#[test]
+fn selected_radius_above_the_ceiling_is_rejected_without_a_source_mesh() {
+    let mut oversized = request();
+    oversized.disc_radius_mm = oversized.max_disc_radius_mm + 1.0;
+
+    assert!(matches!(
+        validate_bridge_split_request(oversized),
+        Err(BridgeSplitError::InvalidRequest { .. })
     ));
 }
