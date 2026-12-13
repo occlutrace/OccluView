@@ -3,19 +3,14 @@ use crate::offscreen::{PreparedScene, PreparedSceneTopology, SculptSurfaceFeedba
 use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
 use occluview_core::MeshKind;
 
-/// True when the layer draws in the transparent pass. The 0.999 cutoff selects
-/// the pass; it is not a physical opacity.
+/// Whether the layer draws in the transparent pass; 0.999 is a cutoff, not opacity.
 fn uses_blended_pass(opacity: f32) -> bool {
     opacity < 0.999
 }
 
 impl PreparedSceneEntry {
-    /// Group-2 bind group for this entry: contact field, else the layer
-    /// texture, else the shared fallback.
-    ///
-    /// All four draw paths (opaque, transparent, wireframe, ghost) must use
-    /// this selection; a field on only three of them would flicker with the
-    /// layer's opacity.
+    /// Group-2 bind group: contact field, else the layer texture, else the fallback.
+    /// All four draw paths must use this selection.
     fn material_bind_group<'a>(&'a self, fallback: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
         if let Some(contact) = self.contact.as_ref() {
             return contact.material.bind_group();
@@ -93,9 +88,9 @@ impl PreparedScene {
         }
     }
 
-    /// Draw the display-only Sculpt surface field for one stable prepared
-    /// entry. Both the scene index and topology token are checked so a cursor
-    /// from a replaced layer cannot light a neighbouring mesh for one frame.
+    /// Draw the display-only Sculpt surface field for one prepared entry.
+    /// Both the scene index and topology token are checked, so a cursor from a
+    /// replaced layer cannot light a neighbouring mesh.
     pub fn draw_sculpt_surface_feedback(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -122,8 +117,8 @@ impl PreparedScene {
         true
     }
 
-    /// Whether the target entry is visible, a triangle mesh, and still the one
-    /// this topology token describes.
+    /// Whether the target entry is visible, a triangle mesh, and still described
+    /// by `topology`.
     #[must_use]
     pub fn has_visible_sculpt_target(
         &self,
@@ -136,13 +131,9 @@ impl PreparedScene {
     }
 
     /// Draw the cut-away side of every visible triangle mesh as a translucent
-    /// ghost: a cross-section fades geometry, it never deletes it. Call this
-    /// after [`Self::draw_with_clip`], which draws the kept side opaque and
-    /// fills depth. `clip_bg` is the same clip-plane bind group as the opaque
-    /// pass; the shader inverts the test internally.
-    ///
-    /// Point clouds and wireframe overlays are skipped.
-    /// A no-op when the clip plane is disabled (the shader draws nothing).
+    /// ghost. Call after [`Self::draw_with_clip`]; `clip_bg` is the same clip
+    /// bind group and the shader inverts the test. Point clouds, wireframes and
+    /// a disabled clip are skipped.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_ghost_side(
         &self,

@@ -26,12 +26,10 @@ pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 
 const LAYER_LIST_COLLAPSING_ID: &str = "workspace-layers-list-collapse";
 
-/// Fixed width shared by the layer and scene context menus, so egui never wraps
-/// a label into a tall column at a screen edge.
+/// Fixed width shared by the layer and scene context menus.
 pub(super) const CONTEXT_MENU_WIDTH: f32 = 244.0;
 
-/// Geometry of the shared Layers panel, following its saved collapsed state, so
-/// hit testing matches the painted panel.
+/// Layers panel rect, following its saved collapsed state.
 pub(crate) fn current_panel_rect(
     ctx: &egui::Context,
     viewport_rect: egui::Rect,
@@ -50,19 +48,16 @@ pub(crate) fn current_panel_rect(
 pub(crate) struct LayerOverlayChanges {
     pub(crate) context_request: Option<LayerContextRequest>,
     pub(crate) layer_edits: Vec<LayerRowChange>,
-    /// Generic layer focus used by workspace commands; does not start or retarget
-    /// a mesh-edit session.
+    /// Generic layer focus; does not start or retarget a mesh-edit session.
     pub(crate) focused_layer_id: Option<SceneMeshId>,
     pub(crate) scene_action: Option<LayerOverlaySceneAction>,
     pub(crate) drag_started: Option<LayerDragSource>,
-    /// Tab rectangles, so the app routes drops without the overlay owning
-    /// workspace mutations.
+    /// Tab rectangles, so the app routes drops without owning mutations.
     pub(crate) scene_tab_rects: Vec<(u64, egui::Rect)>,
     pub(crate) scene_create_rect: Option<egui::Rect>,
 }
 
-/// A scene tab supplied by the workspace owner; the overlay only displays its
-/// name and opaque ID.
+/// A scene tab supplied by the workspace owner.
 #[derive(Clone, Copy)]
 pub(crate) struct LayerSceneTab<'a> {
     pub(crate) id: u64,
@@ -90,8 +85,7 @@ pub(crate) enum LayerOverlaySceneAction {
     },
 }
 
-/// Source identity for a layer drag. The label and tint are captured here because
-/// only the row knows them.
+/// Source identity for a layer drag; the label and tint come from the row.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LayerDragSource {
     pub(crate) scene_id: u64,
@@ -100,14 +94,12 @@ pub(crate) struct LayerDragSource {
     pub(crate) tint: [f32; 4],
 }
 
-/// Contact state passed in rather than read from the scene: whether a reading can
-/// open depends on the other layers, which is the contact feature's rule.
+/// Contact state passed in from the contact feature, not read from the scene.
 pub(crate) struct LayerContactRows<'a> {
-    /// Whether each layer wears contact marks; a short slice means not marked. A
-    /// reading paints both arches, so both rows offer to close it.
+    /// Whether each layer wears contact marks; a short slice means not marked.
+    /// A reading paints both arches, so both rows offer to close it.
     pub(crate) marked: &'a [bool],
-    /// Whether a reading can be opened for each layer; a short slice means not
-    /// readable.
+    /// Whether a reading can be opened for each layer; a short slice means no.
     pub(crate) readable: &'a [bool],
 }
 

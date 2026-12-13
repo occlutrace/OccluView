@@ -58,17 +58,13 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Start radius: 0.22 of the world bounding diagonal, floored at
-        // `DEFAULT_DISC_RADIUS_MM`.
         let object_radius = {
             let world_diagonal = entry.mesh.bbox_cached().size().length()
                 * crate::sculpt::sculpt_tool::mean_uniform_scale(&entry.transform);
             (0.22 * world_diagonal).max(crate::cut::cut_manipulator::DEFAULT_DISC_RADIUS_MM)
         };
 
-        // Switching tools keeps the Align pose: finish its transaction first so
-        // an open hand drag cannot claim pointer events or add history after the
-        // separator disc starts.
+        // Finish the Align transaction before the disc can claim pointer events.
         if self.tools.align.tool.is_armed() {
             let ctx = self.ui.repaint_ctx.clone();
             self.finish_align_session(&ctx);
@@ -78,9 +74,7 @@ impl SceneContext<'_> {
         self.document.mesh_selection_drag = None;
         self.tools.bridge_split.start(entry);
         self.tools.bridge_split_disc.arm_with_radius(object_radius);
-        // Warm the shared mesh BVH through the Bridge scheduler before the first
-        // preview. Completion requests a repaint so the app polls a preview
-        // admitted after the warm.
+        // Warm the BVH off-thread so the first hover does not block.
         let repaint = self.ui.repaint_ctx.clone();
         self.tools
             .bridge_split
@@ -425,7 +419,7 @@ impl SceneContext<'_> {
             entry,
             viewport_rect,
         } = frame_context;
-        // Use the call that painted the gizmo so its avoid-rect matches it.
+        // Same call that painted the gizmo, so the avoid-rect matches.
         let super::app_cut::ViewportPointer {
             pointer,
             over_section_panel,
@@ -439,7 +433,6 @@ impl SceneContext<'_> {
         let pointer = pointer.filter(|_| self.input_allowed);
         let over_viewport = over_viewport && self.input_allowed;
         let ctrl = ctx.input(|input| input.modifiers.command);
-        // Reuse the cut tool's wheel scoping so one gesture drives one Section panel.
         let (wheel_notches, panel_zoom_notches) = if self.input_allowed {
             super::disc_frame::section_panel_wheel(ctx, over_section_panel, ctrl)
         } else {
@@ -593,9 +586,7 @@ fn bridge_surface_sample(
     scene: &Scene,
     layer_id: SceneMeshId,
 ) -> Option<SurfaceSample> {
-    // The BVH warms off-thread at tool open so a large scan does not freeze the
-    // first hover. A cold `pick_ray_local` builds on this thread or blocks behind
-    // the warm, so sample only when non-blocking `bvh_is_ready` is true.
+    // A cold pick would build on this thread or wait on the warm.
     if !scene
         .meshes()
         .iter()
@@ -748,9 +739,6 @@ mod tests {
         assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
     }
 
-    /// Switching from Align to Bridge Split commits the open Align pose as one
-    /// undo step; arming Align again cancels only the separator preview and
-    /// leaves that pose untouched.
     #[test]
     fn align_and_bridge_split_take_exclusive_turns() {
         let mut app = test_app("align-bridge-tool-exclusivity");

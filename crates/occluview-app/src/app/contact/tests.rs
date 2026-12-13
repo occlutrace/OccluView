@@ -185,7 +185,6 @@ fn an_answer_measured_before_the_scan_moved_is_not_applied() {
     assert!(app.workspace.scenes[0].tools.contacts.fields().is_empty());
 }
 
-/// A failed spawn is not kept, so the next reading gets a working thread.
 #[test]
 fn a_reading_replaces_a_worker_that_could_not_start() {
     let mut app = test_app("contact-no-executor");
@@ -262,7 +261,6 @@ fn a_worker_that_dies_with_a_job_in_flight_releases_the_reading() {
     );
 }
 
-/// Retry must reach a fresh worker, not re-report the failure that stopped it.
 #[test]
 fn read_again_after_a_worker_death_reaches_a_new_worker() {
     let mut app = test_app("contact-retry-after-death");
@@ -307,7 +305,6 @@ fn read_again_after_a_worker_death_reaches_a_new_worker() {
     );
 }
 
-/// The unusable sentence must clear when the hidden scan returns.
 #[test]
 fn showing_a_scan_again_clears_the_unusable_sentence() {
     let mut app = test_app("contact-unusable-clears");
@@ -324,7 +321,6 @@ fn showing_a_scan_again_clears_the_unusable_sentence() {
         .expect("live test scene")
         .drain_contacts_worker(&ctx);
 
-    // Hide the antagonist: the reading cannot be measured right now.
     app.workspace.scenes[0]
         .document
         .live_scene_mut()
@@ -340,7 +336,6 @@ fn showing_a_scan_again_clears_the_unusable_sentence() {
         "hiding the other scan explains why nothing is measured"
     );
 
-    // Show it again: the override should clear.
     app.workspace.scenes[0]
         .document
         .live_scene_mut()
@@ -441,7 +436,6 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
     let request = pending(&app);
     let keys = request.keys;
 
-    // The live keys still describe the original pose.
     app.workspace.scenes[0].tools.contacts.hold_for_drag();
     deliver_measured_answer(&app, request);
     app.active_context()
@@ -475,7 +469,6 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
     assert_ne!(retry.id, request.id);
 }
 
-/// A failed Align worker is replaced, not latched.
 #[test]
 fn the_align_worker_is_replaced_after_it_dies() {
     let mut app = test_app("align-worker-respawn");
@@ -508,8 +501,6 @@ fn the_align_worker_is_replaced_after_it_dies() {
     );
 }
 
-/// A layer wears one measured map at a time, so opening a reading takes the
-/// Align heatmap down.
 #[test]
 fn opening_a_reading_clears_the_align_heatmap() {
     use crate::app::align::display::AlignOverlay;
@@ -518,7 +509,6 @@ fn opening_a_reading_clears_the_align_heatmap() {
     let (scene, first, _second, _third) = three_layer_scene();
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
 
-    // The state a landed Best fit leaves behind: a map up on the moving scan.
     app.workspace.scenes[0].tools.align.settings.show_deviation = true;
     assert!(
         app.active_context()
@@ -601,8 +591,7 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
         .clone();
     let scene_ptr = std::sync::Arc::as_ptr(&scene);
 
-    // The menu's request, through the real dispatcher, with the menu's own
-    // scene handle still alive as `show_layers_overlay` holds it.
+    // The menu's own handle stays alive as `show_layers_overlay` holds it.
     let index = 0usize;
     let layer_id = first;
     let request = LayerContextRequest {
@@ -633,8 +622,6 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
         AlignOverlay::Nothing,
         "and the heatmap gives way to it, which is the in-place edit under test"
     );
-    // The second handle must still be looking at the same scene, i.e. nothing
-    // copied it out from under the caller.
     assert_eq!(
         std::sync::Arc::as_ptr(
             app.workspace.scenes[0]
@@ -648,7 +635,6 @@ fn opening_contacts_from_the_menu_does_not_edit_the_scene_under_a_second_handle(
     );
 }
 
-/// The uniform must carry the field's real row length, not the 1024 ceiling.
 #[test]
 fn the_shader_is_told_the_width_the_field_was_packed_with() {
     let mut app = test_app("contact-field-width-wiring");
@@ -692,8 +678,7 @@ fn the_shader_is_told_the_width_the_field_was_packed_with() {
         .active_context()
         .expect("live test scene")
         .prepared_scene_updates(&scene);
-    // `prepared_scene_updates` walks the scene in layer order, and the subject
-    // is the first layer of `three_layer_scene`.
+    // `prepared_scene_updates` walks in layer order, and the subject is the first layer.
     let subject_update = updates.first().expect("the scene has layers");
     assert_eq!(
         subject_update.uniform.contact_field_width, 7.0,

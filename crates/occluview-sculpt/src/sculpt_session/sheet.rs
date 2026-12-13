@@ -1,6 +1,4 @@
 //! Camera-independent sheet axes for brush weights and displacement.
-//!
-//! The axis per group is fitted from the stroke-start normals under the pointer.
 
 use super::*;
 

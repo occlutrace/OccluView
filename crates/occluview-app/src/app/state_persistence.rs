@@ -130,8 +130,7 @@ impl PersistenceState {
         }
     }
 
-    /// Mirror sculpt settings into preferences while "remember brush settings"
-    /// is on. The persist is debounced because a drag changes values every frame.
+    /// Mirror sculpt settings into preferences while "remember brush settings" is on.
     pub(super) fn sync_sculpt_preferences(
         &mut self,
         ctx: &egui::Context,

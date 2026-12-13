@@ -86,8 +86,7 @@ impl SculptSession {
     }
 
     /// Live Smooth, Relax and Erode use this: the move must satisfy the final-face
-    /// contract against the pre-dab face and keep a paintable face above
-    /// [`LIVE_PAINTABLE_AREA`].
+    /// contract and keep a paintable face above [`LIVE_PAINTABLE_AREA`].
     pub(super) fn triangle_editable_after_move_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,

@@ -1,20 +1,12 @@
 //! Import-unit policy: the scale that brings each format to millimeters.
 //!
-//! STL, PLY, OBJ and OFF are unitless and read as millimeter numbers; 3MF is
-//! mapped to assumed millimeters but has no reader in this build. glTF declares
-//! meters but scanner GLBs usually carry millimeter numbers, so the
-//! interpretation is [`UnitInterpretation::ambiguous_gltf`] and nothing is
-//! scaled silently.
-//!
-//! [`recommend_glb_scale`] offers a bounding-box interpretation for operator
-//! confirmation only; it is never applied without one. The app keeps an
-//! unverified marker on the layer until its units are explicitly selected;
-//! transient load text does not confirm units.
+//! STL, PLY, OBJ, OFF and 3MF read as millimeters. glTF declares meters, but
+//! scanner GLBs usually carry millimeter numbers, so it stays ambiguous and
+//! nothing is scaled silently. [`recommend_glb_scale`] is advisory only.
 
 use crate::probe::FormatKind;
 pub use occluview_core::units::UnitInterpretation;
 
-/// Unit interpretation for a detected format.
 #[inline]
 #[must_use]
 pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
@@ -28,25 +20,17 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
     }
 }
 
-/// Bounding-box scale suggestion for an ambiguous GLB layer.
-///
-/// `max_extent` is the largest bounding-box dimension in raw file units. A full
-/// arch spans about 0.05-0.15 m (50-150 mm) and a single crown about 0.01 m
-/// (10 mm); a positive extent below 1.0 is treated as meters, above 10.0 as
-/// millimeters, and the band between plus any non-positive or non-finite extent
-/// is [`GlbScaleRecommendation::Unclear`].
+/// Scale suggestion from a bounding box. `max_extent` is the largest raw-file
+/// dimension; below 1.0 reads as meters, above 10.0 as millimeters.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
-    /// Raw units read as meters: multiply coordinates by 1000.
     MetersToMillimeters,
-    /// Raw units read as millimeters: keep coordinates.
     KeepAsMillimeters,
-    /// Cannot tell from the bounding box: ask the operator.
     Unclear,
 }
 
-/// Suggest a GLB scale from the largest bounding-box dimension in raw file
-/// units. Advisory only: callers must not apply the result silently.
+/// Suggest a scale from the largest bounding-box extent in raw file units;
+/// callers must not apply it silently.
 #[inline]
 #[must_use]
 pub fn recommend_glb_scale(max_extent: f32) -> GlbScaleRecommendation {
@@ -97,7 +81,6 @@ mod tests {
 
     #[test]
     fn tiny_boxes_recommend_meters() {
-        // Full arch in meters (~0.06-0.15) and a single crown (~0.01).
         assert_eq!(
             recommend_glb_scale(0.12),
             GlbScaleRecommendation::MetersToMillimeters
@@ -110,7 +93,6 @@ mod tests {
 
     #[test]
     fn large_boxes_keep_millimeters() {
-        // Full arch in millimeters (~50-150) and a single crown (~10+).
         assert_eq!(
             recommend_glb_scale(80.0),
             GlbScaleRecommendation::KeepAsMillimeters

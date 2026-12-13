@@ -4,8 +4,6 @@
 use super::{deviation, DeviationMap, DeviationSettings, Validity};
 use crate::{CancelFlag, Orientation, Rigid, Soup, SurfaceIndex};
 
-/// The magnitude ramp's zero colour, written out rather than read from the
-/// table.
 pub(super) const ZERO_RGBA: [u8; 4] = [49, 111, 216, 255];
 /// At or beyond the display scale.
 pub(super) const HOT_RGBA: [u8; 4] = [222, 77, 57, 255];
@@ -14,18 +12,16 @@ pub(super) const HOT_RGBA: [u8; 4] = [222, 77, 57, 255];
 pub(super) fn sheet() -> (Vec<f32>, Vec<u32>) {
     (
         vec![
-            0.0, 0.0, 0.0, //
-            10.0, 0.0, 0.0, //
-            10.0, 10.0, 0.0, //
+            0.0, 0.0, 0.0,
+            10.0, 0.0, 0.0,
+            10.0, 10.0, 0.0,
             0.0, 10.0, 0.0,
         ],
         vec![0, 1, 2, 0, 2, 3],
     )
 }
 
-/// The same piecewise-planar offset field on x = 0..10 and y = 0..10.
-/// The offset rises linearly from 0 to 0.2 mm by x = 5, then stays flat;
-/// adding x samples in the flat half changes sampling density, not geometry.
+/// Piecewise-planar offset that rises to 0.2 mm by x = 5, then stays flat.
 pub(super) fn offset_profile_grid(x_coordinates: &[f32]) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for y in 0_u16..=10 {
@@ -65,10 +61,7 @@ pub(super) fn lifted(positions: &[f32], by: f32) -> Vec<f32> {
         .collect()
 }
 
-/// `count` vertices strung along a diagonal inside the fixed `sheet()`, well
-/// clear of its 10 x 10 bounds. Used wherever a test needs enough measured
-/// vertices to clear `MIN_MEASURED` rather than tripping the floor by
-/// accident.
+/// `count` vertices on a diagonal inside `sheet()`, enough to clear `MIN_MEASURED`.
 pub(super) fn many_positions(count: usize) -> Vec<f32> {
     (0..count)
         .flat_map(|index| {
@@ -104,9 +97,6 @@ pub(super) fn map_of(
     )
 }
 
-/// `count` measured vertices, each with a fixed small deviation. Both halves
-/// of the floor test below use this shape, so the count is the only thing
-/// that differs between them.
 pub(super) fn all_measured(count: u32) -> DeviationMap {
     let count = usize::try_from(count).unwrap_or(usize::MAX);
     DeviationMap {
@@ -115,7 +105,7 @@ pub(super) fn all_measured(count: u32) -> DeviationMap {
     }
 }
 
-/// A `nx` x `ny` grid on z = 0 from (`x0`, `y0`), spacing `step`.
+/// An `nx` x `ny` grid on z = 0 with `step` spacing.
 pub(super) fn grid(x0: f32, y0: f32, nx: u32, ny: u32, step: f32) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for j in 0..=ny {

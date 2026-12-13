@@ -1,13 +1,7 @@
 //! Golden-image and feature tests for the offscreen renderer.
 //!
-//! `golden_triangle_matches_baseline` renders the fixed 64x64 one-triangle
-//! scene through `Offscreen` on a software rasterizer (Lavapipe on Linux CI,
-//! WARP on the Windows runner, both selected in `.github/workflows/ci.yml`)
-//! and compares RGBA8 output to the committed PNG within `TOLERANCE`.
-//!
-//! A missing baseline fails the test. Regenerate it with the ignored
-//! `regenerate_golden_triangle` after an intentional shader change, then
-//! commit the new PNG with a clear visual justification.
+//! `golden_triangle_matches_baseline` compares RGBA8 output with the committed
+//! PNG within `TOLERANCE`; regenerate it with `regenerate_golden_triangle`.
 
 #![allow(clippy::expect_used)]
 
@@ -56,7 +50,7 @@ fn default_thumbnail_background_is_transparent() {
     }
 }
 
-/// Writes `tests/golden/baselines/triangle.png` from the current renderer.
+/// Writes the committed triangle baseline.
 #[test]
 #[ignore = "regenerates the committed golden baseline; run only after an intentional shader change"]
 fn regenerate_golden_triangle() {
@@ -95,8 +89,7 @@ fn golden_triangle_matches_baseline() {
             max_diff = d;
         }
     }
-    // Allow a small fraction of pixels to exceed tolerance (antialiasing edges,
-    // rasterization differences between GPU vendors).
+    // Antialiased edges and vendor rasterization differences drift a few pixels.
     let total_pixels = usize::from(SIZE) * usize::from(SIZE);
     let diff_basis_points = diffs_above * 10_000 / total_pixels;
     assert!(
@@ -193,12 +186,7 @@ fn prepared_scene_opacity_blends_with_background() {
     );
 }
 
-/// A shallow dome in one uniform colour.
-///
-/// The curvature is required: a flat triangle has uniform luminance under any
-/// lighting, so a shading test built on one would pass whatever the shader did.
-/// The raised centre makes the normals, and therefore the shading, vary across
-/// the surface.
+/// Shallow dome, so normals and shading vary across the surface.
 fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     const RING: usize = 12;
     let mut builder = MeshBuilder::new();
@@ -225,8 +213,6 @@ fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     builder.build().expect("valid dome mesh")
 }
 
-/// A measured map must keep its exact hue and still be shaded.
-/// Also covers the uniform offset that carries the `measured_map` flag.
 #[test]
 fn a_measured_map_keeps_its_hue_and_its_shading() {
     let _gpu = gpu_test_lock();

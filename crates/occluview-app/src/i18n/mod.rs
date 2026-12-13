@@ -1,5 +1,5 @@
-//! UI locale resolution and Fluent catalogs. Each missing message falls back to
-//! English; a missing English key renders `⟦id⟧`.
+//! UI locale resolution and Fluent catalogs; a missing message falls back to
+//! English, and a missing English key renders `⟦id⟧`.
 
 pub(crate) mod catalog;
 #[cfg(test)]
@@ -39,8 +39,7 @@ impl MessageId {
     }
 }
 
-/// Render the command modifier with the platform's key name; on macOS every
-/// Ctrl/Strg occurrence becomes the native ⌘ glyph.
+/// Render the command modifier with the platform's key name; macOS gets ⌘.
 pub(crate) fn platform_shortcut_text(text: &str) -> String {
     #[cfg(target_os = "macos")]
     {
@@ -63,10 +62,8 @@ pub(crate) fn platform_shortcut_text(text: &str) -> String {
     }
 }
 
-/// Catalog key for the native window title.
 pub(crate) const NATIVE_TITLE_KEY: MessageId = message_id!("app-window-title");
 
-/// Native language names for the selector.
 pub(crate) fn endonym(tag: &'static str) -> &'static str {
     match tag {
         "en" => "English",

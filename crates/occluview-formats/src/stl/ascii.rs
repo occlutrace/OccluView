@@ -1,6 +1,5 @@
-//! ASCII STL reader. Keywords are case-insensitive and separated by any ASCII
-//! whitespace. A missing trailing `endsolid` is tolerated at end of file; any
-//! other unexpected token is a malformed file.
+//! ASCII STL reader. Keywords are case-insensitive; a missing trailing
+//! `endsolid` is tolerated at end of file, any other unexpected token is malformed.
 //!
 //! ```text
 //! solid <optional name>
@@ -16,8 +15,7 @@ use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
-/// Whether `bytes` is text starting with `solid`; binary STL can carry that
-/// prefix by chance, so this only selects the ASCII reader.
+/// Whether `bytes` is text starting with `solid`; binary STL can carry that prefix.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
@@ -35,8 +33,8 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
         .all(|&b| b.is_ascii_graphic() || b.is_ascii_whitespace())
 }
 
-/// Read an ASCII STL from `bytes`; a bad signature or broken token sequence
-/// returns [`FormatError`].
+/// Read an ASCII STL from `bytes`; a bad signature or token sequence returns
+/// [`FormatError`].
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -73,7 +71,6 @@ pub(crate) fn read_admitted(
     let mut facets = 0_usize;
 
     expect_keyword(&mut tokens, "solid")?;
-    // Optional name, up to the next `facet` or `endsolid`.
     while tokens.peek().is_some_and(|next| {
         !next.eq_ignore_ascii_case("facet") && !next.eq_ignore_ascii_case("endsolid")
     }) {
@@ -88,13 +85,11 @@ pub(crate) fn read_admitted(
             return Err(unexpected_keyword("facet or endsolid", kw));
         }
         tokens.next();
-        // Some writers emit `facet` and skip the normal.
         let normal = if tokens
             .peek()
             .is_some_and(|t| t.eq_ignore_ascii_case("normal"))
         {
             tokens.next();
-            // Some writers write `normal 0 0 0` for unset; keep as-is.
             read_vec3(&mut tokens)?
         } else {
             Vec3::ZERO
@@ -249,7 +244,6 @@ endsolid example\n";
 
     #[test]
     fn looks_like_ascii_rejects_binary_with_solid_prefix() {
-        // Header says "solid"; the body holds non-printable float bytes.
         let mut bytes = vec![0u8; 200];
         bytes[..5].copy_from_slice(b"solid");
         bytes[5] = b' ';

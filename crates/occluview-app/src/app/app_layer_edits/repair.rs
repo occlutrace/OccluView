@@ -1,7 +1,6 @@
-//! Whole-layer Repair: runs the mesh-edit repair pipeline (weld, slivers,
-//! duplicates, non-manifold, orientation, debris, pinholes) as one undo step,
-//! reports per-pass counts, and on a content no-op leaves the mesh untouched
-//! with no undo step.
+//! Whole-layer Repair: runs the mesh-edit repair pipeline as one undo step and
+//! reports per-pass counts. A content no-op leaves the mesh untouched with no
+//! undo step.
 
 use super::super::{
     EditModeCommand, LayerContextApply, LayerContextRequest, PathBuf, Scene, SceneContext,
@@ -12,11 +11,11 @@ use occluview_core::CoreError;
 use occluview_mesh_edit::{repair_mesh_in_mesh, RepairOptions, RepairReport};
 use std::sync::Arc;
 
-/// What one repair run did to the requested layer.
+/// What one repair run did.
 pub(super) enum LayerRepairOutcome {
-    /// The request does not match the live scene; nothing was touched.
+    /// The request does not match the live scene.
     Stale,
-    /// The pipeline found nothing to fix; the mesh is untouched.
+    /// Nothing to fix; the mesh is untouched.
     Clean(RepairReport),
     /// The layer's mesh was replaced with the repaired result.
     Repaired(RepairReport),
@@ -55,13 +54,13 @@ pub(super) fn apply_layer_repair_action_with_status(
                     status,
                 },
             );
-            // Show the per-pass report card next to the toast; it stays until dismissed.
+            // The report card stays until dismissed.
             app.scene_ui.repair_report.present(&layer_label, report);
             structural_apply()
         }
         Ok(LayerRepairOutcome::Clean(report)) => {
-            // A content no-op keeps the mesh, discards the snapshot and does not
-            // dirty the session; the card still reports leftover open rims.
+            // A content no-op keeps the mesh, discards the snapshot and leaves the
+            // session clean; the card still reports leftover open rims.
             let status = clean_mesh_status(&layer_label, &report, &app.ui.locale);
             super::commit_layer_edit(
                 app.document,
@@ -75,7 +74,7 @@ pub(super) fn apply_layer_repair_action_with_status(
                     status,
                 },
             );
-            // A clean scan still gets a card, not silence.
+            // A clean scan still gets a card.
             app.scene_ui.repair_report.present(&layer_label, report);
             LayerContextApply::default()
         }
@@ -98,9 +97,8 @@ pub(super) fn apply_layer_repair_action_with_status(
     }
 }
 
-/// Run the repair pipeline on the live scene entry; the kernel's
-/// `changed_content` verdict separates a real edit from a content no-op, so a
-/// clean mesh is never replaced or re-uploaded to the GPU.
+/// Run the repair pipeline on the live scene entry. `changed_content` separates a
+/// real edit from a no-op, so a clean mesh is never re-uploaded.
 pub(super) fn apply_layer_repair_action(
     scene: &mut Scene,
     request: LayerContextRequest,
@@ -120,8 +118,7 @@ pub(super) fn apply_layer_repair_action(
     Ok(LayerRepairOutcome::Repaired(result.report))
 }
 
-/// "Repaired {layer}: ..." listing only the non-zero pass counts, plus the
-/// skipped-rim warning tail when the fill pass refused non-simple rims.
+/// "Repaired {layer}: ..." from the non-zero pass counts, plus a skipped-rim tail.
 pub(super) fn repaired_status(
     layer_label: &str,
     report: &RepairReport,
@@ -163,9 +160,8 @@ pub(super) fn clean_mesh_status(
     }
 }
 
-/// One phrase per non-zero pass count, in pipeline order. Every counter that
-/// can set `changed_content` is covered (debris triangles ride along with
-/// their components), so a repaired status never comes out empty.
+/// One phrase per non-zero pass count, in pipeline order. Every counter that can
+/// set `changed_content` is covered, so a repaired status is never empty.
 fn repair_parts(report: &RepairReport, locale: &crate::i18n::LocaleManager) -> Vec<String> {
     let entries: [(usize, crate::i18n::MessageId); 10] = [
         (

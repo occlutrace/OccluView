@@ -1,6 +1,5 @@
-//! What a cap reads of the surface around its rim: vertex adjacency, the
-//! neighbourhood the self-intersection guard checks the cap against, and the
-//! fixed outside umbrellas the cap's shape continues across the seam.
+//! What a cap reads of the surface around its rim: vertex adjacency, the guard
+//! neighbourhood, and the outside umbrellas its shape continues across the seam.
 
 use std::collections::{HashMap, HashSet};
 
@@ -10,17 +9,15 @@ use super::cap_fair::RimSupport;
 use super::cap_guard::VertexTriangleIncidence;
 use super::MeshEditBuffers;
 
-/// The triangles a cap may not use, as ascending triples of rim-local indices:
-/// the ones the surface already has on the rim's own vertices. A cap triangle
-/// on one of them is its reverse twin.
+/// Triangles already on the rim's vertices, as sorted rim-local triples; a cap
+/// triangle on one would be its reverse twin.
 pub(super) type TakenTriangles = HashSet<[usize; 3]>;
 
-/// Number of surface rings outside the rim the guard checks a cap against.
+/// Surface rings outside the rim the guard checks a cap against.
 const GUARD_RING_DEPTH: usize = 2;
 
-/// Build vertex-vertex adjacency from triangle connectivity. Out-of-range
-/// indices are skipped here; they are reported by the earlier buffer
-/// validation, so this stays infallible.
+/// Vertex-vertex adjacency from triangle connectivity; out-of-range indices are
+/// skipped, as earlier buffer validation reports them.
 pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> {
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); mesh.vertices.len()];
     for triangle in mesh.indices.as_chunks::<3>().0 {
@@ -43,8 +40,7 @@ pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> 
     adjacency
 }
 
-/// The rim plus every vertex within [`GUARD_RING_DEPTH`] rings outside it: the
-/// surface a cap could run into, for the self-intersection guard.
+/// The rim plus every vertex within [`GUARD_RING_DEPTH`] rings outside it.
 pub(super) fn rim_neighbourhood(
     boundary_loop: &[usize],
     adjacency: &[Vec<usize>],
@@ -68,9 +64,8 @@ pub(super) fn rim_neighbourhood(
     seen
 }
 
-/// For each rim edge (from the rim vertex of the same index to the next), what
-/// the scan triangle across it adds to the edge's hinge: the fixed side of the
-/// hinge, which lets a cap's shape continue the scan across the seam.
+/// For each rim edge, the fixed hinge side the scan triangle across it adds, so a
+/// cap's shape can continue the scan across the seam.
 pub(super) fn rim_outside_support(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -85,8 +80,7 @@ pub(super) fn rim_outside_support(
     (0..loop_len)
         .map(|index| {
             let (from, to) = (boundary_loop[index], boundary_loop[(index + 1) % loop_len]);
-            // A rim edge is a directed edge of the one triangle that owns it;
-            // the edge between the two copies of a split junction has none.
+            // The edge between the two copies of a split junction has no owner.
             let apex = incidence.triangles_of(from).iter().find_map(|&triangle| {
                 let corners = mesh.indices.get(triangle * 3..triangle * 3 + 3)?;
                 (0..3)
@@ -103,8 +97,6 @@ pub(super) fn rim_outside_support(
         .collect()
 }
 
-/// The triangles the surface already has on a rim's own vertices, in
-/// rim-local indices: the ones a cap of the rim may not use.
 pub(super) fn rim_taken_triangles(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

@@ -6,40 +6,31 @@ use glam::Vec3;
 pub struct ScenePickHit {
     /// Index into [`Scene::meshes`] at the time of the pick.
     pub layer_index: usize,
-    /// Stable layer identity that lets stale edit operations be rejected.
+    /// Stable identity that lets stale edit operations be rejected.
     pub layer_id: SceneMeshId,
-    /// Triangle index inside the picked mesh (`indices` chunk index).
     pub triangle_index: usize,
-    /// World-space hit position.
     pub point: Vec3,
     /// Positive ray distance from the origin to `point`.
     pub distance: f32,
 }
 
 impl Scene {
-    /// Nearest visible triangle along a world-space ray.
-    ///
-    /// `None` for point clouds, hidden layers, degenerate triangles, invalid
-    /// rays or misses. Each mesh uses its cached BVH; the first pick per mesh
-    /// builds it.
+    /// Nearest visible triangle along a world-space ray. `None` for clouds,
+    /// hidden layers, invalid rays, or misses.
     #[must_use]
     pub fn pick_ray(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
     }
 
-    /// As [`Self::pick_ray`], also returning the layer index, layer id and
-    /// triangle index.
+    /// As [`Self::pick_ray`], also returning layer and triangle identity.
     #[must_use]
     pub fn pick_ray_hit(&self, origin: Vec3, direction: Vec3) -> Option<ScenePickHit> {
         self.pick_ray_hit_with(origin, direction, |_| true)
     }
 
-    /// Pick a visible triangle on one stable layer, ignoring every other layer.
-    ///
-    /// Interactive tools use this when their target was chosen before pointer
-    /// placement: a nearer scan must not steal a placement intended for the
-    /// selected layer. Hidden, point-cloud, stale or invalid targets return
-    /// `None`; ray rules match [`Self::pick_ray_hit`].
+    /// Pick a visible triangle on one layer, ignoring every other layer, so a
+    /// nearer scan cannot steal the placement. Hidden, cloud, stale or invalid
+    /// targets return `None`.
     #[must_use]
     pub fn pick_layer_ray_hit(
         &self,
@@ -62,8 +53,6 @@ impl Scene {
         pick_mesh_ray(layer_index, entry, origin, direction, &|_| true)
     }
 
-    /// Shared traversal: the nearest visible hit whose world-space point
-    /// satisfies `keep`.
     fn pick_ray_hit_with<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<ScenePickHit>
     where
         K: Fn(Vec3) -> bool,
@@ -94,9 +83,6 @@ fn pick_mesh_ray<K>(
 where
     K: Fn(Vec3) -> bool,
 {
-    // Ray-pick in the mesh's local space through its cached BVH, then lift the
-    // hit to world. `keep` is world-space, so each local candidate is
-    // transformed before it is tested.
     let inverse = entry.transform.inverse();
     let local_origin = inverse.transform_point3(origin);
     let local_direction = inverse.transform_vector3(direction);
@@ -108,9 +94,6 @@ where
                 keep(transform.transform_point3(local))
             })?;
     let point = transform.transform_point3(local_point);
-    // World distance along the unit world ray direction. It is robust to any
-    // scale baked into the transform and is the value `min_by` compares across
-    // layers.
     let distance = (point - origin).dot(direction);
     Some(ScenePickHit {
         layer_index,

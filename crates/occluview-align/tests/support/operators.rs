@@ -1,12 +1,10 @@
 //! Synthetic geometry operators; areas are measured independently from triangle
-//! sums. Half-space clipping follows Sutherland and Hodgman
-//! <https://doi.org/10.1145/360767.360802>.
+//! sums. Clipping follows Sutherland and Hodgman <https://doi.org/10.1145/360767.360802>.
 use super::arch::{self};
 use super::{NoiseSpec, Rng, SyntheticMesh};
 use glam::DVec3;
 use occluview_align::Rigid;
 
-/// Angular window shape for [`crop_by_area`].
 #[derive(Clone, Copy)]
 pub enum CropWindow {
     Centered,
@@ -14,8 +12,7 @@ pub enum CropWindow {
     TwoIslands,
 }
 
-/// Crop to the angular window whose measured area is closest to `fraction` of
-/// the input area.
+/// Crop to the window whose measured area is closest to `fraction` of the total.
 pub fn crop_by_area(mesh: &SyntheticMesh, fraction: f64, window: CropWindow) -> SyntheticMesh {
     let min = mesh
         .parameters
@@ -66,7 +63,6 @@ fn window_crop(
         }
     }
 }
-/// Polygon corner with a position and its two parameters.
 #[derive(Clone, Copy)]
 struct Corner {
     p: DVec3,
@@ -157,8 +153,8 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     }
     out
 }
-/// Rebuild the surface at about `factor` times the triangle density. `factor ==
-/// 1` returns a 193x47 remesh; a missing spec is treated as a default arch.
+/// Rebuild at about `factor` times the triangle density; `factor == 1` returns a
+/// 193x47 remesh.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut spec = mesh.spec.clone().unwrap_or_default();
     if (factor - 1.).abs() < 1e-12 {
@@ -175,8 +171,8 @@ pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     arch::dental_arch(&spec)
 }
 
-/// Clipped Gaussian normal displacement; correlated mode samples a trilinear
-/// lattice with `correlation_mm` spacing. Each value is clamped to three sigma.
+/// Clipped Gaussian normal displacement, correlated over a trilinear lattice;
+/// each value is clamped to three sigma.
 pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     let mut out = mesh.clone();
     let mut rng = Rng(noise.seed ^ mesh.positions.len() as u64);
@@ -327,8 +323,7 @@ pub fn outer_extent(shell: &SyntheticMesh, gum_area: f64) -> SyntheticMesh {
     out
 }
 
-/// Identical analytic surfaces at a 1:20 triangle-density ratio, without reusing
-/// geometry or correspondences.
+/// Identical analytic surfaces at a 1:20 triangle-density ratio.
 pub fn density_pair(spec: &arch::ArchSpec) -> [SyntheticMesh; 2] {
     let sparse = arch::ArchSpec {
         grid: [32, 8],
@@ -342,7 +337,6 @@ pub fn density_pair(spec: &arch::ArchSpec) -> [SyntheticMesh; 2] {
     };
     [arch::dental_arch(&sparse), arch::dental_arch(&dense)]
 }
-/// The same surface duplicated two millimetres above.
 pub fn twin_surfaces(mesh: &SyntheticMesh) -> SyntheticMesh {
     let mut twin = mesh.clone();
     let mut outer = mesh.clone();

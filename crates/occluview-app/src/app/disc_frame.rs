@@ -1,7 +1,4 @@
-//! Pointer-and-camera arithmetic both disc tools build a frame from.
-//!
-//! Cut View and Bridge Split drive the same [`crate::cut::cut_manipulator`] with
-//! the same gestures over the same Section panel.
+//! Pointer and camera arithmetic shared by the Cut View and Bridge Split discs.
 
 use super::app_cut::CUT_WHEEL_PX_PER_NOTCH;
 use super::{egui, Scene};
@@ -41,10 +38,7 @@ pub(super) fn triangle_world_normal(
     Some(Vec3::from(world).normalize_or(Vec3::Y))
 }
 
-/// World-space principal-axis frame for the follow orientation shared by Cut
-/// View and Bridge Split: centroid is a point, axis0/axis1 are directions.
-/// Unknown or degenerate frames return None, which falls back to the disc's
-/// local normal (see [`crate::cut::cut_geometry::follow_plane_normal`]).
+/// Principal-axis frame for the follow orientation, or `None` to use the local normal.
 pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<ArchFrame> {
     let local = entry.mesh.principal_frame_cached()?;
     let centroid = entry.transform.transform_point3(local.centroid);
@@ -66,8 +60,7 @@ pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<Arch
     })
 }
 
-/// Splits a wheel event over the Section panel into (resize, zoom) notches and
-/// drains it so the camera never sees it.
+/// Split a wheel event over the Section panel into (resize, zoom) notches and drain it.
 pub(super) fn section_panel_wheel(
     ctx: &egui::Context,
     over_section_panel: bool,
@@ -86,7 +79,6 @@ pub(super) fn section_panel_wheel(
     }
 }
 
-/// The camera basis and pointer ray origin a disc frame is built from.
 pub(super) struct DiscViewGeometry {
     pub(super) eye: Vec3,
     pub(super) view_dir: Vec3,
@@ -95,10 +87,7 @@ pub(super) struct DiscViewGeometry {
     pub(super) ray_origin: Vec3,
 }
 
-/// Where the pointer's ray starts and which way the camera is facing.
-///
-/// With no pointer the ray starts at the eye, which suits a disc that is not
-/// being aimed.
+/// Camera basis and ray origin; with no pointer the ray starts at the eye.
 pub(super) fn disc_view_geometry(
     camera: &occluview_core::Camera,
     viewport_rect: egui::Rect,

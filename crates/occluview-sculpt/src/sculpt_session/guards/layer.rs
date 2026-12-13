@@ -61,8 +61,7 @@ impl SculptSession {
         }
     }
 
-    /// Taper the rollback field through the welded neighbours of `seeds`, lowering
-    /// each by at most one step. Disconnected and already-safe parts keep full dose.
+    /// Taper the rollback field through welded neighbours, one step per edge.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
 
@@ -83,8 +82,7 @@ impl SculptSession {
         while cursor < queue.len() {
             let group = queue[cursor];
             cursor += 1;
-            // Marks mean queued, not visited: a second seed may lower a
-            // processed group again.
+            // Marks mean queued, not visited.
             self.rollback_marks[group as usize] = 0;
             let ceiling = (self.rollback_factor[group as usize] + ROLLBACK_FACTOR_STEP).min(1.0);
             for &neighbor in self.topology.neighbors(group) {
@@ -123,13 +121,12 @@ impl SculptSession {
         let tolerance = area_roundoff_mm2(pre, now);
         match mode {
             BrushMode::Smooth | BrushMode::Relax => {
-                // Smooth may change the silhouette but may not fold, tear or
-                // hide a face.
+                // Smooth may not fold, tear or hide a face.
                 !Self::triangle_editable_after_move_measured(pre, now)
             }
             BrushMode::Deposit => {
-                // Growth may elongate triangles until the remesh, so this keeps
-                // winding and paintable area, not opening-mesh quality.
+                // Growth may elongate triangles until the remesh; keep winding and
+                // paintable area.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
                 if now.double_area + tolerance
@@ -142,7 +139,7 @@ impl SculptSession {
             }
             BrushMode::Erode => {
                 // Removal keeps the non-worsening rule and the shape floor while
-                // the pre-dab face still satisfies it.
+                // the pre-dab face passes it.
                 let reference =
                     TriangleMeasure::new(corners.map(|group| self.reference_group_v(group)));
                 if !Self::triangle_editable_after_move_measured(pre, now)
@@ -163,8 +160,8 @@ impl SculptSession {
         }
     }
 
-    /// Commit one brush field, backing unsafe corners off with an edge-continuous
-    /// taper that leaves unrelated regions at full dose.
+    /// Commit a brush field, backing unsafe corners off with an edge-continuous
+    /// taper.
     #[allow(clippy::too_many_lines)]
     pub(in super::super) fn commit_even_layer(
         &mut self,
@@ -180,8 +177,7 @@ impl SculptSession {
         let mut groups = std::mem::take(&mut self.layer_groups);
         groups.clear();
         groups.extend(proposals.iter().map(|&(group, _)| group));
-        // The whole snapped region participates in continuity; only proposals
-        // start at full dose.
+        // The whole snapped region participates; only proposals start at full dose.
         for &group in &self.dab_groups {
             self.rollback_factor[group as usize] = 0.0;
         }
@@ -218,7 +214,6 @@ impl SculptSession {
 
         diag::bump(|diag| diag.rollback_resets += 1);
         // Smooth halves a rejected corner and retries; material brushes zero it.
-        // The taper and final identity rollback keep the acceptance law.
         for _ in 0..MAX_ROLLBACK_WAVES {
             if unsafe_triangles.is_empty() {
                 break;
@@ -247,8 +242,7 @@ impl SculptSession {
             self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
         }
         if !unsafe_triangles.is_empty() {
-            // Waves exhausted: zero every proposal so rejecting faces return to
-            // exact identity.
+            // Zero every proposal so rejecting faces return to exact identity.
             for &(group, _) in proposals {
                 self.rollback_factor[group as usize] = 0.0;
             }

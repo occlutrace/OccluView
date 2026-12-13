@@ -15,7 +15,6 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 /// Write a mesh to a newly created file; an existing path is an error.
-///
 /// # Errors
 /// [`FormatError`] if the file cannot be opened or the write fails.
 pub fn write_mesh_to_new_file(
@@ -28,7 +27,6 @@ pub fn write_mesh_to_new_file(
 }
 
 /// Write a mesh to a file, truncating any existing content. A symlink is followed.
-///
 /// # Errors
 /// [`FormatError`] if the file cannot be opened or the write fails.
 pub fn write_mesh_overwrite(

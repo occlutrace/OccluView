@@ -6,7 +6,7 @@ use occluview_core::{Camera, CameraAxisView};
 
 use crate::app_settings::ViewportBackground;
 
-/// Arm length in pixels; the footprint is larger so pointer routing and painting share one rectangle.
+/// Arm length in pixels.
 const AXIS_GIZMO_ARM_PX: f32 = 36.0;
 const AXIS_GIZMO_FOOTPRINT_PX: f32 = 96.0;
 const AXIS_GIZMO_MARGIN_PX: f32 = 14.0;
@@ -14,8 +14,7 @@ const AXIS_GIZMO_GAP_PX: f32 = 8.0;
 const AXIS_GIZMO_HIT_RADIUS_PX: f32 = 10.0;
 const AXIS_GIZMO_ARROW_PX: f32 = 7.0;
 
-/// Vertical room needed when the bottom-right gizmo lifts above the docked
-/// Section panel: viewport margin + full footprint + a breathing gap.
+/// Vertical room the triad needs above the Section panel.
 pub(crate) const AXIS_GIZMO_LIFT_RESERVE_PX: f32 =
     AXIS_GIZMO_MARGIN_PX + AXIS_GIZMO_FOOTPRINT_PX + AXIS_GIZMO_GAP_PX;
 
@@ -55,17 +54,11 @@ fn palette(background: ViewportBackground) -> AxisGizmoPalette {
 
 /// Everything the triad painter needs for one viewport.
 pub(crate) struct AxisGizmoInput<'a> {
-    /// Where to paint; owns the painter used for the triad.
     pub(crate) ui: &'a egui::Ui,
-    /// Viewport rectangle the triad is laid out against.
     pub(crate) image_rect: egui::Rect,
-    /// Camera whose basis orients the triad.
     pub(crate) camera: &'a Camera,
-    /// Shared input surface the gizmo hit-tests against.
     pub(crate) response: &'a egui::Response,
-    /// Screen region (e.g. the section panel) the triad lifts above.
     pub(crate) avoid: Option<egui::Rect>,
-    /// Palette source so the triad reads on light and dark viewports.
     pub(crate) background: ViewportBackground,
 }
 
@@ -137,7 +130,7 @@ pub(crate) fn paint_axis_gizmo(input: AxisGizmoInput<'_>) -> Option<CameraAxisVi
             painter.circle_filled(marker.endpoint, if is_hovered { 3.5 } else { 2.5 }, color);
         }
 
-        // Only positive ends carry labels; labelling both ends makes axes collide.
+        // Labels on both ends would collide.
         if is_positive {
             painter.text(
                 marker.endpoint + direction * 7.0,
@@ -192,7 +185,6 @@ fn paint_arrowhead(
     ));
 }
 
-/// Projects the six world-axis endpoints around the camera's current basis.
 fn axis_gizmo_markers(
     camera: &Camera,
     viewport: egui::Rect,
@@ -217,9 +209,7 @@ fn axis_gizmo_markers(
     Some((center, markers))
 }
 
-/// Returns the front-most axis endpoint under `pointer`.
-///
-/// The centre and empty space are not hit targets.
+/// Front-most axis endpoint within the hit radius of `pointer`.
 fn axis_gizmo_hit(
     markers: &[AxisGizmoMarker],
     center: egui::Pos2,
@@ -234,7 +224,7 @@ fn axis_gizmo_hit(
         .filter(|_| pointer.distance(center) > AXIS_GIZMO_HIT_RADIUS_PX)
 }
 
-/// Painted footprint of the triad, lifted when the Section panel owns the bottom-right corner.
+/// Painted footprint of the triad.
 pub(crate) fn axis_gizmo_footprint_for(
     viewport: egui::Rect,
     avoid: Option<egui::Rect>,

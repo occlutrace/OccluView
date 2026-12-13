@@ -22,9 +22,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Load a local file through the shared reader and render a thumbnail.
-///
 /// The filename supplies the extension hint.
-///
 /// # Errors
 /// [`ThumbnailError::Format`] for bad input, [`ThumbnailError::Render`] for GPU failure.
 pub fn render_thumbnail_file(path: &Path, spec: ThumbnailSpec) -> Result<Vec<u8>, ThumbnailError> {

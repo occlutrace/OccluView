@@ -1,5 +1,5 @@
 //! OBJ line parsers, one helper per directive, used by `super::read`; each
-//! returns a typed value or a `FormatError` carrying the source line number.
+//! returns a value or a `FormatError` carrying the source line number.
 
 // OBJ indices are i64; narrowing casts are unavoidable.
 #![allow(

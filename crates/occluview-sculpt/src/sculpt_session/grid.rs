@@ -1,20 +1,16 @@
 //! Uniform-grid spatial index over surface-group positions for brush-radius
-//! queries: built once, cell size matched to the brush radius on a deliberate
-//! size change, and kept exact during strokes by `O(touched)` relocation rather
-//! than any per-dab rebuild.
+//! queries. Cell size follows a deliberate change; strokes relocate only the
+//! touched groups.
 
 use crate::hash::FxHashMap;
 use glam::DVec3;
 
 type CellKey = (i32, i32, i32);
 
-/// Cell size as a fraction of the mesh's bounding-box diagonal (96 cells
-/// across). A few-millimetre brush on a dental arch reaches only a handful of
-/// cells per query.
+/// Cell size as a fraction of the mesh's bounding-box diagonal.
 const CELLS_ACROSS_DIAGONAL: f64 = 96.0;
 
-/// Largest per-axis cell reach a radius query scans before falling back to a
-/// linear pass over every occupied cell.
+/// Per-axis cell reach a radius query scans before a linear pass.
 const MAX_NEIGHBORHOOD_REACH: i32 = 16;
 
 pub(super) struct GroupGrid {
@@ -40,8 +36,7 @@ fn cell_key(position: DVec3, origin: DVec3, cell_size: f64) -> CellKey {
 }
 
 impl GroupGrid {
-    /// Build over one position per surface group, cell size from the mesh's
-    /// own scale.
+    /// Build with one position per group and a cell size from the mesh's own scale.
     pub(super) fn build(positions: impl Iterator<Item = DVec3> + Clone) -> GroupGrid {
         let mut lo = DVec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let mut hi = DVec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
@@ -64,8 +59,7 @@ impl GroupGrid {
         Self::build_with_cell_size(positions, lo, cell_size)
     }
 
-    /// Build with an EXPLICIT cell size so a session can match the grid to
-    /// the current brush radius.
+    /// Build with an explicit cell size, e.g. matched to the brush radius.
     pub(super) fn build_with_cell_size(
         positions: impl Iterator<Item = DVec3>,
         origin: DVec3,
@@ -99,8 +93,8 @@ impl GroupGrid {
         self.origin
     }
 
-    /// Caller positions are advisory: membership is keyed on the stored key, so
-    /// repeated moves in one transaction cannot strand a group.
+    /// Positions are advisory: membership follows the stored key, so repeated
+    /// moves in one transaction cannot strand a group.
     pub(super) fn relocate(&mut self, group: u32, to: DVec3) {
         let key = cell_key(to, self.origin, self.cell_size);
         if self.keys[group as usize] == key {
@@ -115,8 +109,7 @@ impl GroupGrid {
 
     fn remove(&mut self, group: u32) {
         let key = self.keys[group as usize];
-        // A missing bucket is a broken invariant; release keeps the old key
-        // instead of adding a second row.
+        // A missing bucket is a broken invariant; keep the old key, no second row.
         debug_assert!(self.cells.contains_key(&key), "indexed group has a bucket");
         let Some(bucket) = self.cells.get_mut(&key) else {
             return;
@@ -150,8 +143,7 @@ impl GroupGrid {
     }
 
     /// Every group id in cells covering `radius` around `center`: a conservative
-    /// superset. Callers dedupe or distance-filter. Deterministic for a fixed
-    /// update sequence by fixed scan order and swap removal.
+    /// superset. Callers dedupe or distance-filter.
     pub(super) fn query_radius(&self, center: DVec3, radius: f64, found: &mut Vec<u32>) {
         found.clear();
         if !(radius.is_finite() && radius > 0.0) {
@@ -159,8 +151,7 @@ impl GroupGrid {
         }
         let reach = ((radius / self.cell_size).ceil() as i32).saturating_add(1);
         if reach > MAX_NEIGHBORHOOD_REACH {
-            // The radius dwarfs the grid: one linear pass over every occupied
-            // cell beats an O(reach^3) neighborhood scan and can never freeze.
+            // The radius dwarfs the grid: one linear pass beats an O(reach^3) scan.
             for bucket in self.cells.values() {
                 found.extend_from_slice(bucket);
             }

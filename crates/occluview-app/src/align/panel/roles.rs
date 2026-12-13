@@ -1,7 +1,4 @@
 //! The row that names which scan moves onto which.
-//!
-//! The pair comes from the operator's first click, or is guessed when two
-//! scans are open; the row states the direction and offers a swap.
 
 use eframe::egui;
 
@@ -9,23 +6,16 @@ use crate::align::align_markings::AlignSide;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-/// Longest scan name shown; both names and the button share one row.
 const NAME_BUDGET: usize = 13;
 
-/// The two scans of the pair, as the operator's own file names.
 pub(crate) struct AlignRoles {
-    /// Name of the scan that will move.
     pub(crate) moving: String,
-    /// Name of the scan that stays put.
     pub(crate) fixed: String,
-    /// Whether this is still the arm-time guess rather than the operator's own
-    /// choice. Only the wording changes; the swap works either way.
+    /// Guessed from scene order rather than chosen by the operator.
     pub(crate) implied: bool,
 }
 
 impl AlignRoles {
-    /// The sentence for the panel. Names stay raw data; only the frame
-    /// words resolve through the catalog.
     pub(crate) fn sentence(&self, locale: &crate::i18n::LocaleManager) -> String {
         let moving = shorten_tail(&self.moving);
         let fixed = shorten_tail(&self.fixed);
@@ -37,7 +27,6 @@ impl AlignRoles {
         locale.tr_with(key, &[("moving", &moving), ("fixed", &fixed)])
     }
 
-    /// What the row explains on hover.
     pub(crate) fn hint(&self, locale: &crate::i18n::LocaleManager) -> String {
         let key = if self.implied {
             crate::i18n::message_id!("align-pair-hint-guessed")
@@ -50,7 +39,6 @@ impl AlignRoles {
         )
     }
 
-    /// The compact label used by the Brush tool's explicit mesh selector.
     pub(crate) fn side_name(&self, side: AlignSide) -> String {
         match side {
             AlignSide::Moving => shorten_tail(&self.moving),
@@ -59,7 +47,7 @@ impl AlignRoles {
     }
 }
 
-/// Cut a name to the budget, keeping its end, where two scans differ.
+/// Cut to the budget, keeping the tail where scan names differ.
 pub(crate) fn shorten_tail(name: &str) -> String {
     let name = name.trim();
     let characters: Vec<char> = name.chars().collect();
@@ -74,7 +62,7 @@ pub(crate) fn shorten_tail(name: &str) -> String {
 
 pub(crate) use self::shorten_tail as shorten;
 
-/// Draw the row. Returns whether the operator asked to turn the pair around.
+/// Draw the row; returns whether the operator asked to swap.
 pub(crate) fn show(
     ui: &mut egui::Ui,
     roles: Option<&AlignRoles>,

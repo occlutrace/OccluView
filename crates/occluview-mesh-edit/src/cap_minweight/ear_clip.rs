@@ -1,18 +1,17 @@
 use crate::cap_support::TakenTriangles;
 use glam::Vec3;
 
-/// An ear is a needle, with no side for a fold, when its shortest altitude is
-/// under this fraction of its longest edge. Same threshold as the cut-line
-/// healing's `holes_cleanup::NEEDLE_ALTITUDE_FRACTION`.
+/// An ear whose shortest altitude is under this fraction of its longest edge is
+/// a needle.
 const EAR_NEEDLE_FRACTION: f32 = 0.02;
 
-/// A rim being clipped: the points still on it, as a ring, and what lies
-/// across the edge from each to the next.
+/// A rim being clipped: the live points as a ring, and the triangle across each
+/// edge.
 pub(super) struct EarRing {
     prev: Vec<usize>,
     next: Vec<usize>,
-    /// Unit normal of the triangle across the edge from a point to the next:
-    /// the scan's, or an ear's once one was clipped there. Zero for none.
+    /// Unit normal of the triangle across the edge to the next point; zero for
+    /// none.
     pub(super) across: Vec<Vec3>,
     pub(super) alive: Vec<bool>,
     len: usize,
@@ -30,9 +29,8 @@ impl EarRing {
         }
     }
 
-    /// The ear at `point`, in the winding it is emitted with, its doubled
-    /// area vector, and how well it goes on from the triangles across its two
-    /// rim edges: the cosine of the sharper of the two folds. `None` for a
+    /// The ear at `point`: its winding, doubled area vector, and the cosine of
+    /// the sharper fold against the triangles across its rim edges. `None` for a
     /// needle.
     fn ear(&self, points: &[Vec3], point: usize) -> Option<([usize; 3], Vec3, f32)> {
         let (before, after) = (self.prev[point], self.next[point]);
@@ -47,8 +45,7 @@ impl EarRing {
             .max(to_point.length_squared())
             .max(from_point.length_squared());
         let length = doubled.length();
-        // `altitude / longest edge`, with the altitude on the longest edge; a
-        // length that is not a number is no ear either.
+        // Altitude over the longest edge; a NaN length is no ear either.
         let has_a_side = length > EAR_NEEDLE_FRACTION * longest;
         if !has_a_side {
             return None;
@@ -65,7 +62,7 @@ impl EarRing {
         Some(([before, after, point], doubled, straightness))
     }
 
-    /// Clip the ear at `point`: the edge it leaves has the ear across it.
+    /// Clip the ear at `point`; the edge it leaves carries the ear across it.
     fn clip(&mut self, point: usize, doubled: Vec3) {
         let (before, after) = (self.prev[point], self.next[point]);
         self.next[before] = after;
@@ -76,10 +73,9 @@ impl EarRing {
     }
 }
 
-/// Clip ears off `ring` until `target` points remain, or no point has a
-/// worthwhile ear, appending the ear triangles to `triangles`. An ear is
-/// clipped only if it does not fold back over the scan or an earlier ear; each
-/// round clips the straightest ears first, never two neighbours at once.
+/// Clip ears off `ring` until `target` points remain, appending them to
+/// `triangles`. Only ears that do not fold back over the scan or an earlier ear
+/// are clipped.
 pub(super) fn clip_ears(
     points: &[Vec3],
     ring: &mut EarRing,
@@ -91,7 +87,6 @@ pub(super) fn clip_ears(
     let mut touched = vec![usize::MAX; points.len()];
     let mut round = 0_usize;
     while ring.len > target {
-        // Every ear on the ring, the straightest and then the smallest first.
         let mut ears: Vec<(f32, f32, usize)> = (0..points.len())
             .filter(|&point| ring.alive[point])
             .filter_map(|point| {

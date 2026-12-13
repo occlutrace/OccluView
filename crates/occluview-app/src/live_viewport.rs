@@ -88,8 +88,8 @@ impl LiveViewport {
         self.show_ghost = show_ghost;
     }
 
-    /// `splat_viewport_px` is the physical pixel size of the painted viewport,
-    /// not the clamped extent: the splat radius is a pixel quantity.
+    /// `splat_viewport_px` is the painted viewport in physical pixels, not the
+    /// clamped extent.
     pub(super) fn update_view(
         &mut self,
         camera: &GpuCamera,
@@ -109,8 +109,8 @@ impl LiveViewport {
             .write_buffer(&self.clip_buffer, 0, bytemuck::bytes_of(&clip_plane));
     }
 
-    /// Reconcile the GPU scene with `sources`. Returns whether vertex buffers
-    /// were re-uploaded, which erases caller-streamed vertices.
+    /// Reconcile the GPU scene with `sources`; returns whether vertex buffers were
+    /// re-uploaded.
     pub(super) fn sync_scene(
         &mut self,
         sources: &[PreparedSceneSource<'_>],
@@ -208,8 +208,7 @@ impl LiveViewport {
             (!sources.is_empty()).then(|| PreparedScene::prepare(&self.renderer, sources));
     }
 
-    /// Replace the display-only Sculpt cursor and upload its uniforms. Clearing
-    /// writes hidden values, so a cursor cannot persist after a miss.
+    /// Replace the display-only Sculpt cursor; clearing writes hidden values.
     pub(super) fn set_sculpt_cursor(&mut self, cursor: Option<SculptCursor>) {
         if self.renderer.is_gpu_faulted() {
             self.sculpt_cursor = None;
@@ -220,7 +219,6 @@ impl LiveViewport {
         self.sculpt_cursor = cursor;
     }
 
-    /// Drop the prepared scene, selection overlay and sculpt cursor.
     pub(super) fn clear(&mut self) {
         self.prepared_scene = None;
         self.selection_overlay = None;
@@ -250,8 +248,7 @@ impl LiveViewport {
             &self.fallback_texture.bind_group,
             &self.clip_bind_group,
         );
-        // Cut view: draw the cut-away side as a translucent ghost rather than
-        // deleting half the model.
+        // Cut view: draw the cut-away side as a translucent ghost.
         if self.clip_enabled && self.show_ghost {
             scene.draw_ghost_side(
                 &self.renderer,

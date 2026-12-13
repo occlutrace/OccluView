@@ -7,8 +7,7 @@ use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::*;
 use occluview_core::SceneMeshId;
 
-/// A search result whose best pose is `pose`; confidence is deliberately not
-/// inferred.
+/// A search result whose best pose is `pose`.
 pub(in crate::app) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
     let soup = Soup {
         positions: &[],
@@ -69,10 +68,7 @@ fn status_is(app: &OccluViewApp, key: crate::i18n::MessageId) -> bool {
     app.workspace.scenes[0].tools.align.status.as_deref() == Some(app.ui.locale.tr(key).as_str())
 }
 
-/// Best fit matching seats the scan in the best pose it found: no candidate to
-/// pick, no acceptance step. The pose is composed with the submitted placement
-/// once, lands as one undo step whatever its confidence, and brings the
-/// heatmap up with it.
+/// Best fit matching applies the best pose at once, with its heatmap, as one undo step.
 #[test]
 fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
     for confidence in [
@@ -97,7 +93,7 @@ fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
         let expected = pose.to_affine() * authored;
         let mut result = candidate_result(pose);
         result.candidates[0].confidence = confidence;
-        // A rival the search ranked lower must never be the one applied.
+        // A lower-ranked rival must not be applied.
         let mut rival = result.candidates[0].clone();
         rival.id.proposal = 1;
         rival.pose = Rigid::new(DQuat::IDENTITY, DVec3::new(40., 0., 0.));
@@ -133,8 +129,6 @@ fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
     }
 }
 
-/// Perform alignment lands the point fit at once, as one undo step, and leaves
-/// the heatmap to Best fit matching: clicked points seat nothing.
 #[test]
 fn a_point_fit_moves_the_scan_without_claiming_a_surface_fit() {
     let (mut app, moving, _) = fixture("point-fit-applied-at-once");
@@ -159,8 +153,6 @@ fn a_point_fit_moves_the_scan_without_claiming_a_surface_fit() {
     ));
 }
 
-/// A result is applied only to the pair it was computed from. Each of these
-/// changes lands between the submission and the result.
 #[test]
 fn a_result_for_a_changed_pair_is_dropped() {
     for stale in 0..6 {
@@ -260,9 +252,7 @@ fn fitting_side_and_unrelated_exterior() -> DeviationMap {
     )
 }
 
-/// Unsupported distances stay grey, and every way the pair can change after a
-/// landed fit takes its heatmap authority away for good: returning to the tab
-/// does not bring it back.
+/// Unsupported distances stay grey, and a changed pair drops the heatmap for good.
 #[test]
 fn partial_fit_keeps_measurement_grey() {
     let moving = Soup {
@@ -288,8 +278,6 @@ fn partial_fit_keeps_measurement_grey() {
     assert!(stats.summary.is_none());
     let colors = deviation_colors(&map, &RampSettings::default());
     assert_eq!(colors[3], NO_DATA_COLOR);
-    // A crop of the fitting side has enough support for real statistics. The
-    // exterior stays unmeasured and cannot dilute the fitting-side residual.
     let map = fitting_side_and_unrelated_exterior();
     let stats = deviation_stats(&map, 0.1);
     assert_eq!(stats.measured, 81);
@@ -326,8 +314,6 @@ fn partial_fit_keeps_measurement_grey() {
     }
 }
 
-/// Leaving for Adjust pose takes the heatmap down, and coming back does not
-/// put it up again: the pose may have been changed by hand in between.
 #[test]
 fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
     let (mut app, _, _) = fixture("heatmap-tab-round-trip");
@@ -353,8 +339,6 @@ fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
     }
 }
 
-/// Hiding the heatmap is a display choice: the fit it describes still stands,
-/// so the map can come back without matching again.
 #[test]
 fn hiding_the_heatmap_keeps_the_fit_it_describes() {
     let (mut app, _, _) = fixture("heatmap-hide-keeps-fit");
@@ -372,8 +356,6 @@ fn hiding_the_heatmap_keeps_the_fit_it_describes() {
     assert!(scene.align_worker_mut().is_busy() || scene.align_worker_mut().has_pending_output());
 }
 
-/// A pose that is not a finite rigid motion never reaches the scene, and a
-/// refused job says what was wrong with its input.
 #[test]
 fn an_invalid_result_cannot_move_the_scan() {
     let (mut app, moving, _) = fixture("invalid-fit-result");
