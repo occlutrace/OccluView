@@ -77,8 +77,8 @@ pub(super) fn create_export_temp(path: &Path) -> Result<(PathBuf, File), FormatE
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     match std::fs::hard_link(temporary, destination) {
         Ok(()) => {
-            // The destination owns the complete inode; a cleanup failure must not fail
-            // the export.
+            // The destination owns the complete inode; a cleanup failure must not
+            // fail the export.
             let _ = std::fs::remove_file(temporary);
             Ok(())
         }

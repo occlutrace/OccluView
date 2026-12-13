@@ -12,6 +12,7 @@ use super::{invalid_input, position_bounds, RobustCsgError, RobustMesh};
 /// Positions after merging coincident vertices, with remapped triangles.
 type CanonicalMesh = (Vec<[f64; 3]>, Vec<[u64; 3]>);
 
+#[derive(Clone)]
 pub(super) struct Shell {
     positions: Vec<[f64; 3]>,
     indices: Vec<u64>,

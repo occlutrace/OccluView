@@ -15,7 +15,6 @@ enum SharedAllocation {
     Overlay(usize),
 }
 
-/// Estimated history memory: exclusive bytes plus shared allocations counted once.
 #[derive(Default)]
 pub(crate) struct MemoryContribution {
     exclusive_bytes: usize,
@@ -160,14 +159,12 @@ impl MemoryContribution {
         Self { exclusive_bytes: bytes, ..Self::default() }
     }
 
-    /// Memory for one layer: its struct plus its shared mesh and overlay buffers.
     pub(crate) fn layer(layer: &SceneMesh) -> Self {
         let mut memory = Self::from_exclusive(size_of::<SceneMesh>());
         scene_mesh_allocations(layer, &mut memory);
         memory
     }
 
-    /// Memory for a whole scene plus `guard_capacity` mesh-id slots.
     pub(crate) fn scene(scene: &Scene, guard_capacity: usize) -> Self {
         let mut memory = Self::from_exclusive(
             size_of::<Scene>()
@@ -184,21 +181,17 @@ fn payload_memory(payload: &dyn HistoryPayload, declared_bytes: usize) -> Memory
 }
 
 impl WorkspaceHistory {
-    /// Lower the count and byte budgets, then evict to the new budget.
     pub(crate) fn constrain_limits(&mut self, max_count: usize, max_bytes: usize) {
         self.max_count = self.max_count.min(max_count);
         self.max_bytes = self.max_bytes.min(max_bytes);
         self.trim_to_budget();
     }
 
-    /// Recompute `used_bytes` from checkpoints, entries and pending commands.
     pub(super) fn recount_bytes(&mut self) {
         self.used_bytes = MemoryLedger::for_history(self, false).used_bytes;
     }
 
-    /// Plan eviction in one memory-ledger pass. Shared buffers are released only
-    /// when the final retained snapshot drops them; pending edits stay owned until
-    /// their transaction resolves.
+    /// Plan eviction in one ledger pass, releasing shared buffers with their last snapshot.
     pub(super) fn evict_for(
         &self,
         add_bytes: usize,
@@ -247,15 +240,13 @@ impl WorkspaceHistory {
                     && !blocked.contains(id)
                     && self.entries.contains_key(id)
             }) else {
-                // One large current step or live Cancel baseline may exceed the
-                // soft target; keeping it must never block an edit.
+                // A step over the soft target must never block an edit.
                 return Some((ordered_plan(planned), memory.used_bytes));
             };
 
             let entry = self.entries.get(&candidate)?;
             let ids = if entry.participants.len() < 2 {
-                // Ordinary entries do not alter timeline linkage; avoid cloning
-                // every timeline once per old snapshot.
+                // Ordinary entries do not alter timeline linkage; skip cloning per snapshot.
                 HashSet::from([candidate])
             } else {
                 let mut candidate_timelines = projected.clone();
@@ -282,8 +273,7 @@ impl WorkspaceHistory {
         }
     }
 
-    /// Timelines for eviction planning, with pre-session redo branches re-inserted
-    /// ahead of any redo recorded during the session.
+    /// Timelines for eviction planning, with pre-session redo branches re-inserted.
     pub(super) fn eviction_timelines(
         &self,
     ) -> HashMap<Option<super::SceneKey>, super::journal::SceneTimeline> {
@@ -318,7 +308,6 @@ impl WorkspaceHistory {
         }
     }
 
-    /// Evict to the budgets, keeping the newest command as the protected head.
     pub(super) fn trim_to_budget(&mut self) {
         self.trim_to_budget_keep(self.entry_order.back().copied());
     }

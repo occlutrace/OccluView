@@ -439,3 +439,4 @@ pub(super) fn assert_live_surface_invariants(session: &SculptSession, target: f6
         "long edge {max_edge} exceeded the remesh band"
     );
 }
+

@@ -147,7 +147,7 @@ impl CutTool {
         self.section.slice_basis()
     }
 
-    /// Zoom the section and scale the disc with it, keeping the pointer fixed.
+    /// Zoom the section and scale the disc with it, keeping the pointer anchored.
     pub(crate) fn zoom_slice_at_cursor(
         &mut self,
         viewport_rect: egui::Rect,

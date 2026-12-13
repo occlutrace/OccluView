@@ -1,6 +1,5 @@
 //! Whole-layer Repair: runs the mesh-edit repair pipeline as one undo step and
-//! reports per-pass counts. A content no-op leaves the mesh untouched with no
-//! undo step.
+//! reports per-pass counts; a content no-op leaves no undo step.
 
 use super::super::{
     EditModeCommand, LayerContextApply, LayerContextRequest, PathBuf, Scene, SceneContext,
@@ -11,13 +10,11 @@ use occluview_core::CoreError;
 use occluview_mesh_edit::{repair_mesh_in_mesh, RepairOptions, RepairReport};
 use std::sync::Arc;
 
-/// What one repair run did.
 pub(super) enum LayerRepairOutcome {
-    /// The request does not match the live scene.
     Stale,
     /// Nothing to fix; the mesh is untouched.
     Clean(RepairReport),
-    /// The layer's mesh was replaced with the repaired result.
+    /// The layer's mesh was replaced.
     Repaired(RepairReport),
 }
 
@@ -54,13 +51,11 @@ pub(super) fn apply_layer_repair_action_with_status(
                     status,
                 },
             );
-            // The report card stays until dismissed.
             app.scene_ui.repair_report.present(&layer_label, report);
             structural_apply()
         }
         Ok(LayerRepairOutcome::Clean(report)) => {
-            // A content no-op keeps the mesh, discards the snapshot and leaves the
-            // session clean; the card still reports leftover open rims.
+            // A content no-op keeps the mesh and leaves the session clean.
             let status = clean_mesh_status(&layer_label, &report, &app.ui.locale);
             super::commit_layer_edit(
                 app.document,
@@ -74,7 +69,6 @@ pub(super) fn apply_layer_repair_action_with_status(
                     status,
                 },
             );
-            // A clean scan still gets a card.
             app.scene_ui.repair_report.present(&layer_label, report);
             LayerContextApply::default()
         }
@@ -97,8 +91,7 @@ pub(super) fn apply_layer_repair_action_with_status(
     }
 }
 
-/// Run the repair pipeline on the live scene entry. `changed_content` separates a
-/// real edit from a no-op, so a clean mesh is never re-uploaded.
+/// Run the repair pipeline on the live scene entry; a no-op is not re-uploaded.
 pub(super) fn apply_layer_repair_action(
     scene: &mut Scene,
     request: LayerContextRequest,
@@ -118,7 +111,6 @@ pub(super) fn apply_layer_repair_action(
     Ok(LayerRepairOutcome::Repaired(result.report))
 }
 
-/// "Repaired {layer}: ..." from the non-zero pass counts, plus a skipped-rim tail.
 pub(super) fn repaired_status(
     layer_label: &str,
     report: &RepairReport,
@@ -139,7 +131,6 @@ pub(super) fn repaired_status(
     )
 }
 
-/// Status for a clean mesh; open rims are reported as informational.
 pub(super) fn clean_mesh_status(
     layer_label: &str,
     report: &RepairReport,
@@ -160,8 +151,7 @@ pub(super) fn clean_mesh_status(
     }
 }
 
-/// One phrase per non-zero pass count, in pipeline order. Every counter that can
-/// set `changed_content` is covered, so a repaired status is never empty.
+/// One phrase per non-zero pass count: every counter that can set `changed_content`.
 fn repair_parts(report: &RepairReport, locale: &crate::i18n::LocaleManager) -> Vec<String> {
     let entries: [(usize, crate::i18n::MessageId); 10] = [
         (
