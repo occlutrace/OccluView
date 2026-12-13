@@ -176,7 +176,6 @@ fn selected_scroll_action_persists_and_drives_viewport_zoom() -> anyhow::Result<
     click_app_settings(&ctx, screen, &mut app, trigger.center())?;
 
     let popup = popup_rect(&ctx, settings_popup_id())?;
-    // Scroll until the row shows; row heights above it vary.
     let (_, mut visible) = run_app_settings_frame(&ctx, Vec::new(), screen, &mut app)?;
     for _ in 0..40 {
         if text_center(&visible, "Zoom").is_ok() {

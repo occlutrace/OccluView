@@ -10,7 +10,6 @@ pub enum AdapterPolicy {
     FallbackOnly,
 }
 
-/// The adapter class that produced an offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterResult {
     Hardware,
