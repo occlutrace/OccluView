@@ -14,7 +14,10 @@ use occluview_core::MeshKind;
 
 impl Offscreen {
     /// Render an uploaded scene into a viewport with no deadline.
-    /// Errors on device loss or buffer-map failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure.
     #[allow(clippy::unused_async)]
     pub async fn render_prepared_viewport(
         &self,
@@ -33,7 +36,11 @@ impl Offscreen {
 
     /// Render a multi-mesh scene offscreen.
     /// Entries are uploaded for this call; `opacity` below 1 is written but not blended.
-    /// Errors on device loss, buffer-map failure, or readback timeout.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses `deadline`.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -144,7 +151,11 @@ impl Offscreen {
     }
 
     /// Render an uploaded scene with a clipping plane.
-    /// Errors on device loss, buffer-map failure, or readback timeout.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -251,7 +262,11 @@ impl Offscreen {
     }
 
     /// Render an uploaded scene into a viewport.
-    /// Errors on device loss, buffer-map failure, or readback timeout.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses `deadline`.
     #[allow(clippy::too_many_lines, clippy::unused_async)]
     pub async fn render_prepared_viewport_with_deadline(
         &self,
@@ -271,7 +286,11 @@ impl Offscreen {
     }
 
     /// Render an uploaded scene and optional overlay into a viewport.
-    /// Errors on device loss, buffer-map failure, or readback timeout.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -384,7 +403,11 @@ impl Offscreen {
 
     /// Render an uploaded scene, optional overlay, and optional cut-away ghost.
     /// The ghost is depth-tested against the kept side and writes no depth.
-    /// Errors on device loss, buffer-map failure, or readback timeout.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
+    /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
     #[expect(
         clippy::unused_async_trait_impl,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"

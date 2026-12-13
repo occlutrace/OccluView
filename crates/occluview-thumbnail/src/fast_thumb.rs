@@ -41,11 +41,13 @@ const STL_COUNT_SIZE: usize = 4;
 const STL_TRIANGLE_SIZE: usize = 50;
 const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
 
+/// Read a thumbnail mesh, inferring the format from the content and file extension.
 pub fn try_read_fast_thumbnail_mesh(extension: Option<&str>, bytes: &[u8]) -> Option<Mesh> {
     let kind = infer_thumbnail_format(extension, bytes).ok()?;
     try_read_fast_thumbnail_mesh_for_kind(kind, bytes)
 }
 
+/// Read a thumbnail mesh for a known format, returning `None` when the fast path does not cover it.
 pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> Option<Mesh> {
     match kind {
         FormatKind::Stl => {
@@ -70,6 +72,7 @@ pub fn try_read_fast_thumbnail_mesh_from_file_with_limit(path: &Path, limit: u64
     try_read_fast_thumbnail_mesh(Some(file_bytes.extension()), file_bytes.as_slice())
 }
 
+/// File-backed fast path with the default import byte limit.
 pub fn try_read_fast_thumbnail_mesh_from_file(path: &Path) -> Option<Mesh> {
     let file_bytes = read_file_bytes(path).ok()?;
     try_read_fast_thumbnail_mesh(Some(file_bytes.extension()), file_bytes.as_slice())

@@ -3,6 +3,7 @@ use glam::{Quat, Vec3};
 use super::Camera;
 
 impl Camera {
+    /// Return the unit vector from the eye toward the target.
     #[must_use]
     pub fn view_direction(self) -> Vec3 {
         (self.target - self.eye()).normalize_or_zero()
@@ -56,6 +57,7 @@ impl Camera {
         self.pitch = pitch;
     }
 
+    /// Return the eye position along the view direction at `distance` from the target.
     #[must_use]
     pub fn eye(self) -> Vec3 {
         let dir = (self.resolved_orientation() * Vec3::Z).normalize_or_zero();

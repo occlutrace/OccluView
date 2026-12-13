@@ -1,8 +1,10 @@
 use std::time::Duration;
 use thiserror::Error;
 
+/// GPU surface, readback, and adapter failures.
 #[derive(Debug, Error)]
 pub enum RenderError {
+    /// Surface creation or configuration failed; carries the backend message.
     #[error("wgpu surface error: {0}")]
     Surface(String),
 
@@ -13,6 +15,7 @@ pub enum RenderError {
         timeout: Duration,
     },
 
+    /// Neither a hardware adapter nor the software fallback is available.
     #[error("no GPU adapter available and software fallback unavailable")]
     NoAdapter,
 }

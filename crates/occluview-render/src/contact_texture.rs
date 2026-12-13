@@ -10,11 +10,14 @@ const FIELD_TEXEL_BYTES: usize = 4;
 /// Distance for a vertex with no opposing surface, in millimetres; past every paint edge.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
+/// Signed distances packed one `f32` per texel, in millimetres.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactFieldTexels {
     /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
     pub rgba: Vec<u8>,
+    /// Texture width in texels.
     pub width: u32,
+    /// Texture height in texels.
     pub height: u32,
 }
 
@@ -61,6 +64,7 @@ impl ContactFieldTexels {
         Self::new(rgba, width, height)
     }
 
+    /// One-texel field holding the far sentinel, so nothing paints.
     #[must_use]
     pub fn inert() -> Self {
         Self {
@@ -71,6 +75,7 @@ impl ContactFieldTexels {
     }
 }
 
+/// Group-2 bind group pairing a base color texture with a packed contact field.
 pub struct GpuContactMaterial {
     #[allow(dead_code)]
     base_owned: Option<WhiteBase>,
@@ -91,6 +96,7 @@ struct WhiteBase {
 }
 
 impl GpuContactMaterial {
+    /// Upload the field and bind it with `base`, or a white texel when `base` is `None`.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,

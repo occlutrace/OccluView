@@ -3,12 +3,18 @@ use std::sync::atomic::{AtomicU64, AtomicU8};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+/// Reason a geometry operation stopped before finishing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GeometryStop {
+    /// The caller cancelled the shared flag.
     Cancelled,
+    /// The wall-clock budget elapsed.
     Deadline,
+    /// A work ceiling or local allowance was exhausted.
     WorkLimit,
+    /// A memory or input-size ceiling rejected the work.
     ResourceLimit,
+    /// A value was non-finite or not representable in the required numeric type.
     Numerical,
 }
 
@@ -38,13 +44,21 @@ impl GeometryStop {
 /// Shared ceilings for a sequence of geometry operations.
 #[derive(Clone, Copy, Debug)]
 pub struct GeometryLimits {
+    /// Maximum indexed queries charged over the control's lifetime.
     pub query_calls: u64,
+    /// Maximum triangle distance tests shared across all queries.
     pub triangle_tests: u64,
+    /// Maximum triangle distance tests allowed for one query.
     pub single_query_tests: u64,
+    /// Maximum point-pair tests charged over the control's lifetime.
     pub point_pair_tests: u64,
+    /// Maximum operations charged across all kinds of work.
     pub operations: u64,
+    /// Resident allocation ceiling in bytes.
     pub memory_bytes: usize,
+    /// Maximum input triangles accepted by one build.
     pub input_triangles: usize,
+    /// Maximum input vertices accepted by one build.
     pub input_vertices: usize,
 }
 
@@ -63,13 +77,20 @@ impl Default for GeometryLimits {
     }
 }
 
+/// Work totals observed so far, shared by every clone of a control.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GeometryCounters {
+    /// Indexed queries started.
     pub query_calls: u64,
+    /// Triangle distance tests performed.
     pub triangle_tests: u64,
+    /// Point-pair tests charged.
     pub point_pair_tests: u64,
+    /// Operations charged across all kinds of work.
     pub operations: u64,
+    /// Resident bytes currently reserved.
     pub memory_bytes: u64,
+    /// Highest value `memory_bytes` reached.
     pub peak_memory_bytes: u64,
 }
 
@@ -111,6 +132,7 @@ struct PointPairAllowance {
 }
 
 impl GeometryControl {
+    /// Create a control whose wall-clock budget starts now.
     pub fn new(cancel: CancelFlag, wall: Duration, limits: GeometryLimits) -> Self {
         Self::from_start(cancel, Instant::now(), wall, limits)
     }
@@ -142,10 +164,12 @@ impl GeometryControl {
         )
     }
 
+    /// Create a control bounded only by cancellation.
     pub fn unlimited() -> Self {
         Self::cancellable(CancelFlag::new())
     }
 
+    /// Create a control bounded only by the given cancel flag.
     pub fn cancellable(cancel: CancelFlag) -> Self {
         Self::new(
             cancel,
@@ -163,10 +187,12 @@ impl GeometryControl {
         )
     }
 
+    /// Return the configured ceilings.
     pub fn limits(&self) -> GeometryLimits {
         self.0.limits
     }
 
+    /// Return the wall-clock budget.
     pub fn wall_limit(&self) -> Duration {
         self.0.wall
     }
@@ -182,6 +208,7 @@ impl GeometryControl {
         self.recorded_stop().or_else(|| self.local_stop())
     }
 
+    /// Return a snapshot of the shared counters.
     pub fn counters(&self) -> GeometryCounters {
         GeometryCounters {
             query_calls: self.0.queries.load(Ordering::Relaxed),
@@ -194,6 +221,10 @@ impl GeometryControl {
     }
 
     /// Charge work before doing it; the wall clock is sampled at most 128 operations apart.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when cancelled, past the deadline, or the operation ceiling or local allowance would be exceeded.
     pub fn charge_operations(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(local) = &self.2 {
             if self
@@ -255,6 +286,10 @@ impl GeometryControl {
     }
 
     /// Charge point-pair tests.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when cancelled, past the deadline, or the point-pair ceiling or local allowance would be exceeded.
     pub fn charge_point_pairs(&self, count: u64) -> Result<(), GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
@@ -335,6 +370,10 @@ impl GeometryControl {
     }
 
     /// Reserve resident bytes until the returned guard drops; fails when a limit rejects them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when cancelled, past the deadline, or the bytes would exceed the memory ceiling.
     pub fn reserve(&self, bytes: usize) -> Result<GeometryMemory, GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
@@ -356,12 +395,14 @@ impl GeometryControl {
     }
 }
 
+/// Reservation of resident bytes that releases them when dropped.
 #[derive(Debug)]
 pub struct GeometryMemory {
     control: GeometryControl,
     bytes: u64,
 }
 impl GeometryMemory {
+    /// Return the bytes currently reserved by this guard.
     pub fn bytes(&self) -> u64 {
         self.bytes
     }
@@ -383,40 +424,53 @@ impl Drop for GeometryMemory {
     }
 }
 
+/// Result of building a surface index.
 #[derive(Debug)]
 pub enum BuildOutcome<T> {
+    /// Index built with no interruption.
     Complete(T),
     /// A usable partial view, if available, with the reason it is incomplete.
     Partial {
+        /// Built portion, when one is usable.
         value: Option<T>,
+        /// Stop that ended the build.
         reason: GeometryStop,
     },
+    /// No triangle survived preprocessing, so no index was built.
     Empty,
 }
 
+/// Result of a nearest-point query.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum QueryOutcome<T> {
+    /// Exact result, or `None` when no surface point is in reach.
     Complete(Option<T>),
     /// Search ended early; the hit is only an upper bound, never exact evidence.
     Interrupted {
+        /// Closest hit found before the stop.
         best: Option<T>,
+        /// Stop that ended the search.
         reason: GeometryStop,
     },
 }
 
+/// Cooperative cancellation flag whose clones share one bit.
 #[derive(Clone, Debug, Default)]
 pub struct CancelFlag(Arc<AtomicBool>);
 
 impl CancelFlag {
+    /// Create an uncancelled flag.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Mark the flag and every clone as cancelled.
     pub fn cancel(&self) {
         self.0.store(true, Ordering::Relaxed);
     }
 
+    /// Return whether cancellation was requested.
     #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::Relaxed)

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 /// Resident-memory ceiling of one scan's exact surface; larger scans are sampled.
 const SURFACE_MEMORY_BYTES: usize = 1 << 30;
 
+/// Cancellation flag and wall clock that bound one alignment search.
 #[derive(Clone, Debug)]
 pub struct SearchControl {
     cancel: CancelFlag,
@@ -15,6 +16,7 @@ pub struct SearchControl {
 }
 
 impl SearchControl {
+    /// Start the clock with the given cancellation flag and maximum wall time.
     pub fn new(cancel: CancelFlag, wall_limit: Duration) -> Self {
         Self {
             cancel,
@@ -39,6 +41,7 @@ impl SearchControl {
         }
     }
 
+    /// Time elapsed since the search started.
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }

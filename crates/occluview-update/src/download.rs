@@ -12,6 +12,11 @@ use super::{
 };
 
 /// Fetch and verify the manifest; `Ok(None)` when current or newer.
+///
+/// # Errors
+///
+/// Returns [`UpdateError`] when the manifest cannot be fetched, fails signature
+/// verification, is malformed, or a version cannot be parsed.
 pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>, UpdateError> {
     check_with(
         MANIFEST_URL,
@@ -21,6 +26,13 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
     )
 }
 
+/// Fetch and verify a manifest from explicit URLs and keys; `Ok(None)` when
+/// `current_version` is current or newer.
+///
+/// # Errors
+///
+/// Returns [`UpdateError`] when the manifest cannot be fetched, fails signature
+/// verification, is malformed, or a version cannot be parsed.
 pub fn check_with(
     manifest_url: &str,
     manifest_sig_url: &str,
@@ -61,6 +73,11 @@ pub fn check_with(
 }
 
 /// Download the installer into `dest_dir`; `progress` gets `(bytes_downloaded, total_bytes)`.
+///
+/// # Errors
+///
+/// Returns [`UpdateError`] when the update has no artifact for this platform, the
+/// directory is unsafe, the transfer fails, or the hash or signature does not match.
 pub fn download_update(
     update: &AvailableUpdate,
     dest_dir: &Path,
@@ -69,6 +86,13 @@ pub fn download_update(
     download_with(update, UPDATE_PUBKEYS, dest_dir, progress)
 }
 
+/// Download, verify, and rename an installer into `dest_dir` using explicit keys;
+/// `progress` gets `(bytes_downloaded, total_bytes)`.
+///
+/// # Errors
+///
+/// Returns [`UpdateError`] when the update has no artifact for this platform, the
+/// directory is unsafe, the transfer fails, or the hash or signature does not match.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],

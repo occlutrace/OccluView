@@ -8,6 +8,7 @@ const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 /// A rotation followed by a translation; no scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rigid {
+    /// Unit quaternion.
     pub rotation: DQuat,
     /// In millimetres.
     pub translation: DVec3,
@@ -20,6 +21,7 @@ impl Default for Rigid {
 }
 
 impl Rigid {
+    /// Zero rotation and zero translation.
     pub const IDENTITY: Self = Self {
         rotation: DQuat::IDENTITY,
         translation: DVec3::ZERO,
@@ -34,11 +36,13 @@ impl Rigid {
         }
     }
 
+    /// Transform a point into the target frame.
     #[must_use]
     pub fn apply(&self, point: DVec3) -> DVec3 {
         self.rotation * point + self.translation
     }
 
+    /// Rotate a direction, leaving translation out.
     #[must_use]
     pub fn apply_normal(&self, normal: DVec3) -> DVec3 {
         self.rotation * normal
@@ -53,12 +57,14 @@ impl Rigid {
         )
     }
 
+    /// Pose that undoes this one.
     #[must_use]
     pub fn inverse(&self) -> Self {
         let rotation = self.rotation.conjugate();
         Self::new(rotation, -(rotation * self.translation))
     }
 
+    /// True when every rotation and translation component is finite.
     #[must_use]
     pub fn is_finite(&self) -> bool {
         self.translation.is_finite()

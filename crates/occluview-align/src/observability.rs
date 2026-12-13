@@ -31,17 +31,22 @@ pub struct Observability {
     pub sensitivity: [f64; 6],
     /// Rotation of the least visible mode, in radians about [`Self::pivot`], at 1 mm RMS.
     pub blind_rotation: DVec3,
+    /// Translation of the least visible mode, in millimetres at 1 mm RMS.
     pub blind_translation: DVec3,
+    /// Centroid of the measured hits, in world millimetres; the centre blind rotations act about.
     pub pivot: DVec3,
+    /// Number of sampled vertices that reached the fixed surface.
     pub samples: u32,
 }
 
 impl Observability {
+    /// Smallest of the six rigid-mode sensitivities.
     #[must_use]
     pub fn worst_sensitivity(&self) -> f64 {
         self.sensitivity[0]
     }
 
+    /// Largest of the six rigid-mode sensitivities.
     #[must_use]
     pub fn best_sensitivity(&self) -> f64 {
         self.sensitivity[5]
@@ -58,6 +63,7 @@ impl Observability {
         reported_rms_mm / worst
     }
 
+    /// True when the least visible mode reports under a tenth of a true displacement.
     #[must_use]
     pub fn has_blind_direction(&self) -> bool {
         self.worst_sensitivity() < 0.1

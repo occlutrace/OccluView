@@ -3,11 +3,14 @@
 /// Field value for a vertex with no opposing surface, in millimetres.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
+/// Row-major texels holding the packed signed field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldTexels {
+    /// Little-endian `f32` field values, four bytes per texel.
     pub rgba: Vec<u8>,
     /// Texels per row; vertex `i` lives at `(i % width, i / width)`.
     pub width: u32,
+    /// Number of rows; the last row is padded with the sentinel.
     pub height: u32,
 }
 

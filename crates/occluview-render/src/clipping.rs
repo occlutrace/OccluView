@@ -3,18 +3,23 @@
 
 use bytemuck::{Pod, Zeroable};
 
+/// Half-space clip plane in 32-byte `std140` layout; geometry on the negative side of
+/// `dot(p, normal) - distance` is cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
+    /// Unit normal of the cutting plane.
     pub normal: [f32; 3],
     /// Signed offset from the origin along `normal`.
     pub distance: f32,
     /// `0` disables clipping; `1` clips.
     pub enabled: u32,
+    /// Padding to the 32-byte `std140` layout; unused.
     pub pad: [u32; 3],
 }
 
 impl ClipPlane {
+    /// Returns a disabled plane with a `+Z` normal and zero distance.
     #[must_use]
     pub const fn disabled() -> Self {
         Self {
@@ -49,8 +54,10 @@ impl Default for ClipPlane {
     }
 }
 
+/// Clip plane plus cap styling for a cut view.
 #[derive(Clone, Debug)]
 pub struct CutViewSpec {
+    /// Plane to cut with; a disabled plane leaves the scene whole.
     pub plane: ClipPlane,
     /// RGBA sRGB 0..1 fill for the cut-surface cap.
     pub cap_color: [f32; 4],
@@ -68,6 +75,8 @@ impl Default for CutViewSpec {
     }
 }
 
+/// Returns a square cap of side `2 * half_extent` lying in `plane`, centered on the
+/// projection of `center`, as four vertices and two triangles.
 #[must_use]
 pub fn cap_quad(
     plane: &ClipPlane,

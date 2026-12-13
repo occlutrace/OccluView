@@ -5,7 +5,9 @@ use glam::Vec3;
 /// Right-handed orthonormal axes by descending variance, with their centroid.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PrincipalFrame {
+    /// Mean of the finite input points.
     pub centroid: Vec3,
+    /// Unit axes in descending variance order, right-handed.
     pub axes: [Vec3; 3],
 }
 

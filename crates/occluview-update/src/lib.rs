@@ -23,10 +23,13 @@ pub use install::{
     launch_installer, verify_and_launch_installer, verify_installer, verify_installer_with,
 };
 
+/// Location of the signed `latest.json` release manifest.
 pub const MANIFEST_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json";
+/// Detached minisign signature for [`MANIFEST_URL`].
 pub const MANIFEST_SIG_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json.minisig";
+/// Minisign public key that signs release manifests.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
 /// Every key an installed copy accepts; the list permits staged key rotation.
@@ -45,6 +48,7 @@ fn default_manifest_schema() -> u32 {
 /// Manifest platform key for the running build.
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "windows-x86_64";
+/// Manifest platform key for a Linux x86_64 build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -59,24 +63,34 @@ pub const PLATFORM: &str = "unsupported";
 const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
 
+/// Failures raised while checking, downloading, or verifying an update.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
+    /// Transport or HTTP status failure, with its detail message.
     #[error("update check failed: {0}")]
     Http(String),
+    /// Manifest or installer signature did not verify against the trusted keys.
     #[error("update signature verification failed")]
     BadSignature,
+    /// Downloaded artifact does not match the SHA-256 in the manifest.
     #[error("update artifact hash mismatch")]
     BadHash,
+    /// Manifest is missing required fields or cannot be parsed; holds the reason.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
+    /// Release publishes no artifact for [`PLATFORM`].
     #[error("no update artifact published for {PLATFORM}")]
     NoPlatformAsset,
+    /// Reading or writing download files failed.
     #[error("update download I/O error: {0}")]
     Io(#[from] std::io::Error),
+    /// Download directory is shared with other users; holds the offending path.
     #[error("refusing to download an installer into a shared directory: {0}")]
     UnsafeDownloadDir(String),
+    /// In-app install is not available on this platform.
     #[error("in-app install is not supported on this platform")]
     Unsupported,
+    /// macOS artifact is not a `.pkg` installer.
     #[error("macOS update artifact must be a .pkg installer")]
     UnsupportedInstallerFormat,
 }
@@ -91,9 +105,12 @@ struct Manifest {
     platforms: BTreeMap<String, PlatformArtifact>,
 }
 
+/// An update newer than the running build, as published in the manifest.
 #[derive(Clone, Debug)]
 pub struct AvailableUpdate {
+    /// Version of the available release.
     pub version: semver::Version,
+    /// Release notes text, when the manifest carries one.
     pub notes: Option<String>,
     /// `None` when the release has no artifact for [`PLATFORM`].
     artifact: Option<PlatformArtifact>,
@@ -107,6 +124,7 @@ struct PlatformArtifact {
 }
 
 impl AvailableUpdate {
+    /// Report whether an installer artifact exists for this platform.
     #[must_use]
     pub fn downloadable(&self) -> bool {
         self.artifact.is_some()

@@ -15,10 +15,14 @@ use crate::error::FormatError;
 use occluview_core::{Mesh, MeshKind};
 use std::io::Write;
 
+/// Export container and encoding selected by the caller.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteFormat {
+    /// Binary STL; triangle meshes only.
     StlBinary,
+    /// Binary little-endian PLY.
     PlyBinaryLittleEndian,
+    /// Wavefront OBJ text.
     Obj,
 }
 
@@ -36,9 +40,13 @@ impl MeshWriteFormat {
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteOptions {
+    /// Write vertex normals.
     pub include_normals: bool,
+    /// Write per-vertex colors.
     pub include_vertex_colors: bool,
+    /// Write texture coordinates.
     pub include_uvs: bool,
+    /// Write the referenced texture image, where the format supports it.
     pub include_texture: bool,
 }
 
@@ -56,18 +64,26 @@ impl Default for MeshWriteOptions {
 /// Non-fatal export warnings emitted by the writer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteWarning {
+    /// Vertex colors were present but the format or options dropped them.
     VertexColorsNotWritten,
+    /// Texture coordinates were present but not written.
     UvsNotWritten,
+    /// A texture image was referenced but could not be embedded.
     TextureImageNotWritten,
+    /// Vertex alpha was dropped because the target carries no alpha channel.
     VertexAlphaNotWritten,
 }
 
 /// Summary of a successful mesh write.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteReport {
+    /// Format that was written.
     pub format: MeshWriteFormat,
+    /// Number of vertices in the written mesh.
     pub vertices: usize,
+    /// Number of triangles written; zero for point clouds.
     pub triangles: usize,
+    /// Non-fatal losses encountered while writing.
     pub warnings: Vec<MeshWriteWarning>,
 }
 
@@ -90,8 +106,11 @@ impl MeshWriteReport {
     }
 }
 
-/// Write a mesh to any `Write` sink. Fails if the sink errors or the mesh cannot
-/// be represented in the requested format.
+/// Write a mesh to any `Write` sink.
+///
+/// # Errors
+///
+/// Returns [`FormatError::Malformed`] when the mesh cannot be represented in `format`, and [`FormatError::Io`] when the sink fails.
 pub fn write_mesh<W: Write>(
     writer: &mut W,
     mesh: &Mesh,

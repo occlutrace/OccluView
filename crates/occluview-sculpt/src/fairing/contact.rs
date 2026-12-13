@@ -8,12 +8,14 @@ use super::*;
 /// A feasible position and the normal directions its contacts block.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
+    /// Feasible position for one vertex.
     pub position: DVec3,
     normals: [DVec3; 3],
     normal_count: usize,
 }
 
 impl FairingContact {
+    /// Returns a contact that blocks no direction.
     pub fn free(position: DVec3) -> Self {
         Self {
             position,
@@ -48,11 +50,16 @@ impl FairingContact {
     }
 }
 
+/// Work counters and the last projected residual of a contact-aware fairing solve.
 #[derive(Default, Debug)]
 pub struct FairingContactStats {
+    /// Outer active-set iterations started.
     pub outer_steps: usize,
+    /// Inner linear solver steps taken across all outer iterations.
     pub linear_steps: usize,
+    /// Half-step retries rejected by the line search.
     pub backtracks: usize,
+    /// Largest projected position change in the last outer iteration, in millimeters.
     pub projected_residual_mm: f64,
 }
 

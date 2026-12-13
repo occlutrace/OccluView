@@ -10,26 +10,31 @@ use core::ops::{Add, Sub};
 pub struct Millimeters(pub(crate) f32);
 
 impl Millimeters {
+    /// Zero length, the identity for addition.
     pub const ZERO: Self = Self(0.0);
 
+    /// Construct from a value already in millimeters.
     #[inline]
     #[must_use]
     pub const fn new(mm: f32) -> Self {
         Self(mm)
     }
 
+    /// Convert a length in meters to millimeters.
     #[inline]
     #[must_use]
     pub fn from_meters(m: f32) -> Self {
         Self(m * 1000.0)
     }
 
+    /// Convert a length in inches to millimeters.
     #[inline]
     #[must_use]
     pub fn from_inches(inch: f32) -> Self {
         Self(inch * 25.4)
     }
 
+    /// Return the stored length in millimeters.
     #[inline]
     #[must_use]
     pub const fn as_mm(self) -> f32 {
@@ -62,15 +67,20 @@ impl fmt::Display for Millimeters {
 /// The unit a source format declares, or fails to declare.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
+    /// The format declares millimeters.
     Millimeters,
+    /// The format declares meters.
     Meters,
     /// The format declares no unit (STL, OBJ, PLY, OFF).
     Unitless,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+/// How firmly the source unit is established.
 pub enum UnitConfidence {
+    /// The source declares a unit the reader trusts.
     Certain,
+    /// Unitless format; coordinates are treated as millimeters.
     AssumedMillimeters,
     /// glTF declares meters but exporters write millimeters; nothing is scaled.
     Ambiguous,
@@ -81,13 +91,16 @@ pub enum UnitConfidence {
 /// Per-layer import units; a `1.0` factor below `Certain` is kept as-is and flagged.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
+    /// Unit the file states, or `Unitless` when it states none.
     pub declared: SourceUnit,
     /// Multiply file coordinates by this to get millimeters; finite and positive.
     pub scale_to_mm: f32,
+    /// How the declared unit was established.
     pub confidence: UnitConfidence,
 }
 
 impl UnitInterpretation {
+    /// Treat unitless coordinates as millimeters without scaling.
     #[inline]
     #[must_use]
     pub const fn assumed_millimeters() -> Self {

@@ -2,15 +2,21 @@
 
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
+/// Which side of touch a reading lies on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
+    /// Surfaces are apart.
     Gap,
+    /// Surfaces overlap; `magnitude_mm` holds the penetration depth.
     Penetration,
 }
 
+/// A contact sample with its side and magnitude.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactReading {
+    /// Side of touch the sample falls on.
     pub kind: ContactReadingKind,
+    /// Distance from touch in millimeters; never negative.
     pub magnitude_mm: f64,
 }
 

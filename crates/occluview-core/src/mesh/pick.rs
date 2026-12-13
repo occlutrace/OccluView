@@ -47,6 +47,9 @@ impl Mesh {
         .map(|hit| (hit.triangle_index, hit.point))
     }
 
+    /// Unit normal of `triangle` using live vertices and the mesh indices; `None` if
+    /// the vertices are short, the index count is not a multiple of three, or the
+    /// triangle is degenerate.
     #[must_use]
     pub fn triangle_normal_local_with_vertices(
         &self,
@@ -56,6 +59,8 @@ impl Mesh {
         self.triangle_normal_local_with_geometry(vertices, &self.indices, triangle)
     }
 
+    /// Unit normal of `triangle` from the given vertices and indices; `None` if the
+    /// geometry is short or malformed, the triangle is out of range, or it is degenerate.
     #[must_use]
     pub fn triangle_normal_local_with_geometry(
         &self,
@@ -88,6 +93,7 @@ impl Mesh {
         }
     }
 
+    /// Whether the picking BVH has already been built.
     #[inline]
     #[must_use]
     pub fn bvh_is_ready(&self) -> bool {

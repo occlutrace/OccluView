@@ -14,12 +14,16 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 /// The section contour of one scene layer, in world space (`f64`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerSection {
+    /// Scene layer that produced these contours.
     pub layer_id: SceneMeshId,
+    /// Contours in world space (`f64`), one entry per connected section curve.
     pub polylines: Vec<SectionPolyline>,
 }
 
+/// Per-layer section contours for a scene, in world space (`f64`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneSection {
+    /// Contours per contributing layer; point clouds and hidden layers are omitted.
     pub per_layer: Vec<LayerSection>,
 }
 
@@ -154,11 +158,14 @@ pub struct SectionCache {
 }
 
 impl SectionCache {
+    /// Creates an empty cache with nothing cached.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Returns the cached section when the scene and plane fingerprint match,
+    /// otherwise computes and caches a new one.
     pub fn get_or_compute(&mut self, scene: &Scene, plane: SectionPlane) -> Arc<SceneSection> {
         let key = section_key(scene, plane);
         if let Some((cached_key, cached)) = &self.cached {
@@ -171,6 +178,7 @@ impl SectionCache {
         section
     }
 
+    /// Drops the cached section.
     pub fn clear(&mut self) {
         self.cached = None;
     }

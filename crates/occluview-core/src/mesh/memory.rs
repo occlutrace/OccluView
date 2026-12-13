@@ -29,6 +29,7 @@ impl Mesh {
             .saturating_add(bvh_bytes)
     }
 
+    /// Estimated GPU bytes for the vertex, index, and texture buffers, optionally including the wireframe index buffer.
     #[must_use]
     pub fn estimated_gpu_memory_bytes(&self, include_wireframe: bool) -> u64 {
         let vertex_bytes = self.vertices.len().saturating_mul(size_of::<Vertex>());
@@ -45,6 +46,7 @@ impl Mesh {
         total
     }
 
+    /// Round `required` up to the next power of two, with a floor of four bytes.
     #[must_use]
     pub fn gpu_buffer_capacity_bytes(required: usize) -> u64 {
         u64::try_from(required.max(4))

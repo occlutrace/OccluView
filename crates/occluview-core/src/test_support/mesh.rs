@@ -1,6 +1,7 @@
 use crate::{CoreError, Mesh, MeshBuilder, Vertex};
 use glam::Vec3;
 
+/// Triangle with vertices at the origin, `X`, and `Y`; `None` when the mesh data is rejected.
 pub fn simple_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     Mesh::new(
         name.map(str::to_owned),
@@ -14,6 +15,7 @@ pub fn simple_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     .ok()
 }
 
+/// Two triangles in the XY plane sharing no vertex; `None` when the mesh data is rejected.
 pub fn two_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     Mesh::new(
         name.map(str::to_owned),
@@ -30,6 +32,7 @@ pub fn two_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
     .ok()
 }
 
+/// Unit square spanning `-1..=1` in X and Y, split into two triangles.
 pub fn quad_mesh(name: Option<&str>) -> Option<Mesh> {
     Mesh::new(
         name.map(str::to_owned),
@@ -44,6 +47,7 @@ pub fn quad_mesh(name: Option<&str>) -> Option<Mesh> {
     .ok()
 }
 
+/// Single triangle carrying a normal, vertex colors, and UVs.
 pub fn colored_uv_triangle_mesh(name: Option<&str>) -> Result<Mesh, CoreError> {
     Mesh::new(
         name.map(str::to_owned),
@@ -65,6 +69,7 @@ pub fn colored_uv_triangle_mesh(name: Option<&str>) -> Result<Mesh, CoreError> {
     )
 }
 
+/// Five-by-three vertex grid raised in the middle row, for coarse relief tests.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -91,6 +96,7 @@ pub fn coarse_ridge_mesh() -> Result<Mesh, CoreError> {
     Mesh::new(Some("coarse-ridge".to_string()), vertices, indices)
 }
 
+/// Single triangle in the XY plane built through [`MeshBuilder`].
 pub fn render_triangle_mesh() -> Result<Mesh, CoreError> {
     let mut builder = MeshBuilder::new();
     let a = builder.push_vertex(Vertex::at(Vec3::new(-0.5, -0.5, 0.0)).with_normal(Vec3::Z));

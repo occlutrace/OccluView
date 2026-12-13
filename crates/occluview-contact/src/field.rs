@@ -10,9 +10,12 @@ use rayon::prelude::*;
 use crate::stats::{self, ContactStats};
 use crate::{CANCEL_CHECK_STRIDE, NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 
+/// Tuning for one contact measurement.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
+    /// Gap search distance in millimeters; non-positive or non-finite values fall back to [`SEARCH_RADIUS_MM`].
     pub search_radius_mm: f64,
+    /// Replace each penetration patch with its peak depth when true.
     pub flatten_patches: bool,
 }
 
@@ -25,23 +28,37 @@ impl Default for ContactSettings {
     }
 }
 
+/// Per-run counters and timing for one measurement.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactDiagnostics {
+    /// Wall-clock time of the whole measurement, in milliseconds.
     pub worker_ms: f64,
+    /// Vertex count of the subject surface.
     pub subject_verts: usize,
+    /// Vertex count of the antagonist surface.
     pub antagonist_verts: usize,
+    /// Subject vertices with a finite value, meaning the antagonist was in reach.
     pub subject_measured: u32,
+    /// Antagonist vertices with a finite value, meaning the subject was in reach.
     pub antagonist_measured: u32,
+    /// Subject vertices penetrating past `PENETRATION_EPS_MM`.
     pub subject_penetrating: u32,
+    /// Antagonist vertices penetrating past `PENETRATION_EPS_MM`.
     pub antagonist_penetrating: u32,
+    /// Contact patches counted by the statistics pass.
     pub contacts: u32,
 }
 
+/// Signed contact measurements for both surfaces of one pair.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactField {
+    /// Per subject vertex: gap in millimeters, negative for penetration, [`NO_CONTACT_MM`] when out of reach.
     pub subject_signed_mm: Vec<f32>,
+    /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,
+    /// Aggregate contact statistics for the pair.
     pub stats: ContactStats,
+    /// Per-run counters and timing.
     pub diagnostics: ContactDiagnostics,
 }
 

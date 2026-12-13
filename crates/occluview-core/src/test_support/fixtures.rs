@@ -18,6 +18,7 @@ pub fn minimal_triangle_glb_chunks() -> (&'static [u8], Vec<u8>) {
     (json, bin)
 }
 
+/// Append one binary STL triangle record: normal, three corners, and a zero attribute count.
 pub fn append_binary_stl_triangle(out: &mut Vec<u8>, triangle: &[f32; 12]) {
     for &value in triangle {
         out.extend_from_slice(&value.to_le_bytes());
@@ -25,6 +26,7 @@ pub fn append_binary_stl_triangle(out: &mut Vec<u8>, triangle: &[f32; 12]) {
     out.extend_from_slice(&[0, 0]);
 }
 
+/// Append one binary STL facet from a normal and three corners.
 pub fn append_binary_stl_facet(
     out: &mut Vec<u8>,
     normal: [f32; 3],
@@ -43,6 +45,7 @@ pub fn binary_stl(triangles: &[[f32; 12]]) -> Vec<u8> {
     binary_stl_with_header(&[0; 80], triangles)
 }
 
+/// Binary STL with a caller-supplied 80-byte header and a little-endian triangle count.
 #[allow(clippy::cast_possible_truncation)]
 pub fn binary_stl_with_header(header: &[u8; 80], triangles: &[[f32; 12]]) -> Vec<u8> {
     let mut out = Vec::with_capacity(84 + triangles.len() * 50);

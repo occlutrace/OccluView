@@ -3,6 +3,7 @@ use glam::{Vec2, Vec3};
 use super::{Camera, MAX_ORTHOGRAPHIC_HEIGHT_MM, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
 impl Camera {
+    /// Move the orbit target and pivot to `point`; non-finite points are ignored.
     pub fn focus_on(&mut self, point: Vec3) {
         if point.is_finite() {
             self.target = point;
@@ -80,6 +81,7 @@ impl Camera {
         new_height != old_height
     }
 
+    /// Pan the view by a screen-space delta in pixels, with Y down; invalid input is ignored.
     pub fn pan_screen(&mut self, delta_px: Vec2, viewport_px: Vec2) {
         let viewport_height = viewport_px.y.max(1.0);
         if !delta_px.is_finite() || !viewport_px.is_finite() {

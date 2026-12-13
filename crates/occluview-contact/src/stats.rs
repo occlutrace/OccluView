@@ -18,11 +18,13 @@ pub(crate) const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 pub struct ContactStats {
     /// Corner-weighted contact area on the subject, in mm².
     pub contact_area_mm2: f64,
+    /// Count of clustered contact patches.
     pub contacts: u32,
     /// Deepest measured normal-projected penetration, in mm (>= 0).
     pub deepest_mm: f64,
     /// Contact area left of the surface's finite-vertex mean x, in mm².
     pub minus_x_area_mm2: f64,
+    /// Contact area right of the surface's finite-vertex mean x, in mm².
     pub plus_x_area_mm2: f64,
 }
 

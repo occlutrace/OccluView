@@ -7,6 +7,7 @@ mod sculpt_delta;
 
 pub(crate) use sculpt_delta::SculptGeometry;
 
+/// Vertex and index buffers for one uploaded mesh, plus optional wireframe indices.
 pub struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     pub(crate) index_buffer: wgpu::Buffer,
@@ -26,6 +27,8 @@ impl GpuMesh {
         Self::upload_with_wireframe(device, queue, mesh, false)
     }
 
+    /// Upload a CPU mesh and optionally expand its triangles into line indices for
+    /// wireframe drawing; wireframe indices are built only for non-empty triangle meshes.
     pub fn upload_with_wireframe(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -130,6 +133,7 @@ impl GpuMesh {
         }
     }
 
+    /// Index count to draw; saturates at `u32::MAX`.
     #[must_use]
     pub fn index_count(&self) -> u32 {
         self.index_count
