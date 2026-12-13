@@ -1,40 +1,26 @@
 //! GPU camera uniform shared by the mesh, sculpt and cap shaders.
 //!
-//! Layout (160 bytes total): two 4x4 float matrices (view, projection), then a
-//! 3-component light direction plus one scalar, then a 3-component camera
-//! position plus one scalar. The `#[repr(C)]` field order plus the explicit
-//! scalar slots satisfy the WGSL uniform-layout alignment rule
-//! (a 3-component vector followed by a scalar occupies 16 bytes).
+//! Field order and padding satisfy the WGSL uniform-layout alignment rule.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 
-/// GPU uniform: view + projection + lighting, filled by `Renderer::set_camera`.
-///
-/// `pad0` and `pad1` fill the scalar slots after `light_dir` and `camera_pos`.
-/// `set_camera` fills them with the point-splat viewport width and height;
-/// `cap.wgsl` ignores them.
+/// GPU uniform filled by `Renderer::set_camera`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 #[allow(clippy::struct_field_names, dead_code)]
 pub struct GpuCamera {
-    /// View matrix (world -> camera).
     pub view: [f32; 16],
-    /// Projection matrix (camera -> clip).
     pub projection: [f32; 16],
-    /// Direction to the light from the scene; shaders normalize it before use.
     pub light_dir: [f32; 3],
-    /// Point-splat viewport width during upload; initialized to zero.
+    /// Point-splat viewport width; `cap.wgsl` ignores it.
     pub pad0: f32,
-    /// Camera position in world space, used for the view vector and specular terms.
     pub camera_pos: [f32; 3],
-    /// Point-splat viewport height during upload; initialized to zero.
+    /// Point-splat viewport height; `cap.wgsl` ignores it.
     pub pad1: f32,
 }
 
 impl GpuCamera {
-    /// Build from a `glam` view/projection plus lighting parameters.
-    #[must_use]
     pub fn new(view: Mat4, projection: Mat4, light_dir: Vec3, camera_pos: Vec3) -> Self {
         Self {
             view: view.to_cols_array(),
@@ -47,16 +33,13 @@ impl GpuCamera {
     }
 }
 
-/// Right-handed view matrix for the shared orbital [`occluview_core::Camera`].
-/// Used by the app viewport, the Explorer preview and the shell thumbnails.
+/// Right-handed view matrix for the shared orbital camera.
 #[must_use]
 pub fn camera_view_matrix(camera: &occluview_core::Camera) -> Mat4 {
     glam::camera::rh::view::look_at_mat4(camera.eye(), camera.target, camera.view_up())
 }
 
-/// Orthographic projection for the shared orbital camera at `aspect` (w/h).
-///
-/// `aspect` is clamped to a 0.001 floor and the depth range is 0..1.
+/// Orthographic projection at `aspect` (w/h), clamped to a 0.001 floor; depth 0..1.
 #[must_use]
 pub fn camera_ortho_proj_matrix(camera: &occluview_core::Camera, aspect: f32) -> Mat4 {
     let half_height = camera.orthographic_height * 0.5;
@@ -78,7 +61,6 @@ mod tests {
 
     #[test]
     fn size_matches_wgsl_layout() {
-        // 2 matrices (64 each) + 2 * (vec3 + pad) (16 each) = 160 bytes.
         assert_eq!(size_of::<GpuCamera>(), 160);
     }
 

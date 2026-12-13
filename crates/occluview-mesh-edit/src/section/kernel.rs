@@ -2,30 +2,27 @@ use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
 use glam::DVec3;
 
-/// Squared length threshold; segments below it (length < 1.0e-9 units) are dropped.
+/// Segments shorter than 1e-9 units are dropped.
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
-/// One stitched contour polyline of a plane–mesh intersection.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionPolyline {
-    /// Ordered contour points in the input coordinate space (`f64`).
+    /// Contour points in input coordinate space.
     pub points: Vec<DVec3>,
-    /// Whether the polyline forms a closed loop (last point joins the first).
+    /// Closed loop: last point joins the first.
     pub closed: bool,
 }
 
-/// The result of a plane–mesh section: zero or more contour polylines.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SectionResult {
-    /// Contour polylines, deterministically ordered by their first point.
+    /// Contours, ordered by their first point.
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane` and return the contour polylines.
+/// Intersect a triangle mesh with `plane`.
 ///
-/// `positions` are the vertex positions and `indices` are triangle indices in
-/// chunks of three. Out-of-range indices or nonfinite positions skip their
-/// triangle. The output is deterministic and independent of triangle order.
+/// Out-of-range indices and non-finite positions skip their triangle; the output
+/// is deterministic.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -57,17 +54,14 @@ pub(crate) fn plane_section_f64(
     stitch(segments)
 }
 
-/// One intersection segment produced by a single crossing triangle.
-pub(super) struct Segment {
+/// One intersection segment produced by a single crossing triangle.pub(super) struct Segment {
     pub(super) a: DVec3,
     pub(super) b: DVec3,
 }
 
-/// Compute the intersection segment for one triangle against the plane whose
-/// normal is `normal` and offset is `offset`.
+/// Intersection segment for one triangle, or `None` when it does not straddle
+/// the plane or its data is invalid.
 ///
-/// Returns `None` when the triangle does not straddle the plane, has an
-/// out-of-range index, a nonfinite position, or a degenerate segment.
 /// Half-open: `proj >= offset` is the kept side.
 pub(super) fn triangle_segment(
     positions: &[[f32; 3]],
@@ -108,9 +102,7 @@ pub(super) fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
     point.is_finite().then_some(point)
 }
 
-/// Index of the minority vertex given the per-vertex kept-side booleans.
-fn minority_index(positive: [bool; 3], kept: usize) -> usize {
-    // Exactly one vertex matches the minority side.
+/// Index of the minority vertex given the per-vertex kept-side booleans.fn minority_index(positive: [bool; 3], kept: usize) -> usize {
     let target = kept == 1;
     positive
         .iter()
@@ -120,9 +112,8 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
 
 /// Intersection point where the plane crosses the edge `from -> to`.
 ///
-/// `proj_from`/`proj_to` are the endpoints' projections onto the plane normal.
-/// On-plane endpoints return the exact stored vertex so coincident contour
-/// points stay bit-identical across adjacent triangles.
+/// On-plane endpoints return the exact stored vertex, so adjacent triangles
+/// agree bit for bit.
 #[allow(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {
@@ -131,9 +122,7 @@ fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64)
     if proj_to == offset {
         return to;
     }
-    // Adjacent faces may traverse the same edge in opposite directions.
-    // Evaluate it in one coordinate order so their endpoints are bit-identical
-    // even when the absolute roundoff is larger than the stitching grid.
+    // Evaluate in one coordinate order so adjacent faces agree bit for bit.
     let (from, to, proj_from, proj_to) = if cmp_point(from, to).is_gt() {
         (to, from, proj_to, proj_from)
     } else {
@@ -141,7 +130,7 @@ fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64)
     };
     let denom = proj_from - proj_to;
     if denom == 0.0 {
-        // Parallel edge guard; the caller drops the zero-length segment.
+        // Parallel edge; the caller drops the zero-length segment.
         return from;
     }
     let t = (proj_from - offset) / denom;

@@ -1,6 +1,4 @@
-//! Workspace-scoped scene loading. Requests carry the scene lifetime they
-//! were accepted for; one coordinator serializes every decode. Appends queued
-//! while a Replace is in flight are rebound to the new lifetime when it commits.
+//! Workspace-scoped scene loading: one coordinator serializes every decode, and requests carry the scene lifetime they were accepted for.
 
 use super::workspace::loading::DecoderPoll;
 use super::{
@@ -22,8 +20,7 @@ struct LoadAuthorization {
     dirty_at_request: bool,
 }
 
-/// Decode with the workspace's retained bytes as the budget: every scene's
-/// estimate plus the shared history.
+/// Decode with the workspace's retained bytes as the budget.
 fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     occluview_formats::read_files_with_memory_budget(paths, retained_scene_bytes).map_err(
         |(path, error)| {
@@ -32,8 +29,7 @@ fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     )
 }
 
-/// Recheck the workspace total before installing a decoded scene; another
-/// scene or the shared history may have grown while the decoder ran.
+/// Recheck the workspace total before installing a decoded scene.
 fn workspace_memory_error(
     retained_scene_bytes: u64,
     replaced_scene_bytes: u64,
@@ -53,15 +49,13 @@ fn workspace_memory_error(
     )
 }
 
-/// Native file drops are routed by the workspace after it resolves a pane.
 pub(crate) fn native_drop_paths(files: &[egui::DroppedFileHandle]) -> Vec<PathBuf> {
     files.iter().map(|file| file.path().to_path_buf()).collect()
 }
 
 impl SceneContext<'_> {
-    /// Open into this scene. A replacement that needs a guard parks in the
-    /// scene-keyed slot instead of starting; another scene's parked guard keeps
-    /// its modal and this request waits in the load queue.
+    /// Open into this scene. A replacement needing a guard parks in the scene-keyed
+    /// slot instead of starting; another scene's guard is waited on in the load queue.
     pub(super) fn replace_paths(&mut self, paths: &[PathBuf], source: &'static str) {
         if paths.is_empty() {
             return;
@@ -115,8 +109,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Start the Replace the scene-keyed guard authorized, or park it while an
-    /// Edit session is busy.
+    /// Start the Replace the scene-keyed guard authorized, or park it while an Edit session is busy.
     pub(super) fn replace_paths_confirmed(
         &mut self,
         paths: &[PathBuf],
@@ -163,8 +156,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Files dropped on a pane add to that pane. `scene_key` is the drop target
-    /// resolved at drop time, not the focused pane at decode time.
+    /// Files dropped on a pane add to that pane; `scene_key` is the drop target.
     pub(super) fn enqueue_dropped_paths(
         &mut self,
         scene_key: crate::app::workspace::id::SceneKey,
@@ -236,9 +228,7 @@ impl SceneContext<'_> {
             || self.sculpt_has_live_work()
     }
 
-    /// The global decoder is polled only by its target scene. Retired targets
-    /// are reaped by the root coordinator; a scene switch never takes another
-    /// scene's result.
+    /// The global decoder is polled only by its target scene.
     pub(super) fn poll_scene_load(&mut self, ctx: &egui::Context) {
         if self.process_parked_result(ctx) {
             return;
@@ -257,8 +247,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Returns true when a parked result belongs to this target. It either
-    /// stays parked, is converted into the Replace confirmation, or commits.
+    /// Handle a parked result for this target; returns whether it belonged here.
     fn process_parked_result(&mut self, ctx: &egui::Context) -> bool {
         let Some(meta) = self.loader.parked_meta_for(self.scene_key) else {
             return false;
@@ -509,9 +498,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Install a decoded scene as one ordered transaction: memory recheck,
-    /// epoch allocation, document and camera install, lifetime advance, recent
-    /// list. No intermediate state is exposed to another pane.
+    /// Install a decoded scene as one ordered transaction: memory recheck, epoch,
+    /// document and camera install, lifetime advance, recent list.
     #[allow(clippy::too_many_lines)]
     fn commit_loaded_scene(
         &mut self,
@@ -849,8 +837,6 @@ mod tests {
             Some(occluview_formats::FormatError::MemoryBudgetExceeded { .. })
         ));
 
-        // History or another scene may grow after decoding starts; only the
-        // commit-time total decides.
         assert!(matches!(
             workspace_memory_error(
                 limit - 8,
@@ -867,8 +853,7 @@ mod tests {
 
     #[test]
     fn a_failed_load_reaches_the_log_without_the_path_it_failed_on() {
-        // This text lands in the crash log ring, and the ring is written to a
-        // file operators are asked to attach to public issues.
+        // This text goes into the crash log ring operators attach to issues.
         let path = PathBuf::from("/mnt/cases/Ivanov 2026-08-23/upper.stl");
         let error = anyhow::anyhow!("{}: {}", path.display(), "unexpected end of file");
 
@@ -894,9 +879,6 @@ mod tests {
 
     #[test]
     fn a_path_that_prefixes_another_does_not_leave_its_tail_behind() {
-        // The prefix case from `redact_paths_from_failure`: replace in request
-        // order and the basename of the longer path survives, which is the
-        // half that names the case.
         let folder = PathBuf::from("/mnt/cases/Ivanov 2026");
         let scan = folder.join("upper.stl");
         let error = anyhow::anyhow!("{}: {}", scan.display(), "unexpected end of file");
