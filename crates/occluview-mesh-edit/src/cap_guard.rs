@@ -65,8 +65,7 @@ pub(super) struct CapCandidate<'a> {
     pub(super) triangles: &'a [[usize; 3]],
 }
 
-/// Whether the candidate cap pierces itself or the surface within two rings of
-/// its rim. `ring_set` is the rim plus its 2-ring from the support band.
+/// Whether the cap pierces itself or the surface within two rings of its rim.
 pub(super) fn candidate_pierces(
     mesh: &MeshEditBuffers,
     incidence: &VertexTriangleIncidence,
@@ -77,8 +76,7 @@ pub(super) fn candidate_pierces(
     cap_pierces(&cap, &surround)
 }
 
-/// Piercing cap triangles as indices into its triangle list, ascending. Empty
-/// when [`candidate_pierces`] is false.
+/// Piercing cap triangle indices, ascending; empty when [`candidate_pierces`] is false.
 pub(super) fn piercing_cap_triangles(
     mesh: &MeshEditBuffers,
     incidence: &VertexTriangleIncidence,

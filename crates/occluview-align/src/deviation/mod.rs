@@ -27,8 +27,7 @@ pub const NO_DATA_COLOR: [u8; 4] = [128, 128, 128, 255];
 pub enum Validity {
     Measured,
     OutOfReach,
-    /// The nearest fixed surface is its open border, so the distance is not a
-    /// deviation.
+    /// Nearest fixed surface is the open border, so it is not a deviation.
     BeyondBorder,
     DegenerateNormal,
     NonFinite,
@@ -59,11 +58,10 @@ pub struct DeviationMap {
     pub validity: Vec<Validity>,
 }
 
-/// Vertices with no measurement, by cause.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Unmeasured {
     pub excluded: u32,
-    /// Nothing opposite: none in reach, or only the fixed scan's open border.
+    /// Nothing in reach, or only the fixed scan's open border.
     pub out_of_reach: u32,
     pub unusable: u32,
 }
@@ -77,54 +75,41 @@ impl Unmeasured {
     }
 }
 
-/// Summary over the measured vertices only.
+/// Summary over the measured vertices only; `summary` is `None` below
+/// [`MIN_MEASURED`], which is not zero.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviationStats {
     pub measured: u32,
     pub unmeasured: Unmeasured,
-    /// Stats over measured vertices, absent below [`MIN_MEASURED`]. Absence is
-    /// not zero.
     pub summary: Option<DeviationSummary>,
 }
 
-/// Fewest measured vertices for a summary; below it `summary` is `None`.
 pub const MIN_MEASURED: u32 = 32;
 
+/// Summary values for measured vertices; distances in millimetres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeviationSummary {
-    /// Share of measured vertices within the tolerance band, 0 to 1.
     pub within_tolerance: f64,
-    /// Mean absolute deviation, in millimetres.
     pub mean_abs: f64,
-    /// Root-mean-square deviation, in millimetres.
     pub rms: f64,
-    /// Median signed deviation, in millimetres.
     pub median: f64,
-    /// 95th-percentile absolute deviation, in millimetres.
     pub p95: f64,
-    /// Largest absolute deviation, in millimetres; directed Hausdorff distance.
     pub max_abs: f64,
 }
 
-/// Which colour scheme the map uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RampMode {
-    /// Green at zero, red at the display scale.
     #[default]
     Magnitude,
     /// Blue below, green at zero, red above.
     Signed,
 }
 
-/// How to turn measurements into colour.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RampSettings {
-    /// Absolute deviation at the cool end of the displayed ramp, in mm.
     pub min_mm: f64,
-    /// Deviation mapped to the ramp ends, in millimetres.
     pub scale_mm: f64,
-    /// Tolerance band in millimetres, used by statistics only. It does not
-    /// flatten the displayed ramp.
+    /// Used by statistics only; it does not flatten the displayed ramp.
     pub tolerance_mm: f64,
     /// Steps per side for a banded ramp; `None` is continuous.
     pub bands: Option<u32>,

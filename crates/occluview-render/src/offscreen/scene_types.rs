@@ -79,6 +79,7 @@ pub struct SculptFaceUpdate {
     pub indices: [u32; 3],
 }
 
+/// One vertex row changed by a sculpt remesh.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SculptVertexUpdate {
     pub vertex: u32,

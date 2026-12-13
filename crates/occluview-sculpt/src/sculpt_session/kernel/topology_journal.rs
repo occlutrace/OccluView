@@ -8,8 +8,7 @@ mod slice;
 
 pub use slice::{TopoSlice, TopoSliceBase, TopoSliceMark};
 
-/// One rewired triangle, journaled both ways (vertex ids: the index buffer
-/// is addressed by vertex, not group).
+/// One rewired triangle, journaled both ways. Corners are vertex ids, not group ids.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoRewire {
     pub(crate) tri: u32,
@@ -26,20 +25,14 @@ pub(crate) struct TopoAddedVert {
     pub(crate) pos: [f32; 3],
     pub(crate) nrm: [f32; 3],
     pub(crate) ref_nrm: [f32; 3],
-    /// The vertex's position on the opening surface, which a fill records
-    /// separately because it is not the vertex's live pose. Reconstructing it
-    /// from `pos` would make every guard that measures against the baseline
-    /// measure against the deformed mesh after undo/redo.
+    /// Position on the opening surface, which is not the live pose after undo/redo.
     pub(crate) reference: [f32; 3],
     pub(crate) budget: f32,
     pub(crate) area: f32,
 }
 
-/// One swap-deleted face removal, journaled both ways. Collapse never
-/// renumbers: the last live face moves into the removed slot and the
-/// dense live prefix shrinks by one. Undo extends the prefix and writes
-/// both slots back; the raw corners plus origins restore bit-exactly and
-/// group triples re-derive from the stable vertex-group mapping.
+/// One swap-deleted face, journaled both ways. The last live face moves into the
+/// removed slot; undo writes both slots back and extends the live prefix.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
@@ -50,9 +43,7 @@ pub(crate) struct TopoCollapsedSlot {
     pub(crate) at_last_origin: u32,
 }
 
-/// One vertex whose material coordinate the stroke moved: its value before the
-/// stroke first moved it and when the stroke closed. It is session state, not
-/// display topology, so per-dab slices never carry it.
+/// A material coordinate the stroke moved, before and after.
 #[derive(Clone, Debug)]
 pub(crate) struct MaterialEdit {
     pub(crate) vertex: u32,
@@ -60,9 +51,7 @@ pub(crate) struct MaterialEdit {
     pub(crate) after: [f32; 3],
 }
 
-/// Everything one stroke changed in live topology, plus the material
-/// coordinates it moved. Empty only when the stroke changed neither
-/// connectivity nor a material point.
+/// Everything one stroke changed in live topology, plus the material coordinates it moved.
 #[derive(Clone, Debug, Default)]
 pub struct TopoJournal {
     pub(crate) base_verts: usize,
@@ -70,8 +59,7 @@ pub struct TopoJournal {
     pub(crate) base_groups: u32,
     pub(crate) base_live_tris: usize,
     pub(crate) live_tris: u32,
-    /// Session topology revision when this stroke started (undo expects
-    /// the session at `next_revision`; redo expects it at `base`).
+    /// Session topology revision when the stroke started; undo expects `next_revision`, redo expects `base`.
     pub(crate) base_revision: u32,
     pub(crate) next_revision: u32,
     pub(crate) rewired: Vec<TopoRewire>,
@@ -80,18 +68,13 @@ pub struct TopoJournal {
     pub(crate) added_origins: Vec<u32>,
     pub(crate) collapsed: Vec<TopoCollapsedSlot>,
     pub(crate) retired: Vec<u32>,
-    /// Chronological order of the records above. A collapse can free face
-    /// slots that a later append reuses, so replay applies both operations in
-    /// this order to preserve face ids.
+    /// Chronological order of the records above; replay follows it so reused face slots keep their ids.
     pub(crate) events: Vec<TopoEvent>,
-    /// Material coordinates the stroke's remesh moved. Unordered: a material
-    /// point never decides topology, so history writes the whole set after the
-    /// topology replay.
+    /// Material coordinates the remesh moved, unordered. Written after the topology replay.
     pub(crate) material: Vec<MaterialEdit>,
 }
 
-/// Where a record sits in the stroke's chronological order. `index` names
-/// the record inside its own vector.
+/// Where a record sits in the stroke's order; `index` names it inside its own vector.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TopoEvent {
     AddedVert(u32),

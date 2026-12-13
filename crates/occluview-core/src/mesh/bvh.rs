@@ -37,7 +37,6 @@ struct Node {
     is_leaf: bool,
 }
 
-/// A median-split triangle BVH over one mesh's local-space triangles.
 #[derive(Clone, Debug)]
 pub(crate) struct TriangleBvh {
     nodes: Vec<Node>,

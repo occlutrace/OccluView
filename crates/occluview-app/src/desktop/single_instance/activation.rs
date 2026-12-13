@@ -24,7 +24,6 @@ pub(crate) struct RaiseTarget {
 }
 
 impl RaiseTarget {
-    /// Capture the raise target from the window and display handle providers.
     #[cfg(target_os = "linux")]
     pub(crate) fn from_handles<W, D>(window_handle: &W, display_handle: &D) -> Self
     where
@@ -189,8 +188,7 @@ impl WaylandActivator {
         use wayland_client::Proxy;
         use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
 
-        // SAFETY: eframe/winit owns this connection; the foreign display mode borrows
-        // it and does not close or replace it on drop.
+        // SAFETY: eframe/winit owns this connection; the foreign display mode only borrows it.
         let backend = unsafe { Backend::from_foreign_display(display.as_ptr().cast()) };
         let connection = wayland_client::Connection::from_backend(backend);
         let (globals, event_queue) = registry_queue_init::<WaylandActivationState>(&connection)
@@ -201,8 +199,7 @@ impl WaylandActivator {
             .context("binding xdg_activation_v1")?;
 
         let surface_id =
-            // SAFETY: `surface` is the live winit Wayland surface; importing its id
-            // borrows it without taking ownership.
+            // SAFETY: `surface` is the live winit Wayland surface; importing its id only borrows it.
             unsafe { ObjectId::from_ptr(WlSurface::interface(), surface.as_ptr().cast()) }
                 .context("importing the eframe Wayland surface")?;
         let surface = WlSurface::from_id(&connection, surface_id)
@@ -281,8 +278,7 @@ fn x11_activate(window: u32, token: Option<&str>) -> anyhow::Result<()> {
         .reply()?
         .atom;
 
-    // Prefer the launcher's user-interaction timestamp (source 1); otherwise a pager
-    // request (source 2).
+    // Prefer the launcher's timestamp (source 1), else a pager request (source 2).
     let (source_indication, timestamp) = match token.and_then(startup_id_timestamp) {
         Some(timestamp) => (1u32, timestamp),
         None => (2u32, 0u32),

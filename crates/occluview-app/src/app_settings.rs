@@ -37,7 +37,6 @@ impl ViewportBackground {
         }
     }
 
-    /// The clear color in the renderer's linear space, derived from `srgb`.
     pub(crate) fn linear(self) -> [f64; 4] {
         let color = self.srgb();
         [

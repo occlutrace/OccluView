@@ -1,75 +1,55 @@
 //! Ruler records and the geometry that resolves them into drawable segments.
 //!
-//! A ruler is a free two-point segment between picked surface points, or it
-//! ends on the line of an earlier ruler: at a chosen place along it, so the
-//! angle is whatever the operator made it, or at the foot of the perpendicular,
-//! re-derived on every read so the angle stays exactly 90 degrees in 3D.
-//! Either way the reading is the 3D length and the smaller angle between them.
+//! A ruler is a two-point segment or ends on the line of an earlier ruler, at a
+//! chosen place or a perpendicular foot re-derived on read. Readings are the 3D
+//! length and the smaller angle.
 
 use glam::{DVec3, Vec3};
 
-/// A base line shorter than this has no usable direction; a ruler ending on it
-/// then measures to its (single) point. Far below the point spacing of any
-/// dental scan.
+/// Base lines shorter than this have no direction and measure to their point.
 const MIN_BASE_LENGTH_MM: f32 = 1.0e-3;
 
-/// How close to parallel (sine of the angle between them) a pointer ray and a
-/// base line may come before a place along the line cannot be read from the
-/// ray: seen end-on, every place on the line is under the same pixel.
+/// Sine limit between pointer ray and base line; below it every place on the
+/// line sits under the same pixel.
 const MIN_RAY_LINE_SINE: f64 = 1.0e-3;
 
-/// Where a completed ruler ends.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum RulerEnd {
-    /// A picked surface point.
     Point(Vec3),
-    /// A place on the line of the ruler at index `base` (always an earlier
-    /// ruler): `t` is 0 at its start, 1 at its end, and outside `[0, 1]` on
-    /// the line's extension. The place follows the base when either of its
-    /// ends moves; the angle is whatever the geometry makes it.
+    /// A place on the line of ruler `base`: `t` is 0 at its start, 1 at its end,
+    /// and outside `[0, 1]` on the extension.
     OnLine { base: usize, t: f32 },
-    /// The foot of the perpendicular from the ruler's start onto the line of
-    /// the ruler at this index. Always an earlier ruler.
+    /// The foot of the perpendicular onto the line of ruler `base`.
     FootOn(usize),
 }
 
-/// How a ruler meets the line of another ruler.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum LinePlacement {
-    /// At this place along the line (see [`RulerEnd::OnLine`]).
     At(f32),
-    /// At the foot of the perpendicular, held at 90 degrees.
     Perpendicular,
 }
 
-/// One stored ruler: the picked start and how it ends.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Ruler {
     pub(crate) a: Vec3,
     pub(crate) end: RulerEnd,
 }
 
-/// Where a ruler's end falls on the line of its base ruler.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct RulerFoot {
-    /// Index of the base ruler.
     pub(crate) base: usize,
-    /// Position along the base: 0 at its start, 1 at its end, outside
-    /// `[0, 1]` on the line's extension.
+    /// Position along the base: 0 at its start, 1 at its end.
     pub(crate) t: f32,
-    /// Held at 90 degrees rather than placed along the line.
     pub(crate) perpendicular: bool,
-    /// The smaller angle between the ruler and the base line, in degrees
-    /// (0 to 90); `None` when either has no direction.
+    /// Smaller angle between ruler and base line, in degrees (0 to 90); `None`
+    /// when either has no direction.
     pub(crate) angle_deg: Option<f64>,
 }
 
-/// A ruler resolved to world-space endpoints.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct RulerSegment {
     pub(crate) a: Vec3,
     pub(crate) b: Vec3,
-    /// Present for a ruler that ends on another ruler's line.
     pub(crate) foot: Option<RulerFoot>,
 }
 
@@ -80,9 +60,8 @@ impl RulerSegment {
     }
 }
 
-/// The closest point to `point` on the infinite line through `line_a` and
-/// `line_b`, with its parameter along `line_a -> line_b`. A line shorter than
-/// [`MIN_BASE_LENGTH_MM`] collapses to `line_a` (`t = 0`).
+/// Closest point to `point` on the infinite line, with its parameter along
+/// `line_a -> line_b`. A line under [`MIN_BASE_LENGTH_MM`] collapses to `line_a`.
 pub(crate) fn foot_on_line(point: Vec3, line_a: Vec3, line_b: Vec3) -> (Vec3, f32) {
     let direction = line_b - line_a;
     let length_sq = direction.length_squared();
@@ -93,8 +72,7 @@ pub(crate) fn foot_on_line(point: Vec3, line_a: Vec3, line_b: Vec3) -> (Vec3, f3
     (line_a + direction * t, t)
 }
 
-/// The point at `t` along the line through `line_a` and `line_b`. A line
-/// shorter than [`MIN_BASE_LENGTH_MM`] collapses to `line_a`.
+/// The point at `t` on the line; a short line collapses to `line_a`.
 fn point_on_line(line_a: Vec3, line_b: Vec3, t: f32) -> Vec3 {
     let direction = line_b - line_a;
     let length_sq = direction.length_squared();
@@ -104,11 +82,9 @@ fn point_on_line(line_a: Vec3, line_b: Vec3, t: f32) -> Vec3 {
     line_a + direction * t
 }
 
-/// The place on the line through `line_a` and `line_b` nearest to the ray from
-/// `origin` along `direction`: the parameter along `line_a -> line_b` of the
-/// closest pair of points between the two lines. This is what the pointer
-/// picks on a line drawn in the air, and it is exact under perspective.
-/// `None` for a degenerate line or ray, or when the ray runs along the line.
+/// Place on the line nearest the ray, as a parameter along `line_a -> line_b`:
+/// the closest pair of points between the lines, exact under perspective. `None`
+/// for a degenerate line or ray, or a ray running along the line.
 pub(crate) fn line_place_under_ray(
     line_a: Vec3,
     line_b: Vec3,
@@ -143,9 +119,8 @@ pub(crate) fn line_place_under_ray(
     t.is_finite().then_some(t)
 }
 
-/// The smaller angle, in degrees, between the ruler `a -> b` and the line
-/// through `line_a` and `line_b`: 0 when they are parallel, 90 when they are
-/// perpendicular. `None` when either has no direction.
+/// Smaller angle in degrees between ruler `a -> b` and the line: 0 when
+/// parallel, 90 when perpendicular. `None` when either has no direction.
 fn angle_to_line_deg(a: Vec3, b: Vec3, line_a: Vec3, line_b: Vec3) -> Option<f64> {
     let ruler = DVec3::from(a) - DVec3::from(b);
     let line = DVec3::from(line_b) - DVec3::from(line_a);
@@ -184,9 +159,8 @@ pub(crate) fn onto_line(
     }
 }
 
-/// Resolve every ruler in order. The output has exactly one segment per
-/// ruler, at the same index. A ruler ending on a line always refers to an
-/// earlier ruler, so one forward pass sees every base already resolved.
+/// Resolve every ruler in order, one segment per ruler. A ruler ends on an
+/// earlier one, so one forward pass sees every base resolved.
 pub(crate) fn resolve_rulers(rulers: &[Ruler]) -> Vec<RulerSegment> {
     let mut segments: Vec<RulerSegment> = Vec::with_capacity(rulers.len());
     for ruler in rulers {
@@ -249,9 +223,6 @@ mod tests {
             .expect("an angle to the base")
     }
 
-    /// Korkhaus layout: a transverse premolar line and an incisal point in
-    /// front of it and above it (the palate is lower, the incisal edge is not
-    /// on the premolar line's height). The reading is the 3D perpendicular.
     #[test]
     fn perpendicular_reads_the_3d_distance_to_the_premolar_line() {
         let left_premolar = Vec3::new(-16.5, 0.0, 0.0);
@@ -271,7 +242,6 @@ mod tests {
         // Distance from a point to a line: |(P - A) x d| / |d|.
         let expected = f64::from((incisal - left_premolar).cross(line).length() / line.length());
         assert!((perpendicular.distance_mm() - expected).abs() < 1.0e-4);
-        // The foot is on the base line itself, not on some surface below it.
         let (_, t) = foot_on_line(incisal, left_premolar, right_premolar);
         let on_line = left_premolar + line * t;
         assert!(perpendicular.b.distance(on_line) < 1.0e-5);
@@ -281,17 +251,12 @@ mod tests {
         assert!((angle(&perpendicular) - 90.0).abs() < 1.0e-3);
     }
 
-    /// A place along the line gives the 3D length to that place and the
-    /// smaller of the two angles the rulers make, whichever side it leans to.
     #[test]
     fn a_place_on_the_line_reads_its_3d_length_and_the_smaller_angle() {
         let rulers = [
             free(Vec3::ZERO, Vec3::X * 20.0),
-            // Leans toward the base's end: 45 degrees in the XY plane.
             on_line(Vec3::new(15.0, 5.0, 0.0), 0, 0.5),
-            // Leans toward the base's start by the same amount.
             on_line(Vec3::new(5.0, 5.0, 0.0), 0, 0.5),
-            // Lifted out of the base's plane: still the 3D angle.
             on_line(Vec3::new(10.0, 3.0, 4.0), 0, 0.5),
         ];
         let segments = resolve_rulers(&rulers);
@@ -313,8 +278,6 @@ mod tests {
         );
     }
 
-    /// A place on the line keeps its place along the base when the base or the
-    /// start moves; only a perpendicular re-derives its foot.
     #[test]
     fn a_place_on_the_line_follows_the_base_and_keeps_its_share_of_it() {
         let mut rulers = vec![
@@ -372,8 +335,6 @@ mod tests {
         );
     }
 
-    /// The perpendicular's foot is derived, not stored: moving an end of the
-    /// base re-derives it, so the reading never drifts off 90 degrees.
     #[test]
     fn moving_the_base_keeps_the_right_angle() {
         let mut rulers = vec![
@@ -416,21 +377,16 @@ mod tests {
         assert_eq!(segments[2].b, Vec3::X);
     }
 
-    /// The pointer ray picks the place on the line it passes closest to, also
-    /// when the line runs toward the camera (where a 2D projection of the
-    /// pointer onto the drawn line would be off under perspective).
     #[test]
     fn a_pointer_ray_picks_the_place_on_the_line_it_passes_closest_to() {
         let (a, b) = (Vec3::ZERO, Vec3::X * 10.0);
         let t = line_place_under_ray(a, b, Vec3::new(3.0, 5.0, 40.0), -Vec3::Z).expect("a place");
         assert!((t - 0.3).abs() < 1.0e-6);
-        // A line receding from the camera, seen by an oblique ray.
         let (a, b) = (Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, -20.0));
         let origin = Vec3::new(0.0, 30.0, 10.0);
         let target = Vec3::new(0.0, 0.0, -15.0);
         let t = line_place_under_ray(a, b, origin, target - origin).expect("a place");
         assert!((t - 0.75).abs() < 1.0e-5);
-        // Beyond the drawn ends the place lies on the extension.
         let t = line_place_under_ray(Vec3::ZERO, Vec3::X, Vec3::new(3.0, 0.0, 9.0), -Vec3::Z)
             .expect("a place");
         assert!((t - 3.0).abs() < 1.0e-6);

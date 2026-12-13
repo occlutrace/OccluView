@@ -28,6 +28,7 @@ pub struct LoadedMesh {
     pub mesh: Mesh,
     /// Format chosen by magic probing, falling back to the extension.
     pub kind: FormatKind,
+    /// Import-unit policy for the detected kind.
     pub units: UnitInterpretation,
 }
 

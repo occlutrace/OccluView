@@ -13,8 +13,7 @@ use std::sync::Arc;
 /// Wheel travel (screen px) per disc-radius notch in cut mode.
 pub(super) const CUT_WHEEL_PX_PER_NOTCH: f32 = 50.0;
 
-/// Sample the follow disc's surface under the cursor: hit point, world normal,
-/// and the hit mesh's arch frame.
+/// Sample the follow disc's surface: hit point, world normal, and arch frame.
 fn surface_sample(
     camera: &occluview_core::Camera,
     viewport_rect: egui::Rect,
@@ -39,7 +38,6 @@ pub(super) struct ViewportPointer {
     pub(super) pointer: Option<egui::Pos2>,
     /// Over the docked Section panel, which owns its own wheel.
     pub(super) over_section_panel: bool,
-    /// Over bare scene, the only case a disc may be planted or dragged.
     pub(super) over_viewport: bool,
 }
 
@@ -318,8 +316,7 @@ impl SceneContext<'_> {
         plane.map(|plane| self.render.section_cache.get_or_compute(scene, plane))
     }
 
-    /// Sample this frame's input into a cut frame, consuming scoped wheel and
-    /// Esc/F keys.
+    /// Sample this frame's input into a cut frame, consuming wheel and Esc/F keys.
     fn cut_frame_input(
         &self,
         ctx: &egui::Context,
@@ -330,8 +327,7 @@ impl SceneContext<'_> {
         let raw_pressed = ctx.input(|i| i.pointer.button_pressed(egui::PointerButton::Primary));
         let primary_down = ctx.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
         let ctrl = ctx.input(|i| i.modifiers.command);
-        // The disc owns only the bare viewport; the panel and axis gizmo, which
-        // paints on Background, need explicit rect tests.
+        // The disc owns only the bare viewport; the panel and gizmo need rect tests.
         let ViewportPointer {
             pointer,
             over_section_panel,
@@ -346,8 +342,7 @@ impl SceneContext<'_> {
         // A probe-linked cut is passive: measure owns the pointer and Esc/F.
         let probe_linked = self.tools.cut_view.is_probe_linked();
 
-        // An armed lasso owns primary clicks, so only follow-mode planting is
-        // suppressed.
+        // An armed lasso owns primary clicks; follow-mode planting is suppressed.
         let lasso_owns_lmb =
             self.document.edit_mode.lasso_armed() && self.document.edit_mode.has_active_session();
         let plant_suppressed = lasso_owns_lmb && !self.tools.cut_view.is_planted();
@@ -361,8 +356,7 @@ impl SceneContext<'_> {
             && self.tools.cut_view.is_planted()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F));
 
-        // Panel Ctrl+wheel sizes the disc, plain wheel zooms the slice; both drain
-        // here.
+        // Panel Ctrl+wheel sizes the disc, plain wheel zooms the slice.
         let (wheel_notches, panel_zoom_notches) =
             super::disc_frame::section_panel_wheel(ctx, over_section_panel, ctrl);
 
@@ -666,8 +660,7 @@ mod tests {
             pressed,
             modifiers: egui::Modifiers::NONE,
         };
-        // Panels need a sizing frame before they hit-test; replay against the
-        // drawn panel.
+        // Panels need a sizing frame before they hit-test.
         ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(viewport),

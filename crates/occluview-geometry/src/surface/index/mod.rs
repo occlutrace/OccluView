@@ -690,7 +690,6 @@ impl SurfaceIndex {
         Ok(())
     }
 
-    /// Test a run of `length` cells along x from `start`.
     fn visit_run(
         &self,
         query: &QueryWindow,

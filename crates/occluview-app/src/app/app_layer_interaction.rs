@@ -103,8 +103,7 @@ impl SceneContext<'_> {
         let paths = self.document.current_paths.clone();
         let active_layer_id = self.document.edit_mode.selected_layer_id();
         let focused_layer_id = self.document.focused_layer_id;
-        // The active scene can sit in the right pane, so widen only this overlay's clip and
-        // restore it before other tools draw.
+        // The active scene can sit in the right pane; widen this overlay's clip, then restore it.
         let viewport_clip = ui.clip_rect();
         ui.set_clip_rect(viewport_clip.union(panel_rect));
         let changes = {
@@ -261,8 +260,8 @@ impl SceneContext<'_> {
             return;
         }
 
-        // Contact actions and EditMesh can clear an align overlay, so drop `scene` before acting:
-        // `live_scene_mut` must hold the only `Arc`.
+        // Contact actions and EditMesh clear an align overlay, so drop `scene` first: `live_scene_mut`
+        // must hold the only `Arc`.
         if let Some(request) = changes.context_request {
             if matches!(
                 request.action,
@@ -274,7 +273,6 @@ impl SceneContext<'_> {
                 drop(scene);
                 super::apply_layer_context_action_with_status(self, &mut draft, paths, request);
                 self.apply_layer_material_edits(&changes.layer_edits, ctx);
-                // A reading is app state, not a scene change, so nothing below applies.
                 return;
             }
         }

@@ -192,7 +192,7 @@ impl FaceSelectionState {
                 continue;
             }
 
-            let [a, b, c] = triangle_world_points(vertices, triangle, entry.transform)?; = egui::Rect::NOTHING;
+            let mut triangle_bbox = egui::Rect::NOTHING;
             triangle_bbox.extend_with(screen_a);
             triangle_bbox.extend_with(screen_b);
             triangle_bbox.extend_with(screen_c);

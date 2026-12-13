@@ -402,7 +402,6 @@ pub(super) fn sculpt(
     action
 }
 
-/// One cell per tip stamp, between the brush selector and the size sliders.
 fn sculpt_tip_row(
     ui: &mut egui::Ui,
     scene_key: SceneKey,

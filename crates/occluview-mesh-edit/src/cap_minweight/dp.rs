@@ -6,8 +6,7 @@ use std::collections::HashSet;
 /// What a cover of part of a rim weighs.
 #[derive(Copy, Clone)]
 struct CoverWeight {
-    /// Cosine of the sharpest fold in the cover, against its neighbours and the
-    /// scan triangles across the rim edges.
+    /// Cosine of the sharpest fold, against neighbours and the scan across the rim.
     straightness: f32,
     /// Cover area in mm²; infinite when no cover exists.
     area: f64,
@@ -36,8 +35,7 @@ fn fold_frame(normal: Vec3) -> Vec4 {
     }
 }
 
-/// Best cover of every rim part, `W[i][j]` at `i * n + j`, and its spanning
-/// triangle.
+/// Best cover of every rim part at `i * n + j`, and its spanning triangle.
 #[derive(Clone)]
 struct CoverTable {
     straightness: Vec<f32>,
@@ -64,9 +62,8 @@ impl CoverTable {
 
 /// Triangulate rim `points` (ring order) at minimum weight, using none of `taken`.
 /// `edges[i]` is the unit normal across edge `i` to the next, zero when unknown.
-///
-/// Returns local-index triangles in watertight winding `[i, j, k]`, or `None`
-/// when the rim is out of range or degenerate, or no cover avoids `taken`.
+/// Returns watertight `[i, j, k]` triangles, or `None` when degenerate or fully
+/// taken.
 pub(super) fn min_weight_triangulation(
     points: &[Vec3],
     rim_index: &[usize],
@@ -97,7 +94,6 @@ pub(super) fn min_weight_triangulation(
         by_column.across[(i + 1) * n + i] = by_row.across[i * n + i + 1];
     }
     let mut split = vec![0_usize; n * n];
-    // The closing edge folds against whatever lies across it.
     let closing = edge(n - 1);
     for gap in 2..n {
         for i in 0..(n - gap) {
@@ -106,7 +102,6 @@ pub(super) fn min_weight_triangulation(
             let on_taken = in_taken[i] && in_taken[j];
             let (row, column) = (i * n, j * n);
             let mut best = CoverWeight::IMPOSSIBLE;
-            // The winner's doubled area vector, in emit winding `[i, j, k]`.
             let mut best_doubled = Vec3::ZERO;
             let mut best_k = 0;
             for k in (i + 1)..j {

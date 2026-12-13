@@ -44,7 +44,6 @@ impl SceneContext<'_> {
     ) -> bool {
         let shared = Arc::new(colors);
         let overlay_kind = match kind {
-            // A measured map is a reading. Brush markings are paint over the scan.
             AlignOverlay::Map => occluview_core::OverlayKind::Measured,
             _ => occluview_core::OverlayKind::Paint,
         };
@@ -64,7 +63,6 @@ impl SceneContext<'_> {
         entry.set_overlay(overlay_kind, Some(Arc::clone(&shared)));
         self.store_overlay_colors(layer, shared);
         self.tools.align.overlay = kind;
-        // Change only the material data; preserve the prepared scene.
         self.mark_scene_materials_changed();
         self.tools.align.deviation_push_pending = true;
         true
@@ -87,7 +85,6 @@ impl SceneContext<'_> {
             return false;
         };
         let count = entry.mesh.vertices().len();
-        // The stored colours and scratch buffer must match this mesh.
         let Some(slot) = self
             .tools
             .align
@@ -158,7 +155,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Remember one layer's colours, replacing whatever it had.
     fn store_overlay_colors(&mut self, layer: SceneMeshId, colors: Arc<Vec<[u8; 4]>>) {
         match self
             .tools
@@ -235,7 +231,6 @@ impl SceneContext<'_> {
     /// Drop every overlay and restore the meshes' own colours.
     pub(in crate::app) fn clear_deviation_overlay(&mut self) {
         self.tools.align.overlay = AlignOverlay::Nothing;
-        // Restore the other layer even when no colour array remains.
         self.unghost_layers();
         self.tools.align.deviation_stats = None;
         let had_overlay = !self.tools.align.overlay_colors.is_empty();
@@ -264,7 +259,6 @@ impl SceneContext<'_> {
         self.render.invalidation.overlay_tools_changed();
     }
 
-    /// Whether anything is currently overlaid.
     pub(in crate::app) fn align_overlay_is_up(&self) -> bool {
         !self.tools.align.overlay_colors.is_empty()
     }
@@ -313,7 +307,6 @@ impl SceneContext<'_> {
         self.mark_scene_materials_changed();
     }
 
-    /// Bring the faded scan back.
     pub(in crate::app) fn unghost_layers(&mut self) {
         if self.tools.align.ghosted.is_empty() {
             return;

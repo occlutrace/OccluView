@@ -223,7 +223,6 @@ pub enum RegionPolicy {
     ReferenceRoi,
 }
 
-/// Caller choices for one search.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchSettings {
     pub normal_policy: NormalPolicy,

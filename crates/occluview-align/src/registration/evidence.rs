@@ -33,16 +33,13 @@ pub(super) struct Shared {
     pub trained: bool,
 }
 
-/// One direction's reading of a pose.
 #[derive(Default)]
 pub(super) struct Reading {
     pub queried: f64,
     pub near: f64,
     pub common: f64,
     pub seated: f64,
-    /// Common area, each probe counted less the farther it stands off.
     pub score: f64,
-    /// Occupied one-millimetre cells of the common region.
     pub cells: u32,
     pub correspondences: Vec<Shared>,
 }

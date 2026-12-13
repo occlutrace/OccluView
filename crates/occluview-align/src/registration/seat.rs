@@ -1,6 +1,5 @@
 //! Seating a moving surface on a fixed one from a nearby start.
-//! Rounds pair points to the nearest fixed surface within a narrowing reach,
-//! weight by standoff, and take point-to-plane steps. Sums run in point order.
+//! Rounds pair within a narrowing reach, weight by standoff, and step point-to-plane.
 
 use super::cloud::Cloud;
 use super::solve::PlaneSystem;
@@ -14,7 +13,6 @@ const SETTLED_MM: f64 = 2e-4;
 /// Fewer weighted pairs than this do not determine a motion.
 const MIN_PAIRS: usize = 12;
 
-/// A moving point with the area it stands for.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Probe {
     pub position: DVec3,
@@ -32,7 +30,6 @@ pub(super) trait Target: Sync {
         position: DVec3,
         reach: f64,
     ) -> Option<(DVec3, DVec3)>;
-    /// Distance to the surface within `reach`, with the normal there.
     fn distance(
         &self,
         scratch: &mut Self::Scratch,
@@ -91,7 +88,6 @@ impl Target for Exact<'_> {
     }
 }
 
-/// How the two surfaces are taken to meet.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Meet {
     /// -1 when the surfaces meet facing opposite ways.
@@ -114,7 +110,6 @@ pub(super) struct Schedule<'a> {
     pub stop: &'a (dyn Fn() -> Option<RefinementTermination> + Sync),
 }
 
-/// How one seating ended.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Seated {
     pub pose: Rigid,
@@ -153,7 +148,6 @@ pub(super) fn pairs<T: Target>(
         .collect()
 }
 
-/// One round's pairs, summed in point order.
 struct Round {
     system: PlaneSystem,
     pairs: usize,

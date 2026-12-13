@@ -18,8 +18,11 @@ pub(crate) enum LineIcon {
     Fixed,
 }
 
-/// One line per non-zero pass, in pipeline order; a clean report yields none.
-#[must_use]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ReportLine {
+    pub(crate) icon: LineIcon,
+    pub(crate) text: String,
+}
 
 /// One line per non-zero pass, in pipeline order; a clean report yields none.
 #[must_use]

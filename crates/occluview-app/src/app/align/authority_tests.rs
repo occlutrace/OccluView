@@ -36,8 +36,6 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
     (app, moving_id, fixed_id)
 }
 
-/// Manual pose changes do not invalidate local point correspondences. Repeated
-/// tab trips must leave the coarse fit available.
 #[test]
 fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
     let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-manual-pairs");
@@ -105,8 +103,6 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
     }
 }
 
-/// A worker failure drops its stale state while preserving the points and
-/// leaving the automatic fit action eligible once the replacement is idle.
 #[test]
 fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
     let (mut app, moving_id, fixed_id) = app_with_a_landed_fit("align-failed-worker-recovery");
@@ -178,7 +174,6 @@ fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
     );
 }
 
-/// A uniform placeholder colour for every vertex of the moving layer.
 fn placeholder_colors(app: &OccluViewApp, moving_id: SceneMeshId) -> Vec<[u8; 4]> {
     let scene = app.workspace.scenes[0]
         .document
@@ -211,7 +206,7 @@ fn sample_stats() -> DeviationStats {
     }
 }
 
-// `apply_measured_outcome` takes `Option<Observability>`; this fixture is the `Some` case.
+// `apply_measured_outcome` takes `Option<Observability>`; this is the `Some` case.
 #[allow(clippy::unnecessary_wraps)]
 fn observability_fixture() -> Option<Observability> {
     Some(Observability {
@@ -223,8 +218,6 @@ fn observability_fixture() -> Option<Observability> {
     })
 }
 
-/// A structural change to a paired scan revokes the whole fit: the outlier marks
-/// index pairs of the fit that is gone.
 #[test]
 fn a_geometry_change_forgets_the_whole_fit() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-geometry-change");
@@ -287,8 +280,6 @@ fn a_geometry_change_forgets_the_whole_fit() {
     );
 }
 
-/// An overtaken result is never applied: the first result commits a pose, so the
-/// second would add a history step for a state that has already been replaced.
 #[test]
 fn a_result_the_operator_has_overtaken_is_never_applied() {
     let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-overtaken-result");
@@ -327,14 +318,11 @@ fn a_result_the_operator_has_overtaken_is_never_applied() {
     );
 }
 
-/// A measurement that finishes after the map was hidden, or after the fit was
-/// revoked, must not reopen it.
 #[test]
 fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-late-measurement");
     let colors = placeholder_colors(&app, moving_id);
 
-    // The map was hidden while the job was in flight.
     app.workspace.scenes[0].tools.align.settings.show_deviation = false;
     app.active_context()
         .expect("live test scene")
@@ -360,7 +348,6 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
         "and no reading is reported for a map the operator did not ask to see"
     );
 
-    // The refined claim went away under the running job.
     app.workspace.scenes[0].tools.align.settings.show_deviation = true;
     app.workspace.scenes[0].tools.align.fitted = None;
     app.active_context()
@@ -379,7 +366,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
         "a measurement with no landed refined match behind it reports nothing"
     );
 
-    // Positive control: an authorized call paints, so the refusals cannot pass on a no-op.
+    // Positive control: an authorized call paints.
     app.active_context()
         .expect("live test scene")
         .mark_fitted_for_tests();
@@ -402,8 +389,6 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
     );
 }
 
-/// A measurement that produced no numbers is not painted. The colours would be
-/// the only thing on screen, and they would say nothing.
 #[test]
 fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-no-summary");
@@ -450,8 +435,6 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
     );
 }
 
-/// Dropping a stale map also abandons the job behind it, which would otherwise
-/// recreate the reading.
 #[test]
 fn dropping_a_stale_map_also_drops_the_work_behind_it() {
     let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-stale-map-drops-work");
@@ -464,8 +447,7 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
         .expect("live test scene")
         .run_align_measure();
 
-    // Wait for the job to finish and publish: the queue is empty and nothing is
-    // running exactly when its completion is waiting to be drained.
+    // Wait until the completion is queued.
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     loop {
         let worker = app.workspace.scenes[0]
@@ -507,7 +489,7 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
         "a completion for the pose the map described must not survive the drop"
     );
 
-    // Positive control: the worker still takes work and publishes, so the drain above is not an empty worker.
+    // Positive control: the worker still takes work and publishes.
     app.active_context()
         .expect("live test scene")
         .mark_fitted_for_tests();
@@ -545,8 +527,6 @@ fn dropping_a_stale_map_also_drops_the_work_behind_it() {
     );
 }
 
-/// A measurement needs a landed refined match. Naming two scans is not one, and
-/// submitting anyway would colour the scan from a fit that never ran.
 #[test]
 fn measurement_requires_a_landed_refined_match() {
     let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-measure-authority");
@@ -588,8 +568,6 @@ fn measurement_requires_a_landed_refined_match() {
     );
 }
 
-/// A click that reverses the pair roles revokes the fit and its marks, not just
-/// the labels.
 #[test]
 fn a_click_that_turns_the_pair_around_invalidates_the_fit() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-swap-invalidates");
@@ -630,8 +608,6 @@ fn a_click_that_turns_the_pair_around_invalidates_the_fit() {
     );
 }
 
-/// An optimizer setting drops the landed match and its map; the predicate itself
-/// is covered elsewhere.
 #[test]
 fn optimizer_setting_changes_drop_the_refined_authority() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-optimizer-authority");
@@ -666,8 +642,6 @@ fn optimizer_setting_changes_drop_the_refined_authority() {
     );
 }
 
-/// A setting change abandons the running fit at once: a result from the old
-/// setting must not land on the new one.
 #[test]
 fn a_settings_change_abandons_a_running_fit_without_waiting_for_a_claim() {
     let (mut app, _moving_id, _fixed_id) = app_with_a_landed_fit("align-abandon-running");
@@ -696,8 +670,6 @@ fn a_settings_change_abandons_a_running_fit_without_waiting_for_a_claim() {
     );
 }
 
-/// Returning to the automatic tab restores controls only; the measured pose is
-/// gone, so no measurement is submitted.
 #[test]
 fn returning_to_automatic_does_not_measure_implicitly() {
     let (mut app, moving_id, _fixed_id) = app_with_a_landed_fit("align-return-automatic");

@@ -11,7 +11,6 @@ const GOLDEN_ANGLE_RAD: f64 = 2.399_963_229_728_653;
 const OPPOSING_WALL_COS: f64 = 0.5;
 /// Starting cell edge in mm; the constructor grows it to fit the cell budget.
 const PROBE_CELL_MM: f64 = 0.3;
-/// Maximum probe cell count; the cell edge grows until the grid fits.
 const MAX_PROBE_CELLS: f64 = 16_000_000.0;
 
 /// Finite bounds of the vertex buffer, or `(ZERO, ZERO)` when none is finite.
@@ -57,7 +56,6 @@ fn ray_hit_exit(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
 }
 
 pub(super) struct WallProbe {
-    /// Interleaved xyz vertex coordinates, millimetres.
     verts: Vec<f32>,
     tris: Vec<u32>,
     /// Reading cap and per-ray reach, millimetres.
@@ -69,7 +67,6 @@ pub(super) struct WallProbe {
     dimensions: (i32, i32, i32),
     /// CSR offsets into `cell_triangles`, one entry per cell plus the end.
     cell_offsets: Vec<u32>,
-    /// Triangle ids grouped by cell.
     cell_triangles: Vec<u32>,
 }
 
