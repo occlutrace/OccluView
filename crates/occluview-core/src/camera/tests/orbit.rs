@@ -224,7 +224,6 @@ fn sustained_zoom_out_never_bricks_the_camera() {
         camera.orthographic_height
     );
 
-    // Zooming back in must recover to a working magnification.
     let inward = zoom_factor_from_scroll(120.0);
     for _ in 0..10_000 {
         camera.zoom_by(inward);

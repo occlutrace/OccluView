@@ -39,8 +39,6 @@ fn render_preferences_redraw_every_scene() -> anyhow::Result<()> {
 }
 
 
-/// The panel must not render save-format text; formatting is derived from the
-/// scan.
 #[test]
 fn settings_show_no_text_about_the_save_format() -> anyhow::Result<()> {
     let ctx = egui::Context::default();
@@ -60,7 +58,6 @@ fn settings_show_no_text_about_the_save_format() -> anyhow::Result<()> {
             "{removed:?} must not appear: the format is decided from the scan"
         );
     }
-    // Only the format text is absent; the rest of the Files section still renders.
     assert!(
         text_center(&panel.output, "Remember export folder").is_ok(),
         "the folder-memory row must still render without the format text"
@@ -90,8 +87,7 @@ fn macos_settings_offer_a_selectable_smooth_scroll_action() -> anyhow::Result<()
     ])?;
     let popup = popup_rect(&ctx, settings_popup_id())?;
     let scroll_position = popup.center();
-    // The popup scrolls; walk down it a notch at a time until the row shows,
-    // so the test does not depend on how tall the rows above it are.
+    // Scroll until the row shows; row heights above it vary.
     let mut visible = run(Vec::new())?;
     for _ in 0..40 {
         if text_center(&visible.output, "Scroll").is_ok() {
@@ -180,8 +176,7 @@ fn selected_scroll_action_persists_and_drives_viewport_zoom() -> anyhow::Result<
     click_app_settings(&ctx, screen, &mut app, trigger.center())?;
 
     let popup = popup_rect(&ctx, settings_popup_id())?;
-    // Walk down the popup a notch at a time until the row shows, so the test
-    // does not depend on how tall the rows above it are.
+    // Scroll until the row shows; row heights above it vary.
     let (_, mut visible) = run_app_settings_frame(&ctx, Vec::new(), screen, &mut app)?;
     for _ in 0..40 {
         if text_center(&visible, "Zoom").is_ok() {

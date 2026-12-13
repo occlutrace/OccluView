@@ -1,8 +1,4 @@
-//! Raw pointer input for one sculpt frame.
-//!
-//! Pointer positions are in viewport points. Each event carries the modifier
-//! state collected with it, and ray samples split modifiers into the shift and
-//! command flags the brushes read.
+//! Raw pointer input for one sculpt frame; positions are viewport points.
 
 use eframe::egui;
 
@@ -91,8 +87,7 @@ pub(super) struct SculptEventState {
     pub(super) progress: SculptDispatchResult,
 }
 
-// Pointer positions are viewport coordinates. Exact comparison preserves all
-// captured samples; an epsilon could silently skip a distinct pointer event.
+// Exact comparison keeps every distinct pointer event; an epsilon could skip one.
 #[allow(clippy::float_cmp)]
 pub(super) fn pointer_changed(previous: [f32; 2], current: [f32; 2]) -> bool {
     previous != current

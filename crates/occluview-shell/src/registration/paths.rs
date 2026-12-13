@@ -2,8 +2,7 @@ use crate::APP_EXE_NAME;
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::Storage::FileSystem::GetFileAttributesW;
 
-/// Resolve the app exe path: same directory as `dll_path`, with
-/// [`APP_EXE_NAME`]. Returns `None` if the file does not exist.
+/// App exe next to `dll_path`; `None` if the file does not exist.
 pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {
     let wide: &[u16] = dll_path;
     let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
@@ -17,7 +16,6 @@ pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {
     let full = HSTRING::from_wide(&full[..full.len() - 1]);
     // SAFETY: full is a valid NUL-terminated wide path.
     let attrs = unsafe { GetFileAttributesW(PCWSTR(full.as_ptr())) };
-    // INVALID_FILE_ATTRIBUTES == 0xFFFFFFFF (-1 as u32).
     if attrs == u32::MAX {
         return None;
     }
@@ -40,8 +38,6 @@ pub(super) fn path_exists(path: &HSTRING) -> bool {
     attrs != u32::MAX
 }
 
-/// Lossy `HSTRING` to `String` for registry command lines and diagnostics;
-/// registration writes the original `HSTRING` when it matters.
 pub(super) fn utf16_to_string(s: &HSTRING) -> String {
     s.to_string_lossy()
 }

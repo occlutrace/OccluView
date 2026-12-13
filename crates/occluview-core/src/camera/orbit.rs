@@ -20,9 +20,6 @@ impl Camera {
     }
 
     /// Orbit using the current viewport axes instead of fixed world axes.
-    ///
-    /// This keeps horizontal drags effective from top/bottom views, where a
-    /// world-Y yaw would be degenerate.
     pub fn orbit_view_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
         if !yaw_delta.is_finite() || !pitch_delta.is_finite() {
             return;
@@ -51,10 +48,7 @@ impl Camera {
     }
 
     /// Arcball orbit from one normalized viewport point to another.
-    ///
-    /// Points are in screen space normalized to roughly `[-1, 1]`, with +Y up.
-    /// Unlike yaw/pitch orbiting, this has no vertical pole or clamp: crossing
-    /// the top/bottom of the model remains a continuous rotation.
+    /// Points are in `[-1, 1]` screen space with +Y up; no pole clamp.
     pub fn orbit_trackball(&mut self, from_ndc: Vec2, to_ndc: Vec2) {
         if !from_ndc.is_finite() || !to_ndc.is_finite() {
             return;

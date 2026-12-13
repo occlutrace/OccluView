@@ -7,9 +7,7 @@ fn gibibytes(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIBIBYTE
 }
 
-/// Summary for a file above the import limit. The format error's own text is
-/// English and prints raw byte counts, so this localized sentence formats its
-/// own GiB values.
+/// Localized GiB summary for a file above the import limit.
 #[allow(clippy::cast_precision_loss)]
 fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Option<String> {
     let occluview_formats::FormatError::TooLarge { bytes, limit } =
@@ -17,7 +15,6 @@ fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Opti
     else {
         return None;
     };
-    // Tenths of a gibibyte show how far the file exceeds the binary limit.
     Some(locale.tr_with(
         crate::i18n::message_id!("load-file-too-large"),
         &[
@@ -50,14 +47,13 @@ pub(super) fn load_error_dialog(
     AppErrorDialog {
         title,
         summary,
-        // Support payload stays verbatim (see `AppErrorDialog.details`).
+        // Support payload stays verbatim for `AppErrorDialog.details`.
         details: format!("{action} failed\n\nFiles:\n{files}\n\nError:\n{error:#}"),
         action: AppErrorAction::None,
     }
 }
 
-/// Replace the identifying path text of the given files in a load failure
-/// before it reaches the crash log.
+/// Replace identifying file paths in a load failure before it reaches the crash log.
 pub(super) fn redact_paths_from_failure(error: &anyhow::Error, paths: &[PathBuf]) -> String {
     let mut text = format!("{error:#}");
     let mut rendered: Vec<(String, &PathBuf)> = paths

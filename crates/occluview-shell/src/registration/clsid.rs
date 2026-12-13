@@ -5,11 +5,7 @@ use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
 
 const FRIENDLY_NAME_H: &HSTRING = h!("OccluView Thumbnail Provider");
 const PREVIEW_FRIENDLY_NAME_H: &HSTRING = h!("OccluView Preview Handler");
-/// Shell handlers must use the `Apartment` threading model: an instance stays
-/// bound to its creating apartment and separate instances may live in other
-/// client apartments, so registration does not serialize activations. Keep
-/// shared state synchronized and expensive work bounded; `GetThumbnail` is
-/// synchronous and its budget cannot interrupt `Seek`, `Stat`, or `Read`.
+/// Shell handlers use the `Apartment` model; keep shared state synchronized.
 const THREADING_MODEL_H: &HSTRING = h!("Apartment");
 const PREVHOST_APPID: &HSTRING = h!("{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}");
 const APPROVED_SHELL_EXTENSIONS_KEY: &str =
@@ -54,7 +50,6 @@ pub(super) fn register_preview_handler_clsid(dll_path: &HSTRING) -> windows::cor
     Ok(())
 }
 
-/// Remove `HKCR\CLSID\{clsid}` entirely (cascades to InprocServer32).
 pub(super) fn unregister_clsid() -> windows::core::Result<()> {
     let clsid_key = HSTRING::from(format!("CLSID\\{OCCLUVIEW_THUMBNAIL_CLSID}"));
     delete_tree(&clsid_key)

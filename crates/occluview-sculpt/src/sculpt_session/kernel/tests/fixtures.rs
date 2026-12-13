@@ -322,8 +322,7 @@ pub(super) fn assert_rows(session: &SculptSession) {
     }
 }
 
-/// Sheet with a square, vertical-walled post as a scan-marker shape.
-/// Returns the session, the post's rim id and its centre id.
+/// Sheet with a square, vertical-walled post; returns the session, rim id and centre id.
 pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) -> (SculptSession, u32, u32) {
     use std::collections::HashMap;
     fn vertex(
@@ -359,7 +358,6 @@ pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) 
             tris.extend_from_slice(&[a, b, d, a, d, c]);
         }
     }
-    // Each footprint edge joins the sheet to the cap; the winding faces out of the post.
     let mut walls = Vec::new();
     for k in -post..post {
         walls.push(((k, -post), (k + 1, -post), (0.0, -1.0)));

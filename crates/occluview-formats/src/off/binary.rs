@@ -4,7 +4,6 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
-    // Skip the "OFF BINARY\n" header.
     let header = b"OFF BINARY\n";
     let cursor_start = header.len();
     if bytes.len() < cursor_start + 12 {
@@ -16,8 +15,7 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
     }
     let mut cur = cursor_start;
     let read_i32 = |b: &[u8], off: &mut usize| -> Result<i32, FormatError> {
-        // `.get()` (not `b[..]`) so truncated face/index data yields a
-        // `Truncated` error instead of an out-of-range slice-index panic.
+        // `.get()` so truncation yields `Truncated`, not a panic.
         let arr: [u8; 4] = b
             .get(*off..*off + 4)
             .and_then(|slice| slice.try_into().ok())
@@ -63,7 +61,6 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
     for _ in 0..f_count {
         let n = read_count(&mut cur)?;
         if n < 3 {
-            // Skip degenerate face's indices.
             for _ in 0..n {
                 let _ = read_i32(bytes, &mut cur)?;
             }
@@ -89,7 +86,6 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
             }
             idxs.push(idx);
         }
-        // Fan triangulate.
         let f0 = idxs[0];
         for w in idxs[1..].windows(2) {
             builder.push_triangle(f0, w[0], w[1]);
@@ -107,8 +103,6 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
 }
 
 fn read_f64_le(b: &[u8], off: &mut usize) -> Result<f64, FormatError> {
-    // `.get()` (not `b[..]`) so a truncated binary OFF yields a
-    // `Truncated` error instead of an out-of-range slice-index panic.
     let arr: [u8; 8] = b
         .get(*off..*off + 8)
         .and_then(|slice| slice.try_into().ok())

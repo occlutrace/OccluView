@@ -46,7 +46,6 @@ pub(crate) enum EditModeCommand {
     CloseHoles,
     Sculpt,
     RepairMesh,
-    /// A layer pose changed: aligning, a hand drag, or a reset.
     MoveLayer,
 }
 
@@ -57,7 +56,6 @@ pub(crate) enum BusyFinish {
     NotBusy,
 }
 
-/// State machine for one active mesh-edit session.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum EditModeState {
     #[default]

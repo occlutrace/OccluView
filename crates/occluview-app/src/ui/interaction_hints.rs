@@ -1,8 +1,4 @@
-//! The operator-facing controls catalogue.
-//!
-//! This is data, not another input router. The handlers in the app remain the
-//! authority for behavior; this catalogue gives the Help surface and the
-//! viewport reminder one spelling for the controls they already expose.
+//! Operator-facing controls catalogue; data only, not an input router.
 
 use crate::app_settings::ScrollBehavior;
 use crate::i18n::LocaleManager;
@@ -10,8 +6,7 @@ use crate::i18n::LocaleManager;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct HintRow {
     pub(crate) gesture: &'static str,
-    /// Catalog key rendering the localized action. `gesture` is a stable
-    /// lookup key: a physical input or a control name.
+    /// Catalog key rendering the localized action.
     pub(crate) key: crate::i18n::MessageId,
 }
 
@@ -27,7 +22,6 @@ impl HintRow {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct HintSection {
-    /// Catalog key rendering the localized section title.
     pub(crate) key: crate::i18n::MessageId,
     pub(crate) rows: &'static [HintRow],
 }
@@ -402,7 +396,6 @@ pub(crate) const fn contextual_line_english(
     }
 }
 
-/// Catalog key rendering the localized contextual line for each context.
 pub(crate) const fn contextual_line_key(
     context: HintContext,
     _scroll_behavior: ScrollBehavior,

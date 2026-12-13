@@ -3,17 +3,13 @@ use glam::{Quat, Vec3};
 use super::Camera;
 
 impl Camera {
-    /// Normalized world-space direction from the eye toward the target.
     #[must_use]
     pub fn view_direction(self) -> Vec3 {
         (self.target - self.eye()).normalize_or_zero()
     }
 
     /// Stable up vector for the current view.
-    ///
-    /// Near the vertical axes world Y is parallel to the view direction, so the
-    /// view basis supplies a valid up instead. Picking rays and panning use the
-    /// same basis. Falls back to world Y when the orientation is degenerate.
+    /// Falls back to world Y when the orientation is degenerate.
     #[must_use]
     pub fn view_up(self) -> Vec3 {
         self.view_basis()
@@ -48,8 +44,7 @@ impl Camera {
         self.orientation = Some(orientation_from_yaw_pitch(yaw, pitch));
     }
 
-    /// Rewrite yaw/pitch from the stored orientation, choosing the solution
-    /// nearest the current pitch.
+    /// Rewrite yaw/pitch from the stored orientation, nearest the current pitch.
     pub(super) fn sync_yaw_pitch_from_orientation(&mut self) {
         let eye_dir = (self.resolved_orientation() * Vec3::Z).normalize_or_zero();
         if eye_dir.length_squared() <= f32::EPSILON {
@@ -61,7 +56,6 @@ impl Camera {
         self.pitch = pitch;
     }
 
-    /// Position of the eye in world space.
     #[must_use]
     pub fn eye(self) -> Vec3 {
         let dir = (self.resolved_orientation() * Vec3::Z).normalize_or_zero();

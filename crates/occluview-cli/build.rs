@@ -1,9 +1,4 @@
 //! Windows VERSIONINFO for the console binary, `occluview-cli.exe`.
-//!
-//! The binary ships in support bundles, so its Properties page must name the
-//! product and version like the GUI binary does. The SDK helpers that locate
-//! `rc.exe` and parse the crate version come from
-//! `build/windows_resource_helpers.rs`; only the resource template is local.
 
 #![allow(clippy::print_stdout)]
 
@@ -64,8 +59,7 @@ struct BinaryResource {
 fn exe_resource_script(binary: &BinaryResource) -> Result<String, Box<dyn std::error::Error>> {
     let version = env::var("CARGO_PKG_VERSION")?;
     let version_parts = versioninfo::version_tuple(&version);
-    // FILEOS 0x40004L is Windows NT, FILETYPE 0x1L an application, and the
-    // translation 0x409/1200 is US English Unicode.
+    // FILEOS is Windows NT, FILETYPE an application, translation US English Unicode.
     Ok(format!(
         r#"1 VERSIONINFO
  FILEVERSION {major},{minor},{patch},0

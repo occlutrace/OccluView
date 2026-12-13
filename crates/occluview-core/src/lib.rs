@@ -1,12 +1,6 @@
-//! `occluview-core`: pure logic for OccluView, free of I/O, GPU and platform
-//! concerns. It holds units, math, the mesh model, the scene graph and the
-//! camera; the renderer and the file loaders build on it.
-//!
-//! - Fallible operations return typed errors; runtime lints restrict
-//!   `unwrap`/`expect`/`panic!` but cannot prove indexing or dependency calls
-//!   safe.
-//! - **`Send + Sync`**: public types are shareable across threads.
-//! - Millimeter units ([`units::Millimeters`]) in a right-handed Y-up frame.
+//! `occluview-core`: I/O-free logic for OccluView.
+//! Units, math, mesh, scene and camera in millimetres, right-handed Y-up.
+//! Fallible operations return typed errors; public types are `Send + Sync`.
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]

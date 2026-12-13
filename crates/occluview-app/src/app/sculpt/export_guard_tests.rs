@@ -8,11 +8,6 @@
 use super::super::*;
 use super::lifecycle_tests::app_with_a_live_stroke;
 
-/// An export started while a Sculpt stroke is still changing geometry must not
-/// write anything. The scene only advances to a stroke's result when its
-/// worker lands, so an export during the stroke would write the pre-stroke
-/// geometry and report success. All three export entry points read the same
-/// scene and must tell the operator to finish the stroke instead.
 #[test]
 fn every_export_path_refuses_while_a_stroke_is_in_flight() {
     let (mut app, layer_id) = app_with_a_live_stroke("export-during-stroke-layer");
@@ -68,8 +63,7 @@ fn every_export_path_refuses_while_a_stroke_is_in_flight() {
         )
     );
 
-    // With no stroke in flight the guard is silent, so it cannot block the
-    // ordinary export path it is there to protect.
+    // The guard stays silent when no stroke is in flight.
     let (mut app, _) = app_with_a_live_stroke("export-during-stroke-idle");
     app.workspace.scenes[0].tools.sculpt.stroke = None;
     app.workspace.scenes[0].document.unsaved_sculpt_stroke = false;

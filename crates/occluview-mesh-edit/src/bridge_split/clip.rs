@@ -25,8 +25,6 @@ struct IntersectionKey {
     endpoint_attributes: (VertexAttributeKey, VertexAttributeKey),
 }
 
-/// Where a clip vertex comes from: a raw input buffer index, or an
-/// intersection keyed by canonical topology ids.
 #[derive(Copy, Clone, Debug)]
 enum VertexOrigin {
     Source(u32),
@@ -94,8 +92,8 @@ impl PartBuilder {
         }
     }
 
-    /// Fan-triangulates one clipped polygon, records its on-plane segments as
-    /// cut edges, and drops triangles thinner than the sliver tolerance.
+    /// Fan-triangulates the polygon, records on-plane segments as cut edges, and
+    /// drops slivers.
     fn emit_polygon(&mut self, polygon: &[ClipVertex]) -> Result<(), BridgeSplitError> {
         if polygon.len() < 3 {
             return Ok(());
@@ -427,8 +425,7 @@ fn intersection_key(
     }
 }
 
-/// Smallest disc radius in millimetres that spans every clipped slab polygon
-/// around the disc axis, plus a kerf-dependent margin of 0.01-0.25 mm.
+/// Smallest disc radius spanning every clipped slab polygon, plus a kerf margin.
 fn required_disc_radius(
     mesh: &MeshEditBuffers,
     request: NormalizedBridgeSplitRequest,
@@ -564,8 +561,7 @@ fn push_vertex(vertices: &mut Vec<EditVertex>, vertex: EditVertex) -> Result<u32
     Ok(index)
 }
 
-/// On-plane tolerance in millimetres: 8 f32 ulps of the mesh diagonal, clamped
-/// to at least 64 f64 ulps and to at most 5% of the kerf.
+/// On-plane snap tolerance in millimetres, bounded relative to the kerf.
 fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);

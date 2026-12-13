@@ -1,5 +1,4 @@
-//! Tests for the nearest-surface index. The accelerated walk must return
-//! exactly what a full triangle scan returns, tie-break included.
+//! Tests for the nearest-surface index: the accelerated walk matches a full scan.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
@@ -96,13 +95,11 @@ fn build_ignores_out_of_range_and_non_finite_triangles() {
 
 #[test]
 fn duplicated_triangle_soup_vertices_still_form_connected_components() {
-    // Binary STL stores three fresh vertex records per facet. Adjacent facets
-    // therefore share positions, not vertex ids; component discovery must weld
-    // those exact positions before choosing a coarse Best Fit hypothesis.
+    // Adjacent STL facets share positions, not ids: weld before choosing components.
     let positions = vec![
-        0.0, 0.0, 0.0, // first triangle
-        1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, // adjacent triangle, all ids duplicated
-        1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 10.0, 0.0, 0.0, // isolated triangle
+        0.0, 0.0, 0.0,
+        1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0,
+        1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 10.0, 0.0, 0.0,
         11.0, 0.0, 0.0, 10.0, 1.0, 0.0,
     ];
     let indices: Vec<u32> = (0..9).collect();
@@ -133,12 +130,11 @@ fn representative_surface_samples_are_bounded_and_keep_normals() {
 
 #[test]
 fn representative_samples_keep_component_ids_after_spatial_reordering() {
-    // The spatial index reorders components by cell, so the component tag must
-    // follow the same permutation or global Best Fit seeds inherit the wrong
-    // ambiguity identity.
+    // Component tags must follow the spatial permutation, or Best Fit seeds
+    // inherit the wrong identity.
     let positions = vec![
-        100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0, // far
-        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, // near
+        100.0, 0.0, 0.0, 101.0, 0.0, 0.0, 100.0, 1.0, 0.0,
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
     ];
     let indices = vec![0, 1, 2, 3, 4, 5];
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();

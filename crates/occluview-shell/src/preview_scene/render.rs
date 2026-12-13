@@ -13,8 +13,7 @@ impl PreviewSceneState {
         self.render_rgba_with_background(size_px, PREVIEW_DARK_BACKGROUND_LINEAR)
     }
 
-    /// Sets the wireframe flag on every mesh and rebuilds the prepared scene.
-    /// Returns whether any mesh changed.
+    /// Sets the wireframe flag on every mesh and returns whether any changed.
     pub(crate) fn set_wireframe(&mut self, enabled: bool) -> bool {
         let mut changed = false;
         for entry in self.scene.meshes_mut() {
@@ -31,7 +30,6 @@ impl PreviewSceneState {
         changed
     }
 
-    /// Whether the preview is currently drawing the wireframe overlay.
     pub(crate) fn is_wireframe(&self) -> bool {
         self.scene
             .meshes()
@@ -67,11 +65,10 @@ impl PreviewSceneState {
             },
         ))
         .inspect_err(|_| {
-            // A failed render may mean the shared device is lost; retire it so
-            // the next load builds a fresh renderer.
+            // A lost device cannot be reused; drop it so the next load rebuilds.
             crate::offscreen_factory::discard_shared_shell_offscreen(&self.offscreen);
         })?;
-        // Rows arrive in app convention (top-down); this return adds no flip.
+        // Rows are top-down; no flip is applied.
         Ok(rgba)
     }
 }

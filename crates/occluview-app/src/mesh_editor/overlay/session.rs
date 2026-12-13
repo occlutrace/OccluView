@@ -1,7 +1,5 @@
-//! Status line and session commit bar of the mesh editor window.
-//!
-//! Presentation only: both functions return a [`MeshEditorAction`] and leave
-//! session state untouched.
+//! Status line and session commit bar of the mesh editor window. Presentation
+//! only: both functions return a [`MeshEditorAction`] and leave state untouched.
 
 use eframe::egui;
 
@@ -11,7 +9,6 @@ use crate::ui::ui_theme;
 
 use super::sections::{tool_cell, text_button};
 
-/// Status line: a spinner or unsaved marker, then the hint for the active tool mode.
 pub(super) fn status_line(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
@@ -46,8 +43,7 @@ pub(super) fn status_line(
     ui.label(egui::RichText::new(hint).weak().size(10.0));
 }
 
-/// Undo/Redo on the left, then Cancel and the accented Done. Cancel reverts to
-/// the session baseline.
+/// Undo/Redo, then Cancel (back to the session baseline) and Done.
 pub(super) fn commit_bar(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
@@ -58,7 +54,6 @@ pub(super) fn commit_bar(
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         let spacing = ui.spacing().item_spacing.x;
-        // History cluster (left).
         let history_button_width = 42.0;
         if tool_cell(
             ui,
@@ -86,7 +81,6 @@ pub(super) fn commit_bar(
         {
             action = Some(MeshEditorAction::Redo);
         }
-        // Commit cluster (right): Cancel and Done fill the remaining width.
         let commit_button_width = ((ui.available_width() - spacing) / 2.0).max(48.0);
         if text_button(
             ui,

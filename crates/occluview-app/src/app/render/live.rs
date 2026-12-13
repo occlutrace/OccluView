@@ -45,7 +45,6 @@ impl SceneContext<'_> {
                 if self.render.invalidation.live_scene_stale() {
                     let sources = self.prepared_scene_sources(scene);
                     let updates = self.prepared_scene_updates(scene);
-                    // Only a real rebuild re-uploads the scan's colours; a reconcile leaves them on the GPU.
                     rebuilt = viewport.sync_scene(&sources, &updates);
                     self.render.invalidation.consume_live_scene();
                 }
@@ -99,8 +98,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Clear the latched graphics fault and request a repaint. The latch can
-    /// stay set on a working device after a driver reset.
+    /// Clear the latched graphics fault and request a repaint; the latch can survive a driver reset.
     pub(in crate::app) fn retry_gpu_after_fault(&mut self, ctx: &egui::Context) {
         self.render.offscreen_failed = false;
         self.render.offscreen_retry_after = None;

@@ -52,7 +52,6 @@ fn soup(source: &MeshEditBuffers) -> MeshEditBuffers {
     mesh(vertices, indices)
 }
 
-/// Flat n×n-vertex grid in z=0, wound +z.
 fn grid(n: usize) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(n * n);
     for k in 0..n * n {
@@ -99,7 +98,6 @@ fn repair(buffers: &MeshEditBuffers) -> RepairResult {
     repair_mesh(buffers, RepairOptions::default()).expect("repair succeeds")
 }
 
-/// Count of undirected edges carried by exactly one face.
 fn boundary_edge_count(buffers: &MeshEditBuffers) -> usize {
     edge_runs(buffers)
         .into_iter()
@@ -126,7 +124,6 @@ fn edge_runs(buffers: &MeshEditBuffers) -> Vec<usize> {
     runs
 }
 
-/// Every shared edge must be traversed in opposite directions by its faces.
 fn directed_edges_opposed(buffers: &MeshEditBuffers) -> bool {
     let mut directed = Vec::with_capacity(buffers.indices.len());
     for tri in buffers.indices.as_chunks::<3>().0 {

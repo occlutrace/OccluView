@@ -51,7 +51,6 @@
         out.extend_from_slice(b"element face 1\n");
         out.extend_from_slice(b"property list uchar int vertex_indices\n");
         out.extend_from_slice(b"end_header\n");
-        // 3 vertices: (0,0,0) red, (1,0,0) green, (0,1,0) blue.
         out.extend_from_slice(&0.0_f32.to_le_bytes());
         out.extend_from_slice(&0.0_f32.to_le_bytes());
         out.extend_from_slice(&0.0_f32.to_le_bytes());
@@ -70,7 +69,6 @@
         out.push(0);
         out.push(0);
         out.push(255);
-        // One face: 3 indices.
         out.push(3);
         out.extend_from_slice(&0u32.to_le_bytes());
         out.extend_from_slice(&1u32.to_le_bytes());
@@ -93,7 +91,6 @@
 
     #[test]
     fn reads_binary_be_colored_triangle() {
-        // One vertex, big-endian.
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"ply\nformat binary_big_endian 1.0\n");
         bytes.extend_from_slice(b"element vertex 1\n");
@@ -110,7 +107,6 @@
 
     #[test]
     fn detects_truncation_in_vertex_data() {
-        // Header declares 3 vertices but data has only 1.
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"ply\nformat binary_little_endian 1.0\n");
         bytes.extend_from_slice(b"element vertex 3\n");
@@ -138,7 +134,7 @@
             bytes.extend_from_slice(&0.0_f32.to_le_bytes());
             bytes.extend_from_slice(&0.0_f32.to_le_bytes());
         }
-        bytes.push(4); // polygon count
+        bytes.push(4);
         bytes.extend_from_slice(&0u32.to_le_bytes());
         bytes.extend_from_slice(&1u32.to_le_bytes());
         bytes.extend_from_slice(&2u32.to_le_bytes());
@@ -180,8 +176,7 @@
         assert_eq!(mesh.triangle_count(), 2);
     }
 
-    /// A property-less `face` with a huge count must fail instead of spinning;
-    /// the test fails by timing out if the reader loops.
+    /// Refuses a huge face count instead of looping.
     #[test]
     fn a_face_element_with_no_property_is_refused_instead_of_spinning() {
         let bytes = b"ply\nformat binary_little_endian 1.0\n\
@@ -195,8 +190,6 @@
         );
     }
 
-    /// A property-less `face` element that declares no rows is harmless: there
-    /// is nothing to read and nothing to reject.
     #[test]
     fn a_face_element_with_no_property_and_no_rows_reads_as_empty() {
         let bytes = b"ply\nformat binary_little_endian 1.0\n\

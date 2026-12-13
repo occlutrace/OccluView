@@ -1,6 +1,7 @@
 use super::*;
 
-/// Per-dab share of Smooth and Relax: 0.55 of the clamped strength.pub(super) fn smooth_rate(strength: f64) -> f64 {
+/// Per-dab share of Smooth and Relax: 0.55 of the clamped strength.
+pub(super) fn smooth_rate(strength: f64) -> f64 {
     (strength.clamp(0.0, 1.0) * 0.55).min(1.0)
 }
 

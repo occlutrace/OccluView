@@ -7,7 +7,6 @@
 
     const PARITY_SIZE: [u16; 2] = [64, 64];
 
-    /// The presented preview buffer uses the same top-down convention as the app.
     #[test]
     fn preview_presented_buffer_is_app_convention_right_side_up() {
         let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_marker_above_blob())
@@ -31,8 +30,7 @@
             "the big low blob must light the bottom half in app convention"
         );
 
-        // The marker is small, the blob is large: this asymmetry is what makes the
-        // parity observable. Lock the direction, not just presence.
+        // Direction matters, not just presence.
         let (Some(marker_row), Some(blob_row)) = (marker_top, blob_bottom) else {
             panic!("required test setup or expected result was missing");
         };
@@ -42,8 +40,6 @@
         );
     }
 
-    /// A downward Win32 drag moves the top marker down through the presented
-    /// preview path, matching the main viewport's camera convention.
     #[test]
     fn preview_downward_drag_moves_top_feature_down_on_screen() {
         let mut state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_marker_above_blob())
@@ -56,14 +52,13 @@
         let before = lit_centroid_row_in_half(&before_frame, w, h, true)
             .expect("marker visible in top half before the drag");
 
-        // Downward drag: Win32 client Y is down, so a downward gesture is +dy.
+        // Win32 client Y is down, so a downward gesture is +dy.
         assert!(
             state.orbit_drag_delta(Vec2::new(0.0, 18.0), PARITY_SIZE),
             "downward drag should orbit the preview camera"
         );
 
         let after_frame = state.render_rgba(PARITY_SIZE).expect("frame after drag");
-        // Track the marker where it now lives (may have crossed the midline).
         let after = lit_centroid_row_in_half(&after_frame, w, h, true)
             .or_else(|| lit_centroid_row_in_half(&after_frame, w, h, false))
             .expect("marker still on screen after the drag");

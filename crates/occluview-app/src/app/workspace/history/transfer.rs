@@ -163,7 +163,6 @@ impl WorkspaceHistory {
         }
         Ok(())
     }
-    /// Re-key an auto-created destination after its `SceneSession` is recreated.
     pub(crate) fn replace_destination_key(
         &mut self,
         id: HistoryCommandId,
