@@ -1,7 +1,6 @@
 //! Manual load-path performance baselines.
 //!
 //! Ignored because shared-runner timing is not stable enough for a CI gate.
-//!
 //! ```text
 //! cargo test -p occluview-formats --release -- --ignored --nocapture load_
 //! ```
@@ -44,8 +43,7 @@ fn time_parse(triangles: usize) -> Duration {
     elapsed
 }
 
-/// Compare a release-mode run against a relaxed multiple of the baseline;
-/// debug builds report timing without enforcing it.
+/// Compare a release run to the baseline; debug builds only report timing.
 fn assert_within_baseline(what: &str, elapsed: Duration, ceiling: Duration) {
     if cfg!(debug_assertions) {
         println!(

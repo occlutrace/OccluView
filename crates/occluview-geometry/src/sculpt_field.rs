@@ -2,7 +2,6 @@
 
 use glam::DVec3;
 
-/// The tip family used by live sculpt strokes.
 #[repr(u32)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TipStamp {
@@ -67,8 +66,7 @@ pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
     ball_weight(along.hypot(across / cross_share), radius_mm)
 }
 
-/// Flat stamp: full weight inside `CYLINDER_PLATEAU * radius_mm`, smoothstep
-/// to zero at `radius_mm`.
+/// Flat stamp: full weight inside the plateau, smoothstep to zero at the radius.
 #[must_use]
 pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
