@@ -2,7 +2,7 @@
 //! toggles, session lifecycle and history navigation. Hotkeys and pointer
 //! gestures live in the sibling modules; `app/render/scene.rs` calls the overlay.
 
-use super::super::mesh_editor_overlay as mesh_editor;
+use super::super::overlay as mesh_editor;
 use super::super::workspace::commands::WorkspaceCommand;
 use super::super::workspace::history::{HistoryDirection, HistoryStepKind};
 use super::super::{
