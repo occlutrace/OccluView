@@ -1,7 +1,10 @@
 #![allow(clippy::expect_used)]
-//! Controller state-machine, selection, and undo/redo tests.
+//! Controller state-machine, selection, undo/redo, and journal tests.
 
 use super::*;
+use crate::app::workspace::history::{
+    HistoryDirection, HistorySnapshot, HistoryStepKind, WorkspaceHistory,
+};
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex};
 
