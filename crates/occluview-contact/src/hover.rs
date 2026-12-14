@@ -1,6 +1,7 @@
 //! Surface-value readouts: which side of touch a hover sits on, and the field
 //! blend inside a triangle.
 
+use crate::narrow::to_f32;
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
 /// Which side of touch a reading lies on.
@@ -90,9 +91,4 @@ pub fn interpolate_field_at_triangle(
 /// Whether a field value is unmeasured (infinite or NaN); the sentinel counts as measured.
 pub fn is_no_contact(signed_mm: f32) -> bool {
     !signed_mm.is_finite()
-}
-
-#[allow(clippy::cast_possible_truncation)]
-fn to_f32(value: f64) -> f32 {
-    value as f32
 }

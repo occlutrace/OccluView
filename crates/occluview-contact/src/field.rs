@@ -8,6 +8,7 @@ use glam::DVec3;
 use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
 use rayon::prelude::*;
 
+use crate::narrow::{to_f32, to_u32};
 use crate::stats::{self, ContactStats};
 use crate::{NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 
@@ -189,11 +190,11 @@ fn probe(
 fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     let signed = delta.dot(normal);
     if signed < -f64::from(PENETRATION_EPS_MM) {
-        return narrow_to_f32(signed);
+        return to_f32(signed);
     }
     let gap = delta.length();
     if gap <= gap_gate_mm {
-        narrow_to_f32(gap)
+        to_f32(gap)
     } else {
         NO_CONTACT_MM
     }
@@ -229,16 +230,6 @@ fn penetrating_count(values: &[f32]) -> u32 {
             .filter(|value| value.is_finite() && **value < -PENETRATION_EPS_MM)
             .count(),
     )
-}
-
-/// A signed measurement narrowed to `f32`; out-of-range values become infinite.
-#[allow(clippy::cast_possible_truncation)]
-fn narrow_to_f32(value: f64) -> f32 {
-    value as f32
-}
-
-fn to_u32(value: usize) -> u32 {
-    u32::try_from(value).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]
