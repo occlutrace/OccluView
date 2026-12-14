@@ -103,7 +103,7 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
 }
 
 /// Poses turning `moving`'s principal axes onto `fixed`'s, centers together; four
-/// axis-sign variants, minus any non-finite pose.
+/// axis-sign variants.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);

@@ -57,7 +57,6 @@ static SERVER_LOCKS: AtomicUsize = AtomicUsize::new(0);
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 
-/// Warm the shared renderer so the first file request skips device creation.
 fn spawn_renderer_warmup(class: &GUID) {
     // The warmup thread runs DLL code later; pin the module before it exists.
     if own_pinned_dll_module().is_err() {

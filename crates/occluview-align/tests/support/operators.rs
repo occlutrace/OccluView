@@ -275,7 +275,7 @@ pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     mask
 }
 
-/// Lift the one-sided `fraction` region by `lift_mm` along +z.
+/// Lift the one-sided region by `lift_mm` along +z.
 pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> SyntheticMesh {
     let patch = crop_by_area(mesh, fraction, CropWindow::OneSided);
     let cutoff = patch
@@ -292,7 +292,7 @@ pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> Synth
     out
 }
 
-/// Append `copies - 1` translated copies along x at `pitch_mm`.
+/// Append translated copies along x.
 pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
     for i in 1..copies {

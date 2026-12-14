@@ -157,7 +157,6 @@ struct BenchTarget {
     os: String,
 }
 
-/// Declared benchmark context; the JSON object must hold exactly these four keys.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BenchContext {
@@ -216,7 +215,6 @@ fn read_context() -> BenchContext {
     context
 }
 
-/// Print the declared, derived and method header; the caller samples parallelism.
 fn print_benchmark_header(
     context: &BenchContext,
     available_parallelism: usize,

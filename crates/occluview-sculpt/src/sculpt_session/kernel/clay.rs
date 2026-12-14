@@ -13,8 +13,6 @@ const CLAY_AUTOSMOOTH_PASSES: usize = 2;
 
 /// Taubin shrink factor for the clay denoise.
 const TAUBIN_LAMBDA: f64 = 0.36;
-
-/// Taubin expand factor for the clay denoise.
 const TAUBIN_MU: f64 = -0.38;
 
 struct LiveGroupSurface<'s> {
@@ -80,8 +78,8 @@ impl SculptSession {
         }
     }
 
-    /// Shape-preserve skirt: smoothstep falloff over the preserve rings. Skirt groups
-    /// join `weighted` with the weight inherited along the shortest path.
+    /// Shape-preserve skirt: smoothstep falloff over the preserve rings, weights
+    /// inherited along the shortest path.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
@@ -331,7 +329,6 @@ impl SculptSession {
                     }
                     let mut mean = 0.0;
                     for &neighbor in ring {
-                        // Groups outside this dab's footprint carry no amount for it.
                         if self.snapshot_stamp[neighbor as usize] == self.snapshot_generation {
                             mean += amount[neighbor as usize];
                         }
@@ -415,8 +412,7 @@ impl SculptSession {
                 proposals.push((group, target));
             }
         }
-        // Skirt proposals can lie outside the ray footprint; snapshot them before
-        // any position is written.
+        // Skirt proposals can lie outside the ray footprint; snapshot them before writing.
         self.snapshot_groups(&proposals);
         for &(group, target) in &proposals {
             self.write_group_position(group, target);
