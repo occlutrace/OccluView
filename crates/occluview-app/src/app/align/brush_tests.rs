@@ -1,8 +1,8 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::region_color;
-use crate::align::align_brush::{AlignBrush, BrushTarget};
-use crate::align::align_markings::MARKED_OUT_COLOR;
+use crate::align::brush::{AlignBrush, BrushTarget};
+use crate::align::markings::MARKED_OUT_COLOR;
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use glam::{Affine3A, DQuat, DVec3, Vec3};
@@ -80,7 +80,7 @@ fn closing_an_unmarked_brush_requests_the_authorized_map_again() {
 
 #[test]
 fn painting_markings_rejects_an_old_fit_before_pointer_release() {
-    use crate::align::align_worker::AlignOutcome;
+    use crate::align::worker::AlignOutcome;
 
     let mut app = test_app("align-paint-obsolete-fit");
     let mut scene = named_scene("moving", 0.0);
@@ -308,7 +308,7 @@ fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_stroke_drops_the_map_instead_of_recomputing_it() {
-    use crate::align::align_markings::{AlignSide, MarkedMesh};
+    use crate::align::markings::{AlignSide, MarkedMesh};
     use occluview_align::MaskEdit;
 
     let mut app = test_app("align-stroke-drops-the-map");

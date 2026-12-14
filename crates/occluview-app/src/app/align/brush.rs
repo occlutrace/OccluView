@@ -7,8 +7,8 @@ use occluview_core::{SceneMesh, SceneMeshId};
 use super::super::SceneContext;
 use super::display::AlignOverlay;
 use super::{layer_of, mask_identity};
-use crate::align::align_brush::AlignBrush;
-use crate::align::align_markings::{
+use crate::align::brush::AlignBrush;
+use crate::align::markings::{
     AlignSide, AutomaticKeep, MarkedMesh, MaskCommand, MaskCommandOutcome,
 };
 use crate::viewer::pick_layer_hit;
@@ -202,7 +202,7 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, viewport_rect, pointer) {
             return;
         }
-        let mm_per_pixel = crate::align::align_drag::mm_per_pixel(
+        let mm_per_pixel = crate::align::drag::mm_per_pixel(
             camera.orthographic_height,
             viewport_rect.height(),
         );
@@ -475,7 +475,7 @@ fn region_color(
     vertex: usize,
 ) -> [u8; 4] {
     if mask.and_then(|mask| mask.get(vertex).copied()) == Some(occluview_align::EXCLUDED) {
-        return crate::align::align_markings::MARKED_OUT_COLOR;
+        return crate::align::markings::MARKED_OUT_COLOR;
     }
     let mut color = vertices
         .get(vertex)

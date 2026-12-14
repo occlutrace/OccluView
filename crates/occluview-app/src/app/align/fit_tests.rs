@@ -8,7 +8,7 @@ use occluview_align::{
 };
 use occluview_core::SceneMeshId;
 
-use crate::align::align_worker::{AlignFailure, AlignOutcome};
+use crate::align::worker::{AlignFailure, AlignOutcome};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 
@@ -221,7 +221,7 @@ fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
         assert!(scene.tools.align.settings.show_deviation);
         match change {
             0 => scene
-                .apply_align_mask_command(crate::align::align_markings::MaskCommand::FitNowhere),
+                .apply_align_mask_command(crate::align::markings::MaskCommand::FitNowhere),
             1 => {
                 scene.nudge_align_layer(moving, Affine3A::from_translation(Vec3::Y));
                 scene.forget_align_fit("manual pose changed");
@@ -231,7 +231,7 @@ fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
         }
         assert!(scene.tools.align.fitted.is_none());
         assert!(!scene.tools.align.settings.show_deviation);
-        scene.tools.align.tab = crate::align::align_panel::AlignTab::Automatically;
+        scene.tools.align.tab = crate::align::panel::AlignTab::Automatically;
         scene.settle_align_tab_change();
         assert!(!scene.alignment_measurement_ready());
     }
@@ -251,8 +251,8 @@ fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
         "the measurement that paints the heatmap is submitted with the fit"
     );
     for tab in [
-        crate::align::align_panel::AlignTab::Manually,
-        crate::align::align_panel::AlignTab::Automatically,
+        crate::align::panel::AlignTab::Manually,
+        crate::align::panel::AlignTab::Automatically,
     ] {
         scene.tools.align.tab = tab;
         scene.settle_align_tab_change();

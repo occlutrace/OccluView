@@ -9,7 +9,7 @@ use occluview_core::{Scene, SceneMeshId};
 use occluview_render::ContactFieldTexels;
 use std::sync::Arc;
 
-use crate::align::align_geometry::AlignGeometry;
+use crate::align::geometry_cache::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
 
 pub(crate) use super::packing::{contact_field_width, CONTACT_FIELD_TEXTURE_WIDTH};

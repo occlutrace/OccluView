@@ -2,10 +2,10 @@
 
 #![allow(clippy::expect_used)]
 
-use crate::align::align_brush::AlignBrush;
-use crate::align::align_drag::DragConstraint;
-use crate::align::align_panel::{AlignPanelView, AlignTab};
-use crate::align::align_tool::{AlignPoint, AlignTool};
+use crate::align::brush::AlignBrush;
+use crate::align::drag::DragConstraint;
+use crate::align::panel::{AlignPanelView, AlignTab};
+use crate::align::tool::{AlignPoint, AlignTool};
 use crate::align::settings::AlignSettings;
 use crate::mesh_editor::overlay::{EditorTab, MeshEditorPanelState};
 use crate::sculpt::tool::SculptToolKind;
@@ -74,17 +74,17 @@ fn render_align(name: &str, tab: AlignTab, refined: bool, brush_open: bool) {
         let mut excluding = brush_open;
         let mut drop_pending = false;
         let mut open_tab = tab;
-        let roles = Some(crate::align::align_panel_roles::AlignRoles {
+        let roles = Some(crate::align::panel::roles::AlignRoles {
             moving: "upper-arch-scan.stl".to_owned(),
             fixed: "lower-arch-scan.stl".to_owned(),
             implied: false,
         });
-        let brush_roles = Some(crate::align::align_panel_roles::AlignRoles {
+        let brush_roles = Some(crate::align::panel::roles::AlignRoles {
             moving: "upper-arch-scan.stl".to_owned(),
             fixed: "lower-arch-scan.stl".to_owned(),
             implied: false,
         });
-        let _ = crate::align::align_panel::show(
+        let _ = crate::align::panel::show(
             ctx,
             SCREEN,
             egui::Id::new("panel-shot-scene"),
@@ -111,10 +111,10 @@ fn render_align(name: &str, tab: AlignTab, refined: bool, brush_open: bool) {
         if brush_open {
             let mut brush = AlignBrush::default();
             brush.set_armed(true);
-            let _ = crate::align::align_panel_brush::show(
+            let _ = crate::align::panel::brush::show(
                 ctx,
                 egui::Id::new("panel-shot-scene"),
-                crate::align::align_panel_brush::BrushPanelView {
+                crate::align::panel::brush::BrushPanelView {
                     viewport_rect: SCREEN,
                     brush: &mut brush,
                     roles: brush_roles.as_ref(),

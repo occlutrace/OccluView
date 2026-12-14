@@ -73,8 +73,8 @@ fn panel_controls(
     busy: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Vec<(String, bool)> {
-    use crate::align::align_drag::DragConstraint;
-    use crate::align::align_tool::AlignTool;
+    use crate::align::drag::DragConstraint;
+    use crate::align::tool::AlignTool;
     use crate::align::settings::AlignSettings;
 
     let tool = AlignTool::default();
@@ -177,7 +177,7 @@ fn the_orientation_rule_is_disabled_while_a_fit_runs() {
         };
         let mut out = ctx.run_ui(raw, |ui| {
             let mut orientation = Orientation::Match;
-            super::super::align_panel_settings::orientation_controls(
+            super::super::panel::settings::orientation_controls(
                 ui,
                 &mut orientation,
                 enabled,
@@ -207,7 +207,7 @@ fn the_orientation_rule_is_disabled_while_a_fit_runs() {
 
 #[test]
 fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
-    use crate::align::align_tool::{AlignPoint, AlignTool};
+    use crate::align::tool::{AlignPoint, AlignTool};
     use glam::Vec3;
     use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 
@@ -303,7 +303,7 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
 
 fn fit_frame(
     ctx: &egui::Context,
-    tool: &crate::align::align_tool::AlignTool,
+    tool: &crate::align::tool::AlignTool,
     events: Vec<egui::Event>,
 ) -> egui::FullOutput {
     let mut output = ctx.run_ui(
@@ -331,7 +331,7 @@ fn fit_frame(
 
 #[test]
 fn a_single_complete_pair_explains_that_two_pairs_are_required() {
-    use crate::align::align_tool::{AlignPoint, AlignTool};
+    use crate::align::tool::{AlignPoint, AlignTool};
     use glam::Vec3;
     use occluview_core::{test_support::simple_triangle_mesh, Scene, SceneMesh};
 

@@ -490,7 +490,7 @@ fn cancel_discards_an_open_ctrl_drag_and_records_only_the_restore() {
     app.active_context()
         .expect("live test scene")
         .arm_align_tool(&ctx);
-    app.workspace.scenes[0].tools.align.tab = crate::align::align_panel::AlignTab::Manually;
+    app.workspace.scenes[0].tools.align.tab = crate::align::panel::AlignTab::Manually;
     drive_frame(&mut app, &ctx, rect, viewport_id, vec![]);
     let moved_at = press_at + egui::vec2(50.0, -16.0);
     assert!(drive_frame(

@@ -10,7 +10,7 @@ use std::time::Duration;
 use glam::Vec3;
 use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Unmeasured};
 
-use crate::align::align_worker::{AlignOutcome, AlignWorker};
+use crate::align::worker::{AlignOutcome, AlignWorker};
 use crate::app::app_test_support::test_app;
 use crate::app::OccluViewApp;
 
@@ -28,7 +28,7 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
             .tools
             .align
             .tool
-            .click(crate::align::align_tool::AlignPoint {
+            .click(crate::align::tool::AlignPoint {
                 layer: moving_id,
                 local: moving,
                 normal: Vec3::Z,
@@ -37,7 +37,7 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
             .tools
             .align
             .tool
-            .click(crate::align::align_tool::AlignPoint {
+            .click(crate::align::tool::AlignPoint {
                 layer: fixed_id,
                 local: fixed,
                 normal: Vec3::Z,
@@ -46,7 +46,7 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
     assert_eq!(app.workspace.scenes[0].tools.align.tool.pairs().len(), 2);
     let pairs = app.workspace.scenes[0].tools.align.tool.pairs().to_vec();
 
-    app.workspace.scenes[0].tools.align.tab = crate::align::align_panel::AlignTab::Manually;
+    app.workspace.scenes[0].tools.align.tab = crate::align::panel::AlignTab::Manually;
     app.active_context()
         .expect("live test scene")
         .settle_align_tab_change();
@@ -67,9 +67,9 @@ fn manual_pose_changes_preserve_point_pairs_across_repeated_tab_trips() {
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
 
     for tab in [
-        crate::align::align_panel::AlignTab::Automatically,
-        crate::align::align_panel::AlignTab::Manually,
-        crate::align::align_panel::AlignTab::Automatically,
+        crate::align::panel::AlignTab::Automatically,
+        crate::align::panel::AlignTab::Manually,
+        crate::align::panel::AlignTab::Automatically,
     ] {
         app.workspace.scenes[0].tools.align.tab = tab;
         app.active_context()
@@ -95,7 +95,7 @@ fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
             .tools
             .align
             .tool
-            .click(crate::align::align_tool::AlignPoint {
+            .click(crate::align::tool::AlignPoint {
                 layer: moving_id,
                 local: moving,
                 normal: Vec3::Z,
@@ -104,7 +104,7 @@ fn a_failed_align_worker_recovers_without_disabling_the_coarse_fit() {
             .tools
             .align
             .tool
-            .click(crate::align::align_tool::AlignPoint {
+            .click(crate::align::tool::AlignPoint {
                 layer: fixed_id,
                 local: fixed,
                 normal: Vec3::Z,
@@ -174,7 +174,7 @@ fn the_align_worker_is_replaced_after_it_dies() {
             .align
             .worker
             .as_ref()
-            .is_some_and(crate::align::align_worker::AlignWorker::has_failed),
+            .is_some_and(crate::align::worker::AlignWorker::has_failed),
         "the worker must actually be marked failed, or this test proves nothing"
     );
 
@@ -693,7 +693,7 @@ fn returning_to_automatic_does_not_measure_implicitly() {
             .apply_deviation_colors(colors),
         "a map is up to be dropped"
     );
-    app.workspace.scenes[0].tools.align.tab = crate::align::align_panel::AlignTab::Automatically;
+    app.workspace.scenes[0].tools.align.tab = crate::align::panel::AlignTab::Automatically;
 
     app.active_context()
         .expect("live test scene")
