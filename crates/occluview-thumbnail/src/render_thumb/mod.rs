@@ -67,10 +67,9 @@ use concurrency::{
     render_coalesced_thumbnail_by, run_thumbnail_job_with_permit, run_thumbnail_job_by_deadline,
 };
 use cache::{
-    FileThumbnailPreflightError, StreamThumbnailPreflightError, ThumbnailFileCacheKey,
-    ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey, input_too_large_error,
-    thumbnail_background_key, thumbnail_file_cache, thumbnail_file_content_cache,
-    thumbnail_file_content_key, thumbnail_stream_cache,
+    ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey,
+    input_too_large_error, thumbnail_background_key, thumbnail_file_cache,
+    thumbnail_file_content_cache, thumbnail_file_content_key, thumbnail_stream_cache,
 };
 
 /// Render `bytes` with format hint `extension` (lowercase, no dot) to a `spec`-sized

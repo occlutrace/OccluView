@@ -19,7 +19,10 @@ use super::loading::{
     load_thumbnail_mesh_from_opened_file, thumbnail_format_kind_from_file_bytes,
 };
 use super::outcome::thumbnail_attempt_for_job_outcome;
-use super::preflight::{prepare_file_thumbnail_render, prepare_stream_thumbnail_render};
+use super::preflight::{
+    FileThumbnailPreflightError, StreamThumbnailPreflightError, prepare_file_thumbnail_render,
+    prepare_stream_thumbnail_render,
+};
 use super::stream::render_stream_thumbnail_worker;
 use support::wait_for_thumbnail_file_cache;
 

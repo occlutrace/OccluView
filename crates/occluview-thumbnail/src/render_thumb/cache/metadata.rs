@@ -1,9 +1,8 @@
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use occluview_formats::{FormatError, FormatKind};
+use occluview_formats::FormatError;
 
-use super::keys::{ThumbnailFileCacheKey, ThumbnailStreamCacheKey};
 use super::super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError};
 
 /// Size and modification time of one file version.
@@ -13,44 +12,6 @@ pub(in crate::render_thumb) struct ThumbnailFileMetadata {
     pub(in crate::render_thumb) byte_len: u64,
     /// Modification time since the Unix epoch in nanoseconds, or 0 when the platform has none or it predates the epoch.
     pub(in crate::render_thumb) modified_nanos: u128,
-}
-
-/// Preflight result for a path: the metadata snapshot and the cache key derived from it.
-#[derive(Debug)]
-pub(in crate::render_thumb) struct FileThumbnailRenderPlan {
-    pub(in crate::render_thumb) metadata: ThumbnailFileMetadata,
-    pub(in crate::render_thumb) cache_key: ThumbnailFileCacheKey,
-}
-
-/// Why a path cannot be rendered.
-#[derive(Debug)]
-pub(in crate::render_thumb) enum FileThumbnailPreflightError {
-    /// Extension is not a format this build opens.
-    UnsupportedExtension,
-    /// The stat call failed and wrapped its error.
-    Metadata(ThumbnailError),
-    /// A directory, pipe, or device; opening a pipe blocks forever.
-    NotAFile,
-    /// Length is above the file cap.
-    Oversize {
-        byte_len: usize,
-    },
-}
-
-/// Preflight result for a stream: the detected kind and the content key.
-#[derive(Debug)]
-pub(in crate::render_thumb) struct StreamThumbnailRenderPlan {
-    pub(in crate::render_thumb) kind: FormatKind,
-    pub(in crate::render_thumb) cache_key: ThumbnailStreamCacheKey,
-}
-
-/// Why a stream cannot be rendered.
-#[derive(Debug)]
-pub(in crate::render_thumb) enum StreamThumbnailPreflightError {
-    /// Length is above the input cap.
-    Oversize { byte_len: usize },
-    /// Format inference failed.
-    Format(FormatError),
 }
 
 /// Stat `path` and return the size and modification time from that one call.
