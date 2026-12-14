@@ -1,22 +1,36 @@
-//! Minimum-weight cap triangulation over a cyclic rim, ear-clipping long rims first.
+//! Minimum-weight cap triangulation over a cyclic rim (Liepa 2003).
+//!
+//! Rings longer than `MIN_WEIGHT_MAX_RIM` are ear-clipped down to that size
+//! first, as far as valid ears allow. Each remaining arc is covered by a
+//! dynamic program over all its splits; an arc longer than the bound is split
+//! near its middle first. The fold across a split chord is not scored, so the
+//! parts are optimized independently.
 
-mod dp;
 mod ear_clip;
-mod simple;
+mod rim_simplicity;
+mod triangulation;
 
 use glam::{DVec3, Vec3};
 
-use self::dp::min_weight_triangulation;
 use self::ear_clip::{clip_ears, EarRing};
-pub(super) use self::simple::rim_is_simple_3d;
+pub(super) use self::rim_simplicity::rim_is_simple_3d;
+use self::triangulation::min_weight_triangulation;
 use super::cap_fair::RimSupport;
 use super::cap_support::TakenTriangles;
 
-pub(super) const MIN_WEIGHT_MAX_RIM: usize = 512;
+/// Longest arc the dynamic program covers; longer rings are ear-clipped down to it.
+const MIN_WEIGHT_MAX_RIM: usize = 512;
 
-pub(super) const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
+/// Largest rim the hierarchical path accepts; a longer rim returns `None`.
+const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
-/// Cover a rim at minimum weight; `None` when invalid or uncoverable.
+/// Cover a rim at minimum weight.
+///
+/// `points` is in ring order, and `support[i]` is the scan hinge across the edge
+/// from point `i` to point `i + 1`; `taken` holds sorted local triples the cover
+/// may not reuse. Returns local-index triangles whose rim edges run opposite to
+/// the rim, as the surrounding faces expect, or `None` when the rim is outside
+/// `3..=MAX_RIM_EDGES_HIERARCHICAL` or no valid cover is found.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
@@ -26,7 +40,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
     if !(3..=MAX_RIM_EDGES_HIERARCHICAL).contains(&n) {
         return None;
     }
-    // The scan triangle lies in the edge's plane and conormal.
+    // Unit normal of the scan triangle across each rim edge; zero where support is missing.
     let scan: Vec<Vec3> = (0..n)
         .map(|index| {
             let conormal = support
@@ -61,7 +75,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
         if len <= MIN_WEIGHT_MAX_RIM {
             let sub_points: Vec<Vec3> = arc.iter().map(|&slot| points[core[slot]]).collect();
             let sub_index: Vec<usize> = arc.iter().map(|&slot| core[slot]).collect();
-            // A split chord has the other part's cover across it, unknown here.
+            // The other part's cover is unknown at a split chord; zero treats the fold as straight.
             let sub_edges: Vec<Vec3> = (0..len)
                 .map(|at| {
                     let (from, to) = (arc[at], arc[(at + 1) % len]);
@@ -78,10 +92,10 @@ pub(super) fn min_weight_triangulation_hierarchical(
             }
             continue;
         }
-        let (first, second) = far_split_second(&points_f64, &arc);
-        let inner: Vec<usize> = arc[first..=second].to_vec();
-        let mut outer: Vec<usize> = arc[second..].to_vec();
-        outer.extend_from_slice(&arc[..=first]);
+        let split = split_slot(&points_f64, &arc);
+        let inner: Vec<usize> = arc[..=split].to_vec();
+        let mut outer: Vec<usize> = arc[split..].to_vec();
+        outer.extend_from_slice(&arc[..=0]);
         stack.push(inner);
         stack.push(outer);
     }
@@ -91,8 +105,9 @@ pub(super) fn min_weight_triangulation_hierarchical(
     Some(triangles)
 }
 
-/// Split `arc` into two near-balanced sub-arcs at a far vertex from `arc[0]`.
-fn far_split_second(points: &[DVec3], arc: &[usize]) -> (usize, usize) {
+/// Split point for an arc: the point farthest from `arc[0]`, clamped to the
+/// middle half of the arc so both parts shrink.
+fn split_slot(points: &[DVec3], arc: &[usize]) -> usize {
     let m = arc.len();
     let p0 = points[arc[0]];
     let mut best_slot = m / 2;
@@ -107,7 +122,7 @@ fn far_split_second(points: &[DVec3], arc: &[usize]) -> (usize, usize) {
     let low = (m / 4).max(1);
     let high = (3 * m / 4).min(m - 1);
     let second = best_slot.clamp(low, high);
-    (0, second)
+    second
 }
 
 #[cfg(test)]
