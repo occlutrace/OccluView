@@ -1,5 +1,5 @@
 //! Result-contract gates for the align search.
-#![allow(clippy::unwrap_used, clippy::float_cmp)]
+#![allow(clippy::unwrap_used)] // test bodies unwrap the search result
 mod support;
 
 use std::time::Duration;
@@ -311,7 +311,8 @@ fn unsupported_poses_are_not_certified_and_say_why() {
     assert_well_formed(&result);
 }
 
-/// Negative controls: sliding shapes and different arches are never certified.
+/// Negative controls: every ordered pair of mismatched primitive shapes, and
+/// asymmetric arch pairs under `Local` and `Standard`, stay below `Probable`.
 #[test]
 fn negative_controls_remain_uncertified() {
     let shapes = [arch::plane(), arch::cylinder(), arch::sphere()];
