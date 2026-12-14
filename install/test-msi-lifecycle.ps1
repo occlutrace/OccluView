@@ -13,6 +13,19 @@
     one installed before it started, and the failure path uninstalls whatever
     OccluView product is registered.
 
+.PARAMETER MsiPath
+    MSI to install. Defaults to the newest *.msi in dist/.
+
+.PARAMETER LegacyUpgradeMsiPath
+    Older MSI with the legacy ProgIDs to install first, to migrate from it.
+
+.PARAMETER UpgradeMsiPath
+    Newer MSI to install over the current product while a preview holder keeps
+    the shell DLL loaded.
+
+.PARAMETER DowngradeMsiPath
+    Lower-version MSI that Windows Installer must reject with exit code 1603.
+
 .PARAMETER Diagnostic
     Expects a diagnostic MSI: checks the symbol and helper payload and that the
     per-user ShellEventLogEnabled switch is not changed.
@@ -214,6 +227,50 @@ function Stop-ActivePreviewHost {
     Remove-Item -LiteralPath $Holder.WorkDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+function New-MsiLogPathMarker {
+    # A fixed-name log under the user's TEMP is a symlink target for the elevated
+    # msiexec; create the marker without following an existing link.
+    $path = Join-Path $env:TEMP "occluview-msi-install.log"
+    if ($null -ne (Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue)) {
+        [System.IO.File]::Delete($path)
+    }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes("occluview-msi-install.log marker")
+    $stream = [System.IO.File]::Open($path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+    try {
+        $stream.Write($bytes, 0, $bytes.Length)
+    } finally {
+        $stream.Dispose()
+    }
+    return [pscustomobject]@{
+        Path = $path
+        Bytes = $bytes
+    }
+}
+
+function Remove-MsiLogPathMarker {
+    param([Parameter(Mandatory = $true)]$Marker)
+
+    Remove-Item -LiteralPath $Marker.Path -Force -ErrorAction SilentlyContinue
+}
+
+function Assert-MsiLogsNeverUseAPredictableTempPath {
+    param([Parameter(Mandatory = $true)]$Marker)
+
+    try {
+        $actual = [System.IO.File]::ReadAllBytes($Marker.Path)
+        if ([System.Convert]::ToBase64String($actual) -cne [System.Convert]::ToBase64String($Marker.Bytes)) {
+            throw "A fixed-name installer log rewrote $($Marker.Path)."
+        }
+        Remove-Item -LiteralPath $Marker.Path -Force
+        $stray = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-msi-*.log" -File)
+        if ($stray.Count -ne 0) {
+            throw "Installer logs were written directly under $env:TEMP`: $($stray.Name -join ', ')"
+        }
+    } finally {
+        Remove-MsiLogPathMarker $Marker
+    }
+}
+
 function Get-RegistryDefault {
     param([Parameter(Mandatory = $true)][string]$Path)
 
@@ -352,6 +409,9 @@ function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
     $logDirectory = Join-Path $localLow "OccluView\diagnostics"
     $eventLog = Join-Path $logDirectory "shell-events.jsonl"
     $legacyLog = Join-Path $logDirectory "preview-failures.jsonl"
+    $productDirectory = Join-Path $localLow "OccluView"
+    $logDirectoryExisted = Test-Path -LiteralPath $logDirectory
+    $productDirectoryExisted = Test-Path -LiteralPath $productDirectory
     $createdLog = $false
     if (-not (Test-Path -LiteralPath $eventLog -PathType Leaf) -and
         -not (Test-Path -LiteralPath $legacyLog -PathType Leaf)) {
@@ -390,6 +450,31 @@ function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
         if ($createdLog) {
             Remove-Item -LiteralPath $eventLog -Force -ErrorAction SilentlyContinue
         }
+        if (-not $logDirectoryExisted) {
+            Remove-Item -LiteralPath $logDirectory -Force -ErrorAction SilentlyContinue
+        }
+        if (-not $productDirectoryExisted) {
+            Remove-Item -LiteralPath $productDirectory -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Assert-DiagnosticCollectionLeavesNoProfileDirectories {
+    $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
+    $productDirectory = Join-Path $localLow "OccluView"
+    $logDirectory = Join-Path $productDirectory "diagnostics"
+    $logDirectoryExisted = Test-Path -LiteralPath $logDirectory
+    $productDirectoryExisted = Test-Path -LiteralPath $productDirectory
+    Assert-DiagnosticCollectionCoversEveryRegisteredExtension
+    if ($logDirectoryExisted) {
+        Assert-PathExists $logDirectory
+    } else {
+        Assert-PathAbsent $logDirectory
+    }
+    if ($productDirectoryExisted) {
+        Assert-PathExists $productDirectory
+    } else {
+        Assert-PathAbsent $productDirectory
     }
 }
 
@@ -435,6 +520,19 @@ function Assert-NoInstalledProducts {
     if ($codes.Count -ne 0) {
         throw "Expected OccluView MSI product registration to be gone, found $($codes.Count): $($codes -join ', ')"
     }
+}
+
+function Assert-InstalledArpMetadata {
+    param([Parameter(Mandatory = $true)][string]$ProductCode)
+
+    $uninstallKey = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$ProductCode"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "DisplayName") $productName "ARP DisplayName"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPNOREPAIR") "1" "ARP no repair"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPCOMMENTS") "Advanced Mesh Repair and Mesh Editing for dental CAD scans." "ARP comments"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPCONTACT") "Dental Cloud Technologies" "ARP contact"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPURLINFOABOUT") "https://github.com/occlutrace/OccluView" "ARP about URL"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPURLUPDATEINFO") "https://github.com/occlutrace/OccluView/releases" "ARP update URL"
+    Assert-Equals (Get-RegistryNamedValue $uninstallKey "ARPHELPLINK") "https://github.com/occlutrace/OccluView/issues" "ARP help URL"
 }
 
 function Assert-InstalledExecutableStarts {
@@ -608,12 +706,15 @@ $resolvedDowngradeMsi = if ([string]::IsNullOrWhiteSpace($DowngradeMsiPath)) {
 } else {
     (Resolve-Path $DowngradeMsiPath).Path
 }
-$installLog = Join-Path $env:TEMP "occluview-msi-install.log"
-$legacyInstallLog = Join-Path $env:TEMP "occluview-msi-legacy-install.log"
-$upgradeLog = Join-Path $env:TEMP "occluview-msi-upgrade.log"
-$downgradeLog = Join-Path $env:TEMP "occluview-msi-downgrade.log"
-$uninstallLog = Join-Path $env:TEMP "occluview-msi-uninstall.log"
+$msiLogDir = Join-Path $env:TEMP ("occluview-msi-smoke-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $msiLogDir -Force | Out-Null
+$installLog = Join-Path $msiLogDir "install.log"
+$legacyInstallLog = Join-Path $msiLogDir "legacy-install.log"
+$upgradeLog = Join-Path $msiLogDir "upgrade.log"
+$downgradeLog = Join-Path $msiLogDir "downgrade.log"
+$uninstallLog = Join-Path $msiLogDir "uninstall.log"
 $diagnosticSwitchBefore = if ($Diagnostic) { Get-DiagnosticSwitchState } else { $null }
+$msiLogMarker = New-MsiLogPathMarker
 $legacyProductCode = $null
 try {
     if (-not [string]::IsNullOrWhiteSpace($resolvedLegacyUpgradeMsi)) {
@@ -631,7 +732,7 @@ try {
     if ($Diagnostic) {
         Assert-DiagnosticPayload
         Assert-DiagnosticSwitchUnchanged $diagnosticSwitchBefore
-        Assert-DiagnosticCollectionCoversEveryRegisteredExtension
+        Assert-DiagnosticCollectionLeavesNoProfileDirectories
         Assert-DiagnosticManifestMatchesPayload $resolvedMsi
     } else {
         Assert-PathAbsent $diagnosticDir
@@ -640,6 +741,7 @@ try {
     & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid
     Assert-PreviewSmokeReentry
     $productCode = Assert-OneInstalledProduct
+    Assert-InstalledArpMetadata $productCode
     if ($null -ne $legacyProductCode -and $productCode -eq $legacyProductCode) {
         throw "Legacy MSI upgrade kept product code $productCode instead of completing a major upgrade."
     }
@@ -660,6 +762,7 @@ try {
         & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
         & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid
         $productCode = Assert-OneInstalledProduct
+        Assert-InstalledArpMetadata $productCode
         if ($productCode -eq $previousProductCode) {
             throw "Major upgrade kept product code $productCode instead of replacing the prior product."
         }
@@ -689,7 +792,11 @@ try {
         Write-Warning "Smoke failed; attempting cleanup uninstall for $productCode"
         Start-Process -FilePath "msiexec.exe" -ArgumentList "/x `"$productCode`" /qn /norestart" -Wait | Out-Null
     }
+    Write-Warning "MSI logs: $msiLogDir"
+    Remove-MsiLogPathMarker $msiLogMarker
     throw
 }
 
+Assert-MsiLogsNeverUseAPredictableTempPath $msiLogMarker
 Write-Host "MSI lifecycle smoke passed."
+Remove-Item -LiteralPath $msiLogDir -Recurse -Force -ErrorAction SilentlyContinue
