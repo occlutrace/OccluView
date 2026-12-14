@@ -1,12 +1,11 @@
 use glam::{DAffine3, DVec3, Vec3};
 
+use crate::surface::{BuildOutcome, GeometryControl};
 use super::super::SurfaceIndex;
 use super::support::{plane, soup};
 
 #[test]
 fn cached_facet_bounds_fit_resident_admission() {
-    use super::super::super::BuildOutcome;
-    use super::super::GeometryControl;
     let (positions, indices) = plane(32, 0.5);
     let control = GeometryControl::unlimited();
     let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(

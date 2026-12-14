@@ -45,6 +45,21 @@ fn the_table_is_the_shape_the_shader_reads() {
 }
 
 #[test]
+fn the_ramp_puts_the_paint_gate_before_the_feather() {
+    let table = ContactScale::new(&CLINICAL, CLINICAL.load_mm).stop_table();
+    assert!(
+        (f64::from(table.ramp[2]) - CLINICAL.paint_far_mm).abs() < 1e-6,
+        "ramp[2] is the paint gate, not the feather: {}",
+        table.ramp[2]
+    );
+    assert!(
+        (f64::from(table.ramp[3]) - CLINICAL.far_fade_mm).abs() < 1e-6,
+        "ramp[3] is the feather width, not the paint gate: {}",
+        table.ramp[3]
+    );
+}
+
+#[test]
 fn only_penetration_stops_move_with_the_slider() {
     let base = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm).stop_table();
     let wide = ContactScale::new(&TIGHTNESS, LOAD_MAX_MM).stop_table();

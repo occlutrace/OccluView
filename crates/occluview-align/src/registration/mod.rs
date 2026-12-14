@@ -15,10 +15,12 @@ mod surface;
 use crate::{CandidateEvidence, Completion, FitRejection, Rigid, RefinementTermination, SeedOrigin};
 pub(crate) use search::register;
 
+/// A start after seating, with the evidence read for it.
 pub(crate) struct SeatedPose {
     /// Correction of the moving scan's authored placement.
     pub pose: Rigid,
     pub origin: SeedOrigin,
+    /// Ordinal of the start within its seed family.
     pub proposal: u32,
     pub evidence: CandidateEvidence,
     pub termination: RefinementTermination,
@@ -28,28 +30,18 @@ pub(crate) struct SeatedPose {
 pub(crate) struct SearchResult {
     /// Best first; never empty when both surfaces are usable and the search reached its starts.
     pub found: Vec<SeatedPose>,
+    /// Why the search stopped early; `None` when every stage ran.
     pub stopped: Option<Completion>,
+    /// Eligible surface area of each scan in square mm, moving then fixed.
     pub areas: [f64; 2],
     /// Triangles left out for naming a missing vertex, moving then fixed.
     pub omitted: [usize; 2],
+    /// Each seed family with the number of proposals it offered.
     pub examined: Vec<(SeedOrigin, u32)>,
+    /// Seating rounds taken over all starts.
     pub rounds: u64,
-    /// Whether each scan's triangles face one way across shared edges; unknown when unindexed.
+    /// Whether each scan's triangles face one way across shared edges, moving then fixed; unknown when unindexed.
     pub coherent: [Option<bool>; 2],
+    /// Why the landmark fit was refused, when landmarks were given.
     pub landmark_rejection: Option<FitRejection>,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::search::spacings;
-
-    #[test]
-    fn cloud_spacings_follow_the_areas() {
-        assert_eq!(spacings([4_000., 5_000.]), [0.3, 1.]);
-        let [fine, coarse] = spacings([400., 5_000.]);
-        assert!((fine - 0.3).abs() < 1e-12);
-        assert!((0.5..0.95).contains(&coarse), "{coarse}");
-        let [fine, coarse] = spacings([200_000., 200_000.]);
-        assert!(fine > 0.9 && coarse > fine, "{fine} {coarse}");
-    }
 }

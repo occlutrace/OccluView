@@ -6,13 +6,13 @@ use glam::{Mat4, Quat, Vec3};
 use occluview_core::MeshBuilder;
 
 /// Nodes already entered; a second entry is malformed and bounds cycles.
-pub(super) struct VisitedNodes(Vec<bool>);
+struct VisitedNodes(Vec<bool>);
 
 /// Maximum node depth, root at 0; deeper chains would overflow the stack.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {
-    pub(super) fn for_document(doc: &schema::Document) -> Self {
+    fn for_document(doc: &schema::Document) -> Self {
         Self(vec![false; doc.nodes.len()])
     }
 
@@ -27,43 +27,6 @@ impl VisitedNodes {
             None => Ok(()),
         }
     }
-}
-
-/// Material index of the first primitive under `node_idx`, depth-first.
-pub(super) fn first_primitive_material(
-    doc: &schema::Document,
-    node_idx: usize,
-    visited: &mut VisitedNodes,
-) -> Option<usize> {
-    search_primitive_material(doc, node_idx, visited, 0)
-}
-
-fn search_primitive_material(
-    doc: &schema::Document,
-    node_idx: usize,
-    visited: &mut VisitedNodes,
-    depth: u32,
-) -> Option<usize> {
-    if depth >= MAX_NODE_DEPTH {
-        return None;
-    }
-    visited.enter(node_idx).ok()?;
-    let node = doc.nodes.get(node_idx)?;
-    // Keep searching: a node without a material is not "no material".
-    if let Some(material) = node
-        .mesh
-        .and_then(|mesh_idx| doc.meshes.get(mesh_idx))
-        .and_then(|mesh| mesh.primitives.first())
-        .and_then(|primitive| primitive.material)
-    {
-        return Some(material);
-    }
-    for &child_idx in &node.children {
-        if let Some(material) = search_primitive_material(doc, child_idx, visited, depth + 1) {
-            return Some(material);
-        }
-    }
-    None
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -105,6 +68,14 @@ impl<'a> SceneWalk<'a> {
         parent_transform: Mat4,
     ) -> Result<(), FormatError> {
         self.node_at_depth(node_idx, parent_transform, 0)
+    }
+
+    /// Material index shared by every emitted primitive, if the walk saw one.
+    pub(super) fn material(&self) -> Option<usize> {
+        match self.material {
+            SceneMaterial::Assigned(index) => Some(index),
+            SceneMaterial::NoPrimitives | SceneMaterial::Unassigned => None,
+        }
     }
 
     fn node_at_depth(
