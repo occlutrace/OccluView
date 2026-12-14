@@ -1,9 +1,7 @@
-//! Cut View overlay, pointer arbitration shared by the disc tools, and the shared section-plane lookup.
-
-use eframe::egui;
+//! Cut View overlay, pointer ownership, and the shared section cache.
 
 use super::disc_frame::{contour_tint, triangle_world_normal, world_arch_frame};
-use super::{pick_scene_hit, CutTool, Scene, SceneContext};
+use super::{egui, pick_scene_hit, CutTool, Scene, SceneContext};
 use crate::cut::cut_manipulator::{CutCursor, CutFrameInput, SurfaceSample};
 use crate::cut::cut_overlay;
 use crate::cut::section_view::SectionMainView;
@@ -37,11 +35,9 @@ fn surface_sample(
 
 /// Who owns the pointer this frame: the bare viewport, or egui chrome over it.
 pub(super) struct ViewportPointer {
-    /// Pointer position used for this frame's hit tests.
     pub(super) pointer: Option<egui::Pos2>,
     /// Over the docked Section panel, which owns its own wheel.
     pub(super) over_section_panel: bool,
-    /// Bare viewport: inside the rect and under no egui chrome.
     pub(super) over_viewport: bool,
 }
 
@@ -59,8 +55,6 @@ impl SceneContext<'_> {
     }
 
     /// Resolve ownership at the event position, not the batch's final hover.
-    /// True when a press at `point` lands on the bare viewport rather than egui chrome; false
-    /// when there is no document scene.
     pub(super) fn viewport_press_owned(
         &self,
         ctx: &egui::Context,
@@ -140,7 +134,6 @@ impl SceneContext<'_> {
 }
 
 impl SceneContext<'_> {
-    /// Draw the Cut View overlay and return true when it consumed this frame's pointer input.
     #[allow(clippy::too_many_lines)]
     pub(super) fn show_cut_tool_overlay(
         &mut self,
@@ -315,8 +308,6 @@ impl SceneContext<'_> {
         self.section_for_plane(scene, self.tools.cut_view.section_plane())
     }
 
-    /// Cached section for `plane`, shared by the Cut View and bridge-split panels; `None` when
-    /// there is no plane.
     pub(super) fn section_for_plane(
         &mut self,
         scene: &Scene,
@@ -412,10 +403,11 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used)]
+    #![allow(clippy::expect_used, clippy::float_cmp)]
 
     use super::*;
     use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+    use crate::app::OccluViewApp;
     use crate::layers_overlay;
 
     #[test]
