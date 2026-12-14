@@ -434,3 +434,18 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
          one was submitted"
     );
 }
+
+#[test]
+fn a_stroke_takes_its_direction_from_the_toggle_and_shift_together() {
+    for inverse in [false, true] {
+        for shift in [false, true] {
+            let mut brush = AlignBrush::default();
+            brush.set_inverse(inverse);
+            assert_eq!(
+                brush.erases(shift),
+                inverse != shift,
+                "inverse={inverse} shift={shift}: the direction is the toggle XOR shift"
+            );
+        }
+    }
+}

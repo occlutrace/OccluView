@@ -42,11 +42,7 @@ pub(crate) mod align;
 #[cfg(test)]
 mod app_accessibility_tests;
 mod app_bridge_split;
-mod app_cut;
 mod app_dialogs;
-mod app_empty_state;
-mod app_guard_dialog;
-mod app_help;
 mod app_input;
 #[cfg(test)]
 mod app_input_ownership_tests;
@@ -70,7 +66,10 @@ mod app_workspace_commands;
 #[cfg(test)]
 mod app_workspace_ui_tests;
 mod contact;
+mod cut_view;
 mod disc_frame;
+mod guard_dialog;
+mod help;
 mod information_dialog;
 mod mesh_edit;
 mod open_dialogs;
@@ -86,6 +85,7 @@ mod state_platform;
 mod state_render;
 mod state_tool;
 mod state_ui;
+mod viewport_overlays;
 pub(crate) mod workspace;
 
 // Imports that child modules reach through `super`.
