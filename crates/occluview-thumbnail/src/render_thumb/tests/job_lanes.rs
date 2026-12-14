@@ -103,7 +103,7 @@ fn a_timed_out_worker_keeps_its_lane_until_it_really_finishes() {
 
 #[test]
 fn file_preflight_returns_only_file_metadata_and_cache_identity() {
-    let path = fixtures::write_temp_fixture("obj", b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    let path = fixtures::write_temp_fixture("obj", fixtures::triangle_obj());
     let plan = prepare_file_thumbnail_render(&path)
         .expect("supported mesh file should produce a render plan");
     let expected_metadata = cache::thumbnail_file_metadata(&path).expect("fresh metadata");
@@ -118,7 +118,7 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
 
 #[test]
 fn stream_preflight_returns_only_format_and_cache_identity() {
-    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let bytes = fixtures::triangle_obj();
     let plan = prepare_stream_thumbnail_render(Some("obj"), bytes)
         .expect("supported thumbnail stream should produce a render plan");
     assert_eq!(
@@ -149,7 +149,7 @@ fn stream_thumbnail_format_preflight_runs_before_worker_startup() {
     ));
 
     let plan =
-        prepare_stream_thumbnail_render(Some("obj"), b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+        prepare_stream_thumbnail_render(Some("obj"), fixtures::triangle_obj())
             .expect("supported OBJ bytes should infer before worker startup");
     assert_eq!(plan.kind, FormatKind::Obj);
 }
@@ -182,7 +182,7 @@ fn thumbnail_job_gate_releases_permits_after_drop() {
 
 #[test]
 fn inflight_thumbnail_coalesces_duplicate_requests() {
-    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let bytes = fixtures::triangle_obj();
     let key = ThumbnailRequestKey::Stream {
         cache_key: cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, bytes),
         size_px: 96,
@@ -235,7 +235,7 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
 
 #[test]
 fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplicate_render() {
-    let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    let bytes = fixtures::triangle_obj();
     let key = ThumbnailRequestKey::Stream {
         cache_key: cache::ThumbnailStreamCacheKey::new(FormatKind::Obj, bytes),
         size_px: 128,
