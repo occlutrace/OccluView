@@ -69,9 +69,9 @@ struct MeshUniform {
     // (paint gate far edge mm, feather width mm, 0, 0)
     contact_gap: vec4<f32>,
     // (mm, L, a, b) per stop in Oklab, descending in mm. Produced on the CPU by
-    // occluview_contact::stop_table.
+    // `occluview_contact::ContactScale::stop_table`.
     contact_stops: array<vec4<f32>, 16>,
-    // Stops in use; at least 1, so the `stop_count - 1` walk stays in range.
+    // Stops in use, 1..=16, so the walk indexes contact_stops in range.
     contact_stop_count: u32,
     // 1 = this layer's overlay colors are paint, not a measurement. The RGB is
     // the paint color and the alpha is the weight over the surface's own
@@ -242,9 +242,8 @@ fn vs_point_splat(in: VertexIn, @builtin(vertex_index) vertex_index: u32) -> Ver
     return vertex_out(in, clip_pos, world_pos, corner, 1.0, 0.0);
 }
 
-// Contact ramp: interpolate the Oklab stops from `occluview_contact::stop_table`
-// (pinned against the CPU `ContactScale::color_at`), then encode back to sRGB
-// because the CPU samples and the render target are display sRGB.
+// Contact ramp: interpolate the Oklab stops from `ContactScale::stop_table`
+// (pinned against the CPU `ContactScale::color_at`), then encode to display sRGB.
 
 fn oklab_to_linear_contact(oklab: vec3<f32>) -> vec3<f32> {
     let l3 = oklab.x + 0.3963377774 * oklab.y + 0.2158037573 * oklab.z;
@@ -454,10 +453,9 @@ fn fs_ghost(in: VertexOut) -> @location(0) vec4<f32> {
     if (clip.enabled == 0u) {
         discard;
     }
-    // Inverted clip test: keep the removed (below) side and discard the kept
-    // side (already drawn opaque by fs_main). The conditions are complementary
-    // (fs_main discards `< 0.0`, this discards `>= 0.0`), so the two passes
-    // never shade the same fragment at the seam, so no z-fighting.
+    // Inverted clip test: keep the removed side; the kept side is already drawn
+    // opaque by fs_main. The conditions are complementary (fs_main discards
+    // `< 0.0`, this discards `>= 0.0`), so no fragment is shaded twice.
     if (dot(in.world_pos, clip.normal) - clip.distance >= 0.0) {
         discard;
     }
@@ -484,10 +482,10 @@ fn fs_ghost(in: VertexOut) -> @location(0) vec4<f32> {
     // volume rather than a flat wash.
     let form = 0.55 + 0.35 * ndotv;
     let fresnel = pow(1.0 - ndotv, 2.4);
-    // Base color as `fs_main` picks it: the texture for textured meshes (GLB
-    // dental scans carry color there with a white vertex color), else the
-    // vertex color. Ghosting the vertex color alone paints a textured scan a
-    // flat cool-white shell.
+    // Base color from `surface_base_color`, as `fs_main` picks it: the neutral
+    // material when vertex colors are hidden, else the texture when shown and
+    // bound, else the vertex color. Ghosting the vertex color alone paints a
+    // textured scan a flat cool-white shell.
     let base_rgb = surface_base_color(in.color, in.uv).rgb;
     let base = base_rgb * mesh_uniform.tint.rgb;
     let luma = dot(base, vec3<f32>(0.299, 0.587, 0.114));
