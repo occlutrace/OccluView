@@ -534,6 +534,25 @@ fn russian_bridge_side_failure_is_grammatical() {
 }
 
 #[test]
+fn russian_bridge_copy_uses_setka_for_mesh() {
+    let source = embedded_source("ru").expect("ru catalog is embedded");
+    assert!(!source.contains("меш"));
+    let catalog = Catalog::build("ru").expect("ru catalog builds");
+    let no_result = catalog
+        .text("bridge-err-no-result")
+        .expect("message is present");
+    assert!(no_result.contains("Исходная сетка сохранена"), "{no_result}");
+    let needs_mesh = catalog
+        .text("bridge-needs-mesh")
+        .expect("message is present");
+    assert!(needs_mesh.contains("видимая треугольная сетка"), "{needs_mesh}");
+    let changed = catalog
+        .text("bridge-canceled-changed")
+        .expect("message is present");
+    assert!(changed.contains("исходная сетка изменилась"), "{changed}");
+}
+
+#[test]
 fn russian_sculpt_failure_names_the_localized_tool() {
     let text = Catalog::build("ru")
         .expect("ru builds")
@@ -625,6 +644,15 @@ fn russian_ui_scale_uses_a_decimal_comma() {
         .expect("message is present");
     assert!(text.contains("1,0"), "{text}");
     assert!(!text.contains("1.0"), "{text}");
+}
+
+#[test]
+fn russian_ui_scale_hint_names_the_system_scale() {
+    let text = Catalog::build("ru")
+        .expect("ru catalog builds")
+        .text("settings-scale-hint")
+        .expect("message is present");
+    assert!(text.contains("системный масштаб"), "{text}");
 }
 
 #[test]
