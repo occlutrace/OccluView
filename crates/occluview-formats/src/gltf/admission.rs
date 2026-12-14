@@ -54,7 +54,7 @@ pub(super) fn estimate_peak_bytes_with_limit(
         reserved_bytes.saturating_add(base_estimate),
     );
     let metadata_bytes = match retained_bytes::estimate_heap_bytes(
-        &json_chunk,
+        json_chunk,
         available_metadata_bytes,
     ) {
         Ok(bytes) => bytes,
@@ -82,7 +82,7 @@ pub(super) fn estimate_peak_bytes_with_limit(
     )?;
 
     let doc: schema::Document =
-        serde_json::from_slice(&json_chunk).map_err(|error| FormatError::Malformed {
+        serde_json::from_slice(json_chunk).map_err(|error| FormatError::Malformed {
             format: "glTF",
             offset: 0,
             reason: format!("invalid JSON: {error}"),
@@ -116,9 +116,11 @@ pub(super) fn estimate_peak_bytes_with_limit(
                 });
                 largest.max(stream_bytes)
             });
-    Ok(base_estimate
+    let estimate = base_estimate
         .saturating_add(metadata_bytes)
-        .saturating_add(largest_primitive))
+        .saturating_add(largest_primitive);
+    check_estimate_with_limit(reserved_bytes.saturating_add(estimate), budget_limit)?;
+    Ok(estimate)
 }
 
 /// Error when `estimated_bytes` exceeds `limit`.
@@ -130,4 +132,18 @@ fn check_estimate_with_limit(estimated_bytes: u64, limit: u64) -> Result<(), For
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_decoded_primitive_over_the_budget_is_refused() {
+        let json = br#"{"accessors":[{"bufferView":0,"count":100000000,"type":"VEC3","componentType":5126}],"bufferViews":[{"buffer":0,"byteLength":12}],"buffers":[{"byteLength":12}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"#;
+        let glb = super::glb::build_glb(json, &[0; 12]);
+        let error = estimate_peak_bytes_with_limit(&glb, 0, 64 * 1024)
+            .expect_err("a decoded primitive larger than the budget must be refused");
+        assert!(matches!(error, FormatError::MemoryBudgetExceeded { .. }));
+    }
 }

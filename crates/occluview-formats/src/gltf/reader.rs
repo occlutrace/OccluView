@@ -1,6 +1,6 @@
 use super::error::malformed;
 use super::schema;
-use super::scene::{first_primitive_material, SceneWalk, VisitedNodes};
+use super::scene::SceneWalk;
 use super::texture::resolve_material_texture;
 use crate::error::FormatError;
 use glam::Mat4;
@@ -44,18 +44,13 @@ pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh,
     let mut builder = MeshBuilder::new()
         .with_name("glTF")
         .from_input_of(bin_chunk.len());
-    let mut first_material: Option<usize> = None;
-    {
+    let first_material = {
         let mut walk = SceneWalk::new(doc, bin_chunk, &mut builder);
-        // One visited set across roots: a document with no material is scanned once.
-        let mut material_visited = VisitedNodes::for_document(doc);
         for &node_idx in &scene.nodes {
             walk.emit_node(node_idx, Mat4::IDENTITY)?;
-            if first_material.is_none() {
-                first_material = first_primitive_material(doc, node_idx, &mut material_visited);
-            }
         }
-    }
+        walk.material()
+    };
     let mut mesh = builder.build().map_err(FormatError::Core)?;
     if let Some(mat_idx) = first_material {
         if let Some(tex) = resolve_material_texture(doc, mat_idx, bin_chunk)? {

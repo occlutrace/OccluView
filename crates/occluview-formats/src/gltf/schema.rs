@@ -108,7 +108,7 @@ pub struct Accessor {
     #[serde(default)]
     pub sparse: Option<serde_json::Value>,
     #[serde(default)]
-    pub buffer_view: usize,
+    pub buffer_view: Option<usize>,
     #[serde(default)]
     pub byte_offset: Option<usize>,
     pub count: usize,

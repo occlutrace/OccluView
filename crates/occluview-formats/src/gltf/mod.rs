@@ -8,7 +8,7 @@
 )]
 
 pub(crate) mod glb;
-pub(crate) mod schema;
+mod schema;
 
 mod accessor;
 mod admission;
@@ -44,7 +44,7 @@ pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     }
     let (json_bytes, bin_chunk) = glb::split(bytes)?;
     let doc: schema::Document =
-        serde_json::from_slice(&json_bytes).map_err(|e| FormatError::Malformed {
+        serde_json::from_slice(json_bytes).map_err(|e| FormatError::Malformed {
             format: "glTF",
             offset: 0,
             reason: format!("invalid JSON: {e}"),
