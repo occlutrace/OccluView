@@ -13,11 +13,6 @@ impl LayerKey {
     pub(super) const fn from_scene_mesh_id(id: SceneMeshId) -> Self {
         Self(id.get())
     }
-
-    #[cfg(test)]
-    pub(super) const fn get(self) -> u64 {
-        self.0
-    }
 }
 
 /// Token attached to background edit work; a stale completion is rejected.
@@ -27,11 +22,6 @@ pub(crate) struct EditSessionToken(u64);
 impl EditSessionToken {
     pub(super) const fn new(value: u64) -> Self {
         Self(value)
-    }
-
-    #[cfg(test)]
-    pub(super) const fn get(self) -> u64 {
-        self.0
     }
 }
 
@@ -61,7 +51,7 @@ pub(crate) enum BusyFinish {
 /// Session state of the edit controller. A `Busy` step may only complete with
 /// the token returned when it started; other completions leave the state unchanged.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) enum EditModeState {
+pub(in crate::edit_mode) enum EditModeState {
     #[default]
     Inactive,
     ActiveClean {
@@ -74,8 +64,10 @@ pub(crate) enum EditModeState {
         layer: LayerKey,
         token: EditSessionToken,
         command: EditModeCommand,
+        /// Dirty flag at `begin_busy`; the controller enters each op clean.
         was_dirty: bool,
     },
+    /// A busy step failed; `layer` is known and the error is recoverable.
     Error {
         layer: Option<LayerKey>,
         message: String,
@@ -84,7 +76,7 @@ pub(crate) enum EditModeState {
 }
 
 impl EditModeState {
-    /// Enters a clean session on `layer`. Returns false while an op is busy.
+    /// Enters a clean session on `layer`, replacing any state, error included; false while busy.
     pub(super) fn begin_clean(&mut self, layer: LayerKey) -> bool {
         if matches!(self, Self::Busy { .. }) {
             return false;
@@ -104,7 +96,9 @@ impl EditModeState {
         }
     }
 
-    /// Whether an applied edit left the session dirty; a busy op keeps its pre-op flag.
+    /// Whether the session was dirtied; a busy op reports the flag recorded by
+    /// `begin_busy`, and the controller starts every op through `begin_clean`, so
+    /// the controller's `session_dirty` keeps the flag across ops.
     pub(super) fn is_dirty(&self) -> bool {
         matches!(
             self,
@@ -131,6 +125,7 @@ impl EditModeState {
         *self = Self::Inactive;
     }
 
+    /// Marks the session busy with `token`; false unless a clean or dirty session is active.
     pub(super) fn begin_busy(&mut self, command: EditModeCommand, token: EditSessionToken) -> bool {
         let (layer, was_dirty) = match *self {
             Self::ActiveClean { layer } => (layer, false),
@@ -146,6 +141,8 @@ impl EditModeState {
         true
     }
 
+    /// Applies `token`'s completion; `dirty_after` cannot clear a dirty start.
+    /// Rejects another token as `Stale` and a non-busy state as `NotBusy`.
     pub(super) fn finish_busy_success(
         &mut self,
         token: EditSessionToken,
@@ -173,6 +170,7 @@ impl EditModeState {
         BusyFinish::Applied
     }
 
+    /// Records `token`'s failure as a recoverable error on its layer; else `Stale` or `NotBusy`.
     pub(super) fn finish_busy_error(
         &mut self,
         token: EditSessionToken,
