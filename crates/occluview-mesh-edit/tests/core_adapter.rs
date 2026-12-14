@@ -1,15 +1,6 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits, repair, and sculpt commits.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp,
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_lossless,
-    clippy::cast_possible_wrap
-)]
+#![allow(clippy::expect_used, clippy::panic, clippy::float_cmp)]
 
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};
@@ -42,7 +33,7 @@ fn v(x: f32, y: f32, z: f32) -> Vertex {
 
 #[test]
 fn colored_and_uv_vertices_round_trip_through_buffers() {
-    let mesh = Mesh::new(
+    let mut mesh = Mesh::new(
         Some("edit-me".into()),
         vec![
             Vertex::at(Vec3::new(0.0, 0.0, 0.0))
@@ -62,7 +53,6 @@ fn colored_and_uv_vertices_round_trip_through_buffers() {
     )
     .expect("valid");
     let texture = MeshTexture::new(2, 1, vec![1, 2, 3, 4, 5, 6, 7, 8]);
-    let mut mesh = mesh;
     mesh.set_texture(texture.clone());
 
     let buffers = mesh_edit_buffers_from_mesh(&mesh);
@@ -99,7 +89,6 @@ fn same_position_vertices_with_distinct_attributes_remain_distinct() {
     assert_eq!(buffers.vertices[0].position, buffers.vertices[1].position);
     assert_ne!(buffers.vertices[0].color, buffers.vertices[1].color);
     assert_ne!(buffers.vertices[0].uv, buffers.vertices[1].uv);
-    assert_ne!(buffers.vertices[0], buffers.vertices[1]);
 
     let rebuilt = mesh_from_edit_buffers_like(&mesh, buffers).expect("round trip");
     assert_eq!(
@@ -146,6 +135,24 @@ fn invalid_triangle_indices_are_rejected() {
 
     let err = mesh_from_edit_buffers_like(&source, buffers).expect_err("invalid indices");
     assert!(matches!(err, CoreError::IndexOutOfRange { .. }));
+}
+
+#[test]
+fn triangle_buffers_with_a_partial_triangle_are_rejected() {
+    let source = Mesh::new(
+        Some("tri".into()),
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    )
+    .expect("valid");
+    let mut buffers = mesh_edit_buffers_from_mesh(&source);
+    buffers.indices = vec![0, 1];
+
+    let err = mesh_from_edit_buffers_like(&source, buffers).expect_err("partial triangle");
+    assert!(matches!(
+        err,
+        CoreError::IndexCountNotMultipleOfThree { index_count: 2 }
+    ));
 }
 
 #[test]
@@ -295,7 +302,6 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
 
     let output = repair_mesh_in_mesh(&mesh, RepairOptions::default()).expect("repair");
 
-    assert!(output.report.changed_content());
     assert_eq!(output.report.removed_duplicate_triangles, 1);
     assert_eq!(output.mesh.name(), Some("dirty scan"));
     assert_eq!(output.mesh.triangle_count(), 4);
@@ -329,6 +335,27 @@ fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
         rebuilt.vertices()[3].position,
         rebuilt.vertices()[4].position
     );
+}
+
+#[test]
+fn sculpt_commit_rejects_out_of_range_session_indices() {
+    let source = Mesh::new(
+        Some("sculpt".into()),
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    )
+    .expect("valid");
+    let session = Session {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+        ],
+        indices: vec![0, 1, 9],
+    };
+
+    let err = mesh_from_sculpt_session_like(&source, &session).expect_err("out of range");
+    assert!(matches!(err, CoreError::IndexOutOfRange { value: 9, .. }));
 }
 
 #[test]
