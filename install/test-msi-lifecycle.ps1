@@ -9,9 +9,10 @@
     Optional paths add a pinned legacy migration, a major upgrade with a live
     preview holder, and a downgrade that Windows Installer must block.
 
-    The run removes any OccluView product registered on this machine, including
-    one installed before it started, and the failure path uninstalls whatever
-    OccluView product is registered.
+    An install over a product with the same UpgradeCode and an equal or lower
+    version performs a major upgrade, including one present before the run; a
+    newer version blocks the install. The failure path uninstalls the first
+    registered OccluView product.
 
 .PARAMETER MsiPath
     MSI to install. Defaults to the newest *.msi in dist/.
@@ -478,6 +479,59 @@ function Assert-DiagnosticCollectionLeavesNoProfileDirectories {
     }
 }
 
+function Assert-CollectorDoesNotReusePreexistingStagingDirectory {
+    Write-Host "collector_does_not_reuse_preexisting_staging_directory"
+    $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
+    $productDirectory = Join-Path $localLow "OccluView"
+    $logDirectory = Join-Path $productDirectory "diagnostics"
+    $eventLog = Join-Path $logDirectory "shell-events.jsonl"
+    $logDirectoryExisted = Test-Path -LiteralPath $logDirectory
+    $productDirectoryExisted = Test-Path -LiteralPath $productDirectory
+    $createdLog = $false
+    if (-not (Test-Path -LiteralPath $eventLog -PathType Leaf)) {
+        New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
+        [System.IO.File]::WriteAllText($eventLog, "")
+        $createdLog = $true
+    }
+    $stagingRoot = [IO.Path]::GetTempPath()
+    $now = Get-Date
+    $markers = @(
+        foreach ($stamp in @($now.ToString("yyyyMMdd-HHmmss"), $now.AddSeconds(1).ToString("yyyyMMdd-HHmmss"))) {
+            $directory = Join-Path $stagingRoot "occluview-shell-diagnostics-$stamp"
+            $marker = Join-Path $directory "keep-$stamp.txt"
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+            [System.IO.File]::WriteAllText($marker, "keep")
+            $marker
+        }
+    )
+    $destination = Join-Path $env:TEMP ("occluview-shell-staging-check-" + [guid]::NewGuid().ToString("N"))
+    try {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "diagnostics\Collect-PreviewDiagnostics.ps1") -DestinationDirectory $destination
+        if ($LASTEXITCODE -ne 0) {
+            throw "Diagnostics collection exited with code $LASTEXITCODE."
+        }
+        foreach ($marker in $markers) {
+            if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) {
+                throw "Diagnostics collection removed the pre-existing staging path $marker."
+            }
+        }
+    } finally {
+        Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction SilentlyContinue
+        foreach ($marker in $markers) {
+            Remove-Item -LiteralPath (Split-Path -Parent $marker) -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        if ($createdLog) {
+            Remove-Item -LiteralPath $eventLog -Force -ErrorAction SilentlyContinue
+        }
+        if (-not $logDirectoryExisted) {
+            Remove-Item -LiteralPath $logDirectory -Force -ErrorAction SilentlyContinue
+        }
+        if (-not $productDirectoryExisted) {
+            Remove-Item -LiteralPath $productDirectory -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Find-InstalledProductCode {
     $codes = @(Find-InstalledProductCodes)
     if ($codes.Count -eq 0) {
@@ -736,6 +790,7 @@ $diagnosticSwitchBefore = if ($Diagnostic) { Get-DiagnosticSwitchState } else { 
 $msiLogMarker = New-MsiLogPathMarker
 $legacyProductCode = $null
 try {
+    Assert-CollectorDoesNotReusePreexistingStagingDirectory
     if (-not [string]::IsNullOrWhiteSpace($resolvedLegacyUpgradeMsi)) {
         Write-Host "Installing pinned legacy MSI: $resolvedLegacyUpgradeMsi"
         Invoke-MsiExec -Arguments "/i `"$resolvedLegacyUpgradeMsi`" /qn /norestart" -LogPath $legacyInstallLog
