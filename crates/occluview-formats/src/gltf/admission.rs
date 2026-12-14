@@ -90,7 +90,9 @@ pub(super) fn estimate_peak_bytes_with_limit(
     budget_limit: u64,
 ) -> Result<u64, FormatError> {
     if !bytes.starts_with(b"glTF") {
-        return Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
+        let estimate = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        check_estimate_with_limit(reserved_bytes.saturating_add(estimate), budget_limit)?;
+        return Ok(estimate);
     }
     let (json_chunk, bin_chunk) = glb::split(bytes)?;
     let source_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
@@ -225,5 +227,15 @@ mod tests {
         let error = estimate_peak_bytes_with_limit(&glb, 0, 64 * 1024)
             .expect_err("the packed copy of a float COLOR_0 accessor must be counted");
         assert!(matches!(error, FormatError::MemoryBudgetExceeded { .. }));
+    }
+
+    #[test]
+    fn non_glb_input_checks_reserved_bytes_against_the_budget() {
+        let error = estimate_peak_bytes_with_limit(b"not a glb", 4096, 4096)
+            .expect_err("reserved bytes must count for non-GLB input");
+        assert!(
+            matches!(error, FormatError::MemoryBudgetExceeded { limit: 4096, .. }),
+            "{error}"
+        );
     }
 }

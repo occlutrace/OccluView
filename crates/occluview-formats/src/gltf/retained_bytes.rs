@@ -108,7 +108,6 @@ impl EstimateBudget {
 enum Schema {
     Object(ObjectKind),
     Sequence(SequenceKind),
-    FixedF32Array,
     String,
     Value,
     Ignore,
@@ -209,9 +208,6 @@ enum Field {
     Children,
     Name,
     Matrix,
-    Translation,
-    Rotation,
-    Scale,
     Primitives,
     Targets,
     Attributes,
@@ -280,9 +276,6 @@ fn field_for_name(name: &str) -> Field {
         "children" => Field::Children,
         "name" => Field::Name,
         "matrix" => Field::Matrix,
-        "translation" => Field::Translation,
-        "rotation" => Field::Rotation,
-        "scale" => Field::Scale,
         "primitives" => Field::Primitives,
         "targets" => Field::Targets,
         "attributes" => Field::Attributes,
@@ -316,9 +309,6 @@ fn field_schema(object: ObjectKind, field: Field) -> Schema {
         (ObjectKind::Node, Field::Children) => Schema::Sequence(SequenceKind::Usize),
         (ObjectKind::Node, Field::Name) | (ObjectKind::Mesh, Field::Name) => Schema::String,
         (ObjectKind::Node, Field::Matrix) => Schema::Sequence(SequenceKind::F32),
-        (ObjectKind::Node, Field::Translation | Field::Rotation | Field::Scale) => {
-            Schema::FixedF32Array
-        }
         (ObjectKind::Mesh, Field::Primitives) => Schema::Sequence(SequenceKind::Primitive),
         (ObjectKind::Primitive, Field::Targets) => Schema::Sequence(SequenceKind::Value),
         (ObjectKind::Primitive, Field::Attributes) => Schema::Object(ObjectKind::Attributes),

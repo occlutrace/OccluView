@@ -9,10 +9,17 @@ const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 
 /// Split a GLB into its JSON chunk and the optional BIN chunk, borrowed from `bytes` when present.
 pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
-    if bytes.len() < 12 || &bytes[..4] != MAGIC {
+    if bytes.len() < 4 || &bytes[..4] != MAGIC {
         return Err(FormatError::BadSignature {
             format: "glTF (GLB)",
             offset: 0,
+        });
+    }
+    if bytes.len() < 12 {
+        return Err(FormatError::Truncated {
+            format: "glTF (GLB)",
+            expected: 12,
+            got: bytes.len(),
         });
     }
     let version = u32_from(&bytes[4..8]);
@@ -233,6 +240,16 @@ mod tests {
     }
 
     #[test]
+    fn magic_matching_short_header_is_truncated() {
+        let error = split(b"glTF\x02\x00\x00\x00")
+            .expect_err("an 8-byte GLB header is truncated");
+        assert!(
+            matches!(error, FormatError::Truncated { expected: 12, got: 8, .. }),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn ignores_unknown_chunk() {
         let json = b"{}";
         let json_pad = (4 - (json.len() % 4)) % 4;
@@ -285,5 +302,21 @@ mod tests {
         let total = u32::try_from(duplicated.len()).expect("length");
         duplicated[8..12].copy_from_slice(&total.to_le_bytes());
         assert!(split(&duplicated).is_err(), "a second BIN chunk is invalid");
+    }
+
+    #[test]
+    fn rejects_a_glb_without_a_json_chunk() {
+        let bytes = b"glTF\x02\x00\x00\x00\x0c\x00\x00\x00";
+        let error = split(bytes).expect_err("a 12-byte header has no JSON chunk");
+        assert!(matches!(error, FormatError::Malformed { .. }), "{error}");
+        assert!(error.to_string().contains("no JSON chunk"), "{error}");
+    }
+
+    #[test]
+    fn rejects_a_chunk_that_extends_past_the_file() {
+        let mut bytes = build_glb(b"{}", &[]);
+        bytes[12..16].copy_from_slice(&8u32.to_le_bytes());
+        let error = split(&bytes).expect_err("the JSON chunk length exceeds the file");
+        assert!(matches!(error, FormatError::Truncated { .. }), "{error}");
     }
 }
