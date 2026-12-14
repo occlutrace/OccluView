@@ -12,6 +12,7 @@ pub(super) const STL_COUNT_SIZE: usize = 4;
 pub(super) const STL_TRIANGLE_SIZE: usize = 50;
 pub(super) const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
 
+/// Read a binary STL surrogate; a cluster with no surface returns `Err(Deferred)`.
 pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if bytes.len() < STL_FIRST_TRIANGLE_OFFSET {
         return Err(FormatError::Truncated {

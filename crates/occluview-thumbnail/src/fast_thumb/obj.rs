@@ -10,6 +10,8 @@ use super::cluster::{
 };
 use super::parse_color_channel;
 
+/// Read an OBJ surrogate: welded triangles when the file has faces, else sampled points.
+/// `Err(Deferred)` leaves the file to the canonical reader.
 pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = String::from_utf8_lossy(bytes);
     let (total_vertices, face_records) = obj_vertex_and_face_counts(&text);

@@ -5,6 +5,8 @@ use occluview_formats::FormatError;
 use super::cluster::{sample_stride, FAST_POINT_CLOUD_TARGET};
 use super::parse_color_channel;
 
+/// Read a PLY point cloud; surface PLYs and unsupported vertex layouts return
+/// `Err(Deferred)`.
 pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let parsed = header::parse(bytes)?;
     let Some(vertex_element) = parsed.elements.first() else {

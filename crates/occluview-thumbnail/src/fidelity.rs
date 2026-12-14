@@ -23,10 +23,11 @@ pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
 }
 
 /// Cutoff for a file known only by its extension; unknown extensions take the default.
-/// `extension` is a bare lowercase extension without a dot, for example `stl`.
+/// `extension` is case-insensitive and may carry a leading dot.
 #[must_use]
 pub fn full_fidelity_file_bytes_for_extension(extension: &str) -> u64 {
-    probe::by_extension(extension).map_or(FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes)
+    let extension = extension.trim_start_matches('.').to_ascii_lowercase();
+    probe::by_extension(&extension).map_or(FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes)
 }
 
 #[cfg(test)]
@@ -72,6 +73,17 @@ mod tests {
             full_fidelity_file_bytes_for_extension("not-a-format"),
             FULL_FIDELITY_FILE_BYTES
         );
+    }
+
+    #[test]
+    fn an_uppercase_or_dotted_extension_takes_the_same_cutoff() {
+        for extension in [".STL", "STL", "Stl"] {
+            assert_eq!(
+                full_fidelity_file_bytes_for_extension(extension),
+                FULL_FIDELITY_STL_FILE_BYTES,
+                "{extension}"
+            );
+        }
     }
 
     #[test]
