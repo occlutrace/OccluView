@@ -1,19 +1,20 @@
-use occluview_align::Soup;
+use glam::DAffine3;
+use occluview_align::{AlignmentInput, MeshInput, Soup};
 
 /// Moving revision 1, fixed revision 2.
 pub fn alignment_input<'a>(
     moving: Soup<'a>,
     fixed: Soup<'a>,
-) -> occluview_align::AlignmentInput<'a> {
-    occluview_align::AlignmentInput {
-        moving: occluview_align::MeshInput {
+) -> AlignmentInput<'a> {
+    AlignmentInput {
+        moving: MeshInput {
             soup: moving,
-            world_from_local: glam::DAffine3::IDENTITY,
+            world_from_local: DAffine3::IDENTITY,
             revision: 1,
         },
-        fixed: occluview_align::MeshInput {
+        fixed: MeshInput {
             soup: fixed,
-            world_from_local: glam::DAffine3::IDENTITY,
+            world_from_local: DAffine3::IDENTITY,
             revision: 2,
         },
         landmarks: &[],

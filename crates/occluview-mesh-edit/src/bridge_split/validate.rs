@@ -1,6 +1,6 @@
 use glam::DVec3;
 
-use super::clip::finite_f64_to_f32;
+use crate::numeric::finite_f64_to_f32;
 use super::BridgeSplitRequest;
 
 use crate::topology::{canonical_topology, indexed_topology, CanonicalTopology, TopologyWeldPolicy};
@@ -278,8 +278,9 @@ pub(super) fn validate_separation(
     Ok(())
 }
 
-/// Gap-comparison tolerance in millimeters for `f32` vertex positions; it scales
-/// with the combined bounding diagonal and has a fixed floor for small models.
+/// Gap-comparison tolerance in millimeters for `f32` vertex positions:
+/// `8 * f32::EPSILON` times the larger of the combined bounding diagonal and
+/// 1 mm, plus `1.0e-7` mm.
 fn local_resolution_tolerance(part_a: &MeshEditBuffers, part_b: &MeshEditBuffers) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);

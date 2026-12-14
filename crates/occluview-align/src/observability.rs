@@ -49,10 +49,10 @@ pub struct Observability {
     /// Translation part of the least visible mode, in millimeters; scaled as
     /// [`Self::blind_rotation`].
     pub blind_translation: DVec3,
-    /// Centroid of the sampled moving points that reached the fixed surface, in
-    /// world millimeters.
+    /// Centroid of the sampled moving points with a measured deviation, in world
+    /// millimeters.
     pub pivot: DVec3,
-    /// Sampled vertices that reached the fixed surface within the influence radius.
+    /// Sampled vertices with a measured deviation.
     pub samples: u32,
 }
 
@@ -70,8 +70,9 @@ impl Observability {
     }
 
     /// Upper bound on the true RMS displacement, in millimeters, that could have
-    /// produced `reported_rms_mm`; infinite when the least visible mode is blind or
-    /// `reported_rms_mm` is not finite. The bound is first order in the displacement.
+    /// produced `reported_rms_mm`; infinite when the least visible mode reports
+    /// negligible sensitivity or `reported_rms_mm` is not finite. The bound is first
+    /// order in the displacement.
     #[must_use]
     pub fn hidden_displacement_mm(&self, reported_rms_mm: f64) -> f64 {
         let worst = self.worst_sensitivity();
@@ -89,7 +90,8 @@ impl Observability {
 }
 
 /// Measure what the deviation map for this pair can and cannot see. `None` when
-/// too few samples reach the fixed surface, they do not span six modes, or cancelled.
+/// too few sampled vertices produce a measured hit, when they do not span six
+/// modes, or when the run is cancelled.
 #[must_use]
 pub fn observability(
     moving: Soup<'_>,
@@ -143,9 +145,9 @@ pub fn observability(
     let total = count as f64;
     pivot /= total;
 
-    let (seen, metric) = accumulate(&hits, pivot);
-    let lower = cholesky(&metric)?;
-    let (values, vectors) = jacobi(&whiten(&lower, &seen));
+    let (normal_metric, motion_metric) = accumulate(&hits, pivot);
+    let lower = cholesky(&motion_metric)?;
+    let (values, vectors) = jacobi(&whiten(&lower, &normal_metric));
 
     let mut order = [0usize; 6];
     for (slot, entry) in order.iter_mut().enumerate() {
@@ -171,14 +173,15 @@ pub fn observability(
     })
 }
 
+/// Build the normal metric `C` and the motion metric `M` about `pivot`.
 fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix6) {
-    let mut seen = [[0.0f64; 6]; 6];
-    let mut metric = [[0.0f64; 6]; 6];
+    let mut normal_metric = [[0.0f64; 6]; 6];
+    let mut motion_metric = [[0.0f64; 6]; 6];
     for (point, normal) in hits.iter().flatten() {
         let radius = *point - pivot;
         let moment = radius.cross(*normal);
         let row = [moment.x, moment.y, moment.z, normal.x, normal.y, normal.z];
-        for (index, target) in seen.iter_mut().enumerate() {
+        for (index, target) in normal_metric.iter_mut().enumerate() {
             for (slot, cell) in target.iter_mut().enumerate() {
                 *cell += row[index] * row[slot];
             }
@@ -189,14 +192,14 @@ fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix
             [radius.y, -radius.x, 0.0, 0.0, 0.0, 1.0],
         ];
         for axis in &jacobian {
-            for (index, target) in metric.iter_mut().enumerate() {
+            for (index, target) in motion_metric.iter_mut().enumerate() {
                 for (slot, cell) in target.iter_mut().enumerate() {
                     *cell += axis[index] * axis[slot];
                 }
             }
         }
     }
-    (seen, metric)
+    (normal_metric, motion_metric)
 }
 
 /// Lower-triangular `L` with `L Lᵀ = matrix`, or `None` when not positive definite.
@@ -225,6 +228,7 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     Some(lower)
 }
 
+/// Form `L⁻¹ C L⁻ᵀ` for the Cholesky factor `lower` of the motion metric.
 #[allow(clippy::needless_range_loop)]
 fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     let mut work = *matrix;
@@ -249,6 +253,7 @@ fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     work
 }
 
+/// Map a whitened eigenvector back to a twist by solving `Lᵀ w = z`.
 fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     let mut out = *whitened;
     for row in (0..6).rev() {
@@ -261,6 +266,8 @@ fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     out
 }
 
+/// Diagonalize a symmetric matrix with fixed-count Jacobi rotations; returns the
+/// diagonal and the accumulated rotations.
 fn jacobi(matrix: &Matrix6) -> ([f64; 6], Matrix6) {
     let mut work = *matrix;
     let mut vectors = [[0.0f64; 6]; 6];

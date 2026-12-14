@@ -186,8 +186,10 @@ fn appended_group_without_overlay_rows_has_no_base_neighbors_or_faces() {
     let verts = [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     let mut topology = SurfaceTopology::new(&verts, &[0, 1, 2]).expect("valid mesh fixture");
     let appended = topology.append_group(3);
-    topology.set_neighbors(0, Vec::new());
-    topology.set_incident(0, Vec::new());
+    topology.set_neighbors(0, vec![1, 2]);
+    topology.set_incident(0, vec![0]);
+    assert_eq!(topology.neighbors(0), [1, 2].as_slice());
+    assert_eq!(topology.incident_triangles(0), [0].as_slice());
 
     assert!(topology.neighbors(appended).is_empty());
     assert!(topology.incident_triangles(appended).is_empty());

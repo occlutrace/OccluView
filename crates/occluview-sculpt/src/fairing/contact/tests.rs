@@ -1,3 +1,5 @@
+use glam::DVec3;
+
 use super::*;
 
 fn pair() -> FreeOperator {
@@ -37,6 +39,17 @@ fn block_normal_drops_a_near_parallel_direction() {
     contact.block_normal(DVec3::X + DVec3::Y * 1e-9);
     assert_eq!(contact.normal_count, 1);
     assert_eq!(contact.tangent(DVec3::Y).length(), 1.0);
+}
+
+#[test]
+fn block_normal_ignores_directions_after_three_normals() {
+    let mut contact = FairingContact::free(DVec3::ZERO);
+    for normal in [DVec3::X, DVec3::Y, DVec3::Z] {
+        contact.block_normal(normal);
+    }
+    contact.block_normal(DVec3::new(1.0, 1.0, 1.0));
+    assert_eq!(contact.normal_count, 3);
+    assert_eq!(contact.tangent(DVec3::new(1.0, 1.0, 1.0)).length(), 0.0);
 }
 
 struct Segment;
@@ -82,6 +95,46 @@ fn non_finite_constraint_discards_the_initial_result() {
     );
     assert!(out.is_empty());
     assert_eq!(stats.outer_steps, 0);
+}
+
+#[test]
+fn constraint_receives_the_weighted_target_unchanged() {
+    let surface = Segment;
+    let selection = [(0, 1.0), (1, 0.5)];
+    let mut unconstrained = Vec::new();
+    fair_selection(
+        &surface,
+        &selection,
+        1.0,
+        &mut FairingScratch::default(),
+        &mut unconstrained,
+    );
+    let mut seen = Vec::new();
+    let mut constrained = Vec::new();
+    let stats = fair_selection_with_constraint(
+        &surface,
+        &selection,
+        1.0,
+        &mut FairingScratch::default(),
+        &mut constrained,
+        |vertex, _original, proposed| {
+            seen.push((vertex, proposed));
+            FairingContact::free(proposed)
+        },
+    );
+    assert_eq!(constrained, unconstrained);
+    assert_eq!(stats.outer_steps, 0);
+    let expected = unconstrained
+        .iter()
+        .find(|&&(vertex, _)| vertex == 1)
+        .expect("the unconstrained solve moves the weighted vertex")
+        .1;
+    let proposed = seen
+        .iter()
+        .find(|&&(vertex, _)| vertex == 1)
+        .expect("the constraint sees the weighted vertex")
+        .1;
+    assert_eq!(proposed, expected);
 }
 
 #[test]

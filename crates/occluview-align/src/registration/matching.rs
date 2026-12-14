@@ -1,8 +1,9 @@
 //! Pairs of points whose surroundings look alike; the consensus stage decides
 //! which pairs agree on one motion.
 
-use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 use rayon::prelude::*;
+
+use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Match {
@@ -16,8 +17,9 @@ pub(super) struct Match {
     mutual: bool,
 }
 
+/// Descriptor entries per distance block.
 const BLOCK: usize = 24;
-/// Fixed lane count keeps the sum order, and the result, machine-independent.
+/// Fixed lane count fixes the summation order inside each block.
 const SUMS_PER_BLOCK: usize = 8;
 // The chunked sums read whole descriptor blocks and whole lanes.
 const _: () = assert!(DESCRIPTOR_LEN.is_multiple_of(BLOCK) && BLOCK.is_multiple_of(SUMS_PER_BLOCK));
@@ -51,8 +53,13 @@ fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     total
 }
 
-/// Closest `to` description for each `stride`-th `from`, with its distance.
-fn nearest_descriptions(from: &[Descriptor], to: &[Descriptor], stride: usize) -> Vec<Option<(u32, f32)>> {
+/// Closest `to` description for each `stride`-th entry of `from`; entries
+/// skipped by the stride are `None`.
+fn nearest_descriptions(
+    from: &[Descriptor],
+    to: &[Descriptor],
+    stride: usize,
+) -> Vec<Option<(u32, f32)>> {
     from.par_iter()
         .enumerate()
         .map(|(ordinal, description)| {
@@ -74,6 +81,7 @@ fn nearest_descriptions(from: &[Descriptor], to: &[Descriptor], stride: usize) -
 
 /// At most `limit` pairs, mutual ones first, then rising distance, ties by
 /// moving and then fixed ordinal.
+/// `asked` bounds the source descriptors sampled per side; zero still samples the first.
 pub(super) fn match_descriptions(
     moving: &[Descriptor],
     fixed: &[Descriptor],

@@ -1,5 +1,5 @@
 //! Rotation-invariant descriptions of the surface around each cloud point. FPFH
-//! angles (Rusu et al., ICRA 2009) at two radii, blended with neighbour
+//! angles (Rusu et al., ICRA 2009) at two radii, blended with neighbor
 //! histograms; stored as square roots so Euclidean distance is Hellinger.
 
 use super::cloud::Cloud;
@@ -12,6 +12,7 @@ const PER_SCALE: usize = 3 * BINS;
 const SCALES: usize = 2;
 pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 
+/// Per point and radius, the square roots of three angle histograms of [`BINS`] bins.
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
 /// The three angles of one point pair, each mapped onto `0..1`; the frame is
@@ -48,7 +49,7 @@ fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
 )]
 fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     let last = (BINS - 1) as f64;
-    // Bin centres sit at half steps.
+    // Bin centers sit at half steps.
     let place = value.clamp(0., 1.) * BINS as f64 + 0.5;
     let low = place.floor();
     let share = place - low;
@@ -68,6 +69,8 @@ fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     histogram[bin(low + 1.)] += weight * share;
 }
 
+/// Each point's neighbors at or within `radius`, as cloud ordinals with their
+/// distances, sorted by ordinal.
 fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
     cloud
         .points
@@ -87,8 +90,8 @@ fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
         .collect()
 }
 
-/// One radius: each point's histograms blended with its neighbours', weighted by
-/// neighbour area and distance, with `sign` choosing the side read.
+/// One radius: each point's histograms blended with its neighbors', weighted by
+/// neighbor area and distance, with `sign` choosing the side read.
 fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SCALE]> {
     let near = neighbours(cloud, radius);
     let own: Vec<[f64; PER_SCALE]> = near
@@ -107,6 +110,7 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
                 ) else {
                     continue;
                 };
+                // Only the turn angle is periodic; the other two are not.
                 for (slot, &value) in angles.iter().enumerate() {
                     deposit(
                         &mut histogram[slot * BINS..(slot + 1) * BINS],
@@ -249,6 +253,27 @@ mod tests {
             matched += 1;
         }
         assert!(matched > a.len() / 2, "{matched} of {}", a.len());
+    }
+
+    #[test]
+    fn a_stored_descriptor_block_has_unit_squared_length() {
+        let cloud = bumpy(DQuat::IDENTITY, DVec3::ZERO);
+        let described = describe(&cloud, 1., [3., 6.]);
+        let interior = cloud
+            .points
+            .iter()
+            .position(|point| {
+                (point.position.x - 10.).abs() < 2. && (point.position.y - 10.).abs() < 2.
+            })
+            .unwrap();
+        let descriptor: &[f32] = &described[interior];
+        for block in descriptor.as_chunks::<BINS>().0 {
+            let squared: f32 = block.iter().map(|value| value * value).sum();
+            assert!(
+                (squared - 1.).abs() < 1e-4,
+                "a square-root histogram must have unit length: {squared}"
+            );
+        }
     }
 
     #[test]

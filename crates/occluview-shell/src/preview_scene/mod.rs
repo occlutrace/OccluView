@@ -14,15 +14,20 @@ use occluview_core::{Camera, Scene};
 use occluview_render::{Offscreen, PreparedScene};
 use std::sync::Arc;
 
+/// One preview pane's scene, camera and GPU-prepared frame data.
+///
+/// `prepared_scene` mirrors `scene` for the next frame.
 pub(crate) struct PreviewSceneState {
-    pub(super) scene: Scene,
-    pub(super) camera: Camera,
+    scene: Scene,
+    camera: Camera,
     /// Process-shared renderer, so successive loads reuse one device.
-    pub(super) offscreen: Arc<Offscreen>,
-    pub(super) prepared_scene: PreparedScene,
+    offscreen: Arc<Offscreen>,
+    /// GPU sources matching `scene`; rebuilt by `set_wireframe`.
+    prepared_scene: PreparedScene,
 }
 
 impl PreviewSceneState {
+    /// Adapter and backend behind the shared renderer, for diagnostic events.
     #[cfg(feature = "diagnostic-logs")]
     pub(crate) fn adapter_result(&self) -> occluview_render::AdapterResult {
         self.offscreen.adapter_result()

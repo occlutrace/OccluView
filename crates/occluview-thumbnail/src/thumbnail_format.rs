@@ -1,10 +1,19 @@
-//! Thumbnail-specific format inference.
+//! Reader selection for thumbnail and preview bytes.
+//!
+//! The format probe is narrowed to formats a thumbnail can load: 3MF and JSON
+//! glTF are rejected, and text the probe does not recognize is accepted as OBJ
+//! when its first non-comment line starts with an OBJ statement keyword.
 
 use occluview_formats::{FormatError, FormatKind, probe};
 
-/// Infer a thumbnail render's format from an optional extension and bytes.
+/// Infer the format of a thumbnail render from an optional extension and bytes.
+///
+/// `extension` may be uppercase and may start with a dot; it is normalized before the
+/// probe. `bytes` is the whole file, because binary STL is recognized by exact size.
+///
 /// # Errors
-/// [`FormatError::Unsupported`] for unknown or deferred thumbnail formats.
+/// [`FormatError::Unsupported`] when the probe finds no format and the text does not
+/// look like OBJ, and for 3MF and JSON glTF, which no thumbnail reader accepts.
 pub fn infer_thumbnail_format(
     extension: Option<&str>,
     bytes: &[u8],
@@ -12,18 +21,6 @@ pub fn infer_thumbnail_format(
     let extension = extension
         .map(normalize_extension)
         .filter(|ext| !ext.is_empty());
-    if bytes.starts_with(b"glTF") {
-        return Ok(FormatKind::Gltf);
-    }
-    if is_zip_magic(bytes) {
-        return unsupported("3mf");
-    }
-    if matches!(extension.as_deref(), Some("3mf")) {
-        return unsupported("3mf");
-    }
-    if matches!(extension.as_deref(), Some("gltf")) {
-        return unsupported("gltf");
-    }
     match probe(extension.as_deref(), bytes) {
         Ok(FormatKind::Threemf) => unsupported("3mf"),
         Ok(FormatKind::Gltf) if !bytes.starts_with(b"glTF") => unsupported("gltf"),
@@ -47,10 +44,8 @@ fn unsupported(extension: &str) -> Result<FormatKind, FormatError> {
     })
 }
 
-fn is_zip_magic(bytes: &[u8]) -> bool {
-    bytes.len() >= 4 && bytes[..4] == [0x50, 0x4B, 0x03, 0x04]
-}
-
+/// Whether the first non-comment line starts with an OBJ statement keyword;
+/// only the first 64 KiB of input and 4096 bytes of that line are decoded.
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
     const MAX_RECORD_BYTES: usize = 4096;
     const PROBE_WINDOW_BYTES: usize = 64 * 1024;
@@ -60,7 +55,7 @@ fn looks_like_obj_text(bytes: &[u8]) -> bool {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
         let line = &line[..line.len().min(MAX_RECORD_BYTES)];
         let text = String::from_utf8_lossy(line);
-        let text = text.trim_start().trim_start_matches('\u{feff}');
+        let text = text.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace());
         if text.is_empty() || text.starts_with('#') {
             continue;
         }
@@ -104,5 +99,6 @@ fn is_obj_record(line: &str) -> bool {
 
 #[cfg(test)]
 mod tests;
+
 #[cfg(test)]
 mod agreement_tests;

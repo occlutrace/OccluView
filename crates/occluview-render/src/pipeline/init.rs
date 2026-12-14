@@ -1,3 +1,20 @@
+use std::{
+    borrow::Cow,
+    sync::{
+        atomic::{AtomicBool, AtomicU32},
+        Arc, Mutex,
+    },
+};
+
+use crate::camera::GpuCamera;
+use crate::clipping::ClipPlane;
+use crate::error::RenderError;
+use crate::gpu::GpuMesh;
+use crate::sculpt_cursor::{
+    cylinder_geometry, tool_vertex_layout as sculpt_tool_vertex_layout, SculptBrushUniform,
+    SculptToolUniform, SculptToolVertex,
+};
+
 use super::{
     cap_vertex_layout,
     layouts::{
@@ -6,20 +23,6 @@ use super::{
     },
     multisample_state, point_instance_layout, Renderer, CAP_SHADER_SRC,
     DEFAULT_POINT_SPLAT_VIEWPORT, SCULPT_FEEDBACK_SHADER_SRC, SCULPT_TOOL_SHADER_SRC, SHADER_SRC,
-};
-use crate::clipping::ClipPlane;
-use crate::error::RenderError;
-use crate::gpu::GpuMesh;
-use crate::sculpt_cursor::{
-    cylinder_geometry, tool_vertex_layout as sculpt_tool_vertex_layout, SculptBrushUniform,
-    SculptToolUniform,
-};
-use std::{
-    borrow::Cow,
-    sync::{
-        atomic::{AtomicBool, AtomicU32},
-        Arc,
-    },
 };
 
 /// Depth/stencil format of the live render pass. eframe resolves
@@ -30,7 +33,8 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 }
 
 impl Renderer {
-    /// Create a renderer against a headless device.
+    /// Create a renderer against a headless device. `target_format` must match
+    /// the color attachment of every pass drawn with it.
     ///
     /// # Errors
     /// [`RenderError::NoAdapter`] or [`RenderError::Surface`].
@@ -41,7 +45,8 @@ impl Renderer {
     /// Create a headless renderer on one explicit adapter kind.
     ///
     /// # Errors
-    /// [`RenderError::NoAdapter`] for the wrong adapter kind.
+    /// [`RenderError::NoAdapter`] when the adapter kind differs;
+    /// [`RenderError::Surface`] when the device cannot be created.
     pub(crate) async fn new_headless_on_adapter(
         target_format: wgpu::TextureFormat,
         expected: crate::offscreen::AdapterResult,
@@ -96,11 +101,11 @@ impl Renderer {
         Self::with_device(device, queue, target_format)
     }
 
-    /// Build the pipeline on an owned device and queue.
+    /// Build the pipeline on an owned device and queue. `target_format` must
+    /// match the color attachment; the depth format is [`live_depth_format`].
     ///
     /// # Errors
     /// [`RenderError::Surface`] if the camera uniform size is zero.
-    #[allow(clippy::too_many_lines)]
     pub fn with_device(
         device: wgpu::Device,
         queue: wgpu::Queue,
@@ -110,10 +115,11 @@ impl Renderer {
     }
 
     /// Build the pipeline on a device and queue shared behind `Arc`.
+    /// `target_format` must match the color attachment; the depth format is
+    /// [`live_depth_format`].
     ///
     /// # Errors
     /// [`RenderError::Surface`] if the camera uniform size is zero.
-    #[allow(clippy::too_many_lines)]
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,
         queue: Arc<wgpu::Queue>,
@@ -123,7 +129,9 @@ impl Renderer {
     }
 
     /// Build the pipeline with an explicit render-pass sample count.
-    /// The count must match the pass eframe creates; 0 is treated as 1.
+    /// `target_format` and `sample_count` must match the pass eframe creates;
+    /// 0 is treated as 1.
+    ///
     /// # Errors
     /// [`RenderError::Surface`] only if the camera uniform size is zero.
     #[allow(clippy::too_many_lines)]
@@ -139,7 +147,7 @@ impl Renderer {
 
         // Record uncaptured wgpu errors instead of letting the default handler
         // panic, which aborts under the release profile.
-        let gpu_error: super::GpuErrorLatch = Arc::new(std::sync::Mutex::new(None));
+        let gpu_error: super::GpuErrorLatch = Arc::new(Mutex::new(None));
         let gpu_faulted = Arc::new(AtomicBool::new(false));
         {
             let sink = Arc::clone(&gpu_error);
@@ -439,7 +447,7 @@ impl Renderer {
             &device, &cap_shader, &cap_pipeline_layout, target_format, depth_format, multisample,
         );
 
-        let camera_size = size_of::<crate::camera::GpuCamera>() as u64;
+        let camera_size = size_of::<GpuCamera>() as u64;
         if camera_size == 0 {
             return Err(RenderError::Surface("zero-sized camera".into()));
         }
@@ -598,7 +606,7 @@ impl Renderer {
             ));
         }
 
-        let camera_size = size_of::<crate::camera::GpuCamera>() as u64;
+        let camera_size = size_of::<GpuCamera>() as u64;
         if camera_size == 0 {
             return Err(RenderError::Surface("zero-sized camera".into()));
         }
@@ -988,11 +996,12 @@ fn build_cap_pipeline(
     })
 }
 
+/// Upload vertices followed by indices into one buffer; returns the vertex byte length.
 fn upload_sculpt_tool_buffer(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     label: &str,
-    vertices: &[crate::sculpt_cursor::SculptToolVertex],
+    vertices: &[SculptToolVertex],
     indices: &[u32],
 ) -> (wgpu::Buffer, u64) {
     let vertex_bytes = bytemuck::cast_slice(vertices);

@@ -12,15 +12,19 @@ const MIN_APART: f64 = 4.;
 const LENGTH_TOLERANCE: f64 = 1.2;
 /// Largest change of a cosine between two agreeing pairs.
 const ANGLE_TOLERANCE: f64 = 0.35;
+/// Most partners that may join a seed's group, beyond the seed.
 const SUPPORTERS: usize = 16;
 /// A pair within this many spacings of its partner follows the motion.
 const FOLLOW: f64 = 1.5;
 const REFITS: usize = 3;
 /// Fewest agreeing partners, and fewest following pairs, for a motion.
 const MIN_PARTNERS: u32 = 3;
+/// Most leading seeds whose order is refined by triple support.
 const LEADING: usize = 192;
 
 #[derive(Clone, Copy, Debug)]
+/// A candidate match from one moving point to one fixed point, in the work
+/// frame and millimeters; `moving_normal` already carries the facing sign.
 pub(super) struct Pairing {
     pub moving: DVec3,
     pub moving_normal: DVec3,

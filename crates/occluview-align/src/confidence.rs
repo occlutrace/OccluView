@@ -280,6 +280,17 @@ mod tests {
     }
 
     #[test]
+    fn a_degenerate_information_metric_is_ambiguous() {
+        let mut candidate = clause_fixture();
+        candidate.evidence.info_eigenvalues = Metric::Missing(MissingReason::Degenerate);
+        classify(&mut candidate);
+        assert_eq!(candidate.confidence, Confidence::Ambiguous);
+        assert!(candidate
+            .reasons
+            .contains(&EvidenceReason::UnobservableMotion));
+    }
+
+    #[test]
     fn confidence_missing_and_incomplete_evidence_never_certifies() {
         for completion in [
             Completion::Deadline,

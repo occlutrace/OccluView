@@ -1,9 +1,11 @@
 use anyhow::{Context, Result, anyhow};
+use occluview_core::{SourceUnit, UnitInterpretation};
+use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{read_file_loaded, read_files};
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use crate::{FileArgument, print_usage, take_file_argument};
+use crate::print_usage;
 
 /// `info <file> [file...]`: print mesh statistics and, for several files, a scene bbox.
 pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
@@ -21,7 +23,7 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
     {
         return Err(anyhow!(
             "info: expected file paths, got the flag {}; the files come first",
-            display_os_str(flag)
+            flag.to_string_lossy()
         ));
     }
     let files: Vec<PathBuf> = arguments.into_iter().map(PathBuf::from).collect();
@@ -38,9 +40,15 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
     for (i, entry) in scene.meshes().iter().enumerate() {
         let mesh = &entry.mesh;
         let bbox = mesh.bbox_uncached();
-        let [w, h, d] = bbox.dimensions_mm();
+        let unit = bbox_unit(entry.import_units());
+        let bbox_text = if bbox.is_empty() {
+            "empty".to_string()
+        } else {
+            let [w, h, d] = bbox.dimensions_mm();
+            format!("{:.1}x{:.1}x{:.1} {unit}", w.as_mm(), h.as_mm(), d.as_mm())
+        };
         println!(
-            "[{}/{}] {}  verts={} tris={} kind={} units=[{}] bbox={:.1}x{:.1}x{:.1}mm",
+            "[{}/{}] {}  verts={} tris={} kind={} units=[{}] bbox={bbox_text}",
             i + 1,
             scene.meshes().len(),
             files
@@ -51,17 +59,24 @@ pub(crate) fn cmd_info(args: &mut impl Iterator<Item = OsString>) -> Result<()> 
             mesh.triangle_count(),
             if mesh.is_point_cloud() { "cloud" } else { "mesh" },
             entry.import_units(),
-            w.as_mm(),
-            h.as_mm(),
-            d.as_mm(),
         );
     }
 
     let scene_bbox = scene.bbox();
     if !scene_bbox.is_empty() {
         let [w, h, d] = scene_bbox.dimensions_mm();
+        let mut units = scene
+            .meshes()
+            .iter()
+            .filter(|entry| entry.visible)
+            .map(|entry| bbox_unit(entry.import_units()));
+        let unit = match units.next() {
+            Some(first) if units.all(|unit| unit == first) => first,
+            Some(_) => "(mixed units)",
+            None => "mm",
+        };
         println!(
-            "Scene bbox: {:.2} x {:.2} x {:.2} mm  ({})",
+            "Scene bbox: {:.2} x {:.2} x {:.2} {unit}  ({})",
             w.as_mm(),
             h.as_mm(),
             d.as_mm(),
@@ -77,16 +92,16 @@ fn cmd_info_one(file: &Path) -> Result<()> {
     let mesh = &loaded.mesh;
 
     let bbox = mesh.bbox();
-    let [w, h, d] = bbox.dimensions_mm();
+    let unit = bbox_unit(loaded.units);
 
     println!("File:       {}", file.display());
     let format = match loaded.kind {
-        occluview_formats::FormatKind::Stl => "stl",
-        occluview_formats::FormatKind::Ply => "ply",
-        occluview_formats::FormatKind::Obj => "obj",
-        occluview_formats::FormatKind::Gltf => "glb",
-        occluview_formats::FormatKind::Threemf => "3mf",
-        occluview_formats::FormatKind::Off => "off",
+        FormatKind::Stl => "stl",
+        FormatKind::Ply => "ply",
+        FormatKind::Obj => "obj",
+        FormatKind::Gltf => "glb",
+        FormatKind::Threemf => "3mf",
+        FormatKind::Off => "off",
     };
     println!("Format:     {format}");
     println!("Units:      {}", loaded.units);
@@ -117,19 +132,28 @@ fn cmd_info_one(file: &Path) -> Result<()> {
             "no"
         }
     );
-    println!(
-        "Bbox:       {:.2} x {:.2} x {:.2} mm",
-        w.as_mm(),
-        h.as_mm(),
-        d.as_mm()
-    );
-    println!(
-        "Bbox range: [{:.2}, {:.2}, {:.2}] .. [{:.2}, {:.2}, {:.2}]",
-        bbox.min.x, bbox.min.y, bbox.min.z, bbox.max.x, bbox.max.y, bbox.max.z,
-    );
+    if bbox.is_empty() {
+        println!("Bbox:       empty");
+    } else {
+        let [w, h, d] = bbox.dimensions_mm();
+        println!(
+            "Bbox:       {:.2} x {:.2} x {:.2} {unit}",
+            w.as_mm(),
+            h.as_mm(),
+            d.as_mm()
+        );
+        println!(
+            "Bbox range: [{:.2}, {:.2}, {:.2}] .. [{:.2}, {:.2}, {:.2}]",
+            bbox.min.x, bbox.min.y, bbox.min.z, bbox.max.x, bbox.max.y, bbox.max.z,
+        );
+    }
     Ok(())
 }
 
-fn display_os_str(arg: &OsStr) -> String {
-    arg.to_string_lossy().into_owned()
+/// Bbox suffix; the import policy never scales glTF, so declared meters stay source units.
+fn bbox_unit(units: UnitInterpretation) -> &'static str {
+    match units.declared {
+        SourceUnit::Millimeters | SourceUnit::Unitless => "mm",
+        SourceUnit::Meters => "(source units)",
+    }
 }

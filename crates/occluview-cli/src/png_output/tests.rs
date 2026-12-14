@@ -1,0 +1,82 @@
+#![allow(clippy::expect_used)]
+
+use super::{implicit_path, normalize_path, write_atomically};
+use std::path::PathBuf;
+
+#[test]
+fn thumbnail_output_is_png_and_does_not_duplicate_its_extension() {
+    assert_eq!(
+        normalize_path(PathBuf::from("scan.png.png")).expect("png"),
+        PathBuf::from("scan.png")
+    );
+    assert!(normalize_path(PathBuf::from("scan.jpg")).is_err());
+    assert!(normalize_path(PathBuf::from("scan")).is_err());
+}
+
+#[test]
+fn thumbnail_overwrite_publishes_a_complete_png_without_a_temp_sibling() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory.path().join("scan.png");
+    std::fs::write(&destination, b"previous thumbnail").expect("seed thumbnail");
+    let image = image::RgbaImage::from_pixel(3, 2, image::Rgba([12, 34, 56, 255]));
+
+    write_atomically(&destination, &image, true).expect("publish thumbnail");
+
+    let decoded = image::open(&destination).expect("decode published thumbnail");
+    assert_eq!(decoded.width(), 3);
+    assert_eq!(decoded.height(), 2);
+    assert!(
+        std::fs::read_dir(directory.path())
+            .expect("read directory")
+            .filter_map(Result::ok)
+            .all(|entry| !entry.file_name().to_string_lossy().contains(".occluview-"))
+    );
+}
+
+#[test]
+fn implicit_thumbnail_naming_never_returns_an_occupied_destination() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    for index in 0..1000 {
+        let name = match index {
+            0 => "scan.png".to_owned(),
+            1 => "scan-thumb.png".to_owned(),
+            _ => format!("scan-thumb-{index}.png"),
+        };
+        std::fs::write(directory.path().join(name), b"existing image").expect("seed image");
+    }
+    let destination = implicit_path(&directory.path().join("scan.obj"));
+    assert!(
+        destination.is_err(),
+        "exhausted implicit output names must refuse to overwrite"
+    );
+    assert_eq!(
+        std::fs::read(directory.path().join("scan-thumb-999.png")).expect("existing image"),
+        b"existing image"
+    );
+}
+
+#[test]
+fn implicit_thumbnail_publication_preserves_a_file_created_during_rendering() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = implicit_path(&directory.path().join("scan.obj"))
+        .expect("implicit name");
+    std::fs::write(&destination, b"companion created during rendering")
+        .expect("concurrent image");
+    let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]));
+    let result = write_atomically(&destination, &image, false);
+    assert!(
+        result.is_err(),
+        "implicit output must refuse a publication collision"
+    );
+    assert_eq!(
+        std::fs::read(&destination).expect("preserved companion"),
+        b"companion created during rendering"
+    );
+    assert_eq!(
+        std::fs::read_dir(directory.path())
+            .expect("directory")
+            .count(),
+        1,
+        "temporary image must be removed"
+    );
+}

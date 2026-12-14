@@ -1,4 +1,10 @@
-//! Background worker for contact field measurements.
+//! Background thread that measures contact fields.
+//!
+//! One job runs at a time. A new submission replaces any queued job and
+//! cancels the running one. Results carry the generation and request they
+//! were produced for, and the viewer discards superseded answers. A spawn
+//! failure, a panic, or a poisoned lock makes the worker unusable; the next
+//! measurement request replaces it.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -12,16 +18,19 @@ use occluview_contact::{compute_contact_field, ContactDiagnostics, ContactSettin
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ContactJobKeys {
-    /// Geometry identity and pose of the marked layer.
+    /// `(geometry id, pose hash)` of the marked layer.
     pub(crate) subject: (u64, u64),
-    /// Geometry identity and pose of the surface it is measured against.
+    /// `(geometry id, pose hash)` of the surface it is measured against.
     pub(crate) antagonist: (u64, u64),
+    /// Whether the measurement flattens each penetration patch to its deepest value.
     pub(crate) flatten_patches: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ContactFailure {
+    /// A layer carries no triangle.
     NoSurface,
+    /// The worker could not produce a field.
     WorkerFailed,
 }
 
@@ -180,6 +189,7 @@ impl ContactWorker {
             || self.has_failed()
     }
 
+    /// Whether the worker can no longer run: spawn failed, the thread panicked, or a lock was poisoned.
     pub(crate) fn has_failed(&self) -> bool {
         self.unusable.load(Ordering::Acquire)
     }
@@ -226,7 +236,7 @@ impl ContactWorker {
 
     #[cfg(test)]
     #[must_use]
-    pub(crate) fn latest_request(&self) -> Option<u64> {
+    fn latest_request(&self) -> Option<u64> {
         match self.request_sequence.load(Ordering::SeqCst) {
             0 => None,
             request => Some(request),

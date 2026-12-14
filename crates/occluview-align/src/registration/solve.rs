@@ -10,7 +10,7 @@ const DAMPING: f64 = 1e-9;
 /// Factor by which a rejected solve raises the diagonal load.
 const DAMPING_GROWTH: f64 = 100.;
 
-/// Loaded solve attempts before `step` gives up.
+/// Damped solve attempts before `step` gives up.
 const DAMPING_TRIES: usize = 5;
 
 /// Sweep upper bound for the cyclic Jacobi eigen decomposition.
@@ -117,7 +117,8 @@ impl PlaneSystem {
 
 /// Finite solution of a symmetric positive definite system by Cholesky factors.
 ///
-/// Returns `None` when a pivot is not positive or the result is not finite.
+/// Returns `None` when a pivot is at most `f64::MIN_POSITIVE`, is NaN, or the
+/// result is not finite.
 pub(super) fn solve_symmetric<const N: usize>(
     matrix: &[[f64; N]; N],
     right: &[f64; N],
@@ -163,8 +164,9 @@ pub(super) fn solve_symmetric<const N: usize>(
 /// Eigenvalues in rising order and their unit vectors, by cyclic Jacobi rotations.
 ///
 /// `matrix` must be symmetric. `vectors[mode][component]` belongs to `values[mode]`.
-/// The sweep loop stops when the largest off-diagonal magnitude is at most 1e-15
-/// or after [`JACOBI_SWEEPS`] sweeps.
+/// Each sweep visits every upper-triangle pair once. The loop stops after a
+/// sweep in which every off-diagonal entry it read was at most 1e-15, or after
+/// [`JACOBI_SWEEPS`] sweeps.
 pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f64; N]; N]) {
     let mut vectors = [[0f64; N]; N];
     for (index, row) in vectors.iter_mut().enumerate() {

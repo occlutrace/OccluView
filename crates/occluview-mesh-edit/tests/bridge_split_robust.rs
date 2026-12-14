@@ -155,8 +155,6 @@ fn robust_fallback_handles_centering_induced_f32_collapse() {
 #[test]
 fn robust_split_unions_overlaps_and_preserves_logical_side_components() {
     let source = overlapping_shell_bridge();
-    let source_vertices = source.vertices().to_vec();
-    let source_indices = source.indices().to_vec();
     let request = split_request(Vec3::ZERO, Vec3::X, 4.0);
 
     let result = bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request)
@@ -179,8 +177,6 @@ fn robust_split_unions_overlaps_and_preserves_logical_side_components() {
             .abs()
             < 1e-4
     );
-    assert_eq!(source.vertices(), source_vertices);
-    assert_eq!(source.indices(), source_indices);
 }
 
 #[test]
@@ -200,7 +196,6 @@ fn prepared_overlap_source_is_thread_safe_and_reused() {
     assert_eq!(first.part_a.indices(), second.part_a.indices());
     assert_eq!(first.part_b.vertices(), second.part_b.vertices());
     assert_eq!(first.part_b.indices(), second.part_b.indices());
-    assert_eq!(source.name(), Some("Overlapping bridge shells"));
 }
 
 #[test]

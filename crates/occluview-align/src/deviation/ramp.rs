@@ -25,7 +25,7 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
         .par_iter()
         .zip(map.validity.par_iter())
         .map(|(value, state)| {
-            // Non-finite measured values are no data; paint them grey.
+            // Non-finite measured values are no data; paint them gray.
             if *state == Validity::Measured && value.is_finite() {
                 ramp_color(f64::from(*value), ramp)
             } else {
@@ -61,7 +61,7 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     }
     let position = match ramp.mode {
         RampMode::Magnitude => position,
-        // Signed spans the table with zero at the green centre.
+        // Signed spans the table with zero at the green center.
         RampMode::Signed => f64::midpoint(position.copysign(value_mm), 1.0),
     };
     let [red, green, blue] = sample_ramp(&MAGNITUDE_RAMP, position);
@@ -98,7 +98,7 @@ fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
 /// Display scale from the summary p95, rounded up to a listed step.
 ///
 /// The scale is at least 0.01 mm; above the last listed step it rounds up to a whole
-/// millimetre. Without a summary, or with a non-finite p95, it returns 0.01 mm.
+/// millimeter. Without a summary, or with a non-finite p95, it returns 0.01 mm.
 #[must_use]
 pub fn suggested_scale_mm(stats: &DeviationStats) -> f64 {
     const FLOOR_MM: f64 = 0.01;

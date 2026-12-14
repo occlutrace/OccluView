@@ -102,13 +102,14 @@ mod tests {
     use super::*;
     use crate::preview_scene::test_support::{binary_stl_preview_smoke_mesh, binary_stl_triangle};
 
+    fn loaded_stl(bytes: &[u8], message: &str) -> PreviewSceneState {
+        PreviewSceneState::from_bytes(Some("stl"), bytes).expect(message)
+    }
+
     #[test]
     fn preview_scene_focus_hits_visible_surface() {
-        let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-        assert!(state.is_ok(), "preview state should load a simple STL");
-        let Ok(mut state) = state else {
-            panic!("required test setup or expected result was missing");
-        };
+        let mut state =
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
         state.camera.orbit_pivot = Vec3::new(999.0, 999.0, 999.0);
 
         let moved = state.focus_pointer(Vec2::new(160.0, 90.0), [320, 180]);
@@ -121,11 +122,8 @@ mod tests {
 
     #[test]
     fn preview_scene_interaction_methods_report_meaningful_changes() {
-        let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-        assert!(state.is_ok(), "preview state should load a simple STL");
-        let Ok(mut state) = state else {
-            panic!("required test setup or expected result was missing");
-        };
+        let mut state =
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
 
         assert!(state.orbit_drag_delta(Vec2::new(28.0, 22.0), [320, 180]));
         assert!(state.pan_drag(Vec2::new(18.0, -12.0), [320, 180]));
@@ -134,11 +132,8 @@ mod tests {
 
     #[test]
     fn preview_orbit_uses_same_relative_motion_as_main_viewer() {
-        let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-        assert!(state.is_ok(), "preview state should load a simple STL");
-        let Ok(mut state) = state else {
-            panic!("required test setup or expected result was missing");
-        };
+        let mut state =
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
 
         assert!(
             state.orbit_drag_delta(Vec2::new(900.0, 0.0), [320, 180]),
@@ -150,11 +145,8 @@ mod tests {
     #[test]
     fn preview_orbit_matches_main_viewer_direction_for_right_and_down_drags() {
         fn assert_matches_main_viewer(drag_delta_px: Vec2) {
-            let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle());
-            assert!(state.is_ok(), "preview state should load a simple STL");
-            let Ok(mut state) = state else {
-                panic!("required test setup or expected result was missing");
-            };
+            let mut state =
+                loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL");
 
             let before = state.camera;
             let viewport = [320, 180];
@@ -202,8 +194,7 @@ mod tests {
         let viewport_vec = Vec2::new(f32::from(viewport[0]), f32::from(viewport[1]));
 
         let fresh_preview = || {
-            PreviewSceneState::from_bytes(Some("stl"), &binary_stl_triangle())
-                .expect("preview state should load a simple STL")
+            loaded_stl(&binary_stl_triangle(), "preview state should load a simple STL")
         };
 
         let mut state = fresh_preview();
@@ -253,9 +244,10 @@ mod tests {
 
     #[test]
     fn fit_view_recenters_on_the_scene_after_panning_away() {
-        let mut state =
-            PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh())
-                .expect("preview state should load an asymmetric STL");
+        let mut state = loaded_stl(
+            &binary_stl_preview_smoke_mesh(),
+            "preview state should load an asymmetric STL",
+        );
 
         assert!(state.pan_drag(Vec2::new(240.0, -180.0), [320, 180]));
         assert!(state.zoom_scroll(600.0));
@@ -281,11 +273,10 @@ mod tests {
 
     #[test]
     fn preview_scene_rerender_changes_pixels_after_orbit_and_zoom() {
-        let state = PreviewSceneState::from_bytes(Some("stl"), &binary_stl_preview_smoke_mesh());
-        assert!(state.is_ok(), "preview state should load an asymmetric STL");
-        let Ok(mut state) = state else {
-            panic!("required test setup or expected result was missing");
-        };
+        let mut state = loaded_stl(
+            &binary_stl_preview_smoke_mesh(),
+            "preview state should load an asymmetric STL",
+        );
 
         let initial = state
             .render_rgba([320, 180])

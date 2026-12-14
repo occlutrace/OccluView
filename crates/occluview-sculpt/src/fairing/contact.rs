@@ -24,8 +24,10 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`; a direction within 1e-6 of the span of the held
-    /// normals is dropped, as is every direction once three are held.
+    /// Block motion along `normal`. A non-finite direction, or one whose length
+    /// after removing the held directions is at most 1e-6, is dropped; a kept
+    /// direction is normalized. At most three independent directions are held,
+    /// after which further calls add nothing.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
@@ -51,7 +53,7 @@ impl FairingContact {
     }
 }
 
-/// Work counters and the last projected residual of a contact-aware fairing solve.
+/// Work counters and the last projected step of a contact-aware fairing solve.
 #[derive(Default, Debug)]
 pub struct FairingContactStats {
     /// Outer active-set iterations started.
@@ -66,13 +68,14 @@ pub struct FairingContactStats {
 
 /// Fair one selection under a caller-owned position constraint; contact removes
 /// forbidden motion only. `constrain` gets `(vertex, original, proposed)`; an
-/// untouched vertex must return its proposed position unchanged. `feature_size_mm`
-/// is the detail size removed, in millimeters. A selection or `feature_size_mm`
-/// invalid for [`crate::fair_selection`] leaves `out` empty. The counters cover the
-/// active-set phase only and stay zero when no projection changes a target. A
-/// non-finite target in the initial projection discards the whole result; a
-/// non-finite target during an active-set step stops that solve and keeps the
-/// last accepted positions.
+/// untouched vertex must return its proposed position unchanged. It is called more
+/// than once per free vertex and outer iteration, so it must be deterministic.
+/// `feature_size_mm` is the detail size removed, in millimeters. A selection or
+/// `feature_size_mm` invalid for [`crate::fair_selection`] leaves `out` empty. The
+/// counters cover the active-set phase only and stay zero when no projection
+/// changes a target. A non-finite target in the initial projection discards the
+/// whole result; a non-finite target during an active-set step stops that solve and
+/// keeps the last accepted positions.
 #[expect(
     clippy::too_many_arguments,
     reason = "public entry point mirrors the fair_selection argument list"
@@ -248,7 +251,9 @@ struct ContactSolveScratch {
 }
 
 impl ContactSolveScratch {
-    /// Symmetric Gauss-Seidel on P*A*P, not P*A^-1*P.
+    /// Symmetric Gauss-Seidel preconditioner for the projected system `P A P`:
+    /// one forward and one backward sweep, each accumulated value projected onto
+    /// the row's free directions before it is divided by the diagonal.
     fn gauss_seidel_sweep(
         &mut self,
         operator: &FreeOperator,

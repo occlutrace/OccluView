@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 
 use super::{closed_cube, closed_u_prism, exploded_cube_with_payload_seams, request};
-use super::super::rims::{
-    build_closed_cut_loops, build_cut_loops, build_cut_loops_with_provenance,
+use crate::bridge_split::rims::{
+    build_closed_cut_loops, build_closed_cut_loops_with_provenance, build_cut_loops,
+    build_cut_loops_with_provenance,
 };
 use crate::bridge_split::cap::cap_open_part;
-use crate::bridge_split::clip::{ClipProvenance, LineageKey, VertexLineage};
+use crate::bridge_split::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use crate::{
     split_bridge, validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers,
     MeshTopology,
@@ -124,6 +125,74 @@ fn strict_walker_refuses_an_ambiguous_source_edge() {
         Err(BridgeSplitError::DamagedCutRim { reason })
             if reason == "cut rim contains an ambiguous source edge"
     ));
+}
+
+#[test]
+fn strict_walker_refuses_two_source_lineages_at_one_position() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 0]];
+    let lineage = |vertex: u32, fan: usize| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan },
+        ambiguous: false,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: vec![
+            [lineage(0, 0), lineage(1, 0)],
+            [lineage(1, 0), lineage(2, 0)],
+            [lineage(2, 0), lineage(0, 1)],
+        ],
+    };
+
+    assert!(matches!(
+        build_cut_loops_with_provenance(&mesh, &edges, &provenance),
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "cut rim has ambiguous source lineage at a vertex"
+    ));
+}
+
+#[test]
+fn surface_recovery_marks_an_ambiguous_edge_cycle_uncapped() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 1.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]];
+    let lineage = |vertex: u32| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan: 0 },
+        ambiguous: false,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: edges
+            .iter()
+            .map(|&[first, second]| [lineage(first), lineage(second)])
+            .collect(),
+    };
+
+    let loops = build_closed_cut_loops_with_provenance(&mesh, &edges, &provenance)
+        .expect("the simple cycle is still recovered");
+
+    assert_eq!(loops.len(), 1);
+    assert_eq!(loops[0].vertices.len(), 4);
+    assert!(!loops[0].bounds_only);
+    assert!(!loops[0].cap_eligible);
 }
 
 #[test]

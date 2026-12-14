@@ -1,7 +1,8 @@
 use glam::{Vec2, Vec3};
 
-use super::*;
 use crate::Aabb;
+
+use super::*;
 
 fn cube_bbox() -> Aabb {
     Aabb::from_min_max(Vec3::new(-10.0, -10.0, -10.0), Vec3::new(10.0, 10.0, 10.0))

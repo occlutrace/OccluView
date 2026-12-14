@@ -84,8 +84,9 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts at least `same` apart, plus given starts
-/// that duplicate no kept one. Ties break by family order, then proposal.
+/// Keep the best-supported `most` starts, no two with the same facing sign closer
+/// than `same`, plus given starts that duplicate no kept one. Ties break by family
+/// order, then proposal.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -298,6 +299,19 @@ mod tests {
         let shifts: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
         assert_eq!(shifts, [0.1, 5., 20.]);
         assert!((apart(&starts[0].pose, &starts[1].pose, &probes) - 4.9).abs() < 1e-12);
+    }
+
+    #[test]
+    fn opposite_facing_starts_survive_a_shortlist_at_the_same_pose() {
+        let probes = probes(10);
+        let mut starts = vec![
+            start(0., 10., SeedOrigin::FeatureSame),
+            start(0., 9., SeedOrigin::FeatureSame),
+        ];
+        starts[1].sign = -1.;
+        shortlist(&mut starts, &probes, 1., 2);
+        assert_eq!(starts.len(), 2);
+        assert!(starts.iter().any(|start| start.sign < 0.));
     }
 
     #[test]
