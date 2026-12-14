@@ -2,7 +2,8 @@ use glam::Vec3;
 
 use crate::cap_support::TakenTriangles;
 
-/// An ear whose shortest altitude is under this fraction of its longest edge is a needle.
+/// An ear whose altitude to its longest edge is at most this fraction of that edge is a
+/// needle.
 const EAR_NEEDLE_FRACTION: f32 = 0.02;
 
 pub(super) struct EarRing {
@@ -26,7 +27,8 @@ impl EarRing {
         }
     }
 
-    /// Winding, doubled area vector and fold cosine; `None` for a needle.
+    /// The ear `[before, after, point]`, its doubled area vector and its fold cosine; `None`
+    /// for a needle.
     fn ear(&self, points: &[Vec3], point: usize) -> Option<([usize; 3], Vec3, f32)> {
         let (before, after) = (self.prev[point], self.next[point]);
         let chord = points[after] - points[before];
@@ -56,6 +58,7 @@ impl EarRing {
         Some(([before, after, point], doubled, straightness))
     }
 
+    /// Remove `point`; the new chord takes the emitted ear's normal.
     fn clip(&mut self, point: usize, doubled: Vec3) {
         let (before, after) = (self.prev[point], self.next[point]);
         self.next[before] = after;
@@ -66,7 +69,8 @@ impl EarRing {
     }
 }
 
-/// Clip ears off `ring` to `target` points, skipping folds and taken triangles.
+/// Clip ears off `ring` until it holds `target` points (at least 3), straightest first, and
+/// never an ear that folds back or a `taken` triangle; stops early when no ear qualifies.
 pub(super) fn clip_ears(
     points: &[Vec3],
     ring: &mut EarRing,
@@ -75,6 +79,7 @@ pub(super) fn clip_ears(
     triangles: &mut Vec<[usize; 3]>,
 ) {
     let target = target.max(3);
+    // An ear whose neighbour was clipped this round has stale data.
     let mut touched = vec![usize::MAX; points.len()];
     let mut round = 0_usize;
     while ring.len > target {

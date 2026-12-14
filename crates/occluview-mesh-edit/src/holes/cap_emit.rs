@@ -24,10 +24,11 @@ use crate::holes_walk::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
-/// Rims at least this long take a shaped cap; shorter rims start with a plain lid.
+/// Rims at least this long try a shaped cap; shorter rims start with a plain lid.
 const MIN_SHAPED_LOOP: usize = 8;
 
-/// Rims longer than this skip the planar shaped base and use the membrane.
+/// Rims longer than this skip the planar shaped base: a long rim's planar projection can
+/// fold over itself, so the 3D membrane is tried instead.
 const MAX_PLANAR_LOOP: usize = 4096;
 
 /// Neighbor rings that give way when a vertex runs into something.
@@ -59,7 +60,7 @@ struct Rim<'a> {
     vertices: &'a [usize],
     positions: Vec<Vec3>,
     neighbourhood: HashSet<usize>,
-    /// Vertices of each rim edge's support.
+    /// Support of the scan triangle across each rim edge.
     support: Vec<RimSupport>,
     /// Surface triangles on the rim, as sorted local triples.
     taken: TakenTriangles,

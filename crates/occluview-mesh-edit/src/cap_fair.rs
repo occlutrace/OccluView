@@ -8,8 +8,10 @@ use crate::numeric::count_as_f32;
 
 /// Most relaxation sweeps per level.
 const MAX_FAIR_SWEEPS: usize = 160;
+
 /// Stop when no vertex moves more than this fraction of the cap scale.
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
+
 /// Clamp on a triangle's cotangents; near-degenerate triangles would otherwise
 /// dominate the hinge weights.
 const COTANGENT_LIMIT: f32 = 1.0e3;
