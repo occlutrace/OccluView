@@ -74,7 +74,7 @@ fn deliver_answer(app: &OccluViewApp, request: ContactRequest, failure: ContactF
         .expect("a worker");
     worker.publish_for_tests(ContactCompletion {
         generation: worker.generation(),
-        request_id: request.id,
+        request_id: request.request_id,
         keys: request.keys,
         outcome: ContactOutcome::Failed(failure),
     });
@@ -88,7 +88,7 @@ fn deliver_measured_answer(app: &OccluViewApp, request: ContactRequest) {
         .expect("a worker");
     worker.publish_for_tests(ContactCompletion {
         generation: worker.generation(),
-        request_id: request.id,
+        request_id: request.request_id,
         keys: request.keys,
         outcome: ContactOutcome::Measured {
             subject_signed_mm: vec![-0.05; 3],
@@ -117,7 +117,10 @@ fn an_answer_for_a_superseded_reading_is_not_applied_to_the_current_one() {
 
     assert!(open_contacts_on(&mut app, third));
     let current = pending(&app);
-    assert_ne!(superseded.id, current.id, "asking again is a new request");
+    assert_ne!(
+        superseded.request_id, current.request_id,
+        "asking again is a new request"
+    );
     assert_ne!(superseded.keys, current.keys, "about different surfaces");
 
     deliver_answer(&app, superseded, ContactFailure::NoSurface);
@@ -140,8 +143,8 @@ fn an_answer_for_a_superseded_reading_is_not_applied_to_the_current_one() {
             .tools
             .contacts
             .pending_request()
-            .map(|request| request.id),
-        Some(current.id),
+            .map(|request| request.request_id),
+        Some(current.request_id),
         "this reading is still waiting for the answer it asked for"
     );
 }
@@ -420,7 +423,7 @@ fn a_dropped_answer_releases_the_request_so_the_scene_can_be_measured_again() {
          the reading asks for"
     );
     assert_ne!(
-        resubmitted.id, request.id,
+        resubmitted.request_id, request.request_id,
         "and it is a new measurement, not the request whose answer was dropped"
     );
 }
@@ -466,7 +469,7 @@ fn a_matching_measurement_completed_during_a_drag_is_dropped_and_retried() {
         .sync_contacts_with_scene(&ctx);
     let retry = pending(&app);
     assert_eq!(retry.keys, keys);
-    assert_ne!(retry.id, request.id);
+    assert_ne!(retry.request_id, request.request_id);
 }
 
 #[test]

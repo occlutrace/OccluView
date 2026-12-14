@@ -37,6 +37,7 @@ pub(crate) enum ContactFailure {
 pub(crate) struct ContactJob {
     /// Generation that scopes results; another generation's result is stale.
     pub(crate) generation: u64,
+    /// Assigned by `ContactWorker::submit`; the value the caller passes is ignored.
     pub(crate) request_id: u64,
     pub(crate) keys: ContactJobKeys,
     /// World-space subject vertex positions, xyz triples.
@@ -51,8 +52,9 @@ pub(crate) struct ContactJob {
 pub(crate) enum ContactOutcome {
     /// A field landed, one value per vertex on each side.
     Measured {
-        /// Signed millimetres per subject vertex, in subject vertex order.
+        /// Signed millimeters per subject vertex, in subject vertex order.
         subject_signed_mm: Vec<f32>,
+        /// Signed millimeters per antagonist vertex, in antagonist vertex order.
         antagonist_signed_mm: Vec<f32>,
         stats: ContactStats,
         diagnostics: ContactDiagnostics,
@@ -261,6 +263,7 @@ impl ContactWorker {
     }
 
     /// Queue a job, replacing any queued job and cancelling the current run.
+    /// Returns the request id, or `None` when the worker has failed or cannot be used.
     #[must_use]
     pub(crate) fn submit(&self, job: ContactJob) -> Option<u64> {
         self.submit_with_queue_hook(job, || {})
