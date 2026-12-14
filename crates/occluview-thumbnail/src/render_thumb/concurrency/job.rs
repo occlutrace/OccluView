@@ -31,6 +31,7 @@ pub(in crate::render_thumb) enum ThumbnailJobOutcome<T> {
 
 #[cfg(test)]
 pub(super) fn run_thumbnail_job_within<T, F>(
+    gate: &ThumbnailJobGate,
     timeout: Duration,
     work: F,
 ) -> ThumbnailJobOutcome<T>
@@ -39,7 +40,7 @@ where
     F: FnOnce(mpsc::SyncSender<ThumbnailJobProgress<T>>) + Send + 'static,
 {
     let deadline = Instant::now() + timeout;
-    run_thumbnail_job_by_deadline(deadline, work)
+    run_thumbnail_job_in_gate(gate, deadline, work)
 }
 
 /// Run `work` on a worker under an absolute deadline.
@@ -51,7 +52,19 @@ where
     T: Send + 'static,
     F: FnOnce(mpsc::SyncSender<ThumbnailJobProgress<T>>) + Send + 'static,
 {
-    let Some(permit) = ThumbnailJobGate::shared().acquire_by(deadline) else {
+    run_thumbnail_job_in_gate(ThumbnailJobGate::shared(), deadline, work)
+}
+
+fn run_thumbnail_job_in_gate<T, F>(
+    gate: &ThumbnailJobGate,
+    deadline: Instant,
+    work: F,
+) -> ThumbnailJobOutcome<T>
+where
+    T: Send + 'static,
+    F: FnOnce(mpsc::SyncSender<ThumbnailJobProgress<T>>) + Send + 'static,
+{
+    let Some(permit) = gate.acquire_by(deadline) else {
         return ThumbnailJobOutcome::SetupTimedOut;
     };
     run_thumbnail_job_with_permit(permit, deadline, work)
