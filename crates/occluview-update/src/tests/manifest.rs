@@ -38,6 +38,14 @@ fn version_parsing_trims_surrounding_whitespace() {
 }
 
 #[test]
+fn version_parsing_rejects_a_repeated_v_prefix() {
+    assert!(matches!(
+        parse_version("vv1.2.3"),
+        Err(UpdateError::BadManifest(_))
+    ));
+}
+
+#[test]
 fn manifest_parses_platform_entries() {
     let manifest: Manifest = serde_json::from_str(
         r#"{
@@ -203,6 +211,21 @@ fn a_manifest_declaring_a_newer_schema_is_refused() {
     assert!(
         matches!(result, Err(UpdateError::BadManifest(_))),
         "a newer schema must be refused, got {result:?}"
+    );
+}
+
+#[test]
+fn a_manifest_declaring_schema_zero_is_refused() {
+    let (keypair, pubkey) = test_keypair();
+    let manifest = br#"{"schema": 0, "version": "9.9.9", "platforms": {}}"#.to_vec();
+    let signature = sign(&keypair, &manifest).into_bytes();
+    let manifest_url = serve_once(manifest, "/latest.json");
+    let sig_url = serve_once(signature, "/latest.json.minisig");
+
+    let result = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0");
+    assert!(
+        matches!(result, Err(UpdateError::BadManifest(_))),
+        "schema 0 is not a supported manifest, got {result:?}"
     );
 }
 
