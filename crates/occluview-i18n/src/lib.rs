@@ -291,4 +291,56 @@ mod tests {
         let catalog = Catalog::build("de").expect("de builds");
         assert_eq!(catalog.number_format(), NumberFormat::for_tag("de"));
     }
+
+    #[test]
+    fn embedded_tag_lists_agree_and_every_catalog_parses() {
+        let mut source_tags: Vec<&str> = EMBEDDED_SOURCES.iter().map(|(tag, _)| *tag).collect();
+        source_tags.sort_unstable();
+        let mut declared = EMBEDDED_TAGS.to_vec();
+        declared.sort_unstable();
+        assert_eq!(
+            source_tags, declared,
+            "EMBEDDED_TAGS and EMBEDDED_SOURCES disagree"
+        );
+        for tag in EMBEDDED_TAGS {
+            assert!(Catalog::build(*tag).is_ok(), "{tag} does not parse");
+        }
+    }
+
+    #[test]
+    fn attribute_ids_select_the_attribute_value() {
+        let source = "greeting = Hello\n    .short = Hi\n";
+        let catalog = Catalog::from_source("en", source).expect("fixture parses");
+        assert_eq!(catalog.text("greeting").as_deref(), Some("Hello"));
+        assert_eq!(catalog.text("greeting.short").as_deref(), Some("Hi"));
+        assert_eq!(catalog.text("greeting.missing"), None);
+    }
+
+    #[test]
+    fn unshipped_known_tags_render_english() {
+        let german = LocalizedCatalog::for_tag("de-DE");
+        assert_eq!(
+            german.text("settings-language-label").as_deref(),
+            Some("Sprache")
+        );
+        let japanese = LocalizedCatalog::for_tag("ja");
+        assert_eq!(
+            japanese.text("settings-language-label").as_deref(),
+            Some("Language")
+        );
+    }
+
+    #[test]
+    fn zero_fraction_digits_omit_the_decimal_separator() {
+        assert_eq!(NumberFormat::for_tag("en").decimal(1234.0, 0), "1,234");
+        assert_eq!(NumberFormat::for_tag("de").decimal(1234.0, 0), "1.234");
+    }
+
+    #[test]
+    fn non_finite_values_render_without_separators() {
+        let format = NumberFormat::for_tag("en");
+        assert_eq!(format.decimal(f64::NAN, 2), "NaN");
+        assert_eq!(format.decimal(f64::INFINITY, 2), "inf");
+        assert_eq!(format.decimal(f64::NEG_INFINITY, 2), "-inf");
+    }
 }
