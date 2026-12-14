@@ -283,7 +283,7 @@ fn accepted_point_fit_requests_a_repaint_for_the_idle_loop() {
     let mut app = test_app("align-accepted-job-repaints");
     let ctx = app.ui.repaint_ctx.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
-    // egui drops duplicate callbacks while one is pending.
+    // egui calls the callback only when the new repaint is sooner than the one already scheduled.
     ctx.set_request_repaint_callback(move |_| {
         let _ = sender.send(());
     });

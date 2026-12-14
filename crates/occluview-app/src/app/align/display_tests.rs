@@ -1,9 +1,11 @@
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::*;
+
+use occluview_core::OverlayKind;
+
 use crate::app::align::test_support::app_with_a_pair;
 use crate::app::OccluViewApp;
-use occluview_core::OverlayKind;
 
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &occluview_core::SceneMesh {
     app.workspace.scenes[0]

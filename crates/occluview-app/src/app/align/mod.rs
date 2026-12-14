@@ -311,7 +311,8 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Measure, Vec::new());
     }
 
-    /// Keep a queued measurement tied to the visible, currently authorized map.
+    /// Whether a job of `kind` is still authorized: only a measurement needs a
+    /// visible, authorized map.
     fn align_measure_allowed(&self, kind: AlignJobKind) -> bool {
         kind != AlignJobKind::Measure
             || (self.alignment_measurement_ready() && self.tools.align.settings.show_deviation)
