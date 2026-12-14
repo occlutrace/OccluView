@@ -70,6 +70,19 @@ fn overwrite_temp_files_are_unique_siblings_of_the_destination() {
     std::fs::remove_file(second_path).expect("remove second temp");
 }
 
+#[test]
+fn a_long_destination_file_name_still_gets_a_sibling_temporary() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory
+        .path()
+        .join(format!("{}.obj", "a".repeat(240)));
+    let (temporary, file) =
+        create_export_temp(&destination, None).expect("a long destination name");
+    drop(file);
+    assert_eq!(temporary.parent(), destination.parent());
+    std::fs::remove_file(temporary).expect("remove temp");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_staged_overwrite_takes_the_destination_mode() {
@@ -125,6 +138,28 @@ fn a_publish_without_link_support_still_never_replaces_a_destination() {
     );
 }
 
+#[cfg(not(windows))]
+#[test]
+fn publishing_a_new_export_keeps_the_destination_and_temporary_on_collision() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let temporary = directory.path().join("staged.tmp");
+    let destination = directory.path().join("scan.obj");
+    std::fs::write(&temporary, b"new export").expect("stage temporary");
+    std::fs::write(&destination, b"existing export").expect("seed destination");
+
+    let error = publish_new_export_file(&temporary, &destination)
+        .expect_err("an existing destination must not be replaced");
+    assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(
+        std::fs::read(&destination).expect("read destination"),
+        b"existing export"
+    );
+    assert_eq!(
+        std::fs::read(&temporary).expect("read temporary"),
+        b"new export"
+    );
+}
+
 // Only AlreadyExists skips the copy fallback.
 #[cfg(not(windows))]
 #[test]
@@ -143,4 +178,22 @@ fn a_link_collision_stays_classified_and_other_failures_fall_back() {
             "{kind:?} means the filesystem could not link, so the fallback applies"
         );
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_missing_path_and_a_dangling_link_resolve_to_the_missing_target() {
+    use std::os::unix::fs::symlink;
+    let directory = tempfile::tempdir().expect("directory");
+    let missing = directory.path().join("missing.obj");
+    assert_eq!(
+        resolve_overwrite_destination(&missing).expect("missing path"),
+        missing
+    );
+    let link = directory.path().join("link.obj");
+    symlink("missing.obj", &link).expect("dangling link");
+    assert_eq!(
+        resolve_overwrite_destination(&link).expect("dangling link"),
+        missing
+    );
 }

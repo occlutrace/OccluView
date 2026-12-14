@@ -64,7 +64,7 @@ impl SceneContext<'_> {
         }
 
         let object_radius = {
-            let world_diagonal = entry.mesh.bbox_cached().size().length()
+            let world_diagonal = entry.mesh.bbox().size().length()
                 * crate::sculpt::tool::mean_uniform_scale(&entry.transform);
             (0.22 * world_diagonal).max(crate::cut::cut_manipulator::DEFAULT_DISC_RADIUS_MM)
         };

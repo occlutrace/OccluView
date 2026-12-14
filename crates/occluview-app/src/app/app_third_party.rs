@@ -54,7 +54,7 @@ impl SceneContext<'_> {
                     .max_height((ui.ctx().content_rect().height() - 180.0).clamp(48.0, 320.0))
                     .auto_shrink([false, false])
                     .show_rows(ui, row_height, lines.len(), |ui, rows| {
-                        // Licence text is preformatted; do not wrap it.
+                        // License text is preformatted; do not wrap it.
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                         for line in &lines[rows] {
                             ui.label(

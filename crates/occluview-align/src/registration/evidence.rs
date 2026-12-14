@@ -14,12 +14,14 @@ use crate::{
 /// Common surface cutoff in millimeters; a probe at or within it is common.
 pub(super) const COMMON_MM: f64 = 0.5;
 
+/// `SEATED_MM` is the seated cutoff in mm; `FACING` the smallest accepted facing cosine outside the coarse stage; `SIZE_PAIRS` the fewest matching pairs for a size trend.
 const SEATED_MM: f64 = 0.2;
 
 pub(super) const FACING: f64 = 0.5;
 
 const SIZE_PAIRS: usize = 200;
 
+/// `MIN_RADIUS_MM` is the RMS radius in millimeters a hold or size trend must exceed; `WEAK_SHARE` is the share of the strongest eigenvalue at or below which directions are weak.
 const MIN_RADIUS_MM: f64 = 0.5;
 
 const WEAK_SHARE: f64 = 1e-6;
@@ -185,7 +187,9 @@ pub(super) fn hold(shared: &[Shared]) -> Option<Hold> {
     })
 }
 
-/// Share by which the moving surface must grow to fit the fixed surface near `pose`.
+/// Signed relative size change of the moving surface that best fits the fixed
+/// surface near `pose`, as a share of its size; `None` with fewer than
+/// [`SIZE_PAIRS`] pairs, an RMS radius at or below [`MIN_RADIUS_MM`], or no solve.
 pub(super) fn size_trend<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -237,7 +241,9 @@ pub(super) fn size_trend<T: Target>(
     solve_symmetric(&matrix, &right).map(|found| found[6] / radius)
 }
 
-/// Largest drift in millimeters and turn in degrees when each eighth is left out.
+/// Largest center drift in millimeters and largest turn in degrees when each
+/// non-empty eighth of the surface is left out of seating; `None` when a
+/// leave-out seating ends for another reason.
 pub(super) fn left_out_drift<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -245,6 +251,9 @@ pub(super) fn left_out_drift<T: Target>(
     centre: DVec3,
     schedule: &Schedule<'_>,
 ) -> Option<[f64; 2]> {
+    if probes.is_empty() {
+        return None;
+    }
     let part = |probe: &Probe| {
         let offset = pose.apply(probe.position) - centre;
         usize::from(offset.x >= 0.)
@@ -448,6 +457,21 @@ mod tests {
         assert_eq!(
             evidence.overlap_smaller,
             Metric::Missing(MissingReason::NotEvaluated)
+        );
+    }
+
+    #[test]
+    fn an_empty_surface_has_no_leave_out_drift() {
+        let flat = sheet(10., |_, _| 0.);
+        let schedule = Schedule {
+            meet: SAME,
+            reaches: &[0.5],
+            rounds: 1,
+            stop: &|| None::<RefinementTermination>,
+        };
+        assert_eq!(
+            left_out_drift(&[], &flat, Rigid::IDENTITY, DVec3::ZERO, &schedule),
+            None
         );
     }
 }

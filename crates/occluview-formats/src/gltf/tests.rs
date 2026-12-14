@@ -38,6 +38,41 @@ fn incompatible_glb_materials_are_refused() {
 }
 
 #[test]
+fn a_mesh_with_two_primitives_sharing_one_material_is_accepted() {
+    let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
+    let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+    doc["materials"] = serde_json::json!([{}]);
+    doc["meshes"][0]["primitives"][0]["material"] = serde_json::json!(0);
+    let second = doc["meshes"][0]["primitives"][0].clone();
+    doc["meshes"][0]["primitives"]
+        .as_array_mut()
+        .expect("primitives")
+        .push(second);
+    let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin);
+    let mesh = read(&bytes).expect("two primitives sharing one material are representable");
+    assert_eq!(mesh.triangle_count(), 2);
+}
+
+#[test]
+fn primitives_with_different_materials_across_nodes_are_refused() {
+    let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
+    let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+    doc["materials"] = serde_json::json!([{}, {}]);
+    doc["meshes"] = serde_json::json!([
+        {"primitives": [{"attributes": {"POSITION": 0}, "indices": 1, "material": 0}]},
+        {"primitives": [{"attributes": {"POSITION": 0}, "indices": 1, "material": 1}]}
+    ]);
+    doc["nodes"] = serde_json::json!([{"mesh": 0}, {"mesh": 1}]);
+    doc["scenes"] = serde_json::json!([{"nodes": [0, 1]}]);
+    let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin);
+    let error = read(&bytes).expect_err("merged materials from two nodes");
+    assert!(
+        format!("{error}").contains("multiple primitive materials"),
+        "{error}"
+    );
+}
+
+#[test]
 fn unrepresented_glb_base_color_properties_are_refused() {
     let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
     let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
@@ -554,5 +589,29 @@ fn an_index_sentinel_cannot_wrap_onto_a_valid_vertex() {
         format!("{error}").contains("index out of range for this primitive"),
         "the refusal should name the cause: {error}"
     );
+}
+
+#[test]
+fn the_scene_index_selects_that_scene() {
+    let bytes = edited_triangle_glb(|doc| {
+        doc["scenes"] = serde_json::json!([{"nodes": [1]}, {"nodes": [0]}]);
+        doc["nodes"] = serde_json::json!([
+            {"mesh": 0, "translation": [0, 0, 0]},
+            {"mesh": 0, "translation": [5, 0, 0]}
+        ]);
+        doc["scene"] = serde_json::json!(1);
+    });
+    let mesh = read(&bytes).expect("valid GLB");
+    assert_eq!(mesh.triangle_count(), 1);
+    assert_vec3_close(mesh.vertices()[0].position, [0.0, 0.0, 0.0]);
+}
+
+#[test]
+fn a_scene_index_out_of_range_is_refused() {
+    let bytes = edited_triangle_glb(|doc| {
+        doc["scene"] = serde_json::json!(1);
+    });
+    let error = read(&bytes).expect_err("scene index 1 does not exist");
+    assert!(format!("{error}").contains("scene out of range"), "{error}");
 }
 

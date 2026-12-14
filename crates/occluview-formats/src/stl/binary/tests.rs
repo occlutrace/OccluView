@@ -230,3 +230,33 @@ proptest! {
         );
     }
 }
+
+#[test]
+fn trailing_bytes_after_the_declared_count_are_malformed() {
+    let tri = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let mut bytes = build_binary_stl(&header_with_text("one triangle"), &[tri]);
+    bytes.push(0);
+    let error = read(&bytes).expect_err("a byte after the declared count must be refused");
+    assert!(matches!(
+        error,
+        FormatError::Malformed { offset, .. } if offset == FIRST_TRIANGLE_OFFSET + TRIANGLE_SIZE
+    ));
+}
+
+#[test]
+fn a_non_finite_normal_is_refused() {
+    let tri = [f32::NAN, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let bytes = build_binary_stl(&header_with_text("bad normal"), &[tri]);
+    let error = read(&bytes).expect_err("a non-finite normal must be refused");
+    assert!(matches!(error, FormatError::Malformed { .. }));
+}
+
+#[test]
+fn a_binary_stl_header_starting_with_solid_still_reads_as_binary() {
+    let mut header = [b' '; 80];
+    header[..6].copy_from_slice(b"solid ");
+    let tri = [0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let bytes = build_binary_stl(&header, &[tri]);
+    let mesh = crate::stl::read(&bytes).expect("a solid-looking binary header still reads as binary");
+    assert_eq!(mesh.triangle_count(), 1);
+}

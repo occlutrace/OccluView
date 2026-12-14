@@ -310,6 +310,17 @@ mod tests {
         .expect("document")
     }
 
+    fn single_accessor_document(element_type: &str, component_type: u32) -> schema::Document {
+        serde_json::from_value(serde_json::json!({
+            "accessors": [{
+                "count": 1,
+                "type": element_type,
+                "componentType": component_type
+            }]
+        }))
+        .expect("document")
+    }
+
     #[test]
     fn accessor_range_rejects_offset_overflow() {
         let mut doc = accessor_document();
@@ -578,5 +589,46 @@ mod tests {
         let error = read_f32_vec3(&doc, 1, &[0; 36])
             .expect_err("accessor index 1 does not exist");
         assert!(error.to_string().contains("accessor out of range"), "{error}");
+    }
+
+    #[test]
+    fn texcoord_accessor_rejects_a_non_vec2_type() {
+        let doc = single_accessor_document("SCALAR", 5126);
+        let error = read_texcoord(&doc, 0, &[]).expect_err("TEXCOORD_0 must be VEC2");
+        assert!(
+            error.to_string().contains("VEC2 TEXCOORD_0 required"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn texcoord_accessor_rejects_an_unsupported_component_type() {
+        let doc = single_accessor_document("VEC2", 5122);
+        let error = read_texcoord(&doc, 0, &[]).expect_err("SHORT texcoords are unsupported");
+        assert!(error.to_string().contains("not supported"), "{error}");
+    }
+
+    #[test]
+    fn color_accessor_rejects_a_non_vec3_or_vec4_type() {
+        let doc = single_accessor_document("VEC2", 5126);
+        let error = read_color(&doc, 0, &[]).expect_err("COLOR_0 must be VEC3 or VEC4");
+        assert!(
+            error.to_string().contains("VEC3/VEC4 COLOR_0 required"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn color_accessor_rejects_an_unsupported_component_type() {
+        let doc = single_accessor_document("VEC3", 5123);
+        let error = read_color(&doc, 0, &[]).expect_err("USHORT colors are unsupported");
+        assert!(error.to_string().contains("not supported"), "{error}");
+    }
+
+    #[test]
+    fn position_accessor_rejects_a_non_vec3_type() {
+        let doc = single_accessor_document("SCALAR", 5126);
+        let error = read_f32_vec3(&doc, 0, &[]).expect_err("POSITION must be VEC3");
+        assert!(error.to_string().contains("VEC3 required"), "{error}");
     }
 }

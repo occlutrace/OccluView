@@ -3,16 +3,24 @@ use glam::Vec3;
 
 /// `#[repr(C)]` GPU vertex; positions in millimeters.
 #[repr(C)]
-#[derive(Copy, Clone, Debug, Default, Pod, Zeroable, PartialEq)]
+#[derive(Copy, Clone, Debug, Pod, Zeroable, PartialEq)]
 pub struct Vertex {
     /// Position in millimeters.
     pub position: [f32; 3],
-    /// Zero when the file supplied none.
+    /// Zero when missing; `Mesh::new` repairs non-empty triangle meshes, and
+    /// `Mesh::new_for_preview` fills them only when no vertex has a usable normal.
     pub normal: [f32; 3],
     /// RGBA bytes; opaque white when missing.
     pub color: [u8; 4],
     /// Texture coordinates; zero when the file supplied none.
     pub uv: [f32; 2],
+}
+
+impl Default for Vertex {
+    #[inline]
+    fn default() -> Self {
+        Self::at(Vec3::ZERO)
+    }
 }
 
 impl Vertex {
@@ -52,3 +60,6 @@ impl Vertex {
         self
     }
 }
+
+#[cfg(test)]
+mod tests;

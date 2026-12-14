@@ -1,7 +1,8 @@
 //! 3D file format readers and writers for OccluView meshes.
 //!
-//! Readers cover STL, PLY, OBJ, OFF and GLB; `.gltf` and 3MF are deferred. Units are
-//! reported, not applied. STL, PLY and OBJ honor [`MeshShading`].
+//! Readers cover STL, PLY, OBJ, OFF and GLB; `.gltf` and 3MF are deferred with
+//! [`FormatError::Deferred`]. Writers produce binary STL, binary little-endian PLY, OBJ
+//! and textured GLB. Units are reported, not applied. STL, PLY and OBJ honor [`MeshShading`].
 
 #![deny(unsafe_code)]
 // Test-only lint relaxation.
@@ -52,13 +53,15 @@ pub trait FormatReader {
     fn read(&self, bytes: &[u8]) -> Result<occluview_core::Mesh, FormatError>;
 }
 
-/// How a reader produces vertex normals.
+/// How a reader builds normals and whether it computes the principal frame.
+/// Point clouds keep authored normals and compute the principal frame under both variants.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum MeshShading {
-    /// Fill absent normals and build editing caches.
+    /// Repair absent or unusable normals on triangle meshes and compute the principal frame.
     #[default]
     Reconstructed,
-    /// Keep authored normals; skip the editing caches.
+    /// Keep authored normals on triangle meshes when any are usable, else smooth;
+    /// skip the principal frame.
     AsWritten,
 }
 

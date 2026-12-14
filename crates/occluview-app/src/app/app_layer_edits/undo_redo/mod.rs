@@ -112,7 +112,9 @@ fn mark_restored_scene_unsaved(document: &mut DocumentState, current: &Scene, re
         .collect::<BTreeMap<_, _>>();
     for entry in restored.meshes() {
         if previous.get(&entry.id()).is_none_or(|before| {
-            !Arc::ptr_eq(&before.mesh, &entry.mesh) || before.transform != entry.transform
+            !Arc::ptr_eq(&before.mesh, &entry.mesh)
+                || before.transform != entry.transform
+                || before.import_units() != entry.import_units()
         }) {
             document.mark_mesh_edits_unsaved(entry.id());
         }

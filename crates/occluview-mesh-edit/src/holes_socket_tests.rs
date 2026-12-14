@@ -1,7 +1,9 @@
 //! Socket capping end to end: lasso delete, interpolated caps, and rim healing.
 
-// Grid, dome, and polygon fixtures use conventional single-letter coordinates and indices.
-#![allow(clippy::many_single_char_names)]
+#![expect(
+    clippy::many_single_char_names,
+    reason = "grid, dome and polygon fixtures use single-letter coordinates and indices"
+)]
 
 use std::collections::{HashMap, HashSet};
 
@@ -10,6 +12,7 @@ use glam::Vec3;
 use crate::delete_crop::delete_selected_faces;
 use crate::holes::fill_holes;
 use crate::holes_cleanup::heal_boundary_rims;
+use crate::tests::open_edge_count;
 use crate::{EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology};
 
 #[test]
@@ -158,20 +161,6 @@ fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
         .collect()
 }
 
-/// Half-edges without an opposing twin; zero means closed.
-fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
-    let mut directed: HashSet<(u32, u32)> = HashSet::new();
-    for tri in mesh.indices.as_chunks::<3>().0 {
-        for e in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
-            directed.insert(e);
-        }
-    }
-    directed
-        .iter()
-        .filter(|&&(a, b)| !directed.contains(&(b, a)))
-        .count()
-}
-
 /// The socket closes watertight with no damaged rims.
 #[test]
 fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
@@ -270,10 +259,13 @@ fn close_holes_without_healing_refuses_lone_triangle_nick() {
         indices: vec![0, 1, 2],
         topology: MeshTopology::TriangleMesh,
     };
-    let report = fill_holes(&mesh, None, MeshEditOptions::default())
-        .expect("fill")
-        .report;
+    let options = MeshEditOptions {
+        protect_scan_border: false,
+        ..MeshEditOptions::default()
+    };
+    let report = fill_holes(&mesh, None, options).expect("fill").report;
     assert_eq!(report.healed_rims, 0, "default options must not heal");
+    assert_eq!(report.skipped_damaged_rims, 1, "the rim reaches the capper");
     // A lone triangle has no cap but its reverse twin, so none is filled.
     assert_eq!(report.filled_holes, 0);
 }

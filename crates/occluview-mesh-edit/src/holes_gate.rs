@@ -1,4 +1,4 @@
-//! Fill gating: boundary loops, size caps, rim ownership, soup guard.
+//! Fill gating: boundary-loop walking, scan-border threshold, size caps, rim hold, soup guard.
 
 use std::collections::{HashMap, HashSet};
 
@@ -24,7 +24,9 @@ pub(super) struct MarkedCorners {
     pub(super) edge_corners: Vec<bool>,
 }
 
-/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops.
+/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops. Updates
+/// `stats`: an open chain stopped at a region-edge vertex counts as partial once if it touches
+/// a marked corner; a short loop or other open chain counts as damaged if its start is marked.
 pub(super) fn collect_boundary_loops(
     mesh: &MeshEditBuffers,
     next_boundary_vertex: &BoundaryNextMap,
@@ -71,13 +73,13 @@ pub(super) fn collect_boundary_loops(
                     }
                     rim_for_vertex.extend(path.into_iter().map(|vertex| (vertex, rim_slot)));
                 } else if pointed_at {
-                    stats.skipped_degenerate += 1;
+                    stats.skipped_damaged += 1;
                 }
                 continue;
             }
         };
         if boundary_loop.len() < 3 {
-            stats.skipped_degenerate += usize::from(pointed_at);
+            stats.skipped_damaged += usize::from(pointed_at);
             continue;
         }
         for part in split_loop_at_coincident_positions(mesh, boundary_loop) {
@@ -151,6 +153,7 @@ pub(super) fn rim_exceeds_size_cap(
         .is_some_and(|limit_mm| perimeter_mm > f64::from(limit_mm))
 }
 
+/// How much a face selection covers a rim; see [`rim_hold`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum RimHold {
     Held,
@@ -158,7 +161,9 @@ pub(super) enum RimHold {
     Untouched,
 }
 
-/// Whether the mark holds a rim: half its edges marked and every owner inside.
+/// Whether `mark` holds a rim. `Held` when at least half the rim edges, rounded up, have a
+/// marked owner and every rim edge with an owner has it inside the mark's reach; `Partial`
+/// when at least one rim edge is marked but the rim is not held; `Untouched` when none are marked.
 pub(super) fn rim_hold(
     boundary_loop: &[usize],
     owner_by_edge: &DirectedEdgeOwners,

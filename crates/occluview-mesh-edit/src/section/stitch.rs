@@ -1,7 +1,9 @@
-use super::kernel::{SectionPolyline, SectionResult, Segment};
-use glam::DVec3;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+
+use glam::DVec3;
+
+use super::kernel::{SectionPolyline, SectionResult, Segment};
 
 /// Quantization scale: coordinates round to 1e-6 section units.
 const WELD_SCALE: f64 = 1.0e6;

@@ -1,9 +1,9 @@
 //! Recovery of closed cut rims from the clipper's cut edges.
 //!
 //! `build_cut_loops_with_provenance` needs one incoming and one outgoing segment
-//! at every cut position. `build_closed_cut_loops_with_provenance` walks an
-//! undirected graph: non-cycle components become bounds-only, ambiguous ones
-//! become uncapped rings.
+//! at every cut position. `build_closed_cut_loops_with_provenance` walks an undirected
+//! graph: a non-simple component becomes bounds-only; a simple cycle with an
+//! ambiguous edge or an ambiguous or unresolved vertex lineage becomes an uncapped ring.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -30,7 +30,7 @@ struct CutGraph {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CutPolicy {
-    /// Refuse a collapsed, opposing, branching or open rim.
+    /// Fail on a collapsed segment.
     Strict,
     /// Skip a collapsed segment instead of failing.
     Lenient,
@@ -48,19 +48,20 @@ struct CutScan {
     has_lineage: bool,
 }
 
+/// One recovered cut rim, or a bounds-only component.
 #[derive(Clone, Debug)]
 pub(in crate::bridge_split) struct CutLoop {
     /// Rim vertex indices, or unordered indices of a bounds-only component.
     pub(in crate::bridge_split) vertices: Vec<usize>,
     /// Source lineage per rim vertex; `None` where unresolved.
     pub(in crate::bridge_split) lineages: Vec<Option<LineageKey>>,
-    /// False for an ambiguous rim and for a bounds-only component.
+    /// False for a rim refused by recovery and for a bounds-only component.
     pub(in crate::bridge_split) cap_eligible: bool,
     /// Vertices only constrain projected bounds.
     pub(in crate::bridge_split) bounds_only: bool,
 }
 
-/// Index every cut edge by canonical position key. Fails on no cut edges, an
+/// Index every cut edge by canonical position key. Fails on an empty list, an
 /// out-of-range vertex, a lineage count mismatch, or a collapsed segment under `Strict`.
 fn collect_cut_scan(
     mesh: &MeshEditBuffers,
@@ -177,7 +178,8 @@ pub(in crate::bridge_split) fn build_cut_loops_with_provenance(
 }
 
 /// Recover every directed cut rim as one closed cycle, walked in position-key order.
-/// Fails on a collapsed, opposing, branching or open rim, or a ring under three vertices.
+/// Fails on a collapsed, opposing, branching or open rim, a lineage error, or a
+/// ring under three vertices.
 fn build_cut_loops_internal(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],

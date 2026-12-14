@@ -1,4 +1,4 @@
-//! Cap construction for one admitted rim: triangulate, refine against the scan, relax, and emit.
+//! Cap construction for one admitted rim: triangulate, refine, shape to the scan, relax and emit.
 
 use std::collections::HashSet;
 
@@ -7,12 +7,12 @@ use glam::Vec3;
 use crate::cap_fair::{Continuity, RimSupport, shape_cap};
 use crate::cap_guard::{
     candidate_pierces, cap_duplicates_surface, piercing_cap_triangles, CapCandidate,
-    VertexTriangleIncidence,
 };
 use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
 use crate::cap_refine::{refine_cap, CapDomain};
 use crate::cap_support::{
     rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
+    VertexTriangleIncidence,
 };
 use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;
@@ -52,7 +52,8 @@ struct Rim<'a> {
     taken: TakenTriangles,
 }
 
-/// Triangulate and emit one boundary loop; appends only a complete cap and returns false when every candidate is refused.
+/// Triangulate and emit one boundary loop in ring order; appends only complete caps to `caps`
+/// and returns false when every candidate is refused.
 pub(super) fn triangulate_loop(
     context: &LoopFillContext<'_>,
     boundary_loop: &[usize],
@@ -174,7 +175,7 @@ fn emit_plain_cap(
     Ok(())
 }
 
-/// Relax a shaped cap clear of the surface; `None` when it cannot settle.
+/// Relax a shaped cap clear of itself and the surface; `None` when it cannot settle.
 fn settle_cap(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
@@ -251,30 +252,42 @@ fn settle_cap(
         }
 
         let relaxed: Vec<usize> = (0..interior.len()).filter(|&at| gave_way[at]).collect();
-        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
-        for &point in &rim.positions {
-            (lo, hi) = (lo.min(point), hi.max(point));
-        }
-        let tolerance = (hi - lo).max_element() * 1.0e-5;
-        for _ in 0..MAX_RELAX_SWEEPS {
-            let mut moved = 0.0_f32;
-            for &at in &relaxed {
-                let mut sum = Vec3::ZERO;
-                for &local in &neighbours[at] {
-                    sum += local
-                        .checked_sub(rim_len)
-                        .map_or_else(|| rim.positions[local], |other| interior[other]);
-                }
-                let midway = sum / count_as_f32(neighbours[at].len().max(1));
-                moved = moved.max(midway.distance(interior[at]));
-                interior[at] = midway;
-            }
-            if moved <= tolerance {
-                break;
-            }
-        }
+        relax_positions(&rim.positions, &neighbours, rim_len, &relaxed, &mut interior);
     }
     None
+}
+
+/// Pull the relaxed vertices toward the average of their neighbors; stops when no vertex
+/// moves more than the tolerance or the sweep budget runs out.
+fn relax_positions(
+    rim_positions: &[Vec3],
+    neighbours: &[Vec<usize>],
+    rim_len: usize,
+    relaxed: &[usize],
+    interior: &mut [Vec3],
+) {
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for &point in rim_positions {
+        (lo, hi) = (lo.min(point), hi.max(point));
+    }
+    let tolerance = (hi - lo).max_element() * 1.0e-5;
+    for _ in 0..MAX_RELAX_SWEEPS {
+        let mut moved = 0.0_f32;
+        for &at in relaxed {
+            let mut sum = Vec3::ZERO;
+            for &local in &neighbours[at] {
+                sum += local
+                    .checked_sub(rim_len)
+                    .map_or_else(|| rim_positions[local], |other| interior[other]);
+            }
+            let midway = sum / count_as_f32(neighbours[at].len().max(1));
+            moved = moved.max(midway.distance(interior[at]));
+            interior[at] = midway;
+        }
+        if moved <= tolerance {
+            break;
+        }
+    }
 }
 
 fn rim_edit_vertices(
@@ -315,6 +328,7 @@ fn emit_shaped_cap(
         &rim.taken,
         options.attribute_policy.generated_vertex_policy,
     );
+    // A space cap with no interior vertex is the plain membrane, tried below.
     if cap.generated.is_empty() && domain == CapDomain::Space {
         return Ok(false);
     }

@@ -1,3 +1,5 @@
+use glam::{Quat, Vec2, Vec3};
+
 use super::*;
 
 #[test]
@@ -235,6 +237,25 @@ fn orbit_by_ignores_non_finite_and_zero_deltas() {
     camera.orbit_by(0.0, 0.0);
     assert_eq!(camera.orientation, orientation_before);
     assert_eq!(camera.target, target_before);
+}
+
+#[test]
+fn orbit_by_ignores_a_non_finite_yaw_delta_and_applies_the_pitch_delta() {
+    let mut camera = Camera {
+        distance: 100.0,
+        yaw: 0.4,
+        pitch: 0.2,
+        ..Camera::default()
+    };
+
+    camera.orbit_by(f32::NAN, 0.25);
+
+    assert_eq!(camera.yaw, 0.4);
+    assert!(
+        (camera.pitch - 0.45).abs() < 1e-6,
+        "pitch={}",
+        camera.pitch
+    );
 }
 
 #[test]

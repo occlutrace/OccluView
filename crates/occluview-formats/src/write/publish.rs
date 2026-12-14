@@ -5,9 +5,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::FormatError;
 
-/// Resolve a symlink chain to its overwrite target; a missing path is returned unchanged.
+/// Resolve a symlink chain to its overwrite target; a non-symlink or missing path ends the walk and returns the current path, relative targets resolve against the link directory, and the result is not canonicalized.
 /// # Errors
-/// Inspection or link-read errors, or `InvalidInput` for a chain longer than eight links.
+/// Returns inspection or link-read errors, or `InvalidInput` for a chain longer than eight links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();
@@ -56,13 +56,18 @@ pub(super) fn create_export_temp(
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let file_name = path
+    // Keep the temporary name short enough for a 255-byte name limit.
+    let file_name: String = path
         .file_name()
-        .unwrap_or_else(|| std::ffi::OsStr::new("mesh"));
+        .unwrap_or_else(|| std::ffi::OsStr::new("mesh"))
+        .to_string_lossy()
+        .chars()
+        .take(48)
+        .collect();
     for _ in 0..16 {
         let id = NEXT_EXPORT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
         let mut temporary_name = OsString::from(".");
-        temporary_name.push(file_name);
+        temporary_name.push(file_name.as_str());
         temporary_name.push(format!(".occluview-{id}.tmp"));
         let temporary = parent.join(temporary_name);
         let mut options = OpenOptions::new();
@@ -108,6 +113,7 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
     }
 }
 
+/// Whether a failed hard link falls back to a copy; `AlreadyExists` must stay a collision error.
 #[cfg(not(windows))]
 fn should_publish_by_copy(error: &std::io::Error) -> bool {
     error.kind() != std::io::ErrorKind::AlreadyExists

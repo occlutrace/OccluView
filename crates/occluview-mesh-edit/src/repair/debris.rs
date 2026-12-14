@@ -89,7 +89,10 @@ fn bbox_diagonal(positions: impl Iterator<Item = [f32; 3]>) -> f64 {
 }
 
 /// Face count as `f64`; counts stay below 2^53, so the cast is exact.
-#[allow(clippy::cast_precision_loss)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "face counts stay below 2^53, so the cast is exact"
+)]
 fn count_f64(count: usize) -> f64 {
     count as f64
 }

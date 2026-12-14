@@ -1,8 +1,8 @@
 //! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
-//! Coordinates are written as stored, in mesh units, with no conversion. PLY and OBJ
-//! bake an attached atlas into per-vertex color when allowed; STL writes geometry only.
-//! Preflight rejects meshes a writer cannot represent, and writers warn about dropped
-//! vertex colors, texture coordinates and image data.
+//! Vertex positions are written as stored, in mesh units, with no unit conversion. PLY
+//! and OBJ bake an attached atlas into per-vertex color when allowed; STL writes positions
+//! and facet normals only. Preflight rejects meshes a writer cannot represent. Writers warn
+//! about dropped vertex colors, vertex alpha, texture coordinates and image data.
 
 mod file;
 mod obj;
@@ -41,7 +41,7 @@ impl MeshWriteFormat {
     }
 }
 
-/// Optional payloads to include in the export.
+/// Optional payloads to include in the export; every flag defaults to true.
 // Each flag is an independent payload choice, not a state machine.
 #[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -52,7 +52,7 @@ pub struct MeshWriteOptions {
     pub include_vertex_colors: bool,
     /// Write texture coordinates.
     pub include_uvs: bool,
-    /// Write the referenced texture image, where the format supports it.
+    /// Allow sampling the attached texture into per-vertex colors; no writer here writes the image.
     pub include_texture: bool,
 }
 
@@ -70,11 +70,11 @@ impl Default for MeshWriteOptions {
 /// Non-fatal export warnings emitted by the writer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteWarning {
-    /// Vertex colors were present but the format or options dropped them.
+    /// Vertex colors were present but not written: excluded by options, dropped by the format, or replaced by the baked atlas.
     VertexColorsNotWritten,
     /// Texture coordinates were present but not written.
     UvsNotWritten,
-    /// A texture image was referenced but could not be embedded.
+    /// A texture image was referenced but not embedded or baked into vertex colors.
     TextureImageNotWritten,
     /// Vertex alpha was dropped because the target carries no alpha channel.
     VertexAlphaNotWritten,
@@ -85,7 +85,7 @@ pub enum MeshWriteWarning {
 pub struct MeshWriteReport {
     /// Format that was written.
     pub format: MeshWriteFormat,
-    /// Number of vertices in the source mesh; binary STL emits only referenced positions.
+    /// Number of vertices in the source mesh; the binary STL file holds three positions per triangle.
     pub vertices: usize,
     /// Number of triangles written; zero for point clouds.
     pub triangles: usize,

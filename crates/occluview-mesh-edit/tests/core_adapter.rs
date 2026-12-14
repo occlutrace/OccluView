@@ -1,6 +1,7 @@
-//! Integration tests for the core-mesh adapter: buffer round trips, face edits, repair, and sculpt commits.
+//! Integration tests for the core-mesh adapter: buffer round trips, face edits,
+//! component queries, repair, and sculpt commits.
 
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![expect(clippy::expect_used, reason = "tests use expect for fixture setup and assertions")]
 
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};
@@ -315,7 +316,8 @@ fn core_invert_orientation_is_an_app_facing_mesh_edit() {
 
 #[test]
 fn core_fill_holes_closes_a_tetrahedron_and_keeps_the_name() {
-    // The only rim is a real triangular hole; disable the scan-border guard.
+    // The only rim is the missing tetrahedron face. The scan-border perimeter
+    // threshold would skip it.
     let mesh = Mesh::new(
         Some("open tetrahedron".into()),
         vec![
@@ -340,6 +342,35 @@ fn core_fill_holes_closes_a_tetrahedron_and_keeps_the_name() {
     .expect("whole-mesh fill through core");
 
     assert_eq!(output.report.input_triangles, 3);
+    assert_eq!(output.report.filled_holes, 1);
+    assert_eq!(output.report.output_triangles, 4);
+    assert_eq!(output.mesh.name(), Some("open tetrahedron"));
+}
+
+#[test]
+fn core_fill_selected_holes_closes_a_selected_rim() {
+    let mesh = Mesh::new(
+        Some("open tetrahedron".into()),
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 1.0),
+        ],
+        vec![0, 2, 1, 0, 1, 3, 1, 2, 3],
+    )
+    .expect("a tetrahedron with one face missing");
+
+    let output = fill_selected_holes_in_mesh(
+        &mesh,
+        &FaceSelection::new(vec![true, true, true]),
+        MeshEditOptions {
+            compact_vertices: true,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("selected rim fill through core");
+
     assert_eq!(output.report.filled_holes, 1);
     assert_eq!(output.report.output_triangles, 4);
     assert_eq!(output.mesh.name(), Some("open tetrahedron"));
@@ -474,7 +505,7 @@ fn sculpt_commit_preserves_authored_vertex_rows_at_coincident_positions() {
     source.set_texture(MeshTexture::new(1, 1, vec![12, 34, 56, 255]));
 
     // Control: the generic constructor averages normals at coincident positions;
-    // only the sculpt path keeps the authored rows.
+    // the sculpt rebuild keeps the authored rows.
     let generic = Mesh::new(None, authored.clone(), indices.clone())
         .expect("generic mesh repair remains available");
     assert_eq!(generic.vertices()[0].normal, generic.vertices()[1].normal);

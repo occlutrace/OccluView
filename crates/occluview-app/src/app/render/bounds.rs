@@ -54,7 +54,7 @@ impl SceneContext<'_> {
                 let local = if entry.id() == worker.layer_id {
                     sculpted_local
                 } else {
-                    entry.mesh.bbox_cached()
+                    entry.mesh.bbox()
                 };
                 transformed_bbox(local, entry.transform)
             })

@@ -13,7 +13,7 @@ const COUNT_SIZE: usize = 4;
 const TRIANGLE_SIZE: usize = 50;
 const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 
-/// Read a binary STL from `bytes`.
+/// Read a binary STL from `bytes`; the binary layout must already be selected, and no BOM is stripped.
 ///
 /// # Errors
 /// Returns `Err` on truncated or trailing data, a non-finite coordinate, budget overflow, or a mesh build failure.

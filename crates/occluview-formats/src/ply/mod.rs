@@ -1,8 +1,11 @@
-//! PLY reader: ASCII and binary (little- and big-endian). An embedded PNG or JPEG attaches
-//! when the mesh has UVs.
+//! PLY reader: ASCII and binary (little- and big-endian).
+//!
+//! Header comments carry texture metadata; an embedded PNG or JPEG attaches when the mesh
+//! has UVs. Face `texcoord` lists are fanned per corner, split where retained corner UVs
+//! differ, and kept only when a companion image or embedded texture is present.
 
-pub(crate) mod ascii;
-pub(crate) mod binary;
+mod ascii;
+mod binary;
 mod base64;
 pub mod header;
 mod plan;
@@ -12,14 +15,14 @@ use occluview_core::{Mesh, MeshBuilder, MeshTexture};
 use crate::error::FormatError;
 
 /// Per-corner texture coordinates from a face's `texcoord` list.
-pub(crate) struct FaceTexCoords {
+struct FaceTexCoords {
     flip_v: bool,
     keep_corners: bool,
     corners: Vec<[f32; 2]>,
 }
 
 impl FaceTexCoords {
-    pub(crate) fn new(keep_corners: bool, flip_v: bool) -> Self {
+    fn new(keep_corners: bool, flip_v: bool) -> Self {
         Self {
             flip_v,
             keep_corners,
@@ -28,7 +31,7 @@ impl FaceTexCoords {
     }
 
     /// Record one polygon's corners; fails unless each corner has two coordinates.
-    pub(crate) fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
+    fn face(&mut self, corners: &[u32], coords: &[f32]) -> Result<(), FormatError> {
         if corners.len().checked_mul(2) != Some(coords.len()) {
             return Err(FormatError::Malformed {
                 format: "PLY",
@@ -54,7 +57,7 @@ impl FaceTexCoords {
         Ok(())
     }
 
-    pub(crate) fn apply(self, builder: &mut MeshBuilder) {
+    fn apply(self, builder: &mut MeshBuilder) {
         if self.keep_corners {
             builder.set_corner_uvs(&self.corners);
         }
@@ -80,7 +83,8 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading, false)
 }
 
-/// Read bytes whose memory the caller admitted; `atlas_beside` keeps face `texcoord` lists.
+/// Read bytes whose memory the caller admitted; `atlas_beside` or an embedded
+/// texture keeps face `texcoord` lists.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -172,7 +176,7 @@ fn declared_memory_bytes(parsed: &header::ParsedHeader<'_>) -> u64 {
 }
 
 /// Maximum base64 text, including padding, a header may carry, from the companion-image cap.
-pub(crate) fn max_encoded_bytes() -> usize {
+fn max_encoded_bytes() -> usize {
     let bytes = usize::try_from(crate::companions::MAX_COMPANION_IMAGE_BYTES).unwrap_or(0);
     bytes.div_ceil(3).saturating_mul(4)
 }

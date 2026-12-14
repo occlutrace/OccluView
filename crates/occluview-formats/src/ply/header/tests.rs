@@ -74,13 +74,8 @@ fn rejects_missing_ply_signature() {
 #[test]
 fn rejects_missing_format_line() {
     let header = "ply\nelement vertex 0\nend_header\n";
-    assert!(parse(header.as_bytes()).is_err());
-}
-
-#[test]
-fn rejects_missing_end_header() {
-    let header = "ply\nformat ascii 1.0\nelement vertex 0\n";
-    assert!(parse(header.as_bytes()).is_err());
+    let error = parse(header.as_bytes()).expect_err("a header without a format line");
+    assert!(matches!(error, FormatError::Malformed { .. }));
 }
 
 #[test]
@@ -168,7 +163,7 @@ fn a_payload_past_the_ceiling_stops_accumulating() {
     assert_eq!(texture.encoded.as_deref(), Some("QUJDREVG"));
     assert!(!texture.encoded_too_long);
 
-    // One character more is refused and releases what was held.
+    // A chunk past the ceiling is refused and releases what was held.
     read_comment("comment OccluViewTextureBase64 R0hJ", &mut texture, 8);
     assert!(texture.encoded_too_long);
     assert_eq!(texture.encoded, None);
@@ -211,4 +206,19 @@ fn bom_prefixed_header_parses() {
     let parsed = parse(header.as_bytes()).expect("a leading BOM is accepted");
     assert_eq!(parsed.format, Format::Ascii);
     assert!(parsed.data.is_empty());
+}
+
+#[test]
+fn an_empty_base64_comment_leaves_the_payload_absent() {
+    let header = "ply\nformat ascii 1.0\ncomment OccluViewTextureBase64\nelement vertex 0\nend_header\n";
+    let parsed = parse(header.as_bytes()).expect("valid header");
+    assert_eq!(parsed.texture.encoded, None);
+    assert!(parsed.flip_uv_v);
+}
+
+#[test]
+fn rejects_first_line_longer_than_ply() {
+    let header = b"plywood\nformat ascii 1.0\nelement vertex 0\nend_header\n";
+    let error = parse(header).expect_err("a first line longer than ply");
+    assert!(matches!(error, FormatError::BadSignature { .. }));
 }

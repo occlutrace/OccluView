@@ -21,7 +21,8 @@ impl From<EditVertex> for VertexAttributeKey {
     }
 }
 
-/// Blend normal, color and UV at `t` clamped to 0..1, keeping `position`; a canceled normal becomes zero.
+/// Blend normal, color and UV at `t` clamped to 0..1, keeping `position`; the blended normal is
+/// zero when its squared length is at most `f64::EPSILON`, else normalized; color rounds to `u8`.
 pub(super) fn interpolate_vertex(
     first: EditVertex,
     second: EditVertex,

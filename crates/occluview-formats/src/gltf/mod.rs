@@ -31,7 +31,7 @@ pub(crate) use admission::estimate_peak_bytes;
 /// # Errors
 /// Returns [`FormatError`] when the GLB is rejected or exceeds the memory budget.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
-    crate::memory::check_estimate(estimate_peak_bytes(bytes, 0)?)?;
+    estimate_peak_bytes(bytes, 0)?;
     read_admitted(bytes)
 }
 

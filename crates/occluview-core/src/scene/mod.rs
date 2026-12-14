@@ -89,8 +89,9 @@ impl Scene {
         &mut self.meshes
     }
 
-    /// Estimated CPU and GPU memory for the layers, including the layer vector and
-    /// each layer's wireframe indices. Shared geometry is counted per layer.
+    /// Estimated CPU and GPU memory for the layers, including the layer vector, each
+    /// mesh's CPU and GPU buffers, texture, overlay, and the wireframe buffer of
+    /// non-empty triangle layers. Shared data is counted per layer.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self
@@ -118,7 +119,7 @@ impl Scene {
         self.meshes
             .iter()
             .filter(|m| m.visible)
-            .map(|entry| transform_bbox(entry.mesh.bbox_cached(), entry.transform))
+            .map(|entry| transform_bbox(entry.mesh.bbox(), entry.transform))
             .fold(Aabb::EMPTY, Aabb::enclose_box)
     }
 }

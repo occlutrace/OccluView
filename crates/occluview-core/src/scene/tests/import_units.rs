@@ -76,3 +76,34 @@ fn unit_confirmation_refuses_assumed_millimeters_and_a_unitless_request() {
         UnitConfidence::Ambiguous
     );
 }
+
+#[test]
+fn unit_confirmation_rescales_from_one_confirmed_unit_to_another() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+        .with_import_units(UnitInterpretation::ambiguous_gltf());
+
+    assert!(entry.confirm_import_units(SourceUnit::Meters));
+    assert!(entry.confirm_import_units(SourceUnit::Millimeters));
+    assert_eq!(entry.import_units().scale_to_mm, 1.0);
+    assert_eq!(
+        entry.import_units().confidence,
+        UnitConfidence::ConfirmedByOperator
+    );
+    assert!((entry.transform.transform_point3(Vec3::X).x - 1.0).abs() < 1e-4);
+}
+
+#[test]
+fn unit_confirmation_refuses_zero_and_negative_stored_scales() {
+    for bad_scale in [0.0_f32, -1.0_f32] {
+        let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+            .with_import_units(UnitInterpretation {
+                scale_to_mm: bad_scale,
+                ..UnitInterpretation::ambiguous_gltf()
+            });
+        let transform = entry.transform;
+
+        assert!(!entry.confirm_import_units(SourceUnit::Meters));
+        assert_eq!(entry.transform, transform);
+        assert_eq!(entry.import_units().confidence, UnitConfidence::Ambiguous);
+    }
+}

@@ -1,5 +1,5 @@
 //! PLY binary reader for little- and big-endian files; unknown elements are refused.
-// Scalars narrow into f32 fields; list counts and indices are range-checked.
+// Scalars narrow into f32 fields; colors clamp to 0..=255; list counts and indices are range-checked.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -226,9 +226,7 @@ fn read_vertices(
     flip_v: bool,
 ) -> Result<(), FormatError> {
     let plan = FieldPlan::checked_vertex_plan(element, "PLY (binary)")?;
-    let has_uvs = plan
-        .iter()
-        .any(|(field, _)| matches!(field, FieldPlan::Uv(_)));
+    let has_uvs = super::plan::has_texture_coordinates(&plan);
     for _ in 0..element.count {
         let mut position = [0.0_f32; 3];
         let mut normal = [0.0_f32; 3];
@@ -267,7 +265,7 @@ fn read_vertices(
 }
 
 // One routed value and its four destination arrays.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn route_value(
     v: ScalarValue,
     route: FieldPlan,

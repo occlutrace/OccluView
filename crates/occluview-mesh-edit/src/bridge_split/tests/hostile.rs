@@ -36,6 +36,24 @@ fn branching_cut_graph_is_refused() {
 }
 
 #[test]
+fn opposing_cut_segments_are_refused_by_the_strict_walker() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+
+    assert!(matches!(
+        build_cut_loops(&mesh, &[[0, 1], [1, 0]]),
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "cut rim contains opposing duplicate segments"
+    ));
+}
+
+#[test]
 fn cut_graph_with_one_way_branch_is_refused() {
     let mesh = MeshEditBuffers {
         vertices: vec![
@@ -217,6 +235,89 @@ fn surface_recovery_marks_an_ambiguous_edge_cycle_uncapped() {
     assert_eq!(loops[0].vertices.len(), 4);
     assert!(!loops[0].bounds_only);
     assert!(!loops[0].cap_eligible);
+}
+
+#[test]
+fn surface_recovery_marks_a_conflicting_vertex_lineage_cycle_uncapped() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 1.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
+    let lineage = |vertex: u32, fan: usize| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan },
+        ambiguous: false,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: vec![
+            [lineage(0, 0), lineage(1, 0)],
+            [lineage(1, 0), lineage(2, 0)],
+            [lineage(2, 0), lineage(3, 0)],
+            [lineage(3, 0), lineage(0, 1)],
+        ],
+    };
+
+    let loops = build_closed_cut_loops_with_provenance(&mesh, &edges, &provenance)
+        .expect("the simple cycle is still recovered");
+
+    assert_eq!(loops.len(), 1);
+    assert_eq!(loops[0].vertices.len(), 4);
+    assert!(!loops[0].bounds_only);
+    assert!(!loops[0].cap_eligible);
+}
+
+#[test]
+fn surface_recovery_returns_a_non_cycle_component_as_bounds_only() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 1.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+            EditVertex::at([3.0, 0.0, 0.0]),
+            EditVertex::at([4.0, 0.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5]];
+    let lineage = |vertex: u32| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan: 0 },
+        ambiguous: false,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: edges
+            .iter()
+            .map(|&[first, second]| [lineage(first), lineage(second)])
+            .collect(),
+    };
+
+    let loops = build_closed_cut_loops_with_provenance(&mesh, &edges, &provenance)
+        .expect("the simple cycle is still recovered");
+
+    assert_eq!(loops.len(), 2);
+    let bounds_only = loops
+        .iter()
+        .find(|ring| ring.bounds_only)
+        .expect("the open path is bounds-only");
+    assert!(!bounds_only.cap_eligible);
+    let mut open_vertices = bounds_only.vertices.clone();
+    open_vertices.sort_unstable();
+    assert_eq!(open_vertices, vec![4, 5]);
+    let cycle = loops
+        .iter()
+        .find(|ring| !ring.bounds_only)
+        .expect("the simple cycle is recovered");
+    assert!(cycle.cap_eligible);
+    assert_eq!(cycle.vertices.len(), 4);
 }
 
 #[test]

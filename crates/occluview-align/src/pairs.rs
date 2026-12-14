@@ -234,7 +234,10 @@ fn complete_fit(
             allowed,
         });
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a click set has at most MAX_PAIRS pairs"
+    )]
     let count = residuals.len().max(1) as f64;
     let sum_squares: f64 = residuals.iter().map(|value| value * value).sum();
     let max_pair_err = residuals.iter().copied().fold(0.0, f64::max);
@@ -298,7 +301,10 @@ fn line_degeneracy(points: &[DVec3], keep: &[usize], centroid: DVec3) -> Option<
                 .length_squared()
         })
         .sum();
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a click set has at most MAX_PAIRS pairs"
+    )]
     let off_line_rms = (perpendicular / keep.len().max(1) as f64).sqrt();
     if perpendicular > total * COLLINEAR_FRACTION && off_line_rms >= MIN_OFF_LINE_SPREAD_MM {
         return None;
@@ -413,7 +419,10 @@ fn centroid(points: &[DVec3], keep: &[usize]) -> DVec3 {
     let sum = keep
         .iter()
         .fold(DVec3::ZERO, |total, &index| total + points[index]);
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a click set has at most MAX_PAIRS pairs"
+    )]
     let count = keep.len() as f64;
     sum / count
 }
@@ -443,7 +452,10 @@ fn worst_outlier(moving: &[DVec3], fixed: &[DVec3], keep: &[usize]) -> Option<us
             continue;
         };
         let residuals = residuals_of(&rigid, moving, fixed, &rest);
-        #[allow(clippy::cast_precision_loss)]
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a click set has at most MAX_PAIRS pairs"
+        )]
         let rest_rms = (residuals.iter().map(|value| value * value).sum::<f64>()
             / residuals.len() as f64)
             .sqrt();
