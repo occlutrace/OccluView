@@ -132,7 +132,7 @@ fn cap_surface_rims_best_effort(
             expected_normal,
         ) {
             Ok((capped, loops)) => (capped, loops),
-            // Open or branching cut paths stay uncapped: filling across anatomy is worse.
+            // Open or branching cut paths stay uncapped and report zero capped loops.
             Err(_) => (mesh, 0),
         },
     }

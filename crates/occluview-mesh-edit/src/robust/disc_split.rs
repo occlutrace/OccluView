@@ -23,6 +23,7 @@ struct PhysicalComponent {
 /// Split a prepared solid at one placement without rebuilding its shell union.
 ///
 /// `transform` is a column-major 4x3 local-to-world matrix (negative determinant mirrors); part A is the positive side of `disc.normal`, part B the negative side.
+/// Components of a source the disc does not cut go to the side of their projection midpoint on `disc.normal`; a zero midpoint goes to part A.
 /// # Errors
 /// `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`, `KerfSpanningComponent` or `Kernel`.
 pub fn split_prepared_with_separator_disc(
@@ -134,9 +135,9 @@ pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, Robust
 }
 
 /// Verify that a closed world-space mesh does not enter the separator body.
-/// `tolerance_mm` shrinks the tested cylinder on every side.
+/// The tested cylinder is shrunk by `tolerance_mm` at each cap and radially.
 /// # Errors
-/// Malformed input, a rejected tolerance, or [`RobustCsgError::SeparatorClearanceLost`].
+/// Malformed input, a rejected tolerance, a kernel failure, or [`RobustCsgError::SeparatorClearanceLost`].
 pub fn validate_separator_clearance(
     mesh: &RobustMesh,
     disc: SeparatorDisc,
@@ -174,6 +175,7 @@ enum LogicalSide {
     Negative,
 }
 
+/// Classify a cut component by its capped sides; with no cap loops it must lie on one side of the kerf half-width within `separator_extent_tolerance`.
 fn classify_cut_component(
     part: &RobustMeshPart,
     disc: SeparatorDisc,
@@ -192,7 +194,6 @@ fn classify_cut_component(
         (false, false) => {}
     }
 
-    // A cap-free component must lie wholly on one side of the kerf.
     let (minimum, maximum) = projection_extent(part, disc);
     let half_kerf = disc.kerf_mm * 0.5;
     let tolerance = separator_extent_tolerance(disc);
@@ -207,6 +208,7 @@ fn classify_cut_component(
     }
 }
 
+/// Place an untouched component on the side of its projection midpoint; a zero midpoint goes to `Positive`.
 fn classify_untouched_component(part: &RobustMeshPart, disc: SeparatorDisc) -> LogicalSide {
     let (minimum, maximum) = projection_extent(part, disc);
     if minimum + maximum >= 0.0 {
@@ -258,6 +260,7 @@ fn cap_boundary_loop_count(
     Ok(count_boundary_loops(part, &cap_triangles))
 }
 
+/// Triangle indices whose three vertices lie on the cap plane at `side * kerf_mm / 2` and inside the disc radius, both tested with `separator_extent_tolerance`.
 fn cap_triangle_indices(
     part: &RobustMeshPart,
     disc: SeparatorDisc,

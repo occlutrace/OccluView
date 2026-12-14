@@ -4,7 +4,6 @@ use super::{
     closed_cube, closed_tetrahedra_sharing_only_one_vertex, disconnected_cubes,
     exploded_cube_with_payload_seams, point_touching_cubes_with_separate_topology, request,
 };
-
 use crate::{
     split_bridge, validate_bridge_split, validate_bridge_split_part, validate_bridge_split_request,
     BridgeSplitError, EditVertex, MeshEditBuffers, MeshEditError, MeshTopology,
@@ -160,6 +159,14 @@ fn empty_triangle_mesh_is_rejected() {
     let mesh = MeshEditBuffers::default();
     assert!(matches!(
         validate_bridge_split(&mesh, request()),
+        Err(BridgeSplitError::EmptyInput)
+    ));
+}
+
+#[test]
+fn empty_output_part_is_rejected() {
+    assert!(matches!(
+        validate_bridge_split_part(&MeshEditBuffers::default()),
         Err(BridgeSplitError::EmptyInput)
     ));
 }
