@@ -41,6 +41,22 @@ mod tests {
     ];
 
     #[test]
+    fn every_kind_table_covers_every_variant() {
+        let every_kind = EVERY_KIND;
+        assert_eq!(every_kind.len(), 6);
+        for kind in [
+            FormatKind::Stl,
+            FormatKind::Ply,
+            FormatKind::Obj,
+            FormatKind::Gltf,
+            FormatKind::Threemf,
+            FormatKind::Off,
+        ] {
+            assert!(every_kind.contains(&kind), "{kind:?}");
+        }
+    }
+
+    #[test]
     fn only_stl_gets_the_larger_preview_cutoff() {
         for kind in EVERY_KIND {
             let expected = if kind == FormatKind::Stl {

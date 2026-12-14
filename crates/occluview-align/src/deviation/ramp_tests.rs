@@ -62,6 +62,14 @@ fn the_magnitude_ramp_is_blue_at_nothing_and_hot_at_the_scale() {
 }
 
 #[test]
+fn the_magnitude_ramp_lands_on_the_hot_stop() {
+    let settings = RampSettings::default();
+    let color = ramp_color(settings.scale_mm, &settings);
+    assert_eq!(color, HOT_RGBA);
+    assert_ne!(color, ZERO_RGBA);
+}
+
+#[test]
 fn the_working_ramp_is_continuous_from_zero_to_tenth_and_clamps_above_it() {
     let ramp = RampSettings {
         scale_mm: 0.10,

@@ -138,7 +138,7 @@ fn check_deb_reports_missing_readme() {
 #[test]
 fn ci_macos_launch_services_assigns_sample_inputs() {
     let workflow: serde_yaml_ng::Value =
-        serde_yaml_ng::from_str(&repo_file(".github/workflows/ci.yml"))
+        serde_yaml_ng::from_str(&repo_file(".github/workflows/manual-verification.yml"))
             .expect("the manual verification workflow is well-formed YAML");
     let steps = workflow["jobs"]["macos-arm"]["steps"]
         .as_sequence()
