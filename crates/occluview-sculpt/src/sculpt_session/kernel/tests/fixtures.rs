@@ -232,6 +232,7 @@ pub(super) fn centered_dab(radius: f64, mode: BrushMode, strength: f64) -> Dab {
     }
 }
 
+/// Signed height of `center_vertex` above its one-ring mean along Z, in millimeters.
 pub(super) fn center_curvature(session: &SculptSession, center_vertex: u32) -> f64 {
     let group = session.topology.group_of(center_vertex);
     let neighbors = session.topology.neighbors(group);
@@ -254,7 +255,7 @@ pub(super) fn select_all(session: &mut SculptSession) {
     session.snapshot_region();
 }
 
-/// Check the acceleration rows against the authoritative raw index buffer.
+/// Check the triangle, neighbor, incident-triangle and edge rows against the raw index buffer.
 pub(super) fn assert_rows(session: &SculptSession) {
     use std::collections::BTreeSet;
     let faces: Vec<[u32; 3]> = session
@@ -384,6 +385,7 @@ pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) 
     (session, rim, centre)
 }
 
+/// Full-dose Smooth dabs at a wide radius, enough to force live remeshing.
 pub(super) fn run_long_remesh_stroke(session: &mut SculptSession) {
     session.start_stroke();
     let dab = centered_dab(12.0, BrushMode::Smooth, 0.5);
@@ -392,7 +394,8 @@ pub(super) fn run_long_remesh_stroke(session: &mut SculptSession) {
     }
 }
 
-pub(super) fn assert_live_surface_invariants(session: &SculptSession, target: f64) {
+/// Manifold, upward-facing and in-band check for a flat sheet in the XY plane; `target` is the remesh edge length in millimeters.
+pub(super) fn assert_flat_sheet_invariants(session: &SculptSession, target: f64) {
     use std::collections::BTreeMap;
     let mut edges: BTreeMap<(u32, u32), (usize, i32)> = BTreeMap::new();
     let mut min_edge = f64::INFINITY;

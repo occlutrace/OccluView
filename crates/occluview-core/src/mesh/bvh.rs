@@ -11,6 +11,8 @@ use super::{LiveRayPick, Vertex};
 /// Maximum triangles per leaf; changing it can change which of two equidistant hits wins.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
+/// Traversal stack depth in nodes. A median split over at most `u32::MAX`
+/// triangles is 32 levels deep, so 64 covers any pending path.
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 pub(crate) struct BvhHit {

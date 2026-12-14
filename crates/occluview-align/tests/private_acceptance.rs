@@ -1,9 +1,7 @@
 //! Opt-in acceptance against a private corpus; ordinary runs never read these files.
 #![allow(
     clippy::expect_used,
-    clippy::float_cmp,
     clippy::panic,
-    clippy::unwrap_used,
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
 )]

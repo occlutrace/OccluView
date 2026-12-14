@@ -54,6 +54,10 @@ pub(super) fn emit_primitive(
             )));
         }
     }
+    // A declared TEXCOORD_0 counts even when every value is zero.
+    if prim.attributes.texcoord_0.is_some() {
+        builder.mark_texture_coordinates();
+    }
     let base = push_vertices(
         VertexStreams {
             positions: &positions,
@@ -245,5 +249,46 @@ mod tests {
             actual.abs_diff_eq(expected, 1.0e-6),
             "{actual:?} != {expected:?}"
         );
+    }
+
+    #[test]
+    fn a_declared_zero_uv_channel_is_reported_as_uvs() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
+            "buffers": [{ "byteLength": 60 }],
+            "bufferViews": [
+                { "buffer": 0, "byteLength": 36 },
+                { "buffer": 0, "byteOffset": 36, "byteLength": 24 }
+            ],
+            "accessors": [
+                { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3" },
+                { "bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC2" }
+            ]
+        }))
+        .expect("position and texcoord streams");
+        let primitive = schema::Primitive {
+            targets: Vec::new(),
+            attributes: schema::VertexAttributes {
+                position: Some(0),
+                texcoord_0: Some(1),
+                ..schema::VertexAttributes::default()
+            },
+            indices: None,
+            mode: None,
+            material: None,
+        };
+        let mut bytes = Vec::new();
+        for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+            bytes.extend(position.to_array().into_iter().flat_map(f32::to_le_bytes));
+        }
+        bytes.extend([0_u8; 24]);
+        let mut builder = MeshBuilder::new();
+        emit_primitive(&doc, &primitive, Mat4::IDENTITY, &bytes, &mut builder)
+            .expect("a finite triangle with zero UVs");
+        let mesh = builder.build().expect("a triangle with zero UVs");
+        assert!(
+            mesh.has_uvs(),
+            "a declared TEXCOORD_0 channel must count as UVs even when all zero"
+        );
+        assert_eq!(mesh.vertices()[0].uv, [0.0, 0.0]);
     }
 }

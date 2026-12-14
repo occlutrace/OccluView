@@ -10,6 +10,19 @@ fn camera_presets_have_toolbar_labels() {
 }
 
 #[test]
+fn frame_bbox_with_zero_fovy_keeps_a_finite_eye_distance() {
+    for preset in CameraPreset::ALL {
+        let camera = preset.frame_bbox(cube_bbox(), 0.0);
+        assert!(camera.distance.is_finite() && camera.distance > 0.0, "{preset:?}");
+        assert!(camera.orthographic_height.is_finite(), "{preset:?}");
+        assert!(
+            camera.near.is_finite() && camera.far.is_finite() && camera.far > camera.near,
+            "{preset:?}"
+        );
+    }
+}
+
+#[test]
 fn buccal_and_lingual_presets_view_from_opposite_z_sides() {
     let buccal = CameraPreset::Buccal.frame_bbox(cube_bbox(), 45.0_f32.to_radians());
     let lingual = CameraPreset::Lingual.frame_bbox(cube_bbox(), 45.0_f32.to_radians());
@@ -98,4 +111,16 @@ fn snap_to_vertical_axes_uses_clamped_pitch() {
     camera.snap_to_axis(CameraAxisView::NegativeY);
     let bottom_eye = camera.eye();
     assert!(bottom_eye.y < camera.target.y - 90.0, "eye={bottom_eye}");
+}
+
+#[test]
+fn frame_bbox_ignores_a_non_finite_bbox() {
+    let infinite = Aabb::from_min_max(Vec3::splat(f32::NEG_INFINITY), Vec3::splat(f32::INFINITY));
+
+    for preset in CameraPreset::ALL {
+        assert_eq!(
+            preset.frame_bbox(infinite, 45.0_f32.to_radians()),
+            Camera::default()
+        );
+    }
 }

@@ -18,8 +18,7 @@ impl Camera {
             pitch = wrap_angle_rad(pitch + pitch_delta);
         }
         self.set_yaw_pitch(yaw, pitch);
-        let rotation = self.resolved_orientation() * orientation_before.inverse();
-        self.rotate_view_center_around_pivot(rotation);
+        self.rotate_view_center_by_orientation_change(orientation_before);
     }
 
     /// Orbit using the current viewport axes instead of fixed world axes; the
@@ -78,6 +77,13 @@ impl Camera {
         self.rotate_view_center_around_pivot(world_delta);
         self.orientation = Some(next_orientation);
         self.sync_yaw_pitch_from_orientation();
+    }
+
+    /// Rotate `target` around `orbit_pivot` by the orientation change since
+    /// `before`.
+    pub(super) fn rotate_view_center_by_orientation_change(&mut self, before: Quat) {
+        let rotation = self.resolved_orientation() * before.inverse();
+        self.rotate_view_center_around_pivot(rotation);
     }
 
     pub(super) fn rotate_view_center_around_pivot(&mut self, rotation: Quat) {

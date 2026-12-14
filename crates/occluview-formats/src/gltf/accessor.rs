@@ -9,6 +9,7 @@ fn accessor(doc: &schema::Document, index: usize) -> Result<&schema::Accessor, F
         .ok_or_else(|| malformed("accessor out of range"))
 }
 
+/// `POSITION` or `NORMAL` as `Vec<[f32; 3]>`; requires FLOAT VEC3.
 pub(super) fn read_f32_vec3(
     doc: &schema::Document,
     acc_idx: usize,
@@ -110,8 +111,8 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT values scale from `0..=1`, and `normalized`
-/// is ignored.
+/// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT components are clamped to `0..=1` and
+/// scaled by 255, and `normalized` is ignored.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
