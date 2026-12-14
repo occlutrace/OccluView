@@ -2,10 +2,10 @@
 
 use eframe::egui;
 
-use crate::align::align_panel::AlignPanelAction;
+use crate::align::panel::AlignPanelAction;
 use crate::align::settings::{AlignSettings, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM};
 use crate::ui::icons::AppIcon;
-use crate::{align::align_overlay, ui::ui_theme};
+use crate::{align::overlay, ui::ui_theme};
 
 /// Show the Heatmap block; returns what the operator asked for.
 pub(crate) fn show(
@@ -108,7 +108,7 @@ fn display_range(
         );
         changed |= minimum.changed();
     });
-    align_overlay::paint_legend(ui, *settings, locale);
+    overlay::paint_legend(ui, *settings, locale);
     ui.horizontal(|ui| {
         ui.label(locale.tr(crate::i18n::message_id!("align-map-max")));
         let maximum = ui.add_enabled(

@@ -1,7 +1,7 @@
 use glam::Vec3;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
-use crate::align::align_geometry::transform_key;
+use crate::align::geometry_cache::transform_key;
 
 use super::state::ContactPair;
 use super::worker::ContactJobKeys;

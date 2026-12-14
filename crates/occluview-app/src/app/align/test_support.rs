@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui;
 use occluview_core::SceneMeshId;
 
-use crate::align::align_worker::AlignOutcome;
+use crate::align::worker::AlignOutcome;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 use crate::app::SceneContext;
@@ -45,7 +45,7 @@ impl SceneContext<'_> {
     pub(in crate::app) fn mark_fitted_for_tests(&mut self) {
         self.tools.align.fitted =
             self.current_fit_key()
-                .map(|key| crate::align::align_state::FittedAlignment {
+                .map(|key| crate::align::state::FittedAlignment {
                     key,
                     confidence: occluview_align::Confidence::Weak,
                 });

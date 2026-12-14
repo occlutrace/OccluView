@@ -1,6 +1,6 @@
 use occluview_align::Rigid;
 
-use crate::align::align_state::FitKey;
+use crate::align::state::FitKey;
 use crate::app::SceneContext;
 
 /// Largest accepted deviation of a correction quaternion's squared norm from 1.

@@ -6,7 +6,7 @@ use eframe::egui;
 use glam::{Affine3A, Vec3};
 use occluview_core::SceneMeshId;
 
-use crate::align::align_drag::{
+use crate::align::drag::{
     constrain_translation, mm_per_pixel, rotation_about_pivot, screen_delta_to_world,
     turn_following_grab, TurnFrame,
 };
@@ -97,7 +97,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
     ) -> bool {
         // Manually tab only: in Automatically a press is a landmark and egui would turn a click into a drag.
-        if self.tools.align.tab != crate::align::align_panel::AlignTab::Manually {
+        if self.tools.align.tab != crate::align::panel::AlignTab::Manually {
             return self.finish_align_drag();
         }
         let mut input = ctx.input(|input| AlignDragInput {
@@ -323,7 +323,7 @@ impl SceneContext<'_> {
         };
         let world_per_pixel =
             mm_per_pixel(camera.orthographic_height, viewport.height());
-        crate::align::align_overlay::paint_turn_ball(
+        crate::align::overlay::paint_turn_ball(
             painter,
             centre,
             turn_frame.radius / world_per_pixel,

@@ -50,7 +50,7 @@ struct DragFixture {
 }
 
 fn drag_fixture(name: &str) -> DragFixture {
-    use crate::align::align_panel::AlignTab;
+    use crate::align::panel::AlignTab;
     use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
     use std::sync::Arc;
 
@@ -147,8 +147,8 @@ fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui
         .cross(camera.view_up())
         .normalize_or_zero();
     let world_per_pixel =
-        crate::align::align_drag::mm_per_pixel(camera.orthographic_height, viewport.height());
-    crate::align::align_drag::screen_delta_to_world(
+        crate::align::drag::mm_per_pixel(camera.orthographic_height, viewport.height());
+    crate::align::drag::screen_delta_to_world(
         motion,
         right,
         camera.view_up(),
@@ -160,9 +160,9 @@ fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui
 fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
     let mut steps = Vec::new();
     for constraint in [
-        crate::align::align_drag::DragConstraint::Free,
-        crate::align::align_drag::DragConstraint::ZOnly,
-        crate::align::align_drag::DragConstraint::XyPlane,
+        crate::align::drag::DragConstraint::Free,
+        crate::align::drag::DragConstraint::ZOnly,
+        crate::align::drag::DragConstraint::XyPlane,
     ] {
         let (mut app, id, _) = rig("ctrl-step-centre");
         app.workspace.scenes[0].tools.align.constraint = constraint;

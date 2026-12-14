@@ -4,10 +4,10 @@
 
 use eframe::egui;
 
-use crate::align::align_brush::{AlignBrush, BrushTarget, MAX_RADIUS_MM, MIN_RADIUS_MM};
-use crate::align::align_markings::{AlignSide, MaskCommand};
-use crate::align::align_panel::chip;
-use crate::align::align_panel_roles::AlignRoles;
+use crate::align::brush::{AlignBrush, BrushTarget, MAX_RADIUS_MM, MIN_RADIUS_MM};
+use crate::align::markings::{AlignSide, MaskCommand};
+use crate::align::panel::chip;
+use crate::align::panel::roles::AlignRoles;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 

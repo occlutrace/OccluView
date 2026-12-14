@@ -11,7 +11,7 @@ use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
 use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 
-use crate::align::align_tool::AlignPoint;
+use crate::align::tool::AlignPoint;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::viewer::pick_scene_hit;
 
@@ -35,7 +35,7 @@ fn release(pos: egui::Pos2) -> egui::Event {
 
 #[test]
 fn placing_a_landmark_discards_the_fit_with_previous_points() {
-    use crate::align::align_worker::AlignOutcome;
+    use crate::align::worker::AlignOutcome;
 
     let mut app = test_app("align-click-obsolete-fit");
     let mut scene = named_scene("moving", 0.0);

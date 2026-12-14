@@ -12,7 +12,7 @@ const STRIP_ID: &str = "ruler-options-strip";
 const STRIP_GAP_PX: f32 = 10.0;
 const STRIP_FIRST_WIDTH_PX: f32 = 420.0;
 const CHIP_PADDING_PX: f32 = 22.0;
-/// Width the glyph adds in a chip, as `align_panel::chip` draws it.
+/// Width the glyph adds in a chip, as `align::panel::chip` draws it.
 const CHIP_GLYPH_PX: f32 = 20.0;
 
 impl SceneContext<'_> {
@@ -72,7 +72,7 @@ impl SceneContext<'_> {
                                 )
                                 .rect
                                 .width();
-                            let response = crate::align::align_panel::chip(
+                            let response = crate::align::panel::chip(
                                 ui,
                                 text_width + CHIP_GLYPH_PX + CHIP_PADDING_PX,
                                 Some(icon),

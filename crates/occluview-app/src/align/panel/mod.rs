@@ -1,6 +1,7 @@
-//! The Align Scans window: automatic point fit and refinement, plus an optional
-//! manual pose drag. It shares the mesh-editor window chrome; scan roles follow
-//! the click order and fall back to a guess from scene order.
+//! The Align Scans window: role row, point pairs, best fit, refinement, and the
+//! deviation heatmap. Its Manual tab sets the drag constraint and history steps;
+//! the drag itself runs in the viewport. It shares the mesh-editor window chrome,
+//! and scan roles follow the click order or a guess from scene order.
 
 pub(crate) mod brush;
 pub(crate) mod map;
@@ -9,11 +10,11 @@ pub(crate) mod settings;
 
 use eframe::egui;
 
-use crate::align::align_drag::DragConstraint;
-use crate::align::align_tool::AlignTool;
+use crate::align::drag::DragConstraint;
+use crate::align::tool::AlignTool;
 use crate::align::settings::AlignSettings;
 use crate::ui::icons::AppIcon;
-use crate::{align::align_panel_map, ui::ui_theme};
+use crate::ui::ui_theme;
 
 /// Fixed window width, at the mesh editor's maximum.
 const WINDOW_WIDTH: f32 = 320.0;
@@ -71,7 +72,7 @@ pub(crate) struct AlignPanelView<'a> {
     pub(crate) fit_unsure: bool,
     /// Whether a landed fit authorizes a heatmap.
     pub(crate) fit_ready: bool,
-    pub(crate) roles: Option<crate::align::align_panel_roles::AlignRoles>,
+    pub(crate) roles: Option<crate::align::panel::roles::AlignRoles>,
     pub(crate) busy: bool,
     /// Whether the worker stopped and cannot accept another job.
     pub(crate) worker_failed: bool,
@@ -239,7 +240,7 @@ fn automatically(
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
     let mut action =
-        if crate::align::align_panel_roles::show(ui, view.roles.as_ref(), enabled, locale) {
+        if crate::align::panel::roles::show(ui, view.roles.as_ref(), enabled, locale) {
             Some(AlignPanelAction::SwapRoles)
         } else {
             None
@@ -252,10 +253,10 @@ fn automatically(
     prompt(ui, view.tool, locale);
     action = action.or(back(ui, view.tool, enabled, locale));
     ui.add_space(2.0);
-    crate::align::align_panel_settings::matching(ui, view.settings, enabled, locale);
+    crate::align::panel::settings::matching(ui, view.settings, enabled, locale);
     ui.separator();
-    crate::align::align_panel_settings::exclude(ui, view.excluding, enabled, locale);
-    action.or(align_panel_map::show(
+    crate::align::panel::settings::exclude(ui, view.excluding, enabled, locale);
+    action.or(map::show(
         ui,
         view.settings,
         view.fit_ready,
