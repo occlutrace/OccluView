@@ -112,8 +112,8 @@ struct ControlState {
     stopped: AtomicU8,
 }
 
-/// Cloneable admission handle: clones share counters, the recorded stop reason
-/// and the cancel flag.
+/// Cloneable admission handle: clones share counters, the recorded stop reason,
+/// the cancel flag and local work allowances.
 #[derive(Clone, Debug)]
 pub struct GeometryControl(
     Arc<ControlState>,
