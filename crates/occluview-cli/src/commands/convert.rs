@@ -3,16 +3,12 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use crate::export;
-use crate::{FileArgument, print_usage, take_file_argument, take_path_argument};
+use crate::{take_file_or_usage, take_path_argument};
 
 /// `convert <file> -o output.{stl|ply|obj}`
 pub(crate) fn cmd_convert(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
-    let input: PathBuf = match take_file_argument(args, "convert")? {
-        FileArgument::Help => {
-            print_usage();
-            return Ok(());
-        }
-        FileArgument::Path(path) => path,
+    let Some(input) = take_file_or_usage(args, "convert")? else {
+        return Ok(());
     };
     let mut output: Option<PathBuf> = None;
     while let Some(arg) = args.next() {
