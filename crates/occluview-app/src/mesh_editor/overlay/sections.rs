@@ -12,7 +12,7 @@ use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 const TAB_H: f32 = 28.0;
 
-/// The tab strip plus the window close button, doubling as the window's top bar.
+/// The tab strip and the window close button, as the first row of the window body.
 pub(super) fn tab_strip(
     ui: &mut egui::Ui,
     state: &MeshEditorPanelState,
