@@ -1,7 +1,9 @@
 //! Socket capping end to end: lasso delete, interpolated caps, and rim healing.
 
-// Grid, dome, and polygon fixtures use conventional single-letter coordinates and indices.
-#![allow(clippy::many_single_char_names)]
+#![expect(
+    clippy::many_single_char_names,
+    reason = "grid, dome and polygon fixtures use single-letter coordinates and indices"
+)]
 
 use std::collections::{HashMap, HashSet};
 

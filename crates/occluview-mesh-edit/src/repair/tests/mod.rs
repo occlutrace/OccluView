@@ -1,7 +1,7 @@
 use glam::DVec3;
 
-use crate::{EditVertex, MeshTopology};
 use super::*;
+use crate::{EditVertex, MeshEditBuffers, MeshTopology};
 
 mod debris;
 mod errors;

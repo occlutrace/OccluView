@@ -1,8 +1,10 @@
 //! Close Holes on STL triangle soup: every triangle owns its corners, so every
 //! edge is a boundary until the mesh is welded.
 
-// Torus and triangle fixtures use conventional single-letter coordinates and indices.
-#![allow(clippy::many_single_char_names)]
+#![expect(
+    clippy::many_single_char_names,
+    reason = "torus and triangle fixtures use single-letter coordinates and indices"
+)]
 
 use std::collections::HashSet;
 

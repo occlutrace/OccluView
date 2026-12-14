@@ -35,6 +35,18 @@ fn invalid_options_are_rejected() {
             debris_diameter_fraction: f32::NAN,
             ..RepairOptions::default()
         },
+        RepairOptions {
+            weld_epsilon: f32::INFINITY,
+            ..RepairOptions::default()
+        },
+        RepairOptions {
+            debris_face_fraction: 1.1,
+            ..RepairOptions::default()
+        },
+        RepairOptions {
+            debris_diameter_fraction: 2.0,
+            ..RepairOptions::default()
+        },
     ] {
         let err = repair_mesh(&cube, options).expect_err("invalid options rejected");
         assert!(matches!(err, MeshEditError::InvalidOptions { .. }));
