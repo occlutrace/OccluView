@@ -193,7 +193,6 @@ impl SculptSession {
     }
 }
 
-/// Sheet axis from the nearest spine segment, blended along it.
 fn spine_axis_at(spine: &[SpineSample], position: DVec3) -> DVec3 {
     match spine {
         [] => DVec3::ZERO,

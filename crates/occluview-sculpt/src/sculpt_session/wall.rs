@@ -1,5 +1,5 @@
-//! Triangle-grid ray caster for the Remove wall reserve. Cone rays walk only the
-//! cells they cross; faces outside the grid are tested by every ray.
+//! Triangle-grid ray caster for the Remove wall reserve; faces outside the grid are
+//! tested by every ray.
 
 use glam::DVec3;
 

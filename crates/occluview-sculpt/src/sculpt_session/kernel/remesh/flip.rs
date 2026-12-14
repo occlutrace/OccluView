@@ -11,7 +11,6 @@ struct FlipEdge {
     d: u32,
     t0: u32,
     t1: u32,
-    /// Corner triples of the two faces across the edge, before the flip.
     faces: [[u32; 3]; 2],
 }
 
@@ -47,8 +46,7 @@ impl SculptSession {
         self.commit_flip_edge(plan, journal)
     }
 
-    /// Whether the four links stay one fan with `new_faces` replacing `t0` and `t1`.
-    #[expect(clippy::too_many_arguments, reason = "four corners, two face slots and the two replacement faces")]
+    /// Whether the four links stay one fan with `new_faces` replacing `t0` and `t1`.    #[expect(clippy::too_many_arguments, reason = "four corners, two face slots and the two replacement faces")]
     fn flip_result_is_manifold(
         &self,
         a: u32,

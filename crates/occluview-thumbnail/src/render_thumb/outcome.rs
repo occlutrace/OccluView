@@ -8,8 +8,7 @@ use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
 use super::fallback::placeholder_kind_for_error;
 use super::{ThumbnailError, ThumbnailJobOutcome};
 
-/// Result of one request. `TransientFailure` is reported as a failed request
-/// and never enters a cache.
+/// Result of one request; a transient failure is never cached.
 #[derive(Debug, Eq, PartialEq)]
 pub enum ThumbnailAttempt {
     /// RGBA8 pixels of one square image, rows top to bottom.
@@ -29,8 +28,7 @@ impl ThumbnailAttempt {
     }
 }
 
-/// Map a worker outcome to an attempt; a late `Finished`, a timeout and a worker
-/// failure all report `TransientFailure`.
+/// Map a worker outcome to an attempt; late, timed-out and failed jobs are transient.
 pub(super) fn thumbnail_attempt_for_worker_outcome(
     outcome: ThumbnailJobOutcome<ThumbnailAttempt>,
     request: super::ThumbnailRenderRequest,

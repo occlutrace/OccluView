@@ -45,8 +45,7 @@ fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
 
 /// Triangle bucket grid for raycasts; broad or unrepresentable spans spill to exact tests.
 pub(super) struct TriBuckets {
-    /// Cell edge length in millimetres; must be positive, else every span spills.
-    pub(super) cell_size_mm: f64,
+    /// Cell edge length in millimetres; must be positive, else every span spills.    pub(super) cell_size_mm: f64,
     pub(super) origin_mm: DVec3,
     pub(super) min_cell: GridCell,
     pub(super) max_cell: GridCell,
@@ -57,7 +56,6 @@ pub(super) struct TriBuckets {
     pub(super) triangle_cells: Vec<Option<CellSpan>>,
     /// Ascending live triangle ids not represented in `cell_triangles`.
     pub(super) spilled_triangles: Vec<u32>,
-    /// Total triangle-to-cell references in `cell_triangles`.
     bucket_references: usize,
     /// Test-only: buckets scanned by the last batch removal.
     #[cfg(test)]
@@ -65,7 +63,6 @@ pub(super) struct TriBuckets {
 }
 
 impl TriBuckets {
-    /// Build the index over one mesh; `cell` is the edge length in millimetres.
     pub(super) fn build(verts: &[f32], tris: &[u32], cell: f64) -> TriBuckets {
         let mut lo = DVec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
         let v = |i: u32| {

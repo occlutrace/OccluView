@@ -96,7 +96,6 @@ fn decode_stl_triangle(bytes: &[u8], triangle_index: usize) -> Result<StlTriangl
     ))
 }
 
-/// Outlier-robust bounds for grid sizing, over a strided sample of the corners.
 fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatError> {
     let stride = sample_stride(count, ROBUST_BOUNDS_SAMPLE_LIMIT / 3);
     let mut sampler = RobustBoundsSampler::with_capacity(ROBUST_BOUNDS_SAMPLE_LIMIT);
