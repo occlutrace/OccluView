@@ -51,6 +51,8 @@ pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usi
     (labels, total)
 }
 
+/// Whether `delta` is within `radius` in Euclidean distance. The axis bound
+/// also keeps the squared length finite at extreme coordinates.
 fn within_radius(delta: DVec3, radius: f64) -> bool {
     delta.abs().max_element() <= radius && (delta / radius).length_squared() <= 1.0
 }

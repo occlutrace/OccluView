@@ -60,7 +60,8 @@ pub struct ContactDiagnostics {
 /// Signed contact measurements for both surfaces of one pair.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactField {
-    /// Per subject vertex: gap in millimeters, negative for penetration, [`NO_CONTACT_MM`] when unmeasured.
+    /// Per subject vertex: gap in millimeters, negative for penetration,
+    /// [`NO_CONTACT_MM`] when unmeasured.
     pub subject_signed_mm: Vec<f32>,
     /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,

@@ -1,4 +1,5 @@
-//! Surface-value readouts: which side of touch a hover sits on, and the field blend inside a triangle.
+//! Surface-value readouts: which side of touch a hover sits on, and the field
+//! blend inside a triangle.
 
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
@@ -47,9 +48,9 @@ impl ContactReading {
 /// Signed field value in millimeters at a point inside a triangle, blended from
 /// its corners, or `None` when a corner index or value is missing, no corner
 /// with a non-zero weight was measured, or the weights sum to a non-positive
-/// value. Corners with a non-finite or zero weight are skipped; other weights
-/// need not be normalized, and a participating unmeasured corner enters as
-/// [`FIELD_FAR_SENTINEL_MM`].
+/// value. A zero or non-finite weight skips a corner only after its index and
+/// value resolve; other weights need not be normalized, and a participating
+/// unmeasured corner enters as [`FIELD_FAR_SENTINEL_MM`].
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],
