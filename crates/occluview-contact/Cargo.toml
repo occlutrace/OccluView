@@ -1,4 +1,3 @@
-# Occlusal contact metrology: signed surface fields and clinical colour laws.
 [package]
 name = "occluview-contact"
 version.workspace = true

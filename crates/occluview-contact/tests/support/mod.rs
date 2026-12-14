@@ -16,6 +16,7 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Build a mesh from `points` in millimeters, narrowing each coordinate to f32.
     pub fn new(points: &[[f64; 3]], indices: &[u32]) -> Self {
         let mut positions = Vec::with_capacity(points.len() * 3);
         for point in points {
@@ -42,6 +43,8 @@ impl Mesh {
         self.positions.len() / 3
     }
 
+    /// Vertex `index` as `[x, y, z]` in millimeters. Panics when the index has
+    /// no three-position entry.
     pub fn vertex(&self, index: usize) -> [f64; 3] {
         let offset = index * 3;
         [
@@ -124,14 +127,17 @@ pub fn combine(meshes: &[Mesh]) -> Mesh {
     combined
 }
 
+/// Contact field for `subject` against `antagonist` under the default settings.
 pub fn field(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     field_with(subject, antagonist, ContactSettings::default())
 }
 
+/// Contact field for the pair under `settings`, with a fresh cancel flag.
 pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) -> ContactField {
     measure(subject, antagonist, settings, &CancelFlag::new())
 }
 
+/// Contact field for a job whose cancel flag is set before the first vertex.
 pub fn field_cancelled(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     let cancel = CancelFlag::new();
     cancel.cancel();

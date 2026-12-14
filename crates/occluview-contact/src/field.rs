@@ -1,6 +1,5 @@
-//! The measurement: every vertex of one surface against the other.
-//! Positive is the Euclidean gap in millimeters, negative the normal-projected
-//! penetration depth; [`NO_CONTACT_MM`] means unmeasured.
+//! Per-vertex probe, settings, diagnostics, and the assembled field. The sign
+//! convention and units are defined on [`compute_contact_field`].
 
 use std::time::Instant;
 
@@ -8,6 +7,7 @@ use glam::DVec3;
 use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
 use rayon::prelude::*;
 
+use crate::narrow::{to_f32, to_u32};
 use crate::stats::{self, ContactStats};
 use crate::{NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 
@@ -15,11 +15,13 @@ use crate::{NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
     /// Largest gap reported, in millimeters; farther gaps read as
-    /// [`NO_CONTACT_MM`]. Non-positive or non-finite values use
-    /// [`SEARCH_RADIUS_MM`], and a value above `SEARCH_RADIUS_MM` also widens
-    /// the index reach used to find penetration.
+    /// [`NO_CONTACT_MM`]. A smaller positive value narrows only this gap gate;
+    /// penetration is searched to at least [`SEARCH_RADIUS_MM`]. Non-positive
+    /// or non-finite values use [`SEARCH_RADIUS_MM`], and a value above it also
+    /// widens the penetration search.
     pub search_radius_mm: f64,
-    /// Replace each penetration patch with its peak depth when true.
+    /// Replace each penetration patch with the signed value of its deepest
+    /// vertex when true.
     pub flatten_patches: bool,
 }
 
@@ -51,14 +53,15 @@ pub struct ContactDiagnostics {
     pub subject_penetrating: u32,
     /// Antagonist vertices penetrating past `PENETRATION_EPS_MM`.
     pub antagonist_penetrating: u32,
-    /// Contact patches counted by the statistics pass.
+    /// Contact clusters counted by the statistics pass.
     pub contacts: u32,
 }
 
 /// Signed contact measurements for both surfaces of one pair.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactField {
-    /// Per subject vertex: gap in millimeters, negative for penetration, [`NO_CONTACT_MM`] when unmeasured.
+    /// Per subject vertex: gap in millimeters, negative for penetration,
+    /// [`NO_CONTACT_MM`] when unmeasured.
     pub subject_signed_mm: Vec<f32>,
     /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,
@@ -74,13 +77,13 @@ pub struct ContactField {
 /// penetration, so the same overlap then reports its Euclidean gap, not a
 /// negated depth.
 ///
-/// `Soup::mask` excludes a surface's triangles from the index built for the
-/// opposite surface. It does not filter that surface's own vertices from the
-/// field or the subject's triangles from the statistics.
+/// `Soup::mask` drops any triangle with an excluded vertex from the index
+/// built from that soup. It does not remove that soup's vertices from probing,
+/// or the subject's triangles from the statistics pass.
 ///
-/// A run cancelled before it starts measures nothing; cancellation during a
-/// probe returns a partial field whose statistics cover only the measured
-/// values.
+/// Cancellation is advisory. A run cancelled before it starts measures
+/// nothing; a run cancelled during probing returns whatever was measured,
+/// sometimes a complete field, and statistics cover only finite values.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -186,11 +189,11 @@ fn probe(
 fn classify(delta: DVec3, normal: DVec3, gap_gate_mm: f64) -> f32 {
     let signed = delta.dot(normal);
     if signed < -f64::from(PENETRATION_EPS_MM) {
-        return narrow_to_f32(signed);
+        return to_f32(signed);
     }
     let gap = delta.length();
     if gap <= gap_gate_mm {
-        narrow_to_f32(gap)
+        to_f32(gap)
     } else {
         NO_CONTACT_MM
     }
@@ -205,6 +208,8 @@ fn search_reach(search_radius_mm: f64) -> f64 {
     }
 }
 
+/// The gap limit: `search_radius_mm` when positive and finite, otherwise
+/// [`SEARCH_RADIUS_MM`].
 fn gap_gate(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > 0.0 {
         search_radius_mm
@@ -224,16 +229,6 @@ fn penetrating_count(values: &[f32]) -> u32 {
             .filter(|value| value.is_finite() && **value < -PENETRATION_EPS_MM)
             .count(),
     )
-}
-
-/// A signed measurement narrowed to `f32`; out-of-range values become infinite.
-#[allow(clippy::cast_possible_truncation)]
-fn narrow_to_f32(value: f64) -> f32 {
-    value as f32
-}
-
-fn to_u32(value: usize) -> u32 {
-    u32::try_from(value).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

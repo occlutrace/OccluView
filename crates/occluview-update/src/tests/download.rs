@@ -1,10 +1,10 @@
-use super::support::{serve_once, sha256_hex, sign, test_keypair};
+use super::support::{serve_once, sign, test_keypair};
 use crate::download::{
-    agent, check_with, download_with, fetch_bytes, stream_and_verify, ArtifactVerification,
+    agent, check_with, download_with, fetch_bytes, read_artifact, sha256_hex, stream_and_verify,
+    ArtifactVerification,
 };
 use crate::install::verify_installer_with;
-use crate::{AvailableUpdate, PlatformArtifact, UpdateError, PLATFORM};
-use sha2::{Digest, Sha256};
+use crate::{AvailableUpdate, PlatformArtifact, UpdateError};
 
 #[test]
 fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
@@ -13,10 +13,7 @@ fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
     let artifact = PlatformArtifact {
         url: "https://example.invalid/installer.bin".to_string(),
         signature: sign(&keypair, payload),
-        sha256: Sha256::digest(payload)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect(),
+        sha256: sha256_hex(payload),
     };
     let path = std::env::temp_dir().join(format!(
         "occluview-artifact-limit-{}.partial",
@@ -51,14 +48,23 @@ fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
 }
 
 #[test]
-fn platform_key_tracks_the_running_os_and_architecture() {
-    let expected = match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("windows", "x86_64") => "windows-x86_64",
-        ("linux", "x86_64") => "linux-x86_64",
-        ("macos", "aarch64") => "macos-aarch64",
-        _ => "unsupported",
-    };
-    assert_eq!(PLATFORM, expected);
+fn an_installer_larger_than_the_artifact_limit_is_refused_before_reading() {
+    let path = std::env::temp_dir().join(format!(
+        "occluview-artifact-cap-{}.bin",
+        std::process::id()
+    ));
+    std::fs::write(&path, [1u8, 2, 3, 4]).expect("write an oversized artifact");
+    assert!(matches!(
+        read_artifact(&path, 3),
+        Err(UpdateError::ArtifactTooLarge)
+    ));
+
+    std::fs::write(&path, [1u8, 2, 3]).expect("write an artifact at the limit");
+    assert_eq!(
+        read_artifact(&path, 3).expect("read the artifact"),
+        vec![1u8, 2, 3]
+    );
+    let _ = std::fs::remove_file(path);
 }
 
 /// A newer schema is refused because existing fields may have changed meaning.
@@ -240,6 +246,7 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
     let payload = b"fake installer bytes".to_vec();
     let dir = std::env::temp_dir().join(format!("occluview-update-badname-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create the download directory");
 
     for path in ["/", "/..", "/.", "/a:b.msi", "/a\\b.msi"] {
         let update = AvailableUpdate {
@@ -273,8 +280,33 @@ fn download_refuses_an_artifact_url_that_is_not_a_plain_file_name() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A download directory other accounts can write to is refused; the verified
-/// installer waits there for a click.
+#[test]
+fn an_invalid_artifact_name_is_rejected_before_the_transfer_starts() {
+    let (keypair, pubkey) = test_keypair();
+    let payload = b"installer";
+    let update = AvailableUpdate {
+        version: semver::Version::new(9, 9, 9),
+        notes: None,
+        artifact: Some(PlatformArtifact {
+            url: "http://127.0.0.1:9/..".to_string(),
+            signature: sign(&keypair, payload),
+            sha256: sha256_hex(payload),
+        }),
+    };
+    let dir = std::env::temp_dir().join(format!(
+        "occluview-update-badname-transfer-{}",
+        std::process::id()
+    ));
+
+    let result = download_with(&update, &[pubkey.as_str()], &dir, &mut |_, _| {});
+    assert!(
+        matches!(result, Err(UpdateError::BadManifest(_))),
+        "the name is rejected before a connection is attempted, got {result:?}"
+    );
+}
+
+/// A directory other accounts can write to is refused, and a new one is created
+/// owner-only.
 #[cfg(unix)]
 #[test]
 fn a_group_or_world_writable_download_directory_is_refused() {

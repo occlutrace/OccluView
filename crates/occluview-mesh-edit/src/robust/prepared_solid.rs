@@ -87,7 +87,7 @@ impl PreparedRobustSolid {
         })
     }
 
-    /// Sum of the enclosed volumes of the prepared solids, in local coordinates.
+    /// Total enclosed volume of the prepared solids in cubic millimeters of local space.
     #[must_use]
     pub fn local_volume(&self) -> f64 {
         self.inner.solids.iter().map(Manifold::volume).sum()
@@ -105,6 +105,8 @@ impl PreparedRobustSolid {
         split_prepared_with_separator_disc(self, transform, disc)
     }
 
+    /// Native solids placed by `transform`; a mirrored placement rebuilds them
+    /// from the local meshes with reversed winding.
     pub(crate) fn transformed_manifolds(
         &self,
         transform: &[f64; 12],

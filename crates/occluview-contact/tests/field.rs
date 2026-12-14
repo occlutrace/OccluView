@@ -308,3 +308,64 @@ fn a_negative_or_nonfinite_search_radius_uses_the_default() {
         );
     }
 }
+
+#[test]
+fn a_penetration_beyond_the_default_reach_is_unmeasured_until_the_setting_widens_it() {
+    let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
+    let above = plate(5.0, 5.0, 10, 10, 0.7, false);
+
+    let default = field(&subject, &above);
+    assert!(
+        default
+            .subject_signed_mm
+            .iter()
+            .all(|value| *value == NO_CONTACT_MM),
+        "0.7 mm of penetration is out of the default {SEARCH_RADIUS_MM} mm reach"
+    );
+
+    let wide = field_with(
+        &subject,
+        &above,
+        ContactSettings {
+            search_radius_mm: 1.0,
+            ..ContactSettings::default()
+        },
+    );
+    assert!(
+        wide.subject_signed_mm
+            .iter()
+            .all(|value| (f64::from(*value) + 0.7).abs() < 1e-4),
+        "a 1.0 mm setting reaches the 0.7 mm penetration"
+    );
+    assert_eq!(
+        wide.diagnostics.subject_penetrating,
+        u32::try_from(subject.vertex_count()).unwrap(),
+        "every vertex is counted as penetrating"
+    );
+}
+
+#[test]
+fn a_small_gap_gate_does_not_hide_deeper_penetration() {
+    let subject = plate(2.0, 2.0, 4, 4, 0.0, false);
+    let above = plate(5.0, 5.0, 10, 10, 0.1, false);
+    let measured = field_with(
+        &subject,
+        &above,
+        ContactSettings {
+            search_radius_mm: 0.05,
+            ..ContactSettings::default()
+        },
+    );
+
+    assert!(
+        measured
+            .subject_signed_mm
+            .iter()
+            .all(|value| (f64::from(*value) + 0.1).abs() < 1e-4),
+        "0.05 mm gate still searches penetration to {SEARCH_RADIUS_MM} mm"
+    );
+    assert_eq!(
+        measured.diagnostics.subject_penetrating,
+        u32::try_from(subject.vertex_count()).unwrap()
+    );
+}

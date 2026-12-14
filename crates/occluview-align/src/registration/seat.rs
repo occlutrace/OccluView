@@ -1,5 +1,5 @@
 //! Seating a moving surface on a fixed one from a nearby start.
-//! Rounds pair within a narrowing reach, weight by standoff, and step point-to-plane.
+//! Each reach runs point-to-plane rounds with Tukey-weighted correspondences.
 
 use super::cloud::Cloud;
 use super::solve::PlaneSystem;
@@ -8,28 +8,44 @@ use glam::DVec3;
 use occluview_geometry::surface::{GeometryControl, QueryOutcome, SurfaceQueryScratch};
 use rayon::prelude::*;
 
-/// A step smaller than this at the rim of the paired surface ends a reach.
+/// A step whose turn at one RMS radius plus pivot shift is below this, in
+/// millimeters, ends the current reach.
 const SETTLED_MM: f64 = 2e-4;
+
 /// Fewer weighted pairs than this do not determine a motion.
 const MIN_PAIRS: usize = 12;
 
+/// A surface sample with its outward normal and the area it stands for.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Probe {
+    /// Position in the work frame, in millimeters.
     pub position: DVec3,
+    /// Unit outward normal.
     pub normal: DVec3,
+    /// Area this sample stands for, in square millimeters.
     pub area: f64,
 }
 
-/// A fixed surface that can be asked for its nearest point.
+/// A surface that can be queried under a pose.
 pub(super) trait Target: Sync {
+    /// Per-thread query state.
     type Scratch;
+    /// Fresh query state for the current thread.
     fn scratch(&self) -> Self::Scratch;
+    /// Nearest point within `reach` and its outward normal.
+    ///
+    /// `None` when no complete hit is within `reach`, on the open border of an
+    /// indexed surface, or when the scratch state is unavailable.
     fn nearest(
         &self,
         scratch: &mut Self::Scratch,
         position: DVec3,
         reach: f64,
     ) -> Option<(DVec3, DVec3)>;
+    /// Non-negative standoff within `reach` and the outward normal at the hit.
+    ///
+    /// `Cloud` measures to the nearest representative's tangent plane; `Exact`
+    /// measures the Euclidean distance to the nearest surface point.
     fn distance(
         &self,
         scratch: &mut Self::Scratch,
@@ -41,11 +57,14 @@ pub(super) trait Target: Sync {
 impl Target for Cloud {
     type Scratch = ();
     fn scratch(&self) {}
+    /// Nearest representative within `reach`.
     fn nearest(&self, (): &mut (), position: DVec3, reach: f64) -> Option<(DVec3, DVec3)> {
         let (ordinal, _) = Cloud::nearest(self, position, reach)?;
         let point = &self.points[ordinal as usize];
         Some((point.position, point.normal))
     }
+    /// Distance to the representative's tangent plane, or `None` more than 1.5
+    /// spacings beside the patch or past `reach`.
     fn distance(&self, (): &mut (), position: DVec3, reach: f64) -> Option<(f64, DVec3)> {
         let (ordinal, offset) = self.surface_distance(position, reach)?;
         Some((offset, self.points[ordinal as usize].normal))
@@ -63,6 +82,7 @@ impl Target for Exact<'_> {
     fn scratch(&self) -> Self::Scratch {
         SurfaceQueryScratch::new(self.control).ok()
     }
+    /// Nearest surface point within `reach`, or `None` on the open border.
     fn nearest(
         &self,
         scratch: &mut Self::Scratch,
@@ -77,6 +97,7 @@ impl Target for Exact<'_> {
             _ => None,
         }
     }
+    /// Euclidean distance to the nearest surface point.
     fn distance(
         &self,
         scratch: &mut Self::Scratch,
@@ -92,6 +113,7 @@ impl Target for Exact<'_> {
 pub(super) struct Meet {
     /// -1 when the surfaces meet facing opposite ways.
     pub sign: f64,
+    /// Least cosine between the turned moving normal and the target normal.
     pub facing: f64,
 }
 
@@ -102,18 +124,25 @@ impl Meet {
     }
 }
 
-/// Plan of one seating: rounds at each narrowing reach; `stop` runs before and after each round.
+/// Plan of one seating: `rounds` rounds at each reach in order. `stop` is checked
+/// before and after every round.
 pub(super) struct Schedule<'a> {
     pub meet: Meet,
+    /// Reaches in millimeters, applied in order.
     pub reaches: &'a [f64],
+    /// Rounds per reach.
     pub rounds: u32,
+    /// Returns the stop that ends seating.
     pub stop: &'a (dyn Fn() -> Option<RefinementTermination> + Sync),
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Seated {
+    /// Pose after the last completed round.
     pub pose: Rigid,
+    /// Completed rounds across all reaches.
     pub rounds: u32,
+    /// Why seating ended.
     pub termination: RefinementTermination,
 }
 
@@ -148,14 +177,17 @@ pub(super) fn pairs<T: Target>(
         .collect()
 }
 
+/// One round's normal equations and the radius its turn is measured at.
 struct Round {
     system: PlaneSystem,
     pairs: usize,
     pivot: DVec3,
+    /// Weighted mean squared distance of the pairs from `pivot`.
     spread: f64,
 }
 
 impl Round {
+    /// Build the normal equations and the turn radius from paired probes.
     fn from_pairs(found: &[Option<Pair>]) -> Self {
         let (mut pivot, mut total, mut pairs) = (DVec3::ZERO, 0., 0usize);
         for (at, _, _, weight) in found.iter().flatten() {
@@ -178,7 +210,8 @@ impl Round {
     }
 }
 
-/// Area of `probes` on `target` under `pose`, weighted down to nothing at `reach`.
+/// Area of `probes` on `target` under `pose`, weighted down to nothing at
+/// `reach`; zero when no probe reaches.
 pub(super) fn support<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -186,6 +219,7 @@ pub(super) fn support<T: Target>(
     reach: f64,
     meet: Meet,
 ) -> f64 {
+    // Collect first so the sum order is independent of thread scheduling.
     let parts: Vec<f64> = probes
         .par_iter()
         .map_init(
@@ -207,6 +241,10 @@ pub(super) fn support<T: Target>(
 }
 
 /// Seat `probes` on `target` from `start`.
+///
+/// Runs `schedule.rounds` rounds at each reach in order and ends a reach when a
+/// step falls below [`SETTLED_MM`]. A stop request ends seating and leaves the last
+/// pose in place.
 pub(super) fn seat<T: Target>(
     probes: &[Probe],
     target: &T,
@@ -240,7 +278,7 @@ pub(super) fn seat<T: Target>(
     seated
 }
 
-/// One round: the next pose and how far it moved.
+/// One round: the next pose and how far the surface moved, or why it stopped.
 fn advance<T: Target>(
     probes: &[Probe],
     target: &T,

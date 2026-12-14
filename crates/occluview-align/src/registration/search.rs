@@ -1,3 +1,7 @@
+//! The registration pipeline: read both scans, propose starts from seeds,
+//! landmarks and surface shape, seat every start, and rank the seated poses by
+//! read evidence.
+
 use super::evidence;
 use super::seat;
 use super::seat::{seat, Meet, Probe, Schedule, Target};
@@ -12,33 +16,74 @@ use crate::{
 };
 use std::time::Instant;
 
-/// Fine spacing in millimetres; a larger surface gets a wider one.
+/// Fine spacing floor in millimeters; a larger surface gets a wider one.
 const FINE_MM: f64 = 0.3;
+
+/// Sampled points the fine spacing aims at.
 const FINE_POINTS: f64 = 300_000.;
+
+/// Sampled points the coarse spacing aims at.
 const COARSE_POINTS: f64 = 3_000.;
+
+/// Accepted coarse spacing range in millimeters.
 const COARSE_RANGE: [f64; 2] = [0.5, 1.];
+
+/// Upper bound on the larger surface's coarse point count.
 const COARSE_MAX_POINTS: f64 = 9_000.;
+
+/// Points per cell in the density estimate.
 const POINTS_PER_CELL: f64 = 1.5;
+
+/// Coarse starts kept after the first shortlist.
 const COARSE_KEPT: usize = 8;
+
+/// Starts kept from the coarse stage for fine seating.
 const FINE_KEPT: usize = 5;
-/// Seating reaches in coarse spacings, then in millimetres.
+
+/// Seating reaches for the coarse stage, in coarse spacings.
 const COARSE_REACH: [f64; 3] = [3., 2., 1.5];
+
+/// Seating reaches for the fine stage, in millimeters, each floored at two fine
+/// spacings.
 const FINE_REACH: [f64; 2] = [1.2, 0.6];
+
+/// Reaches for exact seating and the exact drift measure, in millimeters.
 const EXACT_REACH: [f64; 2] = [0.4, 0.25];
+
+/// Rounds per reach in the fine and exact stages.
 const ROUNDS: u32 = 12;
+
+/// Rounds per reach in the coarse stage.
 const COARSE_ROUNDS: u32 = 8;
+
+/// Least cosine between normals during coarse seating.
 const ROUGH_FACING: f64 = 0.3;
+
+/// Probes per coarse cloud.
 const COARSE_PROBES: usize = 4_000;
+
+/// Probes per fine cloud when seating.
 const SEAT_PROBES: usize = 6_000;
+
+/// Probes per fine cloud when reading evidence.
 const READ_PROBES: usize = 20_000;
+
+/// A rival is kept when its support reaches this share of the best.
 const RIVAL_SHARE: f64 = 0.25;
+
 /// Coarse poses this far apart, rms in coarse spacings, are one answer.
 const SAME_COARSE: f64 = 1.;
-/// Seated poses this far apart, rms in millimetres, are one answer.
+
+/// Seated poses this far apart, rms in millimeters, are one answer.
 const SAME_MM: f64 = 0.25;
-/// A pose this near a better one that ran out of rounds lies in its basin.
+
+/// A pose this near a better one without a small final step lies in its basin.
 const SAME_BASIN_MM: f64 = 1.;
+
+/// Reach of the size-trend fit, in millimeters.
 const SIZE_REACH: f64 = 2.;
+
+/// Rounds of each leave-out seating in the drift measure.
 const LEFT_OUT_ROUNDS: u32 = 3;
 
 #[cfg(feature = "search-probe")]
@@ -50,6 +95,7 @@ fn trace_stage(stage: &str, since: Instant, detail: std::fmt::Arguments<'_>) {
         since.elapsed().as_secs_f64()
     );
 }
+
 #[cfg(not(feature = "search-probe"))]
 fn trace_stage(_: &str, _: Instant, _: std::fmt::Arguments<'_>) {}
 
@@ -83,6 +129,7 @@ impl Search<'_> {
         })
     }
 
+    /// Move a world pose into the work frame centered at the layout origin.
     fn to_work(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -91,6 +138,7 @@ impl Search<'_> {
         )
     }
 
+    /// Move a work-frame pose back into world coordinates.
     fn to_world(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -189,6 +237,8 @@ impl Search<'_> {
         )
     }
 
+    /// Seat `start` with a plan of reaches, rounds per reach, and least facing
+    /// cosine.
     fn seat_on<T: Target>(
         &self,
         start: &mut Start,
@@ -216,6 +266,7 @@ impl Search<'_> {
         u64::from(seated.rounds)
     }
 
+    /// Seat and shortlist starts on the coarse clouds.
     fn seat_coarse(&self, starts: &mut Vec<Start>) -> u64 {
         let same = SAME_COARSE * self.layout.coarse_mm;
         for start in starts.iter_mut() {
@@ -243,7 +294,7 @@ impl Search<'_> {
     /// Fine clouds: seat, rank, and drop rivals far behind the best. Returns
     /// the rounds taken and the support of the best dropped rival.
     fn seat_fine(&self, starts: &mut Vec<Start>) -> (u64, f64) {
-        let reaches = FINE_REACH.map(|reach| reach.max(self.layout.fine_mm * 2.));
+        let reaches = self.fine_reaches();
         let mut rounds = 0;
         for start in starts.iter_mut() {
             rounds += self.seat_on(
@@ -262,6 +313,7 @@ impl Search<'_> {
         }
         let most = self.settings.top_k.clamp(1, 5);
         shortlist(starts, &self.moving_coarse, SAME_MM, most);
+        // The result cap applies after the shortlist given-start exception.
         starts.truncate(most);
         let best = starts.first().map_or(0., |start| start.support);
         let (mut behind, mut rank) = (0f64, 0usize);
@@ -278,6 +330,7 @@ impl Search<'_> {
         (rounds, behind)
     }
 
+    /// Seat starts on the indexed fixed triangles when available.
     fn seat_exact(&self, starts: &mut [Start]) -> u64 {
         let Some(target) = self.fixed.indexed() else {
             return 0;
@@ -312,10 +365,18 @@ impl Search<'_> {
         found
     }
 
-    fn cloud_reach(&self) -> f64 {
-        FINE_REACH[1].max(self.layout.fine_mm * 2.)
+    /// Fine seating reaches in millimeters, each floored at two fine spacings.
+    fn fine_reaches(&self) -> [f64; 2] {
+        FINE_REACH.map(|reach| reach.max(self.layout.fine_mm * 2.))
     }
 
+    /// Evidence reach against a cloud target: the second fine reach.
+    fn cloud_reach(&self) -> f64 {
+        self.fine_reaches()[1]
+    }
+
+    /// Read one pose in both directions within the evidence reach and measure
+    /// leave-out drift when the common region determines it.
     fn read<M: Target, F: Target>(
         &self,
         start: &Start,
@@ -372,8 +433,9 @@ impl Search<'_> {
         found
     }
 
-    /// Order the poses by score, fold an unfinished pose into a better nearby
-    /// one, and record each pose's lead over its best rival.
+    /// Order the poses by score, drop a pose without a small final step that lies
+    /// in the basin of a better pose with the same facing sign, and record each
+    /// pose's lead over its best rival.
     fn rank(&self, starts: &[Start], found: Vec<SeatedPose>, behind: f64) -> Vec<SeatedPose> {
         let stopped = self.ended().is_some();
         let scores: Vec<f64> = found
@@ -426,7 +488,8 @@ impl Search<'_> {
     }
 }
 
-pub(super) fn spacings(areas: [f64; 2]) -> [f64; 2] {
+/// Fine and coarse cloud spacings in millimeters from the two eligible areas.
+fn spacings(areas: [f64; 2]) -> [f64; 2] {
     let spacing = |area: f64, points: f64| (area * POINTS_PER_CELL / points).sqrt();
     let (smaller, larger) = (areas[0].min(areas[1]), areas[0].max(areas[1]));
     let fine = FINE_MM.max(spacing(larger, FINE_POINTS));
@@ -520,4 +583,19 @@ pub(crate) fn register(
     out.stopped = search.ended();
     trace_stage("evidence", began, format_args!("found={}", out.found.len()));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spacings;
+
+    #[test]
+    fn cloud_spacings_follow_the_areas() {
+        assert_eq!(spacings([4_000., 5_000.]), [0.3, 1.]);
+        let [fine, coarse] = spacings([400., 5_000.]);
+        assert!((fine - 0.3).abs() < 1e-12);
+        assert!((0.5..0.95).contains(&coarse), "{coarse}");
+        let [fine, coarse] = spacings([200_000., 200_000.]);
+        assert!(fine > 0.9 && coarse > fine, "{fine} {coarse}");
+    }
 }

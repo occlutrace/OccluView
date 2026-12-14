@@ -12,7 +12,13 @@ enum FaceKeep {
     Unselected,
 }
 
-/// Delete the selected faces; compaction drops unreferenced vertices without welding.
+/// Delete the selected faces and keep the rest.
+///
+/// With `compact_vertices` set, unreferenced vertices are dropped and the surviving
+/// indices are renumbered in first-reference order; vertices are not welded. Normals
+/// are recomputed from the surviving winding, `report.removed_triangles` counts the
+/// dropped faces, and the hole counters and warnings stay empty.
+///
 /// # Errors
 /// Validation errors for point clouds, malformed triangles, selection mismatch, or options.
 pub fn delete_selected_faces(
@@ -23,7 +29,13 @@ pub fn delete_selected_faces(
     edit_faces(mesh, selection, options, FaceKeep::Unselected)
 }
 
-/// Keep only the selected faces; compaction drops unreferenced vertices without welding.
+/// Keep only the selected faces.
+///
+/// With `compact_vertices` set, unreferenced vertices are dropped and the surviving
+/// indices are renumbered in first-reference order; vertices are not welded. Normals
+/// are recomputed from the surviving winding, `report.removed_triangles` counts the
+/// dropped faces, and the hole counters and warnings stay empty.
+///
 /// # Errors
 /// Validation errors for point clouds, malformed triangles, selection mismatch, or options.
 pub fn crop_to_selected_faces(

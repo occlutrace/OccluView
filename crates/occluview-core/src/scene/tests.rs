@@ -1,6 +1,7 @@
 use super::*;
 use crate::mesh::{Mesh, MeshTexture, Vertex};
 use crate::test_support::{simple_triangle_mesh, two_triangle_mesh};
+use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
 use glam::{Affine3A, Vec3};
 use std::sync::Arc;
 
@@ -115,6 +116,20 @@ fn add_two_meshes_for_upper_lower() {
 }
 
 #[test]
+fn insert_past_the_end_appends_and_returns_the_clamped_index() {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(
+        simple_triangle_mesh(None).expect("valid mesh"),
+    ));
+    let inserted = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    let inserted_id = inserted.id();
+
+    assert_eq!(scene.insert(7, inserted), 1);
+    assert_eq!(scene.meshes().len(), 2);
+    assert_eq!(scene.meshes()[1].id(), inserted_id);
+}
+
+#[test]
 fn new_scene_mesh_uses_dental_stone_tint() {
     let entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
     assert_eq!(entry.tint, DEFAULT_UNTEXTURED_MESH_TINT);
@@ -208,10 +223,7 @@ fn pick_ray_hits_visible_triangle_surface() {
 
     let hit = s.pick_ray(Vec3::new(0.25, 0.25, 10.0), Vec3::NEG_Z);
 
-    assert!(hit.is_some(), "expected surface hit");
-    let Some(hit) = hit else {
-        panic!("required test setup or expected result was missing");
-    };
+    let hit = hit.expect("expected surface hit");
     assert!(
         (hit - Vec3::new(0.25, 0.25, 0.0)).length() < 1e-5,
         "hit={hit}"
@@ -231,10 +243,7 @@ fn pick_ray_returns_nearest_visible_hit() {
 
     let hit = s.pick_ray(Vec3::new(0.25, 0.25, 10.0), Vec3::NEG_Z);
 
-    assert!(hit.is_some(), "expected nearest hit");
-    let Some(hit) = hit else {
-        panic!("required test setup or expected result was missing");
-    };
+    let hit = hit.expect("expected nearest hit");
     assert!((hit.z - 5.0).abs() < 1e-5, "hit={hit}");
 }
 
@@ -252,10 +261,7 @@ fn pick_ray_hit_reports_layer_identity_and_triangle_index() {
 
     let hit = s.pick_ray_hit(Vec3::new(2.25, 0.25, 10.0), Vec3::NEG_Z);
 
-    assert!(hit.is_some(), "expected editable face hit");
-    let Some(hit) = hit else {
-        panic!("required test setup or expected result was missing");
-    };
+    let hit = hit.expect("expected editable face hit");
     assert_eq!(hit.layer_index, layer_index);
     assert_eq!(hit.layer_id, layer_id);
     assert_eq!(hit.triangle_index, 1);
@@ -316,10 +322,7 @@ fn pick_ray_ignores_hidden_meshes() {
 
     let hit = s.pick_ray(Vec3::new(0.25, 0.25, 10.0), Vec3::NEG_Z);
 
-    assert!(hit.is_some(), "expected visible hit");
-    let Some(hit) = hit else {
-        panic!("required test setup or expected result was missing");
-    };
+    let hit = hit.expect("expected visible hit");
     assert!(hit.z.abs() < 1e-5, "hit={hit}");
 }
 
@@ -503,4 +506,38 @@ fn cloning_a_scene_copies_metadata_independently() {
         Arc::ptr_eq(&scene.meshes()[0].mesh, &cloned.meshes()[0].mesh),
         "and must not have copied the geometry to do it"
     );
+}
+
+#[test]
+fn unit_confirmation_refuses_a_non_finite_stored_scale() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+        .with_import_units(UnitInterpretation {
+            scale_to_mm: f32::NAN,
+            ..UnitInterpretation::ambiguous_gltf()
+        });
+    let transform = entry.transform;
+
+    assert!(!entry.confirm_import_units(SourceUnit::Meters));
+    assert_eq!(entry.transform, transform);
+    assert_eq!(entry.import_units().confidence, UnitConfidence::Ambiguous);
+}
+
+#[test]
+fn unit_confirmation_refuses_a_rescale_that_overflows_the_bounds() {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::new(f32::MAX, 0.0, 0.0)),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    let mut entry = SceneMesh::new(mesh).with_import_units(UnitInterpretation::ambiguous_gltf());
+    let transform = entry.transform;
+
+    assert!(!entry.confirm_import_units(SourceUnit::Meters));
+    assert_eq!(entry.transform, transform);
+    assert_eq!(entry.import_units().confidence, UnitConfidence::Ambiguous);
 }

@@ -35,7 +35,7 @@ fn marked_triangles_are_left_out_of_the_index_entirely() {
         "the unmasked index must still answer here"
     );
     assert!(
-        masked.nearest(over_marked, 1.0).is_none(),
+        masked.nearest(over_marked, 2.5).is_none(),
         "a query over marked surface must find nothing near it"
     );
 

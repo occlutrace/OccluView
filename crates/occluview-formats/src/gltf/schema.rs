@@ -1,7 +1,8 @@
-//! Typed glTF 2.0 document, limited to what the GLB reader can decode.
-//! Field names are camelCase; unsupported features stay opaque so the reader can reject them.
-
-#![allow(clippy::missing_docs_in_private_items)]
+//! Typed glTF 2.0 document for the GLB reader.
+//!
+//! Members use their glTF spelling (camelCase, or the uppercase attribute
+//! keys). Features the reader cannot represent are kept as opaque JSON so the
+//! reader can reject them with a message.
 
 use serde::{Deserialize, Serialize};
 
@@ -108,7 +109,7 @@ pub struct Accessor {
     #[serde(default)]
     pub sparse: Option<serde_json::Value>,
     #[serde(default)]
-    pub buffer_view: usize,
+    pub buffer_view: Option<usize>,
     #[serde(default)]
     pub byte_offset: Option<usize>,
     pub count: usize,
