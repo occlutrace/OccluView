@@ -46,6 +46,8 @@ pub(in crate::render_thumb) enum StreamThumbnailPreflightError {
     Format(FormatError),
 }
 
+/// True when `path`'s extension, compared ASCII case-insensitively, is in
+/// [`crate::SUPPORTED_EXTENSIONS`].
 pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
@@ -57,6 +59,8 @@ pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Pat
         })
 }
 
+/// Gate a file for the worker: registered extension, regular file, and at most
+/// `MAX_THUMBNAIL_FILE_BYTES` (the cap itself is accepted); keys come from the snapshot.
 pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
     path: &Path,
 ) -> Result<FileThumbnailRenderPlan, FileThumbnailPreflightError> {
@@ -81,6 +85,8 @@ pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
     })
 }
 
+/// Gate stream bytes: at most `MAX_THUMBNAIL_INPUT_BYTES` before format inference; an
+/// inference failure is a deterministic `Format` verdict.
 pub(in crate::render_thumb) fn prepare_stream_thumbnail_render(
     extension: Option<&str>,
     bytes: &[u8],

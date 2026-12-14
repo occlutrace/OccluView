@@ -1,6 +1,7 @@
 use super::{
-    format_icon_value, is_occluview_default_icon_value, system_file_association_shell_ex_key,
-    utf16_to_string, THUMBNAIL_PROVIDER_CATEGORY,
+    format_file_type_name, format_icon_value, format_legacy_progid, format_progid,
+    is_occluview_default_icon_value, system_file_association_shell_ex_key, utf16_to_string,
+    THUMBNAIL_PROVIDER_CATEGORY,
 };
 use std::{
     fs,
@@ -92,4 +93,12 @@ fn default_icon_cleanup_matches_occluview_icon_with_an_explicit_index() {
     assert!(!is_occluview_default_icon_value(&HSTRING::from(
         r"C:\Program Files\OtherApp\occluview-3d.ico,0"
     )));
+}
+
+#[test]
+fn progid_and_type_names_match_the_installer_contract() {
+    assert_eq!(format_progid("stl"), "MeshFile.STL");
+    assert_eq!(format_progid("glb"), "MeshFile.GLB");
+    assert_eq!(format_legacy_progid("obj"), "OccluView.Mesh.OBJ");
+    assert_eq!(format_file_type_name("off"), "OFF File");
 }

@@ -281,16 +281,16 @@ impl SculptSession {
                         self.v(v)
                     }
                 });
-                let normal = (moved_pts[1] - moved_pts[0]).cross(moved_pts[2] - moved_pts[0]);
-                if !(normal.length() > 1e-12) || normal.dot(sheet) <= 0.0 {
+                let face_cross = (moved_pts[1] - moved_pts[0]).cross(moved_pts[2] - moved_pts[0]);
+                if !(face_cross.length() > 1e-12) || face_cross.dot(sheet) <= 0.0 {
                     return None;
                 }
                 let baseline = raw.map(|vertex| self.v(vertex));
                 if !Self::triangle_final_is_safe(baseline, moved_pts) {
                     return None;
                 }
-                let parent_area = triangle_cross(baseline).length();
-                if normal.length() < parent_area * guards::MIN_SESSION_AREA_RATIO {
+                let parent_double_area = triangle_cross(baseline).length();
+                if face_cross.length() < parent_double_area * guards::MIN_SESSION_AREA_RATIO {
                     return None;
                 }
                 rewires.push((face, raw, after));

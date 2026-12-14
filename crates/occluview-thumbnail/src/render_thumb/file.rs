@@ -14,7 +14,7 @@ use super::loading::{
     thumbnail_format_kind_from_file_bytes,
 };
 use super::outcome::{
-    thumbnail_attempt_for_file_worker_outcome, thumbnail_attempt_for_job_outcome,
+    thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
 };
 use super::preflight::{
     FileThumbnailPreflightError, path_has_supported_thumbnail_extension,
@@ -25,7 +25,7 @@ use super::tests::support::notify_thumbnail_file_cache_changed;
 use super::{
     DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES, ThumbnailAttempt,
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
-    ThumbnailJobOutcome, ThumbnailJobProgress, ThumbnailRenderRequest, ThumbnailRequestKey, cache,
+    ThumbnailJobProgress, ThumbnailRenderRequest, ThumbnailRequestKey, cache,
     render_coalesced_thumbnail_by, rendering, thumbnail_background_key, thumbnail_file_cache,
     thumbnail_file_content_cache, thumbnail_file_content_key, run_thumbnail_job_by_deadline,
 };
@@ -91,7 +91,7 @@ pub fn try_render_thumbnail_file_with_request(
     let outcome = run_thumbnail_job_by_deadline(request.response_deadline(), move |progress| {
         render_file_thumbnail_worker(path, spec, request, progress);
     });
-    thumbnail_attempt_for_file_worker_outcome(outcome, spec, request)
+    thumbnail_attempt_for_worker_outcome(outcome, request, "file")
 }
 
 fn finish(
@@ -183,12 +183,7 @@ fn render_file_thumbnail_worker(
     let kind = match thumbnail_format_kind_from_file_bytes(source.file_bytes()) {
         Ok(kind) => kind,
         Err(error) => {
-            let attempt = thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(Err(error)),
-                spec,
-                request.response_timeout(),
-                "file",
-            );
+            let attempt = thumbnail_attempt_for_job_result(Err(error), spec, "file");
             finish(&progress, attempt);
             return;
         }
@@ -309,12 +304,7 @@ pub(super) fn render_file_thumbnail_job(
     let source = match read_opened_file_bytes_with_limit(&path, MAX_THUMBNAIL_FILE_BYTES as u64) {
         Ok(source) => source,
         Err(error) => {
-            return thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(Err(error.into())),
-                spec,
-                request.response_timeout(),
-                "file",
-            );
+            return thumbnail_attempt_for_job_result(Err(error.into()), spec, "file");
         }
     };
     if !source.initial_metadata().is_file()
@@ -325,12 +315,7 @@ pub(super) fn render_file_thumbnail_job(
     let kind = match thumbnail_format_kind_from_file_bytes(source.file_bytes()) {
         Ok(kind) => kind,
         Err(error) => {
-            return thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(Err(error)),
-                spec,
-                request.response_timeout(),
-                "file",
-            );
+            return thumbnail_attempt_for_job_result(Err(error), spec, "file");
         }
     };
     render_file_thumbnail_mesh_job(
@@ -374,12 +359,7 @@ fn render_file_thumbnail_mesh_job(
             if !thumbnail_file_source_matches(&path, &source, &metadata) {
                 return ThumbnailAttempt::TransientFailure;
             }
-            return thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(Err(error)),
-                spec,
-                request.response_timeout(),
-                "file",
-            );
+            return thumbnail_attempt_for_job_result(Err(error), spec, "file");
         }
     };
     if !thumbnail_file_source_matches(&path, &source, &metadata) {
@@ -424,12 +404,7 @@ fn render_file_thumbnail_mesh_job(
             );
         }
     }
-    thumbnail_attempt_for_job_outcome(
-        ThumbnailJobOutcome::Finished(result),
-        spec,
-        request.response_timeout(),
-        "file",
-    )
+    thumbnail_attempt_for_job_result(result, spec, "file")
 }
 
 fn cache_file_thumbnail(
