@@ -62,7 +62,7 @@ pub(crate) fn texture_bind_group(
 ) -> wgpu::BindGroup {
     renderer.device().create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
-        layout: renderer.texture_layout(),
+        layout: renderer.texture_bind_group_layout(),
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,

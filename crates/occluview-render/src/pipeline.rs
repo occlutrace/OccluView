@@ -14,7 +14,7 @@ use std::sync::{
     Arc, Mutex,
 };
 
-use occluview_core::Vertex;
+use occluview_core::{MeshKind, Vertex};
 
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
@@ -71,6 +71,7 @@ const POINT_SPLAT_VERTEX_COUNT: u32 = 6;
 /// Point-splat viewport in pixels used until `set_point_splat_viewport` runs.
 const DEFAULT_POINT_SPLAT_VIEWPORT: [f32; 2] = [1024.0, 768.0];
 
+/// Cap quad vertex layout: one `Float32x3` position per vertex, 12-byte stride.
 fn cap_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
         array_stride: 12,
@@ -83,6 +84,8 @@ fn cap_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
+/// Instance layout for one `Vertex`: position at 0, normal at 12, packed
+/// RGBA8 color at 24 and uv at 28; stride is `size_of::<Vertex>()`.
 fn point_instance_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
         array_stride: size_of::<Vertex>() as u64,
@@ -233,7 +236,7 @@ impl Renderer {
     }
 
     /// Group 2 layout: texture, sampler, contact field; bind groups must supply all three.
-    pub(crate) fn texture_layout(&self) -> &wgpu::BindGroupLayout {
+    pub(crate) fn texture_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
         &self.texture_layout
     }
 
@@ -292,7 +295,7 @@ impl Renderer {
         texture_bg: &wgpu::BindGroup,
         clip_bg: &wgpu::BindGroup,
         mesh: &GpuMesh,
-        kind: occluview_core::MeshKind,
+        kind: MeshKind,
     ) {
         self.draw_inner(
             rpass, camera_bg, mesh_bg, texture_bg, clip_bg, mesh, kind, false,
@@ -309,7 +312,7 @@ impl Renderer {
         texture_bg: &wgpu::BindGroup,
         clip_bg: &wgpu::BindGroup,
         mesh: &GpuMesh,
-        kind: occluview_core::MeshKind,
+        kind: MeshKind,
     ) {
         self.draw_inner(
             rpass, camera_bg, mesh_bg, texture_bg, clip_bg, mesh, kind, true,
@@ -335,7 +338,8 @@ impl Renderer {
         mesh.draw_wireframe(rpass);
     }
 
-    /// Draw the cut-away side as a translucent ghost, after the opaque pass.
+    /// Draw the cut-away side of a triangle mesh as a translucent ghost, after
+    /// the opaque pass.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_ghost(
         &self,
@@ -351,7 +355,7 @@ impl Renderer {
         rpass.set_bind_group(1, mesh_bg, &[]);
         rpass.set_bind_group(2, texture_bg, &[]);
         rpass.set_bind_group(3, clip_bg, &[]);
-        mesh.draw(rpass, occluview_core::MeshKind::TriangleMesh);
+        mesh.draw(rpass, MeshKind::TriangleMesh);
     }
 
     /// Draw the display-only brush footprint over `bindings.mesh`. Group 2 is the
@@ -368,7 +372,7 @@ impl Renderer {
         rpass.set_bind_group(3, self.sculpt_brush_bind_group(), &[]);
         bindings
             .mesh
-            .draw(rpass, occluview_core::MeshKind::TriangleMesh);
+            .draw(rpass, MeshKind::TriangleMesh);
     }
 
     /// Draw the translucent Sculpt tool volume; depth-tested, never writes depth.
@@ -420,14 +424,14 @@ impl Renderer {
         texture_bg: &wgpu::BindGroup,
         clip_bg: &wgpu::BindGroup,
         mesh: &GpuMesh,
-        kind: occluview_core::MeshKind,
+        kind: MeshKind,
         transparent: bool,
     ) {
         let pipe = match (kind, transparent) {
-            (occluview_core::MeshKind::TriangleMesh, false) => &self.triangle_pipeline,
-            (occluview_core::MeshKind::PointCloud, false) => &self.point_pipeline,
-            (occluview_core::MeshKind::TriangleMesh, true) => &self.transparent_pipeline,
-            (occluview_core::MeshKind::PointCloud, true) => &self.transparent_point_pipeline,
+            (MeshKind::TriangleMesh, false) => &self.triangle_pipeline,
+            (MeshKind::PointCloud, false) => &self.point_pipeline,
+            (MeshKind::TriangleMesh, true) => &self.transparent_pipeline,
+            (MeshKind::PointCloud, true) => &self.transparent_point_pipeline,
         };
         rpass.set_pipeline(pipe);
         rpass.set_bind_group(0, camera_bg, &[]);
@@ -435,8 +439,8 @@ impl Renderer {
         rpass.set_bind_group(2, texture_bg, &[]);
         rpass.set_bind_group(3, clip_bg, &[]);
         match kind {
-            occluview_core::MeshKind::TriangleMesh => mesh.draw(rpass, kind),
-            occluview_core::MeshKind::PointCloud => {
+            MeshKind::TriangleMesh => mesh.draw(rpass, kind),
+            MeshKind::PointCloud => {
                 rpass.set_vertex_buffer(0, mesh.vertex_buffer.slice(..));
                 rpass.draw(0..POINT_SPLAT_VERTEX_COUNT, 0..mesh.vertex_count);
             }

@@ -5,6 +5,7 @@ use super::{
 };
 use crate::camera::GpuCamera;
 use crate::clipping::{cap_quad, CutViewSpec};
+use crate::cut_camera::cut_view_camera;
 use crate::error::RenderError;
 use crate::gpu::GpuMesh;
 use occluview_core::{Mesh, MeshKind};
@@ -216,7 +217,7 @@ impl Offscreen {
         deadline: RenderDeadline,
     ) -> Result<Vec<u8>, RenderError> {
         let bbox = mesh.bbox_uncached();
-        let camera = crate::cut_camera::cut_view_camera(&cut.plane, bbox);
+        let camera = cut_view_camera(&cut.plane, bbox);
         let half_extent = bbox.half_diagonal() * 2.0;
         self.render_with_cut_with_deadline(CutMeshRequest {
             mesh,
