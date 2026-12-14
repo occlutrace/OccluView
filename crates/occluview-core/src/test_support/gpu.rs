@@ -12,7 +12,7 @@ pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
     eprintln!("SKIPPED ({reason}): {test_name}");
 }
 
-/// Serialize renderer tests behind one process-wide lock; `runtime_name` is a single path component.
+/// Serialize renderer tests behind one process-wide lock; `runtime_name` is one path component.
 pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> {
     static RENDER_TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     ensure_test_runtime_dir(runtime_name);

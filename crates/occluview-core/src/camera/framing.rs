@@ -69,7 +69,7 @@ impl Camera {
     }
 
     /// Frame `bbox` in the occlusal orientation, raising the eye above the horizontal.
-    /// Sets `target` and `orbit_pivot` to the box center; a bad box or view leaves `self` unchanged.
+    /// Sets `target` and `orbit_pivot` to the box center; a bad box or view changes nothing.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
         if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {

@@ -48,7 +48,7 @@ pub fn information_eigenvalues(pairs: &[(DVec3, DVec3)]) -> [f64; 6] {
     weighted_information(&pairs.iter().map(|&(p, n)| (p, n, 1.)).collect::<Vec<_>>())
 }
 
-/// Eigenvalues for area-weighted point/normal pairs, ascending; slots do not name a degree of freedom.
+/// Eigenvalues for area-weighted point/normal pairs, ascending; slots are not degrees of freedom.
 #[expect(
     clippy::many_single_char_names,
     clippy::needless_range_loop,

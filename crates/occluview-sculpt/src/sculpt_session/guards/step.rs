@@ -130,7 +130,7 @@ impl SculptSession {
         self.hold_neighbour_distance(group, here, clamped)
     }
 
-    /// Cap the step so each neighbor keeps [`MIN_NEIGHBOUR_APPROACH_SHARE`] of its pre-step distance.
+    /// Cap the step so each neighbor keeps [`MIN_NEIGHBOUR_APPROACH_SHARE`] of its prior distance.
     fn hold_neighbour_distance(&self, group: u32, here: DVec3, proposed: DVec3) -> DVec3 {
         let step = proposed - here;
         let length_squared = step.dot(step);
