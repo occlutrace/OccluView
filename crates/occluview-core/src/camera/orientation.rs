@@ -20,6 +20,8 @@ impl Camera {
             .map_or(Vec3::Y, |(_right, up, _forward)| up)
     }
 
+    /// View basis `(right, up, forward)`; `None` when the orientation is
+    /// degenerate or non-finite.
     pub(super) fn view_basis(self) -> Option<(Vec3, Vec3, Vec3)> {
         let rotation = self.resolved_orientation();
         if !rotation.is_finite() || rotation.length_squared() <= f32::EPSILON {
@@ -60,7 +62,7 @@ impl Camera {
         self.pitch = pitch;
     }
 
-    /// Return the eye position `distance` millimeters behind the target along
+    /// Eye position `distance` millimeters from `target`, on the side opposite
     /// the view direction.
     #[must_use]
     pub fn eye(self) -> Vec3 {
