@@ -1,6 +1,7 @@
 #![allow(clippy::float_cmp)]
 
 use crate::mesh_editor::mesh_editor_overlay;
+use crate::app::workspace::id::SceneKey;
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 use eframe::egui;
 
@@ -47,13 +48,13 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     let ctx = egui::Context::default();
     mesh_editor_overlay::set_sculpt_radius_mm(
         &ctx,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         SculptTip::Ball,
         0.75,
     );
     mesh_editor_overlay::set_sculpt_strength(
         &ctx,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         SculptToolKind::AddRemove,
         0.35,
     );
@@ -68,7 +69,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     ctx.run_ui(wheel_input(ctrl_shift, egui::vec2(0.0, 50.0)), |ui| {
         changed = super::wheel::apply_sculpt_wheel_settings(
             ui.ctx(),
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             Some(SculptToolKind::AddRemove),
         );
     })
@@ -77,7 +78,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.45,
@@ -86,7 +87,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Ball
         ),
         0.75,
@@ -100,7 +101,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     ctx.run_ui(wheel_input(shift, egui::vec2(0.0, 50.0)), |ui| {
         changed = super::wheel::apply_sculpt_wheel_settings(
             ui.ctx(),
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             Some(SculptToolKind::AddRemove),
         );
     })
@@ -109,7 +110,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Ball
         ),
         0.9
@@ -117,7 +118,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.45
@@ -134,7 +135,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
         |ui| {
             changed = super::wheel::apply_sculpt_wheel_settings(
                 ui.ctx(),
-                crate::app::workspace::id::SceneKey::INITIAL,
+                SceneKey::INITIAL,
                 Some(SculptToolKind::AddRemove),
             );
         },
@@ -149,7 +150,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Ball
         ),
         0.75
@@ -157,7 +158,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Knife
         ),
         0.55,
@@ -166,7 +167,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Cylinder
         ),
         0.5
@@ -174,14 +175,14 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
 
     mesh_editor_overlay::set_sculpt_radius_mm(
         &ctx,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         SculptTip::Ball,
         1.25,
     );
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Knife
         ),
         0.85
@@ -189,7 +190,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Cylinder
         ),
         0.7
@@ -197,14 +198,14 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
 
     mesh_editor_overlay::set_sculpt_radius_mm(
         &ctx,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         SculptTip::Knife,
         1.0,
     );
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Ball
         ),
         1.5
@@ -212,7 +213,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
     assert_eq!(
         mesh_editor_overlay::sculpt_radius_mm(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptTip::Cylinder
         ),
         0.85
@@ -228,7 +229,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     };
     mesh_editor_overlay::set_sculpt_strength(
         &ctx,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         SculptToolKind::AddRemove,
         0.35,
     );
@@ -237,7 +238,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, 20.0)), |ui| {
         consumed = super::wheel::apply_sculpt_wheel_settings(
             ui.ctx(),
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             Some(SculptToolKind::AddRemove),
         );
     })
@@ -246,7 +247,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.35
@@ -255,7 +256,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, 20.0)), |ui| {
         consumed = super::wheel::apply_sculpt_wheel_settings(
             ui.ctx(),
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             Some(SculptToolKind::AddRemove),
         );
     })
@@ -264,7 +265,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.45,
@@ -295,7 +296,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     ctx.run_ui(line_wheel, |ui| {
         consumed = super::wheel::apply_sculpt_wheel_settings(
             ui.ctx(),
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             Some(SculptToolKind::AddRemove),
         );
     })
@@ -304,7 +305,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.8,
@@ -321,7 +322,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     };
     mesh_editor_overlay::set_sculpt_strength(
         &ctx,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         SculptToolKind::AddRemove,
         0.35,
     );
@@ -330,7 +331,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     let output = ctx.run_ui(line_wheel_input(ctrl, egui::vec2(0.0, 1.0)), |ui| {
         pass_ownership.push(super::wheel::apply_sculpt_wheel_settings(
             ui.ctx(),
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             Some(SculptToolKind::AddRemove),
         ));
         if ui.ctx().current_pass_index() == 0 {
@@ -343,7 +344,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.45,
@@ -354,7 +355,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     let point_ctx = egui::Context::default();
     mesh_editor_overlay::set_sculpt_strength(
         &point_ctx,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         SculptToolKind::AddRemove,
         0.35,
     );
@@ -362,7 +363,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     let output = point_ctx.run_ui(wheel_input(ctrl, egui::vec2(0.0, 20.0)), |ui| {
         point_ownership.push(super::wheel::apply_sculpt_wheel_settings(
             ui.ctx(),
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             Some(SculptToolKind::AddRemove),
         ));
         if ui.ctx().current_pass_index() == 0 {
@@ -375,7 +376,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &point_ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.35,
@@ -387,7 +388,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
         .run_ui(wheel_input(ctrl, egui::vec2(0.0, 20.0)), |ui| {
             let _ = super::wheel::apply_sculpt_wheel_settings(
                 ui.ctx(),
-                crate::app::workspace::id::SceneKey::INITIAL,
+                SceneKey::INITIAL,
                 Some(SculptToolKind::AddRemove),
             );
         })
@@ -395,7 +396,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &point_ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.45,
@@ -412,7 +413,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     };
     mesh_editor_overlay::set_sculpt_strength(
         &ctx,
-        crate::app::workspace::id::SceneKey::INITIAL,
+        SceneKey::INITIAL,
         SculptToolKind::AddRemove,
         0.35,
     );
@@ -423,7 +424,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
             // This is the released-but-busy Finish branch in the viewport.
             pass_ownership.push(super::wheel::has_modified_sculpt_wheel(
                 ui.ctx(),
-                crate::app::workspace::id::SceneKey::INITIAL,
+                SceneKey::INITIAL,
             ));
             ui.ctx()
                 .request_discard("exercise Finish draining during wheel multipass");
@@ -431,7 +432,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
             // A replayed event consumed while Finish was busy must not edit the brush.
             pass_ownership.push(super::wheel::apply_sculpt_wheel_settings(
                 ui.ctx(),
-                crate::app::workspace::id::SceneKey::INITIAL,
+                SceneKey::INITIAL,
                 Some(SculptToolKind::AddRemove),
             ));
         }
@@ -441,7 +442,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.35,
@@ -452,7 +453,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     ctx.run_ui(line_wheel_input(ctrl, egui::vec2(0.0, 1.0)), |ui| {
         let _ = super::wheel::apply_sculpt_wheel_settings(
             ui.ctx(),
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             Some(SculptToolKind::AddRemove),
         );
     })
@@ -460,7 +461,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     assert_eq!(
         mesh_editor_overlay::sculpt_strength(
             &ctx,
-            crate::app::workspace::id::SceneKey::INITIAL,
+            SceneKey::INITIAL,
             SculptToolKind::AddRemove
         ),
         0.45,

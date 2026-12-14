@@ -2,10 +2,14 @@
 //!
 //! Valid output is applied before a terminal failure is reported.
 
-use super::super::{egui, AppErrorAction, AppErrorDialog, EditModeCommand, SceneContext};
-use crate::sculpt::sculpt_worker::{SculptCompletion, SculptFailure, SculptUpdate};
-use occluview_core::{Mesh, SceneMeshId};
 use std::sync::Arc;
+
+use eframe::egui;
+use occluview_core::{Mesh, SceneMeshId};
+use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
+
+use super::super::{AppErrorAction, AppErrorDialog, EditModeCommand, SceneContext};
+use crate::sculpt::sculpt_worker::{SculptCompletion, SculptFailure, SculptUpdate};
 
 /// Result of pushing one sculpt delta into the render targets.
 enum SculptFlushOutcome {
@@ -56,6 +60,7 @@ fn describe_sculpt_failure(locale: &crate::i18n::LocaleManager, failure: &Sculpt
 }
 
 impl SceneContext<'_> {
+    /// Finish the edit session once a requested finish has no queued worker work.
     fn complete_pending_mesh_edit_session(&mut self, ctx: &egui::Context) {
         if !self.tools.sculpt.finish_requested || self.tools.sculpt.worker_has_pending_work() {
             return;
@@ -71,6 +76,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Apply a pending undo or redo once the worker has no queued work.
     fn complete_pending_history_navigation(&mut self, ctx: &egui::Context) {
         let Some(redo) = self.tools.sculpt.pending_history else {
             return;
@@ -169,7 +175,7 @@ impl SceneContext<'_> {
 
     fn flush_sculpt_topology(
         &mut self,
-        delta: occluview_render::SculptTopologyDelta,
+        delta: SculptTopologyDelta,
     ) -> SculptFlushOutcome {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return SculptFlushOutcome::WorkerGone;
@@ -213,6 +219,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Report a terminal worker failure, disarm the brush and drop the session.
     pub(in crate::app) fn fail_sculpt_session(
         &mut self,
         failure: &SculptFailure,
@@ -337,6 +344,8 @@ impl SceneContext<'_> {
     }
 
     /// Finish the drag: the worker builds the mesh off-thread and the next poll commits it.
+    /// Returns `false` while samples remain retained or the worker rejects the
+    /// finish; the stroke is kept for retry.
     pub(in crate::app) fn commit_sculpt_stroke(&mut self, ctx: &egui::Context) -> bool {
         let _ = self.flush_retained_sculpt_samples();
         if self
@@ -394,7 +403,7 @@ impl SceneContext<'_> {
         let layer_id = worker.layer_id;
         let topology_id = worker.topology_id;
         let world_to_local = worker.world_to_local;
-        let committed_topology = occluview_render::PreparedSceneTopology::from_mesh(&sculpted);
+        let committed_topology = PreparedSceneTopology::from_mesh(&sculpted);
         let committed_topology_id = sculpted.topology_id();
         let Some(scene) = self.document.scene.clone() else {
             return false;
