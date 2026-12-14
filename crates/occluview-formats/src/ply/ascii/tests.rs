@@ -252,3 +252,14 @@ fn an_unknown_scalar_element_with_an_overflowing_token_count_is_malformed() {
         "unexpected refusal: {error}"
     );
 }
+
+#[test]
+fn an_ascii_face_element_with_no_property_is_refused() {
+    let error = crate::ply::read(b"ply\nformat ascii 1.0\nelement face 1\nend_header\n")
+        .expect_err("a face row that reads nothing is malformed");
+
+    assert!(
+        format!("{error}").contains("no property"),
+        "unexpected refusal: {error}"
+    );
+}

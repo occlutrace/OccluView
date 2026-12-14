@@ -83,15 +83,16 @@ where
 
 /// Mesh data parsed so far, passed into `face_line` to resolve indices.
 pub(super) struct MeshArrays<'a> {
-    pub positions: &'a [Vec3],
-    pub normals: &'a [Vec3],
-    pub colors: &'a [[u8; 4]],
-    pub texcoords: &'a [[f32; 2]],
+    pub(super) positions: &'a [Vec3],
+    pub(super) normals: &'a [Vec3],
+    pub(super) colors: &'a [[u8; 4]],
+    pub(super) texcoords: &'a [[f32; 2]],
 }
 
 /// Parse an `f` line, fan-triangulating polygons with more than 3 corners.
-/// Malformed for a bad, zero or too-negative index or a face under 3 corners;
-/// `Core::IndexOutOfRange` for an index past the end of its array.
+/// Malformed for a bad, zero or too-negative index, a reference with more than
+/// three `/`-separated components, or a face under 3 corners;
+/// `occluview_core::CoreError::IndexOutOfRange` for an index past the end of its array.
 pub(super) fn face_line<'a, I>(
     tokens: &mut I,
     data: &MeshArrays<'_>,

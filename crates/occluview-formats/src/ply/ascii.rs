@@ -160,6 +160,16 @@ where
         .iter()
         .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
     else {
+        if element.properties.is_empty() && element.count > 0 {
+            return Err(FormatError::Malformed {
+                format: "PLY (ascii)",
+                offset: 0,
+                reason: format!(
+                    "face element declares {} rows and no property to read them from",
+                    element.count
+                ),
+            });
+        }
         return skip_element(tokens, element, "face");
     };
 

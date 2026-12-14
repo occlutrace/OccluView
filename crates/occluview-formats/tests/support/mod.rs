@@ -117,7 +117,7 @@ fn off(mesh: &Mesh, binary: bool) -> Vec<u8> {
     if binary {
         for count in [mesh.vertices().len(), mesh.triangle_count(), 0] {
             bytes
-                .extend_from_slice(&i32::try_from(count).expect("bounded count").to_le_bytes());
+                .extend_from_slice(&i32::try_from(count).expect("bounded count").to_be_bytes());
         }
     } else {
         bytes.extend_from_slice(
@@ -127,7 +127,7 @@ fn off(mesh: &Mesh, binary: bool) -> Vec<u8> {
     for vertex in mesh.vertices() {
         if binary {
             for coordinate in vertex.position {
-                bytes.extend_from_slice(&f64::from(coordinate).to_le_bytes());
+                bytes.extend_from_slice(&coordinate.to_be_bytes());
             }
         } else {
             bytes.extend_from_slice(
@@ -141,10 +141,11 @@ fn off(mesh: &Mesh, binary: bool) -> Vec<u8> {
     }
     for triangle in mesh.indices().as_chunks::<3>().0 {
         if binary {
-            bytes.extend_from_slice(&3_i32.to_le_bytes());
+            bytes.extend_from_slice(&3_i32.to_be_bytes());
             for index in triangle {
-                bytes.extend_from_slice(&index.to_le_bytes());
+                bytes.extend_from_slice(&index.to_be_bytes());
             }
+            bytes.extend_from_slice(&0_i32.to_be_bytes());
         } else {
             bytes.extend_from_slice(
                 format!("3 {} {} {}\n", triangle[0], triangle[1], triangle[2]).as_bytes(),

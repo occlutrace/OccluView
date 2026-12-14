@@ -1,7 +1,7 @@
-//! OFF reader: binary and ASCII Princeton OFF, n-gons fan-triangulated.
+//! OFF reader: ASCII OFF and Geomview binary OFF, n-gons fan-triangulated.
 
-// Counts come from checked i32 values; coordinates are checked in f32 range before narrowing.
-#![allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+// Counts are checked i32 values; coordinates are rejected unless finite.
+#![allow(clippy::cast_possible_truncation)]
 
 mod ascii;
 mod binary;

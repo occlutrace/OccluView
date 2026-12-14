@@ -322,6 +322,25 @@ fn a_seamed_ply_is_split_only_when_its_picture_is_beside_it() {
 }
 
 #[test]
+fn a_ply_without_a_texture_file_header_uses_the_same_stem_image() {
+    let directory = temp_dir_for("ply-same-stem");
+    std::fs::write(directory.join("scan.png"), textured_png()).expect("the image");
+    let header = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\n\
+                  property float y\nproperty float z\nend_header\n0 0 0\n1 0 0\n0 1 0\n";
+    let path = directory.join("scan.ply");
+    std::fs::write(&path, header).expect("the ply");
+
+    let mut mesh = triangle();
+    attach_beside(&mut mesh, &path, LocateKind::Ply, header.as_bytes())
+        .expect("companion attachment");
+    assert!(
+        mesh.texture().is_some(),
+        "a PLY without a TextureFile uses the same-stem image"
+    );
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
 fn a_ply_gets_the_image_its_header_names() {
     let directory = temp_dir_for("ply");
     std::fs::write(directory.join("atlas.png"), textured_png()).expect("the image");
