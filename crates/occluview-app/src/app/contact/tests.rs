@@ -1,18 +1,24 @@
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
+//! Contact readings at application level: worker answers, scene sync, the
+//! Escape order, and popover wiring.
 
-use super::super::*;
-use crate::app::align::display::AlignOverlay;
-use crate::app::app_test_support::test_app;
-use crate::contact::worker::{
-    ContactCompletion, ContactFailure, ContactOutcome, ContactWorker,
-};
-use crate::contact::state::{ContactLayerField, ContactRequest, ContactStatus};
+#![allow(clippy::expect_used, clippy::float_cmp)]
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use eframe::egui;
 use glam::Vec3;
 use occluview_contact::{ContactDiagnostics, ContactStats};
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use occluview_render::ContactFieldTexels;
-use std::sync::Arc;
-use std::time::Duration;
+
+use crate::app::OccluViewApp;
+use crate::app::align::display::AlignOverlay;
+use crate::app::app_test_support::test_app;
+use crate::contact::state::{ContactLayerField, ContactRequest, ContactStatus};
+use crate::contact::worker::{ContactCompletion, ContactFailure, ContactOutcome, ContactWorker};
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
+use crate::layers_overlay::LayerOverlayChanges;
 
 pub(super) fn triangle(x: f32, z: f32) -> Mesh {
     Mesh::new(
@@ -823,4 +829,31 @@ fn hovering_the_reading_panels_paints_no_field_readout() {
         "control: away from both panels the pointer names its measured value once"
     );
     exposed.drop_without_applying_deltas();
+}
+
+#[test]
+fn escape_leaves_the_reading_open_while_a_bridge_split_is_active() {
+    let mut app = test_app("contact-escape-bridge-split");
+    let (scene, first, _second, _third) = three_layer_scene();
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+
+    assert!(open_contacts_on(&mut app, first));
+    let scene = app.workspace.scenes[0]
+        .document
+        .scene
+        .clone()
+        .expect("scene");
+    app.active_context()
+        .expect("live test scene")
+        .begin_bridge_split_from_layer(&scene, first);
+    assert!(
+        app.workspace.scenes[0].tools.bridge_split_active(),
+        "fixture: the split owns the keyboard"
+    );
+
+    press_escape(&mut app);
+    assert!(
+        app.workspace.scenes[0].tools.contacts.is_open(),
+        "a split that owns Escape must not close the reading"
+    );
 }

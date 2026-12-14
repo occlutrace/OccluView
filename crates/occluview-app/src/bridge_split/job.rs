@@ -2,22 +2,25 @@
 //! scheduler shared by the whole process. A worker keeps only its newest
 //! pending preview. Preview results are fenced by session id, generation, and
 //! target; warm-up results by session id and target.
-use super::source_cache::BridgeSplitSourceCache;
-use super::state::{BridgeSplitGuard, BridgeSplitToolError, BridgeSplitWarmGuard};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+#[cfg(not(test))]
+use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, Weak};
+use std::thread;
+
 use glam::Affine3A;
 use occluview_core::Mesh;
 use occluview_mesh_edit::{
     bridge_split_prepared_mesh_in_world, prepare_bridge_split_source, BridgeSplitRequest,
     CoreBridgeSplitResult,
 };
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{Arc, Mutex, Weak};
-#[cfg(not(test))]
-use std::sync::OnceLock;
-use std::thread;
 
-/// Preview and warm-up jobs allowed to run at once across the process.
+use super::source_cache::BridgeSplitSourceCache;
+use super::state::{BridgeSplitGuard, BridgeSplitToolError, BridgeSplitWarmGuard};
+
+/// Preview and warm-up jobs one scheduler admits at once; production shares one
+/// scheduler for the whole process.
 const MAX_ACTIVE_BRIDGE_JOBS: usize = 2;
 
 #[derive(Debug)]

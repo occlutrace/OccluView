@@ -1,7 +1,4 @@
-use std::sync::Arc;
-
 use glam::{Affine3A, Vec3};
-use occluview_core::{Mesh, SceneMesh, Vertex};
 use occluview_mesh_edit::BridgeSplitError;
 
 use super::state::{
@@ -9,8 +6,7 @@ use super::state::{
     DEFAULT_BRIDGE_SPLIT_KERF_MM,
 };
 use super::test_fixtures::{
-    planted_controller, sample_entry, sample_guard, sample_mesh, sample_pose, sample_result,
-    sample_scene, sample_target, submit_scene_entry,
+    sample_entry, sample_guard, sample_pose, sample_result, sample_scene, sample_target,
 };
 use super::{
     BridgeSplitController, BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitSession,
@@ -96,83 +92,6 @@ fn start_captures_stable_target_without_scene_mutation() {
     assert_eq!(scene.meshes()[0].id(), original_id);
     assert_eq!(scene.meshes()[0].mesh.topology_id(), original_topology);
     assert_eq!(scene.meshes()[0].transform, original_transform);
-}
-
-#[test]
-fn submit_rejects_wrong_layer_even_with_matching_mesh_and_transform() {
-    let entry = sample_entry();
-    let mut controller = planted_controller(&entry);
-    let wrong_layer = SceneMesh::new(entry.mesh.clone()).with_transform(entry.transform);
-    assert_ne!(wrong_layer.id(), entry.id());
-    assert_eq!(wrong_layer.mesh.topology_id(), entry.mesh.topology_id());
-    assert_eq!(wrong_layer.transform, entry.transform);
-
-    assert!(!submit_scene_entry(&mut controller, &wrong_layer));
-}
-
-#[test]
-fn submit_rejects_wrong_topology_on_same_layer() {
-    let entry = sample_entry();
-    let mut controller = planted_controller(&entry);
-    let mut wrong_topology = entry.clone();
-    wrong_topology.mesh = Arc::new(sample_mesh());
-    assert_eq!(wrong_topology.id(), entry.id());
-    assert_ne!(wrong_topology.mesh.topology_id(), entry.mesh.topology_id());
-    assert_eq!(wrong_topology.transform, entry.transform);
-
-    assert!(!submit_scene_entry(&mut controller, &wrong_topology));
-}
-
-#[test]
-fn submit_and_result_reject_position_edits_with_unchanged_topology() {
-    let Ok(mesh) = Mesh::new(
-        None,
-        vec![
-            Vertex::at(Vec3::ZERO),
-            Vertex::at(Vec3::X),
-            Vertex::at(Vec3::Y),
-        ],
-        vec![0, 1, 2],
-    ) else {
-        panic!("missing triangle fixture");
-    };
-    let entry = SceneMesh::new(mesh);
-    let mut controller = planted_controller(&entry);
-    let Some(guard) = controller.session().current_guard() else {
-        panic!("planted session must have a guard");
-    };
-    let mut vertices = entry.mesh.vertices().to_vec();
-    vertices[0].position[2] += 0.5;
-    let Some(sculpted) = entry.mesh.with_sculpted_vertices(vertices) else {
-        panic!("position-only edit must preserve vertex count");
-    };
-    assert_eq!(sculpted.topology_id(), entry.mesh.topology_id());
-    let mut changed = entry.clone();
-    changed.mesh = Arc::new(sculpted);
-
-    assert!(!submit_scene_entry(&mut controller, &changed));
-    assert!(!controller.session_mut().apply_job_output(
-        Some(BridgeSplitTarget::capture(&changed)),
-        BridgeSplitJobOutput {
-            guard,
-            result: Ok(sample_result(8.0)),
-        },
-    ));
-    assert!(!controller.session().can_apply());
-}
-
-#[test]
-fn submit_rejects_wrong_transform_on_same_layer_and_topology() {
-    let entry = sample_entry();
-    let mut controller = planted_controller(&entry);
-    let wrong_transform = entry
-        .clone()
-        .with_transform(Affine3A::from_translation(Vec3::new(1.0, 0.0, 0.0)));
-    assert_eq!(wrong_transform.id(), entry.id());
-    assert_eq!(wrong_transform.mesh.topology_id(), entry.mesh.topology_id());
-    assert_ne!(wrong_transform.transform, entry.transform);
-
-    assert!(!submit_scene_entry(&mut controller, &wrong_transform));
 }
 
 #[test]

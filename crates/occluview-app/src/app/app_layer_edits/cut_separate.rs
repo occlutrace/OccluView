@@ -50,7 +50,7 @@ pub(super) fn apply_cut_selection_to_new_layer(
     entry.mesh = Arc::new(remainder);
     scene.insert(
         context.index + 1,
-        clone_layer_with_mesh(&source_entry, extracted)
+        crate::layer_actions::clone_layer_with_mesh(&source_entry, extracted)
             .with_tint(crate::layer_actions::next_layer_tint(source_entry.tint)),
     );
     // Stamp the post-op id-set so a late undo can refuse if the layer set changed.
@@ -112,7 +112,7 @@ pub(super) fn apply_separate_selected_components(
         part_tint = crate::layer_actions::next_layer_tint(part_tint);
         scene.insert(
             context.index + 1 + offset,
-            clone_layer_with_mesh(&source_entry, mesh).with_tint(part_tint),
+            crate::layer_actions::clone_layer_with_mesh(&source_entry, mesh).with_tint(part_tint),
         );
     }
     // Stamp the post-op id-set so a late undo can refuse if the layer set changed.
@@ -213,21 +213,6 @@ pub(super) fn structural_apply() -> LayerContextApply {
         structural_scene_change: true,
         ..LayerContextApply::default()
     }
-}
-
-pub(in crate::app) fn clone_layer_with_mesh(source: &SceneMesh, mesh: Mesh) -> SceneMesh {
-    let mut cloned = SceneMesh::new(mesh)
-        .with_source_layer_id(source.export_source_layer_id())
-        .with_import_provenance(source)
-        .with_transform(source.transform)
-        .with_tint(source.tint)
-        .with_opacity(source.opacity)
-        .with_wireframe(source.wireframe)
-        .with_show_vertex_colors(source.show_vertex_colors)
-        .with_show_texture(source.show_texture);
-    cloned.visible = source.visible;
-    cloned.show_orientation = source.show_orientation;
-    cloned
 }
 
 pub(super) fn cut_selection_meshes(

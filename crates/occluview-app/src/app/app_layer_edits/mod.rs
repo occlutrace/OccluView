@@ -6,8 +6,6 @@ mod selection_batch;
 mod selection_ops;
 mod cut_separate;
 #[cfg(test)]
-pub(super) use cut_separate::clone_layer_with_mesh;
-#[cfg(test)]
 mod tests;
 mod undo_redo;
 mod units;

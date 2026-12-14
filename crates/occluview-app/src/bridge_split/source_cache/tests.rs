@@ -1,6 +1,6 @@
-use super::*;
-use occluview_core::Vertex;
-use std::sync::{mpsc, MutexGuard};
+use super::{prepare_bridge_split_source, BridgeSplitSourceCache, SOURCE_CACHE_CAPACITY};
+use occluview_core::{Mesh, Vertex};
+use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread;
 
 fn lock(cache: &Mutex<BridgeSplitSourceCache>) -> MutexGuard<'_, BridgeSplitSourceCache> {

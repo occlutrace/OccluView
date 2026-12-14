@@ -285,7 +285,7 @@ mod tests {
             ),
             occluview_formats::units::GlbScaleRecommendation::MetersToMillimeters
         );
-        let extracted = super::super::clone_layer_with_mesh(&layer, Mesh::empty());
+        let extracted = crate::layer_actions::clone_layer_with_mesh(&layer, Mesh::empty());
         assert_eq!(extracted.import_bbox(), original);
         assert_eq!(extracted.import_units(), layer.import_units());
     }
