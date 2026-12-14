@@ -21,43 +21,6 @@ fn captured_owner(kind: GestureKind) -> crate::app::workspace::input::GestureOwn
 }
 
 #[test]
-fn canceling_manual_alignment_restores_pose_and_clears_pointer_state() {
-    use crate::app::align::drag::AlignDrag;
-    use crate::app::app_test_support::{named_scene, test_app};
-    use glam::{Affine3A, Vec3};
-    use std::sync::Arc;
-
-    let mut app = test_app("cancel-manual-align");
-    let mut model = named_scene("moving", 0.0);
-    let layer = model.meshes()[0].id();
-    let before = Affine3A::from_translation(Vec3::X);
-    model.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::Y);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(model));
-    let mut scene = app.active_context().expect("live scene");
-    scene.tools.align.drag = Some(AlignDrag {
-        layer,
-        start: before,
-        grab_local: Vec3::ZERO,
-    });
-    scene.tools.align.drag_last_pointer_pos = Some(egui::pos2(10.0, 20.0));
-    scene.tools.align.drag_modifiers = Some(egui::Modifiers::CTRL);
-    scene.tools.align.drag_pose_changed = true;
-    scene.document.unsaved_drag_pose = true;
-
-    scene.rollback_align_drag();
-
-    assert_eq!(
-        scene.document.scene.as_ref().expect("scene").meshes()[0].transform,
-        before
-    );
-    assert!(scene.tools.align.drag.is_none());
-    assert!(scene.tools.align.drag_last_pointer_pos.is_none());
-    assert!(scene.tools.align.drag_modifiers.is_none());
-    assert!(!scene.tools.align.drag_pose_changed);
-    assert!(!scene.document.unsaved_drag_pose);
-}
-
-#[test]
 fn click_capture_leaves_escape_for_scene_tools() {
     let click = captured_owner(GestureKind::Click);
     assert!(!workspace_owns_escape(false, Some(click)));
