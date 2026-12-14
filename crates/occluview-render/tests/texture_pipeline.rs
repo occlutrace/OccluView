@@ -6,33 +6,10 @@ mod common;
 
 use common::{
     camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform,
-    test_render_deadline,
+    test_render_deadline, textured_triangle_mesh,
 };
-use glam::Vec3;
-use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
+use occluview_core::MeshTexture;
 use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
-
-/// Triangle whose UVs span the unit square.
-fn textured_triangle_mesh() -> Mesh {
-    let mut b = MeshBuilder::new();
-    let a = b.push_vertex(
-        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([0.0, 0.0]),
-    );
-    let c = b.push_vertex(
-        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([1.0, 0.0]),
-    );
-    let d = b.push_vertex(
-        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([0.5, 1.0]),
-    );
-    b.push_triangle(a, c, d);
-    b.build().expect("valid textured mesh")
-}
 
 /// A 2x2 checkerboard: top-left + bottom-right red, other two green.
 fn checkerboard_texture() -> MeshTexture {
