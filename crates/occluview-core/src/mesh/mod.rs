@@ -37,6 +37,7 @@ pub use texture::MeshTexture;
 pub use vertex::Vertex;
 
 static NEXT_MESH_TOPOLOGY_ID: AtomicU64 = AtomicU64::new(1);
+
 static NEXT_MESH_GEOMETRY_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy)]

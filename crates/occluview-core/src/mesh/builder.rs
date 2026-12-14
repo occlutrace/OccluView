@@ -15,6 +15,7 @@ pub struct MeshBuilder {
 
 /// Bytes charged per pushed vertex; must equal size_of::<Vertex>().
 const BYTES_PER_VERTEX: u64 = 36;
+
 /// Bytes charged per pushed index; must equal size_of::<u32>().
 const BYTES_PER_INDEX: u64 = 4;
 
