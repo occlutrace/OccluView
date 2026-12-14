@@ -1,4 +1,4 @@
-//! Shared manifold predicates, footprint edge selection, and op budgets.
+//! Shared manifold predicates, footprint edge selection, target sizing, live-group predicates and op budgets.
 
 use super::*;
 use crate::RemeshPolicy;
