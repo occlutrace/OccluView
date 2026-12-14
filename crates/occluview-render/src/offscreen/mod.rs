@@ -194,11 +194,6 @@ impl Offscreen {
     pub fn prepare_scene(&self, sources: &[PreparedSceneSource<'_>]) -> PreparedScene {
         PreparedScene::prepare(&self.renderer, sources)
     }
-
-    /// Bind group layout expected by per-mesh uniforms.
-    pub fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
-        self.renderer.mesh_bind_group_layout()
-    }
 }
 
 /// Group-2 bind group: white base, sampler, and inert contact-field texel.

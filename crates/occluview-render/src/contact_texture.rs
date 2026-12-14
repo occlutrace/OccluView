@@ -42,7 +42,7 @@ impl ContactFieldTexels {
         })
     }
 
-    /// Pack one millimetre value per vertex into rows at most `max_width` wide;
+    /// Pack one millimeter value per vertex into rows at most `max_width` wide;
     /// non-finite values become the sentinel. Unused cells in the last row also hold the sentinel.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
@@ -331,6 +331,11 @@ mod tests {
         assert!(ContactFieldTexels::new(vec![0; 8], 2, 1).is_some());
         assert!(ContactFieldTexels::new(Vec::new(), 0, 1).is_none());
         assert!(ContactFieldTexels::from_values(&[], 4).is_none());
+    }
+
+    #[test]
+    fn a_field_whose_byte_count_overflows_is_refused() {
+        assert!(ContactFieldTexels::new(Vec::new(), u32::MAX, u32::MAX).is_none());
     }
 
     #[test]

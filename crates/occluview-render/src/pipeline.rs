@@ -236,11 +236,6 @@ impl Renderer {
         &self.texture_layout
     }
 
-    /// Group 1 layout for the mesh uniform.
-    pub(crate) fn mesh_bind_group_layout(&self) -> &wgpu::BindGroupLayout {
-        &self.mesh_layout
-    }
-
     /// Create a buffer sized for one clip plane.
     pub fn clip_uniform_buffer(&self) -> wgpu::Buffer {
         self.device.create_buffer(&wgpu::BufferDescriptor {
