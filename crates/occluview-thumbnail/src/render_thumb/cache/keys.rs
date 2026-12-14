@@ -29,8 +29,8 @@ pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) modified_nanos: u128,
 }
 
-/// Content identity for copies with the same extension and bytes: format tag,
-/// length, and SHA-256.
+/// Content identity for copies with the same extension and bytes: format tag, length, and SHA-256.
+/// The path is not part of the key.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     format_tag: u8,
@@ -56,7 +56,8 @@ impl ThumbnailFileCacheKey {
     }
 }
 
-/// Bit patterns of the four `f64` background channels, so equal colors share an entry.
+/// Bit patterns of the four `f64` background channels, so bit-identical backgrounds share an entry;
+/// `-0.0` and `0.0` are different keys.
 pub(in crate::render_thumb) fn thumbnail_background_key(background: [f64; 4]) -> [u64; 4] {
     [
         background[0].to_bits(),

@@ -195,6 +195,22 @@ fn binary_stl_fast_path_declines_all_degenerate_soup() {
 }
 
 #[test]
+fn binary_stl_fast_path_rejects_a_partial_trailing_record() {
+    let mut bytes = binary_stl_from_triangles(&[(
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    )]);
+    bytes.pop();
+
+    assert!(matches!(
+        fast_binary_stl_thumbnail_mesh(&bytes),
+        Err(FormatError::Truncated { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes).is_none());
+}
+
+#[test]
 fn fast_stl_path_declines_ascii_stl_for_the_canonical_reader() {
     let bytes = b"solid tri\nfacet normal 0 0 1\nouter loop\n\
 vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid tri\n";
