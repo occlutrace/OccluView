@@ -1,4 +1,5 @@
-/// RGBA8 pixels for a mesh material.
+/// RGBA8 pixels for a mesh material. `rgba` must hold `width * height * 4` bytes;
+/// [`MeshTexture::new`] enforces this, while struct literals can break it.
 #[derive(Clone, Debug)]
 pub struct MeshTexture {
     /// Width in texels.
