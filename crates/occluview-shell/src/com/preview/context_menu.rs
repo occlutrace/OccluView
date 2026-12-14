@@ -3,7 +3,7 @@
 use super::window::window_owns_handler;
 use super::PreviewHandler;
 use crate::com::dib::create_top_down_bgra_dib;
-use crate::preview_menu::icons::PreviewMenuIcon;
+use crate::preview_menu::PreviewMenuIcon;
 use crate::preview_menu::{PreviewMenuCommand, PreviewMenuEntry, PREVIEW_MENU_LAYOUT};
 use crate::preview_scene::PreviewSceneState;
 use occluview_i18n::LocalizedCatalog;
