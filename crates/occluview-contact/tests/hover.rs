@@ -40,6 +40,10 @@ fn an_unmeasured_value_has_no_reading() {
     assert!(is_no_contact(NO_CONTACT_MM));
     assert!(is_no_contact(f32::NAN));
     assert!(!is_no_contact(0.0), "exact touch is a measurement");
+    assert!(
+        !is_no_contact(FIELD_FAR_SENTINEL_MM),
+        "the packing sentinel is a measured gap"
+    );
 }
 
 #[test]
