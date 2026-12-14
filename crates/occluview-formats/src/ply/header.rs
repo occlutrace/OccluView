@@ -1,4 +1,8 @@
-//! PLY header parser; header lines are kept in declaration order.
+//! PLY header parser.
+//!
+//! The first line is `ply` (a leading UTF-8 BOM is stripped); a `format` line and at
+//! least one element are required. Elements and properties keep declaration order,
+//! `comment` and `obj_info` lines fill [`TextureComments`], and `data` follows `end_header`.
 
 use std::str::FromStr;
 
@@ -120,14 +124,15 @@ pub struct TextureComments {
     pub format: Option<String>,
     /// Concatenated payload from `OccluViewTextureBase64` comments.
     pub encoded: Option<String>,
-    /// `true` when the payload exceeded the decode cap and `encoded` was dropped.
+    /// `true` when the payload exceeded the encoded-text ceiling and `encoded` was dropped.
     pub encoded_too_long: bool,
 }
 
 /// Parsed header fields and the payload that follows `end_header`.
 #[derive(Clone, Debug)]
 pub struct ParsedHeader<'a> {
-    /// Whether V is flipped to the renderer's top-left convention.
+    /// Whether V is flipped to the renderer's top-left convention: false when
+    /// `uv_top_left` is `Some(true)`, or `None` while an embedded payload is present.
     pub flip_uv_v: bool,
     /// Byte layout used for the payload.
     pub format: Format,
@@ -147,8 +152,6 @@ pub struct ParsedHeader<'a> {
 pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
 
-    // Split at `end_header` first: the data section may contain arbitrary bytes.
-
     if !bytes.starts_with(b"ply")
         || bytes
             .get(b"ply".len())
@@ -160,6 +163,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
         });
     }
 
+    // Find the header terminator before slicing: the data section may contain arbitrary bytes.
     let header_end_line = match end_header_offset(bytes) {
         Some(at) => at,
         None => {

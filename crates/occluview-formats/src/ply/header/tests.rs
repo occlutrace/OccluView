@@ -168,7 +168,7 @@ fn a_payload_past_the_ceiling_stops_accumulating() {
     assert_eq!(texture.encoded.as_deref(), Some("QUJDREVG"));
     assert!(!texture.encoded_too_long);
 
-    // One character more is refused and releases what was held.
+    // A chunk past the ceiling is refused and releases what was held.
     read_comment("comment OccluViewTextureBase64 R0hJ", &mut texture, 8);
     assert!(texture.encoded_too_long);
     assert_eq!(texture.encoded, None);
