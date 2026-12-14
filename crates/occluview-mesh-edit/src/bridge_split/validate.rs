@@ -1,8 +1,7 @@
 use glam::DVec3;
 
-use crate::numeric::finite_f64_to_f32;
 use super::BridgeSplitRequest;
-
+use crate::numeric::finite_f64_to_f32;
 use crate::topology::{canonical_topology, indexed_topology, CanonicalTopology, TopologyWeldPolicy};
 use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshEditError};
@@ -22,9 +21,9 @@ pub(super) struct PreparedBridgeSplit {
     pub(super) topology: CanonicalTopology,
 }
 
-/// Validate that a separator-disc request targets a single closed, oriented, manifold mesh.
+/// Validate a separator-disc request and that the mesh is one non-empty closed, oriented manifold without zero-area faces.
 /// # Errors
-/// Returns [`BridgeSplitError`] for any invalid, open, non-manifold or disconnected input.
+/// Returns [`BridgeSplitError`] for malformed buffers, a non-finite position or UV, an invalid request, or an empty, degenerate, open, non-manifold, misoriented or disconnected mesh.
 pub fn validate_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -32,16 +31,16 @@ pub fn validate_bridge_split(
     prepare_bridge_split(mesh, request).map(|_| ())
 }
 
-/// Validate separator geometry without a source mesh; the CSG disc has no radius ceiling.
+/// Validate separator geometry without a source mesh; the supplied fields and `disc_radius_mm <= max_disc_radius_mm` are checked.
 /// # Errors
-/// Returns [`BridgeSplitError::InvalidRequest`] for non-finite, zero or out-of-range geometry.
+/// Returns [`BridgeSplitError::InvalidRequest`] for a non-finite center, an invalid normal, a non-positive or non-finite kerf or radius, or a selected radius above `max_disc_radius_mm`.
 pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), BridgeSplitError> {
     normalize_request(request).map(|_| ())
 }
 
 /// Validate one Bridge Split output part and return its edge-connected component count.
 /// # Errors
-/// Returns [`BridgeSplitError`] for malformed, empty, open, non-manifold or misoriented geometry.
+/// Returns [`BridgeSplitError`] for malformed buffers, a non-finite position, UV or normal, or empty, degenerate, open, non-manifold or misoriented geometry.
 pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, BridgeSplitError> {
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
     if mesh.indices.is_empty() {
@@ -77,7 +76,6 @@ pub(super) fn prepare_bridge_split(
 fn validate_closed_topology(
     mesh: &MeshEditBuffers,
 ) -> Result<(CanonicalTopology, usize), BridgeSplitError> {
-    let position_topology = canonical_topology(mesh, TopologyWeldPolicy::PositionOnly)?;
     let collapsed_faces = mesh
         .indices
         .as_chunks::<3>()
@@ -101,6 +99,7 @@ fn validate_closed_topology(
         return Ok((indexed, components));
     }
 
+    let position_topology = canonical_topology(mesh, TopologyWeldPolicy::PositionOnly)?;
     let components = closed_manifold_component_count(&position_topology)?;
     Ok((position_topology, components))
 }
