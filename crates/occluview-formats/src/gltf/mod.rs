@@ -25,8 +25,9 @@ mod scene;
 mod tests;
 mod texture;
 
-use crate::error::FormatError;
 use occluview_core::Mesh;
+
+use crate::error::FormatError;
 
 pub(crate) use admission::estimate_peak_bytes;
 
