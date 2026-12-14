@@ -160,7 +160,7 @@ impl SceneContext<'_> {
                 let local = worker.world_to_local.transform_point3(hit.point);
                 let center = DVec3::new(f64::from(local.x), f64::from(local.y), f64::from(local.z));
                 let radius_mm = f64::from(radius_world * worker.local_per_world);
-                let _ = worker.try_prime_wall_region(center, radius_mm, 128);
+                let _ = worker.try_prime_wall_region(center, radius_mm, HOVER_WALL_PRIME_BUDGET);
             }
         }
         let action = animate_action(ui.ctx(), self.scene_key, mode);
@@ -202,7 +202,7 @@ impl SceneContext<'_> {
         let tool_model = Mat4::from_scale_rotation_translation(
             Vec3::new(tool_width, radius_world, tool_length),
             tool_rotation,
-            hit.point + direction * 0.02,
+            hit.point + direction * SCULPT_TOOL_LIFT_MM,
         );
         self.publish_sculpt_cursor(Some(live_viewport::SculptCursor {
             target_index: hit.layer_index,
@@ -237,9 +237,17 @@ impl SceneContext<'_> {
     }
 }
 
+/// Seconds over which height, color and action ease toward a new brush state.
 const SCULPT_CURSOR_TRANSITION_SEC: f32 = 0.07;
-/// Source opacity of the tool body; the shader adds the Fresnel rim.
+
+/// Opacity of the tool body before the shader applies its Fresnel rim and axial fade.
 const SCULPT_TOOL_OPACITY: f32 = 0.5;
+
+/// Hover-side wall priming: at most this many uncached wall groups per hover pose.
+const HOVER_WALL_PRIME_BUDGET: usize = 128;
+
+/// Tool origin offset along the surface normal, in millimeters, clear of the painted surface.
+const SCULPT_TOOL_LIFT_MM: f32 = 0.02;
 
 fn surface_pose_id(scene_key: SceneKey) -> egui::Id {
     egui::Id::new(("sculpt-cursor-surface", scene_key))
