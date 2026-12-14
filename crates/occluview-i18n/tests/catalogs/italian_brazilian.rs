@@ -1,5 +1,7 @@
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
+use super::mentions_word;
+
 #[test]
 fn italian_and_brazilian_refine_hint_describes_the_current_pose() {
     let italian = Catalog::build("it")
@@ -100,9 +102,10 @@ fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
                 .format(id, Some(&args(&name)))
                 .expect("message is present");
             let lower = text.to_lowercase();
-            for token in lower.split(|c: char| !c.is_alphabetic()) {
-                assert!(token != "scan" && token != "scans", "{tag} {id}: {text}");
-            }
+            assert!(
+                !mentions_word(&lower, "scan") && !mentions_word(&lower, "scans"),
+                "{tag} {id}: {text}"
+            );
             assert!(!lower.contains("digitaliza"), "{tag} {id}: {text}");
             let names_a_scan = if tag == "it" {
                 lower.contains("scansioni") || lower.contains("scansione")
@@ -177,9 +180,7 @@ fn italian_and_brazilian_catalogs_translate_the_off_state() {
         ] {
             let text = catalog.text(id).expect("message is present");
             let lower = text.to_lowercase();
-            for token in lower.split(|c: char| !c.is_alphabetic()) {
-                assert!(token != "off", "{tag} {id}: {text}");
-            }
+            assert!(!mentions_word(&lower, "off"), "{tag} {id}: {text}");
             assert!(lower.contains(translated), "{tag} {id}: {text}");
         }
     }
@@ -433,9 +434,7 @@ fn italian_alignment_status_uses_adattamento_not_fit() {
     assert!(closed.contains("adattamento era in corso"), "{closed}");
     for text in [refused, closed] {
         let lower = text.to_lowercase();
-        for token in lower.split(|c: char| !c.is_alphabetic()) {
-            assert!(token != "fit", "{text}");
-        }
+        assert!(!mentions_word(&lower, "fit"), "{text}");
     }
 }
 

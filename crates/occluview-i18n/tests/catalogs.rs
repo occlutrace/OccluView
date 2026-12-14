@@ -28,6 +28,10 @@ mod spanish;
 #[path = "catalogs/spanish_french.rs"]
 mod spanish_french;
 
+fn mentions_word(text: &str, word: &str) -> bool {
+    text.split(|c: char| !c.is_alphabetic()).any(|token| token == word)
+}
+
 /// Remove the bidi isolation marks Fluent inserts around placeables.
 fn strip_bidi_isolation(text: String) -> String {
     text.replace(['\u{2068}', '\u{2069}'], "")

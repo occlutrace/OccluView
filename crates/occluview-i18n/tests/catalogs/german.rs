@@ -251,3 +251,81 @@ fn german_mesh_selection_uses_netz() {
         Some("Netzauswahl")
     );
 }
+
+#[test]
+fn german_interactive_copy_avoids_formal_address() {
+    let catalog = german_catalog();
+    for id in [
+        "update-save-first",
+        "load-memory-budget-exceeded",
+        "load-superseded-parked-open",
+        "measure-line-angle-hint",
+        "contact-antagonist-pick-hint",
+        "load-units-unclear",
+        "workspace-close-detail",
+        "workspace-wait-edit",
+        "workspace-wait-gesture",
+        "workspace-history-order",
+        "workspace-close-dialog",
+        "measure-units-unverified",
+        "load-units-multiple",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        for formal in ["Sie ", "Ihnen", "Ihr ", "Ihre "] {
+            assert!(!text.contains(formal), "{id}: {text}");
+        }
+    }
+}
+
+#[test]
+fn german_undo_redo_copy_uses_german_terms() {
+    let catalog = german_catalog();
+    assert_eq!(
+        catalog.text("redo-nothing").as_deref(),
+        Some("Nichts zu wiederholen")
+    );
+    assert_eq!(
+        catalog.text("meshedit-session-redo-hint").as_deref(),
+        Some("Rückgängig gemachte Netzbearbeitung wiederholen (Strg+Y)")
+    );
+    let layer = [("layer", "L")];
+    let undo = catalog
+        .format("undo-unavailable", Some(&args(&layer)))
+        .expect("message is present");
+    assert!(undo.contains("Rückgängig nicht möglich"), "{undo}");
+    let redo = catalog
+        .format("redo-unavailable", Some(&args(&layer)))
+        .expect("message is present");
+    assert!(redo.contains("Wiederholen nicht möglich"), "{redo}");
+}
+
+#[test]
+fn german_mesh_editing_section_uses_the_feature_name() {
+    assert_eq!(
+        german_catalog()
+            .text("help-section-mesh-editing")
+            .as_deref(),
+        Some("Netzbearbeitung")
+    );
+}
+
+#[test]
+fn german_automatic_mask_report_uses_the_matching_term() {
+    let text = german_catalog()
+        .text("align-mask-automatic-empty")
+        .expect("message is present");
+    assert_eq!(
+        text,
+        "Überall Matching: der Bereich bedeckte den ganzen Scan, es wurde nichts ausgeschlossen"
+    );
+    assert!(!text.contains("zuordnen"), "{text}");
+}
+
+#[test]
+fn german_align_reject_copy_uses_the_em_dash() {
+    let text = german_catalog()
+        .text("align-reject-inconsistent")
+        .expect("message is present");
+    assert!(text.contains(" — "), "{text}");
+    assert!(!text.contains(" – "), "{text}");
+}

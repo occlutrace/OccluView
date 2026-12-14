@@ -1,5 +1,6 @@
 use occluview_i18n::{Catalog, args, plural_args};
 
+use super::mentions_word;
 use super::strip_bidi_isolation;
 
 #[test]
@@ -41,10 +42,7 @@ fn localized_catalogs_name_localized_controls() {
         for id in ids {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
-            assert!(
-                text.split_whitespace().all(|word| word != "Sculpt"),
-                "{tag} {id}: {text}"
-            );
+            assert!(!mentions_word(&text, "Sculpt"), "{tag} {id}: {text}");
         }
         let refined = catalog
             .text("align-status-refined")
