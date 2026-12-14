@@ -474,6 +474,65 @@ fn german_refine_hint_describes_refining_the_current_pose() {
 }
 
 #[test]
+fn german_refined_status_uses_the_best_fit_control_name() {
+    assert_eq!(
+        Catalog::build("de")
+            .expect("de catalog builds")
+            .text("align-status-refined")
+            .as_deref(),
+        Some("Best-Fit-Matching bereit")
+    );
+}
+
+#[test]
+fn german_skipped_rim_reason_uses_the_topology_term() {
+    assert_eq!(
+        german_catalog()
+            .text("repair-copy-skipped-rims")
+            .as_deref(),
+        Some("Ränder übersprungen (nicht einfach)")
+    );
+    assert!(
+        !embedded_source("de")
+            .expect("de catalog is embedded")
+            .contains("nicht simpel")
+    );
+}
+
+#[test]
+fn german_max_influence_hint_is_a_complete_sentence() {
+    let text = german_catalog()
+        .text("align-max-influence-hint")
+        .expect("message is present");
+    assert_eq!(
+        text,
+        "Nur Oberfläche unterhalb dieser Distanz beeinflusst das Matching. Ein großer Wert kann das Ergebnis verschlechtern."
+    );
+}
+
+#[test]
+fn german_stationary_hints_name_a_click_without_drag() {
+    let catalog = german_catalog();
+    for id in [
+        "help-hint-navigation-open-the-layer-or-scene-menu-when-stationary",
+        "help-hint-align-measure-undo-the-last-alignment-point-when-stationary",
+        "help-hint-align-measure-clear-measurements-when-stationary",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("ohne Ziehen"), "{id}: {text}");
+        assert!(!text.contains("ruhigem Klick"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn german_sculpt_finishing_names_the_stroke_in_german() {
+    assert_eq!(
+        german_catalog().text("sculpt-finishing").as_deref(),
+        Some("Strich wird fertiggestellt…")
+    );
+}
+
+#[test]
 fn english_orientation_labels_name_surface_orientation() {
     let catalog = Catalog::build("en").expect("en catalog builds");
     for (id, expected) in [
@@ -684,4 +743,40 @@ fn italian_gpu_retry_uses_second_person() {
     assert!(text.contains("salva il lavoro e riavvia OccluView"), "{text}");
     assert!(!text.contains("salvare"), "{text}");
     assert!(!text.contains("riavviare"), "{text}");
+}
+
+#[test]
+fn english_and_german_contact_copy_avoid_physical_load_terms() {
+    for (tag, label, readout, hint_fragment) in [
+        ("en", "red at", "depth", "reaches red"),
+        ("de", "rot bei", "Tiefe", "Rot erreicht"),
+    ] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let load_label = catalog
+            .text("contact-load-label")
+            .expect("message is present");
+        assert_eq!(load_label, label, "{tag}");
+        let load_readout = catalog
+            .text("contact-readout-load")
+            .expect("message is present");
+        assert_eq!(load_readout, readout, "{tag}");
+        let load_hint = catalog
+            .text("contact-load-hint")
+            .expect("message is present");
+        assert!(load_hint.contains(hint_fragment), "{tag}: {load_hint}");
+        for id in [
+            "contact-mode-approach-hint",
+            "contact-load-hint",
+            "help-hintline-contacts",
+            "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
+        ] {
+            let text = catalog
+                .text(id)
+                .expect("message is present")
+                .to_lowercase();
+            for banned in ["load", "heavy", "belast"] {
+                assert!(!text.contains(banned), "{tag} {id}: {text}");
+            }
+        }
+    }
 }
