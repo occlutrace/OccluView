@@ -1,10 +1,10 @@
-#![allow(clippy::panic)]
+#![allow(clippy::expect_used, clippy::panic)]
 
 use super::*;
 use crate::viewer::OrthoProjector;
-use occluview_core::{Mesh, SceneMesh, Vertex};
+use occluview_core::{Mesh, Vertex};
 
-use super::polygon_tests::{box_polygon, ortho_camera_above};
+use super::polygon_tests::{box_polygon, ortho_camera_above, polygon_selected};
 
 #[test]
 fn selection_projection_rejects_invalid_camera_scale_and_viewport() {
@@ -40,33 +40,6 @@ fn selection_projection_rejects_invalid_camera_scale_and_viewport() {
     }
 }
 
-// Full-viewport polygon over `mesh`, returning (selected, total); only the
-// front-facing test can reject a face.
-fn surface_selected(mesh: Mesh, camera: &Camera) -> (usize, usize) {
-    let triangle_count = mesh.triangle_count();
-    let mut scene = Scene::new();
-    let layer_index = scene.add(SceneMesh::new(mesh));
-    let layer_id = scene.meshes()[layer_index].id();
-    let Some(mut selection) = FaceSelectionState::empty_for_layer(layer_id, triangle_count) else {
-        return (0, triangle_count);
-    };
-    let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0));
-    let polygon = box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0));
-    selection
-        .select_screen_polygon(
-            &scene,
-            camera,
-            ScreenPolygonSelectionRequest {
-                viewport_rect: viewport,
-                polygon_px: &polygon,
-                unmark: false,
-                through_mesh: false,
-            },
-        )
-        .unwrap_or(false);
-    (selection.selected_count(), triangle_count)
-}
-
 fn rot_x(p: Vec3, a: f32) -> Vec3 {
     let (s, c) = a.sin_cos();
     Vec3::new(p.x, p.y * c - p.z * s, p.y * s + p.z * c)
@@ -97,7 +70,7 @@ fn grid_plane(side: u32, extent: f32, rotate: impl Fn(Vec3) -> Vec3, offset: Vec
             indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
         }
     }
-    Mesh::new(Some("grid".into()), vertices, indices).unwrap_or_else(|_| Mesh::empty())
+    Mesh::new(Some("grid".into()), vertices, indices).expect("valid grid fixture")
 }
 
 /// Outward-wound annular cap away from the pole and equator, so every face is
@@ -133,14 +106,16 @@ fn hemisphere(rings: u32, segs: u32, radius: f32, front: bool) -> Mesh {
             }
         }
     }
-    Mesh::new(Some("hemi".into()), vertices, indices).unwrap_or_else(|_| Mesh::empty())
+    Mesh::new(Some("hemi".into()), vertices, indices).expect("valid hemisphere fixture")
 }
 
 #[test]
 fn surface_selects_flat_plane_facing_camera() {
-    let (sel, total) = surface_selected(
+    let (sel, total) = polygon_selected(
         grid_plane(16, 30.0, |p| p, Vec3::ZERO),
         &ortho_camera_above(),
+        &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
+        false,
     );
     assert_eq!(sel, total, "flat facing plane must fully select");
 }
@@ -149,10 +124,13 @@ fn surface_selects_flat_plane_facing_camera() {
 fn surface_selects_tilted_planes() {
     for &tilt in &[30.0_f32, 60.0, 85.0] {
         let a = tilt.to_radians();
-        let (sel, total) = surface_selected(
+        let (sel, total) = polygon_selected(
             grid_plane(16, 30.0, move |p| rot_x(p, a), Vec3::ZERO),
             &ortho_camera_above(),
+            &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
+            false,
         );
+        assert!(total > 0, "the fixture must produce faces");
         assert_eq!(sel, total, "tilted plane {tilt}deg must fully select");
     }
 }
@@ -162,10 +140,13 @@ fn surface_selects_oblique_flat_patch_offset_from_view_axis() {
     for &beta in &[70.0_f32, 78.0, 84.0] {
         let a = beta.to_radians();
         for &off_x in &[20.0_f32, 30.0] {
-            let (sel, total) = surface_selected(
+            let (sel, total) = polygon_selected(
                 grid_plane(12, 5.0, move |p| rot_y(p, a), Vec3::new(off_x, 0.0, 0.0)),
                 &ortho_camera_above(),
+                &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
+                false,
             );
+            assert!(total > 0, "the fixture must produce faces");
             assert_eq!(
                 sel, total,
                 "oblique front-facing flat patch beta={beta} offX={off_x} must fully select"
@@ -176,12 +157,21 @@ fn surface_selects_oblique_flat_patch_offset_from_view_axis() {
 
 #[test]
 fn surface_selects_dome_front_but_not_back() {
-    let (front_sel, front_total) =
-        surface_selected(hemisphere(16, 24, 30.0, true), &ortho_camera_above());
+    let (front_sel, front_total) = polygon_selected(
+        hemisphere(16, 24, 30.0, true),
+        &ortho_camera_above(),
+        &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
+        false,
+    );
     assert_eq!(front_sel, front_total, "front dome must fully select");
     assert!(front_total > 0, "front dome must have faces");
 
-    let (back_sel, _) = surface_selected(hemisphere(16, 24, 30.0, false), &ortho_camera_above());
+    let (back_sel, _) = polygon_selected(
+        hemisphere(16, 24, 30.0, false),
+        &ortho_camera_above(),
+        &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
+        false,
+    );
     assert_eq!(back_sel, 0, "back-facing dome must select nothing");
 }
 
@@ -211,7 +201,12 @@ fn surface_selects_by_geometry_ignoring_stored_vertex_normals() {
     let Ok(plane) = Mesh::new(Some("hostile".into()), vertices, indices) else {
         panic!("required test setup or expected result was missing");
     };
-    let (sel, total) = surface_selected(plane, &ortho_camera_above());
+    let (sel, total) = polygon_selected(
+        plane,
+        &ortho_camera_above(),
+        &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
+        false,
+    );
     assert!(
         total > 0 && sel > total * 3 / 4,
         "flat plane must mostly select from geometry despite hostile stored normals: {sel}/{total}"

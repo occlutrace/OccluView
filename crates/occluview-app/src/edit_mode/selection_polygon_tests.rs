@@ -1,4 +1,4 @@
-#![allow(clippy::panic)]
+#![allow(clippy::expect_used, clippy::panic)]
 
 use super::super::selection_geometry::{
     point_in_polygon_pts, triangle_intersects_polygon, ScreenPoint,
@@ -29,6 +29,29 @@ pub(super) fn ortho_camera_above() -> Camera {
 
 pub(super) fn box_polygon(min: egui::Pos2, max: egui::Pos2) -> Vec<egui::Pos2> {
     vec![min, egui::pos2(max.x, min.y), max, egui::pos2(min.x, max.y)]
+}
+
+/// Flat +z grid, `2 * side` cells per axis and `2 * extent` across, outward-wound.
+pub(super) fn grid_mesh(side: u32, extent: f32, name: &str) -> Mesh {
+    let side_f = f32::from(u16::try_from(side).unwrap_or(1)).max(1.0);
+    let mut vertices = Vec::new();
+    for iy in 0..=side {
+        for ix in 0..=side {
+            let fx = (f32::from(u16::try_from(ix).unwrap_or(0)) / side_f) * 2.0 * extent - extent;
+            let fy = (f32::from(u16::try_from(iy).unwrap_or(0)) / side_f) * 2.0 * extent - extent;
+            vertices.push(Vertex::at(Vec3::new(fx, fy, 0.0)));
+        }
+    }
+    let mut indices = Vec::new();
+    let stride = side + 1;
+    for y in 0..side {
+        for x in 0..side {
+            let base = y * stride + x;
+            indices.extend_from_slice(&[base, base + 1, base + stride]);
+            indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
+        }
+    }
+    Mesh::new(Some(name.to_string()), vertices, indices).expect("valid grid fixture")
 }
 
 #[test]
@@ -262,30 +285,8 @@ fn screen_polygon_selection_accumulates_and_shift_unmarks() {
 
 #[test]
 fn screen_polygon_marquee_selects_every_enclosed_face_on_dense_mesh() {
-    let side: u32 = 8;
-    let mut vertices = Vec::new();
-    for y in 0..=side {
-        for x in 0..=side {
-            let fx = f32::from(u16::try_from(x).unwrap_or(0));
-            let fy = f32::from(u16::try_from(y).unwrap_or(0));
-            vertices.push(Vertex::at(Vec3::new(fx - 4.0, fy - 4.0, 0.0)));
-        }
-    }
-    let mut indices = Vec::new();
-    let stride = side + 1;
-    for y in 0..side {
-        for x in 0..side {
-            let base = y * stride + x;
-            indices.extend_from_slice(&[base, base + 1, base + stride]);
-            indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
-        }
-    }
-    let triangle_count = indices.len() / 3;
-    let mesh = Mesh::new(Some("grid".into()), vertices, indices);
-    assert!(mesh.is_ok(), "grid mesh should construct");
-    let Ok(mesh) = mesh else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh = grid_mesh(8, 4.0, "grid");
+    let triangle_count = mesh.triangle_count();
     let mut scene = Scene::new();
     let layer_index = scene.add(SceneMesh::new(mesh));
     let layer_id = scene.meshes()[layer_index].id();
@@ -312,7 +313,7 @@ fn screen_polygon_marquee_selects_every_enclosed_face_on_dense_mesh() {
 }
 
 // Run one supplied outline over `mesh` and return (selected, total).
-fn polygon_selected(
+pub(super) fn polygon_selected(
     mesh: Mesh,
     camera: &Camera,
     polygon: &[egui::Pos2],
@@ -477,29 +478,7 @@ fn circular_lasso(point_count: u32, radius: f32) -> Vec<egui::Pos2> {
 
 /// A 180k-triangle grid scene plus the camera and viewport the lasso tests use.
 pub(super) fn dense_lasso_fixture() -> (Scene, SceneMeshId, Camera, egui::Rect) {
-    let cells: u32 = 300; // 2 * 300 * 300 = 180_000 triangles.
-    let stride = cells + 1;
-    let extent = 40.0_f32;
-    let cells_f = f32::from(u16::try_from(cells).unwrap_or(1)).max(1.0);
-    let mut vertices = Vec::new();
-    for iy in 0..=cells {
-        for ix in 0..=cells {
-            let fx = (f32::from(u16::try_from(ix).unwrap_or(0)) / cells_f) * 2.0 * extent - extent;
-            let fy = (f32::from(u16::try_from(iy).unwrap_or(0)) / cells_f) * 2.0 * extent - extent;
-            vertices.push(Vertex::at(Vec3::new(fx, fy, 0.0)));
-        }
-    }
-    let mut indices = Vec::new();
-    for y in 0..cells {
-        for x in 0..cells {
-            let base = y * stride + x;
-            indices.extend_from_slice(&[base, base + 1, base + stride]);
-            indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
-        }
-    }
-    let Ok(mesh) = Mesh::new(Some("perf".into()), vertices, indices) else {
-        panic!("required test setup or expected result was missing");
-    };
+    let mesh = grid_mesh(300, 40.0, "perf");
     let mut scene = Scene::new();
     let layer_index = scene.add(SceneMesh::new(mesh));
     let layer_id = scene.meshes()[layer_index].id();
