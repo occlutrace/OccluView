@@ -82,7 +82,8 @@ pub fn download_update(
 /// Download and verify the installer for `update` into `dest_dir` with explicit keys;
 /// `progress` receives `(downloaded, announced_total)`, a hint that does not bound the transfer.
 /// # Errors
-/// A missing asset, unsafe directory, bad name, oversized body, IO failure, or failed verification.
+/// A missing asset, unsafe directory, bad name, HTTP or transport failure, oversized body,
+/// IO failure, or failed hash or signature check.
 pub fn download_with(
     update: &AvailableUpdate,
     pubkeys: &[&str],

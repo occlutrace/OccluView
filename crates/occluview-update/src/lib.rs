@@ -62,10 +62,12 @@ pub const PLATFORM: &str = "macos-aarch64";
 )))]
 pub const PLATFORM: &str = "unsupported";
 
-/// End-to-end bound for one manifest or signature request, including the body.
+/// End-to-end bound for one manifest or signature request, including the body; also the
+/// resolve, connect, and response-header bound for every request.
 const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// End-to-end bound for one artifact download, including the response body.
+/// End-to-end bound for one artifact download, including the response body; the resolve,
+/// connect, and response-header stages use `METADATA_TIMEOUT`.
 const ARTIFACT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 /// Largest installer the updater downloads or verifies, in bytes.
@@ -92,7 +94,7 @@ pub enum UpdateError {
     /// Installer exceeds the size limit, on disk or during download.
     #[error("update installer exceeds the size limit")]
     ArtifactTooLarge,
-    /// Manifest content is invalid or unsupported.
+    /// Manifest content or a version string is invalid or unsupported.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),
     /// Release publishes no artifact for [`PLATFORM`].
