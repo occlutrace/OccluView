@@ -14,6 +14,25 @@ fn nearest_on_a_plane_is_the_foot_of_the_perpendicular() {
 }
 
 #[test]
+fn nearest_radius_boundary_is_inclusive() {
+    let (positions, indices) = plane(4, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let above_vertex = DVec3::new(2.0, 2.0, 1.0);
+
+    assert!(
+        index.nearest(above_vertex, 1.0).is_some(),
+        "a point exactly one radius from the surface must be inside the query"
+    );
+    assert!(
+        index.nearest(above_vertex, 1.0 - 1e-9).is_none(),
+        "a point just beyond the radius must be outside"
+    );
+    assert!(index.nearest(above_vertex, 0.0).is_none());
+    assert!(index.nearest(above_vertex, -1.0).is_none());
+    assert!(index.nearest(above_vertex, f64::INFINITY).is_none());
+}
+
+#[test]
 fn the_normal_is_the_geometric_plane_normal() {
     let (positions, indices) = plane(4, 1.0);
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
@@ -102,7 +121,7 @@ fn queries_in_empty_space_agree_with_a_full_scan_too() {
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let mut scatter = Xorshift::new();
 
-    // Inside the mesh box, far from any triangle.
+    // Between the flat sheet and the far slabs, so a 1 mm radius still misses probes.
     let low = DVec3::new(-13.0, -13.0, -5.5);
     let high = DVec3::new(15.0, 15.0, -1.0);
     let mut misses = 0;

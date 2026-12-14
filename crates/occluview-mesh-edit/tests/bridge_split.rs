@@ -1,17 +1,16 @@
 //! World-space bridge-split adapter tests: separator placement, recentring, and
 //! the import-normalization preflight.
 
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp,
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    clippy::cast_lossless,
-    clippy::cast_possible_wrap
+    reason = "fixtures use expect for setup and inject u8 and f32 vertex attributes"
 )]
 
+mod common;
+
+use common::{extruded_u_bridge, world_gap};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_mesh_edit::{
@@ -69,45 +68,6 @@ fn translated_cube(x_offset: f32) -> Mesh {
     .expect("translated cube")
 }
 
-fn extruded_u_bridge() -> Mesh {
-    let outline = [
-        [-10.0, -10.0],
-        [10.0, -10.0],
-        [10.0, 10.0],
-        [6.0, 10.0],
-        [6.0, -6.0],
-        [-6.0, -6.0],
-        [-6.0, 10.0],
-        [-10.0, 10.0],
-    ];
-    let mut vertices = Vec::with_capacity(outline.len() * 2);
-    for z in [-1.0, 1.0] {
-        vertices.extend(outline.iter().map(|&[x, y]| Vertex::at(Vec3::new(x, y, z))));
-    }
-
-    let face_triangles = [
-        [1, 2, 3],
-        [1, 3, 4],
-        [0, 1, 4],
-        [0, 4, 5],
-        [0, 5, 6],
-        [0, 6, 7],
-    ];
-    let n = u32::try_from(outline.len()).expect("small fixture");
-    let mut indices = Vec::new();
-    for [a, b, c] in face_triangles {
-        indices.extend([c, b, a]);
-        indices.extend([a + n, b + n, c + n]);
-    }
-    for edge in 0..outline.len() {
-        let next = (edge + 1) % outline.len();
-        let a = u32::try_from(edge).expect("small fixture");
-        let b = u32::try_from(next).expect("small fixture");
-        indices.extend([a, b, b + n, a, b + n, a + n]);
-    }
-    Mesh::new(Some("U bridge".to_string()), vertices, indices).expect("closed U bridge")
-}
-
 fn colored_extruded_u_bridge() -> Mesh {
     let source = extruded_u_bridge();
     let mut vertices = source.vertices().to_vec();
@@ -138,32 +98,6 @@ fn split_after_bridge_normalization(source: &Mesh) -> CoreBridgeSplitResult {
         request(Vec3::ZERO, Vec3::X),
     )
     .expect("split normalized bridge")
-}
-
-fn world_gap(
-    result: &CoreBridgeSplitResult,
-    transform: Affine3A,
-    center: Vec3,
-    normal: Vec3,
-) -> f32 {
-    let normal = normal.normalize();
-    let positive_min = result
-        .part_a
-        .vertices()
-        .iter()
-        .map(|vertex| {
-            (transform.transform_point3(Vec3::from_array(vertex.position)) - center).dot(normal)
-        })
-        .fold(f32::INFINITY, f32::min);
-    let negative_max = result
-        .part_b
-        .vertices()
-        .iter()
-        .map(|vertex| {
-            (transform.transform_point3(Vec3::from_array(vertex.position)) - center).dot(normal)
-        })
-        .fold(f32::NEG_INFINITY, f32::max);
-    positive_min - negative_max
 }
 
 fn assert_winding_matches_normals(mesh: &Mesh) {
@@ -449,11 +383,12 @@ fn source_mesh_is_unchanged_on_success_and_failure() {
     let topology_id = source.topology_id();
     let _ = bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
         .expect("split");
-    let _ = bridge_split_mesh_in_world(
+    bridge_split_mesh_in_world(
         &source,
         Affine3A::from_scale(Vec3::ZERO),
         request(Vec3::ZERO, Vec3::X),
-    );
+    )
+    .expect_err("a singular transform must fail");
 
     assert_eq!(source.vertices(), vertices);
     assert_eq!(source.indices(), indices);
