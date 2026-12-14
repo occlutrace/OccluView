@@ -120,7 +120,7 @@ fn thumbnail_mesh_is_renderable(mesh: &Mesh) -> bool {
     if mesh.vertices().is_empty() {
         return false;
     }
-    let bbox = mesh.bbox_cached();
+    let bbox = mesh.bbox();
     let extent = bbox.size();
     if bbox.is_empty() || !extent.is_finite() {
         return false;

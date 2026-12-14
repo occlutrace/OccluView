@@ -63,7 +63,7 @@ fn thumbnail_mesh_frame_ignores_sparse_outliers() {
     let mesh = fixtures::point_cluster_with_outlier();
     let mesh = mesh.expect("the fixture mesh must build");
     let camera = rendering::thumbnail_camera_for_mesh(&mesh);
-    let bbox_camera = rendering::thumbnail_camera_for_bbox(mesh.bbox_cached());
+    let bbox_camera = rendering::thumbnail_camera_for_bbox(mesh.bbox());
     assert!(camera.orthographic_height < bbox_camera.orthographic_height * 0.35);
 }
 

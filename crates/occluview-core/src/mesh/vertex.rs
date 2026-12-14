@@ -7,7 +7,8 @@ use glam::Vec3;
 pub struct Vertex {
     /// Position in millimeters.
     pub position: [f32; 3],
-    /// Zero when the file supplied none.
+    /// Zero when missing; `Mesh::new` repairs non-empty triangle meshes, and
+    /// `Mesh::new_for_preview` fills them only when no vertex has a usable normal.
     pub normal: [f32; 3],
     /// RGBA bytes; opaque white when missing.
     pub color: [u8; 4],
@@ -59,3 +60,6 @@ impl Vertex {
         self
     }
 }
+
+#[cfg(test)]
+mod tests;

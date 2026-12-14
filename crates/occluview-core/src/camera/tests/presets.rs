@@ -1,3 +1,7 @@
+use glam::Vec3;
+
+use crate::Aabb;
+
 use super::*;
 
 #[test]
@@ -167,6 +171,27 @@ fn frame_bbox_falls_back_to_default_when_the_bbox_radius_overflows() {
     for preset in CameraPreset::ALL {
         assert_eq!(
             preset.frame_bbox(bbox, 45.0_f32.to_radians()),
+            Camera::default(),
+            "{preset:?}"
+        );
+    }
+}
+
+#[test]
+fn frame_bbox_rejects_a_fovy_outside_the_supported_range() {
+    for preset in CameraPreset::ALL {
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), -0.1),
+            Camera::default(),
+            "{preset:?}"
+        );
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), core::f32::consts::PI),
+            Camera::default(),
+            "{preset:?}"
+        );
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), core::f32::consts::PI + 0.1),
             Camera::default(),
             "{preset:?}"
         );
