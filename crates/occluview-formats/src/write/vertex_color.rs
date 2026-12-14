@@ -35,10 +35,11 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
 /// Bilinear sample at normalized `uv` with clamp-to-edge addressing; channels interpolate
 /// without sRGB decode, matching the renderer's `Rgba8Unorm` atlas. A non-finite `uv` or a
 /// zero-sized texture returns opaque white; otherwise `rgba` holds `width * height * 4` bytes.
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::cast_precision_loss
+    clippy::cast_precision_loss,
+    reason = "indices are clamped to the texture bounds and samples are rounded to 0..=255"
 )]
 fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> Rgba8 {
     if !uv[0].is_finite() || !uv[1].is_finite() {
@@ -55,7 +56,8 @@ fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> Rgba8 {
     let floor_y = y.floor();
     let fx = x - floor_x;
     let fy = y - floor_y;
-    let clamp_index = |value: f64, max: usize| -> usize { value.clamp(0.0, (max - 1) as f64) as usize };
+    let clamp_index =
+        |value: f64, max: usize| -> usize { value.clamp(0.0, (max - 1) as f64) as usize };
     let x0 = clamp_index(floor_x, width);
     let x1 = clamp_index(floor_x + 1.0, width);
     let y0 = clamp_index(floor_y, height);
