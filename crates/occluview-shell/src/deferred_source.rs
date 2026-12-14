@@ -77,7 +77,7 @@ impl<S> DeferredSource<S> {
     }
 
     #[cfg(test)]
-    pub(crate) fn has_pending_stream(&self) -> bool {
+    fn has_pending_stream(&self) -> bool {
         self.pending_stream.is_some()
     }
 }
