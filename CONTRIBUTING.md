@@ -2,27 +2,32 @@
 
 Small, focused changes are easiest to review.
 
-## Manual verification
+## Verification
 
-The following commands are available for an explicitly requested verification
-run. They are not automatic pull-request or release prerequisites.
+Pull requests run the checks in `.github/workflows/pr.yml`: formatting for the
+workspace and the fuzz crate, clippy with all features, the workspace and doc
+tests, documentation with warnings denied, dependency policy, and the layer-rank
+check.
+
+The same commands are available for a local verification run:
 
 ```bash
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo fmt --all -- --check
+cargo fmt --check --manifest-path fuzz/Cargo.toml
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-targets --locked
+cargo test --workspace --doc --all-features --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked
 ```
 
-The `Manual verification` GitHub Actions workflow is started on demand; it does
-not run automatically for pull requests or pushes and is not a release gate.
-It includes Windows checks, dependency policy checks, parser fuzz smoke tests,
-and a Debian package build. The minimum supported Rust version is pinned in
-`rust-toolchain.toml`.
+The `Manual verification` GitHub Actions workflow is started on demand. It is
+not a pull-request or release gate and adds Windows and macOS checks, parser
+fuzz smoke tests, and package builds. The minimum supported Rust version is
+pinned in `rust-toolchain.toml`.
 
-The render tests use a software rasterizer (Lavapipe on Linux, WARP on
-Windows), so `cargo test` needs no GPU. They are slower than the rest; that is
-expected.
+The render tests need a software rasterizer: Lavapipe on Linux, WARP on
+Windows. Lanes that provide one run them; without a usable adapter they report
+a skip as described under Tests.
 
 ## Workspace
 
@@ -43,11 +48,14 @@ The workspace contains these crates:
 - `occluview-app` — Desktop viewer binary (`occluview`), built with egui and wgpu.
 - `occluview-cli` — Headless `occluview-cli` helper.
 
-New crate names follow `occluview-<noun>`; do not introduce names ending in `-kernel`, `-math`, `-core`, `-index`, `-csg`, `-query`, or `-session`.
+New crate names follow `occluview-<noun>` and avoid role suffixes; do not add
+`-kernel`, `-math`, `-core`, `-index`, `-csg`, `-query`, or `-session`. The
+existing `occluview-core` keeps its name.
 An optional part of a crate belongs in a module behind a Cargo feature, not in a new crate.
-A new crate needs a reason and an entry in the workspace list above. Crate
-boundaries are reviewed from the manifests; no repository-contract test
-automatically enforces this list.
+A new crate needs a reason and an entry in the workspace list above. The prose
+list is kept in sync by hand; `scripts/check-layer-ranks.py`, run by the
+pull-request and manual workflows, fails when a workspace member has no rank or
+when a member depends on a crate at the same or a higher rank.
 
 ## Repository hygiene
 

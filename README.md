@@ -1,5 +1,3 @@
-**[occlutrace.ai](https://occlutrace.ai)** — OccluTrace, dental CAD in the browser.
-
 # OccluView
 
 **A native desktop workspace for opening, comparing, and editing dental 3D scans.**
@@ -85,4 +83,8 @@ The binary is `target/release-unwind/occluview` (`occluview.exe` on Windows). Pa
 
 - [Releases and downloads](https://github.com/occlutrace/OccluView/releases)
 - [Report a problem](https://github.com/occlutrace/OccluView/issues)
-- [License](LICENSE): Apache-2.0
+- [OccluTrace](https://occlutrace.ai): dental CAD in the browser.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
