@@ -11,7 +11,9 @@ use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
 
+/// Edge length of the test render targets, in pixels.
 pub(crate) const SIZE: u16 = 64;
+/// Dark test background as RGBA components in `0.0..=1.0`.
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
 /// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`
@@ -128,21 +130,24 @@ pub(crate) fn camera_looking_at_origin() -> GpuCamera {
     )
 }
 
+/// Perspective camera on the z axis, aspect matching the 96x64 test viewport.
+pub(crate) fn camera_at(eye_z: f32) -> GpuCamera {
+    let eye = Vec3::new(0.0, 0.0, eye_z);
+    let view = glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+    let proj = glam::camera::rh::proj::directx::perspective(
+        45.0_f32.to_radians(),
+        96.0 / 64.0,
+        0.1,
+        100.0,
+    );
+    GpuCamera::new(view, proj, Vec3::new(0.0, 0.0, eye_z.signum()), eye)
+}
+
+/// Identity model with `tint` and `opacity` applied.
 pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, 1.0, 0.0, //
-            0.0, 0.0, 0.0, 1.0,
-        ],
         tint,
         opacity,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
         ..GpuMeshUniform::identity()
     }
 }

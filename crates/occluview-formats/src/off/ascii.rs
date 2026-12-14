@@ -2,10 +2,12 @@
 //! Faces with fewer than three corners are skipped; larger faces are
 //! fan-triangulated.
 
+use glam::Vec3;
+
+use occluview_core::{Mesh, MeshBuilder, Vertex};
+
 use super::bounded_capacity;
 use crate::error::FormatError;
-use glam::Vec3;
-use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
@@ -140,8 +142,8 @@ impl<'a> Lexer<'a> {
             if let Some(t) = self.tokens.next() {
                 return Ok(t);
             }
-            // End of input; the token stream does not measure a byte position, so
-            // both counts stay 0 (also at the counts line, line 30).
+            // End of input. The token stream tracks no byte position, so both
+            // counts stay 0 here and at the counts line.
             let line = self.lines.next().ok_or(FormatError::Truncated {
                 format: "OFF (ascii)",
                 expected: 0,

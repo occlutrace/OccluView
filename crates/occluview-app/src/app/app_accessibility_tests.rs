@@ -59,6 +59,7 @@ const INTERACTIVE_ROLES: &[&str] = &[
     "Tab",
     "Splitter",
 ];
+
 const INTERACTIVE_ACTIONS: &[egui::accesskit::Action] = &[
     egui::accesskit::Action::Click,
     egui::accesskit::Action::Focus,
@@ -104,7 +105,6 @@ fn controls(output: &egui::FullOutput, surface: &str) -> Vec<AccessibleControl> 
             .unwrap_or_else(|| panic!("{surface}: the AccessKit tree omits node {node_id:?}"));
         pending.extend(node.children().iter().copied());
         let role = format!("{:?}", node.role());
-        // A fitting scroll area publishes a disabled scrollbar with no action.
         if is_interactive(node, &role) {
             controls.push(AccessibleControl {
                 name: accessible_name(node, &nodes),
@@ -137,6 +137,7 @@ fn controls(output: &egui::FullOutput, surface: &str) -> Vec<AccessibleControl> 
 }
 
 fn is_interactive(node: &egui::accesskit::Node, role: &str) -> bool {
+    // A fitted scroll area publishes a disabled scrollbar; it is not a control.
     let role_is_interactive =
         INTERACTIVE_ROLES.contains(&role) && !(role == "ScrollBar" && node.is_disabled());
     let action_is_interactive = !node.is_disabled()
@@ -225,10 +226,15 @@ fn input() -> egui::RawInput {
     }
 }
 
-#[test]
-fn viewer_surfaces_publish_named_controls_with_roles_and_toggle_states() {
+fn context_with_accesskit() -> egui::Context {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
+    ctx
+}
+
+#[test]
+fn viewer_surfaces_publish_named_controls_with_roles_and_toggle_states() {
+    let ctx = context_with_accesskit();
     let mut app = app_with_scene(&ctx);
     app.persistence.recent_files.push("prior-case.stl");
     app.workspace.scenes[0]
@@ -330,8 +336,7 @@ fn viewer_surfaces_publish_named_controls_with_roles_and_toggle_states() {
 fn localized_toolbar_controls_fit_narrow_windows_without_overlapping() {
     for tag in ["en", "ru", "de", "es", "fr", "it", "pt-BR"] {
         for width in [400.0, 600.0, 900.0, 1600.0] {
-            let ctx = egui::Context::default();
-            ctx.enable_accesskit();
+            let ctx = context_with_accesskit();
             let mut app = app_with_scene(&ctx);
             app.ui
                 .locale
@@ -403,8 +408,7 @@ fn localized_toolbar_controls_fit_narrow_windows_without_overlapping() {
 
 #[test]
 fn unavailable_toolbar_commands_expose_disabled_state() {
-    let ctx = egui::Context::default();
-    ctx.enable_accesskit();
+    let ctx = context_with_accesskit();
     let mut app = OccluViewApp::new_for_tests(ctx.clone());
     let mut output = ctx.run_ui(input(), |ui| {
         app.active_context()
@@ -434,8 +438,7 @@ fn unavailable_toolbar_commands_expose_disabled_state() {
 
 #[test]
 fn contact_strip_controls_publish_names_roles_and_selected_state() {
-    let ctx = egui::Context::default();
-    ctx.enable_accesskit();
+    let ctx = context_with_accesskit();
     let mut app = app_with_scene(&ctx);
     let layer_id = app.workspace.scenes[0]
         .document
@@ -452,32 +455,16 @@ fn contact_strip_controls_publish_names_roles_and_selected_state() {
             antagonist: layer_id,
         });
     let names = [
-        (ContactMode::Marks.label_key(), "contact mode", "Button"),
-        (ContactMode::Approach.label_key(), "contact mode", "Button"),
-        (
-            crate::i18n::message_id!("contact-load-label"),
-            "contact load",
-            "Slider",
-        ),
-        (
-            crate::i18n::message_id!("contact-load-label"),
-            "contact load value",
-            "SpinButton",
-        ),
-        (
-            crate::i18n::message_id!("contact-details"),
-            "contact details",
-            "Button",
-        ),
-        (
-            crate::i18n::message_id!("contact-close-hint"),
-            "contact close",
-            "Button",
-        ),
+        (ContactMode::Marks.label_key(), "Button"),
+        (ContactMode::Approach.label_key(), "Button"),
+        (crate::i18n::message_id!("contact-load-label"), "Slider"),
+        (crate::i18n::message_id!("contact-load-label"), "SpinButton"),
+        (crate::i18n::message_id!("contact-details"), "Button"),
+        (crate::i18n::message_id!("contact-close-hint"), "Button"),
     ];
     let labels: Vec<_> = names
         .iter()
-        .map(|(message, _, _)| app.ui.locale.tr(*message))
+        .map(|(message, _)| app.ui.locale.tr(*message))
         .collect();
     let mut output = ctx.run_ui(input(), |ui| {
         let render_ctx = ui.ctx().clone();
@@ -488,12 +475,8 @@ fn contact_strip_controls_publish_names_roles_and_selected_state() {
     output.textures_delta.clear();
     let controls = controls(&output, "contact strip");
 
-    for ((_, purpose, role), label) in names.iter().zip(&labels) {
+    for ((_, role), label) in names.iter().zip(&labels) {
         assert_role(&controls, label, role);
-        assert!(
-            controls.iter().any(|control| control.name == *label),
-            "missing {purpose} control {label:?}; controls={controls:#?}"
-        );
     }
     assert_toggled(&controls, &labels[0]);
 }
@@ -501,8 +484,7 @@ fn contact_strip_controls_publish_names_roles_and_selected_state() {
 #[test]
 fn mesh_editor_and_sculpt_controls_publish_names_roles_and_selected_tabs() {
     for tab in [EditorTab::EditMesh, EditorTab::Sculpt] {
-        let ctx = egui::Context::default();
-        ctx.enable_accesskit();
+        let ctx = context_with_accesskit();
         let mut app = app_with_scene(&ctx);
         let scene = app.workspace.scenes[0]
             .document
@@ -579,8 +561,7 @@ fn mesh_editor_and_sculpt_controls_publish_names_roles_and_selected_tabs() {
 
 #[test]
 fn layer_context_menu_rows_publish_names_roles_and_disabled_state() {
-    let ctx = egui::Context::default();
-    ctx.enable_accesskit();
+    let ctx = context_with_accesskit();
     let scene = app_test_support::named_scene("Upper arch", 0.0);
     let entry = &scene.meshes()[0];
     let target = layers_overlay::LayerMenuTarget {
@@ -633,8 +614,7 @@ fn layer_context_menu_rows_publish_names_roles_and_disabled_state() {
 
 #[test]
 fn information_and_error_dialog_controls_have_accessible_roles_and_names() {
-    let ctx = egui::Context::default();
-    ctx.enable_accesskit();
+    let ctx = context_with_accesskit();
     let mut app = OccluViewApp::new_for_tests(ctx.clone());
     app.ui.information_dialog = InformationDialog::About;
     let mut about = ctx.run_ui(input(), |ui| {
@@ -650,8 +630,7 @@ fn information_and_error_dialog_controls_have_accessible_roles_and_names() {
     }
     assert_role(&about_controls, "Close", "Button");
 
-    let ctx = egui::Context::default();
-    ctx.enable_accesskit();
+    let ctx = context_with_accesskit();
     let mut app = OccluViewApp::new_for_tests(ctx.clone());
     app.ui.app_error = Some(AppErrorDialog {
         title: app
@@ -682,8 +661,7 @@ fn information_and_error_dialog_controls_have_accessible_roles_and_names() {
 
 #[test]
 fn accessibility_names_follow_the_active_locale() {
-    let ctx = egui::Context::default();
-    ctx.enable_accesskit();
+    let ctx = context_with_accesskit();
     let mut app = app_with_scene(&ctx);
     app.ui
         .locale

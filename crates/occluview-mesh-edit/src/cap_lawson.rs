@@ -11,9 +11,11 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
-/// Flip budget per triangle present when the repair starts; a small cap gets a
-/// fixed floor of flips so it can still settle.
+/// Flip budget per triangle present when the repair starts.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
+
+/// Flip budget floor, so a small cap still has flips to settle.
+const MIN_FLIP_BUDGET: usize = 1024;
 
 #[inline]
 fn edge_key(u: usize, v: usize) -> (usize, usize) {
@@ -170,7 +172,7 @@ impl CapMesh {
             .triangles
             .len()
             .saturating_mul(FLIP_BUDGET_PER_TRIANGLE)
-            .max(1024);
+            .max(MIN_FLIP_BUDGET);
         while let Some(edge) = suspects.pop_first() {
             if budget == 0 {
                 break;

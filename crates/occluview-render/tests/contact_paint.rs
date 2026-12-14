@@ -22,8 +22,10 @@ const QUAD_HALF: f32 = 0.9;
 /// Signed field at the quad's left and right edge, mm.
 const FIELD_LEFT_MM: f32 = -0.30;
 const FIELD_RIGHT_MM: f32 = 0.10;
-/// Far gap edge, widened from the paper law so the fade spans several pixels.
+/// Far gap edge in millimeters, wider than the tightness law so the fade
+/// spans several columns.
 const PAINT_FAR_MM: f32 = 0.04;
+/// Width of that fade, in millimeters.
 const FAR_FADE_MM: f32 = 0.04;
 
 const PAINTED_PX: usize = 4;

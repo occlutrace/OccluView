@@ -5,7 +5,7 @@
 
 use occluview_core::SceneMesh;
 
-use super::super::test_fixtures::{field, request, scene_of, slab};
+use crate::contact::test_fixtures::{field, request, scene_of, slab};
 use super::*;
 
 #[test]
@@ -284,7 +284,7 @@ fn a_held_completion_is_refused_and_can_be_retried_after_the_drag() {
     assert!(state.fields().is_empty());
     assert_eq!(state.pending_request(), Some(request));
 
-    state.mark_answer_dropped(request.id, request.keys);
+    state.mark_answer_dropped(request.request_id, request.keys);
     assert!(state.pending_request().is_none());
     assert!(
         !state.needs_measurement(keys),

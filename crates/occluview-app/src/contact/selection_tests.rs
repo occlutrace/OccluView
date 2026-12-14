@@ -5,7 +5,7 @@
 use glam::Affine3A;
 use occluview_core::{Mesh, Vertex};
 
-use super::super::test_fixtures::{scene_of, slab};
+use crate::contact::test_fixtures::{scene_of, slab};
 use super::*;
 
 #[test]

@@ -1,6 +1,6 @@
 //! Pointer and camera arithmetic shared by the Cut View and Bridge Split discs.
 
-use super::app_cut::CUT_WHEEL_PX_PER_NOTCH;
+use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
 use super::{egui, Scene};
 use crate::cut::cut_manipulator::ArchFrame;
 use crate::cut::cut_overlay;
