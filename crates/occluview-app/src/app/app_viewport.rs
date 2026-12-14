@@ -47,6 +47,7 @@ fn pan_camera_from_point_scroll(
     true
 }
 
+/// Apply wheel and pinch input: macOS pixel scroll pans when `scroll_behavior` is `Pan`, all other input zooms.
 pub(super) fn update_camera_from_scroll(
     camera: &mut Camera,
     ctx: &egui::Context,
@@ -71,6 +72,7 @@ pub(super) fn update_camera_from_scroll(
     changed
 }
 
+/// Zoom at `pointer` by wheel and pinch factors raised to `zoom_sensitivity`; invalid pinch factors are ignored.
 pub(super) fn zoom_camera_from_wheel(
     camera: &mut Camera,
     ctx: &egui::Context,
@@ -155,6 +157,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Consume a cut-view render request and render the offscreen slice when active, in Mesh mode and renderable.
     pub(super) fn maybe_render_cut_view(&mut self, ctx: &egui::Context) {
         // `take_needs_render` always clears the flag; the offscreen slice runs only
         // in Mesh mode.
@@ -168,6 +171,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Track the viewport aspect and, past the rerender threshold, the render extent; invalid sizes are ignored.
     pub(super) fn sync_render_extent(
         &mut self,
         viewport_points: egui::Vec2,
@@ -265,6 +269,7 @@ impl SceneContext<'_> {
         orbit_drag_active
     }
 
+    /// Route one frame of viewport input: context menu, modified middle clicks, tools, selection, focus, pan, orbit and wheel.
     pub(super) fn handle_viewport_input(
         &mut self,
         ctx: &egui::Context,
