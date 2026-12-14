@@ -5,19 +5,15 @@ use occluview_core::{SceneMesh, SceneMeshId};
 
 use super::super::SceneContext;
 use super::display::AlignOverlay;
-use super::layer_of;
-use crate::align::align_markings::{AlignSide, AutomaticKeep, MarkedMesh, MaskIdentity, MaskCommand};
+use super::{layer_of, mask_identity};
+use crate::align::align_brush::AlignBrush;
+use crate::align::align_markings::{
+    AlignSide, AutomaticKeep, MarkedMesh, MaskCommand, MaskCommandOutcome,
+};
 use crate::viewer::pick_layer_hit;
 
-fn mark_identity(entry: &SceneMesh) -> MaskIdentity {
-    MaskIdentity {
-        geometry: entry.mesh.geometry_id(),
-        vertex_count: entry.mesh.vertices().len(),
-    }
-}
-
 fn resize_align_brush_from_wheel(
-    brush: &mut crate::align::align_brush::AlignBrush,
+    brush: &mut AlignBrush,
     ctx: &egui::Context,
 ) -> bool {
     // Shifted wheels arrive as horizontal scroll on some platforms.
@@ -307,7 +303,7 @@ impl SceneContext<'_> {
         command: MaskCommand,
         side: AlignSide,
         entry: &SceneMesh,
-    ) -> Option<crate::align::align_markings::MaskCommandOutcome> {
+    ) -> Option<MaskCommandOutcome> {
         let pose = Rigid::from_affine(&entry.transform)?;
         let keep: Vec<DVec3> = if command == MaskCommand::MarkAutomatic {
             self.side_arrow_points(side, entry)
@@ -395,7 +391,7 @@ impl SceneContext<'_> {
             .scene
             .as_ref()
             .and_then(|scene| layer_of(scene, layer))
-            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mark_identity(entry)));
+            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)));
         if !marked {
             self.detach_marks_overlay(layer);
             return true;
@@ -413,7 +409,7 @@ impl SceneContext<'_> {
             .scene
             .as_ref()
             .and_then(|scene| layer_of(scene, layer))
-            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mark_identity(entry)));
+            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)));
         if !marked {
             self.detach_marks_overlay(layer);
             return;
@@ -438,7 +434,7 @@ impl SceneContext<'_> {
     ) -> Option<Vec<[u8; 4]>> {
         let scene = self.document.scene.clone()?;
         let entry = layer_of(&scene, layer)?;
-        let mask = self.tools.align.markings.mask_for(side, mark_identity(entry))?;
+        let mask = self.tools.align.markings.mask_for(side, mask_identity(entry))?;
         let vertices = entry.mesh.vertices();
         Some(
             touched
@@ -454,7 +450,7 @@ impl SceneContext<'_> {
         let entry = layer_of(scene, layer)?;
         let vertices = entry.mesh.vertices();
         let count = vertices.len();
-        let mask = self.tools.align.markings.mask_for(side, mark_identity(entry));
+        let mask = self.tools.align.markings.mask_for(side, mask_identity(entry));
         let mask = mask.as_ref().map(|mask| mask.as_slice());
         Some(
             (0..count)
@@ -483,4 +479,3 @@ fn region_color(
 #[cfg(test)]
 #[path = "brush_tests.rs"]
 mod brush_tests;
-
