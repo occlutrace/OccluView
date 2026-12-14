@@ -300,7 +300,7 @@ fn manually(
     });
     muted_line(ui, &locale.tr(constraint.label_key()));
     ui.add_space(2.0);
-    // The drag hint states that any scan under the cursor moves, the fixed one included.
+    // Plain drag moves a scan; Ctrl+drag turns it about its center.
     muted_line(
         ui,
         &locale.tr(crate::i18n::message_id!("align-manual-drag-hint")),
