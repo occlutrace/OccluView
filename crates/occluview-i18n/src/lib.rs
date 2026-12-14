@@ -63,6 +63,9 @@ impl NumberFormat {
     }
 
     /// Render `value` with `fraction_digits` decimals and this format's separators.
+    ///
+    /// Fixed precision rounds the value and `0` omits the decimal separator.
+    /// Non-finite values render as `NaN`, `inf`, or `-inf` without separators.
     #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
         let rendered = format!("{value:.fraction_digits$}");
@@ -153,7 +156,11 @@ impl Catalog {
         NumberFormat::for_tag(self.tag)
     }
 
-    /// Format a message id (`key` or `key.attribute`).
+    /// Format the message `id`, written as `key` or `key.attribute`.
+    ///
+    /// Returns `None` when the message or attribute is absent, and when Fluent
+    /// reports any error, which includes a variable that the message uses but
+    /// `args` does not supply.
     #[must_use]
     pub fn format(&self, id: &str, args: Option<&FluentArgs<'_>>) -> Option<String> {
         let (head, attribute) = match id.split_once('.') {
@@ -170,7 +177,9 @@ impl Catalog {
         errors.is_empty().then(|| value.into_owned())
     }
 
-    /// Format a message id with no arguments.
+    /// Format the message `id` with no arguments.
+    ///
+    /// Returns `None` under the same conditions as [`Self::format`].
     #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
         self.format(id, None)
@@ -191,7 +200,11 @@ impl LocalizedCatalog {
         Self::for_tag(tags::resolve(&preferred))
     }
 
-    /// Build a catalog for a requested language tag, falling back per message to English.
+    /// Build a catalog for a requested language tag.
+    ///
+    /// The tag is resolved through [`tags::resolve`], so a regional tag selects its
+    /// base catalog. A known tag without an embedded catalog renders English, and a
+    /// missing message falls back per message to English.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);
@@ -278,6 +291,8 @@ mod tests {
         assert_eq!(NumberFormat::for_tag("en").grouped(1_240), "1,240");
         assert_eq!(NumberFormat::for_tag("de").grouped(1_240), "1.240");
         assert_eq!(NumberFormat::for_tag("ru").grouped(1_240), "1\u{00A0}240");
+        assert_eq!(NumberFormat::for_tag("fr").grouped(1_240), "1\u{202F}240");
+        assert_eq!(NumberFormat::for_tag("pt-BR").grouped(1_240), "1.240");
         assert_eq!(NumberFormat::for_tag("en").grouped(86), "86");
     }
 
