@@ -230,6 +230,22 @@ fn a_manifest_declaring_schema_zero_is_refused() {
 }
 
 #[test]
+fn an_untrusted_manifest_signature_is_refused_before_the_body_is_parsed() {
+    let (signer, _) = test_keypair();
+    let (_, trusted_pubkey) = test_keypair();
+    let manifest = b"not a manifest".to_vec();
+    let signature = sign(&signer, &manifest).into_bytes();
+    let manifest_url = serve_once(manifest, "/latest.json");
+    let sig_url = serve_once(signature, "/latest.json.minisig");
+
+    let result = check_with(&manifest_url, &sig_url, &[trusted_pubkey.as_str()], "0.1.0");
+    assert!(
+        matches!(result, Err(UpdateError::BadSignature)),
+        "an untrusted manifest signature must be refused before parsing, got {result:?}"
+    );
+}
+
+#[test]
 fn manifest_fetch_accepts_the_limit_and_rejects_larger_bodies() {
     let at_limit = serve_once(b"abc".to_vec(), "/at-limit");
     assert_eq!(

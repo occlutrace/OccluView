@@ -45,12 +45,15 @@ fn default_manifest_schema() -> u32 {
 /// Manifest platform key for the running build.
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "windows-x86_64";
+
 /// Manifest platform key for a Linux x86_64 build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
+
 /// Manifest platform key for a macOS aarch64 build.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
+
 /// Manifest platform key for a build with no published artifact.
 #[cfg(not(any(
     all(target_os = "windows", target_arch = "x86_64"),

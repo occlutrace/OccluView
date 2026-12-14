@@ -282,7 +282,7 @@ fn a_group_or_world_writable_download_directory_is_refused() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).expect("create the test directory");
 
-    for mode in [0o777, 0o757, 0o727] {
+    for mode in [0o777, 0o757, 0o727, 0o770] {
         let shared = base.join(format!("shared-{mode:o}"));
         std::fs::create_dir_all(&shared).expect("create the shared directory");
         std::fs::set_permissions(&shared, std::fs::Permissions::from_mode(mode))
