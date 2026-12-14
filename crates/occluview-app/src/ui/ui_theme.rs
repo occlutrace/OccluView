@@ -144,6 +144,8 @@ pub(crate) fn viewport_ink_halo(viewport_is_dark: bool) -> egui::Color32 {
 }
 
 pub(crate) const RADIUS_CONTROL: f32 = 6.0;
+/// Corner radius of tool cells, session buttons and overlay rows.
+pub(crate) const RADIUS_CELL: f32 = 4.0;
 pub(crate) const RADIUS_PANEL: f32 = 10.0;
 
 pub(crate) fn panel_shadow() -> egui::epaint::Shadow {

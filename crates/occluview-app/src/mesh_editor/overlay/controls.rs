@@ -1,15 +1,14 @@
 use eframe::egui;
 
-use crate::mesh_editor::icons::{self, CELL_ROUNDING};
+use crate::mesh_editor::icons;
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::ui_theme::{self, RADIUS_CELL};
 
 /// Height of one tool cell in pixels; text buttons share it.
 pub(super) const ROW_H: f32 = 46.0;
 
 /// One icon-and-caption tool cell with the shared row height.
-// One cell needs its glyph, accessible label, tooltip, width, and two flags.
-#[expect(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, reason = "the cell needs its glyph, accessible label, tooltip, width and two flags")]
 pub(super) fn tool_cell(
     ui: &mut egui::Ui,
     width: f32,
@@ -45,9 +44,9 @@ pub(super) fn text_button(
                 .strong(),
         )
         .fill(ui_theme::ThemeTokens::from_ui(ui).accent())
-        .corner_radius(CELL_ROUNDING)
+        .corner_radius(RADIUS_CELL)
     } else {
-        egui::Button::new(label).corner_radius(CELL_ROUNDING)
+        egui::Button::new(label).corner_radius(RADIUS_CELL)
     }
     .min_size(egui::vec2(width, ROW_H));
     ui.add_enabled(enabled, button)
