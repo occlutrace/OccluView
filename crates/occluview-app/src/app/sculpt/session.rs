@@ -12,9 +12,9 @@ use eframe::egui;
 use occluview_core::SceneMeshId;
 
 impl SceneContext<'_> {
-    /// Ensures a worker session: `true` when one is ready; otherwise starts preparation
-    /// and returns `false` until it lands. A stale index, a mismatched layer, an unsculptable
-    /// mesh, or a transform that is not a positive uniform scale also returns `false`.
+    /// Ensures a worker session: `true` when one is ready; otherwise starts preparation and
+    /// returns `false` until it lands. A stale index, a mismatched layer, an unsculptable mesh,
+    /// or a transform that is not a positive uniform scale also returns `false`.
     pub(super) fn ensure_sculpt_session_for_layer(
         &mut self,
         scene: &Arc<occluview_core::Scene>,
