@@ -30,6 +30,14 @@ fn localized_catalogs_name_localized_controls() {
             assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
             assert!(!mentions_word(&text, "Sculpt"), "{tag} {id}: {text}");
         }
+        for id in [
+            "align-map-requires-refine",
+            "align-status-measure-unavailable",
+            "align-status-aligned",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            assert!(text.contains(fit), "{tag} {id}: {text}");
+        }
         let refined = catalog
             .text("align-status-refined")
             .expect("message is present");
