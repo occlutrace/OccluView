@@ -1,5 +1,6 @@
+use occluview_formats::{FormatError, FormatKind, probe};
+
 use super::{infer_thumbnail_format, looks_like_obj_text};
-use occluview_formats::{FormatError, FormatKind};
 
 /// A record after the first probe window is not decoded.
 #[test]
@@ -63,6 +64,28 @@ fn binary_stl_magic_wins_over_wrong_extension() {
 }
 
 #[test]
+fn a_binary_stl_whose_header_reads_like_obj_is_still_an_stl() {
+    let mut bytes = b"g 1 arch upper".to_vec();
+    bytes.resize(80, 0);
+    bytes.extend_from_slice(&1u32.to_le_bytes());
+    let triangle = [
+        0.0f32, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+    ];
+    occluview_core::test_support::append_binary_stl_triangle(&mut bytes, &triangle);
+    assert!(
+        looks_like_obj_text(&bytes),
+        "the fixture header must read like an OBJ group statement"
+    );
+
+    assert!(matches!(probe(Some("stl"), &bytes), Ok(FormatKind::Stl)));
+    let inferred = infer_thumbnail_format(Some("stl"), &bytes);
+    assert!(
+        matches!(inferred, Ok(FormatKind::Stl)),
+        "the picture and the viewer must read the same file the same way: {inferred:?}"
+    );
+}
+
+#[test]
 fn binary_stl_magic_wins_over_deferred_extension() {
     let bytes = occluview_core::test_support::binary_stl(&[[0.0; 12]]);
     for extension in ["3mf", "gltf"] {
@@ -117,6 +140,14 @@ fn extension_selects_obj_when_magic_is_silent() {
 fn gltf_json_is_deferred_for_thumbnails() {
     assert!(matches!(
         infer_thumbnail_format(Some("gltf"), br#"{"asset":{"version":"2.0"}}"#),
+        Err(FormatError::Unsupported { extension }) if extension == "gltf"
+    ));
+}
+
+#[test]
+fn glb_extension_without_glb_magic_is_rejected() {
+    assert!(matches!(
+        infer_thumbnail_format(Some("glb"), b"not a GLB container"),
         Err(FormatError::Unsupported { extension }) if extension == "gltf"
     ));
 }

@@ -89,6 +89,3 @@ fn is_obj_record(line: &str) -> bool {
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-mod agreement_tests;
