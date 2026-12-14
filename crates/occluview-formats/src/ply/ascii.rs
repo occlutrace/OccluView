@@ -3,6 +3,7 @@
 //! Reads the data section of an ASCII-format header into a [`Mesh`]. Face
 //! `texcoord` lists become [`FaceTexCoords`]; unknown elements with only scalar
 //! properties are skipped, one that declares a list is refused.
+// Color channels are clamped to 0..=255; counts fit the admitted input.
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use glam::Vec3;

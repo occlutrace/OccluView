@@ -143,8 +143,8 @@ pub struct ParsedHeader<'a> {
     pub keep_corner_uvs: bool,
 }
 
-/// Parse the PLY header from `bytes`. A leading UTF-8 BOM is accepted. Offsets
-/// and the returned `data` slice remain relative to the stripped input.
+/// Parse the PLY header from `bytes`. A leading UTF-8 BOM is accepted and
+/// stripped; the returned `data` slice starts after the `end_header` line.
 ///
 /// # Errors
 /// [`FormatError::BadSignature`], [`FormatError::Malformed`] or [`FormatError::Truncated`].

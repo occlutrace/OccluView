@@ -16,10 +16,10 @@ use crate::error::FormatError;
 use occluview_core::Mesh;
 use std::path::Path;
 
-/// Largest file the path-based readers accept, in bytes (1 GiB).
+/// Default file-size limit for the path-based readers, in bytes (1 GiB).
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;
 
-/// Bytes in flight while one import batch parses; the first file is always accepted.
+/// Byte budget used to group one import batch; a batch always takes its first file.
 pub const IMPORT_BATCH_BUDGET_BYTES: u64 = 512 << 20;
 
 /// Maximum files in one import batch, parsed in parallel.

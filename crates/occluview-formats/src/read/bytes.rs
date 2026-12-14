@@ -53,10 +53,12 @@ impl FileBytes {
         &self.bytes
     }
 
-    /// Decode the bytes by extension.
+    /// Decode the bytes, preferring magic bytes over the stored extension.
     ///
     /// # Errors
-    /// Returns [`FormatError`] when the extension is unknown or the reader rejects the bytes.
+    /// Returns [`FormatError`] when neither the magic bytes nor the extension
+    /// names a known format, the memory estimate exceeds the import budget, or
+    /// the reader rejects the bytes.
     pub fn dispatch(&self) -> Result<Mesh, FormatError> {
         dispatch_by_extension(self.extension(), self.as_slice())
     }
@@ -186,6 +188,16 @@ mod tests {
         assert!(matches!(
             error,
             FormatError::TooLarge { bytes: 6, limit: 5 }
+        ));
+    }
+
+    #[test]
+    fn a_source_longer_than_its_opened_length_is_interrupted() {
+        let mut reader = Cursor::new(b"abc".to_vec());
+        let error = read_bounded_file_bytes(&mut reader, 2, 8).expect_err("grown source");
+        assert!(matches!(
+            error,
+            FormatError::Io(error) if error.kind() == ErrorKind::Interrupted
         ));
     }
 }

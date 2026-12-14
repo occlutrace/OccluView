@@ -1,4 +1,8 @@
-//! PLY reader: ASCII and binary, little- or big-endian.
+//! PLY reader: ASCII, binary little-endian, and binary big-endian.
+//!
+//! A valid `png` or `jpeg` `OccluViewTextureBase64` payload in the header is
+//! decoded and attached when the mesh has texture coordinates. Face `texcoord`
+//! lists are kept only when an image is available.
 
 pub(crate) mod ascii;
 pub(crate) mod binary;

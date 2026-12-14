@@ -1,6 +1,7 @@
 //! PLY binary data reader for little- and big-endian files. Vertex and face
 //! properties are routed as in [`super::ascii`]; an unknown element is refused
 //! because its rows have no known width.
+// Scalars narrow into the mesh's f32 fields; list counts and color channels are range-checked first.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -107,7 +108,7 @@ impl<'a> Cursor<'a> {
                     self.pos - 4,
                 )?)
             }
-            // PLY `double` narrows to f32; out-of-range values fail `finite_coordinate`.
+            // PLY `double` narrows to f32; a non-finite or overflowing value is refused.
             ScalarType::Double => {
                 let a = self.take_array::<8>()?;
                 ScalarValue::Float(crate::finite_coordinate(
