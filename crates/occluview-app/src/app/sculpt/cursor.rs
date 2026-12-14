@@ -219,6 +219,7 @@ impl SceneContext<'_> {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
     }
 
+    /// Publish `cursor`; `None` hides the tool and clears the cached pose and axis.
     pub(in crate::app) fn publish_sculpt_cursor(
         &self,
         cursor: Option<live_viewport::SculptCursor>,

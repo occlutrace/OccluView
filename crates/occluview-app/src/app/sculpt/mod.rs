@@ -29,6 +29,8 @@ mod stroke;
 #[cfg(test)]
 mod stroke_outcome_tests;
 #[cfg(test)]
+mod stroke_tests;
+#[cfg(test)]
 mod test_support;
 mod wheel;
 #[cfg(test)]

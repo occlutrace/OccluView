@@ -605,3 +605,49 @@ fn entering_sculpt_restores_the_remembered_tool_without_auto_arming_at_startup()
         Some(SculptToolKind::Smooth)
     );
 }
+
+#[test]
+fn leaving_sculpt_tab_aborts_the_live_stroke_and_disarms() {
+    let (mut app, layer_id) = app_with_a_live_stroke("sculpt-leave-tab");
+    app.workspace.scenes[0].tools.editor_tab = overlay::EditorTab::Sculpt;
+    app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
+    let committed_vertices = layer_mesh(&app, layer_id).vertices().len();
+    lay_densifying_dab(&mut app);
+    assert!(
+        sculpt_shadow_len(&app) > committed_vertices,
+        "the fixture must have a densified live preview"
+    );
+
+    let ctx = app.ui.repaint_ctx.clone();
+    app.active_context()
+        .expect("live test scene")
+        .switch_editor_tab(overlay::EditorTab::EditMesh, &ctx);
+
+    assert_eq!(
+        app.workspace.scenes[0].tools.editor_tab,
+        overlay::EditorTab::EditMesh
+    );
+    assert_eq!(
+        app.workspace.scenes[0].tools.sculpt.armed,
+        None,
+        "leaving Sculpt disarms the brush"
+    );
+    assert!(
+        app.workspace.scenes[0].tools.sculpt.stroke.is_none(),
+        "leaving Sculpt drops the live stroke"
+    );
+    assert!(
+        app.workspace.scenes[0].tools.sculpt.worker.is_none(),
+        "the session is invalidated with the stroke"
+    );
+    assert_eq!(
+        layer_mesh(&app, layer_id).vertices().len(),
+        committed_vertices,
+        "the uncommitted dab is not committed"
+    );
+    assert_eq!(app.workspace.scenes[0].document.edit_mode.undo_len(), 0);
+    assert!(!app
+        .active_context()
+        .expect("live test scene")
+        .sculpt_has_live_work());
+}
