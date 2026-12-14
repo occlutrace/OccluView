@@ -1,7 +1,8 @@
 //! Platform-owned state: single-instance guard, open-request handoff, and window activation.
 
-use crate::desktop::single_instance;
 use eframe::egui;
+
+use crate::desktop::single_instance;
 
 pub(crate) struct StartupHandles {
     pub(crate) single_instance: single_instance::SingleInstance,
@@ -11,8 +12,8 @@ pub(crate) struct StartupHandles {
 
 pub(super) struct PlatformState {
     /// The process-wide primary claim; absent in headless tests.
-    pub(super) _single_instance: Option<single_instance::SingleInstance>,
-    pub(super) incoming_open_requests: single_instance::OpenRequestListener,
+    _single_instance: Option<single_instance::SingleInstance>,
+    incoming_open_requests: single_instance::OpenRequestListener,
     pub(super) raise_target: single_instance::RaiseTarget,
     pub(super) pending_raise_token: Option<String>,
 }
