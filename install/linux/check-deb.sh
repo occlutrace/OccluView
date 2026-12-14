@@ -139,6 +139,7 @@ for deb in "$@"; do
   package_version="$(awk -F': ' '$1 == "Version" { print $2 }' "$control/control")"
   check_elf_arch "$root" "$package_arch" "usr/bin/occluview"
   check_elf_arch "$root" "$package_arch" "usr/bin/occluview-cli"
+  # The metainfo is ordered newest first; this check compares the first entry.
   metainfo_release="$(sed -n 's:.*<release version="\([^"]*\)".*:\1:p' \
     "$root/usr/share/metainfo/ai.occlutrace.OccluView.metainfo.xml" | head -n1)"
   if [[ "$metainfo_release" != "$package_version" ]]; then
