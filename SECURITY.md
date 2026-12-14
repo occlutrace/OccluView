@@ -4,9 +4,11 @@ Please report security issues privately: **security@occlutrace.ai**.
 
 Useful reports include:
 
-- the file or steps needed to reproduce the issue;
-- the expected and actual behaviour;
+- a minimal synthetic scan or the exact steps that reproduce the issue;
+- the expected and actual behavior;
 - the affected version or commit.
+
+Do not attach patient scans, case numbers, or other patient data. Reproduce with a synthetic or de-identified file when the defect needs an input.
 
 Please do not open a public GitHub issue for a suspected vulnerability.
 
