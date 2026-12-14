@@ -14,7 +14,6 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerSection {
     pub layer_id: SceneMeshId,
-    /// Contours in world space (`f64`).
     pub polylines: Vec<SectionPolyline>,
 }
 

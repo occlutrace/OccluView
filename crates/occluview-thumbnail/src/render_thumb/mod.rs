@@ -1,8 +1,7 @@
-//! Platform-neutral thumbnail pipeline: load through `occluview-formats`, frame occlusally
-//! (a side preset when the mesh projects nearly edge-on), and render offscreen RGBA8.
+//! Platform-neutral thumbnail pipeline: load, frame occlusally, render offscreen RGBA8.
 //!
-//! The plain entry points block on the caller. Worker entry points take a job lane and a
-//! pooled renderer, and report failures as [`ThumbnailAttempt`] instead of caching them.
+//! Worker entry points take a job lane and a pooled renderer; failures come back as
+//! [`ThumbnailAttempt`] rather than being cached.
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -67,7 +66,7 @@ static THUMBNAIL_STREAM_CACHE: OnceLock<Mutex<cache::ThumbnailStreamCache>> = On
 static THUMBNAIL_RENDERER_POOL: OnceLock<ThumbnailRendererPool> = OnceLock::new();
 static THUMBNAIL_JOB_GATE: OnceLock<concurrency::ThumbnailJobGate> = OnceLock::new();
 
-/// Render `bytes` as format `extension` to a `spec`-sized RGBA8 image on the calling thread.
+/// Render `bytes` as format `extension` to a `spec`-sized RGBA8 image.
 /// # Errors
 /// See [`ThumbnailError`].
 pub fn render_thumbnail(
@@ -78,7 +77,7 @@ pub fn render_thumbnail(
     render_thumbnail_bytes(Some(extension), bytes, spec)
 }
 
-/// Render `bytes` as an optional format hint, inferred from the bytes when absent.
+/// Render `bytes` with an optional format hint, inferred from the bytes when absent.
 /// # Errors
 /// [`ThumbnailError::Format`] on parse failure, [`ThumbnailError::Render`] on render failure.
 pub fn render_thumbnail_bytes(

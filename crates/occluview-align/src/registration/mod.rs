@@ -36,8 +36,7 @@ pub(crate) struct SearchResult {
     pub omitted: [usize; 2],
     pub examined: Vec<(SeedOrigin, u32)>,
     pub rounds: u64,
-    /// Whether each scan's index has coherent winding and a usable normal frame;
-    /// `None` when none was built.
+    /// Whether each scan's index has coherent winding and a usable normal frame; `None` when none was built.
     pub coherent: [Option<bool>; 2],
     pub landmark_rejection: Option<FitRejection>,
 }

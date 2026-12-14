@@ -26,8 +26,8 @@ pub use law::{
 pub use field_texture::{FIELD_FAR_SENTINEL_MM, FieldTexels, pack_field_texels};
 pub use stats::ContactStats;
 
-/// No measurement: out of reach, beyond the gap gate, or unprobeable. Infinite so
-/// it cannot be mistaken for a measurement; texture packing uses [`FIELD_FAR_SENTINEL_MM`].
+/// No measurement: out of reach, beyond the gap gate, or unprobeable. Infinite so it is
+/// never mistaken for a measurement; texture packing uses [`FIELD_FAR_SENTINEL_MM`].
 pub const NO_CONTACT_MM: f32 = f32::INFINITY;
 
 /// Default search radius and minimum penetration-search reach, in millimeters.

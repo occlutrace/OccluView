@@ -15,7 +15,6 @@ impl TopologyRevision {
 /// Default topology-edit policy for sculpt strokes.
 #[derive(Clone, Copy, Debug)]
 pub struct RemeshPolicy {
-    /// Target edge length as a fraction of the dab radius.
     pub target_fraction_of_radius: f64,
     pub split_hysteresis: f64,
     pub collapse_hysteresis: f64,
@@ -66,7 +65,6 @@ impl RemeshPolicy {
         length.is_finite() && target > 0.0 && length > target * self.split_hysteresis
     }
 
-    /// Edge length below which an edge may collapse for `target`.
     pub fn collapse_threshold(&self, target: f64) -> f64 {
         target * self.collapse_hysteresis
     }

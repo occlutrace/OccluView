@@ -7,7 +7,6 @@ use glam::DVec3;
 use crate::surface::control::GeometryStop;
 use super::SurfaceIndex;
 
-/// Triangle centroid in the query frame with its unit normal and component index.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct SurfaceSample {
@@ -43,7 +42,6 @@ pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
     ))
 }
 
-/// Digit-reversed fraction of `index` in `base` (Halton).
 #[allow(clippy::cast_precision_loss)]
 pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
     let mut result = 0.0;

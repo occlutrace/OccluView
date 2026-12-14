@@ -161,7 +161,6 @@ where
     Ok(())
 }
 
-/// Resolve an OBJ index (1-based, or negative relative to the end) to a 0-based index.
 fn resolve_obj_index(
     s: &str,
     len: usize,

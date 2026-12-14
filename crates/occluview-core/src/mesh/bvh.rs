@@ -14,7 +14,6 @@ const MAX_TRIANGLES_PER_LEAF: usize = 8;
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 pub(super) struct BvhHit {
-    /// Triangle index (chunk index into the mesh's `indices`).
     pub(super) triangle_index: usize,
     pub(super) point: Vec3,
     pub(super) distance: f32,

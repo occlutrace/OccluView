@@ -6,11 +6,9 @@ use crate::hash::FxHashSet as HashSet;
 /// Kernel state on both sides of a completed stroke.
 #[derive(Default)]
 pub struct StrokeRecord {
-    /// Vertices this stroke moved, ascending.
     pub indices: Vec<u32>,
     /// Positions before the stroke, xyz per `indices` entry, millimetres.
     pub before: Vec<f32>,
-    /// Positions after the stroke, xyz per `indices` entry, millimetres.
     pub after: Vec<f32>,
     pub normal_indices: Vec<u32>,
     pub normal_values: Vec<f32>,
@@ -145,7 +143,6 @@ impl SculptSession {
             }
             self.restore_material(journal, redo);
         }
-        // Rewired corners enter the scope with their current positions.
         let live = self.verts.len() / 3;
         let mut extra_indices: Vec<u32> = Vec::new();
         let mut extra_positions: Vec<f32> = Vec::new();

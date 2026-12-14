@@ -23,9 +23,8 @@ pub struct MaskEdit {
 
 const VERTICES_PER_CHUNK: usize = 8_192;
 
-/// Applies one dab in the posed frame; returns the changed-vertex count and appends
-/// their indices to `touched` in ascending order.
-/// The radius is inclusive; a non-finite or non-positive radius changes nothing.
+/// Applies one dab in the posed frame; returns the changed-vertex count and appends their
+/// indices to `touched` in ascending order. A non-finite or non-positive radius changes nothing.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

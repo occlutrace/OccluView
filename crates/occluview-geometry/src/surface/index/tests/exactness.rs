@@ -123,7 +123,9 @@ fn queries_in_empty_space_agree_with_a_full_scan_too() {
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     let mut scatter = Xorshift::new();
 
+    let low = DVec3::new(-13.0, -13.0, -5.5);
     let high = DVec3::new(15.0, 15.0, -1.0);
+    let mut misses = 0;
     for _ in 0..600 {
         let point = scatter.point(low, high);
         for radius in [1.0, 5.0, 12.0] {

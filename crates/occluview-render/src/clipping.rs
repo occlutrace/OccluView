@@ -8,7 +8,6 @@ use bytemuck::{Pod, Zeroable};
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
-    /// Unit normal of the cutting plane.
     pub normal: [f32; 3],
     /// Signed offset from the origin along `normal`.
     pub distance: f32,
@@ -19,7 +18,6 @@ pub struct ClipPlane {
 }
 
 impl ClipPlane {
-    /// Returns a disabled plane with a `+Z` normal and zero distance.
     #[must_use]
     pub const fn disabled() -> Self {
         Self {

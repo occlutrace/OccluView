@@ -96,8 +96,7 @@ pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u
         ends[index * 2] = a;
         ends[index * 2 + 1] = b;
     }
-    // Sort the endpoint ids, then compact the unique ones into the same buffer;
-    // each write index stays at or behind the read index.
+    // Sort the endpoint ids and compact in place; each write stays behind the read.
     ends.sort_unstable();
     let mut vertices = 0;
     let mut endpoints = 0;
@@ -310,7 +309,6 @@ impl SculptSession {
                 < policy.max_journal_bytes_per_dab as u64
     }
 
-    /// Absolute operation ceiling; zero means the whole per-dab budget.
     pub(super) fn op_budget(&self, policy: &RemeshPolicy) -> usize {
         if self.op_stage_limit == 0 {
             policy.max_operations_per_dab

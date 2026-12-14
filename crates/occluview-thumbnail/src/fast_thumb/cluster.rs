@@ -47,7 +47,6 @@ impl RobustBoundsSampler {
         }
     }
 
-    /// Robust `(min, max)` box, or `None` if no finite position was recorded.
     pub(super) fn finish(mut self) -> Option<(Vec3, Vec3)> {
         let (min_x, max_x) = robust_axis_range(&mut self.xs)?;
         let (min_y, max_y) = robust_axis_range(&mut self.ys)?;

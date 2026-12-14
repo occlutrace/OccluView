@@ -18,6 +18,7 @@ pub struct SearchControl {
 }
 
 impl SearchControl {
+    /// Start the clock with the given cancellation flag and wall limit.
     pub fn new(cancel: CancelFlag, wall_limit: Duration) -> Self {
         Self {
             cancel,
@@ -26,6 +27,7 @@ impl SearchControl {
         }
     }
 
+    /// Request cancellation.
     pub fn cancel(&self) {
         self.cancel.cancel();
     }
@@ -42,6 +44,7 @@ impl SearchControl {
         }
     }
 
+    /// Time elapsed since the start.
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }

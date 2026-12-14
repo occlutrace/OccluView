@@ -8,8 +8,7 @@ use super::principal_axis;
 use super::{next_mesh_geometry_id, Mesh, Vertex};
 
 impl Mesh {
-    /// Rebuild from new geometry, keeping the name and texture.
-    /// `None` when `indices` is empty, not a multiple of three, or names a vertex past `vertices`.
+    /// Rebuild from new geometry, keeping the name and texture; `None` on invalid indices.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
         if indices.is_empty()
@@ -30,8 +29,7 @@ impl Mesh {
         Some(mesh)
     }
 
-    /// Copy with new positions and normals, keeping [`Mesh::topology_id`].
-    /// Bounds and the principal frame are recomputed; `None` on a vertex-count mismatch.
+    /// Copy with new positions and normals, keeping [`Mesh::topology_id`]; `None` on a length mismatch.
     #[must_use]
     pub fn with_sculpted_vertices(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {
@@ -65,8 +63,7 @@ impl Mesh {
         })
     }
 
-    /// Copy with new positions and normals; bounds and picking caches start cold.
-    /// The cached principal frame is copied unchanged; vertices must match the current order.
+    /// Copy with new positions and normals; caches start cold and the principal frame is stale.
     #[must_use]
     pub fn with_sculpted_vertices_uncached(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

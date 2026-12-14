@@ -10,7 +10,6 @@ use crate::NO_CONTACT_MM;
 /// A finite corner value at or below this counts as touching, in millimeters.
 const TOUCH_MM: f32 = 0.02;
 
-/// Chaining radius for grouping contact centroids, in mm; not the flatten radius.
 const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 
 /// What one contact reading counted.

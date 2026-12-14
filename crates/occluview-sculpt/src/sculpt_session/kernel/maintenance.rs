@@ -5,7 +5,6 @@ use super::*;
 use glam::Vec3;
 use occluview_geometry::{average_duplicate_normal_group, facet_contributes_normal};
 
-/// Empty slot in the per-triangle normal-face table.
 const NO_FACE_SLOT: u32 = u32::MAX;
 
 impl SculptSession {
@@ -116,7 +115,6 @@ impl SculptSession {
         respan_triangles
     }
 
-    /// The given groups plus their welded one-ring, deduped.
     pub(in crate::sculpt_session) fn collect_normal_scope(&mut self, groups: &[u32]) -> Vec<u32> {
         let generation = self.next_stamp();
         let mut scope = std::mem::take(&mut self.normal_scope);
@@ -241,8 +239,7 @@ impl SculptSession {
         (area as f32, (normal.length() > 1e-12).then_some(normal))
     }
 
-    /// Area-weighted brush normal of `group` from its live incident faces; None
-    /// when they cancel.
+    /// Area-weighted brush normal of `group`; `None` when its faces cancel.
     fn brush_normal_from_positions(&self, group: u32) -> (f32, Option<DVec3>) {
         let mut sum = DVec3::ZERO;
         let mut area = 0.0f64;
@@ -412,8 +409,7 @@ impl SculptSession {
     }
 }
 
-/// Edge cross products of one triangle: at welded representative positions for the kernel
-/// normal, at raw corners for the display normal; the display product is zero for a sliver.
+/// Edge cross products of one triangle at welded and raw corner positions; the display product is zero for a sliver.
 fn normal_face_data(
     topology: &SurfaceTopology,
     positions: &[f32],

@@ -1,10 +1,8 @@
-//! Pack the signed contact field into an `Rgba8Unorm` texture: each texel is the
-//! little-endian bytes of one `f32`, not a color.
+//! Pack the signed contact field into an `Rgba8Unorm` texture as little-endian `f32` bytes, not colors.
 
 /// Sentinel for an unmeasured vertex or unused texel, in millimeters; it never paints.
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
-/// Row-major texels holding the packed signed field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldTexels {
     /// Little-endian `f32` field values, four bytes per texel.

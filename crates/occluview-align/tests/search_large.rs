@@ -1,6 +1,5 @@
 //! Whole-scan search on synthetic meshes: a correctness check and an opt-in
-//! benchmark. The correctness case requires the true pose with `Verified`
-//! confidence; the benchmark is ignored by default and fails closed.
+//! benchmark. The correctness case requires the true pose with `Verified` confidence.
 #![expect(
     clippy::expect_used,
     clippy::unwrap_used,
@@ -28,19 +27,14 @@ use support::{
 /// Triangle-count lower bound and expected `original_surface_exact` per case.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
 
-/// Finite safety allowance per test search; the deadline is cooperative, not a hard bound.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
-/// Discarded runs before measurement.
 const BENCH_WARMUP_RUNS: usize = 1;
 
-/// Measured runs per case after the warm-up runs.
 const BENCH_REPETITIONS: usize = 5;
 
-/// Environment variable holding the declared JSON benchmark context.
 const BENCH_CONTEXT_VAR: &str = "OCCLUVIEW_BENCH_CONTEXT";
 
-/// Truth displacement of the moving scan; search never receives it.
 fn truth_pose() -> Rigid {
     Rigid::new(
         DQuat::from_axis_angle(DVec3::new(0.4, 0.1, -0.9).normalize(), 2.6),
@@ -90,7 +84,6 @@ fn grow_to(mesh: &mut SyntheticMesh, least: usize) {
     }
 }
 
-/// Grow `fixed` to the corpus size; return the moving mesh, truth and probes.
 fn large_scan(least: usize, fixed: &mut SyntheticMesh) -> (SyntheticMesh, Rigid, Vec<DVec3>) {
     grow_to(fixed, least);
     let truth = truth_pose();
@@ -181,7 +174,6 @@ fn is_full_source_sha(value: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Read the declared context, failing closed before any fixture.
 fn read_context() -> BenchContext {
     let raw = std::env::var(BENCH_CONTEXT_VAR).unwrap_or_default();
     assert!(

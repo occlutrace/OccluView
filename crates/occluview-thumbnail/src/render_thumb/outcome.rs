@@ -19,6 +19,7 @@ pub enum ThumbnailAttempt {
 }
 
 impl ThumbnailAttempt {
+    /// Pixels for display, with a placeholder for a transient failure.
     #[must_use]
     pub fn into_pixels_or_placeholder(self, spec: ThumbnailSpec) -> Vec<u8> {
         match self {

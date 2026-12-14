@@ -3,10 +3,9 @@
 use crate::narrow::to_f32;
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
-/// Which side of touch a reading lies on.
+/// Which side of touch a reading lies on; a value within the epsilon counts as `Gap`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
-    /// A gap, exact touch, or interference shallower than the epsilon.
     Gap,
     /// Deeper than the penetration epsilon; `magnitude_mm` holds the depth.
     Penetration,

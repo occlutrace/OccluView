@@ -77,7 +77,6 @@ fn parse_color_channel(token: &str) -> Option<u8> {
     Some((value.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
 
-/// Push `vertex` unless a coordinate is non-finite.
 fn push_finite_point(builder: &mut MeshBuilder, vertex: Vertex) {
     if vertex.position.iter().all(|value| value.is_finite()) {
         builder.push_vertex(vertex);
