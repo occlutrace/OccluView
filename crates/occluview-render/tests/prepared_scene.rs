@@ -207,6 +207,35 @@ fn a_point_cloud_wireframe_flag_does_not_force_a_scene_rebuild() {
 }
 
 #[test]
+fn an_empty_triangle_mesh_wireframe_flag_does_not_force_a_scene_rebuild() {
+    let _gpu = gpu_test_lock();
+    let mesh = Mesh::empty();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let uniform = identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0);
+    let mut prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform,
+        visible: true,
+        wireframe: true,
+        contact: None,
+    }]);
+
+    assert!(
+        prepared.update(
+            offscreen.renderer(),
+            &[PreparedSceneUpdate {
+                topology: PreparedSceneTopology::from_mesh(&mesh),
+                uniform,
+                visible: true,
+                wireframe: true,
+                contact: None,
+            }],
+        ),
+        "an empty triangle mesh wireframe flag must not force a scene rebuild"
+    );
+}
+
+#[test]
 fn prepared_scene_refuses_wireframe_without_stored_wireframe_indices() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
