@@ -136,10 +136,7 @@ mod tests {
     fn description(seed: u32) -> Descriptor {
         let mut out = [0f32; DESCRIPTOR_LEN];
         for (slot, value) in out.iter_mut().enumerate() {
-            #[allow(clippy::cast_precision_loss)]
-            {
-                *value = (((seed * 31 + slot as u32 * 17) % 97) as f32) / 97.;
-            }
+            *value = (((seed * 31 + slot as u32 * 17) % 97) as f32) / 97.;
         }
         out
     }

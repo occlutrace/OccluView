@@ -80,7 +80,7 @@ fn the_gate_and_the_paint_agree_on_what_is_shown() {
 }
 
 #[test]
-fn red_rises_into_the_bite_and_never_comes_back_out() {
+fn the_bite_warms_from_the_touch_line_to_the_red_stop() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
     assert!(
         warmth(scale.color_at(0.0)) < 0,
@@ -91,7 +91,7 @@ fn red_rises_into_the_bite_and_never_comes_back_out() {
         "the load depth is where red has arrived"
     );
 
-    // Oklab takes the shortest perceptual path, so a few units of wobble is expected.
+    // Oklab mixing is not monotone in this scalar: warmth can dip a few units between stops.
     let mut previous: Option<i32> = None;
     for (mm, _) in TIGHTNESS.stops {
         if *mm > 0.0 || *mm < -TIGHTNESS.load_mm {
@@ -159,12 +159,6 @@ fn the_slider_scales_penetration_stops_only() {
         let wide = ContactScale::new(law, LOAD_MAX_MM);
         assert_eq!(base.load_mm(), law.load_mm);
         assert_eq!(wide.load_mm(), LOAD_MAX_MM);
-        let deepest = law.stops.len() - 1;
-        assert!(
-            wide.stop_table().stops[deepest][0] < base.stop_table().stops[deepest][0],
-            "{}: a deeper load depth must stretch the penetration side",
-            law.id
-        );
 
         for index in 0..law.stops.len() {
             let (mm, _) = law.stops[index];

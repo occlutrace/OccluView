@@ -19,6 +19,7 @@ mod field_texture;
 mod flatten;
 mod hover;
 mod law;
+mod narrow;
 mod oklab;
 mod readout;
 mod stats;
