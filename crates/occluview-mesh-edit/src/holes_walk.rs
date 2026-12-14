@@ -1,8 +1,9 @@
 //! Boundary maps and rim walking over validated triangle indices, including coincident-rim splitting.
 
+use std::collections::{HashMap, HashSet};
+
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
-use std::collections::{HashMap, HashSet};
 
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
