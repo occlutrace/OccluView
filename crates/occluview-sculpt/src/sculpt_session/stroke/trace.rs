@@ -50,8 +50,8 @@ enum PathTrace {
     Continuous,
     /// A sample missed the surface or crossed a gap; the prefix stands.
     Broken,
-    /// Travel exceeds the reach or is not finite; the step restarts at the
-    /// endpoint as a press.
+    /// No sampled tail lies within the step reach, or the travel is not finite;
+    /// the step restarts at the endpoint as a press.
     TooFar,
 }
 
@@ -134,8 +134,10 @@ impl SculptSession {
     }
 
     /// One call is one step and returns at most one journal slice. The sweep path
-    /// carries across calls; a changed `clip_planes` slice drops it, as does a near
-    /// or far change while the previous or new far bound is infinite.
+    /// carries across calls; different `clip_planes` contents drop it, as does a
+    /// near or far change while the previous or new far bound is infinite. A
+    /// non-positive or non-finite `radius` or `strength` leaves the surface
+    /// unchanged.
     #[expect(
         clippy::too_many_arguments,
         reason = "the public step entry point keeps the brush fields in one call"
@@ -311,7 +313,7 @@ impl SculptSession {
             self.raycast_visible_for_brush_with_cancel(origin, dir, constraints, cancel)?;
         ensure_not_cancelled(cancel, CancelCheckpoint::Entry)?;
         let Some((endpoint, endpoint_normal)) = endpoint_hit else {
-            // A miss means the pointer left the surface: clear the cursor.
+            // A miss means the pointer left the surface: drop the sweep.
             self.stroke_path = None;
             self.dab_axis = None;
             return Ok((Vec::new(), None, false));
@@ -345,7 +347,7 @@ impl SculptSession {
         let (previous, continuous) = match traced {
             PathTrace::Continuous => (previous, true),
             PathTrace::Broken => (previous, false),
-            // Travel too long to sweep restarts the stroke here, as a press.
+            // No reachable tail: apply this step as a press at the endpoint.
             PathTrace::TooFar => {
                 self.dab_path.clear();
                 (None, true)
