@@ -190,11 +190,13 @@ fn position_route_works() {
 #[test]
 fn color_clamps_out_of_range() {
     let mut fields = VertexFields {
-        color: [0; 4],
+        color: [7; 4],
         ..VertexFields::default()
     };
     apply_scalar("300", ScalarType::Uchar, FieldPlan::Color(0), &mut fields).unwrap();
+    apply_scalar("-128", ScalarType::Char, FieldPlan::Color(1), &mut fields).unwrap();
     assert_eq!(fields.color[0], 255);
+    assert_eq!(fields.color[1], 0);
 }
 
 #[test]
