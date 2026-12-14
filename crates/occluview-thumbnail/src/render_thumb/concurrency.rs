@@ -12,7 +12,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 pub(super) use inflight::render_coalesced_thumbnail;
 #[cfg(test)]
 pub(super) use inflight::render_coalesced_thumbnail_with_follower_notice;
-pub(super) use inflight::{InflightThumbnail, render_coalesced_thumbnail_by};
+pub(super) use inflight::render_coalesced_thumbnail_by;
 #[cfg(test)]
 use job::run_thumbnail_job_within;
 pub(super) use job::{

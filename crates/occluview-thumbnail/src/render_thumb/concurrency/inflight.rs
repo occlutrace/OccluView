@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Instant;
 
 #[cfg(test)]
 use std::time::Duration;
 
 use super::lock_recover;
-use super::super::{THUMBNAIL_INFLIGHT, ThumbnailAttempt, ThumbnailRequestKey};
+use super::super::{ThumbnailAttempt, ThumbnailRequestKey};
 
-pub(in crate::render_thumb) struct InflightThumbnail {
+struct InflightThumbnail {
     state: Mutex<InflightThumbnailState>,
     ready: Condvar,
 }
@@ -48,6 +48,10 @@ enum InflightThumbnailLease {
     Leader(Arc<InflightThumbnail>),
     Follower(Arc<InflightThumbnail>),
 }
+
+static THUMBNAIL_INFLIGHT: OnceLock<
+    Mutex<HashMap<ThumbnailRequestKey, Arc<InflightThumbnail>>>,
+> = OnceLock::new();
 
 fn thumbnail_inflight() -> &'static Mutex<HashMap<ThumbnailRequestKey, Arc<InflightThumbnail>>> {
     THUMBNAIL_INFLIGHT.get_or_init(|| Mutex::new(HashMap::new()))
