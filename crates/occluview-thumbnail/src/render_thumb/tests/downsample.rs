@@ -1,3 +1,5 @@
+//! Downsampling of the supersampled RGBA8 frame to the requested thumbnail size.
+
 use super::*;
 
 #[test]

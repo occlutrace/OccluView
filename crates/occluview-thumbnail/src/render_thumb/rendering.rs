@@ -22,7 +22,8 @@ const THUMBNAIL_FRAME_SAMPLE_LIMIT: usize = 12_000;
 /// Target triangle sample size for scoring a preset's projected area.
 const THUMBNAIL_AREA_SAMPLE_LIMIT: usize = 12_000;
 
-/// Largest output size rendered at 2x and given the one-pixel spread in `dilate_sparse_thumbnail_pixels`.
+/// Largest output size that is supersampled 2x and that `dilate_sparse_thumbnail_pixels`
+/// widens; larger outputs skip both steps.
 const MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX: u16 = 256;
 
 /// Minimum gain in projected coverage (sampled triangle area over framed area) before a
@@ -132,6 +133,8 @@ pub(super) fn thumbnail_camera_for_mesh(mesh: &Mesh) -> Camera {
     fit_thumbnail_camera_to_projected_frame(camera, frame, bbox)
 }
 
+/// Double `size_px` up to `MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX`; a zero side is treated as
+/// one pixel.
 fn supersampled_thumbnail_spec(spec: ThumbnailSpec) -> ThumbnailSpec {
     let output_size = spec.size_px.max(1);
     let size_px = if output_size <= MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX {
