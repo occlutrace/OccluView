@@ -1,21 +1,24 @@
 //! Edge and vertex pseudonormals, open-border flags and winding coherence for an
 //! indexed triangle set.
 //!
-//! Kept triangles occupy slots; zero-area connectors contribute edge incidence only.
-//! Normals are in the build frame and unit unless their summed contributions cancel:
-//! an edge normal is the normalized sum of the unit face normals of the kept triangles
-//! that use it, and a vertex normal is the normalized angle-weighted sum of the kept
-//! unit face normals at that vertex.
+//! Kept triangles occupy slots; zero-area connectors add edge uses and may add
+//! dense vertex ids, but no face normal, traversal direction or slot. Normals are
+//! in the build frame and unit unless their summed contributions cancel: an edge
+//! normal is the normalized sum of the unit face normals of the kept triangles
+//! that use it, and a vertex normal is the normalized angle-weighted sum of the
+//! kept unit face normals at that vertex.
 
 use std::collections::HashMap;
 
 use glam::{DVec3, Vec3};
 
 use crate::ClosestTriangleFeature;
+
 use super::control::allocated_vec;
 use super::{GeometryControl, GeometryStop};
 
-/// Per-slot and per-welded-vertex data for the triangles an index kept.
+/// Per-slot data for the kept triangles and per-welded-vertex normals and border
+/// flags, including vertices that appear only in connectors.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
     /// Dense welded-vertex id at each corner, in corner order; see the builder doc.
@@ -255,10 +258,12 @@ impl TopologyBuilder {
 
 #[cfg(test)]
 mod tests {
-    use super::TopologyBuilder;
-    use crate::surface::GeometryControl;
-    use crate::ClosestTriangleFeature;
     use glam::{DVec3, Vec3};
+
+    use crate::ClosestTriangleFeature;
+    use crate::surface::GeometryControl;
+
+    use super::TopologyBuilder;
 
     fn unlimited() -> GeometryControl {
         GeometryControl::unlimited()

@@ -153,6 +153,26 @@ fn duplicated_triangle_soup_vertices_still_form_connected_components() {
 }
 
 #[test]
+fn signed_zero_duplicate_positions_weld_into_one_component() {
+    let positions = vec![
+        0.0, 0.0, 0.0,
+        1.0, 0.0, 0.0,
+        0.0, 1.0, 0.0,
+        -0.0, -0.0, 0.0,
+        2.0, 0.0, 0.0,
+        0.0, 2.0, 0.0,
+    ];
+    let indices = vec![0, 1, 2, 3, 4, 5];
+    let index = SurfaceIndex::build(soup(&positions, &indices))
+        .expect("two positive-area triangles");
+    assert_eq!(
+        index.component_bounds().len(),
+        1,
+        "positions that differ only in the sign of zero must weld into one component"
+    );
+}
+
+#[test]
 fn representative_surface_samples_are_bounded_and_keep_normals() {
     let (positions, indices) = plane(4, 1.0);
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
