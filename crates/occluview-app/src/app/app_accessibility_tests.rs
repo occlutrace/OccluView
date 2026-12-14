@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::app::information_dialog::InformationDialog;
-use crate::app::settings::panel::settings_popup_id;
+use crate::app::settings::popup::settings_popup_id;
 use crate::contact::state::ContactMode;
 use crate::i18n::preference::UiLanguagePreference;
 use crate::measure::measure_tool::MeasureMode;

@@ -5,8 +5,8 @@ use std::collections::HashSet;
 
 use super::journal::{EntryOwner, HistoryEntry, PendingReservation};
 use super::{
-    HistoryCommandId, HistoryDirection, HistoryPayload, HistoryStepInfo, HistoryStepKind,
-    PayloadSnapshot, SceneKey, WorkspaceHistory,
+    HistoryCommandId, HistoryDirection, HistoryPayload, HistorySnapshot, HistoryStepInfo,
+    HistoryStepKind, SceneKey, WorkspaceHistory,
 };
 
 impl WorkspaceHistory {
@@ -120,7 +120,7 @@ impl WorkspaceHistory {
         scope: Option<SceneKey>,
         direction: HistoryDirection,
         id: HistoryCommandId,
-        current: PayloadSnapshot<T>,
+        current: HistorySnapshot<T>,
     ) -> Option<T> {
         let step = self.top_step(scope, direction)?;
         if step.command_id != id

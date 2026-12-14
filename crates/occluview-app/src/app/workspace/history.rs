@@ -103,12 +103,11 @@ pub(crate) struct TransferRecord {
     pub(crate) active_scene_after: SceneKey,
 }
 
-pub(crate) struct PayloadSnapshot<T> {
+/// Payload value plus the caller's byte estimate.
+pub(crate) struct HistorySnapshot<T> {
     pub(crate) value: T,
     pub(crate) bytes: usize,
 }
-
-pub(crate) type HistorySnapshot<T> = PayloadSnapshot<T>;
 
 /// One command store with a timeline view per scene; a `None` scope is local.
 pub(crate) struct WorkspaceHistory {
@@ -147,6 +146,7 @@ impl WorkspaceHistory {
     pub(crate) fn used_bytes(&self) -> usize {
         self.used_bytes
     }
+
     #[cfg(test)]
     pub(crate) fn undo_len(&self, scope: Option<SceneKey>) -> usize {
         self.timelines

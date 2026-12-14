@@ -13,6 +13,7 @@ impl WorkspaceHistory {
             .values()
             .any(|checkpoint| checkpoint.scope == Some(scope))
     }
+
     /// Open a checkpoint at `baseline`; `None` if `scope` has one or ids run out.
     pub(crate) fn begin_edit_checkpoint(
         &mut self,
@@ -49,6 +50,7 @@ impl WorkspaceHistory {
         self.recount_bytes();
         Some(id)
     }
+
     pub(crate) fn finish_edit_checkpoint(&mut self, checkpoint_id: EditCheckpointId) -> bool {
         let Some(checkpoint) = self.checkpoints.remove(&checkpoint_id) else {
             return false;
@@ -61,6 +63,7 @@ impl WorkspaceHistory {
         self.trim_to_budget();
         true
     }
+
     /// Restore the scene captured on entry and the pre-session undo/redo heads.
     pub(crate) fn cancel_edit_checkpoint(
         &mut self,
@@ -90,6 +93,7 @@ impl WorkspaceHistory {
         self.trim_to_budget();
         Some(checkpoint.baseline)
     }
+
     /// Park the pre-session redo branch on the first session edit; later edits discard it.
     pub(super) fn invalidate_redo_before_edit(&mut self, scope: Option<SceneKey>) {
         let checkpoint_id = self
