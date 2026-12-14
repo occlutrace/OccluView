@@ -1,6 +1,6 @@
-use super::*;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::rc::Rc;
+
 use windows::core::{w, ComObject, GUID, IUnknown, Interface, PCWSTR, PWSTR, Ref};
 use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
 use windows::Win32::System::Com::{
@@ -11,7 +11,10 @@ use windows::Win32::System::SystemServices::SFGAO_FLAGS;
 use windows::Win32::UI::Shell::{
     IShellItem, IShellItem_Impl, SHCreateItemFromParsingName, SIGDN,
 };
+
 use crate::com::{ThumbnailProvider, e_notimpl};
+
+use super::*;
 
 #[implement(IShellItem, Agile = false)]
 struct ReentrantItem {

@@ -1,9 +1,11 @@
-use super::e_fail;
 use std::mem::size_of;
+
 use windows::Win32::Graphics::Gdi::{
     CreateDIBSection, DeleteObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP,
     HGDIOBJ,
 };
+
+use super::e_fail;
 
 /// Byte length of a `width` x `height` 32bpp image; `None` for a zero
 /// dimension or a product that overflows `u32`.

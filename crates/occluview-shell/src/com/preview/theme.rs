@@ -36,7 +36,7 @@ impl PreviewTheme {
     }
 }
 
-/// Pane theme from the Windows personalization registry; missing means `Light`.
+/// Pane theme from the Windows personalization registry; a missing or unreadable value means `Light`.
 pub(super) fn preview_theme() -> PreviewTheme {
     preview_theme_from_apps_use_light_theme(windows_apps_use_light_theme())
 }

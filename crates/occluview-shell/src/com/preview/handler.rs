@@ -526,7 +526,8 @@ impl PreviewHandler {
             if !memory_dc.0.is_null() {
                 // SAFETY: the bitmap handle is owned by this module.
                 let previous = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
-                // Blit only the bitmap extent; a larger pane would read past it.
+                // A frame is rendered at the pane size capped by MAX_OFFSCREEN_EDGE;
+                // a pane larger than the cap keeps its right or bottom edge unpainted.
                 let (width, height) = self.preview_size();
                 let blit_width = width.min(MAX_OFFSCREEN_EDGE);
                 let blit_height = height.min(MAX_OFFSCREEN_EDGE);

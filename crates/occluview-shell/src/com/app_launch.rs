@@ -62,10 +62,11 @@ pub(super) fn launch_in_app(hwnd: HWND, path: &Path) {
 
 #[cfg(test)]
 mod tests {
-    use super::quoted_path_parameter;
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
     use std::path::PathBuf;
+
+    use super::quoted_path_parameter;
 
     #[test]
     fn preview_open_quotes_an_unpaired_surrogate_path_without_replacing_units() {
