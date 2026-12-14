@@ -1,7 +1,5 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits, repair, and sculpt commits.
 
-// Fixtures use expect for setup and result checks; vertex equality compares
-// f32 positions, normals and UVs without tolerance.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
 use glam::Vec3;
@@ -13,7 +11,6 @@ use occluview_mesh_edit::{
     FaceSelection, MeshEditOptions, RepairOptions, SculptSessionBuffers,
 };
 
-/// Test double for a live sculpt session's vertex and index buffers.
 struct Session {
     vertices: Vec<EditVertex>,
     indices: Vec<u32>,
@@ -257,7 +254,6 @@ fn core_crop_keeps_only_selected_faces_and_reports_removal() {
 
 #[test]
 fn core_edit_drops_texture_when_surviving_uvs_are_all_zero() {
-    // The adapter treats an all-zero UV channel as absent and drops the texture.
     let mut mesh = Mesh::new(
         Some("zero-uv".into()),
         vec![
@@ -377,7 +373,6 @@ fn core_face_edit_wrappers_reject_point_clouds() {
 
 #[test]
 fn core_repair_cleans_defective_mesh_and_preserves_name() {
-    // Watertight tetrahedron with one face duplicated.
     let mesh = Mesh::new(
         Some("dirty scan".into()),
         vec![

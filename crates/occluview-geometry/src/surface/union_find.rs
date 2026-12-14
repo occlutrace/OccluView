@@ -1,6 +1,6 @@
 //! Disjoint-set forest over vertex indices: welds coincident positions and groups components.
 
-/// Root of `node`'s component; `parent` must be a forest containing `node`.
+/// Root of `node`'s component, compressing its path; `parent` must be a forest containing `node`.
 pub(super) fn root_of(parent: &mut [usize], node: usize) -> usize {
     let mut root = node;
     while parent[root] != root {

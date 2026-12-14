@@ -6,12 +6,10 @@ use std::collections::HashMap;
 
 use glam::{DAffine3, DVec3};
 
-use super::{
-    mapped_normal, GeometryControl, GeometryStop, Soup, SurfaceIndex, CELL_EDGE_FACTOR, MAX_CELLS,
-    MIN_DOUBLE_AREA,
-};
-use crate::surface::control::allocated_vec;
+use super::{mapped_normal, SurfaceIndex, CELL_EDGE_FACTOR, MAX_CELLS, MIN_DOUBLE_AREA};
+use crate::surface::control::{allocated_vec, GeometryControl, GeometryStop};
 use crate::surface::grid::{block_count, cell_count, flat_index, grid_dims, sweep, COARSE_BLOCK};
+use crate::surface::soup::Soup;
 use crate::surface::topology::TopologyBuilder;
 use crate::surface::triangle::{canonical_bits, longest_edge, read_triangle};
 use crate::surface::union_find::{join_components, root_of};
@@ -28,9 +26,9 @@ fn bounded_grid(extent: DVec3, mean_edge: f64) -> (f64, [i64; 3]) {
 }
 
 impl SurfaceIndex {
-    /// Weld triangle corners by exact position bits, keep non-degenerate facets, group
-    /// connected components, then allocate the cell grid, buckets and coarse gap map.
-    /// Returns `None` when no triangle survives preprocessing.
+    /// Weld triangle corners by exact position bits with signed zero canonicalized, keep
+    /// non-degenerate facets (zero-area facets become edge connectors), group connected
+    /// components, then fill buckets and the coarse gap map. `None` if no kept facet remains.
     #[allow(clippy::cast_precision_loss)]
     #[expect(
         clippy::too_many_lines,

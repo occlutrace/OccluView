@@ -3,10 +3,10 @@
 use crate::narrow::to_f32;
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
-/// Side of touch for a reading; values within the penetration epsilon count as `Gap`.
+/// Side of touch for a reading; every gap and any penetration no deeper than the penetration epsilon count as `Gap`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
-    /// Within the penetration epsilon of touch.
+    /// Every gap and penetration no deeper than the penetration epsilon.
     Gap,
     /// Deeper than the penetration epsilon; `magnitude_mm` holds the depth.
     Penetration,
@@ -17,7 +17,7 @@ pub enum ContactReadingKind {
 pub struct ContactReading {
     /// Side of touch.
     pub kind: ContactReadingKind,
-    /// Unsigned distance from touch, in millimeters.
+    /// Absolute signed-field value, in millimeters: the Euclidean gap or the normal-projected penetration depth.
     pub magnitude_mm: f64,
 }
 
@@ -42,7 +42,8 @@ impl ContactReading {
     }
 }
 
-/// Field value at a point inside a triangle; `None` when unmeasured or a corner is missing.
+/// Signed field value in millimeters at a point in `triangle` of `indices`, blended linearly from its corners; `None` when the triangle or a corner index or value is missing, no non-zero-weight corner was measured, weights sum non-positive, or the blend is not finite.
+/// A zero or non-finite weight skips a corner only after its index and value resolve; other weights need not sum to one, and a participating unmeasured corner enters as [`FIELD_FAR_SENTINEL_MM`].
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],

@@ -1,5 +1,6 @@
-//! Companion images for a mesh file: the image an OBJ reaches through
-//! `mtllib`/`map_Kd`, or the one a PLY names in a `TextureFile` comment. A missing image leaves the mesh usable.
+//! Companion images for a mesh file: the image an OBJ reaches through `mtllib`/`map_Kd`, or the
+//! one a PLY names in a `TextureFile` comment; without one, a unique same-stem PNG or JPEG beside
+//! the mesh. A missing or undecodable image leaves the mesh usable.
 
 use std::path::{Path, PathBuf};
 
@@ -45,7 +46,7 @@ pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
     }
 }
 
-/// The image the file names, else the same-stem image when it sets no material.
+/// The named image; otherwise the same-stem image when no face material (OBJ) or `TextureFile` is set.
 fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     // A command-line relative path has an empty parent; its files are in the working directory.
@@ -90,7 +91,7 @@ impl LocateKind {
     }
 }
 
-/// Image of the material the first face uses, else the first library naming an image.
+/// Image of the material the first face uses, else the first material section with an image.
 fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let used = used_face_material(obj);
     for library in directive_values(obj, "mtllib").take(MAX_MATERIAL_LIBRARIES) {
@@ -209,7 +210,7 @@ fn validate_map_properties(mut tokens: &[&str]) -> Result<(), FormatError> {
     Ok(())
 }
 
-/// Material active at the first face; the OBJ parser refuses mixed identities.
+/// Material active at the first face, or the last `usemtl` when the file has no face.
 fn used_face_material(obj: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(obj).ok()?;
     let mut current = None;

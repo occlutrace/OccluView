@@ -77,13 +77,20 @@ impl Camera {
         let target_delta = right * (ndc.x * (old_half_width - new_half_width))
             + up * (ndc.y * (old_half_height - new_half_height));
         if target_delta.is_finite() {
-            self.target += target_delta;
+            let next_target = self.target + target_delta;
+            if next_target.is_finite() {
+                self.target = next_target;
+            }
         }
 
         new_height != old_height
     }
 
-    /// Pan by a pixel delta with Y down; moves `target`, not `orbit_pivot`.
+    /// Pan by a pixel delta with Y down; one pixel maps to `orthographic_height`
+    /// divided by the viewport height, floored at one pixel. Moves `target` and
+    /// leaves `orbit_pivot`; non-finite input, a non-positive viewport height, a
+    /// non-finite height, a degenerate view basis or a non-finite result leave
+    /// `target` unchanged.
     pub fn pan_screen(&mut self, delta_px: Vec2, viewport_px: Vec2) {
         if !delta_px.is_finite() || !viewport_px.is_finite() || viewport_px.y <= 0.0 {
             return;
@@ -99,7 +106,10 @@ impl Camera {
         };
 
         let world_per_pixel = self.orthographic_height / viewport_height;
-        self.target += (-delta_px.x * world_per_pixel) * right;
-        self.target += (delta_px.y * world_per_pixel) * up;
+        let next_x = self.target + (-delta_px.x * world_per_pixel) * right;
+        let next = next_x + (delta_px.y * world_per_pixel) * up;
+        if next.is_finite() {
+            self.target = next;
+        }
     }
 }

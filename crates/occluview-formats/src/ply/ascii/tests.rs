@@ -345,3 +345,17 @@ fn an_ascii_unknown_element_declaring_a_list_is_refused() {
         "unexpected refusal: {error}"
     );
 }
+
+#[test]
+fn face_scalar_and_unread_list_properties_are_consumed() {
+    let ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 2\nproperty list uchar int vertex_indices\nproperty uchar confidence\nproperty list uchar float weights\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2 127 2 0.5 0.25\n3 0 1 2 128 2 0.75 0.5\n";
+    let mesh = read(&parse_ascii_fixture(ply)).expect("valid");
+    assert_eq!(mesh.triangle_count(), 2);
+}
+
+#[test]
+fn an_ascii_unknown_scalar_element_is_skipped() {
+    let ply = "ply\nformat ascii 1.0\nelement edge 1\nproperty int a\nproperty int b\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n4 5\n1 2 3\n";
+    let mesh = read(&parse_ascii_fixture(ply)).expect("valid");
+    assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
+}
