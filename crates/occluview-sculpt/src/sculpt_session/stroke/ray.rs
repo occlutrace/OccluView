@@ -232,8 +232,10 @@ impl SculptSession {
                 intersects_grid = false;
             }
             if intersects_grid {
-                // Nudge past the box entry so the first cell lookup lands inside.
-                let start = orig + (dir * (t0 + 1e-9));
+                // A start at the near limit stays exact; nudge only past a farther
+                // box entry so the first cell lookup lands inside.
+                let nudge = if t0 > constraints.near { 1e-9 } else { 0.0 };
+                let start = orig + (dir * (t0 + nudge));
                 let mut cx = ((start.x - lo.x) / cell).floor() as i64;
                 let mut cy = ((start.y - lo.y) / cell).floor() as i64;
                 let mut cz = ((start.z - lo.z) / cell).floor() as i64;

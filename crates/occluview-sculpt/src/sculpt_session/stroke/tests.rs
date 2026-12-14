@@ -381,6 +381,23 @@ fn raycast_visible_rejects_invalid_planes_and_bounds() {
 }
 
 #[test]
+fn raycast_visible_hits_the_surface_at_a_zero_length_interval() {
+    let mut session = cancellable_path_grid();
+    let hit = session
+        .raycast_visible(
+            DVec3::new(0.0, 0.0, 5.0),
+            -DVec3::Z,
+            SculptRayConstraints {
+                near: 5.0,
+                far: 5.0,
+                clip_planes: &[],
+            },
+        )
+        .expect("a hit on the near limit is visible");
+    assert!((hit.0 - DVec3::ZERO).length() < 1e-9);
+}
+
+#[test]
 fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
     let clip_a = [[0.0, 0.0, 1.0, 0.0]];
     let clip_b = [[0.0, 0.0, 2.0, 0.0]];

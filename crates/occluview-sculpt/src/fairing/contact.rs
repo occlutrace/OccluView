@@ -8,7 +8,6 @@ use super::*;
 /// A feasible position in millimeters and the directions its contacts block.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
-    /// Feasible position in millimeters that the constraint permits.
     pub position: DVec3,
     /// Unit blocked directions; entries past `normal_count` are zero.
     normals: [DVec3; 3],
