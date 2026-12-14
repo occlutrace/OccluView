@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use glam::Vec3;
 
 use super::{
-    closed_cube, closed_l_prism, closed_u_prism, exploded_cube_with_payload_seams,
+    closed_cube, closed_u_prism, closed_voxel_union, exploded_cube_with_payload_seams,
     exploded_cube_with_uniform_payload, request, translated_cube,
 };
 
@@ -32,7 +32,7 @@ fn assert_closed_manifold(mesh: &MeshEditBuffers) {
     );
 }
 
-fn assert_result_manufacturable(result: &BridgeSplitResult) {
+fn assert_closed_non_degenerate_parts(result: &BridgeSplitResult) {
     assert_closed_manifold(&result.part_a);
     assert_closed_manifold(&result.part_b);
     assert!(!result.part_a.indices.is_empty());
@@ -121,6 +121,17 @@ fn closed_torus(major_segments: usize, minor_segments: usize) -> MeshEditBuffers
     }
 }
 
+fn closed_l_prism() -> MeshEditBuffers {
+    closed_voxel_union([
+        (-1, 0, 0),
+        (-1, 1, 0),
+        (-1, 0, 1),
+        (0, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+    ])
+}
+
 fn assert_tangent_face_keeps_its_own_rim_vertex(
     part: &MeshEditBuffers,
     tangent_color: [u8; 4],
@@ -162,7 +173,7 @@ fn assert_tangent_face_keeps_its_own_rim_vertex(
 #[test]
 fn cube_produces_two_closed_manifold_parts_with_requested_gap() {
     let result = split_bridge(&closed_cube(), request()).expect("cube splits and caps");
-    assert_result_manufacturable(&result);
+    assert_closed_non_degenerate_parts(&result);
     let positive_min = result
         .part_a
         .vertices
@@ -211,7 +222,7 @@ fn opposite_caps_face_outward() {
 fn uniform_stl_soup_matches_indexed_manifold_behavior() {
     let result = split_bridge(&exploded_cube_with_uniform_payload(), request())
         .expect("soup splits and caps");
-    assert_result_manufacturable(&result);
+    assert_closed_non_degenerate_parts(&result);
     assert_eq!(result.report.part_a_cut_loops, 1);
     assert_eq!(result.report.part_b_cut_loops, 1);
 }
@@ -220,7 +231,7 @@ fn uniform_stl_soup_matches_indexed_manifold_behavior() {
 fn payload_seam_soup_succeeds_end_to_end() {
     let result = split_bridge(&exploded_cube_with_payload_seams(), request())
         .expect("payload-seamed soup splits and caps");
-    assert_result_manufacturable(&result);
+    assert_closed_non_degenerate_parts(&result);
 }
 
 #[test]
@@ -439,7 +450,7 @@ fn exact_original_stl_vertex_fan_closes_through_source_corner_aliases() {
 
     let result = split_bridge(&source, request()).expect("source-corner soup closes");
 
-    assert_result_manufacturable(&result);
+    assert_closed_non_degenerate_parts(&result);
     assert_eq!(result.report.part_a_cut_loops, 1);
 }
 
@@ -448,13 +459,13 @@ fn near_plane_source_vertex_caps_without_a_split_rim() {
     let mut mesh = closed_cube();
     mesh.vertices[1].position[0] = 0.025_001;
     let result = split_bridge(&mesh, request()).expect("snapped vertex remains a closed rim");
-    assert_result_manufacturable(&result);
+    assert_closed_non_degenerate_parts(&result);
 }
 
 #[test]
 fn every_simple_cut_loop_is_capped_atomically() {
     let result = split_bridge(&closed_torus(32, 16), request()).expect("torus splits and caps");
-    assert_result_manufacturable(&result);
+    assert_closed_non_degenerate_parts(&result);
     assert_eq!(result.report.part_a_cut_loops, 2);
     assert_eq!(result.report.part_b_cut_loops, 2);
 }
@@ -462,7 +473,7 @@ fn every_simple_cut_loop_is_capped_atomically() {
 #[test]
 fn concave_planar_connector_loop_caps_completely() {
     let result = split_bridge(&closed_l_prism(), request()).expect("concave prism splits and caps");
-    assert_result_manufacturable(&result);
+    assert_closed_non_degenerate_parts(&result);
     assert_eq!(result.report.part_a_cut_loops, 1);
     assert_eq!(result.report.part_b_cut_loops, 1);
 }
