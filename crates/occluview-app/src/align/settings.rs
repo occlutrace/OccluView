@@ -88,3 +88,7 @@ pub(crate) fn fit_inputs_changed(before: AlignSettings, after: AlignSettings) ->
     before.influence_radius_mm.to_bits() != after.influence_radius_mm.to_bits()
         || before.orientation != after.orientation
 }
+
+#[cfg(test)]
+#[path = "settings_tests.rs"]
+mod settings_tests;

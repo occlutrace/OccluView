@@ -8,7 +8,7 @@ use occluview_align::Rigid;
 use crate::edit_mode::EditModeCommand;
 
 use super::*;
-use super::authority_tests::app_with_a_landed_fit;
+use super::super::test_support::app_with_a_landed_fit;
 
 #[test]
 fn a_pose_equal_to_the_current_one_records_nothing() {

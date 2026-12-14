@@ -36,8 +36,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Attach one layer's overlay colors as `Map` or `Marks`.
-    ///
+    /// Attach one layer's overlay colors as `Map` or `Marks`, refusing `Nothing`.
     /// Returns false when the layer is missing from the live scene or `colors`
     /// does not hold one entry per vertex. A successful attach queues a full
     /// overlay upload for the next renderer sync.
@@ -50,7 +49,8 @@ impl SceneContext<'_> {
         let shared = Arc::new(colors);
         let overlay_kind = match kind {
             AlignOverlay::Map => occluview_core::OverlayKind::Measured,
-            _ => occluview_core::OverlayKind::Paint,
+            AlignOverlay::Marks => occluview_core::OverlayKind::Paint,
+            AlignOverlay::Nothing => return false,
         };
         let Some(live) = self.document.live_scene_mut() else {
             return false;
