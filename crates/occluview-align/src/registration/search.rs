@@ -426,7 +426,7 @@ impl Search<'_> {
     }
 }
 
-pub(super) fn spacings(areas: [f64; 2]) -> [f64; 2] {
+fn spacings(areas: [f64; 2]) -> [f64; 2] {
     let spacing = |area: f64, points: f64| (area * POINTS_PER_CELL / points).sqrt();
     let (smaller, larger) = (areas[0].min(areas[1]), areas[0].max(areas[1]));
     let fine = FINE_MM.max(spacing(larger, FINE_POINTS));
@@ -520,4 +520,19 @@ pub(crate) fn register(
     out.stopped = search.ended();
     trace_stage("evidence", began, format_args!("found={}", out.found.len()));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spacings;
+
+    #[test]
+    fn cloud_spacings_follow_the_areas() {
+        assert_eq!(spacings([4_000., 5_000.]), [0.3, 1.]);
+        let [fine, coarse] = spacings([400., 5_000.]);
+        assert!((fine - 0.3).abs() < 1e-12);
+        assert!((0.5..0.95).contains(&coarse), "{coarse}");
+        let [fine, coarse] = spacings([200_000., 200_000.]);
+        assert!(fine > 0.9 && coarse > fine, "{fine} {coarse}");
+    }
 }
