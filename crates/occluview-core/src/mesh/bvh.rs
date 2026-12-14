@@ -15,11 +15,11 @@ const MAX_TRIANGLES_PER_LEAF: usize = 8;
 /// triangles is 32 levels deep, so 64 covers any pending path.
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
-pub(crate) struct BvhHit {
+pub(super) struct BvhHit {
     /// Triangle index (chunk index into the mesh's `indices`).
-    pub(crate) triangle_index: usize,
-    pub(crate) point: Vec3,
-    pub(crate) distance: f32,
+    pub(super) triangle_index: usize,
+    pub(super) point: Vec3,
+    pub(super) distance: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -40,20 +40,20 @@ struct Node {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct TriangleBvh {
+pub(super) struct TriangleBvh {
     nodes: Vec<Node>,
     order: Vec<u32>,
 }
 
 impl TriangleBvh {
-    pub(crate) fn estimated_memory_bytes(&self) -> u64 {
+    pub(super) fn estimated_memory_bytes(&self) -> u64 {
         let node_bytes = self.nodes.capacity().saturating_mul(size_of::<Node>());
         let order_bytes = self.order.capacity().saturating_mul(size_of::<u32>());
         u64::try_from(node_bytes.saturating_add(order_bytes)).unwrap_or(u64::MAX)
     }
 
     /// Upper bound on bytes held during [`TriangleBvh::build`].
-    pub(crate) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
+    pub(super) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
         let node_capacity = triangle_count.max(1).saturating_mul(2);
         let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
         let order_bytes = triangle_count.saturating_mul(size_of::<u32>());
@@ -68,7 +68,7 @@ impl TriangleBvh {
     ///
     /// # Panics
     /// Panics when `indices` names a vertex at or past `vertices.len()`.
-    pub(crate) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
+    pub(super) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
         let bounds: Vec<TriangleBounds> = (0..triangle_count)
             .into_par_iter()
@@ -95,7 +95,7 @@ impl TriangleBvh {
 
     /// Recompute node bounds after vertex positions moved and topology did not.
     /// Nodes are allocated parent-first, so a reverse sweep refits children first.
-    pub(crate) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
+    pub(super) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];
             let (min, max) = if node.is_leaf {
@@ -130,7 +130,7 @@ impl TriangleBvh {
 
     /// Nearest triangle hit along the local ray whose point satisfies `keep`.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn pick<K>(
+    pub(super) fn pick<K>(
         &self,
         vertices: &[Vertex],
         indices: &[u32],
@@ -225,7 +225,7 @@ impl TriangleBvh {
     }
 
     /// Pick with a live vertex array; moved triangles are checked directly.
-    pub(crate) fn pick_with_dirty_vertices<K>(
+    pub(super) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
         keep: K,

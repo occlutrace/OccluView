@@ -48,6 +48,21 @@ fn a_builder_with_no_source_has_no_budget() {
     assert_eq!(mesh.vertices().len(), 10_000);
 }
 
+#[test]
+fn preview_build_keeps_authored_normals_and_skips_the_principal_frame() {
+    let mut builder = MeshBuilder::new();
+    for position in [Vec3::ZERO, Vec3::X, Vec3::Y] {
+        builder.push_vertex(Vertex::at(position).with_normal(Vec3::Y));
+    }
+    builder.push_triangle(0, 1, 2);
+    let mesh = builder.build_for_preview().expect("valid preview mesh");
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.normal == [0.0, 1.0, 0.0]));
+    assert!(mesh.principal_frame_cached().is_none());
+}
+
 fn corner_mesh() -> MeshBuilder {
     let mut builder = MeshBuilder::new();
     for position in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ONE] {
