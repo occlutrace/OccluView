@@ -1,17 +1,6 @@
 //! `occluview-render`: the wgpu renderer behind the live GUI viewport, the shell
-//! preview pane and the headless thumbnail worker.
-//!
-//! [`Renderer`] owns the device, queue and pipelines. [`Offscreen`] renders
-//! prepared scenes into RGBA8 textures and reads rows back top-down without
-//! padding. WGSL sources live in `shaders/`.
-//!
-//! Group 1 is the per-mesh uniform. Its Rust mirror, [`GpuMeshUniform`], is
-//! pinned field by field to the `MeshUniform` WGSL struct. The contact ramp is
-//! a fixed stop table and the contact field is decoded from raw `f32` bytes in
-//! the vertex stage, never filtered as color.
-//!
-//! The crate forbids `unsafe`. Cast lints are relaxed crate-wide because GPU
-//! sizes and counts cross `usize`, `u32` and `u64`.
+//! preview pane and the headless thumbnail worker. WGSL sources live in `shaders/`;
+//! the crate forbids `unsafe`.
 
 #![forbid(unsafe_code)]
 // GPU sizes cross usize, u64 and u32 by nature.

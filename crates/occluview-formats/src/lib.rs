@@ -1,15 +1,10 @@
 //! 3D file format readers and writers for OccluView meshes.
 //!
-//! Readers cover binary and ASCII STL, ASCII and binary PLY, Wavefront OBJ, ASCII and
-//! Geomview binary OFF, and the GLB container; `.gltf` JSON and 3MF return
-//! [`FormatError::Deferred`] for the load-failure dialog. [`read_file`] and [`read_files`]
-//! cap a path at [`dispatch::MAX_IMPORT_BYTES`] and admit each import against
-//! [`SCENE_IMPORT_MEMORY_BUDGET_BYTES`].
-//!
-//! Units are reported ([`LoadedMesh::units`]), not applied: unitless formats are
-//! millimeters and glTF is ambiguous. OBJ flips the bottom-up texture V axis to the
-//! mesh's top-left origin; PLY flips unless its header marks the origin as top-left.
-//! STL, PLY and OBJ honor [`MeshShading`]; GLB and OFF always reconstruct.
+//! Readers cover binary and ASCII STL, ASCII and binary PLY, Wavefront OBJ, ASCII
+//! and Geomview binary OFF, and GLB; `.gltf` and 3MF report [`FormatError::Deferred`].
+//! Units are reported ([`LoadedMesh::units`]), not applied. OBJ and PLY flip the
+//! texture V axis unless the PLY header marks the origin as top-left. STL, PLY and
+//! OBJ honor [`MeshShading`]; GLB and OFF always reconstruct.
 
 #![deny(unsafe_code)]
 // Test-only lint relaxation.

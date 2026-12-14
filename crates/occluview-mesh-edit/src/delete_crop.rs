@@ -14,11 +14,6 @@ enum FaceKeep {
 
 /// Delete the selected faces and keep the rest.
 ///
-/// With `compact_vertices` set, unreferenced vertices are dropped and the surviving
-/// indices are renumbered in first-reference order; vertices are not welded. Normals
-/// are recomputed from the surviving winding, `report.removed_triangles` counts the
-/// dropped faces, and the hole counters and warnings stay empty.
-///
 /// # Errors
 /// Validation errors for point clouds, malformed triangles, selection mismatch, or options.
 pub fn delete_selected_faces(
@@ -30,10 +25,6 @@ pub fn delete_selected_faces(
 }
 
 /// Keep only the selected faces.
-///
-/// Mirror of [`delete_selected_faces`]: selected triangles survive and unselected
-/// ones are dropped. Vertex compaction, normal recomputation and the report fields
-/// match that function.
 ///
 /// # Errors
 /// Validation errors for point clouds, malformed triangles, selection mismatch, or options.

@@ -10,21 +10,17 @@ const FIELD_TEXEL_BYTES: usize = 4;
 pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 
 /// Signed contact measurements, one little-endian `f32` per texel, in millimeters.
-///
-/// `width` and `height` must fit the device's 2D texture limit; `new` checks only that `rgba` holds `width * height * 4` bytes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactFieldTexels {
     /// `width * height * 4` bytes, row-major, one little-endian `f32` per texel.
     pub rgba: Vec<u8>,
-    /// Texture width in texels.
     pub width: u32,
-    /// Texture height in texels.
     pub height: u32,
 }
 
 impl ContactFieldTexels {
-    /// Build a field from packed bytes; `None` unless both dimensions are non-zero
-    /// and `rgba.len() == width * height * 4`.
+    /// Build a field from packed bytes; `None` unless both dimensions are non-zero and
+    /// `rgba.len() == width * height * 4`.
     #[must_use]
     pub fn new(rgba: Vec<u8>, width: u32, height: u32) -> Option<Self> {
         if width == 0 || height == 0 {
@@ -42,8 +38,8 @@ impl ContactFieldTexels {
         })
     }
 
-    /// Pack one millimeter value per vertex into rows at most `max_width` wide;
-    /// non-finite values become the sentinel. Unused cells in the last row also hold the sentinel.
+    /// Pack one millimeter value per vertex into rows at most `max_width` wide; non-finite
+    /// values and unused cells in the last row become the sentinel.
     #[must_use]
     pub fn from_values(values: &[f32], max_width: u32) -> Option<Self> {
         if values.is_empty() || max_width == 0 {
@@ -77,8 +73,6 @@ impl ContactFieldTexels {
 }
 
 /// Group-2 bind group pairing a base color texture with a packed contact field.
-///
-/// `base_owned`, `field_texture` and `field_view` keep their GPU resources alive for the bind group and are never read directly.
 pub struct GpuContactMaterial {
     #[allow(dead_code)]
     base_owned: Option<WhiteBase>,

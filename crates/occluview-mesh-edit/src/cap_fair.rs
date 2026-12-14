@@ -1,23 +1,17 @@
-//! Cap shape: the surface that carries the scan across a hole.
-//! Does not refine the cap or touch the scan.
+//! Cap shape across a hole. Does not refine the cap or move the scan.
 
 use glam::Vec3;
 
 use super::cap_refine::RefinedCap;
 use crate::numeric::count_as_f32;
 
-/// Most relaxation sweeps per level.
 const MAX_FAIR_SWEEPS: usize = 160;
 
-/// Stop when no vertex moves more than this fraction of the cap scale.
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
 
-/// Clamp on a triangle's cotangents; near-degenerate triangles would otherwise
-/// dominate the hinge weights.
+/// Clamp on a triangle's cotangents, or near-degenerate triangles dominate the weights.
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
-/// Scan-side hinge data for one rim edge: the cotangent conormal of the scan
-/// triangle across the edge and that triangle's area.
 #[derive(Copy, Clone, Debug, Default)]
 pub(super) struct RimSupport {
     /// Cotangent-weighted conormal across the rim edge; not normalized.
@@ -27,8 +21,7 @@ pub(super) struct RimSupport {
 }
 
 impl RimSupport {
-    /// Build from the scan triangle `[from, to, apex]` across the rim edge
-    /// `from..to`; zero for a degenerate or non-finite triangle.
+    /// Builds from the scan triangle `[from, to, apex]`; zero when degenerate.
     pub(super) fn across(from: Vec3, to: Vec3, apex: Vec3) -> Self {
         CotangentFrame::at([from, to, apex]).map_or_else(Self::default, |face| Self {
             conormal: face.cotangents[0] * (apex - to) + face.cotangents[1] * (apex - from),
@@ -65,16 +58,14 @@ impl CotangentFrame {
     }
 }
 
-/// Fairing mode at the rim: `Tangent` adds the scan's across-rim conormal to
-/// the bending energy; `Position` uses the rim positions alone.
+/// Fairing mode: `Tangent` adds the scan conormal to the bending energy.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Continuity {
     Tangent,
     Position,
 }
 
-/// Positions of the generated vertices of `cap`, in `cap.generated` order.
-/// `rim` is in ring order; `support[i]` spans the edge to vertex `i + 1`.
+/// Generated vertex positions in `cap.generated` order; `support[i]` spans rim edge `i`.
 pub(super) fn shape_cap(
     rim: &[Vec3],
     cap: &RefinedCap,
@@ -169,12 +160,11 @@ struct LevelHinges {
     weights: Vec<f32>,
     fixed: Vec<Vec3>,
     offsets: Vec<usize>,
-    /// Per-vertex `(hinge, coefficient)` pairs in compressed row order.
     hinge_terms: Vec<(usize, f32)>,
 }
 
 impl LevelHinges {
-    /// Build the hinge system of one level; rim edges take the scan side from `support`.
+    /// Hinge system of one level; rim edges take the scan side from `support`.
     fn build(
         flat: &[Vec3],
         rim_len: usize,

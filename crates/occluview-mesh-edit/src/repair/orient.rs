@@ -1,7 +1,4 @@
-//! Pass 6: coherent triangle orientation.
-//!
-//! Per component: BFS enforcing opposing directed edges, an area-weighted
-//! majority flip, then an outward volume check for closed components.
+//! Pass 6: coherent triangle orientation by BFS, majority flip, and outward volume check.
 
 use std::collections::VecDeque;
 
@@ -49,8 +46,8 @@ pub(super) fn run(
     }
 }
 
-/// BFS from `seed`, flagging each neighbor that does not traverse the shared edge
-/// opposite to the current effective direction.
+/// BFS from `seed`, flipping each neighbor that would traverse a shared edge the
+/// same way.
 fn propagate_orientation(
     mesh: &MeshEditBuffers,
     incidence: &[EdgeIncidence],
@@ -113,7 +110,6 @@ fn closed_component_mask(components: &Components, incidence: &[EdgeIncidence]) -
     closed
 }
 
-/// Six times the signed volume, in `f64` with pending flips applied.
 fn six_times_signed_volume(mesh: &MeshEditBuffers, members: &[usize], flip: &[bool]) -> f64 {
     let mut six_volume = 0.0_f64;
     for &triangle in members {

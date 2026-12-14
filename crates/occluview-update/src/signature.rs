@@ -1,20 +1,13 @@
-//! Detached minisign signature verification shared by the manifest, artifact, and
-//! installer paths. A signature is accepted when any trusted key verifies the
-//! message. A key that cannot be parsed is skipped: it authorizes nothing
-//! and does not stop another trusted key from verifying.
+//! Detached minisign verification shared by the manifest, artifact, and installer paths.
+//! A signature is accepted when any trusted key verifies it; unparseable keys are skipped.
 
 use minisign_verify::{PublicKey, Signature};
 
 use super::UpdateError;
 
-/// Accept `signature` for `message` when any trusted key verifies it.
-///
-/// Signatures from older Minisign releases (the legacy scheme) are refused.
-///
+/// Accept `signature` for `message` when any trusted key verifies it; legacy signatures are refused.
 /// # Errors
-///
-/// [`UpdateError::BadSignature`] when the signature does not decode or no key
-/// verifies it.
+/// [`UpdateError::BadSignature`] when the signature does not decode or no key verifies it.
 pub(super) fn verify_signature(
     pubkeys: &[&str],
     message: &[u8],

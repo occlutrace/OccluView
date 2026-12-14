@@ -1,11 +1,8 @@
 //! Preview child window: class registration, the wndproc message map, and the
 //! `GWLP_USERDATA` back-pointer to the `PreviewHandler`.
 //!
-//! Right drag orbits, middle drag pans, the wheel zooms, and a middle click or a
-//! double click without motion focuses a point. `F` fits the view, `W` toggles the
-//! wireframe, and a right click without motion opens the context menu.
-//! `WM_NCCREATE` stores the handler pointer; `PreviewHandler::destroy_preview_window`
-//! and `WM_NCDESTROY` clear it.
+//! Right drag orbits, middle drag pans, the wheel zooms; a click without motion
+//! focuses a point or opens the context menu. `F` fits the view and `W` toggles the wireframe.
 
 use std::sync::OnceLock;
 

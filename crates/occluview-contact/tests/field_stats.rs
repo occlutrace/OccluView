@@ -1,5 +1,4 @@
-//! What a reading counts: contact clusters, area, and penetration depth. Each
-//! test asserts a value known by construction from its geometry.
+//! What a reading counts: contact clusters, area, and penetration depth.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::float_cmp)]
 
@@ -8,8 +7,6 @@ mod support;
 use occluview_contact::ContactSettings;
 use support::{bits, field, field_with, plate, quad, rotate_z_90, Mesh};
 
-/// One connected contact reads as one contact with the area of the touching
-/// surface.
 #[test]
 fn a_single_contact_reads_its_own_area_and_one_mark() {
     let subject = plate(5.0, 5.0, 10, 10, 0.0, false);
@@ -51,11 +48,9 @@ fn a_gap_above_the_touch_tolerance_contributes_no_area() {
     assert_eq!(measured.stats.deepest_mm, 0.0);
 }
 
-/// Two contacts four millimeters apart stay two.
 #[test]
 fn two_contacts_four_millimetres_apart_stay_two() {
-    // Half-millimetre cells: a triangle straddling a contact edge spreads its
-    // cluster points a fraction of a cell past the boundary.
+    // Half-millimetre cells spread cluster points a fraction of a cell past a contact edge.
     let subject = plate(5.0, 5.0, 20, 20, 0.0, false);
     let left = quad(-5.0, -2.0, -5.0, 5.0, -0.01, false);
     let right = quad(2.0, 5.0, -5.0, 5.0, -0.01, false);
@@ -109,7 +104,6 @@ fn nonfinite_vertex_positions_are_excluded_from_x_balance_center() {
     assert_eq!(measured.stats.plus_x_area_mm2, 0.0);
 }
 
-/// Corner area follows sampling; the X split follows raw coordinates.
 #[test]
 fn corner_area_and_x_split_follow_sampling_and_raw_orientation() {
     let coarse_subject = plate(5.0, 5.0, 1, 1, 0.0, false);
@@ -135,8 +129,7 @@ fn corner_area_and_x_split_follow_sampling_and_raw_orientation() {
         refined.stats.contact_area_mm2
     );
 
-    // The patch sits at positive raw X; rotating both meshes keeps field and area
-    // but moves the same patch to negative raw X.
+    // Rotating both meshes keeps field and area but moves the patch to negative raw X.
     assert_eq!(refined.stats.minus_x_area_mm2, 0.0);
     assert!(
         (refined.stats.plus_x_area_mm2 - refined.stats.contact_area_mm2).abs() < 1e-9

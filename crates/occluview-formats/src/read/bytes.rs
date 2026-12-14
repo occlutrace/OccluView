@@ -21,35 +21,28 @@ pub struct OpenedFileBytes {
 }
 
 impl OpenedFileBytes {
-    /// Bytes read from this handle.
     #[must_use]
     pub fn file_bytes(&self) -> &FileBytes {
         &self.bytes
     }
 
-    /// Metadata captured when the handle was opened.
     #[must_use]
     pub fn initial_metadata(&self) -> &std::fs::Metadata {
         &self.initial_metadata
     }
 
     /// Re-query the opened handle.
-    ///
-    /// # Errors
-    /// Returns [`FormatError::Io`] if the handle metadata cannot be read.
     pub fn current_metadata(&self) -> Result<std::fs::Metadata, FormatError> {
         self.file.metadata().map_err(FormatError::Io)
     }
 }
 
 impl FileBytes {
-    /// Lowercased extension the file was read under.
     #[must_use]
     pub fn extension(&self) -> &str {
         &self.extension
     }
 
-    /// Raw bytes of the file.
     #[must_use]
     pub fn as_slice(&self) -> &[u8] {
         &self.bytes
@@ -58,9 +51,8 @@ impl FileBytes {
     /// Decode the bytes, preferring magic bytes over the stored extension.
     ///
     /// # Errors
-    /// Returns [`FormatError`] when neither the magic bytes nor the extension
-    /// names a known format, the memory estimate exceeds the import budget, or
-    /// the reader rejects the bytes.
+    /// Fails when no format matches, the memory estimate exceeds the budget, or the
+    /// reader rejects the bytes.
     pub fn dispatch(&self) -> Result<Mesh, FormatError> {
         dispatch_by_extension(self.extension(), self.as_slice())
     }
@@ -78,8 +70,8 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
 /// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`].
 ///
 /// # Errors
-/// Returns [`FormatError`] for a missing extension, an oversized file, a file
-/// that changes during the read, or an I/O failure.
+/// Fails for a missing extension, an oversized file, a file that changes during the read,
+/// or an I/O failure.
 pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
     read_file_bytes_with_limit(path, MAX_IMPORT_BYTES)
 }
@@ -87,17 +79,16 @@ pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
 /// As [`read_file_bytes`], with a caller-chosen limit on opened length and bytes read.
 ///
 /// # Errors
-/// Returns [`FormatError`] for a missing extension, a file over `limit`, a file
-/// that changes during the read, or an I/O failure.
+/// Fails for the same reasons, with the caller's `limit`.
 pub fn read_file_bytes_with_limit(path: &Path, limit: u64) -> Result<FileBytes, FormatError> {
     read_opened_file_bytes_with_limit(path, limit).map(|opened| opened.bytes)
 }
 
-/// Open a file once into a bounded buffer; a length or mtime change during the read errors.
+/// Open a file once into a bounded buffer; a length or mtime change during the read fails.
 ///
 /// # Errors
-/// Returns [`FormatError`] for a missing extension, a file over `limit`, a
-/// length or mtime change during the read, or an I/O failure.
+/// Fails for a missing extension, a file over `limit`, a length or mtime change during the
+/// read, or an I/O failure.
 pub fn read_opened_file_bytes_with_limit(
     path: &Path,
     limit: u64,

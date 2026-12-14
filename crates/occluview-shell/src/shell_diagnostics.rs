@@ -1,22 +1,10 @@
 //! Opt-in lifecycle log for the Windows shell hosts.
 //!
-//! The log is `%USERPROFILE%\AppData\LocalLow\OccluView\diagnostics\shell-events.jsonl`
-//! (`LocalAppDataLow`) with one JSON object per line, a fixed set of fields and enum
-//! strings. Scan names, paths, mesh data, driver strings and error text are not written; a
-//! failure is reduced to an error class. Key names and values are the log schema;
-//! readers depend on them.
-//!
-//! A registry DWORD of 1 under
-//! `HKEY_CURRENT_USER\Software\OccluTrace\OccluView\Diagnostics` (`ShellEventLogEnabled`,
-//! or the legacy `PreviewFailureLogEnabled`) enables the writer at the next preview or
-//! thumbnail request. Each queued event rechecks the switch, so switching it off discards
-//! pending events; events are dropped while the queue is full or when the writer never
-//! starts. Delivery is best effort: the host may exit before the writer drains.
-//!
-//! The only FFI is the registry and known-folder calls; every unsafe block has a SAFETY comment.
+//! Writes one JSON object per line to `shell-events.jsonl` under `LocalAppDataLow`,
+//! gated by a registry DWORD. Keys and enum strings are the schema; scan names, paths,
+//! mesh data, driver strings and error text are not written. Events drop while the queue is full; delivery is best effort.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
-// Test builds compile this module on every host, but the shell hosts that
-// construct these events are Windows-only.
+// Test builds compile this module on every host; the shell hosts are Windows-only.
 #![cfg_attr(test, allow(dead_code))]
 
 use std::fs::OpenOptions;
@@ -43,9 +31,7 @@ use windows::Win32::UI::Shell::{FOLDERID_LocalAppDataLow, SHGetKnownFolderPath, 
 
 use crate::ShellError;
 
-/// Ceiling for the log file, in bytes. Host processes do not coordinate their
-/// appends, so racing writers can overshoot it by up to one line each. A file at
-/// the ceiling accepts no further lines until it is deleted.
+/// Ceiling for the log file, in bytes; a file at the ceiling accepts no further lines until it is deleted.
 const MAX_DIAGNOSTIC_LOG_BYTES: u64 = 64 * 1024;
 /// Events buffered for the writer thread; new events are dropped while it is full.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
@@ -215,8 +201,7 @@ impl Event {
         Self::new(input, Outcome::Failed, error_class, process)
     }
 
-    /// One JSON object in a fixed field order, terminated by `\n`; keys and enum
-    /// strings are the log schema.
+    /// One JSON object in fixed field order, terminated by `\n`.
     fn json_line(self) -> String {
         format!(
             concat!(
@@ -237,8 +222,7 @@ impl Event {
     }
 }
 
-/// Classify an error for the log; the message is never recorded. `ShellError::Platform`
-/// covers file, stream and preview-state failures too, all logged as `windows`.
+/// Classify an error for the log; the message is never recorded, and `ShellError::Platform` covers file and preview-state failures too.
 const fn error_class_for_shell_error(error: &ShellError) -> ErrorClass {
     match error {
         ShellError::Render(RenderError::ReadbackTimeout { .. }) => {
@@ -250,13 +234,11 @@ const fn error_class_for_shell_error(error: &ShellError) -> ErrorClass {
     }
 }
 
-/// Milliseconds since `started`, saturating at `u64::MAX`.
 pub(crate) fn elapsed_ms_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Append one line while file length plus line length stays at or under the
-/// ceiling; a full file and an over-cap line are both no-ops.
+/// Append one line if it fits under the ceiling; a full file and an oversize line are no-ops.
 fn append_diagnostic_line(path: &Path, line: &str) -> std::io::Result<()> {
     let line_len = u64::try_from(line.len()).unwrap_or(MAX_DIAGNOSTIC_LOG_BYTES);
     if line_len > MAX_DIAGNOSTIC_LOG_BYTES {
@@ -274,7 +256,6 @@ fn append_diagnostic_line(path: &Path, line: &str) -> std::io::Result<()> {
     log.write_all(line.as_bytes())
 }
 
-/// Only a DWORD value of exactly 1 enables the switch.
 const fn diagnostic_switch_enabled(value: Option<u32>) -> bool {
     matches!(value, Some(1))
 }
@@ -284,7 +265,6 @@ static DIAGNOSTIC_SENDER: OnceLock<mpsc::SyncSender<Event>> = OnceLock::new();
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 static DIAGNOSTIC_WRITER_INIT: OnceLock<Mutex<()>> = OnceLock::new();
 
-/// Start the writer thread when a diagnostic switch is enabled; otherwise does nothing.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn prepare_writer() {
     let _ = diagnostic_sender();
@@ -329,7 +309,6 @@ pub(crate) fn record_shell_error(
     );
 }
 
-/// Queue a failure event with a caller-chosen error class.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_failure(
     component: Component,

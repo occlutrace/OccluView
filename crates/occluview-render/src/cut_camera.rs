@@ -19,7 +19,6 @@ pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     let center = bbox.center();
     let normal = Vec3::from_array(plane.normal);
 
-    // Half-diagonal bounds the section without projecting corners.
     let half_diag = bbox.half_diagonal().max(1.0);
 
     let eye_standoff = half_diag * 4.0;
@@ -41,7 +40,6 @@ pub fn cut_view_camera(plane: &ClipPlane, bbox: Aabb) -> GpuCamera {
     GpuCamera::new(view, proj, Vec3::new(0.4, 0.8, 0.5), eye)
 }
 
-/// World-space up hint: `+Y`, or `+Z` when the normal is near-vertical.
 #[must_use]
 fn slice_up_hint(normal: Vec3) -> Vec3 {
     if normal.dot(Vec3::Y).abs() < 0.9 {
@@ -51,8 +49,7 @@ fn slice_up_hint(normal: Vec3) -> Vec3 {
     }
 }
 
-/// World-space `(right, up)` matching the basis `look_at_mat4` induces along `normal`;
-/// panel offsets are `(right·d, up·d)` in world mm.
+/// World-space `(right, up)` matching the basis `look_at_mat4` induces; offsets are in mm.
 #[must_use]
 pub fn slice_view_basis(normal: Vec3) -> (Vec3, Vec3) {
     let forward = normal.normalize_or(Vec3::Y);
@@ -94,9 +91,7 @@ pub fn cut_view_camera_focused(
     )
 }
 
-/// Orthographic camera at `focus` framed to `half_extent`, with `up_hint` projected
-/// into the plane and a degenerate hint falling back to a world axis. `half_extent`
-/// is floored at 0.1 and `scene_extent` at `half_extent`; both are in millimeters.
+/// Orthographic camera at `focus` framed to `half_extent`, floored at 0.1 mm, with `up_hint` in-plane.
 #[must_use]
 pub fn cut_view_camera_focused_with_up(
     plane: &ClipPlane,

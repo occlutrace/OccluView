@@ -1,10 +1,8 @@
 //! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
-//! Coordinates are written as stored, in mesh units, with no unit conversion.
-//! PLY and OBJ bake an attached atlas into per-vertex color when the options allow it;
-//! STL writes geometry only. Preflight rejects meshes a writer cannot represent, and
-//! writers warn about dropped vertex colors, texture coordinates, and image data.
-//! The file helpers stage the export next to the destination and publish it after a
-//! complete write.
+//! Coordinates are written as stored, in mesh units, with no conversion. PLY and OBJ
+//! bake an attached atlas into per-vertex color when allowed; STL writes geometry only.
+//! Preflight rejects meshes a writer cannot represent, and writers warn about dropped
+//! vertex colors, texture coordinates and image data.
 
 mod file;
 mod obj;
@@ -84,8 +82,7 @@ pub enum MeshWriteWarning {
 pub struct MeshWriteReport {
     /// Format that was written.
     pub format: MeshWriteFormat,
-    /// Number of vertices in the source mesh. The binary STL writer emits only the
-    /// positions its triangles reference, so the file can hold fewer.
+    /// Number of vertices in the source mesh; binary STL emits only referenced positions.
     pub vertices: usize,
     /// Number of triangles written; zero for point clouds.
     pub triangles: usize,
@@ -134,13 +131,9 @@ fn append_omission_warnings(
 }
 
 /// Write a mesh to any `Write` sink.
-///
-/// Representability is checked before the first byte, so a rejected mesh leaves
-/// `writer` untouched. A writer or sink failure after that point can leave a
-/// partial export in `writer`; the file helpers stage a temporary instead.
-///
+/// Representability is checked before the first byte; a later failure can leave a
+/// partial export in `writer`.
 /// # Errors
-///
 /// Returns [`FormatError::Malformed`] when the mesh cannot be represented in `format`, and [`FormatError::Io`] when the sink fails.
 pub fn write_mesh<W: Write>(
     writer: &mut W,
@@ -190,9 +183,8 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex position"));
     }
-    // STL writes only a facet normal recomputed from the triangle positions
-    // and carries no texture coordinates, so a non-finite vertex normal or UV
-    // is not part of what it writes and cannot make the export invalid.
+    // STL writes only recomputed facet normals and no UVs, so a non-finite normal or UV
+    // cannot invalidate it.
     if format != MeshWriteFormat::StlBinary
         && options.include_normals
         && mesh

@@ -1,9 +1,7 @@
 //! Implicit fairing over a selected surface.
 //!
-//! Weights in 0..=1 set each vertex's share of its own displacement; zero-weight
-//! vertices hold the boundary. [`fair_selection_with_constraint`] lets contact
-//! remove forbidden motion, and [`fair_selection_preserving`] combines two
-//! bounded solves for shape-preserving smoothing.
+//! Weights in `0..=1` set each vertex's share of its displacement; zero-weight
+//! vertices hold the boundary.
 
 mod contact;
 mod job;
@@ -26,8 +24,7 @@ const TIME_PER_SCALE_SQUARED: f64 = 1.0;
 /// Relative residual norm at which the linear solve stops.
 const SOLVE_TOLERANCE: f64 = 1e-4;
 
-/// Diagonal-scaled residual threshold in mm, also the outer active-set stop on the
-/// largest projected position step; a local settling test, not an error bound.
+/// Settlement threshold in mm for the scaled residual and the largest projected step.
 const SOLVE_SETTLED_MM: f64 = 1.0e-7;
 
 /// Iteration cap for the inner CG loop and the contact active set.

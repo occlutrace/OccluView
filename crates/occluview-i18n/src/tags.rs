@@ -1,22 +1,17 @@
 //! BCP-47 canonicalization and preferred-language resolution; no OS calls.
-//!
-//! [`KNOWN_TAGS`] lists `zh-Hans`, `ja`, and `ko`, which resolve and persist but render English.
 
 /// Catalog tag returned when no preferred language maps.
 pub const FALLBACK_TAG: &str = "en";
 
-/// Canonical tags the resolver may return. Unavailable tags render English.
+/// Canonical tags the resolver may return; unavailable ones render English.
 pub const KNOWN_TAGS: &[&str] = &[
     "en", "ru", "de", "es", "fr", "it", "pt-BR", "zh-Hans", "ja", "ko",
 ];
 
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier; `None` for an empty result, an
-/// over-long normalized tag, a language outside 2-8 ASCII letters, a later
-/// subtag outside 2-8 ASCII alphanumerics, `C`, and `POSIX`. Encoding
-/// (`.UTF-8`) and modifier (`@euro`) suffixes and everything from the first
-/// single-letter subtag are dropped; the rest is case-normalized.
+/// Canonicalize a raw locale identifier; `None` for empty, over-long or malformed
+/// tags, `C`, and `POSIX`.
 pub fn canonicalize(raw: &str) -> Option<String> {
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix
@@ -59,7 +54,6 @@ pub fn canonicalize(raw: &str) -> Option<String> {
     Some(out)
 }
 
-/// Split a canonical tag into (language, script, region).
 fn split_tag(tag: &str) -> (&str, Option<&str>, Option<&str>) {
     let mut parts = tag.split('-');
     let language = parts.next().unwrap_or_default();
@@ -77,7 +71,6 @@ fn split_tag(tag: &str) -> (&str, Option<&str>, Option<&str>) {
     (language, script, region)
 }
 
-/// Map one canonical tag to a known tag, or `None` to try the next language.
 fn map_canonical(tag: &str) -> Option<&'static str> {
     if let Some(known) = KNOWN_TAGS
         .iter()
@@ -119,10 +112,9 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
     }
 }
 
-/// Return the first preferred member that maps to a known tag, or [`FALLBACK_TAG`].
+/// First preferred member that maps to a known tag, else [`FALLBACK_TAG`].
 ///
-/// Each entry splits on `:` and its members are tried in order; `pt-PT`
-/// canonicalizes but maps to no known tag and is skipped.
+/// `:`-separated members are tried in order.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
         for member in raw.as_ref().split(':') {
@@ -136,9 +128,7 @@ pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     FALLBACK_TAG
 }
 
-/// Validate a persisted explicit tag.
-///
-/// Returns the tag when its canonical form is in [`KNOWN_TAGS`], catalog or not; `pt-PT` is `None`.
+/// Canonical tag from [`KNOWN_TAGS`], or `None`.
 pub fn validate_explicit(raw: &str) -> Option<&'static str> {
     let canonical = canonicalize(raw.trim())?;
     KNOWN_TAGS

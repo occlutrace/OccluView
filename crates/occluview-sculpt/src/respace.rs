@@ -1,4 +1,4 @@
-//! Tangential vertex-spacing relaxation for the live remesh loop; proposes targets only, the session owns step limits, masks and undo.
+//! Tangential vertex-spacing relaxation for the live remesh loop; proposes targets only.
 
 use glam::DVec3;
 
@@ -15,7 +15,7 @@ pub trait RespaceSurface {
     fn respace_neighbors(&self, vertex: u32) -> &[u32];
 }
 
-/// One-ring centroid with the normal removed, moved by `clamp(gain * weight, 0, 1)`; `None` on a short ring, a degenerate normal or a step below roundoff.
+/// One-ring centroid offset with the normal removed, scaled by `clamp(gain * weight, 0, 1)`; `None` on a short ring, a degenerate normal or a negligible step.
 pub fn tangential_respace_target<S: RespaceSurface + ?Sized>(
     surface: &S,
     vertex: u32,

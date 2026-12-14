@@ -1,10 +1,6 @@
 //! PLY binary data reader for little- and big-endian files. Vertex and face
-//! properties are routed as in [`super::ascii`]; an unknown element is refused
-//! even when its row width is known, while the ASCII reader skips one with only
-//! scalar properties.
-// Scalars narrow into the mesh's f32 fields; list counts and indices are range-checked and
-// color channels declared as integers are clamped to 0..=255. A color property declared as
-// float is ignored.
+//! properties are routed as in [`super::ascii`]; an unknown element is refused.
+// Scalars narrow into f32 fields; list counts and indices are range-checked.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -309,8 +305,7 @@ fn read_faces(
     builder: &mut MeshBuilder,
     uvs: &mut FaceTexCoords,
 ) -> Result<(), FormatError> {
-    // Locate the `vertex_indices` list by name. Every list is consumed so the
-    // next row's bytes line up.
+    // Every list is consumed so the next row's bytes line up.
     let indices_prop_idx = element
         .properties
         .iter()
@@ -330,8 +325,7 @@ fn read_faces(
         });
     }
 
-    // A row must consume at least one byte, so a nonzero count with no property
-    // is refused.
+    // A row must consume at least one byte, so a nonzero count with no property is refused.
     if element.properties.is_empty() {
         if element.count == 0 {
             return Ok(());
@@ -346,7 +340,6 @@ fn read_faces(
         });
     }
 
-    // Scratch space reused per row.
     let mut corners: Vec<u32> = Vec::with_capacity(4);
     let mut coords: Vec<f32> = Vec::with_capacity(8);
     let texcoord_prop_idx = element
@@ -355,8 +348,7 @@ fn read_faces(
         .position(|p| matches!(p, Property::List { name, .. } if name == "texcoord"));
 
     for _ in 0..element.count {
-        // Consume every declared property in order; only indices and texcoords
-        // are kept.
+        // Consume every declared property in order; only indices and texcoords are kept.
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
@@ -385,7 +377,6 @@ fn read_faces(
                             });
                         }
                     } else {
-                        // Discard non-geometry lists.
                         for _ in 0..poly_n {
                             let _ = cursor.read_scalar(*elem_ty)?;
                         }

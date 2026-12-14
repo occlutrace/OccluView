@@ -2,8 +2,8 @@
 
 use glam::{Affine3A, DMat3, DQuat, DVec3, Mat3, Vec3};
 
-/// Largest accepted deviation of an axis length from 1 and of an axis pair's dot
-/// product from 0.
+/// Largest accepted deviation of an axis length from 1, and of an axis pair's
+/// dot product from 0.
 const ORTHONORMAL_TOLERANCE: f32 = 1e-3;
 
 /// A rotation followed by a translation in millimeters; no scale.
@@ -30,8 +30,7 @@ impl Rigid {
 
     /// Build a pose from a quaternion and a translation in millimeters.
     ///
-    /// The quaternion is normalized. A zero or non-finite quaternion is not
-    /// rejected here; check [`Rigid::is_finite`] before use.
+    /// The quaternion is normalized; a zero or non-finite one is not rejected here.
     #[must_use]
     pub fn new(rotation: DQuat, translation: DVec3) -> Self {
         Self {
@@ -78,9 +77,7 @@ impl Rigid {
             && self.rotation.w.is_finite()
     }
 
-    /// Single-precision transform for the renderer and scene graph; components are
-    /// rounded to `f32` and the rotation renormalized. A non-finite pose stays
-    /// non-finite.
+    /// Single-precision transform for the renderer; the rotation is renormalized.
     #[must_use]
     #[allow(clippy::cast_possible_truncation)]
     pub fn to_affine(&self) -> Affine3A {
@@ -96,9 +93,7 @@ impl Rigid {
 
     /// Read a pose back from a scene transform.
     ///
-    /// Returns `None` for a left-handed basis (a mirror), an axis whose length
-    /// differs from 1 or whose dot product with another axis exceeds the
-    /// orthonormal tolerance above, or a non-finite value.
+    /// Returns `None` for a mirror, a non-orthonormal basis, or a non-finite value.
     #[must_use]
     pub fn from_affine(transform: &Affine3A) -> Option<Self> {
         let basis: Mat3 = transform.matrix3.into();

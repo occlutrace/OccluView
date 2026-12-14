@@ -1,5 +1,4 @@
-//! Dab-displacement clamping that cannot tear topology: tangential travel is
-//! capped at half the shortest ring edge, normal travel passes at the weight.
+//! Dab clamping that cannot tear topology.
 
 use glam::DVec3;
 

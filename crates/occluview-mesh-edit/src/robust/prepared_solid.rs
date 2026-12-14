@@ -18,7 +18,6 @@ pub struct PreparedRobustSolid {
     inner: Arc<PreparedSolidInner>,
 }
 
-/// Native solids plus the local meshes the mirrored path rebuilds them from.
 struct PreparedSolidInner {
     solids: Vec<Manifold>,
     local_meshes: Vec<RobustMesh>,
@@ -34,23 +33,16 @@ impl std::fmt::Debug for PreparedRobustSolid {
 }
 
 /// Build a reusable local-space solid from a closed mesh.
-///
-/// Preparation validates the mesh and computes the shell union once; the
-/// resulting solid can be split at many placements.
-///
 /// # Errors
-/// Returns `Err` when positions are non-finite, an index is out of range, a
-/// shell does not close or cannot be classified, a cluster is empty or has no
-/// usable volume, or the kernel rejects the mesh.
+/// Returns `Err` for a bad mesh, an open shell, an empty cluster or a kernel rejection.
 pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, RobustCsgError> {
     PreparedRobustSolid::new(mesh)
 }
 
 impl PreparedRobustSolid {
-    /// Prepare one indexed mesh; equivalent to [`prepare_robust_solid`].
-    ///
+    /// Prepare one indexed mesh.
     /// # Errors
-    /// Returns the same errors as [`prepare_robust_solid`].
+    /// See [`prepare_robust_solid`].
     pub fn new(mesh: &RobustMesh) -> Result<Self, RobustCsgError> {
         validate_indexed_triangles(mesh)?;
         let mut shells = recover_shells(mesh)?;
@@ -98,9 +90,8 @@ impl PreparedRobustSolid {
     }
 
     /// Split at a local-to-world column-major 4x3 transform; a negative determinant mirrors.
-    ///
     /// # Errors
-    /// Returns `Err` when the transform is invalid, the separator misses or cuts ambiguously, or components cannot be grouped.
+    /// Returns `Err` for a bad transform, a missed or ambiguous cut, or ungroupable parts.
     pub fn split_with_separator_disc(
         &self,
         transform: &[f64; 12],
@@ -109,8 +100,7 @@ impl PreparedRobustSolid {
         split_prepared_with_separator_disc(self, transform, disc)
     }
 
-    /// Native solids placed by `transform`; a mirrored placement rebuilds them
-    /// from the local meshes with reversed winding.
+    /// Native solids placed by `transform`; a mirror rebuilds them with reversed winding.
     pub(super) fn transformed_manifolds(
         &self,
         transform: &[f64; 12],

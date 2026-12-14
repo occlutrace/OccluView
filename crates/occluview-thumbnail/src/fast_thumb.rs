@@ -1,13 +1,8 @@
-//! Decimating thumbnail readers for binary STL, OBJ, and point-cloud PLY.
-//!
-//! The thumbnail pipeline calls these readers for inputs above its full-fidelity
-//! cutoff, or when the canonical reader yields no renderable mesh. Each reader
-//! returns a small surrogate, welded triangles or sampled points, rather than the
-//! full mesh. Surface PLYs, ASCII STL, and every other format are left to the
-//! canonical readers. A failure returns `None` so the caller can fall back.
+//! Decimating thumbnail readers for binary STL, OBJ, and point-cloud PLY. Each
+//! returns a small welded or sampled surrogate rather than the full mesh; surface
+//! PLYs, ASCII STL, and other formats stay with the canonical readers.
 
-// Scalar decoding converts between every integer width with `as`, and geometry
-// helpers use the conventional x/y/z and a/b/c names.
+// Scalar decoding casts between integer widths; geometry helpers use x/y/z and a/b/c.
 #![allow(
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
@@ -36,8 +31,8 @@ use ply::fast_ply_thumbnail_mesh;
 use stl::fast_binary_stl_thumbnail_mesh;
 
 /// Read a thumbnail mesh, inferring the format from the content and file extension.
-/// Returns `None` when inference fails, the format is not handled here, or no
-/// surrogate can be built.
+/// Returns `None` when inference fails, the format is not handled here, or no surrogate
+/// can be built.
 pub fn try_read_fast_thumbnail_mesh(extension: Option<&str>, bytes: &[u8]) -> Option<Mesh> {
     let kind = infer_thumbnail_format(extension, bytes).ok()?;
     try_read_fast_thumbnail_mesh_for_kind(kind, bytes)
@@ -65,8 +60,7 @@ pub fn try_read_fast_thumbnail_mesh_for_kind(kind: FormatKind, bytes: &[u8]) -> 
     }
 }
 
-/// File-backed fast path. `limit` is the largest accepted file length in bytes, and a
-/// larger file returns `None`.
+/// File-backed fast path; `limit` is the largest accepted file length in bytes.
 pub fn try_read_fast_thumbnail_mesh_from_file_with_limit(path: &Path, limit: u64) -> Option<Mesh> {
     let file_bytes = read_file_bytes_with_limit(path, limit).ok()?;
     try_read_fast_thumbnail_mesh(Some(file_bytes.extension()), file_bytes.as_slice())
@@ -78,8 +72,7 @@ pub fn try_read_fast_thumbnail_mesh_from_file(path: &Path) -> Option<Mesh> {
     try_read_fast_thumbnail_mesh(Some(file_bytes.extension()), file_bytes.as_slice())
 }
 
-/// OBJ and PLY color tokens are byte values in `0..=255` or normalized floats in
-/// `0.0..=1.0`, and both become one RGBA8 channel.
+/// OBJ and PLY color tokens are byte values in `0..=255` or normalized floats in `0.0..=1.0`.
 fn parse_color_channel(token: &str) -> Option<u8> {
     if let Ok(value) = token.parse::<i32>() {
         return Some(value.clamp(0, 255) as u8);

@@ -1,6 +1,6 @@
 use super::MeshEditError;
 
-/// Product-neutral vertex payload. Kernels must not weld by position alone.
+/// Product-neutral vertex payload; do not weld by position alone.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub struct EditVertex {
     /// Position in mesh space, in millimeters.
@@ -9,7 +9,7 @@ pub struct EditVertex {
     pub normal: [f32; 3],
     /// sRGBA, packed 0..=255; white often means no color.
     pub color: [u8; 4],
-    /// Texture coordinates, `(u, v)`.
+    /// Texture coordinates.
     pub uv: [f32; 2],
 }
 
@@ -109,7 +109,7 @@ impl Default for MeshEditOptions {
 }
 
 impl MeshEditOptions {
-    /// Validate option values; [`MeshEditError::InvalidOptions`] when nonsensical.
+    /// Validate option values.
     ///
     /// # Errors
     ///
@@ -134,7 +134,6 @@ impl MeshEditOptions {
 /// Per-triangle selection mask.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FaceSelection {
-    /// One flag per triangle; `true` means selected.
     selected_faces: Vec<bool>,
 }
 
@@ -172,7 +171,7 @@ impl FaceSelection {
             .count()
     }
 
-    /// Require one entry per triangle; [`MeshEditError::InvalidSelectionLength`] on mismatch.
+    /// Require one entry per triangle.
     ///
     /// # Errors
     ///

@@ -1,5 +1,4 @@
-//! Pairs of points whose surroundings look alike; the consensus stage decides
-//! which pairs agree on one motion.
+//! Candidate point pairs from local descriptors; the consensus stage picks the motion.
 
 use rayon::prelude::*;
 
@@ -7,17 +6,12 @@ use super::descriptor::{Descriptor, DESCRIPTOR_LEN};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Match {
-    /// Ordinal in the moving cloud.
     pub moving: u32,
-    /// Ordinal in the fixed cloud.
     pub fixed: u32,
-    /// Sum of squared differences of the two descriptions.
     distance: f32,
-    /// Whether the forward and backward search both chose this pair.
     mutual: bool,
 }
 
-/// Descriptor entries per distance block.
 const BLOCK: usize = 24;
 
 /// Fixed lane count fixes the summation order inside each block.
@@ -55,8 +49,7 @@ fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     total
 }
 
-/// Closest `to` description for each `stride`-th entry of `from`; entries
-/// skipped by the stride are `None`.
+/// Closest entry of `to` for each `stride`-th entry of `from`; others are `None`.
 fn nearest_descriptions(
     from: &[Descriptor],
     to: &[Descriptor],
@@ -81,9 +74,7 @@ fn nearest_descriptions(
         .collect()
 }
 
-/// At most `limit` pairs, mutual ones first, then rising distance, ties by
-/// moving and then fixed ordinal.
-/// `asked` bounds the source descriptors sampled per side; zero still samples the first.
+/// At most `limit` pairs, mutual ones first, then rising distance and ordinal.
 pub(super) fn match_descriptions(
     moving: &[Descriptor],
     fixed: &[Descriptor],
@@ -117,7 +108,6 @@ pub(super) fn match_descriptions(
         let mutual = forward
             .get(other as usize)
             .is_some_and(|there| there.is_some_and(|(there, _)| there == fixed));
-        // A mutual pair is already listed from the moving side.
         if !mutual {
             matches.push(Match {
                 moving: other,

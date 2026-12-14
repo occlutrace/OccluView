@@ -46,25 +46,20 @@ pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
 
 /// One rim about to be capped, with its teeth and debris removed.
 pub(super) struct TrimmedRim {
-    /// Rim vertices after tip removal.
     pub(super) vertices: Vec<usize>,
-    /// Face indices in the mesh passed to [`trim_rim_teeth`], removed with this rim.
+    /// Faces in the input mesh removed with this rim.
     pub(super) removed_faces: Vec<usize>,
 }
 
 /// The rims about to be capped, and the mesh with their teeth and debris gone.
 pub(super) struct TrimmedRims {
-    /// The mesh passed to [`trim_rim_teeth`] with every removed face dropped.
     pub(super) mesh: MeshEditBuffers,
-    /// One entry per rim that is still capped.
     pub(super) rims: Vec<TrimmedRim>,
-    /// For each rim left out for lying on a loose piece, its place among `rims`
-    /// when the hole holding that piece is being capped.
+    /// For each rim dropped for lying on a loose piece, its place among `rims`.
     pub(super) dropped: Vec<Option<usize>>,
 }
 
-/// Take teeth off the rims and loose pieces out of their holes in one round.
-/// A rim on a loose piece inside another rim's hole is not capped.
+/// Take teeth off the rims and loose pieces out of their holes; a rim on a loose piece is not capped.
 pub(super) fn trim_rim_teeth(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
@@ -159,15 +154,15 @@ pub(super) fn trim_rim_teeth(
     }
 }
 
-/// For each rim, the faces of loose pieces in its hole; `None` when the rim is on
-/// one. Also gives the hole holding the piece each such rim lies on.
+/// Faces of the loose pieces in each rim's hole (`None` when the rim is on one),
+/// and the hole holding the piece each such rim lies on.
 fn debris_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
     mark: &MarkedFaces,
 ) -> (Vec<Option<Vec<usize>>>, Vec<Option<usize>>) {
     let triangles = mesh.indices.as_chunks::<3>().0;
-    // The piece of every vertex: the lowest vertex it is joined to.
+    // Each vertex's piece root; the root is the lowest joined vertex.
     let mut piece_of: Vec<usize> = (0..mesh.vertices.len()).collect();
     let root = |piece_of: &mut [usize], mut vertex: usize| {
         while piece_of[vertex] != vertex {

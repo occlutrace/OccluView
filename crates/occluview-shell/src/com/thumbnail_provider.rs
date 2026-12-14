@@ -1,10 +1,8 @@
 //! `IThumbnailProvider` for one Explorer thumbnail request.
 //!
-//! Follows the shell's `IInitializeWith*` calls and renders one square RGBA frame
-//! in `GetThumbnail`. Stream bytes are read once and released before that call
-//! returns, so one stream activation answers one request; a reentrant `Initialize`
-//! or stream release retires the old activation and its in-flight result. Shared
-//! COM plumbing lives in the parent module.
+//! Stream bytes are read once at `GetThumbnail` and released before it returns, so
+//! one stream activation answers one request. Shared COM plumbing lives in the
+//! parent module.
 
 use std::os::windows::ffi::OsStringExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -45,8 +43,7 @@ use crate::shell_diagnostics::{
     record_shell_failure,
 };
 
-/// COM thumbnail provider for one shell request; the `RefCell`/`Cell` fields
-/// make it not agile, so a caller keeps it on one apartment thread.
+/// COM thumbnail provider for one shell request; not agile, so one apartment thread.
 #[implement(
     IThumbnailProvider,
     IInitializeWithFile,
@@ -56,10 +53,10 @@ use crate::shell_diagnostics::{
     Agile = false
 )]
 pub struct ThumbnailProvider {
-    /// Stream bytes read at `GetThumbnail` time; empty for file-backed paths.
+    /// Bytes read at `GetThumbnail` time; empty for file-backed paths.
     bytes: std::cell::RefCell<Arc<[u8]>>,
     source: std::cell::RefCell<DeferredSource<IStream>>,
-    /// Length of an over-cap stream; `Some` renders a placeholder instead of the mesh.
+    /// Length of an over-cap stream; `Some` renders a placeholder.
     oversize_stream_len: std::cell::Cell<Option<usize>>,
 }
 
@@ -299,7 +296,6 @@ impl ThumbnailProvider {
             .borrow_mut()
             .initialize_path(path.clone(), path_extension(&path));
         self.oversize_stream_len.set(None);
-        // Drop the retired reference after the source borrow ends; Release can reenter.
         drop(retired);
     }
 }
@@ -403,7 +399,7 @@ impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
                 let retired = self.this.source.borrow_mut().initialize_stream(stream);
                 *self.this.bytes.borrow_mut() = Arc::<[u8]>::from([]);
                 self.this.oversize_stream_len.set(None);
-                // Drop the retired reference after the source borrow ends; Release can reenter.
+                // Drop the retired reference after the borrow ends; Release can reenter.
                 drop(retired);
                 Ok(())
             },

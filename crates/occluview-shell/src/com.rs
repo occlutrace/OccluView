@@ -1,8 +1,7 @@
 //! COM server root for the shell DLL.
 //!
-//! Exports `DllGetClassObject` and `DllCanUnloadNow`, starts renderer warmup for
-//! a requested class, and holds the HRESULT helpers and the panic boundary
-//! shared by the COM modules.
+//! Exports the class-object and unload entry points, starts renderer warmup, and
+//! holds the HRESULT helpers and the panic boundary shared by the COM modules.
 
 // FFI/COM glue: raw pointers, ABI casts, and generated vtable code.
 #![allow(
@@ -42,10 +41,10 @@ use preview::PreviewHandler;
 pub(crate) use module::{own_pinned_dll_module, own_unpinned_dll_module};
 pub(crate) use thumbnail_provider::ThumbnailProvider;
 
-/// CLSID string of the thumbnail provider as registered under `HKCR\CLSID`.
+/// CLSID string of the thumbnail provider.
 pub(crate) const OCCLUVIEW_THUMBNAIL_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3045}";
 
-/// CLSID string of the preview handler as registered under `HKCR\CLSID`.
+/// CLSID string of the preview handler.
 pub(crate) const OCCLUVIEW_PREVIEW_CLSID: &str = "{9F3A1B2C-4D5E-4F60-8A7B-9C0D1E2F3046}";
 
 const OCCLUVIEW_THUMBNAIL_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3045);
@@ -101,7 +100,6 @@ pub(crate) fn sibling_path(path: &HSTRING, filename: &str) -> Option<HSTRING> {
     Some(HSTRING::from_wide(&full))
 }
 
-/// Add or remove one server lock.
 fn lock_server(flock: bool) {
     if flock {
         SERVER_LOCKS.fetch_add(1, Ordering::AcqRel);
@@ -140,10 +138,9 @@ pub(crate) fn com_entry<T>(
 }
 
 /// COM class factory entry point.
-///
-/// Returns a class factory for the requested thumbnail or preview CLSID, and
-/// `CLASS_E_CLASSNOTAVAILABLE` for any other class.
-/// A null rclsid, riid or ppv returns E_POINTER; a caught panic in the body returns E_FAIL.
+/// Returns a factory for the thumbnail or preview CLSID and
+/// `CLASS_E_CLASSNOTAVAILABLE` for any other class; null arguments return
+/// `E_POINTER` and a caught panic returns `E_FAIL`.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
     rclsid: *const std::ffi::c_void,
@@ -181,9 +178,7 @@ pub extern "system" fn DllGetClassObject(
 }
 
 /// Reports whether the DLL may be unloaded.
-///
-/// `S_OK` when no COM object and no server lock is outstanding, `S_FALSE`
-/// otherwise.
+/// `S_OK` when no COM object and no server lock is outstanding, else `S_FALSE`.
 #[no_mangle]
 pub extern "system" fn DllCanUnloadNow() -> HRESULT {
     if ACTIVE_COM_OBJECTS.load(Ordering::Acquire) == 0 && SERVER_LOCKS.load(Ordering::Acquire) == 0

@@ -7,7 +7,7 @@ use glam::DVec3;
 use super::super::SyntheticMesh;
 use super::surface::{band, palate, ArchSpec};
 
-/// Triangulate the band and optional palate; theta and v cell counts are clamped to 2..=300 and 2..=60.
+/// Triangulate the band and optional palate.
 pub fn dental_arch(spec: &ArchSpec) -> SyntheticMesh {
     let [nt, nv] = spec.grid;
     let nt = nt.clamp(2, 300);
@@ -91,11 +91,9 @@ fn triangle(mesh: &mut SyntheticMesh, mut t: [u32; 3], region: u16, invert: bool
     mesh.region_ids.push(region);
 }
 
-/// Closed shell around `gum`: `gum` reversed as the intaglio, an outer surface
-/// built from `outer_spec` and shifted `thickness_mm` along +z, and two rim
-/// triangles along each boundary edge of `gum`. Panics if `outer_spec` gives a
-/// different vertex or triangle count than `gum`. The returned `spec` and
-/// `analytic_surface_id` describe `gum`, not the outer surface.
+/// Closed shell around `gum`: reversed intaglio, an outer surface from `outer_spec`
+/// shifted by `thickness_mm`, and rim triangles. Panics if `outer_spec` changes the
+/// vertex or triangle count; the returned `spec` describes `gum`, not the outer surface.
 pub fn prosthesis_shell(
     gum: &SyntheticMesh,
     thickness_mm: f64,
@@ -185,8 +183,7 @@ fn primitive(kind: u8) -> SyntheticMesh {
     mesh
 }
 
-/// Frozen, independently specified pair with larger semi-axes, a different
-/// asymmetry seed and a different tooth count.
+/// Arch pair with larger semi-axes, a different seed and a different tooth count.
 pub fn negative_arch_pair(seed: u64) -> (SyntheticMesh, SyntheticMesh) {
     let a = ArchSpec {
         asymmetry_seed: seed,

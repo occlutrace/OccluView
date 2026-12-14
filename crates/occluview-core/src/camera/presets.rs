@@ -6,35 +6,25 @@ use crate::bbox::Aabb;
 
 use super::{framing::fit_orthographic_view, Camera};
 
-/// Named dental viewpoints: occlusal, buccal, lingual, mesial and distal.
+/// Named dental viewpoints: occlusal from above, buccal from +Z, lingual from
+/// -Z, mesial from +X, distal from -X.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
-    /// Occlusal, raised above the occlusal plane.
     Occlusal,
-    /// Buccal, from +Z.
     Buccal,
-    /// Lingual, from -Z.
     Lingual,
-    /// Mesial, from +X.
     Mesial,
-    /// Distal, from -X.
     Distal,
 }
 
 /// Principal axis direction used by the axis gizmo and axis snapping.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraAxisView {
-    /// Eye on the positive X side of the target.
     PositiveX,
-    /// Eye on the negative X side of the target.
     NegativeX,
-    /// Eye on the positive Y side of the target.
     PositiveY,
-    /// Eye on the negative Y side of the target.
     NegativeY,
-    /// Eye on the positive Z side of the target.
     PositiveZ,
-    /// Eye on the negative Z side of the target.
     NegativeZ,
 }
 
@@ -62,7 +52,7 @@ impl CameraAxisView {
         }
     }
 
-    /// Unit vector along this axis; the eye lies on this side of the target in this view.
+    /// Unit vector along this axis, pointing to the eye side.
     #[must_use]
     pub const fn direction(self) -> Vec3 {
         match self {
@@ -110,9 +100,8 @@ impl CameraPreset {
         }
     }
 
-    /// Frame `bbox`; centers the view on the box. Returns `Camera::default()`
-    /// for an empty or non-finite box, or when the fitted view height or eye
-    /// distance would not be finite.
+    /// Frame `bbox`, centered on the box. Falls back to `Camera::default()`
+    /// for an empty or non-finite box, or a non-finite fit.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {

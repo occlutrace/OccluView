@@ -1,8 +1,6 @@
-//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f`, and `usemtl`. A face that uses a
-//! material other than the first face's material is refused; polygons are
-//! fan-triangulated, so a concave face is approximated. `p` and free-form
-//! directives are ignored; a file without `f` becomes a point cloud of its `v`
-//! lines.
+//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f`, and `usemtl`. Faces must share one
+//! material; polygons are fan-triangulated, so concave faces are approximated. A
+//! file without `f` becomes a point cloud of its `v` lines.
 
 use glam::Vec3;
 
@@ -13,12 +11,8 @@ use crate::error::FormatError;
 mod parse;
 
 /// Read an OBJ.
-///
 /// # Errors
-///
-/// [`FormatError`] for a malformed `v`, `vn`, `vt`, or `f` line, a face index
-/// out of range, a face whose material differs from the first face's, an
-/// exceeded memory budget, or a mesh build failure.
+/// [`FormatError`] for malformed syntax, an out-of-range index, mixed face materials, an exceeded memory budget, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -56,9 +50,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     }
 
     let output_vertices = if has_faces { face_corners } else { positions };
-    // Reservations in bytes, rounded up per element: 16 per position, 12 per
-    // normal, 8 per texcoord, 4 per face corner, 36 per output Vertex, 12 per
-    // triangle. The doubled sum is a safety margin.
+    // Byte reservations per element; the doubled sum is a safety margin.
     let parser_bytes = positions
         .saturating_mul(16)
         .saturating_add(normals.saturating_mul(12))
@@ -72,10 +64,8 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
 }
 
 /// As [`read`], choosing how vertex normals are produced.
-///
 /// # Errors
-/// [`FormatError`] for malformed syntax, an exceeded memory budget, or a mesh
-/// build failure.
+/// [`FormatError`] for malformed syntax, an exceeded memory budget, or a mesh build failure.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Obj,

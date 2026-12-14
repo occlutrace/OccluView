@@ -9,12 +9,9 @@ use super::{
     RobustCsgError, RobustMesh, RobustMeshPart, RobustSplit, RobustSplitReport, SeparatorDisc,
 };
 
-/// Lower bound on the cutter cylinder's circular segment count.
 const MIN_CYLINDER_SEGMENTS: i32 = 96;
-/// Upper bound on the cutter cylinder's circular segment count.
 const MAX_CYLINDER_SEGMENTS: i32 = 512;
-/// Chord-sag target between the cutter wall and the true circle, in millimeters;
-/// above about 265 mm radius the `MAX_CYLINDER_SEGMENTS` clamp exceeds it.
+/// Allowed chord sag between the cutter wall and the true circle, in millimeters.
 const CUTTER_CHORD_TOLERANCE_MM: f64 = 0.005;
 
 struct PhysicalComponent {
@@ -25,11 +22,8 @@ struct PhysicalComponent {
 
 /// Split a prepared solid at one placement without rebuilding its shell union.
 ///
-/// `transform` is a column-major 4x3 local-to-world matrix; a negative
-/// determinant mirrors the solid. The finite cylinder is removed; part A receives
-/// the positive side of `disc.normal` and part B the negative side, except a
-/// component the cylinder does not reach, which goes to the side of its
-/// projection midpoint.
+/// `transform` is a column-major 4x3 local-to-world matrix; a negative determinant mirrors.
+/// Part A takes the positive side of `disc.normal`, part B the negative.
 ///
 /// # Errors
 /// Invalid placement, missed or ambiguous cut, or ungroupable components.
@@ -124,11 +118,6 @@ pub fn split_prepared_with_separator_disc(
 
 /// Split one raw mesh with an identity placement; preparation runs every call.
 ///
-/// Part A lies on the positive side of `disc.normal` and part B on the negative
-/// side; an uncut component goes to the side of its projection midpoint. Use
-/// `PreparedRobustSolid::split_with_separator_disc` to reuse one preparation
-/// across placements.
-///
 /// # Errors
 /// Preparation or splitting failure.
 pub fn split_with_separator_disc(
@@ -141,9 +130,6 @@ pub fn split_with_separator_disc(
 
 /// Rebuild a closed mesh after storage-position quantization.
 ///
-/// The kernel returns its own triangulation of the same solid, which merges
-/// vertices that coincide exactly; positions stay in millimeters.
-///
 /// # Errors
 /// The mesh cannot be converted to a kernel manifold.
 pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, RobustCsgError> {
@@ -153,10 +139,7 @@ pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, Robust
 
 /// Verify that a closed world-space mesh does not enter the separator body.
 ///
-/// `tolerance_mm` shrinks the tested cylinder on every side; it must be finite,
-/// non-negative, below half the kerf, and below the radius. A non-empty
-/// intersection with the shrunken cylinder fails, even when no vertex lies
-/// inside it.
+/// `tolerance_mm` shrinks the tested cylinder on every side.
 ///
 /// # Errors
 /// Malformed input, a rejected tolerance, or [`RobustCsgError::SeparatorClearanceLost`].
@@ -230,9 +213,7 @@ fn classify_cut_component(
     }
 }
 
-/// Classify a component that the cutter did not remove by the midpoint of its
-/// normal-axis extent. Tangent contact and plane crossings outside the disc
-/// radius both reach this path.
+/// Place a cutter-free component on the side of its projection midpoint.
 fn classify_untouched_component(part: &RobustMeshPart, disc: SeparatorDisc) -> LogicalSide {
     let (minimum, maximum) = projection_extent(part, disc);
     if minimum + maximum >= 0.0 {
@@ -285,7 +266,7 @@ fn cap_boundary_loop_count(
     Ok(count_boundary_loops(part, &cap_triangles))
 }
 
-/// Indices of the triangles whose vertices all lie on one cap plane inside the disc radius.
+/// Triangles whose vertices all lie on one cap plane inside the disc radius.
 ///
 /// # Errors
 /// An incomplete triangle list or an index outside `positions`.
@@ -376,8 +357,7 @@ fn count_boundary_loops(part: &RobustMeshPart, triangles: &[usize]) -> usize {
     loops
 }
 
-/// Minimum and maximum projection of `part` on the normalized disc normal, in
-/// millimeters relative to `disc.center`.
+/// Projection range of `part` on the disc normal, in millimeters relative to `disc.center`.
 fn projection_extent(part: &RobustMeshPart, disc: SeparatorDisc) -> (f64, f64) {
     let center = DVec3::from_array(disc.center);
     let normal = DVec3::from_array(disc.normal).normalize();
@@ -461,15 +441,13 @@ fn separator_cutter(disc: SeparatorDisc) -> Manifold {
 fn cylinder_segments(radius_mm: f64) -> i32 {
     let ratio = (1.0 - CUTTER_CHORD_TOLERANCE_MM / radius_mm).clamp(-1.0, 1.0);
     let segments = (std::f64::consts::PI / ratio.acos()).ceil();
-    // The f64 segment estimate may be infinite; the cast saturates and the next line clamps it.
+    // The f64 estimate may be infinite; the cast saturates and the clamp bounds it.
     #[expect(clippy::cast_possible_truncation)]
     let segments = segments as i32;
     segments.clamp(MIN_CYLINDER_SEGMENTS, MAX_CYLINDER_SEGMENTS)
 }
 
-/// Cap-plane and projection tolerance in millimeters: `1.0e-8` times the largest
-/// of `radius_mm`, `kerf_mm` and `1.0`; the center term raises it only for centers
-/// farther than `1.0e12` mm from the origin.
+/// Cap-plane and projection tolerance in millimeters.
 fn separator_extent_tolerance(disc: SeparatorDisc) -> f64 {
     let center = DVec3::from_array(disc.center);
     1.0e-8

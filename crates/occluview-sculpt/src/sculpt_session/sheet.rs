@@ -89,7 +89,6 @@ impl SculptSession {
         self.spine = spine;
     }
 
-    /// The shading normal when this stroke first reached `group`.
     fn stroke_start_normal(&mut self, group: u32) -> DVec3 {
         let index = group as usize;
         if self.stroke_normal_mark[index] == self.stroke_epoch {
@@ -157,8 +156,7 @@ impl SculptSession {
         }
     }
 
-    /// The sheet axis a brush should push along. Unassigned groups transport from
-    /// the spine, falling back to their normal.
+    /// Axis a brush should push along; unassigned groups transport from the spine.
     pub(super) fn sheet_axis_of(&self, group: u32) -> DVec3 {
         let slot = group as usize;
         if self.sheet_axis_mark.get(slot) == Some(&self.sheet_axis_epoch) {
@@ -173,8 +171,7 @@ impl SculptSession {
         }
     }
 
-    /// Corner normals blended at `point`, or the face normal when they disagree;
-    /// `None` if degenerate.
+    /// Corner normals blended at `point`, or the face normal when they disagree or are degenerate.
     fn shading_normal(&self, triangle: u32, point: DVec3) -> Option<DVec3> {
         let [a, b, c] = self.topology.triangle(triangle)?;
         let (pa, pb, pc) = (self.group_v(a), self.group_v(b), self.group_v(c));

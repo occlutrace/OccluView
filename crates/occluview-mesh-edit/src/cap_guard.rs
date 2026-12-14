@@ -1,6 +1,5 @@
-//! Post-cap self-intersection guard: whether a candidate cap pierces itself or
-//! the surface near its rim, or reuses a surface triangle. Pairs sharing a vertex
-//! id are skipped; only strictly interior contact in `f64` counts.
+//! Post-cap self-intersection guard: whether a candidate cap pierces itself or the
+//! surface near its rim, or reuses a surface triangle. Pairs sharing a vertex are skipped.
 
 use std::collections::HashSet;
 
@@ -9,12 +8,10 @@ use glam::{DVec3, Vec3};
 use super::cap_support::TakenTriangles;
 use super::MeshEditBuffers;
 
-/// Margin on the segment parameter and the barycentric coordinates that still counts as
-/// boundary; both are normalized, so the test does not depend on the mesh scale.
+/// Margin on the normalized segment parameter and barycentrics that still counts as boundary.
 const PIERCE_EPSILON: f64 = 1e-9;
 
-/// Vertex-to-triangle incidence in compressed row form: `offsets[v]..offsets[v + 1]`
-/// indexes `data`, which holds the triangle slots that use vertex `v`.
+/// Vertex-to-triangle incidence: `offsets[v]..offsets[v + 1]` indexes `data`.
 pub(super) struct VertexTriangleIncidence {
     offsets: Vec<usize>,
     data: Vec<usize>,
@@ -62,8 +59,7 @@ impl VertexTriangleIncidence {
     }
 }
 
-/// One candidate cap in local indices: `0..rim.len()` are rim positions, the rest
-/// generated vertices at `generated_base + (local - rim.len())`.
+/// One candidate cap in local indices: rim positions first, then generated vertices.
 pub(super) struct CapCandidate<'a> {
     pub(super) rim: &'a [usize],
     pub(super) rim_positions: &'a [Vec3],
@@ -178,16 +174,14 @@ pub(super) fn cap_duplicates_surface(triangles: &[[usize; 3]], taken: &TakenTria
         })
 }
 
-/// One triangle in the guard's world; generated ids sit past the mesh vertex
-/// count, so they never collide with surface ids.
+/// One triangle in the guard's world; generated ids sit past the mesh vertex count.
 struct GuardTriangle {
     /// Used only to reject pairs sharing a vertex.
     ids: [usize; 3],
     positions: [Vec3; 3],
 }
 
-/// Whether any cap triangle pierces another or a surrounding one; shared-vertex
-/// pairs are skipped.
+/// Whether any cap triangle pierces another or a surrounding one; shared-vertex pairs are skipped.
 fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     let mut pierces = false;
     piercing_pairs(cap, surround, |_, _| {
@@ -197,8 +191,8 @@ fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     pierces
 }
 
-/// Visit every piercing pair with a cap member until `visit` returns true.
-/// Indices address `cap` then `surround`; pairs sharing a vertex id are skipped.
+/// Visit every piercing pair with a cap member until `visit` returns true; indices
+/// address `cap` then `surround`.
 fn piercing_pairs(
     cap: &[GuardTriangle],
     surround: &[GuardTriangle],

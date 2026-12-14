@@ -43,7 +43,6 @@ fn uniform_texture(rgba: [u8; 4]) -> MeshTexture {
     MeshTexture::new(1, 1, rgba.to_vec())
 }
 
-/// Render one mesh to a dark thumbnail through the shared offscreen path.
 fn render_single_mesh(
     mesh: &Mesh,
     uniform: &GpuMeshUniform,
@@ -83,8 +82,7 @@ fn render_uniform_textured(texture: &MeshTexture) -> Vec<u8> {
     render_single_mesh(&mesh, &uniform, Some(texture))
 }
 
-/// Lit pixel count, and how many of those lit pixels keep channel `first`
-/// above channel `second`.
+/// Lit pixel count and how many lit pixels have channel `first` above `second`.
 fn channel_order_counts(pixels: &[u8], first: usize, second: usize) -> (usize, usize) {
     let mut lit = 0;
     let mut ordered = 0;
@@ -100,7 +98,6 @@ fn channel_order_counts(pixels: &[u8], first: usize, second: usize) -> (usize, u
     (lit, ordered)
 }
 
-/// Channel order survives; uploads are `Rgba8Unorm`, not sRGB-typed.
 #[test]
 fn textured_render_preserves_channel_order() {
     let warm = render_uniform_textured(&uniform_texture([250, 240, 225, 255]));
@@ -143,8 +140,6 @@ fn brightest_lit_pixel(pixels: &[u8]) -> Option<[u8; 4]> {
         .map(|px| [px[0], px[1], px[2], px[3]])
 }
 
-/// A nominal color reaches the screen the same way through a texture and a vertex.
-/// `TOLERANCE` covers the lighting difference between branches, not color-space error.
 #[test]
 fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
     const TOLERANCE: i32 = 20;
@@ -181,7 +176,6 @@ fn render_tinted_white(tint: [f32; 4]) -> Vec<u8> {
     render_single_mesh(&mesh, &uniform, None)
 }
 
-/// A layer tint reaches the screen as the value it holds.
 #[test]
 fn a_layer_tint_reaches_the_screen_as_the_value_it_holds() {
     const TOLERANCE: f32 = 20.0;

@@ -1,16 +1,12 @@
-//! Grid sizing, flat indexing and the two-pass chessboard distance transform used
-//! by the nearest-surface index.
-//!
-//! Indices are in `[x, y, z]` order with x fastest. The distance transform runs
-//! forward and backward over 13 earlier neighbours per cell and saturates at 255.
+//! Grid sizing, flat indexing and the chessboard distance transform for the
+//! nearest-surface index. Indices are `[x, y, z]` with x fastest; the transform
+//! sweeps forward and backward over 13 neighbours and saturates at 255.
 
 use glam::DVec3;
 
 use super::{GeometryControl, GeometryStop};
 
-/// Grid dimensions covering `extent` at `cell`, at least one cell per axis.
-/// `cell` must be positive and finite; a non-finite extent component counts as
-/// zero.
+/// Grid dimensions covering `extent` at positive `cell`, at least one cell per axis.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn grid_dims(extent: DVec3, cell: f64) -> [i64; 3] {
     let mut dims = [1i64; 3];
@@ -21,7 +17,6 @@ pub(super) fn grid_dims(extent: DVec3, cell: f64) -> [i64; 3] {
     dims
 }
 
-/// Total cell count, at least one, saturating on absurd dimensions.
 pub(super) fn cell_count(dims: [i64; 3]) -> usize {
     let product = dims[0]
         .saturating_mul(dims[1])
@@ -47,10 +42,8 @@ const EARLIER_OFFSETS: [[i64; 3]; 13] = [
     [-1, 0, 0],
 ];
 
-/// Cells per side of one coarse block in the gap map.
 pub(super) const COARSE_BLOCK: i64 = 4;
 
-/// Number of coarse blocks covering `cells` cells.
 pub(super) fn block_count(cells: i64) -> i64 {
     (cells + COARSE_BLOCK - 1) / COARSE_BLOCK
 }
@@ -67,15 +60,12 @@ pub(super) fn flat_index(dims: [i64; 3], cell: [i64; 3]) -> Option<usize> {
     usize::try_from((cell[2] * dims[1] + cell[1]) * dims[0] + cell[0]).ok()
 }
 
-/// Cell coordinates of a flat index in `dims`; `dims` entries must be positive.
 fn coord_from_flat(dims: [i64; 3], flat: i64) -> [i64; 3] {
     let plane = dims[0] * dims[1];
     [flat % dims[0], (flat / dims[0]) % dims[1], flat / plane]
 }
 
-/// One raster sweep of the chessboard distance transform over `gaps`, which holds
-/// `cell_count(dims)` entries; `dims` entries must be positive. Distances
-/// saturate at 255.
+/// One raster sweep of the chessboard transform over `gaps`; `dims` entries must be positive.
 pub(super) fn sweep(
     dims: [i64; 3],
     gaps: &mut [u8],

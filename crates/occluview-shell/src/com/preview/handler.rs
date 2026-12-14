@@ -72,8 +72,7 @@ pub(super) enum PreviewDragMode {
     Pan,
 }
 
-/// Explorer Preview Pane handler. Keeps a GPU-prepared scene resident so
-/// resizes and pointer input re-render without reparsing. Its `Cell` and `RefCell` fields make it `!Sync`.
+/// Explorer Preview Pane handler; keeps a GPU-prepared scene resident across paints.
 #[implement(
     IPreviewHandler,
     IOleWindow,
@@ -101,9 +100,7 @@ pub struct PreviewHandler {
 }
 
 impl PreviewHandler {
-    /// Create a handler with no staged source.
-    ///
-    /// The object counts toward `DllCanUnloadNow` until it is dropped.
+    /// Create a handler with no staged source; counts toward `DllCanUnloadNow` until dropped.
     pub fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
@@ -133,8 +130,7 @@ impl PreviewHandler {
         drop(retired);
     }
 
-    /// Pane size from the rectangle stored by `SetWindow` or `SetRect`, with each
-    /// edge at least one pixel so a frame can be drawn.
+    /// Pane size from the stored rectangle, each edge at least one pixel.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
@@ -152,9 +148,8 @@ impl PreviewHandler {
         ]
     }
 
-    /// Render the current scene at `width` x `height`, each edge clamped to
-    /// `MAX_OFFSCREEN_EDGE`. A render failure returns a placeholder; a result
-    /// superseded by a newer activation fails.
+    /// Render the current scene at `width` x `height`, each edge clamped to `MAX_OFFSCREEN_EDGE`.
+    /// A render failure returns a placeholder; a superseded result fails.
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
         // Capture activation first: a reentrant stream call can supersede it.
         let activation = self.source.borrow().token();
@@ -207,8 +202,7 @@ impl PreviewHandler {
         pixels_to_hbitmap(&pixels, width, height)
     }
 
-    /// Pixels of one frame over `background_srgb`; an over-cap stream yields
-    /// its placeholder instead of a scene.
+    /// Pixels of one frame over `background_srgb`; an over-cap stream yields its placeholder.
     fn render_preview_pixels(
         &self,
         size_px: [u16; 2],
@@ -278,10 +272,8 @@ impl PreviewHandler {
         rendered
     }
 
-    /// Load the path or staged stream once and install the scene.
-    ///
-    /// An over-cap stream records its length instead of a scene. A result is
-    /// installed only while its activation token is current.
+    /// Load the path or staged stream once and install the scene. An over-cap stream
+    /// records its length instead; a result installs only while its activation is current.
     pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -526,8 +518,7 @@ impl PreviewHandler {
             if !memory_dc.0.is_null() {
                 // SAFETY: the bitmap handle is owned by this module.
                 let previous = unsafe { SelectObject(memory_dc, HGDIOBJ(bitmap.0)) };
-                // A frame is rendered at the pane size capped by MAX_OFFSCREEN_EDGE;
-                // a pane larger than the cap keeps its right or bottom edge unpainted.
+                // Frames are capped at MAX_OFFSCREEN_EDGE, so a larger pane loses an edge.
                 let (width, height) = self.preview_size();
                 let blit_width = width.min(MAX_OFFSCREEN_EDGE);
                 let blit_height = height.min(MAX_OFFSCREEN_EDGE);

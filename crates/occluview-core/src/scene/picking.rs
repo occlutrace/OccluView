@@ -9,7 +9,7 @@ pub struct ScenePickHit {
     pub layer_index: usize,
     /// Stable identity that lets stale edit operations be rejected.
     pub layer_id: SceneMeshId,
-    /// Index of the hit triangle within the layer's mesh.
+    /// Hit triangle within the layer's mesh.
     pub triangle_index: usize,
     /// Hit position in world space.
     pub point: Vec3,
@@ -24,10 +24,7 @@ impl Scene {
         self.pick_ray_hit(origin, direction).map(|hit| hit.point)
     }
 
-    /// Nearest visible triangle along a world-space ray, with hit details.
-    ///
-    /// Returns `None` for a non-finite origin or direction, a zero-length
-    /// direction, or no visible triangle.
+    /// Nearest visible triangle with hit details, or `None` for a degenerate ray or no hit.
     #[must_use]
     pub fn pick_ray_hit(&self, origin: Vec3, direction: Vec3) -> Option<ScenePickHit> {
         let direction = normalized_ray(origin, direction)?;
@@ -39,11 +36,8 @@ impl Scene {
             .min_by(|left, right| left.distance.total_cmp(&right.distance))
     }
 
-    /// Pick a visible triangle on one layer, ignoring every other layer, so a
-    /// nearer scan cannot steal the placement.
-    ///
-    /// Returns `None` for an unknown layer id, a hidden or point-cloud layer, a
-    /// non-finite origin or direction, or a zero-length direction.
+    /// Nearest visible triangle on one layer, ignoring nearer layers.
+    /// `None` for an unknown, hidden or point-cloud layer, or a degenerate ray.
     #[must_use]
     pub fn pick_layer_ray_hit(
         &self,
@@ -64,7 +58,6 @@ impl Scene {
     }
 }
 
-/// Unit ray direction, or `None` for a non-finite origin or a zero or non-finite direction.
 fn normalized_ray(origin: Vec3, direction: Vec3) -> Option<Vec3> {
     let direction = direction.normalize_or_zero();
     if !origin.is_finite() || direction.length_squared() <= f32::EPSILON {

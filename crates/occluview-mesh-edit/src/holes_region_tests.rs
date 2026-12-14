@@ -1,5 +1,4 @@
-//! Tests for a marked fill: which rims it closes, what it leaves alone, and the
-//! cap shape where the scan was cut.
+//! Tests for a marked fill.
 
 use crate::{
     fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology,
@@ -7,7 +6,6 @@ use crate::{
 use glam::Vec3;
 use std::collections::{HashMap, HashSet};
 
-/// Close Holes options: healed cut line, compacted vertices.
 fn close_holes_options() -> MeshEditOptions {
     MeshEditOptions {
         compact_vertices: true,
@@ -47,7 +45,6 @@ fn sheet(
     (mesh, quads)
 }
 
-/// One vertex per triangle corner, the way an STL arrives.
 fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
     let vertices: Vec<EditVertex> = mesh
         .indices
@@ -61,7 +58,7 @@ fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
     }
 }
 
-/// Number of boundary half-edges of the surface, with coincident corners taken as one.
+/// Number of boundary half-edges, with coincident corners taken as one.
 fn open_edges(mesh: &MeshEditBuffers) -> usize {
     let key = |index: u32| mesh.vertices[index as usize].position.map(f32::to_bits);
     let mut directed = HashSet::new();
@@ -155,7 +152,6 @@ fn faces_the_mark_does_not_reach_come_back_untouched() {
     assert_eq!(open_edges(&result.mesh), open_edges(&welded) - 4 * 4);
 }
 
-/// An upright tube of `rings` rows of quads, open at both ends.
 fn tube(sectors: usize, rings: usize, radius: f32, row_height: f32) -> MeshEditBuffers {
     let vertices = (0..=rings)
         .flat_map(|row| {
@@ -201,7 +197,6 @@ fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
     let mark: Vec<bool> = (0..mesh.triangle_count())
         .map(|triangle| triangle / (2 * sectors) >= rings - 4)
         .collect();
-    // Vertices keep their places, so the rim can be found again below.
     let result = fill_selected_holes(
         &mesh,
         &FaceSelection::new(mark),
@@ -239,7 +234,6 @@ fn a_cut_tooth_is_closed_by_a_dome_that_follows_its_wall() {
         );
     }
 
-    // No crease at the seam: wall and cap normals agree across every rim edge.
     let normal = |triangle: &[u32]| {
         let [a, b, c] = [triangle[0], triangle[1], triangle[2]]
             .map(|index| Vec3::from_array(result.mesh.vertices[index as usize].position));
@@ -298,7 +292,6 @@ fn the_teeth_of_a_cut_line_go_with_the_cap() {
             .collect(),
     );
 
-    // Vertices keep their places, so the surface can be compared below.
     let result = fill_selected_holes(
         &mesh,
         &mark,
@@ -327,7 +320,6 @@ fn the_teeth_of_a_cut_line_go_with_the_cap() {
         "only the sheet's border is open"
     );
 
-    // No two triangles on the same three vertices: no cap lies on the scan.
     let mut seen = HashSet::new();
     for triangle in result.mesh.indices.as_chunks::<3>().0 {
         let mut triple = *triangle;
@@ -508,7 +500,7 @@ fn teeth_the_mark_missed_go_with_the_cap() {
     assert_eq!(open_edges(&result.mesh), 4 * 30);
 }
 
-/// Largest turn in degrees between neighbouring added triangles, and the vertex
+/// Largest turn in degrees between neighboring added triangles, and the vertex
 /// count added.
 fn cap_crease(before: &MeshEditBuffers, after: &MeshEditBuffers) -> (f32, usize) {
     let had: HashSet<[u32; 3]> = before.indices.as_chunks::<3>().0.iter().copied().collect();
@@ -587,6 +579,5 @@ fn a_rim_past_the_limit_of_the_cover_closes_without_a_crease() {
     assert_eq!(result.report.filled_holes, 1, "the slit closes");
     let (crease, added) = cap_crease(&mesh, &result.mesh);
     assert!(added > 500, "a cap at the tube's density: {added} vertices");
-    // Same bound as the cut-tooth seam above.
     assert!(crease < 15.0, "a {crease:.0} degree crease in the cap");
 }

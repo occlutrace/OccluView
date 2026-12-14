@@ -17,8 +17,7 @@ impl Offscreen {
     /// Render an uploaded scene into a viewport with no deadline.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure.
+    /// [`RenderError::Surface`] on device loss or buffer-map failure.
     pub async fn render_prepared_viewport(
         &self,
         scene: &PreparedScene,
@@ -34,14 +33,11 @@ impl Offscreen {
         .await
     }
 
-    /// Render a multi-mesh scene offscreen.
-    /// Entries with `opacity` below 0.999 use the blended pipeline.
-    /// Opaque entries draw before blended entries; each group keeps slice order.
+    /// Render a multi-mesh scene offscreen: opaque entries draw before blended ones,
+    /// each group in slice order.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses `deadline`.
+    /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     #[allow(
         clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -174,9 +170,7 @@ impl Offscreen {
     /// Render an uploaded scene with a clipping plane.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
+    /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past the deadline.
     #[allow(
         clippy::too_many_lines,
         clippy::unused_async,
@@ -285,9 +279,7 @@ impl Offscreen {
     /// Render an uploaded scene into a viewport.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses `deadline`.
+    /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     pub async fn render_prepared_viewport_with_deadline(
         &self,
         scene: &PreparedScene,
@@ -308,9 +300,7 @@ impl Offscreen {
     /// Render an uploaded scene and optional overlay into a viewport.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
+    /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past the deadline.
     #[allow(
         clippy::too_many_lines,
         clippy::unused_async,
@@ -421,13 +411,11 @@ impl Offscreen {
         self.read_back_extent(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render an uploaded scene, optional overlay, and optional cut-away ghost.
-    /// The ghost is depth-tested against the kept side and writes no depth.
+    /// Render an uploaded scene, optional overlay and optional cut-away ghost. The
+    /// ghost is depth-tested against the kept side and writes no depth.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
+    /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past the deadline.
     #[allow(
         clippy::too_many_lines,
         clippy::unused_async,
@@ -515,7 +503,7 @@ impl Offscreen {
                 &clip_bg,
             );
         }
-        // Fade the cut-away side; `show_ghost` mirrors the viewport toggle.
+        // Fade the cut-away side when the viewport toggle is on.
         if show_ghost {
             scene.draw_ghost_side(
                 &self.renderer,

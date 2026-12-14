@@ -16,8 +16,7 @@ pub(crate) const SIZE: u16 = 64;
 /// Dark test background as RGBA components in `0.0..=1.0`.
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
-/// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`
-/// when that variable is unset; other platforms do nothing.
+/// On Unix, set `XDG_RUNTIME_DIR` to a private temp dir when unset.
 pub(crate) fn ensure_test_runtime_dir() {
     #[cfg(unix)]
     {
@@ -35,7 +34,6 @@ pub(crate) fn ensure_test_runtime_dir() {
     }
 }
 
-/// Refuse a symlink at `dir` so the create and chmod below cannot follow it.
 #[cfg(unix)]
 fn refuse_symlinked_runtime_dir(dir: &Path) {
     if std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
@@ -63,7 +61,6 @@ fn create_private_runtime_dir(dir: &Path) {
         .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
 }
 
-/// Serialize GPU tests in one test binary.
 pub(crate) fn gpu_test_lock() -> MutexGuard<'static, ()> {
     gpu_test_lock_for("golden-image GPU test lock is not poisoned")
 }
@@ -146,7 +143,6 @@ pub(crate) fn camera_at(eye_z: f32) -> GpuCamera {
     GpuCamera::new(view, proj, Vec3::new(0.0, 0.0, eye_z.signum()), eye)
 }
 
-/// Identity model with `tint` and `opacity` applied.
 pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
     GpuMeshUniform {
         tint,

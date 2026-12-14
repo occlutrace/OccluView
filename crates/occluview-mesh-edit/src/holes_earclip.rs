@@ -1,20 +1,16 @@
-//! Planar ear-clipping of one boundary loop, in local ring indices. Rims above
-//! `MAX_SMALL_EARCLIP_EDGES` use the linked-ring path with a bounded work budget; an
-//! empty result means the rim was refused.
+//! Planar ear-clipping of one boundary loop, in local ring indices.
 
 use glam::Vec3;
 
 use crate::numeric::basis_from_normal;
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Rims up to this many edges use the quadratic ear-clip; longer rims use the linked ring.
+/// Rims up to this many edges use the quadratic ear-clip.
 const MAX_SMALL_EARCLIP_EDGES: usize = 64;
 
-/// Reflex-list entries one large ear-clip may visit before the rim is refused.
 const LARGE_EARCLIP_WORK_BUDGET: u64 = 50_000_000;
 
-/// Planar ear-clip of one boundary loop, in local ring indices; emits the reverse twin
-/// of the side faces' boundary edges. An empty result means the rim was refused.
+/// Planar ear-clip of one boundary loop; an empty result means the rim was refused.
 pub(crate) fn ear_clip_cap(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -84,8 +80,7 @@ pub(crate) fn ear_clip_cap(
         cap_triangles.push([ring[0], ring[2], ring[1]]);
     }
 
-    // A simple polygon of N vertices gives N - 2 faces; a stalled clip is refused
-    // wholesale rather than emitted as a partial cap.
+    // A stalled clip is refused rather than emitted as a partial cap.
     if cap_triangles.len() != loop_len - 2 {
         return Ok(Vec::new());
     }
@@ -121,8 +116,8 @@ pub(crate) fn vertex_position(
         })
 }
 
-/// Ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]: linked ring, containment tested
-/// against reflex vertices only. Rims past `u16::MAX` are skipped, not an error.
+/// Ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past `u16::MAX`
+/// yield an empty result.
 fn ear_clip_cap_linked_ring(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -132,14 +127,13 @@ fn ear_clip_cap_linked_ring(
         return Ok(Vec::new());
     }
 
-    // f64 centroid: f32 sums over the loop would drift.
+    // f64 centroid: f32 sums would drift.
     let mut centroid_sum = glam::DVec3::ZERO;
     for &vertex_index in boundary_loop {
         centroid_sum += vertex_position(mesh, vertex_index)?.as_dvec3();
     }
     let centroid = (centroid_sum / centroid_denominator(loop_len)).as_vec3();
 
-    // Newell normal about the centroid avoids f32 cancellation far from the origin.
     let mut normal = Vec3::ZERO;
     for index in 0..loop_len {
         let current = vertex_position(mesh, boundary_loop[index])? - centroid;
@@ -175,7 +169,6 @@ fn ear_clip_cap_linked_ring(
     let mut cap_triangles: Vec<[usize; 3]> = Vec::with_capacity(loop_len - 2);
     let mut alive = loop_len;
     let mut current = 0_usize;
-    // Work bound in reflex-list entries; a stalled rim is refused, not run for minutes.
     let mut work_left = LARGE_EARCLIP_WORK_BUDGET;
     while alive > 3 {
         let mut scanned = 0_usize;
@@ -208,8 +201,8 @@ fn ear_clip_cap_linked_ring(
                     }
                 }
                 reflex_list.retain(|&index| is_reflex[index]);
-                // Skip a vertex before the next clip: consecutive corners rebuild a fan
-                // of near-parallel chords, and refinement of that fan explodes.
+                // Skip one vertex before the next clip: consecutive corners rebuild a
+                // fan that explodes under refinement.
                 current = ring.next[i2];
                 clipped = true;
                 break;
@@ -237,7 +230,6 @@ fn centroid_denominator(loop_len: usize) -> f64 {
     f64::from(u16::try_from(loop_len).unwrap_or(u16::MAX))
 }
 
-/// Doubly linked ring over the live rim vertices; unlinked vertices keep stale links.
 struct LinkedRing {
     prev: Vec<usize>,
     next: Vec<usize>,
@@ -250,7 +242,6 @@ impl LinkedRing {
         Self { prev, next }
     }
 
-    /// Remove `index`; its own links go stale.
     fn unlink(&mut self, index: usize) {
         let (p, n) = (self.prev[index], self.next[index]);
         self.next[p] = n;
@@ -258,7 +249,6 @@ impl LinkedRing {
     }
 }
 
-/// Winding cross product at `i1`; positive is convex for a CCW ring.
 fn cross_z(projected: &[[f32; 2]], i0: usize, i1: usize, i2: usize) -> f32 {
     let a = projected[i0];
     let b = projected[i1];

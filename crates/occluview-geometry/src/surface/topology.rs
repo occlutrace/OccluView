@@ -1,12 +1,7 @@
 //! Edge and vertex pseudonormals, open-border flags and winding coherence for an
-//! indexed triangle set.
-//!
-//! Kept triangles occupy slots; zero-area connectors add edge uses and may add
-//! dense vertex ids, but no face normal, traversal direction or slot. Normals are
-//! in the build frame and unit unless their summed contributions cancel: an edge
-//! normal is the normalized sum of the unit face normals of the kept triangles
-//! that use it, and a vertex normal is the normalized angle-weighted sum of the
-//! kept unit face normals at that vertex.
+//! indexed triangle set. Zero-area connectors add edge uses and vertex ids but no
+//! face normal, direction or slot; normals are unit sums of kept face normals in the
+//! build frame, zero when the contributions cancel.
 
 use std::collections::HashMap;
 
@@ -17,31 +12,25 @@ use crate::ClosestTriangleFeature;
 use super::control::allocated_vec;
 use super::{GeometryControl, GeometryStop};
 
-/// Per-slot data for the kept triangles and per-welded-vertex normals and border
-/// flags, including vertices that appear only in connectors.
+/// Per-slot triangle data plus welded-vertex normals and border flags, including connector-only vertices.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
     /// Dense id, in first-use order, of the weld representative at each corner.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
     /// Unit pseudonormal of edge `k` of each slot; zero when the summed normals cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
-    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle, kept or
-    /// connector.
+    /// Bit `k` set when edge `k` of the slot is used by exactly one triangle.
     pub(super) edge_border: Vec<u8>,
     /// Angle-weighted unit pseudonormal of each welded vertex; zero when the sum cancels.
     pub(super) vertex_normals: Vec<Vec3>,
     /// Whether the welded vertex is an endpoint of an edge whose border bit is set.
     pub(super) vertex_border: Vec<bool>,
-    /// Whether every edge of a kept slot is used at most twice and every twice-used
-    /// edge has zero net traversal direction; connector uses add no direction, so an
-    /// edge shared by one kept triangle and one connector has a net direction.
+    /// Whether every edge is used at most twice with zero net direction when used twice; connector uses add no direction.
     pub(super) orientation_coherent: bool,
 }
 
 impl Topology {
-    /// Unit pseudonormal at `feature` of `slot` and whether that feature is an open
-    /// border; an `Edge` or `Corner` id wraps modulo 3. An unusable stored edge or
-    /// vertex normal falls back to `face`, and a face feature is never a border.
+    /// Unit pseudonormal at `feature` of `slot` and whether it is an open border; an `Edge` or `Corner` id wraps modulo 3, an unusable normal falls back to `face`, and a face is never a border.
     pub(super) fn feature_normal(
         &self,
         slot: usize,
@@ -101,8 +90,7 @@ struct EdgeUse {
     direction_sum: i32,
 }
 
-/// Accumulates edge incidence for kept and connector triangles, remaps welded ids
-/// to dense ids and builds the finished [`Topology`].
+/// Accumulates edge incidence and weld ids, then builds the finished [`Topology`].
 #[derive(Default)]
 pub(super) struct TopologyBuilder {
     dense_ids: HashMap<usize, u32>,
@@ -112,8 +100,7 @@ pub(super) struct TopologyBuilder {
 }
 
 impl TopologyBuilder {
-    /// Reserve for at most `vertices` welded vertices and `triangles` triangles; a
-    /// refused reservation returns the control's stop reason.
+    /// Reserve for `vertices` welded vertices and `triangles` triangles; a refused reservation returns the control's stop reason.
     pub(super) fn with_capacity(
         vertices: usize,
         triangles: usize,
@@ -135,7 +122,6 @@ impl TopologyBuilder {
         })
     }
 
-    /// Dense id of weld representative `vertex`, assigned on first use.
     fn id(&mut self, vertex: usize) -> u32 {
         let next = u32::try_from(self.vertex_sums.len()).unwrap_or(u32::MAX);
         let id = *self.dense_ids.entry(vertex).or_insert(next);
@@ -150,9 +136,7 @@ impl TopologyBuilder {
         (a.min(b), a.max(b))
     }
 
-    /// Record a zero-area triangle; `vertices` holds one weld representative per
-    /// corner. Its edges add a use but no normal or direction, so a kept edge it
-    /// shares loses its border bit and the winding verdict becomes false.
+    /// Record a zero-area triangle; its edges add a use but no normal or direction, so a shared kept edge loses its border bit.
     pub(super) fn add_connector(
         &mut self,
         vertices: [usize; 3],
@@ -169,9 +153,7 @@ impl TopologyBuilder {
         Ok(())
     }
 
-    /// Append a non-degenerate triangle; `vertices` holds one weld representative per
-    /// corner, `corners` are its transformed points in the same order and `unit_normal`
-    /// is its unit face normal in the build frame. The slot is the next insertion index.
+    /// Append a non-degenerate triangle at the next slot; `corners` are transformed points matching `vertices`.
     pub(super) fn add_kept(
         &mut self,
         vertices: [usize; 3],
@@ -206,9 +188,7 @@ impl TopologyBuilder {
         Ok(())
     }
 
-    /// Consume the builder and produce edge and vertex pseudonormals, open-border
-    /// flags and the winding verdict. Fails when the control stops or an allocation
-    /// is refused.
+    /// Consume the builder and produce the finished [`Topology`]; fails when the control stops or an allocation is refused.
     pub(super) fn finish(self, control: &GeometryControl) -> Result<Topology, GeometryStop> {
         let mut vertex_border = allocated_vec(self.vertex_sums.len(), control)?;
         let mut vertex_normals = allocated_vec(self.vertex_sums.len(), control)?;
@@ -327,7 +307,7 @@ mod tests {
         builder
             .add_kept([0, 1, 2], &[corners[0], corners[1], corners[2]], DVec3::Z, &control)
             .unwrap();
-        // The same +Z normal is reused; only the index order decides coherence.
+        // Same +Z normal; only the index order decides coherence.
         builder
             .add_kept([2, 0, 3], &[corners[2], corners[0], corners[3]], DVec3::Z, &control)
             .unwrap();

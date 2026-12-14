@@ -1,5 +1,4 @@
-//! Surface data a cap reads around its rim: vertex adjacency, the scan triangle across
-//! each rim edge, and the surface triangles on the rim.
+//! Surface data a cap reads around its rim.
 
 use std::collections::{HashMap, HashSet};
 
@@ -12,10 +11,8 @@ use super::MeshEditBuffers;
 /// Surface triangles whose three corners all lie on the rim, as sorted rim-local triples.
 pub(super) type TakenTriangles = HashSet<[usize; 3]>;
 
-/// Neighbor rings kept around the rim when testing a cap for piercing.
 const GUARD_RING_DEPTH: usize = 2;
 
-/// Undirected vertex adjacency, without duplicate neighbors.
 pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> {
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); mesh.vertices.len()];
     for triangle in mesh.indices.as_chunks::<3>().0 {
@@ -62,8 +59,7 @@ pub(super) fn rim_neighbourhood(
     seen
 }
 
-/// For each rim edge, the scan-side hinge data the triangle across it adds; default
-/// when that triangle is missing or a corner position is out of range.
+/// Per rim edge, the hinge data of the triangle across it; default when missing.
 pub(super) fn rim_outside_support(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -95,7 +91,6 @@ pub(super) fn rim_outside_support(
         .collect()
 }
 
-/// Surface triangles that lie entirely on `boundary_loop`.
 pub(super) fn rim_taken_triangles(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

@@ -17,15 +17,13 @@ pub(super) const MAGNITUDE_RAMP: [(f64, [u8; 3]); 9] = [
     (1.0, [222, 77, 57]),
 ];
 
-/// One sRGB RGBA color per entry of `map.signed_mm`; entries that are not
-/// [`Validity::Measured`] or not finite use `NO_DATA_COLOR`. Color is display-only.
+/// One sRGB RGBA color per entry of `map.signed_mm`; unmeasured entries use `NO_DATA_COLOR`.
 #[must_use]
 pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]> {
     map.signed_mm
         .par_iter()
         .zip(map.validity.par_iter())
         .map(|(value, state)| {
-            // Non-finite measured values are no data; paint them gray.
             if *state == Validity::Measured && value.is_finite() {
                 ramp_color(f64::from(*value), ramp)
             } else {
@@ -36,10 +34,7 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
 }
 
 /// Display sRGB color for one deviation value in millimeters.
-///
-/// Tolerance does not affect the mapping. A non-finite value maps to a table end:
-/// magnitude mode reads hot, signed mode reads the end for the sign bit of
-/// `value_mm`. `bands` quantizes the position and `mode` selects magnitude or signed.
+/// A non-finite value maps to a table end; tolerance does not affect the mapping.
 #[must_use]
 pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     let magnitude = value_mm.abs();
@@ -49,7 +44,6 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
         let low = ramp.min_mm.max(0.0).min(ramp.scale_mm);
         ((magnitude - low) / (ramp.scale_mm - low).max(f64::EPSILON)).clamp(0.0, 1.0)
     } else if magnitude == 0.0 {
-        // Zero range: exact zero maps to the cool stop; any nonzero magnitude maps to the hot stop.
         0.0
     } else {
         1.0
@@ -61,7 +55,6 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     }
     let position = match ramp.mode {
         RampMode::Magnitude => position,
-        // Signed spans the table with zero at the green center.
         RampMode::Signed => f64::midpoint(position.copysign(value_mm), 1.0),
     };
     let [red, green, blue] = sample_ramp(&MAGNITUDE_RAMP, position);
@@ -96,9 +89,7 @@ fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
 }
 
 /// Display scale from the summary p95, rounded up to a listed step.
-///
-/// The scale is at least 0.01 mm; above the last listed step it rounds up to a whole
-/// millimeter. Without a summary, or with a non-finite p95, it returns 0.01 mm.
+/// The floor is 0.01 mm; without a finite p95 it is 0.01 mm.
 #[must_use]
 pub fn suggested_scale_mm(stats: &DeviationStats) -> f64 {
     const FLOOR_MM: f64 = 0.01;

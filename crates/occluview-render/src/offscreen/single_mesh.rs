@@ -15,9 +15,7 @@ impl Offscreen {
     /// the identity model matrix, so the camera must frame it.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
+    /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
         clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -93,9 +91,7 @@ impl Offscreen {
     /// Render `mesh` with an active clip plane.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
+    /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
         clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
@@ -206,9 +202,7 @@ impl Offscreen {
     /// Render a cut view with an auto-framed orthographic camera.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
+    /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     pub async fn render_cut_view_with_deadline(
         &self,
         mesh: &Mesh,
@@ -231,13 +225,11 @@ impl Offscreen {
         .await
     }
 
-    /// Render `mesh` with the cut plane applied; the cross-section is capped when
-    /// the plane is enabled and `cut.show_hollow` is false.
+    /// Render `mesh` with the cut plane applied; the cross-section is capped unless
+    /// `cut.show_hollow` is set.
     ///
     /// # Errors
-    ///
-    /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
-    /// [`RenderError::ReadbackTimeout`] when the readback misses the deadline.
+    /// Returns [`RenderError`] on device loss, map failure or readback timeout.
     #[allow(
         clippy::unused_async,
         clippy::too_many_lines,

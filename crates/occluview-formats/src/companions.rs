@@ -10,22 +10,17 @@ use crate::error::FormatError;
 use crate::read::read_file_bytes_with_limit;
 use crate::texture_decode::decode_embedded_raster;
 
-/// Largest material library read, in bytes.
 const MAX_MATERIAL_LIBRARY_BYTES: u64 = 1 << 20;
 
-/// Material libraries tried for one OBJ, in file order. Later `mtllib` lines are
-/// ignored so a crafted file cannot force unbounded library reads.
+/// Material libraries tried per OBJ; later `mtllib` lines are ignored.
 const MAX_MATERIAL_LIBRARIES: usize = 64;
 
-/// Largest companion image read, in bytes.
 pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
 
-/// Image extensions tried for a same-stem companion. Matched case-insensitively.
 const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
-/// Find and decode the texture this mesh file names beside itself; a mesh with
-/// no named or same-stem image, a missing image, or an undecodable image yields
-/// `Ok(None)`.
+/// Find and decode the texture this mesh names beside itself; absent or
+/// undecodable images yield `Ok(None)`.
 ///
 /// # Errors
 /// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
@@ -43,8 +38,7 @@ pub(crate) fn find(
     Ok(decode_embedded_raster(image_bytes.as_slice(), "texture beside the mesh").ok())
 }
 
-/// Attach the texture [`find`] returned, unless the mesh already has one or has
-/// no UVs.
+/// Attach `atlas` unless the mesh already has a texture or has no UVs.
 pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
     if mesh.texture().is_some() || !mesh.has_uvs() {
         return;
@@ -54,12 +48,10 @@ pub(crate) fn attach(mesh: &mut Mesh, atlas: Option<MeshTexture>) {
     }
 }
 
-/// The image a mesh file names; otherwise the same-stem image when no face
-/// material is set (OBJ) or no `TextureFile` is named (PLY).
+/// The image the file names, else the same-stem image when it sets no material.
 fn locate(path: &Path, kind: LocateKind, bytes: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    // A relative path from a command line has an empty parent; its files are in the
-    // working directory.
+    // A command-line relative path has an empty parent; its files are in the working directory.
     let directory = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
@@ -102,9 +94,7 @@ impl LocateKind {
     }
 }
 
-/// The image of the material the first face uses; for an OBJ with no `usemtl`,
-/// the first library section that names an existing image. At most
-/// `MAX_MATERIAL_LIBRARIES` libraries are read.
+/// Image of the material the first face uses, else the first library naming an image.
 fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let used = used_face_material(obj);
     for library in directive_values(obj, "mtllib").take(MAX_MATERIAL_LIBRARIES) {
@@ -154,8 +144,7 @@ fn unsupported_material(property: &str) -> FormatError {
     }
 }
 
-/// Validate the values this reader interprets in the selected MTL section; a
-/// value it cannot represent returns `Deferred`, other properties are ignored.
+/// Validate the values this reader interprets; unrepresentable ones return `Deferred`.
 fn validate_material_properties(lines: &[&str]) -> Result<(), FormatError> {
     for line in lines {
         let tokens: Vec<_> = without_inline_comment(line)
@@ -239,8 +228,7 @@ fn used_face_material(obj: &[u8]) -> Option<String> {
     current
 }
 
-/// Values of `keyword` in an OBJ or MTL file, in file order. Leading `-` options
-/// are removed and whitespace inside a value is collapsed.
+/// `keyword` values in file order, options stripped, inner whitespace collapsed.
 fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item = String> + 'a {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     std::str::from_utf8(bytes)
@@ -261,12 +249,10 @@ fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item
         })
 }
 
-/// All [`directive_values`] for `keyword`.
 fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
     directive_values(bytes, keyword).collect()
 }
 
-/// Remove leading `-` options and their arguments from a directive value.
 fn strip_options(tokens: &mut Vec<&str>) {
     loop {
         let Some(option) = tokens.first().copied() else {
@@ -303,8 +289,8 @@ fn strip_options(tokens: &mut Vec<&str>) {
     }
 }
 
-/// Resolve `name` against `directory` and refuse anything outside `root`, by
-/// `..` or symlink; a case-only difference is matched by reading the directory.
+/// Resolve `name` under `directory`, refusing anything outside `root` by `..` or
+/// symlink. A case-only difference is matched by reading the directory.
 fn confined_path(root: &Path, directory: &Path, name: &str) -> Option<PathBuf> {
     let name = name.replace('\\', "/");
     let root = root.canonicalize().ok()?;
@@ -358,11 +344,10 @@ fn confined_path(root: &Path, directory: &Path, name: &str) -> Option<PathBuf> {
     resolved.starts_with(&root).then_some(resolved)
 }
 
-/// An image whose name is the mesh stem or `<stem>_texture`.
 fn same_stem_image(path: &Path, directory: &Path) -> Option<PathBuf> {
     let stem = path.file_stem()?.to_string_lossy().to_lowercase();
     let entries = std::fs::read_dir(directory).ok()?;
-    // Case-insensitive: `scan.PNG` matches `scan`, but only the listed extensions count.
+    // Case-insensitive; only the listed extensions count.
     let mut found: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
@@ -379,7 +364,6 @@ fn same_stem_image(path: &Path, directory: &Path) -> Option<PathBuf> {
                 && candidate.is_file()
         })
         .collect();
-    // Never pick an arbitrary image when two match.
     if found.len() != 1 {
         return None;
     }

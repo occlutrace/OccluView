@@ -6,12 +6,11 @@ use super::primitive::emit_primitive;
 use super::schema;
 use crate::error::FormatError;
 
-/// Nodes already entered; a repeated index is malformed, which bounds cycles and
-/// rejects shared child nodes.
+/// Nodes already entered; a repeated index is malformed, bounding cycles and
+/// shared children.
 struct VisitedNodes(Vec<bool>);
 
-/// Node nesting limit, root at 0; a node at depth `MAX_NODE_DEPTH` is rejected
-/// before it recurses.
+/// Nesting limit, root at 0; a node at this depth is rejected before it recurses.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {
@@ -39,7 +38,6 @@ enum SceneMaterial {
     Assigned(usize),
 }
 
-/// One document traversal: builder, material state and a visit set spanning every root.
 pub(super) struct SceneWalk<'a> {
     doc: &'a schema::Document,
     bin_chunk: &'a [u8],
@@ -64,7 +62,6 @@ impl<'a> SceneWalk<'a> {
         }
     }
 
-    /// Emit `node_idx` and everything under it, placed by `parent_transform`.
     pub(super) fn emit_node(
         &mut self,
         node_idx: usize,

@@ -1,5 +1,4 @@
-//! Meshes and field helpers for the contact tests: flat plates, their
-//! compositions, and the plumbing that turns a pair into a field.
+//! Mesh fixtures and field helpers for the contact tests.
 
 // Each test binary uses a different subset of the fixtures.
 #![allow(dead_code)]
@@ -16,7 +15,7 @@ pub struct Mesh {
 }
 
 impl Mesh {
-    /// Build a mesh from `points` in millimeters, narrowing each coordinate to f32.
+    /// Builds a mesh from `points` in millimeters, narrowed to f32.
     pub fn new(points: &[[f64; 3]], indices: &[u32]) -> Self {
         let mut positions = Vec::with_capacity(points.len() * 3);
         for point in points {
@@ -30,7 +29,7 @@ impl Mesh {
         }
     }
 
-    /// Triangle soup over this mesh with no mask, so every vertex is included.
+    /// Triangle soup over every vertex.
     pub fn soup(&self) -> Soup<'_> {
         Soup {
             positions: &self.positions,
@@ -43,8 +42,7 @@ impl Mesh {
         self.positions.len() / 3
     }
 
-    /// Vertex `index` as `[x, y, z]` in millimeters. Panics when the index has
-    /// no three-position entry.
+    /// Vertex `index` as `[x, y, z]` in millimeters; panics when out of range.
     pub fn vertex(&self, index: usize) -> [f64; 3] {
         let offset = index * 3;
         [
@@ -55,8 +53,7 @@ impl Mesh {
     }
 }
 
-/// A flat plate spanning `[-half_x, half_x]` by `[-half_y, half_y]` at height `z_mm`,
-/// split into `cells_x` by `cells_y` quads; the normal is +z unless `flip` reverses the winding.
+/// Flat plate at height `z_mm` split into a `cells_x` by `cells_y` quad grid.
 // Six independent geometry parameters; the threshold is five in clippy.toml.
 #[allow(clippy::too_many_arguments)]
 pub fn plate(
@@ -95,8 +92,7 @@ pub fn plate(
     Mesh::new(&points, &indices)
 }
 
-/// One quad: two triangles spanning `[x0, x1] × [y0, y1]` at height `z_mm`.
-/// The normal is +z when `flip` is false.
+/// One quad spanning `[x0, x1]` by `[y0, y1]` at `z_mm`; normal is +z unless `flip`.
 // Six independent geometry parameters; the threshold is five in clippy.toml.
 #[allow(clippy::too_many_arguments)]
 pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
@@ -114,7 +110,7 @@ pub fn quad(x0: f64, x1: f64, y0: f64, y1: f64, z_mm: f64, flip: bool) -> Mesh {
     Mesh::new(&points, &indices)
 }
 
-/// Concatenates `meshes` in order, offsetting each mesh's indices by the vertices already added.
+/// Concatenates `meshes` in order, offsetting each mesh's indices.
 pub fn combine(meshes: &[Mesh]) -> Mesh {
     let mut combined = Mesh::default();
     for mesh in meshes {
@@ -127,12 +123,12 @@ pub fn combine(meshes: &[Mesh]) -> Mesh {
     combined
 }
 
-/// Contact field for `subject` against `antagonist` under the default settings.
+/// Contact field for the pair under the default settings.
 pub fn field(subject: &Mesh, antagonist: &Mesh) -> ContactField {
     field_with(subject, antagonist, ContactSettings::default())
 }
 
-/// Contact field for the pair under `settings`, with a fresh cancel flag.
+/// Contact field for the pair under `settings`.
 pub fn field_with(subject: &Mesh, antagonist: &Mesh, settings: ContactSettings) -> ContactField {
     measure(subject, antagonist, settings, &CancelFlag::new())
 }
@@ -154,7 +150,7 @@ fn measure(
     compute_contact_field(subject.soup(), antagonist.soup(), settings, cancel)
 }
 
-/// How far along a run of `count` samples index `index` sits, in 0..=1.
+/// Fraction of a run of `count` samples at `index`, in 0..=1.
 fn index_fraction(index: usize, count: usize) -> f64 {
     if count == 0 {
         0.0

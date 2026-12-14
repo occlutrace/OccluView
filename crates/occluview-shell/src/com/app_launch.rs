@@ -8,8 +8,6 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use super::module::own_unpinned_dll_module;
 
-/// Path of `occluview.exe` in this DLL's directory, or `None` when the module
-/// path cannot be read or does not fit the fixed buffer.
 fn resolve_app_exe() -> Option<HSTRING> {
     let module = own_unpinned_dll_module().ok()?;
 
@@ -23,7 +21,6 @@ fn resolve_app_exe() -> Option<HSTRING> {
     super::sibling_path(&dll_path, crate::APP_EXE_NAME)
 }
 
-/// Quoted `ShellExecuteW` parameter that keeps every UTF-16 unit of `path`.
 fn quoted_path_parameter(path: &Path) -> HSTRING {
     let mut wide = Vec::with_capacity(path.as_os_str().len() + 2);
     wide.push(u16::from(b'"'));
@@ -32,14 +29,12 @@ fn quoted_path_parameter(path: &Path) -> HSTRING {
     HSTRING::from_wide(&wide)
 }
 
-/// Open path in occluview.exe beside this DLL; a missing executable or a
-/// ShellExecuteW failure is logged and not returned.
+/// Open `path` in occluview.exe beside this DLL; failures are logged, not returned.
 pub(super) fn launch_in_app(hwnd: HWND, path: &Path) {
     let Some(exe) = resolve_app_exe() else {
         tracing::warn!("could not resolve occluview.exe next to the shell DLL");
         return;
     };
-    // The app has no `--edit` verb, so pass only the file path.
     let params = quoted_path_parameter(path);
     // SAFETY: all string pointers stay alive across this synchronous call.
     let result = unsafe {

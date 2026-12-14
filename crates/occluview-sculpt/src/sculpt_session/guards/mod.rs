@@ -11,8 +11,7 @@ mod triangle;
 /// Rollback waves attempted before the fallback that zeroes every proposal.
 const MAX_ROLLBACK_WAVES: usize = 24;
 
-/// Smallest allowed ratio of a face's doubled area to the area it is compared
-/// against in rollback, split and remesh checks.
+/// Smallest allowed area ratio in rollback, split and remesh checks.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
 
 /// One-sided draw floor, in mm squared of doubled area.
@@ -35,9 +34,8 @@ impl SculptSession {
         }
     }
 
-    /// Clamp an Erode target so wallward motion stops at half of the measured
-    /// thickness beyond a 0.8 mm margin, floored at zero; the whole step is
-    /// scaled, so tangential motion survives.
+    /// Clamp an Erode target so wallward motion stops at the wall reserve.
+    /// The whole step scales, so tangential motion survives.
     pub(super) fn guard_remove_wall(
         &mut self,
         group: u32,
@@ -80,8 +78,7 @@ impl SculptSession {
     }
 }
 
-/// Estimate of the doubled-area error from `f32` position storage, for both
-/// measures, in square millimeters.
+/// Estimated doubled-area error from `f32` positions, in square millimeters.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

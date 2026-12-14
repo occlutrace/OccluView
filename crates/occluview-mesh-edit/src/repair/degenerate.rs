@@ -48,9 +48,8 @@ fn position_f64(vertices: &[EditVertex], index: u32) -> DVec3 {
     DVec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))
 }
 
-/// Pass 3: drop duplicate faces, keyed by the sorted index triple; the lowest
-/// triangle index survives, and a face plus its reverse twin counts as a
-/// duplicate.
+/// Pass 3: drop duplicate faces keyed by the sorted index triple; the lowest index
+/// survives, and a face plus its reverse twin counts as a duplicate.
 pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let triangle_count = mesh.triangle_count();
     if triangle_count < 2 {

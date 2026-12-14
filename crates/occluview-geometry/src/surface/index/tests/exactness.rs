@@ -98,7 +98,6 @@ fn a_query_on_a_shared_edge_breaks_the_tie_the_same_way_a_full_scan_does() {
     let (positions, indices) = awkward_mesh();
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
 
-    // Vertices, edge midpoints and quad diagonals exercise the tie-break.
     for j in 0..11 {
         for i in 0..11 {
             let x = f64::from(i) * 0.9;
@@ -156,7 +155,6 @@ fn a_tie_one_shell_further_out_still_wins_on_the_lower_index() {
         index.cell_size()
     );
 
-    // Equal distance to both sheets, so the lower triangle index must win.
     let query = DVec3::new(3.0, 4.0, 15.0);
     let hit = index.nearest(query, 20.0).unwrap();
     assert!(
@@ -169,17 +167,13 @@ fn a_tie_one_shell_further_out_still_wins_on_the_lower_index() {
 
 #[test]
 fn a_tie_with_a_corner_one_ulp_inside_a_cell_face_keeps_the_lower_source() {
-    // Two 3-4-5 facets on z = 0 with the lower source first: its nearest corner
-    // projects to (-5, 0, 0), the other facet's to (3, 4, 0), both 5 from the
-    // query. The distant ballast triangle makes the grid cell wider than 10.
+    // Both facets tie at the query; the distant ballast triangle widens the cell.
     let positions = [
-        -5.0f32, 0.0, 0.0, -8.0, 0.0, 0.0, -5.0, -4.0, 0.0, //
-        3.0, 4.0, 0.0, 6.0, 4.0, 0.0, 3.0, 8.0, 0.0, //
+        -5.0f32, 0.0, 0.0, -8.0, 0.0, 0.0, -5.0, -4.0, 0.0,
+        3.0, 4.0, 0.0, 6.0, 4.0, 0.0, 3.0, 8.0, 0.0,
         -41.0, 0.0, 0.0, -33.0, 0.0, 0.0, -37.0, 5.0, 0.0,
     ];
     let indices = [0u32, 1, 2, 3, 4, 5, 6, 7, 8];
-    // A scale a few ulps above 1 and the translation that keeps the two corners
-    // on their 5 mm tie put the cell face on the lower corner.
     let scale = 1.0 + 19.0 * f64::EPSILON;
     let shift = scale - (5.0 - 4.0 * scale * scale).sqrt();
     let frame = DAffine3 {

@@ -13,25 +13,24 @@ pub struct MeshBuilder {
     outgrew_source: bool,
 }
 
-/// Bytes charged per pushed vertex; must equal size_of::<Vertex>().
+/// Bytes charged per pushed vertex.
 const BYTES_PER_VERTEX: u64 = 36;
 
-/// Bytes charged per pushed index; must equal size_of::<u32>().
+/// Bytes charged per pushed index.
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
-    /// Geometry budget per source byte applied by [`Self::from_input_of`]; a mesh
-    /// that exceeds it fails with [`CoreError::MeshOutgrewItsSource`].
+    /// Geometry budget per source byte set by [`Self::from_input_of`].
     pub const MAX_GEOMETRY_BYTES_PER_INPUT_BYTE: u64 = 12;
 
-    /// Create an empty builder with no byte budget.
+    /// Empty builder, no byte budget.
     #[inline]
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Configure the builder to produce a point cloud, ignoring any pushed indices.
+    /// Produce a point cloud, ignoring pushed indices.
     #[inline]
     #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {
@@ -39,12 +38,12 @@ impl MeshBuilder {
         self
     }
 
-    /// Record that the source supplies texture coordinates, including an all-zero channel.
+    /// Mark the source as supplying texture coordinates, even an all-zero channel.
     pub fn mark_texture_coordinates(&mut self) {
         self.uvs_declared = true;
     }
 
-    /// Name the mesh produced by [`Self::build`] or [`Self::build_for_preview`].
+    /// Name the built mesh.
     #[inline]
     #[must_use]
     pub fn with_name(mut self, name: impl Into<String>) -> Self {
@@ -52,8 +51,7 @@ impl MeshBuilder {
         self
     }
 
-    /// Bound the geometry by the source size; over-budget pushes are dropped and
-    /// finalization fails.
+    /// Bound geometry by source size; over-budget pushes are dropped and finalization fails.
     #[inline]
     #[must_use]
     pub const fn from_input_of(mut self, input_bytes: usize) -> Self {
@@ -74,9 +72,8 @@ impl MeshBuilder {
             + (self.indices.len() as u64).saturating_mul(BYTES_PER_INDEX)
     }
 
-    /// Reserve space for `vertices` vertices and `indices` indices. The reservation
-    /// is not charged against the budget set by [`Self::from_input_of`]; a caller
-    /// that derives the counts from file data must bound them itself.
+    /// Reserve capacity for `vertices` and `indices`. Not charged against the budget,
+    /// so a caller deriving the counts from file data must bound them.
     #[inline]
     #[must_use]
     pub fn reserve(mut self, vertices: usize, indices: usize) -> Self {
@@ -85,8 +82,8 @@ impl MeshBuilder {
         self
     }
 
-    /// Push a vertex and return its index. Over budget the vertex is dropped, the
-    /// last stored index is returned (0 when none is stored), and finalization fails.
+    /// Push a vertex and return its index. Over budget the vertex is dropped and the
+    /// last stored index returned (0 when empty); finalization then fails.
     #[inline]
     pub fn push_vertex(&mut self, v: Vertex) -> u32 {
         if !self.within_budget(BYTES_PER_VERTEX) {
@@ -98,14 +95,13 @@ impl MeshBuilder {
         idx
     }
 
-    /// Assign texture coordinates per face corner, splitting vertices where one
-    /// position needs several coordinates and marking the mesh as UV-mapped.
-    /// Does nothing when `uvs.len()` differs from the index count.
+    /// Assign per-corner UVs, splitting vertices that need several. Does nothing
+    /// when `uvs.len()` differs from the index count.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
         use std::collections::hash_map::Entry;
         use std::collections::HashMap;
 
-        // `-0.0` and `0.0` are one coordinate; every other value compares by bits.
+        // `-0.0` and `0.0` are one coordinate; others compare by bits.
         let key = |uv: [f32; 2]| uv.map(|value| if value == 0.0 { 0 } else { value.to_bits() });
         if uvs.len() != self.indices.len() {
             return;
@@ -121,8 +117,7 @@ impl MeshBuilder {
                 continue;
             };
             let Some(slot) = first.get_mut(at) else {
-                // A vertex index the builder did not produce; `build` and
-                // `build_for_preview` refuse it.
+                // Index the builder did not produce; `build` refuses it.
                 continue;
             };
             let wanted = key(*uv);
@@ -188,22 +183,18 @@ impl MeshBuilder {
         })
     }
 
-    /// Finalize into a [`Mesh`], validating indices. Errors are those of [`Mesh::new`].
+    /// Finalize into a [`Mesh`], validating indices.
     ///
     /// # Errors
-    ///
-    /// Returns [`CoreError::MeshOutgrewItsSource`] if a push exceeded the byte budget,
-    /// or an error from [`Mesh::new`] for invalid indices.
+    /// [`CoreError::MeshOutgrewItsSource`] over budget, or an error from [`Mesh::new`].
     pub fn build(self) -> Result<Mesh, CoreError> {
         self.finish(Mesh::new)
     }
 
-    /// Finalize for rendering rather than editing; errors are those of [`Mesh::new_for_preview`].
+    /// Finalize for rendering rather than editing.
     ///
     /// # Errors
-    ///
-    /// Returns [`CoreError::MeshOutgrewItsSource`] if a push exceeded the byte budget,
-    /// or an error from [`Mesh::new_for_preview`] for invalid indices.
+    /// [`CoreError::MeshOutgrewItsSource`] over budget, or an error from [`Mesh::new_for_preview`].
     pub fn build_for_preview(self) -> Result<Mesh, CoreError> {
         self.finish(Mesh::new_for_preview)
     }

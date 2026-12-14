@@ -1,5 +1,4 @@
-//! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture, view, sampler and
-//! group-2 bind group.
+//! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture with its group-2 bind group.
 
 use occluview_core::MeshTexture;
 
@@ -94,20 +93,15 @@ pub(crate) fn linear_clamp_sampler(device: &wgpu::Device, label: &'static str) -
 }
 
 /// A texture resident on the GPU with its view, sampler and group-2 bind group.
-///
-/// Only `bind_group` and the `view`/`sampler` accessors are read. The other
-/// fields own the handles the bind group was created from.
 pub struct GpuTexture {
     #[allow(dead_code)]
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     sampler: wgpu::Sampler,
-    /// Inert 1x1 contact-field sentinel at binding 2.
     #[allow(dead_code)]
     contact_field: wgpu::Texture,
     #[allow(dead_code)]
     contact_field_view: wgpu::TextureView,
-    /// Group-2 bindings: base color texture, sampler, and contact-field sentinel.
     pub bind_group: wgpu::BindGroup,
 }
 
@@ -164,11 +158,9 @@ impl GpuTexture {
         )
     }
 
-    /// Upload `tex` with linear filtering and clamp-to-edge on all axes.
-    ///
-    /// A texture larger than the device's 2D limit is first boxed down to fit;
-    /// the uploaded copy keeps these sampler settings. A zero-sized texture
-    /// yields the white fallback.
+    /// Upload `tex` with linear filtering and clamp-to-edge on all axes; a texture over
+    /// the device's 2D limit is first boxed down. A zero-sized texture yields the white
+    /// fallback.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -192,8 +184,7 @@ impl GpuTexture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            // `Rgba8Unorm`, not sRGB: texel bytes are sampled as stored,
-            // with no sRGB decode.
+            // `Rgba8Unorm`, not sRGB: texel bytes are sampled as stored.
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],

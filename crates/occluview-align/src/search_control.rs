@@ -32,9 +32,8 @@ impl SearchControl {
         self.cancel.cancel();
     }
 
-    /// Cancellation first, then the lesser of the two wall allowances; a limit
-    /// stops the search once the elapsed time reaches it. `None` means the
-    /// search may continue.
+    /// Cancellation first, then the lesser wall allowance; `None` means the search
+    /// may continue.
     pub fn checkpoint(&self, caller_limit: Duration) -> Option<Completion> {
         if self.cancel.is_cancelled() {
             Some(Completion::Cancelled)
@@ -45,14 +44,12 @@ impl SearchControl {
         }
     }
 
-    /// Time elapsed since the search started.
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }
 
-    /// Geometry admission for one scan's index: no work or input-size ceilings
-    /// (the search enforces its own input limits), the shared deadline, and
-    /// `SURFACE_MEMORY_BYTES` of resident memory.
+    /// Geometry admission for one scan's index: no work ceilings, the shared
+    /// deadline, and `SURFACE_MEMORY_BYTES` of resident memory.
     pub(crate) fn surface_control(&self, settings: &SearchSettings) -> GeometryControl {
         GeometryControl::from_start(
             self.cancel.clone(),

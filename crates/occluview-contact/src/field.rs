@@ -1,5 +1,4 @@
-//! Per-vertex probe, settings, diagnostics, and the assembled field. The sign
-//! convention and units are defined on [`compute_contact_field`].
+//! Per-vertex probe, settings, diagnostics, and the assembled field they produce.
 
 use std::time::Instant;
 
@@ -16,14 +15,10 @@ use crate::{NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 /// Tuning for one contact measurement.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
-    /// Largest gap reported, in millimeters; farther gaps read as
-    /// [`NO_CONTACT_MM`]. A smaller positive value narrows only this gap gate;
-    /// penetration is searched to at least [`SEARCH_RADIUS_MM`]. Non-positive
-    /// or non-finite values use [`SEARCH_RADIUS_MM`], and a value above it also
-    /// widens the penetration search.
+    /// Largest gap reported, in millimeters; non-positive or non-finite values use
+    /// [`SEARCH_RADIUS_MM`]. A value above it also widens the penetration search.
     pub search_radius_mm: f64,
-    /// Replace each penetration patch with the signed value of its deepest
-    /// vertex when true.
+    /// Replace each penetration patch with its deepest vertex value.
     pub flatten_patches: bool,
 }
 
@@ -41,32 +36,25 @@ impl Default for ContactSettings {
 pub struct ContactDiagnostics {
     /// Wall-clock time of the whole measurement, in milliseconds.
     pub worker_ms: f64,
-    /// Vertex count of the subject surface.
     pub subject_verts: usize,
-    /// Vertex count of the antagonist surface.
     pub antagonist_verts: usize,
-    /// Subject vertices with a finite value: a gap at or inside the gap gate,
-    /// or a penetration within the search reach.
+    /// Vertices with a finite value.
     pub subject_measured: u32,
-    /// Antagonist vertices with a finite value: a gap at or inside the gap gate,
-    /// or a penetration within the search reach.
+    /// Vertices with a finite value.
     pub antagonist_measured: u32,
-    /// Subject vertices penetrating past `PENETRATION_EPS_MM`.
+    /// Vertices penetrating past `PENETRATION_EPS_MM`.
     pub subject_penetrating: u32,
-    /// Antagonist vertices penetrating past `PENETRATION_EPS_MM`.
+    /// Vertices penetrating past `PENETRATION_EPS_MM`.
     pub antagonist_penetrating: u32,
-    /// Contact clusters counted by the statistics pass.
     pub contacts: u32,
-    /// A spatial index could not be built for one side, so the field probed
-    /// through it is all [`NO_CONTACT_MM`] and the reading is incomplete.
+    /// A spatial index failed to build, so the reading is incomplete.
     pub index_failed: bool,
 }
 
 /// Signed contact measurements for both surfaces of one pair.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactField {
-    /// Per subject vertex: gap in millimeters, negative for penetration,
-    /// [`NO_CONTACT_MM`] when unmeasured.
+    /// Per subject vertex: signed gap in millimeters; [`NO_CONTACT_MM`] when unmeasured.
     pub subject_signed_mm: Vec<f32>,
     /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,
@@ -76,19 +64,12 @@ pub struct ContactField {
     pub diagnostics: ContactDiagnostics,
 }
 
-/// Measure `subject` against `antagonist`, both already posed into world space.
-/// Normals come from triangle winding, not imported vertex normals. Reversing
-/// the winding of the opposing surface reverses the normal that signs
-/// penetration, so the same overlap then reports its Euclidean gap, not a
-/// negated depth.
+/// Measure `subject` against `antagonist`, both posed in world space.
 ///
-/// `Soup::mask` drops any triangle with an excluded vertex from the index
-/// built from that soup. It does not remove that soup's vertices from probing,
-/// or the subject's triangles from the statistics pass.
+/// Normals come from triangle winding. `Soup::mask` drops triangles from the index
+/// only, not from probing or statistics.
 ///
-/// Cancellation is advisory. A run cancelled before it starts measures
-/// nothing; a run cancelled during probing returns whatever was measured,
-/// sometimes a complete field, and statistics cover only finite values.
+/// Cancellation is advisory: a cancelled run returns whatever it measured.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -156,10 +137,8 @@ pub fn compute_contact_field(
 /// Vertex-index interval at which a probe item consults the cancellation flag.
 const CANCEL_CHECK_STRIDE: usize = 4096;
 
-/// Measure every vertex of `positions` against `index`; slots are independent.
-/// Only vertex indices divisible by [`CANCEL_CHECK_STRIDE`] consult the flag,
-/// so most probes still run after cancellation; a probe that returns leaves its
-/// slot at [`NO_CONTACT_MM`].
+/// Measure every vertex of `positions` against `index`; slots are independent, and only
+/// indices divisible by [`CANCEL_CHECK_STRIDE`] consult the flag.
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,
@@ -236,8 +215,7 @@ fn search_reach(search_radius_mm: f64) -> f64 {
     }
 }
 
-/// The gap limit: `search_radius_mm` when positive and finite, otherwise
-/// [`SEARCH_RADIUS_MM`].
+/// The gap limit: `search_radius_mm` when positive and finite, else [`SEARCH_RADIUS_MM`].
 fn gap_gate(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > 0.0 {
         search_radius_mm

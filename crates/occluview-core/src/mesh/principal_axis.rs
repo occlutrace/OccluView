@@ -5,18 +5,13 @@ use glam::Vec3;
 /// Right-handed orthonormal axes by descending variance, with their centroid.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PrincipalFrame {
-    /// Mean of the finite input points.
     pub centroid: Vec3,
-    /// Unit axes in descending variance order, right-handed.
     pub axes: [Vec3; 3],
 }
 
 /// Frame of the finite positions in `points`, in millimetres.
-///
-/// Non-finite points are skipped. The iterator is traversed twice and must yield
-/// the same sequence both times. `None` when fewer than three finite points
-/// remain, when the largest eigenvalue of the scatter matrix is at most `1e-12` mm^2, or
-/// when an axis comes out degenerate.
+/// The iterator is traversed twice and must yield the same sequence; `None` under
+/// three finite points or when an axis comes out degenerate.
 #[must_use]
 pub(super) fn principal_frame(
     points: impl Iterator<Item = Vec3> + Clone,
@@ -109,12 +104,9 @@ const JACOBI_CONVERGED_OFF_DIAGONAL: f64 = 1e-12;
 /// Off-diagonal magnitude at or below which the Jacobi rotation is skipped, in mm^2.
 const JACOBI_NEGLIGIBLE_PAIR: f64 = 1e-15;
 
-/// Cyclic Jacobi solver for a symmetric 3x3 matrix.
-///
-/// Returns the diagonal as eigenvalues and the orthonormal eigenvectors as the
-/// columns of the matrix; eigenvalues are not sorted. Stops after
-/// [`JACOBI_MAX_SWEEPS`] sweeps whether or not the off-diagonals reached
-/// [`JACOBI_CONVERGED_OFF_DIAGONAL`]. `None` when an entry is non-finite.
+/// Cyclic Jacobi solver for a symmetric 3x3 matrix: the diagonal becomes the eigenvalues,
+/// the orthonormal eigenvectors the columns, unsorted. Stops after [`JACOBI_MAX_SWEEPS`]
+/// sweeps; `None` when an entry is non-finite.
 #[allow(clippy::many_single_char_names)]
 fn jacobi_eigen_symmetric_3x3(mut a: [[f64; 3]; 3]) -> Option<([f64; 3], [[f64; 3]; 3])> {
     for row in &a {

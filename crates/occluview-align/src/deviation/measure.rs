@@ -11,15 +11,11 @@ use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
 /// Shortest usable mapped normal; below it the hit reads [`Validity::DegenerateNormal`].
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// cos(15 degrees): a rim hit counts as standing over the rim when the offset
-/// lies within 15 degrees of the closest feature's pseudonormal, on either side.
+/// cos(15 degrees): offsets this close to the pseudonormal count as over the rim.
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Measure every moving vertex against the fixed surface.
-///
-/// `pose` places moving vertices in the fixed frame; distances are in millimeters.
-/// A vertex without a valid measurement still has an entry: its value is `0.0` and
-/// `validity` says why. Cancellation and interrupted queries read [`Validity::OutOfReach`].
+/// Measure every moving vertex against the fixed surface; `pose` places them in the fixed frame.
+/// Invalid vertices keep an entry with `0.0` and a `validity` reason.
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,
@@ -85,7 +81,6 @@ fn measure_vertex(
     (signed as f32, Validity::Measured)
 }
 
-/// Surface correspondence shared by the map and its sensitivity estimate.
 pub(crate) fn measured_hit_with_scratch(
     fixed: &SurfaceIndex,
     point: DVec3,

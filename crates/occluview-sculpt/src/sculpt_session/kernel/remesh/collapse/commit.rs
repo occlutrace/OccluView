@@ -1,7 +1,6 @@
 use super::*;
 
 impl SculptSession {
-    /// Apply a validated collapse; the plan passed every geometry check.
     pub(super) fn commit_collapse_edge(
         &mut self,
         plan: CollapsePlan,
@@ -17,8 +16,7 @@ impl SculptSession {
     }
 
     fn relocate_collapsed_groups(&mut self, plan: &CollapsePlan, journal: &mut TopoJournal) {
-        // Relocate both slots in the brush grid first: later maintenance and undo
-        // read these cells.
+        // Relocate both slots first: later maintenance and undo read these cells.
         self.record_stroke_vertex(plan.survivor_raw);
         self.record_stroke_vertex(plan.retired_raw);
         self.set_v(plan.survivor_raw, plan.survivor_target);
@@ -101,8 +99,7 @@ impl SculptSession {
     }
 
     fn collapsed_affected_groups(&self, plan: &CollapsePlan) -> Vec<u32> {
-        // The retired group joins the scope so its rows are emptied. Consumers gate
-        // on the retirement bitmap and rows, not the grid; replay derives the rows.
+        // The retired group joins the scope so its rows are emptied.
         let mut affected: Vec<u32> = vec![plan.retired];
         for (_, before, after) in &plan.rewires {
             for &group in self
@@ -130,7 +127,7 @@ impl SculptSession {
     }
 
     fn rebuild_collapsed_rows(&mut self, plan: &CollapsePlan, scope: &[u32]) {
-        // Every affected corner needs new neighbor and edge rows, retired group included.
+        // Every affected corner needs new rows, retired group included.
         for &group in scope {
             let mut row = self.topology.incident_or_empty(group);
             for (face, before, after) in &plan.rewires {

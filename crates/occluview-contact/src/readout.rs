@@ -34,7 +34,7 @@ pub fn format_contact_value_in(magnitude_mm: f64, unit: ContactLengthUnit) -> St
 /// Unit used to present contact gap and penetration readouts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ContactLengthUnit {
-    /// Readouts in millimeters, switching to micrometers below 0.9995 mm.
+    /// Readouts in millimeters; micrometers below 1 mm.
     #[default]
     Millimeters,
     /// Readouts in inches, converted from millimeters.

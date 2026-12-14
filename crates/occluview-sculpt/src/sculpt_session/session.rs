@@ -1,6 +1,5 @@
-//! Session construction, capacity reservation, configuration setters, vertex
-//! and group accessors, stamp and dirty-batch scratch helpers, the wall-thickness
-//! memo, and the dab reach and apply-safety checks. Stroke begin/end and undo
+//! Session construction, capacity reservation, accessors, scratch helpers, the
+//! wall-thickness memo, and the dab reach and apply-safety checks. Stroke and undo
 //! logic live in `history.rs`.
 
 use super::*;
@@ -162,7 +161,6 @@ impl SculptSession {
     }
 
     /// Reserve the per-group and per-face arrays for the session growth budget.
-    /// The stroke record vectors and per-step scratch vectors are not covered.
     fn reserve_session_growth(&mut self) {
         let groups = RemeshPolicy::standard().max_added_groups_per_session;
         let faces = 2 * groups;
@@ -219,13 +217,12 @@ impl SculptSession {
         self.brush_tip = tip;
     }
 
-    /// Set the bearing for the next dab, mesh-local. Non-finite or zero leaves
-    /// the knife's narrow radial footprint.
+    /// Set the bearing for the next dab, mesh-local; a zero or non-finite axis is ignored.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
 
-    /// Enable the shape-preserve skirt; the flag stays set until the next call.
+    /// Enable the shape-preserve skirt.
     pub fn set_preserve_skirt(&mut self, on: bool) {
         self.preserve_skirt = on;
     }
@@ -248,7 +245,6 @@ impl SculptSession {
         self.verts[k + 2] = p.z as f32;
     }
 
-    /// Vertex brush normal.
     #[inline]
     fn n(&self, i: u32) -> DVec3 {
         let k = i as usize * 3;
@@ -377,8 +373,7 @@ impl SculptSession {
         }
     }
 
-    /// Elapsed time since the previous dab, in milliseconds. The dose is
-    /// clamped to one full interval; non-finite input gives no dose.
+    /// Elapsed time since the previous dab, in milliseconds; the dose clamps to one interval.
     pub fn set_dab_elapsed_ms(&mut self, elapsed_ms: f64) {
         self.dab_dose = if elapsed_ms.is_finite() {
             (elapsed_ms / DWELL_FULL_DOSE_MS).clamp(0.0, 1.0)
@@ -462,15 +457,12 @@ impl SculptSession {
     }
 
     /// Build the immutable opposing-wall probe from the session-opening mesh.
-    /// Before it exists, thickness readings fall back to the probe cap.
     pub fn prepare_wall_probe(&mut self) {
         self.ensure_wall_probe();
     }
 
-    /// Warm the wall-thickness memo for groups within `radius` of `center`,
-    /// probing at most `budget` uncached groups; non-finite arguments, a
-    /// non-positive radius, or a zero budget return 0. Returns the number of
-    /// fresh readings.
+    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing at
+    /// most `budget` uncached groups. Returns the number of fresh readings.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -516,9 +508,8 @@ impl SculptSession {
         }
     }
 
-    /// Opening thickness for one welded group, in millimeters, memoized at its
-    /// material pose: drift up to `WALL_REPROBE_DRIFT_MM` is subtracted, and a
-    /// larger drift re-probes every member and keeps the smallest reading.
+    /// Opening thickness for one welded group, in millimeters, memoized at its material
+    /// pose; drift is subtracted and a larger drift re-probes every member.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];
@@ -536,8 +527,7 @@ impl SculptSession {
             }
         }
         let Some(probe) = self.wall_probe.as_ref() else {
-            // Unknown until `prepare_wall_probe`; the cap keeps the reserve
-            // widest.
+            // Unknown until `prepare_wall_probe`; the cap keeps the reserve widest.
             return WALL_PROBE_CAP_MM;
         };
         let mut wall = f64::INFINITY;
@@ -617,8 +607,7 @@ impl SculptSession {
         reaches
     }
 
-    /// True when every live face passes [`Self::triangle_final_is_safe`] against
-    /// its material-pose baseline.
+    /// True when every live face passes [`Self::triangle_final_is_safe`] against its baseline.
     pub fn is_apply_safe(&self) -> bool {
         let point = |verts: &[f32], vertex: u32| {
             let offset = vertex as usize * 3;

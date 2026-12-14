@@ -1,10 +1,7 @@
 //! Source lineage for clipped bridge parts.
 //!
-//! Each emitted triangle corner maps to the canonical-topology corner or edge it
-//! came from, and each cut-edge endpoint carries its source lineage. A cap aliases
-//! coincident rim vertices that share a position and source lineage; a different
-//! fan keeps its own index, but two rim vertices with the same position and lineage
-//! are aliased even when their payloads differ.
+//! Each emitted triangle corner maps to the canonical corner or edge it came from,
+//! and each cut-edge endpoint carries its source lineage.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,7 +10,7 @@ use crate::topology_analysis::{edge_faces, edge_incidence, vertex_fan_clusters, 
 use crate::{BridgeSplitError, MeshEditError};
 
 /// Provenance key of a source corner or edge; ids are canonical-topology ids.
-/// `fan` is the corner fan id, or for an edge 0 when manifold and the face id otherwise.
+/// For an edge, `fan` is 0 when manifold and the face id otherwise.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum LineageKey {
     SourceCorner { vertex: u32, fan: usize },
@@ -23,13 +20,11 @@ pub(super) enum LineageKey {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) struct VertexLineage {
     pub(super) key: LineageKey,
-    /// True when this corner's fan is not a reliable identity (duplicate face or
-    /// non-manifold edge); cap aliasing must skip it.
+    /// True when this corner's fan is unreliable (duplicate face or non-manifold edge).
     pub(super) ambiguous: bool,
 }
 
-/// Source-fan lineage of a clipped part: one entry per emitted triangle corner and
-/// one per cut-edge endpoint, in emission order.
+/// Source-fan lineage of a clipped part, in emission order.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ClipProvenance {
     /// Source-fan lineage of each emitted triangle corner.

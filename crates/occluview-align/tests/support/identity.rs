@@ -4,7 +4,6 @@ use sha2::{Digest, Sha256};
 
 use occluview_align::{AlignmentInput, MeshInput};
 
-/// Hash a length as 8 big-endian bytes.
 fn update_len(hasher: &mut Sha256, value: u64) {
     hasher.update(value.to_be_bytes());
 }
@@ -14,7 +13,6 @@ fn update_bytes(hasher: &mut Sha256, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-/// Hash a length-prefixed slice of f64 values, little-endian per value.
 fn update_f64(hasher: &mut Sha256, values: &[f64]) {
     update_len(hasher, values.len() as u64);
     for value in values {
@@ -43,10 +41,7 @@ fn update_mesh(hasher: &mut Sha256, tag: &[u8], mesh: &MeshInput<'_>) {
     }
 }
 
-/// Stable identity of every field of `input`: SHA-256 over length-prefixed
-/// tags, frames, revisions, masks, positions, indices, landmarks and seeds.
-/// Bit-identical requests give equal digests. The encoding is not canonical
-/// across float representations: `-0.0` and `0.0` hash differently.
+/// SHA-256 identity of every field of `input`; `-0.0` and `0.0` hash differently.
 pub fn request_sha256(input: &AlignmentInput<'_>) -> String {
     let mut hasher = Sha256::new();
     update_mesh(&mut hasher, b"moving", &input.moving);

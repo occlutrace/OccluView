@@ -1,10 +1,5 @@
 //! One dab of a stroke: prepare the footprint, run the brush solver, remesh and
 //! run per-dab maintenance.
-//!
-//! Stage modules: `smooth`, `clay` and `relax` run the brush; `densify`,
-//! `remesh` and `isotropic` edit topology; `maintenance` refreshes derived data;
-//! `dose` holds the strength law, `path` the swept-dab support, and
-//! `topology_journal` with `topology_rows` the journal and adjacency rows.
 
 use super::*;
 use super::sheet::smoothstep;
@@ -44,10 +39,8 @@ fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
 }
 
 impl SculptSession {
-    /// Apply one brush dab and return the sorted vertex ids in and around the
-    /// footprint that may have moved or whose display normal may have changed.
-    /// A rejected dab returns an empty vector; a missing seed or empty footprint
-    /// is counted in `DabDiagnostics`.
+    /// Apply one brush dab and return the sorted vertex ids whose position or display
+    /// normal may have changed. A rejected dab returns an empty vector.
     pub fn dab(&mut self, dab: &Dab) -> Vec<u32> {
         self.dab_dirty_triangles.clear();
         self.dab_added_parents.clear();
@@ -109,8 +102,7 @@ impl SculptSession {
         self.after_dab_maintenance()
     }
 
-    /// Validate `dab`, raycast a fresh seed when the cached hit is stale, and build
-    /// and snapshot the footprint; `false` rejects the dab before any edit.
+    /// Validate `dab`, reseed a stale hit, build and snapshot the footprint; `false` rejects before any edit.
     pub(super) fn prepare_dab(&mut self, dab: &Dab) -> bool {
         self.wall_facing = None;
         if !dab.center.is_finite()
@@ -174,8 +166,7 @@ impl SculptSession {
         );
     }
 
-    /// Rebuild the brush grid when its cell size no longer suits `radius`. A grid built
-    /// for another radius is kept while `radius / brush_grid_radius` stays in `0.6..=1.7`.
+    /// Rebuild the brush grid when its cell size no longer suits `radius`.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
         if self.brush_grid_radius <= 0.0 {
             self.brush_grid_radius = radius;
@@ -189,8 +180,7 @@ impl SculptSession {
         self.brush_grid_radius = radius;
     }
 
-    /// Flood the footprint connected to the seed within `radius` of `center` or the
-    /// swept path; the walk stops where the carried sheet normal flips.
+    /// Flood the footprint connected to the seed; the walk stops where the carried sheet normal flips.
     #[allow(clippy::too_many_lines)]
     pub(super) fn build_region(
         &mut self,

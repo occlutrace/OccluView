@@ -2,21 +2,16 @@
 
 use crate::error::FormatError;
 
-/// Mesh container format reported by [`probe`] and [`by_extension`]; a kind may
-/// still be deferred by the importer.
+/// Mesh container format; a kind may still be deferred by the importer.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormatKind {
-    /// Binary or ASCII STL.
     Stl,
-    /// ASCII or binary PLY.
     Ply,
-    /// Wavefront OBJ text.
     Obj,
     /// glTF JSON or the GLB binary container.
     Gltf,
-    /// 3MF ZIP package, recognized but not read by this build.
+    /// Recognized but not read by this build.
     Threemf,
-    /// ASCII or binary OFF.
     Off,
 }
 
@@ -34,11 +29,11 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`; `magic` must be the
-/// whole file because binary STL is recognized by exact size.
+/// Detect the format, preferring `magic` over `extension`; `magic` must be the whole
+/// file because binary STL is recognized by exact size.
 ///
 /// # Errors
-/// Returns [`FormatError::Unsupported`] when neither magic nor extension names a known format.
+/// Returns [`FormatError::Unsupported`] when neither names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
     // A leading BOM is metadata before either a text signature or a binary STL header.
     let magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
@@ -50,7 +45,7 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
         if &magic[..4] == b"glTF" {
             return Ok(FormatKind::Gltf);
         }
-        // ZIP local-file magic, used by 3MF.
+        // ZIP local-file magic, shared by 3MF packages.
         if magic[..4] == [0x50, 0x4B, 0x03, 0x04] {
             return Ok(FormatKind::Threemf);
         }

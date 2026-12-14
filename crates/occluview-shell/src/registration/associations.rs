@@ -8,10 +8,8 @@ use super::registry::{
 use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 use crate::{PREVIEW_HANDLER_CATEGORY, THUMBNAIL_PROVIDER_CATEGORY};
 
-/// Legacy ProgID prefix, used only by unregister cleanup.
 pub(super) const LEGACY_OCCLUVIEW_PROGID: &str = "OccluView.Mesh";
 
-/// Create `key_path` and set its default value to `clsid`.
 fn set_handler_clsid(key_path: HSTRING, clsid: &HSTRING) -> windows::core::Result<()> {
     let hk = create_key(&key_path)?;
     set_string(hk.raw(), None, clsid)
@@ -54,7 +52,6 @@ pub(super) fn register_system_preview_extension(
     )
 }
 
-/// Clear `key_path`'s default value only while it is `clsid`.
 fn clear_handler_clsid(key_path: HSTRING, clsid: &str) -> windows::core::Result<()> {
     delete_value_if_matches(&key_path, None, &HSTRING::from(clsid))
 }
@@ -88,7 +85,6 @@ pub(super) fn unregister_system_preview_extension(ext: &str) -> windows::core::R
     )
 }
 
-/// Write the ProgID key, its type name, thumbnail policy, handlers, default icon and open command.
 pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::Result<()> {
     let progid_string = format_progid(ext);
     let progid = HSTRING::from(&progid_string);
@@ -164,7 +160,6 @@ pub(super) fn unregister_extension_fallback(
     Ok(())
 }
 
-/// Delete the ProgID tree and its legacy `OccluView.Mesh.{EXT}` tree for one extension.
 pub(super) fn unregister_progid(ext: &str) -> windows::core::Result<()> {
     let progid = HSTRING::from(format_progid(ext));
     delete_tree(&progid)?;
@@ -182,7 +177,6 @@ pub(super) fn register_open_with(ext: &str) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Remove the current and legacy ProgIDs from `.ext\OpenWithProgids`.
 pub(super) fn unregister_open_with(ext: &str) -> windows::core::Result<()> {
     let key_path = HSTRING::from(format!(".{ext}\\OpenWithProgids"));
     let progid = HSTRING::from(format_progid(ext));
@@ -193,24 +187,20 @@ pub(super) fn unregister_open_with(ext: &str) -> windows::core::Result<()> {
     delete_value(&key_path, Some(&legacy))
 }
 
-/// ProgID for one extension, e.g. `MeshFile.STL`.
 fn format_progid(ext: &str) -> String {
     format!("MeshFile.{}", ext.to_ascii_uppercase())
 }
 
-/// Legacy `OccluView.Mesh.{EXT}` ProgID, matched only by uninstall cleanup.
 fn format_legacy_progid(ext: &str) -> String {
     format!("{LEGACY_OCCLUVIEW_PROGID}.{}", ext.to_ascii_uppercase())
 }
 
-/// `SystemFileAssociations` handler key for one extension and shell category.
 fn system_file_association_shell_ex_key(ext: &str, category: &str) -> HSTRING {
     HSTRING::from(format!(
         "SystemFileAssociations\\.{ext}\\ShellEx\\{category}"
     ))
 }
 
-/// Explorer type name for one extension, for example `STL File`.
 fn format_file_type_name(ext: &str) -> String {
     format!("{} File", ext.to_ascii_uppercase())
 }
@@ -241,7 +231,6 @@ fn delete_default_icon_if_occluview(subkey: &HSTRING) -> windows::core::Result<(
     delete_default_value_if(subkey, is_occluview_default_icon_value)
 }
 
-/// Whether a default icon value names an OccluView icon or executable.
 fn is_occluview_default_icon_value(value: &HSTRING) -> bool {
     let normalized = utf16_to_string(value)
         .replace('/', "\\")

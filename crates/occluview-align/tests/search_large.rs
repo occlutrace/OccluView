@@ -1,7 +1,6 @@
 //! Whole-scan search on synthetic meshes: a correctness check and an opt-in
 //! benchmark. The correctness case requires the true pose with `Verified`
-//! confidence; elapsed time is not asserted. The benchmark is ignored by
-//! default and fails closed without a declared context.
+//! confidence; the benchmark is ignored by default and fails closed.
 #![expect(
     clippy::expect_used,
     clippy::unwrap_used,
@@ -26,9 +25,7 @@ use support::{
     alignment_input, arch, identity::request_sha256, metrics, operators, SyntheticMesh,
 };
 
-/// Lower bounds on the triangle count of each case, and the
-/// `original_surface_exact` value expected for both scans; `grow_to`
-/// quarters the mesh, so the actual count meets or exceeds the bound.
+/// Triangle-count lower bound and expected `original_surface_exact` per case.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
 
 /// Finite safety allowance per test search; the deadline is cooperative, not a hard bound.
@@ -51,8 +48,7 @@ fn truth_pose() -> Rigid {
     )
 }
 
-/// Each triangle cut into four at its edge middles, shared between neighbors.
-/// New midpoint parameters are zero; this mesh is used for positions only.
+/// Each triangle cut into four at its edge middles; new midpoint parameters are zero.
 fn quartered(mesh: &SyntheticMesh) -> SyntheticMesh {
     let mut out = mesh.clone();
     out.triangles.clear();
@@ -274,10 +270,7 @@ fn print_benchmark_header(
 }
 
 /// Manual whole-scan benchmark over the correctness corpora. `read_context`
-/// validates the JSON in `OCCLUVIEW_BENCH_CONTEXT`, which must hold exactly:
-/// `{"machine":{"cpu":"...","ram_bytes":1},"build":{"profile":"...",`
-/// `"toolchain":"...","features":[]},"source_sha":"<40 lowercase hex>",`
-/// `"target":{"arch":"...","os":"..."}}`.
+/// validates the JSON in `OCCLUVIEW_BENCH_CONTEXT`.
 ///
 /// ```text
 /// cargo test -p occluview-align --release --test search_large -- --ignored --nocapture large_scan_search_benchmark

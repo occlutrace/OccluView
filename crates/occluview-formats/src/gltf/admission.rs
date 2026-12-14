@@ -13,7 +13,6 @@ pub(super) enum DecodedChannel {
     Index,
 }
 
-/// Bytes one decoded element occupies; source encoding is counted separately.
 pub(super) fn decoded_element_bytes(channel: DecodedChannel) -> usize {
     match channel {
         DecodedChannel::Position | DecodedChannel::Normal => size_of::<[f32; 3]>(),
@@ -25,13 +24,8 @@ pub(super) fn decoded_element_bytes(channel: DecodedChannel) -> usize {
 
 /// Estimated peak bytes for the source, metadata and largest decoded primitive.
 ///
-/// `reserved_bytes` is already held by the caller; it is checked against the
-/// scene budget but not added to the return value. Non-GLB input returns its raw
-/// length without a budget check. A decoded base-color texture is not included.
-///
 /// # Errors
-/// Returns any GLB split or JSON scan error, and [`FormatError::MemoryBudgetExceeded`]
-/// when the total exceeds the budget.
+/// GLB split or JSON scan errors, and [`FormatError::MemoryBudgetExceeded`] over budget.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8], reserved_bytes: u64) -> Result<u64, FormatError> {
     estimate_peak_bytes_with_limit(
         bytes,
@@ -40,23 +34,19 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8], reserved_bytes: u64) -> Result<u
     )
 }
 
-/// As estimate_peak_bytes, with an explicit budget limit.
 pub(super) fn estimate_peak_bytes_with_limit(
     bytes: &[u8],
     reserved_bytes: u64,
     budget_limit: u64,
 ) -> Result<u64, FormatError> {
     if !bytes.starts_with(b"glTF") {
-        // Non-GLB input is measured raw; `read` rejects it later.
         return Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
     }
     let (json_chunk, bin_chunk) = glb::split(bytes)?;
     let source_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
     let json_bytes = u64::try_from(json_chunk.len()).unwrap_or(u64::MAX);
     let bin_bytes = u64::try_from(bin_chunk.len()).unwrap_or(u64::MAX);
-    // Peak decode is one primitive's streams plus the mesh, which the builder
-    // caps at 12 bytes per BIN byte (`MeshBuilder::MAX_GEOMETRY_BYTES_PER_INPUT_BYTE`);
-    // `json * 4` is spare room for the typed document.
+    // The builder caps decoded mesh bytes at 12 per BIN byte; `json * 4` leaves room for the typed document.
     let base_estimate = source_bytes
         .saturating_add(json_bytes.saturating_mul(4))
         .saturating_add(bin_bytes.saturating_mul(12));

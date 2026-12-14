@@ -1,16 +1,8 @@
-//! Headless OccluView CLI: render thumbnails, convert meshes, close holes,
-//! and print mesh statistics. Each subcommand takes its file first.
+//! Headless OccluView CLI: render thumbnails, convert meshes, close holes, and print
+//! mesh statistics. Each subcommand takes its file first.
 //!
-//! `stdout` carries the requested result: usage text, mesh statistics, and the
-//! close-holes report. `stderr` carries progress, warnings, and errors. The
-//! thumbnail result is a PNG file, not stdout.
-//!
-//! The exit status is `0` when a request completes and `1` when it fails,
-//! including a thumbnail whose render exceeds its budget; that thumbnail still
-//! writes its placeholder image.
-//!
-//! `help`, `--help`, and `-h` print the usage on `stdout`; `--version` prints
-//! the crate version.
+//! `stdout` carries results and usage; `stderr` carries progress, warnings, and errors.
+//! A thumbnail result is a PNG file. Exit status is 0 on success and 1 on failure.
 
 // CLI tool: stdout and stderr are its output.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -103,7 +95,6 @@ fn take_file_argument(
     }
 }
 
-/// Take the leading file argument; `-h` or `--help` prints the usage and returns `None`.
 fn take_file_or_usage(
     args: &mut impl Iterator<Item = OsString>,
     subcommand: &str,

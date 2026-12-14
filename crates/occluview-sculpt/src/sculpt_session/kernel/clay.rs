@@ -8,7 +8,7 @@ use crate::hash::FxHashMap;
 /// Outer share of the brush radius over which the clay denoise weight fades to zero.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
 
-/// Taubin pass pairs applied after a clay dab.
+/// Taubin pass pairs per clay dab.
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
 
 /// Taubin shrink factor for the clay denoise.
@@ -41,8 +41,7 @@ impl crate::KnotSurface for LiveGroupSurface<'_> {
 
 #[derive(Clone, Copy)]
 struct SkirtFrontier {
-    /// `(dist.to_bits(), group)`; `dist` is a non-negative length, so the bit
-    /// pattern orders like the value.
+    /// `(dist.to_bits(), group)`; `dist` is non-negative, so the bits order like the value.
     order: (u64, u32),
     dist: f64,
     inherited: f64,
@@ -81,8 +80,8 @@ impl SculptSession {
         }
     }
 
-    /// Shape-preserve skirt: smoothstep falloff over the preserve rings out to `0.75 * radius` mm.
-    /// Skirt groups join `weighted` with the weight inherited along the shortest path.
+    /// Shape-preserve skirt: smoothstep falloff over the preserve rings. Skirt groups
+    /// join `weighted` with the weight inherited along the shortest path.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
@@ -163,8 +162,7 @@ impl SculptSession {
     }
 
     /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters
-    /// the displacement except for the knife tip. `direction` is +1 to deposit and
-    /// -1 to erode.
+    /// the displacement except at the knife tip. `direction` is +1 to deposit, -1 to erode.
     #[allow(clippy::too_many_lines)]
     pub(super) fn dab_clay(
         &mut self,
@@ -308,7 +306,7 @@ impl SculptSession {
             if f <= 0.0 {
                 return 0.0;
             }
-            // ball_weight returns the squared ramp; sqrt restores the linear share.
+            // ball_weight is the squared ramp; sqrt restores the linear share.
             let t = f.sqrt();
             smoothstep(AUTOSMOOTH_RIM_SHARE, t) * self.sheet_share(point.group)
         });
@@ -417,8 +415,8 @@ impl SculptSession {
                 proposals.push((group, target));
             }
         }
-        // Skirt proposals can lie outside the ray footprint; snapshot them
-        // before any position is written so the post-dab upkeep sees them.
+        // Skirt proposals can lie outside the ray footprint; snapshot them before
+        // any position is written.
         self.snapshot_groups(&proposals);
         for &(group, target) in &proposals {
             self.write_group_position(group, target);

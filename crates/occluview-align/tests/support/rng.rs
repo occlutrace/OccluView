@@ -1,20 +1,15 @@
 //! Deterministic random state and noise specification for registration tests.
 
-/// Gaussian displacement parameters for synthetic registration noise.
 #[derive(Clone, Copy, Debug)]
 pub struct NoiseSpec {
-    /// Standard deviation of the displacement, in millimeters.
     pub sigma_mm: f64,
-    /// Stream seed. The same seed and mesh reproduce the same field.
+    /// Stream seed; the same seed and mesh reproduce the same field.
     pub seed: u64,
-    /// Correlation length in millimeters; must be finite and positive. `None`
-    /// draws each vertex independently.
+    /// Correlation length in millimeters; `None` draws each vertex independently.
     pub correlation_mm: Option<f64>,
 }
 
-/// SplitMix64 stream state. Construct with any seed. `uniform` is
-/// bit-identical across platforms; `gaussian` also rounds through the platform
-/// `ln`, `sqrt` and `cos`.
+/// SplitMix64 stream state; `uniform` is bit-identical across platforms.
 pub struct Rng(pub u64);
 
 impl Rng {

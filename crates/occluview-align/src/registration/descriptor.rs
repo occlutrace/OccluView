@@ -1,7 +1,5 @@
-//! Rotation-invariant descriptions of the surface around each cloud point. FPFH
-//! angles (Rusu et al., ICRA 2009) at two radii, blended with neighbor
-//! histograms and stored as square roots, so squared Euclidean distance is twice
-//! the squared Hellinger distance. A block with no neighbors stays zero.
+//! Rotation-invariant FPFH descriptors per cloud point, at two radii, stored as
+//! square roots so squared Euclidean distance is twice the squared Hellinger distance.
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -20,8 +18,7 @@ pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 /// One point's square-rooted angle histograms at each described radius.
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
-/// The three angles of one point pair, each mapped into `0..=1`; the frame is
-/// chosen so the triple reads the same from either end.
+/// The three angles of one point pair, each mapped into `0..=1`.
 fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -> Option<[f64; 3]> {
     let line = other - point;
     let length = line.length();
@@ -56,7 +53,6 @@ fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -
 )]
 fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     let last = (BINS - 1) as f64;
-    // Bin centers sit at half steps.
     let place = value.clamp(0., 1.) * BINS as f64 + 0.5;
     let low = place.floor();
     let share = place - low;
@@ -76,8 +72,8 @@ fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     histogram[bin(low + 1.)] += weight * share;
 }
 
-/// Each point's other representatives at or within `radius`, as cloud ordinals
-/// with their distances in millimeters, sorted by ordinal.
+/// Each point's neighbors within `radius`, with distances in millimeters, sorted
+/// by ordinal.
 fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
     cloud
         .points
@@ -90,7 +86,6 @@ fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
                     found.push((other, squared.sqrt()));
                 }
             });
-            // Sorted by ordinal so the blended sums add in a fixed order.
             found.sort_unstable_by_key(|&(other, _)| other);
             found
         })
@@ -118,7 +113,7 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
                 ) else {
                     continue;
                 };
-                // Only the turn angle is periodic; the other two are not.
+                // Only the turn angle is periodic.
                 for (slot, &value) in angles.iter().enumerate() {
                     deposit(
                         &mut histogram[slot * BINS..(slot + 1) * BINS],
@@ -138,7 +133,7 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
             let mut histogram = [0f64; PER_SCALE];
             let mut total = 0.;
             for &(other, distance) in found {
-                // The half spacing keeps the weight finite for a neighbor at the same position.
+                // Half spacing keeps the weight finite at zero distance.
                 let weight = cloud.points[other as usize].area / (distance + cloud.spacing * 0.5);
                 total += weight;
                 for (value, &theirs) in histogram.iter_mut().zip(&own[other as usize]) {
@@ -159,8 +154,7 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
         .collect()
 }
 
-/// Scale each of the three angle histograms to sum one; a histogram that sums
-/// to zero stays zero.
+/// Scale each of the three angle histograms to sum one; a zero histogram stays zero.
 fn normalize(histogram: &mut [f64; PER_SCALE]) {
     for angle in histogram.as_chunks_mut::<BINS>().0 {
         let sum: f64 = angle.iter().sum();
@@ -229,7 +223,6 @@ mod tests {
         for (a, b) in here.iter().zip(there) {
             assert!((a - b).abs() < 1e-9, "{a} {b}");
         }
-        // The pair reads the same from either end.
         let back = pair_angles(q, m, p, n).unwrap();
         for (a, b) in here.iter().zip(back) {
             assert!((a - b).abs() < 1e-9, "{a} {b}");

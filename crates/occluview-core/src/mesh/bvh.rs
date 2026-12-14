@@ -11,8 +11,7 @@ use super::{LiveRayPick, Vertex};
 /// Maximum triangles per leaf; changing it can change which of two equidistant hits wins.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
-/// Traversal stack depth in nodes. A median split over at most `u32::MAX`
-/// triangles is 32 levels deep, so 64 covers any pending path.
+/// Traversal stack depth in nodes, enough for any median-split path.
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 pub(super) struct BvhHit {
@@ -65,9 +64,8 @@ impl TriangleBvh {
     }
 
     /// Build over the triangle list and local positions.
-    ///
     /// # Panics
-    /// Panics when `indices` names a vertex at or past `vertices.len()`.
+    /// When `indices` names a vertex at or past `vertices.len()`.
     pub(super) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
         let bounds: Vec<TriangleBounds> = (0..triangle_count)
@@ -93,8 +91,7 @@ impl TriangleBvh {
         Self { nodes, order }
     }
 
-    /// Recompute node bounds after vertex positions moved and topology did not.
-    /// Nodes are allocated parent-first, so a reverse sweep refits children first.
+    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse.
     pub(super) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];
@@ -345,8 +342,8 @@ fn vertex_position(vertices: &[Vertex], raw: u32) -> Vec3 {
     Vec3::from_array(vertices[raw as usize].position)
 }
 
-/// Reciprocal of a ray-direction component, finite for near-zero values.
-/// An infinite reciprocal would make `0 · ∞` NaN in the slab test.
+/// Reciprocal of a ray-direction component, finite for near-zero values; an infinite
+/// one would make the slab test NaN.
 fn finite_inverse(value: f32) -> f32 {
     const NEAR_ZERO_RECIPROCAL: f32 = 1.0e30;
     if value.abs() > f32::EPSILON {

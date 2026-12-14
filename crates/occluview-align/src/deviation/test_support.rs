@@ -62,7 +62,6 @@ pub(super) fn lifted(positions: &[f32], by: f32) -> Vec<f32> {
         .collect()
 }
 
-/// `count` points on a diagonal inside `sheet()`; callers pass at least `MIN_MEASURED` when they need a summary.
 pub(super) fn many_positions(count: usize) -> Vec<f32> {
     (0..count)
         .flat_map(|index| {
@@ -73,7 +72,6 @@ pub(super) fn many_positions(count: usize) -> Vec<f32> {
         .collect()
 }
 
-/// Measure `moving` against the fixed 10 x 10 sheet from `sheet()` with `settings`.
 pub(super) fn map_of(
     moving: &[f32],
     indices: &[u32],
@@ -99,7 +97,6 @@ pub(super) fn map_of(
     )
 }
 
-/// A map in which `count` vertices are measured at 0.05 mm.
 pub(super) fn all_measured(count: u32) -> DeviationMap {
     let count = usize::try_from(count).unwrap_or(usize::MAX);
     DeviationMap {
@@ -108,7 +105,6 @@ pub(super) fn all_measured(count: u32) -> DeviationMap {
     }
 }
 
-/// An `nx` x `ny` grid on z = 0 with `step` spacing.
 pub(super) fn grid(x0: f32, y0: f32, nx: u32, ny: u32, step: f32) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for j in 0..=ny {
@@ -128,8 +124,7 @@ pub(super) fn grid(x0: f32, y0: f32, nx: u32, ny: u32, step: f32) -> (Vec<f32>, 
     (positions, indices)
 }
 
-/// Measure a moving soup against a fixed soup with [`Orientation::Match`] and a
-/// 2 mm influence radius; the tuples carry an optional fixed mask.
+/// Measure a moving soup against a fixed soup with a 2 mm influence radius.
 pub(super) fn map_against(
     fixed: (&[f32], &[u32], Option<&[u8]>),
     moving: (&[f32], &[u32]),
