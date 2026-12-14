@@ -3,6 +3,7 @@ use manifold_csg::Manifold;
 
 use super::{invalid_input, kernel_error, RobustCsgError, RobustMesh, RobustMeshPart};
 
+/// Reject empty position or index lists, index lists not divisible by three, non-finite positions, and indices at or beyond the vertex count.
 pub(super) fn validate_indexed_triangles(mesh: &RobustMesh) -> Result<(), RobustCsgError> {
     if mesh.positions.is_empty() || mesh.indices.is_empty() || !mesh.indices.len().is_multiple_of(3)
     {
@@ -37,7 +38,7 @@ pub(super) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCs
         .map_err(kernel_error)
 }
 
-/// Builds a manifold from a closed shell; shells under 1e-6 mm are scaled to unit size and mapped back.
+/// Build a manifold from a closed shell. When the largest bounding-box extent is below `1.0e-6` mm, the shell is centered and scaled to unit extent, then transformed back to its original coordinates.
 pub(super) fn manifold_from_closed_shell(
     mesh: &RobustMesh,
     bounds_min: [f64; 3],
@@ -68,6 +69,7 @@ pub(super) fn manifold_from_closed_shell(
     Ok(manifold)
 }
 
+/// Convert kernel output to positions and indices, refusing malformed property rows or non-finite vertices.
 pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {

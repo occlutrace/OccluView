@@ -5,6 +5,7 @@ pub(super) struct DisjointSet {
 }
 
 impl DisjointSet {
+    /// Create `length` singleton elements.
     pub(super) fn new(length: usize) -> Self {
         Self {
             parent: (0..length).collect(),
@@ -12,6 +13,7 @@ impl DisjointSet {
         }
     }
 
+    /// Return the representative of `value` and compress the path to it; panics if `value >= length`.
     pub(super) fn root(&mut self, value: usize) -> usize {
         let mut root = value;
         while self.parent[root] != root {
@@ -26,6 +28,7 @@ impl DisjointSet {
         root
     }
 
+    /// Merge the sets containing `left` and `right`; panics if either index is out of range.
     pub(super) fn union(&mut self, left: usize, right: usize) {
         let left = self.root(left);
         let right = self.root(right);

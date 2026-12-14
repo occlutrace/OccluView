@@ -51,13 +51,13 @@ pub struct RobustSplit {
 /// Finite separator geometry in world space, in millimeters.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct SeparatorDisc {
-    /// Disc center in world space, in millimeters.
+    /// Finite disc center in world space, in millimeters.
     pub center: [f64; 3],
-    /// Direction from Part B towards Part A; normalized by the split operations.
+    /// Input direction from Part B towards Part A; requires finite components and a finite length above `f64::EPSILON`, and is normalized by the split operations.
     pub normal: [f64; 3],
-    /// Removed slab thickness in millimeters, centered on the disc plane.
+    /// Positive finite removed slab thickness in millimeters, centered on the disc plane.
     pub kerf_mm: f64,
-    /// Disc radius in millimeters.
+    /// Positive finite disc radius in millimeters.
     pub radius_mm: f64,
 }
 
@@ -91,7 +91,7 @@ pub enum RobustCsgError {
         /// Index of the offending component in result order.
         component: usize,
     },
-    /// The result mesh intersects the separator clearance, or the volume is not finite.
+    /// A tested mesh intersects the tolerance-shrunk separator, or the clearance overlap volume is not finite.
     #[error("result mesh intersects the interior of the separator clearance")]
     SeparatorClearanceLost,
     /// An inward shell is not a proper cavity of the additive solids.
