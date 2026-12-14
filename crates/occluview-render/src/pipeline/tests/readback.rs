@@ -4,6 +4,11 @@ pub(super) struct VisiblePixelStats {
     pub(super) mean_x: f64,
 }
 
+/// RGB channel value above which a pixel counts as drawn; the targets clear to black.
+const VISIBLE_CHANNEL_MIN: u8 = 12;
+
+/// Count and mean pane-local x of the pixels above [`VISIBLE_CHANNEL_MIN`];
+/// the mean is `0.0` when no pixel is visible.
 pub(super) fn visible_pixel_stats(
     pixels: &[[u8; 4]],
     image_width: u32,
@@ -16,7 +21,10 @@ pub(super) fn visible_pixel_stats(
     let pane_width = pane_width as usize;
     for row in pixels.chunks_exact(image_width as usize) {
         for (local_x, pixel) in row.iter().skip(pane_x).take(pane_width).enumerate() {
-            if pixel[0] > 12 || pixel[1] > 12 || pixel[2] > 12 {
+            if pixel[0] > VISIBLE_CHANNEL_MIN
+                || pixel[1] > VISIBLE_CHANNEL_MIN
+                || pixel[2] > VISIBLE_CHANNEL_MIN
+            {
                 count += 1;
                 sum_x += local_x as u64;
             }
@@ -246,6 +254,7 @@ impl SculptProfileTarget {
             height: SCULPT_PROFILE_HEIGHT,
             depth_or_array_layers: 1,
         };
+        // A readback copy needs a single-sample target.
         let color = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("sculpt profile readback target"),
             size,

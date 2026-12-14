@@ -1,5 +1,6 @@
-use super::{SculptBrushUniform, SculptTipStamp};
 use std::mem::size_of;
+
+use super::{SculptBrushUniform, SculptTipStamp};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
