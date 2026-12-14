@@ -20,6 +20,7 @@ const BTREE_MIN_NON_ROOT_KEYS: u64 = BTREE_DEGREE - 1;
 const BTREE_MAX_CHILDREN: u64 = 2 * BTREE_DEGREE;
 
 /// Why the estimate stopped.
+#[derive(Debug)]
 pub(super) enum MetadataAdmissionError {
     Json(serde_json::Error),
     /// The estimate crossed the budget, with its total.
@@ -259,13 +260,6 @@ impl<'de> Visitor<'de> for FieldKeyVisitor {
             byte_len: value.len(),
         })
     }
-
-    fn visit_borrowed_str<E>(self, value: &'de str) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        self.visit_str(value)
-    }
 }
 
 fn field_for_name(name: &str) -> Field {
@@ -463,20 +457,6 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
         Ok(())
     }
 
-    fn visit_borrowed_str<E>(self, value: &'de str) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        self.visit_str(value)
-    }
-
-    fn visit_string<E>(self, value: String) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        self.visit_str(&value)
-    }
-
     fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
     where
         A: SeqAccess<'de>,
@@ -583,4 +563,30 @@ fn btree_node_upper_bytes() -> u64 {
 
 fn byte_count(bytes: usize) -> u64 {
     u64::try_from(bytes).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_retained_string_over_the_budget_is_refused() {
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0","generator":"{}"}}}}"#,
+            "g".repeat(4096)
+        );
+        let error = estimate_heap_bytes(json.as_bytes(), 4096)
+            .expect_err("a retained generator string must exhaust the budget");
+        assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
+    }
+
+    #[test]
+    fn an_unknown_field_does_not_consume_the_budget() {
+        let json = format!(r#"{{"extras":{{"note":"{}"}}}}"#, "g".repeat(4096));
+        assert_eq!(
+            estimate_heap_bytes(json.as_bytes(), 1)
+                .expect("unknown fields are not retained by the typed document"),
+            0
+        );
+    }
 }

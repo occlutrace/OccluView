@@ -20,6 +20,11 @@ pub(super) fn one_triangle_glb() -> Vec<u8> {
     glb::build_glb(json, &bin)
 }
 
+/// BIN chunk of a unit triangle in the XY plane: three positions and u32 indices 0..3.
+pub(super) fn unit_triangle_bin() -> Vec<u8> {
+    occluview_core::test_support::minimal_triangle_glb_chunks().1
+}
+
 /// One textured triangle; `declared_mime` is metadata only, not the raster format.
 pub(super) fn textured_triangle_glb(raster: &[u8], declared_mime: &str) -> Vec<u8> {
     let position_start = 0usize;

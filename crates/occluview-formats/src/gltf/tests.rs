@@ -6,7 +6,7 @@ mod fixtures;
 
 use fixtures::{
     assert_vec3_close, assert_whitelist_rejection, chain_glb, one_triangle_glb, solid_raster,
-    textured_triangle_glb, two_primitive_glb_with_index,
+    textured_triangle_glb, two_primitive_glb_with_index, unit_triangle_bin,
 };
 
 #[test]
@@ -555,13 +555,7 @@ fn tolerates_material_without_pbr_base_color_texture() {
   {"buffer":0,"byteOffset":36,"byteLength":12}
 ],
 "buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
+    let bin = unit_triangle_bin();
 
     let mesh = read(&glb::build_glb(json, &bin)).expect("valid GLB");
     assert_eq!(mesh.triangle_count(), 1);
@@ -611,13 +605,7 @@ fn rejects_a_node_that_is_its_own_child() {
   {"buffer":0,"byteOffset":36,"byteLength":12}
 ],
 "buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
+    let bin = unit_triangle_bin();
 
     let error = read(&glb::build_glb(json, &bin)).expect_err("a cyclic node graph is malformed");
     assert!(
@@ -641,13 +629,7 @@ fn rejects_a_two_node_cycle() {
   {"buffer":0,"byteOffset":36,"byteLength":12}
 ],
 "buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
+    let bin = unit_triangle_bin();
 
     assert!(read(&glb::build_glb(json, &bin)).is_err());
 }
@@ -671,13 +653,7 @@ fn accepts_a_parent_with_two_distinct_children() {
   {"buffer":0,"byteOffset":36,"byteLength":12}
 ],
 "buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
+    let bin = unit_triangle_bin();
 
     let mesh = read(&glb::build_glb(json, &bin)).expect("a tree is valid");
     assert_eq!(mesh.triangle_count(), 2);
