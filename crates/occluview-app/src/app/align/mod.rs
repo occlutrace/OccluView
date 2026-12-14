@@ -1,14 +1,14 @@
 //! Align Scans: click routing, painting, and worker job submission; heavy
 //! geometry runs in [`crate::align::align_worker`], results apply in [`results`].
 
-pub(super) mod brush;
+mod brush;
 pub(crate) mod display;
 pub(crate) mod drag;
 mod fit;
 mod mutation;
-pub(super) mod panel;
-pub(super) mod results;
-pub(super) mod session;
+mod panel;
+mod results;
+mod session;
 
 use eframe::egui;
 use glam::{Affine3A, DVec3, Vec3, Vec3A};
