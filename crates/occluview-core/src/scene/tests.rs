@@ -561,6 +561,24 @@ fn an_overlay_remembers_whether_it_is_a_reading_or_paint() {
 }
 
 #[test]
+fn clearing_the_overlay_removes_the_colors_and_the_kind() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    assert!(entry.overlay_colors().is_none());
+
+    entry.set_overlay(OverlayKind::Paint, Some(Arc::new(vec![[1, 2, 3, 255]; 3])));
+    assert_eq!(entry.overlay_kind(), Some(OverlayKind::Paint));
+
+    entry.set_overlay(OverlayKind::Measured, None);
+    assert!(entry.overlay_colors().is_none());
+    assert_eq!(entry.overlay_kind(), None);
+
+    entry.set_overlay(OverlayKind::Paint, Some(Arc::new(vec![[4, 5, 6, 255]; 3])));
+    entry.clear_overlay();
+    assert!(entry.overlay_colors().is_none());
+    assert_eq!(entry.overlay_kind(), None);
+}
+
+#[test]
 fn replacing_the_geometry_drops_a_stale_deviation_overlay() {
     let colors = Arc::new(vec![[9u8, 9, 9, 255]; 3]);
     let entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
