@@ -133,7 +133,10 @@ pub(super) fn lasso_over_dense_mesh(
     viewport: egui::Rect,
     radius: f32,
 ) -> FaceSelectionState {
-    let triangle_count = scene.meshes()[0].mesh.triangle_count();
+    let Some(layer) = scene.meshes().iter().find(|entry| entry.id() == layer_id) else {
+        panic!("dense fixture layer must exist");
+    };
+    let triangle_count = layer.mesh.triangle_count();
     let lasso = circular_lasso(200, radius);
     let Some(mut selection) = FaceSelectionState::empty_for_layer(layer_id, triangle_count) else {
         panic!("required test setup or expected result was missing");

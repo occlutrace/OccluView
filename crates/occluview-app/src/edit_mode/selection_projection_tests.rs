@@ -50,7 +50,7 @@ fn rot_y(p: Vec3, a: f32) -> Vec3 {
     Vec3::new(p.x * c + p.z * s, p.y, -p.x * s + p.z * c)
 }
 
-/// Flat grid facing +z before `rotate`, outward-wound.
+/// Flat grid facing +z before `rotate`, outward-wound, then translated by `offset`.
 fn grid_plane(side: u32, extent: f32, rotate: impl Fn(Vec3) -> Vec3, offset: Vec3) -> Mesh {
     let side_f = f32::from(u16::try_from(side).unwrap_or(1)).max(1.0);
     let mut vertices = Vec::new();
@@ -73,9 +73,21 @@ fn grid_plane(side: u32, extent: f32, rotate: impl Fn(Vec3) -> Vec3, offset: Vec
     Mesh::new(Some("grid".into()), vertices, indices).expect("valid grid fixture")
 }
 
-/// Outward-wound annular cap away from the pole and equator, so every face is
+/// Flat grid with every stored vertex normal set to `normal`.
+fn grid_with_stored_normals(side: u32, extent: f32, normal: Vec3) -> Mesh {
+    let grid = grid_plane(side, extent, |position| position, Vec3::ZERO);
+    let vertices = grid
+        .vertices()
+        .iter()
+        .map(|vertex| Vertex::at(Vec3::from_array(vertex.position)).with_normal(normal))
+        .collect();
+    Mesh::new_preserving_sculpt_normals(Some("hostile".into()), vertices, grid.indices().to_vec())
+        .expect("valid grid fixture")
+}
+
+/// Outward-wound spherical band away from the pole and equator, so every face is
 /// non-degenerate.
-fn hemisphere(rings: u32, segs: u32, radius: f32, front: bool) -> Mesh {
+fn spherical_band(rings: u32, segs: u32, radius: f32, front: bool) -> Mesh {
     let sign = if front { 1.0 } else { -1.0 };
     let phi_min = 10.0_f32.to_radians();
     let phi_max = 75.0_f32.to_radians();
@@ -118,6 +130,7 @@ fn surface_selects_flat_plane_facing_camera() {
         false,
     );
     assert_eq!(sel, total, "flat facing plane must fully select");
+    assert!(total > 0, "flat facing plane fixture must have faces");
 }
 
 #[test]
@@ -158,7 +171,7 @@ fn surface_selects_oblique_flat_patch_offset_from_view_axis() {
 #[test]
 fn surface_selects_dome_front_but_not_back() {
     let (front_sel, front_total) = polygon_selected(
-        hemisphere(16, 24, 30.0, true),
+        spherical_band(16, 24, 30.0, true),
         &ortho_camera(),
         &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
         false,
@@ -167,7 +180,7 @@ fn surface_selects_dome_front_but_not_back() {
     assert!(front_total > 0, "front dome must have faces");
 
     let (back_sel, _) = polygon_selected(
-        hemisphere(16, 24, 30.0, false),
+        spherical_band(16, 24, 30.0, false),
         &ortho_camera(),
         &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
         false,
@@ -178,30 +191,7 @@ fn surface_selects_dome_front_but_not_back() {
 #[test]
 fn surface_selects_by_geometry_ignoring_stored_vertex_normals() {
     // Authored -z normals survive this constructor, so only winding can decide facing.
-    let side: u32 = 16;
-    let side_f = f32::from(u16::try_from(side).unwrap_or(1)).max(1.0);
-    let extent = 20.0_f32;
-    let mut vertices = Vec::new();
-    for iy in 0..=side {
-        for ix in 0..=side {
-            let fx = (f32::from(u16::try_from(ix).unwrap_or(0)) / side_f) * 2.0 * extent - extent;
-            let fy = (f32::from(u16::try_from(iy).unwrap_or(0)) / side_f) * 2.0 * extent - extent;
-            vertices.push(Vertex::at(Vec3::new(fx, fy, 0.0)).with_normal(Vec3::NEG_Z));
-        }
-    }
-    let mut indices = Vec::new();
-    let stride = side + 1;
-    for y in 0..side {
-        for x in 0..side {
-            let base = y * stride + x;
-            indices.extend_from_slice(&[base, base + 1, base + stride]);
-            indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
-        }
-    }
-    let Ok(plane) = Mesh::new_preserving_sculpt_normals(Some("hostile".into()), vertices, indices)
-    else {
-        panic!("required test setup or expected result was missing");
-    };
+    let plane = grid_with_stored_normals(16, 20.0_f32, Vec3::NEG_Z);
     let (sel, total) = polygon_selected(
         plane,
         &ortho_camera(),
