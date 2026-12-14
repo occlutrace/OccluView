@@ -313,6 +313,29 @@ fn io_error_mid_decode_is_transient_not_a_cacheable_placeholder() {
 }
 
 #[test]
+fn a_finished_bitmap_after_the_response_deadline_is_transient() {
+    let request = ThumbnailRenderRequest::from_started_at(
+        expired_request_start(),
+        Duration::from_millis(1),
+        AdapterPolicy::HardwareThenFallback,
+    );
+    let outcome = ThumbnailJobOutcome::Finished(ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4]));
+
+    let attempt = thumbnail_attempt_for_worker_outcome(outcome, request, "file");
+
+    assert_eq!(attempt, ThumbnailAttempt::TransientFailure);
+}
+
+#[test]
+fn a_render_error_is_transient_not_a_placeholder_verdict() {
+    let result = Err(ThumbnailError::Render(occluview_render::RenderError::NoAdapter));
+
+    let attempt = thumbnail_attempt_for_job_result(result, spec_64(), "file");
+
+    assert_eq!(attempt, ThumbnailAttempt::TransientFailure);
+}
+
+#[test]
 fn an_unsupported_package_is_transient() {
     let spec = ThumbnailSpec {
         size_px: 32,

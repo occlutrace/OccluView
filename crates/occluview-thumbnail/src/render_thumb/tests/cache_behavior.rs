@@ -5,7 +5,12 @@ use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use occluview_formats::dispatch::read_opened_file_bytes_with_limit;
+use occluview_formats::probe::probe;
 use occluview_formats::FormatKind;
+
+use crate::render_thumb::file::file_thumbnail_can_share_primary_bytes;
+use crate::render_thumb::loading::load_thumbnail_mesh_from_opened_file;
 
 use super::*;
 
@@ -177,7 +182,7 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
 
     let source_path = fixtures::write_temp_fixture("owned-source.stl", &original);
     let replacement_path = fixtures::write_temp_fixture("owned-replacement.stl", &replacement);
-    let owned = occluview_formats::dispatch::read_opened_file_bytes_with_limit(
+    let owned = read_opened_file_bytes_with_limit(
         &source_path,
         MAX_THUMBNAIL_FILE_BYTES as u64,
     )
@@ -274,9 +279,9 @@ fn companion_only_changes_bypass_primary_content_and_path_pixel_reuse() {
         ply_content_key_before,
         thumbnail_file_content_key(&ply_a_path, ply_primary)
     );
-    let obj_kind = occluview_formats::probe::probe(Some("obj"), obj_primary)
+    let obj_kind = probe(Some("obj"), obj_primary)
         .expect("probe actual OBJ kind");
-    let ply_kind = occluview_formats::probe::probe(Some("ply"), ply_primary)
+    let ply_kind = probe(Some("ply"), ply_primary)
         .expect("probe actual PLY kind");
     assert_eq!(obj_kind, FormatKind::Obj);
     assert_eq!(ply_kind, FormatKind::Ply);

@@ -14,3 +14,11 @@ fn downsampling_a_large_uniform_source_keeps_every_channel_at_max() {
     let out = rendering::downsample_rgba_alpha_weighted(&vec![255u8; 512 * 512 * 4], 512, 1);
     assert_eq!(out, vec![255u8; 4]);
 }
+
+#[test]
+fn non_divisible_sizes_and_upscale_return_source_pixels() {
+    let odd = vec![9_u8; 3 * 3 * 4];
+    assert_eq!(rendering::downsample_rgba_alpha_weighted(&odd, 3, 2), odd);
+    let small = vec![7_u8; 2 * 2 * 4];
+    assert_eq!(rendering::downsample_rgba_alpha_weighted(&small, 2, 4), small);
+}

@@ -518,7 +518,6 @@ pub(super) fn large_binary_ply_point_grid(min_bytes: usize) -> Vec<u8> {
     const ROW_BYTES: usize = (4 * 3) + 3;
     const HEADER_RESERVE: usize = 256;
 
-    // Headroom so the header bytes never push the total under `min_bytes`.
     let vertex_count = min_bytes.div_ceil(ROW_BYTES).saturating_add(4_096).max(1);
     let mut out = Vec::with_capacity(HEADER_RESERVE + vertex_count * ROW_BYTES);
     out.extend_from_slice(b"ply\n");

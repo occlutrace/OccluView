@@ -99,9 +99,9 @@ help-hint-align-measure-switch-between-any-angle-and-90 = Alternar entre qualque
 help-hint-align-measure-rotate-a-scan-in-align-s-manual-mode = Girar um escaneamento no modo manual
 help-hint-align-measure-erase-an-align-exclusion-region = Apagar uma região de exclusão
 help-hint-align-measure-change-align-exclusion-brush-size = Mudar o tamanho do pincel de exclusão
-help-hint-align-measure-undo-the-last-alignment-point-when-stationary = Desfazer o último ponto parado
-help-hint-align-measure-clear-measurements-when-stationary = Limpar medições parado
-help-hint-align-measure-close-the-active-measurement-tool = Fechar a medição ativa
+help-hint-align-measure-undo-the-last-alignment-point-when-stationary = Desfazer o último ponto com clique parado
+help-hint-align-measure-clear-measurements-when-stationary = Limpar medições com clique parado
+help-hint-align-measure-close-the-active-measurement-tool = Fechar a ferramenta de medição ativa
 help-hint-cut-view-plant-or-move-the-cut-disc = Plantar ou mover o disco
 help-hint-cut-view-change-disc-size = Mudar o tamanho do disco
 help-hint-cut-view-zoom-the-section-view = Zoom da vista de corte
@@ -352,7 +352,7 @@ layer-menu-show-colors = Mostrar cores do escaneamento
 layer-menu-disable-texture = Desativar textura
 layer-menu-show-texture = Mostrar textura
 layer-menu-mesh-editing = Edição de malhas
-layer-menu-split-bridge = Dividir bridge…
+layer-menu-split-bridge = Dividir ponte…
 layer-menu-repair = Reparo de malhas
 layer-menu-flip-normals = Inverter normais
 layer-menu-export = Exportar camada…
@@ -378,7 +378,7 @@ meshedit-section-sculpt = Escultura
 meshedit-cell-lasso = Laço
 meshedit-cell-lasso-hint = Contorno livre: clique posiciona, duplo-clique fecha · Shift desmarca
 meshedit-cell-object = Objeto
-meshedit-cell-object-hint = Clique num objeto inteiro de STL multipartes · Shift desmarca
+meshedit-cell-object-hint = Clique num objeto inteiro de um STL com várias partes · Shift desmarca
 meshedit-cell-surface = Superfície
 meshedit-cell-surface-hint = Marcar só a superfície frontal visível
 meshedit-cell-through = Através
@@ -502,7 +502,7 @@ align-pair-swap-hint = Ajustar ao contrário — as setas acompanham
 align-brush-title = Pincel
 align-brush-mesh-selection = Seleção de malha
 align-brush-moving = Móvel
-align-brush-fixed = Fixa
+align-brush-fixed = Fixo
 align-brush-both = Ambos
 align-brush-both-hint = Pinte e aplique nos dois escaneamentos — a superfície sob o cursor recebe o traço
 align-brush-size = tamanho do pincel
@@ -558,7 +558,7 @@ align-status-aligned-points = Alinhado por pontos
 align-status-aligned = Alinhado pelos pontos — execute o Ajuste fino para assentar as superfícies.
 align-status-refined = Ajuste fino pronto
 align-status-remeasure = { $reason } — rode o Ajuste fino para medir de novo
-align-status-settings-changed = Configurações de matching alteradas
+align-status-settings-changed = Configurações de correspondência alteradas
 align-status-visibility-changed = Visibilidade de um escaneamento selecionado alterada
 align-drag-moving = Movendo { $name } à mão
 align-drag-unrecorded = Movido à mão, mas esta etapa não entrou no histórico — Ctrl+Z não a desfará
@@ -570,7 +570,7 @@ align-status-scan-changed = O escaneamento mudou
 align-status-hidden = Camada oculta: { $name }. Mostre-a para alinhar contra ela
 align-arrow-removed = { $n ->
     [one] Seta removida — resta { $n } par
-   *[other] Setas removidas — restam { $n } pares
+   *[other] Seta removida — restam { $n } pares
 }
 align-status-markings-changed = Marcas mudadas
 align-status-place-arrow-first = Posicione ao menos uma seta antes de marcar
@@ -598,7 +598,7 @@ about-graphics = Gráficos: { $adapter }
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
-edit-select-faces-first = Selecione faces da malha antes
+edit-select-faces-first = Selecione faces da malha primeiro
 edit-no-changes = Sem mudanças: { $layer }
 edit-apply-failed-title = Não deu para editar a seleção
 edit-apply-failed-summary = Não deu para editar a seleção: { $detail }
@@ -660,7 +660,7 @@ batchedit-status = { $label } em { $n ->
 
 select-covers-all = A seleção já cobre a malha toda: { $layer }
 select-covers-remove = A seleção cobre tudo — remova a camada: { $layer }
-select-splits = A seleção divide em { $parts } — refine a seleção: { $layer }
+select-splits = A seleção divide em { $parts } partes — refine a seleção: { $layer }
 select-faces-cannot = Não dá para selecionar faces: { $layer }
 
 undo-nothing = Nada para desfazer
@@ -671,10 +671,10 @@ redo-redid = Edição refeita: { $layer }
 redo-unavailable = Refazer indisponível — a cena mudou: { $layer }
 
 sculpt-armed-addremove = Adicionar/Remover: arraste para depositar, Shift escava; Ctrl/⌘+Shift suaviza pequenos detalhes
-sculpt-armed-smooth = Suavizar: arraste para relaxar, Shift força
+sculpt-armed-smooth = Suavizar: arraste para relaxar, Shift reforça
 sculpt-off = Escultura desativada
 sculpt-applied-undo = Escultura aplicada (Ctrl+Z desfaz)
-sculpt-applied-locked = Escultura aplicada (sem desfazer: snapshot enorme)
+sculpt-applied-locked = Escultura aplicada (sem desfazer: snapshot grande demais)
 sculpt-failed-title = Escultura falhou
 sculpt-failed = Não dá para esculpir esta camada: { $detail }
 sculpt-worker-stopped = Processo de escultura parado: { $detail }
@@ -693,7 +693,7 @@ sculpt-failure-topology-rebuild = Falha ao reconstruir a topologia da escultura:
 sculpt-worker-unavailable = Escultura indisponível
 sculpt-input-overflow = Traçado de escultura cancelado: mudanças rápidas demais no pincel. Repita o traçado.
 sculpt-finishing = Terminando o traço…
-sculpt-finishing-history = Terminando escultura antes do histórico…
+sculpt-finishing-history = Terminando a escultura antes da alteração no histórico…
 sculpt-lasso-armed = Laço armado: clique ou arraste contorna; Enter, duplo-clique ou clique no início fecha
 sculpt-lasso-off = Laço desarmado
 sculpt-object-on = Escolher objeto: clique num objeto para selecioná-lo inteiro
@@ -745,7 +745,7 @@ cut-footer-thickness = Arrastar = deslocar · clique contorno = espessura · dir
 
 ## Bridge split panel and align session close-outs.
 
-bridge-panel-title = Dividir bridge
+bridge-panel-title = Dividir ponte
 bridge-mode-place = Posicione o disco
 bridge-mode-calculating = Calculando…
 bridge-mode-ready = Pronto
@@ -753,8 +753,8 @@ bridge-mode-failed = Tentativa falha
 bridge-kerf = Corte
 bridge-disc-size = Tamanho do disco
 bridge-cancel = Cancelar
-bridge-apply = Dividir bridge
-bridge-err-miss = O disco errou o bridge. Posicione no conector.
+bridge-apply = Dividir ponte
+bridge-err-miss = O disco errou a ponte. Posicione no conector.
 bridge-err-tangent = O disco só encosta. Atravesse o conector.
 bridge-err-small = Diâmetro { $have } mm; aqui precisa { $need } mm.
 bridge-err-limit = Este corte pede disco de { $need } mm, acima do limite de { $max } mm.
@@ -768,7 +768,7 @@ bridge-err-unusable = Sem resultado útil. Malha original intacta.
 
 align-session-canceled = Alinhamento cancelado — tudo de volta (Ctrl+Z traz)
 align-session-closed = Alinhamento fechado
-align-session-closed-running = Alinhamento fechado — um ajuste rodava e foi solto, tudo como visto
+align-session-closed-running = Alinhamento fechado — um ajuste ainda estava em andamento e foi descartado, tudo exatamente como você viu por último
 align-session-kept = Alinhamento mantido — exporte para gravar
 
 recent-clear = Limpar recentes
@@ -829,7 +829,7 @@ settings-about = Sobre o OccluView
 bridge-busy = Termine ou cancele a divisão antes
 bridge-active = Divisão já ativa
 bridge-target-gone = Alvo perdido
-bridge-needs-mesh = A divisão precisa de malha visível
+bridge-needs-mesh = A divisão precisa de uma malha de triângulos visível
 bridge-place-disc = Divisão: posicione o disco separador
 bridge-canceled-scene = Divisão cancelada: cena fechada
 bridge-canceled-camera = Divisão cancelada: sem câmera
@@ -841,7 +841,7 @@ bridge-preview-stale = Prévia expirada
 bridge-not-applied = Divisão não aplicada
 bridge-complete = Divisão completa
 bridge-complete-surface = Divisão completa (superfície; bordas naturais intactas)
-bridge-complete-locked = Divisão completa (sem desfazer: snapshot enorme)
+bridge-complete-locked = Divisão completa (sem desfazer: snapshot grande demais)
 
 render-failed-title = Não deu para renderizar
 render-failed-summary = O arquivo abriu, mas a vista não renderiza.
@@ -878,11 +878,11 @@ loading-scene = Carregando cena…
 gpu-failed-status = O driver reportou um problema
 gpu-retry-status = Tentando gráficos de novo — se o problema continuar, salve o trabalho e reinicie o OccluView
 gpu-failed-title = Problema gráfico
-gpu-failed-summary = O driver falhou ao desenhar. A vista pode estar incompleta. Salve e reinicie se repetir.
+gpu-failed-summary = O driver reportou um problema ao desenhar. A vista pode estar incompleta. Salve e reinicie se repetir.
 align-job-align = Alinhando…
 align-job-refine = Refinando…
 align-job-measure = Medindo…
-align-markings-dropped = Marcas soltas — a superfície mudou depois
+align-markings-dropped = Marcas soltas — a superfície mudou desde que foram pintadas
 
 ## Align failures and status lines.
 
@@ -898,7 +898,7 @@ align-reject-unit = Os escaneamentos usam unidades diferentes
 align-reject-apart = Revise as setas e aproxime os escaneamentos
 align-reject-inconsistent = As setas não concordam — verifique se cada uma liga o mesmo ponto nos dois escaneamentos
 align-reject-nonfinite = O ponto ou a superfície selecionados são inválidos
-align-status-stepped = Passos pelo histórico
+align-status-stepped = Passou pelo histórico
 align-status-moving-hand = Movendo à mão
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.

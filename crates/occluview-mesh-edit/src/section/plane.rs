@@ -1,6 +1,7 @@
 use glam::{DVec3, Vec3};
 use thiserror::Error;
 
+/// Accepted absolute deviation of `normal.length()` from one.
 const UNIT_NORMAL_TOLERANCE: f32 = 1.0e-4;
 
 /// Rejected section plane input.
@@ -9,10 +10,10 @@ pub enum SectionError {
     /// Input was not finite.
     #[error("section plane input was not finite")]
     NonFinite,
-    /// Normal length departed from one.
+    /// Normal length differs from one by more than `UNIT_NORMAL_TOLERANCE`.
     #[error("section plane normal was not unit length")]
     NonUnitNormal,
-    /// Near-zero normal; reported as [`SectionError::NonUnitNormal`].
+    /// Zero-length normal; [`SectionPlane::new`] returns [`SectionError::NonUnitNormal`] instead.
     #[error("section plane normal was degenerate (near-zero length)")]
     DegenerateNormal,
 }
@@ -20,16 +21,16 @@ pub enum SectionError {
 /// A plane `normal · p = distance`, in any coordinate space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SectionPlane {
-    /// Unit-length plane normal.
+    /// Plane normal within `UNIT_NORMAL_TOLERANCE` of unit length.
     pub normal: Vec3,
     /// Signed offset along `normal`.
     pub distance: f32,
 }
 
 impl SectionPlane {
-    /// Construct from an already unit-length `normal`.
+    /// Construct from `normal` within `UNIT_NORMAL_TOLERANCE` of unit length.
     /// # Errors
-    /// When an input is not finite or the normal is not unit length.
+    /// When an input is not finite or the normal length is outside `UNIT_NORMAL_TOLERANCE`.
     pub fn new(normal: Vec3, distance: f32) -> Result<Self, SectionError> {
         validate_unit_normal(normal)?;
         if !distance.is_finite() {
@@ -38,7 +39,7 @@ impl SectionPlane {
         Ok(Self { normal, distance })
     }
 
-    /// Signed distance of a point; `>= 0` is the kept side.
+    /// Signed offset `normal · point - distance`; `>= 0` on the normal side.
     #[must_use]
     pub fn signed_distance(&self, point: Vec3) -> f32 {
         self.normal.dot(point) - self.distance

@@ -1,3 +1,7 @@
+use glam::DVec3;
+
+use crate::SculptInputError;
+
 use super::*;
 
 #[test]
@@ -10,13 +14,12 @@ fn session_construction_refuses_invalid_corners_without_panicking() {
     );
     assert!(matches!(
         outcome,
-        Ok(Err(crate::SculptInputError::InvalidTriangleIndex))
+        Ok(Err(SculptInputError::InvalidTriangleIndex))
     ));
 }
 
 #[test]
 fn session_construction_checks_complete_finite_mesh_buffers() {
-    use crate::SculptInputError;
     let triangle = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     for (positions, corners, expected) in [
         (vec![0.0], vec![], SculptInputError::IncompletePositions),
@@ -59,10 +62,10 @@ fn prime_wall_region_computes_nothing_for_invalid_bounds() {
     )
     .expect("valid mesh fixture");
     assert_eq!(
-        session.prime_wall_region(glam::DVec3::new(f64::NAN, 0.0, 0.0), 1.0, 8),
+        session.prime_wall_region(DVec3::new(f64::NAN, 0.0, 0.0), 1.0, 8),
         0
     );
-    assert_eq!(session.prime_wall_region(glam::DVec3::ZERO, -1.0, 8), 0);
-    assert_eq!(session.prime_wall_region(glam::DVec3::ZERO, f64::INFINITY, 8), 0);
-    assert_eq!(session.prime_wall_region(glam::DVec3::ZERO, 1.0, 0), 0);
+    assert_eq!(session.prime_wall_region(DVec3::ZERO, -1.0, 8), 0);
+    assert_eq!(session.prime_wall_region(DVec3::ZERO, f64::INFINITY, 8), 0);
+    assert_eq!(session.prime_wall_region(DVec3::ZERO, 1.0, 0), 0);
 }

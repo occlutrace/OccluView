@@ -36,7 +36,7 @@ pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     fingerprint: [u8; 32],
 }
 
-/// Stream identity: format tag, length, and SHA-256 of the bytes.
+/// Stream identity: format tag, length, and a SHA-256 fingerprint.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailStreamCacheKey {
     kind_tag: u8,

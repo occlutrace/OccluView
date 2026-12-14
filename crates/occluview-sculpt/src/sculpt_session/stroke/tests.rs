@@ -20,7 +20,7 @@ impl Cancellation for CancelAfterPathRaycasts {
     }
 }
 
-pub(super) fn cancellable_path_grid() -> SculptSession {
+pub(super) fn flat_grid() -> SculptSession {
     let side = 5usize;
     let spacing = 1.0f64;
     let half = (side - 1) as f64 * spacing * 0.5;
@@ -51,7 +51,7 @@ pub(super) fn cancellable_path_grid() -> SculptSession {
 }
 
 fn stroke_ready_grid() -> SculptSession {
-    let mut session = cancellable_path_grid();
+    let mut session = flat_grid();
     session.start_stroke();
     session.remesh_armed = false;
     session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
@@ -115,7 +115,7 @@ fn cancellable_path_cancels_between_path_raycasts_without_a_returned_journal() {
 
 #[test]
 fn cancellable_ray_call_separates_cancellation_from_a_true_miss() {
-    let mut session = cancellable_path_grid();
+    let mut session = flat_grid();
     let cancelled = std::sync::atomic::AtomicBool::new(true);
     let outcome = session.dab_at_ray_visible_cancellable(
         DVec3::new(0.0, 0.0, 5.0),
@@ -132,7 +132,7 @@ fn cancellable_ray_call_separates_cancellation_from_a_true_miss() {
         "a cancellation must not look like a successful empty ray miss"
     );
 
-    let mut session = cancellable_path_grid();
+    let mut session = flat_grid();
     let live = std::sync::atomic::AtomicBool::new(false);
     let outcome = session
         .dab_at_ray_visible_cancellable(
@@ -150,16 +150,6 @@ fn cancellable_ray_call_separates_cancellation_from_a_true_miss() {
         outcome.hit.is_none(),
         "a true miss stays a completed empty result"
     );
-}
-
-#[test]
-fn a_miss_clears_the_cached_hit_face() {
-    let mut session = cancellable_path_grid();
-    let origin = DVec3::new(0.0, 0.0, 5.0);
-    assert!(session.raycast(origin, -DVec3::Z).is_some());
-    assert!(session.hit_triangle.is_some());
-    assert!(session.raycast(origin, DVec3::Z).is_none());
-    assert_eq!(session.hit_triangle, None);
 }
 
 #[test]
@@ -269,10 +259,7 @@ fn changed_near_with_an_infinite_far_restarts_the_sweep() {
 
 #[test]
 fn a_miss_drops_the_carried_sweep_path() {
-    let mut session = cancellable_path_grid();
-    session.start_stroke();
-    session.remesh_armed = false;
-    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut session = stroke_ready_grid();
     let _ = session.dab_at_ray_visible(
         DVec3::new(-1.5, 0.5, 5.0),
         -DVec3::Z,
@@ -396,9 +383,7 @@ fn non_positive_or_non_finite_brush_arguments_leave_the_surface_unchanged() {
         (1.0, f64::INFINITY),
     ];
     for (radius, strength) in cases {
-        let mut session = cancellable_path_grid();
-        session.start_stroke();
-        session.remesh_armed = false;
+        let mut session = stroke_ready_grid();
         let before = session.verts.clone();
         let result = session.dab_at_ray_visible(
             DVec3::new(0.0, 0.0, 5.0),
@@ -412,18 +397,4 @@ fn non_positive_or_non_finite_brush_arguments_leave_the_surface_unchanged() {
         assert!(result.moved.is_empty());
         assert_eq!(session.verts, before);
     }
-}
-
-#[test]
-fn a_back_facing_face_is_hit_with_its_winding_normal() {
-    let mut session = SculptSession::new(
-        vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0],
-        vec![0, 1, 2],
-    )
-    .expect("valid mesh fixture");
-    let (hit, normal) = session
-        .raycast(DVec3::new(0.2, 0.2, 1.0), -DVec3::Z)
-        .expect("a back-facing triangle is visible to raycast");
-    assert!((hit - DVec3::new(0.2, 0.2, 0.0)).length() < 1e-9);
-    assert!(normal.z < -0.99, "the winding normal must face -Z: {normal:?}");
 }

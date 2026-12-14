@@ -2,7 +2,6 @@
 //! Keys and enum strings are the schema; scan names, paths, mesh data and error text are never written.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
 // Test builds compile this module on every host; the shell hosts are Windows-only.
-#![cfg_attr(test, allow(dead_code))]
 
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -30,16 +29,21 @@ use crate::ShellError;
 
 /// Ceiling for the log file, in bytes; a file at the ceiling accepts no further lines until it is deleted.
 const MAX_DIAGNOSTIC_LOG_BYTES: u64 = 64 * 1024;
+
 /// Events buffered for the writer thread; new events are dropped while it is full.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const DIAGNOSTIC_QUEUE_CAPACITY: usize = 16;
+
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const DIAGNOSTIC_REGISTRY_KEY: PCWSTR = w!("Software\\OccluTrace\\OccluView\\Diagnostics");
+
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("ShellEventLogEnabled");
+
 /// Alternate switch name, read when only it is set.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const LEGACY_DIAGNOSTIC_ENABLED_VALUE: PCWSTR = w!("PreviewFailureLogEnabled");
+
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 const ERROR_SUCCESS: u32 = 0;
 
@@ -231,6 +235,8 @@ const fn error_class_for_shell_error(error: &ShellError) -> ErrorClass {
     }
 }
 
+/// Milliseconds elapsed since `started`, saturating at `u64::MAX`.
+#[cfg_attr(not(all(windows, feature = "diagnostic-logs")), allow(dead_code))]
 pub(crate) fn elapsed_ms_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
@@ -259,9 +265,11 @@ const fn diagnostic_switch_enabled(value: Option<u32>) -> bool {
 
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 static DIAGNOSTIC_SENDER: OnceLock<mpsc::SyncSender<Event>> = OnceLock::new();
+
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 static DIAGNOSTIC_WRITER_INIT: OnceLock<Mutex<()>> = OnceLock::new();
 
+/// Start the writer thread when the registry switch enables diagnostics.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn prepare_writer() {
     let _ = diagnostic_sender();
@@ -306,6 +314,7 @@ pub(crate) fn record_shell_error(
     );
 }
 
+/// Queue a failure event with `error_class`; the error message is not recorded.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_failure(
     component: Component,

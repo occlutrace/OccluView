@@ -9,7 +9,7 @@ pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {
     path_exists(&exe).then_some(exe)
 }
 
-pub(super) use crate::com::sibling_path;
+use crate::com::sibling_path;
 
 pub(super) fn path_exists(path: &HSTRING) -> bool {
     // SAFETY: `path` is a NUL-terminated wide string.

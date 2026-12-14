@@ -3,9 +3,12 @@
 //! `fast_thumb` surrogate above it, and the fallback to the other reader when the
 //! preferred one yields no drawable geometry.
 
-use occluview_formats::dispatch::{dispatch_by_kind, dispatch_by_kind_shaded, read_file};
-use occluview_formats::FormatKind;
+use occluview_formats::dispatch::{
+    dispatch_by_kind, dispatch_by_kind_shaded, read_file, read_file_shaded,
+};
+use occluview_formats::{FormatKind, MeshShading};
 
+use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
 
 use super::*;
@@ -29,7 +32,8 @@ fn moderate_surface_files_match_full_fidelity_file_parse() {
             LARGE_FIXTURE_RENDER_TIMEOUT,
         );
         assert_ne!(direct_pixels, placeholder_thumbnail(spec));
-        let full_mesh = read_file(&path).expect("full parser should load moderate surface fixture");
+        let full_mesh = read_file_shaded(&path, MeshShading::AsWritten)
+            .expect("full parser should load moderate surface fixture");
         let full_pixels = rendering::render_mesh_thumbnail(
             full_mesh,
             spec,
@@ -138,7 +142,7 @@ fn a_thirty_two_megabyte_obj_is_read_in_full_not_decimated() {
     let full_mesh = dispatch_by_kind_shaded(
         FormatKind::Obj,
         &bytes,
-        occluview_formats::MeshShading::AsWritten,
+        MeshShading::AsWritten,
     )
     .expect("the canonical reader should load the OBJ fixture");
     let full_pixels = rendering::render_mesh_thumbnail(
@@ -168,7 +172,8 @@ fn dense_large_stl_files_still_prefer_full_fidelity_parse() {
     let path = fixtures::write_temp_fixture("stl", &bytes);
     let direct_pixels =
         render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
-    let full_mesh = read_file(&path).expect("full parser should load dense large STL fixture");
+    let full_mesh = read_file_shaded(&path, MeshShading::AsWritten)
+        .expect("full parser should load dense large STL fixture");
     let full_pixels = rendering::render_mesh_thumbnail(
         full_mesh,
         spec,
@@ -197,7 +202,7 @@ fn stl_files_above_the_fidelity_cutoff_use_fast_surrogate_policy() {
     let direct_pixels =
         render_thumbnail_file(&path, spec).expect("large STL thumbnail should render");
     let fast_mesh =
-        crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
+        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
             .expect("fast STL surrogate should parse");
     let fast_pixels = rendering::render_mesh_thumbnail(
         fast_mesh,
@@ -225,7 +230,7 @@ fn large_ply_streams_resurrect_fast_point_cloud_surrogate_and_render_non_black_p
     );
 
     let fast_mesh =
-        crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &bytes)
+        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &bytes)
             .expect("large PLY should resurrect the fast decimated point-cloud surrogate");
     assert!(
         fast_mesh.is_point_cloud(),
@@ -260,7 +265,7 @@ fn large_surface_ply_above_cutoff_thumbnails_as_a_surface_not_points() {
     );
 
     assert!(
-        crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &bytes).is_none(),
+        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &bytes).is_none(),
         "fast PLY reader must decline a surface PLY so the full reader renders a surface"
     );
 
@@ -298,7 +303,7 @@ fn fast_path_dense_surface_thumbnail_has_no_see_through_holes() {
     for min_bytes in [4 * 1024 * 1024, 12 * 1024 * 1024, 24 * 1024 * 1024] {
         let bytes = fixtures::dense_binary_stl_sphere(min_bytes);
         let fast_mesh =
-            crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
+            try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes)
                 .expect("dense STL sphere should parse through the fast path");
         assert!(!fast_mesh.is_point_cloud(), "a dense STL stays a surface");
         let pixels = rendering::render_mesh_thumbnail(

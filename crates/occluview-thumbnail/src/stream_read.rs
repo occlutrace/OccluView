@@ -22,7 +22,7 @@ pub enum StreamRead {
 /// Size policy and allocation limits for one stream copy.
 #[derive(Clone, Copy, Debug)]
 pub struct StreamReadBounds {
-    /// Length reported by the source; sizes the initial allocation and rejects an over-cap declaration.
+    /// Length reported by the source; sizes the initial allocation; over-cap values are rejected.
     pub declared_len: Option<u64>,
     /// Largest payload returned in `Complete`; one further byte is requested to detect a crossing.
     pub max_bytes: usize,
@@ -32,7 +32,7 @@ pub struct StreamReadBounds {
     pub chunk_bytes: usize,
 }
 
-/// Read at most `max_bytes` in `chunk_bytes` increments; `declared_len` is a hint and `None` reads to EOF.
+/// Read at most `max_bytes` in `chunk_bytes` increments; `None` declared length reads to EOF.
 pub fn read_capped_stream(
     bounds: StreamReadBounds,
     read_chunk: impl FnMut(&mut [u8]) -> Result<usize, ()>,
@@ -107,8 +107,9 @@ fn read_capped_stream_inner(
 
 #[cfg(test)]
 mod tests {
-    use super::{read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds};
     use std::time::{Duration, Instant};
+
+    use super::{read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds};
 
     const BOUNDS: StreamReadBounds = StreamReadBounds {
         declared_len: Some(8),

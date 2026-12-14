@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use glam::Vec3;
 
+use crate::tests::open_edge_count;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology, fill_holes};
 
 fn v(p: [f32; 3]) -> EditVertex {
@@ -30,14 +31,6 @@ fn directed_edges(indices: &[u32]) -> HashSet<(u32, u32)> {
         }
     }
     directed
-}
-
-fn boundary_edge_count(indices: &[u32]) -> usize {
-    let directed = directed_edges(indices);
-    directed
-        .iter()
-        .filter(|(a, b)| !directed.contains(&(*b, *a)))
-        .count()
 }
 
 /// Boundary edges with nonzero length; zero-length junction cracks are tolerated.
@@ -76,7 +69,8 @@ fn guard_off() -> MeshEditOptions {
     }
 }
 
-/// Textured shell with four interior holes, a border pinch, and an hourglass island.
+/// Open spherical band with four punched holes, a pinch on the larger rim, and a
+/// self-crossing island; the smaller open rim closes as a hole.
 fn textured_scan_shell() -> (MeshEditBuffers, usize) {
     let radius = 40.0_f32;
     let sectors = 220_usize;
@@ -168,17 +162,17 @@ fn textured_scan_shell() -> (MeshEditBuffers, usize) {
         indices.extend_from_slice(&[base + 4, base + x, base + y]);
     }
 
-    let interior_holes = hole_centers.len() + 2;
-    (tri_mesh(vertices, indices), interior_holes)
+    let expected_filled_holes = hole_centers.len() + 2;
+    (tri_mesh(vertices, indices), expected_filled_holes)
 }
 
 #[test]
 fn textured_scan_default_closes_all_interior_holes_and_protects_the_border() {
-    let (mesh, interior_holes) = textured_scan_shell();
+    let (mesh, expected_filled_holes) = textured_scan_shell();
     let result = fill_holes(&mesh, None, MeshEditOptions::default()).expect("textured scan fill");
 
     assert_eq!(
-        result.report.filled_holes, interior_holes,
+        result.report.filled_holes, expected_filled_holes,
         "every interior hole must close by default"
     );
     assert_eq!(result.report.skipped_border_rims, 1, "only the scan border");
@@ -247,7 +241,7 @@ fn three_fans_meeting_at_one_vertex_all_close() {
 
     let result = fill_holes(&mesh, None, guard_off()).expect("three-fan fill");
     assert_eq!(result.report.filled_holes, 3);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 }
 
 #[test]
@@ -277,7 +271,7 @@ fn two_holes_joined_through_a_shared_interior_edge_close_as_one() {
     let result = fill_holes(&mesh, None, guard_off()).expect("joined-hole fill");
     assert_eq!(result.report.filled_holes, 1, "one composite hole");
     assert!(result.report.warnings.is_empty());
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 }
 
 #[test]
@@ -293,7 +287,7 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     );
     let result = fill_holes(&tetra, None, guard_off()).expect("tetra fill");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -311,7 +305,7 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     let bowl = tri_mesh(vertices, indices);
     let result = fill_holes(&bowl, None, guard_off()).expect("bowl fill");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 
     let mut vertices = Vec::new();
     for i in 0..5 {
@@ -326,7 +320,7 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     let penta = tri_mesh(vertices, indices);
     let result = fill_holes(&penta, None, guard_off()).expect("pentagon fill");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 }
 
 #[test]
@@ -366,7 +360,7 @@ fn unwelded_duplicate_position_seam_closes_watertight() {
     // The projection self-overlaps, so the minimum-weight fallback closes the rim.
     assert_eq!(result.report.filled_holes, 1, "seam slit closes");
     assert_eq!(result.report.skipped_damaged_rims, 0);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 }
 
 #[test]
@@ -390,7 +384,7 @@ fn rim_with_duplicate_position_but_distinct_indices_on_one_loop_still_closes() {
     let mesh = tri_mesh(vertices, indices);
     let result = fill_holes(&mesh, None, guard_off()).expect("dup-position rim fill");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh), 0);
 }
 
 #[test]
@@ -427,7 +421,7 @@ fn fifty_pinholes_in_a_plane_all_close_while_the_border_stays() {
     assert_eq!(result.report.skipped_border_rims, 1, "plane border only");
     assert_eq!(result.report.skipped_damaged_rims, 0);
     assert_eq!(
-        boundary_edge_count(&result.mesh.indices),
+        open_edge_count(&result.mesh),
         4 * side,
         "only the outer border remains open"
     );
@@ -504,9 +498,10 @@ fn dense_zigzag_rim_terminates_quickly_and_reports_once() {
         "the rim either fills or warns, exactly once"
     );
     if filled == 1 {
-        assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+        assert_eq!(open_edge_count(&result.mesh), 0);
     }
-    // Generous bound; it only guards against non-termination.
+    // Generous wall-clock ceiling: it catches a very slow fill, not a hang (a hang
+    // never reaches this assertion).
     assert!(
         elapsed.as_secs() < 60,
         "dense zigzag rim took {elapsed:?}: the fill path must stay bounded"
@@ -555,7 +550,7 @@ fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
 
     let mesh = tri_mesh(vertices, indices);
     assert!(
-        boundary_edge_count(&mesh.indices) == SEGMENTS,
+        open_edge_count(&mesh) == SEGMENTS,
         "the fixture must have exactly one rim of {SEGMENTS} edges"
     );
 
@@ -567,7 +562,7 @@ fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
     );
     assert_eq!(filled.report.filled_holes, 1);
     assert_eq!(
-        boundary_edge_count(&filled.mesh.indices),
+        open_edge_count(&filled.mesh),
         0,
         "the shell must come back watertight"
     );

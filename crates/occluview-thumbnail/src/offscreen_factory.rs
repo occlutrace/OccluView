@@ -1,8 +1,9 @@
 //! Adapter policy and offscreen renderer construction for thumbnail jobs.
 //! `cfg(test)` builds use software only; production prefers hardware with a software fallback.
 
-use crate::ThumbnailError;
 use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
+
+use crate::ThumbnailError;
 
 /// Production policy: hardware first, software fallback.
 const fn shell_adapter_policy() -> AdapterPolicy {

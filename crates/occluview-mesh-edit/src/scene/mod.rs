@@ -62,12 +62,7 @@ fn layer_positions(entry: &SceneMesh) -> Vec<[f32; 3]> {
 /// Map the world plane `n·x = d` into `transform`'s local space; `None` if degenerate.
 fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DVec3, f64)> {
     let normal = plane.normal.as_dvec3();
-    let m = transform.matrix3;
-    let matrix = DMat3::from_cols(
-        m.x_axis.as_dvec3(),
-        m.y_axis.as_dvec3(),
-        m.z_axis.as_dvec3(),
-    );
+    let matrix = matrix_f64(transform);
     let local_normal = matrix.transpose() * normal;
     let local_distance = f64::from(plane.distance) - normal.dot(transform.translation.as_dvec3());
     let length = local_normal.length();
@@ -94,13 +89,17 @@ fn to_world(polylines: Vec<SectionPolyline>, transform: &Affine3A) -> Vec<Sectio
 }
 
 fn to_daffine3(transform: &Affine3A) -> DAffine3 {
+    let matrix = matrix_f64(transform);
+    DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
+}
+
+fn matrix_f64(transform: &Affine3A) -> DMat3 {
     let m = transform.matrix3;
-    let matrix = DMat3::from_cols(
+    DMat3::from_cols(
         m.x_axis.as_dvec3(),
         m.y_axis.as_dvec3(),
         m.z_axis.as_dvec3(),
-    );
-    DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
+    )
 }
 
 #[derive(Clone, PartialEq, Eq)]

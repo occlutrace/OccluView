@@ -459,6 +459,11 @@ impl IClassFactory_Impl for ThumbnailProvider_Impl {
                 if ppvobject.is_null() {
                     return Err(e_pointer());
                 }
+                // SAFETY: ppvobject is a checked non-null out-parameter owned by the caller.
+                unsafe { *ppvobject = std::ptr::null_mut() };
+                if riid.is_null() {
+                    return Err(e_pointer());
+                }
                 if !punkouter.is_null() {
                     return Err(windows::core::Error::from_hresult(CLASS_E_NOAGGREGATION));
                 }
@@ -493,5 +498,36 @@ mod tests {
         // SAFETY: null is the rejected input under test.
         assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
         assert!(provider.source.borrow().path().is_none());
+    }
+
+    #[test]
+    fn thumbnail_create_instance_rejects_a_null_interface_id_and_clears_the_out_pointer() {
+        let factory: IClassFactory = ThumbnailProvider::new().into();
+        let aggregate: IUnknown = ThumbnailProvider::new().into();
+        let mut out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+        // SAFETY: the factory stays live; `out` is a writable slot.
+        let hr = unsafe {
+            (Interface::vtable(&factory).CreateInstance)(
+                Interface::as_raw(&factory),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                &mut out,
+            )
+        };
+        assert_eq!(hr, windows::Win32::Foundation::E_POINTER);
+        assert!(out.is_null());
+
+        out = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+        // SAFETY: the factory and aggregate stay live; `out` is a writable slot.
+        let hr = unsafe {
+            (Interface::vtable(&factory).CreateInstance)(
+                Interface::as_raw(&factory),
+                aggregate.as_raw(),
+                &IUnknown::IID,
+                &mut out,
+            )
+        };
+        assert_eq!(hr, CLASS_E_NOAGGREGATION);
+        assert!(out.is_null());
     }
 }

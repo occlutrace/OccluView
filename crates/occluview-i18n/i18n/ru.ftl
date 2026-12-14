@@ -575,8 +575,8 @@ align-pair-swap-hint = Совместить наоборот — стрелки 
 
 align-brush-title = Кисть
 align-brush-mesh-selection = Выбор сетки
-align-brush-moving = Подвижная
-align-brush-fixed = Неподвижная
+align-brush-moving = Подвижный
+align-brush-fixed = Неподвижный
 align-brush-both = Оба
 align-brush-both-hint = Красить и применять на обоих сканах — мазок ложится на поверхность под курсором
 align-brush-size = размер кисти

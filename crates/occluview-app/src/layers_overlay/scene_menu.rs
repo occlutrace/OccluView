@@ -8,6 +8,7 @@ use eframe::egui;
 use super::menu::menu_item;
 use super::CONTEXT_MENU_WIDTH;
 
+/// Command chosen from the empty-viewport context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SceneContextAction {
     SaveScene,
@@ -16,6 +17,7 @@ pub(crate) enum SceneContextAction {
     FitView,
 }
 
+/// Show the scene menu; `has_layers` gates save and fit, `any_moved` gates reset.
 pub(crate) fn show_scene_context_menu(
     ui: &mut egui::Ui,
     has_layers: bool,
