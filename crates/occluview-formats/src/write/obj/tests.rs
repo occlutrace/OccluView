@@ -1,7 +1,7 @@
 use std::str;
 
 use occluview_core::test_support::colored_uv_triangle_mesh;
-use occluview_core::{MeshTexture, Vertex};
+use occluview_core::{Mesh, MeshTexture, Vertex};
 
 use crate::write::{MeshWriteFormat, MeshWriteWarning};
 use super::*;
