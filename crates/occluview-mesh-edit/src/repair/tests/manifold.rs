@@ -28,5 +28,17 @@ fn bowtie_vertex_is_split_into_separable_fans() {
     let result = repair(&bowtie);
     assert_eq!(result.report.split_bowtie_vertices, 1);
     assert_eq!(component_count(&result.mesh), 2);
+    let faces_on_split_vertex = result
+        .mesh
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|triangle| triangle.contains(&0))
+        .count();
+    assert_eq!(
+        faces_on_split_vertex, 1,
+        "each fan must own its copy of the split vertex"
+    );
     assert!(result.report.output_vertices > result.report.input_vertices);
 }

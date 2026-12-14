@@ -70,6 +70,9 @@ mod holes_soup_tests;
 #[cfg(test)]
 mod holes_tests;
 
+#[cfg(test)]
+mod test_support;
+
 pub use attributes::{copy_surviving_vertices, remap_triangle_indices};
 pub use bridge_split::{
     BridgeSplitReport, BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult, split_bridge,

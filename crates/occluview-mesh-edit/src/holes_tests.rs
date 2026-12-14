@@ -1,5 +1,6 @@
 //! Hole-filling tests: pinched rims, selection gating, mm perimeter cap.
 
+use crate::test_support::open_edge_count;
 use crate::{
     fill_holes, fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions,
     MeshTopology,
@@ -11,24 +12,6 @@ fn tri_mesh(vertices: Vec<EditVertex>, indices: Vec<u32>) -> MeshEditBuffers {
         indices,
         topology: MeshTopology::TriangleMesh,
     }
-}
-
-/// Directed edges without a reverse twin; 0 means watertight.
-fn boundary_edge_count(indices: &[u32]) -> usize {
-    let mut directed = std::collections::HashSet::new();
-    for triangle in indices.as_chunks::<3>().0 {
-        for edge in [
-            (triangle[0], triangle[1]),
-            (triangle[1], triangle[2]),
-            (triangle[2], triangle[0]),
-        ] {
-            directed.insert(edge);
-        }
-    }
-    directed
-        .iter()
-        .filter(|(a, b)| !directed.contains(&(*b, *a)))
-        .count()
 }
 
 /// Two square bowls sharing rim vertex 0, where an unsplit walk dead-ends.
@@ -90,7 +73,7 @@ fn adjacent_pinched_rims_both_close() {
     let result = fill_holes(&mesh, None, options).expect("close adjacent holes");
     assert_eq!(result.report.filled_holes, 2);
     assert!(result.report.warnings.is_empty());
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 }
 
 #[test]
@@ -108,7 +91,7 @@ fn lasso_majority_selection_closes_a_large_rim() {
     let selection = first_n_selected(64, 64);
     let selected = fill_holes(&mesh, Some(&selection), tight).expect("selected large rim");
     assert_eq!(selected.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&selected.mesh.indices), 0);
+    assert_eq!(open_edge_count(&selected.mesh.indices), 0);
 }
 
 #[test]
@@ -177,7 +160,7 @@ fn default_options_leave_mm_gating_off() {
     };
     let result = fill_holes(&mesh, None, options).expect("no mm cap");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 }
 
 #[test]

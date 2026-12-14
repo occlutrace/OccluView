@@ -103,7 +103,7 @@ pub struct RepairReport {
     pub split_nonmanifold_edges: usize,
     /// Vertices split into separate edge-connected fans.
     pub split_bowtie_vertices: usize,
-    /// Triangles whose winding was reversed.
+    /// Triangles whose winding the consistency pass reversed; a whole-component flip is counted only in `flipped_components`.
     pub reoriented_triangles: usize,
     /// Closed components flipped as a whole to face outward.
     pub flipped_components: usize,

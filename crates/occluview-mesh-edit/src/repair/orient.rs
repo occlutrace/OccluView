@@ -49,8 +49,8 @@ pub(super) fn run(
     }
 }
 
-/// BFS from `seed`, flagging each neighbor that does not traverse the shared edge
-/// opposite to the current effective direction.
+/// BFS from `seed`, flagging a reached neighbor when it traverses the shared edge in the
+/// same effective direction as the current triangle; opposite traversal is consistent.
 fn propagate_orientation(
     mesh: &MeshEditBuffers,
     incidence: &[EdgeIncidence],
