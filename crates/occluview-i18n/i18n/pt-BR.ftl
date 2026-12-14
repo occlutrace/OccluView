@@ -706,8 +706,8 @@ session-applied = Sessão aplicada
 session-reverted = Sessão revertida
 edit-session-busy = Termine ou cancele a sessão antes
 layers-none-hidden = Sem camadas ocultas para trazer
-layer-opaque-again = Opaco de novo: { $label }
-layer-translucent = Translúcido: { $label } (Shift+clique do meio restaura)
+layer-opaque-again = Opaca de novo: { $label }
+layer-translucent = Translúcida: { $label } (Shift+clique do meio restaura)
 layer-restored = Visível de novo: { $label }
 layer-hidden = Oculta: { $label } (Shift+Ctrl+clique do meio restaura)
 layer-unnamed = camada { $n }
@@ -803,7 +803,7 @@ settings-theme = Tema
 settings-theme-light = Claro
 settings-theme-dark = Escuro
 settings-scale = Escala da interface
-settings-scale-hint = Escala tudo; 1.0 mantém o sistema
+settings-scale-hint = Escala tudo; 1,0 mantém o sistema
 settings-section-mesh = Edição de malhas
 settings-remember-brush = Lembrar pincel
 settings-remember-brush-hint = Manter tamanho e força entre sessões
@@ -908,7 +908,7 @@ contact-against = { $subject } contra { $antagonist }
 contact-unknown-layer = um escaneamento que não está mais aberto
 
 contact-mode-marks = Contatos
-contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela intensidade — o resto fica limpo, como o papel de articular deixa
+contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela profundidade do contato — o resto fica limpo, como o papel de articular deixa
 contact-mode-approach = Aproximação
 contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, carga incluída
 
@@ -916,7 +916,7 @@ contact-load-label = carga em
 contact-load-suffix = mm
 contact-load-hint = A profundidade em que esta escala é lida como carga total. Movê-la recolore o mapa já medido, sem medir de novo.
 contact-flatten = Uma cor por contato
-contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição de força dentro de cada marca.
+contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição da profundidade dentro de cada marca.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Medido contra
 contact-antagonist-pick-hint = O escaneamento mais próximo é escolhido automaticamente. Escolha outra camada para medir contra ela.
