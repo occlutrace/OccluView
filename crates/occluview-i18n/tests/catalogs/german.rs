@@ -263,3 +263,72 @@ fn german_align_reject_copy_uses_the_em_dash() {
     assert!(text.contains(" — "), "{text}");
     assert!(!text.contains(" – "), "{text}");
 }
+
+#[test]
+fn german_wait_load_copy_uses_imperative() {
+    let text = german_catalog()
+        .text("workspace-wait-load")
+        .expect("message is present");
+    assert_eq!(text, "Warten, bis die Szenen geladen sind.");
+    assert!(!text.contains("Sie "), "{text}");
+}
+
+#[test]
+fn german_sculpt_failure_copy_uses_the_sculpting_name() {
+    let catalog = german_catalog();
+    assert_eq!(
+        catalog.text("sculpt-failed-title").as_deref(),
+        Some("Sculpting fehlgeschlagen")
+    );
+    let poisoned = catalog
+        .text("sculpt-failure-worker-state-poisoned")
+        .expect("message is present");
+    assert!(poisoned.contains("Sculpting neu starten"), "{poisoned}");
+    assert!(!poisoned.contains("Sculpt neu starten"), "{poisoned}");
+}
+
+#[test]
+fn german_sculpt_shadow_copy_uses_german_terms() {
+    let catalog = german_catalog();
+    for id in [
+        "sculpt-failure-shadow-poisoned",
+        "sculpt-failure-shadow-shape",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Sculpt-Schatten"), "{id}: {text}");
+        assert!(!text.contains("Shadow"), "{id}: {text}");
+    }
+    let shape = catalog
+        .text("sculpt-failure-shadow-shape")
+        .expect("message is present");
+    assert!(shape.contains("aktuellen Netz"), "{shape}");
+    assert!(!shape.contains("Mesh"), "{shape}");
+}
+
+#[test]
+fn german_align_worker_status_names_the_feature() {
+    let text = german_catalog()
+        .text("align-status-worker-unavailable")
+        .expect("message is present");
+    assert!(
+        text.contains("Ausrichtungs-Worker angehalten — Ausrichtung neu starten"),
+        "{text}"
+    );
+    assert!(!text.contains("Align-Worker"), "{text}");
+    assert!(!text.contains("Alignment-Tool"), "{text}");
+}
+
+#[test]
+fn german_alignment_status_names_the_fit_in_german() {
+    let catalog = german_catalog();
+    let refused = catalog
+        .text("align-status-pose-refused")
+        .expect("message is present");
+    assert!(refused.contains("Anpassung fertig"), "{refused}");
+    assert!(!refused.contains("Fit fertig"), "{refused}");
+    let closed = catalog
+        .text("align-session-closed-running")
+        .expect("message is present");
+    assert!(closed.contains("eine Anpassung lief noch"), "{closed}");
+    assert!(!closed.contains("Fit lief"), "{closed}");
+}
