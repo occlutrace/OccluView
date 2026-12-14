@@ -4,13 +4,17 @@
 //! Face edits reject point clouds. `delete_selected_faces` and
 //! `crop_to_selected_faces` need one selection bit per triangle, `invert_orientation`
 //! takes an optional one, and all three recompute normals from the output winding.
-//! `fill_holes` and `fill_selected_holes` close boundary loops in indexed triangles
-//! or STL-style soups; `repair_mesh` runs the repair pipeline, including a rim-fill
-//! pass; `split_bridge` cuts a closed oriented manifold with a separator disc. All
-//! lengths are millimeters in mesh space.
+//! `fill_holes` and `fill_selected_holes` close boundary loops in indexed triangles;
+//! with `heal_boundary_rims` they first weld an STL-style soup. `repair_mesh` runs
+//! the repair pipeline, including a rim-fill pass; `split_bridge` cuts a closed
+//! oriented manifold with a separator disc. `plane_section` intersects a mesh with a
+//! plane into contour polylines, and `scene` does this per visible layer in world
+//! space. Kernel coordinates are millimeters in mesh space;
+//! `bridge_split_mesh_in_world` interprets its request in world space and returns
+//! source-local parts.
 //!
 //! The `*_in_mesh` functions adapt `occluview_core::Mesh` data. Those that rebuild
-//! a mesh keep the source name and the source texture when a surviving vertex has a
+//! a mesh keep the source name and the source texture when an output vertex has a
 //! non-zero UV; the component queries return indices only. No UI, renderer, or
 //! product CAD state.
 

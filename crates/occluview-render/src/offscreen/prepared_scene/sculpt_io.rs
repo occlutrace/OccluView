@@ -1,14 +1,17 @@
+use std::mem::size_of;
+
+use occluview_core::{MeshKind, Vertex};
+
 use crate::offscreen::scene_types::{ContactPaintSource, EntryContact, PreparedSceneEntry};
 use crate::offscreen::{
     PreparedScene, PreparedSceneTopology, PreparedSceneUpdate, SculptBufferUpdateStats,
     SculptTopologyDelta,
 };
-use super::SPARSE_WRITE_MAX_TOUCHED_VERTICES;
-use crate::contact_texture::GpuContactMaterial;
 use crate::gpu::SculptGeometry;
 use crate::pipeline::Renderer;
-use occluview_core::{MeshKind, Vertex};
-use std::mem::size_of;
+
+/// Above this many touched vertices a sparse update writes the whole buffer.
+const SPARSE_WRITE_MAX_TOUCHED_VERTICES: usize = 8192;
 
 impl PreparedScene {
     /// Overwrite the matching entry's vertex buffer; `false` if no match or count differs.
@@ -49,10 +52,6 @@ impl PreparedScene {
         {
             return false;
         }
-        debug_assert!(
-            touched.windows(2).all(|pair| pair[0] < pair[1]),
-            "write_entry_vertices_sparse requires strictly ascending touched ids"
-        );
         let Some(entry) = self
             .entries
             .iter()
@@ -166,14 +165,8 @@ pub(super) fn sync_entry_contact(
     if wanted == bound {
         return;
     }
-    entry.contact = update.contact.as_ref().map(|source| EntryContact {
-        material: GpuContactMaterial::upload(
-            renderer,
-            device,
-            queue,
-            source.field(),
-            entry.texture.as_ref(),
-        ),
-        revision: source.revision(),
-    });
+    entry.contact = update
+        .contact
+        .as_ref()
+        .map(|source| EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref()));
 }

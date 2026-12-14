@@ -1,5 +1,7 @@
 //! Search start motions: the ones given and the ones the two surfaces suggest.
 
+use glam::{DMat3, DQuat, DVec3};
+
 use super::cloud::Cloud;
 use super::consensus::{consensus, Hypothesis, Pairing};
 use super::descriptor::{describe, Descriptor};
@@ -9,7 +11,6 @@ use super::solve::eigen;
 use crate::{
     AlignmentInput, FitBounds, FitRejection, MeshInput, RefinementTermination, Rigid, SeedOrigin,
 };
-use glam::{DMat3, DQuat, DVec3};
 
 /// Radii of the two descriptions, in cloud spacings.
 const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
@@ -173,7 +174,8 @@ pub(super) fn look_alike(
     if stop() {
         return Vec::new();
     }
-    let matches = match_descriptions(&moving.descriptions, &fixed.descriptions, ASKED_PER_SIDE, MATCH_LIMIT);
+    let matches =
+        match_descriptions(&moving.descriptions, &fixed.descriptions, ASKED_PER_SIDE, MATCH_LIMIT);
     let pairs: Vec<Pairing> = matches
         .iter()
         .map(|found| {

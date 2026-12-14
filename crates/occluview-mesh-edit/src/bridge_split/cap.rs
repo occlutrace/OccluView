@@ -16,7 +16,7 @@ use crate::{
 };
 
 #[cfg(test)]
-pub(crate) fn cap_open_part(
+pub(super) fn cap_open_part(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     expected_normal: DVec3,
@@ -25,7 +25,8 @@ pub(crate) fn cap_open_part(
     cap_open_part_from_loops(mesh, untagged_loops(loops), None, expected_normal)
 }
 
-pub(crate) fn cap_open_part_with_provenance(
+/// Cap a closed part from its cut edges; a rim with ambiguous source lineage fails the cap.
+pub(super) fn cap_open_part_with_provenance(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     provenance: &ClipProvenance,
@@ -36,7 +37,7 @@ pub(crate) fn cap_open_part_with_provenance(
 }
 
 #[cfg(test)]
-pub(crate) fn cap_surface_part_best_effort(
+pub(super) fn cap_surface_part_best_effort(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     expected_normal: DVec3,
@@ -45,7 +46,8 @@ pub(crate) fn cap_surface_part_best_effort(
     cap_open_part_from_loops_best_effort(mesh, untagged_loops(loops), None, expected_normal)
 }
 
-pub(crate) fn cap_surface_part_best_effort_with_provenance(
+/// Recover cut rims leniently, then cap each clean region and skip refused ones.
+pub(super) fn cap_surface_part_best_effort_with_provenance(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     provenance: &ClipProvenance,
@@ -75,8 +77,9 @@ fn cap_open_part_from_loops(
     Ok((mesh, plan.accepted_loop_indices.len()))
 }
 
-/// Cap every region whose rims project and nest cleanly; a failing region is skipped,
-/// but a projection or containment error fails the whole part.
+/// Cap every region whose rims project and nest cleanly; a region that cannot be
+/// triangulated is skipped, but an empty result, a containment error or a bounds
+/// failure fails the whole part.
 fn cap_open_part_from_loops_best_effort(
     mut mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,

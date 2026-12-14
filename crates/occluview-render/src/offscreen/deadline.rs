@@ -76,3 +76,30 @@ impl RenderDeadline {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use crate::error::RenderError;
+
+    use super::*;
+
+    #[test]
+    fn unbounded_deadline_has_no_poll_timeout() {
+        assert!(matches!(
+            RenderDeadline::unbounded().poll_timeout(),
+            Ok(None)
+        ));
+    }
+
+    #[test]
+    fn unrepresentable_render_timeout_is_refused_without_panicking() {
+        let deadline = RenderDeadline::after(Duration::MAX);
+        assert!(matches!(
+            deadline.remaining(),
+            Err(RenderError::ReadbackTimeout { timeout }) if timeout == Duration::MAX
+        ));
+        assert!(deadline.poll_timeout().is_err());
+    }
+}

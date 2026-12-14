@@ -9,7 +9,7 @@ use super::system::{
 use super::{MAX_SOLVE_STEPS, SOLVE_SETTLED_MM, SOLVE_TOLERANCE, TIME_PER_SCALE_SQUARED};
 
 /// One fairing solve, advanced in steps over persistent CG state.
-pub(crate) struct FairingJob {
+pub(super) struct FairingJob {
     pub(super) system: FairingSystem,
     pub(super) operator: FreeOperator,
     preconditioner: ModifiedIncompleteCholesky,

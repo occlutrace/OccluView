@@ -44,9 +44,10 @@ pub(super) fn transform_mesh(
     Ok(RobustMesh { positions, indices })
 }
 
-/// Returns the linear determinant; a negative value marks a mirrored placement.
-/// Condition estimates at or above `1.0e10` are refused.
-pub(super) fn placement_handedness(transform: &[f64; 12]) -> Result<f64, RobustCsgError> {
+/// Returns the linear determinant after validating the placement; a negative
+/// value marks a mirrored placement. Non-finite entries, singular matrices,
+/// and condition estimates at or above `1.0e10` are refused.
+pub(super) fn checked_placement_determinant(transform: &[f64; 12]) -> Result<f64, RobustCsgError> {
     if transform.iter().any(|value| !value.is_finite()) {
         return Err(invalid_transform("matrix contains non-finite values"));
     }

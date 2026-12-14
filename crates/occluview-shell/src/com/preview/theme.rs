@@ -1,7 +1,10 @@
-use super::super::{
-    w, RegCloseKey, RegOpenKeyExW, RegQueryValueExW, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, HKEY,
-    HKEY_CURRENT_USER, KEY_QUERY_VALUE, PCWSTR, REG_DWORD, REG_VALUE_TYPE,
+use windows::core::{w, PCWSTR};
+use windows::Win32::System::Registry::{
+    RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE,
+    REG_DWORD, REG_VALUE_TYPE,
 };
+
+use crate::com::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 
 const PREVIEW_LIGHT_BACKGROUND_LINEAR: [f64; 4] = [0.80, 0.82, 0.84, 1.0];
 const PREVIEW_DARK_BACKGROUND_LINEAR: [f64; 4] = [0.0, 0.0, 0.0, 1.0];

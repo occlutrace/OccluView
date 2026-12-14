@@ -2,14 +2,15 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
 use super::signature::verify_signature;
 use super::{
-    AvailableUpdate, Manifest, PlatformArtifact, UpdateError, HTTP_TIMEOUT, MANIFEST_SCHEMA,
+    AvailableUpdate, Manifest, PlatformArtifact, UpdateError, ARTIFACT_TIMEOUT, MANIFEST_SCHEMA,
     MANIFEST_SIG_URL, MANIFEST_URL, MAX_ARTIFACT_BYTES, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES,
-    PLATFORM, UPDATE_PUBKEYS,
+    METADATA_TIMEOUT, PLATFORM, UPDATE_PUBKEYS,
 };
 
 /// Fetch and verify the manifest; `Ok(None)` when current or newer.
@@ -30,6 +31,8 @@ pub fn check_for_update(current_version: &str) -> Result<Option<AvailableUpdate>
 /// Fetch and verify a manifest from explicit URLs and keys; `Ok(None)` when
 /// `current_version` is current or newer.
 /// A signature is accepted when any key in `pubkeys` verifies it.
+/// A manifest whose `schema` is not one this build reads is refused as
+/// [`UpdateError::BadManifest`].
 ///
 /// # Errors
 ///
@@ -41,7 +44,7 @@ pub fn check_with(
     pubkeys: &[&str],
     current_version: &str,
 ) -> Result<Option<AvailableUpdate>, UpdateError> {
-    let agent = agent();
+    let agent = metadata_agent();
     let manifest_bytes = fetch_bytes(&agent, manifest_url, MAX_MANIFEST_BYTES)?;
     let signature = fetch_bytes(&agent, manifest_sig_url, MAX_SIGNATURE_BYTES)?;
     verify_signature(pubkeys, &manifest_bytes, &signature)?;
@@ -91,7 +94,7 @@ pub fn download_update(
 }
 
 /// Download and verify the installer for `update` into `dest_dir`, using
-/// explicit trusted keys.
+/// explicit trusted keys; a missing `dest_dir` is created.
 ///
 /// The returned path is `dest_dir` joined with the last segment of the signed
 /// artifact URL, replacing a file of that name. `progress` receives cumulative
@@ -103,8 +106,11 @@ pub fn download_update(
 ///
 /// [`UpdateError::NoPlatformAsset`] without an artifact for [`PLATFORM`],
 /// [`UpdateError::BadManifest`] when the artifact URL has no plain file name,
-/// [`UpdateError::UnsafeDownloadDir`] when `dest_dir` is not private,
-/// [`UpdateError::Io`] when the directory or file cannot be written, and
+/// [`UpdateError::UnsafeDownloadDir`] when `dest_dir` is a symlink, not a
+/// directory, or writable by group or other (Unix only),
+/// [`UpdateError::ArtifactTooLarge`] when the body exceeds the artifact size
+/// limit, [`UpdateError::Http`] when the request fails, [`UpdateError::Io`]
+/// when the directory or file cannot be written or the body read fails, and
 /// [`UpdateError::BadHash`] or [`UpdateError::BadSignature`] when the transfer
 /// does not verify.
 pub fn download_with(
@@ -127,14 +133,15 @@ pub fn download_with(
             !name.is_empty() && *name != "." && *name != ".." && !name.contains(['\\', ':'])
         })
         .ok_or_else(|| UpdateError::BadManifest("artifact URL has no file name".to_string()))?;
-    let agent = agent();
+    prepare_download_dir(dest_dir)?;
+    let agent = artifact_agent();
     let response = call_get(&agent, &artifact.url)?;
 
-    prepare_download_dir(dest_dir)?;
     let final_path = dest_dir.join(file_name);
     let temp_path = dest_dir.join(format!("{file_name}.partial"));
 
-    // A failure past this point must not leave a `.partial` behind.
+    // Remove a failed `.partial`; a cleanup error is ignored because the next
+    // attempt truncates the same name.
     match stream_and_verify(
         response,
         &temp_path,
@@ -196,17 +203,15 @@ pub(super) fn stream_and_verify(
             break;
         }
         if read as u64 > max_bytes.saturating_sub(downloaded) {
-            return Err(UpdateError::Http(format!(
-                "update artifact exceeds the {max_bytes}-byte download limit"
-            )));
+            return Err(UpdateError::ArtifactTooLarge);
         }
         std::io::Write::write_all(&mut file, &buffer[..read])?;
         hasher.update(&buffer[..read]);
         downloaded += read as u64;
         progress(downloaded, total);
     }
-    // Sync to storage before the hash is trusted: a write that only reached the
-    // page cache must fail here, not after the file has been accepted.
+    // Flush and sync so a delayed write error surfaces before the file is read
+    // back for signature verification.
     std::io::Write::flush(&mut file)?;
     file.sync_all()?;
     drop(file);
@@ -235,8 +240,9 @@ pub(super) fn read_artifact(path: &Path, max_bytes: u64) -> Result<Vec<u8>, Upda
     Ok(bytes)
 }
 
-/// Create the download directory, owner-only (`0o700`) on Unix. There an existing
-/// symlink, non-directory, or group- or other-writable directory is refused.
+/// Create a missing download directory with mode `0o700`. On Unix, refuse an
+/// existing symlink, non-directory, or group- or other-writable directory; on
+/// other platforms the caller must pass a directory whose ACL excludes others.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
@@ -273,15 +279,27 @@ pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     }
 }
 
-pub(super) fn agent() -> ureq::Agent {
+fn agent_with_timeout(timeout: Duration) -> ureq::Agent {
     let config = ureq::Agent::config_builder()
-        .timeout_global(Some(HTTP_TIMEOUT))
+        .timeout_global(Some(timeout))
+        .timeout_resolve(Some(METADATA_TIMEOUT))
+        .timeout_connect(Some(METADATA_TIMEOUT))
+        .timeout_recv_response(Some(METADATA_TIMEOUT))
         .max_redirects(5)
-        // HTTPS only, including redirect hops, so a manifest cannot downgrade the fetch.
+        // HTTPS only, including redirect hops. Unit tests allow loopback HTTP; the
+        // shipped build is covered by tests/plain_http_refused.rs.
         .https_only(!cfg!(test))
         .user_agent(concat!("occluview-update/", env!("CARGO_PKG_VERSION")))
         .build();
     ureq::Agent::new_with_config(config)
+}
+
+pub(super) fn metadata_agent() -> ureq::Agent {
+    agent_with_timeout(METADATA_TIMEOUT)
+}
+
+pub(super) fn artifact_agent() -> ureq::Agent {
+    agent_with_timeout(ARTIFACT_TIMEOUT)
 }
 
 /// GET `url`, retrying once when the connection was reset or aborted.

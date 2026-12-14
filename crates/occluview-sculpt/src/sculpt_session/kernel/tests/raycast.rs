@@ -112,6 +112,7 @@ fn raycast_interpolates_the_display_normals_across_a_face() {
     let (hit, normal) = session
         .raycast(DVec3::new(0.2, 0.2, 1.0), -DVec3::Z)
         .expect("the ray hits the front face");
+    // Barycentric weights of the hit at (0.2, 0.2) in the unit right triangle.
     let expected =
         (session.display_n(0) * 0.6 + session.display_n(1) * 0.2 + session.display_n(2) * 0.2)
             .normalize_or_zero();

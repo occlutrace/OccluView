@@ -44,15 +44,15 @@ struct CutScan {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct CutLoop {
+pub(in crate::bridge_split) struct CutLoop {
     /// Ordered rim vertices, or unordered positions of a bounds-only component.
-    pub(crate) vertices: Vec<usize>,
+    pub(in crate::bridge_split) vertices: Vec<usize>,
     /// Source lineage of each rim vertex in the same order as `vertices`; all `None` without provenance.
-    pub(crate) lineages: Vec<Option<LineageKey>>,
+    pub(in crate::bridge_split) lineages: Vec<Option<LineageKey>>,
     /// False for an ambiguous closed rim or any bounds-only component.
-    pub(crate) cap_eligible: bool,
+    pub(in crate::bridge_split) cap_eligible: bool,
     /// Vertices only constrain projected bounds; they are never a rim.
-    pub(crate) bounds_only: bool,
+    pub(in crate::bridge_split) bounds_only: bool,
 }
 
 /// Index every cut edge by canonical position key.
@@ -164,7 +164,7 @@ pub(in crate::bridge_split) fn build_cut_loops(
         .map(|loops| loops.into_iter().map(|ring| ring.vertices).collect())
 }
 
-pub(crate) fn build_cut_loops_with_provenance(
+pub(in crate::bridge_split) fn build_cut_loops_with_provenance(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     provenance: &ClipProvenance,
@@ -285,7 +285,7 @@ pub(in crate::bridge_split) fn build_closed_cut_loops(
         })
 }
 
-pub(crate) fn build_closed_cut_loops_with_provenance(
+pub(in crate::bridge_split) fn build_closed_cut_loops_with_provenance(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
     provenance: &ClipProvenance,
@@ -399,7 +399,10 @@ fn build_surface_cut_graph(
     })
 }
 
-/// `strict` turns an unresolved lineage into `DamagedCutRim`; otherwise the loop is returned with `cap_eligible` false.
+/// Resolve each ring position to one source-lineage vertex.
+///
+/// With `strict`, an unresolved lineage is a `DamagedCutRim`; otherwise the ring
+/// comes back with `cap_eligible` false.
 fn finish_lineage_loop(
     mesh: &MeshEditBuffers,
     vertices: Vec<usize>,
@@ -459,7 +462,8 @@ fn finish_lineage_loop(
     })
 }
 
-/// `strict` turns an unresolved lineage into `DamagedCutRim`; otherwise the loop is returned with `cap_eligible` false.
+/// `strict` turns an unresolved lineage into `DamagedCutRim`; otherwise the loop
+/// is returned with `cap_eligible` false.
 fn reject_lineage_loop(
     vertices: &[usize],
     strict: bool,

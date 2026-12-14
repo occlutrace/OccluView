@@ -1,3 +1,7 @@
+//! ASCII OFF reader: `OFF` header, counts, `x y z` vertices, and n-gon faces.
+//! Faces with fewer than three corners are skipped; larger faces are
+//! fan-triangulated.
+
 use super::bounded_capacity;
 use crate::error::FormatError;
 use glam::Vec3;
@@ -12,7 +16,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let mut lines = text.lines();
     // Counts may follow the keyword or sit on the next line.
     let first = lines.next().unwrap_or_default();
-    // `OFFST`/`OFF ST` is the with-normals variant.
+    // A `ST` marker between `OFF` and the counts is skipped.
     let keyword_tail = first
         .trim_start()
         .strip_prefix("OFF")
