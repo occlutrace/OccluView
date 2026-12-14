@@ -877,3 +877,77 @@ fn locked_status_names_the_snapshot_limit() {
         assert!(text.contains("instantané trop volumineux"), "{id}: {text}");
     }
 }
+
+#[test]
+fn align_failure_names_the_heatmap() {
+    let spanish = Catalog::build("es").expect("es catalog builds");
+    let text = spanish
+        .text("align-fail-unobservable")
+        .expect("message is present");
+    assert!(text.contains("mapa de calor"), "{text}");
+    assert!(!text.contains("mapa de desviación"), "{text}");
+
+    let french = Catalog::build("fr").expect("fr catalog builds");
+    let text = french
+        .text("align-fail-unobservable")
+        .expect("message is present");
+    assert!(text.contains("carte de chaleur"), "{text}");
+    assert!(!text.contains("carte d’écart"), "{text}");
+}
+
+#[test]
+fn render_failure_summary_reports_an_unrendered_view() {
+    let spanish = Catalog::build("es").expect("es catalog builds");
+    let text = spanish
+        .text("render-failed-summary")
+        .expect("message is present");
+    assert!(text.contains("la vista no se pudo renderizar"), "{text}");
+    assert!(!text.contains("no renderiza"), "{text}");
+
+    let french = Catalog::build("fr").expect("fr catalog builds");
+    let text = french
+        .text("render-failed-summary")
+        .expect("message is present");
+    assert!(text.contains("le rendu de la vue a échoué"), "{text}");
+    assert!(!text.contains("viewport"), "{text}");
+}
+
+#[test]
+fn gpu_failure_summary_reports_a_problem_while_drawing() {
+    let spanish = Catalog::build("es").expect("es catalog builds");
+    let text = spanish
+        .text("gpu-failed-summary")
+        .expect("message is present");
+    assert!(text.contains("reportó un problema al dibujar"), "{text}");
+    assert!(!text.contains("falló dibujando"), "{text}");
+
+    let french = Catalog::build("fr").expect("fr catalog builds");
+    let text = french
+        .text("gpu-failed-summary")
+        .expect("message is present");
+    assert!(
+        text.contains("a signalé un problème pendant le dessin"),
+        "{text}"
+    );
+    assert!(!text.contains("a raté le dessin"), "{text}");
+}
+
+#[test]
+fn spanish_align_brush_inverse_uses_the_erase_verb() {
+    let text = Catalog::build("es")
+        .expect("es catalog builds")
+        .text("align-brush-inverse-hint")
+        .expect("message is present");
+    assert!(text.contains("Arrastrar borra en vez de marcar"), "{text}");
+    assert!(!text.contains("pela"), "{text}");
+}
+
+#[test]
+fn spanish_names_articulating_paper() {
+    let text = Catalog::build("es")
+        .expect("es catalog builds")
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(text.contains("papel de articulación"), "{text}");
+    assert!(!text.contains("papel de articular"), "{text}");
+}

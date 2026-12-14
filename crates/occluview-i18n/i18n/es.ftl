@@ -505,7 +505,7 @@ align-brush-both = Ambos
 align-brush-both-hint = Pinta y aplica en ambos escaneos — la superficie bajo el cursor recibe el trazo
 align-brush-size = tamaño del pincel
 align-brush-inverse = Pincel inverso
-align-brush-inverse-hint = Arrastrar pela en vez de marcar. Shift lo invierte
+align-brush-inverse-hint = Arrastrar borra en vez de marcar. Shift lo invierte
 align-brush-auto-radius = radio automático
 align-brush-auto-radius-hint = Radio del área conservada en cada extremo de flecha
 align-brush-size-status = Pincel { $size } mm
@@ -839,7 +839,7 @@ bridge-complete-surface = División completa (superficie; bordes naturales intac
 bridge-complete-locked = División completa (sin deshacer: instantánea demasiado grande)
 
 render-failed-title = No se pudo renderizar
-render-failed-summary = El archivo abrió, pero el visor no renderiza.
+render-failed-summary = El archivo se abrió, pero la vista no se pudo renderizar.
 render-failed-status = Falló el render
 
 tint-choose = Elegir tinte
@@ -873,7 +873,7 @@ loading-scene = Cargando escena…
 gpu-failed-status = El driver reportó un problema
 gpu-retry-status = Reintentando gráficos: si el problema persiste, guarda tu trabajo y reinicia OccluView
 gpu-failed-title = Problema de gráficos
-gpu-failed-summary = El driver falló dibujando. La vista puede estar incompleta. Guarda y reinicia si se repite.
+gpu-failed-summary = El driver reportó un problema al dibujar. La vista puede estar incompleta. Guarda y reinicia si se repite.
 align-job-align = Alineando…
 align-job-refine = Refinando…
 align-job-measure = Midiendo…
@@ -884,7 +884,7 @@ align-markings-dropped = Marcas soltadas — la superficie cambió tras pintar
 align-fail-no-surface-fixed = El escaneo fijo no tiene superficie útil
 align-fail-no-surface-moving = El escaneo móvil no tiene superficie útil
 align-fail-recolor = Medición descartada antes de colorear
-align-fail-unobservable = La superficie no permite un mapa de desviación fiable
+align-fail-unobservable = La superficie no permite un mapa de calor fiable
 align-reject-toofew = Coloca más flechas o acerca los escaneos
 align-reject-toomany = Usa como máximo 128 pares de flechas
 align-reject-unpaired = Completa ambos lados de cada flecha
@@ -907,7 +907,7 @@ contact-against = { $subject } contra { $antagonist }
 contact-unknown-layer = un escaneo que ya no está abierto
 
 contact-mode-marks = Contactos
-contact-mode-marks-hint = Donde las superficies se encuentran, coloreado por profundidad de contacto — el resto queda limpio, como lo deja el papel de articular
+contact-mode-marks-hint = Donde las superficies se encuentran, coloreado por profundidad de contacto — el resto queda limpio, como lo deja el papel de articulación
 contact-mode-approach = Aproximación
 contact-mode-approach-hint = Cuán cerca está el otro escaneo en todas partes, carga incluida
 

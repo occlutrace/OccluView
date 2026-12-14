@@ -839,7 +839,7 @@ bridge-complete-surface = Division terminée (surface ; bords naturels intacts)
 bridge-complete-locked = Division terminée (non annulable : instantané trop volumineux)
 
 render-failed-title = Rendu impossible
-render-failed-summary = Fichier ouvert, mais viewport non rendable.
+render-failed-summary = Le fichier s’est ouvert, mais le rendu de la vue a échoué.
 render-failed-status = Rendu raté
 
 tint-choose = Choisir la teinte
@@ -873,7 +873,7 @@ loading-scene = Chargement de la scène…
 gpu-failed-status = Le pilote signale un problème
 gpu-retry-status = Nouvel essai graphique — si le problème persiste, enregistrez votre travail et redémarrez OccluView
 gpu-failed-title = Problème graphique
-gpu-failed-summary = Le pilote a raté le dessin. La vue est peut-être incomplète. Enregistrez et relancez si ça revient.
+gpu-failed-summary = Le pilote a signalé un problème pendant le dessin. La vue est peut-être incomplète. Enregistrez et relancez si ça revient.
 align-job-align = Alignement…
 align-job-refine = Affinage…
 align-job-measure = Mesure…
@@ -884,7 +884,7 @@ align-markings-dropped = Marques jetées — la surface a changé depuis
 align-fail-no-surface-fixed = Le scan fixe n’a pas de surface utile
 align-fail-no-surface-moving = Le scan mobile n’a pas de surface utile
 align-fail-recolor = Mesure jetée avant coloriage
-align-fail-unobservable = La surface ne permet pas une carte d’écart fiable
+align-fail-unobservable = La surface ne permet pas une carte de chaleur fiable
 align-reject-toofew = Ajoutez des flèches ou rapprochez les scans
 align-reject-toomany = Utilisez au maximum 128 paires de flèches
 align-reject-unpaired = Complétez les deux côtés de chaque flèche
