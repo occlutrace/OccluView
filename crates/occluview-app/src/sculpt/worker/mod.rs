@@ -8,7 +8,7 @@ use crate::sculpt::sculpt_kernel::BrushRayStep;
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
 #[cfg(test)]
 use crate::sculpt::sculpt_tool::SculptTip;
-use crate::sculpt::sculpt_tool::{DabFailure, DabOutcome, SculptPickState, SculptSession};
+use crate::sculpt::sculpt_tool::{DabFailure, DabOutcome, SculptSession};
 use glam::{Affine3A, DVec3, Vec3};
 use occluview_core::{Mesh, SceneMeshId, Vertex};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
@@ -103,6 +103,14 @@ enum SculptCommand {
         dose: DabDose,
     },
     Finish,
+}
+
+/// Display geometry the worker refreshes for pick queries.
+struct SculptPickState {
+    mesh: Arc<Mesh>,
+    shadow: Arc<RwLock<Vec<Vertex>>>,
+    dirty_triangles: Vec<usize>,
+    indices: Vec<u32>,
 }
 
 /// State shared between the frame thread and the worker thread.
