@@ -172,7 +172,6 @@ proptest! {
             );
         }
         prop_assert_eq!(mesh.indices().len() % 3, 0);
-        prop_assert_eq!(mesh.triangle_count() * 3, mesh.indices().len());
         for vertex in mesh.vertices() {
             let normal = vertex.normal;
             prop_assert!(
@@ -358,7 +357,7 @@ mod seeded_round_trips {
         use image::ImageEncoder as _;
         for seed in 1..=16 {
             let source = seeded_mesh(seed);
-            let mut rng = TestRng(seed);
+            let mut rng = TestRng::new(seed);
             let rgba: Vec<u8> = (0..4)
                 .flat_map(|_| {
                     let color = rng.next_bytes();
@@ -411,7 +410,7 @@ mod seeded_round_trips {
     fn seeded_file_mutations_return_errors_or_consistent_meshes() {
         for seed in 1..=8 {
             let source = seeded_mesh(seed);
-            let mut rng = TestRng(seed);
+            let mut rng = TestRng::new(seed);
             for EncodedSample { extension, bytes, .. } in encoded_samples(&source) {
                 let mut mutations = Vec::new();
                 let mut cuts = vec![

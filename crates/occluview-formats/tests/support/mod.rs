@@ -6,9 +6,13 @@ use occluview_formats::{
     FormatError, MeshShading, MeshWriteFormat, MeshWriteOptions, write_mesh, write_textured_glb,
 };
 
-pub(super) struct TestRng(pub(super) u64);
+pub(super) struct TestRng(u64);
 
 impl TestRng {
+    pub(super) fn new(seed: u64) -> Self {
+        Self(seed)
+    }
+
     pub(super) fn next_bytes(&mut self) -> [u8; 8] {
         self.0 = self
             .0
@@ -24,7 +28,7 @@ impl TestRng {
 }
 
 pub(super) fn seeded_mesh(seed: u64) -> Mesh {
-    let mut rng = TestRng(seed);
+    let mut rng = TestRng::new(seed);
     let scale = [1e-8, 1.0, 1e6][usize::from(rng.next_bytes()[4] % 3)];
     let triangles = usize::from(rng.next_bytes()[4] % 4) + 1;
     let mut vertices = Vec::new();

@@ -71,8 +71,12 @@ pub(super) fn textured_triangle_glb(raster: &[u8], declared_mime: &str) -> Vec<u
     glb::build_glb(json.as_bytes(), &bin)
 }
 
-pub(super) fn solid_raster(format: image::ImageFormat) -> Vec<u8> {
-    let image = image::RgbaImage::from_raw(1, 1, vec![255, 0, 0, 255]).expect("image dims");
+fn solid_raster_sized(width: u32, height: u32, format: image::ImageFormat) -> Vec<u8> {
+    let mut pixels = Vec::new();
+    for _ in 0..width * height {
+        pixels.extend_from_slice(&[255, 0, 0, 255]);
+    }
+    let image = image::RgbaImage::from_raw(width, height, pixels).expect("image dims");
     let mut output = std::io::Cursor::new(Vec::new());
     image::DynamicImage::ImageRgba8(image)
         .write_to(&mut output, format)
@@ -80,25 +84,13 @@ pub(super) fn solid_raster(format: image::ImageFormat) -> Vec<u8> {
     output.into_inner()
 }
 
-fn two_by_two_red_png() -> Vec<u8> {
-    let img = image::RgbaImage::from_raw(
-        2,
-        2,
-        vec![
-            255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
-        ],
-    )
-    .expect("image dims");
-    let mut buf = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgba8(img)
-        .write_to(&mut buf, image::ImageFormat::Png)
-        .expect("encode png");
-    buf.into_inner()
+pub(super) fn solid_raster(format: image::ImageFormat) -> Vec<u8> {
+    solid_raster_sized(1, 1, format)
 }
 
 /// Six-vertex textured quad over a 2x2 red PNG atlas.
 pub(super) fn textured_quad_glb() -> Vec<u8> {
-    let png = two_by_two_red_png();
+    let png = solid_raster_sized(2, 2, image::ImageFormat::Png);
     let png_len = png.len();
 
     // BIN: positions, UVs, u16 indices, PNG bytes.

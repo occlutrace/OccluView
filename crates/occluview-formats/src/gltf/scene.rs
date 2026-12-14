@@ -193,4 +193,30 @@ mod tests {
         assert!(matches!(&error, FormatError::Malformed { .. }), "{error}");
         assert!(error.to_string().contains("16"), "{error}");
     }
+
+    #[test]
+    fn a_node_reference_out_of_range_is_rejected() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({}))
+            .expect("empty document");
+        let mut builder = MeshBuilder::new();
+        let mut walk = SceneWalk::new(&doc, &[], &mut builder);
+        let error = walk
+            .emit_node(0, Mat4::IDENTITY)
+            .expect_err("a node index past the document must be rejected");
+        assert!(error.to_string().contains("node out of range"), "{error}");
+    }
+
+    #[test]
+    fn a_mesh_reference_out_of_range_is_rejected() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
+            "nodes": [{"mesh": 1}]
+        }))
+        .expect("node with an unknown mesh");
+        let mut builder = MeshBuilder::new();
+        let mut walk = SceneWalk::new(&doc, &[], &mut builder);
+        let error = walk
+            .emit_node(0, Mat4::IDENTITY)
+            .expect_err("a mesh index past the document must be rejected");
+        assert!(error.to_string().contains("mesh out of range"), "{error}");
+    }
 }

@@ -111,7 +111,7 @@ pub(super) struct Accessor {
     pub(super) count: usize,
     #[serde(rename = "type")]
     pub(super) element_type: String,
-    /// Component type: 5121, 5123, 5125 or 5126.
+    /// glTF component type; the readers accept only 5121, 5123, 5125 and 5126.
     pub(super) component_type: u32,
     #[serde(default)]
     pub(super) normalized: Option<bool>,
