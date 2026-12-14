@@ -35,3 +35,14 @@ fn view_up_changes_smoothly_near_vertical_pitch() {
         "view up should not roll-jump near vertical orbit: before={before_up} after={after_up}"
     );
 }
+
+#[test]
+fn view_up_falls_back_to_world_y_for_a_degenerate_orientation() {
+    let camera = Camera {
+        orientation: Some(Quat::from_xyzw(0.0, 0.0, 0.0, 0.0)),
+        ..Camera::default()
+    };
+
+    assert_eq!(camera.view_up(), Vec3::Y);
+    assert_eq!(camera.view_direction(), Vec3::ZERO);
+}

@@ -236,3 +236,19 @@ fn orbit_by_ignores_non_finite_and_zero_deltas() {
     assert_eq!(camera.orientation, orientation_before);
     assert_eq!(camera.target, target_before);
 }
+
+#[test]
+fn orbit_view_and_trackball_ignore_non_finite_input() {
+    let mut camera = Camera {
+        distance: 100.0,
+        ..Camera::default()
+    };
+    let before = camera;
+
+    camera.orbit_view_by(f32::NAN, 0.1);
+    camera.orbit_view_by(0.1, f32::INFINITY);
+    camera.orbit_trackball(Vec2::new(f32::NAN, 0.0), Vec2::ZERO);
+    camera.orbit_trackball(Vec2::ZERO, Vec2::new(0.0, f32::NEG_INFINITY));
+
+    assert_eq!(camera, before);
+}
