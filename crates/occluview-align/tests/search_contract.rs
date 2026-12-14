@@ -407,6 +407,7 @@ fn equal_requests_give_equal_results() {
         for family in &result.work.families {
             assert!(family.retained <= family.examined);
         }
+        // Wall time is the only field excluded from the comparison.
         result.work.elapsed = Duration::ZERO;
         if let Some(previous) = &previous {
             assert_eq!(previous, &result);
