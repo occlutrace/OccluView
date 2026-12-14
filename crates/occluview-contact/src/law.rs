@@ -261,16 +261,6 @@ impl ContactLaw {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
-fn to_f32(value: f64) -> f32 {
-    value as f32
-}
-
-/// A count narrowed for the GPU payload, saturating rather than wrapping.
-fn to_u32(value: usize) -> u32 {
-    u32::try_from(value).unwrap_or(u32::MAX)
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::float_cmp)]
