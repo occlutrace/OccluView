@@ -138,7 +138,7 @@ fn supersampled_thumbnail_spec(spec: ThumbnailSpec) -> ThumbnailSpec {
     ThumbnailSpec { size_px, ..spec }
 }
 
-/// Box-filter downscale of RGBA8 pixels with alpha-weighted colour. Returns
+/// Box-filter downscale of RGBA8 pixels with alpha-weighted color. Returns
 /// `pixels` unchanged unless the source is a whole multiple of the target.
 pub(super) fn downsample_rgba_premultiplied(
     pixels: &[u8],
@@ -321,6 +321,7 @@ fn fit_thumbnail_camera_to_projected_frame(
     camera
 }
 
+/// Orthographic projection at a 1:1 aspect, matching the square `ThumbnailSpec` output.
 pub(super) fn thumbnail_projection_matrix(camera: &Camera) -> Mat4 {
     occluview_render::camera_ortho_proj_matrix(camera, 1.0)
 }
@@ -369,8 +370,9 @@ struct ProjectedMeshFrame {
     span: f32,
 }
 
-/// UV centre and span of the mesh in the camera plane, or `None` when the
-/// camera basis is degenerate or the mesh is empty.
+/// UV center and span of the mesh in the camera plane, or `None` when the
+/// camera basis is degenerate, the mesh is empty, or the projected span is not
+/// finite or is at most `f32::EPSILON`.
 #[expect(
     clippy::manual_midpoint,
     reason = "preserve established thumbnail geometry output"
