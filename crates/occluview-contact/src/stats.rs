@@ -9,16 +9,17 @@ use crate::NO_CONTACT_MM;
 /// A finite corner value at or below this counts as touching, in millimeters.
 const TOUCH_MM: f32 = 0.02;
 
+/// Radius within which touching-triangle centroids join one contact cluster, in millimeters; clustering ignores mesh topology.
 const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 
 /// What one contact reading counted.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactStats {
-    /// Triangle area weighted by the share of touching corners, in square millimeters.
+    /// Approximate corner-weighted contact area on the subject, in square millimeters. Each triangle contributes its area times the share of its corners at or below the touch tolerance.
     pub contact_area_mm2: f64,
     /// Clusters of touching-triangle centroids.
     pub contacts: u32,
-    /// Deepest normal-projected penetration, in mm; never negative.
+    /// Deepest normal-projected penetration, in millimeters; 0 when no vertex penetrates.
     pub deepest_mm: f64,
     /// Touching area whose centroid X lies below the finite-vertex mean, in square millimeters.
     pub minus_x_area_mm2: f64,
@@ -26,8 +27,8 @@ pub struct ContactStats {
     pub plus_x_area_mm2: f64,
 }
 
-/// Contact reading for the subject surface; `values` holds one signed entry per vertex.
-/// A shape mismatch returns the default.
+/// Contact statistics for the subject surface; `values` holds one signed millimeter entry per whole xyz triple in `positions`. A shape mismatch,
+/// fewer than three vertices, or fewer than one triangle returns the default; non-finite positions are excluded from the X mean and skip their triangles.
 pub(crate) fn compute_contact_stats(
     positions: &[f32],
     indices: &[u32],
