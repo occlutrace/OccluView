@@ -8,14 +8,16 @@
 
 #![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
 
-use super::{MeasureKey, SurfaceKey};
-use crate::align::settings::{
-    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM,
-};
 use eframe::egui;
 use occluview_align::{
     deviation_colors, DeviationMap, Orientation, RampMode, RampSettings, Validity,
 };
+
+use crate::align::settings::{
+    fit_inputs_changed, AlignSettings, DEFAULT_TOLERANCE_MM, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM,
+};
+
+use super::{MeasureKey, SurfaceKey};
 
 #[test]
 fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {

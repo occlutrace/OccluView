@@ -4,14 +4,17 @@
 //! A `#[path]` child of `results.rs`, so it reaches the module's private apply path.
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use super::*;
+use std::sync::Arc;
+use std::time::Duration;
+
+use glam::Vec3;
+use occluview_align::{DeviationStats, DeviationSummary, Observability, Unmeasured};
+
 use crate::align::align_worker::{AlignOutcome, AlignWorker};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
-use glam::Vec3;
-use occluview_align::{DeviationStats, DeviationSummary, Observability, Unmeasured};
-use std::sync::Arc;
-use std::time::Duration;
+
+use super::*;
 
 /// A live scene with an armed tool, one named pair, and a landed refined match.
 pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
@@ -30,6 +33,7 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
         .expect("live test scene")
         .mark_fitted_for_tests();
     app.workspace.scenes[0].tools.align.settings.show_deviation = true;
+    // Spawn the worker so a test can publish completions into it, or drain it.
     app.active_context()
         .expect("live test scene")
         .align_worker_mut();
