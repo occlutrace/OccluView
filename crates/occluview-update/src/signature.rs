@@ -1,5 +1,4 @@
-//! Detached minisign verification shared by the manifest, artifact, and installer paths.
-//! A signature is accepted when any trusted key verifies it; unparseable keys are skipped.
+//! Detached minisign verification for the manifest, artifact, and installer paths; any trusted key accepts.
 
 use minisign_verify::{PublicKey, Signature};
 

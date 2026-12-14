@@ -1,7 +1,7 @@
 use super::adjacency::vertex_index;
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 
-/// Copy surviving vertices into a dense buffer without welding; errors on an out-of-range index.
+/// Copy surviving vertices into a dense buffer; `remap` maps old indices to new.
 /// # Errors
 /// [`MeshEditError::MalformedMesh`] when an index is out of range or the count exceeds `u32::MAX`.
 pub fn copy_surviving_vertices(
@@ -30,7 +30,7 @@ pub fn copy_surviving_vertices(
     Ok((copied_vertices, remap))
 }
 
-/// Remap triangle indices; errors when an index points to a removed or out-of-range vertex.
+/// Remap triangle indices through `vertex_remap`.
 /// # Errors
 /// [`MeshEditError::MalformedMesh`] when an index is out of range or names a removed vertex.
 pub fn remap_triangle_indices(

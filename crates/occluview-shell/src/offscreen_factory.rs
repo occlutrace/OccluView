@@ -1,5 +1,4 @@
-//! Process-wide offscreen renderer for the preview pane.
-//! A failed render discards it; the next load builds a fresh device.
+//! Process-wide offscreen renderer for the preview pane; a failed render discards it.
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -52,7 +51,6 @@ pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-/// Create the shared renderer now; a failure is ignored because the first real load retries.
 pub(crate) fn prewarm_shared_shell_offscreen() {
     let _ = shared_shell_offscreen();
 }

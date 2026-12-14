@@ -91,7 +91,7 @@ pub fn cut_view_camera_focused(
     )
 }
 
-/// Orthographic camera at `focus` framed to `half_extent`, floored at 0.1 mm, with `up_hint` in-plane.
+/// Camera at `focus` framed to `half_extent` (min 0.1 mm), `up_hint` in-plane.
 #[must_use]
 pub fn cut_view_camera_focused_with_up(
     plane: &ClipPlane,

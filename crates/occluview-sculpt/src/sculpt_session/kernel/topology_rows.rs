@@ -40,7 +40,6 @@ impl SculptSession {
         topology.set_incident(group, row);
     }
 
-    /// Rebuild each group's sorted neighbor row from its incident triangles.
     pub(super) fn refresh_neighbor_rows(topology: &mut SurfaceTopology, groups: &[u32]) {
         for &group in groups {
             let mut row: Vec<u32> = Vec::new();
@@ -63,7 +62,6 @@ impl SculptSession {
         }
     }
 
-    /// Incident and neighbor rows of `groups`, derived from the live faces.
     pub(super) fn rebuild_rows(&mut self, groups: &[u32]) {
         let group_count = self.topology.group_count();
         let stamp = self.next_selection_stamp();

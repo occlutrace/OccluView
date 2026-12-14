@@ -11,11 +11,10 @@ use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
 /// Shortest usable mapped normal; below it the hit reads [`Validity::DegenerateNormal`].
 const MIN_NORMAL_LENGTH: f64 = 1e-9;
 
-/// cos(15 degrees): offsets this close to the pseudonormal count as over the rim.
+/// Offsets within 15 degrees of the pseudonormal count as over the rim.
 const MIN_BORDER_ALIGNMENT: f64 = 0.966;
 
-/// Measure every moving vertex against the fixed surface; `pose` places them in the fixed frame.
-/// Invalid vertices keep an entry with `0.0` and a `validity` reason.
+/// Measure every moving vertex against the fixed surface; invalid vertices keep `0.0` and a reason.
 #[must_use]
 pub fn deviation(
     moving: Soup<'_>,
