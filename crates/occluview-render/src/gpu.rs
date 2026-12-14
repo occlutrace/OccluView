@@ -3,9 +3,9 @@
 
 use occluview_core::{Mesh, Vertex};
 
-mod sculpt_delta;
+pub(crate) mod sculpt_buffers;
 
-pub(crate) use sculpt_delta::SculptGeometry;
+pub(crate) use sculpt_buffers::SculptGeometry;
 
 /// Vertex and index buffers for one uploaded mesh, plus optional wireframe indices.
 pub struct GpuMesh {

@@ -292,4 +292,13 @@ fn neutral_material_matches_the_core_untextured_tint() {
     const NEUTRAL_MATERIAL_RGB: [f32; 3] = [0.82, 0.68, 0.42];
     let [r, g, b, _a] = occluview_core::DEFAULT_UNTEXTURED_MESH_TINT;
     assert_eq!(NEUTRAL_MATERIAL_RGB, [r, g, b]);
+    let shader = include_str!("../../shaders/mesh.wgsl");
+    let expected = format!(
+        "const NEUTRAL_MATERIAL_RGB: vec3<f32> = vec3<f32>({:.2}, {:.2}, {:.2});",
+        NEUTRAL_MATERIAL_RGB[0], NEUTRAL_MATERIAL_RGB[1], NEUTRAL_MATERIAL_RGB[2]
+    );
+    assert!(
+        shader.contains(&expected),
+        "mesh.wgsl NEUTRAL_MATERIAL_RGB must match the core tint"
+    );
 }

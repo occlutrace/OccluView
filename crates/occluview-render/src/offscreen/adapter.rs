@@ -30,7 +30,9 @@ pub(crate) const fn adapter_result_for_device_type(device_type: wgpu::DeviceType
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
+
     use crate::offscreen::{Offscreen, RenderDeadline};
+
     use super::*;
 
     #[test]
@@ -41,6 +43,14 @@ mod tests {
         );
         assert_eq!(
             adapter_result_for_device_type(wgpu::DeviceType::VirtualGpu),
+            AdapterResult::Fallback
+        );
+    }
+
+    #[test]
+    fn other_adapters_are_classified_as_fallback() {
+        assert_eq!(
+            adapter_result_for_device_type(wgpu::DeviceType::Other),
             AdapterResult::Fallback
         );
     }

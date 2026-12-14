@@ -23,13 +23,15 @@ mod targets;
 
 pub use adapter::{AdapterPolicy, AdapterResult};
 pub(crate) use adapter::adapter_result_for_device_type;
+pub use crate::gpu::sculpt_buffers::{
+    SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
+};
 pub use deadline::RenderDeadline;
 pub use scene_types::{
     ClippedMeshRequest, ContactPaintSource, CutMeshRequest, PreparedScene,
     PreparedSceneClipRequest, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate,
-    PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry, SculptBufferUpdateStats,
-    SculptFaceUpdate, SculptSurfaceFeedbackRequest, SculptTopologyDelta, SculptVertexUpdate,
-    ThumbnailSpec, ViewportSpec,
+    PreparedViewportClipRequest, PreparedViewportRequest, SceneDrawEntry,
+    SculptSurfaceFeedbackRequest, ThumbnailSpec, ViewportSpec,
 };
 
 use targets::make_fallback_texture_bind_group;
