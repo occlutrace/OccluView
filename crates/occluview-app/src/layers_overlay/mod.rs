@@ -46,6 +46,7 @@ pub(crate) fn current_panel_rect(
     layout::layer_overlay_rect_for_state(viewport_rect, layer_count, expanded)
 }
 
+/// Row edits and scene actions collected in one panel pass, for the owner to apply after drawing.
 #[derive(Default)]
 pub(crate) struct LayerOverlayChanges {
     pub(crate) context_request: Option<LayerContextRequest>,
@@ -73,6 +74,7 @@ pub(crate) struct LayerSceneTabs<'a> {
     pub(crate) can_create: bool,
 }
 
+/// Action from the scene-tab footer: activate, close, create, or move a layer between scenes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerOverlaySceneAction {
     Activate(u64),
@@ -105,6 +107,7 @@ pub(crate) struct LayerContactRows<'a> {
     pub(crate) readable: &'a [bool],
 }
 
+/// Draw the Layers panel and scene footer; returns edits and actions without changing the scene.
 #[expect(clippy::too_many_arguments)]
 #[allow(clippy::too_many_lines)]
 pub(crate) fn show_panel(
