@@ -40,9 +40,8 @@ use super::{
 use crate::deferred_source::{DeferredSource, SourceToken};
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
-    ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticErrorClass,
-    ShellDiagnosticOutcome, ShellDiagnosticStage, elapsed_ms_since, prepare_shell_diagnostics,
-    record_event, record_shell_failure,
+    Adapter, Component, ErrorClass, Outcome, Stage, elapsed_ms_since, prepare_writer, record_event,
+    record_shell_failure,
 };
 
 /// COM thumbnail provider for one shell request; the `RefCell`/`Cell` fields
@@ -144,18 +143,18 @@ impl ThumbnailProvider {
                 #[cfg(feature = "diagnostic-logs")]
                 if bitmap.is_ok() {
                     record_event(
-                        ShellDiagnosticComponent::Thumbnail,
-                        ShellDiagnosticStage::BitmapPublish,
-                        ShellDiagnosticOutcome::Completed,
-                        ShellDiagnosticAdapter::NotObserved,
+                        Component::Thumbnail,
+                        Stage::BitmapPublish,
+                        Outcome::Completed,
+                        Adapter::NotObserved,
                         elapsed_ms_since(started),
                     );
                 } else {
                     record_shell_failure(
-                        ShellDiagnosticComponent::Thumbnail,
-                        ShellDiagnosticStage::BitmapPublish,
-                        ShellDiagnosticAdapter::NotObserved,
-                        ShellDiagnosticErrorClass::Windows,
+                        Component::Thumbnail,
+                        Stage::BitmapPublish,
+                        Adapter::NotObserved,
+                        ErrorClass::Windows,
                         elapsed_ms_since(started),
                     );
                 }
@@ -164,10 +163,10 @@ impl ThumbnailProvider {
             ThumbnailAttempt::TransientFailure => {
                 #[cfg(feature = "diagnostic-logs")]
                 record_shell_failure(
-                    ShellDiagnosticComponent::Thumbnail,
-                    ShellDiagnosticStage::Render,
-                    ShellDiagnosticAdapter::NotObserved,
-                    ShellDiagnosticErrorClass::Transient,
+                    Component::Thumbnail,
+                    Stage::Render,
+                    Adapter::NotObserved,
+                    ErrorClass::Transient,
                     elapsed_ms_since(started),
                 );
                 Err(e_fail())
@@ -333,22 +332,22 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 #[cfg(feature = "diagnostic-logs")]
                 let started = Instant::now();
                 #[cfg(feature = "diagnostic-logs")]
-                prepare_shell_diagnostics();
+                prepare_writer();
                 #[cfg(feature = "diagnostic-logs")]
                 record_event(
-                    ShellDiagnosticComponent::Thumbnail,
-                    ShellDiagnosticStage::Activation,
-                    ShellDiagnosticOutcome::Started,
-                    ShellDiagnosticAdapter::NotObserved,
+                    Component::Thumbnail,
+                    Stage::Activation,
+                    Outcome::Started,
+                    Adapter::NotObserved,
                     0,
                 );
                 if phbmp.is_null() || pdwalpha.is_null() {
                     #[cfg(feature = "diagnostic-logs")]
                     record_shell_failure(
-                        ShellDiagnosticComponent::Thumbnail,
-                        ShellDiagnosticStage::ComReturn,
-                        ShellDiagnosticAdapter::NotObserved,
-                        ShellDiagnosticErrorClass::Windows,
+                        Component::Thumbnail,
+                        Stage::ComReturn,
+                        Adapter::NotObserved,
+                        ErrorClass::Windows,
                         elapsed_ms_since(started),
                     );
                     return Err(e_pointer());
@@ -367,18 +366,18 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 #[cfg(feature = "diagnostic-logs")]
                 if result.is_ok() {
                     record_event(
-                        ShellDiagnosticComponent::Thumbnail,
-                        ShellDiagnosticStage::ComReturn,
-                        ShellDiagnosticOutcome::Completed,
-                        ShellDiagnosticAdapter::NotObserved,
+                        Component::Thumbnail,
+                        Stage::ComReturn,
+                        Outcome::Completed,
+                        Adapter::NotObserved,
                         elapsed_ms_since(started),
                     );
                 } else {
                     record_shell_failure(
-                        ShellDiagnosticComponent::Thumbnail,
-                        ShellDiagnosticStage::ComReturn,
-                        ShellDiagnosticAdapter::NotObserved,
-                        ShellDiagnosticErrorClass::Transient,
+                        Component::Thumbnail,
+                        Stage::ComReturn,
+                        Adapter::NotObserved,
+                        ErrorClass::Transient,
                         elapsed_ms_since(started),
                     );
                 }
