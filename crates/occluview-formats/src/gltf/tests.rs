@@ -47,6 +47,21 @@ fn unrepresented_glb_base_color_properties_are_refused() {
     assert!(read(&bytes).is_err(), "discarded base color properties");
 }
 
+/// Explicit default-valued base-color fields are representable, not a lost material.
+#[test]
+fn default_valued_base_color_fields_are_accepted() {
+    let glb = textured_triangle_glb(&solid_raster(image::ImageFormat::Png), "image/png");
+    let (json, bin) = glb::split(&glb).expect("valid GLB fixture");
+    let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+    let pbr = &mut doc["materials"][0]["pbrMetallicRoughness"];
+    pbr["baseColorFactor"] = serde_json::json!([1.0, 1.0, 1.0, 1.0]);
+    pbr["baseColorTexture"]["texCoord"] = serde_json::json!(0);
+    pbr["baseColorTexture"]["extensions"] = serde_json::json!({});
+    let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), bin);
+    let mesh = read(&bytes).expect("default-valued fields are representable");
+    assert_eq!(mesh.texture().expect("texture").width, 1);
+}
+
 /// A base-color texture that resolves must still be refused for unsupported coordinates.
 #[test]
 fn unsupported_base_color_coordinates_are_refused() {

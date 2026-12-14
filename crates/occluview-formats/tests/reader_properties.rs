@@ -1,6 +1,7 @@
 //! Contract every format must keep: a parsed mesh has in-range indices and finite
-//! attributes, identical bytes parse identically, malformed input returns an error
-//! without a panic or a hang, and writer output parses back to the same geometry.
+//! attributes, a second read of the same bytes yields the same positions, normals
+//! and indices, malformed input returns an error without a panic or a hang, and
+//! writer output parses back to the same geometry.
 
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
