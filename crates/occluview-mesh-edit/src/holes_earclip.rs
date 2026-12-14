@@ -1,20 +1,21 @@
-//! Planar ear-clipping of one boundary loop, in local ring indices. Rims above
-//! `MAX_SMALL_EARCLIP_EDGES` use the linked-ring path with a bounded work budget; an
-//! empty result means the rim was refused.
+//! Planar ear-clipping of one rim, addressed by position in the rim slice. Rims above
+//! `MAX_SMALL_EARCLIP_EDGES` take the linked-ring path with a bounded containment budget;
+//! an empty result means the rim was refused.
 
 use glam::Vec3;
 
 use crate::numeric::basis_from_normal;
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Rims up to this many edges use the quadratic ear-clip; longer rims use the linked ring.
+/// Rims up to this many edges take the in-place ear-clip path; longer rims take the linked ring.
 const MAX_SMALL_EARCLIP_EDGES: usize = 64;
 
 /// Reflex-list entries one large ear-clip may visit before the rim is refused.
 const LARGE_EARCLIP_WORK_BUDGET: u64 = 50_000_000;
 
-/// Planar ear-clip of one boundary loop, in local ring indices; emits the reverse twin
-/// of the side faces' boundary edges. An empty result means the rim was refused.
+/// Planar ear-clip of one rim, addressed by position in `boundary_loop`. The triangles
+/// are positions into `boundary_loop`, wound opposite to the rim so each cap edge
+/// cancels the rim's boundary half-edge. An empty result means the rim was refused.
 pub(crate) fn ear_clip_cap(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -101,16 +102,14 @@ fn ear_clip_cap_linked_ring(
     boundary_loop: &[usize],
 ) -> Result<Vec<[usize; 3]>, MeshEditError> {
     let loop_len = boundary_loop.len();
-    if u16::try_from(loop_len).is_err() {
-        return Ok(Vec::new());
-    }
+    let Ok(loop_len_u16) = u16::try_from(loop_len) else { return Ok(Vec::new()); };
 
     // f64 centroid: f32 sums over the loop would drift.
     let mut centroid_sum = glam::DVec3::ZERO;
     for &vertex_index in boundary_loop {
         centroid_sum += mesh.vertex_position(vertex_index)?.as_dvec3();
     }
-    let centroid = (centroid_sum / centroid_denominator(loop_len)).as_vec3();
+    let centroid = (centroid_sum / f64::from(loop_len_u16)).as_vec3();
 
     // Newell normal about the centroid avoids f32 cancellation far from the origin.
     let mut normal = Vec3::ZERO;
@@ -206,10 +205,6 @@ fn ear_clip_cap_linked_ring(
         return Ok(Vec::new());
     }
     Ok(cap_triangles)
-}
-
-fn centroid_denominator(loop_len: usize) -> f64 {
-    f64::from(u16::try_from(loop_len).unwrap_or(u16::MAX))
 }
 
 /// Doubly linked ring over the live rim vertices; unlinked vertices keep stale links.

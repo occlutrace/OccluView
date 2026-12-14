@@ -99,7 +99,8 @@ impl Default for MeshEditAttributePolicy {
 pub struct MeshEditOptions {
     /// Drop unreferenced vertices and renumber the output indices.
     pub compact_vertices: bool,
-    /// Hard ceiling on boundary loop length, in edges; a selection raises it.
+    /// Hard ceiling on boundary loop length, in edges; a face selection uses at least
+    /// `CLOSE_HOLES_EDGE_CEILING`.
     pub max_boundary_loop: usize,
     /// Attribute rules for geometry created by the edit.
     pub attribute_policy: MeshEditAttributePolicy,
@@ -231,11 +232,13 @@ pub struct MeshEditReport {
     pub skipped_border_rims: usize,
     /// Rims left open because they exceed the loop or perimeter cap.
     pub skipped_oversize_rims: usize,
-    /// Rims left open because their cap could not be built.
+    /// Rims left open as damaged: under three edges, open chains that start at the mark,
+    /// or refused when capping.
     pub skipped_damaged_rims: usize,
     /// Hole filling: rims a selection touches but does not hold.
     pub skipped_partial_rims: usize,
-    /// Rims repaired by welding or cleanup.
+    /// Rim repairs: dangling triangles removed, boundary vertices welded, loose pieces
+    /// dropped.
     pub healed_rims: usize,
     /// Non-fatal issues raised by the edit.
     pub warnings: Vec<MeshEditWarning>,

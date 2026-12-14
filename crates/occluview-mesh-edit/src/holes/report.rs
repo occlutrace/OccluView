@@ -99,7 +99,8 @@ pub(super) fn finalize_fill_result(
     })
 }
 
-/// Indices referenced by `indices`, each listed at its first use; `MalformedMesh` on a bad index.
+/// Indices referenced by `indices`, each listed at its first use; `MalformedMesh` when an
+/// index does not fit `usize`.
 pub(super) fn surviving_vertex_indices(
     indices: &[u32],
     vertex_count: usize,

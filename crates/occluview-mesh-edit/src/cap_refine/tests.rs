@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::*;
 
@@ -115,6 +115,45 @@ fn levels_grow_from_the_rim_and_parents_precede_their_midpoints() {
             let index = rim_len + offset;
             assert!(a < index && b < index);
             assert!(position(index).distance((position(a) + position(b)) * 0.5) < 1e-5);
+        }
+    }
+}
+
+#[test]
+fn the_refined_cap_is_a_triangulated_disc_over_the_original_rim() {
+    let rim_len = 12usize;
+    let rim: Vec<EditVertex> = (0..rim_len)
+        .map(|index| {
+            let theta = std::f32::consts::TAU * (index as f32) / (rim_len as f32);
+            EditVertex::at([3.0 * theta.cos(), 3.0 * theta.sin(), 0.0])
+        })
+        .collect();
+    let fan: Vec<[usize; 3]> = (1..rim_len - 1).map(|i| [0, i, i + 1]).collect();
+    for domain in [CapDomain::Plane, CapDomain::Space] {
+        let cap = refine_cap(
+            &rim,
+            fan.clone(),
+            domain,
+            &TakenTriangles::new(),
+            GeneratedVertexPolicy::InterpolateBoundary,
+        );
+        assert_eq!(
+            cap.triangles().len(),
+            rim_len + 2 * cap.generated.len() - 2,
+            "{domain:?}: refinement did not leave a closed triangulated disc"
+        );
+        let mut edges: HashSet<(usize, usize)> = HashSet::new();
+        for &[a, b, c] in cap.triangles() {
+            for (u, v) in [(a, b), (b, c), (c, a)] {
+                edges.insert((u.min(v), u.max(v)));
+            }
+        }
+        for index in 0..rim_len {
+            let next = (index + 1) % rim_len;
+            assert!(
+                edges.contains(&(index.min(next), index.max(next))),
+                "{domain:?}: rim edge {index} left the cap"
+            );
         }
     }
 }
