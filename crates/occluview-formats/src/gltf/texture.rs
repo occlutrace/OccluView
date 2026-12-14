@@ -127,6 +127,23 @@ mod tests {
     }
 
     #[test]
+    fn an_image_buffer_other_than_the_bin_chunk_is_refused() {
+        let (mut doc, png) = image_document();
+        doc.buffers.push(schema::Buffer {
+            uri: None,
+            byte_length: u32::try_from(png.len()).expect("fixture size"),
+        });
+        doc.buffer_views[0].buffer = 1;
+        let Err(error) = resolve_material_texture(&doc, 0, &png) else {
+            panic!("only the BIN chunk may carry image bytes");
+        };
+        assert!(
+            format!("{error}").contains("GLB only"),
+            "the refusal must name the GLB-only policy: {error}"
+        );
+    }
+
+    #[test]
     fn image_view_cannot_read_past_its_declared_buffer() {
         let (mut doc, png) = image_document();
         doc.buffers[0].byte_length = 1;
