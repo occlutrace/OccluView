@@ -259,10 +259,7 @@ fn changed_near_with_an_infinite_far_restarts_the_sweep() {
 
 #[test]
 fn a_miss_drops_the_carried_sweep_path() {
-    let mut session = flat_grid();
-    session.start_stroke();
-    session.remesh_armed = false;
-    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut session = stroke_ready_grid();
     let _ = session.dab_at_ray_visible(
         DVec3::new(-1.5, 0.5, 5.0),
         -DVec3::Z,
@@ -386,9 +383,7 @@ fn non_positive_or_non_finite_brush_arguments_leave_the_surface_unchanged() {
         (1.0, f64::INFINITY),
     ];
     for (radius, strength) in cases {
-        let mut session = flat_grid();
-        session.start_stroke();
-        session.remesh_armed = false;
+        let mut session = stroke_ready_grid();
         let before = session.verts.clone();
         let result = session.dab_at_ray_visible(
             DVec3::new(0.0, 0.0, 5.0),

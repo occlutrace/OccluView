@@ -212,7 +212,7 @@ impl SculptSession {
         self.topo_revision.0
     }
 
-    /// Number of live vertices.
+    /// Number of stored vertices, including retired collapse slots.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
@@ -222,8 +222,9 @@ impl SculptSession {
         self.brush_tip = tip;
     }
 
-    /// Set the bearing for the next dab, mesh-local. An axis that is absent,
-    /// non-finite or has length at most 1e-12 stores `None`.
+    /// Set the knife bearing for the next [`Self::dab`] call, mesh-local. An axis
+    /// that is absent, has a non-finite coordinate, or has length at most 1e-12
+    /// stores `None`.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
@@ -511,8 +512,9 @@ impl SculptSession {
         }
     }
 
-    /// Opening thickness for one welded group, in millimeters, memoized at its material pose;
-    /// drift is subtracted and a larger drift re-probes every member.
+    /// Opening thickness for one welded group, in millimeters, at its material pose.
+    /// Drift up to `WALL_REPROBE_DRIFT_MM` is subtracted and floored at zero; a larger drift
+    /// re-probes every member, keeping the smallest reading or `WALL_PROBE_CAP_MM`.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];
