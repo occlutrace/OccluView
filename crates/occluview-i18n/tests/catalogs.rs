@@ -462,3 +462,44 @@ fn russian_selection_split_count_is_grammatical() {
     assert!(text.contains("несколько частей"), "{text}");
     assert!(text.contains("261"), "{text}");
 }
+
+#[test]
+fn german_refine_hint_describes_refining_the_current_pose() {
+    let text = german_catalog()
+        .text("align-fit-refine-hint")
+        .expect("message is present");
+    assert!(text.contains("aktuelle grobe Position"), "{text}");
+    assert!(!text.contains("Originalmodell"), "{text}");
+    assert!(!text.contains("präparierten"), "{text}");
+}
+
+#[test]
+fn english_orientation_labels_name_surface_orientation() {
+    let catalog = Catalog::build("en").expect("en catalog builds");
+    for (id, expected) in [
+        ("align-orientation-title", "Surface orientation must match"),
+        ("align-orientation-match", "Surface orientation must match"),
+        ("align-orientation-inverted", "Surface orientation must match when inverted"),
+        ("align-orientation-ignored", "Surface orientation is ignored"),
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert_eq!(text, expected, "{id}");
+        assert!(!text.contains("Surfaces orientation"), "{id}: {text}");
+        assert!(!text.contains("shall"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn spanish_contact_copy_names_depth_not_intensity() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    let marks = catalog
+        .text("contact-mode-marks-hint")
+        .expect("message is present");
+    assert!(marks.contains("profundidad de contacto"), "{marks}");
+    assert!(!marks.contains("intensidad"), "{marks}");
+    let flatten = catalog
+        .text("contact-flatten-hint")
+        .expect("message is present");
+    assert!(flatten.contains("distribución de profundidad"), "{flatten}");
+    assert!(!flatten.contains("fuerza"), "{flatten}");
+}

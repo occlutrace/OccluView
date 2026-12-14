@@ -40,7 +40,6 @@ error-add-title = Не удаётся добавить файл
 ## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Управление с клавиатуры и мыши
-help-subtitle = Справка соответствует элементам управления, доступным в OccluView.
 help-close = Закрыть
 
 help-basic-tools = Редактирование / Совмещение / Сечение
@@ -236,8 +235,6 @@ mesh-export-failed-summary = Не удалось экспортировать с
 
 repair-title = Исправление сетки
 repair-clean-headline = Нечего исправлять — сетка чистая
-repair-copy-details = Копировать детали
-repair-copy-tooltip = Скопировать полный отчёт по проходам в буфер обмена
 repair-line-welded = { $count ->
     [one] Сварена { $grouped } дублирующаяся вершина
     [few] Сварены { $grouped } дублирующиеся вершины
@@ -445,7 +442,6 @@ scene-menu-fit = Вписать вид
 meshedit-tab-edit = Редактирование сетки
 meshedit-tab-sculpt = Скульптинг
 meshedit-cancel-session = Отменить сессию (изменения будут отменены)
-meshedit-header-edit = Редактирование сетки
 meshedit-section-selection = Выбор
 meshedit-section-edit-selection = Правка выбора
 meshedit-section-close-holes = Закрытие отверстий
@@ -511,7 +507,6 @@ meshedit-session-done-hint = Применить правки и закрыть �
 
 ## Align Scans window.
 
-align-title = Сопоставление сканов
 align-tab-auto = Совмещение
 align-tab-manual = Подвинуть
 align-constraint-free = Движение и поворот во всех направлениях
@@ -578,7 +573,6 @@ align-pair-swap = Поменять
 align-pair-swap-hint = Совместить наоборот — стрелки двигаются вместе
 
 align-brush-title = Кисть
-align-brush-close-hint = Закрыть кисть — пометки сохранятся
 align-brush-mesh-selection = Выбор сетки
 align-brush-moving = Подвижная
 align-brush-fixed = Неподвижная
@@ -668,7 +662,6 @@ guard-cancel = Отмена
 
 error-retry-graphics = Попробовать снова
 error-close = Закрыть
-error-copy-details = Копировать детали
 error-details = Сведения об ошибке
 
 about-website = Сайт
@@ -676,8 +669,6 @@ about-source = Исходники
 about-licenses = Сторонние лицензии
 about-license-kind = Apache License 2.0
 about-graphics = Графика: { $adapter }
-about-copy-details = Скопировать сведения о системе
-about-details-copied = Скопировано
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -1075,13 +1066,8 @@ mesh-warning-vertex-alpha = альфа вершин не записана
 load-superseded-parked-open = Ожидает более новый запрос на открытие: сначала ответьте на него
 
 shell-preview-open = Открыть в OccluView
-shell-preview-front = Спереди
-shell-preview-top = Сверху
-shell-preview-side = Сбоку
-shell-preview-isometric = Изометрический вид
 shell-preview-fit-view = Вписать в окно
 shell-preview-wireframe = Каркас
-shell-preview-copy-image = Копировать изображение
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Сцена { $number }

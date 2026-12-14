@@ -39,7 +39,6 @@ error-add-title = Impossible d’ajouter le fichier
 ## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Commandes clavier et souris
-help-subtitle = Cette référence correspond aux commandes d’OccluView.
 help-close = Fermer
 
 help-basic-tools = Éditer / Aligner / Vue en coupe
@@ -213,8 +212,6 @@ mesh-export-failed-summary = Export du calque impossible : { $detail }
 
 repair-title = Réparation de maillages
 repair-clean-headline = Rien à réparer — maillage propre
-repair-copy-details = Copier les détails
-repair-copy-tooltip = Copier le rapport complet dans le presse-papiers
 repair-line-welded = { $count ->
     [one] { $grouped } sommet dupliqué soudé
    *[other] { $grouped } sommets dupliqués soudés
@@ -372,7 +369,6 @@ scene-menu-fit = Cadrer la vue
 meshedit-tab-edit = Édition de maillages
 meshedit-tab-sculpt = Sculpture
 meshedit-cancel-session = Annuler la session (modifs annulées)
-meshedit-header-edit = Édition de maillages
 meshedit-section-selection = Sélection
 meshedit-section-edit-selection = Modifier la sélection
 meshedit-section-close-holes = Reboucher les trous
@@ -438,7 +434,6 @@ meshedit-session-done-hint = Appliquer et fermer l’éditeur
 
 ## Align Scans window.
 
-align-title = Aligner les scans
 align-tab-auto = Aligner
 align-tab-manual = Ajuster la position
 align-constraint-free = Bouger/pivoter dans tous les sens
@@ -503,7 +498,6 @@ align-pair-swap = Inverser
 align-pair-swap-hint = Ajuster dans l’autre sens — les flèches suivent
 
 align-brush-title = Pinceau
-align-brush-close-hint = Fermer le pinceau — marques gardées
 align-brush-mesh-selection = Sélection du maillage
 align-brush-moving = Mobile
 align-brush-fixed = Fixe
@@ -591,7 +585,6 @@ guard-cancel = Annuler
 
 error-retry-graphics = Réessayer
 error-close = Fermer
-error-copy-details = Copier les détails
 error-details = Détails de l’erreur
 
 about-website = Site web
@@ -599,8 +592,6 @@ about-source = Sources
 about-licenses = Licences tierces
 about-license-kind = Licence Apache 2.0
 about-graphics = Graphisme : { $adapter }
-about-copy-details = Copier les détails système
-about-details-copied = Copié
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -982,13 +973,8 @@ mesh-warning-vertex-alpha = l’alpha des sommets n’a pas été écrit
 load-superseded-parked-open = Une ouverture plus récente attend : répondez d’abord à son invite
 
 shell-preview-open = Ouvrir dans OccluView
-shell-preview-front = Face
-shell-preview-top = Dessus
-shell-preview-side = Côté
-shell-preview-isometric = Isométrique
 shell-preview-fit-view = Ajuster la vue
 shell-preview-wireframe = Maillage filaire
-shell-preview-copy-image = Copier l’image
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Scène { $number }
