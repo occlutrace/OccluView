@@ -1,6 +1,10 @@
 //! Retaining, flushing, and submitting sculpt samples.
 
-use super::super::{egui, overlay, SceneContext};
+use eframe::egui;
+
+use crate::app::SceneContext;
+use crate::mesh_editor::overlay;
+
 use super::geometry::sculpt_target;
 use super::input::{
     pointer_changed, SculptRaySample, SculptSampleAdmission, SculptTargetRaySample,
@@ -150,6 +154,7 @@ impl SceneContext<'_> {
     }
 
     /// Apply an active-drag event with that event's modifier state, not the frame's final state.
+    /// `false` only when the pointer did not move or no ray resolves; `true` also while a flush is pending.
     pub(super) fn submit_active_sculpt_sample(
         &mut self,
         ctx: &egui::Context,
@@ -186,6 +191,8 @@ impl SceneContext<'_> {
         true
     }
 
+    /// Press captured before a session exists; `None` when the target, its positive uniform
+    /// scale, or the ray is unavailable.
     pub(super) fn pending_sculpt_press(
         &self,
         ctx: &egui::Context,

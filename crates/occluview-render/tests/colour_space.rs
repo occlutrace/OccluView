@@ -83,21 +83,28 @@ fn render_uniform_textured(texture: &MeshTexture) -> Vec<u8> {
     render_single_mesh(&mesh, &uniform, Some(texture))
 }
 
+/// Lit pixel count, and how many of those lit pixels keep channel `first`
+/// above channel `second`.
+fn channel_order_counts(pixels: &[u8], first: usize, second: usize) -> (usize, usize) {
+    let mut lit = 0;
+    let mut ordered = 0;
+    for px in pixels.as_chunks::<4>().0 {
+        if px[0] < 12 && px[1] < 12 && px[2] < 12 {
+            continue;
+        }
+        lit += 1;
+        if px[first] > px[second] {
+            ordered += 1;
+        }
+    }
+    (lit, ordered)
+}
+
 /// Channel order survives; uploads are `Rgba8Unorm`, not sRGB-typed.
 #[test]
 fn textured_render_preserves_channel_order() {
     let warm = render_uniform_textured(&uniform_texture([250, 240, 225, 255]));
-    let mut warm_lit = 0usize;
-    let mut warm_ok = 0usize;
-    for px in warm.as_chunks::<4>().0 {
-        if px[0] < 12 && px[1] < 12 && px[2] < 12 {
-            continue; // background
-        }
-        warm_lit += 1;
-        if px[0] > px[2] {
-            warm_ok += 1;
-        }
-    }
+    let (warm_lit, warm_ok) = channel_order_counts(&warm, 0, 2);
     assert!(warm_lit > 50, "warm-white triangle rendered almost nothing");
     assert_eq!(
         warm_ok,
@@ -107,17 +114,7 @@ fn textured_render_preserves_channel_order() {
     );
 
     let blue = render_uniform_textured(&uniform_texture([0, 0, 255, 255]));
-    let mut blue_lit = 0usize;
-    let mut blue_ok = 0usize;
-    for px in blue.as_chunks::<4>().0 {
-        if px[0] < 12 && px[1] < 12 && px[2] < 12 {
-            continue;
-        }
-        blue_lit += 1;
-        if px[2] > px[0] {
-            blue_ok += 1;
-        }
-    }
+    let (blue_lit, blue_ok) = channel_order_counts(&blue, 2, 0);
     assert!(blue_lit > 50, "blue triangle rendered almost nothing");
     assert_eq!(
         blue_ok,

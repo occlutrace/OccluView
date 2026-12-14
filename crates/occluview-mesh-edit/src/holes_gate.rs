@@ -7,11 +7,12 @@ use glam::Vec3;
 
 use super::holes_region::MarkedFaces;
 use super::holes_walk::{
-    split_loop_at_coincident_positions, vertex_position, walk_boundary_loop, BoundaryNextMap,
-    DirectedEdgeOwners, BoundaryWalk,
+    split_loop_at_coincident_positions, walk_boundary_loop, BoundaryNextMap, DirectedEdgeOwners,
+    BoundaryWalk,
 };
 use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
 use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
+use crate::holes_earclip::vertex_position;
 
 /// A rim must reach this share of the largest rim's perimeter to count as border.
 const BORDER_RIM_RATIO: f64 = 0.5;

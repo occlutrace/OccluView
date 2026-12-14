@@ -4,6 +4,8 @@
 mod arming;
 #[cfg(test)]
 mod commit_tests;
+#[cfg(test)]
+mod completion_order_tests;
 mod cursor;
 mod cursor_style;
 #[cfg(test)]

@@ -116,7 +116,7 @@ pub(super) struct ReadScan {
     /// Triangles dropped for naming a missing vertex.
     pub omitted: usize,
     exact: Option<SurfaceIndex>,
-    /// Memory and lifetime admission for `exact`.
+    /// Admission and work control for building and querying `exact`.
     admission: GeometryControl,
 }
 

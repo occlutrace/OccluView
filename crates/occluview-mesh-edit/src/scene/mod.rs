@@ -1,5 +1,11 @@
-//! Per-layer section contours for a `Scene`, in world space (`f64`). Point clouds
-//! and invisible layers contribute none.
+//! Plane sections of a `Scene`, in world space (`f64`).
+//!
+//! Each visible triangle mesh contributes one [`LayerSection`]: the world plane is
+//! pulled back into the layer's local space, the mesh is cut there, and the
+//! polylines are mapped back to world space. Point clouds and hidden layers
+//! contribute nothing. [`SectionCache`] memoizes the last result by plane bits,
+//! contributing layer ids, geometry ids and transforms; material changes such as
+//! tint reuse the cached entry.
 
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
@@ -28,7 +34,7 @@ pub struct SceneSection {
 }
 
 impl SceneSection {
-    /// Compute world-space contours for every included layer.
+    /// Compute world-space contours for every visible triangle mesh layer.
     #[must_use]
     pub fn compute(scene: &Scene, plane: SectionPlane) -> Self {
         let mut per_layer = Vec::new();

@@ -37,11 +37,13 @@ pub(super) struct Start {
     pub sign: f64,
     /// Kept past `most` by the shortlist unless it duplicates a kept start.
     pub given: bool,
+    /// Tukey-weighted probe area of the current pose in both directions, in
+    /// square millimeters.
     pub support: f64,
     pub termination: RefinementTermination,
 }
 
-/// Starts in proposal order with per-family ordinals.
+/// Starts in insertion order, with a per-family proposal ordinal.
 #[derive(Default)]
 pub(super) struct Starts(pub Vec<Start>);
 
@@ -171,6 +173,7 @@ pub(super) fn look_alike(
     sign: f64,
     stop: &(dyn Fn() -> bool + Sync),
 ) -> Vec<Hypothesis> {
+    // Only the moving normals are flipped, so `fixed` must be described with sign 1.
     let moving = Described::new(moving, sign);
     if stop() {
         return Vec::new();

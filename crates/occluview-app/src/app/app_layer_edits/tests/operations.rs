@@ -571,3 +571,24 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 3);
     assert_eq!(scene.meshes()[0].id(), layer_id);
 }
+
+#[test]
+fn non_face_edit_action_errors_instead_of_aborting() {
+    use super::super::selection_ops::run_face_edit;
+    use occluview_core::CoreError;
+
+    let Ok(mesh) = Mesh::new(
+        Some("m".into()),
+        vec![vertex(0.0, 0.0, 0.0), vertex(1.0, 0.0, 0.0), vertex(0.0, 1.0, 0.0)],
+        vec![0, 1, 2],
+    ) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let selection = FaceSelection::new(vec![true]);
+
+    let result = run_face_edit(&mesh, &selection, LayerContextAction::NextTint);
+    assert!(
+        matches!(result, Err(CoreError::Geometry(_))),
+        "non-face-edit action should return an error, got {result:?}"
+    );
+}

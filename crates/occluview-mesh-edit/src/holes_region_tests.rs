@@ -61,7 +61,7 @@ fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
     }
 }
 
-/// Boundary half-edges of the surface, with coincident corners taken as one.
+/// Number of boundary half-edges of the surface, with coincident corners taken as one.
 fn open_edges(mesh: &MeshEditBuffers) -> usize {
     let key = |index: u32| mesh.vertices[index as usize].position.map(f32::to_bits);
     let mut directed = HashSet::new();

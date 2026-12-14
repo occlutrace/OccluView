@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Print "<clean|dirty> <sha256>" over the tracked diff, untracked file
-contents and symlink text of the worktree.
+"""Print "<clean|dirty> <sha256>" over the tracked diff, the contents of
+untracked non-ignored files and symlink text of the worktree.
 
 Exits 1 with "source snapshot is unavailable or changed; no receipt was
 written" when an entry changes while it is read.

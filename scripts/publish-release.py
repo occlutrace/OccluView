@@ -65,6 +65,13 @@ def asset_path(folder, name):
     return folder / name
 
 
+def signed_asset_names(primaries):
+    names = ["latest.json", "latest.json.minisig"]
+    for name in primaries:
+        names.extend((name, name + ".sha256", name + ".minisig"))
+    return names
+
+
 def validate_source(repo, release, tag, source_sha):
     remote_sha = api(repo, f"commits/{tag}")["sha"]
     require(remote_sha == source_sha, "The remote tag does not match the build source.")
@@ -97,9 +104,7 @@ def main():
         for name in ["OccluView-macOS-AppleSilicon.dmg", "OccluView-macOS-AppleSilicon.pkg"]:
             if (args.assets_dir / name).is_file():
                 primaries.append(name)
-        names = ["latest.json", "latest.json.minisig"]
-        for name in primaries:
-            names += [name, name + ".sha256", name + ".minisig"]
+        names = signed_asset_names(primaries)
         require(all((args.assets_dir / name).is_file() for name in names), "Release files are incomplete.")
         if release:
             validate_source(args.repo, release, args.tag, args.source_sha)
@@ -128,9 +133,7 @@ def main():
     require(len(assets) == len(release["assets"]), "Release asset names are duplicated.")
     if not args.assets_dir:
         primaries += [name for name in ["OccluView-macOS-AppleSilicon.dmg", "OccluView-macOS-AppleSilicon.pkg"] if name in assets]
-    names = {"latest.json", "latest.json.minisig"}
-    for name in primaries:
-        names.update([name, name + ".sha256", name + ".minisig"])
+    names = set(signed_asset_names(primaries))
     require(set(assets) == names, "Release assets do not match the expected signed packages.")
 
     source = subprocess.check_output([

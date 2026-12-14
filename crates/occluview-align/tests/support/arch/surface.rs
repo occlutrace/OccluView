@@ -20,7 +20,10 @@ pub struct ArchSpec {
     /// Palate dome depth at its center, in millimeters; a nonpositive depth
     /// builds the band alone.
     pub palate_mm: f64,
+    /// Number of tooth bumps along the band; zero leaves the band without teeth.
     pub teeth: usize,
+    /// Seed of the per-tooth center and height jitter; `dental_arch` also uses
+    /// it as the mesh's `analytic_surface_id`.
     pub asymmetry_seed: u64,
     /// Requested cells along theta and v; `dental_arch` clamps them.
     pub grid: [usize; 2],
@@ -86,7 +89,8 @@ pub fn band(spec: &ArchSpec, theta: f64, v: f64) -> (DVec3, DVec3, DVec3) {
     )
 }
 
-/// Point and theta/r partials on the elliptical palate dome, in mm. The inner rim matches [`band`].
+/// Point and theta/r partials on the elliptical palate dome, in mm. At `r = 1`
+/// the point and theta partial equal [`band`] at `v = -gum_half_width_mm`.
 pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
     let (rim, dt, _) = band(spec, theta, -spec.gum_half_width_mm);
     let z = r * rim.z - spec.palate_mm * (1. - r * r) + 0.6 * r * (1. - r) * (3. * theta).sin();
@@ -105,9 +109,10 @@ pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
     )
 }
 
-/// Surface normal at `uv` on region 0 (band) or 1 (palate), normalized; zero
-/// where the surface is degenerate. On the palate a negative `v` wraps to 1;
-/// `spec.winding` flips the normal.
+/// Surface normal at `uv`, normalized; zero where the surface is degenerate.
+/// Region 0 is the band and every other region is read as the palate. A
+/// negative `v` becomes r = 1 and the sign is flipped, both for region 1 only;
+/// `spec.winding` flips the result.
 pub fn analytic_normal(spec: &ArchSpec, uv: [f64; 2], region: u16) -> DVec3 {
     let mut uv = uv;
     if region == 1 && uv[1] < 0. {

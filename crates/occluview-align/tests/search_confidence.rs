@@ -1,5 +1,5 @@
 //! A physically scaled scan stays below `Probable` confidence.
-#![allow(clippy::unwrap_used)]
+#![expect(clippy::unwrap_used, reason = "a failed search fails the test")]
 mod support;
 
 use std::time::Duration;

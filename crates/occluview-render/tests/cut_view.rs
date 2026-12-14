@@ -348,7 +348,7 @@ fn render_cut_view_end_to_end() {
     let _gpu = gpu_test_lock();
     let mesh = render_triangle_mesh().expect("valid triangle mesh");
     let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let cut = occluview_render::CutViewSpec {
+    let cut = CutViewSpec {
         plane: ClipPlane::new([0.0, 0.0, 1.0], 0.0),
         cap_color: [1.0, 0.0, 0.0, 1.0],
         show_hollow: false,

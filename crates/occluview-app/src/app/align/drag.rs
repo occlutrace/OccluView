@@ -89,7 +89,8 @@ impl SceneContext<'_> {
         self.document.unsaved_drag_pose = false;
     }
 
-    /// Begin, continue, or finish a hand drag; any layer under the press moves, fixed scan included.
+    /// Begin, continue, or finish a hand drag; any layer under the press moves,
+    /// fixed scan included. Returns whether the gesture consumed viewport input.
     pub(super) fn handle_align_drag(
         &mut self,
         response: &egui::Response,

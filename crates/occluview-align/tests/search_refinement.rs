@@ -160,36 +160,53 @@ fn far_truth(index: u32) -> Rigid {
     )
 }
 
-/// Search the identity and a far truth against a crop; both must pass.
-fn crop_case(
+/// One crop acceptance case: the label, moving fraction, limits a result must
+/// meet and the window.
+struct CropCase<'a> {
+    id: &'a str,
     fraction: f64,
-    id: &str,
     tolerance: [f64; 2],
+    probe_rms: f64,
     top1: bool,
     window: operators::CropWindow,
-) {
+}
+
+const WIDE_CROP_PROBE_RMS_MM: f64 = 0.12;
+
+/// Crop cases in diagnostic order.
+const CROP_CASES: &[CropCase<'static>] = &[
+    CropCase { id: "ID04", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: WIDE_CROP_PROBE_RMS_MM, top1: false, window: operators::CropWindow::Centered },
+    CropCase { id: "ID05", fraction: 0.5, tolerance: [0.3, 0.07], probe_rms: 0.08, top1: true, window: operators::CropWindow::Centered },
+    CropCase { id: "ID06", fraction: 0.7, tolerance: [0.25, 0.05], probe_rms: 0.06, top1: true, window: operators::CropWindow::Centered },
+    CropCase { id: "ID08", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: WIDE_CROP_PROBE_RMS_MM, top1: false, window: operators::CropWindow::OneSided },
+    CropCase { id: "ID09", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: 0.10, top1: false, window: operators::CropWindow::TwoIslands },
+];
+
+/// Search the identity and a far truth against a crop; both must pass.
+fn crop_case(id: &str) {
+    let case = CROP_CASES
+        .iter()
+        .find(|entry| entry.id == id)
+        .unwrap_or_else(|| unreachable!("unknown crop case id"));
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
-    let crop = operators::crop_by_area(&operators::resample_density(&fixed, 1.), fraction, window);
+    let crop = operators::crop_by_area(
+        &operators::resample_density(&fixed, 1.),
+        case.fraction,
+        case.window,
+    );
     let (values, cells) = metrics::reference_information(&crop);
     assert!(values[0] >= 0.004 && cells >= 200 && crop.area() >= 100.);
     let mut passed = 0;
-    let rms = match id {
-        "ID04" | "ID08" => 0.12,
-        "ID05" => 0.08,
-        "ID06" => 0.06,
-        "ID09" => 0.10,
-        _ => unreachable!("unknown crop case id"),
-    };
     for truth in [Rigid::IDENTITY, far_truth(7)] {
         let accuracy = Accuracy {
-            id,
+            id: case.id,
             truth,
-            tolerance,
-            top1,
+            tolerance: case.tolerance,
+            top1: case.top1,
         };
         let moving = operators::rigid_offset(&crop, truth);
         let observation = observe(&moving, &fixed, &accuracy, &unsigned());
-        passed += usize::from(observation.passes(&accuracy) && observation.probe <= rms);
+        passed += usize::from(observation.passes(&accuracy) && observation.probe <= case.probe_rms);
     }
     assert_eq!(passed, 2, "{id}: complete accuracy {passed}/2");
 }
@@ -210,57 +227,27 @@ fn small_rigid_offset_recovers() {
 
 #[test]
 fn thirty_percent_moving_crop() {
-    crop_case(
-        0.3,
-        "ID04",
-        [0.5, 0.1],
-        false,
-        operators::CropWindow::Centered,
-    );
+    crop_case("ID04");
 }
 
 #[test]
 fn fifty_percent_moving_crop() {
-    crop_case(
-        0.5,
-        "ID05",
-        [0.3, 0.07],
-        true,
-        operators::CropWindow::Centered,
-    );
+    crop_case("ID05");
 }
 
 #[test]
 fn seventy_percent_moving_crop() {
-    crop_case(
-        0.7,
-        "ID06",
-        [0.25, 0.05],
-        true,
-        operators::CropWindow::Centered,
-    );
+    crop_case("ID06");
 }
 
 #[test]
 fn offset_crop_centroids_do_not_block() {
-    crop_case(
-        0.3,
-        "ID08",
-        [0.5, 0.1],
-        false,
-        operators::CropWindow::OneSided,
-    );
+    crop_case("ID08");
 }
 
 #[test]
 fn disconnected_common_islands() {
-    crop_case(
-        0.3,
-        "ID09",
-        [0.5, 0.1],
-        false,
-        operators::CropWindow::TwoIslands,
-    );
+    crop_case("ID09");
 }
 
 #[test]
@@ -416,7 +403,7 @@ fn outlier_area_is_trimmed() {
     assert!(observe(&moving, &fixed, &accuracy, &unsigned()).passes(&accuracy));
 }
 
-fn shell_case(roles_swapped: bool, extent: bool) {
+fn shell_case(id: &str, roles_swapped: bool, extent: bool) {
     let spec = arch::ArchSpec {
         teeth: 0,
         ..arch::ArchSpec::default()
@@ -439,13 +426,7 @@ fn shell_case(roles_swapped: bool, extent: bool) {
             ..SearchSettings::default()
         };
         let accuracy = Accuracy {
-            id: if extent {
-                "ID18"
-            } else if roles_swapped {
-                "ID17"
-            } else {
-                "ID16"
-            },
+            id,
             truth: if roles_swapped {
                 truth.inverse()
             } else {
@@ -466,17 +447,17 @@ fn shell_case(roles_swapped: bool, extent: bool) {
 
 #[test]
 fn gum_intaglio_with_outer_teeth() {
-    shell_case(false, false);
+    shell_case("ID16", false, false);
 }
 
 #[test]
 fn shell_and_gum_roles_swap() {
-    shell_case(true, false);
+    shell_case("ID17", true, false);
 }
 
 #[test]
 fn outer_extent_tenfold() {
-    shell_case(false, true);
+    shell_case("ID18", false, true);
 }
 
 #[test]
