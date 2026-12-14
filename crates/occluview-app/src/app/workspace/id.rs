@@ -31,10 +31,12 @@ define_id!(
     SceneId,
     "Identity of a workspace scene; never derived from its name or position."
 );
+
 define_id!(
     PaneId,
     "Identity of one workspace view; never derived from its screen position."
 );
+
 define_id!(
     SceneEpoch,
     "Monotonic lifetime token that distinguishes reuse after undo or replacement."
@@ -69,7 +71,7 @@ impl SceneKey {
 
 /// Checked identity source that never reuses or wraps a value.
 #[derive(Clone, Debug)]
-pub(crate) struct IdAllocator {
+pub(in crate::app) struct IdAllocator {
     scene: Option<NonZeroU64>,
     pane: Option<NonZeroU64>,
     epoch: Option<NonZeroU64>,
@@ -83,7 +85,7 @@ impl Default for IdAllocator {
 
 impl IdAllocator {
     #[must_use]
-    pub(crate) const fn new() -> Self {
+    pub(in crate::app) const fn new() -> Self {
         Self {
             scene: NonZeroU64::new(1),
             pane: NonZeroU64::new(1),
@@ -93,7 +95,7 @@ impl IdAllocator {
 
     /// Allocator plus the initial scene key and pane; the next allocation starts at two.
     #[must_use]
-    pub(crate) const fn new_with_initial_scene() -> (Self, SceneKey, PaneId) {
+    pub(in crate::app) const fn new_with_initial_scene() -> (Self, SceneKey, PaneId) {
         (
             Self {
                 scene: NonZeroU64::new(2),
@@ -110,11 +112,11 @@ impl IdAllocator {
     }
 
     /// Next scene id without consuming it; names a scene before it is allocated.
-    pub(crate) fn peek_scene_id(&self) -> Option<SceneId> {
+    pub(in crate::app) fn peek_scene_id(&self) -> Option<SceneId> {
         self.scene.map(SceneId)
     }
 
-    pub(crate) fn allocate_pane_id(&mut self) -> Result<PaneId, IdExhausted> {
+    pub(in crate::app) fn allocate_pane_id(&mut self) -> Result<PaneId, IdExhausted> {
         Self::take_next(&mut self.pane).map(PaneId)
     }
 
@@ -123,12 +125,15 @@ impl IdAllocator {
     }
 
     /// New lifetime token for an existing scene id.
-    pub(crate) fn allocate_scene_key(&mut self, id: SceneId) -> Result<SceneKey, IdExhausted> {
+    pub(in crate::app) fn allocate_scene_key(
+        &mut self,
+        id: SceneId,
+    ) -> Result<SceneKey, IdExhausted> {
         Ok(SceneKey::new(id, self.allocate_scene_epoch()?))
     }
 
     /// Allocate a fresh scene identity and its first lifetime token.
-    pub(crate) fn allocate_scene(&mut self) -> Result<SceneKey, IdExhausted> {
+    pub(in crate::app) fn allocate_scene(&mut self) -> Result<SceneKey, IdExhausted> {
         let id = self.allocate_scene_id()?;
         self.allocate_scene_key(id)
     }
@@ -141,7 +146,7 @@ impl IdAllocator {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct IdExhausted;
+pub(in crate::app) struct IdExhausted;
 
 impl std::fmt::Display for IdExhausted {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
