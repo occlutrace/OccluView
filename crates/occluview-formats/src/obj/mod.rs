@@ -1,7 +1,8 @@
 //! Wavefront OBJ reader: `v`, `vn`, `vt`, `f`, and `usemtl`. A `v` line may carry
 //! three RGB color channels. Faces must share one material; polygons are
 //! fan-triangulated, so concave faces are approximated. A file without `f` becomes
-//! a point cloud of its `v` lines; other directives are ignored.
+//! a point cloud whose vertices take matching `vn` and `vt` entries by index;
+//! other directives are ignored.
 
 use glam::Vec3;
 

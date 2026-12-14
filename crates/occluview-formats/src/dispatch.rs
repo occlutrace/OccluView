@@ -44,7 +44,7 @@ pub fn dispatch_file_bytes_loaded_shaded_with_companions(
     shading: crate::MeshShading,
 ) -> Result<LoadedMesh, FormatError> {
     let mut atlas = None;
-    let mut loaded = dispatch_by_extension_loaded_with_companion_budget(
+    let mut loaded = dispatch_by_extension_loaded_with_companions(
         bytes.extension(),
         bytes.as_slice(),
         shading,
@@ -61,7 +61,8 @@ pub fn dispatch_file_bytes_loaded_shaded_with_companions(
     Ok(loaded)
 }
 
-/// Read `bytes` as `kind`. STL, PLY and OBJ apply `shading`; Gltf and Off always reconstruct.
+/// Read `bytes` as `kind`. STL, PLY and OBJ apply `shading` to triangle meshes; Gltf and Off
+/// always reconstruct.
 ///
 /// # Errors
 /// Fails when the reader rejects the bytes or the peak estimate exceeds the budget.
@@ -152,7 +153,7 @@ pub fn dispatch_by_extension_loaded(
     dispatch_by_extension_loaded_inner(extension, bytes, shading, None)
 }
 
-fn dispatch_by_extension_loaded_with_companion_budget(
+fn dispatch_by_extension_loaded_with_companions(
     extension: &str,
     bytes: &[u8],
     shading: crate::MeshShading,
