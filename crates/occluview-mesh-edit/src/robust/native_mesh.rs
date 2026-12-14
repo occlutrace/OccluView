@@ -38,7 +38,9 @@ pub(super) fn manifold_from_mesh(mesh: &RobustMesh) -> Result<Manifold, RobustCs
         .map_err(kernel_error)
 }
 
-/// Build a manifold from a closed shell; the caller-supplied bounds are trusted.
+/// Build a manifold from the closed shell and its axis-aligned bounds; shells
+/// with a maximum extent below 1e-6 mm are built at unit scale and mapped back
+/// because the kernel loses precision on tiny coordinates.
 pub(super) fn manifold_from_closed_shell(
     mesh: &RobustMesh,
     bounds_min: [f64; 3],
@@ -49,7 +51,6 @@ pub(super) fn manifold_from_closed_shell(
     if !scale.is_finite() || scale <= 0.0 {
         return Err(invalid_input("closed shell has invalid bounds"));
     }
-    // Build tiny shells at unit scale because the kernel loses precision at that size.
     if scale >= 1.0e-6 {
         return manifold_from_mesh(mesh);
     }
@@ -74,17 +75,13 @@ pub(super) fn manifold_from_closed_shell(
 pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {
-        return Err(RobustCsgError::Kernel {
-            reason: "native CSG returned malformed vertex properties".to_string(),
-        });
+        return Err(kernel_error("native CSG returned malformed vertex properties"));
     }
     let mut positions = Vec::with_capacity(properties.len() / property_count);
     for properties in properties.chunks_exact(property_count) {
         let position = [properties[0], properties[1], properties[2]];
         if !DVec3::from_array(position).is_finite() {
-            return Err(RobustCsgError::Kernel {
-                reason: "native CSG returned non-finite geometry".to_string(),
-            });
+            return Err(kernel_error("native CSG returned non-finite geometry"));
         }
         positions.push(position);
     }

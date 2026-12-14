@@ -7,7 +7,7 @@ use super::native_mesh::{
     manifold_from_closed_shell, part_from_manifold, validate_indexed_triangles,
 };
 use super::placement::{checked_placement_determinant, transform_mesh};
-use super::shell_recovery::{build_oriented_solids, recover_shells, shell_ordering};
+use super::shell_recovery::{build_oriented_solids, recover_shells};
 use super::{
     invalid_input, kernel_error, position_bounds, RobustCsgError, RobustMesh, SeparatorDisc,
 };
@@ -49,7 +49,6 @@ impl PreparedRobustSolid {
     pub fn new(mesh: &RobustMesh) -> Result<Self, RobustCsgError> {
         validate_indexed_triangles(mesh)?;
         let mut shells = recover_shells(mesh)?;
-        shells.sort_by(shell_ordering);
         let solids = match build_oriented_solids(&shells) {
             Ok(solids) => solids,
             Err(original_error) => {

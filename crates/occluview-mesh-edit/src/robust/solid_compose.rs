@@ -4,8 +4,9 @@ use manifold_csg::Manifold;
 
 use super::{invalid_input, kernel_error, RobustCsgError};
 
-/// Clusters shells whose intersection has positive volume and unions each.
-/// Fails on kernel error, non-finite overlap, or mismatched input lengths.
+/// Clusters shells whose intersection has positive volume and unions each
+/// cluster. Empty input, a bounds/manifold length mismatch, kernel errors, and
+/// non-finite overlap volumes are refused.
 pub(super) fn union_overlapping_clusters(
     manifolds: &[Manifold],
     bounds: &[([f64; 3], [f64; 3])],
@@ -74,7 +75,8 @@ pub(super) fn subtract_contained_voids(
     Ok(solids)
 }
 
-/// Index of the solid containing the void; none or several is an error.
+/// Index of the unique solid that fully contains the void; none, several, or
+/// a partial overlap is an error.
 fn find_void_container(
     shell_index: usize,
     void: &Manifold,
@@ -87,7 +89,7 @@ fn find_void_container(
             "inward shell has no positive volume",
         ));
     }
-    // Fraction of the void volume, not the millimetre tolerance of the disc split.
+    // Fraction of the void volume, not the millimeter tolerance of the disc split.
     let tolerance = void_volume * 1.0e-8;
     let mut container = None;
     for (index, solid) in solids.iter().enumerate() {
