@@ -1,5 +1,4 @@
 //! Deviation color ramp tests.
-#![allow(clippy::expect_used)]
 
 use super::ramp::MAGNITUDE_RAMP;
 use super::test_support::{all_measured, HOT_RGBA, ZERO_RGBA};
