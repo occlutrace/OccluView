@@ -16,7 +16,8 @@ pub trait FairingSurface {
     fn position(&self, vertex: u32) -> DVec3;
     /// Area in mm²; the mass matrix diagonal.
     fn vertex_area(&self, vertex: u32) -> f64;
-    /// One-ring neighbor indices of `vertex`.
+    /// One-ring neighbor indices of `vertex`; each is below `vertex_count` and
+    /// appears once.
     fn neighbors(&self, vertex: u32) -> &[u32];
 }
 
@@ -144,11 +145,11 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
 
 /// Fair one selection, writing `(vertex, target)` to `out` for every vertex that
 /// moves; non-finite or numerically unchanged targets are omitted.
-/// `selection` holds vertex ids with 0..1 shares (zero holds the vertex);
-/// `feature_size_mm` is the detail size removed. There is no error return: an
-/// empty selection, an out-of-range vertex or neighbor id, a non-finite weight
-/// or a weight outside 0..=1, or a non-positive or non-finite `feature_size_mm`
-/// leaves `out` empty.
+/// `selection` holds unique vertex ids with shares in 0..=1 (zero holds the
+/// vertex); `feature_size_mm` is the detail size removed. There is no error
+/// return: an empty selection, an out-of-range vertex or neighbor id, a
+/// non-finite weight or a weight outside 0..=1, a non-positive or non-finite
+/// `feature_size_mm`, or a selection with no movable row leaves `out` empty.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -454,6 +455,18 @@ mod tests {
             scratch.touched.is_empty(),
             "refusal must not populate scratch rows"
         );
+    }
+
+    #[test]
+    fn selection_without_a_movable_row_leaves_out_empty() {
+        let surface = GridSurface {
+            positions: vec![DVec3::ZERO; 2],
+            neighbors: vec![vec![1], vec![0]],
+        };
+        let mut scratch = FairingScratch::default();
+        let mut out = vec![(0, DVec3::X)];
+        fair_selection(&surface, &[(0, 0.0), (1, 0.0)], 1.0, &mut scratch, &mut out);
+        assert!(out.is_empty());
     }
 
     #[cfg(feature = "parallel")]
