@@ -1,6 +1,7 @@
 #![allow(clippy::panic)]
 
 use super::*;
+use crate::viewer::OrthoProjector;
 use occluview_core::{Mesh, SceneMesh, Vertex};
 
 use super::polygon_tests::{box_polygon, ortho_camera_above};

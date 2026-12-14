@@ -6,6 +6,7 @@ use occluview_mesh_edit::FaceSelection;
 use super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
 #[cfg(test)]
 use super::selection_geometry::point_in_polygon_pts;
+use crate::viewer::OrthoProjector;
 
 /// Lasso or marquee region request; surface mode also requires front-facing.
 #[derive(Clone, Debug)]
@@ -35,6 +36,17 @@ impl FaceSelectionState {
         })
     }
 
+    /// The scene entry for `hit` when it is this layer and selectable.
+    fn entry_for_hit<'a>(&self, scene: &'a Scene, hit: ScenePickHit) -> Option<&'a SceneMesh> {
+        let entry = scene.meshes().get(hit.layer_index)?;
+        (entry.id() == self.layer_id
+            && hit.layer_id == self.layer_id
+            && entry.visible
+            && !entry.mesh.is_point_cloud()
+            && entry.mesh.triangle_count() == self.selected_faces.len())
+            .then_some(entry)
+    }
+
     /// Click-select one face; `unmark` clears instead of accumulating.
     pub(super) fn select_scene_hit(
         &mut self,
@@ -42,17 +54,7 @@ impl FaceSelectionState {
         hit: ScenePickHit,
         unmark: bool,
     ) -> Option<()> {
-        let entry = scene.meshes().get(hit.layer_index)?;
-        if entry.id() != self.layer_id
-            || hit.layer_id != self.layer_id
-            || !entry.visible
-            || entry.mesh.is_point_cloud()
-        {
-            return None;
-        }
-        if entry.mesh.triangle_count() != self.selected_faces.len() {
-            return None;
-        }
+        self.entry_for_hit(scene, hit)?;
         self.mark_face(hit.triangle_index, !unmark)
     }
 
@@ -63,17 +65,7 @@ impl FaceSelectionState {
         hit: ScenePickHit,
         unmark: bool,
     ) -> Option<()> {
-        let entry = scene.meshes().get(hit.layer_index)?;
-        if entry.id() != self.layer_id
-            || hit.layer_id != self.layer_id
-            || !entry.visible
-            || entry.mesh.is_point_cloud()
-        {
-            return None;
-        }
-        if entry.mesh.triangle_count() != self.selected_faces.len() {
-            return None;
-        }
+        let entry = self.entry_for_hit(scene, hit)?;
         let component = component_triangles(entry, hit.triangle_index)?;
         let mark = !unmark;
         for &triangle in &component {
@@ -220,8 +212,7 @@ impl FaceSelectionState {
                 }
             }
 
-            if self.selected_faces[triangle_index] != mark {
-                self.write_face(triangle_index, mark);
+            if self.write_face(triangle_index, mark) {
                 changed = true;
             }
         }
@@ -262,99 +253,6 @@ fn triangle_world_points(
         transform.transform_point3(Vec3::from_array(vertices.get(ib)?.position)),
         transform.transform_point3(Vec3::from_array(vertices.get(ic)?.position)),
     ])
-}
-
-struct OrthoProjector {
-    eye: Vec3,
-    forward: Vec3,
-    right: Vec3,
-    up: Vec3,
-    half_width: f32,
-    half_height: f32,
-    width: f32,
-    height: f32,
-    left: f32,
-    top: f32,
-}
-
-impl OrthoProjector {
-    /// `None` when the camera or viewport is non-finite or degenerate.
-    fn new(camera: &Camera, viewport: egui::Rect) -> Option<Self> {
-        let width = viewport.width();
-        let height = viewport.height();
-        if !viewport.is_finite()
-            || !width.is_finite()
-            || !height.is_finite()
-            || width <= 0.0
-            || height <= 0.0
-        {
-            return None;
-        }
-        let eye = camera.eye();
-        let forward = camera.view_direction();
-        if !eye.is_finite() || !forward.is_finite() || forward.length_squared() <= f32::EPSILON {
-            return None;
-        }
-        let up = camera.view_up();
-        let right = forward.cross(up).normalize_or_zero();
-        if !right.is_finite()
-            || !up.is_finite()
-            || right.length_squared() <= f32::EPSILON
-            || up.length_squared() <= f32::EPSILON
-        {
-            return None;
-        }
-        let half_height = camera.orthographic_height * 0.5;
-        let half_width = half_height * (width / height);
-        if !half_height.is_finite()
-            || !half_width.is_finite()
-            || half_height <= f32::EPSILON
-            || half_width <= f32::EPSILON
-        {
-            return None;
-        }
-        Some(Self {
-            eye,
-            forward,
-            right,
-            up,
-            half_width,
-            half_height,
-            width,
-            height,
-            left: viewport.left(),
-            top: viewport.top(),
-        })
-    }
-
-    /// World point to screen pixel and depth; `None` if non-finite.
-    #[inline]
-    fn project(&self, point: Vec3) -> Option<(egui::Pos2, f32)> {
-        if !point.is_finite() {
-            return None;
-        }
-        let offset = point - self.eye;
-        let depth = offset.dot(self.forward);
-        if !depth.is_finite() {
-            return None;
-        }
-        let ndc_x = offset.dot(self.right) / self.half_width;
-        let ndc_y = offset.dot(self.up) / self.half_height;
-        #[expect(
-            clippy::manual_midpoint,
-            reason = "preserve established last-bit screen geometry"
-        )]
-        let screen = egui::pos2(
-            self.left + (ndc_x + 1.0) * 0.5 * self.width,
-            self.top + (1.0 - (ndc_y + 1.0) * 0.5) * self.height,
-        );
-        screen.is_finite().then_some((screen, depth))
-    }
-
-    #[inline]
-    fn toward_viewer(&self) -> Vec3 {
-        -self.forward
-    }
 }
 
 #[cfg(test)]

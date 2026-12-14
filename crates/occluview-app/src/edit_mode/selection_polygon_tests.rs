@@ -1,5 +1,6 @@
 #![allow(clippy::panic)]
 
+use super::super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
 use super::*;
 use occluview_core::{CameraProjection, Mesh, SceneMesh, Vertex};
 
@@ -546,4 +547,14 @@ fn point_in_polygon_handles_box_and_concave_outlines() {
     assert!(!point_in_polygon(egui::pos2(25.0, 20.0), &box_poly));
     // Only strict interior and exterior are asserted.
     assert!(!point_in_polygon(egui::pos2(15.0, 40.0), &box_poly));
+}
+
+#[test]
+fn an_empty_outline_intersects_no_triangle() {
+    assert!(!triangle_intersects_polygon(
+        ScreenPoint::new(egui::pos2(0.0, 0.0)),
+        ScreenPoint::new(egui::pos2(10.0, 0.0)),
+        ScreenPoint::new(egui::pos2(0.0, 10.0)),
+        &[]
+    ));
 }
