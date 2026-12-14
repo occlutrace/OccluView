@@ -1,6 +1,6 @@
 //! Self-registration for the shell DLL and the shell-association notification.
 //! `DllRegisterServer` writes the handler CLSIDs, extension lists and per-extension keys.
-//! `DllUnregisterServer` removes them best effort; a missing key counts as success.
+//! `DllUnregisterServer` removes them; a missing key counts as success, while a CLSID removal error ends the run.
 
 // FFI needs raw pointers and ABI casts; the matching lints are relaxed here.
 #![allow(
