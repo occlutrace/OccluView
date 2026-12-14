@@ -1,4 +1,6 @@
 //! BCP-47 canonicalization and preferred-language resolution; no OS calls.
+//!
+//! [`KNOWN_TAGS`] lists `zh-Hans`, `ja`, and `ko`, which resolve and persist but render English.
 
 /// Catalog tag returned when no preferred language maps.
 pub const FALLBACK_TAG: &str = "en";
@@ -11,9 +13,10 @@ pub const KNOWN_TAGS: &[&str] = &[
 const DENYLIST: &[&str] = &["c", "posix"];
 
 /// Canonicalize a raw locale identifier to BCP-47 shape; `None` for malformed,
-/// `C`/`POSIX`, or private-use input.
+/// `C`, `POSIX`, or private-use input. Drops encoding and modifier suffixes and
+/// everything from the first single-letter subtag, then normalizes case.
 pub fn canonicalize(raw: &str) -> Option<String> {
-    // Strip Unix locale suffixes (`ru_RU.UTF-8`) first; they are not BCP-47.
+    // Encoding (`.UTF-8`) and modifier (`@euro`) suffixes are not BCP-47.
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix
         .split(['-', '_'])
@@ -115,7 +118,9 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
     }
 }
 
-/// Resolve the first preferred language that maps; `en` once the list is exhausted.
+/// Return the first preferred entry that maps to a known tag, or [`FALLBACK_TAG`].
+///
+/// Entries split on `:` and members are tried in order; `pt-PT` canonicalizes but is skipped.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
         for member in raw.as_ref().split(':') {
@@ -129,7 +134,9 @@ pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     FALLBACK_TAG
 }
 
-/// Validate a persisted explicit tag: canonical shape plus known catalog.
+/// Validate a persisted explicit tag.
+///
+/// Returns the tag when its canonical form is in [`KNOWN_TAGS`], catalog or not; `pt-PT` is `None`.
 pub fn validate_explicit(raw: &str) -> Option<&'static str> {
     let canonical = canonicalize(raw.trim())?;
     KNOWN_TAGS
