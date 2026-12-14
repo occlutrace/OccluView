@@ -58,11 +58,11 @@ impl Observability {
         self.sensitivity[5]
     }
 
-    /// Upper bound on the true RMS displacement behind `reported_rms_mm`, in millimeters; infinite when the worst sensitivity is negligible or the input is not finite.
+    /// First-order upper bound on the true RMS displacement behind `reported_rms_mm`, in millimeters; infinite when the worst sensitivity is negligible or the input is negative or not finite.
     #[must_use]
     pub fn hidden_displacement_mm(&self, reported_rms_mm: f64) -> f64 {
         let worst = self.worst_sensitivity();
-        if worst <= NEGLIGIBLE_SENSITIVITY || !reported_rms_mm.is_finite() {
+        if worst <= NEGLIGIBLE_SENSITIVITY || reported_rms_mm < 0.0 || !reported_rms_mm.is_finite() {
             return f64::INFINITY;
         }
         reported_rms_mm / worst

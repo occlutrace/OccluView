@@ -14,10 +14,10 @@ const MIN_PAIRS: usize = 2;
 /// Resource cap on manual-fit pairs, not a geometric test.
 pub const MAX_PAIRS: usize = 128;
 
-/// Perpendicular spread share below which a click set counts as collinear.
+/// Click sets at or below this perpendicular share, or below the off-line RMS floor, are degenerate.
 const COLLINEAR_FRACTION: f64 = 1e-6;
 
-/// Smallest off-line RMS spread for a non-collinear click set, mm.
+/// Smallest accepted off-line RMS spread for a non-collinear click set, in millimeters.
 const MIN_OFF_LINE_SPREAD_MM: f64 = 2.0;
 
 /// Inclusive lower bound of the accepted fixed-to-moving pair distance ratio.
@@ -29,7 +29,7 @@ const UNIT_RATIO_HIGH: f64 = 2.0;
 /// A pair is dropped only when its miss exceeds this multiple of the rest RMS.
 const TRIM_RMS_FACTOR: f64 = 3.0;
 
-/// A pair is never an outlier at or below this miss, in millimeters.
+/// A pair is dropped only when its miss exceeds this floor, in millimeters.
 const TRIM_FLOOR_MM: f64 = 0.05;
 
 /// Absolute cosine at or above which a clicked normal counts as along the segment.
@@ -38,10 +38,10 @@ const NORMAL_ALONG_SEGMENT_LIMIT: f64 = 0.99;
 /// Lower bound on the largest accepted center separation, in millimeters.
 const MIN_OVERLAP_MM: f64 = 1.0;
 
-/// Component share at or above which the click direction marks a world axis as weak.
+/// Absolute cosine at or above which the dominant click direction marks a world axis weak.
 const WEAK_AXIS_SHARE: f64 = 0.5;
 
-/// Fixed power-iteration count for the dominant click direction.
+/// Maximum power-iteration count for the dominant click direction.
 const POWER_ITERATIONS: usize = 32;
 
 /// A successful fit with its diagnostics.
@@ -147,11 +147,12 @@ impl FitBounds {
     }
 }
 
-/// Fit `moving` onto `fixed`. `normals` is read only for exactly two pairs, and any
-/// argument above [`MAX_PAIRS`] is refused first.
+/// Fits `moving` onto `fixed`; points and bounds are in millimeters. `normals` is
+/// `(moving, fixed)` clicked normals, used only for exactly two pairs, and any
+/// argument above [`MAX_PAIRS`] is refused before pairing or numeric checks.
 ///
 /// # Errors
-/// Counts, pairing, finiteness, unit scale, collinearity, normals, or overlap failed.
+/// Returned when count, pairing, finiteness, unit scale, collinearity, normal, or overlap checks fail.
 pub fn fit_pairs(
     moving: &[DVec3],
     fixed: &[DVec3],

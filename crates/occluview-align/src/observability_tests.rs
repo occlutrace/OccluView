@@ -228,6 +228,15 @@ fn a_non_finite_reported_rms_has_an_unbounded_hidden_displacement() {
 }
 
 #[test]
+fn a_negative_reported_rms_has_an_unbounded_hidden_displacement() {
+    let (positions, indices) = sphere(5.0, 120, 60, 0.6);
+    let seen = measure(&positions, &indices, Rigid::IDENTITY);
+    assert!(seen.worst_sensitivity() > 0.1);
+    let bound = seen.hidden_displacement_mm(1.0);
+    assert_eq!(seen.hidden_displacement_mm(-bound), f64::INFINITY);
+}
+
+#[test]
 fn nothing_in_reach_reports_no_sensitivity_rather_than_a_made_up_one() {
     let (positions, indices) = sphere(5.0, 48, 24, 0.4);
     let mesh = soup(&positions, &indices);
@@ -274,6 +283,33 @@ fn sensitivity_samples_count_only_the_measured_overlap() {
     assert!(usize::try_from(measured).unwrap() < mesh.vertex_count());
     let seen = observability(mesh, &index, pose, &settings(), &cancel).unwrap();
     assert_eq!(seen.samples, measured);
+}
+
+#[test]
+fn an_all_excluded_mesh_has_no_observability() {
+    let (positions, indices) = plane(20.0, 12);
+    let mask = vec![crate::EXCLUDED; positions.len() / 3];
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let masked = Soup {
+        positions: &positions,
+        indices: &indices,
+        mask: Some(&mask),
+    };
+    assert!(
+        observability(
+            soup(&positions, &indices),
+            &index,
+            Rigid::IDENTITY,
+            &settings(),
+            &CancelFlag::new()
+        )
+        .is_some(),
+        "the same plane without a mask is observable"
+    );
+    assert!(
+        observability(masked, &index, Rigid::IDENTITY, &settings(), &CancelFlag::new()).is_none(),
+        "excluded vertices must not contribute samples"
+    );
 }
 
 #[test]
