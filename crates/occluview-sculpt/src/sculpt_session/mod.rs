@@ -131,7 +131,7 @@ impl DabDiagnostics {
 
 use live_trace::LiveKinematics;
 pub use live_trace::{LiveTrace, SCULPT_LIVE_KERNEL};
-pub use session::StrokeRecord;
+pub use history::StrokeRecord;
 mod stroke;
 pub use stroke::tip_dab_spacing_mm;
 mod visible_ray;
