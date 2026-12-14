@@ -7,7 +7,8 @@ const MAGIC: &[u8; 4] = b"glTF";
 const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
 const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 
-/// Split a GLB into its JSON bytes and the optional BIN chunk; both borrow `bytes`.
+/// Split a GLB into its JSON chunk and the optional BIN chunk. Each present chunk
+/// borrows from `bytes`; an absent BIN chunk is the empty slice.
 ///
 /// # Errors
 /// [`FormatError`] on a bad header, chunk layout or length.
@@ -103,7 +104,7 @@ pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
     Ok((json, bin_chunk.unwrap_or(&[])))
 }
 
-/// Read 4 little-endian bytes as `u32`; the caller bounds-checks.
+/// Read 4 little-endian bytes as `u32`; callers pass exactly four bytes.
 fn u32_from(b: &[u8]) -> u32 {
     let arr: [u8; 4] = b.try_into().unwrap_or([0; 4]);
     u32::from_le_bytes(arr)

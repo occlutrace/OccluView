@@ -8,12 +8,13 @@ use super::principal_axis;
 use super::{next_mesh_geometry_id, Mesh, Vertex};
 
 impl Mesh {
-    /// Rebuild from new geometry, keeping the name and, when the mesh has UVs,
-    /// its texture.
+    /// Rebuild from new geometry, keeping the name and, when the previous mesh
+    /// or the new vertices carry UVs, its texture.
     ///
-    /// Normals are repaired as by [`Mesh::new`]; no bounds or picking cache is
-    /// carried over. `None` when `indices` is empty, is not a multiple of three,
-    /// or names a vertex past `vertices`.
+    /// Normals are repaired as by [`Mesh::new`]; bounds and the principal frame
+    /// describe the new positions and no picking tree is carried over. `None`
+    /// when `indices` is empty, is not a multiple of three, or names a vertex
+    /// past `vertices`.
     #[must_use]
     pub fn with_sculpted_geometry(&self, vertices: Vec<Vertex>, indices: Vec<u32>) -> Option<Self> {
         if indices.is_empty()
@@ -25,6 +26,7 @@ impl Mesh {
             return None;
         }
         let mut mesh = Self::new(self.name.clone(), vertices, indices).ok()?;
+        mesh.has_uvs |= self.has_uvs;
         if mesh.has_uvs {
             if let Some(texture) = self.texture.as_ref() {
                 mesh.set_texture(texture.clone());
@@ -35,9 +37,10 @@ impl Mesh {
 
     /// Copy with new positions and normals, keeping [`Mesh::topology_id`].
     ///
-    /// A warm picking tree is refit and travels with the copy; `geometry_id`
-    /// changes. `None` when `vertices` differs in length from the current one,
-    /// whose order the indices assume.
+    /// Bounds and the principal frame are recomputed from `vertices`; a warm
+    /// picking tree is refit and travels with the copy. `geometry_id` changes.
+    /// `None` when `vertices` differs in length from the current one, whose
+    /// order the indices assume.
     #[must_use]
     pub fn with_sculpted_vertices(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

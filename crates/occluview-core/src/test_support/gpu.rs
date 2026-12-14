@@ -17,8 +17,9 @@ pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
     eprintln!("SKIPPED ({reason}): {test_name}");
 }
 
-/// Serialise renderer tests behind one process-wide lock. On Unix the first
-/// call also creates a private `XDG_RUNTIME_DIR` when it is unset.
+/// Serialize renderer tests behind one process-wide lock. On Unix the first
+/// call creates a private `XDG_RUNTIME_DIR` when it is unset; `runtime_name`
+/// only names that directory, and later calls reuse the first one.
 pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> {
     static RENDER_TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     ensure_test_runtime_dir(runtime_name);

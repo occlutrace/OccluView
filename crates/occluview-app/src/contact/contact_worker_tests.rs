@@ -146,6 +146,30 @@ fn a_layer_with_no_surface_is_refused() {
 }
 
 #[test]
+fn a_pair_whose_index_cannot_be_built_is_a_failed_measurement() {
+    let worker = ContactWorker::spawn();
+    let (subject_positions, subject_indices) = plate(0.0, 1.0);
+    // A single degenerate triangle passes the worker's triangle check but
+    // leaves the surface index with no usable facet.
+    let antagonist_positions = Arc::new(vec![0.0, 0.0, 0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1]);
+    let _ = worker.submit(ContactJob {
+        generation: worker.generation(),
+        request_id: 0,
+        keys: job_keys(2, false),
+        subject_positions,
+        subject_indices,
+        antagonist_positions,
+        antagonist_indices: Arc::new(vec![0, 1, 2]),
+        settings: ContactSettings::default(),
+    });
+    let completion = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
+    assert!(matches!(
+        completion.outcome,
+        ContactOutcome::Failed(ContactFailure::WorkerFailed)
+    ));
+}
+
+#[test]
 fn a_superseded_request_cannot_answer_the_latest_one() {
     let worker = ContactWorker::spawn();
     assert_eq!(worker.latest_request(), None, "nothing submitted yet");

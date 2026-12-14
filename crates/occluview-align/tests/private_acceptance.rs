@@ -292,7 +292,10 @@ fn validate_id(id: &str) -> bool {
     let Some(suffix) = id.strip_prefix("case_") else {
         return false;
     };
-    suffix.len() == 12 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    suffix.len() == 12
+        && suffix
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }
 
 fn valid_nonnegative(value: f64) -> bool {
@@ -307,8 +310,14 @@ fn validate_manifest(manifest: &Manifest) {
         assert!(validate_id(&case.id), "case ID must be a random case_<12 hex> token");
         assert!(ids.insert(&case.id), "private manifest contains a duplicate case ID");
         for asset in [&case.moving, &case.fixed] {
-            assert!(valid_relative_file(&asset.file), "case asset path must be relative and traversal-free");
-            assert!(asset.scale_to_mm.is_finite() && asset.scale_to_mm > 0.0, "asset scale_to_mm must be finite and positive");
+            assert!(
+                valid_relative_file(&asset.file),
+                "case asset path must be relative and traversal-free"
+            );
+            assert!(
+                asset.scale_to_mm.is_finite() && asset.scale_to_mm > 0.0,
+                "asset scale_to_mm must be finite and positive"
+            );
         }
         assert!((1..=5).contains(&case.search.top_k), "search top_k must be between 1 and 5");
         assert!(case.search.wall_limit_ms > 0, "search wall_limit_ms must be positive");
@@ -320,28 +329,61 @@ fn validate_manifest(manifest: &Manifest) {
             quality,
         } = &case.expectation
         {
-            assert!((3..=128).contains(&control_landmarks.len()), "pose cases require 3 to 128 independent control landmarks");
-            assert!(truth.rotation_xyzw.into_iter().chain(truth.translation_mm).all(f64::is_finite), "expected pose must be finite");
+            assert!(
+                (3..=128).contains(&control_landmarks.len()),
+                "pose cases require 3 to 128 independent control landmarks"
+            );
+            assert!(
+                truth
+                    .rotation_xyzw
+                    .into_iter()
+                    .chain(truth.translation_mm)
+                    .all(f64::is_finite),
+                "expected pose must be finite"
+            );
             let quaternion = DQuat::from_xyzw(
                 truth.rotation_xyzw[0],
                 truth.rotation_xyzw[1],
                 truth.rotation_xyzw[2],
                 truth.rotation_xyzw[3],
             );
-            assert!((quaternion.length() - 1.0).abs() <= 1.0e-9, "expected pose quaternion must be normalized");
-            assert!(valid_nonnegative(transform_tolerance.rotation_deg), "rotation tolerance must be finite and nonnegative");
-            assert!(valid_nonnegative(transform_tolerance.translation_mm), "translation tolerance must be finite and nonnegative");
-            assert!(valid_nonnegative(*maximum_control_landmark_error_mm), "control landmark bound must be finite and nonnegative");
+            assert!(
+                (quaternion.length() - 1.0).abs() <= 1.0e-9,
+                "expected pose quaternion must be normalized"
+            );
+            assert!(
+                valid_nonnegative(transform_tolerance.rotation_deg),
+                "rotation tolerance must be finite and nonnegative"
+            );
+            assert!(
+                valid_nonnegative(transform_tolerance.translation_mm),
+                "translation tolerance must be finite and nonnegative"
+            );
+            assert!(
+                valid_nonnegative(*maximum_control_landmark_error_mm),
+                "control landmark bound must be finite and nonnegative"
+            );
             assert!(control_landmarks.iter().all(|landmark| {
                 landmark.moving_mm.into_iter().chain(landmark.fixed_mm).all(f64::is_finite)
             }), "control landmarks must be finite");
-            assert!(quality.minimum_overlap_smaller.is_finite() && (0.0..=1.0).contains(&quality.minimum_overlap_smaller), "minimum overlap bound must be between zero and one");
-            assert!(valid_nonnegative(quality.maximum_rms_mm), "maximum RMS bound must be finite and nonnegative");
-            assert!(valid_nonnegative(quality.maximum_p95_mm), "maximum p95 bound must be finite and nonnegative");
+            assert!(
+                quality.minimum_overlap_smaller.is_finite()
+                    && (0.0..=1.0).contains(&quality.minimum_overlap_smaller),
+                "minimum overlap bound must be between zero and one"
+            );
+            assert!(
+                valid_nonnegative(quality.maximum_rms_mm),
+                "maximum RMS bound must be finite and nonnegative"
+            );
+            assert!(
+                valid_nonnegative(quality.maximum_p95_mm),
+                "maximum p95 bound must be finite and nonnegative"
+            );
         }
         if let Expectation::NotVerified { maximum_confidence, .. } = &case.expectation {
             assert!(
-                confidence_rank(required_confidence(*maximum_confidence)) < confidence_rank(Confidence::Verified),
+                confidence_rank(required_confidence(*maximum_confidence))
+                    < confidence_rank(Confidence::Verified),
                 "not_verified case must cap confidence below verified"
             );
         }
@@ -396,7 +438,10 @@ fn update_field(hasher: &mut Sha256, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-fn corpus_digest(manifest_sha: &[u8; 32], entries: &[(String, String, [u8; 32])]) -> String {
+/// Case ID, corpus-relative path, and file SHA-256, in that order.
+type SourceRecord = (String, String, [u8; 32]);
+
+fn corpus_digest(manifest_sha: &[u8; 32], entries: &[SourceRecord]) -> String {
     let mut hasher = Sha256::new();
     update_field(&mut hasher, b"occluview-private-acceptance-corpus-v1");
     update_field(&mut hasher, manifest_sha);
@@ -415,7 +460,8 @@ struct LoadedGeometry {
 }
 
 fn load_mesh(path: &Path, scale_to_mm: f64) -> LoadedGeometry {
-    let file_bytes = read_file_bytes(path).unwrap_or_else(|_| panic!("case asset could not be read"));
+    let file_bytes = read_file_bytes(path)
+        .unwrap_or_else(|_| panic!("case asset could not be read"));
     let file_sha = sha256(file_bytes.as_slice());
     let mesh = file_bytes
         .dispatch()
@@ -425,7 +471,10 @@ fn load_mesh(path: &Path, scale_to_mm: f64) -> LoadedGeometry {
         for coordinate in vertex.position {
             let scaled = f64::from(coordinate) * scale_to_mm;
             let coordinate_mm = scaled as f32;
-            assert!(scaled.is_finite() && coordinate_mm.is_finite(), "scaled asset coordinate is not finite");
+            assert!(
+                scaled.is_finite() && coordinate_mm.is_finite(),
+                "scaled asset coordinate is not finite"
+            );
             positions.push(coordinate_mm);
         }
     }
@@ -498,7 +547,10 @@ fn pose_result(case: &Case, result: &occluview_align::AlignmentSearchResult) -> 
         passed &= angle <= transform_tolerance.rotation_deg
             && translation <= transform_tolerance.translation_mm
             && maximum_landmark_error <= *landmark_bound
-            && confidence_satisfies(candidate.confidence, required_confidence(quality.minimum_confidence));
+            && confidence_satisfies(
+                candidate.confidence,
+                required_confidence(quality.minimum_confidence),
+            );
         let overlap = metric_number(candidate.evidence.overlap_smaller);
         let (rms, p95) = residual_numbers(candidate.evidence.euclidean_mm);
         passed &= overlap.is_some_and(|value| value >= quality.minimum_overlap_smaller)
@@ -595,6 +647,81 @@ fn write_progress(path: &Path, manifest_sha: &[u8; 32], cases: &[CaseResult], pa
     fs::write(path, bytes).expect("acceptance progress writes");
 }
 
+fn run_case(case: &Case, corpus_root: &Path) -> (CaseResult, Vec<SourceRecord>) {
+    let moving_path = resolve_asset(corpus_root, &case.moving);
+    let fixed_path = resolve_asset(corpus_root, &case.fixed);
+    let moving_geometry = load_mesh(&moving_path, case.moving.scale_to_mm);
+    let fixed_geometry = load_mesh(&fixed_path, case.fixed.scale_to_mm);
+    let records = vec![
+        (case.id.clone(), case.moving.file.clone(), moving_geometry.file_sha),
+        (case.id.clone(), case.fixed.file.clone(), fixed_geometry.file_sha),
+    ];
+
+    let moving_soup = Soup {
+        positions: &moving_geometry.positions,
+        indices: &moving_geometry.indices,
+        mask: None,
+    };
+    let fixed_soup = Soup {
+        positions: &fixed_geometry.positions,
+        indices: &fixed_geometry.indices,
+        mask: None,
+    };
+    let no_constraints: [PointPair; 0] = [];
+    let input = AlignmentInput {
+        moving: MeshInput {
+            soup: moving_soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 1,
+        },
+        fixed: MeshInput {
+            soup: fixed_soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 2,
+        },
+        landmarks: &no_constraints,
+        seeds: &[],
+    };
+    let result = search_alignment(
+        &input,
+        &search_settings(&case.search),
+        &SearchControl::new(
+            occluview_align::CancelFlag::new(),
+            Duration::from_millis(case.search.wall_limit_ms),
+        ),
+    )
+    .unwrap_or_else(|_| panic!("case {} has non-finite alignment input", case.id));
+    assert!(!result.candidates.is_empty(), "case {} returned no candidates", case.id);
+    let case_result = match &case.expectation {
+        Expectation::Pose { .. } => pose_result(case, &result),
+        Expectation::NotVerified { .. } => rejection_result(case, &result),
+    };
+    (case_result, records)
+}
+
+fn verify_corpus_unchanged(
+    manifest: &Manifest,
+    corpus_root: &Path,
+    source_records: &[SourceRecord],
+) {
+    for case in &manifest.cases {
+        for asset in [&case.moving, &case.fixed] {
+            let path = resolve_asset(corpus_root, asset);
+            let bytes = read_file_bytes(&path).expect("private corpus changed during acceptance");
+            let before = source_records
+                .iter()
+                .find(|(case_id, relative, _)| case_id == &case.id && relative == &asset.file)
+                .expect("private source snapshot exists")
+                .2;
+            assert_eq!(
+                sha256(bytes.as_slice()),
+                before,
+                "private corpus changed during acceptance"
+            );
+        }
+    }
+}
+
 #[test]
 #[ignore = "requires an explicitly supplied private manifest and corpus"]
 fn private_acceptance_manifest() {
@@ -624,74 +751,20 @@ fn private_acceptance_manifest() {
     validate_manifest(&manifest);
 
     let mut results = Vec::with_capacity(manifest.cases.len());
-    let mut source_records = Vec::with_capacity(manifest.cases.len() * 2);
+    let mut source_records: Vec<SourceRecord> = Vec::with_capacity(manifest.cases.len() * 2);
     for case in &manifest.cases {
-        let moving_path = resolve_asset(&corpus_root, &case.moving);
-        let fixed_path = resolve_asset(&corpus_root, &case.fixed);
-        let moving_geometry = load_mesh(&moving_path, case.moving.scale_to_mm);
-        let fixed_geometry = load_mesh(&fixed_path, case.fixed.scale_to_mm);
-        source_records.push((case.id.clone(), case.moving.file.clone(), moving_geometry.file_sha));
-        source_records.push((case.id.clone(), case.fixed.file.clone(), fixed_geometry.file_sha));
-
-        let moving_soup = Soup {
-            positions: &moving_geometry.positions,
-            indices: &moving_geometry.indices,
-            mask: None,
-        };
-        let fixed_soup = Soup {
-            positions: &fixed_geometry.positions,
-            indices: &fixed_geometry.indices,
-            mask: None,
-        };
-        let no_constraints: [PointPair; 0] = [];
-        let input = AlignmentInput {
-            moving: MeshInput {
-                soup: moving_soup,
-                world_from_local: DAffine3::IDENTITY,
-                revision: 1,
-            },
-            fixed: MeshInput {
-                soup: fixed_soup,
-                world_from_local: DAffine3::IDENTITY,
-                revision: 2,
-            },
-            landmarks: &no_constraints,
-            seeds: &[],
-        };
-        let result = search_alignment(
-            &input,
-            &search_settings(&case.search),
-            &SearchControl::new(
-                occluview_align::CancelFlag::new(),
-                Duration::from_millis(case.search.wall_limit_ms),
-            ),
-        )
-        .unwrap_or_else(|_| panic!("case {} has non-finite alignment input", case.id));
-        assert!(!result.candidates.is_empty(), "case {} returned no candidates", case.id);
-        let case_result = match &case.expectation {
-            Expectation::Pose { .. } => pose_result(case, &result),
-            Expectation::NotVerified { .. } => rejection_result(case, &result),
-        };
+        let (case_result, records) = run_case(case, &corpus_root);
         let passed = case_result.passed;
         results.push(case_result);
+        source_records.extend(records);
         write_progress(&result_path, &manifest_sha, &results, false);
         assert!(passed, "private acceptance case {} did not meet its manifest contract", case.id);
     }
 
-    let manifest_after = fs::read(&manifest_path).expect("private manifest changed during acceptance");
+    let manifest_after = fs::read(&manifest_path)
+        .expect("private manifest changed during acceptance");
     assert_eq!(sha256(&manifest_after), manifest_sha, "private manifest changed during acceptance");
-    for case in &manifest.cases {
-        for asset in [&case.moving, &case.fixed] {
-            let path = resolve_asset(&corpus_root, asset);
-            let bytes = read_file_bytes(&path).expect("private corpus changed during acceptance");
-            let before = source_records
-                .iter()
-                .find(|(case_id, relative, _)| case_id == &case.id && relative == &asset.file)
-                .expect("private source snapshot exists")
-                .2;
-            assert_eq!(sha256(bytes.as_slice()), before, "private corpus changed during acceptance");
-        }
-    }
+    verify_corpus_unchanged(&manifest, &corpus_root, &source_records);
 
     let corpus_sha = corpus_digest(&manifest_sha, &source_records);
     let final_document = json!({

@@ -140,22 +140,18 @@ impl Mesh {
     /// Point cloud from vertices alone, with bounds and principal frame precomputed.
     #[must_use]
     pub fn point_cloud(name: Option<String>, vertices: Vec<Vertex>) -> Self {
-        let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
-        let has_uvs = vertices.iter().any(|v| v.uv != [0.0, 0.0]);
-        let cached_bbox = Arc::new(OnceLock::from(Aabb::enclose_points(
-            vertices.iter().map(|v| Vec3::from_array(v.position)),
-        )));
+        let summary = VertexSummary::of(&vertices);
         let cached_principal_frame =
             principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
         Self {
             name,
             vertices,
             indices: Vec::new(),
-            has_vertex_colors,
-            has_uvs,
+            has_vertex_colors: summary.has_vertex_colors,
+            has_uvs: summary.has_uvs,
             kind: MeshKind::PointCloud,
             texture: None,
-            cached_bbox,
+            cached_bbox: summary.bbox,
             cached_principal_frame,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
@@ -202,22 +198,18 @@ impl Mesh {
         if !indices.is_empty() && matches!(normal_policy, MeshNormalPolicy::RepairForEditing) {
             normals::repair_missing_normals(&mut vertices, &indices);
         }
-        let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
-        let has_uvs = vertices.iter().any(|v| v.uv != [0.0, 0.0]);
-        let cached_bbox = Arc::new(OnceLock::from(Aabb::enclose_points(
-            vertices.iter().map(|v| Vec3::from_array(v.position)),
-        )));
+        let summary = VertexSummary::of(&vertices);
         let cached_principal_frame =
             principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
         Ok(Self {
             name,
             vertices,
             indices,
-            has_vertex_colors,
-            has_uvs,
+            has_vertex_colors: summary.has_vertex_colors,
+            has_uvs: summary.has_uvs,
             kind: MeshKind::TriangleMesh,
             texture: None,
-            cached_bbox,
+            cached_bbox: summary.bbox,
             cached_principal_frame,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
@@ -239,20 +231,16 @@ impl Mesh {
         if !indices.is_empty() {
             normals::fill_absent_normals(&mut vertices, &indices);
         }
-        let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
-        let has_uvs = vertices.iter().any(|v| v.uv != [0.0, 0.0]);
-        let cached_bbox = Arc::new(OnceLock::from(Aabb::enclose_points(
-            vertices.iter().map(|v| Vec3::from_array(v.position)),
-        )));
+        let summary = VertexSummary::of(&vertices);
         Ok(Self {
             name,
             vertices,
             indices,
-            has_vertex_colors,
-            has_uvs,
+            has_vertex_colors: summary.has_vertex_colors,
+            has_uvs: summary.has_uvs,
             kind: MeshKind::TriangleMesh,
             texture: None,
-            cached_bbox,
+            cached_bbox: summary.bbox,
             cached_principal_frame: None,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
@@ -410,6 +398,24 @@ impl Mesh {
     #[must_use]
     pub fn principal_frame_cached(&self) -> Option<PrincipalFrame> {
         self.cached_principal_frame
+    }
+}
+
+struct VertexSummary {
+    has_vertex_colors: bool,
+    has_uvs: bool,
+    bbox: Arc<OnceLock<Aabb>>,
+}
+
+impl VertexSummary {
+    fn of(vertices: &[Vertex]) -> Self {
+        Self {
+            has_vertex_colors: vertices.iter().any(|v| v.color != [255, 255, 255, 255]),
+            has_uvs: vertices.iter().any(|v| v.uv != [0.0, 0.0]),
+            bbox: Arc::new(OnceLock::from(Aabb::enclose_points(
+                vertices.iter().map(|v| Vec3::from_array(v.position)),
+            ))),
+        }
     }
 }
 

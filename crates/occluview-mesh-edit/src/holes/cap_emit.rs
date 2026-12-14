@@ -6,6 +6,10 @@
 //! hierarchical minimum-weight triangulation; then a plain membrane or ear-clip lid. A
 //! candidate that duplicates a surface triangle or pierces the surface is refused.
 
+use std::collections::HashSet;
+
+use glam::Vec3;
+
 use crate::cap_fair::{Continuity, RimSupport, shape_cap};
 use crate::cap_guard::{
     candidate_pierces, cap_duplicates_surface, piercing_cap_triangles, CapCandidate,
@@ -13,12 +17,12 @@ use crate::cap_guard::{
 };
 use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
 use crate::cap_refine::{refine_cap, CapDomain};
-use crate::cap_support::{rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles};
+use crate::cap_support::{
+    rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
+};
 use crate::holes_walk::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
-use glam::Vec3;
-use std::collections::HashSet;
 
 /// Rims at least this long take a shaped cap; shorter rims start with a plain lid.
 const MIN_SHAPED_LOOP: usize = 8;

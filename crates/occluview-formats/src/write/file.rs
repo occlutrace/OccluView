@@ -18,7 +18,9 @@ use std::path::Path;
 ///
 /// # Errors
 ///
-/// Returns [`FormatError`] when the format cannot represent the mesh or the file cannot be created, written, or published.
+/// Returns [`FormatError`] when the format cannot represent the mesh or the file cannot be created,
+/// written, or published. An existing `path` reports [`FormatError::Io`] with
+/// [`std::io::ErrorKind::AlreadyExists`].
 pub fn write_mesh_to_new_file(
     path: &Path,
     mesh: &Mesh,
@@ -28,7 +30,8 @@ pub fn write_mesh_to_new_file(
     write_via_temp(path, mesh, format, options, true)
 }
 
-/// Write a mesh to a file, truncating existing content; a symlink is followed.
+/// Write a mesh over the file at `path`, creating it when absent. The export is staged
+/// beside the resolved target and moved into place; a symlink is followed to its target.
 ///
 /// # Errors
 ///

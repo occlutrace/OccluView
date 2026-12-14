@@ -1,9 +1,10 @@
+use glam::{DMat4, Mat4, Vec3};
+use occluview_core::{MeshBuilder, Vertex};
+
 use super::accessor::{read_color, read_f32_vec3, read_indices, read_texcoord};
 use super::error::malformed;
 use super::schema;
 use crate::error::FormatError;
-use glam::{DMat4, Mat4, Vec3};
-use occluview_core::{MeshBuilder, Vertex};
 
 /// Emit one primitive into `builder`; winding is reversed when the transform mirrors.
 pub(super) fn emit_primitive(

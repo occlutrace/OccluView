@@ -1,11 +1,15 @@
     use super::*;
-    use std::os::windows::ffi::OsStrExt;
-    use windows::core::{ComObject, PWSTR};
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::rc::Rc;
+    use windows::core::{w, ComObject, GUID, Interface, PCWSTR, PWSTR, Ref};
     use windows::Win32::System::Com::{
         CoInitializeEx, CoTaskMemAlloc, CoUninitialize, IBindCtx, COINIT_APARTMENTTHREADED,
     };
     use windows::Win32::System::SystemServices::SFGAO_FLAGS;
-    use windows::Win32::UI::Shell::{IShellItem_Impl, SHCreateItemFromParsingName, SIGDN};
+    use windows::Win32::UI::Shell::{
+        IShellItem, IShellItem_Impl, SHCreateItemFromParsingName, SIGDN,
+    };
+    use crate::com::e_notimpl;
 
     #[implement(IShellItem, Agile = false)]
     struct ReentrantItem {
