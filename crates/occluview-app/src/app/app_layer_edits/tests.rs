@@ -320,6 +320,37 @@ fn visible_selection_batch_has_one_undo_for_all_layers() {
 }
 
 #[test]
+fn visible_selection_batch_single_layer_delete_is_one_undo() {
+    let Some(mut scene) = scene_with_two_triangles() else {
+        panic!("required test setup or expected result was missing");
+    };
+    let layer_id = scene.meshes()[0].id();
+    let before = batch_scene_signature(&scene);
+    let mut edit_mode = EditModeController::new(4, 1_000_000);
+    select_batch_faces(&scene, &mut edit_mode, 0);
+
+    let Some(apply) = apply_batch(
+        &mut scene,
+        &mut edit_mode,
+        LayerContextAction::DeleteSelectedFaces,
+    ) else {
+        panic!("required test setup or expected result was missing");
+    };
+
+    assert!(apply.scene_changed);
+    assert_eq!(scene.meshes().len(), 1);
+    assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
+    assert_eq!(edit_mode.undo_len(), 1);
+    assert_eq!(edit_mode.undo_layer_id(), Some(layer_id));
+
+    let restored = edit_mode.undo_last_scene_edit(&scene, layer_id);
+    let crate::edit_mode::StructuralHistoryStep::Restored(restored) = restored else {
+        panic!("one undo restores the single-layer batch");
+    };
+    assert_eq!(batch_scene_signature(&restored), before);
+}
+
+#[test]
 fn visible_selection_batch_undo_redo_restores_the_complete_scene() {
     let Some(mut scene) = batch_scene_with_two_layers() else {
         panic!("required test setup or expected result was missing");

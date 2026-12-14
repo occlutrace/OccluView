@@ -85,7 +85,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
         input_allowed: bool,
     ) {
-        Self::set_drop_hover_cursor_if_hovering(ctx);
+        crate::app::viewport_overlays::set_drop_hover_cursor(ctx);
         if self
             .document
             .scene

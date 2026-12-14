@@ -4,16 +4,16 @@ use eframe::egui;
 
 use super::SceneContext;
 
-impl SceneContext<'_> {
-    /// Show the copy cursor while files hover, without painting a frame.
-    pub(super) fn set_drop_hover_cursor_if_hovering(ctx: &egui::Context) {
-        let hovering = ctx.input(|input| !input.raw.hovered_files.is_empty());
-        if !hovering {
-            return;
-        }
-        ctx.set_cursor_icon(egui::CursorIcon::Copy);
+/// Show the copy cursor while files hover, without painting a frame.
+pub(super) fn set_drop_hover_cursor(ctx: &egui::Context) {
+    let hovering = ctx.input(|input| !input.raw.hovered_files.is_empty());
+    if !hovering {
+        return;
     }
+    ctx.set_cursor_icon(egui::CursorIcon::Copy);
+}
 
+impl SceneContext<'_> {
     /// Centered call to action; clicking opens the Open dialog.
     pub(super) fn show_empty_state(
         &mut self,
@@ -88,7 +88,7 @@ mod tests {
             },
             |ui| {
                 let ctx = ui.ctx().clone();
-                SceneContext::set_drop_hover_cursor_if_hovering(&ctx);
+                set_drop_hover_cursor(&ctx);
             },
         );
 
