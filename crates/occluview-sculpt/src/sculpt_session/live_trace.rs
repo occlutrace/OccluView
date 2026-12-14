@@ -1,6 +1,8 @@
 //! Per-pointer-call evidence for the operator console, packed into a fixed wire
 //! record. The footprint report runs only with operator diagnostics enabled.
 
+use glam::DVec3;
+
 use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
@@ -34,7 +36,7 @@ impl Default for LiveTrace {
 
 /// Accumulators for one pointer call: last-dab pose plus call-union counters.
 #[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct LiveKinematics {
+pub(super) struct LiveKinematics {
     pub mode: u32,
     pub radius: f32,
     pub strength: f32,
@@ -80,9 +82,11 @@ impl SculptSession {
     /// Build the fixed wire record for one pointer call.
     /// `before` is the counter snapshot taken at entry; `dabs_in_call` counts the
     /// applied dabs; the journal arguments count this call's entries.
-    #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_lines)]
-    pub(crate) fn capture_live_trace(
+    // The wire record keeps every per-call measurement in one call.
+    #[expect(clippy::too_many_arguments)]
+    // One fixed-order write per wire slot.
+    #[expect(clippy::too_many_lines)]
+    pub(super) fn capture_live_trace(
         &self,
         before: DabDiagnostics,
         dabs_in_call: u32,
@@ -168,6 +172,7 @@ impl SculptSession {
             FootprintAudit::default()
         };
         let (mode, radius, strength) = (kin.mode, kin.radius, kin.strength);
+        // Word 45 is the stroke's measured journal size, not this call's delta.
         let journal_bytes = self.stroke_topo_bytes.min(u32::MAX as u64) as u32;
         let facing_code = if kin.facing < 0.0 {
             0
@@ -192,7 +197,7 @@ impl SculptSession {
         words[10] = delta(after.clamp_zero, before.clamp_zero);
         words[11] = delta(after.clamp_truncated, before.clamp_truncated);
         words[12] = delta(after.gain_scaled_dabs, before.gain_scaled_dabs);
-        // Word 13 is the absolute permille value, not a delta like its neighbours.
+        // Word 13 is the absolute permille value, not a delta like its neighbors.
         words[13] = after.gain_min_permille;
         words[14] = delta(after.rollback_resets, before.rollback_resets);
         words[15] = delta(after.already_unsafe_dabs, before.already_unsafe_dabs);
