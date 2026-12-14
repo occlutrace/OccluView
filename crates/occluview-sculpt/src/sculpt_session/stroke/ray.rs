@@ -9,7 +9,8 @@ fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
     )
 }
 
-/// Möller–Trumbore, front and back faces; returns t along the ray.
+/// Möller–Trumbore, front and back faces; `dir` is unit length and `t` is the
+/// distance along it. Near-parallel faces and hits with `t <= 1e-9` return `None`.
 fn ray_triangle(origin: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
     let e1 = b - a;
     let e2 = c - a;

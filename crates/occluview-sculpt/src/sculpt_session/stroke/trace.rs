@@ -43,7 +43,8 @@ enum PathTrace {
     Continuous,
     /// A sample missed the surface or crossed a gap; the prefix stands.
     Broken,
-    /// No sampled tail is within reach; the step restarts at the endpoint as a press.
+    /// No sampled tail is within reach or the travel is not finite; the step restarts
+    /// at the endpoint as a press.
     TooFar,
 }
 
@@ -95,9 +96,9 @@ impl SculptSession {
         (ray_origin, ray_dir)
     }
 
-    /// Apply one ray step with unbounded visibility. Returns one journal slice, empty
-    /// on a miss; `radius` is in millimeters, `strength` runs 0 to 1, and `hold` dabs
-    /// once at the endpoint without sweeping.
+    /// Apply one ray step with unbounded visibility. The result carries this step's
+    /// journal slice, empty on a miss; `radius` is in millimeters, `strength` runs 0
+    /// to 1, and `hold` dabs once at the endpoint without sweeping.
     #[expect(
         clippy::too_many_arguments,
         reason = "the public step entry point keeps the brush fields in one call"
@@ -123,8 +124,9 @@ impl SculptSession {
     }
 
     /// One call is one step and returns at most one journal slice. The sweep path
-    /// carries across calls; changed `clip_planes` drop it. A non-positive or
-    /// non-finite `radius` or `strength` leaves the surface unchanged.
+    /// carries across calls; different `clip_planes` contents drop it, as does a near
+    /// or far change while the previous or new far bound is infinite. A non-positive
+    /// or non-finite `radius` or `strength` leaves the surface unchanged.
     #[expect(
         clippy::too_many_arguments,
         reason = "the public step entry point keeps the brush fields in one call"

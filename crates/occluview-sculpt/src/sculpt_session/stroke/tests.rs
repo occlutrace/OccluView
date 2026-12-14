@@ -268,6 +268,48 @@ fn changed_near_with_an_infinite_far_restarts_the_sweep() {
 }
 
 #[test]
+fn a_miss_drops_the_carried_sweep_path() {
+    let mut session = cancellable_path_grid();
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let _ = session.dab_at_ray_visible(
+        DVec3::new(-1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints::default(),
+    );
+    let swept = session.dab_at_ray_visible(
+        DVec3::new(-0.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints::default(),
+    );
+    assert!(swept.hit.is_some());
+    assert!(session.stroke_path.is_some());
+    assert!(session.dab_axis.is_some());
+    let miss = session.dab_at_ray_visible(
+        DVec3::new(-0.5, 0.5, 5.0),
+        DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints::default(),
+    );
+    assert!(miss.hit.is_none());
+    assert!(miss.moved.is_empty());
+    assert!(session.stroke_path.is_none());
+    assert!(session.dab_axis.is_none());
+}
+
+#[test]
 fn tip_spacing_scales_with_the_radius_magnitude() {
     assert_eq!(tip_dab_spacing_mm(TipStamp::Knife, 10.0), 1.0);
     assert_eq!(tip_dab_spacing_mm(TipStamp::Ball, 10.0), 1.5);
