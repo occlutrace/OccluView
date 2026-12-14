@@ -15,15 +15,25 @@ impl TopologyRevision {
 /// Default topology-edit policy for sculpt strokes.
 #[derive(Clone, Copy, Debug)]
 pub struct RemeshPolicy {
+    /// Target edge length as a fraction of the dab radius.
     pub target_fraction_of_radius: f64,
+    /// Split when an edge exceeds the target by this factor.
     pub split_hysteresis: f64,
+    /// Collapse edges shorter than this fraction of the target.
     pub collapse_hysteresis: f64,
+    /// Footprint edges considered for remeshing in one dab.
     pub max_candidates_per_dab: usize,
+    /// Topology edits allowed in one dab.
     pub max_operations_per_dab: usize,
+    /// Densification passes attempted in one dab.
     pub max_densify_sweeps: usize,
+    /// Undo journal bytes one dab may append.
     pub max_journal_bytes_per_dab: usize,
+    /// Undo journal bytes one stroke may append in total.
     pub max_journal_bytes_per_stroke: usize,
+    /// Live face groups one stroke may add.
     pub max_added_groups_per_stroke: usize,
+    /// Live face groups one session may add.
     pub max_added_groups_per_session: usize,
     /// Cap on the target edge length in millimetres; `None` is uncapped.
     pub max_target_mm: Option<f64>,
@@ -65,6 +75,7 @@ impl RemeshPolicy {
         length.is_finite() && target > 0.0 && length > target * self.split_hysteresis
     }
 
+    /// Largest edge length that may collapse for `target`; edges at or above it are kept.
     pub fn collapse_threshold(&self, target: f64) -> f64 {
         target * self.collapse_hysteresis
     }

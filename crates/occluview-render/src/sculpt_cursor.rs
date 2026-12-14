@@ -25,8 +25,11 @@ pub(crate) const SCULPT_FEEDBACK_SHADER_SRC: &str = concat!(
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptToolShape {
+    /// Tapered profile with the narrow end set by the invert action.
     Cone = 0,
+    /// Straight-walled profile at the full radius.
     Cylinder = 1,
+    /// Narrow tapered profile at `0.45` of the base radius.
     Knife = 2,
 }
 
@@ -34,7 +37,9 @@ pub enum SculptToolShape {
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SculptFeedbackStyle {
+    /// Continuous rim line.
     Solid = 0,
+    /// Rim line broken into dashes around the footprint.
     Dashed = 1,
 }
 
@@ -42,8 +47,11 @@ pub enum SculptFeedbackStyle {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptBrushUniform {
+    /// Footprint center in world space.
     pub center: [f32; 3],
+    /// Falloff radius in world units; non-positive or NaN hides the field.
     pub radius: f32,
+    /// Surface normal at the center, used to orient the dashed rim.
     pub normal: [f32; 3],
     /// Tint strength; the shader scales by `2.5`, then clamps to `0..=1`.
     pub intensity: f32,
@@ -51,16 +59,23 @@ pub struct SculptBrushUniform {
     pub axis: [f32; 3],
     /// Tip stamp: `0` ball, `1` knife, `2` cylinder.
     pub tip: u32,
+    /// Rim and tint color; only RGB is read.
     pub color: [f32; 4],
     /// `0` hides the footprint, any other value draws it.
     pub visible: u32,
+    /// Transverse semi-axis of the knife footprint as a fraction of the radius; must be positive.
     pub knife_cross_share: f32,
+    /// Fraction of the radius over which the cylinder weight stays `1.0`.
     pub cylinder_plateau: f32,
+    /// Minimum axis length before the knife uses the directional footprint.
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
+    /// Padding to a 16-byte stride; unread by the shader.
     pub padding_0: u32,
+    /// Padding to a 16-byte stride; unread by the shader.
     pub padding_1: u32,
+    /// Padding to a 16-byte stride; unread by the shader.
     pub padding_2: u32,
 }
 
@@ -117,8 +132,11 @@ pub(crate) fn sculpt_footprint_field(
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct SculptToolUniform {
+    /// Column-major model matrix that places and scales the tube.
     pub model: [f32; 16],
+    /// Body color; only RGB is read.
     pub color: [f32; 4],
+    /// Peak shell opacity in `0.0..=1.0`; `0` discards every fragment.
     pub opacity: f32,
     /// Profile code: `0` cone, `1` cylinder, `2` knife.
     pub shape: u32,

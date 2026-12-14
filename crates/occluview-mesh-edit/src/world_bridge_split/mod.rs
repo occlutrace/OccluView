@@ -42,24 +42,32 @@ pub struct PreparedBridgeSplitSource {
 /// Core adaptation failures; reasons carry no geometry.
 #[derive(Debug, Error)]
 pub enum CoreBridgeSplitError {
+    /// Layer-to-world transform rejected before splitting.
     #[error("invalid layer transform: {reason}")]
     InvalidTransform {
+        /// Why the transform was rejected.
         reason: String,
     },
 
+    /// Coordinate or normal could not be converted without loss.
     #[error("bridge split transform conversion failed: {reason}")]
     Conversion {
+        /// Which value failed and why.
         reason: String,
     },
 
+    /// Split kernel rejected the input or the request.
     #[error(transparent)]
     Kernel(#[from] BridgeSplitError),
 
+    /// A core mesh operation failed.
     #[error(transparent)]
     Core(#[from] CoreError),
 
+    /// Robust CSG fallback failed.
     #[error("bridge split robust CSG fallback failed: {reason}")]
     RobustCsg {
+        /// Failure reported by the fallback.
         reason: String,
     },
 }

@@ -35,12 +35,19 @@ impl Default for ContactSettings {
 pub struct ContactDiagnostics {
     /// Wall-clock time of the whole measurement, in milliseconds.
     pub worker_ms: f64,
+    /// Vertex count of the subject surface.
     pub subject_verts: usize,
+    /// Vertex count of the antagonist surface.
     pub antagonist_verts: usize,
+    /// Subject vertices with a finite reading.
     pub subject_measured: u32,
+    /// Antagonist vertices with a finite reading.
     pub antagonist_measured: u32,
+    /// Subject vertices deeper than the penetration epsilon.
     pub subject_penetrating: u32,
+    /// Antagonist vertices deeper than the penetration epsilon.
     pub antagonist_penetrating: u32,
+    /// Touching clusters counted by the stats pass.
     pub contacts: u32,
     /// A spatial index failed to build, so the reading is incomplete.
     pub index_failed: bool,
@@ -53,7 +60,9 @@ pub struct ContactField {
     pub subject_signed_mm: Vec<f32>,
     /// Per antagonist vertex, encoded like `subject_signed_mm`.
     pub antagonist_signed_mm: Vec<f32>,
+    /// Aggregate area, contact and depth figures for the pair.
     pub stats: ContactStats,
+    /// Counters and timing recorded during this run.
     pub diagnostics: ContactDiagnostics,
 }
 
