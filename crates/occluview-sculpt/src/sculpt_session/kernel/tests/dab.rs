@@ -583,3 +583,14 @@ fn add_remove_amplitude_is_radius_relative_and_time_scaled() {
         "elapsed time must scale the amplitude"
     );
 }
+
+#[test]
+fn clay_denoise_ignores_scratch_from_an_earlier_dab() {
+    let dab = centered_dab(2.0, BrushMode::Deposit, 1.0);
+    let mut clean = grid_session(8, 0.5, 0.0);
+    let mut dirty = grid_session(8, 0.5, 0.0);
+    dirty.denoise_amount.fill(1000.0);
+    assert!(!clean.dab(&dab).is_empty());
+    assert!(!dirty.dab(&dab).is_empty());
+    assert_eq!(dirty.verts, clean.verts);
+}

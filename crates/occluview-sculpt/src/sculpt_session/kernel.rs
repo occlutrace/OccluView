@@ -18,12 +18,13 @@ mod path;
 mod relax;
 mod remesh;
 mod smooth;
-pub(super) mod topology_journal;
+mod topology_journal;
 mod topology_rows;
 #[cfg(test)]
 mod tests;
 
 pub use topology_journal::{TopoJournal, TopoSlice};
+pub(super) use topology_journal::MaterialEdit;
 pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
@@ -253,24 +254,22 @@ impl SculptSession {
                     continue;
                 }
                 let next = distance + (self.group_v(neighbor) - here).length();
-                if next + 1e-12 >= self.region_distance[neighbor as usize] {
+                if !(next + 1e-12 < self.region_distance[neighbor as usize]) {
                     continue;
                 }
                 let Some(next_normal) = self.carried_edge_normal(group, neighbor, carried) else {
                     continue;
                 };
-                if next + 1e-12 < self.region_distance[neighbor as usize] {
-                    self.region_distance[neighbor as usize] = next;
-                    self.region_normal[neighbor as usize] = [
-                        next_normal.x as f32,
-                        next_normal.y as f32,
-                        next_normal.z as f32,
-                    ];
-                    queue.push(RegionQueueEntry {
-                        group: neighbor,
-                        distance: next,
-                    });
-                }
+                self.region_distance[neighbor as usize] = next;
+                self.region_normal[neighbor as usize] = [
+                    next_normal.x as f32,
+                    next_normal.y as f32,
+                    next_normal.z as f32,
+                ];
+                queue.push(RegionQueueEntry {
+                    group: neighbor,
+                    distance: next,
+                });
             }
         }
         for &group in &candidates {
