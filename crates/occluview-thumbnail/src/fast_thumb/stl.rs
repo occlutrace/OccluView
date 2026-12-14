@@ -6,7 +6,11 @@ use super::cluster::{
     sample_stride, RobustBoundsSampler, SurfaceGridCluster, CLUSTER_GRID_CELLS,
     ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
-use super::{STL_FIRST_TRIANGLE_OFFSET, STL_HEADER_SIZE, STL_TRIANGLE_SIZE};
+
+pub(super) const STL_HEADER_SIZE: usize = 80;
+pub(super) const STL_COUNT_SIZE: usize = 4;
+pub(super) const STL_TRIANGLE_SIZE: usize = 50;
+pub(super) const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
 
 pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if bytes.len() < STL_FIRST_TRIANGLE_OFFSET {
@@ -121,8 +125,10 @@ fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatE
     })
 }
 
-/// Triangles the payload can supply: the declared count capped by the whole 50-byte
-/// records present. A trailing partial record is an error.
+/// Triangles the payload can supply: the declared count when the buffer holds every
+/// declared 50-byte record, otherwise the largest whole number of records present.
+/// A partial record is an error; bytes past the declared count are ignored.
+/// Callers have checked `bytes.len() >= STL_FIRST_TRIANGLE_OFFSET`.
 fn available_stl_triangle_count(bytes: &[u8], declared_count: usize) -> Result<usize, FormatError> {
     let declared_end = STL_FIRST_TRIANGLE_OFFSET + declared_count * STL_TRIANGLE_SIZE;
     if bytes.len() >= declared_end {

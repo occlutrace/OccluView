@@ -130,6 +130,9 @@ unsafe fn preview_window_proc_body(
             }
         }
         WM_KEYDOWN => {
+            if is_auto_repeat(lparam) {
+                return LRESULT(0);
+            }
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 match wparam.0 as u32 {
                     VK_F => {
@@ -229,6 +232,11 @@ fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<Prev
     }
 }
 
+/// Whether a key message marks an OS auto-repeat.
+fn is_auto_repeat(lparam: LPARAM) -> bool {
+    lparam.0 & (1_isize << 30) != 0
+}
+
 #[expect(clippy::cast_sign_loss, reason = "LPARAM packs two signed coordinates")]
 fn point_from_lparam(lparam: LPARAM) -> POINT {
     let bits = lparam.0 as u32;
@@ -251,6 +259,12 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE,
     };
+
+    #[test]
+    fn auto_repeat_key_messages_are_recognized() {
+        assert!(is_auto_repeat(LPARAM(1 << 30)), "bit 30 marks an auto-repeat");
+        assert!(!is_auto_repeat(LPARAM(0)), "the first key-down is not a repeat");
+    }
 
     #[test]
     fn window_callback_survives_the_hosts_final_release() {

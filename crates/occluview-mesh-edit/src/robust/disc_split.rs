@@ -13,7 +13,8 @@ use super::{
 const MIN_CYLINDER_SEGMENTS: i32 = 96;
 /// Upper bound on the cutter cylinder's circular segment count.
 const MAX_CYLINDER_SEGMENTS: i32 = 512;
-/// Largest chord sag between the cutter wall and the true circle, in millimeters.
+/// Chord-sag target between the cutter wall and the true circle, in millimeters;
+/// above about 265 mm radius the `MAX_CYLINDER_SEGMENTS` clamp exceeds it.
 const CUTTER_CHORD_TOLERANCE_MM: f64 = 0.005;
 
 struct PhysicalComponent {
@@ -25,9 +26,10 @@ struct PhysicalComponent {
 /// Split a prepared solid at one placement without rebuilding its shell union.
 ///
 /// `transform` is a column-major 4x3 local-to-world matrix; a negative
-/// determinant mirrors the solid. Part A receives geometry on the positive side
-/// of `disc.normal`, part B the negative side, and the finite cylinder is
-/// removed.
+/// determinant mirrors the solid. The finite cylinder is removed; part A receives
+/// the positive side of `disc.normal` and part B the negative side, except a
+/// component the cylinder does not reach, which goes to the side of its
+/// projection midpoint.
 ///
 /// # Errors
 /// Invalid placement, missed or ambiguous cut, or ungroupable components.
@@ -122,9 +124,10 @@ pub fn split_prepared_with_separator_disc(
 
 /// Split one raw mesh with an identity placement; preparation runs every call.
 ///
-/// Part A lies on the positive side of `disc.normal`, part B on the negative
-/// side. Use `PreparedRobustSolid::split_with_separator_disc` to reuse one
-/// preparation across placements.
+/// Part A lies on the positive side of `disc.normal` and part B on the negative
+/// side; an uncut component goes to the side of its projection midpoint. Use
+/// `PreparedRobustSolid::split_with_separator_disc` to reuse one preparation
+/// across placements.
 ///
 /// # Errors
 /// Preparation or splitting failure.

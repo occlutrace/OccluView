@@ -1,4 +1,4 @@
-//! Numeric helpers shared by the cap and hole kernels.
+//! Numeric helpers shared by the cap, hole and bridge-split modules.
 
 use glam::Vec3;
 
@@ -25,6 +25,13 @@ pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3) {
     let u = axis.cross(normal).normalize();
     let v = normal.cross(u);
     (u, v)
+}
+
+/// Narrow a finite `f64` to `f32`; callers range-check the value first.
+#[expect(clippy::cast_possible_truncation)]
+pub(crate) fn finite_f64_to_f32(value: f64) -> f32 {
+    debug_assert!(value.is_finite());
+    value as f32
 }
 
 #[cfg(test)]

@@ -35,17 +35,22 @@ impl std::fmt::Debug for PreparedRobustSolid {
 
 /// Build a reusable local-space solid from a closed mesh.
 ///
+/// Preparation validates the mesh and computes the shell union once; the
+/// resulting solid can be split at many placements.
+///
 /// # Errors
-/// Returns `Err` when the mesh is not a closed, consistently oriented solid, yields no usable triangles, or the kernel rejects it.
+/// Returns `Err` when positions are non-finite, an index is out of range, a
+/// shell does not close or cannot be classified, a cluster is empty or has no
+/// usable volume, or the kernel rejects the mesh.
 pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, RobustCsgError> {
     PreparedRobustSolid::new(mesh)
 }
 
 impl PreparedRobustSolid {
-    /// Prepare one raw indexed mesh; fails unless it is a closed, consistently oriented solid.
+    /// Prepare one indexed mesh; equivalent to [`prepare_robust_solid`].
     ///
     /// # Errors
-    /// Returns `Err` for bad indices, shell recovery or orientation failures, an empty or zero-volume cluster, or a kernel error.
+    /// Returns the same errors as [`prepare_robust_solid`].
     pub fn new(mesh: &RobustMesh) -> Result<Self, RobustCsgError> {
         validate_indexed_triangles(mesh)?;
         let mut shells = recover_shells(mesh)?;

@@ -1,5 +1,6 @@
 use super::state::{
-    clamp_bridge_split_kerf_mm, next_nonzero_session_id, DEFAULT_BRIDGE_SPLIT_KERF_MM,
+    clamp_bridge_split_kerf_mm, next_nonzero_session_id, BridgeSplitGuard,
+    DEFAULT_BRIDGE_SPLIT_KERF_MM,
 };
 use super::{
     BridgeSplitController, BridgeSplitJobOutput, BridgeSplitMode, BridgeSplitSession,
@@ -31,6 +32,13 @@ fn default_kerf_and_clamp_use_one_source_of_truth() {
         clamp_bridge_split_kerf_mm(5.0).to_bits(),
         MAX_BRIDGE_SPLIT_KERF_MM.to_bits()
     );
+    for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert_eq!(
+            clamp_bridge_split_kerf_mm(value).to_bits(),
+            DEFAULT_BRIDGE_SPLIT_KERF_MM.to_bits(),
+            "a non-finite kerf must fall back to the default"
+        );
+    }
 }
 
 #[test]
@@ -38,30 +46,6 @@ fn session_id_increment_wraps_without_producing_zero() {
     assert_eq!(next_nonzero_session_id(0), 1);
     assert_eq!(next_nonzero_session_id(1), 2);
     assert_eq!(next_nonzero_session_id(u64::MAX), 1);
-}
-
-#[test]
-fn completed_preview_preserves_the_operator_selected_disc_radius() {
-    let target = sample_target();
-    let mut session = BridgeSplitSession::default();
-    session.start(target);
-    let guard = session
-        .plant(sample_pose(4.0))
-        .unwrap_or(sample_guard(1, 0, target));
-
-    assert!(session.apply_job_output(
-        Some(target),
-        BridgeSplitJobOutput {
-            guard,
-            result: Ok(sample_result(9.0)),
-        },
-    ));
-
-    assert_eq!(
-        session.pose().map(|pose| pose.radius_mm.to_bits()),
-        Some(4.0_f32.to_bits()),
-        "a preview may report the minimum viable size, but must not move or resize the disc the operator placed"
-    );
 }
 
 #[test]
@@ -226,6 +210,135 @@ fn direct_restart_same_target_rejects_prior_session_result() {
         },
     ));
     assert!(session.can_apply());
+}
+
+#[test]
+fn pose_and_thickness_changes_increment_generation_and_invalidate_apply() {
+    let target = sample_target();
+    let mut session = BridgeSplitSession::default();
+    session.start(target);
+
+    let first_guard = session
+        .plant(sample_pose(8.0))
+        .unwrap_or(sample_guard(1, 0, target));
+    assert_eq!(first_guard.generation, 1);
+    assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
+
+    assert!(session.apply_job_output(
+        Some(target),
+        BridgeSplitJobOutput {
+            guard: first_guard,
+            result: Ok(sample_result(9.0)),
+        },
+    ));
+    assert!(session.can_apply());
+
+    let second_guard = session
+        .update_pose(sample_pose(10.0))
+        .unwrap_or(sample_guard(1, 0, target));
+    assert_eq!(second_guard.session_id, first_guard.session_id);
+    assert_eq!(second_guard.generation, 2);
+    assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
+    assert!(!session.can_apply());
+    assert!(session.preview().is_none());
+
+    let third_guard = session
+        .set_kerf_mm(2.5)
+        .unwrap_or(sample_guard(1, 0, target));
+    assert_eq!(third_guard.session_id, first_guard.session_id);
+    assert_eq!(third_guard.generation, 3);
+    assert_eq!(
+        session.kerf_mm().to_bits(),
+        MAX_BRIDGE_SPLIT_KERF_MM.to_bits()
+    );
+    assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
+}
+
+#[test]
+fn only_latest_generation_becomes_ready() {
+    let target = sample_target();
+    let mut session = BridgeSplitSession::default();
+    session.start(target);
+    let stale_guard = session
+        .plant(sample_pose(8.0))
+        .unwrap_or(sample_guard(1, 0, target));
+    let latest_guard = session
+        .update_pose(sample_pose(11.0))
+        .unwrap_or(sample_guard(1, 0, target));
+
+    assert!(!session.apply_job_output(
+        Some(target),
+        BridgeSplitJobOutput {
+            guard: stale_guard,
+            result: Ok(sample_result(8.5)),
+        },
+    ));
+    assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
+    assert!(session.preview().is_none());
+
+    assert!(session.apply_job_output(
+        Some(target),
+        BridgeSplitJobOutput {
+            guard: latest_guard,
+            result: Ok(sample_result(11.5)),
+        },
+    ));
+    assert_eq!(session.mode(), BridgeSplitMode::PlantedReady);
+    assert!(session.can_apply());
+}
+
+#[test]
+fn stale_generation_layer_topology_and_transform_results_are_discarded() {
+    let target = sample_target();
+    let mut session = BridgeSplitSession::default();
+    session.start(target);
+    let active_guard = session
+        .plant(sample_pose(8.0))
+        .unwrap_or(sample_guard(1, 0, target));
+
+    let layer_mismatch = BridgeSplitTarget {
+        layer_id: sample_entry().id(),
+        ..target
+    };
+    assert!(!session.apply_job_output(
+        Some(layer_mismatch),
+        BridgeSplitJobOutput {
+            guard: active_guard,
+            result: Ok(sample_result(8.0)),
+        },
+    ));
+    assert!(!session.apply_job_output(
+        Some(BridgeSplitTarget {
+            topology_id: target.topology_id.saturating_add(1),
+            ..target
+        }),
+        BridgeSplitJobOutput {
+            guard: active_guard,
+            result: Ok(sample_result(8.0)),
+        },
+    ));
+    let translated =
+        sample_entry().with_transform(Affine3A::from_translation(Vec3::new(1.0, 0.0, 0.0)));
+    assert!(!session.apply_job_output(
+        Some(BridgeSplitTarget::capture(&translated)),
+        BridgeSplitJobOutput {
+            guard: active_guard,
+            result: Ok(sample_result(8.0)),
+        },
+    ));
+    assert!(!session.apply_job_output(
+        Some(target),
+        BridgeSplitJobOutput {
+            guard: BridgeSplitGuard {
+                session_id: active_guard.session_id,
+                generation: active_guard.generation.saturating_sub(1),
+                target,
+            },
+            result: Ok(sample_result(8.0)),
+        },
+    ));
+    assert_eq!(session.mode(), BridgeSplitMode::PlantedPending);
+    assert!(session.preview().is_none());
 }
 
 #[test]

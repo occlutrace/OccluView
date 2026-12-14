@@ -8,7 +8,7 @@
 /// Point in the projected separator plane, in millimeters.
 pub(super) type Point2 = [f64; 2];
 
-/// Shoelace area in projected units; positive for a counter-clockwise rim.
+/// Shoelace area in square millimeters of the projected rim; positive for a counter-clockwise rim.
 pub(super) fn signed_polygon_area(points: &[Point2]) -> f64 {
     points
         .iter()
@@ -148,5 +148,18 @@ mod tests {
     fn separated_loops_do_not_cross() {
         let right = [[3.0, 0.0], [4.0, 0.0], [4.0, 1.0], [3.0, 1.0]];
         assert!(!loops_cross(&SQUARE, &right));
+    }
+
+    #[test]
+    fn pair_budget_exhaustion_reports_a_crossing() {
+        const VERTEX_COUNT: usize = 3_200;
+        let dense: Vec<[f64; 2]> = (0..VERTEX_COUNT)
+            .map(|index| {
+                let turn = std::f64::consts::TAU * index as f64 / VERTEX_COUNT as f64;
+                [turn.cos(), turn.sin()]
+            })
+            .collect();
+
+        assert!(loop_self_intersects(&dense));
     }
 }

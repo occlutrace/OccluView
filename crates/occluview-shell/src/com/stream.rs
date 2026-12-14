@@ -10,12 +10,14 @@ use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};
 const MIN_STREAM_BUFFER_BYTES: usize = 16 * 1024;
 const STREAM_READ_CHUNK_BYTES: usize = 1024 * 1024;
 
+/// Seek `stream` back to its start.
 pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
     // SAFETY: the caller holds a valid COM IStream reference.
     unsafe { stream.Seek(0, STREAM_SEEK_SET, None)? };
     Ok(())
 }
 
+/// Read the stream under `MAX_THUMBNAIL_INPUT_BYTES`.
 pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
     read_inner(stream, None)
 }
@@ -29,6 +31,7 @@ pub(super) fn read_until(stream: &IStream, deadline: Instant) -> windows::core::
 }
 
 /// Rewind, then read under `deadline`; a call in progress is not cancelled.
+/// An expired deadline returns `TimedOut` before the rewind.
 pub(super) fn rewind_and_read_until(
     stream: &IStream,
     deadline: Instant,
@@ -43,6 +46,7 @@ pub(super) fn rewind_and_read_until(
 fn read_inner(stream: &IStream, deadline: Option<Instant>) -> windows::core::Result<StreamRead> {
     // SAFETY: zeroed valid STATSTG; `stat` is a writable out-parameter.
     let mut stat: STATSTG = unsafe { std::mem::zeroed() };
+    // STATFLAG_NONAME: skip the stream name.
     unsafe { stream.Stat(&mut stat, STATFLAG(1))? };
     let declared = if stat.cbSize > 0 { stat.cbSize } else { 0 };
     let bounds = StreamReadBounds {
