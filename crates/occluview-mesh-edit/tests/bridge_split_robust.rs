@@ -4,7 +4,7 @@
 #![cfg(feature = "robust-csg")]
 #![expect(
     clippy::expect_used,
-    reason = "fixtures use expect for setup"
+    reason = "tests use expect for fixture setup and split assertions"
 )]
 
 mod common;
@@ -197,6 +197,26 @@ fn prepared_overlap_source_is_thread_safe_and_reused() {
     assert_eq!(first.part_a.indices(), second.part_a.indices());
     assert_eq!(first.part_b.vertices(), second.part_b.vertices());
     assert_eq!(first.part_b.indices(), second.part_b.indices());
+
+    let concurrent = std::thread::scope(|scope| {
+        let left = scope.spawn(|| {
+            bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request)
+        });
+        let right = scope.spawn(|| {
+            bridge_split_prepared_mesh_in_world(&prepared, Affine3A::IDENTITY, request)
+        });
+        [
+            left.join().expect("left split thread").expect("left split"),
+            right.join().expect("right split thread").expect("right split"),
+        ]
+    });
+    for result in &concurrent {
+        assert_eq!(result.part_a.vertices(), first.part_a.vertices());
+        assert_eq!(result.part_a.indices(), first.part_a.indices());
+        assert_eq!(result.part_b.vertices(), first.part_b.vertices());
+        assert_eq!(result.part_b.indices(), first.part_b.indices());
+        assert_eq!(result.report, first.report);
+    }
 }
 
 #[test]
