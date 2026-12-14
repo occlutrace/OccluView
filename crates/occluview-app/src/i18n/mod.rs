@@ -44,10 +44,11 @@ pub(crate) fn platform_shortcut_text(text: &str) -> String {
     platform_shortcut_text_for(text, cfg!(target_os = "macos"))
 }
 
-/// Apply the macOS key names when `macos` is true.
+/// Apply the macOS key names when `macos` is true; otherwise collapse the
+/// catalog's `Strg/⌘` to `Strg`.
 fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
     if !macos {
-        return text.to_owned();
+        return text.replace("Strg/⌘", "Strg");
     }
     let mut rendered = text.to_owned();
     for (source, native) in [
