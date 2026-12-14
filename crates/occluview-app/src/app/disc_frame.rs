@@ -21,6 +21,9 @@ pub(super) fn contour_tint(
     }
 }
 
+/// World-space normal at `triangle_index`: the transformed sum of the three
+/// vertex normals, normalized, `+Y` when that sum is zero-length or
+/// non-finite. `None` when the index or a vertex is out of range.
 pub(super) fn triangle_world_normal(
     entry: &occluview_core::SceneMesh,
     triangle_index: usize,
@@ -60,7 +63,7 @@ pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<Arch
     })
 }
 
-/// Split a wheel event over the Section panel into (resize, zoom) notches and drain it.
+/// Split raw wheel input over the Section panel into `(resize, zoom)` notches; Ctrl resizes.
 pub(super) fn section_panel_wheel(
     ctx: &egui::Context,
     over_section_panel: bool,

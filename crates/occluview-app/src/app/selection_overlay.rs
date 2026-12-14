@@ -1,18 +1,21 @@
-use super::{EditModeController, GpuMeshUniform, Mat4, PreparedSceneSource};
+use glam::Mat4;
 use occluview_core::{Mesh, Scene, SceneMeshId, Vertex};
 use occluview_mesh_edit::FaceSelection;
+use occluview_render::{GpuMeshUniform, PreparedSceneSource};
+
+use crate::edit_mode::EditModeController;
 
 const SELECTION_OVERLAY_TINT: [f32; 4] = [1.0, 0.58, 0.06, 1.0];
 const SELECTION_OVERLAY_OPACITY: f32 = 0.34;
 const SELECTION_OVERLAY_VERTEX_COLOR: [u8; 4] = [255, 182, 48, 255];
 
-pub(super) struct SelectionOverlaySource {
+struct SelectionOverlaySource {
     mesh: Mesh,
     uniform: GpuMeshUniform,
 }
 
 impl SelectionOverlaySource {
-    pub(super) fn source(&self) -> PreparedSceneSource<'_> {
+    fn source(&self) -> PreparedSceneSource<'_> {
         PreparedSceneSource {
             mesh: &self.mesh,
             uniform: self.uniform,
@@ -49,7 +52,7 @@ pub(super) fn selection_overlay_for_scene(
     overlay_scene_for_selections(scene, selections)
 }
 
-pub(super) fn overlay_scene_for_selections<I>(
+fn overlay_scene_for_selections<I>(
     scene: &Scene,
     selections: I,
 ) -> Option<SelectionOverlayScene>

@@ -1,8 +1,8 @@
 //! Which modal dialogs are in front of the viewport.
 
-/// Dialogs that can sit in front of the viewport.
-// Independent flags: an error can arrive while the unsaved-changes prompt is up.
-#[allow(clippy::struct_excessive_bools)]
+/// Input-owning surfaces in front of the viewport. The flags are independent:
+/// an error can arrive while the unsaved-changes prompt is up.
+#[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy)]
 pub(super) struct OpenDialogs {
     pub(super) close_guard: bool,
@@ -14,7 +14,7 @@ pub(super) struct OpenDialogs {
 }
 
 impl OpenDialogs {
-    /// True when anything modal is in front of the viewport.
+    /// True when any surface that must take input ahead of the viewport is open.
     pub(super) fn any(self) -> bool {
         self.close_guard
             || self.pending_replace
