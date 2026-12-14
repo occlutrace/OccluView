@@ -417,4 +417,18 @@ mod tests {
             DabDiagnostics::new().encode()
         );
     }
+
+    #[test]
+    fn brush_mode_wire_discriminants_round_trip() {
+        for mode in [
+            BrushMode::Deposit,
+            BrushMode::Erode,
+            BrushMode::Smooth,
+            BrushMode::Flatten,
+            BrushMode::Relax,
+        ] {
+            assert_eq!(BrushMode::from_u32(mode as u32), Some(mode));
+        }
+        assert_eq!(BrushMode::from_u32(5), None);
+    }
 }

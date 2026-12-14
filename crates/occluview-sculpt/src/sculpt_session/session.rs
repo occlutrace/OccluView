@@ -658,21 +658,11 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     component
 }
 
+#[derive(Clone)]
 pub(super) struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,
     next: u32,
-}
-
-/// Restarts at the first group; `GroupGrid::build` clones before consuming.
-impl Clone for GroupPositionIter<'_> {
-    fn clone(&self) -> Self {
-        GroupPositionIter {
-            verts: self.verts,
-            topology: self.topology,
-            next: 0,
-        }
-    }
 }
 
 impl Iterator for GroupPositionIter<'_> {

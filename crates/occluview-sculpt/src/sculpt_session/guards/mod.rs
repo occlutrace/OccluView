@@ -20,9 +20,11 @@ pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
 /// Camera-facing cosine magnitude below which the footprint audit counts a face as edge-on.
 pub(super) const EDGE_ON_COS: f64 = 0.15;
 
+/// Minimum fraction of a neighbor's pre-step distance a step keeps.
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {
+    /// Pre-dab position of `group` in millimeters; live position when not snapshotted.
     pub(super) fn pre_group(&self, group: u32) -> DVec3 {
         if self.snapshot_stamp[group as usize] == self.snapshot_generation {
             let p = self.pre_pos[group as usize];
@@ -75,6 +77,7 @@ impl SculptSession {
     }
 }
 
+/// Doubled-area rounding error from `f32` storage, in mm squared, for both measures.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

@@ -94,7 +94,7 @@ impl SculptSession {
         let after = diag::peek();
         let delta = |now: u32, then: u32| now.saturating_sub(then);
         let kin = self.live_kin;
-        // Bits 5 and 10 stay clear; the reserved counters never write them.
+        // Flag values 4 and 64 stay clear; 32 and 1024 follow the reserved zero counters.
         let mut flags = 0u32;
         if self.remesh_armed {
             flags |= 1;
