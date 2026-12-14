@@ -12,10 +12,11 @@ pub const KNOWN_TAGS: &[&str] = &[
 
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier to BCP-47 shape; `None` for an empty
-/// result, an over-long tag, an invalid language or later subtag, `C`, and
-/// `POSIX`. Encoding (`.UTF-8`) and modifier (`@euro`) suffixes and everything
-/// from the first single-letter subtag are dropped; the rest is case-normalized.
+/// Canonicalize a raw locale identifier; `None` for an empty result, an
+/// over-long normalized tag, a language outside 2-8 ASCII letters, a later
+/// subtag outside 2-8 ASCII alphanumerics, `C`, and `POSIX`. Encoding
+/// (`.UTF-8`) and modifier (`@euro`) suffixes and everything from the first
+/// single-letter subtag are dropped; the rest is case-normalized.
 pub fn canonicalize(raw: &str) -> Option<String> {
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix
@@ -218,5 +219,21 @@ mod tests {
         assert_eq!(validate_explicit("pt-PT"), None);
         assert_eq!(validate_explicit("klingon"), None);
         assert_eq!(validate_explicit(""), None);
+    }
+
+    #[test]
+    fn canonicalize_normalizes_suffixes_and_rejects_malformed_tags() {
+        assert_eq!(canonicalize("ru_RU.UTF-8"), Some("ru-RU".to_owned()));
+        assert_eq!(canonicalize("de_DE@euro"), Some("de-DE".to_owned()));
+        assert_eq!(canonicalize("zh-hans-cn"), Some("zh-Hans-CN".to_owned()));
+        assert_eq!(canonicalize("en-US-u-va-posix"), Some("en-US".to_owned()));
+        assert_eq!(canonicalize(""), None);
+        assert_eq!(canonicalize("C"), None);
+        assert_eq!(canonicalize("POSIX"), None);
+        assert_eq!(canonicalize("x-private"), None);
+        assert_eq!(canonicalize("de-abcdefghi"), None);
+        let long = format!("de{}", "-DE-1901".repeat(5));
+        assert_eq!(canonicalize(&long), None);
+        assert_eq!(canonicalize("dé"), None);
     }
 }
