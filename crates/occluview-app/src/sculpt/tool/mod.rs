@@ -327,5 +327,9 @@ impl StrokeState {
 }
 
 #[cfg(test)]
-#[path = "tool_tests.rs"]
-mod tests;
+#[path = "catalog_tests.rs"]
+mod catalog_tests;
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod session_tests;

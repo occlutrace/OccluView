@@ -493,8 +493,12 @@ pub(crate) struct SculptWorker {
     pub(crate) layer_id: SceneMeshId,
     /// Identity of the committed geometry this worker is authoritative for.
     pub(crate) topology_id: u64,
+    /// Prepared topology of the committed mesh; the frame path uploads it with
+    /// live geometry and replaces it after a commit.
     pub(crate) topology: PreparedSceneTopology,
+    /// Layer transform inverse captured at prepare; a queued press must match it.
     pub(crate) world_to_local: Affine3A,
+    /// Mesh-local millimeters per world millimeter.
     pub(crate) local_per_world: f32,
     state: Arc<WorkerState>,
     queue: Arc<SculptCommandQueue>,
@@ -504,6 +508,9 @@ pub(crate) struct SculptWorker {
 }
 
 impl SculptWorker {
+    /// Start the kernel pool and worker thread for `session`; a pool or thread
+    /// spawn failure is latched for `take_error` and leaves the returned worker
+    /// without a thread.
     pub(crate) fn spawn(session: SculptSession) -> Self {
         let layer_id = session.layer_id;
         let topology_id = session.topology_id;
