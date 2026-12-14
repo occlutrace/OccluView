@@ -196,6 +196,57 @@ fn detects_truncation_in_vertex_data() {
 }
 
 #[test]
+fn binary_reads_every_scalar_type_in_both_endians() {
+    for endian in [Endian::Little, Endian::Big] {
+        let format = match endian {
+            Endian::Little => "binary_little_endian",
+            Endian::Big => "binary_big_endian",
+        };
+        let i16_bytes = |value: i16| match endian {
+            Endian::Little => value.to_le_bytes(),
+            Endian::Big => value.to_be_bytes(),
+        };
+        let u16_bytes = |value: u16| match endian {
+            Endian::Little => value.to_le_bytes(),
+            Endian::Big => value.to_be_bytes(),
+        };
+        let u32_bytes = |value: u32| match endian {
+            Endian::Little => value.to_le_bytes(),
+            Endian::Big => value.to_be_bytes(),
+        };
+        let f64_bytes = |value: f64| match endian {
+            Endian::Little => value.to_le_bytes(),
+            Endian::Big => value.to_be_bytes(),
+        };
+        let mut bytes = format!(
+            "ply\nformat {format} 1.0\nelement vertex 1\n\
+             property short x\nproperty ushort y\nproperty uint z\n\
+             property double s\nproperty double t\nend_header\n"
+        )
+        .into_bytes();
+        bytes.extend_from_slice(&i16_bytes(-3));
+        bytes.extend_from_slice(&u16_bytes(65_535));
+        bytes.extend_from_slice(&u32_bytes(4_000_000_000));
+        bytes.extend_from_slice(&f64_bytes(0.5));
+        bytes.extend_from_slice(&f64_bytes(0.25));
+
+        let parsed = header::parse(&bytes).expect("header");
+        let mesh = match endian {
+            Endian::Little => read_le_shaded(&parsed, crate::MeshShading::Reconstructed),
+            Endian::Big => read_be_shaded(&parsed, crate::MeshShading::Reconstructed),
+        }
+        .expect("read");
+
+        assert_eq!(
+            mesh.vertices()[0].position,
+            [-3.0, 65_535.0, 4_000_000_000.0],
+            "{endian:?}"
+        );
+        assert_eq!(mesh.vertices()[0].uv, [0.5, 0.75], "{endian:?}");
+    }
+}
+
+#[test]
 fn binary_double_coordinate_beyond_f32_range_is_refused() {
     let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
                       element vertex 1\n\
@@ -469,4 +520,27 @@ fn binary_non_finite_vertex_coordinate_is_refused() {
         error.to_string().contains("not finite"),
         "unexpected refusal: {error}"
     );
+}
+
+#[test]
+fn binary_integral_float_list_counts_and_indices_are_accepted() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      element face 1\n\
+                      property list float int vertex_indices\n\
+                      end_header\n"
+        .to_vec();
+    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    bytes.extend_from_slice(&3.0_f32.to_le_bytes());
+    for index in [0_i32, 1, 2] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mesh = read_le(&parsed).expect("integral float list count");
+    assert_eq!(mesh.triangle_count(), 1);
 }

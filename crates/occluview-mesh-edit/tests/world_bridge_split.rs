@@ -1,5 +1,6 @@
-//! World-space bridge-split adapter tests: separator placement, recentering, and
-//! the import-normalization preflight.
+//! World-space bridge-split adapter tests: separator placement, recentering, transform
+//! validation, attribute preservation, the import-normalization preflight, and the
+//! open-surface fallback.
 
 #![expect(
     clippy::expect_used,
@@ -10,13 +11,15 @@
 
 mod common;
 
-use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_mesh_edit::{
     bridge_split_mesh_in_world, mesh_edit_buffers_from_mesh, normalize_bridge_split_input,
-    BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, CoreBridgeSplitResult,
+    validate_bridge_split_part, BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError,
+    CoreBridgeSplitResult,
 };
+
+use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 
 fn textured_cube() -> Mesh {
     let positions = [
@@ -103,12 +106,14 @@ fn request(center: Vec3, normal: Vec3) -> BridgeSplitRequest {
 fn split_after_bridge_normalization(source: &Mesh) -> CoreBridgeSplitResult {
     let normalized = normalize_bridge_split_input(source).expect("normalizable bridge input");
     // `None` means the source needs no normalization.
-    bridge_split_mesh_in_world(
+    let result = bridge_split_mesh_in_world(
         normalized.as_ref().unwrap_or(source),
         Affine3A::IDENTITY,
         request(Vec3::ZERO, Vec3::X),
     )
-    .expect("split normalized bridge")
+    .expect("split normalized bridge");
+    assert!(result.report.parts_closed);
+    result
 }
 
 fn assert_winding_matches_normals(mesh: &Mesh) {
@@ -136,6 +141,7 @@ fn identity_split_preserves_world_kerf() {
     let result =
         bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
             .expect("identity split");
+    assert!(result.report.parts_closed);
 
     assert!((world_gap(&result, Affine3A::IDENTITY, Vec3::ZERO, Vec3::X) - 0.05).abs() < 1e-5);
 }
@@ -146,19 +152,18 @@ fn world_adapter_keeps_multiple_closed_components_in_one_logical_part() {
     let result =
         bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::Y))
             .expect("world adapter must preserve a valid multi-component side");
+    assert!(result.report.parts_closed);
 
     assert_eq!(
-        occluview_mesh_edit::validate_bridge_split_part(&mesh_edit_buffers_from_mesh(
-            &result.part_a
-        )),
+        validate_bridge_split_part(&mesh_edit_buffers_from_mesh(&result.part_a)),
         Ok(2)
     );
     assert_eq!(
-        occluview_mesh_edit::validate_bridge_split_part(&mesh_edit_buffers_from_mesh(
-            &result.part_b
-        )),
+        validate_bridge_split_part(&mesh_edit_buffers_from_mesh(&result.part_b)),
         Ok(1)
     );
+    assert!(result.part_b.has_vertex_colors());
+    assert!(result.part_b.vertices().iter().any(|vertex| vertex.color == [180, 160, 120, 255]));
 }
 
 #[test]
@@ -168,6 +173,7 @@ fn large_translation_is_recentered_before_f32_kernel_storage() {
     let center = transform.transform_point3(Vec3::ZERO);
     let result = bridge_split_mesh_in_world(&source, transform, request(center, Vec3::X))
         .expect("translated split");
+    assert!(result.report.parts_closed);
 
     assert!((world_gap(&result, transform, center, Vec3::X) - 0.05).abs() <= 0.125);
     let local_positive_min = result
@@ -192,6 +198,7 @@ fn rotation_and_nonuniform_scale_keep_world_space_kerf() {
     let normal = transform.transform_vector3(Vec3::X).normalize();
     let result = bridge_split_mesh_in_world(&source, transform, request(center, normal))
         .expect("affine split");
+    assert!(result.report.parts_closed);
 
     assert!((world_gap(&result, transform, center, normal) - 0.05).abs() < 1e-4);
 }
@@ -208,6 +215,7 @@ fn arbitrary_invertible_shear_keeps_world_space_kerf() {
     let transform = Affine3A::from_mat3_translation(matrix, translation);
     let result = bridge_split_mesh_in_world(&source, transform, request(translation, Vec3::X))
         .expect("sheared split");
+    assert!(result.report.parts_closed);
 
     assert!((world_gap(&result, transform, translation, Vec3::X) - 0.05).abs() < 1e-4);
 }
@@ -225,6 +233,7 @@ fn large_well_conditioned_uniform_scale_does_not_degenerate_normals() {
     };
     let result = bridge_split_mesh_in_world(&source, transform, split_request)
         .expect("large uniform scale split");
+    assert!(result.report.parts_closed);
 
     assert!((world_gap(&result, transform, Vec3::ZERO, Vec3::X) - 32.0).abs() <= 8.0);
     assert_winding_matches_normals(&result.part_a);
@@ -253,6 +262,7 @@ fn corrupt_source_normals_do_not_block_world_space_split() {
     let result =
         bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
             .expect("split should rebuild corrupt source normals");
+    assert!(result.report.parts_closed);
     assert_winding_matches_normals(&result.part_a);
     assert_winding_matches_normals(&result.part_b);
 }
@@ -271,6 +281,7 @@ fn small_well_conditioned_uniform_scale_is_not_misclassified_as_singular() {
 
     let result = bridge_split_mesh_in_world(&source, transform, split_request)
         .expect("well-conditioned small uniform scale split");
+    assert!(result.report.parts_closed);
 
     assert!(
         (world_gap(&result, transform, Vec3::ZERO, Vec3::X) - 1.0e-6).abs() <= 1.0e-10,
@@ -301,6 +312,7 @@ fn restored_f32_rounding_can_use_a_bounded_coordinate_resolution_allowance() {
         request(Vec3::new(10_000.0, 0.0, 0.0), Vec3::X),
     )
     .expect("a representable local split must not fail only for f32 rounding");
+    assert!(result.report.parts_closed);
 
     let observed_gap = world_gap(
         &result,
@@ -321,6 +333,7 @@ fn invertible_reflection_is_supported_without_flipping_output_orientation() {
     let normal = transform.transform_vector3(Vec3::X).normalize();
     let result = bridge_split_mesh_in_world(&source, transform, request(Vec3::ZERO, normal))
         .expect("reflected split");
+    assert!(result.report.parts_closed);
 
     assert!((world_gap(&result, transform, Vec3::ZERO, normal) - 0.05).abs() < 1e-4);
     assert_winding_matches_normals(&result.part_a);
@@ -334,6 +347,10 @@ fn singular_and_non_finite_transforms_are_rejected() {
         Affine3A::from_scale(Vec3::ZERO),
         Affine3A::from_scale(Vec3::new(1.0, 0.0, 1.0)),
         Affine3A::from_scale(Vec3::new(1.0, 1.0e-9, 1.0)),
+        Affine3A::from_mat3_translation(
+            Mat3::from_cols(Vec3::X, Vec3::new(f32::NAN, 0.0, 0.0), Vec3::Z),
+            Vec3::ZERO,
+        ),
         Affine3A::from_translation(Vec3::new(f32::NAN, 0.0, 0.0)),
     ] {
         assert!(matches!(
@@ -349,6 +366,7 @@ fn names_texture_colors_and_uvs_are_preserved_for_both_parts() {
     let result =
         bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
             .expect("split");
+    assert!(result.report.parts_closed);
 
     assert_eq!(result.part_a.name(), Some("Bridge - Part A"));
     assert_eq!(result.part_b.name(), Some("Bridge - Part B"));
@@ -383,6 +401,7 @@ fn explicit_texture_is_preserved_even_when_every_uv_is_zero() {
     let result =
         bridge_split_mesh_in_world(&zero_uv, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
             .expect("split");
+    assert!(result.report.parts_closed);
     assert!(result.part_a.texture().is_some());
     assert!(result.part_b.texture().is_some());
 }

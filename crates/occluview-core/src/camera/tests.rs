@@ -1,4 +1,4 @@
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 
 use crate::Aabb;
 
@@ -10,6 +10,7 @@ fn cube_bbox() -> Aabb {
 
 mod clip;
 mod framing;
+mod focus;
 mod input;
 mod orbit;
 mod orientation;

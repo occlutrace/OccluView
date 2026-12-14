@@ -4,7 +4,14 @@
 //! scene; [`deviation`] compares moving vertices with the nearest fixed triangle.
 //! Geometry is borrowed and only the exclusion mask is written.
 #![forbid(unsafe_code)]
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::float_cmp))]
+#![cfg_attr(
+    test,
+    expect(
+        clippy::unwrap_used,
+        clippy::float_cmp,
+        reason = "unit tests unwrap fixture setup and compare exact values"
+    )
+)]
 
 mod confidence;
 mod deviation;

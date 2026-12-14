@@ -65,7 +65,7 @@ fn a_real_ctrl_drag_gesture_carries_the_pressed_point_about_the_centre() {
         .as_ref()
         .expect("scene");
     let entry = scene.meshes().iter().find(|e| e.id() == layer).expect("layer");
-    let centre = entry.mesh.bbox_cached().center();
+    let centre = entry.mesh.bbox().center();
 
     assert!(
         (drag.grab_local - target).length() < 0.5,
@@ -133,7 +133,7 @@ fn a_coalesced_ctrl_press_move_release_turns_and_records_one_drag() {
         (entry.transform.transform_point3(target) - target).length() > 0.1,
         "the pressed surface point must go with the cursor"
     );
-    let centre = entry.mesh.bbox_cached().center();
+    let centre = entry.mesh.bbox().center();
     assert!(
         (entry.transform.transform_point3(centre) - centre).length() < 1e-2,
         "Ctrl rotation must turn the scan in place"
@@ -222,7 +222,7 @@ fn a_ctrl_press_ray_picks_and_turns_a_transformed_scan_in_place() {
         .find(|entry| entry.id() == layer)
         .expect("jaw");
     assert_ne!(moved.transform, pose, "the Ctrl gesture must turn the scan");
-    let centre = moved.mesh.bbox_cached().center();
+    let centre = moved.mesh.bbox().center();
     assert!(
         (moved.transform.transform_point3(centre) - pose.transform_point3(centre)).length() < 1e-2,
         "the scan must turn about its own centre"

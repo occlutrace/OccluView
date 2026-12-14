@@ -125,7 +125,10 @@ pub fn observability(
     if count < MIN_SAMPLES {
         return None;
     }
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "count is at most SAMPLE_BUDGET and fits f64 exactly"
+    )]
     let total = count as f64;
     pivot /= total;
 

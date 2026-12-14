@@ -76,8 +76,8 @@ pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, R
         return Err(kernel_error("native CSG returned malformed vertex properties"));
     }
     let mut positions = Vec::with_capacity(properties.len() / property_count);
-    for properties in properties.chunks_exact(property_count) {
-        let position = [properties[0], properties[1], properties[2]];
+    for row in properties.chunks_exact(property_count) {
+        let position = [row[0], row[1], row[2]];
         if !DVec3::from_array(position).is_finite() {
             return Err(kernel_error("native CSG returned non-finite geometry"));
         }

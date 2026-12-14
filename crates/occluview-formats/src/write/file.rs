@@ -15,7 +15,7 @@ use super::{
     MeshWriteReport,
 };
 
-/// Write a mesh to a newly created file; an existing path is an error.
+/// Write a mesh to a newly created file; an existing path is an error. The export is staged in a sibling temporary and published only when complete.
 /// # Errors
 /// Returns [`FormatError`] when the format cannot represent the mesh or the file cannot be created, written, or published; an existing `path` reports [`FormatError::Io`] with [`std::io::ErrorKind::AlreadyExists`].
 pub fn write_mesh_to_new_file(
@@ -27,7 +27,7 @@ pub fn write_mesh_to_new_file(
     write_via_temp(path, mesh, format, options, true)
 }
 
-/// Write a mesh over the file at `path`, creating it when absent; a symlink chain of up to eight links is followed.
+/// Write a mesh over the file at `path`, creating it when absent; a symlink chain of up to eight links is followed. The export is staged in a sibling temporary and replaces the destination only when complete; on Unix an existing destination keeps its file mode.
 /// # Errors
 /// Returns [`FormatError`] when the format cannot represent the mesh, the symlink chain does not resolve, or the destination cannot be written or replaced.
 pub fn write_mesh_overwrite(
@@ -39,7 +39,7 @@ pub fn write_mesh_overwrite(
     write_via_temp(path, mesh, format, options, false)
 }
 
-/// Stage the export in a sibling temporary, sync it, publish it to `path`, removing it on failure.
+/// Stage the export in a temporary sibling of the destination, sync it, publish it, removing the temporary on failure.
 fn write_via_temp(
     path: &Path,
     mesh: &Mesh,

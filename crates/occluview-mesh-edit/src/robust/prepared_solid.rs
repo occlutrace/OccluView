@@ -9,7 +9,8 @@ use super::native_mesh::{
 use super::placement::{checked_placement_determinant, transform_mesh};
 use super::shell_recovery::{build_oriented_solids, recover_shells};
 use super::{
-    invalid_input, kernel_error, position_bounds, RobustCsgError, RobustMesh, SeparatorDisc,
+    invalid_input, kernel_error, position_bounds, RobustCsgError, RobustMesh, RobustSplit,
+    SeparatorDisc,
 };
 
 /// Opaque local-space solid prepared for repeated separator placements.
@@ -33,8 +34,9 @@ impl std::fmt::Debug for PreparedRobustSolid {
 }
 
 /// Build a reusable local-space solid from a closed mesh.
+///
 /// # Errors
-/// Returns `Err` for a bad mesh, an open shell, an empty cluster or a kernel rejection.
+/// Returns `InvalidInput`, `AmbiguousShellWinding` or `Kernel`.
 pub fn prepare_robust_solid(mesh: &RobustMesh) -> Result<PreparedRobustSolid, RobustCsgError> {
     PreparedRobustSolid::new(mesh)
 }
@@ -90,13 +92,15 @@ impl PreparedRobustSolid {
     }
 
     /// Split at a local-to-world column-major 4x3 transform; a negative determinant mirrors.
+    ///
     /// # Errors
-    /// Returns `Err` for a bad transform, a missed or ambiguous cut, or ungroupable parts.
+    /// Returns `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`,
+    /// `KerfSpanningComponent` or `Kernel`.
     pub fn split_with_separator_disc(
         &self,
         transform: &[f64; 12],
         disc: SeparatorDisc,
-    ) -> Result<super::RobustSplit, RobustCsgError> {
+    ) -> Result<RobustSplit, RobustCsgError> {
         split_prepared_with_separator_disc(self, transform, disc)
     }
 
@@ -105,6 +109,7 @@ impl PreparedRobustSolid {
         transform: &[f64; 12],
     ) -> Result<Vec<Manifold>, RobustCsgError> {
         let determinant = checked_placement_determinant(transform)?;
+        // A negative determinant mirrors the mesh; rebuild from reversed-winding local meshes.
         let transformed = if determinant < 0.0 {
             self.inner
                 .local_meshes

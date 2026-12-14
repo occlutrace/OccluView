@@ -193,3 +193,29 @@ fn a_zero_sample_count_is_treated_as_one() {
         "sample count 0 must be clamped before the pipelines are built"
     );
 }
+
+#[test]
+fn point_instance_layout_matches_the_cpu_vertex() {
+    use core::mem::{offset_of, size_of};
+    use occluview_core::Vertex;
+
+    let layout = crate::pipeline::point_instance_layout();
+    assert_eq!(layout.array_stride, size_of::<Vertex>() as u64);
+    assert_eq!(layout.step_mode, wgpu::VertexStepMode::Instance);
+
+    let expected = [
+        (offset_of!(Vertex, position), 0, wgpu::VertexFormat::Float32x3),
+        (offset_of!(Vertex, normal), 1, wgpu::VertexFormat::Float32x3),
+        (offset_of!(Vertex, color), 2, wgpu::VertexFormat::Uint8x4),
+        (offset_of!(Vertex, uv), 3, wgpu::VertexFormat::Float32x2),
+    ];
+    assert_eq!(layout.attributes.len(), expected.len());
+    for (attribute, (offset, shader_location, format)) in
+        layout.attributes.iter().zip(expected)
+    {
+        assert_eq!(
+            (attribute.offset, attribute.shader_location, attribute.format),
+            (offset as u64, shader_location, format)
+        );
+    }
+}

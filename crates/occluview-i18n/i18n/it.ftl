@@ -205,7 +205,7 @@ mesh-exported-unmoved-warnings = { $name } esportato (non spostato) come { $form
 mesh-warning-vertex-colors = colori dei vertici non inclusi
 mesh-warning-uvs = UV non inclusi
 mesh-warning-texture-image = immagine texture non inclusa
-mesh-warning-vertex-alpha = l’alfa dei vertici non è stato scritto
+mesh-warning-vertex-alpha = l’alfa dei vertici non è stata scritta
 mesh-export-warnings = Avvisi di esportazione: { $warnings }
 mesh-export-failed-title = Export livello fallito
 mesh-export-failed-summary = Export livello fallito: { $detail }
@@ -283,8 +283,8 @@ repair-toast-welded = { $count ->
    *[other] saldati { $count } vertici
 }
 repair-toast-slivers = { $count ->
-    [one] rimossa { $count } degenere
-   *[other] rimosse { $count } degeneri
+    [one] rimossa { $count } faccia degenere
+   *[other] rimosse { $count } facce degeneri
 }
 repair-toast-duplicate-faces = { $count ->
     [one] { $count } faccia duplicata
@@ -399,7 +399,7 @@ meshedit-cell-separate-hint = Dividi la zona in una mesh per parte connessa
 meshedit-cell-close-holes = Chiudi i buchi
 meshedit-cell-close-holes-hint = Chiudi solo con le facce vicine marcate. I bordi restano aperti.
 meshedit-sculpt-addremove = Aggiungi / Rimuovi  [1]
-meshedit-sculpt-addremove-hint = Costruisci trascinando; Shift scava. Ctrl/⌘+Shift attenua i piccoli dettagli della superficie. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 1.
+meshedit-sculpt-addremove-hint = Aggiungi materiale trascinando; Shift scava. Ctrl/⌘+Shift attenua i piccoli dettagli della superficie. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 1.
 meshedit-sculpt-smooth = Leviga  [2]
 meshedit-sculpt-smooth-hint = Rilassa trascinando; Shift rafforza la levigatura. Shift+rotella ridimensiona, Ctrl+rotella cambia forza. Tasto: 2.
 meshedit-section-sculpt-tip = Punta
@@ -515,7 +515,7 @@ align-status-no-summary = Nessuna superficie comparabile
 align-mask-fit-everywhere = Adatta ovunque
 align-mask-fit-everywhere-hint = Pulisci ogni marcatura
 align-mask-fit-everywhere-report = Marcature pulite — matching su tutta la scansione
-align-mask-fit-everywhere-report-one = { $name }: contrassegni cancellati
+align-mask-fit-everywhere-report-one = { $name }: marcature cancellate
 align-mask-fit-nowhere = Non adattare da nessuna parte
 align-mask-fit-nowhere-hint = Marca tutta la mesh — matching senza effetto
 align-mask-fit-nowhere-report = Mesh intera marcata — matching senza effetto
@@ -523,7 +523,7 @@ align-mask-fit-nowhere-report-one = { $name }: scansione intera esclusa dalla co
 align-mask-invert = Inverti marcature
 align-mask-invert-hint = Marca le non marcate e viceversa
 align-mask-invert-report = Marcature invertite
-align-mask-invert-report-one = { $name }: contrassegni invertiti
+align-mask-invert-report-one = { $name }: marcature invertite
 align-mask-automatic = Marca automatica
 align-mask-automatic-hint = Adatta solo su una piccola zona a ogni capo
 align-mask-automatic-report = Matching ai capi freccia
@@ -542,8 +542,8 @@ align-status-moved = Punto spostato
 align-status-wrong-scan = Questa scansione non è della coppia — Pulisci e ricomincia
 align-status-one-scan = Una delle scansioni
 align-status-place-first = Prima un punto per scansione
-align-status-scaled = Questa scansione ha un placement scalato, non allineabile
-align-status-pose-refused = Fit finito, ma la sua scansione non c’è più
+align-status-scaled = Questa scansione ha una posa scalata, non allineabile
+align-status-pose-refused = Adattamento finito, ma la sua scansione non c’è più
 align-status-worker-unavailable = Il worker di allineamento si è fermato — riavvia lo strumento
 align-fit-busy = Un adattamento è già in corso — la finestra si sblocca al termine
 align-status-measure-dropped = Misura scartata — il pennello ha i colori
@@ -556,7 +556,7 @@ align-status-measured = Mappa di calore aggiornata
 align-status-aligned-points = Allineato sui punti
 align-status-aligned = Allineato sui punti — esegui Matching preciso per posare le superfici.
 align-status-refined = Matching preciso pronto
-align-status-remeasure = { $reason } — rilancia il matching per misurare
+align-status-remeasure = { $reason } — rilancia Matching preciso per misurare
 align-status-settings-changed = Impostazioni di matching cambiate
 align-status-visibility-changed = Visibilità di una scansione selezionata modificata
 align-drag-moving = Spostamento di { $name } a mano
@@ -767,7 +767,7 @@ bridge-err-unusable = Senza risultato utile. Mesh originale intatta.
 
 align-session-canceled = Allineamento annullato — tutto torna indietro (Ctrl+Z lo riporta)
 align-session-closed = Allineamento chiuso
-align-session-closed-running = Allineamento chiuso — un fit girava ed è stato mollato, tutto come lo vedevi
+align-session-closed-running = Allineamento chiuso — un adattamento era in corso ed è stato scartato, tutto come lo vedevi
 align-session-kept = Allineamento tenuto — esporta la scansione per scriverlo
 
 recent-clear = Pulisci recenti
@@ -883,7 +883,7 @@ align-job-refine = Rifinisco…
 align-job-measure = Misuro…
 align-markings-dropped = Marcature mollate — la superficie è cambiata dopo
 
-## Worker-built align failures.
+## Align failures and status lines.
 
 align-fail-no-surface-fixed = La scansione fissa non ha superficie utile
 align-fail-no-surface-moving = La scansione mobile non ha superficie utile
@@ -901,12 +901,11 @@ align-status-stepped = Passi nella storia
 align-status-moving-hand = Muovo a mano
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
-## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostra i contatti
 layer-menu-hide-contacts = Nascondi i contatti
 
 contact-title = Contatti occlusali
-contact-close-hint = Chiudere la lettura e togliere i segni da entrambe le scansioni
+contact-close-hint = Chiudi la lettura e togli i segni da entrambe le scansioni
 contact-against = { $subject } contro { $antagonist }
 contact-unknown-layer = una scansione non più aperta
 
@@ -919,7 +918,7 @@ contact-load-label = rosso a
 contact-load-suffix = mm
 contact-load-hint = La profondità a cui questa scala raggiunge il rosso. Spostarla ricolora la mappa già misurata, senza rimisurare.
 contact-flatten = Un colore per contatto
-contact-flatten-hint = Ridurre ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della profondità dentro ogni segno.
+contact-flatten-hint = Riduci ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della profondità dentro ogni segno.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Misurato contro
 contact-antagonist-pick-hint = La scansione più vicina viene scelta automaticamente. Scegli un altro livello per misurarlo invece.
@@ -954,11 +953,11 @@ contact-opened = Lettura dei contatti su { $label }
 contact-closed = Lettura dei contatti chiusa
 help-section-contacts = Contatti occlusali
 help-hintline-contacts = Clic destro su un livello · Mostra i contatti · il cursore «rosso a» ricolora · Esc chiude
-help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Leggere i contatti occlusali contro la scansione antagonista
-help-hint-contacts-read-the-contact-depth-under-the-cursor = Leggere la profondità del contatto sotto il puntatore, su entrambe le arcate
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Spostare la profondità in cui la scala raggiunge il rosso
-help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Passare tra soli segni e tutto l’avvicinamento
-help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Chiudere la lettura e togliere i segni da entrambe le scansioni
+help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Leggi i contatti occlusali contro la scansione antagonista
+help-hint-contacts-read-the-contact-depth-under-the-cursor = Leggi la profondità del contatto sotto il puntatore, su entrambe le arcate
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Sposta la profondità in cui la scala raggiunge il rosso
+help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Passa tra soli segni e tutto l’avvicinamento
+help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Chiudi la lettura e togli i segni da entrambe le scansioni
 contact-legend-gap = gioco fino a { $mm } mm
 contact-stats-balance = Area per lato
 contact-stats-balance-hover = Area di contatto divisa dalla linea mediana: prima / dopo la linea

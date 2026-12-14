@@ -71,7 +71,8 @@ fn cap_open_part_from_loops(
     apply_cap_plan(mesh, &loops, plan, provenance)
 }
 
-/// Cap clean regions, skip untriangulable ones; other failures fail the part.
+/// Skip refused rims and untriangulable regions; containment, bounds or empty-result
+/// failures fail the part.
 fn cap_open_part_from_loops_best_effort(
     mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,

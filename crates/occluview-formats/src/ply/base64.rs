@@ -1,5 +1,5 @@
 // Each cast keeps the byte selected by the preceding shift.
-#![allow(clippy::cast_possible_truncation)]
+#![expect(clippy::cast_possible_truncation)]
 
 /// Decode standard base64. A partial final group requires padding; ASCII
 /// whitespace is ignored and malformed or non-canonical input yields `None`.

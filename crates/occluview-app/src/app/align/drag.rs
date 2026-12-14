@@ -151,7 +151,7 @@ impl SceneContext<'_> {
         let mapped = if inverse.is_finite() {
             inverse.transform_point3(hit.point)
         } else {
-            entry.mesh.bbox_cached().center()
+            entry.mesh.bbox().center()
         };
         self.tools.align.drag = Some(AlignDrag {
             layer: hit.layer_id,
@@ -272,7 +272,7 @@ impl SceneContext<'_> {
     ) -> Option<(Vec3, TurnFrame)> {
         let scene = self.document.scene.as_ref()?;
         let entry = layer_of(scene, drag.layer)?;
-        let bounds = entry.mesh.bbox_cached();
+        let bounds = entry.mesh.bbox();
         let pose_scale = entry
             .transform
             .matrix3

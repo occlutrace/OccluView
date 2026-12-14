@@ -1,5 +1,6 @@
-use super::*;
 use std::time::Duration;
+
+use super::*;
 
 #[test]
 fn fallback_queue_reads_reject_files_just_over_the_protocol_limit() -> Result<()> {
@@ -148,10 +149,9 @@ fn native_request_is_claimed_until_queue_ack_is_published() -> Result<()> {
 
     let mut queued = take_open_requests_in(&dir);
     assert_eq!(queued.len(), 1);
-    let delivery = queued[0]
-        .native_delivery
-        .take()
-        .expect("native requests require a queue acknowledgement");
+    let Some(delivery) = queued[0].native_delivery.take() else {
+        panic!("native requests require a queue acknowledgement");
+    };
     assert!(!open_path.exists());
     assert!(delivery.processing_path.exists());
     assert!(!delivery.ack_path.exists());

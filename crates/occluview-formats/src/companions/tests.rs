@@ -57,6 +57,14 @@ fn obj_file_refuses_unrepresented_used_material_properties() {
 }
 
 #[test]
+fn an_empty_usemtl_clears_the_face_material() {
+    assert_eq!(
+        used_face_material(b"usemtl first\nusemtl\nf 1 2 3\n"),
+        None
+    );
+}
+
+#[test]
 fn unnamed_obj_faces_keep_legacy_companions_after_an_unused_material_switch() {
     let directory = tempfile::tempdir().expect("directory");
     let path = directory.path().join("scan.obj");
@@ -579,5 +587,33 @@ fn a_material_library_symlinked_outside_the_mesh_folder_is_ignored() {
     assert!(
         material_image(&mesh, obj).expect("material lookup").is_none(),
         "a library symlinked outside the mesh folder must not be read"
+    );
+}
+
+#[test]
+fn a_ply_texture_file_outside_the_mesh_folder_is_refused() {
+    let directory = tempfile::tempdir().expect("directory");
+    let folder = directory.path().join("mesh");
+    std::fs::create_dir(&folder).expect("mesh folder");
+    std::fs::write(directory.path().join("secret.png"), textured_png()).expect("outside image");
+    let path = folder.join("scan.ply");
+    let bytes = seamed_ply("../secret.png");
+    assert!(
+        locate(&path, LocateKind::Ply, &bytes)
+            .expect("lookup")
+            .is_none(),
+        "a PLY TextureFile must not read outside the mesh folder"
+    );
+}
+
+#[test]
+fn a_long_option_list_is_stripped_without_quadratic_removal() {
+    let line = format!("map_Kd {}atlas.png", "-unknown ".repeat(200_000));
+    let started = std::time::Instant::now();
+    assert_eq!(directives(line.as_bytes(), "map_Kd"), ["atlas.png"]);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "stripping options took {:?}",
+        started.elapsed()
     );
 }

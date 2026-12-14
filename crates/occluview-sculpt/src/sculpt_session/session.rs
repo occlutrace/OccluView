@@ -1,7 +1,11 @@
-//! Session construction, accessors, scratch helpers, the wall-thickness memo and dab safety
-//! checks. Stroke and undo logic live in `history.rs`.
+//! Session construction, accessors, scratch helpers, normal rebuilds, the
+//! wall-thickness memo and dab safety checks.
+//!
+//! Stroke lifecycle and undo records live in `history.rs`; low-level stroke
+//! marking and dirty-batch helpers live here.
 
 use glam::{DVec3, Vec3};
+use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 
 use super::*;
 use crate::TopologyRevision;
@@ -208,15 +212,18 @@ impl SculptSession {
         self.topo_revision.0
     }
 
+    /// Number of live vertices.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
 
+    /// Set the tip stamp used by subsequent dabs.
     pub fn set_brush_tip(&mut self, tip: TipStamp) {
         self.brush_tip = tip;
     }
 
-    /// Set the bearing for the next dab, mesh-local; a zero or non-finite axis is ignored.
+    /// Set the bearing for the next dab, mesh-local. An axis that is absent,
+    /// non-finite or has length at most 1e-12 stores `None`.
     pub fn set_dab_axis(&mut self, axis: Option<DVec3>) {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
@@ -334,8 +341,6 @@ impl SculptSession {
     }
 
     fn refresh_all_display_normals(&mut self) {
-        use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
-
         let vertex_count = self.verts.len() / 3;
         let mut source_normals = accumulate_smooth_normals(vertex_count, &self.tris, |index| {
             let offset = index * 3;
@@ -381,7 +386,7 @@ impl SculptSession {
         };
     }
 
-    /// Enable the footprint report. Never changes a geometry verdict.
+    /// Enable the footprint report in later live traces; it does not change geometry.
     pub fn set_live_trace_audit(&mut self, enabled: bool) {
         self.live_trace_audit = enabled;
     }
@@ -460,8 +465,8 @@ impl SculptSession {
         self.ensure_wall_probe();
     }
 
-    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing at most
-    /// `budget` uncached groups and returning the number of fresh readings.
+    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing
+    /// at most `budget` uncached groups; invalid arguments return 0. Returns the fresh count.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -492,7 +497,7 @@ impl SculptSession {
         computed
     }
 
-    pub(super) fn ensure_wall_probe(&mut self) {
+    fn ensure_wall_probe(&mut self) {
         if self.wall_probe.is_none() {
             let opening_verts = std::mem::take(&mut self.opening_verts);
             let opening_tris = std::mem::take(&mut self.opening_tris);
@@ -593,7 +598,11 @@ impl SculptSession {
         &self.topology
     }
 
-    /// Whether this dab would give any region point a nonzero weight.
+    /// Whether any point in `dab`'s footprint has a nonzero weight.
+    ///
+    /// Prepares the dab like [`SculptSession::dab`]: it may reseed the cached
+    /// hit, snapshot the footprint and update sheet axes and diagnostics, but it
+    /// moves no vertex. An invalid dab returns `false`.
     pub fn dab_reaches_surface(&mut self, dab: &Dab) -> bool {
         if !self.prepare_dab(dab) {
             return false;
@@ -605,7 +614,7 @@ impl SculptSession {
         reaches
     }
 
-    /// True when every live face passes [`Self::triangle_final_is_safe`] against its baseline.
+    /// True when every live face passes `triangle_final_is_safe` against its baseline.
     pub fn is_apply_safe(&self) -> bool {
         let point = |verts: &[f32], vertex: u32| {
             let offset = vertex as usize * 3;
@@ -656,21 +665,11 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     component
 }
 
-pub(super) struct GroupPositionIter<'a> {
+#[derive(Clone)]
+struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,
     next: u32,
-}
-
-/// Restarts at the first group; `GroupGrid::build` clones before consuming.
-impl Clone for GroupPositionIter<'_> {
-    fn clone(&self) -> Self {
-        GroupPositionIter {
-            verts: self.verts,
-            topology: self.topology,
-            next: 0,
-        }
-    }
 }
 
 impl Iterator for GroupPositionIter<'_> {

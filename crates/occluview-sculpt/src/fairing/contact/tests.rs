@@ -52,6 +52,20 @@ fn block_normal_ignores_directions_after_three_normals() {
     assert_eq!(contact.tangent(DVec3::new(1.0, 1.0, 1.0)).length(), 0.0);
 }
 
+#[test]
+fn block_normal_drops_non_finite_and_zero_directions() {
+    let mut contact = FairingContact::free(DVec3::ZERO);
+    for normal in [
+        DVec3::ZERO,
+        DVec3::new(f64::NAN, 0.0, 0.0),
+        DVec3::new(f64::INFINITY, 0.0, 0.0),
+    ] {
+        contact.block_normal(normal);
+    }
+    assert_eq!(contact.normal_count, 0);
+    assert_eq!(contact.tangent(DVec3::X), DVec3::X);
+}
+
 struct Segment;
 
 impl FairingSurface for Segment {
@@ -248,4 +262,69 @@ fn contact_search_is_outside_the_coupled_linear_iterations() {
         queries < 12 * n,
         "{queries} exact contact queries for {n} rows"
     );
+}
+
+#[test]
+fn constraint_clamps_the_public_solve_and_runs_the_active_set() {
+    let mut out = Vec::new();
+    let stats = fair_selection_with_constraint(
+        &Segment,
+        &[(0, 1.0), (1, 1.0)],
+        1.0,
+        &mut FairingScratch::default(),
+        &mut out,
+        |_, _, proposed| {
+            let mut contact = FairingContact::free(proposed);
+            if proposed.x < 0.5 {
+                contact.position.x = 0.5;
+                contact.block_normal(DVec3::X);
+            }
+            contact
+        },
+    );
+    assert!(stats.outer_steps > 0);
+    let x0 = out
+        .iter()
+        .find(|&&(vertex, _)| vertex == 0)
+        .expect("the clamped vertex moves")
+        .1;
+    let x1 = out
+        .iter()
+        .find(|&&(vertex, _)| vertex == 1)
+        .expect("the free vertex moves")
+        .1;
+    assert!((x0.x - 0.5).abs() < 1e-12, "{x0:?}");
+    assert!((x1.x - 0.75).abs() < 1e-7, "{x1:?}");
+}
+
+#[test]
+fn constraint_clamp_respects_fractional_weight_scale() {
+    let mut out = Vec::new();
+    fair_selection_with_constraint(
+        &Segment,
+        &[(0, 1.0), (1, 0.5)],
+        1.0,
+        &mut FairingScratch::default(),
+        &mut out,
+        |vertex, _, proposed| {
+            let mut contact = FairingContact::free(proposed);
+            if vertex == 1 && proposed.x < 0.9 {
+                contact.position.x = 0.9;
+                contact.block_normal(DVec3::X);
+            }
+            contact
+        },
+    );
+    let x0 = out
+        .iter()
+        .find(|&&(vertex, _)| vertex == 0)
+        .expect("the free vertex moves")
+        .1;
+    let x1 = out
+        .iter()
+        .find(|&&(vertex, _)| vertex == 1)
+        .expect("the clamped vertex moves")
+        .1;
+    assert!((x0.x - 0.4).abs() < 1e-7, "{x0:?}");
+    assert!((x1.x - 0.9).abs() < 1e-7, "{x1:?}");
 }

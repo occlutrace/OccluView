@@ -92,7 +92,8 @@ pub enum RobustCsgError {
     /// One physical component reaches both sides of the removed slab.
     #[error("physical result component {component} spans the separator kerf")]
     KerfSpanningComponent {
-        /// Index of the offending component in result order.
+        /// Index of the offending component in kernel decomposition order across all transformed
+        /// source solids, before parts are sorted by bounds.
         component: usize,
     },
     /// A tested mesh intersects the tolerance-shrunk separator, or the clearance overlap volume is not finite.
@@ -106,7 +107,8 @@ pub enum RobustCsgError {
         /// Why the shell is unsupported.
         reason: String,
     },
-    /// The placement transform is singular, ill-conditioned, or maps to non-finite positions.
+    /// The placement transform has non-finite entries, a zero, non-finite or ill-conditioned
+    /// linear part, or maps to non-finite positions.
     #[error("invalid robust CSG placement transform: {reason}")]
     InvalidTransform {
         /// What is wrong with the transform.

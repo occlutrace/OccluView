@@ -70,6 +70,19 @@ fn overwrite_temp_files_are_unique_siblings_of_the_destination() {
     std::fs::remove_file(second_path).expect("remove second temp");
 }
 
+#[test]
+fn a_long_destination_file_name_still_gets_a_sibling_temporary() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory
+        .path()
+        .join(format!("{}.obj", "a".repeat(240)));
+    let (temporary, file) =
+        create_export_temp(&destination, None).expect("a long destination name");
+    drop(file);
+    assert_eq!(temporary.parent(), destination.parent());
+    std::fs::remove_file(temporary).expect("remove temp");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_staged_overwrite_takes_the_destination_mode() {
@@ -182,5 +195,30 @@ fn a_missing_path_and_a_dangling_link_resolve_to_the_missing_target() {
     assert_eq!(
         resolve_overwrite_destination(&link).expect("dangling link"),
         missing
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_copy_publish_removes_the_partial_destination() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let temporary = directory.path().join("staged.tmp");
+    std::fs::create_dir(&temporary).expect("directory source");
+    let destination = directory.path().join("scan.obj");
+
+    let error = publish_by_exclusive_copy(&temporary, &destination)
+        .expect_err("copying a directory fails");
+    assert_ne!(
+        error.kind(),
+        std::io::ErrorKind::AlreadyExists,
+        "the destination was newly created by this publish"
+    );
+    assert!(
+        !destination.exists(),
+        "a failed copy must remove the destination it created"
+    );
+    assert!(
+        temporary.exists(),
+        "the staged source stays for the caller to remove"
     );
 }

@@ -108,13 +108,13 @@ fn about_header(
             ui.add(egui::Image::new((logo.id(), egui::vec2(48.0, 48.0))));
         }
         ui.label(
-            egui::RichText::new(locale.text(message_id!("about-title")))
+            egui::RichText::new(locale.tr(message_id!("about-title")))
                 .size(19.0)
                 .strong()
                 .color(ui_theme::ThemeTokens::from_ui(ui).text()),
         );
         ui.label(
-            egui::RichText::new(locale.text(message_id!("about-tagline")))
+            egui::RichText::new(locale.tr(message_id!("about-tagline")))
                 .size(12.0)
                 .color(ui_theme::ThemeTokens::from_ui(ui).text_weak()),
         );

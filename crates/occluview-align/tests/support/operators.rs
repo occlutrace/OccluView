@@ -2,6 +2,7 @@
 //! triangle sums, not solver values. Clipping follows Sutherland and Hodgman.
 
 use glam::DVec3;
+
 use occluview_align::Rigid;
 
 use super::arch;
@@ -10,8 +11,11 @@ use super::{NoiseSpec, Rng, SyntheticMesh};
 /// Parameter windows for [`crop_by_area`].
 #[derive(Clone, Copy)]
 pub enum CropWindow {
+    /// Window centered on the midpoint of the parameter range.
     Centered,
+    /// Window anchored at the smallest parameter.
     OneSided,
+    /// Two windows of half the fraction each, one at each end of the range.
     TwoIslands,
 }
 
@@ -160,7 +164,9 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     out
 }
 
-/// Rebuild with cell counts scaled by `sqrt(factor)`; `factor == 1` restores the fixture grid.
+/// Rebuild with cell counts scaled by `sqrt(factor)` and clamped as in
+/// `arch::dental_arch`. `factor == 1` selects the fixed 193x47 remesh with
+/// offset 0.37; a mesh without `spec` starts from `ArchSpec::default()`.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut spec = mesh.spec.clone().unwrap_or_default();
     if (factor - 1.).abs() < 1e-12 {
@@ -246,6 +252,7 @@ pub fn invert_winding(mesh: &SyntheticMesh, mixed: bool) -> SyntheticMesh {
     out
 }
 
+/// Scale every position coordinate by `factor` about the origin.
 pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
     for x in &mut out.positions {
@@ -273,6 +280,7 @@ pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     mask
 }
 
+/// Raise the vertices in the one-sided `fraction` window by `lift_mm` along +z.
 pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> SyntheticMesh {
     let patch = crop_by_area(mesh, fraction, CropWindow::OneSided);
     let cutoff = patch
@@ -289,6 +297,7 @@ pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> Synth
     out
 }
 
+/// Append a copy of `mesh` for each `i` in `1..copies`, shifted `i * pitch_mm` along +x.
 pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
     for i in 1..copies {
@@ -349,6 +358,7 @@ pub fn density_pair(spec: &arch::ArchSpec) -> [SyntheticMesh; 2] {
     [arch::dental_arch(&sparse), arch::dental_arch(&dense)]
 }
 
+/// Append a copy of `mesh` shifted 2 mm along +z.
 pub fn twin_surfaces(mesh: &SyntheticMesh) -> SyntheticMesh {
     let mut twin = mesh.clone();
     let mut outer = mesh.clone();

@@ -50,7 +50,8 @@ pub enum AlignmentInputError {
     NonFinite {
         /// Group containing the scalar.
         field: InputField,
-        /// Offset within that group.
+        /// Offset within that field's scalar sequence, across all seeds or
+        /// landmarks.
         index: usize,
     },
 }
@@ -71,7 +72,8 @@ pub enum RegionPolicy {
     /// Every unmasked triangle.
     #[default]
     AllEligible,
-    /// Selects every unmasked triangle; there is no separate region input.
+    /// No reference ROI mask is part of the input, so this policy selects every
+    /// unmasked triangle like `AllEligible`.
     ReferenceRoi,
 }
 
@@ -84,9 +86,11 @@ pub struct SearchSettings {
     pub profile: SearchProfile,
     /// Returned pose cap, effective range 1 through 5.
     pub top_k: usize,
-    /// Which triangles may match.
+    /// Which triangles may match; no ROI mask input exists, so both policies
+    /// select every unmasked triangle.
     pub reference_regions: RegionPolicy,
-    /// Wall allowance including validation.
+    /// Wall allowance including validation; the effective limit is the smaller
+    /// of this and `SearchControl`'s wall limit.
     pub wall_limit: Duration,
 }
 

@@ -23,7 +23,6 @@ pub(super) struct FairingJob {
     pub(super) target: f64,
     settled: f64,
     steps: usize,
-    done: bool,
     feature_size_mm: f64,
     persist_warm_start: bool,
 }
@@ -38,8 +37,9 @@ fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
 }
 
 impl FairingJob {
-    /// Returns `None` for an empty or immovable selection, an invalid weight or
-    /// vertex id, or a non-positive or non-finite feature size.
+    /// Returns `None` for an empty selection, a duplicated selected vertex, a
+    /// non-finite weight or one outside `0..=1`, a selected or neighbor id at or
+    /// above `vertex_count`, a non-positive or non-finite feature size, or no movable row.
     pub(super) fn new<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -55,7 +55,8 @@ impl FairingJob {
         )
     }
 
-    /// [`new`] with an explicit row order and warm-start policy.
+    /// [`new`] with an explicit row order and warm-start policy: `General`
+    /// graph-orders rows and keeps the warm start; `Brush` keeps selection order and clears it.
     pub(super) fn new_with_policy<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -130,31 +131,26 @@ impl FairingJob {
             target,
             settled,
             steps: 0,
-            done: false,
             feature_size_mm,
             persist_warm_start,
         })
     }
 
-    /// Advance the solve by at most `steps` iterations; true when complete or stuck.
-    pub(super) fn advance(&mut self, steps: usize) -> bool {
+    /// Advance the solve by at most `steps` iterations; stops at convergence,
+    /// breakdown or the global `MAX_SOLVE_STEPS` cap.
+    pub(super) fn advance(&mut self, steps: usize) {
         for _ in 0..steps {
-            if self.done {
-                break;
-            }
             if self.steps >= MAX_SOLVE_STEPS
                 || self.rz <= 0.0
                 || dot(&self.r, &self.r) <= self.target
                 || self.settled <= SOLVE_SETTLED_MM
             {
-                self.done = true;
                 break;
             }
             self.operator
                 .multiply(&self.diagonal, &self.p, &mut self.ap);
             let denominator = dot(&self.p, &self.ap);
             if !denominator.is_finite() || denominator <= 1e-30 {
-                self.done = true;
                 break;
             }
             let alpha = self.rz / denominator;
@@ -212,8 +208,6 @@ impl FairingJob {
             self.rz = next;
             self.steps += 1;
         }
-        self.done |= self.steps >= MAX_SOLVE_STEPS;
-        self.done
     }
 
     /// Recycle row storage; general jobs keep a warm start, brush jobs drop it.
@@ -241,6 +235,7 @@ impl FairingJob {
     }
 
     /// Targets are relative to the surface passed to `new`, never an intermediate iterate.
+    /// Zero-weight rows, non-finite results and moves not longer than `1e-15` mm are omitted.
     pub(super) fn targets(&self, out: &mut Vec<(u32, DVec3)>) {
         out.clear();
         for (row, &(vertex, weight)) in self.selection.iter().enumerate() {
