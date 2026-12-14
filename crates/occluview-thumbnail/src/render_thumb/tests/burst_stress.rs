@@ -1,3 +1,5 @@
+//! Concurrent request bursts over the shared job gate and thumbnail caches.
+
 use std::thread;
 
 use crate::placeholder::PlaceholderKind;
@@ -373,4 +375,67 @@ fn assert_burst_verdict(
             assert_eq!(&pixels, expected, "{label} verdict drifted");
         }
     }
+}
+
+#[test]
+fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
+    let spec = ThumbnailSpec {
+        size_px: 96,
+        ..Default::default()
+    };
+    let timeout = Duration::from_secs(5);
+    let mut paths = Vec::new();
+
+    for index in 0..24 {
+        paths.push(fixtures::write_mixed_folder_fixture(
+            &format!("noise-{index}.txt"),
+            b"not a mesh",
+        ));
+    }
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-a.obj",
+        fixtures::colored_obj_cube().as_bytes(),
+    ));
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-b.stl",
+        &fixtures::binary_stl_cube(),
+    ));
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-c.ply",
+        fixtures::colored_ply_cube(),
+    ));
+
+    let handles = paths
+        .iter()
+        .cloned()
+        .map(|path| {
+            thread::spawn(move || {
+                let pixels =
+                    render_thumbnail_file_or_placeholder_with_timeout(&path, spec, timeout);
+                (path, pixels)
+            })
+        })
+        .collect::<Vec<_>>();
+
+    let mut supported_count = 0;
+    for handle in handles {
+        let (path, pixels) = handle
+            .join()
+            .expect("thumbnail worker thread should not panic");
+        let extension = path.extension().and_then(|extension| extension.to_str());
+        if matches!(extension, Some("obj" | "stl" | "ply")) {
+            supported_count += 1;
+            assert_ne!(
+                pixels,
+                placeholder_thumbnail(spec),
+                "supported thumbnail fell back to placeholder in mixed folder burst: {}",
+                path.display()
+            );
+            assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
+        } else {
+            assert_eq!(pixels, placeholder_thumbnail(spec));
+        }
+        let _ = fs::remove_file(path);
+    }
+    assert_eq!(supported_count, 3);
 }

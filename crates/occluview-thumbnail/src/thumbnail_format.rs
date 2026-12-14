@@ -54,7 +54,7 @@ fn looks_like_obj_text(bytes: &[u8]) -> bool {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
         let line = &line[..line.len().min(MAX_RECORD_BYTES)];
         let text = String::from_utf8_lossy(line);
-        let text = text.trim_start().trim_start_matches('\u{feff}');
+        let text = text.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace());
         if text.is_empty() || text.starts_with('#') {
             continue;
         }
