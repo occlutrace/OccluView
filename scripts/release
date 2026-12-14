@@ -28,9 +28,9 @@ if [[ -n "$(git ls-remote --tags origin "refs/tags/$release_tag")" ]]; then
   exit 1
 fi
 
-# Tag and push; package-msi.yml builds and publishes on hosted runners.
-gh workflow enable package-msi.yml --repo "$release_repo"
+# Tag and push; package.yml builds and publishes on hosted runners.
+gh workflow enable package.yml --repo "$release_repo"
 git tag -a "$release_tag" "$release_sha" -m "OccluView $release_version"
 git push origin "refs/tags/$release_tag"
-printf 'Handed off %s (%s) to https://github.com/%s/actions/workflows/package-msi.yml\n' \
+printf 'Handed off %s (%s) to https://github.com/%s/actions/workflows/package.yml\n' \
   "$release_tag" "$release_sha" "$release_repo"
