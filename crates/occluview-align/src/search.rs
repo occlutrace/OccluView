@@ -354,10 +354,12 @@ mod tests {
 
     use glam::{DAffine3, DQuat, DVec3};
 
+    use occluview_geometry::surface::{CancelFlag, Soup};
+
     use super::{canonical_seed, search_alignment};
     use crate::{
-        AlignmentInput, CancelFlag, Completion, EvidenceReason, InputCheck, MeshInput, Rigid,
-        SearchControl, SearchSettings, Soup,
+        AlignmentInput, Completion, EvidenceReason, InputCheck, MeshInput, Rigid, SearchControl,
+        SearchSettings,
     };
 
     #[test]
