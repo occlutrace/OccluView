@@ -87,7 +87,7 @@ struct SculptDeltaLayout {
     index_copy_bytes: u64,
     wireframe_copy_bytes: u64,
     wireframe_index_count: u32,
-    draw_wireframe: bool,
+    has_wireframe_buffer: bool,
 }
 
 impl GpuMesh {
@@ -95,6 +95,8 @@ impl GpuMesh {
     ///
     /// Returns `None` when `delta` is stale for the live counts, an update is
     /// out of order or out of range, or a buffer cannot grow within the device limit.
+    /// `draw_wireframe` requires the entry's wireframe index buffer to exist; when
+    /// it does, every wireframe row touched by the delta is refreshed.
     pub(crate) fn write_sculpt_delta(
         &mut self,
         device: &wgpu::Device,
@@ -134,36 +136,10 @@ impl GpuMesh {
         let live_index_count = u32::try_from(delta.live_index_count).ok()?;
         let base_triangles = delta.base_index_count / 3;
         let live_triangles = delta.live_index_count / 3;
-        if !delta
-            .updated_vertices
-            .windows(2)
-            .all(|pair| pair[0].vertex < pair[1].vertex)
-            || delta
-                .updated_vertices
-                .iter()
-                .any(|update| update.vertex as usize >= delta.base_vertex_count)
-            || !delta
-                .face_updates
-                .windows(2)
-                .all(|pair| pair[0].triangle < pair[1].triangle)
-            || delta.face_updates.iter().any(|update| {
-                update.triangle as usize >= live_triangles
-                    || update
-                        .indices
-                        .iter()
-                        .any(|&index| index as usize >= vertex_count)
-            })
+        if !delta_updates_are_ordered_and_in_range(delta, vertex_count, live_triangles)
+            || !every_new_triangle_has_an_update(delta, base_triangles, live_triangles)
         {
             return None;
-        }
-        for triangle in base_triangles..live_triangles {
-            if delta
-                .face_updates
-                .binary_search_by_key(&(triangle as u32), |update| update.triangle)
-                .is_err()
-            {
-                return None;
-            }
         }
         let draw_indices = usize::try_from(self.index_count)
             .ok()?
@@ -191,7 +167,7 @@ impl GpuMesh {
                 .ok()?
                 .checked_mul(4)? as u64,
             wireframe_index_count: u32::try_from(draw_triangles.checked_mul(6)?).ok()?,
-            draw_wireframe: self.wireframe_index_buffer.is_some(),
+            has_wireframe_buffer: self.wireframe_index_buffer.is_some(),
         })
     }
 
@@ -215,7 +191,7 @@ impl GpuMesh {
             self.ensure_index_capacity(device, queue, layout.index_bytes, layout.index_copy_bytes)?;
         stats.buffers_grown += grown;
         stats.bytes_copied += copied;
-        if layout.draw_wireframe {
+        if layout.has_wireframe_buffer {
             let (grown, copied) = self.ensure_wireframe_capacity(
                 device,
                 queue,
@@ -331,14 +307,10 @@ impl GpuMesh {
         } else {
             self.wireframe_index_count = 0;
         }
-        if !vertices.is_empty() {
-            queue.write_buffer(&self.vertex_buffer, 0, bytemuck::cast_slice(vertices));
-            stats.bytes_written += vertex_bytes;
-        }
-        if !indices.is_empty() {
-            queue.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(indices));
-            stats.bytes_written += index_bytes;
-        }
+        queue.write_buffer(&self.vertex_buffer, 0, bytemuck::cast_slice(vertices));
+        stats.bytes_written += vertex_bytes;
+        queue.write_buffer(&self.index_buffer, 0, bytemuck::cast_slice(indices));
+        stats.bytes_written += index_bytes;
         stats.faces_written = u32::try_from(indices.len() / 3).unwrap_or(u32::MAX);
         self.vertex_count = vertex_count;
         self.live_index_count = index_count;
@@ -421,6 +393,39 @@ impl GpuMesh {
         self.wireframe_index_capacity_bytes = capacity;
         Some((1, copied))
     }
+}
+
+/// `updated_vertices` strictly ascending and inside the base range; `face_updates`
+/// strictly ascending, inside the live triangles and indexing vertices below `vertex_count`.
+fn delta_updates_are_ordered_and_in_range(
+    delta: &SculptTopologyDelta,
+    vertex_count: usize,
+    live_triangles: usize,
+) -> bool {
+    delta.updated_vertices.windows(2).all(|pair| pair[0].vertex < pair[1].vertex)
+        && delta
+            .updated_vertices
+            .iter()
+            .all(|update| (update.vertex as usize) < delta.base_vertex_count)
+        && delta.face_updates.windows(2).all(|pair| pair[0].triangle < pair[1].triangle)
+        && delta.face_updates.iter().all(|update| {
+            (update.triangle as usize) < live_triangles
+                && update.indices.iter().all(|&index| (index as usize) < vertex_count)
+        })
+}
+
+/// Every triangle slot added after the base index count carries an update.
+fn every_new_triangle_has_an_update(
+    delta: &SculptTopologyDelta,
+    base_triangles: usize,
+    live_triangles: usize,
+) -> bool {
+    (base_triangles..live_triangles).all(|triangle| {
+        delta
+            .face_updates
+            .binary_search_by_key(&(triangle as u32), |update| update.triangle)
+            .is_ok()
+    })
 }
 
 /// Double capacity until `required_bytes` fits, copy up to `copy_bytes`, and refuse sizes above the device limit.
