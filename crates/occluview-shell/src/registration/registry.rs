@@ -5,9 +5,11 @@ use windows::Win32::System::Registry::{
     REG_VALUE_TYPE,
 };
 
+/// Owned registry key handle closed on drop.
 pub(super) struct RegistryKey(HKEY);
 
 impl RegistryKey {
+    /// Raw handle valid until this guard is dropped.
     pub(super) const fn raw(&self) -> HKEY {
         self.0
     }
