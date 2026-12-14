@@ -17,7 +17,7 @@ pub use occluview_geometry::TipStamp as SculptTipStamp;
 /// Fraction of the radius that holds the cylinder weight at `1.0`.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_CYLINDER_PLATEAU: f32 = CYLINDER_PLATEAU as f32;
-/// Distance from the knife axis to zero weight, as a fraction of the radius.
+/// Transverse semi-axis of the knife footprint, as a fraction of the radius.
 #[allow(clippy::cast_possible_truncation)]
 pub const SCULPT_KNIFE_CROSS_SHARE: f32 = KNIFE_CROSS_RADIUS_SHARE as f32;
 const SEGMENTS: usize = 32;
@@ -111,7 +111,8 @@ impl SculptBrushUniform {
     }
 }
 
-/// CPU mirror of the WGSL `sculpt_brush_field`. Returns 0 for a non-finite or non-positive radius.
+/// CPU counterpart of the WGSL `sculpt_brush_field`: same value for a finite
+/// radius; returns 0 for a non-finite or non-positive radius.
 #[allow(clippy::cast_possible_truncation)]
 #[must_use]
 pub fn sculpt_footprint_field(
@@ -246,7 +247,11 @@ fn normalized_strength(strength: f32) -> f32 {
     }
 }
 
-/// Tool length as a multiple of the brush radius, in `0.65..=2.60`; NaN and -inf give `MIN`, +inf `MAX`.
+/// Tool length as a multiple of the brush radius, from `0.65` at zero strength
+/// to `2.60` at full strength.
+///
+/// `strength` is clamped to `0..=1`; NaN and negative infinity map to the low
+/// end and positive infinity to the high end.
 #[must_use]
 pub fn sculpt_tool_length(strength: f32) -> f32 {
     const MIN: f32 = 0.65;
@@ -254,7 +259,11 @@ pub fn sculpt_tool_length(strength: f32) -> f32 {
     MIN + (MAX - MIN) * normalized_strength(strength)
 }
 
-/// Surface tint intensity in `0.035..=0.175`; the floor keeps the cursor visible at low strength.
+/// Surface tint intensity in `0.035..=0.175`, rising with strength; the floor
+/// keeps the cursor visible at zero strength.
+///
+/// `strength` is clamped to `0..=1`; NaN and negative infinity map to the low
+/// end and positive infinity to the high end.
 #[must_use]
 pub fn sculpt_surface_light_intensity(strength: f32) -> f32 {
     0.035 + 0.14 * normalized_strength(strength).powf(1.2)

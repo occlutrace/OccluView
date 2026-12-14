@@ -52,12 +52,14 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
 }
 
 /// A texture resident on the GPU with its view, sampler and group-2 bind group.
+///
+/// Only `bind_group` and the `view`/`sampler` accessors are read. The texture,
+/// view, sampler and contact-field sentinel are owned here so they outlive the
+/// bind group.
 pub struct GpuTexture {
     #[allow(dead_code)]
     pub(crate) texture: wgpu::Texture,
-    #[allow(dead_code)]
     pub(crate) view: wgpu::TextureView,
-    #[allow(dead_code)]
     pub(crate) sampler: wgpu::Sampler,
     /// Inert 1x1 contact-field sentinel at binding 2.
     #[allow(dead_code)]
@@ -69,21 +71,20 @@ pub struct GpuTexture {
 }
 
 impl GpuTexture {
-    pub(crate) fn view(&self) -> &wgpu::TextureView {
-        &self.view
-    }
-
-    pub(crate) fn sampler(&self) -> &wgpu::Sampler {
-        &self.sampler
-    }
-
-    /// 1x1 white fallback material; the shader always requires group-2 bindings.
-    #[must_use]
-    pub fn fallback(renderer: &Renderer, device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
-        let (texture, view, sampler) = white_base(device, queue);
+    /// Build a resident texture from its base texture, view and sampler.
+    #[allow(clippy::too_many_arguments)]
+    fn with_base_texture(
+        renderer: &Renderer,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        bind_group_label: &'static str,
+        texture: wgpu::Texture,
+        view: wgpu::TextureView,
+        sampler: wgpu::Sampler,
+    ) -> Self {
         let (contact_field, contact_field_view) = inert_field_texture(device, queue);
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("occluview fallback texture bind group"),
+            label: Some(bind_group_label),
             layout: renderer.texture_layout(),
             entries: &[
                 wgpu::BindGroupEntry {
@@ -110,7 +111,33 @@ impl GpuTexture {
         }
     }
 
+    pub(crate) fn view(&self) -> &wgpu::TextureView {
+        &self.view
+    }
+
+    pub(crate) fn sampler(&self) -> &wgpu::Sampler {
+        &self.sampler
+    }
+
+    /// 1x1 white fallback material; the shader always requires group-2 bindings.
+    #[must_use]
+    pub fn fallback(renderer: &Renderer, device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        let (texture, view, sampler) = white_base(device, queue);
+        Self::with_base_texture(
+            renderer,
+            device,
+            queue,
+            "occluview fallback texture bind group",
+            texture,
+            view,
+            sampler,
+        )
+    }
+
     /// Upload `tex` with linear filtering and clamp-to-edge on all axes.
+    ///
+    /// A texture larger than the device's 2D limit is first boxed down to fit;
+    /// the uploaded copy keeps these sampler settings.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,
@@ -118,7 +145,6 @@ impl GpuTexture {
         queue: &wgpu::Queue,
         tex: &MeshTexture,
     ) -> Self {
-        // Over-limit textures are boxed down rather than dropped.
         let fitted = fit_to_device(tex, device.limits().max_texture_dimension_2d);
         let tex = fitted.as_ref().unwrap_or(tex);
 
@@ -167,34 +193,15 @@ impl GpuTexture {
             mipmap_filter: wgpu::MipmapFilterMode::Nearest,
             ..Default::default()
         });
-        // Binding 2 carries the inert field sentinel.
-        let (contact_field, contact_field_view) = inert_field_texture(device, queue);
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("occluview mesh texture bind group"),
-            layout: renderer.texture_layout(),
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&contact_field_view),
-                },
-            ],
-        });
-        Self {
+        Self::with_base_texture(
+            renderer,
+            device,
+            queue,
+            "occluview mesh texture bind group",
             texture,
             view,
             sampler,
-            contact_field,
-            contact_field_view,
-            bind_group,
-        }
+        )
     }
 }
 
