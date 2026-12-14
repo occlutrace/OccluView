@@ -15,13 +15,14 @@ use crate::sculpt_cursor::{
 
 use super::{
     builders::{
-        build_cap_pipeline, build_sculpt_feedback_pipeline, build_sculpt_tool_pipeline,
-        build_stencil_back_faces_pipeline, build_stencil_front_faces_pipeline, live_pipelines,
-        LivePipelines,
+        build_cap_pipeline, build_ghost_pipeline, build_live_pipelines,
+        build_sculpt_feedback_pipeline, build_sculpt_tool_pipeline,
+        build_stencil_back_faces_pipeline, build_stencil_front_faces_pipeline, LivePipelines,
     },
     layouts::{
-        camera_bind_layout, clip_plane_bind_layout, mesh_uniform_bind_layout,
-        sculpt_brush_bind_layout, sculpt_tool_bind_layout, texture_bind_layout,
+        camera_bind_layout, cap_uniform_bind_layout, clip_plane_bind_layout,
+        mesh_uniform_bind_layout, sculpt_brush_bind_layout, sculpt_tool_bind_layout,
+        texture_bind_layout,
     },
     multisample_state, Renderer, CAP_SHADER_SRC, DEFAULT_POINT_SPLAT_VIEWPORT, SHADER_SRC,
 };
@@ -46,7 +47,7 @@ impl Renderer {
     /// Create a headless renderer on one explicit adapter kind.
     ///
     /// # Errors
-    /// [`RenderError::NoAdapter`] when the adapter kind differs;
+    /// [`RenderError::NoAdapter`] when no adapter is available or its kind differs;
     /// [`RenderError::Surface`] when the device cannot be created.
     pub(crate) async fn new_headless_on_adapter(
         target_format: wgpu::TextureFormat,
@@ -102,7 +103,7 @@ impl Renderer {
         Self::with_device(device, queue, target_format)
     }
 
-    /// Build the pipeline on an owned device and queue. `target_format` must
+    /// Create a renderer on an owned device and queue. `target_format` must
     /// match the color attachment; the depth format is [`live_depth_format`].
     ///
     /// # Errors
@@ -115,7 +116,7 @@ impl Renderer {
         Self::with_shared_device(Arc::new(device), Arc::new(queue), target_format)
     }
 
-    /// Build the pipeline on a device and queue shared behind `Arc`.
+    /// Create a renderer on a device and queue shared behind `Arc`.
     /// `target_format` must match the color attachment; the depth format is
     /// [`live_depth_format`].
     ///
@@ -129,9 +130,14 @@ impl Renderer {
         Self::with_shared_device_sample_count(device, queue, target_format, 1)
     }
 
-    /// Build the pipeline with an explicit render-pass sample count.
+    /// Create a renderer with an explicit render-pass sample count.
     /// `target_format` and `sample_count` must match the pass eframe creates;
     /// 0 is treated as 1.
+    ///
+    /// Installs the device-wide GPU error and device-lost handlers. A second
+    /// renderer for one device must come from [`Renderer::new_peer`]; calling
+    /// this function again on the same device replaces the first renderer's
+    /// handlers, so its fault latch stops receiving messages.
     ///
     /// # Errors
     /// [`RenderError::Surface`] only if the camera uniform size is zero.
@@ -217,12 +223,12 @@ impl Renderer {
             });
 
         let LivePipelines {
-            triangle: pipeline,
+            triangle: triangle_pipeline,
             point: point_pipeline,
             transparent_triangle: transparent_pipeline,
             transparent_point: transparent_point_pipeline,
             wireframe: wireframe_pipeline,
-        } = live_pipelines(
+        } = build_live_pipelines(
             &device,
             &pipeline_layout,
             &shader,
@@ -231,7 +237,7 @@ impl Renderer {
             multisample,
         );
 
-        let ghost_pipeline = super::ghost::build_ghost_pipeline(
+        let ghost_pipeline = build_ghost_pipeline(
             &device,
             &pipeline_layout,
             &shader,
@@ -251,20 +257,7 @@ impl Renderer {
             label: Some("occluview cap shader"),
             source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(CAP_SHADER_SRC)),
         });
-        let cap_uniform_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("occluview cap color layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: wgpu::BufferSize::new(16),
-                    },
-                    count: None,
-                }],
-            });
+        let cap_uniform_layout = cap_uniform_bind_layout(&device);
         let cap_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("occluview cap pipeline layout"),
             bind_group_layouts: &[Some(&camera_layout), Some(&cap_uniform_layout)],
@@ -372,7 +365,7 @@ impl Renderer {
         Ok(Self {
             device,
             queue,
-            pipeline,
+            triangle_pipeline,
             point_pipeline,
             transparent_pipeline,
             transparent_point_pipeline,
@@ -477,7 +470,7 @@ impl Renderer {
         Ok(Self {
             device: Arc::clone(&self.device),
             queue: Arc::clone(&self.queue),
-            pipeline: self.pipeline.clone(),
+            triangle_pipeline: self.triangle_pipeline.clone(),
             point_pipeline: self.point_pipeline.clone(),
             transparent_pipeline: self.transparent_pipeline.clone(),
             transparent_point_pipeline: self.transparent_point_pipeline.clone(),

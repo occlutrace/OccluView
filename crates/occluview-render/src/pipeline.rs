@@ -9,21 +9,20 @@
 //! same device. Uncaptured wgpu errors are latched; [`Renderer::new_peer`]
 //! siblings share the latch and the fault flag.
 
+use std::sync::{
+    atomic::{AtomicBool, AtomicU32, Ordering},
+    Arc, Mutex,
+};
+
+use occluview_core::Vertex;
+
 use crate::camera::GpuCamera;
 use crate::clipping::ClipPlane;
 use crate::gpu::GpuMesh;
 use crate::mesh_uniform::GpuMeshUniform;
-use crate::sculpt_cursor::{
-    SculptBrushUniform, SculptToolShape, SculptToolUniform, SCULPT_FEEDBACK_SHADER_SRC,
-};
-use occluview_core::Vertex;
-use std::sync::{
-    atomic::{AtomicU32, Ordering},
-    Arc, Mutex,
-};
+use crate::sculpt_cursor::{SculptBrushUniform, SculptToolShape, SculptToolUniform};
 
 mod builders;
-mod ghost;
 mod init;
 mod layouts;
 
@@ -44,7 +43,7 @@ pub(crate) fn record_gpu_error(latch: &GpuErrorLatch, message: String) {
 
 pub(crate) fn record_gpu_fault(
     latch: &GpuErrorLatch,
-    faulted: &std::sync::atomic::AtomicBool,
+    faulted: &AtomicBool,
     message: String,
 ) {
     faulted.store(true, Ordering::Release);
@@ -117,7 +116,7 @@ fn point_instance_layout() -> wgpu::VertexBufferLayout<'static> {
 pub struct Renderer {
     pub(crate) device: Arc<wgpu::Device>,
     pub(crate) queue: Arc<wgpu::Queue>,
-    pub(crate) pipeline: wgpu::RenderPipeline,
+    pub(crate) triangle_pipeline: wgpu::RenderPipeline,
     pub(crate) point_pipeline: wgpu::RenderPipeline,
     pub(crate) transparent_pipeline: wgpu::RenderPipeline,
     pub(crate) transparent_point_pipeline: wgpu::RenderPipeline,
@@ -169,7 +168,7 @@ pub struct Renderer {
     sample_count: u32,
     pub(crate) gpu_error: GpuErrorLatch,
     /// Set by the error handler; cleared by [`Renderer::clear_gpu_fault`].
-    pub(crate) gpu_faulted: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) gpu_faulted: Arc<AtomicBool>,
 }
 
 impl Renderer {
@@ -427,7 +426,7 @@ impl Renderer {
         transparent: bool,
     ) {
         let pipe = match (kind, transparent) {
-            (occluview_core::MeshKind::TriangleMesh, false) => &self.pipeline,
+            (occluview_core::MeshKind::TriangleMesh, false) => &self.triangle_pipeline,
             (occluview_core::MeshKind::PointCloud, false) => &self.point_pipeline,
             (occluview_core::MeshKind::TriangleMesh, true) => &self.transparent_pipeline,
             (occluview_core::MeshKind::PointCloud, true) => &self.transparent_point_pipeline,
