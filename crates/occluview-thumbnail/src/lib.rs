@@ -1,9 +1,11 @@
 //! Platform-neutral thumbnail pipeline for OccluView.
 //!
-//! Callers use three families of entry points: the `render_thumbnail*` functions render
+//! Callers use four families of entry points: the `render_thumbnail*` functions render
 //! RGBA8 from a path or a borrowed stream, the `render_thumbnail*_or_placeholder`
-//! functions return a CPU-drawn placeholder when rendering fails, and
-//! [`placeholder_thumbnail`] draws that placeholder directly.
+//! functions return a CPU-drawn placeholder when rendering fails, the
+//! `try_render_thumbnail_*` functions return a [`ThumbnailAttempt`] so retryable
+//! failures stay separate from placeholder pixels, and [`placeholder_thumbnail`]
+//! draws that placeholder directly.
 //!
 //! Inputs are read through `occluview-formats`. Files at or below
 //! [`fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES`] prefer the canonical readers, larger

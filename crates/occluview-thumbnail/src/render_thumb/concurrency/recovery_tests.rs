@@ -2,6 +2,12 @@
 
 use super::*;
 
+use std::panic::{self, AssertUnwindSafe};
+use std::sync::{Arc, mpsc};
+use std::time::{Duration, Instant};
+
+use crate::ThumbnailError;
+
 mod poison_recovery_tests {
     use super::*;
     use occluview_render::RenderError;
