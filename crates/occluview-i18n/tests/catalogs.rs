@@ -1,4 +1,16 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(
+    clippy::expect_used,
+    reason = "test lookups panic when an embedded catalog or message is missing"
+)]
+
+//! Copy checks for the embedded Fluent catalogs.
+//!
+//! These tests pin the wording that a key-parity check does not cover: terminology,
+//! grammatical agreement, second-person register, keyboard and mouse names,
+//! decimal separators, and typographic apostrophes. Expected phrases are
+//! literals from the `.ftl` files. Change a message and its test together.
+//! `en.ftl` is canonical, and the app build script rejects a catalog whose keys
+//! differ from English.
 
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
@@ -165,7 +177,7 @@ fn french_messages_use_typographic_apostrophes() {
 
 #[test]
 fn catalogs_translate_the_off_state() {
-    for tag in ["es", "fr"] {
+    for (tag, translated) in [("es", "desactivad"), ("fr", "désactiv")] {
         let catalog = Catalog::build(tag).expect("catalog builds");
         for id in [
             "meshedit-limit-drag-hint",
@@ -175,6 +187,10 @@ fn catalogs_translate_the_off_state() {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Off"), "{tag} {id}: {text}");
             assert!(!text.contains(" off"), "{tag} {id}: {text}");
+            assert!(
+                text.to_lowercase().contains(translated),
+                "{tag} {id}: {text}"
+            );
         }
     }
 }

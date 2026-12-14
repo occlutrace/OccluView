@@ -12,11 +12,11 @@ pub const KNOWN_TAGS: &[&str] = &[
 
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier to BCP-47 shape; `None` for malformed,
-/// `C`, `POSIX`, or private-use input. Drops encoding and modifier suffixes and
-/// everything from the first single-letter subtag, then normalizes case.
+/// Canonicalize a raw locale identifier to BCP-47 shape; `None` for an empty
+/// result, an over-long tag, an invalid language or later subtag, `C`, and
+/// `POSIX`. Encoding (`.UTF-8`) and modifier (`@euro`) suffixes and everything
+/// from the first single-letter subtag are dropped; the rest is case-normalized.
 pub fn canonicalize(raw: &str) -> Option<String> {
-    // Encoding (`.UTF-8`) and modifier (`@euro`) suffixes are not BCP-47.
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix
         .split(['-', '_'])
@@ -76,7 +76,7 @@ fn split_tag(tag: &str) -> (&str, Option<&str>, Option<&str>) {
     (language, script, region)
 }
 
-/// Map one canonical tag to a catalog tag, or `None` to try the next language.
+/// Map one canonical tag to a known tag, or `None` to try the next language.
 fn map_canonical(tag: &str) -> Option<&'static str> {
     if let Some(known) = KNOWN_TAGS
         .iter()
@@ -118,9 +118,10 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
     }
 }
 
-/// Return the first preferred entry that maps to a known tag, or [`FALLBACK_TAG`].
+/// Return the first preferred member that maps to a known tag, or [`FALLBACK_TAG`].
 ///
-/// Entries split on `:` and members are tried in order; `pt-PT` canonicalizes but is skipped.
+/// Each entry splits on `:` and its members are tried in order; `pt-PT`
+/// canonicalizes but maps to no known tag and is skipped.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
         for member in raw.as_ref().split(':') {

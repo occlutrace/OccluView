@@ -210,9 +210,9 @@ impl LocalizedCatalog {
 
     /// Build a catalog for a requested language tag.
     ///
-    /// The tag is resolved through [`tags::resolve`], so a regional tag selects its
-    /// base catalog. A known tag without an embedded catalog renders English, and a
-    /// missing message falls back per message to English.
+    /// The tag is resolved through [`tags::resolve`] to an embedded catalog
+    /// when one covers it; every other tag renders English. A missing message
+    /// also falls back per message to English.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);
