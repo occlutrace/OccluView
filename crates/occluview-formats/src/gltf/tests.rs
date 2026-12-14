@@ -6,7 +6,7 @@ mod fixtures;
 
 use fixtures::{
     assert_vec3_close, assert_whitelist_rejection, chain_glb, one_triangle_glb, solid_raster,
-    textured_triangle_glb, two_primitive_glb_with_index, unit_triangle_bin,
+    textured_quad_glb, textured_triangle_glb, two_primitive_glb_with_index, unit_triangle_bin,
 };
 
 #[test]
@@ -29,9 +29,10 @@ fn incompatible_glb_materials_are_refused() {
             .expect("primitives")
             .push(second);
         let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin);
+        let error = read(&bytes).expect_err("merged incompatible material identities");
         assert!(
-            read(&bytes).is_err(),
-            "merged incompatible material identities"
+            format!("{error}").contains("multiple primitive materials"),
+            "{error}"
         );
     }
 }
@@ -208,6 +209,18 @@ fn rejects_unsupported_primitive_mode() {
 }
 
 #[test]
+fn explicit_triangles_mode_is_accepted() {
+    let json = br#"{"asset":{"version":"2.0"},
+"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"meshes":[{"primitives":[{"mode":4,"attributes":{"POSITION":0}}]}],
+"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5126}],
+"bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}"#;
+    let bin = [0u8; 36];
+    let mesh = read(&glb::build_glb(json, &bin)).expect("mode 4 is triangles");
+    assert_eq!(mesh.triangle_count(), 1);
+}
+
+#[test]
 fn handles_non_indexed_primitive() {
     let json = br#"{"asset":{"version":"2.0"},
 "scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
@@ -264,67 +277,7 @@ fn ushort_index_values_round_trip() {
 
 #[test]
 fn textured_glb_round_trips_uvs_and_texture() {
-    let png_bytes: Vec<u8> = {
-        let img = image::RgbaImage::from_raw(
-            2,
-            2,
-            vec![
-                255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
-            ],
-        )
-        .expect("image dims");
-        let mut buf = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgba8(img)
-            .write_to(&mut buf, image::ImageFormat::Png)
-            .expect("encode png");
-        buf.into_inner()
-    };
-    let png_len = png_bytes.len();
-
-    // BIN: positions, UVs, u16 indices, PNG bytes.
-    let uv_start = 72usize;
-    let idx_start = uv_start + 48;
-    let img_start = idx_start + 12;
-    let total = img_start + png_len;
-
-    let json = format!(
-        r#"{{"asset":{{"version":"2.0"}},
-"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
-"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"indices":2,"material":0}}]}}],
-"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
-"textures":[{{"source":0}}],
-"images":[{{"bufferView":3,"mimeType":"image/png"}}],
-"accessors":[{{"bufferView":0,"count":6,"type":"VEC3","componentType":5126}},
-             {{"bufferView":1,"count":6,"type":"VEC2","componentType":5126}},
-             {{"bufferView":2,"count":6,"type":"SCALAR","componentType":5123}}],
-"bufferViews":[{{"buffer":0,"byteLength":72}},
-               {{"buffer":0,"byteOffset":{uv_start},"byteLength":48}},
-               {{"buffer":0,"byteOffset":{idx_start},"byteLength":12}},
-               {{"buffer":0,"byteOffset":{img_start},"byteLength":{png_len}}}],
-"buffers":[{{"byteLength":{total}}}]}}"#
-    );
-
-    let mut bin = Vec::with_capacity(total);
-    bin.extend(std::iter::repeat_n(0u8, 72));
-    for &(u, v) in &[
-        (0.0f32, 0.0f32),
-        (1.0, 0.0),
-        (0.5, 1.0),
-        (0.0, 0.0),
-        (1.0, 0.0),
-        (0.5, 1.0),
-    ] {
-        bin.extend_from_slice(&u.to_le_bytes());
-        bin.extend_from_slice(&v.to_le_bytes());
-    }
-    for i in [0u16, 1, 2, 3, 4, 5] {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
-    bin.extend_from_slice(&png_bytes);
-    assert_eq!(bin.len(), total);
-
-    let bytes = glb::build_glb(json.as_bytes(), &bin);
-    let mesh = read(&bytes).expect("valid textured GLB");
+    let mesh = read(&textured_quad_glb()).expect("valid textured GLB");
 
     assert!(mesh.has_uvs());
     let verts = mesh.vertices();
@@ -369,64 +322,19 @@ fn malformed_bmp_magic_is_rejected_by_whitelist_before_decode() {
 
 #[test]
 fn an_empty_parent_mesh_does_not_hide_the_child_material() {
-    let png_bytes: Vec<u8> = {
-        let img = image::RgbaImage::from_raw(
-            2,
-            2,
-            vec![
-                255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
-            ],
-        )
-        .expect("image dims");
-        let mut buf = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgba8(img)
-            .write_to(&mut buf, image::ImageFormat::Png)
-            .expect("encode png");
-        buf.into_inner()
-    };
-    let png_len = png_bytes.len();
-    let uv_start = 72usize;
-    let idx_start = uv_start + 48;
-    let img_start = idx_start + 12;
-    let total = img_start + png_len;
-
-    let json = format!(
-        r#"{{"asset":{{"version":"2.0"}},
-"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":1,"children":[1]}},{{"mesh":0}}],
-"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"indices":2,"material":0}}]}},
-          {{"primitives":[]}}],
-"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
-"textures":[{{"source":0}}],
-"images":[{{"bufferView":3,"mimeType":"image/png"}}],
-"accessors":[{{"bufferView":0,"count":6,"type":"VEC3","componentType":5126}},
-             {{"bufferView":1,"count":6,"type":"VEC2","componentType":5126}},
-             {{"bufferView":2,"count":6,"type":"SCALAR","componentType":5123}}],
-"bufferViews":[{{"buffer":0,"byteLength":72}},
-               {{"buffer":0,"byteOffset":{uv_start},"byteLength":48}},
-               {{"buffer":0,"byteOffset":{idx_start},"byteLength":12}},
-               {{"buffer":0,"byteOffset":{img_start},"byteLength":{png_len}}}],
-"buffers":[{{"byteLength":{total}}}]}}"#
-    );
-
-    let mut bin = Vec::with_capacity(total);
-    bin.extend(std::iter::repeat_n(0u8, 72));
-    for &(u, v) in &[
-        (0.0f32, 0.0f32),
-        (1.0, 0.0),
-        (0.5, 1.0),
-        (0.0, 0.0),
-        (1.0, 0.0),
-        (0.5, 1.0),
-    ] {
-        bin.extend_from_slice(&u.to_le_bytes());
-        bin.extend_from_slice(&v.to_le_bytes());
-    }
-    for i in [0u16, 1, 2, 3, 4, 5] {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
-    bin.extend_from_slice(&png_bytes);
-
-    let mesh = read(&glb::build_glb(json.as_bytes(), &bin)).expect("valid GLB");
+    let glb_bytes = textured_quad_glb();
+    let (json, bin) = glb::split(&glb_bytes).expect("valid GLB fixture");
+    let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+    doc["nodes"] = serde_json::json!([
+        {"mesh": 1, "children": [1]},
+        {"mesh": 0}
+    ]);
+    doc["meshes"]
+        .as_array_mut()
+        .expect("meshes")
+        .push(serde_json::json!({"primitives": []}));
+    let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), bin);
+    let mesh = read(&bytes).expect("valid GLB");
     let texture = mesh
         .texture()
         .expect("the child's material must still be found");
@@ -578,6 +486,30 @@ fn tolerates_material_without_pbr_base_color_texture() {
 }
 
 #[test]
+fn external_buffer_uris_and_nonzero_buffers_are_refused() {
+    let json = br#"{"asset":{"version":"2.0"},
+"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5126}],
+"bufferViews":[{"buffer":0,"byteLength":36}],
+"buffers":[{"byteLength":36,"uri":"scan.bin"}]}"#;
+    let bin = [0u8; 36];
+    let error = read(&glb::build_glb(json, &bin)).expect_err("an external buffer must be refused");
+    assert!(matches!(&error, FormatError::Malformed { .. }), "{error}");
+    assert!(format!("{error}").contains("GLB only"), "{error}");
+
+    let json = br#"{"asset":{"version":"2.0"},
+"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5126}],
+"bufferViews":[{"buffer":1,"byteLength":36}],
+"buffers":[{"byteLength":36},{"byteLength":36}]}"#;
+    let error = read(&glb::build_glb(json, &bin)).expect_err("only buffer 0 may be read");
+    assert!(matches!(&error, FormatError::Malformed { .. }), "{error}");
+    assert!(format!("{error}").contains("GLB only"), "{error}");
+}
+
+#[test]
 fn rejects_index_count_not_divisible_by_three() {
     let json = br#"{"asset":{"version":"2.0"},
 "scenes":[{"nodes":[0]}],
@@ -715,7 +647,11 @@ fn an_index_sentinel_cannot_wrap_onto_a_valid_vertex() {
     let glb = two_primitive_glb_with_index(0xFFFF_FFFF);
     let error = read(&glb).expect_err("an out-of-range corner is malformed");
     assert!(
-        format!("{error}").contains("index out of range"),
+        matches!(&error, FormatError::Malformed { .. }),
+        "the glTF index guard must refuse before the mesh builder: {error}"
+    );
+    assert!(
+        format!("{error}").contains("index out of range for this primitive"),
         "the refusal should name the cause: {error}"
     );
 }
