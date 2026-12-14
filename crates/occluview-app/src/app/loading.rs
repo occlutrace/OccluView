@@ -21,10 +21,11 @@ use super::{
     PendingReplaceOpen, SceneContext, SceneLoadMode, combine_loaded_scene, load_error_dialog,
     load_failure_summary, load_status_message,
 };
-use super::load_errors::redact_paths_from_failure;
+use super::load_errors::{LoadAction, redact_paths_from_failure};
 use crate::desktop::single_instance;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
 
+/// Facts frozen when the user asks for a load, before the request reaches the queue.
 #[derive(Clone, Copy)]
 struct LoadAuthorization {
     mode: SceneLoadMode,
@@ -40,6 +41,8 @@ fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     )
 }
 
+/// Projected retained bytes after `mode` commits: a Replace subtracts the scene it
+/// replaces, an Append keeps the workspace. Returns the budget error above the limit.
 fn workspace_memory_error(
     retained_scene_bytes: u64,
     replaced_scene_bytes: u64,
@@ -347,12 +350,11 @@ impl SceneContext<'_> {
         else {
             return;
         };
-        if request.mode == SceneLoadMode::Replace
-            && self.document.replace_request_requires_guard(
-                request.content_revision_at_request,
-                request.dirty_at_request,
-            )
-        {
+        if self.replace_load_requires_guard(
+            request.mode,
+            request.content_revision_at_request,
+            request.dirty_at_request,
+        ) {
             self.ui.pending_replace_open = Some(PendingReplaceOpen {
                 scene_key: self.scene_key,
                 paths: request.paths,
@@ -363,6 +365,23 @@ impl SceneContext<'_> {
             return;
         }
         self.start_scene_load(request);
+    }
+
+    /// Error dialog for a loader failure that carries no format error.
+    fn loader_error_dialog(&self, append: bool, details: String) -> AppErrorDialog {
+        AppErrorDialog {
+            title: self.ui.locale.tr(if append {
+                crate::i18n::message_id!("error-add-title")
+            } else {
+                crate::i18n::message_id!("error-open-title")
+            }),
+            summary: self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("load-loader-failed-summary")),
+            details,
+            action: AppErrorAction::None,
+        }
     }
 
     fn start_scene_load(&mut self, request: SceneLoadRequest) {
@@ -394,19 +413,10 @@ impl SceneContext<'_> {
             } else {
                 crate::i18n::message_id!("load-open-failed-start")
             }));
-            self.ui.app_error = Some(AppErrorDialog {
-                title: self.ui.locale.tr(if append {
-                    crate::i18n::message_id!("error-add-title")
-                } else {
-                    crate::i18n::message_id!("error-open-title")
-                }),
-                summary: self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("load-loader-failed-summary")),
-                details: format!("Loader thread start failed\n\n{error:#}"),
-                action: AppErrorAction::None,
-            });
+            self.ui.app_error = Some(self.loader_error_dialog(
+                append,
+                format!("Loader thread start failed\n\n{error:#}"),
+            ));
             tracing::error!(?error, source, "scene loader thread spawn failed");
             return;
         }
@@ -547,18 +557,7 @@ impl SceneContext<'_> {
             match self.ids.allocate_scene_epoch() {
                 Ok(epoch) => Some(epoch),
                 Err(error) => {
-                    self.ui.app_error = Some(AppErrorDialog {
-                        title: self
-                            .ui
-                            .locale
-                            .tr(crate::i18n::message_id!("error-open-title")),
-                        summary: self
-                            .ui
-                            .locale
-                            .tr(crate::i18n::message_id!("load-loader-failed-summary")),
-                        details: error.to_string(),
-                        action: AppErrorAction::None,
-                    });
+                    self.ui.app_error = Some(self.loader_error_dialog(append, error.to_string()));
                     return;
                 }
             }
@@ -639,7 +638,7 @@ impl SceneContext<'_> {
 
     fn report_scene_load_failure(&mut self, pending: &PendingSceneLoad, error: anyhow::Error) {
         let append = pending.mode == SceneLoadMode::Append;
-        let action = if append { "Add" } else { "Open" };
+        let action = if append { LoadAction::Add } else { LoadAction::Open };
         if !append {
             self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
         } else if self.document.load_queue_camera_reset == LoadQueueCameraReset::WhenQueueDrains
