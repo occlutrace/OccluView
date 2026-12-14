@@ -487,20 +487,20 @@ fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
     let mut paths = Vec::new();
 
     for index in 0..24 {
-        paths.push(write_mixed_folder_fixture(
+        paths.push(fixtures::write_mixed_folder_fixture(
             &format!("noise-{index}.txt"),
             b"not a mesh",
         ));
     }
-    paths.push(write_mixed_folder_fixture(
+    paths.push(fixtures::write_mixed_folder_fixture(
         "scan-a.obj",
         fixtures::colored_obj_cube().as_bytes(),
     ));
-    paths.push(write_mixed_folder_fixture(
+    paths.push(fixtures::write_mixed_folder_fixture(
         "scan-b.stl",
         &fixtures::binary_stl_cube(),
     ));
-    paths.push(write_mixed_folder_fixture(
+    paths.push(fixtures::write_mixed_folder_fixture(
         "scan-c.ply",
         fixtures::colored_ply_cube(),
     ));
@@ -538,15 +538,6 @@ fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
         let _ = fs::remove_file(path);
     }
     assert_eq!(supported_count, 3);
-}
-
-pub(super) fn write_mixed_folder_fixture(name: &str, bytes: &[u8]) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    let path = std::env::temp_dir().join(format!("occluview-mixed-folder-{unique}-{name}"));
-    fs::write(&path, bytes).expect("write mixed folder fixture");
-    path
 }
 
 pub(super) fn assert_burst_thumbnail_visible(path: &Path, pixels: &[u8], spec: ThumbnailSpec) {

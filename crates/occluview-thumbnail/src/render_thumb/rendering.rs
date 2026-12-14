@@ -1,4 +1,3 @@
-use super::{ThumbnailError, ThumbnailRendererPool};
 use glam::{Mat4, Vec2, Vec3};
 use occluview_core::{Aabb, Camera, CameraPreset, Mesh, DEFAULT_UNTEXTURED_MESH_TINT};
 use occluview_render::{
@@ -6,12 +5,20 @@ use occluview_render::{
     SceneDrawEntry, ThumbnailSpec,
 };
 
+use super::{ThumbnailError, ThumbnailRendererPool};
+
 const THUMBNAIL_PROJECTED_BBOX_FILL: f32 = 0.86;
+
 const THUMBNAIL_PROJECTED_MESH_FILL: f32 = 0.90;
+
 const MIN_THUMBNAIL_ORTHOGRAPHIC_HEIGHT_MM: f32 = 0.01;
+
 const THUMBNAIL_FRAME_SAMPLE_LIMIT: usize = 12_000;
+
 const THUMBNAIL_AREA_SAMPLE_LIMIT: usize = 12_000;
+
 const MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX: u16 = 256;
+
 const EDGE_ON_FALLBACK_AREA_GAIN: f32 = 2.5;
 
 /// Render `mesh` through the shared pool, retrying once with a fresh device.
@@ -348,7 +355,7 @@ fn projected_bbox_frame_span(bbox: Aabb, camera: &Camera) -> f32 {
 struct ProjectedMeshFrame {
     center_u: f32,
     center_v: f32,
-    /// Larger of the horizontal and vertical extents, in millimetres.
+    /// Larger of the horizontal and vertical extents, in millimeters.
     span: f32,
 }
 
@@ -414,7 +421,7 @@ fn projected_triangle_coverage_score(
     projected_triangle_area_score(mesh, camera) / frame_area
 }
 
-/// Projected area of a strided triangle sample, in square millimetres.
+/// Projected area of a strided triangle sample, in square millimeters.
 fn projected_triangle_area_score(mesh: &Mesh, camera: &Camera) -> f32 {
     let indices = mesh.indices();
     if indices.is_empty() {

@@ -1,11 +1,15 @@
-use super::ThumbnailRendererPool;
-use occluview_render::{AdapterPolicy, RenderDeadline};
 use std::time::{Duration, Instant};
+
+use occluview_render::{AdapterPolicy, RenderDeadline};
+
+use super::ThumbnailRendererPool;
 
 /// Default timeout for one thumbnail render request.
 pub const DEFAULT_THUMBNAIL_TIMEOUT: Duration = Duration::from_millis(6_000);
+
 /// Prewarm setup budget; a real request supplies its own deadline.
 const THUMBNAIL_RENDERER_PREWARM_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// Cache-warm budget floor; a shorter response budget still leaves the background render this much time.
 const BACKGROUND_CACHE_WARM_TIMEOUT: Duration = DEFAULT_THUMBNAIL_TIMEOUT;
 

@@ -1,3 +1,11 @@
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use occluview_render::{RenderDeadline, ThumbnailSpec};
+
+use crate::placeholder::placeholder_thumbnail;
+use crate::ThumbnailError;
+
 use super::fallback::placeholder_for_oversize_input;
 use super::loading::load_thumbnail_mesh_from_bytes_kind;
 use super::preflight::prepare_stream_thumbnail_render;
@@ -11,11 +19,6 @@ use super::{
     thumbnail_background_key, thumbnail_stream_cache, run_thumbnail_job_with_permit,
     run_thumbnail_job_by_deadline,
 };
-use crate::placeholder::placeholder_thumbnail;
-use crate::ThumbnailError;
-use occluview_render::{RenderDeadline, ThumbnailSpec};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 /// A stream job lane reserved before shell bytes are copied into memory.
 #[cfg_attr(not(windows), allow(dead_code))]

@@ -1,9 +1,11 @@
-//! Thumbnail attempt classification and retry behaviour.
+//! Thumbnail attempt classification and retry behavior.
 
-use super::*;
-use crate::placeholder::PlaceholderKind;
 use std::sync::mpsc;
 use std::thread;
+
+use crate::placeholder::PlaceholderKind;
+
+use super::*;
 
 fn spec_64() -> ThumbnailSpec {
     ThumbnailSpec {

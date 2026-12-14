@@ -439,6 +439,15 @@ pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
     path
 }
 
+pub(super) fn write_mixed_folder_fixture(name: &str, bytes: &[u8]) -> PathBuf {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let path = std::env::temp_dir().join(format!("occluview-mixed-folder-{unique}-{name}"));
+    fs::write(&path, bytes).expect("write mixed folder fixture");
+    path
+}
+
 pub(super) fn colored_ply_cube() -> &'static [u8] {
     br"ply
 format ascii 1.0
