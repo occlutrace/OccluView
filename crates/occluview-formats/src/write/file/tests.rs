@@ -483,3 +483,30 @@ fn obj_export_accepts_non_finite_payloads_the_options_exclude() {
     assert!(!text.contains("vn "), "no normals are written:\n{text}");
     assert!(!text.contains("vt "), "no coordinates are written:\n{text}");
 }
+
+#[test]
+fn a_rejected_new_file_export_creates_nothing() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory.path().join("empty.obj");
+
+    let result = write_mesh_to_new_file(
+        &destination,
+        &Mesh::empty(),
+        MeshWriteFormat::Obj,
+        MeshWriteOptions::default(),
+    );
+
+    assert!(result.is_err(), "an empty mesh is not an export");
+    assert!(
+        !destination.exists(),
+        "a rejected export must not create the destination"
+    );
+    assert!(
+        std::fs::read_dir(directory.path())
+            .expect("read directory")
+            .filter_map(Result::ok)
+            .next()
+            .is_none(),
+        "a rejected export must leave no temporary behind"
+    );
+}

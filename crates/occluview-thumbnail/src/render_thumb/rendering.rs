@@ -105,7 +105,7 @@ pub(super) fn render_mesh_thumbnail_with_offscreen(
 
 /// Frame the mesh with the occlusal preset, or a better-covered side preset.
 pub(super) fn thumbnail_camera_for_mesh(mesh: &Mesh) -> Camera {
-    let bbox = mesh.bbox_cached();
+    let bbox = mesh.bbox();
     let mut camera = thumbnail_camera_for_bbox(bbox);
     let Some(frame) = projected_mesh_frame(mesh, &camera) else {
         return camera;

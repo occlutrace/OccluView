@@ -9,10 +9,12 @@ use super::topology::canonical_position_key;
 use super::holes::CappedSurface;
 use super::{EditVertex, FaceSelection, MeshEditBuffers};
 
-/// Rim reach past the marked faces, in mean marked edge lengths.
+/// Unmarked faces within this many mean marked edge lengths of the marked faces enter the
+/// region; the bounding box adds [`EDGE_RINGS`] more mean edge lengths of margin.
 const MARK_REACH_MEAN_EDGES: f32 = 8.0;
 
-/// Inward face rings counted from the border; ring 0 crosses it.
+/// Face-ring depth at which a face counts as inside the reach; `from_edge` is 0 for a
+/// border-crossing face, smaller for nearer faces, and saturates at this value.
 const EDGE_RINGS: u8 = 3;
 
 /// Per-face flags of the region mesh: marked, and rings from the border.
@@ -87,8 +89,8 @@ pub(super) struct MarkedRegion {
 }
 
 impl MarkedRegion {
-    /// Cut out every marked face plus the faces within a cap's reach. Non-finite corners
-    /// do not grow the box; a non-finite or zero mean edge leaves it unbounded.
+    /// Cut out every marked face plus the faces within a cap's reach. NaN corners do not
+    /// grow the box; a non-finite or zero mean edge leaves it unbounded.
     pub(super) fn from_selection(
         mesh: &MeshEditBuffers,
         selection: &FaceSelection,
@@ -176,6 +178,8 @@ impl MarkedRegion {
     }
 
     /// Put a capped region back into the scan; caps follow it and scan order is kept.
+    /// Referenced region vertices take the capped normals, at-edge faces are copied verbatim,
+    /// and a present `kept` mask is rebuilt with one flag per scan triangle.
     pub(super) fn splice(&self, mesh: &MeshEditBuffers, capped: CappedSurface) -> CappedSurface {
         let scan_vertices = mesh.vertices.len();
         let region_vertices = self.scan_vertices.len();
@@ -294,13 +298,16 @@ fn rings_from_edge(mesh: &MeshEditBuffers, triangles: &[usize], at_edge: &[bool]
     rings
 }
 
+/// Unmarked hanging faces (rags), ascending, and the number of separate pieces.
 #[derive(Default)]
 pub(crate) struct HoleLeftovers {
     pub(crate) faces: Vec<usize>,
     pub(crate) piece_count: usize,
 }
 
-/// Unmarked pieces hanging inside one of `holes`; `mesh` must be welded.
+/// Unmarked connected pieces (rags) that touch no region-edge face, hang on marked faces
+/// (at least one side against a marked face and at least as many open sides as marked
+/// sides), and lie inside one inclusive `(min, max)` box of `holes`; `mesh` must be welded.
 pub(crate) fn hole_leftovers(
     mesh: &MeshEditBuffers,
     mark: &MarkedFaces,
@@ -347,7 +354,6 @@ pub(crate) fn hole_leftovers(
                 }
             }
         }
-        // A rag hangs on marked faces, has open >= joined boundary, and sits inside a hole.
         let in_a_hole = holes
             .iter()
             .any(|&(hole_lo, hole_hi)| lo.cmpge(hole_lo).all() && hi.cmple(hole_hi).all());

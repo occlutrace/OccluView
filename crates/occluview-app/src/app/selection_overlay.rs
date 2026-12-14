@@ -247,4 +247,17 @@ mod tests {
             .iter()
             .all(|source| source.visible && source.wireframe));
     }
+
+    #[test]
+    fn selection_overlay_drops_a_selection_whose_length_does_not_match_the_mesh() {
+        let scene = two_triangle_scene();
+        let layer_id = scene.meshes()[0].id();
+
+        let overlay = overlay_scene_for_selections(
+            &scene,
+            [(layer_id, FaceSelection::new(vec![true]))],
+        );
+
+        assert!(overlay.is_none());
+    }
 }

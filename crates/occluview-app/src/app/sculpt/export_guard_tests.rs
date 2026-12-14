@@ -31,7 +31,7 @@ fn every_export_path_refuses_while_a_stroke_is_in_flight() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("edit-session-busy"))
+                .tr(crate::i18n::message_id!("edit-session-busy"))
                 .as_str()
         ),
         "and the operator must be told why"
@@ -53,7 +53,7 @@ fn every_export_path_refuses_while_a_stroke_is_in_flight() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("edit-session-busy"))
+                .tr(crate::i18n::message_id!("edit-session-busy"))
                 .as_str()
         )
     );
@@ -70,7 +70,7 @@ fn every_export_path_refuses_while_a_stroke_is_in_flight() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("edit-session-busy"))
+                .tr(crate::i18n::message_id!("edit-session-busy"))
                 .as_str()
         ),
         "a merged scene export during a live stroke must be refused"
@@ -89,7 +89,7 @@ fn every_export_path_refuses_while_a_stroke_is_in_flight() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("edit-session-busy"))
+                .tr(crate::i18n::message_id!("edit-session-busy"))
                 .as_str()
         ),
         "a per-layer export during a live stroke must be refused"

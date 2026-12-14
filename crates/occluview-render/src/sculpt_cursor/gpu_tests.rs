@@ -1,6 +1,11 @@
 //! GPU parity test for the brush falloff against occluview_geometry::stamp_weight.
 
+use std::borrow::Cow;
 use std::mem::size_of;
+use std::sync::mpsc;
+
+use glam::DVec3;
+use occluview_geometry::stamp_weight;
 
 use super::{SculptBrushUniform, SculptTipStamp};
 
@@ -101,8 +106,6 @@ fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
 
 #[allow(clippy::expect_used)]
 fn gpu_field_values(renderer: &crate::Renderer, probes: &[FieldProbe]) -> Vec<f32> {
-    use std::sync::mpsc;
-
     let device = renderer.device();
     let queue = renderer.queue();
     let pipeline = field_probe_pipeline(device);
@@ -176,8 +179,6 @@ fn gpu_field_values(renderer: &crate::Renderer, probes: &[FieldProbe]) -> Vec<f3
 
 #[allow(clippy::expect_used)]
 fn field_probe_pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
-    use std::borrow::Cow;
-
     let source = format!(
         "{}\n{}",
         include_str!("../../shaders/sculpt_field.wgsl"),
@@ -206,9 +207,6 @@ fn field_probe_pipeline(device: &wgpu::Device) -> wgpu::ComputePipeline {
 
 #[allow(clippy::expect_used)]
 fn assert_field_values(probes: &[FieldProbe], actual: &[f32]) {
-    use glam::DVec3;
-    use occluview_geometry::stamp_weight;
-
     assert_eq!(probes.len(), actual.len());
     for (index, (probe, actual)) in probes.iter().zip(actual).enumerate() {
         let offset = DVec3::new(

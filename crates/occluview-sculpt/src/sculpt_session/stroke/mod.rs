@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 
 use super::*;
 
+/// Point of a stroke call where a stop is observed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CancelCheckpoint {
     Entry,

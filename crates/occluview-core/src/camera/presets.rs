@@ -75,6 +75,7 @@ impl CameraAxisView {
         }
     }
 
+    /// Yaw and pitch in radians that place the eye on this axis.
     #[must_use]
     const fn axis_yaw_pitch(self) -> (f32, f32) {
         match self {
@@ -110,7 +111,7 @@ impl CameraPreset {
         }
     }
 
-    /// Frame `bbox` for this preset; `Camera::default()` on an invalid box or a non-finite fit.
+    /// Frame `bbox` for this preset; `Camera::default()` on an invalid box, a negative or non-finite `fovy`, a `fovy` at or above π, or a non-finite fit.
     #[must_use]
     pub fn frame_bbox(self, bbox: Aabb, fovy: f32) -> Camera {
         match self {
@@ -123,10 +124,16 @@ impl CameraPreset {
     }
 }
 
-/// Frame `bbox` at `yaw`/`pitch`; half diagonal (1 mm floor) radius, default on invalid box/fit.
+/// Frame `bbox` at `yaw`/`pitch`; half diagonal (1 mm floor) radius; default on an invalid box, `fovy` or fit.
 fn frame_planar(bbox: Aabb, fovy: f32, yaw: f32, pitch: f32) -> Camera {
     let mut camera = Camera::default();
-    if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() || !fovy.is_finite() {
+    if bbox.is_empty()
+        || !bbox.min.is_finite()
+        || !bbox.max.is_finite()
+        || !fovy.is_finite()
+        || fovy < 0.0
+        || fovy >= core::f32::consts::PI
+    {
         return camera;
     }
 

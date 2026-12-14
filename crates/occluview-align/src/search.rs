@@ -356,8 +356,8 @@ mod tests {
 
     use super::{canonical_seed, search_alignment};
     use crate::{
-        AlignmentInput, CancelFlag, Completion, InputCheck, MeshInput, Rigid, SearchControl,
-        SearchSettings, Soup,
+        AlignmentInput, CancelFlag, Completion, EvidenceReason, InputCheck, MeshInput, Rigid,
+        SearchControl, SearchSettings, Soup,
     };
 
     #[test]
@@ -378,6 +378,19 @@ mod tests {
             );
             assert!(reasons.is_empty());
         }
+    }
+
+    #[test]
+    fn a_zero_seed_rotation_reports_invalid_seed_and_keeps_translation() {
+        let seed = Rigid {
+            rotation: DQuat::from_array([0., 0., 0., 0.]),
+            translation: DVec3::new(1., 2., 3.),
+        };
+        let mut reasons = Vec::new();
+        let canonical = canonical_seed(seed, &mut reasons);
+        assert_eq!(reasons, vec![EvidenceReason::InvalidSeed]);
+        assert_eq!(canonical.rotation, DQuat::IDENTITY);
+        assert_eq!(canonical.translation, seed.translation);
     }
 
     #[test]

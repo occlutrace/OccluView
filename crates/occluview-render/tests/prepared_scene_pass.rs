@@ -94,34 +94,6 @@ fn draw_prepared_scene_into_readback(
     readback
 }
 
-#[test]
-fn prepared_scene_draws_into_existing_render_pass() {
-    let _gpu = gpu_test_lock();
-    let mesh = render_triangle_mesh().expect("valid triangle mesh");
-    let cam = camera_at(2.0);
-    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
-    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
-        mesh: &mesh,
-        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
-        visible: true,
-        wireframe: false,
-        contact: None,
-    }]);
-    let renderer = offscreen.renderer();
-
-    let readback = draw_prepared_scene_into_readback(renderer, &prepared, &cam);
-    let lit_pixels = count_lit_shared_pixels(renderer, &readback);
-
-    assert!(
-        lit_pixels > 16,
-        "a prepared scene drawn into a caller-owned pass must light pixels, got {lit_pixels}"
-    );
-    assert!(
-        renderer.take_gpu_error().is_none(),
-        "drawing into a caller-owned pass must not raise a wgpu error"
-    );
-}
-
 fn renderer_from_shared_handles(owner: &Renderer) -> Renderer {
     let device = Arc::new(owner.device().clone());
     let queue = Arc::new(owner.queue().clone());
@@ -250,6 +222,34 @@ fn count_lit_shared_pixels(renderer: &Renderer, readback: &wgpu::Buffer) -> usiz
     drop(mapped);
     readback.unmap();
     lit_pixels
+}
+
+#[test]
+fn prepared_scene_draws_into_existing_render_pass() {
+    let _gpu = gpu_test_lock();
+    let mesh = render_triangle_mesh().expect("valid triangle mesh");
+    let cam = camera_at(2.0);
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let prepared = offscreen.prepare_scene(&[PreparedSceneSource {
+        mesh: &mesh,
+        uniform: identity_uniform([0.9, 0.95, 1.0, 1.0], 1.0),
+        visible: true,
+        wireframe: false,
+        contact: None,
+    }]);
+    let renderer = offscreen.renderer();
+
+    let readback = draw_prepared_scene_into_readback(renderer, &prepared, &cam);
+    let lit_pixels = count_lit_shared_pixels(renderer, &readback);
+
+    assert!(
+        lit_pixels > 16,
+        "a prepared scene drawn into a caller-owned pass must light pixels, got {lit_pixels}"
+    );
+    assert!(
+        renderer.take_gpu_error().is_none(),
+        "drawing into a caller-owned pass must not raise a wgpu error"
+    );
 }
 
 #[test]

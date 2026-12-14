@@ -1,10 +1,13 @@
 //! Plane sections of a `Scene`, in world space (`f64`); point clouds and hidden layers contribute nothing.
 
+use std::sync::Arc;
+
+use glam::{Affine3A, DAffine3, DMat3, DVec3};
+
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
+
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
-use glam::{Affine3A, DAffine3, DMat3, DVec3};
-use occluview_core::{Scene, SceneMesh, SceneMeshId};
-use std::sync::Arc;
 
 fn contributes_contour(entry: &SceneMesh) -> bool {
     !entry.mesh.is_point_cloud() && entry.visible

@@ -1,7 +1,8 @@
 //! Wavefront OBJ reader: `v`, `vn`, `vt`, `f`, and `usemtl`. A `v` line may carry
 //! three RGB color channels. Faces must share one material; polygons are
 //! fan-triangulated, so concave faces are approximated. A file without `f` becomes
-//! a point cloud of its `v` lines; other directives are ignored.
+//! a point cloud whose vertices take matching `vn` and `vt` entries by index;
+//! other directives are ignored.
 
 use glam::Vec3;
 
@@ -63,7 +64,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
         .saturating_add(parser_bytes.saturating_mul(2))
 }
 
-/// As [`read`], choosing how vertex normals are produced.
+/// As [`read`], choosing how triangle-mesh normals are produced.
 /// # Errors
 /// [`FormatError`] for malformed syntax, an out-of-range index, mixed face
 /// materials, an exceeded memory budget, or a mesh build failure.
@@ -76,6 +77,10 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one directive loop with the point-cloud fallback inline"
+)]
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,

@@ -2,8 +2,6 @@ use glam::Vec3;
 use rayon::prelude::*;
 
 use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
-#[cfg(test)]
-use occluview_geometry::{DUPLICATE_NORMAL_DOT, MAX_PAIRWISE_DUPLICATE_GROUP};
 // Shared with `occluview-mesh-edit` so one key decides which vertices share a normal.
 use occluview_geometry::coincident_position_key as position_key;
 
@@ -25,8 +23,8 @@ pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     write_smoothed_normals(vertices, indices);
 }
 
-/// Fill absent normals. When every vertex has a usable normal and there are more than 100 vertices, replace the authored field if more than a quarter of normals disagree with the smoothed normal (dot below 0.85). Merge compatible normals at coincident positions.
-pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
+/// Fill absent normals. When every vertex has a usable normal and there are more than 100 vertices, replace the authored field if more than a quarter of normals disagree with the smoothed normal (dot below 0.85). Normals at positions with the same coincident-position key are merged when their dot product reaches the duplicate-normal threshold.
+pub(super) fn repair_vertex_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
         .all(|vertex| !normal_is_usable(vertex.normal))
@@ -40,8 +38,7 @@ pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
         .iter()
         .all(|vertex| normal_is_usable(vertex.normal))
     {
-        // STL writers emit one flat normal per facet; replace the field when more than a
-        // quarter of the vertices disagree (dot below 0.85).
+        // STL writers emit one flat normal per facet.
         if vertices.len() > 100 {
             let smooth = smooth_normals(vertices, indices);
             let mut disagree = 0usize;

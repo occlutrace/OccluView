@@ -1,5 +1,6 @@
-//! OFF reader for ASCII OFF and `OFF BINARY`, rejecting bytes after the declared elements.
-//! Both readers fan-triangulate polygons and skip faces with fewer than three corners.
+//! OFF reader for ASCII OFF and big-endian `OFF BINARY`, rejecting bytes after the declared
+//! elements. Both readers fan-triangulate polygons and skip faces with fewer than three
+//! corners; optional face colors are read only in `OFF BINARY`.
 
 // Counts are checked i32 values; coordinates are rejected unless finite.
 #![allow(clippy::cast_possible_truncation)]
@@ -15,6 +16,7 @@ use self::ascii::read_ascii;
 use self::binary::read_binary;
 use crate::error::FormatError;
 
+/// Capacity for `declared` elements of `T`, bounded by what `available_bytes` can hold.
 fn bounded_capacity<T>(declared: usize, available_bytes: usize) -> usize {
     declared.min(available_bytes / size_of::<T>().max(1))
 }

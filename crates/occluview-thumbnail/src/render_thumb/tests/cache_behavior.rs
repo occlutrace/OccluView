@@ -197,13 +197,13 @@ fn owned_primary_bytes_drive_both_digest_and_parse_after_path_changes() {
     let replacement_mesh = load_thumbnail_mesh_from_bytes_kind(FormatKind::Stl, &replacement)
         .expect("parse replacement fixture");
     assert_eq!(
-        parsed_from_owned.bbox_cached().size().to_array(),
-        expected_source.bbox_cached().size().to_array(),
+        parsed_from_owned.bbox().size().to_array(),
+        expected_source.bbox().size().to_array(),
         "the parser must consume the bytes that were hashed, not reopen the changed path"
     );
     assert_ne!(
-        parsed_from_owned.bbox_cached().size().to_array(),
-        replacement_mesh.bbox_cached().size().to_array()
+        parsed_from_owned.bbox().size().to_array(),
+        replacement_mesh.bbox().size().to_array()
     );
 
     drop(owned);

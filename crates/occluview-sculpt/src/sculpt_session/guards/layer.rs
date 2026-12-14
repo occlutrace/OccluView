@@ -3,6 +3,9 @@ use glam::DVec3;
 use super::triangle::TriangleMeasure;
 use super::*;
 
+/// Maximum rollback retry waves before the fallback restores every proposal.
+const MAX_ROLLBACK_WAVES: usize = 24;
+
 impl SculptSession {
     /// Fill `out` with the distinct faces incident to `groups`.
     fn touched_triangles(&mut self, groups: &[u32], out: &mut Vec<u32>) {
@@ -66,7 +69,7 @@ impl SculptSession {
         }
     }
 
-    /// Propagate rollback caps from `seeds` through snapshot corners: a neighbor
+    /// Propagate rollback caps from `seeds` across snapshot neighbors: a neighbor
     /// is capped at its parent's factor plus `ROLLBACK_FACTOR_STEP`, at most 1.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
@@ -166,7 +169,7 @@ impl SculptSession {
     /// Commit `proposals` as full-dose `(group, target)` positions in millimeters;
     /// unsafe corners back off through an edge-continuous taper, and after the
     /// wave cap the proposals return to their pre-dab positions.
-    pub(in super::super) fn commit_even_layer(
+    pub(in crate::sculpt_session) fn commit_even_layer(
         &mut self,
         proposals: &[(u32, DVec3)],
         mode: BrushMode,
@@ -204,54 +207,46 @@ impl SculptSession {
 
         apply(self);
         self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
-        if unsafe_triangles.is_empty() {
-            self.layer_triangles = triangles;
-            self.layer_origins = origins;
-            self.layer_groups = groups;
-            self.layer_unsafe = unsafe_triangles;
-            self.layer_controls = controls;
-            self.layer_affected = affected;
-            return;
-        }
-
-        diag::bump(|diag| diag.rollback_resets += 1);
-        for _ in 0..MAX_ROLLBACK_WAVES {
-            if unsafe_triangles.is_empty() {
-                break;
-            }
-            affected.clear();
-            for &triangle in &unsafe_triangles {
-                self.snapshot_controls(triangle, &mut controls);
-                for &group in &controls {
-                    if self.rollback_factor[group as usize] > 0.0 {
-                        self.rollback_factor[group as usize] =
-                            if matches!(mode, BrushMode::Smooth | BrushMode::Relax) {
-                                self.rollback_factor[group as usize] * 0.5
-                            } else {
-                                0.0
-                            };
-                        affected.push(group);
+        if !unsafe_triangles.is_empty() {
+            diag::bump(|diag| diag.rollback_resets += 1);
+            for _ in 0..MAX_ROLLBACK_WAVES {
+                if unsafe_triangles.is_empty() {
+                    break;
+                }
+                affected.clear();
+                for &triangle in &unsafe_triangles {
+                    self.snapshot_controls(triangle, &mut controls);
+                    for &group in &controls {
+                        if self.rollback_factor[group as usize] > 0.0 {
+                            self.rollback_factor[group as usize] =
+                                if matches!(mode, BrushMode::Smooth | BrushMode::Relax) {
+                                    self.rollback_factor[group as usize] * 0.5
+                                } else {
+                                    0.0
+                                };
+                            affected.push(group);
+                        }
                     }
                 }
+                if affected.is_empty() {
+                    break;
+                }
+                self.taper_layer_factors(&affected);
+                apply(self);
+                self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
             }
-            if affected.is_empty() {
-                break;
+            if !unsafe_triangles.is_empty() {
+                for &(group, _) in proposals {
+                    self.rollback_factor[group as usize] = 0.0;
+                }
+                apply(self);
+                self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
             }
-            self.taper_layer_factors(&affected);
-            apply(self);
-            self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
+            debug_assert!(
+                unsafe_triangles.is_empty(),
+                "restoring the dab controls clears every rejecting face"
+            );
         }
-        if !unsafe_triangles.is_empty() {
-            for &(group, _) in proposals {
-                self.rollback_factor[group as usize] = 0.0;
-            }
-            apply(self);
-            self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
-        }
-        debug_assert!(
-            unsafe_triangles.is_empty(),
-            "restoring the dab controls clears every rejecting face"
-        );
         self.layer_triangles = triangles;
         self.layer_origins = origins;
         self.layer_groups = groups;
@@ -261,3 +256,21 @@ impl SculptSession {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn taper_caps_snapshot_neighbors_one_step_above_the_seed() {
+        let mut session = SculptSession::new(
+            vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            vec![0, 1, 2],
+        )
+        .expect("valid mesh fixture");
+        session.snapshot_generation = 1;
+        session.snapshot_stamp.fill(1);
+        session.rollback_factor = vec![0.0, 1.0, 1.0];
+        session.taper_layer_factors(&[0]);
+        assert_eq!(session.rollback_factor, vec![0.0, 0.125, 0.125]);
+    }
+}

@@ -35,6 +35,7 @@ impl ReplayState<'_> {
         true
     }
 
+    /// Simulate one event forward for validation; `None` on any mismatch.
     fn forward(&mut self, journal: &TopoJournal, event: TopoEvent) -> Option<()> {
         match event {
             TopoEvent::AddedVert(index) => {
@@ -74,6 +75,7 @@ impl ReplayState<'_> {
         Some(())
     }
 
+    /// Simulate one event backward for validation; `None` on any mismatch.
     fn inverse(&mut self, journal: &TopoJournal, event: TopoEvent) -> Option<()> {
         match event {
             TopoEvent::AddedVert(index) => {
@@ -115,11 +117,13 @@ impl ReplayState<'_> {
 }
 
 impl SculptSession {
-    /// Check that `journal` replays cleanly in `redo`'s direction; does not mutate the session.
+    /// Check that `journal` replays cleanly in `redo`'s direction from the current session
+    /// state; `false` on any mismatch, without mutating the session.
     pub(crate) fn topology_history_is_valid(&self, journal: &TopoJournal, redo: bool) -> bool {
         self.validate_topology_history(journal, redo).is_some()
     }
 
+    /// Return `Some(())` when `journal` is structurally valid for the session state and direction.
     fn validate_topology_history(&self, journal: &TopoJournal, redo: bool) -> Option<()> {
         let base_vertices = u32::try_from(journal.base_verts).ok()?;
         let base_faces = u32::try_from(journal.base_tris).ok()?;
@@ -176,6 +180,8 @@ impl SculptSession {
 }
 
 impl TopoJournal {
+    /// Whether events visit each record once in record order, added origins match added
+    /// faces, every corner and material vertex lies below `end_vertices`, and stored floats are finite.
     fn journal_records_are_well_formed(&self, end_vertices: u32) -> bool {
         let counts = [
             self.added_verts.len(),
@@ -322,7 +328,6 @@ impl SculptSession {
                 self.ray_test_marks.push(0);
                 true
             }
-            // Both directions write back one of the two recorded corner lists.
             (TopoEvent::Rewire(index), direction) => {
                 let Some(rewire) = journal.rewired.get(index as usize) else {
                     return false;
@@ -353,7 +358,6 @@ impl SculptSession {
                 if slot.removed > slot.last {
                     return false;
                 }
-                // Later events are undone, so the prefix ends where this collapse cut it.
                 if self.tris.len() / 3 != slot.last as usize {
                     return false;
                 }
@@ -396,7 +400,6 @@ impl SculptSession {
                 let Some(slot) = journal.collapsed.get(index as usize) else {
                     return false;
                 };
-                // The paired rewire moved the tail face into the removed slot; check the tail.
                 if self.tris.len() / 3 != slot.last as usize + 1 {
                     return false;
                 }
@@ -426,7 +429,6 @@ impl SculptSession {
                 self.live_tris = slot.last;
                 true
             }
-            // Both directions resolve the same two ids before flipping the bitmap.
             (TopoEvent::Retire(index), direction) => {
                 let Some(&group) = journal.retired.get(index as usize) else {
                     return false;
@@ -555,7 +557,6 @@ impl SculptSession {
             }
         }
         self.live_tris = journal.base_live_tris as u32;
-        // A base face left on an appended vertex means the journal is inconsistent.
         {
             let live_verts = journal.base_verts;
             for face in self.tris[..self.live_tris as usize * 3].as_chunks::<3>().0 {
@@ -611,8 +612,9 @@ impl SculptSession {
         true
     }
 
-    /// Redo one stroke's journal in record order. The caller must have accepted it
-    /// with [`Self::topology_history_is_valid`]; an unaddressable corner can panic.
+    /// Redo one stroke's journal in record order. The caller must have accepted it with
+    /// [`Self::topology_history_is_valid`]; an unaddressable corner can panic and a failure
+    /// part way leaves earlier events applied.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_forward(&mut self, journal: &TopoJournal) -> bool {
         if self.verts.len() / 3 != journal.base_verts
@@ -642,118 +644,4 @@ impl SculptSession {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn history_refuses_invalid_corners_in_either_half_of_a_rewire() {
-        for redo in [true, false] {
-            let mut session = SculptSession::new(
-                vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-                vec![0, 1, 2],
-            )
-            .expect("valid mesh fixture");
-            let before = session.faces().to_vec();
-            session.remesh_armed = true;
-            let mut journal = TopoJournal {
-                base_verts: 3,
-                base_tris: 1,
-                base_groups: 3,
-                base_live_tris: 1,
-                live_tris: 1,
-                ..TopoJournal::default()
-            };
-            journal.push_rewire(TopoRewire {
-                tri: 0,
-                before: if redo { [0, 1, u32::MAX] } else { [2, 1, 0] },
-                after: if redo { [2, 1, 0] } else { [0, 1, u32::MAX] },
-            });
-            assert!(
-                session.restore_topo(&[], &[], redo, &journal).is_none(),
-                "invalid corners must refuse even in the opposite direction's payload"
-            );
-            assert_eq!(session.faces(), before);
-            assert!(session.remesh_armed, "refusal must preserve session state");
-        }
-    }
-
-    #[test]
-    fn invalid_topology_history_is_refused_atomically_in_both_directions() {
-        for redo in [true, false] {
-            let faces = if redo {
-                vec![0, 1, 2]
-            } else {
-                vec![0, 1, 2, 0, 1, 2, 0, 1, 2]
-            };
-            let mut session =
-                SculptSession::new(vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0], faces)
-                    .expect("valid mesh fixture");
-            let before = session.faces().to_vec();
-            let mut journal = TopoJournal {
-                base_verts: 3,
-                base_tris: 1,
-                base_groups: 3,
-                base_live_tris: 1,
-                live_tris: if redo { 2 } else { 3 },
-                ..TopoJournal::default()
-            };
-            if redo {
-                journal.push_rewire(TopoRewire {
-                    tri: 0,
-                    before: [0, 1, 2],
-                    after: [2, 1, 0],
-                });
-                journal.push_added_tri([0, 1, u32::MAX]);
-                journal.added_origins.push(0);
-            } else {
-                journal.push_added_tri([0, 2, 1]);
-                journal.push_added_tri([0, 1, 2]);
-                journal.added_origins.extend_from_slice(&[0, 0]);
-            }
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                session.restore_topo(&[], &[], redo, &journal)
-            }));
-            assert!(
-                result.is_ok(),
-                "malformed topology must not panic (redo={redo})"
-            );
-            assert!(
-                result.ok().flatten().is_none(),
-                "malformed topology must refuse"
-            );
-            assert_eq!(
-                session.faces(),
-                before,
-                "a refused history record must leave every face intact"
-            );
-            assert_eq!(session.vertex_count(), 3);
-        }
-    }
-
-    #[test]
-    fn redo_refuses_an_appended_face_without_its_origin_record() {
-        let mut session = SculptSession::new(
-            vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
-            vec![0, 1, 2],
-        )
-        .expect("valid mesh fixture");
-        let faces = session.faces().to_vec();
-        let origins = session.face_origins();
-        let mut journal = TopoJournal {
-            base_verts: 3,
-            base_tris: 1,
-            base_groups: 3,
-            base_live_tris: 1,
-            live_tris: 2,
-            ..TopoJournal::default()
-        };
-        journal.push_added_tri([0, 1, 2]);
-
-        assert!(session.restore_topo(&[], &[], true, &journal).is_none());
-        assert_eq!(session.faces(), faces);
-        assert_eq!(session.face_origins(), origins);
-
-        journal.added_origins.push(0);
-        assert!(session.restore_topo(&[], &[], true, &journal).is_some());
-    }
-}
+mod tests;

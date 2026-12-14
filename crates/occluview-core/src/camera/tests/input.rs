@@ -1,3 +1,5 @@
+use glam::Vec2;
+
 use super::*;
 
 #[test]

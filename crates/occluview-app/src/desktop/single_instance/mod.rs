@@ -3,11 +3,12 @@
 // Per-platform handoff FFI; each unsafe block carries its own SAFETY note.
 #![allow(unsafe_code)]
 
-use anyhow::{Context, Result};
-use eframe::egui;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
+
+use anyhow::{Context, Result};
+use eframe::egui;
 
 #[cfg(windows)]
 use ::windows::Win32::Foundation::{CloseHandle, HANDLE};
@@ -39,7 +40,7 @@ pub(crate) fn install_open_files() {
     macos_open_files::install();
 }
 
-/// One file-open handoff from a second instance.
+/// One file-open handoff: forwarded launch paths and an optional activation token.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct OpenRequest {
     pub(crate) paths: Vec<PathBuf>,
@@ -96,7 +97,7 @@ impl Drop for SingleInstance {
             let _ = unsafe { CloseHandle(handle) };
         }
 
-        // The descriptor owns the kernel lock; leave the inode so no pathname race.
+        // The descriptor owns the advisory file lock; leave the inode so no pathname race.
         #[cfg(not(windows))]
         let _ = self.lock_file.take();
     }

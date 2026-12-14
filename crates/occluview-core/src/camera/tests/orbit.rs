@@ -1,3 +1,5 @@
+use glam::{Quat, Vec2, Vec3};
+
 use super::*;
 
 #[test]

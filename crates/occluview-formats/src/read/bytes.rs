@@ -33,7 +33,9 @@ impl OpenedFileBytes {
         &self.initial_metadata
     }
 
-    /// Re-query the opened handle; fails when its metadata cannot be read.
+    /// Re-query the opened handle.
+    /// # Errors
+    /// [`FormatError::Io`] when the handle's metadata cannot be read.
     pub fn current_metadata(&self) -> Result<std::fs::Metadata, FormatError> {
         self.file.metadata().map_err(FormatError::Io)
     }
@@ -71,16 +73,22 @@ fn normalized_extension(path: &Path) -> Result<String, FormatError> {
 }
 
 /// Read a file into owned bytes, capped at [`MAX_IMPORT_BYTES`].
+/// # Errors
+/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] or [`FormatError::Io`] on read.
 pub fn read_file_bytes(path: &Path) -> Result<FileBytes, FormatError> {
     read_file_bytes_with_limit(path, MAX_IMPORT_BYTES)
 }
 
 /// As [`read_file_bytes`], with a caller-chosen limit on opened length and bytes read.
+/// # Errors
+/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] over `limit`, or [`FormatError::Io`].
 pub fn read_file_bytes_with_limit(path: &Path, limit: u64) -> Result<FileBytes, FormatError> {
     read_opened_file_bytes_with_limit(path, limit).map(|opened| opened.bytes)
 }
 
 /// Open a file once into a bounded buffer; a length or mtime change during the read fails.
+/// # Errors
+/// [`FormatError::Unsupported`], [`FormatError::TooLarge`] over `limit`, or [`FormatError::Io`].
 pub fn read_opened_file_bytes_with_limit(
     path: &Path,
     limit: u64,
@@ -121,7 +129,12 @@ fn read_bounded_file_bytes(
         });
     }
     let capacity = usize::try_from(expected_length).unwrap_or(0);
-    let mut bytes = Vec::with_capacity(capacity);
+    let mut bytes = Vec::new();
+    if bytes.try_reserve_exact(capacity).is_err() {
+        return Err(FormatError::Io(std::io::Error::other(
+            "file length exceeds available memory",
+        )));
+    }
     reader
         .take(limit.saturating_add(1))
         .read_to_end(&mut bytes)
@@ -154,8 +167,10 @@ fn file_metadata_unchanged(before: &std::fs::Metadata, after: &std::fs::Metadata
 
 #[cfg(test)]
 mod tests {
-    use super::{FormatError, read_bounded_file_bytes};
     use std::io::{Cursor, ErrorKind};
+
+    use super::read_bounded_file_bytes;
+    use crate::error::FormatError;
 
     #[test]
     fn a_short_read_is_an_unexpected_eof() {
@@ -184,5 +199,17 @@ mod tests {
             error,
             FormatError::Io(error) if error.kind() == ErrorKind::Interrupted
         ));
+    }
+
+    #[test]
+    fn a_reported_length_too_large_to_allocate_is_an_io_error() {
+        let reported = u64::try_from(usize::MAX).expect("usize fits in u64");
+        let mut reader = Cursor::new(Vec::new());
+        let error = read_bounded_file_bytes(&mut reader, reported, u64::MAX)
+            .expect_err("an empty source cannot fill the reported length");
+        assert!(
+            matches!(error, FormatError::Io(_)),
+            "an unallocatable reported length must be an error, not a panic: {error:?}"
+        );
     }
 }

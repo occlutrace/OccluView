@@ -19,12 +19,17 @@ const BORDER_BBOX_FRACTION: f64 = 0.5;
 
 const SOLE_RIM_BBOX_FRACTION: f64 = 1.0;
 
+/// Smallest triangle count at which [`ensure_weldable_soup`] inspects corner sharing.
+const SOUP_MIN_TRIANGLES: usize = 20_000;
+
 pub(super) struct MarkedCorners {
     pub(super) marked_corners: Vec<bool>,
     pub(super) edge_corners: Vec<bool>,
 }
 
-/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops.
+/// Walk boundary chains into loops with perimeters in mm, splitting pinch loops. Updates
+/// `stats`: an open chain stopped at a region-edge vertex counts as partial once if it touches
+/// a marked corner; a short loop or other open chain counts as damaged if its start is marked.
 pub(super) fn collect_boundary_loops(
     mesh: &MeshEditBuffers,
     next_boundary_vertex: &BoundaryNextMap,
@@ -151,6 +156,7 @@ pub(super) fn rim_exceeds_size_cap(
         .is_some_and(|limit_mm| perimeter_mm > f64::from(limit_mm))
 }
 
+/// How much a face selection covers a rim; see [`rim_hold`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum RimHold {
     Held,
@@ -158,7 +164,9 @@ pub(super) enum RimHold {
     Untouched,
 }
 
-/// Whether the mark holds a rim: half its edges marked and every owner inside.
+/// Whether `mark` holds a rim. `Held` when at least half the rim edges, rounded up, have a
+/// marked owner and every rim edge with an owner has it inside the mark's reach; `Partial`
+/// when at least one rim edge is marked but the rim is not held; `Untouched` when none are marked.
 pub(super) fn rim_hold(
     boundary_loop: &[usize],
     owner_by_edge: &DirectedEdgeOwners,
@@ -199,7 +207,6 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
 /// Refuse a large unshared-corner triangle soup: filling it is quadratic.
 pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEditError> {
     let triangles = mesh.triangle_count();
-    const SOUP_MIN_TRIANGLES: usize = 20_000;
 
     if triangles < SOUP_MIN_TRIANGLES {
         return Ok(());

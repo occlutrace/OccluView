@@ -1,6 +1,6 @@
 //! PLY binary reader for little- and big-endian files; unknown elements are refused.
-// Scalars narrow into f32 fields; list counts and indices are range-checked.
-#![allow(
+// Scalars narrow into f32 fields; colors clamp to 0..=255; list counts and indices are range-checked.
+#![expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
@@ -265,7 +265,7 @@ fn read_vertices(
 }
 
 // One routed value and its four destination arrays.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn route_value(
     v: ScalarValue,
     route: FieldPlan,

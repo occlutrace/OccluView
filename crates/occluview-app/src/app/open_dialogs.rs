@@ -64,7 +64,7 @@ impl OpenDialogs {
 }
 
 #[cfg(test)]
-mod open_dialogs_tests {
+mod tests {
     use super::OpenDialogs;
 
     #[test]

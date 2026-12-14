@@ -13,6 +13,23 @@ fn prepare_rejects_empty_non_finite_and_out_of_range_meshes() {
                 positions: Vec::new(),
                 indices: Vec::new(),
             },
+            "mesh must contain indexed triangles",
+        ),
+        (
+            "empty positions",
+            RobustMesh {
+                positions: Vec::new(),
+                indices: vec![0, 1, 2],
+            },
+            "mesh must contain indexed triangles",
+        ),
+        (
+            "empty indices",
+            RobustMesh {
+                positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+                indices: Vec::new(),
+            },
+            "mesh must contain indexed triangles",
         ),
         (
             "out of range",
@@ -20,6 +37,7 @@ fn prepare_rejects_empty_non_finite_and_out_of_range_meshes() {
                 positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
                 indices: vec![0, 1, 3],
             },
+            "mesh index is out of range",
         ),
         (
             "non-finite",
@@ -27,6 +45,7 @@ fn prepare_rejects_empty_non_finite_and_out_of_range_meshes() {
                 positions: vec![[f64::NAN, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
                 indices: vec![0, 1, 2],
             },
+            "mesh positions must be finite",
         ),
         (
             "infinite",
@@ -34,14 +53,15 @@ fn prepare_rejects_empty_non_finite_and_out_of_range_meshes() {
                 positions: vec![[f64::INFINITY, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
                 indices: vec![0, 1, 2],
             },
+            "mesh positions must be finite",
         ),
     ];
 
-    for (case, mesh) in cases {
+    for (case, mesh, expected_reason) in cases {
         assert!(
             matches!(
                 prepare_robust_solid(&mesh),
-                Err(RobustCsgError::InvalidInput { .. })
+                Err(RobustCsgError::InvalidInput { ref reason }) if reason == expected_reason
             ),
             "case {case}"
         );

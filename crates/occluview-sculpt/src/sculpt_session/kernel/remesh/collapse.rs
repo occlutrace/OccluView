@@ -133,6 +133,7 @@ impl SculptSession {
         })
     }
 
+    /// Survivor, landing point and material for `(a, b)`: a boundary endpoint survives pinned, else the midpoint is stored and ties go to the lower id.
     fn plan_collapse_site(&self, a: u32, b: u32) -> Option<CollapseSite> {
         // A midpoint can lengthen the survivor's other edges; check them at the landing point.
         let mid = stored_position((self.group_v(a) + self.group_v(b)) * 0.5);
@@ -172,7 +173,7 @@ impl SculptSession {
         })
     }
 
-    /// Whether the surviving faces cover the patch and every edge from the landing point is under `limit`.
+    /// Whether the surviving faces cover the patch and every edge from the landing point is at most `limit`.
     fn collapse_survivors_cover(&self, site: &CollapseSite, limit: f64, tolerance: f64) -> bool {
         let a = site.a;
         let b = site.b;
@@ -226,6 +227,8 @@ impl SculptSession {
             && merged.within(self.group_v(b), tolerance, None)
     }
 
+    /// Two faces and opposite corners `c` and `d` across `(a, b)` when the edge is two-face, both groups are
+    /// single-member live groups on one sheet component with common neighbors `{c, d}` and a manifold collapse.
     fn collapse_site_faces(&self, site: &CollapseSite, append_base: u32) -> Option<CollapseEdge> {
         let a = site.a;
         let b = site.b;
@@ -234,10 +237,7 @@ impl SculptSession {
                 return None;
             }
         }
-        let mut incident = self.topology.edge_triangles(a, b).to_vec();
-        incident.extend_from_slice(&self.topology.edge_triangles(b, a));
-        incident.sort_unstable();
-        incident.dedup();
+        let incident = self.edge_faces(a, b);
         if incident.len() != 2 || incident[0] == incident[1] {
             return None;
         }
@@ -295,6 +295,7 @@ impl SculptSession {
         Some(CollapseEdge { t0, t1, c, d, sheet })
     }
 
+    /// Rewire surviving faces that contain the retired corner and reject folded, sliver or duplicate results; reads only.
     fn plan_collapse_rewires(
         &self,
         site: &CollapseSite,

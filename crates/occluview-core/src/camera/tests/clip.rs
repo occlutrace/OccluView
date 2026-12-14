@@ -1,3 +1,7 @@
+use glam::Vec3;
+
+use crate::Aabb;
+
 use super::*;
 
 /// View-depth of every bbox corner along the camera's forward axis.

@@ -1,9 +1,9 @@
-//! Adjacency and group allocation maintained by topology transactions.
+//! Adjacency rows and per-group slot growth maintained by topology transactions.
 
 use super::*;
 
 impl SculptSession {
-    /// Grow every per-group slot by one; callers must extend the vertex arrays.
+    /// Grow every per-group slot by one after appending the group to the topology; callers must extend the vertex arrays.
     pub(super) fn grow_group_slot(&mut self) {
         self.sheet_component.push(u32::MAX);
         self.group_retired.push(false);
@@ -82,6 +82,7 @@ impl SculptSession {
                 continue;
             };
             for (index, &group) in corners.iter().enumerate() {
+                // A face with repeated corners in one group lists that face once.
                 if self.selection_stamp.get(group as usize) != Some(&stamp)
                     || corners[..index].contains(&group)
                 {
@@ -95,8 +96,7 @@ impl SculptSession {
         let mut touched_groups: Vec<u32> = Vec::with_capacity(rows.len());
         for (&group, &at) in &row_index {
             touched_groups.push(group);
-            self.topology
-                .set_incident(group, std::mem::take(&mut rows[at]));
+            Self::set_incident_row(&mut self.topology, group, std::mem::take(&mut rows[at]));
         }
         touched_groups.sort_unstable();
         Self::refresh_neighbor_rows(&mut self.topology, &touched_groups);

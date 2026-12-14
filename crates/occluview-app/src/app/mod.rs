@@ -5,19 +5,18 @@
 //! that reach them through `super`.
 
 use super::cut::cut_tool::CutTool;
-use super::edit_mode::{EditModeCommand, EditModeController, ScreenPolygonSelectionRequest};
+use super::edit_mode::{EditModeCommand, EditModeController};
 use super::layer_actions::{self, LayerContextAction, LayerContextApply, LayerContextRequest};
 use super::layers_overlay::{self, LayerOverlayChanges};
 use super::live_viewport;
-use super::mesh_editor::overlay::{self, MeshEditorAction};
+use super::mesh_editor::overlay;
 use super::scene_loading::{
     LoadQueueCameraReset, SceneLoadMode, combine_loaded_scene, load_status_message,
 };
 use super::viewer::{
-    AxisGizmoInput, build_proj_matrix, build_view_matrix, camera_studio_light_dir,
-    desired_render_extent_px, home_camera_for_scene, orbit_delta_from_drag, paint_axis_gizmo,
-    pick_scene_hit, pick_scene_point, render_extent_change_requires_rerender,
-    viewport_orbit_drag_active, viewport_pan_drag_active, zoom_factor_from_scroll,
+    desired_render_extent_px, home_camera_for_scene, orbit_delta_from_drag, pick_scene_hit,
+    pick_scene_point, render_extent_change_requires_rerender, viewport_orbit_drag_active,
+    viewport_pan_drag_active, zoom_factor_from_scroll,
 };
 use super::{Context, PathBuf, Result};
 #[cfg(test)]

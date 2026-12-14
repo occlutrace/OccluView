@@ -1,6 +1,10 @@
-use super::*;
-use glam::Vec3;
+use std::sync::Arc;
+
+use glam::{Affine3A, DVec3, Quat, Vec3};
+
 use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+
+use super::*;
 
 /// Closed unit cube [0,1]^3 with two triangles per face.
 fn cube() -> Mesh {
@@ -152,7 +156,6 @@ fn cache_invalidates_on_sculpted_vertices() {
 #[test]
 fn far_affine_layer_contour_stays_on_the_world_plane() {
     // f64 pull-back keeps a far, rotated, non-uniformly scaled layer on the world plane.
-    use glam::Quat;
     let scale = Vec3::new(3.0, 7.0, 2.0);
     let rot = Quat::from_axis_angle(Vec3::new(0.3, 0.8, 0.5).normalize(), 0.9);
     let trans = Vec3::new(1.0e6, -2.0e6, 3.0e6);

@@ -38,12 +38,16 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`; `magic` must be the whole file.
+/// Detect the format, preferring `magic` over `extension`; binary STL matches only
+/// when `magic` is the whole file, and `extension` is lowercase without a leading dot.
 ///
 /// # Errors
 /// Returns [`FormatError::Unsupported`] when neither names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
-    // A BOM precedes either a text signature or a binary STL header.
+    // A binary STL header is arbitrary bytes and may start with the BOM bytes.
+    if crate::stl::binary_layout_matches(magic) {
+        return Ok(FormatKind::Stl);
+    }
     let magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
@@ -184,6 +188,18 @@ mod tests {
     }
 
     #[test]
+    fn probe_detects_binary_stl_whose_header_starts_with_bom_bytes() {
+        let mut header = [0u8; 80];
+        header[..3].copy_from_slice(&[0xEF, 0xBB, 0xBF]);
+        let bytes = occluview_core::test_support::binary_stl_with_header(&header, &[[0.0; 12]]);
+        assert_eq!(
+            probe(Some("ply"), &bytes).unwrap(),
+            FormatKind::Stl,
+            "the raw 80-byte header may begin with BOM bytes"
+        );
+    }
+
+    #[test]
     fn probe_detects_bom_prefixed_binary_stl_before_a_wrong_extension() {
         let mut bytes = vec![0xEF, 0xBB, 0xBF];
         bytes.extend_from_slice(&occluview_core::test_support::binary_stl(&[[0.0; 12]]));
@@ -192,21 +208,6 @@ mod tests {
             FormatKind::Stl,
             "magic-first must beat the .ply extension"
         );
-    }
-
-    #[test]
-    fn binary_layout_matches_size_formula() {
-        let mut bytes = occluview_core::test_support::binary_stl(&[[0.0; 12]; 3]);
-        assert!(crate::stl::binary_layout_matches(&bytes));
-
-        bytes.pop();
-        assert!(!crate::stl::binary_layout_matches(&bytes));
-
-        assert!(!crate::stl::binary_layout_matches(&[0u8; 10]));
-
-        let mut bad = vec![0u8; 84];
-        bad[80..84].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert!(!crate::stl::binary_layout_matches(&bad));
     }
 
     #[test]

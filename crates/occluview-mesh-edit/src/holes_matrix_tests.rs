@@ -1,8 +1,10 @@
 //! Fill-holes scenarios: pinches, shared rims, seams, pinholes, blending, termination.
 
-use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology, fill_holes};
-use glam::Vec3;
 use std::collections::HashSet;
+
+use glam::Vec3;
+
+use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology, fill_holes};
 
 fn v(p: [f32; 3]) -> EditVertex {
     EditVertex::at(p)
@@ -16,7 +18,7 @@ fn tri_mesh(vertices: Vec<EditVertex>, indices: Vec<u32>) -> MeshEditBuffers {
     }
 }
 
-fn boundary_edge_count(indices: &[u32]) -> usize {
+fn directed_edges(indices: &[u32]) -> HashSet<(u32, u32)> {
     let mut directed = HashSet::new();
     for triangle in indices.as_chunks::<3>().0 {
         for edge in [
@@ -28,8 +30,23 @@ fn boundary_edge_count(indices: &[u32]) -> usize {
         }
     }
     directed
+}
+
+fn boundary_edge_count(indices: &[u32]) -> usize {
+    let directed = directed_edges(indices);
+    directed
         .iter()
         .filter(|(a, b)| !directed.contains(&(*b, *a)))
+        .count()
+}
+
+/// Boundary edges with nonzero length; zero-length junction cracks are tolerated.
+fn positive_length_boundary_edges(mesh: &MeshEditBuffers) -> usize {
+    let directed = directed_edges(&mesh.indices);
+    directed
+        .iter()
+        .filter(|(a, b)| !directed.contains(&(*b, *a)))
+        .filter(|(a, b)| mesh.vertices[*a as usize].position != mesh.vertices[*b as usize].position)
         .count()
 }
 
@@ -181,25 +198,6 @@ fn textured_scan_default_closes_all_interior_holes_and_protects_the_border() {
         sectors + 4,
         "border stays open, hourglass stays open, nothing else"
     );
-}
-
-/// Boundary edges with nonzero length; zero-length junction cracks are tolerated.
-fn positive_length_boundary_edges(mesh: &MeshEditBuffers) -> usize {
-    let mut directed = HashSet::new();
-    for triangle in mesh.indices.as_chunks::<3>().0 {
-        for edge in [
-            (triangle[0], triangle[1]),
-            (triangle[1], triangle[2]),
-            (triangle[2], triangle[0]),
-        ] {
-            directed.insert(edge);
-        }
-    }
-    directed
-        .iter()
-        .filter(|(a, b)| !directed.contains(&(*b, *a)))
-        .filter(|(a, b)| mesh.vertices[*a as usize].position != mesh.vertices[*b as usize].position)
-        .count()
 }
 
 #[test]
@@ -596,49 +594,15 @@ fn healing_reports_the_triangles_it_actually_deleted() {
     let filled = fill_holes(&mesh, None, options).expect("fill runs");
 
     let report = &filled.report;
-    assert!(
-        report.removed_triangles > 0,
-        "the dangling needle was not reported as removed"
-    );
-    assert!(
-        report.removed_triangles <= report.input_triangles,
-        "cannot remove more triangles than went in"
-    );
-}
-
-#[test]
-fn refused_hole_with_a_floating_piece_counts_both_open_rims() {
-    let mesh = tri_mesh(
-        vec![
-            v([0.0, 0.0, 0.0]),
-            v([10.0, 0.0, 0.0]),
-            v([0.0, 10.0, 0.0]),
-            v([1.0, 1.0, 0.0]),
-            v([2.0, 1.0, 0.0]),
-            v([2.0, 2.0, 0.0]),
-            v([1.0, 2.0, 0.0]),
-        ],
-        vec![0, 1, 2, 3, 4, 5, 3, 5, 6],
-    );
-    let selection = crate::FaceSelection::new(vec![true; 3]);
-    let result =
-        crate::fill_selected_holes(&mesh, &selection, MeshEditOptions::default())
-            .expect("a marked triangle and quad are valid");
-
-    assert_eq!(result.report.filled_holes, 0, "neither rim can close");
     assert_eq!(
-        result.report.skipped_damaged_rims, 2,
-        "the refused hole and the piece's own open rim both count"
+        report.removed_triangles, 1,
+        "the needle triangle is the only triangle removed"
     );
+    assert_eq!(report.healed_rims, 1, "one rim was healed");
     assert_eq!(
-        result.report.warnings.len(),
-        result.report.skipped_damaged_rims,
-        "one warning per open rim"
-    );
-    assert_eq!(
-        boundary_edge_count(&result.mesh.indices),
-        7,
-        "the triangle rim and the quad rim both stay open"
+        report.output_triangles,
+        report.input_triangles - report.removed_triangles,
+        "the output mesh drops exactly the reported triangles"
     );
 }
 

@@ -1,7 +1,8 @@
 //! Companion images for a mesh file: the image an OBJ reaches through `mtllib`/`map_Kd`, or
-//! the one a PLY names in a `TextureFile` comment. Without a named image, one unique PNG or
-//! JPEG whose stem is the mesh stem, optionally followed by `_texture`, is read inside the mesh
-//! folder. A missing or undecodable image leaves the mesh usable.
+//! the one a PLY names in a `TextureFile` comment. When no such image is named, an OBJ with no
+//! active face material or a PLY without `TextureFile` falls back to one unique PNG or JPEG
+//! whose stem is the mesh stem, optionally followed by `_texture`, inside the mesh folder. A
+//! missing or undecodable image leaves the mesh usable.
 
 use std::path::{Path, PathBuf};
 
@@ -24,6 +25,7 @@ const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
 /// Find and decode the texture this mesh names beside itself; an absent, unreadable,
 /// oversized, or undecodable image yields `Ok(None)`.
+///
 /// # Errors
 /// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
 pub(crate) fn find(
@@ -95,7 +97,8 @@ impl LocateKind {
     }
 }
 
-/// Image of the material the first face uses, else the first material section with an image.
+/// Image of the material active at the first face (or the last `usemtl` when the file has no
+/// face); when that material is unnamed, the first material section with an image.
 fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let used = used_face_material(obj);
     for library in directive_values(obj, "mtllib").take(MAX_MATERIAL_LIBRARIES) {
@@ -219,11 +222,12 @@ fn used_face_material(obj: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(obj).ok()?;
     let mut current = None;
     for line in text.trim_start_matches('\u{feff}').lines() {
-        if let Some(name) = directives(line.as_bytes(), "usemtl").first() {
-            current = Some(name.clone());
-        }
-        if line.split_ascii_whitespace().next() == Some("f") {
-            return current;
+        match line.split_ascii_whitespace().next() {
+            Some("usemtl") => {
+                current = directives(line.as_bytes(), "usemtl").into_iter().next();
+            }
+            Some("f") => return current,
+            _ => {}
         }
     }
     current
@@ -243,9 +247,13 @@ fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item
                 return None;
             }
             let rest = without_inline_comment(rest).trim();
-            let mut tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
-            strip_options(&mut tokens);
-            let value = tokens.join(" ").trim_matches('"').trim().to_string();
+            let tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
+            let value_start = strip_options(&tokens);
+            let value = tokens[value_start..]
+                .join(" ")
+                .trim_matches('"')
+                .trim()
+                .to_string();
             (!value.is_empty()).then_some(value)
         })
 }
@@ -254,24 +262,23 @@ fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
     directive_values(bytes, keyword).collect()
 }
 
-fn strip_options(tokens: &mut Vec<&str>) {
-    loop {
-        let Some(option) = tokens.first().copied() else {
-            return;
-        };
+/// Index of the first token after any leading MTL options.
+fn strip_options(tokens: &[&str]) -> usize {
+    let mut index = 0;
+    while let Some(option) = tokens.get(index).copied() {
         if !option.starts_with('-') {
-            return;
+            break;
         }
-        tokens.remove(0);
+        index += 1;
         if matches!(option, "-s" | "-o" | "-t") {
             for _ in 0..3 {
                 if tokens
-                    .first()
+                    .get(index)
                     .is_none_or(|value| value.parse::<f64>().is_err())
                 {
                     break;
                 }
-                tokens.remove(0);
+                index += 1;
             }
             continue;
         }
@@ -281,13 +288,12 @@ fn strip_options(tokens: &mut Vec<&str>) {
             | "-boost" => 1,
             _ => 0,
         };
-        for _ in 0..arguments {
-            if tokens.is_empty() {
-                return;
-            }
-            tokens.remove(0);
+        if index.saturating_add(arguments) > tokens.len() {
+            return tokens.len();
         }
+        index += arguments;
     }
+    index
 }
 
 /// Resolve `name` under `directory`, refusing anything outside `root` by `..` or symlink.

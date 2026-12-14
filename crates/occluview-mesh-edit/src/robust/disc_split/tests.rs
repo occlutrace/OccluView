@@ -457,6 +457,38 @@ fn non_normalizable_finite_disc_normal_is_rejected_as_invalid_input() {
 }
 
 #[test]
+fn invalid_disc_geometry_is_rejected_as_invalid_input() {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
+    let prepared = prepare_robust_solid(&mesh).expect("prepared box");
+    let invalid = [
+        SeparatorDisc {
+            center: [f64::NAN, 0.0, 0.0],
+            ..bridge_disc()
+        },
+        SeparatorDisc {
+            normal: [0.0; 3],
+            ..bridge_disc()
+        },
+        SeparatorDisc {
+            kerf_mm: 0.0,
+            ..bridge_disc()
+        },
+        SeparatorDisc {
+            radius_mm: f64::INFINITY,
+            ..bridge_disc()
+        },
+    ];
+
+    for disc in invalid {
+        assert!(matches!(
+            prepared.split_with_separator_disc(&identity_transform(), disc),
+            Err(RobustCsgError::InvalidInput { .. })
+        ));
+    }
+}
+
+#[test]
 fn clearance_validation_detects_volume_crossing_without_an_inside_vertex() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-0.02, -2.0, -2.0], [0.02, 2.0, 2.0]);
@@ -611,6 +643,19 @@ fn normalizing_a_quantized_mesh_keeps_a_closed_component() {
 }
 
 #[test]
+fn closed_cap_without_boundary_edges_counts_as_one_loop() {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
+    let part = RobustMeshPart {
+        positions: mesh.positions,
+        indices: mesh.indices,
+    };
+    let all_triangles: Vec<usize> = (0..part.indices.len() / 3).collect();
+
+    assert_eq!(count_boundary_loops(&part, &all_triangles), 1);
+}
+
+#[test]
 fn malformed_kernel_triangles_are_kernel_errors() {
     let disc = bridge_disc();
     let out_of_range = RobustMeshPart {
@@ -629,5 +674,20 @@ fn malformed_kernel_triangles_are_kernel_errors() {
     assert!(matches!(
         cap_triangle_indices(&incomplete, disc, 1.0),
         Err(RobustCsgError::Kernel { .. })
+    ));
+}
+
+#[test]
+fn disc_smaller_than_the_solid_section_is_rejected_as_a_kerf_spanning_component() {
+    let mut mesh = empty_mesh();
+    append_box(&mut mesh, [-2.0; 3], [2.0; 3]);
+    let disc = SeparatorDisc {
+        radius_mm: 1.0,
+        ..bridge_disc()
+    };
+
+    assert!(matches!(
+        split_with_separator_disc(&mesh, disc),
+        Err(RobustCsgError::KerfSpanningComponent { .. })
     ));
 }

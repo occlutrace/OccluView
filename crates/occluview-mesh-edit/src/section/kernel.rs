@@ -1,6 +1,7 @@
+use glam::DVec3;
+
 use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
-use glam::DVec3;
 
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 

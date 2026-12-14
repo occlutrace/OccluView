@@ -12,6 +12,7 @@ pub(super) struct ModifiedIncompleteCholesky {
 }
 
 impl ModifiedIncompleteCholesky {
+    /// Factor `operator` with `diagonal`; each pivot square is floored at `1e-12` of its diagonal.
     pub(super) fn new(operator: &FreeOperator, diagonal: &[f64]) -> Self {
         let mut factor = Self {
             row_start: Vec::with_capacity(diagonal.len() + 1),
@@ -119,5 +120,21 @@ mod tests {
         preconditioner.apply(&residual, &mut solution);
         assert!((solution[0] - DVec3::X * (2.0 / 3.0)).length() < 1e-12);
         assert!((solution[1] - DVec3::X * (1.0 / 3.0)).length() < 1e-12);
+    }
+
+    #[test]
+    fn apply_drops_a_missing_fill_into_both_pivots_on_a_three_row_star() {
+        let operator = FreeOperator {
+            row_start: vec![0, 2, 3, 4],
+            column: vec![1, 2, 0, 0],
+            weight: vec![1.0, 1.0, 1.0, 1.0],
+        };
+        let preconditioner = ModifiedIncompleteCholesky::new(&operator, &[2.0, 2.0, 2.0]);
+        let residual = [DVec3::X, DVec3::ZERO, DVec3::ZERO];
+        let mut solution = Vec::new();
+        preconditioner.apply(&residual, &mut solution);
+        assert!((solution[0] - DVec3::X).length() < 1e-12);
+        assert!((solution[1] - DVec3::X * 0.5).length() < 1e-12);
+        assert!((solution[2] - DVec3::X * 0.5).length() < 1e-12);
     }
 }

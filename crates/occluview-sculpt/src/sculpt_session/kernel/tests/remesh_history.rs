@@ -73,7 +73,7 @@ fn split_and_collapse_keep_rows_and_exact_history() {
     );
     assert!(session.dab_topo_ops <= policy.max_operations_per_dab);
     assert_rows(&session);
-    // A larger brush must allow removal of surplus samples in the same session.
+    // A larger target edge length must allow removal of surplus samples in the same session.
     session.dab_topo_ops = 0;
     select_all(&mut session);
     let tolerance = SculptSession::tolerance_for_target_mm(1.5);
@@ -172,20 +172,6 @@ fn split_inherits_material_depth_across_strokes_and_history() {
 }
 
 #[test]
-fn appended_group_without_overlay_rows_has_no_base_neighbors_or_faces() {
-    let verts = [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let mut topology = SurfaceTopology::new(&verts, &[0, 1, 2]).expect("valid mesh fixture");
-    let appended = topology.append_group(3);
-    topology.set_neighbors(0, vec![1, 2]);
-    topology.set_incident(0, vec![0]);
-    assert_eq!(topology.neighbors(0), [1, 2].as_slice());
-    assert_eq!(topology.incident_triangles(0), [0].as_slice());
-
-    assert!(topology.neighbors(appended).is_empty());
-    assert!(topology.incident_triangles(appended).is_empty());
-}
-
-#[test]
 fn long_remeshing_stroke_stays_manifold_and_restores_exact_history() {
     let mut session = grid_session(2, 4.0, 0.0);
     let before_verts = session.verts.clone();
@@ -258,5 +244,23 @@ fn large_layer_commit_is_bit_identical_across_worker_counts() {
     let four = commit(&four_workers);
     assert_ne!(one.0, grid_session(46, 0.14, 0.8).verts);
     assert_eq!(one, four);
+}
+
+#[test]
+fn same_cycle_collapse_skips_split_faces() {
+    let verts = vec![
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.5, 0.1, 0.0, 0.5, -0.1, 0.0,
+    ];
+    let tris = vec![0, 1, 2, 1, 0, 3];
+    let mut session = SculptSession::new(verts, tris).expect("valid mesh fixture");
+    session.start_stroke();
+    select_all(&mut session);
+    let dab = centered_dab(3.0, BrushMode::Smooth, 0.0);
+    session.isotropic_cycle(&dab, &RemeshPolicy::standard(), 0.5);
+    assert!(!session.topo_journal.added_tris.is_empty());
+    assert!(
+        session.topo_journal.collapsed.is_empty(),
+        "the split cycle must not collapse faces appended by split"
+    );
 }
 

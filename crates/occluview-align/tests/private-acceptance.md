@@ -46,8 +46,8 @@ per case; the manifest has no acceptance defaults.
   bounds must come from an independent reference for that case. Choose bounds
   for the intended use; do not copy solver-internal confidence cutoffs or
   invent clinical limits.
-- `not_verified`: provide a confidence ceiling below `verified` and the exact
-  expected evidence reason for the selected first-ranked candidate. Every
+- `not_verified`: provide a confidence ceiling below `verified` and a required
+  evidence reason for the selected first-ranked candidate. Every
   returned candidate must stay at or below the confidence ceiling; a verified
   alternative anywhere in the candidate list fails the case. This checks a
   counterexample where the solver must not claim verification. It does not
@@ -83,8 +83,8 @@ measurements needed by a pose case, or a corpus change during execution fail
 closed. A receipt is written only after every manifest case ran and passed.
 
 The result path also receives a progress document after each case, with
-`all_passed: false` and no corpus digest; only the final write sets
-`all_passed: true`.
+`all_passed: false` and `corpus_sha256: null`; only the final write sets
+`all_passed: true` and writes the corpus digest.
 
 The receipt includes the exact Git SHA, clean/dirty state and a digest of the
 working-tree diff, Rust/Cargo versions, build profile/features, timestamps,
@@ -93,7 +93,7 @@ numeric results. It contains no asset paths or patient names. Hashes identify
 bytes; they do not anonymize a corpus that someone already possesses. Keep the
 manifest and any mapping from random IDs to case files private.
 
-The source fingerprint includes the Git diff and untracked files. Regular
+The source fingerprint includes the tracked Git diff and untracked non-ignored files. Regular
 untracked files are read in bounded chunks; symlinks contribute their link text
 without reading the destination. A file that changes during the snapshot, or
 an unsupported file type, prevents a receipt. The receipt names this encoding
