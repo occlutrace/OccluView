@@ -54,7 +54,7 @@ pub struct GeometryLimits {
     pub single_query_tests: u64,
     /// Maximum point-pair tests charged over the control's lifetime.
     pub point_pair_tests: u64,
-    /// Maximum operations charged across all kinds of work.
+    /// Maximum work units charged through `GeometryControl::charge_operations`.
     pub operations: u64,
     /// Resident allocation ceiling in bytes.
     pub memory_bytes: usize,
@@ -88,7 +88,7 @@ pub struct GeometryCounters {
     pub triangle_tests: u64,
     /// Point-pair tests charged.
     pub point_pair_tests: u64,
-    /// Operations charged across all kinds of work.
+    /// Work units charged through `GeometryControl::charge_operations`.
     pub operations: u64,
     /// Resident bytes currently reserved.
     pub memory_bytes: u64,
@@ -112,8 +112,8 @@ struct ControlState {
     stopped: AtomicU8,
 }
 
-/// Cloneable admission handle: clones share counters, the recorded stop reason
-/// and the cancel flag.
+/// Cloneable admission handle: clones share counters, the recorded stop reason,
+/// the cancel flag and local work allowances.
 #[derive(Clone, Debug)]
 pub struct GeometryControl(
     Arc<ControlState>,
@@ -408,8 +408,8 @@ impl GeometryControl {
     /// Reserve resident bytes until the returned guard drops.
     ///
     /// # Errors
-    /// Cancelled, past the deadline, a work allowance is spent, or the memory ceiling
-    /// rejects the bytes.
+    /// Cancelled, past the deadline, a stop is already recorded, a work allowance is spent,
+    /// or the memory ceiling rejects the bytes.
     pub fn reserve(&self, bytes: usize) -> Result<GeometryMemory, GeometryStop> {
         if let Some(stop) = self.checkpoint() {
             return Err(stop);
@@ -464,7 +464,7 @@ impl Drop for GeometryMemory {
 }
 
 /// Empty vector with `capacity` reserved; this does not charge resident bytes.
-/// An allocation failure returns the recorded stop reason.
+/// An allocation failure records and returns `ResourceLimit`, or returns the stop already recorded.
 pub(super) fn allocated_vec<T>(
     capacity: usize,
     control: &GeometryControl,

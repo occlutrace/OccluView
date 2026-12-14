@@ -10,6 +10,7 @@
 use glam::{DVec3, Vec2, Vec3};
 
 mod tip_stamp;
+
 pub use tip_stamp::{
     ball_weight, cylinder_weight, knife_weight, stamp_weight, TipStamp, CYLINDER_PLATEAU,
     KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
@@ -102,7 +103,7 @@ fn average_duplicate_normal_clusters(
 /// Squared facet-shape floor used by [`facet_contributes_normal`].
 pub const DEGENERATE_AREA_SIN: f32 = 1e-10;
 
-/// Whether a facet counts, given its squared longest edge and squared normal length.
+/// Whether `face_normal_length_sq > longest_edge_sq * longest_edge_sq * DEGENERATE_AREA_SIN`.
 #[inline]
 #[must_use]
 pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32) -> bool {
@@ -415,5 +416,80 @@ mod tests {
                 assert!((closest / scale - expected).length() < 1e-12);
             }
         }
+    }
+
+    #[test]
+    fn closest_triangle_feature_reports_each_corner_edge_and_face() {
+        let a = DVec3::ZERO;
+        let b = DVec3::new(2.0, 0.0, 0.0);
+        let c = DVec3::new(0.0, 2.0, 0.0);
+        for (query, expected, feature) in [
+            (
+                DVec3::new(0.5, 0.5, 1.0),
+                DVec3::new(0.5, 0.5, 0.0),
+                ClosestTriangleFeature::Face,
+            ),
+            (
+                DVec3::new(1.0, -1.0, 0.0),
+                DVec3::new(1.0, 0.0, 0.0),
+                ClosestTriangleFeature::Edge(0),
+            ),
+            (
+                DVec3::new(2.0, 2.0, 0.0),
+                DVec3::new(1.0, 1.0, 0.0),
+                ClosestTriangleFeature::Edge(1),
+            ),
+            (
+                DVec3::new(-1.0, 0.5, 0.0),
+                DVec3::new(0.0, 0.5, 0.0),
+                ClosestTriangleFeature::Edge(2),
+            ),
+            (
+                DVec3::new(-1.0, -1.0, 1.0),
+                DVec3::ZERO,
+                ClosestTriangleFeature::Corner(0),
+            ),
+            (
+                DVec3::new(3.0, -1.0, 1.0),
+                b,
+                ClosestTriangleFeature::Corner(1),
+            ),
+            (
+                DVec3::new(-1.0, 3.0, 1.0),
+                c,
+                ClosestTriangleFeature::Corner(2),
+            ),
+        ] {
+            let (closest, actual_feature) = closest_feature_on_triangle(query, a, b, c);
+            assert_eq!(actual_feature, feature, "query {query:?}");
+            assert!(
+                (closest - expected).length() < 1e-12,
+                "query {query:?} got {closest:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn degenerate_triangle_falls_back_to_a_finite_corner_or_edge_point() {
+        let a = DVec3::ZERO;
+        let b = DVec3::new(1.0, 0.0, 0.0);
+        let c = DVec3::new(2.0, 0.0, 0.0);
+        let (closest, feature) =
+            closest_feature_on_triangle(DVec3::new(0.0, 5.0, 0.0), a, b, c);
+        assert!(closest.is_finite());
+        assert!(matches!(
+            feature,
+            ClosestTriangleFeature::Corner(_) | ClosestTriangleFeature::Edge(_)
+        ));
+    }
+
+    #[test]
+    fn facet_gate_rejects_the_exact_floor_and_accepts_the_next_value() {
+        let floor = 2.0_f32 * 2.0 * DEGENERATE_AREA_SIN;
+        assert!(!facet_contributes_normal(2.0, floor));
+        assert!(facet_contributes_normal(
+            2.0,
+            f32::from_bits(floor.to_bits() + 1)
+        ));
     }
 }
