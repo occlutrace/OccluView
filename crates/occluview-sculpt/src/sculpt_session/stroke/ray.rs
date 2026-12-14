@@ -86,8 +86,7 @@ impl SculptSession {
         self.raycast_visible(orig, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to a visible ray interval and clip halfspaces; a hit exactly
-    /// on the near or far limit is visible.
+    /// [`Self::raycast`] restricted to a visible interval and clip halfspaces; a hit on either limit is visible.
     pub fn raycast_visible(
         &mut self,
         orig: DVec3,
@@ -127,8 +126,7 @@ impl SculptSession {
         }
     }
 
-    /// Cancellable form of [`Self::raycast_visible`] with welded brush normals; `Ok(None)` is a
-    /// miss or an invalid ray, and `Err` is the stop reported by `cancel`.
+    /// Cancellable [`Self::raycast_visible`] with welded brush normals; `Err` reports the cancellation.
     pub(super) fn raycast_visible_for_brush_with_cancel<C: Cancellation>(
         &mut self,
         orig: DVec3,

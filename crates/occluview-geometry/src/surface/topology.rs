@@ -10,12 +10,12 @@ use crate::ClosestTriangleFeature;
 use super::control::allocated_vec;
 use super::{GeometryControl, GeometryStop};
 
-/// Per-slot triangle data plus welded-vertex normals and border flags, including connector-only vertices.
+/// Triangle data, welded-vertex normals and border flags, including connector-only vertices.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
-    /// Dense id, in first-use order, of the weld representative at each corner.
+    /// Weld representative's dense id at each corner, in first-use order.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
-    /// Unit pseudonormal of edge `k` of each slot; zero when the summed normals cancel.
+    /// Unit pseudonormal of edge `k` per slot; zero when the contributions cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
     /// Bit `k` set when edge `k` of the slot is used by exactly one triangle.
     pub(super) edge_border: Vec<u8>,
@@ -132,7 +132,7 @@ impl TopologyBuilder {
         (a.min(b), a.max(b))
     }
 
-    /// Record a zero-area triangle; its edges add a use but no normal or direction, so a shared kept edge loses its border bit.
+    /// Record a zero-area triangle: its edges add a use but no normal or direction.
     pub(super) fn add_connector(
         &mut self,
         vertices: [usize; 3],
@@ -149,7 +149,7 @@ impl TopologyBuilder {
         Ok(())
     }
 
-    /// Append a non-degenerate triangle at the next slot; `corners` are transformed points matching `vertices`.
+    /// Append a non-degenerate triangle; `corners` are transformed points matching `vertices`.
     pub(super) fn add_kept(
         &mut self,
         vertices: [usize; 3],
@@ -184,7 +184,7 @@ impl TopologyBuilder {
         Ok(())
     }
 
-    /// Consume the builder and produce the finished [`Topology`]; fails when the control stops or an allocation is refused.
+    /// Consume the builder into a [`Topology`]; fails when the control stops or an allocation is refused.
     pub(super) fn finish(self, control: &GeometryControl) -> Result<Topology, GeometryStop> {
         let mut vertex_border = allocated_vec(self.vertex_sums.len(), control)?;
         let mut vertex_normals = allocated_vec(self.vertex_sums.len(), control)?;

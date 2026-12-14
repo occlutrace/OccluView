@@ -55,7 +55,6 @@ fn srgb_to_linear_channel(value: u8) -> f64 {
     }
 }
 
-/// Length unit for every measurement readout (ruler, thickness, scale bar).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum UnitDisplay {
     #[default]

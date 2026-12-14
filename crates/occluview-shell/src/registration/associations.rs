@@ -56,7 +56,7 @@ fn clear_handler_clsid(key_path: HSTRING, clsid: &str) -> windows::core::Result<
     delete_value_if_matches(&key_path, None, &HSTRING::from(clsid))
 }
 
-/// Clear the handler only while it still points at us.
+/// Clear the handler only while it points at OccluView.
 pub(super) fn unregister_extension(ext: &str) -> windows::core::Result<()> {
     clear_handler_clsid(
         HSTRING::from(format!(".{ext}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}")),

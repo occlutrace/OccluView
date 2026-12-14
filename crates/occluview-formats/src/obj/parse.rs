@@ -1,5 +1,4 @@
-//! OBJ line parsers, one helper per directive, used by `super::read`. Malformed syntax
-//! carries the byte offset of the offending line.
+//! OBJ line parsers, one helper per directive; errors carry the offending line's byte offset.
 
 #![allow(
     clippy::cast_possible_truncation,

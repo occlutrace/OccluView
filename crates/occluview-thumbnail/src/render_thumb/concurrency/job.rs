@@ -16,7 +16,7 @@ pub(in crate::render_thumb) enum ThumbnailJobProgress<T> {
 
 pub(in crate::render_thumb) enum ThumbnailJobOutcome<T> {
     Finished(T),
-    /// The deadline passed before a lane or before `Prepared`.
+    /// No lane acquired and no `Prepared` before the deadline.
     SetupTimedOut,
     /// `Prepared` arrived but no verdict before the deadline.
     RenderTimedOut,
