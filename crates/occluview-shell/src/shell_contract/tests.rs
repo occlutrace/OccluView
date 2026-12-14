@@ -540,3 +540,55 @@ fn shell_registration_clsids_match_the_com_server() {
         ));
     }
 }
+
+#[test]
+fn workflow_secrets_and_tokens_stay_in_their_steps() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let mut workflows = std::fs::read_dir(&root)
+        .expect("the workflow directory is readable")
+        .map(|entry| entry.expect("the workflow entry is readable").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "yml"))
+        .collect::<Vec<_>>();
+    workflows.sort();
+    assert!(!workflows.is_empty(), "the repository has workflow files");
+
+    for path in workflows {
+        let file = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("workflow file names are UTF-8");
+        let source = std::fs::read_to_string(&path).expect("the workflow is readable");
+        let workflow: serde_yaml_ng::Value =
+            serde_yaml_ng::from_str(&source).expect("the workflow is well-formed YAML");
+
+        assert_environment_is_free(&workflow["env"], file, "top level");
+        for (name, job) in workflow["jobs"].as_mapping().into_iter().flatten() {
+            let name = name.as_str().expect("job names are strings");
+            assert_environment_is_free(&job["env"], file, name);
+            for step in job["steps"].as_sequence().into_iter().flatten() {
+                let Some(run) = step["run"].as_str() else {
+                    continue;
+                };
+                let Some(decode) = run.find("base64 --decode") else {
+                    continue;
+                };
+                let umask = run.find("umask 077");
+                assert!(
+                    umask.is_some_and(|umask| umask < decode),
+                    "{file}: a {name} step decodes data before setting umask 077"
+                );
+            }
+        }
+    }
+}
+
+fn assert_environment_is_free(env: &serde_yaml_ng::Value, file: &str, scope: &str) {
+    for (key, value) in env.as_mapping().into_iter().flatten() {
+        let key = key.as_str().unwrap_or("<non-string>");
+        let value = value.as_str().unwrap_or_default();
+        assert!(
+            !value.contains("secrets.") && !value.contains("github.token"),
+            "{file}: the {scope} environment must not carry {key}"
+        );
+    }
+}
