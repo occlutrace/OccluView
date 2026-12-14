@@ -16,10 +16,11 @@ OccluView parses untrusted local files and has a Windows thumbnail provider, so
 parser crashes, thumbnail hangs, installer problems, and dependency
 vulnerabilities are all in scope.
 
-## Network behaviour
+## Network behavior
 
-The only outbound traffic is the update check. On launch the viewer fetches
-`latest.json` and its detached minisign signature from this repository's
+The only outbound traffic is the update check. At startup, when the
+`Check automatically at startup` setting is enabled (the default), the viewer
+fetches `latest.json` and its detached minisign signature from this repository's
 releases, to decide whether to offer an update. Those are two HTTPS GETs;
 nothing else is sent. The manifest is verified against a public key compiled
 into the binary ([`occluview.pub`](occluview.pub)) before any download is
@@ -28,10 +29,10 @@ accepting a plain-HTTP hop, and have a timeout and a byte cap. If the operator
 accepts, one further GET fetches the installer, which is checked against the
 manifest's SHA-256 and its own signature before the OS receives it. On macOS,
 the verified `.pkg` is opened with LaunchServices; Installer presents the
-package and the operator authorizes changes to `/Applications`. Nothing runs
-with elevated privileges from inside OccluView. The update check keeps a
-dismissed-version marker and the downloaded installer under the state
-directory.
+package and the operator authorizes changes to `/Applications`. OccluView never
+requests elevation itself; the OS installer prompts the operator for any
+elevation the install needs. The update check keeps a dismissed-version marker
+and the downloaded installer under the state directory.
 
 Set `OCCLUVIEW_NO_UPDATE_CHECK` (any value) to disable the check entirely.
 `occluview-update` is the only crate with an HTTP client; nothing else in the
