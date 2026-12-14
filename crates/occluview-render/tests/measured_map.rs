@@ -1,18 +1,68 @@
-//! End-to-end GPU color fidelity tests for the deviation heatmap.
+//! End-to-end GPU colour fidelity tests for the deviation heatmap.
 
 #![allow(clippy::expect_used)]
 
 mod common;
 
-use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform,
-    test_render_deadline, DARK_TEST_BACKGROUND,
-};
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
-use occluview_render::{GpuMeshUniform, Offscreen};
+use occluview_render::{GpuCamera, GpuMeshUniform, Offscreen, RenderDeadline, ThumbnailSpec};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::Duration;
 
-/// A shallow dome in one uniform color; the curvature makes the shading vary.
+const SIZE: u16 = 64;
+const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
+
+fn gpu_test_lock() -> MutexGuard<'static, ()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    common::ensure_test_runtime_dir();
+    LOCK.get_or_init(|| Mutex::new(()))
+        .lock()
+        .expect("measured-map GPU test lock is not poisoned")
+}
+
+fn test_render_deadline() -> RenderDeadline {
+    RenderDeadline::after(Duration::from_secs(5))
+}
+
+fn dark_thumbnail_spec() -> ThumbnailSpec {
+    ThumbnailSpec {
+        size_px: SIZE,
+        background: DARK_TEST_BACKGROUND,
+    }
+}
+
+fn camera_looking_at_origin() -> GpuCamera {
+    let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO, Vec3::Y);
+    let proj = glam::camera::rh::proj::directx::perspective(45.0_f32.to_radians(), 1.0, 0.1, 100.0);
+    GpuCamera::new(
+        view,
+        proj,
+        Vec3::new(0.0, 0.0, 1.0),
+        Vec3::new(0.0, 0.0, 2.0),
+    )
+}
+
+fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
+    GpuMeshUniform {
+        model: [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ],
+        tint,
+        opacity,
+        has_texture: 0,
+        show_orientation: 0,
+        show_vertex_colors: 1,
+        show_texture: 1,
+        measured_map: 0,
+        ..GpuMeshUniform::identity()
+    }
+}
+
+/// A shallow dome in one uniform colour; the curvature makes the shading vary.
 fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     const RING: usize = 12;
     let mut builder = MeshBuilder::new();
@@ -39,7 +89,7 @@ fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
     builder.build().expect("valid dome mesh")
 }
 
-/// A dome whose rim sweeps a color ramp.
+/// A dome whose rim sweeps a colour ramp.
 fn ramped_dome_mesh(stops: &[[u8; 4]]) -> Mesh {
     const RING: usize = 24;
     let mut builder = MeshBuilder::new();
@@ -89,32 +139,31 @@ fn render_measured_dome(mesh: &Mesh) -> Vec<u8> {
     .expect("render scene")
 }
 
-/// Deviation ramp endpoints copied from `occluview-align`'s `MAGNITUDE_RAMP`; the crates stay independent.
+/// Deviation ramp endpoints; they mirror `occluview-align`, unchecked.
 const DEVIATION_ZERO: [u8; 4] = [49, 111, 216, 255];
 const DEVIATION_MAX: [u8; 4] = [222, 77, 57, 255];
 
-/// Uploaded colors reach the screen unchanged apart from one uniform shade factor.
+/// Uploaded colours reach the screen unchanged apart from one uniform shade factor.
 #[test]
 fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     let _gpu = gpu_test_lock();
     for uploaded in [DEVIATION_ZERO, DEVIATION_MAX, [24, 200, 64, 255]] {
-        // One shade factor must explain all three channels.
-        let (slot, brightest) = (0..3)
-            .map(|slot| (slot, uploaded[slot]))
-            .max_by_key(|(_, value)| *value)
-            .expect("a brightest channel");
-        // Shader clamp 0.96..=1.05: lower bound less one 8-bit level, upper
-        // plus one level and 0.01.
-        let step = 1.0 / f64::from(brightest);
         let pixels = render_measured_dome(&colored_dome_mesh(uploaded));
         let mut covered = 0usize;
         for px in pixels.as_chunks::<4>().0 {
-            // A single-sample target leaves background at the clear color.
+            // A single-sample target leaves background at the clear colour.
             if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
                 continue;
             }
             covered += 1;
+            // One shade factor must explain all three channels.
+            let (slot, brightest) = (0..3)
+                .map(|slot| (slot, uploaded[slot]))
+                .max_by_key(|(_, value)| *value)
+                .expect("a brightest channel");
             let shade = f64::from(px[slot]) / f64::from(brightest);
+            // Shade stays within 0.96..=1.05, plus one 8-bit step of the brightest channel.
+            let step = 1.0 / f64::from(brightest);
             assert!(
                 (0.96 - step..=1.06 + step).contains(&shade),
                 "pixel {px:?} is not {uploaded:?} under any legal shading (factor {shade:.3})"
