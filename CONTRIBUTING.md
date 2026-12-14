@@ -48,7 +48,7 @@ The workspace contains these crates:
 - `occluview-thumbnail` — Platform-neutral thumbnail loading, rendering and fallback.
 - `occluview-shell` — Windows COM shell extension: Explorer thumbnails and the preview pane.
 - `occluview-app` — Desktop viewer binary (`occluview`), built with egui and wgpu.
-- `occluview-cli` — Headless `occluview-cli` helper.
+- `occluview-cli` — Headless CLI (`occluview-cli`): renders PNG thumbnails, converts formats, closes holes, and reports mesh statistics.
 
 New crate names follow `occluview-<noun>` and avoid role suffixes; do not add
 `-kernel`, `-math`, `-core`, `-index`, `-csg`, `-query`, or `-session`. The
@@ -71,6 +71,21 @@ rule, format contract, or reproducible measurement. Do not use them as a work
 diary or to preserve review history, speculation, obsolete behavior, or
 unverified performance claims. The pull request diff must be checked for these
 artifacts; formatting, tests, and CI do not enforce this rule.
+
+## Comments
+
+A comment states a contract the code cannot show: units, sign, ordering,
+ownership, or a failure that is not visible at the call site.
+
+```rust
+// Contact strip first, so scene tools see its consumed presses.
+// A click the axis gizmo snapped on never doubles as a measure anchor.
+// Normals transform by the inverse transpose; a placement may carry scale.
+// Area stays in mm²; depth follows the operator's unit preference.
+// The deferred retry has no other wake-up.
+```
+
+Do not restate the next statement, narrate a change, or argue for a design.
 
 ## Unsafe code
 
@@ -131,8 +146,9 @@ measurement.
 
 GPU tests without an available adapter report
 `SKIPPED (no GPU adapter): <test name>` and return. Setting
-`OCCLUVIEW_REQUIRE_GPU_TESTS=1` makes the shared test helper panic instead, so
-a CI lane that promises GPU coverage cannot pass vacuously.
+`OCCLUVIEW_REQUIRE_GPU_TESTS` to any value other than `0` makes the shared test
+helper panic instead, so a CI lane that promises GPU coverage cannot pass
+vacuously.
 
 The workspace test list is the baseline. Refresh it before deleting or
 adding a large group of tests:
