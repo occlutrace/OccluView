@@ -275,8 +275,8 @@ fn linear_to_srgb_contact(linear: vec3<f32>) -> vec3<f32> {
 ///
 /// Walks the descending stop table, clamps outside it to the end stops, and
 /// treats a zero-width span as its upper stop. A duplicate stop is a caller's
-/// choice (the articulating-paper law carries its touch color flat across a
-/// 10 um measurement tolerance), not a division by zero.
+/// choice (the articulating-paper law paints its proximity band and the
+/// zero-gap stop the same blue), not a division by zero.
 fn contact_ramp_color(signed_mm: f32) -> vec3<f32> {
     let count = max(mesh_uniform.contact_stop_count, 1u);
     let first = mesh_uniform.contact_stops[0];
