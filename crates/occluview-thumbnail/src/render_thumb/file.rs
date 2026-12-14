@@ -346,17 +346,10 @@ pub(super) fn render_file_thumbnail_job(
     spec: ThumbnailSpec,
     request: ThumbnailRenderRequest,
 ) -> ThumbnailAttempt {
-    let source = match read_opened_file_bytes_with_limit(&path, MAX_THUMBNAIL_FILE_BYTES as u64) {
+    let source = match read_thumbnail_file_source(&path, &metadata, spec) {
         Ok(source) => source,
-        Err(error) => {
-            return thumbnail_attempt_for_job_result(Err(error.into()), spec, "file");
-        }
+        Err(attempt) => return attempt,
     };
-    if !source.initial_metadata().is_file()
-        || cache::thumbnail_file_metadata_from_std(source.initial_metadata()) != metadata
-    {
-        return ThumbnailAttempt::TransientFailure;
-    }
     let kind = match thumbnail_format_kind_from_file_bytes(source.file_bytes()) {
         Ok(kind) => kind,
         Err(error) => {
