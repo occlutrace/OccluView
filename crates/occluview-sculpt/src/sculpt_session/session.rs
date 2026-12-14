@@ -208,10 +208,12 @@ impl SculptSession {
         self.topo_revision.0
     }
 
+    /// Number of live vertices.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
 
+    /// Set the tip stamp used by subsequent dabs.
     pub fn set_brush_tip(&mut self, tip: TipStamp) {
         self.brush_tip = tip;
     }
@@ -605,7 +607,7 @@ impl SculptSession {
         reaches
     }
 
-    /// True when every live face passes [`Self::triangle_final_is_safe`] against its baseline.
+    /// True when every live face passes `triangle_final_is_safe` against its baseline.
     pub fn is_apply_safe(&self) -> bool {
         let point = |verts: &[f32], vertex: u32| {
             let offset = vertex as usize * 3;

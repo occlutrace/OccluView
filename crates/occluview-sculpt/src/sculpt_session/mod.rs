@@ -81,7 +81,7 @@ mod visible_ray;
 mod wall;
 
 /// Per-stroke dab counters; slots 4, 5 and 7 are reserved for wire compatibility.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DabDiagnostics {
     /// Dabs rejected because no seed triangle was hit.
     pub seed_missing: u32,
@@ -93,7 +93,7 @@ pub struct DabDiagnostics {
     pub clamp_truncated: u32,
     /// RESERVED. Always zero; kept so the wire order does not shift.
     pub gain_scaled_dabs: u32,
-    /// RESERVED. `new` sets 1000, derived `Default` sets 0.
+    /// RESERVED. `new` and `Default` set 1000.
     pub gain_min_permille: u32,
     /// Steps that triggered rollback of unsafe corners.
     pub rollback_resets: u32,
@@ -139,6 +139,12 @@ impl DabDiagnostics {
     }
 }
 
+impl Default for DabDiagnostics {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Brush modes. The discriminants are part of the wire contract.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BrushMode {
@@ -179,6 +185,7 @@ pub struct Dab {
     pub strength: f64,
     /// View direction in mesh-local space; sets the seed ray and facing.
     pub view: DVec3,
+    /// Deformation to apply.
     pub mode: BrushMode,
 }
 
@@ -237,7 +244,7 @@ pub struct StrokePathResult {
     pub hit: Option<(DVec3, DVec3)>,
     /// Vertices whose position or normal changed, sorted and deduplicated.
     pub moved: Vec<u32>,
-    /// Always `true`; a cancelled call returns `None` from the cancellable entry point instead of a result.
+    /// Always `true`; a canceled call returns `None` instead of a result.
     pub complete: bool,
     /// Topology edits committed during this step.
     pub topo: TopoSlice,
@@ -274,7 +281,7 @@ fn stored_position(position: DVec3) -> DVec3 {
 
 /// Kernel state for sculpting one welded mesh, including undo and topology.
 pub struct SculptSession {
-    /// Live vertex positions, interleaved xyz in millimeters; direct writes bypass undo and the brush grid.
+    /// Live vertex positions, interleaved xyz in millimeters; direct writes bypass undo and grid.
     pub verts: Vec<f32>,
     /// Material coordinate each vertex stands for; safety is measured from it.
     reference_verts: Vec<f32>,
@@ -400,6 +407,14 @@ mod tests {
         assert_eq!(
             DabDiagnostics::new().encode(),
             [0, 0, 0, 0, 0, 1000, 0, 0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn default_diagnostics_matches_new_gain_floor() {
+        assert_eq!(
+            DabDiagnostics::default().encode(),
+            DabDiagnostics::new().encode()
         );
     }
 }

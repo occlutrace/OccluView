@@ -32,7 +32,7 @@ impl SculptSession {
         }
     }
 
-    /// Clamp an Erode target at the wall reserve; the whole step scales, so tangential motion survives.
+    /// Clamp an Erode target at the wall reserve; scaling the step keeps tangential motion.
     pub(super) fn guard_remove_wall(
         &mut self,
         group: u32,

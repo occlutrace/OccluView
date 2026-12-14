@@ -42,7 +42,10 @@ impl SculptSession {
     }
 
     /// Whether `candidate` may replace `baseline`: shape floors hold and winding did not reverse.
-    pub fn triangle_final_is_safe(baseline: [DVec3; 3], candidate: [DVec3; 3]) -> bool {
+    pub(in crate::sculpt_session) fn triangle_final_is_safe(
+        baseline: [DVec3; 3],
+        candidate: [DVec3; 3],
+    ) -> bool {
         Self::triangle_final_is_safe_measured(
             TriangleMeasure::new(baseline),
             TriangleMeasure::new(candidate),
