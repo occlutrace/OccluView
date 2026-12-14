@@ -1,6 +1,6 @@
-//! Confidence classes from independent geometric support and information
-//! (Gelfand et al. 2003). Cutoffs are engineering criteria, not probabilities or
-//! clinical certification.
+//! Confidence classes from independent geometric support and information (Gelfand
+//! et al., Geometrically Stable Sampling for the ICP Algorithm, 3DIM 2003). Cutoffs
+//! are engineering criteria, not probabilities or clinical certification.
 
 use crate::{
     AlignmentCandidate, CandidateEvidence, Completion, Confidence, EvidenceReason, InputCheck,
@@ -34,6 +34,8 @@ fn push_reason(candidate: &mut AlignmentCandidate, evidence_reason: EvidenceReas
     }
 }
 
+/// Support metrics of one candidate: overlap fraction, common area, cell count and
+/// residual; `from_evidence` returns `None` when one is missing or out of range.
 pub(crate) struct Support {
     overlap: f64,
     area: f64,
@@ -54,6 +56,7 @@ impl Support {
         })
     }
 
+    /// True when every support cutoff is met; below it a candidate cannot reach `Verified`.
     pub(crate) fn sufficient(&self) -> bool {
         self.overlap >= 0.20
             && self.area >= 25.
@@ -185,166 +188,5 @@ pub(crate) fn classify_candidate(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{CandidateEvidence, CandidateId, RefinementTermination, Rigid, SeedOrigin};
-
-    fn clause_fixture() -> AlignmentCandidate {
-        AlignmentCandidate {
-            id: CandidateId {
-                family: 0,
-                proposal: 0,
-            },
-            pose: Rigid::IDENTITY,
-            confidence: Confidence::Weak,
-            reasons: vec![],
-            seeds: vec![SeedOrigin::Start],
-            refinement: RefinementTermination::StepSmall,
-            evidence: CandidateEvidence {
-                overlap_smaller: Metric::Measured(0.8),
-                common_area_mm2: Metric::Measured(200.),
-                effective_cells: Metric::Measured(200),
-                euclidean_mm: Metric::Measured(ResidualSummary {
-                    median: 0.01,
-                    rms: 0.02,
-                    p95: 0.04,
-                }),
-                info_eigenvalues: Metric::Measured([0.004, 0.01, 0.05, 0.2, 0.3, 0.4]),
-                inlier_ratio: Metric::Measured(0.95),
-                orientation_fraction: Metric::Measured(1.),
-                reciprocal_fraction: Metric::Measured(0.95),
-                rival_gap: Metric::Measured(0.2),
-                holdout_ratio: Metric::Measured(1.),
-                jackknife_mm_deg: Metric::Measured([0.01, 0.05]),
-                verification_complete: true,
-                holdout_complete: true,
-                jackknife_complete: true,
-                rival_probes_complete: true,
-                original_surface_exact: [true; 2],
-                ..CandidateEvidence::default()
-            },
-        }
-    }
-    fn classify(candidate: &mut AlignmentCandidate) {
-        classify_candidate(
-            candidate,
-            Completion::Complete,
-            InputCheck::Complete,
-            SearchProfile::Standard,
-        );
-    }
-
-    #[test]
-    fn confidence_cutoffs_and_precedence_are_fixed() {
-        let base = clause_fixture();
-        let mut good = base.clone();
-        classify(&mut good);
-        assert_eq!(good.confidence, Confidence::Verified);
-        let weak: [fn(&mut CandidateEvidence); 10] = [
-            |e| e.overlap_smaller = Metric::Measured(0.19),
-            |e| e.common_area_mm2 = Metric::Measured(24.),
-            |e| e.effective_cells = Metric::Measured(63),
-            |e| {
-                e.euclidean_mm = Metric::Measured(ResidualSummary {
-                    median: 0.16,
-                    rms: 0.20,
-                    p95: 0.3,
-                });
-            },
-            |e| e.inlier_ratio = Metric::Measured(0.69),
-            |e| e.orientation_fraction = Metric::Measured(0.74),
-            |e| e.reciprocal_fraction = Metric::Measured(0.69),
-            |e| e.holdout_ratio = Metric::Measured(1.76),
-            |e| e.holdout_complete = false,
-            |e| e.jackknife_complete = false,
-        ];
-        for change in weak {
-            let mut c = base.clone();
-            change(&mut c.evidence);
-            classify(&mut c);
-            assert_eq!(c.confidence, Confidence::Weak);
-        }
-        for change in [
-            |e: &mut CandidateEvidence| e.info_eigenvalues = Metric::Measured([0.; 6]),
-            |e: &mut CandidateEvidence| e.rival_gap = Metric::Measured(0.149),
-            |e: &mut CandidateEvidence| e.jackknife_mm_deg = Metric::Measured([0.31, 0.]),
-        ] {
-            let mut c = base.clone();
-            change(&mut c.evidence);
-            classify(&mut c);
-            assert_eq!(c.confidence, Confidence::Ambiguous);
-            c.evidence.overlap_smaller = Metric::Measured(0.01);
-            classify(&mut c);
-            assert_eq!(c.confidence, Confidence::Weak);
-        }
-    }
-
-    #[test]
-    fn a_degenerate_information_metric_is_ambiguous() {
-        let mut candidate = clause_fixture();
-        candidate.evidence.info_eigenvalues = Metric::Missing(MissingReason::Degenerate);
-        classify(&mut candidate);
-        assert_eq!(candidate.confidence, Confidence::Ambiguous);
-        assert!(candidate
-            .reasons
-            .contains(&EvidenceReason::UnobservableMotion));
-    }
-
-    #[test]
-    fn confidence_missing_and_incomplete_evidence_never_certifies() {
-        for completion in [
-            Completion::Deadline,
-            Completion::Cancelled,
-            Completion::ResourceLimit,
-        ] {
-            let mut c = clause_fixture();
-            classify_candidate(
-                &mut c,
-                completion,
-                InputCheck::Complete,
-                SearchProfile::Standard,
-            );
-            assert_eq!(c.confidence, Confidence::Probable);
-        }
-        let mut c = clause_fixture();
-        classify_candidate(
-            &mut c,
-            Completion::Complete,
-            InputCheck::Complete,
-            SearchProfile::Local,
-        );
-        assert_eq!(c.confidence, Confidence::Probable);
-        c.evidence.rival_probes_complete = false;
-        classify(&mut c);
-        assert_eq!(c.confidence, Confidence::Probable);
-        c.evidence.rival_gap = Metric::Missing(MissingReason::NoSupport);
-        classify(&mut c);
-        assert_eq!(c.confidence, Confidence::Probable);
-        c.evidence.info_eigenvalues = Metric::Missing(MissingReason::NotEvaluated);
-        classify(&mut c);
-        assert_eq!(c.confidence, Confidence::Weak);
-        c = clause_fixture();
-        c.evidence.euclidean_mm = Metric::Measured(ResidualSummary {
-            median: f64::NAN,
-            rms: 0.,
-            p95: 0.,
-        });
-        classify(&mut c);
-        assert_eq!(c.confidence, Confidence::Weak);
-        c = clause_fixture();
-        c.reasons.push(EvidenceReason::SuspectedUnitsOrDeformation);
-        classify(&mut c);
-        assert_eq!(c.confidence, Confidence::Weak);
-        c = clause_fixture();
-        classify_candidate(
-            &mut c,
-            Completion::Complete,
-            InputCheck::Partial {
-                checked: 0,
-                total: 1,
-            },
-            SearchProfile::Standard,
-        );
-        assert_eq!(c.confidence, Confidence::Weak);
-    }
-}
+#[path = "confidence_tests.rs"]
+mod tests;
