@@ -15,8 +15,10 @@ use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError};
 
 /// Exact position bits of a vertex, with `-0.0` folded to `+0.0`.
 type PositionKey = [u32; 3];
+
 /// Undirected cut segment between two positions.
 type CutEdge = (PositionKey, PositionKey);
+
 /// Neighbors of every position touched by a cut segment.
 type CutAdjacency = BTreeMap<PositionKey, BTreeSet<PositionKey>>;
 
@@ -50,11 +52,13 @@ struct CutScan {
 
 #[derive(Clone, Debug)]
 pub(in crate::bridge_split) struct CutLoop {
-    /// Ordered rim vertices, or unordered positions of a bounds-only component.
+    /// Ordered rim vertex indices, or unordered vertex indices of a bounds-only component.
     pub(in crate::bridge_split) vertices: Vec<usize>,
-    /// Source lineage of each rim vertex in the same order as `vertices`; all `None` without provenance.
+    /// Source lineage of each rim vertex in the same order as `vertices`; `None`
+    /// where no lineage was resolved.
     pub(in crate::bridge_split) lineages: Vec<Option<LineageKey>>,
-    /// False for an ambiguous closed rim or any bounds-only component.
+    /// False for a rim with an ambiguous source edge or lineage, and for any
+    /// bounds-only component.
     pub(in crate::bridge_split) cap_eligible: bool,
     /// Vertices only constrain projected bounds; they are never a rim.
     pub(in crate::bridge_split) bounds_only: bool,
@@ -181,7 +185,9 @@ pub(in crate::bridge_split) fn build_cut_loops_with_provenance(
 
 /// Recover every directed cut rim as one closed cycle.
 ///
-/// Rims are walked in position-key order, so the result does not depend on the order of `cut_edges`. Fails on a collapsed, opposing, branching or open rim, on an ambiguous source edge and on a ring shorter than three vertices.
+/// Rims are walked in position-key order, so the result does not depend on the
+/// order of `cut_edges`. Fails on a collapsed, opposing, branching or open rim,
+/// on an ambiguous source edge and on a ring shorter than three vertices.
 fn build_cut_loops_internal(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -276,7 +282,7 @@ fn build_cut_loops_internal(
     Ok(loops)
 }
 
-/// Recover closed cycles plus bounds-only records for rejected components.
+/// Recover every closed cycle; bounds-only components are dropped.
 #[cfg(test)]
 pub(in crate::bridge_split) fn build_closed_cut_loops(
     mesh: &MeshEditBuffers,
