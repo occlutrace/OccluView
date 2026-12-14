@@ -6,6 +6,8 @@ use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadMode, Sc
 use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::TryRecvError;
 
+/// Decode queue shared by every open scene: at most one load runs and at most
+/// one finished result waits for its scene to apply it.
 #[derive(Default)]
 pub(crate) struct LoadCoordinator {
     active: Option<PendingSceneLoad>,
@@ -16,7 +18,8 @@ pub(crate) struct LoadCoordinator {
 pub(crate) enum DecoderPoll {
     Idle,
     Pending,
-    /// The decoder returned, but a newer Replace retired its result.
+    /// The decoder returned, but the request was retired: a newer Replace, a guard-parked Replace,
+    /// or a closed scene.
     Superseded,
     Decoded(DecodedSceneLoad),
 }
@@ -102,7 +105,8 @@ impl LoadCoordinator {
         }
     }
 
-    /// Take the earliest eligible request for `scene_key`; a blocked Append holds its place.
+    /// Remove the earliest eligible request only when it belongs to `scene_key`;
+    /// otherwise return `None` so the owning scene takes it. A blocked Append holds its place.
     pub(crate) fn take_next_for(
         &mut self,
         scene_key: SceneKey,

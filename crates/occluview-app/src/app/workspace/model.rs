@@ -11,6 +11,8 @@ use super::layout::{DEFAULT_RATIO, WorkspaceLayout};
 use super::session::{SceneSession, SceneSummary};
 use crate::live_viewport::SharedLiveViewport;
 
+/// Every open scene plus the workspace-wide state that outlives them:
+/// one shared history journal, the pane layout, input ownership, and queued commands.
 pub(in crate::app) struct WorkspaceState {
     pub(in crate::app) history: WorkspaceHistoryHandle,
     /// Textures of closed scenes, kept alive until the next frame starts.
@@ -83,7 +85,7 @@ impl WorkspaceState {
     }
 
     /// Scene summaries in pane order: the left pane's scenes first, then insertion order
-    /// within a pane. While the layout is single, any saved split supplies that order.
+    /// within a pane. A single layout takes the order from `saved_split` when one exists.
     pub(in crate::app) fn summaries(&self) -> Vec<SceneSummary> {
         let mut summaries: Vec<_> = self
             .scenes
