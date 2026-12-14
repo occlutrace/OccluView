@@ -44,6 +44,7 @@ function New-SmokeStl {
             [single]-0.3, [single]-0.2, [single]-1.0
         )
     )
+    # Binary STL: 80-byte header, 4-byte triangle count, then 50 bytes per triangle.
     $bytes = New-Object byte[] (84 + (50 * $triangles.Count))
     $header = [Text.Encoding]::ASCII.GetBytes("occluview preview smoke")
     [Array]::Copy($header, 0, $bytes, 0, $header.Length)
@@ -577,9 +578,9 @@ public static class OccluViewShellPreviewSmoke
         return result;
     }
 
-    // The detailed pixel, resize, focus, and input contract is intentionally
-    // in-process. Those controller operations cannot be asserted across the
-    // low-integrity Prevhost boundary used by the first-frame liveness probe.
+    // The pixel, resize, focus, and input checks run in-process, where the
+    // controller's window and message loop are observable. The Prevhost probes
+    // above assert the first frame and the unload contract only.
     public static string Probe(
         string previewClsid,
         string path,
