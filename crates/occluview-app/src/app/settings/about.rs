@@ -7,6 +7,9 @@ use crate::ui::modal_surface::show_information_modal;
 use crate::ui::ui_theme;
 use eframe::egui;
 
+/// Egui area id of the About card, also used by its layout test.
+pub(super) const ABOUT_DIALOG_ID: &str = "occluview-about-dialog-v2";
+
 impl SceneContext<'_> {
     pub(in crate::app) fn show_about_dialog(&mut self, ctx: &egui::Context) {
         if self.ui.information_dialog != InformationDialog::About {
@@ -21,7 +24,7 @@ impl SceneContext<'_> {
 
         let modal_response = show_information_modal(
             ctx,
-            egui::Id::new("occluview-about-dialog-v2"),
+            egui::Id::new(ABOUT_DIALOG_ID),
             egui::vec2(320.0, 282.0),
             &self.ui.locale.tr(message_id!("help-close")),
             |ui| {
@@ -147,7 +150,7 @@ const ABOUT_FOOTER_WIDTH: f32 = 146.0;
 const ABOUT_ACTION_ROW_HEIGHT: f32 = 27.0;
 
 /// Centers a fixed-width row without expanding the modal vertically.
-pub(super) fn centered_about_row(
+fn centered_about_row(
     ui: &mut egui::Ui,
     content_width: f32,
     add_contents: impl FnOnce(&mut egui::Ui),

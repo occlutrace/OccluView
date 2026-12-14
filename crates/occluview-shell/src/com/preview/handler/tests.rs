@@ -9,7 +9,7 @@ use windows::Win32::System::SystemServices::SFGAO_FLAGS;
 use windows::Win32::UI::Shell::{
     IShellItem, IShellItem_Impl, SHCreateItemFromParsingName, SIGDN,
 };
-use crate::com::e_notimpl;
+use crate::com::{ThumbnailProvider, e_notimpl};
 
 #[implement(IShellItem, Agile = false)]
 struct ReentrantItem {
@@ -107,10 +107,16 @@ fn item_initialization_preserves_unpaired_filename_code_units() {
     // SAFETY: the path is NUL-terminated and valid for this call.
     let item: IShellItem = unsafe { SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None) }
         .expect("shell item");
-    let preview: IInitializeWithItem = PreviewHandler::new().into();
+    let preview_object = ComObject::new(PreviewHandler::new());
+    let preview: IInitializeWithItem = preview_object.to_interface();
     let thumbnail: IInitializeWithItem = ThumbnailProvider::new().into();
     // SAFETY: both interfaces and the item remain live through initialization.
     unsafe { preview.Initialize(&item, 0) }.expect("preview accepts OS filename");
+    assert_eq!(
+        preview_object.source.borrow().path(),
+        Some(path.as_path()),
+        "preview initialization must keep the OS filename units"
+    );
     // SAFETY: both interfaces and the item remain live through initialization.
     unsafe { thumbnail.Initialize(&item, 0) }.expect("thumbnail accepts OS filename");
     let _ = std::fs::remove_file(path);

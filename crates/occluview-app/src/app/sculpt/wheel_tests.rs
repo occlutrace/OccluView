@@ -1,9 +1,4 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used)]
 
 use super::super::*;
 use super::test_support::{

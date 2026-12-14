@@ -118,8 +118,8 @@ pub(super) struct ReadScan {
 
 impl ReadScan {
     /// Read `mesh` into fine and coarse clouds and index its triangles when
-    /// `admission` allows. A partial or empty index build leaves `exact` unset;
-    /// exact seating is skipped and evidence reads that side's fine cloud.
+    /// `admission` allows. A partial or empty build leaves `exact` unset; evidence
+    /// reads that side's fine cloud, and exact seating needs the fixed side indexed.
     pub(super) fn read(mesh: MeshInput<'_>, layout: &Layout, admission: GeometryControl) -> Self {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
@@ -158,7 +158,8 @@ impl ReadScan {
         })
     }
 
-    /// Whether all triangles face one way across shared edges; `None` when unindexed.
+    /// Whether the indexed triangles have coherent winding and a usable normal
+    /// frame; `None` when unindexed.
     pub(super) fn coherent(&self) -> Option<bool> {
         self.exact.as_ref().map(SurfaceIndex::orientation_coherent)
     }

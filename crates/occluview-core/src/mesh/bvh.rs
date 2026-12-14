@@ -396,3 +396,6 @@ fn ray_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Opt
     }
     Some((distance, origin + direction * distance))
 }
+
+#[cfg(test)]
+mod tests;

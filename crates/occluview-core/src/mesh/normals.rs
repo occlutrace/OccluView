@@ -1,9 +1,9 @@
 use glam::Vec3;
+use rayon::prelude::*;
+
 use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 #[cfg(test)]
 use occluview_geometry::{DUPLICATE_NORMAL_DOT, MAX_PAIRWISE_DUPLICATE_GROUP};
-use rayon::prelude::*;
-
 // Shared with `occluview-mesh-edit` so one key decides which vertices share a normal.
 use occluview_geometry::coincident_position_key as position_key;
 

@@ -1,16 +1,21 @@
 use crate::sculpt::sculpt_kernel::BrushMode;
 
+/// Exponent of the Shift boost curve applied to Smooth strength.
 const SHIFT_STRENGTH_CURVE_POWER: i32 = 3;
+
+/// Wheel notch multiplier for the brush radius, which is measured in millimeters.
 const RADIUS_DETENT_RATIO: f64 = 1.2;
+
+/// Wheel notch multiplier for brush strength.
 const STRENGTH_DETENT_RATIO: f64 = 1.3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SculptToolKind {
-    /// Shape material, or carve it away with Shift held.
+    /// Add material; Shift removes, Command+Shift relaxes the surface.
     #[default]
     AddRemove,
-    /// Relax the surface; Shift boosts the selected strength.
+    /// Smooth the surface; Shift boosts the selected strength.
     Smooth,
 }
 
@@ -63,7 +68,7 @@ impl SculptToolKind {
         }
     }
 
-    /// Kernel strength for one dab; Smooth with Shift applies the dose curve.
+    /// Kernel strength for one dab; Shift boosts Smooth strength.
     pub(crate) fn dab_strength(self, intensity01: f32, shift: bool) -> f32 {
         let strength = intensity01.clamp(0.0, 1.0);
         match self {
@@ -73,7 +78,7 @@ impl SculptToolKind {
     }
 }
 
-/// One catalog wheel detent, canonicalised to decimals so repeated notches do not drift.
+/// One catalog wheel detent, canonicalized to decimals so repeated notches do not drift.
 #[derive(Clone, Copy)]
 struct DetentCatalog {
     min: f32,
@@ -132,7 +137,7 @@ pub(crate) enum SculptTip {
     Ball,
     /// Narrow, travel-aligned blade with a blended transverse shoulder.
     Knife,
-    /// Flat plateau with a soft rim, for levelling one face.
+    /// Flat plateau with a soft rim, for leveling one face.
     Cylinder,
 }
 

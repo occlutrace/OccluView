@@ -164,6 +164,7 @@ load-file-too-large = This file is { $size } GiB, which is above the { $limit } 
 load-memory-budget-exceeded = The current scene and these files need about { $size } GiB; the viewer's import limit is { $limit } GiB. Close layers or load fewer files.
 load-action-failed-open = Open failed: { $detail }
 load-action-failed-add = Add failed: { $detail }
+load-superseded-parked-open = A newer open is waiting: answer its prompt first
 
 export-nothing-visible = Nothing visible to save
 export-unsupported-format = Unsupported output format
@@ -206,14 +207,16 @@ mesh-exported-unmoved-warnings = Exported { $name } (this scan has not been move
 mesh-warning-vertex-colors = vertex colors not included
 mesh-warning-uvs = UVs not included
 mesh-warning-texture-image = texture image not included
+mesh-warning-vertex-alpha = vertex alpha was not written
 mesh-export-warnings = Export warnings: { $warnings }
 mesh-export-failed-title = Could not export layer
 mesh-export-failed-summary = Could not export layer: { $detail }
 
-# $count drives the plural; $grouped is the thousands-grouped number.
+## Repair card and toasts.
 
 repair-title = Mesh Repair
 repair-clean-headline = Nothing to repair — mesh is clean
+# $count selects the plural; $grouped is the thousands-grouped number.
 repair-line-welded = { $count ->
     [one] Welded { $grouped } duplicate vertex
    *[other] Welded { $grouped } duplicate vertices
@@ -278,7 +281,6 @@ repair-copy-pinholes = Closed pinholes
 repair-copy-unused = Removed unused vertices
 repair-copy-open-rims = Open rims left (scan boundary)
 repair-copy-skipped-rims = Rims skipped (non-simple)
-measure-open-no-opposite-wall = open: no opposite wall
 repair-toast-welded = { $count ->
     [one] welded { $count } vertex
    *[other] welded { $count } vertices
@@ -550,6 +552,7 @@ align-fit-busy = A fit is already running — the window unlocks when it lands
 align-status-measure-dropped = Measurement dropped — the marking brush owns the colours
 align-status-measure-unavailable = Measurement not applied — the scan changed; run Best fit matching again
 align-status-map-elsewhere = Heatmap removed: the pose can change here — run Best fit matching again to bring it back
+
 ## Align result status lines.
 
 align-status-measured = Heatmap updated
@@ -724,6 +727,7 @@ measure-line-angle-hint = How a ruler that ends on another ruler's line meets it
 measure-line-angle-shift = switches while held
 measure-thickness = Wall thickness: { $len }
 measure-open-wall = Open surface: no opposite wall along the inward normal
+measure-open-no-opposite-wall = open: no opposite wall
 measure-cannot-probe = Cannot probe here: degenerate surface geometry
 measure-cleared = Measurements cleared
 
@@ -820,6 +824,7 @@ settings-update-failed = Couldn't check
 settings-save-error = Preferences could not be saved. Retrying…
 settings-save-error-hint = The settings file is currently unavailable
 settings-shortcuts = Keyboard shortcuts
+settings-shortcuts-hint = Keyboard and mouse reference (F1)
 settings-about = About OccluView
 
 bridge-busy = Finish or cancel Bridge split first
@@ -896,8 +901,8 @@ align-reject-nonfinite = The selected point or surface is invalid
 align-status-stepped = Stepped through history
 align-status-moving-hand = Moving by hand
 
-# Occlusal contacts: right-click a scan to read where it meets its antagonist.
-# Marks mode shows contact depth; approach mode shows the gap everywhere.
+## Occlusal contacts: right-click a scan to read where it meets its antagonist.
+## Marks mode paints the contact band only; approach mode paints the wider gap-and-depth field.
 layer-menu-contacts = Show contacts
 layer-menu-hide-contacts = Hide contacts
 
@@ -909,11 +914,11 @@ contact-unknown-layer = a scan that is no longer open
 contact-mode-marks = Contacts
 contact-mode-marks-hint = Where the surfaces meet, coloured by contact depth — the rest stays bare, as articulating paper leaves it
 contact-mode-approach = Approach
-contact-mode-approach-hint = How close the other scan is everywhere, load included
+contact-mode-approach-hint = How close the other scan is everywhere, including contact depth
 
-contact-load-label = heavy at
+contact-load-label = red at
 contact-load-suffix = mm
-contact-load-hint = The depth this ramp reads as fully loaded. Moving it recolours the map already measured — no re-measurement.
+contact-load-hint = The depth at which this ramp reaches red. Moving it recolours the map already measured, without measuring again.
 contact-flatten = One colour per contact
 contact-flatten-hint = Flatten every contact patch to its deepest point. Off keeps the depth distribution inside each mark.
 # Label above the list of layers a contact reading can be measured against.
@@ -927,7 +932,7 @@ contact-stats-contacts = Contacts
 contact-stats-deepest = Deepest
 
 contact-readout-gap = gap
-contact-readout-load = load
+contact-readout-load = depth
 
 contact-status-measuring = Measuring…
 contact-status-measuring-hint = Reading the two surfaces against each other
@@ -949,28 +954,25 @@ contact-retry = Read again
 contact-opened = Reading contacts on { $label }
 contact-closed = Contact reading closed
 help-section-contacts = Occlusal Contacts
-help-hintline-contacts = Right-click a layer · Show contacts · drag Heavy at to repaint · Esc closes
+help-hintline-contacts = Right-click a layer · Show contacts · drag Red at to repaint · Esc closes
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Read its occlusal contacts against the scan it bites against
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Read the contact depth under the cursor, on either arch
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Move the depth the ramp calls fully loaded
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Move the depth at which the ramp reaches red
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Switch between marks only and the whole approach
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Close the reading and take the marks off both scans
 contact-legend-gap = gap up to { $mm } mm
 contact-stats-balance = Area each side
+contact-stats-balance-hover = Contact area split by the mid-line: before-line / after-line
 layer-menu-contacts-unavailable = A contact reading needs two visible triangle meshes — show or open the opposing scan first
 
 contact-details = Details
 contact-details-hint = The numbers and the one colour per contact rule
 contact-details-close = Hide details
-settings-shortcuts-hint = Keyboard and mouse reference (F1)
 
 load-units-ambiguous = Units are not verified: this format declares meters while scanner exports usually carry millimetres — { $suggestion }
 load-units-suggest-meters = the size suggests meters, so it is about 1000x smaller than it should be
 load-units-suggest-millimeters = the size suggests millimetre numbers, which is how it was read
 load-units-unclear = the size does not settle it; check a known measurement
-contact-stats-balance-hover = Contact area split by the mid-line: before-line / after-line
-mesh-warning-vertex-alpha = vertex alpha was not written
-load-superseded-parked-open = A newer open is waiting: answer its prompt first
 
 shell-preview-open = Open in OccluView
 shell-preview-fit-view = Fit view

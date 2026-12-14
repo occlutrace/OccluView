@@ -49,11 +49,10 @@ const VERTICES_PER_CHUNK: usize = 8_192;
 /// Applies one dab in the posed frame, appends the indices of vertices that
 /// changed to `touched` in ascending order, and returns their count.
 ///
-/// The brush radius is inclusive. A non-finite center or
-/// radius, or a radius at or below zero, changes nothing. Vertices whose index
-/// is outside `mask` or whose posed position is not finite are skipped;
-/// vertices already holding the target value are not reported. `touched` is
-/// appended to, not cleared.
+/// The brush radius is inclusive. A non-finite center or radius, or a radius at
+/// or below zero, changes nothing. Vertices without a finite posed position are
+/// skipped; vertices already holding the target value are not reported. `touched`
+/// is appended to, not cleared.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

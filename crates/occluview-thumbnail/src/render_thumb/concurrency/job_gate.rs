@@ -36,6 +36,7 @@ impl ThumbnailJobGateState {
     }
 }
 
+/// One acquired job lane; dropping it releases the lane to the next waiter.
 pub(in crate::render_thumb) struct ThumbnailJobPermit {
     gate: Arc<ThumbnailJobGateInner>,
 }

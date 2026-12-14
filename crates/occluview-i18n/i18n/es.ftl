@@ -124,7 +124,7 @@ toolbar-add-hint = Añadir archivos a la escena actual
 toolbar-cut-label = Vista de corte
 toolbar-cut-hint = Cortar el modelo por un plano ({ $shortcut })
 toolbar-cut-unavailable = La vista de corte necesita una capa visible
-cut-blocked-by-edit = Termina la edición de malla antes de abrir la vista de corte
+cut-blocked-by-edit = Termina la edición de mallas antes de abrir la vista de corte
 toolbar-ruler-label = Regla
 toolbar-ruler-hint = Medir una distancia: dos puntos en el modelo ({ $shortcut })
 toolbar-thickness-label = Grosor
@@ -282,8 +282,8 @@ repair-toast-welded = { $count ->
    *[other] soldados { $count } vértices
 }
 repair-toast-slivers = { $count ->
-    [one] eliminada { $count } degenerada
-   *[other] eliminadas { $count } degeneradas
+    [one] eliminada { $count } cara degenerada
+   *[other] eliminadas { $count } caras degeneradas
 }
 repair-toast-duplicate-faces = { $count ->
     [one] { $count } cara duplicada
@@ -505,7 +505,7 @@ align-brush-both = Ambos
 align-brush-both-hint = Pinta y aplica en ambos escaneos — la superficie bajo el cursor recibe el trazo
 align-brush-size = tamaño del pincel
 align-brush-inverse = Pincel inverso
-align-brush-inverse-hint = Arrastrar pela en vez de marcar. Shift lo invierte
+align-brush-inverse-hint = Arrastrar borra en vez de marcar. Shift lo invierte
 align-brush-auto-radius = radio automático
 align-brush-auto-radius-hint = Radio del área conservada en cada extremo de flecha
 align-brush-size-status = Pincel { $size } mm
@@ -668,10 +668,10 @@ redo-redid = Edición rehecha: { $layer }
 redo-unavailable = Rehacer no disponible — la escena cambió: { $layer }
 
 sculpt-armed-addremove = Añadir/Quitar: arrastra para aportar, Shift excava; Ctrl/⌘+Shift suaviza pequeños detalles
-sculpt-armed-smooth = Suavizar: arrastra para relajar, Shift fuerza
+sculpt-armed-smooth = Suavizar: arrastra para relajar, Shift refuerza
 sculpt-off = Esculpido desactivado
 sculpt-applied-undo = Esculpido aplicado (Ctrl+Z deshace)
-sculpt-applied-locked = Esculpido aplicado (sin deshacer: instantánea enorme)
+sculpt-applied-locked = Esculpido aplicado (sin deshacer: instantánea demasiado grande)
 sculpt-failed-title = Esculpido fallido
 sculpt-failed = No se puede esculpir esta capa: { $detail }
 sculpt-worker-stopped = Proceso de esculpido detenido: { $detail }
@@ -836,10 +836,10 @@ bridge-preview-stale = Vista previa caducada
 bridge-not-applied = División no aplicada
 bridge-complete = División completa
 bridge-complete-surface = División completa (superficie; bordes naturales intactos)
-bridge-complete-locked = División completa (sin deshacer: instantánea enorme)
+bridge-complete-locked = División completa (sin deshacer: instantánea demasiado grande)
 
 render-failed-title = No se pudo renderizar
-render-failed-summary = El archivo abrió, pero el visor no renderiza.
+render-failed-summary = El archivo se abrió, pero la vista no se pudo renderizar.
 render-failed-status = Falló el render
 
 tint-choose = Elegir tinte
@@ -873,7 +873,7 @@ loading-scene = Cargando escena…
 gpu-failed-status = El driver reportó un problema
 gpu-retry-status = Reintentando gráficos: si el problema persiste, guarda tu trabajo y reinicia OccluView
 gpu-failed-title = Problema de gráficos
-gpu-failed-summary = El driver falló dibujando. La vista puede estar incompleta. Guarda y reinicia si se repite.
+gpu-failed-summary = El driver reportó un problema al dibujar. La vista puede estar incompleta. Guarda y reinicia si se repite.
 align-job-align = Alineando…
 align-job-refine = Refinando…
 align-job-measure = Midiendo…
@@ -884,14 +884,14 @@ align-markings-dropped = Marcas soltadas — la superficie cambió tras pintar
 align-fail-no-surface-fixed = El escaneo fijo no tiene superficie útil
 align-fail-no-surface-moving = El escaneo móvil no tiene superficie útil
 align-fail-recolor = Medición descartada antes de colorear
-align-fail-unobservable = La superficie no permite un mapa de desviación fiable
+align-fail-unobservable = La superficie no permite un mapa de calor fiable
 align-reject-toofew = Coloca más flechas o acerca los escaneos
 align-reject-toomany = Usa como máximo 128 pares de flechas
 align-reject-unpaired = Completa ambos lados de cada flecha
 align-reject-degenerate-plain = Distribuye los puntos por la superficie
 align-reject-unit = Los escaneos usan unidades distintas
 align-reject-apart = Revisa las flechas y acerca los escaneos
-align-reject-inconsistent = Las flechas no concuerdan: revisa que cada una una el mismo punto en ambos escaneos
+align-reject-inconsistent = Las flechas no concuerdan: revisa que cada flecha una el mismo punto en ambos escaneos
 align-reject-nonfinite = El punto o la superficie seleccionados no son válidos
 align-status-stepped = Pasos por el historial
 align-status-moving-hand = Moviendo a mano
@@ -907,7 +907,7 @@ contact-against = { $subject } contra { $antagonist }
 contact-unknown-layer = un escaneo que ya no está abierto
 
 contact-mode-marks = Contactos
-contact-mode-marks-hint = Donde las superficies se encuentran, coloreado por profundidad de contacto — el resto queda limpio, como lo deja el papel de articular
+contact-mode-marks-hint = Donde las superficies se encuentran, coloreado por profundidad de contacto — el resto queda limpio, como lo deja el papel de articulación
 contact-mode-approach = Aproximación
 contact-mode-approach-hint = Cuán cerca está el otro escaneo en todas partes, carga incluida
 

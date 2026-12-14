@@ -327,6 +327,22 @@ fn linux_mime_metadata_preserves_supported_types() {
                 && node.attribute("pattern") == Some(pattern)
         }));
     }
+
+    let off = mime
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "mime-type"
+                && node.attribute("type") == Some("application/x-off")
+        })
+        .expect("the OFF MIME type is declared");
+    for pattern in ["*.off", "*.OFF"] {
+        assert!(off.children().any(|node| {
+            node.is_element()
+                && node.tag_name().name() == "glob"
+                && node.attribute("pattern") == Some(pattern)
+        }));
+    }
 }
 
 #[cfg(target_os = "linux")]

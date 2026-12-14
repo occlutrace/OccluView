@@ -197,7 +197,7 @@ impl Catalog {
 /// A resolved catalog with per-message English fallback.
 pub struct LocalizedCatalog {
     active: Catalog,
-    english: Catalog,
+    english: Option<Catalog>,
 }
 
 impl LocalizedCatalog {
@@ -210,9 +210,9 @@ impl LocalizedCatalog {
 
     /// Build a catalog for a requested language tag.
     ///
-    /// The tag is resolved through [`tags::resolve`], so a regional tag selects its
-    /// base catalog. A known tag without an embedded catalog renders English, and a
-    /// missing message falls back per message to English.
+    /// The tag is resolved through [`tags::resolve`] to an embedded catalog
+    /// when one covers it; every other tag renders English. A missing message
+    /// also falls back per message to English.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);
@@ -222,18 +222,28 @@ impl LocalizedCatalog {
             tags::FALLBACK_TAG
         };
         let active = build_or_fallback(active_tag);
-        let english = build_or_fallback(tags::FALLBACK_TAG);
+        let english = (active_tag != tags::FALLBACK_TAG)
+            .then(|| build_or_fallback(tags::FALLBACK_TAG));
         Self { active, english }
     }
 
     /// Format a localized message, using English when the active catalog lacks it.
     #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
-        self.active.text(id).or_else(|| self.english.text(id))
+        self.active.text(id).or_else(|| {
+            self.english.as_ref().and_then(|english| english.text(id))
+        })
     }
 }
 
+#[cfg(test)]
+std::thread_local! {
+    static CATALOG_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn build_or_fallback(tag: &'static str) -> Catalog {
+    #[cfg(test)]
+    CATALOG_BUILDS.with(|count| count.set(count.get() + 1));
     match Catalog::build(tag) {
         Ok(catalog) => catalog,
         Err(_) => Catalog::empty_fallback(),
@@ -351,6 +361,17 @@ mod tests {
             japanese.text("settings-language-label").as_deref(),
             Some("Language")
         );
+    }
+
+    #[test]
+    fn fallback_catalog_is_built_once() {
+        CATALOG_BUILDS.with(|count| count.set(0));
+        let _ = LocalizedCatalog::for_tag("en");
+        assert_eq!(CATALOG_BUILDS.with(std::cell::Cell::get), 1);
+
+        let before_german = CATALOG_BUILDS.with(std::cell::Cell::get);
+        let _ = LocalizedCatalog::for_tag("de");
+        assert_eq!(CATALOG_BUILDS.with(std::cell::Cell::get) - before_german, 2);
     }
 
     #[test]

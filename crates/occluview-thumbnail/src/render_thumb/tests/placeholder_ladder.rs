@@ -54,6 +54,14 @@ fn deferred_unsupported_and_infra_failures_stay_plain() {
             estimated_bytes: 3_u64 << 30,
             limit: 2_u64 << 30,
         }),
+        ThumbnailError::Format(FormatError::TooLarge {
+            bytes: 600 * 1024 * 1024,
+            limit: 512 * 1024 * 1024,
+        }),
+        ThumbnailError::Format(FormatError::UnsafePath {
+            format: "3MF",
+            path: "../outside".to_string(),
+        }),
         ThumbnailError::Render(RenderError::NoAdapter),
         ThumbnailError::Render(RenderError::Surface("lost the offscreen lease".to_string())),
     ];

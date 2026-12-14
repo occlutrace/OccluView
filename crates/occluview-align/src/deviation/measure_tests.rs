@@ -179,5 +179,5 @@ fn a_cancelled_run_marks_everything_unmeasured() {
     assert!(map
         .validity
         .iter()
-        .all(|state| *state != Validity::Measured));
+        .all(|state| *state == Validity::OutOfReach));
 }

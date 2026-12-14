@@ -1,5 +1,6 @@
-use super::*;
 use std::collections::HashMap;
+
+use super::*;
 
 #[test]
 fn a_crease_survives_a_group_past_the_pairwise_threshold() {
@@ -232,4 +233,44 @@ fn sort_based_matches_brute_force_on_empty_and_single_triangle() {
     smooth_duplicate_position_normals(&mut actual);
 
     assert_bitwise_equal_normals(&expected, &actual);
+}
+
+/// A half-cylinder strip whose authored normals all point along +Z.
+fn curved_strip(segments: usize) -> (Vec<Vertex>, Vec<u32>) {
+    let step = std::f32::consts::PI / segments as f32;
+    let mut vertices = Vec::with_capacity((segments + 1) * 2);
+    for index in 0..=segments {
+        let angle = step * index as f32;
+        for y in [0.0, 1.0] {
+            vertices.push(
+                Vertex::at(Vec3::new(angle.cos(), y, angle.sin())).with_normal(Vec3::Z),
+            );
+        }
+    }
+    let mut indices = Vec::with_capacity(segments * 6);
+    for index in 0..segments {
+        let base = u32::try_from(index * 2).expect("index fits u32");
+        indices.extend_from_slice(&[base, base + 3, base + 2]);
+        indices.extend_from_slice(&[base, base + 1, base + 3]);
+    }
+    (vertices, indices)
+}
+
+#[test]
+fn a_flat_facet_field_on_a_curved_mesh_is_replaced_by_the_smoothed_normals() {
+    let (mut vertices, indices) = curved_strip(60);
+    assert!(vertices.len() > 100, "the flat-facet gate needs a large mesh");
+
+    repair_missing_normals(&mut vertices, &indices);
+
+    let rim = Vec3::from_array(vertices[0].normal);
+    assert!(
+        rim.dot(Vec3::X) > 0.99,
+        "the authored +Z normal at the rim must become the radial normal, got {rim:?}"
+    );
+    let apex = Vec3::from_array(vertices[60].normal);
+    assert!(
+        apex.dot(Vec3::Z) > 0.99,
+        "the smoothed normal at the apex already pointed along +Z, got {apex:?}"
+    );
 }

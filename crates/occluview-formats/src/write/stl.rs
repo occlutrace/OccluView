@@ -173,4 +173,48 @@ mod tests {
         assert_eq!(bytes.len(), 80 + 4 + 50);
         assert_eq!(&bytes[80..84], &1u32.to_le_bytes());
     }
+
+    #[test]
+    fn stl_ignores_non_finite_vertex_normals_and_uvs() {
+        let uv_mesh = Mesh::new(
+            None,
+            vec![
+                Vertex::at(glam::Vec3::ZERO).with_uv([f32::NAN, 0.0]),
+                Vertex::at(glam::Vec3::X),
+                Vertex::at(glam::Vec3::Y),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("a finite triangle");
+        let mut bytes = Vec::new();
+        let report = crate::write::write_mesh(
+            &mut bytes,
+            &uv_mesh,
+            MeshWriteFormat::StlBinary,
+            MeshWriteOptions::default(),
+        )
+        .expect("STL writes no texture coordinates");
+        assert_eq!(bytes.len(), 80 + 4 + 50);
+        assert!(report.warnings.contains(&MeshWriteWarning::UvsNotWritten));
+
+        let normal_mesh = Mesh::new_preserving_sculpt_normals(
+            None,
+            vec![
+                Vertex::at(glam::Vec3::ZERO).with_normal(glam::Vec3::new(f32::NAN, 0.0, 0.0)),
+                Vertex::at(glam::Vec3::X),
+                Vertex::at(glam::Vec3::Y),
+            ],
+            vec![0, 1, 2],
+        )
+        .expect("a finite triangle");
+        let mut bytes = Vec::new();
+        crate::write::write_mesh(
+            &mut bytes,
+            &normal_mesh,
+            MeshWriteFormat::StlBinary,
+            MeshWriteOptions::default(),
+        )
+        .expect("STL writes only a facet normal");
+        assert_eq!(bytes.len(), 80 + 4 + 50);
+    }
 }
