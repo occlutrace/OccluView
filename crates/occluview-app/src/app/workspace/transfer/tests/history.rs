@@ -5,9 +5,11 @@ use occluview_core::{Mesh, Scene, SceneMesh};
 
 use crate::app::workspace::commands::{LayerIds, TransferDestination};
 use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
+use crate::app::workspace::layout::WorkspaceLayout;
+use crate::app::workspace::state::SceneSession;
 use crate::edit_mode::{BusyFinish, EditModeCommand};
 
-use super::{app_with_layer, move_to_new_scene};
+use super::{app_with_layer, move_to_new_scene, reserved_destination};
 
 #[test]
 fn transfer_undo_keeps_previously_committed_scene_history() {
@@ -434,4 +436,61 @@ fn undo_of_untouched_auto_created_destination_restores_the_single_scene_layout()
     assert_eq!(app.workspace.scenes.len(), 1);
     assert_eq!(app.workspace.layout, layout_before);
     assert_eq!(app.workspace.saved_split, saved_split_before);
+}
+
+#[test]
+fn undo_returns_an_uninitialized_destination_to_no_scene() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    let (destination, pane) = reserved_destination(&mut app);
+    let destination_session = SceneSession::new(
+        destination,
+        pane,
+        "Destination".to_owned(),
+        None,
+        &app.workspace.history,
+    );
+    app.workspace.scenes.push(destination_session);
+    app.workspace.layout = WorkspaceLayout::SideBySide {
+        left: app.workspace.scenes[0].pane,
+        right: pane,
+        ratio: 0.5,
+    };
+
+    app.transfer_layers(
+        source,
+        TransferDestination::Existing(destination),
+        LayerIds::one(layer_id),
+    )
+    .unwrap();
+    assert!(app.workspace.scenes[1]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .any(|layer| layer.id() == layer_id));
+
+    app.navigate_workspace_history(destination, HistoryDirection::Undo)
+        .unwrap();
+    assert!(app.workspace.scenes[1].document.scene.is_none());
+    assert!(app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .any(|layer| layer.id() == layer_id));
+
+    app.navigate_workspace_history(source, HistoryDirection::Redo)
+        .unwrap();
+    assert!(app.workspace.scenes[1]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .any(|layer| layer.id() == layer_id));
 }

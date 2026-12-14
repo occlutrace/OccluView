@@ -1,10 +1,12 @@
 use super::{
-    desired_render_extent_px, egui, overlay, orbit_delta_from_drag, pick_scene_point,
+    desired_render_extent_px, overlay, orbit_delta_from_drag, pick_scene_point,
     render_extent_change_requires_rerender, viewport_orbit_drag_active, viewport_pan_drag_active,
     zoom_factor_from_scroll, MeshSelectionDrag, SceneContext,
 };
 use crate::app_settings::{ScrollBehavior, Settings};
+use eframe::egui;
 use glam::Vec2;
+use occluview_core::Camera;
 
 #[derive(Clone, Copy)]
 struct SecondaryPointerSample {
@@ -26,7 +28,7 @@ fn secondary_pointer_sample(ctx: &egui::Context) -> SecondaryPointerSample {
 }
 
 fn pan_camera_from_point_scroll(
-    camera: &mut occluview_core::Camera,
+    camera: &mut Camera,
     ctx: &egui::Context,
     viewport_rect: egui::Rect,
     behavior: ScrollBehavior,
@@ -44,7 +46,7 @@ fn pan_camera_from_point_scroll(
 }
 
 pub(super) fn update_camera_from_scroll(
-    camera: &mut occluview_core::Camera,
+    camera: &mut Camera,
     ctx: &egui::Context,
     viewport_rect: egui::Rect,
     settings: &Settings,
@@ -68,7 +70,7 @@ pub(super) fn update_camera_from_scroll(
 }
 
 pub(super) fn zoom_camera_from_wheel(
-    camera: &mut occluview_core::Camera,
+    camera: &mut Camera,
     ctx: &egui::Context,
     zoom_sensitivity: f32,
     viewport_rect: egui::Rect,
@@ -335,17 +337,13 @@ impl SceneContext<'_> {
             return;
         };
 
-        if response.double_clicked() {
-            if let Some(target) = scene_pick {
-                camera.focus_on(target);
-                self.request_camera_repaint(ctx);
-            }
-            return;
-        }
-
         if let Some(target) = scene_pick {
             camera.focus_on(target);
             self.request_camera_repaint(ctx);
+            return;
+        }
+
+        if response.double_clicked() {
             return;
         }
 
@@ -415,7 +413,8 @@ impl SceneContext<'_> {
 mod tests {
     #![allow(clippy::float_cmp)]
 
-    use super::{pan_camera_from_point_scroll, zoom_camera_from_wheel, ScrollBehavior};
+    use super::{pan_camera_from_point_scroll, zoom_camera_from_wheel};
+    use crate::app_settings::ScrollBehavior;
     use eframe::egui;
     use occluview_core::Camera;
 

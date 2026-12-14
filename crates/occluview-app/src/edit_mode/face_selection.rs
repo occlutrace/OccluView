@@ -3,7 +3,7 @@ use glam::Vec3;
 use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit};
 use occluview_mesh_edit::FaceSelection;
 
-use super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
+use super::screen_polygon::{triangle_intersects_polygon, ScreenPoint};
 use crate::viewer::OrthoProjector;
 
 /// Lasso or marquee region request in screen coordinates.
@@ -76,7 +76,7 @@ impl FaceSelectionState {
         Some(())
     }
 
-    pub(crate) fn selected_count(&self) -> usize {
+    pub(super) fn selected_count(&self) -> usize {
         self.selected_count
     }
 
@@ -97,7 +97,7 @@ impl FaceSelectionState {
         true
     }
 
-    pub(crate) fn triangle_count(&self) -> usize {
+    pub(super) fn triangle_count(&self) -> usize {
         self.selected_faces.len()
     }
 
@@ -139,7 +139,7 @@ impl FaceSelectionState {
             .meshes()
             .iter()
             .find(|entry| entry.id() == self.layer_id)?;
-        if !entry.visible || entry.mesh.is_point_cloud() {
+        if !is_selectable(entry) {
             return None;
         }
         if entry.mesh.triangle_count() != self.selected_faces.len() {
@@ -235,6 +235,10 @@ impl FaceSelectionState {
     pub(crate) fn to_face_selection(&self) -> FaceSelection {
         FaceSelection::new(self.selected_faces.clone())
     }
+}
+
+pub(super) fn is_selectable(entry: &SceneMesh) -> bool {
+    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
 
 /// Connected-component triangle indices from the welded-topology kernel.
