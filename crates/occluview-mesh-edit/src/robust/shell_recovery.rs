@@ -50,7 +50,8 @@ impl Shell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PositionKey([u64; 3]);
 
-/// Precondition: `validate_indexed_triangles` accepted `mesh`, so all indices are in range.
+/// Precondition: `validate_indexed_triangles` accepted `mesh`. Returned shells
+/// are ordered by `shell_ordering`.
 pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgError> {
     reject_geometrically_collapsed_faces(mesh)?;
     let raw_triangles = mesh
@@ -60,6 +61,8 @@ pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgE
         .iter()
         .map(|face| [face[0], face[1], face[2]])
         .collect::<Vec<_>>();
+    // Duplicate positions leave the raw index graph open or non-manifold;
+    // retry after merging them and allowing even-count edge fans.
     if let Ok(shells) = recover_from_topology(&mesh.positions, &raw_triangles, false) {
         return Ok(shells);
     }
@@ -184,6 +187,7 @@ fn extract_shell(
     })
 }
 
+/// Merges bit-identical positions, folding `-0.0` into `+0.0`.
 fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError> {
     let mut positions = Vec::new();
     let mut position_ids = BTreeMap::new();
@@ -262,6 +266,7 @@ pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, R
     subtract_contained_voids(additive_solids, voids)
 }
 
+/// Each edge must be used exactly twice, once in each direction.
 fn validate_shell_topology(indices: &[u64]) -> Result<(), RobustCsgError> {
     let mut edges: BTreeMap<(u64, u64), Vec<(u64, u64)>> = BTreeMap::new();
     for triangle in indices.as_chunks::<3>().0 {
@@ -286,6 +291,9 @@ fn validate_shell_topology(indices: &[u64]) -> Result<(), RobustCsgError> {
 }
 
 /// Signed volume as the tetrahedron sum over triangles.
+///
+/// Precondition: `indices` is non-empty and a multiple of three; the first
+/// vertex anchors the tetrahedron fan.
 fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustCsgError> {
     let position = |index: u64| {
         positions
@@ -310,6 +318,7 @@ fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustC
         })
 }
 
+/// Orders shells by minimum corner, then maximum corner, then index count.
 pub(super) fn shell_ordering(left: &Shell, right: &Shell) -> std::cmp::Ordering {
     left.minimum
         .iter()
