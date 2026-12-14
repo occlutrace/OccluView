@@ -50,6 +50,74 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         self.assertNotIn("Traceback", completed.stderr)
         self.assertFalse(receipt.exists())
 
+    def run_valid_receipt(self, case_updates=None, candidate_updates=None):
+        manifest_text = (
+            '{"schema_version": 1, "cases": [{"id": "case_0123456789ab", '
+            '"moving": {"file": "moving.stl", "scale_to_mm": 1.0}, '
+            '"fixed": {"file": "fixed.stl", "scale_to_mm": 1.0}, '
+            '"expectation": {"type": "not_verified", "maximum_confidence": "probable", '
+            '"required_reason": "close_rival"}}]}'
+        )
+        manifest_digest = hashlib.sha256(manifest_text.encode("utf-8")).digest()
+        asset_bytes = {"moving.stl": b"a", "fixed.stl": b"b"}
+
+        def update_field(digest, value):
+            digest.update(len(value).to_bytes(8, "big"))
+            digest.update(value)
+
+        corpus_digest = hashlib.sha256()
+        update_field(corpus_digest, b"occluview-private-acceptance-corpus-v1")
+        update_field(corpus_digest, manifest_digest)
+        for name, content in asset_bytes.items():
+            update_field(corpus_digest, b"case_0123456789ab")
+            update_field(corpus_digest, name.encode("utf-8"))
+            update_field(corpus_digest, hashlib.sha256(content).digest())
+
+        candidate = {
+            "family": 1,
+            "proposal": 7,
+            "confidence": "ambiguous",
+            "reasons": ["close_rival"],
+            **(candidate_updates or {}),
+        }
+        observed = {
+            "case_id": "case_0123456789ab",
+            "passed": True,
+            "completion": "complete",
+            "input_check_complete": True,
+            "confidence": "ambiguous",
+            "reasons": ["close_rival"],
+            "candidate_family": 1,
+            "candidate_proposal": 7,
+            "candidate_evidence": [candidate],
+            "examined_poses": 12,
+            "iterations": 3,
+            "elapsed_ms": 4.0,
+            **(case_updates or {}),
+        }
+        result = {
+            "schema_version": 1,
+            "all_passed": True,
+            "manifest_sha256": manifest_digest.hex(),
+            "corpus_sha256": corpus_digest.hexdigest(),
+            "cases": [observed],
+        }
+        return self.run_receipt(
+            manifest_text,
+            result_text=json.dumps(result),
+            assets={"moving.stl": "a", "fixed.stl": "b"},
+            extra_env={
+                "PRIVATE_STARTED": "2026-01-01T00:00:00Z",
+                "PRIVATE_FINISHED": "2026-01-01T00:00:05Z",
+                "PRIVATE_REVISION": "0123456789abcdef0123456789abcdef01234567",
+                "PRIVATE_TREE": "clean " + "0123456789abcdef" * 4,
+                "PRIVATE_RUSTC": "rustc 1.98.0",
+                "PRIVATE_CARGO": "cargo 1.98.0",
+                "PRIVATE_PROFILE": "debug",
+                "PRIVATE_FEATURES": "",
+            },
+        )
+
     def test_malformed_manifest_is_reported(self):
         completed, receipt = self.run_receipt('{"schema_version": 1,')
         self.assert_rejected(
@@ -86,6 +154,24 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             "private acceptance manifest has an invalid asset path; no receipt was written",
         )
 
+    def test_unsafe_asset_paths_are_rejected(self):
+        for asset in ("../outside.stl", "/abs.stl", "dir\\moving.stl", "C:outside.stl"):
+            with self.subTest(asset=asset):
+                manifest_text = json.dumps({
+                    "schema_version": 1,
+                    "cases": [{
+                        "id": "case_0123456789ab",
+                        "moving": {"file": asset, "scale_to_mm": 1.0},
+                        "fixed": {"file": "fixed.stl", "scale_to_mm": 1.0},
+                    }],
+                })
+                completed, receipt = self.run_receipt(manifest_text)
+                self.assert_rejected(
+                    completed,
+                    receipt,
+                    "private acceptance manifest has an unsafe asset path; no receipt was written",
+                )
+
     def test_result_that_is_not_an_object_is_reported(self):
         completed, receipt = self.run_receipt(
             '{"schema_version": 1, "cases": [{"id": "case_0123456789ab", '
@@ -101,72 +187,7 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         )
 
     def test_valid_run_writes_a_path_free_receipt(self):
-        manifest_text = (
-            '{"schema_version": 1, "cases": [{"id": "case_0123456789ab", '
-            '"moving": {"file": "moving.stl", "scale_to_mm": 1.0}, '
-            '"fixed": {"file": "fixed.stl", "scale_to_mm": 1.0}, '
-            '"expectation": {"type": "not_verified", "maximum_confidence": "probable", '
-            '"required_reason": "close_rival"}}]}'
-        )
-        manifest_digest = hashlib.sha256(manifest_text.encode("utf-8")).digest()
-        asset_bytes = {"moving.stl": b"a", "fixed.stl": b"b"}
-
-        def update_field(digest, value):
-            digest.update(len(value).to_bytes(8, "big"))
-            digest.update(value)
-
-        corpus_digest = hashlib.sha256()
-        update_field(corpus_digest, b"occluview-private-acceptance-corpus-v1")
-        update_field(corpus_digest, manifest_digest)
-        for name, content in asset_bytes.items():
-            update_field(corpus_digest, b"case_0123456789ab")
-            update_field(corpus_digest, name.encode("utf-8"))
-            update_field(corpus_digest, hashlib.sha256(content).digest())
-
-        result = {
-            "schema_version": 1,
-            "all_passed": True,
-            "manifest_sha256": manifest_digest.hex(),
-            "corpus_sha256": corpus_digest.hexdigest(),
-            "cases": [
-                {
-                    "case_id": "case_0123456789ab",
-                    "passed": True,
-                    "completion": "complete",
-                    "input_check_complete": True,
-                    "confidence": "ambiguous",
-                    "reasons": ["close_rival"],
-                    "candidate_family": 1,
-                    "candidate_proposal": 7,
-                    "candidate_evidence": [
-                        {
-                            "family": 1,
-                            "proposal": 7,
-                            "confidence": "ambiguous",
-                            "reasons": ["close_rival"],
-                        }
-                    ],
-                    "examined_poses": 12,
-                    "iterations": 3,
-                    "elapsed_ms": 4.0,
-                }
-            ],
-        }
-        completed, receipt = self.run_receipt(
-            manifest_text,
-            result_text=json.dumps(result),
-            assets={"moving.stl": "a", "fixed.stl": "b"},
-            extra_env={
-                "PRIVATE_STARTED": "2026-01-01T00:00:00Z",
-                "PRIVATE_FINISHED": "2026-01-01T00:00:05Z",
-                "PRIVATE_REVISION": "0123456789abcdef0123456789abcdef01234567",
-                "PRIVATE_TREE": "clean " + "0123456789abcdef" * 4,
-                "PRIVATE_RUSTC": "rustc 1.98.0",
-                "PRIVATE_CARGO": "cargo 1.98.0",
-                "PRIVATE_PROFILE": "debug",
-                "PRIVATE_FEATURES": "",
-            },
-        )
+        completed, receipt = self.run_valid_receipt()
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertTrue(receipt.exists())
@@ -178,6 +199,22 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         self.assertEqual(receipt_json["executed_case_ids"], ["case_0123456789ab"])
         self.assertEqual(receipt_json["cases"][0]["case_id"], "case_0123456789ab")
         self.assertNotIn(str(receipt.parent), receipt_text)
+
+    def test_candidate_evidence_with_an_unknown_field_is_rejected(self):
+        completed, receipt = self.run_valid_receipt(candidate_updates={"note": float("nan")})
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance candidate evidence is malformed; no receipt was written",
+        )
+
+    def test_non_finite_counter_is_rejected(self):
+        completed, receipt = self.run_valid_receipt(case_updates={"examined_poses": float("nan")})
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance contains an invalid counter; no receipt was written",
+        )
 
 
 if __name__ == "__main__":
