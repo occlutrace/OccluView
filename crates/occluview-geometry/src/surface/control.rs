@@ -14,7 +14,7 @@ pub enum GeometryStop {
     Deadline,
     /// A work ceiling or local allowance was exhausted.
     WorkLimit,
-    /// A memory or input-size ceiling rejected the work.
+    /// A memory or input-size ceiling, or a failed allocation, rejected the work.
     ResourceLimit,
     /// A value was non-finite or not representable in the required type.
     Numerical,
@@ -226,8 +226,8 @@ impl GeometryControl {
         }
     }
 
-    /// Charge work before doing it. The clock is sampled on the first charge and on
-    /// every 128th charge.
+    /// Charge work before doing it. The clock is sampled on the first charge, on any
+    /// charge of at least 128 operations, and when a charge reaches or crosses a 128-tick multiple.
     ///
     /// # Errors
     /// Cancelled, past the deadline, or a work ceiling or allowance is exhausted.
@@ -250,8 +250,8 @@ impl GeometryControl {
         self.charge(&self.0.operations, self.0.limits.operations, count)
     }
 
-    /// Allow `count` more operations for this control's clones, capped by the operation
-    /// ceilings. Exhausting it stops only the clones that share it.
+    /// Allow `count` more operations, counted from the shared total at creation, capped by
+    /// ceilings and enclosing allowances; shared work consumes it, exhaustion stops only sharers.
     #[must_use]
     pub fn with_operation_allowance(&self, count: u64) -> Self {
         let ceiling = self
@@ -271,8 +271,8 @@ impl GeometryControl {
         )
     }
 
-    /// Allow at most `count` point-pair tests for this control's clones, clamped to the
-    /// parent's remaining budget. Charges also count against the parent.
+    /// Allow at most `count` point-pair tests for this control's clones, clamped to any
+    /// enclosing allowance; charges count against every enclosing allowance and the shared total.
     #[must_use]
     pub fn with_point_pair_allowance(&self, count: u64) -> Self {
         let count = self.1.as_ref().map_or(count, |local| {
@@ -424,6 +424,7 @@ impl GeometryMemory {
     pub fn bytes(&self) -> u64 {
         self.bytes
     }
+
     pub(super) fn shrink_to(&mut self, bytes: usize) {
         let next = u64::try_from(bytes).unwrap_or(u64::MAX).min(self.bytes);
         self.control
