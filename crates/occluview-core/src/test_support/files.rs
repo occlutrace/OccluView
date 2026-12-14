@@ -1,4 +1,4 @@
-/// JSON and BIN chunks of the shared one-triangle GLB fixture.
+/// JSON and BIN payloads of the shared one-triangle GLB fixture, without GLB chunk headers or padding.
 pub fn minimal_triangle_glb_chunks() -> (&'static [u8], Vec<u8>) {
     let json = br#"{"asset":{"version":"2.0"},
 "scenes":[{"nodes":[0]}],
