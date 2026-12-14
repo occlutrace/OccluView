@@ -1,6 +1,7 @@
+use glam::DVec3;
+
 use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
-use glam::DVec3;
 
 /// Squared length below which a crossing is degenerate and dropped, in input units squared.
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;

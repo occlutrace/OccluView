@@ -13,7 +13,7 @@ pub enum SectionError {
     /// Normal length differed from one by more than the tolerance.
     #[error("section plane normal was not unit length")]
     NonUnitNormal,
-    /// Near-zero normal; validation reports [`SectionError::NonUnitNormal`].
+    /// Normal length at most the unit-normal tolerance; reported before [`SectionError::NonUnitNormal`].
     #[error("section plane normal was degenerate (near-zero length)")]
     DegenerateNormal,
 }
@@ -32,7 +32,10 @@ impl SectionPlane {
     ///
     /// # Errors
     ///
-    /// Returns [`SectionError::NonFinite`] when `normal` or `distance` is not finite, and [`SectionError::NonUnitNormal`] when `normal` length departs from one by more than the tolerance.
+    /// Returns [`SectionError::NonFinite`] when `normal` or `distance` is not
+    /// finite, [`SectionError::DegenerateNormal`] when the normal is at most the
+    /// unit-normal tolerance long, and [`SectionError::NonUnitNormal`] when its
+    /// length departs from one by more than that tolerance.
     pub fn new(normal: Vec3, distance: f32) -> Result<Self, SectionError> {
         validate_unit_normal(normal)?;
         if !distance.is_finite() {
@@ -56,7 +59,11 @@ fn validate_unit_normal(normal: Vec3) -> Result<(), SectionError> {
     if !normal.is_finite() {
         return Err(SectionError::NonFinite);
     }
-    if (normal.length() - 1.0).abs() > UNIT_NORMAL_TOLERANCE {
+    let length = normal.length();
+    if length <= UNIT_NORMAL_TOLERANCE {
+        return Err(SectionError::DegenerateNormal);
+    }
+    if (length - 1.0).abs() > UNIT_NORMAL_TOLERANCE {
         return Err(SectionError::NonUnitNormal);
     }
     Ok(())

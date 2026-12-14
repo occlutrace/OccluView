@@ -1,7 +1,9 @@
-use super::kernel::{SectionPolyline, SectionResult, Segment};
-use glam::DVec3;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+
+use glam::DVec3;
+
+use super::kernel::{SectionPolyline, SectionResult, Segment};
 
 /// Weld-cell quantization for crossing points, in cells per input unit.
 const WELD_SCALE: f64 = 1.0e6;
