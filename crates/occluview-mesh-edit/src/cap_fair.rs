@@ -7,10 +7,12 @@ use crate::numeric::count_as_f32;
 
 const MAX_FAIR_SWEEPS: usize = 160;
 
+/// Stop when no vertex moves more than this fraction of the cap's half-diagonal.
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
 
 const COTANGENT_LIMIT: f32 = 1.0e3;
 
+/// Scan-side rim support: unnormalized cotangent-weighted conormal and area, zero when none.
 #[derive(Copy, Clone, Debug, Default)]
 pub(super) struct RimSupport {
     pub(super) conormal: Vec3,
@@ -53,7 +55,7 @@ impl CotangentFrame {
     }
 }
 
-/// Fairing mode: `Tangent` adds the scan conormal to the bending energy.
+/// Fairing mode: `Tangent` adds the scan conormal; `Position` uses the rim positions alone.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum Continuity {
     Tangent,

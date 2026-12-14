@@ -12,13 +12,15 @@ pub(super) use self::simple::rim_is_simple_3d;
 use super::cap_fair::RimSupport;
 use super::cap_support::TakenTriangles;
 
+/// Largest rim a leaf dynamic program triangulates; larger rings are ear-clipped and split.
 const MIN_WEIGHT_MAX_RIM: usize = 512;
 
+/// Largest rim the hierarchical cover accepts; matches the hole-fill edge ceiling.
 const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
 
-/// Cover the closed rim `points` at minimum weight; `support[i]` hinges edge `i -> i + 1`.
-/// `None` outside the hierarchical size gate, for a degenerate rim, or when no cover avoids
-/// `taken`; the caller checks rim simplicity.
+/// Cover the closed rim `points` by ear clipping then minimum-weight arc leaves;
+/// `support[i]` hinges edge `i -> i + 1`. `None` outside the size gate, for a
+/// degenerate rim, when no cover avoids `taken`, or the split budget runs out.
 pub(super) fn min_weight_triangulation_hierarchical(
     points: &[Vec3],
     support: &[RimSupport],
@@ -28,6 +30,7 @@ pub(super) fn min_weight_triangulation_hierarchical(
     if !(3..=MAX_RIM_EDGES_HIERARCHICAL).contains(&n) {
         return None;
     }
+    // Unit normal across each rim edge, from the edge direction and the scan conormal; zero when missing.
     let scan: Vec<Vec3> = (0..n)
         .map(|index| {
             let conormal = support

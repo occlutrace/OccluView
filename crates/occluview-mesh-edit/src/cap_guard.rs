@@ -52,7 +52,7 @@ impl VertexTriangleIncidence {
 
     /// Triangle slots that use `vertex`, ascending; empty when `vertex` is out of range.
     pub(super) fn triangles_of(&self, vertex: usize) -> &[usize] {
-        if vertex + 1 >= self.offsets.len() {
+        if vertex >= self.offsets.len().saturating_sub(1) {
             return &[];
         }
         &self.data[self.offsets[vertex]..self.offsets[vertex + 1]]
@@ -336,6 +336,17 @@ mod tests {
         let incidence = VertexTriangleIncidence::build(&mesh);
         assert_eq!(incidence.triangles_of(0), &[0_usize][..]);
         assert!(incidence.triangles_of(3).is_empty());
+    }
+
+    #[test]
+    fn triangles_of_an_out_of_range_vertex_returns_empty() {
+        let mesh = MeshEditBuffers {
+            vertices: Vec::new(),
+            indices: Vec::new(),
+            topology: MeshTopology::TriangleMesh,
+        };
+        let incidence = VertexTriangleIncidence::build(&mesh);
+        assert!(incidence.triangles_of(usize::MAX).is_empty());
     }
 
     #[test]
