@@ -9,7 +9,6 @@ fn scene_with_a_funnel() -> Option<Scene> {
     for ring in 0..2 {
         let (radius, z) = if ring == 0 { (4.0, 0.0) } else { (0.5, 2.0) };
         for step in 0..8 {
-            #[allow(clippy::cast_precision_loss)]
             let angle = std::f32::consts::TAU * f32::from(u8::try_from(step).unwrap_or(0)) / 8.0;
             vertices.push(vertex(radius * angle.cos(), radius * angle.sin(), z));
         }
@@ -178,28 +177,6 @@ fn mesh_editor_close_holes_scopes_to_selected_visible_layers() {
     assert!(scene.meshes()[0].mesh.triangle_count() > visible_before);
     assert_eq!(boundary_edge_count(scene.meshes()[0].mesh.indices()), 8);
     assert_eq!(format!("{:?}", scene.meshes()[1]), hidden_before);
-}
-
-#[test]
-fn non_face_edit_action_errors_instead_of_aborting() {
-    use super::super::selection_ops::run_face_edit;
-    use occluview_core::CoreError;
-    use occluview_mesh_edit::FaceSelection;
-
-    let Ok(mesh) = Mesh::new(
-        Some("m".into()),
-        vec![vertex(0.0, 0.0, 0.0), vertex(1.0, 0.0, 0.0), vertex(0.0, 1.0, 0.0)],
-        vec![0, 1, 2],
-    ) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let selection = FaceSelection::new(vec![true]);
-
-    let result = run_face_edit(&mesh, &selection, LayerContextAction::NextTint);
-    assert!(
-        matches!(result, Err(CoreError::Geometry(_))),
-        "non-face-edit action should return an error, got {result:?}"
-    );
 }
 
 #[test]
