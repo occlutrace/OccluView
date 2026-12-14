@@ -3,6 +3,9 @@ use glam::DVec3;
 use super::triangle::TriangleMeasure;
 use super::*;
 
+/// Maximum rollback retry waves before the fallback restores every proposal.
+const MAX_ROLLBACK_WAVES: usize = 24;
+
 impl SculptSession {
     /// Fill `out` with the distinct faces incident to `groups`.
     fn touched_triangles(&mut self, groups: &[u32], out: &mut Vec<u32>) {
@@ -166,7 +169,7 @@ impl SculptSession {
     /// Commit `proposals` as full-dose `(group, target)` positions in millimeters;
     /// unsafe corners back off through an edge-continuous taper, and after the
     /// wave cap the proposals return to their pre-dab positions.
-    pub(in super::super) fn commit_even_layer(
+    pub(in crate::sculpt_session) fn commit_even_layer(
         &mut self,
         proposals: &[(u32, DVec3)],
         mode: BrushMode,

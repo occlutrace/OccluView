@@ -495,7 +495,7 @@ impl SculptSession {
         computed
     }
 
-    pub(super) fn ensure_wall_probe(&mut self) {
+    fn ensure_wall_probe(&mut self) {
         if self.wall_probe.is_none() {
             let opening_verts = std::mem::take(&mut self.opening_verts);
             let opening_tris = std::mem::take(&mut self.opening_tris);
@@ -664,7 +664,7 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
 }
 
 #[derive(Clone)]
-pub(super) struct GroupPositionIter<'a> {
+struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,
     next: u32,
