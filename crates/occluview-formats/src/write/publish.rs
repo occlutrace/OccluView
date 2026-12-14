@@ -92,6 +92,8 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
     }
 }
 
+/// Whether a failed hard link falls back to a copy: every error except an existing
+/// destination, which the caller must report as a collision.
 #[cfg(not(windows))]
 pub(super) fn should_publish_by_copy(error: &std::io::Error) -> bool {
     error.kind() != std::io::ErrorKind::AlreadyExists

@@ -52,7 +52,7 @@ fn header_text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&bytes[..header_terminator_offset(bytes)]).into_owned()
 }
 
-/// A textured export bakes colour into vertices and writes no image.
+/// A textured export bakes color into vertices and writes no image.
 #[test]
 fn a_scan_texture_is_baked_into_per_vertex_colour() {
     let mesh = textured_triangle();
@@ -85,7 +85,7 @@ fn a_scan_texture_is_baked_into_per_vertex_colour() {
         !header.contains("TextureFile"),
         "nothing is written beside this file, so the header must not name an image"
     );
-    // With the colour baked, coordinates would point at no image.
+    // With the color baked, coordinates would point at no image.
     assert!(
         !header.contains("property float s"),
         "no coordinates are written once the colour is baked:\n{header}"
@@ -261,7 +261,7 @@ fn an_image_whose_pixels_disagree_with_its_size_is_not_baked() {
     assert!(header.contains("property float s"));
 }
 
-/// Textured export: colour on vertices, one file, no encoded image.
+/// Textured export: color on vertices, one file, no encoded image.
 #[test]
 fn an_exported_ply_carries_its_colour_on_the_vertices() {
     let mesh = textured_triangle();
