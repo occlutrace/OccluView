@@ -77,11 +77,13 @@ impl SculptSession {
             }
         }
         let moved_any = peak > 1e-12;
+        // Reset per dab whether or not a cycle runs: the published count is
+        // this dab's spend, never the last dab that had topology work to do.
+        self.dab_topo_ops = 0;
         if self.live_topology_open() {
             let policy = self.step_remesh_policy();
             let target = self.target_edge_mm(dab.radius, &policy);
             if let Some(target) = target {
-                self.dab_topo_ops = 0;
                 self.isotropic_cycle(dab, &policy, target);
             }
         }

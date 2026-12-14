@@ -6,5 +6,6 @@ mod apply;
 mod command;
 mod navigate;
 mod record;
+mod resync;
 #[cfg(test)]
 mod tests;

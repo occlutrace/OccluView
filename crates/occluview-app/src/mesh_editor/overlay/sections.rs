@@ -311,8 +311,9 @@ pub(super) fn selection_commands(
     action
 }
 
-/// Close holes enclosed by marked faces on visible layers. The perimeter limit
-/// is off by default; the kernel already protects outer scan borders.
+/// Close holes whose rims the marked faces hold, on visible layers. The
+/// perimeter cap is off by default; a selected fill is bounded by the edge cap
+/// and the perimeter cap, and the whole-mesh scan-border guard does not apply.
 pub(super) fn close_holes(
     ui: &mut egui::Ui,
     scene_key: SceneKey,

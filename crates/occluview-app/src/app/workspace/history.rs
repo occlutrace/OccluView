@@ -40,7 +40,7 @@ pub(crate) enum HistoryDirection {
     Redo,
 }
 
-/// What a committed step restores: one layer, the whole scene, or a transfer between scenes.
+/// What a history step restores: one layer, the whole scene, or a transfer between scenes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HistoryStepKind {
     LayerEdit { layer_id: SceneMeshId },
@@ -48,6 +48,7 @@ pub(crate) enum HistoryStepKind {
     Transfer,
 }
 
+/// A timeline head: the command id, the kind of step, and the scenes it touches.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct HistoryStepInfo {
     pub(crate) command_id: HistoryCommandId,
@@ -56,17 +57,18 @@ pub(crate) struct HistoryStepInfo {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum HistoryRecordError {
+pub(in crate::app::workspace) enum HistoryRecordError {
     EmptyTransfer,
     SameSceneTransfer,
     EditSessionActive(SceneKey),
+    /// No transfer command with this id.
     UnknownCommand(HistoryCommandId),
     /// History cannot take a step: the count limit is zero or command ids are exhausted.
     BudgetExceeded,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum HistoryNavigateError {
+pub(in crate::app::workspace) enum HistoryNavigateError {
     UnknownCommand(HistoryCommandId),
     CommandNotAtHead(HistoryCommandId),
     SceneClosed(SceneKey),
@@ -74,39 +76,39 @@ pub(crate) enum HistoryNavigateError {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct TransferredLayer {
-    pub(crate) layer_id: SceneMeshId,
-    pub(crate) source_index: usize,
-    pub(crate) destination_index: usize,
-    pub(crate) source_path: Option<PathBuf>,
-    pub(crate) source_hidden_stack_position: Option<usize>,
-    pub(crate) destination_hidden_stack_position: Option<usize>,
+pub(in crate::app::workspace) struct TransferredLayer {
+    pub(in crate::app::workspace) layer_id: SceneMeshId,
+    pub(in crate::app::workspace) source_index: usize,
+    pub(in crate::app::workspace) destination_index: usize,
+    pub(in crate::app::workspace) source_path: Option<PathBuf>,
+    pub(in crate::app::workspace) source_hidden_stack_position: Option<usize>,
+    pub(in crate::app::workspace) destination_hidden_stack_position: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct AutoCreatedDestination {
-    pub(crate) pane_id: PaneId,
-    pub(crate) name: String,
-    pub(crate) previous_layout: WorkspaceLayout,
-    pub(crate) previous_saved_split: Option<WorkspaceLayout>,
-    pub(crate) layout_with_destination: WorkspaceLayout,
+pub(in crate::app::workspace) struct AutoCreatedDestination {
+    pub(in crate::app::workspace) pane_id: PaneId,
+    pub(in crate::app::workspace) name: String,
+    pub(in crate::app::workspace) previous_layout: WorkspaceLayout,
+    pub(in crate::app::workspace) previous_saved_split: Option<WorkspaceLayout>,
+    pub(in crate::app::workspace) layout_with_destination: WorkspaceLayout,
     /// Undo keeps the auto-created scene when it has other history or was touched.
-    pub(crate) preserve_on_undo: bool,
+    pub(in crate::app::workspace) preserve_on_undo: bool,
     /// Set by Undo; Redo recreates the scene when this is false and the scene is gone.
-    pub(crate) retained_after_undo: bool,
+    pub(in crate::app::workspace) retained_after_undo: bool,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct TransferRecord {
-    pub(crate) source: SceneKey,
-    pub(crate) destination: SceneKey,
-    pub(crate) layers: Vec<TransferredLayer>,
-    pub(crate) auto_created_destination: Option<AutoCreatedDestination>,
-    pub(crate) destination_was_uninitialized: bool,
-    pub(crate) source_focused_layer_before: Option<SceneMeshId>,
-    pub(crate) destination_focused_layer_before: Option<SceneMeshId>,
-    pub(crate) active_scene_before: SceneKey,
-    pub(crate) active_scene_after: SceneKey,
+pub(in crate::app::workspace) struct TransferRecord {
+    pub(in crate::app::workspace) source: SceneKey,
+    pub(in crate::app::workspace) destination: SceneKey,
+    pub(in crate::app::workspace) layers: Vec<TransferredLayer>,
+    pub(in crate::app::workspace) auto_created_destination: Option<AutoCreatedDestination>,
+    pub(in crate::app::workspace) destination_was_uninitialized: bool,
+    pub(in crate::app::workspace) source_focused_layer_before: Option<SceneMeshId>,
+    pub(in crate::app::workspace) destination_focused_layer_before: Option<SceneMeshId>,
+    pub(in crate::app::workspace) active_scene_before: SceneKey,
+    pub(in crate::app::workspace) active_scene_after: SceneKey,
 }
 
 /// Payload value plus the caller's byte estimate.

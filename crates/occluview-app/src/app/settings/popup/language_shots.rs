@@ -109,19 +109,25 @@ fn language_selector_wireframes_for_visual_review() -> anyhow::Result<()> {
         }
 
         let (_, trigger) = settings_frame(&ctx, &manager, Vec::new())?;
-        let closed = click(&ctx, &manager, trigger.center())?;
+        let _ = click(&ctx, &manager, trigger.center())?;
+        let (visible, _) = settings_frame(&ctx, &manager, Vec::new())?;
+        let header = language_header(&manager);
+        let header_center = text_center(&visible, &header)?;
         crate::i18n::shots::save_shot_with_texts(
             &format!("settings-language-closed-{tag}"),
             &ctx,
-            closed,
+            visible,
             480,
             900,
         );
 
-        let (visible, _) = settings_frame(&ctx, &manager, Vec::new())?;
-        let header = language_header(&manager);
-        let open = click(&ctx, &manager, text_center(&visible, &header)?)?;
+        let _ = click(&ctx, &manager, header_center)?;
         assert!(egui::Popup::is_id_open(&ctx, settings_popup_id()));
+        let (open, _) = settings_frame(&ctx, &manager, Vec::new())?;
+        assert!(
+            text_center(&open, crate::i18n::endonym(tag)).is_ok(),
+            "the {tag} language list should render"
+        );
         crate::i18n::shots::save_shot_with_texts(
             &format!("settings-language-open-{tag}"),
             &ctx,

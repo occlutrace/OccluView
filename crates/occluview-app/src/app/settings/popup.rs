@@ -12,6 +12,12 @@ use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 use eframe::egui;
 
+mod language;
+mod update;
+
+#[cfg(test)]
+mod language_shots;
+
 const PANEL_MARGIN: i8 = 12;
 const ROW_HEIGHT: f32 = 26.0;
 const FOOTER_BUTTON_HEIGHT: f32 = 26.0;
@@ -70,10 +76,6 @@ pub(in crate::app) enum SettingsAction {
 /// Scrollable Settings popup with a fixed width, anchored below `trigger`.
 /// Returns at most one `SettingsAction` per frame.
 #[expect(
-    clippy::too_many_lines,
-    reason = "one form mixes appearance, language, files, scene, mesh, and update sections"
-)]
-#[expect(
     clippy::too_many_arguments,
     reason = "the UI boundary needs settings, locale, and persistence status"
 )]
@@ -117,181 +119,11 @@ pub(in crate::app) fn settings_popup(
                 .show(ui, |ui| {
                     ui.set_width(286.0);
 
-                    section_label(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-section-appearance")),
-                    );
-                    segmented_row(
-                        ui,
-                        locale,
-                        &locale.tr(crate::i18n::message_id!("settings-theme")),
-                        settings.theme,
-                        &ThemePreference::OPTIONS,
-                        |option, locale| locale.tr(theme_key(option)),
-                        &mut action,
-                        SettingsAction::SetTheme,
-                    );
-                    slider_row_deferred_commit(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-scale")),
-                        settings.ui_scale,
-                        0.85..=1.5,
-                        "×",
-                        &locale.tr(crate::i18n::message_id!("settings-scale-hint")),
-                        &mut action,
-                    );
-                    language::language_section(ui, locale, &mut action);
-                    if language_save_error.is_some() {
-                        ui.label(
-                            egui::RichText::new(
-                                locale
-                                    .text(crate::i18n::message_id!("settings-language-save-error")),
-                            )
-                            .size(10.5)
-                            .color(theme.danger()),
-                        );
-                    }
-
-                    section_rule(ui);
-                    section_label(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-section-files")),
-                    );
-                    if let Some(remember) = checkbox_row(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-remember-export")),
-                        Some(locale.tr(crate::i18n::message_id!(
-                            "settings-remember-export-hint"
-                        ))),
-                        settings.remember_export_dir,
-                    ) {
-                        action = Some(SettingsAction::SetRememberExportDir(remember));
-                    }
-                    section_rule(ui);
-                    section_label(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-section-scene")),
-                    );
-                    segmented_row(
-                        ui,
-                        locale,
-                        &locale.tr(crate::i18n::message_id!("settings-background")),
-                        settings.viewport_background,
-                        &ViewportBackground::OPTIONS,
-                        |option, locale| locale.tr(background_key(option)),
-                        &mut action,
-                        SettingsAction::SetViewportBackground,
-                    );
-                    if let Some(ghost) = checkbox_row(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-ghost")),
-                        Some(locale.tr(crate::i18n::message_id!("settings-ghost-hint"))),
-                        settings.show_cut_ghost,
-                    ) {
-                        action = Some(SettingsAction::SetShowCutGhost(ghost));
-                    }
-                    segmented_row(
-                        ui,
-                        locale,
-                        &locale.tr(crate::i18n::message_id!("settings-measurements")),
-                        settings.unit_display,
-                        &UnitDisplay::OPTIONS,
-                        |option, _locale| option.label().to_owned(),
-                        &mut action,
-                        SettingsAction::SetUnitDisplay,
-                    );
-                    segmented_row(
-                        ui,
-                        locale,
-                        &locale.tr(crate::i18n::message_id!("measure-line-angle")),
-                        settings.ruler_line_angle,
-                        &RulerLineAngle::OPTIONS,
-                        |option, locale| locale.tr(ruler_line_angle_key(option)),
-                        &mut action,
-                        SettingsAction::SetRulerLineAngle,
-                    );
-                    if let Some(frame_on_open) = checkbox_row(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-frame-on-open")),
-                        Some(locale.tr(crate::i18n::message_id!(
-                            "settings-frame-on-open-hint"
-                        ))),
-                        settings.frame_scene_on_open,
-                    ) {
-                        action = Some(SettingsAction::SetFrameSceneOnOpen(frame_on_open));
-                    }
-                    if let Some(double_click_focus) = checkbox_row(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-double-click")),
-                        Some(locale.tr(crate::i18n::message_id!(
-                            "settings-double-click-hint"
-                        ))),
-                        settings.double_click_resets_camera,
-                    ) {
-                        action = Some(SettingsAction::SetDoubleClickFocus(double_click_focus));
-                    }
-                    slider_f32_row(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-orbit")),
-                        settings.orbit_sensitivity,
-                        0.25..=4.0,
-                        "×",
-                        &locale.tr(crate::i18n::message_id!("settings-orbit-hint")),
-                        &mut action,
-                        SettingsAction::SetOrbitSensitivity,
-                    );
-                    slider_f32_row(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-zoom")),
-                        settings.zoom_sensitivity,
-                        0.25..=4.0,
-                        "×",
-                        &locale.tr(crate::i18n::message_id!("settings-zoom-hint")),
-                        &mut action,
-                        SettingsAction::SetZoomSensitivity,
-                    );
-                    #[cfg(target_os = "macos")]
-                    segmented_row(
-                        ui,
-                        locale,
-                        &locale.tr(crate::i18n::message_id!("settings-scroll")),
-                        settings.scroll_behavior,
-                        &ScrollBehavior::OPTIONS,
-                        |option, locale| locale.tr(scroll_behavior_key(option)),
-                        &mut action,
-                        SettingsAction::SetScrollBehavior,
-                    );
-
-                    section_rule(ui);
-                    section_label(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-section-mesh")),
-                    );
-                    if let Some(remember_brush) = checkbox_row(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-remember-brush")),
-                        Some(locale.tr(crate::i18n::message_id!(
-                            "settings-remember-brush-hint"
-                        ))),
-                        settings.remember_sculpt_brush,
-                    ) {
-                        action = Some(SettingsAction::SetRememberSculptBrush(remember_brush));
-                    }
-
-                    section_rule(ui);
-                    section_label(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-section-updates")),
-                    );
-                    if let Some(check_on_start) = checkbox_row(
-                        ui,
-                        &locale.tr(crate::i18n::message_id!("settings-check-auto")),
-                        None,
-                        settings.update_check_on_start,
-                    ) {
-                        action = Some(SettingsAction::SetUpdateCheckOnStart(check_on_start));
-                    }
-                    update::update_row(ui, update_status, locale, &mut action);
+                    appearance_section(ui, settings, locale, language_save_error, &mut action);
+                    files_section(ui, settings, locale, &mut action);
+                    scene_section(ui, settings, locale, &mut action);
+                    mesh_section(ui, settings, locale, &mut action);
+                    updates_section(ui, settings, locale, update_status, &mut action);
                 });
 
             if save_error.is_some() {
@@ -303,34 +135,7 @@ pub(in crate::app) fn settings_popup(
                 .on_hover_text(locale.tr(crate::i18n::message_id!("settings-save-error-hint")));
             }
 
-            ui.add_space(2.0);
-            ui.separator();
-            ui.add_space(2.0);
-            let button_width = (ui.available_width() - 6.0) * 0.5;
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                if ui
-                    .add_sized(
-                        [button_width, FOOTER_BUTTON_HEIGHT],
-                        egui::Button::new(
-                            locale.tr(crate::i18n::message_id!("settings-shortcuts")),
-                        ),
-                    )
-                    .on_hover_text(locale.tr(crate::i18n::message_id!("settings-shortcuts-hint")))
-                    .clicked()
-                {
-                    action = Some(SettingsAction::OpenShortcuts);
-                }
-                if ui
-                    .add_sized(
-                        [button_width, FOOTER_BUTTON_HEIGHT],
-                        egui::Button::new(locale.tr(crate::i18n::message_id!("settings-about"))),
-                    )
-                    .clicked()
-                {
-                    action = Some(SettingsAction::OpenAbout);
-                }
-            });
+            footer_actions(ui, locale, &mut action);
             action
         });
 
@@ -341,6 +146,253 @@ pub(in crate::app) fn settings_popup(
     } else {
         None
     }
+}
+
+fn appearance_section(
+    ui: &mut egui::Ui,
+    settings: &Settings,
+    locale: &LocaleManager,
+    language_save_error: Option<&str>,
+    action: &mut Option<SettingsAction>,
+) {
+    let theme = ui_theme::ThemeTokens::from_ui(ui);
+    section_label(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-section-appearance")),
+    );
+    segmented_row(
+        ui,
+        locale,
+        &locale.tr(crate::i18n::message_id!("settings-theme")),
+        settings.theme,
+        &ThemePreference::OPTIONS,
+        |option, locale| locale.tr(theme_key(option)),
+        action,
+        SettingsAction::SetTheme,
+    );
+    slider_row_deferred_commit(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-scale")),
+        settings.ui_scale,
+        0.85..=1.5,
+        "×",
+        &locale.tr(crate::i18n::message_id!("settings-scale-hint")),
+        action,
+    );
+    language::language_section(ui, locale, action);
+    if language_save_error.is_some() {
+        ui.label(
+            egui::RichText::new(
+                locale.text(crate::i18n::message_id!("settings-language-save-error")),
+            )
+            .size(10.5)
+            .color(theme.danger()),
+        );
+    }
+}
+
+fn files_section(
+    ui: &mut egui::Ui,
+    settings: &Settings,
+    locale: &LocaleManager,
+    action: &mut Option<SettingsAction>,
+) {
+    section_rule(ui);
+    section_label(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-section-files")),
+    );
+    if let Some(remember) = checkbox_row(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-remember-export")),
+        Some(locale.tr(crate::i18n::message_id!(
+            "settings-remember-export-hint"
+        ))),
+        settings.remember_export_dir,
+    ) {
+        *action = Some(SettingsAction::SetRememberExportDir(remember));
+    }
+}
+
+fn scene_section(
+    ui: &mut egui::Ui,
+    settings: &Settings,
+    locale: &LocaleManager,
+    action: &mut Option<SettingsAction>,
+) {
+    section_rule(ui);
+    section_label(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-section-scene")),
+    );
+    segmented_row(
+        ui,
+        locale,
+        &locale.tr(crate::i18n::message_id!("settings-background")),
+        settings.viewport_background,
+        &ViewportBackground::OPTIONS,
+        |option, locale| locale.tr(background_key(option)),
+        action,
+        SettingsAction::SetViewportBackground,
+    );
+    if let Some(ghost) = checkbox_row(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-ghost")),
+        Some(locale.tr(crate::i18n::message_id!("settings-ghost-hint"))),
+        settings.show_cut_ghost,
+    ) {
+        *action = Some(SettingsAction::SetShowCutGhost(ghost));
+    }
+    segmented_row(
+        ui,
+        locale,
+        &locale.tr(crate::i18n::message_id!("settings-measurements")),
+        settings.unit_display,
+        &UnitDisplay::OPTIONS,
+        |option, _locale| option.label().to_owned(),
+        action,
+        SettingsAction::SetUnitDisplay,
+    );
+    segmented_row(
+        ui,
+        locale,
+        &locale.tr(crate::i18n::message_id!("measure-line-angle")),
+        settings.ruler_line_angle,
+        &RulerLineAngle::OPTIONS,
+        |option, locale| locale.tr(ruler_line_angle_key(option)),
+        action,
+        SettingsAction::SetRulerLineAngle,
+    );
+    if let Some(frame_on_open) = checkbox_row(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-frame-on-open")),
+        Some(locale.tr(crate::i18n::message_id!(
+            "settings-frame-on-open-hint"
+        ))),
+        settings.frame_scene_on_open,
+    ) {
+        *action = Some(SettingsAction::SetFrameSceneOnOpen(frame_on_open));
+    }
+    if let Some(double_click_focus) = checkbox_row(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-double-click")),
+        Some(locale.tr(crate::i18n::message_id!(
+            "settings-double-click-hint"
+        ))),
+        settings.double_click_resets_camera,
+    ) {
+        *action = Some(SettingsAction::SetDoubleClickFocus(double_click_focus));
+    }
+    slider_f32_row(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-orbit")),
+        settings.orbit_sensitivity,
+        0.25..=4.0,
+        "×",
+        &locale.tr(crate::i18n::message_id!("settings-orbit-hint")),
+        action,
+        SettingsAction::SetOrbitSensitivity,
+    );
+    slider_f32_row(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-zoom")),
+        settings.zoom_sensitivity,
+        0.25..=4.0,
+        "×",
+        &locale.tr(crate::i18n::message_id!("settings-zoom-hint")),
+        action,
+        SettingsAction::SetZoomSensitivity,
+    );
+    #[cfg(target_os = "macos")]
+    segmented_row(
+        ui,
+        locale,
+        &locale.tr(crate::i18n::message_id!("settings-scroll")),
+        settings.scroll_behavior,
+        &ScrollBehavior::OPTIONS,
+        |option, locale| locale.tr(scroll_behavior_key(option)),
+        action,
+        SettingsAction::SetScrollBehavior,
+    );
+}
+
+fn mesh_section(
+    ui: &mut egui::Ui,
+    settings: &Settings,
+    locale: &LocaleManager,
+    action: &mut Option<SettingsAction>,
+) {
+    section_rule(ui);
+    section_label(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-section-mesh")),
+    );
+    if let Some(remember_brush) = checkbox_row(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-remember-brush")),
+        Some(locale.tr(crate::i18n::message_id!(
+            "settings-remember-brush-hint"
+        ))),
+        settings.remember_sculpt_brush,
+    ) {
+        *action = Some(SettingsAction::SetRememberSculptBrush(remember_brush));
+    }
+}
+
+fn updates_section(
+    ui: &mut egui::Ui,
+    settings: &Settings,
+    locale: &LocaleManager,
+    update_status: &UpdateCheckStatus,
+    action: &mut Option<SettingsAction>,
+) {
+    section_rule(ui);
+    section_label(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-section-updates")),
+    );
+    if let Some(check_on_start) = checkbox_row(
+        ui,
+        &locale.tr(crate::i18n::message_id!("settings-check-auto")),
+        None,
+        settings.update_check_on_start,
+    ) {
+        *action = Some(SettingsAction::SetUpdateCheckOnStart(check_on_start));
+    }
+    update::update_row(ui, update_status, locale, action);
+}
+
+fn footer_actions(
+    ui: &mut egui::Ui,
+    locale: &LocaleManager,
+    action: &mut Option<SettingsAction>,
+) {
+    ui.add_space(2.0);
+    ui.separator();
+    ui.add_space(2.0);
+    let button_width = (ui.available_width() - 6.0) * 0.5;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        if ui
+            .add_sized(
+                [button_width, FOOTER_BUTTON_HEIGHT],
+                egui::Button::new(locale.tr(crate::i18n::message_id!("settings-shortcuts"))),
+            )
+            .on_hover_text(locale.tr(crate::i18n::message_id!("settings-shortcuts-hint")))
+            .clicked()
+        {
+            *action = Some(SettingsAction::OpenShortcuts);
+        }
+        if ui
+            .add_sized(
+                [button_width, FOOTER_BUTTON_HEIGHT],
+                egui::Button::new(locale.tr(crate::i18n::message_id!("settings-about"))),
+            )
+            .clicked()
+        {
+            *action = Some(SettingsAction::OpenAbout);
+        }
+    });
 }
 
 fn panel_header(ui: &mut egui::Ui, locale: &LocaleManager) {
@@ -584,6 +636,8 @@ fn segmented_row<T: Copy + PartialEq>(
         |ui| {
             ui.label(label);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                // Right-to-left layout places the first widget on the right, so reverse
+                // the options to keep declaration order from left to right.
                 for option in options.iter().rev() {
                     if ui
                         .selectable_label(current == *option, label_of(*option, locale))
@@ -596,9 +650,3 @@ fn segmented_row<T: Copy + PartialEq>(
         },
     );
 }
-
-mod language;
-mod update;
-
-#[cfg(test)]
-mod language_shots;
