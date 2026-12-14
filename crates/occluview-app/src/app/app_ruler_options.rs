@@ -199,4 +199,24 @@ mod tests {
         assert_eq!(RulerLineAngle::Perpendicular.other(), RulerLineAngle::Free);
         assert_eq!(RulerLineAngle::default(), RulerLineAngle::Free);
     }
+
+    #[test]
+    fn shift_returns_the_other_line_angle_and_keeps_the_setting() -> anyhow::Result<()> {
+        let mut app = crate::app::app_test_support::test_app("ruler-shift");
+        let mut scene = app.active_context().ok_or_else(|| anyhow::anyhow!("live scene"))?;
+        scene.persistence.settings.ruler_line_angle = RulerLineAngle::Free;
+        let ctx = egui::Context::default();
+        let mut live = None;
+        ctx.run_ui(
+            egui::RawInput {
+                events: vec![egui::Event::ModifiersChanged(egui::Modifiers::SHIFT)],
+                ..Default::default()
+            },
+            |ui| live = Some(scene.ruler_line_angle(ui.ctx())),
+        )
+        .drop_without_applying_deltas();
+        assert_eq!(live, Some(RulerLineAngle::Perpendicular));
+        assert_eq!(scene.persistence.settings.ruler_line_angle, RulerLineAngle::Free);
+        Ok(())
+    }
 }
