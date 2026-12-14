@@ -3,6 +3,7 @@ use occluview_formats::ply::header::{self, Format as PlyFormat, Property, Scalar
 use occluview_formats::FormatError;
 
 use super::cluster::{sample_stride, FAST_POINT_CLOUD_TARGET};
+use super::parse_color_channel;
 
 pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let parsed = header::parse(bytes)?;
@@ -200,8 +201,6 @@ fn parse_ply_ascii_color(
     Ok(Some([r, g, b, 255]))
 }
 
-/// PLY ASCII color tokens are byte values in `0..=255` or normalized floats in
-/// `0.0..=1.0`, and both become one RGBA8 channel.
 fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
     let Some(token) = token else {
         return Err(FormatError::Malformed {
@@ -210,15 +209,11 @@ fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
             reason: "vertex line ended before color field".to_string(),
         });
     };
-    if let Ok(value) = token.parse::<i32>() {
-        return Ok(value.clamp(0, 255) as u8);
-    }
-    let value = token.parse::<f32>().map_err(|_| FormatError::Malformed {
+    parse_color_channel(token).ok_or_else(|| FormatError::Malformed {
         format: "PLY",
         offset: 0,
         reason: format!("bad color field {token:?}"),
-    })?;
-    Ok((value.clamp(0.0, 1.0) * 255.0).round() as u8)
+    })
 }
 
 fn fast_ply_binary_vertices(

@@ -1,8 +1,10 @@
-use super::keys::{ThumbnailFileCacheKey, ThumbnailStreamCacheKey};
-use super::super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError};
-use occluview_formats::{FormatError, FormatKind};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
+
+use occluview_formats::{FormatError, FormatKind};
+
+use super::keys::{ThumbnailFileCacheKey, ThumbnailStreamCacheKey};
+use super::super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError};
 
 /// Size and modification time of one file version.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

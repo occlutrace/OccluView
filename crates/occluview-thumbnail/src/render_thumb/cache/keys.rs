@@ -1,11 +1,13 @@
-use super::metadata::ThumbnailFileMetadata;
-use super::super::rendering;
-use occluview_formats::FormatKind;
-use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
 use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+
+use occluview_formats::FormatKind;
+use sha2::{Digest, Sha256};
+
+use super::metadata::ThumbnailFileMetadata;
+use super::super::rendering;
 
 /// Keys kept per cache. One key may hold several sizes before the least recently used key is evicted.
 const MAX_CACHED_THUMBNAILS: usize = 96;
