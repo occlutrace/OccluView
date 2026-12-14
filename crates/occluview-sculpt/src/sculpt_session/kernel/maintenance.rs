@@ -397,6 +397,7 @@ impl SculptSession {
         }
     }
 
+    /// Area in square millimeters per group: each triangle adds one third of its area to every corner group.
     pub(in crate::sculpt_session) fn compute_all_group_areas(&self) -> Vec<f32> {
         let mut areas = vec![0.0f32; self.topology.group_count()];
         for t in self.tris.as_chunks::<3>().0 {
