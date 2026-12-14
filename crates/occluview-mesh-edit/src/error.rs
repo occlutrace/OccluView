@@ -1,9 +1,9 @@
 use thiserror::Error;
 
-/// Errors raised by mesh edit validation and preparation helpers.
+/// Errors raised by the mesh edit kernels and their validation helpers.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum MeshEditError {
-    /// Face editing requires a triangle mesh, not a point cloud.
+    /// The operation requires a triangle mesh, not a point cloud.
     #[error("mesh edit operations do not support point clouds")]
     UnsupportedPointCloud,
 
