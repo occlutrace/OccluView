@@ -148,6 +148,8 @@ fn cut_triangle_discard_removes_pixels() {
     );
 }
 
+/// An open triangle cut by `+Y`: only visible pixels are checked here, because
+/// the cap fill itself is pinned by the closed-mesh tests below.
 #[test]
 fn cut_triangle_capped_renders() {
     let _gpu = gpu_test_lock();
@@ -194,6 +196,39 @@ fn solid_cut_paints_the_cap_of_a_closed_mesh() {
         cap_pixels > 100,
         "solid cut did not paint a visible cap: green_pixels={cap_pixels}"
     );
+}
+
+#[test]
+fn hollow_cut_omits_the_cap() {
+    let _gpu = gpu_test_lock();
+    let mesh = closed_cube_mesh();
+    let cam = camera_looking_from_negative_z();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+    let cut = CutViewSpec {
+        show_hollow: true,
+        ..green_cap_spec(ClipPlane::new([0.0, 0.0, 1.0], 0.0))
+    };
+    let pixels = pollster::block_on(offscreen.render_with_cut_with_deadline(CutMeshRequest {
+        mesh: &mesh,
+        camera: &cam,
+        cut: &cut,
+        half_extent: 1.0,
+        spec: dark_thumbnail_spec(),
+        deadline: test_render_deadline(),
+    }))
+    .expect("hollow cut render");
+    assert_eq!(
+        green_cap_pixels(&pixels),
+        0,
+        "a hollow cut must not paint the cap color"
+    );
+    let lit = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[0] > 50 || pixel[1] > 50 || pixel[2] > 50)
+        .count();
+    assert!(lit > 0, "a hollow cut must still draw the mesh");
 }
 
 #[test]
