@@ -224,6 +224,12 @@ mod tests {
     }
 
     #[test]
+    fn from_affine_rejects_a_non_finite_translation() {
+        let broken = Affine3A::from_translation(Vec3::new(f32::NAN, 0.0, 0.0));
+        assert!(Rigid::from_affine(&broken).is_none());
+    }
+
+    #[test]
     fn a_non_finite_pose_is_reported() {
         let broken = Rigid::new(DQuat::IDENTITY, DVec3::new(f64::NAN, 0.0, 0.0));
         assert!(!broken.is_finite());

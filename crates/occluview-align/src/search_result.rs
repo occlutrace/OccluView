@@ -59,7 +59,7 @@ pub enum MissingReason {
     NoSupport,
     /// Geometry does not determine the quantity.
     Degenerate,
-    /// The measure was not attempted.
+    /// No value was recorded; the default.
     NotEvaluated,
 }
 
@@ -176,7 +176,7 @@ pub enum RefinementTermination {
 /// Explanations retained with the pose; none authorize scene edits.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EvidenceReason {
-    /// Overlap, area, cells, or residual is below the support cutoffs.
+    /// A support measurement is missing, invalid, or below its cutoff.
     InsufficientSupport,
     /// The common surface or its drift leaves the motion undetermined.
     UnobservableMotion,
