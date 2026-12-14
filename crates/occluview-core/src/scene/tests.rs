@@ -1,9 +1,12 @@
-use super::*;
+use std::sync::Arc;
+
+use glam::{Affine3A, Vec3};
+
 use crate::mesh::{Mesh, MeshTexture, Vertex};
 use crate::test_support::{quad_mesh, simple_triangle_mesh, two_triangle_mesh};
 use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
-use glam::{Affine3A, Vec3};
-use std::sync::Arc;
+
+use super::*;
 
 fn colored_tri() -> Mesh {
     Mesh::new(

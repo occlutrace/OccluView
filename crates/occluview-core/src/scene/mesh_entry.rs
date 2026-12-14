@@ -1,9 +1,13 @@
-use super::id::{next_scene_mesh_id, SceneMeshId};
-use super::material::default_mesh_tint;
+use std::sync::Arc;
+
+use glam::{Affine3A, Vec3};
+
+use crate::Aabb;
 use crate::mesh::Mesh;
 use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
-use glam::Affine3A;
-use std::sync::Arc;
+
+use super::id::{next_scene_mesh_id, SceneMeshId};
+use super::material::default_mesh_tint;
 
 /// What a layer's per-vertex RGBA overlay means.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -52,7 +56,7 @@ pub struct SceneMesh {
     source_layer_id: Option<SceneMeshId>,
     /// Declared units and the scale applied to reach millimeters.
     import_units: UnitInterpretation,
-    import_bbox: Option<crate::Aabb>,
+    import_bbox: Option<Aabb>,
 }
 
 impl SceneMesh {
@@ -99,7 +103,7 @@ impl SceneMesh {
 
     /// Bounds captured before unit scaling, falling back to the current mesh bounds.
     #[must_use]
-    pub fn import_bbox(&self) -> crate::Aabb {
+    pub fn import_bbox(&self) -> Aabb {
         self.import_bbox.unwrap_or_else(|| self.mesh.bbox())
     }
 
@@ -141,7 +145,7 @@ impl SceneMesh {
             return false;
         }
         let transform = self.transform
-            * Affine3A::from_scale(glam::Vec3::splat(scale_to_mm / previous));
+            * Affine3A::from_scale(Vec3::splat(scale_to_mm / previous));
         if !transform.is_finite() {
             return false;
         }
@@ -151,7 +155,7 @@ impl SceneMesh {
             for x in [bounds.min.x, bounds.max.x] {
                 for y in [bounds.min.y, bounds.max.y] {
                     for z in [bounds.min.z, bounds.max.z] {
-                        if !transform.transform_point3(glam::Vec3::new(x, y, z)).is_finite() {
+                        if !transform.transform_point3(Vec3::new(x, y, z)).is_finite() {
                             return false;
                         }
                     }

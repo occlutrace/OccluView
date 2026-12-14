@@ -1,8 +1,7 @@
+use std::mem::{size_of, size_of_val};
+use std::ptr::addr_of;
+
 use super::*;
-use std::{
-    mem::{size_of, size_of_val},
-    ptr::addr_of,
-};
 
 fn v(x: f32, y: f32, z: f32) -> Vertex {
     Vertex::at(Vec3::new(x, y, z))

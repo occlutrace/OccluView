@@ -4,11 +4,11 @@
 //! unit is stated in the parameter doc or constant name; [`Millimeters`] carries
 //! the unit for reported sizes.
 //!
-//! The import records a [`UnitInterpretation`]: the declared unit, the factor
-//! that maps its coordinates to millimeters, and how firmly the unit is known.
-//! `occluview-formats` chooses the initial policy from the format kind and
-//! starts the factor at `1.0`; the operator can confirm meters or millimeters,
-//! which rescales every piece of that source in the scene.
+//! The import records a [`UnitInterpretation`]: the declared unit, the scale
+//! applied to reach millimeters, and how firmly the unit is known.
+//! `occluview-formats` chooses the initial policy from the format kind with the
+//! scale at `1.0`; for an ambiguous glTF import the operator can confirm meters
+//! or millimeters, which rescales every piece of that source in the scene.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -108,11 +108,13 @@ impl SourceUnit {
 /// How firmly the source unit is established.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
-    /// The source declares a unit the reader trusts.
+    /// The source declares a unit the reader trusts; no format reader reports
+    /// this state.
     Certain,
     /// Unitless format; coordinates are treated as millimeters.
     AssumedMillimeters,
-    /// glTF declares meters but exporters write millimeters; nothing is scaled.
+    /// glTF declares meters but a file may already use millimeters; nothing is
+    /// scaled.
     Ambiguous,
     /// Operator-selected interpretation: provenance, not verification.
     ConfirmedByOperator,
@@ -123,7 +125,7 @@ pub enum UnitConfidence {
 pub struct UnitInterpretation {
     /// Unit the file states, or `Unitless` when it states none.
     pub declared: SourceUnit,
-    /// Factor that maps file coordinates to millimeters; `1.0` means no
+    /// Scale applied to file coordinates to reach millimeters; `1.0` means no
     /// conversion. The constructors set `1.0`; operator confirmation sets `1.0`
     /// for millimeters or `1000.0` for meters.
     pub scale_to_mm: f32,
