@@ -37,9 +37,10 @@ impl Mesh {
 
     /// Copy with new positions and normals, keeping [`Mesh::topology_id`].
     ///
-    /// A warm picking tree is refit and travels with the copy; `geometry_id`
-    /// changes. `None` when `vertices` differs in length from the current one,
-    /// whose order the indices assume.
+    /// Bounds and the principal frame are recomputed from `vertices`; a warm
+    /// picking tree is refit and travels with the copy. `geometry_id` changes.
+    /// `None` when `vertices` differs in length from the current one, whose
+    /// order the indices assume.
     #[must_use]
     pub fn with_sculpted_vertices(&self, vertices: Vec<Vertex>) -> Option<Self> {
         if vertices.len() != self.vertices.len() {

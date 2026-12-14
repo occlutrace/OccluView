@@ -509,6 +509,23 @@ fn cloning_a_scene_copies_metadata_independently() {
 }
 
 #[test]
+fn unit_confirmation_scales_the_placement_and_records_the_factor() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+        .with_import_units(UnitInterpretation::ambiguous_gltf());
+
+    assert!(entry.confirm_import_units(SourceUnit::Meters));
+    assert_eq!(entry.import_units().scale_to_mm, 1000.0);
+    assert_eq!(
+        entry.import_units().confidence,
+        UnitConfidence::ConfirmedByOperator
+    );
+    let scaled = entry.transform.transform_point3(Vec3::X);
+    assert!((scaled.x - 1000.0).abs() < 1e-3);
+    assert_eq!(entry.import_bbox().max.x, 1.0);
+    assert!(!entry.confirm_import_units(SourceUnit::Meters));
+}
+
+#[test]
 fn unit_confirmation_refuses_a_non_finite_stored_scale() {
     let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
         .with_import_units(UnitInterpretation {

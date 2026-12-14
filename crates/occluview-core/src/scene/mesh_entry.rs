@@ -8,7 +8,8 @@ use std::sync::Arc;
 /// What a layer's per-vertex RGBA overlay means.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayKind {
-    /// A measured color map, drawn opaque without the tint.
+    /// A measured color map: vertex colors replace the material and the tint
+    /// is skipped; layer opacity still applies.
     #[default]
     Measured,
     /// Paint over the material: RGB is color, alpha is weight.
@@ -31,9 +32,10 @@ pub struct SceneMesh {
     pub mesh: Arc<Mesh>,
     /// Placement applied to the mesh geometry.
     pub transform: Affine3A,
-    /// RGBA multiplier applied to the layer's base color.
+    /// RGBA multiplier applied to the layer's base color; not clamped.
     pub tint: [f32; 4],
-    /// Alpha multiplier; the builder clamps it to `0..=1`.
+    /// Alpha multiplier; [`SceneMesh::with_opacity`] clamps to `0..=1`, direct
+    /// writes do not.
     pub opacity: f32,
     /// Whether the layer is drawn.
     pub visible: bool,
@@ -114,10 +116,11 @@ impl SceneMesh {
     /// On success the transform gains a uniform factor to millimeters,
     /// `import_units` records the new scale and
     /// [`UnitConfidence::ConfirmedByOperator`], and `true` is returned. Returns
-    /// `false` and leaves the layer untouched when the units are already settled
-    /// or unitless, the request repeats the current scale, the stored scale is not
-    /// finite and positive, or the rescaled bounds overflow. Undo history must
-    /// hold the layer before the call.
+    /// `false` and leaves the layer untouched when the layer is `Certain` or
+    /// assumed unitless, `interpreted` is `Unitless`, an operator-confirmed layer
+    /// is asked for its current scale, the stored scale is not finite and
+    /// positive, or the rescaled transform or bounds are not finite. Undo history
+    /// must hold the layer before the call.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(self.import_units.confidence,
@@ -243,7 +246,7 @@ impl SceneMesh {
         self
     }
 
-    /// Set the tint. Not clamped; see the `tint` field.
+    /// Set the RGBA multiplier without clamping.
     #[inline]
     #[must_use]
     pub fn with_tint(mut self, tint: [f32; 4]) -> Self {
@@ -284,7 +287,8 @@ impl SceneMesh {
         self
     }
 
-    /// Return a copy with new geometry; the overlay is dropped.
+    /// Return a copy with new geometry, keeping the layer id; the overlay is
+    /// dropped.
     #[inline]
     #[must_use]
     pub fn with_mesh(&self, mesh: impl Into<Arc<Mesh>>) -> Self {
