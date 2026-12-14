@@ -18,6 +18,7 @@ use super::{
     SearchSpec,
 };
 
+/// One manifest case's receipt row; `passed` holds the manifest verdict.
 #[derive(Clone, Debug, Serialize)]
 pub(super) struct CaseResult {
     case_id: String,
@@ -216,45 +217,47 @@ fn pose_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
     let overlap_smaller = overlap_fraction(candidate.evidence.overlap_smaller);
     let (rms_mm, p95_mm) = residual_numbers(candidate.evidence.euclidean_mm);
 
-    if let Expectation::Pose {
+    let Expectation::Pose {
         truth,
         transform_tolerance,
         control_landmarks,
         maximum_control_landmark_error_mm: landmark_bound,
         quality,
     } = &case.expectation
-    {
-        let expected_rotation = DQuat::from_xyzw(
-            truth.rotation_xyzw[0],
-            truth.rotation_xyzw[1],
-            truth.rotation_xyzw[2],
-            truth.rotation_xyzw[3],
-        );
-        let expected = Rigid::new(expected_rotation, DVec3::from_array(truth.translation_mm));
-        let relative = (candidate.pose.rotation * expected.rotation.conjugate()).normalize();
-        let angle = 2.0 * relative.w.abs().clamp(-1.0, 1.0).acos().to_degrees();
-        let translation = candidate.pose.translation.distance(expected.translation);
-        rotation_error_deg = Some(angle);
-        translation_error_mm = Some(translation);
+    else {
+        unreachable!("pose_result requires a pose expectation")
+    };
 
-        let mut maximum_landmark_error = 0.0_f64;
-        for landmark in control_landmarks {
-            let moved = candidate.pose.apply(DVec3::from_array(landmark.moving_mm));
-            let error = moved.distance(DVec3::from_array(landmark.fixed_mm));
-            maximum_landmark_error = maximum_landmark_error.max(error);
-        }
-        maximum_control_landmark_error_mm = Some(maximum_landmark_error);
-        passed &= angle <= transform_tolerance.rotation_deg
-            && translation <= transform_tolerance.translation_mm
-            && maximum_landmark_error <= *landmark_bound
-            && confidence_satisfies(
-                candidate.confidence,
-                required_confidence(quality.minimum_confidence),
-            );
-        passed &= overlap_smaller.is_some_and(|value| value >= quality.minimum_overlap_smaller)
-            && rms_mm.is_some_and(|value| value <= quality.maximum_rms_mm)
-            && p95_mm.is_some_and(|value| value <= quality.maximum_p95_mm);
+    let expected_rotation = DQuat::from_xyzw(
+        truth.rotation_xyzw[0],
+        truth.rotation_xyzw[1],
+        truth.rotation_xyzw[2],
+        truth.rotation_xyzw[3],
+    );
+    let expected = Rigid::new(expected_rotation, DVec3::from_array(truth.translation_mm));
+    let relative = (candidate.pose.rotation * expected.rotation.conjugate()).normalize();
+    let angle = 2.0 * relative.w.abs().clamp(-1.0, 1.0).acos().to_degrees();
+    let translation = candidate.pose.translation.distance(expected.translation);
+    rotation_error_deg = Some(angle);
+    translation_error_mm = Some(translation);
+
+    let mut maximum_landmark_error = 0.0_f64;
+    for landmark in control_landmarks {
+        let moved = candidate.pose.apply(DVec3::from_array(landmark.moving_mm));
+        let error = moved.distance(DVec3::from_array(landmark.fixed_mm));
+        maximum_landmark_error = maximum_landmark_error.max(error);
     }
+    maximum_control_landmark_error_mm = Some(maximum_landmark_error);
+    passed &= angle <= transform_tolerance.rotation_deg
+        && translation <= transform_tolerance.translation_mm
+        && maximum_landmark_error <= *landmark_bound
+        && confidence_satisfies(
+            candidate.confidence,
+            required_confidence(quality.minimum_confidence),
+        );
+    passed &= overlap_smaller.is_some_and(|value| value >= quality.minimum_overlap_smaller)
+        && rms_mm.is_some_and(|value| value <= quality.maximum_rms_mm)
+        && p95_mm.is_some_and(|value| value <= quality.maximum_p95_mm);
 
     CaseResult {
         case_id: case.id.clone(),
@@ -284,7 +287,7 @@ fn pose_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
     }
 }
 
-fn rejection_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
+fn not_verified_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
     let candidate = &result.candidates[0];
     let Expectation::NotVerified {
         maximum_confidence,
@@ -379,11 +382,12 @@ pub(super) fn run_case(case: &Case, corpus_root: &Path) -> (CaseResult, Vec<Sour
     assert!(!result.candidates.is_empty(), "case {} returned no candidates", case.id);
     let case_result = match &case.expectation {
         Expectation::Pose { .. } => pose_result(case, &result),
-        Expectation::NotVerified { .. } => rejection_result(case, &result),
+        Expectation::NotVerified { .. } => not_verified_result(case, &result),
     };
     (case_result, records)
 }
 
+/// Re-read every manifest asset and panic unless its SHA-256 equals the record from before the run.
 pub(super) fn verify_corpus_unchanged(
     manifest: &Manifest,
     corpus_root: &Path,
@@ -404,5 +408,105 @@ pub(super) fn verify_corpus_unchanged(
                 "private corpus changed during acceptance"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use occluview_align::{
+        AlignmentCandidate, AlignmentSearchResult, CandidateEvidence, CandidateId, Completion,
+        Confidence, EvidenceReason, InputCheck, Metric, MissingReason, RefinementTermination,
+        ResidualSummary, Rigid, SearchProfile, SearchProvenance, SearchSettings, SearchWork,
+    };
+
+    use super::{overlap_fraction, pose_result, residual_numbers};
+    use crate::{
+        AssetSpec, Case, ConfidenceSpec, ExpectedReason, Expectation, NormalPolicySpec,
+        ProfileSpec, RegionSpec, SearchSpec,
+    };
+
+    #[test]
+    #[should_panic(expected = "pose_result requires a pose expectation")]
+    fn pose_result_rejects_a_not_verified_case() {
+        let case = Case {
+            id: "case_0123456789ab".into(),
+            moving: AssetSpec { file: "arch/moving.stl".into(), scale_to_mm: 1.0 },
+            fixed: AssetSpec { file: "arch/fixed.stl".into(), scale_to_mm: 1.0 },
+            search: SearchSpec {
+                normal_policy: NormalPolicySpec::Match,
+                profile: ProfileSpec::Standard,
+                top_k: 3,
+                reference_regions: RegionSpec::AllEligible,
+                wall_limit_ms: 1_000,
+            },
+            expectation: Expectation::NotVerified {
+                maximum_confidence: ConfidenceSpec::Probable,
+                required_reason: ExpectedReason::InsufficientSupport,
+            },
+        };
+        let result = AlignmentSearchResult {
+            candidates: vec![AlignmentCandidate {
+                id: CandidateId { family: 0, proposal: 0 },
+                pose: Rigid::IDENTITY,
+                confidence: Confidence::Weak,
+                evidence: CandidateEvidence::default(),
+                reasons: vec![EvidenceReason::InsufficientSupport],
+                seeds: Vec::new(),
+                refinement: RefinementTermination::NotStarted,
+            }],
+            completion: Completion::Complete,
+            input_check: InputCheck::Complete,
+            work: SearchWork::default(),
+            provenance: SearchProvenance {
+                settings: SearchSettings::for_profile(SearchProfile::Standard),
+                threshold_set_id: "private-acceptance-test",
+                algorithm_version: 1,
+                input_revisions: [0, 0],
+                masked: [false, false],
+            },
+        };
+        let _ = pose_result(&case, &result);
+    }
+
+    #[test]
+    fn non_finite_or_out_of_range_measurements_are_rejected() {
+        assert_eq!(overlap_fraction(Metric::Measured(f64::NAN)), None);
+        assert_eq!(overlap_fraction(Metric::Measured(-0.1)), None);
+        assert_eq!(overlap_fraction(Metric::Measured(1.1)), None);
+        assert_eq!(overlap_fraction(Metric::Measured(0.0)), Some(0.0));
+        assert_eq!(overlap_fraction(Metric::Measured(1.0)), Some(1.0));
+        assert_eq!(
+            overlap_fraction(Metric::Missing(MissingReason::NoSupport)),
+            None
+        );
+        let valid = ResidualSummary {
+            median: 0.1,
+            rms: 0.2,
+            p95: 0.3,
+        };
+        assert_eq!(
+            residual_numbers(Metric::Measured(valid)),
+            (Some(0.2), Some(0.3))
+        );
+        assert_eq!(
+            residual_numbers(Metric::Measured(ResidualSummary { median: -0.1, ..valid })),
+            (None, None)
+        );
+        assert_eq!(
+            residual_numbers(Metric::Measured(ResidualSummary { rms: -0.2, ..valid })),
+            (None, None)
+        );
+        assert_eq!(
+            residual_numbers(Metric::Measured(ResidualSummary { p95: 0.05, ..valid })),
+            (None, None)
+        );
+        assert_eq!(
+            residual_numbers(Metric::Measured(ResidualSummary { p95: f64::NAN, ..valid })),
+            (None, None)
+        );
+        assert_eq!(
+            residual_numbers(Metric::Missing(MissingReason::NoSupport)),
+            (None, None)
+        );
     }
 }

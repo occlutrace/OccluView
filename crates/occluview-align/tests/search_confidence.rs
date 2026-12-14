@@ -11,6 +11,7 @@ use occluview_align::{
 
 use support::{alignment_input, arch, operators};
 
+/// Wall allowance for this check. A safety timeout, not a performance budget.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 #[test]

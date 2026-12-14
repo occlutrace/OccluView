@@ -463,7 +463,7 @@ fn landmarks_are_used_or_their_refusal_is_reported() {
         DVec3::new(20., 8., -11.),
     );
     let moving = operators::rigid_offset(&operators::resample_density(&fixed, 1.), truth);
-    // Three clicked places of the moving scan, each a fraction of a millimeter off.
+    // Three clicked places of the moving scan, with the outer two a fraction of a millimeter off.
     let count = moving.positions.len() / 3;
     let pairs: Vec<PointPair> = [count / 7, count / 2, count * 6 / 7]
         .into_iter()
