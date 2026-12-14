@@ -236,6 +236,7 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
     ctx.enable_accesskit();
     let mut observed_disabled = None;
     let mut rendered_disabled = |tool: &AlignTool, busy: bool, failed: bool| {
+        observed_disabled = None;
         let raw = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
@@ -244,7 +245,7 @@ fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
             ..Default::default()
         };
         let mut output = ctx.run_ui(raw, |ui| {
-            let _ = super::fits(ui, tool, !busy && !failed, busy, &locale);
+            let _ = super::fit_buttons(ui, tool, !busy && !failed, busy, &locale);
         });
         output.textures_delta.clear();
         if let Some(update) = output.platform_output.accesskit_update {
@@ -316,7 +317,7 @@ fn fit_frame(
             ..Default::default()
         },
         |ui| {
-            let _ = super::fits(
+            let _ = super::fit_buttons(
                 ui,
                 tool,
                 true,

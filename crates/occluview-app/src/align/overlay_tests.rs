@@ -1,5 +1,7 @@
-use super::{legend_bounds, legend_color_at, legend_value_mm, NumberFormat, LEGEND_STEPS};
 use occluview_align::{ramp_color, RampMode, RampSettings};
+
+use super::{legend_bounds, legend_color_at, legend_value_mm, LEGEND_STEPS};
+use crate::i18n::catalog::NumberFormat;
 
 #[test]
 fn legend_labels_preserve_the_range_controls_micrometre_precision() {

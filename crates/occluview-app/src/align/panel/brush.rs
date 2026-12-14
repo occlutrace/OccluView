@@ -53,8 +53,6 @@ pub(crate) fn show(
     .open(&mut open)
     .default_pos(brush_default_pos(view.viewport_rect))
     .constrain_to(view.viewport_rect)
-    .resizable(false)
-    .collapsible(false)
     .show(ctx, |ui| {
         ui.set_min_width(WINDOW_WIDTH - 24.0);
         ui.set_width(WINDOW_WIDTH - 24.0);

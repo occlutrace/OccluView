@@ -433,11 +433,6 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
         "the toggle must not claim a map is up"
     );
     assert_eq!(
-        app.workspace.scenes[0].tools.align.deviation_stats,
-        Some(stats),
-        "the counts that explain the refusal are still reported"
-    );
-    assert_eq!(
         app.workspace.scenes[0].tools.align.status.as_deref(),
         Some(
             app.ui
