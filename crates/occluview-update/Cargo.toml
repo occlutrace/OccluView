@@ -1,4 +1,4 @@
-# occluview-update: signed update manifests and installer verification.
+# `ureq` uses rustls; `default-features = false` keeps native TLS out of the build.
 [package]
 name = "occluview-update"
 description = "Self-update checks for OccluView: signed latest.json manifest, artifact verification, installer handoff."

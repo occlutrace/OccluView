@@ -1,5 +1,6 @@
-//! Construction pass for `SurfaceIndex`: welding, component grouping, the cell
-//! grid, triangle buckets and the coarse gap map.
+//! Construction entry point for `SurfaceIndex`: frame mapping, welding, facet
+//! filtering, component grouping and the initial allocation. Bucket and gap-map
+//! storage are filled by `with_buckets` and `with_gaps` in the parent module.
 
 use std::collections::HashMap;
 

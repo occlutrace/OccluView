@@ -6,8 +6,9 @@ mod masking;
 mod memory;
 mod support;
 
-use glam::DVec3;
+use glam::{DAffine3, DMat3, DVec3};
 
+use crate::surface::{BuildOutcome, GeometryControl, GeometryStop};
 use super::{Soup, SurfaceIndex};
 use support::{plane, soup};
 
@@ -89,6 +90,47 @@ fn build_ignores_out_of_range_and_non_finite_triangles() {
     indices.extend_from_slice(&[base, base + 1, base + 2]);
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
     assert!(index.nearest(DVec3::new(1.5, 1.5, 1.0), 5.0).is_some());
+}
+
+#[test]
+fn non_finite_build_frame_is_a_partial_numerical_stop() {
+    let (positions, indices) = plane(4, 1.0);
+    let control = GeometryControl::unlimited();
+    let outcome = SurfaceIndex::build_controlled(
+        soup(&positions, &indices),
+        DAffine3 {
+            matrix3: DMat3::from_diagonal(DVec3::splat(f64::INFINITY)),
+            translation: DVec3::ZERO,
+        },
+        &control,
+    );
+    assert!(matches!(
+        outcome,
+        BuildOutcome::Partial {
+            value: None,
+            reason: GeometryStop::Numerical
+        }
+    ));
+}
+
+#[test]
+fn singular_build_frame_is_not_orientation_coherent() {
+    let (positions, indices) = plane(4, 1.0);
+    let control = GeometryControl::unlimited();
+    let BuildOutcome::Complete(index) = SurfaceIndex::build_controlled(
+        soup(&positions, &indices),
+        DAffine3 {
+            matrix3: DMat3::from_diagonal(DVec3::new(1.0, 1.0, 0.0)),
+            translation: DVec3::ZERO,
+        },
+        &control,
+    ) else {
+        panic!("a flattened plane is still a surface");
+    };
+    assert!(
+        !index.orientation_coherent(),
+        "a singular build frame must not report coherent orientation"
+    );
 }
 
 #[test]

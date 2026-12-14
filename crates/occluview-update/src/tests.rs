@@ -7,7 +7,7 @@ mod errors;
 mod support;
 mod verify;
 
-use crate::download::verify_signature;
+use crate::signature::verify_signature;
 use self::support::{sign, test_keypair};
 
 #[test]
