@@ -285,6 +285,41 @@ fn the_shipped_icon_entries_match_the_declared_icon_list() {
     );
 }
 
+#[test]
+fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let sequence = wix
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "InstallExecuteSequence")
+        .expect("the execute sequence is declared");
+    for action in [
+        "AppendPrivateVersionCandidate",
+        "AcceptPrivateVersionCandidate",
+    ] {
+        let custom = sequence
+            .children()
+            .find(|node| {
+                node.is_element()
+                    && node.tag_name().name() == "Custom"
+                    && node.attribute("Action") == Some(action)
+            })
+            .expect("the candidate property action runs in the execute sequence");
+        let condition = custom
+            .text()
+            .map(str::trim)
+            .expect("the candidate property action carries a condition");
+        assert!(
+            condition.contains("$(var.IsPrivateCandidate)"),
+            "{action} must stay limited to the candidate ProductCodes"
+        );
+        assert!(
+            !condition.contains("OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED"),
+            "{action} must not depend on a UI sequence marker in the execute sequence"
+        );
+    }
+}
+
 fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
     wix_definitions(document)
         .into_iter()
@@ -421,6 +456,7 @@ fn check_deb_reports_missing_readme() {
         "model-obj.svg",
         "model-gltf-binary.svg",
         "application-x-ply.svg",
+        "application-x-off.svg",
     ] {
         write_file(
             &package.join(format!("usr/share/icons/hicolor/scalable/mimetypes/{icon}")),
