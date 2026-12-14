@@ -26,7 +26,7 @@ update-skip = Ignorer cette version
 update-skip-tooltip = Ne plus proposer cette version ; la suivante sera proposée
 update-downloading = Téléchargement d’OccluView { $version }
 update-ready-title = OccluView { $version } prêt à installer
-update-ready-hint-windows = Programme vérifié. OccluView se fermera pendant l’installation Windows.
+update-ready-hint-windows = Installateur vérifié. OccluView se fermera pendant l’installation Windows.
 update-ready-hint-other = Paquet vérifié. L’installateur système va s’ouvrir — confirmez-y.
 update-install-close = Installer et fermer
 update-save-first = Enregistrez vos modifications et terminez l’outil actif avant l’installation.
@@ -418,7 +418,7 @@ meshedit-limit-label = limite
 meshedit-limit-checkbox-hint = Limiter la réparation aux bords sous ce périmètre
 meshedit-limit-drag-hint = Désactivé rebouche tout trou sûr de la zone ; le bord reste ouvert
 meshedit-status-unsaved = Modifs non enregistrées
-meshedit-status-unsaved-hint = Non validé : OK applique, Annuler annule
+meshedit-status-unsaved-hint = Non validé : OK applique, Annuler abandonne les modifications
 meshedit-status-hint-sculpt = Glisser pour sculpter · BRD orbite
 meshedit-status-hint-object = Clic sur un objet pour le prendre entier · Maj désélectionne
 meshedit-status-hint-lasso = Clic trace · double-clic ferme · Maj désélectionne
@@ -551,7 +551,7 @@ align-status-map-elsewhere = Carte de chaleur retirée : la pose peut changer ic
 ## Align result status lines.
 
 align-status-measured = Carte de chaleur mise à jour
-align-status-aligned-points = Aligné sur points
+align-status-aligned-points = Aligné par points
 align-status-aligned = Aligné par points — lancez Ajustement fin pour caler les surfaces.
 align-status-refined = Ajustement fin prêt
 align-status-remeasure = { $reason } — relancer l’ajustement fin pour mesurer
@@ -591,7 +591,7 @@ about-website = Site web
 about-source = Sources
 about-licenses = Licences tierces
 about-license-kind = Licence Apache 2.0
-about-graphics = Graphisme : { $adapter }
+about-graphics = Graphiques : { $adapter }
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -960,7 +960,7 @@ contact-stats-balance = Surface par côté
 layer-menu-contacts-unavailable = Une lecture de contacts exige deux maillages triangulaires visibles : affichez ou ouvrez d’abord le scan antagoniste
 
 contact-details = Détails
-contact-details-hint = Les chiffres et la règle une couleur par contact
+contact-details-hint = Les chiffres et la règle d’une couleur par contact
 contact-details-close = Masquer les détails
 settings-shortcuts-hint = Référence clavier et souris (F1)
 

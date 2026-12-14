@@ -1011,3 +1011,52 @@ fn french_hole_hint_is_a_complete_sentence() {
     assert!(text.contains("Les bords du scan restent ouverts."), "{text}");
     assert!(!text.contains("Bords du scan ouverts."), "{text}");
 }
+
+#[test]
+fn french_about_dialog_names_graphics() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .format("about-graphics", Some(&args(&[("adapter", "GPU")])))
+        .expect("message is present");
+    assert!(text.contains("Graphiques"), "{text}");
+    assert!(!text.contains("Graphisme"), "{text}");
+}
+
+#[test]
+fn french_align_status_uses_one_phrase_for_points() {
+    let catalog = Catalog::build("fr").expect("fr catalog builds");
+    for id in ["align-status-aligned-points", "align-status-aligned"] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Aligné par points"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn french_contact_details_hint_has_the_article() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("contact-details-hint")
+        .expect("message is present");
+    assert!(text.contains("la règle d’une couleur par contact"), "{text}");
+    assert!(!text.contains("la règle une couleur"), "{text}");
+}
+
+#[test]
+fn french_unsaved_hint_does_not_say_cancel_cancels() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("meshedit-status-unsaved-hint")
+        .expect("message is present");
+    assert!(text.contains("Annuler abandonne les modifications"), "{text}");
+    assert!(!text.contains("Annuler annule"), "{text}");
+}
+
+#[test]
+fn french_installer_verification_names_the_installer() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("update-ready-hint-windows")
+        .expect("message is present");
+    assert!(text.contains("Installateur vérifié"), "{text}");
+    assert!(!text.contains("Programme vérifié"), "{text}");
+}
