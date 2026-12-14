@@ -311,13 +311,15 @@ mod seeded_round_trips {
     use occluview_core::MeshTexture;
     use occluview_formats::{MeshWriteFormat, MeshWriteOptions};
 
-    use super::support::{files, read, seeded_mesh, EncodedSample, TestRng};
+    use super::support::{encoded_samples, read, seeded_mesh, EncodedSample, TestRng};
 
     #[test]
     fn seeded_meshes_round_trip_through_every_writer_and_reader() {
         for seed in 1..=48 {
             let source = seeded_mesh(seed);
-            for EncodedSample { extension, bytes, preserves_color_and_uv } in files(&source) {
+            for EncodedSample { extension, bytes, preserves_color_and_uv } in
+                encoded_samples(&source)
+            {
                 let restored = read(extension, &bytes).expect("read encoded mesh");
                 assert_eq!(
                     restored.indices(),
@@ -347,6 +349,23 @@ mod seeded_round_trips {
                 if extension == "glb" {
                     assert_eq!(restored.texture().expect("GLB texture").rgba, [255; 4]);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn hand_built_ply_samples_preserve_texture_coordinates() {
+        let source = seeded_mesh(1);
+        for EncodedSample { extension, bytes, .. } in encoded_samples(&source) {
+            if extension != "ply" {
+                continue;
+            }
+            let restored = read("ply", &bytes).expect("PLY sample");
+            for (a, b) in restored.vertices().iter().zip(source.vertices()) {
+                assert!(
+                    a.uv.iter().zip(b.uv).all(|(a, b)| (*a - b).abs() <= 1.0 / 32767.0),
+                    "hand-built PLY sample flipped a coordinate"
+                );
             }
         }
     }
@@ -410,7 +429,7 @@ mod seeded_round_trips {
         for seed in 1..=8 {
             let source = seeded_mesh(seed);
             let mut rng = TestRng(seed);
-            for EncodedSample { extension, bytes, .. } in files(&source) {
+            for EncodedSample { extension, bytes, .. } in encoded_samples(&source) {
                 let mut mutations = Vec::new();
                 let mut cuts = vec![
                     0,

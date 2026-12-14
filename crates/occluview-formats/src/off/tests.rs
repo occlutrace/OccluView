@@ -11,15 +11,16 @@ fn understated_off_face_counts_cannot_silently_discard_geometry() {
             let bytes = if binary {
                 let mut bytes = b"OFF BINARY\n".to_vec();
                 for count in [3_i32, declared, 0] {
-                    bytes.extend_from_slice(&count.to_le_bytes());
+                    bytes.extend_from_slice(&count.to_be_bytes());
                 }
-                for coordinate in [0.0_f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-                    bytes.extend_from_slice(&coordinate.to_le_bytes());
+                for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+                    bytes.extend_from_slice(&coordinate.to_be_bytes());
                 }
                 for _ in 0..2 {
                     for index in [3_i32, 0, 1, 2] {
-                        bytes.extend_from_slice(&index.to_le_bytes());
+                        bytes.extend_from_slice(&index.to_be_bytes());
                     }
+                    bytes.extend_from_slice(&0_i32.to_be_bytes());
                 }
                 bytes
             } else {
@@ -54,14 +55,15 @@ fn accepts_an_unknown_edge_count() {
 
     let mut bytes = b"OFF BINARY\n".to_vec();
     for count in [3_i32, 1, -1] {
-        bytes.extend_from_slice(&count.to_le_bytes());
+        bytes.extend_from_slice(&count.to_be_bytes());
     }
-    for coordinate in [0.0_f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_be_bytes());
     }
     for index in [3_i32, 0, 1, 2] {
-        bytes.extend_from_slice(&index.to_le_bytes());
+        bytes.extend_from_slice(&index.to_be_bytes());
     }
+    bytes.extend_from_slice(&0_i32.to_be_bytes());
     let mesh = read(&bytes).expect("negative binary edge count");
     assert_eq!(mesh.triangle_count(), 1);
 }
@@ -90,32 +92,34 @@ fn rejects_ascii_indices_that_are_not_unsigned_integers() {
 fn rejects_negative_binary_indices() {
     let mut bytes = b"OFF BINARY\n".to_vec();
     for count in [3i32, 1, 0] {
-        bytes.extend_from_slice(&count.to_le_bytes());
+        bytes.extend_from_slice(&count.to_be_bytes());
     }
-    for value in [0.0f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bytes.extend_from_slice(&value.to_le_bytes());
+    for value in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&value.to_be_bytes());
     }
     for value in [3i32, -1, 1, 2] {
-        bytes.extend_from_slice(&value.to_le_bytes());
+        bytes.extend_from_slice(&value.to_be_bytes());
     }
+    bytes.extend_from_slice(&0_i32.to_be_bytes());
     assert!(matches!(read(&bytes), Err(FormatError::Malformed { .. })));
 }
 
 #[test]
 fn reads_minimal_binary_off() {
-    // OFF BINARY, 3 verts, 1 face, little-endian.
+    // OFF BINARY, 3 verts, 1 face, big-endian.
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"OFF BINARY\n");
-    bytes.extend_from_slice(&3i32.to_le_bytes());
-    bytes.extend_from_slice(&1i32.to_le_bytes());
-    bytes.extend_from_slice(&0i32.to_le_bytes());
-    for f in [0.0f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bytes.extend_from_slice(&f.to_le_bytes());
+    bytes.extend_from_slice(&3i32.to_be_bytes());
+    bytes.extend_from_slice(&1i32.to_be_bytes());
+    bytes.extend_from_slice(&0i32.to_be_bytes());
+    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&f.to_be_bytes());
     }
-    bytes.extend_from_slice(&3i32.to_le_bytes());
-    bytes.extend_from_slice(&0i32.to_le_bytes());
-    bytes.extend_from_slice(&1i32.to_le_bytes());
-    bytes.extend_from_slice(&2i32.to_le_bytes());
+    bytes.extend_from_slice(&3i32.to_be_bytes());
+    bytes.extend_from_slice(&0i32.to_be_bytes());
+    bytes.extend_from_slice(&1i32.to_be_bytes());
+    bytes.extend_from_slice(&2i32.to_be_bytes());
+    bytes.extend_from_slice(&0i32.to_be_bytes());
 
     let mesh = read(&bytes).expect("valid binary OFF");
     assert_eq!(mesh.triangle_count(), 1);
@@ -127,14 +131,15 @@ fn reads_minimal_binary_off() {
 fn reads_binary_off_with_a_crlf_header() {
     let mut bytes = b"OFF BINARY\r\n".to_vec();
     for count in [3_i32, 1, 0] {
-        bytes.extend_from_slice(&count.to_le_bytes());
+        bytes.extend_from_slice(&count.to_be_bytes());
     }
-    for coordinate in [0.0_f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_be_bytes());
     }
     for index in [3_i32, 0, 1, 2] {
-        bytes.extend_from_slice(&index.to_le_bytes());
+        bytes.extend_from_slice(&index.to_be_bytes());
     }
+    bytes.extend_from_slice(&0_i32.to_be_bytes());
 
     let mesh = read(&bytes).expect("CRLF binary OFF");
     assert_eq!(mesh.triangle_count(), 1);
@@ -251,7 +256,7 @@ fn off_structural_counts_reject_negative_binary_values() {
     for counts in [[-1i32, 0, 0], [0, -1, 0]] {
         let mut bytes = b"OFF BINARY\n".to_vec();
         for count in counts {
-            bytes.extend_from_slice(&count.to_le_bytes());
+            bytes.extend_from_slice(&count.to_be_bytes());
         }
         assert!(
             matches!(read(&bytes), Err(FormatError::Malformed { .. })),
@@ -271,7 +276,7 @@ fn off_structural_counts_reject_invalid_face_degrees() {
     }
     let mut bytes = b"OFF BINARY\n".to_vec();
     for value in [0i32, 1, 0, -1] {
-        bytes.extend_from_slice(&value.to_le_bytes());
+        bytes.extend_from_slice(&value.to_be_bytes());
     }
     assert!(matches!(read(&bytes), Err(FormatError::Malformed { .. })));
 }
@@ -279,9 +284,9 @@ fn off_structural_counts_reject_invalid_face_degrees() {
 #[test]
 fn binary_vertex_count_bomb_errors_without_aborting() {
     let mut bytes = b"OFF BINARY\n".to_vec();
-    bytes.extend_from_slice(&2_000_000_000i32.to_le_bytes()); // v_count
-    bytes.extend_from_slice(&0i32.to_le_bytes()); // f_count
-    bytes.extend_from_slice(&0i32.to_le_bytes()); // e_count
+    bytes.extend_from_slice(&2_000_000_000i32.to_be_bytes()); // v_count
+    bytes.extend_from_slice(&0i32.to_be_bytes()); // f_count
+    bytes.extend_from_slice(&0i32.to_be_bytes()); // e_count
     assert!(read(&bytes).is_err());
 }
 
@@ -289,19 +294,40 @@ fn binary_vertex_count_bomb_errors_without_aborting() {
 fn binary_off_with_edge_records_is_rejected_with_a_clear_reason() {
     let mut bytes = b"OFF BINARY\n".to_vec();
     for count in [3_i32, 1, 1] {
-        bytes.extend_from_slice(&count.to_le_bytes());
+        bytes.extend_from_slice(&count.to_be_bytes());
     }
-    for coordinate in [0.0_f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_be_bytes());
     }
     for index in [3_i32, 0, 1, 2] {
-        bytes.extend_from_slice(&index.to_le_bytes());
+        bytes.extend_from_slice(&index.to_be_bytes());
     }
+    bytes.extend_from_slice(&0_i32.to_be_bytes());
     for index in [0_i32, 1] {
-        bytes.extend_from_slice(&index.to_le_bytes());
+        bytes.extend_from_slice(&index.to_be_bytes());
     }
     assert!(matches!(
         read(&bytes),
         Err(FormatError::Malformed { reason, .. }) if reason.contains("edge")
     ));
+}
+
+#[test]
+fn reads_geomview_binary_off_with_header_comment_and_face_colors() {
+    let mut bytes = b"OFF BINARY # binary OFF data follows\n".to_vec();
+    for count in [3_i32, 1, 0] {
+        bytes.extend_from_slice(&count.to_be_bytes());
+    }
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_be_bytes());
+    }
+    for index in [3_i32, 0, 1, 2, 3] {
+        bytes.extend_from_slice(&index.to_be_bytes());
+    }
+    for color in [1.0_f32, 0.0, 0.0] {
+        bytes.extend_from_slice(&color.to_be_bytes());
+    }
+    let mesh = read(&bytes).expect("binary OFF with header comment and face colors");
+    assert_eq!(mesh.triangle_count(), 1);
+    assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
 }

@@ -123,14 +123,20 @@ mod tests {
         let (mut doc, png) = image_document();
         doc.buffer_views[0].byte_offset = Some(usize::MAX);
         doc.buffer_views[0].byte_length = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("offset plus length must not overflow");
+        assert!(format!("{error}").contains("overflows"), "{error}");
     }
 
     #[test]
     fn image_view_rejects_the_wrong_buffer() {
         let (mut doc, png) = image_document();
         doc.buffer_views[0].buffer = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png).expect_err("only buffer 0 exists");
+        assert!(
+            format!("{error}").contains("image buffer out of range"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -154,7 +160,12 @@ mod tests {
     fn image_view_cannot_read_past_its_declared_buffer() {
         let (mut doc, png) = image_document();
         doc.buffers[0].byte_length = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("the view must fit its buffer");
+        assert!(
+            format!("{error}").contains("extends past its declared buffer"),
+            "{error}"
+        );
     }
 
     #[test]
