@@ -49,7 +49,8 @@ struct Traversal<'a> {
 
 impl Traversal<'_> {
     fn seen_or_mark(&mut self, slot: u32, triangles: usize) -> bool {
-        // Small indexes map directly; larger ones hash, so a collision only repeats work.
+        // Small indexes map directly; larger ones hash. The shift yields 10 bits, so it
+        // must match the 1024-entry cache; a collision only repeats work.
         let cache_slot = if triangles <= self.tested.len() {
             slot as usize
         } else {
@@ -194,8 +195,10 @@ pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
     ))
 }
 
+/// Digit-reversed fraction of `index` in `base`, the Halton sequence that places
+/// feature-cloud samples; tests reuse it to place probe points.
 #[allow(clippy::cast_precision_loss)]
-pub(super) fn radical_inverse(mut index: usize, base: usize) -> f64 {
+fn radical_inverse(mut index: usize, base: usize) -> f64 {
     let mut result = 0.0;
     let mut scale = 1.0 / base as f64;
     while index > 0 {
@@ -320,7 +323,8 @@ impl SurfaceIndex {
         (self.min, self.max)
     }
 
-    /// Axis-aligned bounds of each connected component.
+    /// Axis-aligned bounds of each connected component after welding coincident
+    /// vertices, as `(min, max)`.
     #[must_use]
     pub fn component_bounds(&self) -> &[(DVec3, DVec3)] {
         &self.components
@@ -425,7 +429,8 @@ impl SurfaceIndex {
         let mut selected = vec![false; self.corners.len()];
         let mut slots = Vec::with_capacity(target);
 
-        // One representative per component first, so a dense component cannot take the budget.
+        // Seed up to `target` components at an even stride in the component list, so a
+        // dense component cannot take the whole budget.
         let component_slots = target.min(self.components.len());
         let mut first_component_slots = vec![None; self.components.len()];
         for (slot, &component) in self.triangle_components.iter().enumerate() {
