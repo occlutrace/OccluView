@@ -1,10 +1,11 @@
 //! Synthetic geometry operators; areas are measured independently from triangle
 //! sums. Clipping follows Sutherland and Hodgman <https://doi.org/10.1145/360767.360802>.
 
-use super::arch::{self};
-use super::{NoiseSpec, Rng, SyntheticMesh};
 use glam::DVec3;
 use occluview_align::Rigid;
+
+use super::arch;
+use super::{NoiseSpec, Rng, SyntheticMesh};
 
 #[derive(Clone, Copy)]
 pub enum CropWindow {
