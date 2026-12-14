@@ -5,6 +5,7 @@ use super::remesh::LocalSurface;
 use super::*;
 use crate::RemeshPolicy;
 
+/// Maximum respace passes per dab.
 const LIVE_RESPACE_PASSES: usize = 2;
 
 /// Settle when the largest accepted move is at most 2% of the target spacing.
@@ -26,6 +27,7 @@ impl SculptSession {
             return;
         }
         let tolerance = Self::tolerance_for_target_mm(target);
+        // Split and collapse each get up to a third of the per-dab budget; flip takes the rest.
         let share = policy.max_operations_per_dab / 3;
         let mut journal = std::mem::take(&mut self.topo_journal);
         self.begin_op_stage(share);

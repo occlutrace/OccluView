@@ -12,6 +12,10 @@ pub const DWELL_FULL_DOSE_MS: f64 = 120.0;
 /// Same dose expressed in seconds.
 pub const DWELL_FULL_DOSE_SECONDS: f64 = DWELL_FULL_DOSE_MS / 1000.0;
 
+/// Minimum item count before a loop switches to the parallel path.
+#[cfg(feature = "parallel")]
+pub(crate) const PAR_FLOOR: usize = 8192;
+
 mod grid;
 mod guards;
 mod history;
@@ -22,8 +26,6 @@ mod ray_buckets;
 mod sdf;
 mod session;
 mod sheet;
-#[cfg(feature = "parallel")]
-pub(crate) use kernel::PAR_FLOOR;
 use ray_buckets::TriBuckets;
 use sdf::WallProbe;
 use sheet::SpineSample;

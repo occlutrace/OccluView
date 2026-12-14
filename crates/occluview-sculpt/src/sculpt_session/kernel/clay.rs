@@ -1,4 +1,4 @@
-//! Clay, flatten and skirt solvers: the dab-shape family beside Smooth.
+//! Clay (Deposit and Erode) and Flatten solvers and the skirt they share.
 //! Region build, weights, budgets, walls and undo stay in the parent module.
 
 use super::*;
@@ -158,8 +158,9 @@ impl SculptSession {
         }
     }
 
-    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters the
-    /// displacement. `direction` is +1 to deposit and -1 to erode.
+    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters
+    /// the displacement except for the knife tip. `direction` is +1 to deposit and
+    /// -1 to erode.
     #[allow(clippy::too_many_lines)]
     pub(super) fn dab_clay(
         &mut self,
@@ -363,7 +364,7 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// Flatten (Minus): level the selection toward its own plane along the weighted sheet axis.
+    /// Flatten: level the weighted footprint toward its centroid plane along the sheet axis.
     pub(super) fn dab_flatten(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let strength = dab.strength.clamp(0.0, 1.0);
         let mut weighted = std::mem::take(&mut self.weights);
@@ -410,14 +411,7 @@ impl SculptSession {
         }
         // Skirt proposals can lie outside the ray footprint; snapshot them
         // before any position is written so the post-dab upkeep sees them.
-        for &(group, _) in &proposals {
-            if self.snapshot_stamp[group as usize] != self.snapshot_generation {
-                let p = self.group_v(group);
-                self.pre_pos[group as usize] = [p.x as f32, p.y as f32, p.z as f32];
-                self.snapshot_stamp[group as usize] = self.snapshot_generation;
-                self.dab_groups.push(group);
-            }
-        }
+        self.snapshot_groups(&proposals);
         for &(group, target) in &proposals {
             self.write_group_position(group, target);
         }
