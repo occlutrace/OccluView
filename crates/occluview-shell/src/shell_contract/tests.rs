@@ -507,6 +507,14 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
     assert!(warm_sample.ends_with(".stl"));
 }
 
+#[test]
+fn workspace_repository_is_the_public_repository() {
+    assert_eq!(
+        env!("CARGO_PKG_REPOSITORY"),
+        "https://github.com/occlutrace/OccluView"
+    );
+}
+
 #[cfg(windows)]
 #[test]
 fn shell_registration_clsids_match_the_com_server() {
