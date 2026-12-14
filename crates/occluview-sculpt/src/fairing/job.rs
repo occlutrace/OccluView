@@ -3,7 +3,8 @@ use glam::DVec3;
 use super::preconditioner::ModifiedIncompleteCholesky;
 use super::system::{
     build_system, dot, graph_order_rows, selection_is_valid, update_direction_row,
-    update_solution_row, FairingSystem, FairingScratch, FairingSolvePolicy, FairingSurface, FreeOperator,
+    update_solution_row, FairingSystem, FairingScratch, FairingSolvePolicy, FairingSurface,
+    FreeOperator,
 };
 use super::{MAX_SOLVE_STEPS, SOLVE_SETTLED_MM, SOLVE_TOLERANCE, TIME_PER_SCALE_SQUARED};
 

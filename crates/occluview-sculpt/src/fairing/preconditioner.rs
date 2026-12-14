@@ -53,7 +53,8 @@ impl ModifiedIncompleteCholesky {
             }
         }
         for k in 0..diagonal.len() {
-            // Row-sum preserving: dropped entries go to both diagonals; the floor touches the factor only.
+            // Row-sum preserving: dropped entries go to both diagonals; the
+            // floor touches the factor only.
             let pivot = factor.pivot[k].max(diagonal[k] * 1e-12).sqrt();
             factor.pivot[k] = pivot;
             let column = &by_column[column_start[k]..column_start[k + 1]];

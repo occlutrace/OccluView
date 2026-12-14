@@ -196,7 +196,10 @@ pub(crate) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
     out
 }
 
-pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(surface: &S, selection: &[(u32, f64)]) -> bool {
+pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
+    surface: &S,
+    selection: &[(u32, f64)],
+) -> bool {
     !selection.is_empty()
         && selection.iter().all(|&(vertex, weight)| {
             (vertex as usize) < surface.vertex_count()
@@ -373,7 +376,7 @@ pub(super) fn build_system<S: FairingSurface + ?Sized>(
     })
 }
 
-#[cfg(all(test, feature = "parallel"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -400,6 +403,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "parallel")]
     fn grid_surface(side: usize) -> GridSurface {
         let side_u32 = u32::try_from(side).expect("grid side fits the vertex index");
         let mut positions = Vec::with_capacity(side * side);
@@ -452,6 +456,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "parallel")]
     #[test]
     fn sparse_fairing_is_bit_identical_across_worker_counts_and_selection_order() {
         let surface = grid_surface(93);
