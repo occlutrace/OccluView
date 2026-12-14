@@ -182,8 +182,8 @@ for deb in "$@"; do
   check_ldd "$root/usr/bin/occluview" "$tmp/occluview.ldd"
   check_ldd "$root/usr/bin/occluview-cli" "$tmp/occluview-cli.ldd"
 
-  # ldd misses dlopen-loaded wgpu/winit libraries; run --diagnostics so loader
-  # failures fail the check.
+  # ldd does not list the libraries wgpu loads at runtime. --diagnostics starts
+  # the binary and writes a report, but exits 0 even when no adapter is usable.
   runtime_state="$tmp/runtime-state"
   mkdir -p "$runtime_state"
   if ! env XDG_STATE_HOME="$runtime_state" "$root/usr/bin/occluview" --diagnostics \
