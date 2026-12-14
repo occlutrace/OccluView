@@ -10,8 +10,8 @@ mod spacing;
 pub(in crate::sculpt_session) use spacing::input_spacing_mm;
 pub(super) use local_surface::LocalSurface;
 
-/// Directed edges that bound the raw triangles, sorted; `None` when an edge is used by more than two faces or twice in the same direction.
-fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
+/// Directed edges that bound the given corner triples, sorted; `None` when an edge is used by more than two faces or twice in the same direction.
+fn directed_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     let mut edges: Vec<((u32, u32), (u32, u32))> = Vec::with_capacity(raw.len() * 3);
     for &[a, b, c] in raw {
         for (x, y) in [(a, b), (b, c), (c, a)] {
@@ -43,10 +43,10 @@ fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     Some(boundary)
 }
 
-/// Whether the local raw boundary is unchanged by replacing `before` with `after`.
-fn replacement_preserves_raw_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -> bool {
+/// Whether the local boundary is unchanged by replacing `before` with `after`.
+fn replacement_preserves_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -> bool {
     matches!(
-        (directed_raw_boundary(before), directed_raw_boundary(after)),
+        (directed_boundary(before), directed_boundary(after)),
         (Some(old), Some(new)) if old == new
     )
 }
@@ -97,6 +97,8 @@ fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
         ends[index * 2] = a;
         ends[index * 2 + 1] = b;
     }
+    // Sort the endpoint ids, then compact the unique ones into the same buffer;
+    // each write index stays at or behind the read index.
     ends.sort_unstable();
     let mut vertices = 0;
     let mut endpoints = 0;
