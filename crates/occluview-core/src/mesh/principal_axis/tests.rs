@@ -23,7 +23,6 @@ fn assert_unit_and_orthogonal(axes: [Vec3; 3]) {
 fn elongated_cluster_reports_its_long_axis_first() {
     let points: Vec<Vec3> = (0..40)
         .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
             let t = i as f32;
             Vec3::new(
                 t * 2.0 - 40.0,
@@ -47,7 +46,6 @@ fn elongated_cluster_reports_its_long_axis_first() {
 fn arch_like_curved_point_cloud_still_yields_a_stable_span_axis() {
     let points: Vec<Vec3> = (0..60)
         .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
             let t = i as f32 / 59.0;
             let angle = (t - 0.5) * std::f32::consts::PI * 0.6;
             Vec3::new(
@@ -83,7 +81,6 @@ fn every_point_coincident_returns_none() {
 fn non_finite_points_are_skipped_not_propagated() {
     let mut points: Vec<Vec3> = (0..20)
         .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
             Vec3::new(i as f32, 0.0, 0.0)
         })
         .collect();
@@ -117,7 +114,6 @@ fn perfectly_symmetric_cube_corners_still_produce_a_valid_orthonormal_frame() {
 fn is_deterministic_across_repeated_calls() {
     let points: Vec<Vec3> = (0..25)
         .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
             let t = i as f32;
             Vec3::new(t * 1.7, (t * 0.9).sin(), (t * 0.4).cos() * 2.0)
         })
@@ -165,7 +161,6 @@ fn centroid_is_the_true_mean_of_the_points() {
 fn centroid_skips_non_finite_points_like_the_axes_do() {
     let mut points: Vec<Vec3> = (0..20)
         .map(|i| {
-            #[allow(clippy::cast_precision_loss)]
             Vec3::new(i as f32, 0.0, 0.0)
         })
         .collect();

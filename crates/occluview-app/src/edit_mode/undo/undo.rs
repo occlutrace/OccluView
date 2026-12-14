@@ -25,23 +25,18 @@ impl EditModeController {
     }
 
     pub(crate) fn undo_layer_id(&self) -> Option<SceneMeshId> {
-        let step = self
-            .history
-            .borrow()
-            .top_step(self.history_scope, HistoryDirection::Undo)?;
-        match step.kind {
-            HistoryStepKind::LayerEdit { layer_id } | HistoryStepKind::SceneEdit { layer_id } => {
-                Some(layer_id)
-            }
-            HistoryStepKind::Transfer => None,
-        }
+        self.top_layer_id(HistoryDirection::Undo)
     }
 
     pub(crate) fn redo_layer_id(&self) -> Option<SceneMeshId> {
+        self.top_layer_id(HistoryDirection::Redo)
+    }
+
+    fn top_layer_id(&self, direction: HistoryDirection) -> Option<SceneMeshId> {
         let step = self
             .history
             .borrow()
-            .top_step(self.history_scope, HistoryDirection::Redo)?;
+            .top_step(self.history_scope, direction)?;
         match step.kind {
             HistoryStepKind::LayerEdit { layer_id } | HistoryStepKind::SceneEdit { layer_id } => {
                 Some(layer_id)

@@ -1,12 +1,20 @@
-//! Clay, flatten and skirt solvers: the dab-shape family beside Smooth.
-//! Region build, weights, budgets, walls and undo stay in the parent module.
+//! Clay (Deposit and Erode) and Flatten solvers and the skirt they share.
+//! Region build, weights and the pre-dab snapshot stay in the parent module;
+//! operation budgets live in `remesh` and the wall and step guards in `guards`.
 
 use super::*;
 use crate::hash::FxHashMap;
 
+/// Outer share of the brush radius over which the clay denoise weight fades to zero.
 const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
+
+/// Taubin pass pairs applied after a clay dab.
 const CLAY_AUTOSMOOTH_PASSES: usize = 2;
+
+/// Taubin shrink factor for the clay denoise.
 const TAUBIN_LAMBDA: f64 = 0.36;
+
+/// Taubin expand factor for the clay denoise.
 const TAUBIN_MU: f64 = -0.38;
 
 struct LiveGroupSurface<'s> {
@@ -30,8 +38,11 @@ impl crate::KnotSurface for LiveGroupSurface<'_> {
         self.session.topology.neighbors(vertex)
     }
 }
+
 #[derive(Clone, Copy)]
 struct SkirtFrontier {
+    /// `(dist.to_bits(), group)`; `dist` is a non-negative length, so the bit
+    /// pattern orders like the value.
     order: (u64, u32),
     dist: f64,
     inherited: f64,
@@ -42,12 +53,15 @@ impl PartialEq for SkirtFrontier {
         self.order == other.order
     }
 }
+
 impl Eq for SkirtFrontier {}
+
 impl PartialOrd for SkirtFrontier {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
+
 impl Ord for SkirtFrontier {
     fn cmp(&self, other: &Self) -> Ordering {
         self.order.cmp(&other.order)
@@ -121,6 +135,7 @@ impl SculptSession {
                 if best.get(&neighbor).is_some_and(|&d| ndist >= d) {
                     continue;
                 }
+                // The skirt inherits the parent's axis instead of the spine axis.
                 if self.sheet_axis_mark[neighbor as usize] != self.sheet_axis_epoch {
                     self.sheet_axis[neighbor as usize] = self
                         .sheet_axis_of(group)
@@ -147,9 +162,17 @@ impl SculptSession {
         }
     }
 
-    /// Add/Remove moves along each group's transported sheet axis; Taubin filters the displacement.
+    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters
+    /// the displacement except for the knife tip. `direction` is +1 to deposit and
+    /// -1 to erode.
     #[allow(clippy::too_many_lines)]
-    pub(super) fn dab_clay(&mut self, dab: &Dab, region: &[SurfacePoint], facing: f64, direction: f64) {
+    pub(super) fn dab_clay(
+        &mut self,
+        dab: &Dab,
+        region: &[SurfacePoint],
+        facing: f64,
+        direction: f64,
+    ) {
         let strength = dab.strength.clamp(0.0, 1.0);
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| self.weight(point, dab));
@@ -285,6 +308,7 @@ impl SculptSession {
             if f <= 0.0 {
                 return 0.0;
             }
+            // ball_weight returns the squared ramp; sqrt restores the linear share.
             let t = f.sqrt();
             smoothstep(AUTOSMOOTH_RIM_SHARE, t) * self.sheet_share(point.group)
         });
@@ -309,7 +333,10 @@ impl SculptSession {
                     }
                     let mut mean = 0.0;
                     for &neighbor in ring {
-                        mean += amount[neighbor as usize];
+                        // Groups outside this dab's footprint carry no amount for it.
+                        if self.snapshot_stamp[neighbor as usize] == self.snapshot_generation {
+                            mean += amount[neighbor as usize];
+                        }
                     }
                     mean /= ring.len() as f64;
                     let here = amount[group as usize];
@@ -345,7 +372,7 @@ impl SculptSession {
         self.weights = weighted;
     }
 
-    /// Flatten (Minus): level the selection toward its own plane along the weighted sheet axis.
+    /// Flatten: level the weighted footprint toward its centroid plane along the sheet axis.
     pub(super) fn dab_flatten(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let strength = dab.strength.clamp(0.0, 1.0);
         let mut weighted = std::mem::take(&mut self.weights);
@@ -392,14 +419,7 @@ impl SculptSession {
         }
         // Skirt proposals can lie outside the ray footprint; snapshot them
         // before any position is written so the post-dab upkeep sees them.
-        for &(group, _) in &proposals {
-            if self.snapshot_stamp[group as usize] != self.snapshot_generation {
-                let p = self.group_v(group);
-                self.pre_pos[group as usize] = [p.x as f32, p.y as f32, p.z as f32];
-                self.snapshot_stamp[group as usize] = self.snapshot_generation;
-                self.dab_groups.push(group);
-            }
-        }
+        self.snapshot_groups(&proposals);
         for &(group, target) in &proposals {
             self.write_group_position(group, target);
         }

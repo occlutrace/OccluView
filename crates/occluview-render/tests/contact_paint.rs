@@ -4,20 +4,20 @@
 
 mod common;
 
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+
 use glam::Vec3;
 use occluview_contact::{ContactScale, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS};
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{
     ContactFieldTexels, ContactPaintSource, GpuCamera, GpuMeshUniform, Offscreen, PreparedScene,
-    PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, RenderDeadline, ViewportSpec,
+    PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate, ViewportSpec,
 };
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+
+use common::{test_render_deadline, DARK_TEST_BACKGROUND, SIZE};
 
 const WIDTH: usize = 64;
 const HEIGHT: usize = 64;
-const SIZE_PX: u16 = 64;
-const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 const QUAD_HALF: f32 = 0.9;
 /// Signed field at the quad's left and right edge, mm.
 const FIELD_LEFT_MM: f32 = -0.30;
@@ -51,13 +51,9 @@ fn gpu_test_lock() -> MutexGuard<'static, ()> {
         .expect("contact-paint GPU test lock is not poisoned")
 }
 
-fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
-}
-
 fn viewport_spec() -> ViewportSpec {
     ViewportSpec {
-        size_px: [SIZE_PX, SIZE_PX],
+        size_px: [SIZE, SIZE],
         background: DARK_TEST_BACKGROUND,
     }
 }

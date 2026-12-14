@@ -11,6 +11,15 @@ pub(super) struct SpineSample {
     axis: DVec3,
 }
 
+/// Hermite smoothstep from 0 to 1 as `t` goes 0 to `edge`; a non-positive edge returns 1 for positive `t`.
+pub(super) fn smoothstep(edge: f64, t: f64) -> f64 {
+    if edge <= 0.0 {
+        return if t > 0.0 { 1.0 } else { 0.0 };
+    }
+    let s = (t / edge).clamp(0.0, 1.0);
+    s * s * (3.0 - 2.0 * s)
+}
+
 impl SculptSession {
     pub(super) fn assign_sheet_axes(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         self.sheet_axis_epoch = self.sheet_axis_epoch.wrapping_add(1);

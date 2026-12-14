@@ -1,6 +1,11 @@
-use super::cache_and_jobs::write_mixed_folder_fixture;
-use super::*;
+//! Concurrent request bursts over the shared job gate and thumbnail caches.
+
 use std::thread;
+
+use crate::placeholder::PlaceholderKind;
+
+use super::fixtures::write_mixed_folder_fixture;
+use super::*;
 
 #[test]
 fn concurrent_mixed_requests_each_yield_a_bitmap_never_nothing() {
@@ -118,7 +123,6 @@ fn twenty_four_thread_mixed_burst_serves_the_queue_instead_of_dropping_it() {
             fixtures::colored_ply_cube().to_vec(),
         ));
     }
-    assert!(templates.len() >= 24, "need a 24+ file burst");
 
     let paths: Vec<PathBuf> = templates
         .iter()
@@ -203,7 +207,8 @@ fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
         size_px: 64,
         ..Default::default()
     };
-    let bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
+    let mut bytes = fixtures::large_binary_stl_tessellated_plane(4 * 1024 * 1024);
+    fixtures::tag_stl_header(&mut bytes, b"progr001");
     let path = write_mixed_folder_fixture("progressive.stl", &bytes);
     let metadata = cache::thumbnail_file_metadata(&path).expect("fixture metadata");
     let key = ThumbnailFileCacheKey::new(&path, &metadata);
@@ -235,4 +240,202 @@ fn render_that_outran_the_callers_deadline_still_populates_the_cache() {
         "the cache must hold the real render, not a placeholder"
     );
     let _ = fs::remove_file(path);
+}
+
+type BurstRequest = (
+    &'static str,
+    Box<dyn FnOnce() -> ThumbnailAttempt + Send>,
+    BurstExpectation,
+);
+
+enum BurstExpectation {
+    RealBitmap,
+    ExactPlaceholder(Vec<u8>),
+}
+
+#[test]
+fn mixed_format_burst_resolves_every_verdict_concurrently() {
+    let spec = ThumbnailSpec {
+        size_px: 48,
+        ..Default::default()
+    };
+    let stl_path = fixtures::write_temp_fixture("burst-real.stl", &fixtures::binary_stl_cube());
+    let obj_path =
+        fixtures::write_temp_fixture("burst-real.obj", fixtures::colored_obj_cube().as_bytes());
+    let corrupt_path = {
+        let mut bytes = vec![0u8; 84];
+        bytes[80..84].copy_from_slice(&5000u32.to_le_bytes());
+        fixtures::write_temp_fixture("burst-corrupt.stl", &bytes)
+    };
+
+    let mut requests = Vec::new();
+    for _round in 0..2 {
+        requests.extend(burst_round(spec, &stl_path, &obj_path, &corrupt_path));
+    }
+
+    let handles: Vec<_> = requests
+        .into_iter()
+        .map(|(label, request, expect)| (label, thread::spawn(request), expect))
+        .collect();
+    for (label, handle, expect) in handles {
+        let attempt = handle.join().expect("burst request panicked");
+        assert_burst_verdict(spec, label, attempt, &expect);
+    }
+
+    for path in [stl_path, obj_path, corrupt_path] {
+        let _ = fs::remove_file(path);
+    }
+}
+
+fn burst_round(
+    spec: ThumbnailSpec,
+    stl_path: &Path,
+    obj_path: &Path,
+    corrupt_path: &Path,
+) -> Vec<BurstRequest> {
+    let budget = Duration::from_secs(30);
+    let stl = stl_path.to_path_buf();
+    let obj = obj_path.to_path_buf();
+    let corrupt = corrupt_path.to_path_buf();
+    let ply_stream = Arc::<[u8]>::from(fixtures::colored_ply_cube());
+    let stl_stream = Arc::<[u8]>::from(fixtures::binary_stl_cube());
+    let noise_stream = Arc::<[u8]>::from(&b"\x07\x03garbage that matches no reader"[..]);
+
+    vec![
+        (
+            "stl file",
+            Box::new(move || try_render_thumbnail_file(&stl, spec, budget)),
+            BurstExpectation::RealBitmap,
+        ),
+        (
+            "obj file",
+            Box::new(move || try_render_thumbnail_file(&obj, spec, budget)),
+            BurstExpectation::RealBitmap,
+        ),
+        (
+            "ply stream",
+            Box::new(move || {
+                try_render_thumbnail_shared(Some("ply".to_string()), ply_stream, spec, budget)
+            }),
+            BurstExpectation::RealBitmap,
+        ),
+        (
+            "extensionless stl stream",
+            Box::new(move || try_render_thumbnail_shared(None, stl_stream, spec, budget)),
+            BurstExpectation::RealBitmap,
+        ),
+        (
+            "corrupt stl file",
+            Box::new(move || try_render_thumbnail_file(&corrupt, spec, budget)),
+            BurstExpectation::ExactPlaceholder(placeholder_thumbnail_kind(
+                spec,
+                PlaceholderKind::Corrupt,
+            )),
+        ),
+        (
+            "unrecognized stream",
+            Box::new(move || try_render_thumbnail_shared(None, noise_stream, spec, budget)),
+            BurstExpectation::ExactPlaceholder(placeholder_thumbnail(spec)),
+        ),
+    ]
+}
+
+fn assert_burst_verdict(
+    spec: ThumbnailSpec,
+    label: &str,
+    attempt: ThumbnailAttempt,
+    expect: &BurstExpectation,
+) {
+    assert_ne!(
+        attempt,
+        ThumbnailAttempt::TransientFailure,
+        "{label} reported a transient failure inside a generous budget"
+    );
+    let ThumbnailAttempt::Bitmap(pixels) = attempt else {
+        return;
+    };
+    match expect {
+        BurstExpectation::RealBitmap => {
+            assert_ne!(
+                pixels,
+                placeholder_thumbnail(spec),
+                "{label} must render real geometry, not the plain placeholder"
+            );
+            assert_ne!(
+                pixels,
+                placeholder_thumbnail_kind(spec, PlaceholderKind::Corrupt),
+                "{label} must render real geometry, not the corrupt placeholder"
+            );
+            assert!(
+                pixels.as_chunks::<4>().0.iter().any(|px| px[3] > 0),
+                "{label} rendered a fully transparent tile"
+            );
+        }
+        BurstExpectation::ExactPlaceholder(expected) => {
+            assert_eq!(&pixels, expected, "{label} verdict drifted");
+        }
+    }
+}
+
+#[test]
+fn mixed_folder_burst_renders_supported_file_thumbnails_despite_noise() {
+    let spec = ThumbnailSpec {
+        size_px: 96,
+        ..Default::default()
+    };
+    let timeout = Duration::from_secs(5);
+    let mut paths = Vec::new();
+
+    for index in 0..24 {
+        paths.push(fixtures::write_mixed_folder_fixture(
+            &format!("noise-{index}.txt"),
+            b"not a mesh",
+        ));
+    }
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-a.obj",
+        fixtures::colored_obj_cube().as_bytes(),
+    ));
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-b.stl",
+        &fixtures::binary_stl_cube(),
+    ));
+    paths.push(fixtures::write_mixed_folder_fixture(
+        "scan-c.ply",
+        fixtures::colored_ply_cube(),
+    ));
+
+    let handles = paths
+        .iter()
+        .cloned()
+        .map(|path| {
+            thread::spawn(move || {
+                let pixels =
+                    render_thumbnail_file_or_placeholder_with_timeout(&path, spec, timeout);
+                (path, pixels)
+            })
+        })
+        .collect::<Vec<_>>();
+
+    let mut supported_count = 0;
+    for handle in handles {
+        let (path, pixels) = handle
+            .join()
+            .expect("thumbnail worker thread should not panic");
+        let extension = path.extension().and_then(|extension| extension.to_str());
+        if matches!(extension, Some("obj" | "stl" | "ply")) {
+            supported_count += 1;
+            assert_ne!(
+                pixels,
+                placeholder_thumbnail(spec),
+                "supported thumbnail fell back to placeholder in mixed folder burst: {}",
+                path.display()
+            );
+            assert_transparent_thumbnail_with_mesh_pixels(&pixels, spec);
+        } else {
+            assert_eq!(pixels, placeholder_thumbnail(spec));
+        }
+        let _ = fs::remove_file(path);
+    }
+    assert_eq!(supported_count, 3);
 }

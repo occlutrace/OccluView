@@ -1,6 +1,9 @@
+use glam::DVec3;
+
 use super::*;
 
-/// Collapse threshold as a fraction of the pre-dab area, squared.
+/// Squared collapse threshold: a face at or below one percent of its pre-dab
+/// area counts as collapsed.
 const COLLAPSE_FRACTION_SQUARED: f64 = 1e-4;
 
 #[derive(Clone, Copy)]
@@ -32,6 +35,7 @@ impl SculptSession {
                 < -0.5 * candidate.double_area * baseline.double_area
     }
 
+    /// Whether a face collapsed to a small fraction of its pre-dab area or reversed winding.
     pub(super) fn triangle_flipped(pre: TriangleMeasure, now: TriangleMeasure) -> bool {
         let pre_area_squared = pre.cross.dot(pre.cross);
         let collapsed = pre_area_squared > 1e-24
@@ -39,7 +43,10 @@ impl SculptSession {
         collapsed || Self::winding_reversed(pre, now)
     }
 
-    /// Whether this face may be published; public so other writers of session geometry share it.
+    /// Whether `candidate` may replace `baseline`: doubled area and every edge
+    /// above their degeneracy floors, quality at least the lower of the baseline
+    /// quality and one percent, and no winding reversal past 120 degrees when the
+    /// baseline area is measurable.
     pub fn triangle_final_is_safe(baseline: [DVec3; 3], candidate: [DVec3; 3]) -> bool {
         Self::triangle_final_is_safe_measured(
             TriangleMeasure::new(baseline),
@@ -47,7 +54,8 @@ impl SculptSession {
         )
     }
 
-    pub(super) fn triangle_final_is_safe_measured(
+    /// [`triangle_final_is_safe`] on precomputed measures.
+    fn triangle_final_is_safe_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
     ) -> bool {
@@ -60,10 +68,12 @@ impl SculptSession {
         true
     }
 
+    /// Area, quality and shortest-edge floors shared by the final-face and editable checks.
     pub(super) fn triangle_shape_is_safe_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
     ) -> bool {
+        // Quality is a 0..1 fraction, lengths are millimeters, double areas mm^2.
         const MIN_QUALITY: f64 = 0.01;
         const MIN_EDGE_MM: f64 = 1e-6;
         const MIN_DOUBLE_AREA_MM2: f64 = 1e-10;
@@ -78,8 +88,10 @@ impl SculptSession {
             .all(|(a, b)| (candidate.points[b] - candidate.points[a]).length() > MIN_EDGE_MM)
     }
 
-    /// Live Smooth, Relax and Erode use this: the final-face contract plus a face
-    /// above [`LIVE_PAINTABLE_AREA`].
+    /// Live Smooth, Relax and Erode use this: a final-safe candidate that does not
+    /// worsen area, quality or shortest edge, with the same non-worsening rule for
+    /// a baseline that already fails the final-face test; below the draw floor the
+    /// candidate must not be smaller than the baseline.
     pub(super) fn triangle_editable_after_move_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
@@ -111,5 +123,47 @@ impl SculptSession {
             return false;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_face_collapsed_below_one_percent_of_its_area_is_flipped() {
+        let baseline = TriangleMeasure::new([
+            DVec3::new(0.0, 0.0, 0.0),
+            DVec3::new(1.0, 0.0, 0.0),
+            DVec3::new(0.0, 1.0, 0.0),
+        ]);
+        let shrunken = TriangleMeasure::new([
+            DVec3::new(0.0, 0.0, 0.0),
+            DVec3::new(0.09, 0.0, 0.0),
+            DVec3::new(0.0, 0.09, 0.0),
+        ]);
+        assert!(SculptSession::triangle_flipped(baseline, shrunken));
+    }
+
+    #[test]
+    fn a_face_reversed_past_120_degrees_is_not_safe() {
+        let baseline = TriangleMeasure::new([
+            DVec3::new(0.0, 0.0, 0.0),
+            DVec3::new(1.0, 0.0, 0.0),
+            DVec3::new(0.0, 1.0, 0.0),
+        ]);
+        let reversed = TriangleMeasure::new([
+            DVec3::new(0.0, 0.0, 0.0),
+            DVec3::new(0.0, 1.0, 0.0),
+            DVec3::new(1.0, 0.0, 0.0),
+        ]);
+        assert!(SculptSession::triangle_final_is_safe(
+            baseline.points,
+            baseline.points
+        ));
+        assert!(!SculptSession::triangle_final_is_safe(
+            baseline.points,
+            reversed.points
+        ));
     }
 }

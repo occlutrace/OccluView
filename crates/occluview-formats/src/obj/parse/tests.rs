@@ -220,13 +220,30 @@ fn resolves_one_based_and_negative_indices() {
     assert!(resolve_obj_index("0", 5, 0, 0, "").is_err());
 }
 
-/// Face corners become vertices, so the builder must refuse a mesh that outgrows its file.
-#[test]
-fn a_file_of_face_corners_cannot_outgrow_itself_without_limit() {
-    use std::fmt::Write as _;
-    let mut obj = String::new();
-    for index in 0..100 {
-        let _ = writeln!(obj, "v {}.0 {}.0 {}.0", index % 7, index % 5, index % 3);
+    #[test]
+    fn a_face_index_that_cannot_address_a_vertex_is_refused() {
+        assert!(resolve_obj_index("4294967297", 3, 0, 0, "").is_err());
+        assert!(resolve_obj_index("-4294967297", 3, 0, 0, "").is_err());
+        assert!(obj::read(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 4294967297 2 3\n").is_err());
+        assert!(obj::read(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf -4294967297 2 3\n").is_err());
+    }
+
+    /// Face corners become vertices, so the builder must refuse a mesh that outgrows its file.
+    #[test]
+    fn a_file_of_face_corners_cannot_outgrow_itself_without_limit() {
+        use std::fmt::Write as _;
+        let mut obj = String::new();
+        for index in 0..100 {
+            let _ = writeln!(obj, "v {}.0 {}.0 {}.0", index % 7, index % 5, index % 3);
+        }
+        for _ in 0..40_000 {
+            obj.push_str("f 1 2 3\n");
+        }
+        let error = super::super::read(obj.as_bytes()).expect_err("a mesh many times its file");
+        assert!(
+            format!("{error}").contains("outgrew its source"),
+            "unexpected error: {error}"
+        );
     }
     for _ in 0..40_000 {
         obj.push_str("f 1 2 3\n");

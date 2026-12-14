@@ -11,7 +11,7 @@ use eframe::egui;
 
 use crate::align::align_drag::DragConstraint;
 use crate::align::align_tool::AlignTool;
-use crate::align::align_worker::AlignSettings;
+use crate::align::settings::AlignSettings;
 use crate::ui::icons::AppIcon;
 use crate::{align::align_panel_map, ui::ui_theme};
 

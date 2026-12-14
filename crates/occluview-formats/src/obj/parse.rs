@@ -181,6 +181,16 @@ fn resolve_obj_index(
         offset,
         reason: format!("bad index {s:?} in: {raw:?}"),
     })?;
+    // `usize` is 32 bits on some targets: narrowing `i64` would wrap to a
+    // small value and slip past the `idx >= len` check below, silently
+    // selecting the wrong vertex. Refuse anything that cannot fit first.
+    if usize::try_from(n.unsigned_abs()).is_err() {
+        return Err(FormatError::Malformed {
+            format: "OBJ",
+            offset,
+            reason: format!("index {n} does not fit this platform's usize: {raw:?}"),
+        });
+    }
     let idx = match n.cmp(&0) {
         std::cmp::Ordering::Greater => (n - 1) as usize,
         std::cmp::Ordering::Less => {

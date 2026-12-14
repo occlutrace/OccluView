@@ -6,7 +6,7 @@ use super::super::{
 
 impl SceneContext<'_> {
     pub(in crate::app) fn sync_live_viewport(&mut self) {
-        // A rebuild re-uploads scan colours, so the deviation map must be pushed again.
+        // A rebuild re-uploads scan colors, so the deviation map must be pushed again.
         let restore_deviation = self.align_overlay_is_up();
         let Some(live_viewport) = self.render.live_viewport.clone() else {
             return;

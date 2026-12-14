@@ -4,13 +4,14 @@ use super::super::{
     AppErrorDialog, Context, CutTool, GpuCamera, Instant, Offscreen, RenderedFrame, Result, Scene,
     SceneContext, ThumbnailSpec, ViewportSpec,
 };
-use super::frame::transformed_bbox;
+use super::bounds::transformed_bbox;
 use anyhow::Error;
+use crate::sculpt::sculpt_worker::SculptWorker;
 use occluview_core::Aabb;
 pub(in crate::app) use occluview_render::RenderError;
 use occluview_render::{
-    AdapterPolicy, PreparedSceneClipRequest, PreparedSceneTopology, PreparedViewportClipRequest,
-    PreparedViewportRequest, RenderDeadline,
+    AdapterPolicy, PreparedScene, PreparedSceneClipRequest, PreparedSceneTopology,
+    PreparedViewportClipRequest, PreparedViewportRequest, RenderDeadline, Renderer,
 };
 use std::time::Duration;
 
@@ -19,11 +20,72 @@ pub(in crate::app) const OFFSCREEN_RENDER_TIMEOUT: Duration = Duration::from_sec
 pub(in crate::app) const OFFSCREEN_RETRY_DELAY: Duration = Duration::from_millis(750);
 
 fn terminal_offscreen_render_error(error: &RenderError) -> bool {
-    matches!(error, RenderError::Surface(_) | RenderError::NoAdapter)
+    match error {
+        RenderError::Surface(_) | RenderError::NoAdapter => true,
+        RenderError::ReadbackTimeout { .. } => false,
+    }
 }
 
 fn retryable_offscreen_render_error(error: &RenderError) -> bool {
-    matches!(error, RenderError::ReadbackTimeout { .. })
+    match error {
+        RenderError::ReadbackTimeout { .. } => true,
+        RenderError::Surface(_) | RenderError::NoAdapter => false,
+    }
+}
+
+/// Why the offscreen path declined to start a frame.
+///
+/// Neither arm submitted work, so neither is a `RenderError`: a request
+/// skipped inside the backoff is not a device event, and the latch was set
+/// by an earlier failure that already reported its own cause.
+#[derive(Debug)]
+enum OffscreenGate {
+    /// An earlier deadline armed a retry backoff that has not elapsed.
+    Deferred,
+    /// A terminal graphics fault latched the path off.
+    Disabled,
+}
+
+impl std::fmt::Display for OffscreenGate {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Deferred => {
+                formatter.write_str("offscreen rendering is waiting out a retry delay")
+            }
+            Self::Disabled => formatter.write_str(
+                "offscreen rendering is disabled after a previous GPU failure",
+            ),
+        }
+    }
+}
+
+impl std::error::Error for OffscreenGate {}
+
+/// Upload the sculpt worker's live geometry and ask for a full sync when the
+/// upload did not happen.
+fn sync_offscreen_sculpt_shadow(
+    worker: Option<&SculptWorker>,
+    prepared: Option<&mut PreparedScene>,
+    renderer: &Renderer,
+    scene_rebuilt: bool,
+) {
+    let pushed = match worker {
+        None => None,
+        Some(worker) if !worker.has_uncommitted_geometry() => Some(true),
+        Some(worker) => match worker.live_geometry() {
+            None => None,
+            Some((vertices, indices)) => prepared.map(|prepared| {
+                prepared
+                    .write_entry_sculpt_geometry(renderer, &worker.topology, &vertices, &indices)
+                    .is_some()
+            }),
+        },
+    };
+    if scene_rebuilt && pushed != Some(true) {
+        if let Some(worker) = worker {
+            worker.request_full_sync();
+        }
+    }
 }
 
 impl SceneContext<'_> {
@@ -32,7 +94,8 @@ impl SceneContext<'_> {
         self.tools.sculpt.armed.is_none() && self.tools.sculpt.stroke.is_none()
     }
 
-    /// Scene bounds for what the renderer shows, using the Sculpt worker shadow for its layer.
+    /// Bounds of the visible layers, for camera and clip framing. The Sculpt layer
+    /// uses the worker's shadow when it is readable, finite and not empty.
     pub(in crate::app) fn effective_scene_bbox(&self, scene: &Scene) -> Aabb {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return scene.bbox();
@@ -207,28 +270,12 @@ impl SceneContext<'_> {
             }
             self.render.invalidation.consume_offscreen_scene();
         }
-        let sculpt_shadow_pushed = match self.tools.sculpt.worker.as_ref() {
-            None => None,
-            Some(worker) if !worker.has_uncommitted_geometry() => Some(true),
-            Some(worker) => match worker.live_geometry() {
-                None => None,
-                Some((vertices, indices)) => self.render.prepared_scene.as_mut().map(|prepared| {
-                    prepared
-                        .write_entry_sculpt_geometry(
-                            offscreen.renderer(),
-                            &worker.topology,
-                            &vertices,
-                            &indices,
-                        )
-                        .is_some()
-                }),
-            },
-        };
-        if scene_rebuilt && sculpt_shadow_pushed != Some(true) {
-            if let Some(worker) = self.tools.sculpt.worker.as_ref() {
-                worker.request_full_sync();
-            }
-        }
+        sync_offscreen_sculpt_shadow(
+            self.tools.sculpt.worker.as_ref(),
+            self.render.prepared_scene.as_mut(),
+            offscreen.renderer(),
+            scene_rebuilt,
+        );
         if (scene_rebuilt && restore_deviation) || self.tools.align.deviation_push_pending {
             self.tools.align.deviation_push_pending = !self.push_deviation_colors_offscreen();
         }
@@ -309,17 +356,15 @@ impl SceneContext<'_> {
     }
 
     pub(in crate::app) fn ensure_offscreen(&mut self) -> Result<()> {
-        if !self.offscreen_available() {
-            // Typed so the caller can classify this deferral as retryable.
-            return Err(Error::new(RenderError::ReadbackTimeout {
-                timeout: OFFSCREEN_RETRY_DELAY,
-            })
-            .context("offscreen rendering is waiting out a retry delay"));
-        }
         if self.render.offscreen_failed {
-            return Err(Error::new(RenderError::Surface(
-                "offscreen rendering is disabled after a previous GPU failure".to_owned(),
-            )));
+            // Checked before the availability gate, which the latch also fails:
+            // a terminal cause must be reported as terminal.
+            return Err(Error::new(OffscreenGate::Disabled));
+        }
+        if !self.offscreen_available() {
+            // A request skipped inside the backoff submitted no frame, so it is
+            // not a readback timeout and must not be classified as one.
+            return Err(Error::new(OffscreenGate::Deferred));
         }
         if self.render.offscreen.is_none() {
             self.render.offscreen = Some(
@@ -385,28 +430,12 @@ impl SceneContext<'_> {
             }
             self.render.invalidation.consume_offscreen_scene();
         }
-        let sculpt_shadow_pushed = match self.tools.sculpt.worker.as_ref() {
-            None => None,
-            Some(worker) if !worker.has_uncommitted_geometry() => Some(true),
-            Some(worker) => match worker.live_geometry() {
-                None => None,
-                Some((vertices, indices)) => self.render.prepared_scene.as_mut().map(|prepared| {
-                    prepared
-                        .write_entry_sculpt_geometry(
-                            offscreen.renderer(),
-                            &worker.topology,
-                            &vertices,
-                            &indices,
-                        )
-                        .is_some()
-                }),
-            },
-        };
-        if scene_rebuilt && sculpt_shadow_pushed != Some(true) {
-            if let Some(worker) = self.tools.sculpt.worker.as_ref() {
-                worker.request_full_sync();
-            }
-        }
+        sync_offscreen_sculpt_shadow(
+            self.tools.sculpt.worker.as_ref(),
+            self.render.prepared_scene.as_mut(),
+            offscreen.renderer(),
+            scene_rebuilt,
+        );
         if (scene_rebuilt && restore_deviation) || self.tools.align.deviation_push_pending {
             self.tools.align.deviation_push_pending = !self.push_deviation_colors_offscreen();
         }
@@ -464,6 +493,20 @@ impl SceneContext<'_> {
 
     /// Record a failed render: consume the redraw, then latch off or set a retry deadline.
     pub(in crate::app) fn note_render_failure(&mut self, error: &Error) {
+        if let Some(gate) = error
+            .chain()
+            .find_map(|cause| cause.downcast_ref::<OffscreenGate>())
+        {
+            self.render.invalidation.consume_redraw();
+            if matches!(gate, OffscreenGate::Disabled) {
+                self.render.offscreen_failed = true;
+                self.render.offscreen_retry_after = None;
+            }
+            // `Deferred` leaves the existing deadline alone: only a failed
+            // attempt arms a new one, so a skipped request cannot starve the
+            // path by pushing the wait out on every repaint.
+            return;
+        }
         if let Some(render_error) = error
             .chain()
             .find_map(|cause| cause.downcast_ref::<RenderError>())
@@ -499,7 +542,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Replay deviation colours into the prepared buffers; clearing writes the original vertices back.
+    /// Replay deviation colors into the prepared buffers; clearing writes the original vertices back.
     pub(in crate::app) fn push_deviation_colors_offscreen(&self) -> bool {
         let (Some(scene), Some(offscreen), Some(prepared)) = (
             self.document.scene.clone(),
@@ -540,5 +583,28 @@ impl SceneContext<'_> {
             wrote &= prepared.write_entry_vertices(offscreen.renderer(), &topology, &vertices);
         }
         wrote
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_offscreen_render_error_is_classified_exactly_once() {
+        let variants = [
+            RenderError::Surface("x".to_string()),
+            RenderError::ReadbackTimeout {
+                timeout: Duration::ZERO,
+            },
+            RenderError::NoAdapter,
+        ];
+        for error in &variants {
+            assert_ne!(
+                terminal_offscreen_render_error(error),
+                retryable_offscreen_render_error(error),
+                "{error:?} must have exactly one classification"
+            );
+        }
     }
 }

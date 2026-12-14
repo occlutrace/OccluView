@@ -38,13 +38,33 @@ fn understated_off_face_counts_cannot_silently_discard_geometry() {
 
 #[test]
 fn rejects_invalid_ascii_edge_counts() {
-    for count in ["-1", "1.5", "NaN", "18446744073709551616"] {
+    for count in ["1.5", "NaN", "18446744073709551616"] {
         let text = format!("OFF\n3 1 {count}\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n");
         assert!(
             read(text.as_bytes()).is_err(),
             "accepted edge count {count}"
         );
     }
+}
+
+#[test]
+fn accepts_an_unknown_edge_count() {
+    let text = b"OFF\n3 1 -1\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
+    let mesh = read(text).expect("negative ASCII edge count");
+    assert_eq!(mesh.triangle_count(), 1);
+
+    let mut bytes = b"OFF BINARY\n".to_vec();
+    for count in [3_i32, 1, -1] {
+        bytes.extend_from_slice(&count.to_le_bytes());
+    }
+    for coordinate in [0.0_f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    }
+    for index in [3_i32, 0, 1, 2] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+    let mesh = read(&bytes).expect("negative binary edge count");
+    assert_eq!(mesh.triangle_count(), 1);
 }
 
 #[test]
@@ -104,6 +124,32 @@ fn reads_minimal_binary_off() {
     assert_eq!(mesh.triangle_count(), 1);
     assert_eq!(mesh.vertices().len(), 3);
     assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
+}
+
+#[test]
+fn reads_binary_off_with_a_crlf_header() {
+    let mut bytes = b"OFF BINARY\r\n".to_vec();
+    for count in [3_i32, 1, 0] {
+        bytes.extend_from_slice(&count.to_le_bytes());
+    }
+    for coordinate in [0.0_f64, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    }
+    for index in [3_i32, 0, 1, 2] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+
+    let mesh = read(&bytes).expect("CRLF binary OFF");
+    assert_eq!(mesh.triangle_count(), 1);
+    assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
+}
+
+#[test]
+fn reads_minimal_ascii_off() {
+    let text = "OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
+    let mesh = read(text.as_bytes()).expect("valid ASCII OFF");
+    assert_eq!(mesh.triangle_count(), 1);
+    assert_eq!(mesh.vertices().len(), 3);
 }
 
 #[test]
@@ -197,7 +243,7 @@ fn ascii_negative_face_degree_is_rejected_not_reserved() {
 
 #[test]
 fn off_structural_counts_reject_negative_binary_values() {
-    for counts in [[-1i32, 0, 0], [0, -1, 0], [0, 0, -1]] {
+    for counts in [[-1i32, 0, 0], [0, -1, 0]] {
         let mut bytes = b"OFF BINARY\n".to_vec();
         for count in counts {
             bytes.extend_from_slice(&count.to_be_bytes());

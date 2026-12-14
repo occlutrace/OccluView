@@ -24,6 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use occluview_render::AdapterResult;
 use occluview_render::ThumbnailSpec;
 use occluview_thumbnail::render_thumb::placeholder_for_oversize_input;
+use occluview_thumbnail::stream_read::StreamRead;
 
 use crate::com::dib::pixels_to_hbitmap;
 use crate::com::module::own_pinned_dll_module;
@@ -37,23 +38,19 @@ use crate::preview_scene::PreviewSceneState;
 use crate::ShellError;
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
-    elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
-    ShellDiagnosticAdapter, Component, ShellDiagnosticOutcome, ShellDiagnosticStage,
+    elapsed_ms_since, prepare_writer, record_event, record_shell_error, Adapter, Component, Outcome,
+    Stage,
 };
-use crate::stream_read::StreamRead;
-
-#[cfg(test)]
-use super::super::ThumbnailProvider;
 use super::theme::preview_theme;
 use super::window::ensure_preview_window_class;
 
 mod interfaces;
 
 #[cfg(feature = "diagnostic-logs")]
-const fn diagnostic_adapter(result: AdapterResult) -> ShellDiagnosticAdapter {
+const fn diagnostic_adapter(result: AdapterResult) -> Adapter {
     match result {
-        AdapterResult::Hardware => ShellDiagnosticAdapter::Hardware,
-        AdapterResult::Fallback => ShellDiagnosticAdapter::Fallback,
+        AdapterResult::Hardware => Adapter::Hardware,
+        AdapterResult::Fallback => Adapter::Fallback,
     }
 }
 
@@ -77,7 +74,7 @@ pub(super) enum PreviewDragMode {
 }
 
 /// Explorer Preview Pane handler. Keeps a GPU-prepared scene resident so
-/// resizes and pointer input re-render without reparsing. Cells make it `!Sync`.
+/// resizes and pointer input re-render without reparsing. Its `Cell` and `RefCell` fields make it `!Sync`.
 #[implement(
     IPreviewHandler,
     IOleWindow,
@@ -105,6 +102,9 @@ pub struct PreviewHandler {
 }
 
 impl PreviewHandler {
+    /// Create a handler with no staged source.
+    ///
+    /// The object counts toward `DllCanUnloadNow` until it is dropped.
     pub fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
@@ -134,6 +134,8 @@ impl PreviewHandler {
         drop(retired);
     }
 
+    /// Pane size from the rectangle stored by `SetWindow` or `SetRect`, with each
+    /// edge at least one pixel so a frame can be drawn.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
@@ -150,6 +152,9 @@ impl PreviewHandler {
         ]
     }
 
+    /// Render the current scene at `width` x `height`, each edge clamped to
+    /// `MAX_OFFSCREEN_EDGE`. A render failure returns a placeholder; a result
+    /// superseded by a newer activation fails.
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
         // Capture activation first: a reentrant stream call can supersede it.
         let activation = self.source.borrow().token();
@@ -158,7 +163,7 @@ impl PreviewHandler {
         let theme = preview_theme();
         let pixels = match self.render_preview_pixels(
             [width as u16, height as u16],
-            theme.background_linear(),
+            theme.background_srgb(),
             theme.canvas_rgba(),
         ) {
             Ok(pixels) => {
@@ -180,53 +185,48 @@ impl PreviewHandler {
                 }
                 tracing::warn!(?error, "preview render failed; returning placeholder");
                 self.preview_scene.borrow_mut().take();
-                let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
-                let spec = ThumbnailSpec {
-                    size_px: preview_edge_px,
-                    background: [0.0, 0.0, 0.0, 0.0],
-                };
-                let square = if let Some(byte_len) = self.oversize_stream_len.get() {
-                    placeholder_for_oversize_input(spec, byte_len)
+                if let Some(byte_len) = self.oversize_stream_len.get() {
+                    oversize_preview_placeholder(width, height, byte_len, theme.canvas_rgba())
                 } else {
-                    occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
-                };
-                center_square_on_canvas(
-                    &square,
-                    preview_edge_px,
-                    width,
-                    height,
-                    theme.canvas_rgba(),
-                )
+                    let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
+                    let spec = ThumbnailSpec {
+                        size_px: preview_edge_px,
+                        background: [0.0, 0.0, 0.0, 0.0],
+                    };
+                    let square = occluview_thumbnail::placeholder::placeholder_thumbnail(spec);
+                    center_square_on_canvas(
+                        &square,
+                        preview_edge_px,
+                        width,
+                        height,
+                        theme.canvas_rgba(),
+                    )
+                }
             }
         };
         pixels_to_hbitmap(&pixels, width, height)
     }
 
+    /// Pixels of one frame over `background_srgb`; an over-cap stream yields
+    /// its placeholder instead of a scene.
     fn render_preview_pixels(
         &self,
         size_px: [u16; 2],
-        background_linear: [f64; 4],
+        background_srgb: [f64; 4],
         canvas_rgba: [u8; 4],
     ) -> Result<Vec<u8>, ShellError> {
         if let Some(byte_len) = self.oversize_stream_len.get() {
-            let preview_edge_px = u32::from(size_px[0]).min(u32::from(size_px[1])) as u16;
-            let spec = ThumbnailSpec {
-                size_px: preview_edge_px.max(1),
-                background: [0.0, 0.0, 0.0, 0.0],
-            };
-            let square = placeholder_for_oversize_input(spec, byte_len);
-            return Ok(center_square_on_canvas(
-                &square,
-                spec.size_px,
+            return Ok(oversize_preview_placeholder(
                 u32::from(size_px[0]),
                 u32::from(size_px[1]),
+                byte_len,
                 canvas_rgba,
             ));
         }
 
         #[cfg(feature = "diagnostic-logs")]
         let (scene_was_loaded, started) = {
-            prepare_shell_diagnostics();
+            prepare_writer();
             (self.preview_scene.borrow().is_some(), Instant::now())
         };
         let load_result = self.ensure_preview_scene_loaded();
@@ -237,13 +237,13 @@ impl PreviewHandler {
                     if let Some(state) = self.preview_scene.borrow().as_ref() {
                         let adapter = diagnostic_adapter(state.adapter_result());
                         for stage in [
-                            ShellDiagnosticStage::SceneLoad,
-                            ShellDiagnosticStage::Adapter,
+                            Stage::SceneLoad,
+                            Stage::Adapter,
                         ] {
                             record_event(
                                 Component::Preview,
                                 stage,
-                                ShellDiagnosticOutcome::Completed,
+                                Outcome::Completed,
                                 adapter,
                                 elapsed_ms_since(started),
                             );
@@ -253,8 +253,8 @@ impl PreviewHandler {
                 Err(error) => record_shell_error(
                     error,
                     Component::Preview,
-                    ShellDiagnosticStage::SceneLoad,
-                    ShellDiagnosticAdapter::NotObserved,
+                    Stage::SceneLoad,
+                    Adapter::NotObserved,
                     elapsed_ms_since(started),
                 ),
             }
@@ -264,13 +264,13 @@ impl PreviewHandler {
         let state = preview
             .as_ref()
             .ok_or_else(|| ShellError::Platform("preview scene unavailable".to_string()))?;
-        let rendered = state.render_rgba_with_background(size_px, background_linear);
+        let rendered = state.render_rgba_with_background(size_px, background_srgb);
         #[cfg(feature = "diagnostic-logs")]
         if let Err(error) = &rendered {
             record_shell_error(
                 error,
                 Component::Preview,
-                ShellDiagnosticStage::Render,
+                Stage::Render,
                 diagnostic_adapter(state.adapter_result()),
                 elapsed_ms_since(started),
             );
@@ -278,6 +278,10 @@ impl PreviewHandler {
         rendered
     }
 
+    /// Load the path or staged stream once and install the scene.
+    ///
+    /// An over-cap stream records its length instead of a scene. A result is
+    /// installed only while its activation token is current.
     pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -341,6 +345,7 @@ impl PreviewHandler {
         Ok(())
     }
 
+    /// Render at the current pane size and repaint the preview window.
     pub(super) fn render_preview_now(&self) -> windows::core::Result<()> {
         let hwnd = self.preview_hwnd.get();
         if hwnd.0.is_null() {
@@ -480,39 +485,37 @@ impl PreviewHandler {
         self.drag_mode.set(PreviewDragMode::None);
     }
 
-    pub(super) fn zoom_preview(&self, scroll_y: f32) -> windows::core::Result<()> {
+    /// Apply `change` to the loaded scene and repaint when it reports a change.
+    pub(super) fn apply_scene_change(
+        &self,
+        change: impl FnOnce(&mut PreviewSceneState) -> bool,
+    ) -> windows::core::Result<()> {
         self.ensure_preview_scene_loaded()
             .map_err(shell_error_to_hresult)?;
         let changed = {
             let mut preview = self.preview_scene.borrow_mut();
-            preview
-                .as_mut()
-                .is_some_and(|state| state.zoom_scroll(scroll_y))
+            preview.as_mut().is_some_and(change)
         };
         if changed {
             self.render_preview_now()?;
         }
         Ok(())
+    }
+
+    pub(super) fn zoom_preview(&self, scroll_y: f32) -> windows::core::Result<()> {
+        self.apply_scene_change(|state| state.zoom_scroll(scroll_y))
     }
 
     pub(super) fn focus_preview_point(&self, pointer: POINT) -> windows::core::Result<()> {
-        self.ensure_preview_scene_loaded()
-            .map_err(shell_error_to_hresult)?;
-        let changed = {
-            let mut preview = self.preview_scene.borrow_mut();
-            preview.as_mut().is_some_and(|state| {
-                state.focus_pointer(
-                    Vec2::new(pointer.x as f32, pointer.y as f32),
-                    self.preview_size_u16(),
-                )
-            })
-        };
-        if changed {
-            self.render_preview_now()?;
-        }
-        Ok(())
+        self.apply_scene_change(|state| {
+            state.focus_pointer(
+                Vec2::new(pointer.x as f32, pointer.y as f32),
+                self.preview_size_u16(),
+            )
+        })
     }
 
+    /// Blit the cached bitmap into `hwnd`'s paint cycle.
     pub(super) fn paint_preview(&self, hwnd: HWND) {
         let mut paint = PAINTSTRUCT::default();
         // SAFETY: `hwnd` is this object's preview child window and `paint` is valid.
@@ -552,6 +555,21 @@ impl PreviewHandler {
     }
 }
 
+fn oversize_preview_placeholder(
+    width: u32,
+    height: u32,
+    byte_len: usize,
+    canvas_rgba: [u8; 4],
+) -> Vec<u8> {
+    let edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
+    let spec = ThumbnailSpec {
+        size_px: edge_px,
+        background: [0.0, 0.0, 0.0, 0.0],
+    };
+    let square = placeholder_for_oversize_input(spec, byte_len);
+    center_square_on_canvas(&square, edge_px, width, height, canvas_rgba)
+}
+
 impl Default for PreviewHandler {
     fn default() -> Self {
         Self::new()
@@ -566,10 +584,9 @@ impl Drop for PreviewHandler {
     }
 }
 
-pub(super) fn shell_error_to_hresult(error: ShellError) -> windows::core::Error {
+fn shell_error_to_hresult(error: ShellError) -> windows::core::Error {
     windows::core::Error::new(HRESULT(0x8000_4005_u32 as i32), format!("{error}"))
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
 mod tests;

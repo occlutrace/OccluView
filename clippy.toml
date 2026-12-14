@@ -1,5 +1,5 @@
 # clippy configuration.
-# Checked by the manual verification workflow:
+# Checked by the pull-request and manual verification workflows:
 # `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`.
 
 # Cognitive complexity per function.

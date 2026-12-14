@@ -1,18 +1,22 @@
-use super::super::scene::export::posed_mesh;
 use super::super::{
     AppErrorAction, AppErrorDialog, LayerContextAction, LayerContextRequest, PathBuf, Scene,
     SceneContext,
 };
 use anyhow::{Context, Result, bail};
+use glam::{Affine3A, DAffine3, DMat3, DVec3};
+use occluview_core::{Mesh, SceneMesh, Vertex};
 use occluview_formats::write::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
 };
-use std::ffi::OsStr;
 use std::path::Path;
 
 mod naming;
 
-pub(in crate::app) use self::naming::unique_layer_export_paths;
+pub(in crate::app) use self::naming::{
+    default_layer_export_stem, normalize_layer_export_path, sanitize_filename_stem,
+    unique_layer_export_paths,
+};
+use self::naming::default_layer_export_name;
 
 pub(in crate::app) enum PendingLayerExports {
     Ready {
@@ -139,9 +143,14 @@ impl SceneContext<'_> {
         let Some(parent) = written.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
             return;
         };
-        self.persistence.last_export_dir = Some(parent.to_path_buf());
+        self.remember_export_folder(parent);
+    }
+
+    /// Record `directory` as the export folder; persisted when the setting is on.
+    pub(in crate::app) fn remember_export_folder(&mut self, directory: &Path) {
+        self.persistence.last_export_dir = Some(directory.to_path_buf());
         if self.persistence.settings.remember_export_dir {
-            self.persistence.settings.last_export_dir = parent.to_str().map(str::to_owned);
+            self.persistence.settings.last_export_dir = directory.to_str().map(str::to_owned);
             self.persistence.settings_persistence.mark_dirty();
         }
     }
@@ -251,6 +260,71 @@ fn write_layer_export_to_path(
         MeshWriteOptions::default(),
     )
     .with_context(|| format!("writing {}", path.display()))
+}
+
+/// The layer's mesh with its scene transform baked into positions and normals in `f64`.
+pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
+    if entry.transform == Affine3A::IDENTITY {
+        return (*entry.mesh).clone();
+    }
+    let affine = double_affine(entry.transform);
+    // Normals transform by the inverse transpose; a placement may carry scale.
+    let normal_basis = affine.matrix3.inverse().transpose();
+    let vertices: Vec<Vertex> = entry
+        .mesh
+        .vertices()
+        .iter()
+        .map(|vertex| {
+            let mut posed = *vertex;
+            posed.position = affine
+                .transform_point3(double_vec(vertex.position))
+                .as_vec3()
+                .to_array();
+            posed.normal = (normal_basis * double_vec(vertex.normal))
+                .normalize_or_zero()
+                .as_vec3()
+                .to_array();
+            posed
+        })
+        .collect();
+
+    let name = entry.mesh.name().map(str::to_owned);
+    if entry.mesh.is_point_cloud() {
+        return Mesh::point_cloud(name, vertices);
+    }
+    // Indices are unchanged, so validation cannot fail; on failure keep the posed
+    // vertices rather than the source mesh.
+    let Ok(mut posed) = Mesh::new(
+        name.clone(),
+        vertices.clone(),
+        entry.mesh.indices().to_vec(),
+    ) else {
+        return Mesh::point_cloud(name, vertices);
+    };
+    if let Some(texture) = entry.mesh.texture() {
+        posed.set_texture(texture.clone());
+    }
+    posed
+}
+
+fn double_affine(transform: Affine3A) -> DAffine3 {
+    let basis = transform.matrix3;
+    DAffine3::from_mat3_translation(
+        DMat3::from_cols(
+            basis.x_axis.as_dvec3(),
+            basis.y_axis.as_dvec3(),
+            basis.z_axis.as_dvec3(),
+        ),
+        transform.translation.as_dvec3(),
+    )
+}
+
+fn double_vec(value: [f32; 3]) -> DVec3 {
+    DVec3::new(
+        f64::from(value[0]),
+        f64::from(value[1]),
+        f64::from(value[2]),
+    )
 }
 
 pub(in crate::app) fn mesh_export_format_from_path(path: &Path) -> Result<MeshWriteFormat> {
@@ -389,13 +463,8 @@ pub(in crate::app) fn representable_export_format(
     format: MeshWriteFormat,
     mesh: &occluview_core::Mesh,
 ) -> MeshWriteFormat {
-    if format != MeshWriteFormat::StlBinary {
-        return format;
-    }
-    if mesh.kind() != occluview_core::MeshKind::TriangleMesh
-        || mesh.texture().is_some()
-        || mesh.has_vertex_colors()
-        || mesh.has_uvs()
+    if format == MeshWriteFormat::StlBinary
+        && format_for_mesh_payload(mesh) != MeshWriteFormat::StlBinary
     {
         return MeshWriteFormat::PlyBinaryLittleEndian;
     }
@@ -449,110 +518,6 @@ pub(in crate::app) fn mesh_write_extension(format: MeshWriteFormat) -> &'static 
     }
 }
 
-pub(in crate::app) fn default_layer_export_stem(
-    paths: &[PathBuf],
-    scene: &Scene,
-    index: usize,
-    format: MeshWriteFormat,
-) -> String {
-    // Source stem, then mesh name, then a numbered fallback.
-    let source_stem = source_path_for_export_defaults(paths, index)
-        .and_then(|path| path.file_stem())
-        .and_then(|stem| stem.to_str());
-    let raw = source_stem.or_else(|| {
-        scene
-            .meshes()
-            .get(index)
-            .and_then(|entry| entry.mesh.name())
-    });
-    let stem = raw
-        .map(sanitize_filename_stem)
-        .filter(|stem| !stem.is_empty())
-        .unwrap_or_else(|| crate::layers_overlay::ascii_layer_stem(index));
-    strip_repeated_export_suffix(stem, format)
-}
-
-/// Drop a source extension that would be emitted twice (`upper.stl` -> `upper`).
-fn strip_repeated_export_suffix(mut stem: String, format: MeshWriteFormat) -> String {
-    let extension = mesh_write_extension(format);
-    while let Some((prefix, suffix)) = stem.rsplit_once('.') {
-        if !suffix.eq_ignore_ascii_case(extension) {
-            break;
-        }
-        stem = prefix.to_owned();
-    }
-    stem
-}
-pub(in crate::app) fn normalize_layer_export_path(
-    path: PathBuf,
-    fallback_format: MeshWriteFormat,
-) -> PathBuf {
-    let path = if path.extension().is_none() {
-        path.with_extension(mesh_write_extension(fallback_format))
-    } else {
-        path
-    };
-    collapse_repeated_terminal_extension(path)
-}
-
-/// Collapse adjacent copies of the final extension a native dialog appended
-/// (`scan.stl` -> `scan.stl.stl`). `scan.stl.obj` still selects OBJ.
-fn collapse_repeated_terminal_extension(path: PathBuf) -> PathBuf {
-    let Some(extension) = path.extension().map(OsStr::to_os_string) else {
-        return path;
-    };
-    if extension.is_empty() {
-        return path;
-    }
-    let Some(mut base) = path.file_stem().map(OsStr::to_os_string) else {
-        return path;
-    };
-
-    let mut repeated = false;
-    while let Some(nested_extension) = Path::new(base.as_os_str()).extension() {
-        if !os_str_ascii_case_equal(nested_extension, extension.as_os_str()) {
-            break;
-        }
-        let Some(nested_stem) = Path::new(base.as_os_str()).file_stem() else {
-            break;
-        };
-        base = nested_stem.to_os_string();
-        repeated = true;
-    }
-    if !repeated {
-        return path;
-    }
-
-    let mut file_name = base;
-    file_name.push(".");
-    file_name.push(extension);
-    path.with_file_name(file_name)
-}
-
-fn os_str_ascii_case_equal(left: &OsStr, right: &OsStr) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        left.as_bytes().eq_ignore_ascii_case(right.as_bytes())
-    }
-    #[cfg(not(unix))]
-    {
-        left.to_string_lossy()
-            .eq_ignore_ascii_case(&right.to_string_lossy())
-    }
-}
-
-fn default_layer_export_name(
-    paths: &[PathBuf],
-    scene: &Scene,
-    index: usize,
-    format: MeshWriteFormat,
-) -> String {
-    let stem = default_layer_export_stem(paths, scene, index, format);
-
-    format!("{stem}-edited.{}", mesh_write_extension(format))
-}
-
 pub(in crate::app) fn append_mesh_export_warnings(
     mut status: String,
     warnings: Option<&str>,
@@ -592,54 +557,6 @@ pub(in crate::app) fn mesh_export_warning_summary(
         })
         .collect();
     (!labels.is_empty()).then(|| labels.join(", "))
-}
-
-pub(in crate::app) fn sanitize_filename_stem(raw: &str) -> String {
-    let cleaned = raw
-        .trim()
-        .chars()
-        .map(|character| match character {
-            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
-            character if character.is_control() => '_',
-            character => character,
-        })
-        .collect::<String>()
-        .trim_matches(['.', ' '])
-        .to_string();
-    if is_windows_device_stem(&cleaned) {
-        format!("_{cleaned}")
-    } else {
-        cleaned
-    }
-}
-
-fn is_windows_device_stem(stem: &str) -> bool {
-    let base = stem.split('.').next().unwrap_or_default();
-    matches!(
-        base.to_ascii_lowercase().as_str(),
-        "con"
-            | "prn"
-            | "aux"
-            | "nul"
-            | "com1"
-            | "com2"
-            | "com3"
-            | "com4"
-            | "com5"
-            | "com6"
-            | "com7"
-            | "com8"
-            | "com9"
-            | "lpt1"
-            | "lpt2"
-            | "lpt3"
-            | "lpt4"
-            | "lpt5"
-            | "lpt6"
-            | "lpt7"
-            | "lpt8"
-            | "lpt9"
-    )
 }
 
 #[cfg(test)]

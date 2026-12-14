@@ -1,17 +1,27 @@
 //! Live displacement and triangle safety; Flatten has no layer rollback.
 
+use glam::DVec3;
+
 use super::*;
 
 mod layer;
 mod step;
 mod triangle;
 
+/// Rollback waves attempted before the fallback that zeroes every proposal.
 const MAX_ROLLBACK_WAVES: usize = 24;
+
+/// Smallest allowed ratio of a face's doubled area to the area it is compared
+/// against in rollback, split and remesh checks.
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
+
 /// One-sided draw floor, in mm squared of doubled area.
 pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
+
 /// Face-normal/view cosine magnitude below which a face counts as edge-on.
 pub(super) const EDGE_ON_COS: f64 = 0.15;
+
+/// Smallest remaining share of the pre-step distance to a neighbor.
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {
@@ -25,7 +35,9 @@ impl SculptSession {
         }
     }
 
-    /// Clamp an Erode target to its share of the opposing-wall allowance.
+    /// Clamp an Erode target so wallward motion stops at half of the measured
+    /// thickness beyond a 0.8 mm margin, floored at zero; the whole step is
+    /// scaled, so tangential motion survives.
     pub(super) fn guard_remove_wall(
         &mut self,
         group: u32,
@@ -68,6 +80,8 @@ impl SculptSession {
     }
 }
 
+/// Estimate of the doubled-area error from `f32` position storage, for both
+/// measures, in square millimeters.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

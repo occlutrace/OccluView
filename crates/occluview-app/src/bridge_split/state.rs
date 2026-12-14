@@ -3,20 +3,25 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{SceneMesh, SceneMeshId};
 use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError};
 
-pub(crate) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
+pub(super) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
+
 pub(crate) const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
+
 pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
+
 /// Shares Cut's disc radius bound.
 const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 =
     crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
-pub(crate) fn clamp_bridge_split_kerf_mm(value: f32) -> f32 {
+/// Clamp a requested kerf to the supported range; a non-finite value becomes the default.
+pub(super) fn clamp_bridge_split_kerf_mm(value: f32) -> f32 {
     if !value.is_finite() {
         return DEFAULT_BRIDGE_SPLIT_KERF_MM;
     }
     value.clamp(MIN_BRIDGE_SPLIT_KERF_MM, MAX_BRIDGE_SPLIT_KERF_MM)
 }
 
+/// Separator-disc placement in world space; unit normal, radius in millimeters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct BridgeSplitPose {
     pub(crate) center: Vec3,
@@ -36,6 +41,8 @@ impl BridgeSplitPose {
     }
 }
 
+/// Snapshot of a layer at session start; any change to id, topology, geometry,
+/// or transform stops the match, and the transform is compared by bit pattern.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BridgeSplitTarget {
     pub(crate) layer_id: SceneMeshId,
@@ -55,6 +62,7 @@ impl BridgeSplitTarget {
     }
 }
 
+/// Identity of one preview request: session, generation, and target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BridgeSplitGuard {
     pub(crate) session_id: u64,
@@ -62,16 +70,20 @@ pub(crate) struct BridgeSplitGuard {
     pub(crate) target: BridgeSplitTarget,
 }
 
+/// Identity of one warm-up request: session and target only, no generation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct BridgeSplitWarmGuard {
     pub(crate) session_id: u64,
     pub(crate) target: BridgeSplitTarget,
 }
 
+/// Why a preview or warm-up produced no result.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum BridgeSplitToolError {
+    /// The worker stopped, the job was cancelled, or a worker lock was poisoned.
     WorkerStopped,
     InvalidTransform { reason: String },
+    /// A transformed value cannot be represented in the kernel precision.
     Conversion { reason: String },
     Kernel(BridgeSplitError),
     Core { reason: String },
@@ -92,13 +104,16 @@ impl From<CoreBridgeSplitError> for BridgeSplitToolError {
     }
 }
 
+/// Lifecycle of one Bridge Split session.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum BridgeSplitMode {
     #[default]
     Off,
+    /// The disc follows the pointer; nothing has been planted.
     Following,
     PlantedPending,
     PlantedReady,
+    /// The last preview or warm-up failed; a warm-up failure lasts until `start` or `cancel`.
     Failed,
 }
 
@@ -108,6 +123,7 @@ pub(crate) struct BridgeSplitPreview {
     pub(crate) result: occluview_mesh_edit::CoreBridgeSplitResult,
 }
 
+/// One Bridge Split session: mode, planted pose, kerf, preview, and failure.
 #[derive(Clone, Debug)]
 pub(crate) struct BridgeSplitSession {
     mode: BridgeSplitMode,
@@ -173,6 +189,16 @@ impl BridgeSplitSession {
         matches!(self.mode, BridgeSplitMode::PlantedReady) && self.preview.is_some()
     }
 
+    /// True in the modes that accept a preview result or a new generation.
+    fn planted_or_failed(&self) -> bool {
+        matches!(
+            self.mode,
+            BridgeSplitMode::PlantedPending
+                | BridgeSplitMode::PlantedReady
+                | BridgeSplitMode::Failed
+        )
+    }
+
     /// Starts a session on `target` with a fresh id and generation 0.
     pub(crate) fn start(&mut self, target: BridgeSplitTarget) {
         self.session_id = next_nonzero_session_id(self.session_id);
@@ -209,12 +235,7 @@ impl BridgeSplitSession {
         if self.warm_failure {
             return None;
         }
-        if !matches!(
-            self.mode,
-            BridgeSplitMode::PlantedPending
-                | BridgeSplitMode::PlantedReady
-                | BridgeSplitMode::Failed
-        ) {
+        if !self.planted_or_failed() {
             return None;
         }
         if same_pose_bits(self.pose, Some(pose)) {
@@ -233,12 +254,7 @@ impl BridgeSplitSession {
         if self.warm_failure {
             return None;
         }
-        if matches!(
-            self.mode,
-            BridgeSplitMode::PlantedPending
-                | BridgeSplitMode::PlantedReady
-                | BridgeSplitMode::Failed
-        ) {
+        if self.planted_or_failed() {
             return self.bump_generation_pending();
         }
         self.preview = None;
@@ -246,6 +262,7 @@ impl BridgeSplitSession {
         None
     }
 
+    /// Guard for the planted session; `None` while following or off.
     pub(crate) fn current_guard(&self) -> Option<BridgeSplitGuard> {
         let target = self.target?;
         if matches!(self.mode, BridgeSplitMode::Following | BridgeSplitMode::Off) {
@@ -285,12 +302,7 @@ impl BridgeSplitSession {
         {
             return false;
         }
-        if !matches!(
-            self.mode,
-            BridgeSplitMode::PlantedPending
-                | BridgeSplitMode::PlantedReady
-                | BridgeSplitMode::Failed
-        ) {
+        if !self.planted_or_failed() {
             return false;
         }
         match output.result {
@@ -332,6 +344,7 @@ impl BridgeSplitSession {
         true
     }
 
+    /// End the session but keep its id, so a late result stays stale.
     pub(crate) fn cancel(&mut self) {
         let session_id = self.session_id;
         *self = Self::default();
@@ -353,7 +366,8 @@ impl BridgeSplitSession {
     }
 }
 
-pub(crate) const fn next_nonzero_session_id(current: u64) -> u64 {
+/// Increment a session id, wrapping from `u64::MAX` to 1 instead of 0.
+pub(super) const fn next_nonzero_session_id(current: u64) -> u64 {
     match current.checked_add(1) {
         Some(next) => next,
         None => 1,
@@ -380,6 +394,7 @@ fn pose_bits(pose: BridgeSplitPose) -> [u32; 7] {
     ]
 }
 
+/// Column-major matrix axes followed by the translation, as `f32` bits.
 fn affine_bits(transform: &Affine3A) -> [u32; 12] {
     let matrix = transform.matrix3;
     let columns = [

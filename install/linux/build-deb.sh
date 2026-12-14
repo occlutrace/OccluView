@@ -153,7 +153,8 @@ for mime_icon in \
   model-stl \
   model-obj \
   model-gltf-binary \
-  application-x-ply
+  application-x-ply \
+  application-x-off
 do
   install -m 0644 install/assets/file-icons/occluview-3d.svg \
     "$pkg_root/usr/share/icons/hicolor/scalable/mimetypes/${mime_icon}.svg"
@@ -232,20 +233,7 @@ fi
 exit 0
 POSTINST
 
-cat > "$pkg_root/DEBIAN/postrm" <<'POSTRM'
-#!/bin/sh
-set -e
-if command -v update-desktop-database >/dev/null 2>&1; then
-  update-desktop-database /usr/share/applications || true
-fi
-if command -v update-mime-database >/dev/null 2>&1; then
-  update-mime-database /usr/share/mime || true
-fi
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  gtk-update-icon-cache -q /usr/share/icons/hicolor || true
-fi
-exit 0
-POSTRM
+cp "$pkg_root/DEBIAN/postinst" "$pkg_root/DEBIAN/postrm"
 
 chmod 0755 "$pkg_root/DEBIAN/postinst" "$pkg_root/DEBIAN/postrm"
 

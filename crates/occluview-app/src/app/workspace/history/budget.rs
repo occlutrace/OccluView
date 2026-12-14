@@ -1,4 +1,4 @@
-//! Soft history retention: shared meshes count once and old steps expire after commit.
+//! Memory ledger for history retention: each shared mesh or overlay buffer counts once.
 
 use std::collections::{HashMap, HashSet};
 use std::mem::size_of;
@@ -59,6 +59,7 @@ impl MemoryLedger {
         ledger
     }
 
+    /// A checkpoint baseline is never an eviction candidate, so Cancel can always restore it.
     fn add_checkpoint(&mut self, checkpoint: &EditCheckpoint) {
         let mut memory = MemoryContribution {
             exclusive_bytes: checkpoint
@@ -181,6 +182,7 @@ fn payload_memory(payload: &dyn HistoryPayload, declared_bytes: usize) -> Memory
 }
 
 impl WorkspaceHistory {
+    /// Lower both limits (they never rise) and trim to the new budget.
     pub(crate) fn constrain_limits(&mut self, max_count: usize, max_bytes: usize) {
         self.max_count = self.max_count.min(max_count);
         self.max_bytes = self.max_bytes.min(max_bytes);
@@ -313,6 +315,7 @@ impl WorkspaceHistory {
     }
 }
 
+/// Sort a plan so plans built by separate passes compare equal.
 fn ordered_plan(planned: HashSet<HistoryCommandId>) -> Vec<HistoryCommandId> {
     let mut ordered = planned.into_iter().collect::<Vec<_>>();
     ordered.sort_unstable();

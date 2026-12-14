@@ -1,7 +1,12 @@
-use super::PreviewSceneState;
-use super::render::prepared_scene_sources;
-use crate::ShellError;
-use crate::offscreen_factory::shared_shell_offscreen;
+//! Load the mesh for one preview scene from a file or a byte slice.
+//!
+//! Inputs at or below the format's full-fidelity byte budget go to the canonical
+//! reader first and larger inputs try the fast thumbnail surrogate first. When
+//! the preferred reader yields no mesh, the other reader runs before the error
+//! surfaces.
+
+use std::path::Path;
+
 use occluview_core::{Camera, Mesh, Scene, SceneMesh};
 use occluview_formats::FormatKind;
 use occluview_formats::dispatch::{dispatch_by_kind, read_file};
@@ -12,23 +17,28 @@ use occluview_thumbnail::fidelity::{
     FULL_FIDELITY_FILE_BYTES, full_fidelity_file_bytes, full_fidelity_file_bytes_for_extension,
 };
 use occluview_thumbnail::thumbnail_format::infer_thumbnail_format;
-use std::path::Path;
 
+use crate::ShellError;
+use crate::offscreen_factory::shared_shell_offscreen;
+
+use super::PreviewSceneState;
+use super::render::prepared_scene_sources;
+
+/// Vertical field of view used to frame a new preview scene, in radians.
 const PREVIEW_FOV_RADIANS: f32 = 45.0_f32.to_radians();
 
 impl PreviewSceneState {
-    #[cfg_attr(not(windows), allow(dead_code))]
+    /// Load `path` into a scene; the file length chooses the reader. Returns
+    /// `ShellError::Platform` when the metadata cannot be read.
     pub(crate) fn from_file(path: &Path) -> Result<Self, ShellError> {
         let metadata = std::fs::metadata(path).map_err(|error| {
-            ShellError::Platform(format!(
-                "preview metadata read failed for {}: {error}",
-                path.display()
-            ))
+            ShellError::Platform(format!("preview metadata read failed: {error}"))
         })?;
         let mesh = load_preview_mesh_from_file(path, metadata.len())?;
         Self::from_scene(single_mesh_scene(mesh))
     }
 
+    /// Load `bytes`, inferring the format from `extension` and the leading content.
     pub(crate) fn from_bytes(extension: Option<&str>, bytes: &[u8]) -> Result<Self, ShellError> {
         let kind = infer_thumbnail_format(extension, bytes)?;
         let mesh = load_preview_mesh_from_bytes_kind(kind, bytes)?;
@@ -58,44 +68,38 @@ fn single_mesh_scene(mesh: Mesh) -> Scene {
     scene
 }
 
+/// Try the preferred reader first and fall back to the other one on failure or miss.
+fn load_preview_mesh(
+    prefer_full_fidelity: bool,
+    read_full: impl FnOnce() -> Result<Mesh, ShellError>,
+    read_fast: impl FnOnce() -> Option<Mesh>,
+) -> Result<Mesh, ShellError> {
+    if prefer_full_fidelity {
+        return match read_full() {
+            Ok(mesh) => Ok(mesh),
+            Err(error) => read_fast().ok_or(error),
+        };
+    }
+    match read_fast() {
+        Some(mesh) => Ok(mesh),
+        None => read_full(),
+    }
+}
+
 fn load_preview_mesh_from_file(path: &Path, byte_len: u64) -> Result<Mesh, ShellError> {
-    if preview_prefers_full_fidelity_parse(path, byte_len) {
-        match read_file(path) {
-            Ok(mesh) => return Ok(mesh),
-            Err(error) => {
-                if let Some(mesh) = try_read_fast_thumbnail_mesh_from_file(path) {
-                    return Ok(mesh);
-                }
-                return Err(error.into());
-            }
-        }
-    }
-
-    if let Some(mesh) = try_read_fast_thumbnail_mesh_from_file(path) {
-        return Ok(mesh);
-    }
-
-    Ok(read_file(path)?)
+    load_preview_mesh(
+        preview_prefers_full_fidelity_parse(path, byte_len),
+        || read_file(path).map_err(ShellError::from),
+        || try_read_fast_thumbnail_mesh_from_file(path),
+    )
 }
 
 fn load_preview_mesh_from_bytes_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, ShellError> {
-    if preview_prefers_full_fidelity_kind(kind, bytes.len() as u64) {
-        match dispatch_by_kind(kind, bytes) {
-            Ok(mesh) => return Ok(mesh),
-            Err(error) => {
-                if let Some(mesh) = try_read_fast_thumbnail_mesh_for_kind(kind, bytes) {
-                    return Ok(mesh);
-                }
-                return Err(error.into());
-            }
-        }
-    }
-
-    if let Some(mesh) = try_read_fast_thumbnail_mesh_for_kind(kind, bytes) {
-        return Ok(mesh);
-    }
-
-    Ok(dispatch_by_kind(kind, bytes)?)
+    load_preview_mesh(
+        preview_prefers_full_fidelity_kind(kind, bytes.len() as u64),
+        || dispatch_by_kind(kind, bytes).map_err(ShellError::from),
+        || try_read_fast_thumbnail_mesh_for_kind(kind, bytes),
+    )
 }
 
 fn preview_prefers_full_fidelity_parse(path: &Path, byte_len: u64) -> bool {
@@ -118,7 +122,7 @@ fn preview_prefers_full_fidelity_kind(kind: FormatKind, byte_len: u64) -> bool {
 mod tests {
     use super::*;
     use crate::preview_scene::test_support::{
-        noisy_obj_with_early_faces, obj_with_early_faces, valid_obj_tiles,
+        binary_stl_triangle, noisy_obj_with_early_faces, obj_with_early_faces, valid_obj_tiles,
     };
 
     #[test]
@@ -166,6 +170,10 @@ f 1 2 3
             "fixture should cover an 800 KiB OBJ; got {} bytes",
             obj.len()
         );
+        assert!(
+            dispatch_by_kind(FormatKind::Obj, &obj).is_err(),
+            "fixture must be beyond the canonical OBJ reader so the surrogate path runs"
+        );
 
         let state = PreviewSceneState::from_bytes(Some("obj"), &obj);
 
@@ -183,6 +191,10 @@ f 1 2 3
             "fixture should cover an 800 KiB OBJ; got {} bytes",
             obj.len()
         );
+        assert!(
+            dispatch_by_kind(FormatKind::Obj, &obj).is_err(),
+            "fixture must be beyond the canonical OBJ reader so the surrogate path runs"
+        );
 
         let state = PreviewSceneState::from_bytes(None, &obj);
 
@@ -190,5 +202,22 @@ f 1 2 3
             state.is_ok(),
             "Explorer preview streams should recover noisy OBJ geometry without relying on a file extension hint"
         );
+    }
+
+    #[test]
+    fn preview_metadata_error_does_not_name_the_scan_path() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after the Unix epoch")
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!("occluview-missing-{stamp}-scan.stl"));
+        let error = match PreviewSceneState::from_file(&file) {
+            Ok(_) => panic!("a missing file must fail"),
+            Err(error) => error,
+        };
+        let message = error.to_string();
+        assert!(message.contains("preview metadata read failed"), "{message}");
+        assert!(!message.contains("occluview-missing-"), "{message}");
+        assert!(!message.contains("scan.stl"), "{message}");
     }
 }

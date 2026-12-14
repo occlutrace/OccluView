@@ -68,8 +68,8 @@ impl SceneContext<'_> {
             HintContext::Align
         } else if self.document.edit_mode.has_active_session() {
             match self.tools.editor_tab {
-                super::mesh_editor_overlay::EditorTab::EditMesh => HintContext::MeshEditing,
-                super::mesh_editor_overlay::EditorTab::Sculpt => HintContext::Sculpt,
+                super::overlay::EditorTab::EditMesh => HintContext::MeshEditing,
+                super::overlay::EditorTab::Sculpt => HintContext::Sculpt,
             }
         } else if self.tools.contacts.is_open() {
             // An open reading replaces the navigation hint.

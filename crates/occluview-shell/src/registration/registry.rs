@@ -125,14 +125,7 @@ pub(super) fn delete_value_at(
     let Some(hkey) = open_key_for_value_update_at(root, subkey)? else {
         return Ok(());
     };
-    let name_pcwstr = value_name_pcwstr(name);
-    // SAFETY: `hkey` is open and `name_pcwstr` is null or a live HSTRING pointer.
-    let r = unsafe { RegDeleteValueW(hkey.raw(), name_pcwstr) };
-    if r.0 == ERROR_SUCCESS || r.0 == ERROR_FILE_NOT_FOUND {
-        Ok(())
-    } else {
-        Err(r.into())
-    }
+    delete_value_from_key(hkey.raw(), name)
 }
 
 pub(super) fn delete_value_if_matches(
@@ -145,16 +138,37 @@ pub(super) fn delete_value_if_matches(
     };
     let current = query_string_value(hkey.raw(), name)?;
     if current.as_ref().is_some_and(|value| value == expected) {
-        let name_pcwstr = value_name_pcwstr(name);
-        // SAFETY: `hkey` is open and `name_pcwstr` is null or a live HSTRING pointer.
-        let r = unsafe { RegDeleteValueW(hkey.raw(), name_pcwstr) };
-        if r.0 == ERROR_SUCCESS || r.0 == ERROR_FILE_NOT_FOUND {
-            Ok(())
-        } else {
-            Err(r.into())
-        }
+        delete_value_from_key(hkey.raw(), name)
     } else {
         Ok(())
+    }
+}
+
+/// Delete the default value when `matches` selects it; a missing key is success.
+pub(super) fn delete_default_value_if(
+    subkey: &HSTRING,
+    matches: impl FnOnce(&HSTRING) -> bool,
+) -> windows::core::Result<()> {
+    let Some(hkey) = open_key_for_value_update(subkey)? else {
+        return Ok(());
+    };
+    let current = query_string_value(hkey.raw(), None)?;
+    if current.as_ref().is_some_and(matches) {
+        delete_value_from_key(hkey.raw(), None)
+    } else {
+        Ok(())
+    }
+}
+
+/// Delete one value; a value that is already gone is success.
+fn delete_value_from_key(hkey: HKEY, name: Option<&HSTRING>) -> windows::core::Result<()> {
+    let name_pcwstr = value_name_pcwstr(name);
+    // SAFETY: `hkey` is open and `name_pcwstr` is null or a live HSTRING pointer.
+    let r = unsafe { RegDeleteValueW(hkey, name_pcwstr) };
+    if r.0 == ERROR_SUCCESS || r.0 == ERROR_FILE_NOT_FOUND {
+        Ok(())
+    } else {
+        Err(r.into())
     }
 }
 

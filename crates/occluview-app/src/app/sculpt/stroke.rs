@@ -1,4 +1,4 @@
-use super::super::{egui, mesh_editor_overlay};
+use super::super::{egui, overlay};
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::sculpt_kernel::BrushRayStep;
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
@@ -36,17 +36,17 @@ pub(super) fn apply_sculpt_wheel_settings(
         if ctrl {
             let kind = kind.unwrap_or(SculptToolKind::AddRemove);
             let next = kind.step_strength(
-                mesh_editor_overlay::sculpt_strength(ctx, scene_key, kind),
+                overlay::sculpt_strength(ctx, scene_key, kind),
                 direction,
             );
-            mesh_editor_overlay::set_sculpt_strength(ctx, scene_key, kind, next);
+            overlay::set_sculpt_strength(ctx, scene_key, kind, next);
         } else {
-            let tip = mesh_editor_overlay::sculpt_tip(ctx, scene_key);
+            let tip = overlay::sculpt_tip(ctx, scene_key);
             let next = tip.step_radius_mm(
-                mesh_editor_overlay::sculpt_radius_mm(ctx, scene_key, tip),
+                overlay::sculpt_radius_mm(ctx, scene_key, tip),
                 direction,
             );
-            mesh_editor_overlay::set_sculpt_radius_mm(ctx, scene_key, tip, next);
+            overlay::set_sculpt_radius_mm(ctx, scene_key, tip, next);
         }
     }
     true
@@ -163,6 +163,7 @@ pub(super) struct BrushSettings {
     pub(super) hold: bool,
 }
 
+/// Brush ray step in mesh-local millimetres, with the radius clamped to the tip range.
 pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<BrushRayStep> {
     let LocalBrushRayInput {
         camera,
@@ -241,6 +242,8 @@ pub(super) fn local_brush_ray_step(input: LocalBrushRayInput<'_>) -> Option<Brus
     })
 }
 
+/// Enabled section plane as `n·p + d >= 0` in mesh-local coordinates; `None` when disabled.
+/// The world normal is transformed as a covector.
 pub(super) fn local_clip_plane(
     world_to_local: Affine3A,
     clip_plane: ClipPlane,
@@ -264,6 +267,7 @@ pub(super) fn local_clip_plane(
     })
 }
 
+/// Whether `point` lies inside the visible ray interval and on the clip plane's visible side.
 pub(super) fn local_ray_hit_is_visible(
     point: Vec3,
     origin: Vec3,

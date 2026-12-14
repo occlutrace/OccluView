@@ -4,7 +4,7 @@ use occluview_core::{Scene, SceneMesh};
 
 use super::gesture::SelectGesture;
 use super::state::{EditModeState, LayerKey};
-use super::undo_snapshot::checkpoint_bytes;
+use super::checkpoint_bytes;
 use super::{EditModeController, EditSessionStartFailure};
 
 impl EditModeController {

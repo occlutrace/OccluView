@@ -1,30 +1,61 @@
 use super::*;
-use std::fmt::Write as _;
 use std::fs;
-use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
+
+use occluview_formats::FormatError;
+use occluview_render::AdapterPolicy;
+
+use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
+
+use super::concurrency::render_coalesced_thumbnail;
+use super::file::{
+    FileThumbnailCacheKeys, file_thumbnail_can_share_primary_bytes, render_file_thumbnail_job,
+};
+use super::loading::{
+    load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file,
+    load_thumbnail_mesh_from_opened_file,
+};
+use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
+use super::preflight::{
+    FileThumbnailPreflightError, StreamThumbnailPreflightError, prepare_file_thumbnail_render,
+    prepare_stream_thumbnail_render,
+};
+use super::stream::render_stream_thumbnail_worker;
+use super::test_support::wait_for_thumbnail_file_cache;
 
 mod api;
 mod attempts;
 mod burst_stress;
-mod cache_and_jobs;
+mod cache_behavior;
+mod downsample;
 mod fixtures;
+mod fidelity;
 mod framing;
+mod job_lanes;
 mod placeholder_ladder;
 mod robustness;
 
-// Large fixtures pin rendered output; caller timeouts are tested at the shell boundary.
+// Render deadline for the large fixtures; timeout behavior has dedicated tests.
 const LARGE_FIXTURE_RENDER_TIMEOUT: Duration = Duration::from_secs(30);
 
-fn assert_tint_eq(actual: [f32; 4], expected: [f32; 4]) {
-    assert!(
-        actual
-            .into_iter()
-            .zip(expected)
-            .all(|(left, right)| left.to_bits() == right.to_bits()),
-        "actual={actual:?} expected={expected:?}"
-    );
+fn spec_256() -> ThumbnailSpec {
+    ThumbnailSpec {
+        size_px: 256,
+        ..Default::default()
+    }
+}
+
+/// Fully transparent, fully opaque, and visible pixel counts of `spec`-sized RGBA8 output.
+fn thumbnail_alpha_counts(pixels: &[u8], spec: ThumbnailSpec) -> (usize, usize, usize) {
+    let pixel_count = usize::from(spec.size_px) * usize::from(spec.size_px);
+    assert_eq!(pixels.len(), pixel_count * 4);
+
+    let chunks = pixels.as_chunks::<4>().0;
+    let transparent = chunks.iter().filter(|px| px[3] == 0).count();
+    let opaque = chunks.iter().filter(|px| px[3] == 255).count();
+    let visible = chunks.iter().filter(|px| px[3] > 0).count();
+    (transparent, opaque, visible)
 }
 
 /// Count transparent pixels enclosed by each row's lit span.
@@ -52,28 +83,18 @@ fn interior_hole_count(pixels: &[u8], size: usize) -> usize {
     holes
 }
 
-fn assert_transparent_thumbnail_with_mesh_pixels(pixels: &[u8], spec: ThumbnailSpec) {
-    let pixel_count = usize::from(spec.size_px) * usize::from(spec.size_px);
-    let expected_len = pixel_count * 4;
-    assert_eq!(pixels.len(), expected_len);
-
-    let transparent = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[3] == 0)
-        .count();
-    let opaque = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[3] == 255)
-        .count();
-
+fn assert_transparent_background(transparent: usize, pixel_count: usize) {
     assert!(
         transparent > pixel_count / 16,
         "thumbnail should keep transparent background pixels"
     );
+}
+
+fn assert_transparent_thumbnail_with_mesh_pixels(pixels: &[u8], spec: ThumbnailSpec) {
+    let pixel_count = usize::from(spec.size_px) * usize::from(spec.size_px);
+    let (transparent, opaque, _visible) = thumbnail_alpha_counts(pixels, spec);
+
+    assert_transparent_background(transparent, pixel_count);
     assert!(
         opaque > (pixel_count / 64).max(4),
         "thumbnail should contain a visible rendered mesh"
@@ -82,26 +103,9 @@ fn assert_transparent_thumbnail_with_mesh_pixels(pixels: &[u8], spec: ThumbnailS
 
 fn assert_visible_thumbnail_pixels(pixels: &[u8], spec: ThumbnailSpec) {
     let pixel_count = usize::from(spec.size_px) * usize::from(spec.size_px);
-    let expected_len = pixel_count * 4;
-    assert_eq!(pixels.len(), expected_len);
+    let (transparent, _opaque, visible) = thumbnail_alpha_counts(pixels, spec);
 
-    let transparent = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[3] == 0)
-        .count();
-    let visible = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|px| px[3] > 0)
-        .count();
-
-    assert!(
-        transparent > pixel_count / 16,
-        "thumbnail should keep transparent background pixels"
-    );
+    assert_transparent_background(transparent, pixel_count);
     assert!(
         visible > (pixel_count / 64).max(4),
         "thumbnail should contain a visible rendered mesh"

@@ -1,11 +1,16 @@
-use super::ThumbnailRendererPool;
-use occluview_render::{AdapterPolicy, RenderDeadline};
 use std::time::{Duration, Instant};
+
+use occluview_render::{AdapterPolicy, RenderDeadline};
+
+use super::ThumbnailRendererPool;
 
 /// Default timeout for one thumbnail render request.
 pub const DEFAULT_THUMBNAIL_TIMEOUT: Duration = Duration::from_millis(6_000);
-/// Prewarm setup budget; a real request keeps its own shorter deadline.
+
+/// Prewarm setup budget; a real request supplies its own deadline.
 const THUMBNAIL_RENDERER_PREWARM_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Cache-warm budget floor; a shorter response budget still leaves the background render this much time.
 const BACKGROUND_CACHE_WARM_TIMEOUT: Duration = DEFAULT_THUMBNAIL_TIMEOUT;
 
 /// Timing and adapter policy for one request; both deadlines are fixed at construction.
@@ -13,7 +18,7 @@ const BACKGROUND_CACHE_WARM_TIMEOUT: Duration = DEFAULT_THUMBNAIL_TIMEOUT;
 pub struct ThumbnailRenderRequest {
     response_deadline: Instant,
     cache_warm_deadline: Instant,
-    pub(in crate::render_thumb) response_timeout: Duration,
+    response_timeout: Duration,
     adapter_policy: AdapterPolicy,
 }
 
@@ -28,8 +33,9 @@ impl ThumbnailRenderRequest {
         )
     }
 
-    /// Starts a request counting deadlines from `started_at`; the cache warm deadline
-    /// is never shorter than [`DEFAULT_THUMBNAIL_TIMEOUT`].
+    /// Starts a request counting both deadlines from `started_at`. The cache-warm
+    /// budget is the longer of `response_timeout` and [`DEFAULT_THUMBNAIL_TIMEOUT`];
+    /// a timeout that overflows the clock expires at `started_at`.
     #[must_use]
     pub fn from_started_at(
         started_at: Instant,
@@ -38,8 +44,8 @@ impl ThumbnailRenderRequest {
     ) -> Self {
         let cache_warm_timeout = response_timeout.max(BACKGROUND_CACHE_WARM_TIMEOUT);
         Self {
-            response_deadline: started_at + response_timeout,
-            cache_warm_deadline: started_at + cache_warm_timeout,
+            response_deadline: started_at.checked_add(response_timeout).unwrap_or(started_at),
+            cache_warm_deadline: started_at.checked_add(cache_warm_timeout).unwrap_or(started_at),
             response_timeout,
             adapter_policy,
         }
@@ -71,7 +77,9 @@ impl ThumbnailRenderRequest {
     }
 }
 
-/// Warm the shared renderer before the first Explorer request; never call from the COM callback.
+/// Create and cache the shared offscreen renderer, blocking until it exists or
+/// the prewarm budget expires. Call from a worker thread, not a shell callback;
+/// a failure is ignored and the next request retries.
 pub fn prewarm_thumbnail_renderer() {
     let _ = ThumbnailRendererPool::shared().with_renderer(
         RenderDeadline::after(THUMBNAIL_RENDERER_PREWARM_TIMEOUT),

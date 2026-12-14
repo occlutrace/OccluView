@@ -1,14 +1,14 @@
 //! Align Scans: click routing, painting, and worker job submission; heavy
 //! geometry runs in [`crate::align::align_worker`], results apply in [`results`].
 
-pub(super) mod brush;
+mod brush;
 pub(crate) mod display;
 pub(crate) mod drag;
 mod fit;
 mod mutation;
-pub(super) mod panel;
-pub(super) mod results;
-pub(super) mod session;
+mod panel;
+mod results;
+mod session;
 
 use eframe::egui;
 use glam::{Affine3A, DVec3, Vec3, Vec3A};
@@ -18,9 +18,11 @@ use occluview_core::{Scene, SceneMesh, SceneMeshId};
 use self::display::AlignOverlay;
 use super::SceneContext;
 use crate::align::align_geometry::transform_key;
-use crate::align::align_markings::AlignSide;
+use crate::align::align_markings::{AlignSide, MaskIdentity};
 use crate::align::align_tool::{AlignPoint, ClickOutcome};
-use crate::align::align_worker::{AlignJob, AlignJobKind, MeasureKey, SurfaceKey, WorldPair};
+use crate::align::align_worker::{
+    AlignJob, AlignJobKind, AlignWorker, MeasureKey, SurfaceKey, WorldPair,
+};
 use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
@@ -419,14 +421,8 @@ impl SceneContext<'_> {
         let fixed_world_positions = geometry.world_positions(fixed);
         let fixed_indices = geometry.indices(fixed);
         // A mask is used only when painted on this geometry at this vertex count.
-        let moving_marked = crate::align::align_markings::MaskIdentity {
-            geometry: moving.mesh.geometry_id(),
-            vertex_count: moving.mesh.vertices().len(),
-        };
-        let fixed_marked = crate::align::align_markings::MaskIdentity {
-            geometry: fixed.mesh.geometry_id(),
-            vertex_count: fixed.mesh.vertices().len(),
-        };
+        let moving_marked = mask_identity(moving);
+        let fixed_marked = mask_identity(fixed);
         let stale = [
             (AlignSide::Moving, moving_marked),
             (AlignSide::Fixed, fixed_marked),
@@ -506,10 +502,37 @@ impl SceneContext<'_> {
                 .tr(crate::i18n::message_id!("align-job-measure")),
         });
     }
+
+    /// The align worker; a failed one refuses every job, so it is respawned.
+    pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
+        if self
+            .tools
+            .align
+            .worker
+            .as_ref()
+            .is_some_and(AlignWorker::has_failed)
+        {
+            // Dropping it stops the thread and clears its queue.
+            self.tools.align.worker = None;
+        }
+        let repaint_ctx = self.ui.repaint_ctx.clone();
+        self.tools
+            .align
+            .worker
+            .get_or_insert_with(|| AlignWorker::spawn_with_repaint(repaint_ctx))
+    }
 }
 
 pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
     scene.meshes().iter().find(|entry| entry.id() == id)
+}
+
+/// The geometry id and vertex count that key a painted mask.
+pub(super) fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
+    MaskIdentity {
+        geometry: entry.mesh.geometry_id(),
+        vertex_count: entry.mesh.vertices().len(),
+    }
 }
 
 /// The geometric normal of one triangle, in the layer's local frame.

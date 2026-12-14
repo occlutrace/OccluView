@@ -16,8 +16,8 @@ pub(crate) struct TopoRewire {
     pub(crate) after: [u32; 3],
 }
 
-/// One appended vertex with the per-group evidence redo restores. Position
-/// fields are mesh-local millimeters.
+/// One appended vertex and the per-group state redo restores for it. The position
+/// and reference fields are mesh-local millimeters; `component` is the sheet component id.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoAddedVert {
     pub(crate) vertex: u32,
@@ -32,6 +32,7 @@ pub(crate) struct TopoAddedVert {
 }
 
 /// One swap-deleted face; the last live face moves into the removed slot.
+/// `at_removed_origin` and `at_last_origin` are the recorded face origins.
 #[derive(Clone, Debug)]
 pub(crate) struct TopoCollapsedSlot {
     pub(crate) removed: u32,
@@ -149,6 +150,7 @@ impl TopoJournal {
         self.material.push(edit);
     }
 
+    /// No stored record; base counts and revisions alone do not make a journal non-empty.
     pub(crate) fn is_empty(&self) -> bool {
         self.rewired.is_empty()
             && self.added_verts.is_empty()
@@ -175,5 +177,33 @@ impl TopoJournal {
         self.retired.clear();
         self.events.clear();
         self.material.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn material_only_journal_restores_reference_points_on_undo_and_redo() {
+        let mut session = SculptSession::new(
+            vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+            vec![0, 1, 2],
+        )
+        .expect("valid mesh fixture");
+        session.start_stroke();
+        let mut journal = std::mem::take(&mut session.topo_journal);
+        session.set_group_material(&mut journal, 0, DVec3::new(0.25, 0.5, 0.75));
+        session.topo_journal = journal;
+        let record = session.end_stroke();
+        assert!(!record.journal.is_empty());
+        session
+            .restore_topo(&record.indices, &record.before, false, &record.journal)
+            .expect("material undo must apply");
+        assert_eq!(session.reference_group_v(0), DVec3::ZERO);
+        session
+            .restore_topo(&record.indices, &record.after, true, &record.journal)
+            .expect("material redo must apply");
+        assert_eq!(session.reference_group_v(0), DVec3::new(0.25, 0.5, 0.75));
     }
 }

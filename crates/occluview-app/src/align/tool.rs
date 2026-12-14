@@ -198,4 +198,4 @@ impl AlignTool {
 
 #[cfg(test)]
 #[path = "tool_tests.rs"]
-mod tool_tests;
+mod tests;

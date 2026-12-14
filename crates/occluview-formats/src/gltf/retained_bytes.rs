@@ -10,7 +10,8 @@ use serde::{Deserialize, Deserializer};
 
 use super::schema;
 
-// First Vec growth allocates four slots for elements up to 1 KiB.
+// First Vec growth allocates four slots for element sizes from 2 to 1024 bytes;
+// every element type charged here is in that range.
 const VEC_FIRST_CAPACITY: u64 = 4;
 // std::collections::BTreeMap nodes hold up to 2 * B - 1 key/value pairs and
 // 2 * B children, with B = 6 in the standard library.
@@ -572,5 +573,13 @@ mod tests {
                 .expect("unknown fields are not retained by the typed document"),
             0
         );
+    }
+
+    #[test]
+    fn a_retained_value_map_is_charged() {
+        let json = format!(r#"{{"materials":[{{"note":"{}"}}]}}"#, "g".repeat(4096));
+        let error = estimate_heap_bytes(json.as_bytes(), 4096)
+            .expect_err("a retained materials value must be charged");
+        assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
     }
 }

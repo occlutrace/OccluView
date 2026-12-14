@@ -1,4 +1,5 @@
-//! Raw pointer input for one sculpt frame; positions are viewport points.
+//! Pointer events and per-frame input state for one sculpt gesture. Positions are
+//! egui screen points; a ray sample pairs one with the viewport rect it came from.
 
 use eframe::egui;
 
@@ -45,6 +46,7 @@ impl SculptRaySample {
     }
 }
 
+/// Shift, and Control or Command folded into one flag.
 pub(super) fn modifier_flags(modifiers: egui::Modifiers) -> (bool, bool) {
     (modifiers.shift, modifiers.ctrl || modifiers.command)
 }
@@ -87,8 +89,10 @@ pub(super) struct SculptEventState {
     pub(super) progress: SculptDispatchResult,
 }
 
-// Exact comparison keeps every distinct pointer event; an epsilon could skip one.
-#[allow(clippy::float_cmp)]
+#[allow(
+    clippy::float_cmp,
+    reason = "Distinct pointer events must stay distinct; an epsilon could merge two."
+)]
 pub(super) fn pointer_changed(previous: [f32; 2], current: [f32; 2]) -> bool {
     previous != current
 }
@@ -100,6 +104,8 @@ pub(super) enum SculptSampleAdmission {
     Overflow,
 }
 
+/// Pairs each pointer event with the modifier state in force at that point. Without a
+/// `ModifiersChanged` event the frame's final modifiers seed the sequence.
 pub(super) fn collect_sculpt_pointer_events(
     events: &[egui::Event],
     previous_modifiers: egui::Modifiers,

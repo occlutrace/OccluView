@@ -124,3 +124,16 @@ fn frame_bbox_ignores_a_non_finite_bbox() {
         );
     }
 }
+
+#[test]
+fn frame_bbox_falls_back_to_default_when_the_bbox_radius_overflows() {
+    let bbox = Aabb::from_min_max(Vec3::splat(-1.0e38), Vec3::splat(1.0e38));
+
+    for preset in CameraPreset::ALL {
+        assert_eq!(
+            preset.frame_bbox(bbox, 45.0_f32.to_radians()),
+            Camera::default(),
+            "{preset:?}"
+        );
+    }
+}

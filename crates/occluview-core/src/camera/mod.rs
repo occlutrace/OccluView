@@ -1,10 +1,10 @@
 //! Orbit camera shared by the app, the shell preview and the thumbnail renderer.
 //!
 //! `target` is the view center; `orbit_pivot` is the point orbit gestures rotate
-//! around, so the two differ after a pan or a cursor-anchored zoom. `yaw` and
-//! `pitch` convert to a world-Y turn, with positive `pitch` raising the eye;
-//! `orientation` overrides that pair for free orbit, and orbit gestures wrap the
-//! angles to `[-π, π)` without a pole clamp.
+//! around, so the two differ after a pan or a cursor-anchored zoom. `pitch`
+//! rotates the view about world X, then `yaw` rotates it about world Y;
+//! positive `pitch` raises the eye. `orientation` overrides that pair for free
+//! orbit, and orbit gestures wrap the angles to `[-π, π)` without a pole clamp.
 //!
 //! Positions are in millimeters and angles in radians. The only projection is
 //! orthographic, sized by `orthographic_height`.
@@ -50,14 +50,14 @@ pub struct Camera {
     pub yaw: f32,
     /// Vertical orbit angle in radians; positive raises the eye.
     pub pitch: f32,
-    /// Free-orbit orientation; absent means derive from `yaw`/`pitch`.
+    /// Free-orbit orientation as a unit quaternion; absent means derive from `yaw`/`pitch`.
     pub orientation: Option<Quat>,
     /// Projection mode used to render the view.
     pub projection: CameraProjection,
     /// Visible height of the orthographic view in millimeters.
     pub orthographic_height: f32,
-    /// Vertical field of view in radians; the orthographic projection ignores it
-    /// and framing derives the eye distance from it.
+    /// Vertical field of view in radians, expected in `(0, π)`; the orthographic
+    /// projection ignores it and framing derives the eye distance from it.
     pub fovy: f32,
     /// Near clip distance in millimeters; orthographic `near` may be negative.
     pub near: f32,

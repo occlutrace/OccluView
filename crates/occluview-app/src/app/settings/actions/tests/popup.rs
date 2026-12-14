@@ -38,7 +38,6 @@ fn render_preferences_redraw_every_scene() -> anyhow::Result<()> {
     Ok(())
 }
 
-
 #[test]
 fn settings_show_no_text_about_the_save_format() -> anyhow::Result<()> {
     let ctx = egui::Context::default();
@@ -230,7 +229,6 @@ fn non_macos_settings_hide_the_smooth_scroll_action() -> anyhow::Result<()> {
     assert!(text_center(&visible.output, "Scroll").is_err());
     Ok(())
 }
-
 
 #[test]
 fn settings_toolbar_active_state_follows_popup_memory() -> anyhow::Result<()> {

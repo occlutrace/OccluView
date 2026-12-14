@@ -1,13 +1,12 @@
 //! Finite-cylinder subtraction for closed meshes (feature `robust-csg`).
 //!
 //! All meshes are indexed triangles in millimeters. `prepare_robust_solid`
-//! recovers closed shells, merging exactly coincident vertices and pairing
-//! even-count edge fans when the raw index graph is open or non-manifold,
-//! orients the shells, and rejects input that is not a closed solid. A split
-//! subtracts the finite cylinder and returns part A on the positive side of
-//! `SeparatorDisc::normal` and part B on the negative side; a component the
-//! cylinder does not touch goes to the side of its extent midpoint. Failures
-//! are `RobustCsgError` values.
+//! recovers closed shells, classifies them by signed volume, unions overlapping
+//! additive shells, subtracts contained voids, and rejects input that is not a
+//! closed solid. A split subtracts the finite cylinder and returns Part A on the
+//! positive side of `SeparatorDisc::normal` and Part B on the negative side; a
+//! source component the cylinder does not cut goes to the side of its extent
+//! midpoint. Failures are `RobustCsgError` values.
 
 use thiserror::Error;
 
@@ -69,7 +68,7 @@ pub struct SeparatorDisc {
 /// Failure of finite cylindrical-disc subtraction.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum RobustCsgError {
-    /// A supplied mesh, placement, or separator value is unusable.
+    /// A supplied mesh or separator value, or a derived mesh structure, is unusable.
     #[error("invalid robust CSG input: {reason}")]
     InvalidInput {
         /// What is wrong with the input.
@@ -96,10 +95,11 @@ pub enum RobustCsgError {
         /// Index of the offending component in result order.
         component: usize,
     },
-    /// Geometry enters the inset clearance cylinder around the separator.
+    /// The result mesh intersects the inset clearance cylinder around the separator,
+    /// or the intersection volume is not finite.
     #[error("result mesh intersects the interior of the separator clearance")]
     SeparatorClearanceLost,
-    /// An inward shell has no unique containing solid, or a shell has zero signed volume.
+    /// An inward shell is not a proper cavity of the additive solids.
     #[error("inward shell {shell} is not supported by the robust prepared-solid slice: {reason}")]
     AmbiguousShellWinding {
         /// Index of the shell among the prepared shells.
@@ -149,6 +149,7 @@ fn position_bounds(positions: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
 }
 
 mod disc_split;
+mod disjoint_set;
 mod fan_pairing;
 mod native_mesh;
 mod placement;

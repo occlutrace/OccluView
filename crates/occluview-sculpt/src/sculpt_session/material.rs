@@ -1,6 +1,7 @@
 //! Material coordinates: the opening-surface point each live vertex stands for.
 
-use super::kernel::topology_journal::{MaterialEdit, TopoJournal};
+use super::kernel::MaterialEdit;
+use super::TopoJournal;
 use super::*;
 
 fn plane_barycentric(point: DVec3, triangle: [DVec3; 3]) -> Option<[f64; 3]> {

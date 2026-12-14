@@ -94,9 +94,9 @@ type BridgeSplitComputeFn = dyn Fn(BridgeSplitJobInput) -> Result<CoreBridgeSpli
     + Sync;
 type BridgeSplitWarmFn = dyn Fn(Arc<Mesh>) -> Result<(), BridgeSplitToolError> + Send + Sync;
 
-pub(crate) struct BridgeSplitWarmFailure {
-    pub(crate) guard: BridgeSplitWarmGuard,
-    pub(crate) error: BridgeSplitToolError,
+pub(super) struct BridgeSplitWarmFailure {
+    pub(super) guard: BridgeSplitWarmGuard,
+    pub(super) error: BridgeSplitToolError,
 }
 
 struct PendingPreview {
@@ -179,6 +179,21 @@ struct WorkerMailboxState {
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
+impl WorkerMailboxState {
+    /// Drop queued work and latched results; active jobs finish on their own.
+    fn clear_session(&mut self) {
+        self.current_token = None;
+        self.pending = None;
+        self.warm_guard = None;
+        self.warm_token = None;
+        self.warmed_token = None;
+        self.failed_warm_token = None;
+        self.output = None;
+        self.warm_failure = None;
+        self.wake = None;
+    }
+}
+
 struct WorkerMailbox {
     id: u64,
     state: Mutex<WorkerMailboxState>,
@@ -209,6 +224,8 @@ fn shared_scheduler() -> Arc<BridgeSplitScheduler> {
     Arc::clone(BRIDGE_SPLIT_SCHEDULER.get_or_init(|| Arc::new(BridgeSplitScheduler::default())))
 }
 
+/// Production shares one scheduler for the whole process; under `cfg(test)` each
+/// worker gets its own so tests cannot contend for the job limit.
 fn worker_scheduler() -> Arc<BridgeSplitScheduler> {
     #[cfg(test)]
     {
@@ -236,7 +253,7 @@ impl Default for BridgeSplitWorker {
 }
 
 impl BridgeSplitWorker {
-    pub(crate) fn spawn() -> Self {
+    fn spawn() -> Self {
         let source_cache = Arc::new(Mutex::new(BridgeSplitSourceCache::default()));
         let compute = move |input: BridgeSplitJobInput| {
             let prepared = BridgeSplitSourceCache::get_or_prepare(
@@ -250,7 +267,7 @@ impl BridgeSplitWorker {
         Self::spawn_with_compute(compute)
     }
 
-    pub(crate) fn spawn_with_compute<F>(compute: F) -> Self
+    pub(super) fn spawn_with_compute<F>(compute: F) -> Self
     where
         F: Fn(BridgeSplitJobInput) -> Result<CoreBridgeSplitResult, BridgeSplitToolError>
             + Send
@@ -398,18 +415,7 @@ impl BridgeSplitWorker {
     /// Invalidate the current session; queued work is discarded, a running job keeps its slot.
     pub(crate) fn cancel(&mut self) {
         let mut scheduler = lock_recover(&self.scheduler.state);
-        {
-            let mut state = lock_recover(&self.mailbox.state);
-            state.current_token = None;
-            state.pending = None;
-            state.warm_guard = None;
-            state.warm_token = None;
-            state.warmed_token = None;
-            state.failed_warm_token = None;
-            state.output = None;
-            state.warm_failure = None;
-            state.wake = None;
-        }
+        lock_recover(&self.mailbox.state).clear_session();
         remove_ready(&mut scheduler, self.mailbox.id);
         let mut wakes = Vec::new();
         pump_scheduler(&self.scheduler, &mut scheduler, &mut wakes);
@@ -425,7 +431,7 @@ impl BridgeSplitWorker {
             .collect()
     }
 
-    pub(crate) fn poll_warm_failure(&mut self) -> Option<BridgeSplitWarmFailure> {
+    pub(super) fn poll_warm_failure(&mut self) -> Option<BridgeSplitWarmFailure> {
         lock_recover(&self.mailbox.state).warm_failure.take()
     }
 
@@ -458,16 +464,7 @@ impl Drop for BridgeSplitWorker {
             .remove(&self.mailbox.id)
             .and_then(|mailbox| mailbox.upgrade())
         {
-            let mut state = lock_recover(&mailbox.state);
-            state.current_token = None;
-            state.pending = None;
-            state.warm_guard = None;
-            state.warm_token = None;
-            state.warmed_token = None;
-            state.failed_warm_token = None;
-            state.output = None;
-            state.warm_failure = None;
-            state.wake = None;
+            lock_recover(&mailbox.state).clear_session();
         }
         remove_ready(&mut scheduler, self.mailbox.id);
         let mut wakes = Vec::new();
@@ -525,8 +522,8 @@ fn token_is(current: &Option<Arc<()>>, token: &Arc<()>) -> bool {
         .is_some_and(|candidate| Arc::ptr_eq(candidate, token))
 }
 
-fn same_session_target(preview: &BridgeSplitGuard, warm: BridgeSplitWarmGuard) -> bool {
-    preview.session_id == warm.session_id && preview.target == warm.target
+fn same_session_target(preview_guard: &BridgeSplitGuard, warm_guard: BridgeSplitWarmGuard) -> bool {
+    preview_guard.session_id == warm_guard.session_id && preview_guard.target == warm_guard.target
 }
 
 fn warm_failed_for(state: &WorkerMailboxState, preview: &BridgeSplitGuard) -> bool {

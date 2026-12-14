@@ -1,12 +1,7 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::float_cmp,
-    clippy::unwrap_used
-)]
+#![allow(clippy::expect_used)]
 
-use super::super::*;
+use super::test_support::{densifying_stroke, layer_mesh};
+use crate::app::OccluViewApp;
 use crate::app::app_test_support::test_app;
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushSession, BrushStroke};
 use crate::sculpt::sculpt_tool::{SculptSession, StrokeState};
@@ -19,15 +14,6 @@ use occluview_render::PreparedSceneTopology;
 use std::collections::VecDeque;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
-
-fn densifying_stroke() -> BrushStroke {
-    BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    }
-}
 
 fn additive_stroke() -> BrushStroke {
     BrushStroke {
@@ -139,6 +125,7 @@ fn start_stroke(app: &mut OccluViewApp, base: &Mesh) {
         release_pending: false,
         retained_samples: VecDeque::new(),
     });
+    app.workspace.scenes[0].document.unsaved_sculpt_stroke = true;
 }
 
 fn lay_dab_mid_stroke(app: &mut OccluViewApp, stroke: BrushStroke, mode: BrushMode) {
@@ -152,20 +139,6 @@ fn lay_dab_mid_stroke(app: &mut OccluViewApp, stroke: BrushStroke, mode: BrushMo
         assert!(worker.try_apply(stroke, mode), "the dab must be queued");
     }
     pump_until_quiescent(app);
-}
-
-fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
-    app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .meshes()
-        .iter()
-        .find(|entry| entry.id() == layer_id)
-        .expect("the layer")
-        .mesh
-        .clone()
 }
 
 fn layer_id_of(app: &OccluViewApp) -> SceneMeshId {
@@ -216,6 +189,7 @@ fn aborting_a_densified_stroke_leaves_no_partial_geometry_in_the_document() {
         committed_topology,
         "the committed document keeps its topology until the stroke finishes"
     );
+    assert!(app.workspace.scenes[0].document.has_unsaved_mesh_edits());
 
     app.active_context()
         .expect("live test scene")
@@ -360,7 +334,6 @@ fn undo_and_redo_a_committed_densifying_stroke() {
     let base = layer_mesh(&app, layer_id);
     let base_vertices = base.vertices().len();
     let base_triangles = base.triangle_count();
-    let base_topology = base.topology_id();
 
     lay_and_release_one_dab(&mut app, &base, densifying_stroke(), BrushMode::Smooth);
     let committed = layer_mesh(&app, layer_id);
@@ -395,7 +368,6 @@ fn undo_and_redo_a_committed_densifying_stroke() {
         "and redo puts the densified result back"
     );
     assert_eq!(redone.triangle_count(), committed_triangles);
-    let _ = base_topology;
 }
 
 #[test]

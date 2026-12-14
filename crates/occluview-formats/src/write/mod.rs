@@ -188,7 +188,10 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex position"));
     }
-    if writes_vertex_payload
+    // STL writes only a facet normal recomputed from the triangle positions
+    // and carries no texture coordinates, so a non-finite vertex normal or UV
+    // is not part of what it writes and cannot make the export invalid.
+    if format != MeshWriteFormat::StlBinary
         && options.include_normals
         && mesh
             .vertices()
@@ -197,7 +200,7 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex normal"));
     }
-    if writes_vertex_payload
+    if format != MeshWriteFormat::StlBinary
         && options.include_uvs
         && mesh.has_uvs()
         && mesh

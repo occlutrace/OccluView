@@ -1,5 +1,3 @@
-use super::lock_recover;
-use super::super::THUMBNAIL_JOB_GATE;
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Instant;
@@ -7,7 +5,10 @@ use std::time::Instant;
 #[cfg(test)]
 use std::time::Duration;
 
-// About twelve explorer files arrive at once; jobs mostly wait on the renderer.
+use super::lock_recover;
+use super::super::THUMBNAIL_JOB_GATE;
+
+// Explorer asks for about twelve thumbnails at once; jobs mostly wait on the renderer.
 const MAX_THUMBNAIL_JOB_LANES: usize = 12;
 
 pub(in crate::render_thumb) struct ThumbnailJobGate {
@@ -35,6 +36,7 @@ impl ThumbnailJobGateState {
     }
 }
 
+/// One acquired job lane; dropping it releases the lane to the next waiter.
 pub(in crate::render_thumb) struct ThumbnailJobPermit {
     gate: Arc<ThumbnailJobGateInner>,
 }
@@ -61,12 +63,18 @@ impl ThumbnailJobGate {
 
     /// Acquire a permit by `timeout`, or `None` if it expires.
     #[cfg(test)]
-    pub(in crate::render_thumb) fn acquire_timeout(&self, timeout: Duration) -> Option<ThumbnailJobPermit> {
+    pub(in crate::render_thumb) fn acquire_timeout(
+        &self,
+        timeout: Duration,
+    ) -> Option<ThumbnailJobPermit> {
         self.acquire_by(Instant::now() + timeout)
     }
 
     /// Acquire a permit by `deadline`, or `None` if it expires.
-    pub(in crate::render_thumb) fn acquire_by(&self, deadline: Instant) -> Option<ThumbnailJobPermit> {
+    pub(in crate::render_thumb) fn acquire_by(
+        &self,
+        deadline: Instant,
+    ) -> Option<ThumbnailJobPermit> {
         let mut state = lock_recover(&self.inner.state);
         let ticket = state.next_ticket;
         state.next_ticket = state.next_ticket.wrapping_add(1);

@@ -8,9 +8,12 @@ use super::bounded_capacity;
 use crate::error::FormatError;
 
 pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
-    let prefix = b"OFF BINARY";
-    let Some(rest) = bytes.strip_prefix(prefix) else {
-        return Err(FormatError::BadSignature {
+    // Skip the "OFF BINARY\n" header (11 bytes), plus the '\r' of a CRLF
+    // line ending: the counts begin after the newline, never inside them.
+    let header = b"OFF BINARY\n";
+    let cursor_start = header.len() + usize::from(bytes.starts_with(b"OFF BINARY\r\n"));
+    if bytes.len() < cursor_start + 12 {
+        return Err(FormatError::Truncated {
             format: "OFF (binary)",
             offset: 0,
         });
@@ -54,8 +57,8 @@ pub(super) fn read_binary(bytes: &[u8]) -> Result<Mesh, FormatError> {
     };
     let v_count = read_count(&mut cur)?;
     let f_count = read_count(&mut cur)?;
-    let edge_count = read_count(&mut cur)?;
-    if edge_count != 0 {
+    let edge_count = read_i32(bytes, &mut cur)?;
+    if edge_count > 0 {
         return Err(FormatError::Malformed {
             format: "OFF (binary)",
             offset: cur - 4,

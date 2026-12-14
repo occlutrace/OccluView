@@ -12,27 +12,37 @@ fn repo_file(path: &str) -> String {
 }
 
 fn registry_key<'a, 'input>(document: &'a Document<'input>, key: &str) -> Option<Node<'a, 'input>> {
+    // The package installs perMachine, so every shell key is under HKLM.
     document.descendants().find(|node| {
         node.is_element()
             && node.tag_name().name() == "RegistryKey"
+            && node.attribute("Root") == Some("HKLM")
             && node
                 .attribute("Key")
                 .is_some_and(|value| expand_wix_value(document, value) == key)
     })
 }
 
+fn wix_definitions(document: &Document<'_>) -> Vec<(String, String)> {
+    document
+        .descendants()
+        .filter_map(|node| node.pi())
+        .filter(|instruction| instruction.target == "define")
+        .filter_map(|instruction| instruction.value)
+        .filter_map(|definition| definition.split_once('='))
+        .map(|(name, value)| {
+            (
+                name.trim().to_owned(),
+                value.trim().trim_matches('"').to_owned(),
+            )
+        })
+        .collect()
+}
+
 fn expand_wix_value(document: &Document<'_>, value: &str) -> String {
     let mut expanded = value.to_owned();
-    for instruction in document.descendants().filter_map(|node| node.pi()) {
-        let Some(definition) = instruction.value.filter(|_| instruction.target == "define") else {
-            continue;
-        };
-        let Some((name, value)) = definition.split_once('=') else {
-            continue;
-        };
-        let name = name.trim();
-        let value = value.trim().trim_matches('"');
-        expanded = expanded.replace(&format!("$(var.{name})"), value);
+    for (name, definition) in wix_definitions(document) {
+        expanded = expanded.replace(&format!("$(var.{name})"), &definition);
     }
     expanded
 }
@@ -109,31 +119,22 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         assert!(registry_key(wix, &key).is_some());
     }
     let dot_extension_key = format!("Software\\Classes\\.{extension}");
-    if owns_extension(extension) {
-        assert_eq!(
-            registry_value(wix, &dot_extension_key, None).as_deref(),
-            Some(progid.as_str()),
-            "the owned extension must resolve to its Open with ProgID"
-        );
-        for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
-            let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
-            let system = format!(
-                "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
-            );
-            assert!(registry_key(wix, &direct).is_some());
-            assert!(registry_key(wix, &system).is_some());
-        }
-    } else {
-        assert_eq!(registry_value(wix, &dot_extension_key, None), None);
+    let owned = owns_extension(extension);
+    assert_eq!(
+        registry_value(wix, &dot_extension_key, None).as_deref(),
+        owned.then_some(progid.as_str()),
+        "the extension default names the ProgID only for an owned extension"
+    );
+    if !owned {
         assert!(registry_key(wix, &format!("{dot_extension_key}\\DefaultIcon")).is_none());
-        for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
-            let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
-            let system = format!(
-                "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
-            );
-            assert!(registry_key(wix, &direct).is_none());
-            assert!(registry_key(wix, &system).is_none());
-        }
+    }
+    for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
+        let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
+        let system = format!(
+            "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
+        );
+        assert_eq!(registry_key(wix, &direct).is_some(), owned);
+        assert_eq!(registry_key(wix, &system).is_some(), owned);
     }
 
     let edit_key =
@@ -193,10 +194,10 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
         assert_supported_registry_entry(&wix, extension);
     }
 
-    assert!(OFFERED_ONLY_EXTENSIONS.is_empty());
-    for extension in ["stl", "ply", "obj", "glb"] {
-        assert!(owns_extension(extension));
-    }
+    assert!(
+        OFFERED_ONLY_EXTENSIONS.is_empty(),
+        "every supported extension must be owned by the shell"
+    );
     assert!(
         registry_key(
             &wix,
@@ -232,30 +233,47 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
     ));
     for extension in SUPPORTED_EXTENSIONS {
         let dot_extension = format!("HKEY_CLASSES_ROOT\\.{extension}");
-        if owns_extension(extension) {
-            assert_eq!(
-                registry_string_value(&manual, &dot_extension, "@"),
-                Some(format!("MeshFile.{}", progid_extension(extension)))
-            );
-        } else {
-            assert_eq!(registry_string_value(&manual, &dot_extension, "@"), None);
+        let owned = owns_extension(extension);
+        assert_eq!(
+            registry_string_value(&manual, &dot_extension, "@"),
+            owned.then(|| format!("MeshFile.{}", progid_extension(extension)))
+        );
+        if !owned {
             assert!(!registry_section_exists(
                 &manual,
                 &format!("{dot_extension}\\DefaultIcon")
             ));
-            for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
-                assert!(!registry_section_exists(
-                    &manual,
-                    &format!("{dot_extension}\\ShellEx\\{category}")
-                ));
-                assert!(!registry_section_exists(
-                    &manual,
-                    &format!(
-                        "HKEY_CLASSES_ROOT\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
-                    )
-                ));
-            }
         }
+        for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
+            let direct = format!("{dot_extension}\\ShellEx\\{category}");
+            let system = format!(
+                "HKEY_CLASSES_ROOT\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
+            );
+            assert_eq!(registry_section_exists(&manual, &direct), owned);
+            assert_eq!(registry_section_exists(&manual, &system), owned);
+        }
+    }
+}
+
+#[test]
+fn open_with_lists_cover_every_supported_extension() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let manual = repo_file("install/occluview-shell-registration.reg");
+    let key = "Software\\Classes\\Applications\\occluview.exe\\SupportedTypes";
+    let manual_key = "HKEY_CLASSES_ROOT\\Applications\\occluview.exe\\SupportedTypes";
+    for extension in SUPPORTED_EXTENSIONS {
+        let name = format!(".{extension}");
+        assert_eq!(
+            registry_value(&wix, key, Some(name.as_str())).as_deref(),
+            Some(""),
+            "the MSI Open with list offers {name}"
+        );
+        assert_eq!(
+            registry_string_value(&manual, manual_key, name.as_str()).as_deref(),
+            Some(""),
+            "the manual registration Open with list offers {name}"
+        );
     }
 }
 
@@ -288,16 +306,45 @@ fn the_shipped_icon_entries_match_the_declared_icon_list() {
     );
 }
 
-fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
-    document
+#[test]
+fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let sequence = wix
         .descendants()
-        .filter_map(|node| node.pi())
-        .filter(|instruction| instruction.target == "define")
-        .filter_map(|instruction| instruction.value)
-        .filter_map(|definition| definition.split_once('='))
-        .find_map(|(defined_name, value)| {
-            (defined_name.trim() == name).then(|| value.trim().trim_matches('"').to_owned())
-        })
+        .find(|node| node.is_element() && node.tag_name().name() == "InstallExecuteSequence")
+        .expect("the execute sequence is declared");
+    for action in [
+        "AppendPrivateVersionCandidate",
+        "AcceptPrivateVersionCandidate",
+    ] {
+        let custom = sequence
+            .children()
+            .find(|node| {
+                node.is_element()
+                    && node.tag_name().name() == "Custom"
+                    && node.attribute("Action") == Some(action)
+            })
+            .expect("the candidate property action runs in the execute sequence");
+        let condition = custom
+            .text()
+            .map(str::trim)
+            .expect("the candidate property action carries a condition");
+        assert!(
+            condition.contains("$(var.IsPrivateCandidate)"),
+            "{action} must stay limited to the candidate ProductCodes"
+        );
+        assert!(
+            !condition.contains("OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED"),
+            "{action} must not depend on a UI sequence marker in the execute sequence"
+        );
+    }
+}
+
+fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
+    wix_definitions(document)
+        .into_iter()
+        .find_map(|(defined_name, value)| (defined_name == name).then_some(value))
 }
 
 #[test]
@@ -336,10 +383,29 @@ fn linux_mime_metadata_preserves_supported_types() {
                 && node.attribute("pattern") == Some(pattern)
         }));
     }
+
+    let off = mime
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "mime-type"
+                && node.attribute("type") == Some("application/x-off")
+        })
+        .expect("the OFF MIME type is declared");
+    for pattern in ["*.off", "*.OFF"] {
+        assert!(off.children().any(|node| {
+            node.is_element()
+                && node.tag_name().name() == "glob"
+                && node.attribute("pattern") == Some(pattern)
+        }));
+    }
 }
 
 #[cfg(target_os = "linux")]
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the fixture builds a complete package tree before one checker run"
+)]
 #[test]
 fn check_deb_reports_missing_readme() {
     use std::os::unix::fs::PermissionsExt;
@@ -414,6 +480,7 @@ fn check_deb_reports_missing_readme() {
         "model-obj.svg",
         "model-gltf-binary.svg",
         "application-x-ply.svg",
+        "application-x-off.svg",
     ] {
         write_file(
             &package.join(format!("usr/share/icons/hicolor/scalable/mimetypes/{icon}")),
@@ -517,50 +584,87 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
 }
 
 #[test]
-fn diagnostic_events_keep_a_fixed_privacy_safe_shape() {
-    use crate::shell_diagnostics::{
-        ShellDiagnosticAdapter, Component, ShellDiagnosticEvent,
-        ShellDiagnosticEventInput, ShellDiagnosticOutcome, ShellDiagnosticProcess,
-        ShellDiagnosticStage,
-    };
-
-    let event = ShellDiagnosticEvent::normal(
-        ShellDiagnosticEventInput {
-            component: Component::Preview,
-            stage: ShellDiagnosticStage::BitmapPublish,
-            adapter: ShellDiagnosticAdapter::Hardware,
-            elapsed_ms: 18,
-        },
-        ShellDiagnosticOutcome::Completed,
-        ShellDiagnosticProcess {
-            timestamp_unix_ms: 1_725_000_001,
-            process_id: 42,
-        },
-    )
-    .json_line();
-    let parsed: serde_json::Value = serde_json::from_str(&event).expect("diagnostic JSON parses");
-
-    for (field, expected) in [
-        ("component", "preview"),
-        ("stage", "bitmap_publish"),
-        ("outcome", "completed"),
-        ("adapter", "hardware"),
-    ] {
-        assert_eq!(parsed[field], expected);
-    }
-    assert_eq!(parsed["elapsed_ms"], 18);
-    for field in ["path", "filename", "driver", "error"] {
-        assert!(parsed.get(field).is_none(), "diagnostics omit {field}");
-    }
+fn workspace_repository_is_the_public_repository() {
+    assert_eq!(
+        env!("CARGO_PKG_REPOSITORY"),
+        "https://github.com/occlutrace/OccluView"
+    );
 }
 
 #[cfg(windows)]
 #[test]
-#[allow(clippy::panic)]
-fn com_entry_returns_the_fallback_when_the_body_panics() {
-    let value = crate::com::com_entry("test::body_returns", || 0_u32, || 7);
-    assert_eq!(value, 7, "a successful COM body returns its result");
+fn shell_registration_clsids_match_the_com_server() {
+    let wix_source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&wix_source).expect("WiX source is well-formed XML");
+    assert_eq!(
+        wix_variable(&wix, "ShellClsid").as_deref(),
+        Some(crate::com::OCCLUVIEW_THUMBNAIL_CLSID)
+    );
+    assert_eq!(
+        wix_variable(&wix, "PreviewClsid").as_deref(),
+        Some(crate::com::OCCLUVIEW_PREVIEW_CLSID)
+    );
 
-    let caught = crate::com::com_entry("test::body_panics", || 0_u32, || panic!("boom"));
-    assert_eq!(caught, 0, "a COM entry converts a panic into its fallback");
+    let manual = repo_file("install/occluview-shell-registration.reg");
+    for clsid in [
+        crate::com::OCCLUVIEW_THUMBNAIL_CLSID,
+        crate::com::OCCLUVIEW_PREVIEW_CLSID,
+    ] {
+        assert!(registry_section_exists(
+            &manual,
+            &format!("HKEY_CLASSES_ROOT\\CLSID\\{clsid}")
+        ));
+    }
+}
+
+#[test]
+fn workflow_secrets_and_tokens_stay_in_their_steps() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let mut workflows = std::fs::read_dir(&root)
+        .expect("the workflow directory is readable")
+        .map(|entry| entry.expect("the workflow entry is readable").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "yml"))
+        .collect::<Vec<_>>();
+    workflows.sort();
+    assert!(!workflows.is_empty(), "the repository has workflow files");
+
+    for path in workflows {
+        let file = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("workflow file names are UTF-8");
+        let source = std::fs::read_to_string(&path).expect("the workflow is readable");
+        let workflow: serde_yaml_ng::Value =
+            serde_yaml_ng::from_str(&source).expect("the workflow is well-formed YAML");
+
+        assert_environment_is_free(&workflow["env"], file, "top level");
+        for (name, job) in workflow["jobs"].as_mapping().into_iter().flatten() {
+            let name = name.as_str().expect("job names are strings");
+            assert_environment_is_free(&job["env"], file, name);
+            for step in job["steps"].as_sequence().into_iter().flatten() {
+                let Some(run) = step["run"].as_str() else {
+                    continue;
+                };
+                let Some(decode) = run.find("base64 --decode") else {
+                    continue;
+                };
+                let umask = run.find("umask 077");
+                assert!(
+                    umask.is_some_and(|umask| umask < decode),
+                    "{file}: a {name} step decodes data before setting umask 077"
+                );
+            }
+        }
+    }
+}
+
+fn assert_environment_is_free(env: &serde_yaml_ng::Value, file: &str, scope: &str) {
+    for (key, value) in env.as_mapping().into_iter().flatten() {
+        let key = key.as_str().unwrap_or("<non-string>");
+        let value = value.as_str().unwrap_or_default();
+        assert!(
+            !value.contains("secrets.") && !value.contains("github.token"),
+            "{file}: the {scope} environment must not carry {key}"
+        );
+    }
 }

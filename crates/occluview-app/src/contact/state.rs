@@ -10,7 +10,7 @@ use std::sync::Arc;
 use crate::align::align_geometry::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
 
-pub(crate) use super::packing::{contact_field_width, world_soup, CONTACT_FIELD_TEXTURE_WIDTH};
+pub(crate) use super::packing::{contact_field_width, CONTACT_FIELD_TEXTURE_WIDTH};
 pub(crate) use super::readout::{field_value_at, reading_of};
 pub(crate) use super::selection::{
     antagonist_candidates, antagonist_for, can_read_contacts, contact_job_keys,
@@ -111,8 +111,8 @@ pub(crate) struct ContactState {
     mode: ContactMode,
     load_mm: f64,
     flatten_patches: bool,
-    /// Status explains an unusable side rather than a measurement.
-    unusable_override: bool,
+    /// A status chosen by a caller rather than produced by a worker result.
+    override_active: bool,
     status: Option<ContactStatus>,
     fields: Vec<ContactLayerField>,
     measured: Option<ContactJobKeys>,
@@ -121,7 +121,7 @@ pub(crate) struct ContactState {
     held: bool,
     stats: Option<ContactStats>,
     worker: Option<ContactWorker>,
-    pub(crate) geometry: AlignGeometry,
+    geometry: AlignGeometry,
     next_revision: u64,
     details_open: bool,
 }
@@ -133,7 +133,7 @@ impl Default for ContactState {
             mode: ContactMode::Marks,
             load_mm: TIGHTNESS.load_mm,
             flatten_patches: false,
-            unusable_override: false,
+            override_active: false,
             status: None,
             fields: Vec::new(),
             measured: None,
@@ -191,43 +191,45 @@ impl ContactState {
         &self.fields
     }
 
+    /// Cache for the world-space arrays a measurement needs.
+    pub(crate) fn geometry_mut(&mut self) -> &mut AlignGeometry {
+        &mut self.geometry
+    }
+
     pub(crate) fn open(&mut self, pair: ContactPair) {
         self.pair = Some(pair);
         self.load_mm = self.mode.law().load_mm;
-        self.fields.clear();
-        self.measured = None;
+        self.drop_fields();
         self.in_flight = None;
         self.failed = None;
-        self.stats = None;
         self.status = Some(ContactStatus::Measuring);
     }
 
     pub(crate) fn close(&mut self) -> Option<ContactPair> {
-        self.fields.clear();
-        self.measured = None;
+        self.drop_fields();
         self.in_flight = None;
         self.failed = None;
-        self.stats = None;
         self.status = None;
         self.pair.take()
     }
 
     pub(crate) fn status_override(&mut self, status: ContactStatus) {
         self.status = Some(status);
-        self.unusable_override = true;
+        self.override_active = true;
     }
 
-    /// Drop an unusable override once both sides are readable; returns whether the status changed.
-    pub(crate) fn clear_unusable_override(&mut self) -> bool {
-        if !self.unusable_override {
+    /// Drop an override set by `status_override`; returns whether one was active.
+    /// An unusable status becomes `None`, or `Remeasuring` after dropping stored fields.
+    pub(crate) fn clear_status_override(&mut self) -> bool {
+        if !self.override_active {
             return false;
         }
-        self.unusable_override = false;
+        self.override_active = false;
         if matches!(
             self.status,
             Some(ContactStatus::SubjectUnusable | ContactStatus::AntagonistUnusable)
         ) {
-            // Hiding changes neither geometry nor pose, so the old keys still match.
+            // Hiding leaves geometry and pose unchanged, so the same keys rebuild the dropped fields.
             if self.fields.is_empty() {
                 self.status = None;
             } else {
@@ -240,8 +242,8 @@ impl ContactState {
     }
 
     #[cfg(test)]
-    pub(crate) fn has_unusable_override(&self) -> bool {
-        self.unusable_override
+    pub(crate) fn has_status_override(&self) -> bool {
+        self.override_active
     }
 
     pub(crate) fn set_load_mm(&mut self, load_mm: f64) -> bool {
@@ -354,20 +356,16 @@ impl ContactState {
             return false;
         }
         self.in_flight = None;
-        self.fields.clear();
-        self.measured = None;
+        self.drop_fields();
         self.failed = Some(keys);
-        self.stats = None;
         self.status = Some(ContactStatus::Failed(failure));
         true
     }
 
     pub(crate) fn mark_unavailable(&mut self, keys: ContactJobKeys) {
         self.in_flight = None;
-        self.fields.clear();
-        self.measured = None;
+        self.drop_fields();
         self.failed = Some(keys);
-        self.stats = None;
         self.status = Some(ContactStatus::Failed(ContactFailure::WorkerFailed));
     }
 

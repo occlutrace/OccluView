@@ -14,7 +14,7 @@ pub enum ShellError {
     Render(#[from] occluview_render::RenderError),
 
     /// Win32, file, or preview-state failure carrying an operator message.
-    #[error("win32 error: {0}")]
+    #[error("{0}")]
     Platform(String),
 }
 
@@ -31,14 +31,6 @@ impl From<occluview_thumbnail::ThumbnailError> for ShellError {
 mod error_contract {
     use super::*;
 
-    fn variant_name(error: &ShellError) -> &'static str {
-        match error {
-            ShellError::Format(_) => "Format",
-            ShellError::Render(_) => "Render",
-            ShellError::Platform(_) => "Win32",
-        }
-    }
-
     #[test]
     fn every_shell_error_variant_renders_an_operator_message() {
         let variants = [
@@ -49,7 +41,6 @@ mod error_contract {
             ShellError::Platform("the shell call failed".to_string()),
         ];
         for variant in &variants {
-            assert!(!variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
@@ -57,5 +48,11 @@ mod error_contract {
                 "operator message names an internal crate: {message:?}"
             );
         }
+    }
+
+    #[test]
+    fn platform_message_is_rendered_without_a_win32_prefix() {
+        let error = ShellError::Platform("a preview call failed".to_string());
+        assert_eq!(error.to_string(), "a preview call failed");
     }
 }

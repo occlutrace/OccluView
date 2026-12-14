@@ -3,7 +3,7 @@
 use eframe::egui;
 
 use crate::align::align_panel::AlignPanelAction;
-use crate::align::align_worker::{AlignSettings, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM};
+use crate::align::settings::{AlignSettings, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM};
 use crate::ui::icons::AppIcon;
 use crate::{align::align_overlay, ui::ui_theme};
 

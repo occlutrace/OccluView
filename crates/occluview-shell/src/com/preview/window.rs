@@ -53,7 +53,7 @@ unsafe extern "system" fn preview_window_proc(
     )
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one arm per window message")]
 unsafe fn preview_window_proc_body(
     hwnd: HWND,
     message: u32,
@@ -90,21 +90,23 @@ unsafe fn preview_window_proc_body(
         }
         WM_RBUTTONDOWN => {
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
-                let point = point_from_lparam(lparam);
-                handler.begin_drag(PreviewDragMode::Orbit, point);
-                // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
-                let _ = unsafe { SetKeyboardFocus(Some(hwnd)) };
-                unsafe { SetCapture(hwnd) }; // SAFETY: released on the owning thread.
+                begin_pointer_drag(
+                    &handler,
+                    hwnd,
+                    PreviewDragMode::Orbit,
+                    point_from_lparam(lparam),
+                );
                 return LRESULT(0);
             }
         }
         WM_MBUTTONDOWN => {
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
-                let point = point_from_lparam(lparam);
-                handler.begin_drag(PreviewDragMode::Pan, point);
-                // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
-                let _ = unsafe { SetKeyboardFocus(Some(hwnd)) };
-                unsafe { SetCapture(hwnd) }; // SAFETY: released on the owning thread.
+                begin_pointer_drag(
+                    &handler,
+                    hwnd,
+                    PreviewDragMode::Pan,
+                    point_from_lparam(lparam),
+                );
                 return LRESULT(0);
             }
         }
@@ -119,17 +121,16 @@ unsafe fn preview_window_proc_body(
         WM_RBUTTONUP => {
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 let point = point_from_lparam(lparam);
-                // A right drag orbits; only a stationary right-click opens the menu.
-                let dragged = handler.drag_moved.get();
-                handler.end_drag();
-                let _ = unsafe { ReleaseCapture() }; // SAFETY: set on this thread for this window.
-                if !dragged {
+                if !finish_pointer_drag(&handler) {
                     handler.show_context_menu(hwnd, point);
                 }
                 return LRESULT(0);
             }
         }
         WM_KEYDOWN => {
+            if is_auto_repeat(lparam) {
+                return LRESULT(0);
+            }
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 match wparam.0 as u32 {
                     VK_F => {
@@ -147,10 +148,7 @@ unsafe fn preview_window_proc_body(
         WM_MBUTTONUP => {
             if let Some(handler) = preview_handler_from_hwnd(hwnd) {
                 let point = point_from_lparam(lparam);
-                let dragged = handler.drag_moved.get();
-                handler.end_drag();
-                let _ = unsafe { ReleaseCapture() }; // SAFETY: set on this thread for this window.
-                if !dragged {
+                if !finish_pointer_drag(&handler) {
                     let _ = handler.focus_preview_point(point);
                 }
                 return LRESULT(0);
@@ -229,7 +227,28 @@ fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<Prev
     }
 }
 
-#[allow(clippy::cast_sign_loss)]
+/// Start a pointer drag and give the preview child focus and capture.
+fn begin_pointer_drag(handler: &PreviewHandler, hwnd: HWND, mode: PreviewDragMode, point: POINT) {
+    handler.begin_drag(mode, point);
+    // SAFETY: `hwnd` is the live preview child; focus and capture act on it only.
+    let _ = unsafe { SetKeyboardFocus(Some(hwnd)) };
+    unsafe { SetCapture(hwnd) }; // SAFETY: released on the owning thread.
+}
+
+/// End a pointer drag and report whether the pointer moved since it began.
+fn finish_pointer_drag(handler: &PreviewHandler) -> bool {
+    let dragged = handler.drag_moved.get();
+    handler.end_drag();
+    let _ = unsafe { ReleaseCapture() }; // SAFETY: set on this thread for this window.
+    dragged
+}
+
+/// Whether a key message marks an OS auto-repeat.
+fn is_auto_repeat(lparam: LPARAM) -> bool {
+    lparam.0 & (1_isize << 30) != 0
+}
+
+#[expect(clippy::cast_sign_loss, reason = "LPARAM packs two signed coordinates")]
 fn point_from_lparam(lparam: LPARAM) -> POINT {
     let bits = lparam.0 as u32;
     POINT {
@@ -251,6 +270,34 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE,
     };
+
+    #[test]
+    fn auto_repeat_key_messages_are_recognized() {
+        assert!(is_auto_repeat(LPARAM(1 << 30)), "bit 30 marks an auto-repeat");
+        assert!(!is_auto_repeat(LPARAM(0)), "the first key-down is not a repeat");
+    }
+
+    #[test]
+    fn mouse_messages_decode_signed_point_and_wheel_delta() {
+        let x = u32::from(u16::from_ne_bytes((-3_i16).to_ne_bytes()));
+        let y = u32::from(u16::from_ne_bytes((-1_i16).to_ne_bytes()));
+        let packed = isize::try_from(x | (y << 16)).expect("packed coordinates fit an LPARAM");
+        let point = point_from_lparam(LPARAM(packed));
+        assert_eq!((point.x, point.y), (-3, -1), "both coordinates keep their sign");
+        assert_eq!(
+            wheel_delta_from_wparam(
+                WPARAM(usize::try_from(120_u32 << 16).expect("wheel delta fits")),
+            ),
+            120
+        );
+        assert_eq!(
+            wheel_delta_from_wparam(
+                WPARAM(usize::try_from(0xFF88_u32 << 16).expect("wheel delta fits")),
+            ),
+            -120,
+            "a negative wheel delta keeps its sign"
+        );
+    }
 
     #[test]
     fn window_callback_survives_the_hosts_final_release() {

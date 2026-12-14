@@ -1,9 +1,10 @@
-//! Colour, height and action of the sculpt cursor per brush mode.
+//! Color, height and action of the sculpt cursor per brush mode.
 
-use super::super::egui;
 use crate::sculpt::sculpt_kernel::BrushMode;
+use eframe::egui;
 use occluview_render::sculpt_tool_length;
 
+/// Height of the flat Relax and Smooth bodies as a share of the brush radius.
 const SCULPT_IRON_HEIGHT_SHARE: f32 = 0.22;
 
 pub(super) fn sculpt_cursor_color(mode: BrushMode) -> egui::Color32 {
@@ -15,6 +16,7 @@ pub(super) fn sculpt_cursor_color(mode: BrushMode) -> egui::Color32 {
     }
 }
 
+/// Linear RGBA of `color` mixed three quarters toward white.
 pub(super) fn sculpt_cursor_linear_rgba(color: egui::Color32) -> [f32; 4] {
     const WHITE_WASH: f32 = 0.75;
     let linear = egui::Rgba::from(color);
@@ -35,6 +37,7 @@ pub(super) fn sculpt_cursor_height(mode: BrushMode, strength: f32, radius: f32) 
     }
 }
 
+/// Tool-shader action flags `[invert, flatten]` for one brush mode.
 pub(super) fn sculpt_cursor_action(mode: BrushMode) -> [f32; 2] {
     match mode {
         BrushMode::Add => [0.0, 0.0],

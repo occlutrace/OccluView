@@ -1,9 +1,11 @@
 use super::super::*;
 
+/// Square XY grid of `half_cells` cells from center to edge with one center vertex raised by `spike_height`.
 pub(super) fn grid_session(half_cells: usize, spacing: f64, spike_height: f64) -> SculptSession {
     grid_session_with_offset_spike(half_cells, spacing, spike_height, 0)
 }
 
+/// As `grid_session`, with the raised vertex shifted by `spike_offset_x` cells along X.
 pub(super) fn grid_session_with_offset_spike(
     half_cells: usize,
     spacing: f64,
@@ -41,6 +43,7 @@ pub(super) fn grid_session_with_offset_spike(
     SculptSession::new(verts, tris).expect("valid mesh fixture")
 }
 
+/// Wavy sheet in the XY plane for brush tests on non-planar geometry.
 pub(super) fn irregular_sheet_session() -> SculptSession {
     let side = 17;
     let spacing = 0.8;
@@ -97,6 +100,7 @@ pub(super) fn assert_live_normal_buffers_match(
     }
 }
 
+/// Square XY grid whose height is `slope * x`.
 pub(super) fn tilted_grid_session(half_cells: usize, spacing: f64, slope: f64) -> SculptSession {
     let side = half_cells * 2 + 1;
     let mut verts = Vec::with_capacity(side * side * 3);
@@ -123,6 +127,7 @@ pub(super) fn tilted_grid_session(half_cells: usize, spacing: f64, slope: f64) -
     SculptSession::new(verts, tris).expect("valid mesh fixture")
 }
 
+/// Closed slab with its top layer on the origin plane and vertical rim walls.
 pub(super) fn closed_slab_session(half_cells: usize, spacing: f64, thickness: f64) -> SculptSession {
     let side = half_cells * 2 + 1;
     let mut verts = Vec::with_capacity(2 * side * side * 3);
@@ -193,10 +198,30 @@ pub(super) fn closed_slab_session(half_cells: usize, spacing: f64, thickness: f6
     SculptSession::new(verts, tris).expect("valid mesh fixture")
 }
 
+/// Raw vertex id at cell offset `(x, y)` from the grid center.
 pub(super) fn grid_vertex(half_cells: usize, x: usize, y: usize) -> u32 {
     ((y + half_cells) * (half_cells * 2 + 1) + x + half_cells) as u32
 }
 
+/// Four by four vertex grid in the XY plane with two triangles per cell.
+pub(super) fn four_by_four_grid_mesh() -> (Vec<f32>, Vec<u32>) {
+    let mut verts = Vec::new();
+    let mut tris = Vec::new();
+    for y in 0..4 {
+        for x in 0..4 {
+            verts.extend_from_slice(&[x as f32, y as f32, 0.0]);
+        }
+    }
+    for y in 0..3 {
+        for x in 0..3 {
+            let a = y * 4 + x;
+            tris.extend_from_slice(&[a, a + 1, a + 5, a, a + 5, a + 4]);
+        }
+    }
+    (verts, tris)
+}
+
+/// Two perpendicular cube faces meeting at a shared crease.
 pub(super) fn cube_crease_session() -> SculptSession {
     let faces = [
         [
@@ -323,7 +348,7 @@ pub(super) fn assert_rows(session: &SculptSession) {
     }
 }
 
-/// Square, vertical-walled post sheet. Returns the session, rim id and centre id.
+/// Square, vertical-walled post sheet. Returns the session, rim id and center id.
 pub(super) fn post_session(half: isize, post: isize, spacing: f64, height: f64) -> (SculptSession, u32, u32) {
     use std::collections::HashMap;
     fn vertex(
@@ -394,7 +419,7 @@ pub(super) fn run_long_remesh_stroke(session: &mut SculptSession) {
     }
 }
 
-/// Manifold, upward-facing and in-band check for a flat sheet in the XY plane; `target` is the remesh edge length in millimeters.
+/// Upward-facing and manifold check for a flat sheet in the XY plane; also bounds every edge loosely around `target`, the remesh edge length in millimeters.
 pub(super) fn assert_flat_sheet_invariants(session: &SculptSession, target: f64) {
     use std::collections::BTreeMap;
     let mut edges: BTreeMap<(u32, u32), (usize, i32)> = BTreeMap::new();
