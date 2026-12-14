@@ -13,24 +13,25 @@
 // pattern per texel, read with `textureLoad` in the vertex stage, never
 // sampled or filtered.
 //
-// The field is a signed distance in millimetres per vertex: positive is a gap
-// to the opposing surface, zero is exact touch, negative is penetration.
-// `vs_main` decodes it, the varying interpolates it, and `fs_main` looks the
-// colour up per fragment in `contact_ramp_color`.
+// The field holds the signed contact measurement per vertex, in millimeters:
+// positive is the Euclidean gap to the opposing surface, negative is the
+// local normal-projected penetration depth. `vs_main` decodes it, the varying
+// interpolates it, and `fs_main` looks the color up per fragment in
+// `contact_ramp_color`.
 
 const POINT_SPLAT_RADIUS_PX: f32 = 3.5;
 const BACKFACE_INSPECTION_TINT: vec3<f32> = vec3<f32>(0.52, 0.60, 0.66);
 // Flat neutral material shown when `show_vertex_colors` is off: a scan that is
 // colored or textured but displayed as plain material. Must match
-// `occluview_core::scene::material::DEFAULT_UNTEXTURED_MESH_TINT` (pinned by
-// `neutral_material_matches_the_core_untextured_tint` in mesh_uniform.rs).
+// `occluview_core::DEFAULT_UNTEXTURED_MESH_TINT` (pinned by
+// `neutral_material_matches_the_core_untextured_tint` in `mesh_uniform/tests.rs`).
 const NEUTRAL_MATERIAL_RGB: vec3<f32> = vec3<f32>(0.82, 0.68, 0.42);
 
 // How much studio lighting a measured colour map keeps, so most of the uploaded
 // hue reaches the screen: the heatmap is metrology, not a clay material.
 const MEASURED_MAP_SHADE: f32 = 0.42;
 // Extra form for a measured map, folded into the shared shading factor so the
-// map's hue is scaled, never shifted (pinned by `measured_map.rs`).
+// map's hue is scaled, never shifted (pinned by `tests/measured_map.rs`).
 const MEASURED_MAP_FORM: f32 = 0.42;
 // A scalar gloss term gives cusps a controlled highlight without adding white
 // to the measured RGB channels and corrupting the deviation hue.
@@ -117,10 +118,10 @@ struct VertexOut {
     @location(3) world_pos: vec3<f32>,
     @location(4) splat_uv: vec2<f32>,
     @location(5) splat_enabled: f32,
-    // Signed contact field in millimetres for this vertex, or 0 when the layer
-    // paints no contact field. Interpolated: the FIELD is linear across a
-    // triangle, so its value at a fragment is exact, and the non-linear ramp is
-    // looked up from it per fragment rather than interpolated as a colour.
+    // Signed contact measurement in millimeters for this vertex, or 0 when the
+    // layer paints no contact field. The per-vertex measurements are
+    // interpolated across the triangle; the non-linear ramp is evaluated per
+    // fragment from that value, not interpolated as a color.
     @location(6) contact_mm: f32,
 };
 
@@ -163,6 +164,18 @@ fn point_splat_corner(vertex_index: u32) -> vec2<f32> {
         return vec2<f32>(1.0, -1.0);
     }
     return vec2<f32>(1.0, 1.0);
+}
+
+// Base color before tint and light: neutral material, texture, or vertex color.
+// `fs_main` and `fs_ghost` share it so the ghost matches the solid pass.
+fn surface_base_color(vertex_color: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
+    if (mesh_uniform.show_vertex_colors == 0u) {
+        return vec4<f32>(NEUTRAL_MATERIAL_RGB, 1.0);
+    }
+    if (mesh_uniform.has_texture != 0u && mesh_uniform.show_texture != 0u) {
+        return textureSample(mesh_texture, mesh_sampler, uv);
+    }
+    return vec4<f32>(vertex_color.rgb, 1.0);
 }
 
 fn vertex_out(
@@ -348,19 +361,9 @@ fn fs_main(
     );
 
     // Base color: neutral material, textured, or vertex color.
-    var base_rgb: vec3<f32>;
-    var base_a: f32;
-    if (mesh_uniform.show_vertex_colors == 0u) {
-        base_rgb = NEUTRAL_MATERIAL_RGB;
-        base_a = 1.0;
-    } else if (mesh_uniform.has_texture != 0u && mesh_uniform.show_texture != 0u) {
-        let tex = textureSample(mesh_texture, mesh_sampler, in.uv);
-        base_rgb = tex.rgb;
-        base_a = tex.a;
-    } else {
-        base_rgb = in.color.rgb;
-        base_a = 1.0;
-    }
+    let base = surface_base_color(in.color, in.uv);
+    var base_rgb: vec3<f32> = base.rgb;
+    var base_a: f32 = base.a;
 
     // Paint overlays use in.color alpha as weight so an unmarked surface keeps
     // its own colour, texture and tint.
@@ -481,18 +484,11 @@ fn fs_ghost(in: VertexOut) -> @location(0) vec4<f32> {
     // volume rather than a flat wash.
     let form = 0.55 + 0.35 * ndotv;
     let fresnel = pow(1.0 - ndotv, 2.4);
-    // Base colour as `fs_main` picks it: the texture for textured meshes (GLB
-    // dental scans carry colour there with a white vertex colour), else the
-    // vertex colour. Ghosting the vertex colour alone paints a textured scan a
+    // Base color as `fs_main` picks it: the texture for textured meshes (GLB
+    // dental scans carry color there with a white vertex color), else the
+    // vertex color. Ghosting the vertex color alone paints a textured scan a
     // flat cool-white shell.
-    var base_rgb: vec3<f32>;
-    if (mesh_uniform.show_vertex_colors == 0u) {
-        base_rgb = NEUTRAL_MATERIAL_RGB;
-    } else if (mesh_uniform.has_texture != 0u && mesh_uniform.show_texture != 0u) {
-        base_rgb = textureSample(mesh_texture, mesh_sampler, in.uv).rgb;
-    } else {
-        base_rgb = in.color.rgb;
-    }
+    let base_rgb = surface_base_color(in.color, in.uv).rgb;
     let base = base_rgb * mesh_uniform.tint.rgb;
     let luma = dot(base, vec3<f32>(0.299, 0.587, 0.114));
     let desat = mix(base, vec3<f32>(luma), 0.6);
