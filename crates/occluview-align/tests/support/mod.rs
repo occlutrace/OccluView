@@ -7,13 +7,16 @@
     clippy::cast_sign_loss,
     clippy::float_cmp
 )]
+
 pub mod arch;
 pub mod identity;
 pub mod metrics;
 pub mod operators;
+
 mod mesh;
 mod request;
 mod rng;
+
 pub use mesh::SyntheticMesh;
 pub use request::alignment_input;
 pub use rng::{NoiseSpec, Rng};

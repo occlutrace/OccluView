@@ -1,12 +1,13 @@
 //! PLY header parser. Produces a [`ParsedHeader`] for the ASCII and binary readers.
 
-use crate::error::FormatError;
 use std::str::FromStr;
+
+use crate::error::FormatError;
 
 /// Byte layout of the element data that follows the header.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Format {
-    /// Space-separated text rows.
+    /// Whitespace-separated text rows.
     Ascii,
     /// Fixed-width binary fields in little-endian order.
     BinaryLittleEndian,
@@ -126,7 +127,8 @@ pub struct TextureComments {
 /// Parsed header fields and the payload that follows `end_header`.
 #[derive(Clone, Debug)]
 pub struct ParsedHeader<'a> {
-    /// Convert file UVs to the renderer's top-left convention.
+    /// `true` when V is flipped to the renderer's top-left convention. An origin comment
+    /// wins; otherwise an embedded payload implies top-left and a plain file bottom-left.
     pub flip_uv_v: bool,
     /// Byte layout used for the payload.
     pub format: Format,
@@ -136,15 +138,19 @@ pub struct ParsedHeader<'a> {
     pub texture: TextureComments,
     /// Bytes after `end_header`.
     pub data: &'a [u8],
-    /// `false` when the caller has no image to sample.
+    /// Whether face `texcoord` lists are kept. `parse` sets `true`; the loader
+    /// clears it when no image can be sampled.
     pub keep_corner_uvs: bool,
 }
 
-/// Parse the PLY header from `bytes`.
+/// Parse the PLY header from `bytes`. A leading UTF-8 BOM is accepted. Offsets
+/// and the returned `data` slice remain relative to the stripped input.
 ///
 /// # Errors
 /// [`FormatError::BadSignature`], [`FormatError::Malformed`] or [`FormatError::Truncated`].
 pub fn parse(bytes: &[u8]) -> Result<ParsedHeader<'_>, FormatError> {
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+
     // Split at `end_header` first: the data section may contain arbitrary bytes.
 
     if !bytes.starts_with(b"ply") {

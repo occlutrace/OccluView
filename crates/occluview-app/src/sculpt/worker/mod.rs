@@ -337,6 +337,7 @@ impl WorkerState {
                 self.set_error(SculptFailure::ShadowShapeMismatch);
                 return;
             };
+            refreshed.warm_bvh();
             pick.mesh = Arc::new(refreshed);
             pick.dirty_triangles.clear();
         }

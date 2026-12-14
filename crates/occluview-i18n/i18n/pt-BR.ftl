@@ -40,7 +40,6 @@ error-add-title = Não dá para adicionar o arquivo
 ## Help surface. Gesture names stay invariant by contract.
 
 help-title = Controles de teclado e mouse
-help-subtitle = A referência corresponde aos controles do OccluView.
 help-close = Fechar
 
 help-basic-tools = Editar / Alinhar / Vista de corte
@@ -214,8 +213,6 @@ mesh-export-failed-summary = Não deu para exportar a camada: { $detail }
 
 repair-title = Reparo de malhas
 repair-clean-headline = Nada para reparar — malha limpa
-repair-copy-details = Copiar detalhes
-repair-copy-tooltip = Copiar o relatório completo
 repair-line-welded = { $count ->
     [one] Soldado { $grouped } vértice duplicado
    *[other] Soldados { $grouped } vértices duplicados
@@ -373,7 +370,6 @@ scene-menu-fit = Enquadrar vista
 meshedit-tab-edit = Edição de malhas
 meshedit-tab-sculpt = Escultura
 meshedit-cancel-session = Cancelar a sessão (reverte as edições)
-meshedit-header-edit = Edição de malhas
 meshedit-section-selection = Seleção
 meshedit-section-edit-selection = Editar seleção
 meshedit-section-close-holes = Fechar buracos
@@ -401,7 +397,7 @@ meshedit-cell-cut-hint = Mover as faces para uma malha nova — a original fica
 meshedit-cell-separate = Separar
 meshedit-cell-separate-hint = Dividir a região em uma malha por parte conexa
 meshedit-cell-close-holes = Fechar buracos
-meshedit-cell-close-holes-hint = Fechar buracos só com as faces vizinhas marcadas. Bordas abertas.
+meshedit-cell-close-holes-hint = Fechar buracos só com as faces vizinhas marcadas. As bordas do escaneamento ficam abertas.
 meshedit-sculpt-addremove = Adicionar / Remover  [1]
 meshedit-sculpt-addremove-hint = Depositar arrastando; Shift escava. Ctrl/⌘+Shift suaviza pequenos detalhes da superfície. Shift+roda redimensiona, Ctrl+roda muda a força. Tecla: 1.
 meshedit-sculpt-smooth = Suavizar  [2]
@@ -421,7 +417,7 @@ meshedit-slider-force-hint = Força do pincel (Ctrl + roda)
 meshedit-limit-value = Perímetro máximo
 meshedit-limit-label = limite
 meshedit-limit-checkbox-hint = Limitar o reparo a bordas menores que este perímetro
-meshedit-limit-drag-hint = Off fecha todo buraco seguro da área; a borda fica aberta
+meshedit-limit-drag-hint = Desativado fecha todo buraco seguro da área; a borda fica aberta
 meshedit-status-unsaved = Edições não salvas
 meshedit-status-unsaved-hint = Pendente: Concluir aplica, Cancelar reverte
 meshedit-status-hint-sculpt = Arraste para esculpir · BRD orbita
@@ -439,7 +435,6 @@ meshedit-session-done-hint = Aplicar e fechar o editor
 
 ## Align Scans window.
 
-align-title = Alinhar escaneamentos
 align-tab-auto = Alinhar
 align-tab-manual = Ajustar posição
 align-constraint-free = Mover/girar em todas as direções
@@ -488,7 +483,7 @@ align-commit-done-hint = Manter o alinhamento e fechar — exporte para gravar
 
 align-map-heatmap = Mapa de calor
 align-map-heatmap-hint = Colorir um escaneamento pela distância ao outro
-align-map-requires-refine = Execute Best fit matching primeiro
+align-map-requires-refine = Execute o Ajuste fino primeiro
 align-map-max = máx
 align-map-min = mín
 align-map-not-measured = não medido
@@ -504,12 +499,11 @@ align-pair-swap = Trocar
 align-pair-swap-hint = Ajustar ao contrário — as setas acompanham
 
 align-brush-title = Pincel
-align-brush-close-hint = Fechar o pincel — marcas mantidas
 align-brush-mesh-selection = Seleção de malha
 align-brush-moving = Móvel
 align-brush-fixed = Fixa
 align-brush-both = Ambos
-align-brush-both-hint = Pinte e aplique nos dois scans — a superfície sob o cursor recebe o traço
+align-brush-both-hint = Pinte e aplique nos dois escaneamentos — a superfície sob o cursor recebe o traço
 align-brush-size = tamanho do pincel
 align-brush-inverse = Pincel inverso
 align-brush-inverse-hint = Arrastar apaga em vez de marcar. Shift inverte de novo
@@ -525,7 +519,7 @@ align-mask-fit-everywhere-report-one = { $name }: marcações apagadas
 align-mask-fit-nowhere = Não ajustar em nada
 align-mask-fit-nowhere-hint = Marcar a malha toda — ajuste sem efeito
 align-mask-fit-nowhere-report = Malha toda marcada — ajuste sem efeito
-align-mask-fit-nowhere-report-one = { $name }: scan inteiro excluído da correspondência
+align-mask-fit-nowhere-report-one = { $name }: escaneamento inteiro excluído da correspondência
 align-mask-invert = Inverter marcas
 align-mask-invert-hint = Marcar o desmarcado e vice-versa
 align-mask-invert-report = Marcas invertidas
@@ -553,14 +547,14 @@ align-status-pose-refused = Ajuste pronto, mas seu escaneamento sumiu
 align-status-worker-unavailable = O processo de alinhamento parou — reinicie a ferramenta
 align-fit-busy = Já existe um ajuste em andamento — a janela libera quando ele terminar
 align-status-measure-dropped = Medição descartada — o pincel tem as cores
-align-status-measure-unavailable = Medição não aplicada — o escaneamento mudou; execute Best fit matching novamente
+align-status-measure-unavailable = Medição não aplicada — o escaneamento mudou; execute o Ajuste fino novamente
 align-status-map-elsewhere = Mapa de calor removido: aqui a pose pode mudar — execute o Ajuste fino novamente para trazê-lo de volta
 ## Align result status lines.
 
 align-status-measured = Mapa de calor atualizado
 align-status-aligned-points = Alinhado por pontos
-align-status-aligned = Alinhado pelos pontos — execute Best fit matching para assentar as superfícies.
-align-status-refined = Best fit pronto
+align-status-aligned = Alinhado pelos pontos — execute o Ajuste fino para assentar as superfícies.
+align-status-refined = Ajuste fino pronto
 align-status-remeasure = { $reason } — rode o ajuste fino para medir de novo
 align-status-settings-changed = Configurações de matching alteradas
 align-status-visibility-changed = Visibilidade de um escaneamento selecionado alterada
@@ -592,7 +586,6 @@ guard-cancel = Cancelar
 
 error-retry-graphics = Tentar de novo
 error-close = Fechar
-error-copy-details = Copiar detalhes
 error-details = Detalhes do erro
 
 about-website = Site
@@ -600,8 +593,6 @@ about-source = Código
 about-licenses = Licenças de terceiros
 about-license-kind = Licença Apache 2.0
 about-graphics = Gráficos: { $adapter }
-about-copy-details = Copiar detalhes do sistema
-about-details-copied = Copiado
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -679,7 +670,7 @@ redo-unavailable = Refazer indisponível — a cena mudou: { $layer }
 
 sculpt-armed-addremove = Adicionar/Remover: arraste para depositar, Shift escava; Ctrl/⌘+Shift suaviza pequenos detalhes
 sculpt-armed-smooth = Suavizar: arraste para relaxar, Shift força
-sculpt-off = Escultura off
+sculpt-off = Escultura desativada
 sculpt-applied-undo = Escultura aplicada (Ctrl+Z desfaz)
 sculpt-applied-locked = Escultura aplicada (sem desfazer: snapshot enorme)
 sculpt-failed-title = Escultura falhou
@@ -694,7 +685,7 @@ sculpt-failure-missing-undo-baseline = O traço de escultura não tem base para 
 sculpt-failure-shadow-poisoned = O bloqueio de sombra de escultura foi corrompido
 sculpt-failure-shadow-shape = A sombra da escultura não corresponde mais à malha ativa
 sculpt-failure-invalid-vertex-index = O processo de escultura retornou um índice de vértice inválido
-sculpt-failure-worker-state-poisoned = O estado do processo de escultura foi corrompido — reinicie o Sculpt
+sculpt-failure-worker-state-poisoned = O estado do processo de escultura foi corrompido — reinicie a Escultura
 sculpt-failure-vertex-count-changed = O resultado da escultura mudou o número de vértices
 sculpt-failure-topology-rebuild = Falha ao reconstruir a topologia da escultura: { $detail }
 sculpt-worker-unavailable = Escultura indisponível
@@ -704,7 +695,7 @@ sculpt-finishing-history = Terminando escultura antes do histórico…
 sculpt-lasso-armed = Laço armado: clique ou arraste contorna; Enter, duplo-clique ou início fecha
 sculpt-lasso-off = Laço desarmado
 sculpt-object-on = Escolher objeto: clique para inteiro
-sculpt-object-off = Escolher objeto off
+sculpt-object-off = Escolher objeto desativado
 sculpt-selection-cleared = Seleção limpa
 sculpt-through-on = Seleção através
 sculpt-through-off = Seleção de superfície
@@ -715,8 +706,8 @@ session-applied = Sessão aplicada
 session-reverted = Sessão revertida
 edit-session-busy = Termine ou cancele a sessão antes
 layers-none-hidden = Sem camadas ocultas para trazer
-layer-opaque-again = Opaco de novo: { $label }
-layer-translucent = Translúcido: { $label } (Shift+clique do meio restaura)
+layer-opaque-again = Opaca de novo: { $label }
+layer-translucent = Translúcida: { $label } (Shift+clique do meio restaura)
 layer-restored = Visível de novo: { $label }
 layer-hidden = Oculta: { $label } (Shift+Ctrl+clique do meio restaura)
 layer-unnamed = camada { $n }
@@ -812,7 +803,7 @@ settings-theme = Tema
 settings-theme-light = Claro
 settings-theme-dark = Escuro
 settings-scale = Escala da interface
-settings-scale-hint = Escala tudo; 1.0 mantém o sistema
+settings-scale-hint = Escala tudo; 1,0 mantém o sistema
 settings-section-mesh = Edição de malhas
 settings-remember-brush = Lembrar pincel
 settings-remember-brush-hint = Manter tamanho e força entre sessões
@@ -917,7 +908,7 @@ contact-against = { $subject } contra { $antagonist }
 contact-unknown-layer = um escaneamento que não está mais aberto
 
 contact-mode-marks = Contatos
-contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela intensidade — o resto fica limpo, como o papel de articular deixa
+contact-mode-marks-hint = Onde as superfícies se encontram, colorido pela profundidade do contato — o resto fica limpo, como o papel de articular deixa
 contact-mode-approach = Aproximação
 contact-mode-approach-hint = Quão perto o outro escaneamento está em toda parte, carga incluída
 
@@ -925,10 +916,10 @@ contact-load-label = carga em
 contact-load-suffix = mm
 contact-load-hint = A profundidade em que esta escala é lida como carga total. Movê-la recolore o mapa já medido, sem medir de novo.
 contact-flatten = Uma cor por contato
-contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição de força dentro de cada marca.
+contact-flatten-hint = Reduzir cada área de contato ao seu ponto mais profundo. Desligado mantém a distribuição da profundidade dentro de cada marca.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Medido contra
-contact-antagonist-pick-hint = A digitalização mais próxima é escolhida automaticamente. Escolha outra camada para medir contra ela.
+contact-antagonist-pick-hint = O escaneamento mais próximo é escolhido automaticamente. Escolha outra camada para medir contra ela.
 
 contact-legend-deepest = { $mm } mm na oclusão
 
@@ -983,13 +974,8 @@ mesh-warning-vertex-alpha = o alfa dos vértices não foi gravado
 load-superseded-parked-open = Há uma abertura mais recente aguardando: responda primeiro ao aviso dela
 
 shell-preview-open = Abrir no OccluView
-shell-preview-front = Frontal
-shell-preview-top = Superior
-shell-preview-side = Lateral
-shell-preview-isometric = Isométrica
 shell-preview-fit-view = Ajustar visualização
 shell-preview-wireframe = Estrutura de arame
-shell-preview-copy-image = Copiar imagem
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Cena { $number }

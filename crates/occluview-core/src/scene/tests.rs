@@ -1,9 +1,12 @@
-use super::*;
-use crate::mesh::{Mesh, MeshTexture, Vertex};
-use crate::test_support::{simple_triangle_mesh, two_triangle_mesh};
-use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
-use glam::{Affine3A, Vec3};
 use std::sync::Arc;
+
+use glam::{Affine3A, Vec3};
+
+use crate::mesh::{Mesh, MeshTexture, Vertex};
+use crate::test_support::{quad_mesh, simple_triangle_mesh, two_triangle_mesh};
+use crate::units::{SourceUnit, UnitConfidence, UnitInterpretation};
+
+use super::*;
 
 fn colored_tri() -> Mesh {
     Mesh::new(
@@ -57,6 +60,10 @@ fn scene_memory_estimate_includes_each_layers_mesh_texture_and_overlay() {
     let first_mesh_bytes = first_mesh.estimated_memory_bytes();
     let second_mesh = simple_triangle_mesh(None).expect("valid mesh");
     let second_mesh_bytes = second_mesh.estimated_memory_bytes();
+    assert!(
+        first_mesh_bytes >= second_mesh_bytes + 4,
+        "the textured mesh accounts for its four RGBA bytes"
+    );
     let mut scene = Scene::new();
     scene.add(SceneMesh::new(first_mesh).with_overlay(
         OverlayKind::Paint,
@@ -127,6 +134,25 @@ fn insert_past_the_end_appends_and_returns_the_clamped_index() {
     assert_eq!(scene.insert(7, inserted), 1);
     assert_eq!(scene.meshes().len(), 2);
     assert_eq!(scene.meshes()[1].id(), inserted_id);
+}
+
+#[test]
+fn insert_at_an_existing_index_shifts_later_layers() {
+    let mut scene = Scene::new();
+    let first = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    let first_id = first.id();
+    let later = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    let later_id = later.id();
+    scene.add(first);
+    scene.add(later);
+
+    let inserted = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    let inserted_id = inserted.id();
+    assert_eq!(scene.insert(1, inserted), 1);
+
+    assert_eq!(scene.meshes()[0].id(), first_id);
+    assert_eq!(scene.meshes()[1].id(), inserted_id);
+    assert_eq!(scene.meshes()[2].id(), later_id);
 }
 
 #[test]
@@ -212,6 +238,33 @@ fn scene_bbox_skips_hidden_meshes() {
 fn scene_bbox_empty_scene() {
     let s = Scene::new();
     assert!(s.bbox().is_empty());
+}
+
+#[test]
+fn scene_bbox_covers_rotated_layer_corners() {
+    let mut scene = Scene::new();
+    scene.add(
+        SceneMesh::new(quad_mesh(None).expect("valid square mesh"))
+            .with_transform(Affine3A::from_rotation_z(std::f32::consts::FRAC_PI_4)),
+    );
+
+    let bbox = scene.bbox();
+
+    assert!(
+        (bbox.max.x - std::f32::consts::SQRT_2).abs() < 1e-5,
+        "max.x = {}",
+        bbox.max.x
+    );
+    assert!(
+        (bbox.max.y - std::f32::consts::SQRT_2).abs() < 1e-5,
+        "max.y = {}",
+        bbox.max.y
+    );
+    assert!(
+        (bbox.min.x + std::f32::consts::SQRT_2).abs() < 1e-5,
+        "min.x = {}",
+        bbox.min.x
+    );
 }
 
 #[test]
@@ -324,6 +377,62 @@ fn pick_ray_ignores_hidden_meshes() {
 
     let hit = hit.expect("expected visible hit");
     assert!(hit.z.abs() < 1e-5, "hit={hit}");
+}
+
+#[test]
+fn picking_rejects_non_finite_or_zero_length_rays() {
+    let mut scene = Scene::new();
+    let layer = scene.add(SceneMesh::new(
+        simple_triangle_mesh(None).expect("valid mesh"),
+    ));
+    let layer_id = scene.meshes()[layer].id();
+    let origin = Vec3::new(0.25, 0.25, 10.0);
+
+    for direction in [
+        Vec3::ZERO,
+        Vec3::new(f32::INFINITY, 0.0, 0.0),
+        Vec3::new(f32::NAN, 0.0, -1.0),
+    ] {
+        assert!(
+            scene.pick_ray_hit(origin, direction).is_none(),
+            "direction={direction:?}"
+        );
+        assert!(
+            scene
+                .pick_layer_ray_hit(origin, direction, layer_id)
+                .is_none(),
+            "direction={direction:?}"
+        );
+    }
+
+    let origin = Vec3::new(f32::NAN, 0.25, 10.0);
+    assert!(scene.pick_ray_hit(origin, Vec3::NEG_Z).is_none());
+    assert!(scene
+        .pick_layer_ray_hit(origin, Vec3::NEG_Z, layer_id)
+        .is_none());
+}
+
+#[test]
+fn picking_ignores_point_cloud_layers() {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(
+        simple_triangle_mesh(None).expect("valid mesh"),
+    ));
+    let cloud = SceneMesh::new(Mesh::point_cloud(
+        None,
+        vec![Vertex::at(Vec3::new(0.25, 0.25, 5.0))],
+    ));
+    let cloud_id = cloud.id();
+    scene.add(cloud);
+
+    let origin = Vec3::new(0.25, 0.25, 10.0);
+    let hit = scene
+        .pick_ray_hit(origin, Vec3::NEG_Z)
+        .expect("the triangle layer is pickable");
+    assert_eq!(hit.layer_index, 0);
+    assert!(scene
+        .pick_layer_ray_hit(origin, Vec3::NEG_Z, cloud_id)
+        .is_none());
 }
 
 #[test]
@@ -452,12 +561,31 @@ fn an_overlay_remembers_whether_it_is_a_reading_or_paint() {
 }
 
 #[test]
+fn clearing_the_overlay_removes_the_colors_and_the_kind() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"));
+    assert!(entry.overlay_colors().is_none());
+
+    entry.set_overlay(OverlayKind::Paint, Some(Arc::new(vec![[1, 2, 3, 255]; 3])));
+    assert_eq!(entry.overlay_kind(), Some(OverlayKind::Paint));
+
+    entry.set_overlay(OverlayKind::Measured, None);
+    assert!(entry.overlay_colors().is_none());
+    assert_eq!(entry.overlay_kind(), None);
+
+    entry.set_overlay(OverlayKind::Paint, Some(Arc::new(vec![[4, 5, 6, 255]; 3])));
+    entry.clear_overlay();
+    assert!(entry.overlay_colors().is_none());
+    assert_eq!(entry.overlay_kind(), None);
+}
+
+#[test]
 fn replacing_the_geometry_drops_a_stale_deviation_overlay() {
     let colors = Arc::new(vec![[9u8, 9, 9, 255]; 3]);
     let entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
         .with_overlay(OverlayKind::Measured, Some(colors));
 
     let rebuilt = entry.with_mesh(simple_triangle_mesh(None).expect("valid mesh"));
+    assert_eq!(rebuilt.id(), entry.id(), "the replacement keeps the layer id");
 
     assert!(
         rebuilt.overlay_colors().is_none(),
@@ -509,6 +637,23 @@ fn cloning_a_scene_copies_metadata_independently() {
 }
 
 #[test]
+fn unit_confirmation_scales_the_placement_and_records_the_factor() {
+    let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+        .with_import_units(UnitInterpretation::ambiguous_gltf());
+
+    assert!(entry.confirm_import_units(SourceUnit::Meters));
+    assert_eq!(entry.import_units().scale_to_mm, 1000.0);
+    assert_eq!(
+        entry.import_units().confidence,
+        UnitConfidence::ConfirmedByOperator
+    );
+    let scaled = entry.transform.transform_point3(Vec3::X);
+    assert!((scaled.x - 1000.0).abs() < 1e-3);
+    assert_eq!(entry.import_bbox().max.x, 1.0);
+    assert!(!entry.confirm_import_units(SourceUnit::Meters));
+}
+
+#[test]
 fn unit_confirmation_refuses_a_non_finite_stored_scale() {
     let mut entry = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
         .with_import_units(UnitInterpretation {
@@ -540,4 +685,27 @@ fn unit_confirmation_refuses_a_rescale_that_overflows_the_bounds() {
     assert!(!entry.confirm_import_units(SourceUnit::Meters));
     assert_eq!(entry.transform, transform);
     assert_eq!(entry.import_units().confidence, UnitConfidence::Ambiguous);
+}
+
+#[test]
+fn unit_confirmation_refuses_assumed_millimeters_and_a_unitless_request() {
+    let mut assumed = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+        .with_import_units(UnitInterpretation::assumed_millimeters());
+    let transform = assumed.transform;
+    assert!(!assumed.confirm_import_units(SourceUnit::Meters));
+    assert_eq!(assumed.transform, transform);
+    assert_eq!(
+        assumed.import_units().confidence,
+        UnitConfidence::AssumedMillimeters
+    );
+
+    let mut ambiguous = SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+        .with_import_units(UnitInterpretation::ambiguous_gltf());
+    let transform = ambiguous.transform;
+    assert!(!ambiguous.confirm_import_units(SourceUnit::Unitless));
+    assert_eq!(ambiguous.transform, transform);
+    assert_eq!(
+        ambiguous.import_units().confidence,
+        UnitConfidence::Ambiguous
+    );
 }

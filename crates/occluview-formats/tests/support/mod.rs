@@ -1,7 +1,10 @@
 use std::fmt::Write as _;
 
 use occluview_core::{Mesh, MeshTexture, Vertex};
-use occluview_formats::{MeshShading, MeshWriteFormat, MeshWriteOptions};
+use occluview_formats::dispatch::dispatch_by_extension_shaded;
+use occluview_formats::{
+    FormatError, MeshShading, MeshWriteFormat, MeshWriteOptions, write_mesh, write_textured_glb,
+};
 
 pub(super) struct TestRng(pub(super) u64);
 
@@ -26,7 +29,11 @@ pub(super) fn seeded_mesh(seed: u64) -> Mesh {
     let triangles = usize::from(rng.next_bytes()[4] % 4) + 1;
     let mut vertices = Vec::new();
     for _ in 0..triangles {
-        let origin = glam::Vec3::new(rng.unit_fraction(), rng.unit_fraction(), rng.unit_fraction()) * scale;
+        let origin = glam::Vec3::new(
+            rng.unit_fraction(),
+            rng.unit_fraction(),
+            rng.unit_fraction(),
+        ) * scale;
         for offset in [glam::Vec3::ZERO, glam::Vec3::X, glam::Vec3::Y] {
             let color = rng.next_bytes();
             vertices.push(
@@ -41,8 +48,8 @@ pub(super) fn seeded_mesh(seed: u64) -> Mesh {
     Mesh::new_for_preview(None, vertices, indices).expect("valid triangle soup")
 }
 
-fn ply(mesh: &Mesh, binary_big_endian: bool) -> Vec<u8> {
-    let encoding = if binary_big_endian {
+fn ply(mesh: &Mesh, binary: bool) -> Vec<u8> {
+    let encoding = if binary {
         "binary_big_endian"
     } else {
         "ascii"
@@ -61,13 +68,13 @@ fn ply(mesh: &Mesh, binary_big_endian: bool) -> Vec<u8> {
     for vertex in mesh.vertices() {
         let mut text = String::new();
         for value in vertex.position.into_iter().chain(vertex.normal) {
-            if binary_big_endian {
+            if binary {
                 bytes.extend_from_slice(&value.to_be_bytes());
             } else {
                 write!(text, "{value} ").expect("text");
             }
         }
-        if binary_big_endian {
+        if binary {
             bytes.extend_from_slice(&vertex.color);
         } else {
             for value in vertex.color {
@@ -75,19 +82,19 @@ fn ply(mesh: &Mesh, binary_big_endian: bool) -> Vec<u8> {
             }
         }
         for value in vertex.uv {
-            if binary_big_endian {
+            if binary {
                 bytes.extend_from_slice(&value.to_be_bytes());
             } else {
                 write!(text, "{value} ").expect("text");
             }
         }
-        if !binary_big_endian {
+        if !binary {
             text.push('\n');
             bytes.extend_from_slice(text.as_bytes());
         }
     }
     for triangle in mesh.indices().as_chunks::<3>().0 {
-        if binary_big_endian {
+        if binary {
             bytes.push(3);
             for index in triangle {
                 bytes.extend_from_slice(&index.to_be_bytes());
@@ -164,7 +171,7 @@ fn ascii_stl(mesh: &Mesh) -> Vec<u8> {
 pub(super) struct EncodedSample {
     pub(super) extension: &'static str,
     pub(super) bytes: Vec<u8>,
-    pub(super) preserves_attributes: bool,
+    pub(super) preserves_color_and_uv: bool,
 }
 
 pub(super) fn files(mesh: &Mesh) -> Vec<EncodedSample> {
@@ -175,55 +182,50 @@ pub(super) fn files(mesh: &Mesh) -> Vec<EncodedSample> {
         ("obj", MeshWriteFormat::Obj),
     ] {
         let mut bytes = Vec::new();
-        occluview_formats::write_mesh(&mut bytes, mesh, format, MeshWriteOptions::default())
-            .expect("write mesh");
+        write_mesh(&mut bytes, mesh, format, MeshWriteOptions::default()).expect("write mesh");
         files.push(EncodedSample {
             extension,
             bytes,
-            preserves_attributes: extension != "stl",
+            preserves_color_and_uv: extension != "stl",
         });
     }
     let mut textured = mesh.clone();
     textured.set_texture(MeshTexture::white_1x1());
     files.push(EncodedSample {
         extension: "glb",
-        bytes: occluview_formats::write_textured_glb(&textured).expect("write GLB"),
-        preserves_attributes: true,
+        bytes: write_textured_glb(&textured).expect("write GLB"),
+        preserves_color_and_uv: true,
     });
     files.extend([
         EncodedSample {
             extension: "stl",
             bytes: ascii_stl(mesh),
-            preserves_attributes: false,
+            preserves_color_and_uv: false,
         },
         EncodedSample {
             extension: "ply",
             bytes: ply(mesh, false),
-            preserves_attributes: true,
+            preserves_color_and_uv: true,
         },
         EncodedSample {
             extension: "ply",
             bytes: ply(mesh, true),
-            preserves_attributes: true,
+            preserves_color_and_uv: true,
         },
         EncodedSample {
             extension: "off",
             bytes: off(mesh, false),
-            preserves_attributes: false,
+            preserves_color_and_uv: false,
         },
         EncodedSample {
             extension: "off",
             bytes: off(mesh, true),
-            preserves_attributes: false,
+            preserves_color_and_uv: false,
         },
     ]);
     files
 }
 
-pub(super) fn read(extension: &str, bytes: &[u8]) -> Result<Mesh, occluview_formats::FormatError> {
-    occluview_formats::dispatch::dispatch_by_extension_shaded(
-        extension,
-        bytes,
-        MeshShading::AsWritten,
-    )
+pub(super) fn read(extension: &str, bytes: &[u8]) -> Result<Mesh, FormatError> {
+    dispatch_by_extension_shaded(extension, bytes, MeshShading::AsWritten)
 }

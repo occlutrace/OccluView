@@ -31,8 +31,113 @@ fn solve(
 }
 
 #[test]
+fn block_normal_drops_a_near_parallel_direction() {
+    let mut contact = FairingContact::free(DVec3::ZERO);
+    contact.block_normal(DVec3::X);
+    contact.block_normal(DVec3::X + DVec3::Y * 1e-9);
+    assert_eq!(contact.normal_count, 1);
+    assert_eq!(contact.tangent(DVec3::Y).length(), 1.0);
+}
+
+#[test]
+fn block_normal_ignores_directions_after_three_normals() {
+    let mut contact = FairingContact::free(DVec3::ZERO);
+    for normal in [DVec3::X, DVec3::Y, DVec3::Z] {
+        contact.block_normal(normal);
+    }
+    contact.block_normal(DVec3::new(1.0, 1.0, 1.0));
+    assert_eq!(contact.normal_count, 3);
+    assert_eq!(contact.tangent(DVec3::new(1.0, 1.0, 1.0)).length(), 0.0);
+}
+
+struct Segment;
+
+impl FairingSurface for Segment {
+    fn vertex_count(&self) -> usize {
+        2
+    }
+
+    fn position(&self, vertex: u32) -> DVec3 {
+        DVec3::new(f64::from(vertex), 0.0, 0.0)
+    }
+
+    fn vertex_area(&self, _vertex: u32) -> f64 {
+        1.0
+    }
+
+    fn neighbors(&self, vertex: u32) -> &[u32] {
+        if vertex == 0 {
+            &[1]
+        } else {
+            &[0]
+        }
+    }
+}
+
+#[test]
+fn non_finite_constraint_discards_the_initial_result() {
+    let surface = Segment;
+    let mut scratch = FairingScratch::default();
+    let mut out = Vec::new();
+    let stats = fair_selection_with_constraint(
+        &surface,
+        &[(0, 1.0), (1, 1.0)],
+        1.0,
+        &mut scratch,
+        &mut out,
+        |_, _, proposed| {
+            let mut contact = FairingContact::free(proposed);
+            contact.position.x = f64::NAN;
+            contact
+        },
+    );
+    assert!(out.is_empty());
+    assert_eq!(stats.outer_steps, 0);
+}
+
+#[test]
+fn constraint_receives_the_weighted_target_unchanged() {
+    let surface = Segment;
+    let selection = [(0, 1.0), (1, 0.5)];
+    let mut unconstrained = Vec::new();
+    fair_selection(
+        &surface,
+        &selection,
+        1.0,
+        &mut FairingScratch::default(),
+        &mut unconstrained,
+    );
+    let mut seen = Vec::new();
+    let mut constrained = Vec::new();
+    let stats = fair_selection_with_constraint(
+        &surface,
+        &selection,
+        1.0,
+        &mut FairingScratch::default(),
+        &mut constrained,
+        |vertex, _original, proposed| {
+            seen.push((vertex, proposed));
+            FairingContact::free(proposed)
+        },
+    );
+    assert_eq!(constrained, unconstrained);
+    assert_eq!(stats.outer_steps, 0);
+    let expected = unconstrained
+        .iter()
+        .find(|&&(vertex, _)| vertex == 1)
+        .expect("the unconstrained solve moves the weighted vertex")
+        .1;
+    let proposed = seen
+        .iter()
+        .find(|&&(vertex, _)| vertex == 1)
+        .expect("the constraint sees the weighted vertex")
+        .1;
+    assert_eq!(proposed, expected);
+}
+
+#[test]
 fn contacting_rows_slide_along_different_obstacles() {
-    // Freezing both contacts at the origin leaves tangent forces and a crease.
+    // Freezing both contacts at the origin leaves tangent motion and a crease.
     let rhs = [DVec3::new(-2.0, 1.0, 0.0), DVec3::new(1.0, -2.0, 0.0)];
     let mut positions = [DVec3::ZERO; 2];
     solve(&pair(), &rhs, &mut positions, |row, p| {

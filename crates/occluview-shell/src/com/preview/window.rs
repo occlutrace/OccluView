@@ -1,16 +1,22 @@
-use super::super::{
-    com_entry, e_fail, own_pinned_dll_module, DefWindowProcW, RegisterClassW, ReleaseCapture,
-    SetCapture, SetKeyboardFocus, CREATESTRUCTW, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA,
-    HINSTANCE, HWND, LPARAM, LRESULT, POINT, PREVIEW_WINDOW_CLASS, PREVIEW_WINDOW_CLASS_NAME,
-    WM_CANCELMODE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP,
-    WM_SIZE, WNDCLASSW, WPARAM,
+use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    ReleaseCapture, SetCapture, SetFocus as SetKeyboardFocus,
 };
+use windows::Win32::UI::WindowsAndMessaging::{
+    DefWindowProcW, RegisterClassW, CREATESTRUCTW, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW,
+    GWLP_USERDATA, WM_CANCELMODE, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_MBUTTONDOWN,
+    WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_RBUTTONDOWN,
+    WM_RBUTTONUP, WM_SIZE, WNDCLASSW,
+};
+
+use crate::com::module::own_pinned_dll_module;
+use crate::com::{com_entry, e_fail, PREVIEW_WINDOW_CLASS, PREVIEW_WINDOW_CLASS_NAME};
+
+use super::handler::PreviewDragMode;
+use super::PreviewHandler;
 
 const VK_F: u32 = 0x46;
 const VK_W: u32 = 0x57;
-use super::handler::PreviewDragMode;
-use super::PreviewHandler;
 
 pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
     let init = PREVIEW_WINDOW_CLASS.get_or_init(|| {
@@ -47,7 +53,7 @@ unsafe extern "system" fn preview_window_proc(
     )
 }
 
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "one arm per window message")]
 unsafe fn preview_window_proc_body(
     hwnd: HWND,
     message: u32,
@@ -223,7 +229,7 @@ fn preview_handler_from_hwnd(hwnd: HWND) -> Option<windows::core::ComObject<Prev
     }
 }
 
-#[allow(clippy::cast_sign_loss)]
+#[expect(clippy::cast_sign_loss, reason = "LPARAM packs two signed coordinates")]
 fn point_from_lparam(lparam: LPARAM) -> POINT {
     let bits = lparam.0 as u32;
     POINT {
@@ -241,6 +247,7 @@ fn wheel_delta_from_wparam(wparam: WPARAM) -> i16 {
 mod tests {
     use super::*;
     use windows::core::{ComObject, Interface};
+    use windows::Win32::UI::Shell::IPreviewHandler;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, SetWindowLongPtrW, WINDOW_EX_STYLE, WINDOW_STYLE,
     };
@@ -248,7 +255,7 @@ mod tests {
     #[test]
     fn window_callback_survives_the_hosts_final_release() {
         let object = ComObject::new(PreviewHandler::new());
-        let interface = object.to_interface::<super::super::IPreviewHandler>();
+        let interface = object.to_interface::<IPreviewHandler>();
         let weak = interface.downgrade().expect("weak preview reference");
         *object.owner.borrow_mut() = weak.clone();
         // SAFETY: STATIC is a built-in window class; no pointers are passed to it.

@@ -5,8 +5,8 @@
 //! and offers a release only when it has higher semver precedence than the
 //! running build. [`download_update`] streams the artifact for [`PLATFORM`]
 //! under a fixed byte cap, checks its SHA-256 and signature, and renames it into
-//! place only when both match. [`verify_installer`] repeats those checks on the
-//! stored file before [`launch_installer`] hands it to the OS.
+//! place only when both match. [`verify_and_launch_installer`] repeats those
+//! checks on the stored file, then hands it to the OS.
 //!
 //! The shipped agent refuses plain HTTP, including redirect hops, and nothing is
 //! installed without an explicit call to the handoff. The `_with` variants take
@@ -26,9 +26,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 pub use download::{check_for_update, check_with, download_update, download_with};
-pub use install::{
-    launch_installer, verify_and_launch_installer, verify_installer, verify_installer_with,
-};
+pub use install::{verify_and_launch_installer, verify_installer, verify_installer_with};
 
 /// Location of the signed `latest.json` release manifest.
 pub const MANIFEST_URL: &str =
@@ -38,7 +36,7 @@ pub const MANIFEST_URL: &str =
 pub const MANIFEST_SIG_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json.minisig";
 
-/// Minisign public key used to verify release manifests.
+/// Minisign public key for release manifests and installer artifacts.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
 /// Every key an installed copy accepts; the list permits staged key rotation.
@@ -72,8 +70,11 @@ pub const PLATFORM: &str = "macos-aarch64";
 )))]
 pub const PLATFORM: &str = "unsupported";
 
-/// End-to-end bound for one HTTP call, including reading the response body.
-const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
+/// End-to-end bound for one manifest or signature request, including the body.
+const METADATA_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// End-to-end bound for one artifact download, including the response body.
+const ARTIFACT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 /// Largest installer the updater downloads or verifies, in bytes.
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
@@ -87,7 +88,7 @@ const MAX_SIGNATURE_BYTES: u64 = 64 * 1024;
 /// Failures raised while checking, downloading, verifying, or launching an update.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
-    /// Transport or HTTP status failure, with its detail message.
+    /// Transport, HTTP status, or response-size limit failure, with its detail message.
     #[error("update check failed: {0}")]
     Http(String),
     /// Manifest or installer signature did not verify against the trusted keys.
@@ -96,7 +97,7 @@ pub enum UpdateError {
     /// Downloaded artifact does not match the SHA-256 in the manifest.
     #[error("update artifact hash mismatch")]
     BadHash,
-    /// Installer on disk exceeds the size limit.
+    /// Installer exceeds the size limit, on disk or during download.
     #[error("update installer exceeds the size limit")]
     ArtifactTooLarge,
     /// Manifest content is invalid or unsupported; holds the reason.
@@ -105,7 +106,7 @@ pub enum UpdateError {
     /// Release publishes no artifact for [`PLATFORM`].
     #[error("no update artifact published for {PLATFORM}")]
     NoPlatformAsset,
-    /// File access or process spawn failed.
+    /// File access, artifact body read, or process spawn failed.
     #[error("update download I/O error: {0}")]
     Io(#[from] std::io::Error),
     /// Download directory was refused; holds the reason.

@@ -16,9 +16,12 @@ fn every_update_error_variant_renders_an_operator_message() {
         UpdateError::UnsupportedInstallerFormat,
     ];
     for variant in &variants {
-        assert!(!update_error_variant_name(variant).is_empty());
         let message = variant.to_string();
-        assert!(!message.trim().is_empty(), "empty message for {variant:?}");
+        assert!(
+            !message.trim().is_empty(),
+            "empty message for {} ({variant:?})",
+            update_error_variant_name(variant)
+        );
         assert!(
             !message.contains("occlu-") && !message.contains("occlu_"),
             "operator message names an internal crate: {message:?}"

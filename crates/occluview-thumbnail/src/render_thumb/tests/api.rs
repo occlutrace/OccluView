@@ -1,6 +1,7 @@
-use super::*;
 use occluview_formats::dispatch::{dispatch_by_kind, dispatch_by_kind_shaded, read_file};
 use occluview_formats::FormatKind;
+
+use super::*;
 
 #[test]
 fn unsupported_extension_is_a_shell_error() {
@@ -64,6 +65,12 @@ fn supersampled_thumbnail_downsample_preserves_transparent_edge_color() {
 }
 
 #[test]
+fn downsampling_a_large_uniform_source_keeps_every_channel_at_max() {
+    let out = rendering::downsample_rgba_premultiplied(&vec![255u8; 512 * 512 * 4], 512, 1);
+    assert_eq!(out, vec![255u8; 4]);
+}
+
+#[test]
 fn valid_colored_ply_stream_renders_mesh_thumbnail_not_placeholder() {
     let spec = ThumbnailSpec {
         size_px: 64,
@@ -107,15 +114,7 @@ fn shell_cache_sizes_render_real_thumbnails_not_placeholders() {
 
 #[test]
 fn repeated_file_backed_thumbnail_requests_stay_real_across_shell_sizes() {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    let path = std::env::temp_dir().join(format!("occluview-shell-repeat-{unique}.stl"));
-    let write_result = fs::write(&path, fixtures::binary_stl_cube());
-    assert!(write_result.is_ok(), "failed to write temp STL fixture");
-    let Ok(()) = write_result else {
-        panic!("required test setup or expected result was missing");
-    };
+    let path = fixtures::write_temp_fixture("stl", &fixtures::binary_stl_cube());
 
     for size_px in [16, 32, 96, 256, 32, 16] {
         let spec = ThumbnailSpec {
@@ -528,8 +527,33 @@ fn a_thumbnail_of_no_pixels_is_answered_not_divided_by() {
     };
     let pixels = render_thumbnail_or_placeholder(Some("stl"), &bytes, empty);
     assert_eq!(
-        pixels.len() % 4,
-        0,
-        "whatever comes back is whole pixels, and the call returns at all"
+        pixels.len(),
+        4,
+        "a zero-size request answers with the one-pixel RGBA minimum"
     );
+}
+
+#[test]
+fn point_cloud_ply_loads_as_point_cloud_for_the_splat_path() {
+    let ply = b"ply\n\
+format ascii 1.0\n\
+element vertex 4\n\
+property float x\n\
+property float y\n\
+property float z\n\
+end_header\n\
+0 0 0\n\
+1 0 0\n\
+0 1 0\n\
+1 1 0\n";
+    let path = fixtures::write_temp_fixture("ply", ply);
+    let metadata = cache::thumbnail_file_metadata(&path).expect("temp PLY metadata");
+    let mesh = load_thumbnail_mesh_from_file(&path, metadata).expect("faceless PLY thumbnail mesh");
+    assert!(
+        mesh.is_point_cloud(),
+        "a faceless PLY must load as a point cloud so the splat pipeline runs"
+    );
+    assert!(mesh.indices().is_empty(), "a point cloud has no triangles");
+    assert!(!mesh.vertices().is_empty(), "point cloud kept its points");
+    let _ = fs::remove_file(path);
 }

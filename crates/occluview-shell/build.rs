@@ -7,6 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
+/// VERSIONINFO and `rc.exe` helpers shared with the other two Windows build scripts.
 mod versioninfo {
     include!("../../build/windows_resource_helpers.rs");
 }

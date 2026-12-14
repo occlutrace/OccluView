@@ -19,13 +19,16 @@ pub enum StreamRead {
 /// Size policy and allocation limits for one stream copy.
 #[derive(Clone, Copy, Debug)]
 pub struct StreamReadBounds {
-    /// Length reported by the source; a hint, not a guarantee.
+    /// Length reported by the source; sizes the initial allocation and rejects a
+    /// declaration above `max_bytes` before the first read.
     pub declared_len: Option<u64>,
-    /// Hard cap on total bytes copied.
+    /// Largest payload returned in `Complete`; one further byte is requested at
+    /// the cap to detect a crossing.
     pub max_bytes: usize,
-    /// Initial allocation, capped at `max_bytes`.
+    /// Floor for the initial allocation, capped at `max_bytes`.
     pub min_buffer_bytes: usize,
-    /// Bytes requested per read; zero fails immediately.
+    /// Upper bound on bytes requested per read; zero returns `ReadFailed` before
+    /// any read.
     pub chunk_bytes: usize,
 }
 
@@ -38,7 +41,8 @@ pub fn read_capped_stream(
     read_capped_stream_inner(bounds, None, read_chunk)
 }
 
-/// Read in bounded chunks until `deadline`; no chunk starts after it.
+/// Read in bounded chunks until `deadline`; the deadline is checked before
+/// each chunk, so an in-flight read may finish after it.
 pub fn read_capped_stream_until(
     bounds: StreamReadBounds,
     deadline: Instant,

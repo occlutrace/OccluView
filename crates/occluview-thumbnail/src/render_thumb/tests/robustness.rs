@@ -1,16 +1,10 @@
-//! Robustness checks for outlier, non-finite, and degenerate meshes.
+//! Robustness against unusual inputs: outlier, non-finite, and degenerate
+//! meshes, named pipes, and files that change between metadata and read.
 
 use super::*;
 use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use crate::placeholder::{placeholder_thumbnail_kind, PlaceholderKind};
 use occluview_formats::FormatKind;
-
-fn spec_256() -> ThumbnailSpec {
-    ThumbnailSpec {
-        size_px: 256,
-        ..Default::default()
-    }
-}
 
 #[test]
 fn canonical_file_reader_rechecks_thumbnail_cap_after_preflight() {

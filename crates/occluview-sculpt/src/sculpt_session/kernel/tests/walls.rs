@@ -40,6 +40,8 @@ fn remove_wall_guard_keeps_tangent_motion_for_a_sub_epsilon_support_gap() {
     assert_eq!(axis, DVec3::Z);
     let wall = session.reference_group_wall_mm(group);
     let minimum_support = -((wall - 0.8) * 0.5).max(0.0);
+    // The current support sits 8 ULPs above the reserve floor and the candidate
+    // 2 ULPs below it, so the guard must shorten the step but keep the tangential share.
     let ulp_scale = f64::EPSILON * minimum_support.abs();
     let current_support = minimum_support + 8.0 * ulp_scale;
     let candidate_support = minimum_support - 2.0 * ulp_scale;
@@ -106,6 +108,7 @@ fn open_sheet_erode_keeps_the_probe_cap_and_remains_editable() {
     session.start_stroke();
     session.remesh_armed = false;
     let _ = session.dab(&centered_dab(1.5, BrushMode::Erode, 1.0));
+    // Without a probe the opposing-wall reading is the probe cap.
     assert_eq!(session.reference_group_wall_mm(group), 10.0);
     assert!(
         session.group_v(group).z < -1e-3,
