@@ -5,17 +5,17 @@ use glam::DVec3;
 use super::system::{dot, FreeOperator};
 use super::*;
 
-/// A feasible position and the normal directions its contacts block.
+/// A feasible position in millimeters and the normal directions its contacts block.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
-    /// Feasible position for one vertex.
+    /// Feasible position in millimeters.
     pub position: DVec3,
     normals: [DVec3; 3],
     normal_count: usize,
 }
 
 impl FairingContact {
-    /// Returns a contact that blocks no direction.
+    /// Returns a contact at `position` that blocks no direction.
     pub fn free(position: DVec3) -> Self {
         Self {
             position,
