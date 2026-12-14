@@ -27,8 +27,11 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// Refit near/far planes around `bbox`; orthographic `near` may be negative.
-    /// Does nothing for an empty box or a non-finite eye or view direction.
+    /// Refit the near and far planes around `bbox`; orthographic `near` may go
+    /// below zero. Padding is 35% of the box radius, at least 1 mm, and the far
+    /// plane stays at least 10 mm beyond the near plane. An empty box, a
+    /// degenerate or non-finite view, or a non-finite depth range leaves the
+    /// planes unchanged.
     pub fn fit_clip_planes_to_bbox(&mut self, bbox: Aabb) {
         if bbox.is_empty() {
             return;

@@ -18,10 +18,7 @@ mod presets;
 
 use glam::{Quat, Vec3};
 
-pub use input::{
-    orbit_delta_from_pointer_motion, zoom_factor_from_scroll, CAD_ORBIT_DRAG_GAIN,
-    CAD_ZOOM_SCROLL_SENSITIVITY,
-};
+pub use input::{orbit_delta_from_pointer_motion, zoom_factor_from_scroll};
 pub use presets::{CameraAxisView, CameraPreset};
 
 /// Smallest orthographic view height in millimeters; zoom and framing clamp to it.
