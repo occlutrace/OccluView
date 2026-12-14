@@ -86,7 +86,8 @@ impl Camera {
         self.rotate_view_center_around_pivot(rotation);
     }
 
-    pub(super) fn rotate_view_center_around_pivot(&mut self, rotation: Quat) {
+    /// Rotate `target` about `orbit_pivot`; non-finite inputs or result leave it unchanged.
+    fn rotate_view_center_around_pivot(&mut self, rotation: Quat) {
         if !rotation.is_finite() || !self.target.is_finite() || !self.orbit_pivot.is_finite() {
             return;
         }

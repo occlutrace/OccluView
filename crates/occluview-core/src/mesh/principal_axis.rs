@@ -11,7 +11,7 @@ pub struct PrincipalFrame {
     pub axes: [Vec3; 3],
 }
 
-/// Frame of the finite positions in `points`, in millimetres; the iterator is traversed
+/// Frame of the finite positions in `points`, in millimeters; the iterator is traversed
 /// twice and must yield the same sequence. `None` under three finite points.
 #[must_use]
 pub(super) fn principal_frame(
