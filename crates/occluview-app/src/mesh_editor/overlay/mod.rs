@@ -8,7 +8,7 @@ use crate::app::workspace::id::SceneKey;
 
 use crate::sculpt::tool::SculptToolKind;
 
-use super::settings::{close_holes_limit_value_id, scoped_id, sculpt_strength_id};
+use super::settings::scoped_id;
 pub(crate) use super::settings::{
     close_holes_limit_mm, sculpt_radius_mm, sculpt_radius_share, sculpt_strength, sculpt_tip,
     set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,

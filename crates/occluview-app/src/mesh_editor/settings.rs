@@ -7,7 +7,6 @@
 use eframe::egui;
 
 use crate::app::workspace::id::SceneKey;
-
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
 
 /// Default Close Holes rim-perimeter limit in millimeters; the limit is off by default.
@@ -23,7 +22,7 @@ pub(super) fn scoped_id(label: &'static str, scene_key: SceneKey) -> egui::Id {
     egui::Id::new((label, scene_key))
 }
 
-pub(super) fn close_holes_limit_value_id(scene_key: SceneKey) -> egui::Id {
+fn close_holes_limit_value_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_close_holes_limit_mm", scene_key)
 }
 
@@ -44,8 +43,8 @@ pub(super) fn close_holes_limit_value_mm(ctx: &egui::Context, scene_key: SceneKe
         .unwrap_or(CLOSE_HOLES_LIMIT_DEFAULT_MM)
 }
 
-/// Store the Close Holes rim-perimeter value in millimeters; the enabled flag
-/// is separate.
+/// Store the Close Holes rim-perimeter value in millimeters; the enabled flag is
+/// separate. The mesh-edit kernel rejects a non-finite or non-positive limit.
 pub(super) fn set_close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey, limit_mm: f32) {
     ctx.data_mut(|data| data.insert_temp(close_holes_limit_value_id(scene_key), limit_mm));
 }
@@ -59,6 +58,8 @@ pub(super) fn set_close_holes_limit_enabled(
     ctx.data_mut(|data| data.insert_temp(close_holes_limit_enabled_id(scene_key), enabled));
 }
 
+/// Whether the Close Holes perimeter limit is enabled for the scene; off when
+/// nothing was stored.
 pub(super) fn close_holes_limit_enabled(ctx: &egui::Context, scene_key: SceneKey) -> bool {
     ctx.data(|data| data.get_temp::<bool>(close_holes_limit_enabled_id(scene_key)))
         .unwrap_or(false)
@@ -68,8 +69,9 @@ fn sculpt_tip_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_sculpt_tip", scene_key)
 }
 
+/// Brush tip selected for the scene; the default tip when nothing was stored.
 pub(crate) fn sculpt_tip(ctx: &egui::Context, scene_key: SceneKey) -> SculptTip {
-    ctx.data(|data| data.get_temp::<SculptTip>(scoped_id("occluview_sculpt_tip", scene_key)))
+    ctx.data(|data| data.get_temp::<SculptTip>(sculpt_tip_id(scene_key)))
         .unwrap_or_default()
 }
 
@@ -145,7 +147,8 @@ pub(crate) fn set_sculpt_radius_mm(
     set_sculpt_radius_share(ctx, scene_key, radius_share(tip, radius_mm));
 }
 
-/// Kernel strength for `kind`, clamped to its range; defaults come from the tool kind.
+/// Kernel strength for `kind` in the tool's range, clamped on read; it is unitless
+/// and defaults come from the tool kind.
 pub(crate) fn sculpt_strength(
     ctx: &egui::Context,
     scene_key: SceneKey,
@@ -183,14 +186,17 @@ mod tests {
         reason = "The tests compare radii written verbatim by the setters."
     )]
 
-    use super::{
-        close_holes_limit_mm, close_holes_limit_value_mm, sculpt_radius_mm,
-        set_close_holes_limit_enabled, set_close_holes_limit_mm, set_sculpt_radius_mm,
-        set_sculpt_radius_share,
-    };
-    use crate::app::workspace::id::SceneKey;
-    use crate::sculpt::tool::SculptTip;
     use eframe::egui;
+
+    use crate::app::workspace::id::SceneKey;
+    use crate::sculpt::tool::{SculptTip, SculptToolKind};
+
+    use super::{
+        close_holes_limit_mm, close_holes_limit_value_mm, sculpt_radius_mm, sculpt_strength,
+        sculpt_strength_id, sculpt_tip, set_close_holes_limit_enabled, set_close_holes_limit_mm,
+        set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
+        CLOSE_HOLES_LIMIT_DEFAULT_MM,
+    };
 
     #[test]
     fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
@@ -302,5 +308,69 @@ mod tests {
         set_close_holes_limit_enabled(&ctx, key, false);
         assert_eq!(close_holes_limit_mm(&ctx, key), None);
         assert_eq!(close_holes_limit_value_mm(&ctx, key), 42.0);
+    }
+
+    #[test]
+    fn sculpt_strength_keeps_live_settings_finite_and_in_range() {
+        let ctx = egui::Context::default();
+        for kind in [SculptToolKind::AddRemove, SculptToolKind::Smooth] {
+            for invalid in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+                set_sculpt_strength(&ctx, SceneKey::INITIAL, kind, invalid);
+                assert_eq!(
+                    sculpt_strength(&ctx, SceneKey::INITIAL, kind),
+                    kind.default_strength()
+                );
+                ctx.data_mut(|data| {
+                    data.insert_temp(sculpt_strength_id(SceneKey::INITIAL, kind), invalid)
+                });
+                assert_eq!(
+                    sculpt_strength(&ctx, SceneKey::INITIAL, kind),
+                    kind.default_strength()
+                );
+            }
+            let (min, max) = kind.strength_range();
+            for (input, expected) in [
+                (-1.0, min),
+                (2.0, max),
+                (kind.default_strength(), kind.default_strength()),
+            ] {
+                set_sculpt_strength(&ctx, SceneKey::INITIAL, kind, input);
+                assert_eq!(sculpt_strength(&ctx, SceneKey::INITIAL, kind), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn mesh_editor_live_settings_are_isolated_by_scene_lifetime() {
+        let ctx = egui::Context::default();
+        let first = SceneKey::INITIAL;
+        let second = SceneKey::from_raw_for_test(2, 2).expect("nonzero scene identity");
+
+        set_sculpt_radius_mm(&ctx, first, SculptTip::Ball, 1.25);
+        set_sculpt_strength(&ctx, first, SculptToolKind::AddRemove, 0.6);
+        set_sculpt_tip(&ctx, first, SculptTip::Knife);
+        set_close_holes_limit_enabled(&ctx, first, true);
+        set_close_holes_limit_mm(&ctx, first, 21.0);
+
+        assert_eq!(sculpt_radius_mm(&ctx, first, SculptTip::Ball), 1.25);
+        assert_eq!(sculpt_strength(&ctx, first, SculptToolKind::AddRemove), 0.6);
+        assert_eq!(sculpt_tip(&ctx, first), SculptTip::Knife);
+        assert_eq!(close_holes_limit_mm(&ctx, first), Some(21.0));
+
+        assert_eq!(
+            sculpt_radius_mm(&ctx, second, SculptTip::Ball),
+            SculptTip::Ball.default_radius_mm()
+        );
+        assert_eq!(
+            sculpt_strength(&ctx, second, SculptToolKind::AddRemove),
+            SculptToolKind::AddRemove.default_strength()
+        );
+        assert_eq!(sculpt_tip(&ctx, second), SculptTip::default());
+        assert_eq!(close_holes_limit_mm(&ctx, second), None);
+        set_close_holes_limit_enabled(&ctx, second, true);
+        assert_eq!(
+            close_holes_limit_mm(&ctx, second),
+            Some(CLOSE_HOLES_LIMIT_DEFAULT_MM)
+        );
     }
 }

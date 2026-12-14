@@ -1,15 +1,15 @@
 #![expect(clippy::float_cmp, reason = "tests compare brush settings written verbatim")]
 #![expect(clippy::expect_used, reason = "accesskit nodes are located by name in the rendered frame")]
 
-use super::{
-    close_holes_limit_mm, close_holes_limit_value_id, scoped_id, sculpt_radius_mm, sculpt_strength,
-    sculpt_tip, set_close_holes_limit_enabled, set_sculpt_radius_mm, set_sculpt_strength,
-    set_sculpt_tip, CLOSE_HOLES_LIMIT_DEFAULT_MM,
-};
-use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
+use eframe::egui;
+
 use crate::app::workspace::id::SceneKey;
 use crate::sculpt::tool::{SculptTip, SculptToolKind};
-use eframe::egui;
+
+use super::{
+    close_holes_limit_mm, scoped_id, sculpt_strength, sculpt_tip, set_sculpt_tip, EditorTab,
+    MeshEditorAction, MeshEditorPanelState, CLOSE_HOLES_LIMIT_DEFAULT_MM,
+};
 
 fn panel_frame(
     ctx: &egui::Context,
@@ -36,6 +36,19 @@ fn panel_frame(
         },
     );
     (output, action)
+}
+
+/// Pointer move followed by a primary-button press or release at `point`.
+fn primary_pointer_event(point: egui::Pos2, pressed: bool) -> Vec<egui::Event> {
+    vec![
+        egui::Event::PointerMoved(point),
+        egui::Event::PointerButton {
+            pos: point,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        },
+    ]
 }
 
 fn control_bounds(
@@ -103,19 +116,7 @@ fn click_live_control(
     output.drop_without_applying_deltas();
     let mut action = None;
     for pressed in [true, false] {
-        let (output, emitted) = panel_frame(
-            ctx,
-            state,
-            vec![
-                egui::Event::PointerMoved(point),
-                egui::Event::PointerButton {
-                    pos: point,
-                    button: egui::PointerButton::Primary,
-                    pressed,
-                    modifiers: egui::Modifiers::NONE,
-                },
-            ],
-        );
+        let (output, emitted) = panel_frame(ctx, state, primary_pointer_event(point, pressed));
         output.drop_without_applying_deltas();
         action = action.or(emitted);
     }
@@ -408,19 +409,8 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
             let force_before =
                 sculpt_strength(&ctx, SceneKey::INITIAL, SculptToolKind::AddRemove);
             for pressed in [true, false] {
-                let (output, action) = panel_frame(
-                    &ctx,
-                    &state,
-                    vec![
-                        egui::Event::PointerMoved(point),
-                        egui::Event::PointerButton {
-                            pos: point,
-                            button: egui::PointerButton::Primary,
-                            pressed,
-                            modifiers: egui::Modifiers::NONE,
-                        },
-                    ],
-                );
+                let (output, action) =
+                    panel_frame(&ctx, &state, primary_pointer_event(point, pressed));
                 output.drop_without_applying_deltas();
                 assert_eq!(action, None);
             }
@@ -435,72 +425,4 @@ fn sculpt_sliders_update_live_settings_only_on_enabled_pointer_input() {
             );
         }
     }
-}
-
-#[test]
-fn sculpt_strength_keeps_live_settings_finite_and_in_range() {
-    let ctx = egui::Context::default();
-    for kind in [SculptToolKind::AddRemove, SculptToolKind::Smooth] {
-        for invalid in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-            set_sculpt_strength(&ctx, SceneKey::INITIAL, kind, invalid);
-            assert_eq!(
-                sculpt_strength(&ctx, SceneKey::INITIAL, kind),
-                kind.default_strength()
-            );
-            ctx.data_mut(|data| {
-                data.insert_temp(super::sculpt_strength_id(SceneKey::INITIAL, kind), invalid)
-            });
-            assert_eq!(
-                sculpt_strength(&ctx, SceneKey::INITIAL, kind),
-                kind.default_strength()
-            );
-        }
-        let (min, max) = kind.strength_range();
-        for (input, expected) in [
-            (-1.0, min),
-            (2.0, max),
-            (kind.default_strength(), kind.default_strength()),
-        ] {
-            set_sculpt_strength(&ctx, SceneKey::INITIAL, kind, input);
-            assert_eq!(sculpt_strength(&ctx, SceneKey::INITIAL, kind), expected);
-        }
-    }
-}
-
-#[test]
-fn mesh_editor_live_settings_are_isolated_by_scene_lifetime() {
-    let ctx = egui::Context::default();
-    let first = SceneKey::INITIAL;
-    let second = SceneKey::from_raw_for_test(2, 2).expect("nonzero scene identity");
-
-    set_sculpt_radius_mm(&ctx, first, SculptTip::Ball, 1.25);
-    set_sculpt_strength(&ctx, first, SculptToolKind::AddRemove, 0.6);
-    set_sculpt_tip(&ctx, first, SculptTip::Knife);
-    set_close_holes_limit_enabled(&ctx, first, true);
-    ctx.data_mut(|data| data.insert_temp(close_holes_limit_value_id(first), 21.0_f32));
-
-    assert_eq!(sculpt_radius_mm(&ctx, first, SculptTip::Ball), 1.25);
-    assert_eq!(sculpt_strength(&ctx, first, SculptToolKind::AddRemove), 0.6);
-    assert_eq!(sculpt_tip(&ctx, first), SculptTip::Knife);
-    assert_eq!(close_holes_limit_mm(&ctx, first), Some(21.0));
-
-    assert_eq!(
-        sculpt_radius_mm(&ctx, second, SculptTip::Ball),
-        SculptTip::Ball.default_radius_mm()
-    );
-    assert_eq!(
-        sculpt_strength(&ctx, second, SculptToolKind::AddRemove),
-        SculptToolKind::AddRemove.default_strength()
-    );
-    assert_eq!(sculpt_tip(&ctx, second), SculptTip::default());
-    assert_eq!(close_holes_limit_mm(&ctx, second), None);
-    set_close_holes_limit_enabled(&ctx, second, true);
-    assert_eq!(
-        close_holes_limit_mm(&ctx, second),
-        Some(CLOSE_HOLES_LIMIT_DEFAULT_MM)
-    );
-    assert_ne!(
-        scoped_id("mesh-editor", first),
-        scoped_id("mesh-editor", second)
-    );
 }
