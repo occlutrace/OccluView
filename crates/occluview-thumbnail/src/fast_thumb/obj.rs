@@ -26,11 +26,14 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
     let body = text.trim_start_matches('\u{feff}');
     let bom_len = text.len() - body.len();
 
-    let mut source_vertices = Vec::with_capacity(total_vertices);
+    let mut source_vertices = Vec::new();
     let mut cursor = bom_len;
-    for line in body.split_inclusive('\n') {
+    for (line, raw_line) in body
+        .split_inclusive('\n')
+        .zip(bytes[bom_len..].split_inclusive(|byte| *byte == b'\n'))
+    {
         let line_offset = cursor;
-        cursor += line.len();
+        cursor += raw_line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -51,13 +54,15 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
 
     let (min, max) = obj_robust_bounds(&source_vertices);
     let mut cluster = SurfaceGridCluster::new("OBJ", min, max, CLUSTER_GRID_CELLS);
-    let mut seen_faces = 0usize;
     let mut seen_vertices = 0usize;
 
     let mut cursor = bom_len;
-    for line in body.split_inclusive('\n') {
+    for (line, raw_line) in body
+        .split_inclusive('\n')
+        .zip(bytes[bom_len..].split_inclusive(|byte| *byte == b'\n'))
+    {
         let line_offset = cursor;
-        cursor += line.len();
+        cursor += raw_line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -85,7 +90,6 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
                 );
             }
         }
-        seen_faces += 1;
     }
 
     // No renderable surface: defer to the full reader.
