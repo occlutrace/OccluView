@@ -76,6 +76,72 @@ pub(super) fn solid_raster(format: image::ImageFormat) -> Vec<u8> {
     output.into_inner()
 }
 
+fn two_by_two_red_png() -> Vec<u8> {
+    let img = image::RgbaImage::from_raw(
+        2,
+        2,
+        vec![
+            255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
+        ],
+    )
+    .expect("image dims");
+    let mut buf = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(img)
+        .write_to(&mut buf, image::ImageFormat::Png)
+        .expect("encode png");
+    buf.into_inner()
+}
+
+/// Six-vertex textured quad over a 2x2 red PNG atlas.
+pub(super) fn textured_quad_glb() -> Vec<u8> {
+    let png = two_by_two_red_png();
+    let png_len = png.len();
+
+    // BIN: positions, UVs, u16 indices, PNG bytes.
+    let uv_start = 72usize;
+    let idx_start = uv_start + 48;
+    let img_start = idx_start + 12;
+    let total = img_start + png_len;
+
+    let json = format!(
+        r#"{{"asset":{{"version":"2.0"}},
+"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"indices":2,"material":0}}]}}],
+"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
+"textures":[{{"source":0}}],
+"images":[{{"bufferView":3,"mimeType":"image/png"}}],
+"accessors":[{{"bufferView":0,"count":6,"type":"VEC3","componentType":5126}},
+             {{"bufferView":1,"count":6,"type":"VEC2","componentType":5126}},
+             {{"bufferView":2,"count":6,"type":"SCALAR","componentType":5123}}],
+"bufferViews":[{{"buffer":0,"byteLength":72}},
+               {{"buffer":0,"byteOffset":{uv_start},"byteLength":48}},
+               {{"buffer":0,"byteOffset":{idx_start},"byteLength":12}},
+               {{"buffer":0,"byteOffset":{img_start},"byteLength":{png_len}}}],
+"buffers":[{{"byteLength":{total}}}]}}"#
+    );
+
+    let mut bin = Vec::with_capacity(total);
+    bin.extend(std::iter::repeat_n(0u8, 72));
+    for &(u, v) in &[
+        (0.0f32, 0.0f32),
+        (1.0, 0.0),
+        (0.5, 1.0),
+        (0.0, 0.0),
+        (1.0, 0.0),
+        (0.5, 1.0),
+    ] {
+        bin.extend_from_slice(&u.to_le_bytes());
+        bin.extend_from_slice(&v.to_le_bytes());
+    }
+    for i in [0u16, 1, 2, 3, 4, 5] {
+        bin.extend_from_slice(&i.to_le_bytes());
+    }
+    bin.extend_from_slice(&png);
+    assert_eq!(bin.len(), total);
+
+    glb::build_glb(json.as_bytes(), &bin)
+}
+
 pub(super) fn assert_whitelist_rejection(result: Result<Mesh, FormatError>) {
     let Err(FormatError::Malformed { reason, .. }) = result else {
         unreachable!("non-PNG/JPEG texture must be rejected, got {result:?}");
