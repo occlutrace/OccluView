@@ -235,6 +235,7 @@ const fn error_class_for_shell_error(error: &ShellError) -> ErrorClass {
     }
 }
 
+/// Milliseconds elapsed since `started`, saturating at `u64::MAX`.
 #[cfg_attr(not(all(windows, feature = "diagnostic-logs")), allow(dead_code))]
 pub(crate) fn elapsed_ms_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
@@ -268,6 +269,7 @@ static DIAGNOSTIC_SENDER: OnceLock<mpsc::SyncSender<Event>> = OnceLock::new();
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 static DIAGNOSTIC_WRITER_INIT: OnceLock<Mutex<()>> = OnceLock::new();
 
+/// Start the writer thread when the registry switch enables diagnostics.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn prepare_writer() {
     let _ = diagnostic_sender();
@@ -312,6 +314,7 @@ pub(crate) fn record_shell_error(
     );
 }
 
+/// Queue a failure event with `error_class`; the error message is not recorded.
 #[cfg(all(windows, feature = "diagnostic-logs"))]
 pub(crate) fn record_shell_failure(
     component: Component,

@@ -41,6 +41,12 @@ fn wix_definitions(document: &Document<'_>) -> Vec<(String, String)> {
         .collect()
 }
 
+fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
+    wix_definitions(document)
+        .into_iter()
+        .find_map(|(defined_name, value)| (defined_name == name).then_some(value))
+}
+
 fn expand_wix_value(document: &Document<'_>, value: &str) -> String {
     let mut expanded = value.to_owned();
     for (name, definition) in wix_definitions(document) {
@@ -542,12 +548,6 @@ fn execute_sequence_accepts_the_private_candidate_downgrade() {
             "{action} must carry {expected} in the execute sequence"
         );
     }
-}
-
-fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
-    wix_definitions(document)
-        .into_iter()
-        .find_map(|(defined_name, value)| (defined_name == name).then_some(value))
 }
 
 #[cfg(windows)]
