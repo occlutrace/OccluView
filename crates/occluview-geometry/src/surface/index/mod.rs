@@ -18,8 +18,8 @@ use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOu
 
 mod build;
 
-/// Minimum cross-product length (twice the triangle area) for an indexed facet,
-/// measured on the transformed corners; flatter facets only join the topology.
+/// Facets whose transformed cross-product length (twice the triangle area) is at
+/// most this value join the topology only as connectors.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 /// Grid cell edge relative to the mean longest triangle edge.
@@ -153,10 +153,11 @@ pub struct SurfaceHit {
     /// Unit normal in the query frame, mapped through the inverse transpose of the
     /// build transform; the normalized triangle cross product when that mapping is unusable.
     pub normal: DVec3,
-    /// Source triangle identifier.
+    /// Triangle ordinal in `Soup::indices`, counted in three-index groups.
     pub triangle: u32,
     /// Unit pseudonormal of the closest feature; `(query - point) · pseudo_normal`
-    /// gives the side. Its sign follows the triangle winding, so it is not always outward.
+    /// gives the side. It follows the stored facet normals, so a reflecting build frame
+    /// can orient it opposite to the query-frame winding.
     pub pseudo_normal: DVec3,
     /// Whether the closest feature lies on an open border edge or vertex.
     pub on_border: bool,
@@ -263,8 +264,9 @@ impl SurfaceIndex {
         }
     }
 
-    /// Use `control` for later [`Self::nearest`] calls; the per-call query methods use
-    /// the control passed to them. The setting cannot be cleared.
+    /// Use `control` for later [`Self::nearest`] calls. [`Self::nearest_controlled`] uses
+    /// the control passed to it, and [`Self::nearest_with_scratch`] uses the control that
+    /// created the scratch. The setting cannot be cleared.
     pub fn set_query_control(&mut self, control: GeometryControl) {
         self.query_control = Some(control);
     }
@@ -281,7 +283,9 @@ impl SurfaceIndex {
         self.query_control.as_ref()
     }
 
-    /// Iterate `(source, corners, normal)` for every indexed triangle.
+    /// Iterate `(source, corners, normal)` for every indexed triangle; `source` is the
+    /// triangle ordinal in `Soup::indices`, `corners` are in the query frame and
+    /// `normal` is the stored unit facet normal.
     pub fn triangles(&self) -> impl Iterator<Item = (u32, [DVec3; 3], DVec3)> + '_ {
         self.sources
             .iter()
@@ -291,9 +295,9 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether no shared edge has more than two uses, a twice-used edge has one use in
-    /// each traversal direction (connectors have none), and every kept facet normal
-    /// could be mapped; false for a singular frame.
+    /// Whether every edge of a kept triangle has at most two uses, a twice-used edge
+    /// has one use in each traversal direction (connectors have none), and every kept
+    /// facet normal could be mapped; false for a singular frame.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
@@ -317,14 +321,15 @@ impl SurfaceIndex {
         self.surface_area_mm2
     }
 
-    /// Axis-aligned bounds of the indexed triangles as `(min, max)`.
+    /// Axis-aligned bounds of the indexed triangles in the query frame, as `(min, max)`.
     #[must_use]
     pub fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
     }
 
-    /// Axis-aligned bounds of each connected component after welding coincident
-    /// vertices, as `(min, max)`.
+    /// Axis-aligned bounds of each connected component after welding vertices with
+    /// bit-identical local positions (signed zero canonicalized), in the query frame,
+    /// as `(min, max)`.
     #[must_use]
     pub fn component_bounds(&self) -> &[(DVec3, DVec3)] {
         &self.components
