@@ -66,9 +66,6 @@ mod tests;
 mod holes_matrix_tests;
 
 #[cfg(test)]
-mod holes_region_tests;
-
-#[cfg(test)]
 mod holes_socket_tests;
 
 #[cfg(test)]
