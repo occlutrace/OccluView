@@ -1,5 +1,6 @@
-use super::*;
 use std::collections::HashMap;
+
+use super::*;
 
 #[test]
 fn a_crease_survives_a_group_past_the_pairwise_threshold() {
