@@ -178,3 +178,19 @@ fn read_files_single_path_returns_one_mesh_scene() {
     assert_eq!(scene.meshes().len(), 1);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 1);
 }
+
+#[test]
+fn read_files_reports_the_path_whose_bytes_fail_to_parse() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let good = dir.path().join("good.stl");
+    let bad = dir.path().join("bad.stl");
+    std::fs::write(&good, one_triangle_binary_stl()).expect("write good");
+    std::fs::write(&bad, [0_u8; 10]).expect("write bad");
+
+    let Err((path, error)) = read_files(&[good, bad.clone()]) else {
+        panic!("a 10-byte STL must not parse");
+    };
+
+    assert_eq!(path, bad);
+    assert!(matches!(error, FormatError::Truncated { got: 10, .. }));
+}

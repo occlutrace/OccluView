@@ -58,6 +58,7 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading)
 }
 
+/// Read an ASCII STL whose memory estimate the caller has already checked.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -352,5 +353,23 @@ endsolid example\n";
 ENDSOLID\n";
         let mesh = read(upper.as_bytes()).expect("case-insensitive parse");
         assert_eq!(mesh.triangle_count(), 1);
+    }
+
+    #[test]
+    fn a_facet_without_a_normal_line_gets_a_reconstructed_normal() {
+        let text = "solid x
+  facet
+    outer loop
+      vertex 0 0 0
+      vertex 1 0 0
+      vertex 0 1 0
+    endloop
+  endfacet
+endsolid x\n";
+        let mesh = read(text.as_bytes()).expect("a facet without a normal line");
+        assert_eq!(mesh.triangle_count(), 1);
+        for vertex in mesh.vertices() {
+            assert_eq!(vertex.normal, [0.0, 0.0, 1.0]);
+        }
     }
 }
