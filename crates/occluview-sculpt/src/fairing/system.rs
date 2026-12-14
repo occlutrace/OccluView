@@ -142,8 +142,13 @@ pub(super) fn dot(a: &[DVec3], b: &[DVec3]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x.dot(*y)).sum()
 }
 
-/// Fair one selection, writing `(vertex, target)` to `out` for every vertex that moves.
-/// `selection` holds 0..1 shares (zero holds); `feature_size_mm` is the detail size removed.
+/// Fair one selection, writing `(vertex, target)` to `out` for every vertex that
+/// moves; non-finite or numerically unchanged targets are omitted.
+/// `selection` holds vertex ids with 0..1 shares (zero holds the vertex);
+/// `feature_size_mm` is the detail size removed. There is no error return: an
+/// empty selection, an out-of-range vertex or neighbor id, a non-finite weight
+/// or a weight outside 0..=1, or a non-positive or non-finite `feature_size_mm`
+/// leaves `out` empty.
 pub fn fair_selection<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
@@ -191,7 +196,10 @@ pub(crate) fn fair_selection_bounded<S: FairingSurface + ?Sized>(
     out
 }
 
-pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(surface: &S, selection: &[(u32, f64)]) -> bool {
+pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
+    surface: &S,
+    selection: &[(u32, f64)],
+) -> bool {
     !selection.is_empty()
         && selection.iter().all(|&(vertex, weight)| {
             (vertex as usize) < surface.vertex_count()
@@ -368,7 +376,7 @@ pub(super) fn build_system<S: FairingSurface + ?Sized>(
     })
 }
 
-#[cfg(all(test, feature = "parallel"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -395,6 +403,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "parallel")]
     fn grid_surface(side: usize) -> GridSurface {
         let side_u32 = u32::try_from(side).expect("grid side fits the vertex index");
         let mut positions = Vec::with_capacity(side * side);
@@ -447,6 +456,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "parallel")]
     #[test]
     fn sparse_fairing_is_bit_identical_across_worker_counts_and_selection_order() {
         let surface = grid_surface(93);

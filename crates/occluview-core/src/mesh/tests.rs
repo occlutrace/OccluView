@@ -411,16 +411,26 @@ fn set_texture_attaches() {
 }
 
 #[test]
-fn bbox_uncached_matches_cached() {
-    let mesh = Mesh::new(
+fn clearing_a_texture_mints_a_topology_id_only_when_one_was_attached() {
+    let mut mesh = Mesh::new(
         None,
-        vec![v(-1.0, -2.0, 0.0), v(3.0, 4.0, 0.0), v(0.0, 0.0, 0.0)],
+        vec![v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)],
         vec![0, 1, 2],
     )
     .expect("valid");
-    let uncached = mesh.bbox_uncached();
-    let cached = mesh.bbox();
-    assert_eq!(uncached, cached);
+    let before = mesh.topology_id();
+
+    mesh.clear_texture();
+    assert_eq!(mesh.topology_id(), before, "no texture to remove");
+
+    mesh.set_texture(MeshTexture::white_1x1());
+    assert!(mesh.texture().is_some());
+    let attached = mesh.topology_id();
+    assert_ne!(attached, before);
+
+    mesh.clear_texture();
+    assert!(mesh.texture().is_none());
+    assert_ne!(mesh.topology_id(), attached);
 }
 
 #[test]
@@ -456,7 +466,7 @@ fn topology_id_survives_clone_but_changes_for_new_mesh() {
 }
 
 #[test]
-#[should_panic(expected = "assertion")]
+#[should_panic(expected = "buffer length does not match")]
 fn a_texture_buffer_of_the_wrong_size_is_rejected() {
     drop(MeshTexture::new(2, 2, vec![0; 15]));
 }

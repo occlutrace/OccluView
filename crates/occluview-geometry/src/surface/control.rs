@@ -218,7 +218,8 @@ impl GeometryControl {
         self.recorded_stop().or_else(|| self.local_stop())
     }
 
-    /// Return a snapshot of the shared counters.
+    /// Return the current shared counter values. Each field is loaded separately, so
+    /// concurrent updates can make the values come from slightly different instants.
     pub fn counters(&self) -> GeometryCounters {
         GeometryCounters {
             query_calls: self.0.queries.load(Ordering::Relaxed),
@@ -257,8 +258,11 @@ impl GeometryControl {
         self.charge(&self.0.operations, self.0.limits.operations, count)
     }
 
-    /// Allow `count` more operations for this control's clones, capped by the
-    /// control's operation ceiling. Exhausting it stops only those clones.
+    /// Allow `count` more operations for this control's clones, counted from the
+    /// control's current operation total and capped by its operation ceiling and by
+    /// the ceiling of any enclosing operation allowance. Work charged by other clones
+    /// after this call also consumes the allowance. Exhausting it stops only the
+    /// clones that share it.
     #[must_use]
     pub fn with_operation_allowance(&self, count: u64) -> Self {
         let ceiling = self
@@ -302,7 +306,9 @@ impl GeometryControl {
         )
     }
 
-    /// Charge point-pair tests.
+    /// Charge `count` point-pair tests against every enclosing allowance and the
+    /// shared total. Allowances are charged innermost first; a refused charge marks
+    /// that allowance exhausted and returns `WorkLimit`.
     ///
     /// # Errors
     ///

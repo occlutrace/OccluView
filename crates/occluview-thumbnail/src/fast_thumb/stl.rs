@@ -1,8 +1,12 @@
-use super::{
-    sample_stride, FormatError, Mesh, RobustBoundsSampler, SurfaceGridCluster, Vec3, Vertex,
-    CLUSTER_GRID_CELLS, ROBUST_BOUNDS_SAMPLE_LIMIT, STL_FIRST_TRIANGLE_OFFSET, STL_HEADER_SIZE,
-    STL_TRIANGLE_SIZE,
+use glam::Vec3;
+use occluview_core::{Mesh, Vertex};
+use occluview_formats::FormatError;
+
+use super::cluster::{
+    sample_stride, RobustBoundsSampler, SurfaceGridCluster, CLUSTER_GRID_CELLS,
+    ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
+use super::{STL_FIRST_TRIANGLE_OFFSET, STL_HEADER_SIZE, STL_TRIANGLE_SIZE};
 
 pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if bytes.len() < STL_FIRST_TRIANGLE_OFFSET {
@@ -117,6 +121,8 @@ fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatE
     })
 }
 
+/// Triangles the payload can supply: the declared count capped by the whole 50-byte
+/// records present. A trailing partial record is an error.
 fn available_stl_triangle_count(bytes: &[u8], declared_count: usize) -> Result<usize, FormatError> {
     let declared_end = STL_FIRST_TRIANGLE_OFFSET + declared_count * STL_TRIANGLE_SIZE;
     if bytes.len() >= declared_end {

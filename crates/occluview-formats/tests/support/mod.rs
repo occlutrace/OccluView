@@ -1,6 +1,7 @@
+use std::fmt::Write as _;
+
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_formats::{MeshShading, MeshWriteFormat, MeshWriteOptions};
-use std::fmt::Write as _;
 
 pub(super) struct TestRng(pub(super) u64);
 

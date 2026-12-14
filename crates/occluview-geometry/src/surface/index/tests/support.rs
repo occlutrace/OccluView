@@ -1,7 +1,7 @@
 use glam::DVec3;
 
+use crate::surface::{Soup, SurfaceHit, SurfaceIndex};
 use crate::{closest_feature_on_triangle, ClosestTriangleFeature};
-use super::super::{Soup, SurfaceHit, SurfaceIndex};
 
 /// A flat `n` x `n` grid of quads on z = 0, spacing `step`, as positions and indices.
 pub(super) fn plane(n: usize, step: f64) -> (Vec<f32>, Vec<u32>) {

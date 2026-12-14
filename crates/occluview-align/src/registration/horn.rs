@@ -1,9 +1,13 @@
+//! Horn's unit quaternion from the cross-covariance of two centered point sets.
+
 use glam::{DMat3, DQuat};
 
 /// Fixed sweep count, so results do not drift between runs.
 const HORN_SWEEPS: usize = 24;
 
 /// Rotation carrying the moving points onto the fixed ones.
+/// `covariance` is `sum(moving_offset * fixed_offset^T)` over the pairs, both
+/// offsets taken from their own centroid.
 #[allow(clippy::similar_names)]
 pub(crate) fn horn_quaternion(covariance: &DMat3) -> DQuat {
     let entries = covariance.to_cols_array_2d();

@@ -1,6 +1,16 @@
-//! Mesh editing for `occluview-core` meshes: pure geometry editing and
-//! validation plus the adapter that runs those operations on the core model.
-//! No UI, renderer or product CAD state.
+//! Mesh editing for `occluview-core` meshes: pure geometry edits with their
+//! validation, plus the adapter that runs those edits on the core model.
+//!
+//! Face edits reject point clouds. `delete_selected_faces` and
+//! `crop_to_selected_faces` need one selection bit per triangle, `invert_orientation`
+//! takes an optional one, and all three recompute normals from the output winding.
+//! `fill_holes`, `fill_selected_holes` and `repair_mesh` close boundary loops in
+//! indexed triangles or STL-style soups; `split_bridge` cuts a closed oriented
+//! manifold with a separator disc. All lengths are millimeters in mesh space.
+//!
+//! The `*_in_mesh` functions convert to and from `occluview_core::Mesh`, keep the
+//! source name, and keep the source texture when a surviving vertex has a non-zero
+//! UV. No UI, renderer, or product CAD state.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(test), deny(clippy::panic))]
@@ -18,9 +28,18 @@
     )
 )]
 
-mod adjacency;
-mod attributes;
-mod bridge_split;
+// Edits, selection and reports.
+mod component_pick;
+mod components;
+mod delete_crop;
+mod edit;
+mod normals;
+mod orientation;
+mod repair;
+mod types;
+mod validate;
+
+// Hole filling and boundary-loop capping.
 mod cap_delaunay;
 mod cap_fair;
 mod cap_guard;
@@ -28,32 +47,31 @@ mod cap_lawson;
 mod cap_minweight;
 mod cap_refine;
 mod cap_support;
-mod component_pick;
-mod components;
-mod delete_crop;
-mod edit;
-mod error;
 mod holes;
 mod holes_cleanup;
 mod holes_earclip;
 mod holes_gate;
 mod holes_region;
 mod holes_walk;
-mod normals;
+
+// Bridge splitting, plane sections and scene contours.
+mod bridge_split;
+pub mod scene;
+mod section;
+mod world_bridge_split;
+
+// Shared topology, buffers and numeric helpers.
+mod adjacency;
+mod attributes;
+mod error;
 mod numeric;
-mod orientation;
 mod pinch;
-mod repair;
+mod topology;
+mod topology_analysis;
+
 /// Robust finite-disc CSG fallback for closed triangle meshes.
 #[cfg(feature = "robust-csg")]
 pub mod robust;
-pub mod scene;
-mod section;
-mod topology;
-mod topology_analysis;
-mod types;
-mod validate;
-mod world_bridge_split;
 
 #[cfg(test)]
 mod tests;
@@ -92,7 +110,6 @@ pub use edit::{
 pub use error::{BridgeSplitError, MeshEditError};
 pub use holes::{CLOSE_HOLES_EDGE_CEILING, fill_holes, fill_selected_holes};
 pub use normals::recompute_all_normals;
-pub use occluview_geometry::{COINCIDENT_POSITION_EPS_MM, coincident_position_key};
 pub use orientation::invert_orientation;
 pub use repair::{RepairOptions, RepairReport, RepairResult, repair_mesh};
 pub use scene::{LayerSection, SceneSection, SectionCache};

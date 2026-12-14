@@ -1,6 +1,9 @@
-use crate::Rigid;
-use crate::pairs::{FitBounds, FitRejection, MAX_PAIRS, PairFit, fit_pairs};
+//! Pair-fit tests: pose recovery, outlier trimming, validation refusals, and the overlap guard.
+
 use glam::{DMat3, DQuat, DVec3};
+
+use crate::pairs::{FitBounds, FitRejection, MAX_PAIRS, PairFit, fit_pairs};
+use crate::Rigid;
 
 fn pose() -> Rigid {
     Rigid::new(
@@ -191,14 +194,14 @@ fn a_reflection_is_never_returned() {
         .iter()
         .map(|point| DVec3::new(-point.x, point.y, point.z))
         .collect();
-    if let Ok(fit) = fit(&moving, &mirrored, None, 40.0) {
-        let basis = DMat3::from_quat(fit.rigid.rotation);
-        assert!(
-            basis.determinant() > 0.0,
-            "a reflection escaped the fit: {}",
-            basis.determinant()
-        );
-    }
+    let fit = fit(&moving, &mirrored, None, 40.0)
+        .expect("four non-collinear mirrored pairs are still fitted");
+    let basis = DMat3::from_quat(fit.rigid.rotation);
+    assert!(
+        basis.determinant() > 0.0,
+        "a reflection escaped the fit: {}",
+        basis.determinant()
+    );
 }
 
 #[test]
