@@ -1,23 +1,19 @@
-/// The OBJ probe decodes the first line, not the whole input.
+use super::{infer_thumbnail_format, looks_like_obj_text};
+use occluview_formats::{FormatError, FormatKind};
+
+/// A record after the first probe window is not decoded.
 #[test]
 fn the_obj_probe_does_not_read_the_whole_file() {
-    let mut bytes = vec![0u8; 80];
-    bytes.extend_from_slice(&600_000_u32.to_le_bytes());
-    bytes.resize(32 * 1024 * 1024, 0x7f);
+    let mut bytes = vec![b'#'; 1024 * 1024];
+    bytes.push(b'\n');
+    bytes.extend_from_slice(b"v 0 0 0\n");
 
-    let started = std::time::Instant::now();
-    let answer = looks_like_obj_text(&bytes);
-    let elapsed = started.elapsed();
-
-    assert!(!answer, "binary STL is not an OBJ");
     assert!(
-        elapsed < std::time::Duration::from_millis(40),
-        "the probe took {elapsed:?} on 32 MB; it is reading past the first \
-             line again"
+        !looks_like_obj_text(&bytes),
+        "an OBJ record after the first probe window must not be decoded"
     );
 }
 
-/// And it still answers correctly for the format it exists to spot.
 #[test]
 fn a_text_obj_is_still_recognised_after_comments_and_a_bom() {
     let mut bytes = Vec::new();
@@ -32,8 +28,6 @@ fn a_text_obj_is_still_recognised_after_comments_and_a_bom() {
     assert!(!looks_like_obj_text(b""));
     assert!(!looks_like_obj_text(b"# only a comment\n"));
 }
-
-use super::*;
 
 #[test]
 fn glb_magic_wins_without_extension() {

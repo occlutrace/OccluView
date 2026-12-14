@@ -1,10 +1,18 @@
-//! Thumbnail-specific format inference.
+//! Reader selection for thumbnail and preview bytes.
+//!
+//! The format probe is narrowed to formats a thumbnail can load: 3MF and JSON
+//! glTF are rejected, and text the probe does not recognize is accepted as OBJ
+//! when its first non-comment line starts with an OBJ statement keyword.
 
 use occluview_formats::{FormatError, FormatKind, probe};
 
-/// Infer a thumbnail render's format from an optional extension and bytes.
+/// Infer the format of a thumbnail render from an optional extension and bytes.
+///
+/// `bytes` is the whole file, because binary STL is recognized by exact size.
+///
 /// # Errors
-/// [`FormatError::Unsupported`] for unknown or deferred thumbnail formats.
+/// [`FormatError::Unsupported`] when no format matches the bytes and extension,
+/// and for 3MF and JSON glTF, which no thumbnail reader accepts.
 pub fn infer_thumbnail_format(
     extension: Option<&str>,
     bytes: &[u8],
@@ -88,5 +96,6 @@ fn is_obj_record(line: &str) -> bool {
 
 #[cfg(test)]
 mod tests;
+
 #[cfg(test)]
 mod agreement_tests;
