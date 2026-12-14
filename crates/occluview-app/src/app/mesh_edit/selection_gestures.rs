@@ -4,6 +4,7 @@ use crate::app::state_document::MeshSelectionDrag;
 use crate::app::SceneContext;
 use crate::edit_mode::ScreenPolygonSelectionRequest;
 use crate::mesh_editor::overlay::EditorTab;
+use crate::ui::ui_theme::ThemeTokens;
 use crate::viewer::lasso_capture::{self, LassoEvent};
 use crate::viewer::pick_scene_hit;
 
@@ -12,18 +13,16 @@ impl SceneContext<'_> {
         let Some(drag) = self.document.mesh_selection_drag.as_ref() else {
             return;
         };
+        let accent = ThemeTokens::from_ui(ui).accent();
         match drag {
             MeshSelectionDrag::Rect { .. } => {
                 let rect = drag.rect();
-                ui.painter().rect_filled(
-                    rect,
-                    3.0,
-                    crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.08),
-                );
+                ui.painter()
+                    .rect_filled(rect, 3.0, accent.gamma_multiply(0.08));
                 ui.painter().rect_stroke(
                     rect,
                     3.0,
-                    egui::Stroke::new(1.0_f32, crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.85)),
+                    egui::Stroke::new(1.0_f32, accent.gamma_multiply(0.85)),
                     egui::StrokeKind::Middle,
                 );
             }
@@ -31,7 +30,7 @@ impl SceneContext<'_> {
                 let Some(&first) = points.first() else {
                     return;
                 };
-                let stroke = egui::Stroke::new(1.5_f32, crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent());
+                let stroke = egui::Stroke::new(1.5_f32, accent);
                 let (dash, gap) = (6.0, 4.0);
                 if points.len() >= 2 {
                     ui.painter()
@@ -47,7 +46,7 @@ impl SceneContext<'_> {
                         ));
                     }
                     if points.len() >= 2 {
-                        let hint_color = crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.48);
+                        let hint_color = accent.gamma_multiply(0.48);
                         let hint = egui::Stroke::new(1.0_f32, hint_color);
                         ui.painter().extend(egui::Shape::dashed_line(
                             &[hover, first],
