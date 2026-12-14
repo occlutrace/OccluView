@@ -73,6 +73,7 @@ pub(super) fn many_positions(count: usize) -> Vec<f32> {
         .collect()
 }
 
+/// Measure `moving` against the fixed 10 x 10 sheet from `sheet()` with `settings`.
 pub(super) fn map_of(
     moving: &[f32],
     indices: &[u32],
