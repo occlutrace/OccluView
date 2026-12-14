@@ -1,4 +1,5 @@
-//! Boundary maps and rim walking over validated triangle indices, including coincident-rim splitting.
+//! Boundary maps and rim walking over validated triangle indices, with
+//! coincident-rim splitting.
 
 use std::collections::{HashMap, HashSet};
 
@@ -8,7 +9,8 @@ use super::{MeshEditBuffers, MeshEditError};
 /// Boundary successor by vertex for one-in-one-out boundary vertices.
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
-/// Directed edge to owning triangle index, sorted by edge; repeated directed edges keep the highest triangle index.
+/// Directed edge to owning triangle index, sorted by edge; a repeated directed
+/// edge keeps the highest triangle index.
 pub(crate) struct DirectedEdgeOwners {
     edges: Vec<(u64, u32)>,
 }
@@ -63,7 +65,8 @@ impl DirectedEdgeOwners {
     }
 }
 
-/// One boundary walk: a closed `Rim`, or an `Open` chain that stopped at a vertex already walked or without a successor.
+/// One boundary walk: a closed `Rim`, or an `Open` chain that stopped at a vertex
+/// already walked or without a successor.
 pub(crate) enum BoundaryWalk {
     Rim(Vec<usize>),
     Open { path: Vec<usize>, stopped_at: usize },

@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use glam::Vec3;
 
 use crate::holes::fill_holes;
+use crate::tests::open_edge_count;
 use crate::topology::weld_soup_topology;
 use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology};
 
@@ -77,19 +78,6 @@ fn punch_holes(mesh: &MeshEditBuffers, holes: &[(Vec3, f32)]) -> MeshEditBuffers
         indices,
         topology: MeshTopology::TriangleMesh,
     }
-}
-
-fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
-    let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
-    for tri in mesh.indices.as_chunks::<3>().0 {
-        for e in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
-            directed.insert(e);
-        }
-    }
-    directed
-        .iter()
-        .filter(|&&(a, b)| !directed.contains(&(b, a)))
-        .count()
 }
 
 fn close_holes_options() -> MeshEditOptions {
