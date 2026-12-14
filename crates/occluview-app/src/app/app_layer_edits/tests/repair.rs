@@ -98,7 +98,7 @@ fn repair_layer_noop_pushes_no_undo_and_preserves_redo() {
     };
     assert!(!report.changed_content());
     assert_eq!(scene.meshes()[1].mesh.triangle_count(), 4);
-    let _ = edit_mode.finish_layer_edit_noop(token);
+    let _ = edit_mode.finish_edit_noop(token);
     assert_eq!(edit_mode.undo_len(), 0);
     assert_eq!(edit_mode.redo_layer_id(), Some(dirty_layer_id));
 }

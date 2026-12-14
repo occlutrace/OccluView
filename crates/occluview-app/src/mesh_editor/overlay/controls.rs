@@ -1,6 +1,6 @@
 use eframe::egui;
 
-use crate::mesh_editor::icons;
+use super::icon_cell;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme::{self, RADIUS_CELL};
 
@@ -18,7 +18,7 @@ pub(super) fn tool_cell(
     enabled: bool,
     active: bool,
 ) -> egui::Response {
-    icons::icon_button(
+    icon_cell::icon_button(
         ui,
         egui::vec2(width, ROW_H),
         glyph,

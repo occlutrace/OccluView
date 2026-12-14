@@ -314,7 +314,7 @@ fn whole_mesh_layer_noop_discards_snapshot_and_stays_clean() {
 
     assert!(!apply.scene_changed);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
-    let _ = edit_mode.finish_layer_edit_noop(token);
+    let _ = edit_mode.finish_edit_noop(token);
     assert_eq!(edit_mode.undo_layer_id(), None);
     assert!(!edit_mode.is_dirty());
 }

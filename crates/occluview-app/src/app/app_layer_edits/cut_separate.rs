@@ -22,28 +22,28 @@ pub(super) fn apply_cut_selection_to_new_layer(
     edit_mode: &mut EditModeController,
 ) -> Result<LayerContextApply, CoreError> {
     let Some(source_entry) = scene.meshes().get(context.index).cloned() else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if source_entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
     let (remainder, extracted) = match cut_selection_meshes(&source_entry, selection) {
         Ok(meshes) => meshes,
         Err(error) => {
-            let _ = edit_mode.finish_layer_edit_error(context.token, error.to_string());
+            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
             return Err(error);
         }
     };
 
     let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
@@ -65,44 +65,44 @@ pub(super) fn apply_separate_selected_components(
     edit_mode: &mut EditModeController,
 ) -> Result<LayerContextApply, CoreError> {
     let Some(source_entry) = scene.meshes().get(context.index).cloned() else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if source_entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
     let components = match selected_connected_components_in_mesh(&source_entry.mesh, selection) {
         Ok(components) => components,
         Err(error) => {
-            let _ = edit_mode.finish_layer_edit_error(context.token, error.to_string());
+            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
             return Err(error);
         }
     };
     if components.is_empty() {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
     if components.len() > MAX_SEPARATE_COMPONENTS {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
     let split = match split_selection_into_meshes(&source_entry.mesh, &components) {
         Ok(split) => split,
         Err(error) => {
-            let _ = edit_mode.finish_layer_edit_error(context.token, error.to_string());
+            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
             return Err(error);
         }
     };
 
     let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 

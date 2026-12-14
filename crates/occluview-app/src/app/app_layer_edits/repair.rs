@@ -76,7 +76,7 @@ pub(super) fn apply_layer_repair_action_with_status(
             LayerContextApply::default()
         }
         Ok(LayerRepairOutcome::Stale) => {
-            let _ = app.document.edit_mode.finish_layer_edit_noop(token);
+            let _ = app.document.edit_mode.finish_edit_noop(token);
             LayerContextApply::default()
         }
         Err(error) => {

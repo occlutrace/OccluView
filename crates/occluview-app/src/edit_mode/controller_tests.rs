@@ -54,7 +54,7 @@ fn bulk_selection_commands_preserve_marks_while_an_edit_is_busy() {
         assert!(controller.is_busy());
 
         assert_eq!(
-            controller.finish_layer_edit_noop(token),
+            controller.finish_edit_noop(token),
             BusyFinish::Applied
         );
         assert!(command(&mut controller, &scene));
@@ -324,13 +324,13 @@ fn controller_records_failed_layer_edit_as_recoverable_error() {
     };
 
     assert_eq!(
-        controller.finish_layer_edit_error(token, "failed".to_string()),
+        controller.finish_edit_error(token, "failed".to_string()),
         BusyFinish::Applied
     );
     assert!(matches!(
         controller.state(),
         EditModeState::Error {
-            layer: Some(active),
+            layer: active,
             recoverable: true,
             ..
         } if *active == LayerKey::from_scene_mesh_id(layer.id())

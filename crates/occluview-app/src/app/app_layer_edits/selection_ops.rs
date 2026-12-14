@@ -398,11 +398,11 @@ fn apply_single_layer_selected_face_edit(
     edit_mode: &mut EditModeController,
 ) -> Result<LayerContextApply, CoreError> {
     let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     };
     if entry.id() != context.layer_id {
-        let _ = edit_mode.finish_layer_edit_noop(context.token);
+        let _ = edit_mode.finish_edit_noop(context.token);
         return Ok(LayerContextApply::default());
     }
 
@@ -410,7 +410,7 @@ fn apply_single_layer_selected_face_edit(
     let edited = match edited {
         Ok(edited) => edited,
         Err(error) => {
-            let _ = edit_mode.finish_layer_edit_error(context.token, error.to_string());
+            let _ = edit_mode.finish_edit_error(context.token, error.to_string());
             return Err(error);
         }
     };
