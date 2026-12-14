@@ -1,6 +1,5 @@
 //! Application state, input, rendering and dialogs.
 
-use super::app_files::{recent_scene_hover, recent_scene_label};
 use super::cut::cut_tool::CutTool;
 use super::edit_mode::{EditModeCommand, EditModeController, ScreenPolygonSelectionRequest};
 use super::layer_actions::{self, LayerContextAction, LayerContextApply, LayerContextRequest};
