@@ -149,14 +149,14 @@ fn window_focus_and_information_dialog_release_the_edit_panel() -> anyhow::Resul
     frame(&mut app, &ctx, vec![key(egui::Key::E)]);
     frame(&mut app, &ctx, vec![]);
     assert!(has_control(&frame(&mut app, &ctx, vec![]), "All"));
-    let unfocused = focused_frame(
+    let unfocused = frame_with_focus(
         &mut app,
         &ctx,
         vec![egui::Event::WindowFocused(false)],
         false,
     );
     assert!(!has_control(&unfocused, "All"));
-    let focused = focused_frame(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
+    let focused = frame_with_focus(&mut app, &ctx, vec![egui::Event::WindowFocused(true)], true);
     assert!(has_control(&focused, "All"));
     app.ui.information_dialog =
         crate::app::information_dialog::InformationDialog::KeyboardMouse;
