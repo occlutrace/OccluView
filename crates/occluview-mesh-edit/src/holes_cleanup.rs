@@ -6,6 +6,7 @@ use glam::Vec3;
 
 use super::{FaceSelection, MeshEditBuffers};
 
+/// Needle threshold: shortest altitude under this fraction of the longest edge.
 const NEEDLE_ALTITUDE_FRACTION: f32 = 0.02;
 
 /// Weld tolerance as a fraction of the median boundary edge length.
@@ -18,8 +19,8 @@ pub(crate) struct RimHealOutcome {
     pub(crate) healed: usize,
 }
 
-/// Heal dangling triangles and near-coincident boundary vertices; `Some` only when something was healed.
-/// `selection` has one entry per triangle and protects vertices of unselected faces.
+/// Heal dangling and needle triangles and near-coincident boundary vertices; `Some` when any repair
+/// ran. With `selection`, only selected triangles are dropped and unselected vertices are not welded.
 pub(crate) fn heal_boundary_rims(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,

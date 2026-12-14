@@ -71,13 +71,13 @@ pub(super) fn collect_boundary_loops(
                     }
                     rim_for_vertex.extend(path.into_iter().map(|vertex| (vertex, rim_slot)));
                 } else if pointed_at {
-                    stats.skipped_degenerate += 1;
+                    stats.skipped_damaged += 1;
                 }
                 continue;
             }
         };
         if boundary_loop.len() < 3 {
-            stats.skipped_degenerate += usize::from(pointed_at);
+            stats.skipped_damaged += usize::from(pointed_at);
             continue;
         }
         for part in split_loop_at_coincident_positions(mesh, boundary_loop) {

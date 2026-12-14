@@ -39,7 +39,7 @@ pub(crate) struct FillLoopStats {
     pub(crate) filled: usize,
     pub(crate) skipped_border: usize,
     pub(crate) skipped_oversize: usize,
-    pub(crate) skipped_degenerate: usize,
+    pub(crate) skipped_damaged: usize,
     pub(crate) skipped_partial: usize,
 }
 
@@ -231,7 +231,7 @@ fn cap_rims(
         closed,
     } = cap_trimmed_rims(&trimmed, options, &mut stats)?;
     // A rim on a loose piece inside another rim's hole goes with that hole's cap.
-    stats.skipped_degenerate += trimmed
+    stats.skipped_damaged += trimmed
         .dropped
         .iter()
         .filter(|parent| parent.is_none_or(|parent| closed.binary_search(&parent).is_err()))
@@ -379,7 +379,7 @@ fn cap_trimmed_rims(
             closed.push(slot);
             closed_removed_faces.extend(&rim.removed_faces);
         } else {
-            stats.skipped_degenerate += 1;
+            stats.skipped_damaged += 1;
         }
     }
     closed_removed_faces.sort_unstable();

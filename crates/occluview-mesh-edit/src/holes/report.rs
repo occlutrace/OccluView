@@ -25,7 +25,7 @@ pub(super) fn unchanged_fill_result(
             filled_holes: 0,
             skipped_border_rims: stats.skipped_border,
             skipped_oversize_rims: stats.skipped_oversize,
-            skipped_damaged_rims: stats.skipped_degenerate,
+            skipped_damaged_rims: stats.skipped_damaged,
             skipped_partial_rims: stats.skipped_partial,
             healed_rims: 0,
             warnings: skipped_loop_warnings(stats),
@@ -37,7 +37,7 @@ pub(super) fn unchanged_fill_result(
 fn skipped_loop_warnings(stats: FillLoopStats) -> Vec<MeshEditWarning> {
     vec![
         MeshEditWarning::DegenerateGeometry;
-        stats.skipped_border + stats.skipped_oversize + stats.skipped_degenerate
+        stats.skipped_border + stats.skipped_oversize + stats.skipped_damaged
     ]
 }
 
@@ -91,7 +91,7 @@ pub(super) fn finalize_fill_result(
             filled_holes: stats.filled,
             skipped_border_rims: stats.skipped_border,
             skipped_oversize_rims: stats.skipped_oversize,
-            skipped_damaged_rims: stats.skipped_degenerate,
+            skipped_damaged_rims: stats.skipped_damaged,
             skipped_partial_rims: stats.skipped_partial,
             healed_rims,
             warnings,

@@ -31,6 +31,7 @@ pub(super) fn mesh_without_faces(
     }
 }
 
+/// Axis-aligned bounds (min, max) of the rim vertex positions, in mesh space.
 pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for &vertex in rim {
@@ -51,7 +52,7 @@ pub(super) struct TrimmedRim {
 pub(super) struct TrimmedRims {
     pub(super) mesh: MeshEditBuffers,
     pub(super) rims: Vec<TrimmedRim>,
-    /// For each rim dropped for lying on a loose piece, its place among `rims`.
+    /// For each dropped rim, its parent rim's place among `rims`; `None` when no parent survives.
     pub(super) dropped: Vec<Option<usize>>,
 }
 
@@ -80,8 +81,8 @@ pub(super) fn trim_rim_teeth(
         surviving.push(slot);
         let rim_len = rim.len();
         let owner = |index: usize| owner_by_edge.owner(rim[index], rim[(index + 1) % rim_len]);
-        // A tip is one face owning two rim edges in a row, with surface behind it.
-        let tip_of: Vec<Option<usize>> = (0..rim_len)
+        // A tooth is one face owning two consecutive rim edges, with an owner across the chord.
+        let tooth_of: Vec<Option<usize>> = (0..rim_len)
             .map(|index| {
                 let face =
                     owner(index).filter(|&face| owner((index + 1) % rim_len) == Some(face))?;
@@ -92,46 +93,46 @@ pub(super) fn trim_rim_teeth(
                     .then_some(face)
             })
             .collect();
-        let tips = tip_of.iter().flatten().count();
+        let tooth_count = tooth_of.iter().flatten().count();
         let mut pieces = debris
             .as_ref()
             .and_then(|debris| debris[slot].clone())
             .unwrap_or_default();
-        if rim_len - tips < 3 {
+        if rim_len - tooth_count < 3 {
             trimmed.push(TrimmedRim {
                 vertices: rim.to_vec(),
                 removed_faces: pieces,
             });
             continue;
         }
-        pieces.extend(tip_of.iter().flatten());
+        pieces.extend(tooth_of.iter().flatten());
         trimmed.push(TrimmedRim {
             vertices: (0..rim_len)
-                .filter(|&index| tip_of[(index + rim_len - 1) % rim_len].is_none())
+                .filter(|&index| tooth_of[(index + rim_len - 1) % rim_len].is_none())
                 .map(|index| rim[index])
                 .collect(),
             removed_faces: pieces,
         });
     }
     let mut rims = trimmed;
-    let mut teeth: Vec<usize> = rims
+    let mut removed_faces: Vec<usize> = rims
         .iter()
         .flat_map(|rim| rim.removed_faces.iter().copied())
         .collect();
-    teeth.sort_unstable();
-    teeth.dedup();
+    removed_faces.sort_unstable();
+    removed_faces.dedup();
     for rim in &mut rims {
         rim.removed_faces.sort_unstable();
     }
 
-    let mut next_tooth = teeth.into_iter().peekable();
+    let mut next_removed = removed_faces.into_iter().peekable();
     let indices = mesh
         .indices
         .as_chunks::<3>()
         .0
         .iter()
         .enumerate()
-        .filter(|&(index, _)| next_tooth.next_if_eq(&index).is_none())
+        .filter(|&(index, _)| next_removed.next_if_eq(&index).is_none())
         .flat_map(|(_, triangle)| *triangle)
         .collect();
     let dropped = dropped_parents
