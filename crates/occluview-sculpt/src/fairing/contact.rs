@@ -24,7 +24,8 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`; ignored once three are held or it is near-parallel.
+    /// Block motion along `normal`; a direction within 1e-6 of the span of the held
+    /// normals is dropped, as is every direction once three are held.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
@@ -65,7 +66,11 @@ pub struct FairingContactStats {
 
 /// Fair one selection under a caller-owned position constraint; contact removes
 /// forbidden motion only. `constrain` gets `(vertex, original, proposed)`; an
-/// untouched vertex must return its proposed position unchanged.
+/// untouched vertex must return its proposed position unchanged. `feature_size_mm`
+/// is the detail size removed, in millimeters. Invalid input leaves `out` empty.
+/// The counters cover the active-set phase only and stay zero when no projection
+/// changes a target; a constraint that yields a non-finite target discards the
+/// whole result.
 #[allow(clippy::too_many_arguments)]
 pub fn fair_selection_with_constraint<S, F>(
     surface: &S,

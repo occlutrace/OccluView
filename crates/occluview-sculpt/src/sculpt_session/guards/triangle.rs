@@ -78,7 +78,8 @@ impl SculptSession {
             .all(|(a, b)| (candidate.points[b] - candidate.points[a]).length() > MIN_EDGE_MM)
     }
 
-    /// Live Smooth, Relax and Erode use this: the final-face contract plus a face above [`LIVE_PAINTABLE_AREA`].
+    /// Live Smooth, Relax and Erode use this: the final-face contract plus a face
+    /// above [`LIVE_PAINTABLE_AREA`].
     pub(super) fn triangle_editable_after_move_measured(
         baseline: TriangleMeasure,
         candidate: TriangleMeasure,
