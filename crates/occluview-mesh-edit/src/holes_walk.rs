@@ -1,4 +1,5 @@
-//! Boundary maps and rim walking over validated triangle indices, including coincident-rim splitting.
+//! Boundary maps and rim walking over validated triangle indices, with
+//! coincident-rim splitting.
 
 use std::collections::{HashMap, HashSet};
 
@@ -8,7 +9,8 @@ use super::{MeshEditBuffers, MeshEditError};
 /// Boundary successor by vertex for one-in-one-out boundary vertices.
 pub(crate) type BoundaryNextMap = HashMap<usize, usize>;
 
-/// Directed edge to owning triangle index, sorted by edge; repeated directed edges keep the highest triangle index.
+/// Directed edge to owning triangle index, sorted by edge; a repeated directed
+/// edge keeps the highest triangle index.
 pub(crate) struct DirectedEdgeOwners {
     edges: Vec<(u64, u32)>,
 }
@@ -63,7 +65,8 @@ impl DirectedEdgeOwners {
     }
 }
 
-/// One boundary walk: a closed `Rim`, or an `Open` chain that stopped at a vertex already walked or without a successor.
+/// One boundary walk: a closed `Rim`, or an `Open` chain that stopped at a vertex
+/// already walked or without a successor.
 pub(crate) enum BoundaryWalk {
     Rim(Vec<usize>),
     Open { path: Vec<usize>, stopped_at: usize },
@@ -161,15 +164,20 @@ fn first_valid_coincident_pair(
                 .map(|&(_, slot)| slot)
                 .collect();
             slots.sort_unstable();
-            for pair in slots.windows(2) {
-                let (first, second) = (pair[0], pair[1]);
-                let inner_edges = second - first;
-                let outer_edges = len - inner_edges;
-                if inner_edges >= 3
-                    && outer_edges >= 3
-                    && best.is_none_or(|current| (first, second) < current)
-                {
-                    best = Some((first, second));
+            for (first_index, &first) in slots.iter().enumerate() {
+                for &second in &slots[first_index + 1..] {
+                    let inner_edges = second - first;
+                    if inner_edges < 3 {
+                        continue;
+                    }
+                    let outer_edges = len - inner_edges;
+                    if outer_edges < 3 {
+                        break;
+                    }
+                    if best.is_none_or(|current| (first, second) < current) {
+                        best = Some((first, second));
+                    }
+                    break;
                 }
             }
         }
@@ -297,5 +305,25 @@ mod tests {
                 "a returned part still holds a coincident pair"
             );
         }
+    }
+
+    #[test]
+    fn coincident_run_splits_on_non_adjacent_slots() {
+        let mesh = MeshEditBuffers {
+            vertices: vec![
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([1.0, 0.0, 0.0]),
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([0.0, 0.0, 0.0]),
+                EditVertex::at([4.0, 0.0, 0.0]),
+                EditVertex::at([5.0, 0.0, 0.0]),
+            ],
+            ..MeshEditBuffers::default()
+        };
+        let boundary_loop = vec![0, 1, 2, 3, 4, 5];
+        assert_eq!(
+            first_valid_coincident_pair(&mesh, &boundary_loop),
+            Some((0, 3))
+        );
     }
 }

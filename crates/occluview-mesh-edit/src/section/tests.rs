@@ -1,5 +1,6 @@
-use super::*;
 use glam::{DVec3, Vec3};
+
+use super::*;
 
 #[test]
 fn repeated_section_segments_contract_regression() {

@@ -1,5 +1,5 @@
-use crate::EditVertex;
 use super::*;
+use crate::EditVertex;
 
 #[test]
 fn stl_soup_cube_welds_watertight() {

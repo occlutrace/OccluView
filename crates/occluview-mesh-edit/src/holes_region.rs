@@ -294,13 +294,16 @@ fn rings_from_edge(mesh: &MeshEditBuffers, triangles: &[usize], at_edge: &[bool]
     rings
 }
 
+/// Unmarked hanging faces (rags), ascending, and the number of separate pieces.
 #[derive(Default)]
 pub(crate) struct HoleLeftovers {
     pub(crate) faces: Vec<usize>,
     pub(crate) piece_count: usize,
 }
 
-/// Unmarked pieces hanging inside one of `holes`; `mesh` must be welded.
+/// Unmarked connected pieces (rags) that touch no region-edge face, hang on marked faces
+/// (at least one side against a marked face and at least as many open sides as marked
+/// sides), and lie inside one inclusive `(min, max)` box of `holes`; `mesh` must be welded.
 pub(crate) fn hole_leftovers(
     mesh: &MeshEditBuffers,
     mark: &MarkedFaces,
@@ -347,7 +350,8 @@ pub(crate) fn hole_leftovers(
                 }
             }
         }
-        // A rag hangs on marked faces, has open >= joined boundary, and sits inside a hole.
+        // A rag touches no region-edge face, hangs on marked faces, has at least as many open
+        // sides as marked sides, and lies inside a hole box.
         let in_a_hole = holes
             .iter()
             .any(|&(hole_lo, hole_hi)| lo.cmpge(hole_lo).all() && hi.cmple(hole_hi).all());
