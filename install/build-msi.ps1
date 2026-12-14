@@ -8,15 +8,17 @@ occluview_shell.dll into target\<Target>\<profile>, checks the static MSVC
 runtime, signs with signtool when a certificate is configured, and runs WiX
 candle/light into -OutputDir. Without -SkipBuild, release builds take the shell
 DLL from the revision in install/shell-pin.json; diagnostic builds add the PDBs
-and helpers.
+and helpers and build the shell with the diagnostic-logs feature.
 
 .PARAMETER SkipBuild
 Reuse the artifacts already present in the profile directory; nothing is
 rebuilt from the shell pin.
 
 .NOTES
-Windows only. Requires WiX Toolset v3 (candle.exe, light.exe), dumpbin.exe and
-signtool.exe. Signing reads OCCLUVIEW_SIGN_CERT_SHA1, OCCLUVIEW_SIGN_PFX_PATH,
+Windows only. Requires WiX Toolset v3 (candle.exe, light.exe), dumpbin.exe from
+the Visual Studio C++ tools, and git for a release build (the shell DLL comes
+from the pinned revision). signtool.exe is required only when signing is
+enabled. Signing reads OCCLUVIEW_SIGN_CERT_SHA1, OCCLUVIEW_SIGN_PFX_PATH,
 OCCLUVIEW_SIGN_PFX_PASSWORD and OCCLUVIEW_SIGN_TIMESTAMP_URL.
 #>
 [CmdletBinding()]
@@ -582,7 +584,6 @@ foreach ($path in $required) {
         throw "Required build artifact missing: $path"
     }
 }
-$diagnosticContents = @()
 if ($isDiagnosticPackage) {
     $shellPdbDestination = Join-Path $buildDir "occluview_shell.pdb"
 

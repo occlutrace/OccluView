@@ -68,6 +68,7 @@ fn diagnostics_stay_disabled_without_an_explicit_dword_one() {
     assert!(!diagnostic_switch_enabled(None));
     assert!(!diagnostic_switch_enabled(Some(0)));
     assert!(diagnostic_switch_enabled(Some(1)));
+    assert!(!diagnostic_switch_enabled(Some(2)));
 }
 
 #[test]
@@ -155,6 +156,34 @@ fn append_drops_a_line_larger_than_the_cap_without_creating_the_log() {
     append_diagnostic_line(&log, &line).expect("oversized line is dropped");
 
     assert!(!log.exists(), "an oversized line must not create the log");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn append_keeps_existing_lines_when_the_file_has_room() {
+    let (root, log) = temporary_log("keep_existing");
+    std::fs::create_dir_all(&root).expect("temporary diagnostic directory");
+    std::fs::write(&log, "first\n").expect("seed diagnostic log");
+    let event = Event::without_error(
+        EventInput {
+            component: Component::Preview,
+            stage: Stage::Render,
+            adapter: Adapter::Hardware,
+            elapsed_ms: 3,
+        },
+        Outcome::Completed,
+        ProcessContext {
+            timestamp_unix_ms: 1,
+            process_id: 2,
+        },
+    );
+
+    append_diagnostic_line(&log, &event.json_line()).expect("line with room is appended");
+
+    assert_eq!(
+        std::fs::read(&log).expect("read appended diagnostic log"),
+        format!("first\n{}", event.json_line()).into_bytes()
+    );
     let _ = std::fs::remove_dir_all(root);
 }
 

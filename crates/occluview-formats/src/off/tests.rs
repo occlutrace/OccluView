@@ -209,6 +209,14 @@ fn counts_on_the_keyword_line_are_read_instead_of_an_empty_mesh() {
 }
 
 #[test]
+fn the_geomview_st_marker_keeps_counts_on_the_keyword_line() {
+    let text = "OFF ST 3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
+    let mesh = read(text.as_bytes()).expect("OFF with an ST marker");
+    assert_eq!(mesh.vertices().len(), 3);
+    assert_eq!(mesh.triangle_count(), 1);
+}
+
+#[test]
 fn a_bare_keyword_line_still_takes_the_counts_from_the_next_line() {
     let text = "OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
     let mesh = read(text.as_bytes()).expect("bare keyword must still parse");

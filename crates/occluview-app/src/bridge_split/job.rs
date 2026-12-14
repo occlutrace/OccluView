@@ -2,8 +2,6 @@
 //! one scheduler shared by the whole process. Each worker keeps only its newest
 //! pending request; results are fenced by session id, generation, and target.
 use super::state::{BridgeSplitGuard, BridgeSplitToolError, BridgeSplitWarmGuard};
-#[cfg(test)]
-use super::state::BridgeSplitTarget;
 use glam::Affine3A;
 use occluview_core::Mesh;
 use occluview_mesh_edit::{

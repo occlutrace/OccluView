@@ -82,51 +82,105 @@ pub(crate) fn pick_layer_hit(
     scene.pick_layer_ray_hit(origin, direction, layer)
 }
 
+pub(crate) struct OrthoProjector {
+    eye: Vec3,
+    forward: Vec3,
+    right: Vec3,
+    up: Vec3,
+    half_width: f32,
+    half_height: f32,
+    width: f32,
+    height: f32,
+    left: f32,
+    top: f32,
+}
+
+impl OrthoProjector {
+    /// `None` when the camera or viewport is non-finite or degenerate.
+    pub(crate) fn new(camera: &Camera, viewport: egui::Rect) -> Option<Self> {
+        let width = viewport.width();
+        let height = viewport.height();
+        if !viewport.is_finite()
+            || !width.is_finite()
+            || !height.is_finite()
+            || width <= 0.0
+            || height <= 0.0
+        {
+            return None;
+        }
+        let eye = camera.eye();
+        let forward = camera.view_direction();
+        if !eye.is_finite() || !forward.is_finite() || forward.length_squared() <= f32::EPSILON {
+            return None;
+        }
+        let up = camera.view_up();
+        let right = forward.cross(up).normalize_or_zero();
+        if !right.is_finite()
+            || !up.is_finite()
+            || right.length_squared() <= f32::EPSILON
+            || up.length_squared() <= f32::EPSILON
+        {
+            return None;
+        }
+        let half_height = camera.orthographic_height * 0.5;
+        let half_width = half_height * (width / height);
+        if !half_height.is_finite()
+            || !half_width.is_finite()
+            || half_height <= f32::EPSILON
+            || half_width <= f32::EPSILON
+        {
+            return None;
+        }
+        Some(Self {
+            eye,
+            forward,
+            right,
+            up,
+            half_width,
+            half_height,
+            width,
+            height,
+            left: viewport.left(),
+            top: viewport.top(),
+        })
+    }
+
+    /// World point to screen pixel and depth; `None` if non-finite.
+    #[inline]
+    pub(crate) fn project(&self, point: Vec3) -> Option<(egui::Pos2, f32)> {
+        if !point.is_finite() {
+            return None;
+        }
+        let offset = point - self.eye;
+        let depth = offset.dot(self.forward);
+        if !depth.is_finite() {
+            return None;
+        }
+        let ndc_x = offset.dot(self.right) / self.half_width;
+        let ndc_y = offset.dot(self.up) / self.half_height;
+        #[expect(
+            clippy::manual_midpoint,
+            reason = "preserve established last-bit screen geometry"
+        )]
+        let screen = egui::pos2(
+            self.left + (ndc_x + 1.0) * 0.5 * self.width,
+            self.top + (1.0 - (ndc_y + 1.0) * 0.5) * self.height,
+        );
+        screen.is_finite().then_some((screen, depth))
+    }
+
+    #[inline]
+    pub(crate) fn toward_viewer(&self) -> Vec3 {
+        -self.forward
+    }
+}
+
 pub(crate) fn project_world_to_viewport(
     camera: &Camera,
     viewport_rect: egui::Rect,
     point: Vec3,
 ) -> Option<(egui::Pos2, f32)> {
-    let width = viewport_rect.width();
-    let height = viewport_rect.height();
-    if width <= 0.0 || height <= 0.0 || !point.is_finite() {
-        return None;
-    }
-
-    let eye = camera.eye();
-    let forward = camera.view_direction();
-    if forward.length_squared() <= f32::EPSILON {
-        return None;
-    }
-    let up = camera.view_up();
-    let right = forward.cross(up).normalize_or_zero();
-    if right.length_squared() <= f32::EPSILON || up.length_squared() <= f32::EPSILON {
-        return None;
-    }
-
-    let offset = point - eye;
-    let depth = offset.dot(forward);
-    if !depth.is_finite() {
-        return None;
-    }
-
-    let half_height = camera.orthographic_height * 0.5;
-    let half_width = half_height * (width / height);
-    if half_height <= f32::EPSILON || half_width <= f32::EPSILON {
-        return None;
-    }
-
-    let x = offset.dot(right) / half_width;
-    let y = offset.dot(up) / half_height;
-    #[expect(
-        clippy::manual_midpoint,
-        reason = "preserve established last-bit screen geometry"
-    )]
-    let screen = egui::pos2(
-        viewport_rect.left() + ((x + 1.0) * 0.5 * width),
-        viewport_rect.top() + ((1.0 - (y + 1.0) * 0.5) * height),
-    );
-    Some((screen, depth))
+    OrthoProjector::new(camera, viewport_rect)?.project(point)
 }
 
 fn viewport_ray_for_scene(
@@ -413,9 +467,8 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn world_projection_maps_target_center_to_viewport_center() {
-        let camera = Camera {
+    fn ortho_camera() -> Camera {
+        Camera {
             target: Vec3::ZERO,
             orbit_pivot: Vec3::ZERO,
             distance: 100.0,
@@ -427,7 +480,12 @@ mod tests {
             fovy: 45.0_f32.to_radians(),
             near: 0.1,
             far: 10_000.0,
-        };
+        }
+    }
+
+    #[test]
+    fn world_projection_maps_target_center_to_viewport_center() {
+        let camera = ortho_camera();
         let viewport = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(400.0, 200.0));
 
         let projected = project_world_to_viewport(&camera, viewport, Vec3::ZERO);
@@ -445,5 +503,14 @@ mod tests {
             "screen={screen:?}"
         );
         assert!(depth > 0.0, "depth should stay positive");
+    }
+
+    #[test]
+    fn non_finite_viewport_is_not_projected() {
+        let camera = ortho_camera();
+        let viewport =
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(f32::INFINITY, 400.0));
+
+        assert!(project_world_to_viewport(&camera, viewport, Vec3::ZERO).is_none());
     }
 }

@@ -1,4 +1,4 @@
-use super::app_guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
+use super::guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
 use super::app_recent_popup::RecentFilesAction;
 use super::information_dialog::InformationDialog;
 use super::settings::popup::{settings_popup_id, show_settings_toolbar_toggle};

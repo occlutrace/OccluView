@@ -1,6 +1,6 @@
-//! OBJ line parsers, one helper per directive, used by `super::read`; each
-//! returns a value or a `FormatError` carrying the byte offset of the offending
-//! line.
+//! OBJ line parsers, one helper per directive, used by `super::read`. Malformed syntax
+//! carries the byte offset of the offending line; an index past the end of its array
+//! surfaces as `CoreError::IndexOutOfRange` with the face corner position.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -10,9 +10,11 @@
     reason = "OBJ indices are i64 and color channels parse as i32 or f32"
 )]
 
-use crate::error::FormatError;
 use glam::Vec3;
+
 use occluview_core::MeshBuilder;
+
+use crate::error::FormatError;
 
 /// Parse a `v` line into a position and an optional RGB color. Three extra
 /// tokens are channels: integers `0..=255` or floats `0.0..=1.0`, clamped to

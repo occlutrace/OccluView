@@ -97,6 +97,7 @@ jobs:
         shell: pwsh
         run: choco install wixtoolset --version 3.14.1 --allow-downgrade --yes --no-progress
       - name: Prepare optional signing certificate
+        if: inputs.windows_configuration != 'diagnostic'
         shell: pwsh
         env:
           OCCLUVIEW_SIGN_PFX_BASE64: ${{ secrets.OCCLUVIEW_SIGN_PFX_BASE64 }}
@@ -128,9 +129,10 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch" -and $env:OCCLUVIEW_WINDOWS_CONFIGURATION -eq "diagnostic") {
             $configuration = "diagnostic"
           }
+          $signMode = if ($configuration -eq "diagnostic") { "none" } else { "auto" }
           $buildArgs = @{
             Configuration = $configuration
-            SignMode = "auto"
+            SignMode = $signMode
           }
           & ./install/build-msi.ps1 @buildArgs
       - name: Build portable ZIP
@@ -197,13 +199,6 @@ jobs:
         run: |
           # The shell DLL is pinned. Record the revision and its delta with the release.
           bash scripts/report-shell-pin.sh dist/occluview-shell-revision.json
-      - name: Write Windows checksums
-        shell: pwsh
-        run: |
-          Get-ChildItem ./dist -File | Where-Object { $_.Name -match '\.(msi|zip|json)$' -and $_.Name -ne 'latest.json' } | ForEach-Object {
-            $hash = Get-FileHash -Algorithm SHA256 $_.FullName
-            "$($hash.Hash.ToLowerInvariant())  $($_.Name)" | Set-Content -Encoding ascii "$($_.FullName).sha256"
-          }
       - name: Generate SBOM (Windows)
         if: inputs.windows_configuration != 'diagnostic'
         shell: pwsh
@@ -222,6 +217,13 @@ jobs:
           }
           git diff --exit-code -- Cargo.lock
           Move-Item $sbom ./dist/sbom-windows.json -Force
+      - name: Write Windows checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem ./dist -File | Where-Object { $_.Name -match '\.(msi|zip|json)$' -and $_.Name -ne 'latest.json' } | ForEach-Object {
+            $hash = Get-FileHash -Algorithm SHA256 $_.FullName
+            "$($hash.Hash.ToLowerInvariant())  $($_.Name)" | Set-Content -Encoding ascii "$($_.FullName).sha256"
+          }
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -255,11 +257,6 @@ jobs:
           sudo apt-get install -y appstream desktop-file-utils libxml2-utils shared-mime-info
       - name: Build Debian package
         run: bash install/linux/build-deb.sh
-      - name: Write Linux checksums
-        run: |
-          for deb in target/deb/*.deb; do
-            (cd "$(dirname "$deb")" && sha256sum "$(basename "$deb")" > "$(basename "$deb").sha256")
-          done
       - name: Generate SBOM (Linux)
         run: |
           cargo install cargo-cyclonedx --version 0.5.8 --locked
@@ -278,6 +275,11 @@ jobs:
           PY
           git diff --exit-code -- Cargo.lock
           cp "$sbom" target/deb/sbom-linux.json
+      - name: Write Linux checksums
+        run: |
+          for deb in target/deb/*.deb; do
+            (cd "$(dirname "$deb")" && sha256sum "$(basename "$deb")" > "$(basename "$deb").sha256")
+          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -370,6 +372,9 @@ jobs:
             bash install/macos/build-pkg.sh --no-build
             echo "notarized=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Verify the notarized app carries a stapled ticket
+        if: steps.package.outputs.notarized == 'true'
+        run: xcrun stapler validate target/macos/OccluView.app
       - name: Verify the packages
         run: |
           version="$(sed -n '/^\[workspace\.package\]/,/^\[/p' Cargo.toml \

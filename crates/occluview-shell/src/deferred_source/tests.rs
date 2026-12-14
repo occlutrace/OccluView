@@ -174,20 +174,30 @@ impl Drop for ReentrantStream {
     }
 }
 
+fn reentrant_source() -> (Rc<RefCell<DeferredSource<ReentrantStream>>>, Rc<Cell<bool>>) {
+    (
+        Rc::new(RefCell::new(DeferredSource::default())),
+        Rc::new(Cell::new(false)),
+    )
+}
+
+fn reentrant_stream(
+    source: &Rc<RefCell<DeferredSource<ReentrantStream>>>,
+    reentered: &Rc<Cell<bool>>,
+) -> ReentrantStream {
+    ReentrantStream {
+        source: Rc::downgrade(source),
+        reentered: Rc::clone(reentered),
+    }
+}
+
 #[test]
 fn replacing_a_pending_stream_returns_the_retired_reference_for_release() {
-    let source = Rc::new(RefCell::new(DeferredSource::<ReentrantStream>::default()));
-    let reentered = Rc::new(Cell::new(false));
-    let stream = ReentrantStream {
-        source: Rc::downgrade(&source),
-        reentered: reentered.clone(),
-    };
+    let (source, reentered) = reentrant_source();
+    let stream = reentrant_stream(&source, &reentered);
     assert!(source.borrow_mut().initialize_stream(stream).is_none());
 
-    let replacement = ReentrantStream {
-        source: Rc::downgrade(&source),
-        reentered: reentered.clone(),
-    };
+    let replacement = reentrant_stream(&source, &reentered);
     let retired = source.borrow_mut().initialize_stream(replacement);
     assert!(retired.is_some());
     assert!(
@@ -201,12 +211,8 @@ fn replacing_a_pending_stream_returns_the_retired_reference_for_release() {
 
 #[test]
 fn path_initialization_returns_the_retired_stream_reference_for_release() {
-    let source = Rc::new(RefCell::new(DeferredSource::<ReentrantStream>::default()));
-    let reentered = Rc::new(Cell::new(false));
-    let stream = ReentrantStream {
-        source: Rc::downgrade(&source),
-        reentered: reentered.clone(),
-    };
+    let (source, reentered) = reentrant_source();
+    let stream = reentrant_stream(&source, &reentered);
     assert!(source.borrow_mut().initialize_stream(stream).is_none());
 
     let retired = source
@@ -221,12 +227,8 @@ fn path_initialization_returns_the_retired_stream_reference_for_release() {
 
 #[test]
 fn retired_stream_release_runs_after_the_handler_refcell_borrow_ends() {
-    let source = Rc::new(RefCell::new(DeferredSource::<ReentrantStream>::default()));
-    let reentered = Rc::new(Cell::new(false));
-    let stream = ReentrantStream {
-        source: Rc::downgrade(&source),
-        reentered: reentered.clone(),
-    };
+    let (source, reentered) = reentrant_source();
+    let stream = reentrant_stream(&source, &reentered);
 
     let retired = source.borrow_mut().initialize_stream(stream);
     assert!(retired.is_none());

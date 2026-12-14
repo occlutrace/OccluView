@@ -7,10 +7,14 @@ use occluview_align::Rigid;
 use super::arch;
 use super::{NoiseSpec, Rng, SyntheticMesh};
 
+/// Parameter windows for [`crop_by_area`]; each keeps `fraction` of the total area.
 #[derive(Clone, Copy)]
 pub enum CropWindow {
+    /// Window around the midpoint of the parameter range.
     Centered,
+    /// Window anchored at the smallest parameter.
     OneSided,
+    /// Two windows of half the fraction, one at each end of the range.
     TwoIslands,
 }
 

@@ -1,6 +1,6 @@
-//! The Align Scans window: automatic point fit and refinement, plus optional
-//! manual pose drag. The window uses the mesh-editor controls and derives scan
-//! roles from the points selected in the viewport.
+//! The Align Scans window: automatic point fit and refinement, plus an optional
+//! manual pose drag. It shares the mesh-editor window chrome; scan roles follow
+//! the click order and fall back to a guess from scene order.
 
 pub(crate) mod brush;
 pub(crate) mod map;
@@ -15,7 +15,7 @@ use crate::align::settings::AlignSettings;
 use crate::ui::icons::AppIcon;
 use crate::{align::align_panel_map, ui::ui_theme};
 
-/// Window width, matching the mesh editor.
+/// Fixed window width, at the mesh editor's maximum.
 const WINDOW_WIDTH: f32 = 320.0;
 const FIT_BUTTON_HEIGHT: f32 = 34.0;
 pub(crate) const CHIP_HEIGHT: f32 = 26.0;
@@ -57,7 +57,7 @@ pub(crate) enum AlignPanelAction {
 
 /// Everything the window needs to draw itself.
 // These flags represent independent session facts.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(clippy::struct_excessive_bools)]
 pub(crate) struct AlignPanelView<'a> {
     pub(crate) tool: &'a AlignTool,
     pub(crate) layer_count: usize,
@@ -155,6 +155,7 @@ fn body(
     if *view.tab != AlignTab::Automatically {
         *view.excluding = false;
     }
+    // The Manually tab draws no arrows, so a pending point cannot be completed there.
     *view.drop_pending = *view.tab != AlignTab::Automatically && view.tool.pending().is_some();
     ui.add_space(4.0);
 
@@ -264,7 +265,7 @@ fn automatically(
 }
 
 /// The Manually tab: the three drag constraints and the history buttons.
-// Six distinct UI inputs; a grouping struct would add nothing.
+// The window inputs have no shared owner.
 #[expect(clippy::too_many_arguments)]
 fn manually(
     ui: &mut egui::Ui,
@@ -642,7 +643,8 @@ fn chip_with_accessibility(
 }
 
 /// A full-width fit button: glyph, then label.
-#[allow(clippy::too_many_arguments)]
+// The button geometry and labels are independent inputs.
+#[expect(clippy::too_many_arguments)]
 fn fit_button(
     ui: &mut egui::Ui,
     width: f32,

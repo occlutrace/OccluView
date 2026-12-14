@@ -2,6 +2,10 @@
 //! re-export the path-based file readers; [`LoadedMesh`] keeps the probed kind and
 //! the unit policy with the mesh.
 
+use std::path::Path;
+
+use occluview_core::Mesh;
+
 use crate::error::FormatError;
 use crate::memory::{check_estimate, estimate_file_peak_bytes};
 use crate::probe::FormatKind;
@@ -13,12 +17,11 @@ pub use crate::read::{
 };
 use crate::units::{UnitInterpretation, policy_for};
 
-use occluview_core::Mesh;
-use std::path::Path;
-
 /// Read `bytes` as `kind` with reconstructed shading.
+///
 /// # Errors
-/// Returns an error when the reader rejects the bytes or the estimated peak memory exceeds the budget.
+/// Returns an error when the reader rejects the bytes or the estimated peak memory
+/// exceeds the budget.
 pub fn dispatch_by_kind(kind: FormatKind, bytes: &[u8]) -> Result<Mesh, FormatError> {
     dispatch_by_kind_shaded(kind, bytes, crate::MeshShading::Reconstructed)
 }
@@ -30,11 +33,12 @@ pub struct LoadedMesh {
     pub mesh: Mesh,
     /// Format detected from the extension and bytes.
     pub kind: FormatKind,
-    /// Unit interpretation applied to the file's coordinates.
+    /// Unit interpretation reported for the file; the coordinates are not scaled.
     pub units: UnitInterpretation,
 }
 
 /// Dispatch bytes the caller already owns; `path` only locates companion images.
+///
 /// # Errors
 /// Returns an error when dispatch fails or the companion OBJ material uses a
 /// property this reader cannot preserve.
@@ -62,8 +66,10 @@ pub fn dispatch_file_bytes_loaded_shaded_with_companions(
 }
 
 /// Read `bytes` as `kind`. STL, PLY and OBJ apply `shading`; Gltf and Off always reconstruct.
+///
 /// # Errors
-/// Returns an error when the reader rejects the bytes or the estimated peak memory exceeds the budget.
+/// Returns an error when the reader rejects the bytes or the estimated peak memory
+/// exceeds the budget.
 pub fn dispatch_by_kind_shaded(
     kind: FormatKind,
     bytes: &[u8],
@@ -73,8 +79,10 @@ pub fn dispatch_by_kind_shaded(
 }
 
 /// Read `bytes` as `kind` and return the mesh with its kind and units.
+///
 /// # Errors
-/// Returns an error when the reader rejects the bytes or the estimated peak memory exceeds the budget.
+/// Returns an error when the reader rejects the bytes or the estimated peak memory
+/// exceeds the budget.
 pub fn dispatch_by_kind_loaded(
     kind: FormatKind,
     bytes: &[u8],
@@ -85,6 +93,8 @@ pub fn dispatch_by_kind_loaded(
 }
 
 /// As [`dispatch_by_kind_loaded`], for bytes whose peak estimate the caller already admitted.
+/// `atlas_beside` tells the PLY reader that a companion image exists, so per-corner
+/// texture coordinates are kept.
 pub(crate) fn dispatch_by_kind_loaded_admitted(
     kind: FormatKind,
     bytes: &[u8],
@@ -117,6 +127,7 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
 }
 
 /// Read `bytes` using `extension` to pick the reader, with reconstructed shading.
+///
 /// # Errors
 /// Returns an error when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension(extension: &str, bytes: &[u8]) -> Result<Mesh, FormatError> {
@@ -124,6 +135,7 @@ pub fn dispatch_by_extension(extension: &str, bytes: &[u8]) -> Result<Mesh, Form
 }
 
 /// Read `bytes` using `extension` to pick the reader and the requested shading.
+///
 /// # Errors
 /// Returns an error when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension_shaded(
@@ -135,6 +147,7 @@ pub fn dispatch_by_extension_shaded(
 }
 
 /// As [`dispatch_by_extension_shaded`], also reporting the probed kind and units.
+///
 /// # Errors
 /// Returns an error when probing, the memory estimate, or the reader fails.
 pub fn dispatch_by_extension_loaded(
@@ -146,7 +159,7 @@ pub fn dispatch_by_extension_loaded(
 }
 
 /// Read `bytes` with the companion image admitted to the same budget; `find_atlas` runs once.
-pub(crate) fn dispatch_by_extension_loaded_with_companion_budget(
+fn dispatch_by_extension_loaded_with_companion_budget(
     extension: &str,
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -162,7 +175,7 @@ fn dispatch_by_extension_loaded_inner(
     shading: crate::MeshShading,
     find_atlas: Option<&mut dyn FnMut(FormatKind) -> Result<bool, FormatError>>,
 ) -> Result<LoadedMesh, FormatError> {
-    // A binary STL header may begin with those bytes; stripping here would move the triangle count.
+    // Pass the bytes unchanged: `probe` accepts a leading BOM and the readers strip it.
     let kind = probe_kind(extension, bytes)?;
     let file_estimate = estimate_file_peak_bytes(kind, bytes, 0)?;
     let companion_estimate = if find_atlas.is_some() {
@@ -183,7 +196,7 @@ pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, Fo
 }
 
 /// Whether `bytes` starts a JSON object; a leading BOM is skipped.
-pub(crate) fn looks_like_json(bytes: &[u8]) -> bool {
+fn looks_like_json(bytes: &[u8]) -> bool {
     matches!(
         strip_utf8_bom(bytes)
             .iter()

@@ -275,8 +275,8 @@ fn linear_to_srgb_contact(linear: vec3<f32>) -> vec3<f32> {
 ///
 /// Walks the descending stop table, clamps outside it to the end stops, and
 /// treats a zero-width span as its upper stop. A duplicate stop is a caller's
-/// choice (the articulating-paper law carries its touch color flat across a
-/// 10 um measurement tolerance), not a division by zero.
+/// choice (the articulating-paper law paints its proximity band and the
+/// zero-gap stop the same blue), not a division by zero.
 fn contact_ramp_color(signed_mm: f32) -> vec3<f32> {
     let count = max(mesh_uniform.contact_stop_count, 1u);
     let first = mesh_uniform.contact_stops[0];
@@ -441,9 +441,9 @@ fn fs_wireframe(in: VertexOut) -> @location(0) vec4<f32> {
     return vec4<f32>(rgb, clamp(mesh_uniform.opacity * 0.68, 0.32, 0.72));
 }
 
-// Cut-view ghost: the removed side draws as a faint shell so no geometry ever
-// disappears from view. Used only by the ghost pipeline (alpha-blended,
-// depth-tested, no depth write).
+// Cut-view ghost: the removed side draws as a faint shell while the ghost
+// setting is on. Used only by the ghost pipeline (alpha-blended, depth-tested,
+// no depth write).
 const GHOST_ALPHA: f32 = 0.18;
 const GHOST_COOL_TINT: vec3<f32> = vec3<f32>(0.82, 0.92, 1.08);
 

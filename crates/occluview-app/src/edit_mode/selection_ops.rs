@@ -1,9 +1,9 @@
 //! Face-selection commands.
 
 use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
+use occluview_mesh_edit::FaceSelection;
 
 use super::selection::ScreenPolygonSelectionRequest;
-use super::state::EditModeState;
 use super::EditModeController;
 
 impl EditModeController {
@@ -18,7 +18,7 @@ impl EditModeController {
         hit: ScenePickHit,
         unmark: bool,
     ) -> bool {
-        if matches!(self.state, EditModeState::Busy { .. }) {
+        if self.is_busy() {
             return false;
         }
         let changed = self.selections.select_face_hit(scene, hit, unmark);
@@ -34,7 +34,7 @@ impl EditModeController {
         hit: ScenePickHit,
         unmark: bool,
     ) -> bool {
-        if matches!(self.state, EditModeState::Busy { .. }) {
+        if self.is_busy() {
             return false;
         }
         let changed = self.selections.select_component_hit(scene, hit, unmark);
@@ -58,7 +58,7 @@ impl EditModeController {
     pub(crate) fn selected_faces_for_layer(
         &self,
         layer_id: SceneMeshId,
-    ) -> Option<occluview_mesh_edit::FaceSelection> {
+    ) -> Option<FaceSelection> {
         self.selections.selection_for_layer(layer_id)
     }
 
@@ -132,13 +132,14 @@ impl EditModeController {
     }
 
     /// Apply one lasso/marquee polygon to every visible, editable mesh layer.
+    /// Returns whether any face changed; false while an edit is busy.
     pub(crate) fn select_faces_in_screen_polygon(
         &mut self,
         scene: &Scene,
         camera: &Camera,
         request: ScreenPolygonSelectionRequest<'_>,
     ) -> bool {
-        if matches!(self.state, EditModeState::Busy { .. }) {
+        if self.is_busy() {
             return false;
         }
         self.selections

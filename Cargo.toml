@@ -122,9 +122,9 @@ naga = { version = "=30.0.1", features = ["wgsl-in"] }
 # Async runtime for offscreen render in the GUI app.
 pollster   = "1.0.1"
 
-# PNG for golden tests and thumbnails, JPEG for glTF textures. The range stays
-# below 0.25.11 until decoder coverage supports newer.
-image      = { version = ">=0.25.5, <0.25.11", default-features = false, features = ["png", "jpeg"] }
+# Stays on 0.25.9 until decoder-graph, golden-thumbnail, and allocation-bound
+# coverage exists; the range, not a dependabot ignore, holds 0.25.10 and later.
+image      = { version = ">=0.25.5, <0.25.10", default-features = false, features = ["png", "jpeg"] }
 
 # ZIP fixtures for recognized archive containers.
 zip        = { version = "8.6.0", default-features = false, features = ["deflate"] }

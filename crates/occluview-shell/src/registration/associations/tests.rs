@@ -1,7 +1,7 @@
 use super::{
-    format_file_type_name, format_icon_value, format_legacy_progid, format_progid,
-    is_occluview_default_icon_value, system_file_association_shell_ex_key, utf16_to_string,
-    THUMBNAIL_PROVIDER_CATEGORY,
+    format_file_type_name, format_icon_value, format_legacy_progid, format_open_command,
+    format_progid, is_occluview_default_icon_value, system_file_association_shell_ex_key,
+    utf16_to_string, THUMBNAIL_PROVIDER_CATEGORY,
 };
 use std::{
     fs,
@@ -37,6 +37,32 @@ fn format_icon_value_falls_back_to_executable_when_sibling_icon_is_missing() {
     let exe = unique_temp_dir("icon-missing").join("occluview.exe");
     let value = format_icon_value(&HSTRING::from(exe.to_string_lossy().as_ref()));
     assert_eq!(value, HSTRING::from(format!("{},0", exe.display())));
+}
+
+#[test]
+fn open_command_keeps_a_path_that_is_not_valid_utf16() {
+    let path = HSTRING::from_wide(&[0x0043, 0x003A, 0x005C, 0xD800]);
+    let command = format_open_command(&path);
+    assert_eq!(
+        &command[..],
+        &[
+            0x0022, 0x0043, 0x003A, 0x005C, 0xD800, 0x0022, 0x0020, 0x0022, 0x0025, 0x0031, 0x0022
+        ][..]
+    );
+}
+
+#[test]
+fn icon_fallback_keeps_a_path_that_is_not_valid_utf16() {
+    let temp_dir = unique_temp_dir("icon-unpaired-surrogate");
+    let mut units: Vec<u16> = temp_dir.to_string_lossy().encode_utf16().collect();
+    units.push(u16::from(b'\\'));
+    units.push(0xD800);
+    units.extend("\\occluview.exe".encode_utf16());
+    let app_path = HSTRING::from_wide(&units);
+
+    let mut expected = units.clone();
+    expected.extend([0x002C, 0x0030]);
+    assert_eq!(&format_icon_value(&app_path)[..], &expected[..]);
 }
 
 #[test]

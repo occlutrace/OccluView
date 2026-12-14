@@ -260,6 +260,33 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
     assert_manual_registry_contract(&wix);
 }
 
+#[test]
+fn start_menu_shortcut_component_keypath_is_machine_wide() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let component = wix
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "Component"
+                && node.attribute("Id") == Some("cmpStartMenuShortcut")
+        })
+        .expect("the Start menu shortcut component is defined");
+    let keypath = component
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "RegistryValue"
+                && node.attribute("KeyPath") == Some("yes")
+        })
+        .expect("the Start menu shortcut component declares a registry keypath");
+    assert_eq!(
+        keypath.attribute("Root"),
+        Some("HKLM"),
+        "an all-users shortcut must use a per-machine keypath"
+    );
+}
+
 fn assert_manual_registry_contract(wix: &Document<'_>) {
     let manual = repo_file("install/occluview-shell-registration.reg");
     let preview_app_id = "{6D2B5079-2F0B-48DD-AB7F-97CEC514D30B}";
@@ -645,7 +672,7 @@ fn check_deb_reports_missing_readme() {
 #[test]
 fn ci_macos_launch_services_assigns_sample_inputs() {
     let workflow: serde_yaml_ng::Value =
-        serde_yaml_ng::from_str(&repo_file(".github/workflows/ci.yml"))
+        serde_yaml_ng::from_str(&repo_file(".github/workflows/manual-verification.yml"))
             .expect("the manual verification workflow is well-formed YAML");
     let steps = workflow["jobs"]["macos-arm"]["steps"]
         .as_sequence()

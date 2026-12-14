@@ -108,7 +108,7 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
             Ok(())
         }
         Err(error) if !should_publish_by_copy(&error) => Err(error),
-        // No `link(2)` on this mount: create-new semantics need an exclusive copy.
+        // The filesystem will not link here: keep create-new semantics with an exclusive copy.
         Err(_) => publish_by_exclusive_copy(temporary, destination),
     }
 }

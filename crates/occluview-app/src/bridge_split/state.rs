@@ -3,10 +3,13 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{SceneMesh, SceneMeshId};
 use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError};
 
+/// Default kerf width, in millimeters.
 pub(super) const DEFAULT_BRIDGE_SPLIT_KERF_MM: f32 = 0.05;
 
+/// Smallest kerf width the session accepts, in millimeters.
 pub(crate) const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 
+/// Largest kerf width the session accepts, in millimeters.
 pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
 
 /// Shares Cut's disc radius bound.
@@ -80,12 +83,14 @@ pub(crate) struct BridgeSplitWarmGuard {
 /// Why a preview or warm-up produced no result.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum BridgeSplitToolError {
-    /// The worker stopped, the job was cancelled, or a worker lock was poisoned.
+    /// The worker stopped, the job was cancelled, the job body panicked, or a worker lock was poisoned.
     WorkerStopped,
     InvalidTransform { reason: String },
     /// A transformed value cannot be represented in the kernel precision.
     Conversion { reason: String },
+    /// The split kernel rejected the input or its output.
     Kernel(BridgeSplitError),
+    /// Mesh construction or validation failed; `reason` holds the message.
     Core { reason: String },
     RobustCsg { reason: String },
 }
@@ -164,7 +169,7 @@ impl BridgeSplitSession {
     }
 
     #[cfg(test)]
-    pub(crate) fn pose(&self) -> Option<BridgeSplitPose> {
+    pub(super) fn pose(&self) -> Option<BridgeSplitPose> {
         self.pose
     }
 
@@ -173,7 +178,7 @@ impl BridgeSplitSession {
     }
 
     #[cfg(test)]
-    pub(crate) fn generation(&self) -> u64 {
+    pub(super) fn generation(&self) -> u64 {
         self.generation
     }
 
@@ -231,6 +236,9 @@ impl BridgeSplitSession {
         self.bump_generation_pending()
     }
 
+    /// Moves a planted or failed disc and returns the guard for the new preview.
+    /// `None` when the pose is unchanged at bit level, the session is following
+    /// or off, or a warm-up failure is latched.
     pub(crate) fn update_pose(&mut self, pose: BridgeSplitPose) -> Option<BridgeSplitGuard> {
         if self.warm_failure {
             return None;

@@ -495,7 +495,7 @@
             </Shortcut>
             <RemoveFolder Id="rmProgramMenuDir" On="uninstall" />
             <RegistryValue
-              Root="HKCU"
+              Root="HKLM"
               Key="Software\OccluTrace\OccluView"
               Name="StartMenuShortcut"
               Type="integer"

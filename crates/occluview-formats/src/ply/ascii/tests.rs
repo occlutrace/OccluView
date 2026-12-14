@@ -86,7 +86,7 @@ end_header
 
 #[test]
 fn skips_unknown_vertex_properties() {
-    // `confidence` is a non-standard property some scanners add.
+    // A property the field plan does not route; the row must still consume it.
     let ply = "ply
 format ascii 1.0
 element vertex 1
@@ -121,6 +121,13 @@ end_header
 }
 
 #[test]
+fn all_zero_authored_normals_are_reconstructed() {
+    let ply = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty float nx\nproperty float ny\nproperty float nz\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0 0 0 0\n1 0 0 0 0 0\n0 1 0 0 0 0\n3 0 1 2\n";
+    let mesh = read(&parse_ascii_fixture(ply)).expect("valid");
+    assert_eq!(mesh.vertices()[0].normal, [0.0, 0.0, 1.0]);
+}
+
+#[test]
 fn vertices_without_colors_default_white() {
     let ply = "ply
 format ascii 1.0
@@ -132,6 +139,14 @@ end_header
 0 0 0\n";
     let parsed = parse_ascii_fixture(ply);
     let mesh = read(&parsed).expect("valid");
+    assert!(!mesh.has_vertex_colors());
+    assert_eq!(mesh.vertices()[0].color, [255, 255, 255, 255]);
+}
+
+#[test]
+fn a_float_declared_color_is_ignored() {
+    let ply = "ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nproperty float red\nproperty float green\nproperty float blue\nend_header\n0 0 0 1.0 0.0 0.0\n";
+    let mesh = read(&parse_ascii_fixture(ply)).expect("valid");
     assert!(!mesh.has_vertex_colors());
     assert_eq!(mesh.vertices()[0].color, [255, 255, 255, 255]);
 }
@@ -175,11 +190,13 @@ fn position_route_works() {
 #[test]
 fn color_clamps_out_of_range() {
     let mut fields = VertexFields {
-        color: [0; 4],
+        color: [7; 4],
         ..VertexFields::default()
     };
     apply_scalar("300", ScalarType::Uchar, FieldPlan::Color(0), &mut fields).unwrap();
+    apply_scalar("-128", ScalarType::Char, FieldPlan::Color(1), &mut fields).unwrap();
     assert_eq!(fields.color[0], 255);
+    assert_eq!(fields.color[1], 0);
 }
 
 #[test]

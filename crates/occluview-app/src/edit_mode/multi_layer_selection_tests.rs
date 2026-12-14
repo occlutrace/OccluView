@@ -4,7 +4,7 @@ use super::*;
 use crate::app::app_layer_edits::apply_visible_selected_face_mesh_edit_action_with_limit;
 use crate::layer_actions::LayerContextAction;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
-use occluview_core::{CameraProjection, Scene, SceneMesh, SceneMeshId, ScenePickHit};
+use occluview_core::{Camera, CameraProjection, Scene, SceneMesh, SceneMeshId, ScenePickHit};
 
 fn hit(layer_index: usize, layer_id: SceneMeshId, triangle_index: usize) -> ScenePickHit {
     ScenePickHit {
@@ -16,8 +16,8 @@ fn hit(layer_index: usize, layer_id: SceneMeshId, triangle_index: usize) -> Scen
     }
 }
 
-fn camera() -> occluview_core::Camera {
-    occluview_core::Camera {
+fn camera() -> Camera {
+    Camera {
         target: glam::Vec3::ZERO,
         orbit_pivot: glam::Vec3::ZERO,
         distance: 100.0,

@@ -3,7 +3,7 @@
 
 use glam::{DMat3, DQuat, DVec3};
 
-use crate::observability::observability;
+use super::{observability, NEGLIGIBLE_SENSITIVITY};
 use crate::{
     deviation, deviation_stats, CancelFlag, DeviationSettings, Observability, Orientation, Rigid,
     Soup, SurfaceIndex,
@@ -272,6 +272,28 @@ fn sensitivity_samples_count_only_the_measured_overlap() {
     assert!(usize::try_from(measured).unwrap() < mesh.vertex_count());
     let seen = observability(mesh, &index, pose, &settings(), &cancel).unwrap();
     assert_eq!(seen.samples, measured);
+}
+
+#[test]
+fn sensitivity_boundaries_are_inclusive_as_documented() {
+    let seen = |worst: f64| Observability {
+        sensitivity: [worst; 6],
+        blind_rotation: DVec3::ZERO,
+        blind_translation: DVec3::ZERO,
+        pivot: DVec3::ZERO,
+        samples: 32,
+    };
+    assert_eq!(
+        seen(NEGLIGIBLE_SENSITIVITY).hidden_displacement_mm(1.0),
+        f64::INFINITY
+    );
+    assert!(
+        seen(2.0 * NEGLIGIBLE_SENSITIVITY)
+            .hidden_displacement_mm(1.0)
+            .is_finite()
+    );
+    assert!(!seen(0.1).has_blind_direction());
+    assert!(seen(0.099).has_blind_direction());
 }
 
 #[test]
