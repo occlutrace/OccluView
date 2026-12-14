@@ -3,17 +3,15 @@
 
 use eframe::egui;
 
+use super::controls::{tool_cell, ROW_H};
 use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 use crate::app::workspace::id::SceneKey;
-use crate::mesh_editor::icons::{self, CELL_ROUNDING};
+use crate::mesh_editor::icons::CELL_ROUNDING;
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
 const TAB_H: f32 = 28.0;
-
-/// Height of one tool cell; text buttons share it.
-pub(super) const ROW_H: f32 = 46.0;
 
 /// The tab strip plus the window close button, doubling as the window's top bar.
 pub(super) fn tab_strip(
@@ -557,12 +555,8 @@ fn close_holes_limit_control(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) {
-    let id = super::close_holes_limit_id(scene_key);
     let mut armed = super::close_holes_limit_enabled(ui.ctx(), scene_key);
-    let mut limit = ui
-        .ctx()
-        .data(|data| data.get_temp::<f32>(id))
-        .unwrap_or(super::CLOSE_HOLES_LIMIT_DEFAULT_MM);
+    let mut limit = super::close_holes_limit_value_mm(ui.ctx(), scene_key);
     let checkbox = ui.add_enabled(enabled, egui::Checkbox::without_text(&mut armed));
     if checkbox.has_focus() {
         ui.painter().rect_stroke(
@@ -602,7 +596,7 @@ fn close_holes_limit_control(
     });
     drag_value.on_hover_text(locale.tr(crate::i18n::message_id!("meshedit-limit-drag-hint")));
     super::set_close_holes_limit_enabled(ui.ctx(), scene_key, armed);
-    ui.ctx().data_mut(|data| data.insert_temp(id, limit));
+    super::set_close_holes_limit_mm(ui.ctx(), scene_key, limit);
 }
 
 fn section_heading(
@@ -646,50 +640,6 @@ fn cell_row(ui: &mut egui::Ui, count: usize, add_contents: impl FnOnce(&mut egui
         add_contents(ui, width);
     });
     ui.add_space(2.0);
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(super) fn tool_cell(
-    ui: &mut egui::Ui,
-    width: f32,
-    glyph: AppIcon,
-    label: &str,
-    tooltip: &str,
-    enabled: bool,
-    active: bool,
-) -> egui::Response {
-    icons::icon_button(
-        ui,
-        egui::vec2(width, ROW_H),
-        glyph,
-        label,
-        tooltip,
-        enabled,
-        active,
-    )
-}
-
-/// Text-only session button; `primary` renders the solid accent commit style.
-pub(super) fn text_button(
-    ui: &mut egui::Ui,
-    width: f32,
-    label: &str,
-    enabled: bool,
-    primary: bool,
-) -> egui::Response {
-    let button = if primary {
-        egui::Button::new(
-            egui::RichText::new(label)
-                .color(ui_theme::ThemeTokens::from_ui(ui).on_accent())
-                .strong(),
-        )
-        .fill(ui_theme::ThemeTokens::from_ui(ui).accent())
-        .corner_radius(CELL_ROUNDING)
-    } else {
-        egui::Button::new(label).corner_radius(CELL_ROUNDING)
-    }
-    .min_size(egui::vec2(width, ROW_H));
-    ui.add_enabled(enabled, button)
 }
 
 #[cfg(test)]
