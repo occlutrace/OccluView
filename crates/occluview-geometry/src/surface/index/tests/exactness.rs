@@ -33,6 +33,16 @@ fn nearest_radius_boundary_is_inclusive() {
     assert!(index.nearest(above_vertex, 0.0).is_none());
     assert!(index.nearest(above_vertex, -1.0).is_none());
     assert!(index.nearest(above_vertex, f64::INFINITY).is_none());
+    assert!(
+        index.nearest(above_vertex, f64::NAN).is_none(),
+        "a NaN radius must yield no hit"
+    );
+    assert!(
+        index
+            .nearest(DVec3::new(f64::INFINITY, 0.0, 0.0), 10.0)
+            .is_none(),
+        "a non-finite query point must yield no hit"
+    );
 }
 
 #[test]

@@ -4,179 +4,179 @@ use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Document {
+pub(super) struct Document {
     #[serde(default)]
-    pub extensions_required: Vec<String>,
+    pub(super) extensions_required: Vec<String>,
     #[serde(default)]
-    pub animations: Vec<serde_json::Value>,
+    pub(super) animations: Vec<serde_json::Value>,
     #[serde(default)]
-    pub scenes: Vec<Scene>,
+    pub(super) scenes: Vec<Scene>,
     #[serde(default)]
-    pub nodes: Vec<Node>,
+    pub(super) nodes: Vec<Node>,
     #[serde(default)]
-    pub meshes: Vec<Mesh>,
+    pub(super) meshes: Vec<Mesh>,
     #[serde(default)]
-    pub materials: Vec<serde_json::Value>,
+    pub(super) materials: Vec<serde_json::Value>,
     #[serde(default)]
-    pub accessors: Vec<Accessor>,
+    pub(super) accessors: Vec<Accessor>,
     #[serde(default)]
-    pub buffer_views: Vec<BufferView>,
+    pub(super) buffer_views: Vec<BufferView>,
     #[serde(default)]
-    pub buffers: Vec<Buffer>,
+    pub(super) buffers: Vec<Buffer>,
     #[serde(default)]
-    pub images: Vec<Image>,
+    pub(super) images: Vec<Image>,
     #[serde(default)]
-    pub textures: Vec<Texture>,
+    pub(super) textures: Vec<Texture>,
     #[serde(default)]
-    pub samplers: Vec<Sampler>,
-    /// Index of the default scene; absent means 0.
+    pub(super) samplers: Vec<Sampler>,
+    /// Index of the default scene; the reader selects scene 0 when absent.
     #[serde(default)]
-    pub scene: Option<usize>,
+    pub(super) scene: Option<usize>,
     #[serde(default)]
-    pub asset: Asset,
+    pub(super) asset: Asset,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct Scene {
+pub(super) struct Scene {
     #[serde(default)]
-    pub nodes: Vec<usize>,
+    pub(super) nodes: Vec<usize>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Node {
+pub(super) struct Node {
     #[serde(default)]
-    pub skin: Option<usize>,
+    pub(super) skin: Option<usize>,
     #[serde(default)]
-    pub mesh: Option<usize>,
+    pub(super) mesh: Option<usize>,
     #[serde(default)]
-    pub children: Vec<usize>,
+    pub(super) children: Vec<usize>,
     #[serde(default)]
-    pub name: Option<String>,
-    /// When present, glTF ignores the separate TRS fields.
+    pub(super) name: Option<String>,
+    /// When present, the reader uses this matrix and ignores translation, rotation and scale.
     #[serde(default)]
-    pub matrix: Option<Vec<f32>>,
+    pub(super) matrix: Option<Vec<f32>>,
     #[serde(default)]
-    pub translation: Option<[f32; 3]>,
+    pub(super) translation: Option<[f32; 3]>,
     #[serde(default)]
-    pub rotation: Option<[f32; 4]>,
+    pub(super) rotation: Option<[f32; 4]>,
     #[serde(default)]
-    pub scale: Option<[f32; 3]>,
+    pub(super) scale: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct Mesh {
+pub(super) struct Mesh {
     #[serde(default)]
-    pub primitives: Vec<Primitive>,
+    pub(super) primitives: Vec<Primitive>,
     #[serde(default)]
-    pub name: Option<String>,
+    pub(super) name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Primitive {
+pub(super) struct Primitive {
     #[serde(default)]
-    pub targets: Vec<serde_json::Value>,
+    pub(super) targets: Vec<serde_json::Value>,
     #[serde(default)]
-    pub attributes: VertexAttributes,
+    pub(super) attributes: VertexAttributes,
     #[serde(default)]
-    pub indices: Option<usize>,
+    pub(super) indices: Option<usize>,
     #[serde(default)]
-    pub mode: Option<u32>,
+    pub(super) mode: Option<u32>,
     #[serde(default)]
-    pub material: Option<usize>,
+    pub(super) material: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct VertexAttributes {
+pub(super) struct VertexAttributes {
     #[serde(default, rename = "POSITION")]
-    pub position: Option<usize>,
+    pub(super) position: Option<usize>,
     #[serde(default, rename = "NORMAL")]
-    pub normal: Option<usize>,
+    pub(super) normal: Option<usize>,
     #[serde(default, rename = "COLOR_0")]
-    pub color_0: Option<usize>,
+    pub(super) color_0: Option<usize>,
     #[serde(default, rename = "TEXCOORD_0")]
-    pub texcoord_0: Option<usize>,
+    pub(super) texcoord_0: Option<usize>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Accessor {
+pub(super) struct Accessor {
     #[serde(default)]
-    pub sparse: Option<serde_json::Value>,
+    pub(super) sparse: Option<serde_json::Value>,
     #[serde(default)]
-    pub buffer_view: Option<usize>,
+    pub(super) buffer_view: Option<usize>,
     #[serde(default)]
-    pub byte_offset: Option<usize>,
-    pub count: usize,
+    pub(super) byte_offset: Option<usize>,
+    pub(super) count: usize,
     #[serde(rename = "type")]
-    pub element_type: String,
+    pub(super) element_type: String,
     /// Component type: 5121, 5123, 5125 or 5126.
-    pub component_type: u32,
+    pub(super) component_type: u32,
     #[serde(default)]
-    pub normalized: Option<bool>,
+    pub(super) normalized: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct BufferView {
-    pub buffer: usize,
+pub(super) struct BufferView {
+    pub(super) buffer: usize,
     #[serde(default)]
-    pub byte_offset: Option<usize>,
-    pub byte_length: u32,
+    pub(super) byte_offset: Option<usize>,
+    pub(super) byte_length: u32,
     #[serde(default)]
-    pub byte_stride: Option<usize>,
+    pub(super) byte_stride: Option<usize>,
 }
 
 /// Only the embedded GLB BIN chunk (buffer 0, no URI) is supported.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Buffer {
+pub(super) struct Buffer {
     #[serde(default)]
-    pub uri: Option<String>,
+    pub(super) uri: Option<String>,
     #[serde(default)]
-    pub byte_length: u32,
+    pub(super) byte_length: u32,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Asset {
+pub(super) struct Asset {
     #[serde(default)]
-    pub version: String,
+    pub(super) version: String,
     #[serde(default)]
-    pub generator: Option<String>,
+    pub(super) generator: Option<String>,
 }
 
 /// Encoded PNG/JPEG bytes in a buffer view; a URI-only image is rejected.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Image {
+pub(super) struct Image {
     #[serde(default)]
-    pub buffer_view: Option<usize>,
+    pub(super) buffer_view: Option<usize>,
     #[serde(default)]
-    pub mime_type: Option<String>,
+    pub(super) mime_type: Option<String>,
     #[serde(default)]
-    pub uri: Option<String>,
+    pub(super) uri: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Texture {
+pub(super) struct Texture {
     #[serde(default)]
-    pub sampler: Option<usize>,
+    pub(super) sampler: Option<usize>,
     #[serde(default)]
-    pub source: Option<usize>,
+    pub(super) source: Option<usize>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Sampler {
+pub(super) struct Sampler {
     #[serde(default)]
-    pub mag_filter: Option<u32>,
+    pub(super) mag_filter: Option<u32>,
     #[serde(default)]
-    pub min_filter: Option<u32>,
+    pub(super) min_filter: Option<u32>,
     #[serde(default)]
-    pub wrap_s: Option<u32>,
+    pub(super) wrap_s: Option<u32>,
     #[serde(default)]
-    pub wrap_t: Option<u32>,
+    pub(super) wrap_t: Option<u32>,
 }

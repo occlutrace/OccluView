@@ -5,7 +5,7 @@ use glam::DVec3;
 
 use super::{GeometryControl, GeometryStop};
 
-/// Grid dimensions covering `extent` at positive `cell`, at least one cell per axis.
+/// Grid dimensions at positive `cell`, one cell minimum; negative or non-finite extent lanes are 0.
 #[allow(clippy::cast_possible_truncation)]
 pub(super) fn grid_dims(extent: DVec3, cell: f64) -> [i64; 3] {
     let mut dims = [1i64; 3];
@@ -41,7 +41,7 @@ const EARLIER_OFFSETS: [[i64; 3]; 13] = [
     [-1, 0, 0],
 ];
 
-pub(super) const COARSE_BLOCK: i64 = 4;
+pub(super) const COARSE_BLOCK: i64 = 4; // Cells per side of one coarse gap-map block.
 
 pub(super) fn block_count(cells: i64) -> i64 {
     (cells + COARSE_BLOCK - 1) / COARSE_BLOCK
@@ -64,7 +64,7 @@ fn coord_from_flat(dims: [i64; 3], flat: i64) -> [i64; 3] {
     [flat % dims[0], (flat / dims[0]) % dims[1], flat / plane]
 }
 
-/// One raster sweep of the chessboard transform over `gaps`; distances saturate at 255.
+/// One chessboard sweep over `gaps` (length `cell_count(dims)`, positive dims); saturates at 255.
 pub(super) fn sweep(
     dims: [i64; 3],
     gaps: &mut [u8],

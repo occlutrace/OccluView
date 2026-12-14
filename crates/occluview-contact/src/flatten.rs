@@ -4,9 +4,10 @@ use glam::DVec3;
 
 use crate::components::connected_components;
 
+/// Distance at which two penetrating vertices join one patch, in millimeters; connectivity ignores mesh topology.
 const FLATTEN_CHAIN_RADIUS_MM: f64 = 0.75;
 
-/// Collapses each connected penetration patch to its peak depth; leaves `signed_mm` untouched otherwise.
+/// Collapse each connected penetration patch to its deepest value; entries not deeper than the penetration epsilon and the whole slice when fewer than two penetrate or a position is unusable stay unchanged.
 pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f32]) {
     let mut penetrating: Vec<usize> = Vec::new();
     for (index, value) in signed_mm.iter().enumerate() {

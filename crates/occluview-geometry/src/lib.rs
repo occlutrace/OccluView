@@ -27,9 +27,9 @@ pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
 /// Inclusive dot-product floor for joining a normal group.
 pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
-/// Average a coincident-position normal run into the first `member_count` slots of `out`.
-/// Slots the average cannot improve keep their value. `source_normal` must return unit
-/// vectors or `Vec3::ZERO`; a group needing more than [`MAX_DUPLICATE_CLUSTERS`] directions is untouched.
+/// Average one coincident-position normal run into the first `member_count` slots of `out`;
+/// `source_normal` yields unit vectors or `Vec3::ZERO`. Unusable sources, cancelling sums,
+/// missing output slots, and runs over [`MAX_DUPLICATE_CLUSTERS`] directions stay untouched.
 pub fn average_duplicate_normal_group(
     member_count: usize,
     source_normal: impl Fn(usize) -> Vec3 + Copy,
@@ -110,7 +110,7 @@ pub fn facet_contributes_normal(longest_edge_sq: f32, face_normal_length_sq: f32
 }
 
 /// Closest parameter on segment `a -> b` to `point`, and squared distance. `t` is
-/// clamped to `[0, 1]`; a zero-length segment reports `t = 0` and the distance to `a`.
+/// clamped to `[0, 1]`; squared length at most `f32::EPSILON` reports `t = 0` and distance to `a`.
 #[must_use]
 pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) {
     let along = b - a;
@@ -123,10 +123,10 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
     (t, point.distance_squared(a + along * t))
 }
 
-/// Lattice step for deciding two positions are the same point, in millimeters.
+/// Quantization step, in millimeters; points closer than one step can cross a cell boundary.
 pub const COINCIDENT_POSITION_EPS_MM: f32 = 0.002;
 
-/// Quantize a position onto the [`COINCIDENT_POSITION_EPS_MM`] lattice; non-finite lanes map to 0.
+/// Quantize onto `COINCIDENT_POSITION_EPS_MM` cells; non-finite maps to 0, finite clamps to `i32`.
 #[must_use]
 pub fn coincident_position_key(position: [f32; 3]) -> [i32; 3] {
     [
@@ -153,8 +153,8 @@ fn position_lane_key(value: f32) -> i32 {
 }
 
 /// Summed area-weighted face normals, not normalized. Triangles with an out-of-range
-/// index or a missing position are skipped, as is a trailing partial index triple; a
-/// vertex with no contributing facet stays `Vec3::ZERO`.
+/// index, missing position, non-finite normal or face below [`facet_contributes_normal`]
+/// are skipped, as is a trailing partial index triple; untouched vertices stay `Vec3::ZERO`.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,

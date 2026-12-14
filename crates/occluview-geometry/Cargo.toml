@@ -1,5 +1,4 @@
-# Shared geometry constants, math and surface queries for OccluView kernels.
-# Depends only on glam; used by the geometry kernels and their consumers.
+# Leaf crate: depends only on glam; no workspace crates.
 [package]
 name = "occluview-geometry"
 description = "Shared geometry constants, pure math, and triangle-surface queries for OccluView kernels."

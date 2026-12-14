@@ -1,5 +1,5 @@
-//! Packing the field for the GPU. Values round-trip bit for bit; a non-finite
-//! value becomes [`FIELD_FAR_SENTINEL_MM`].
+//! Packing the field for the GPU. Finite values round-trip bit for bit; a
+//! non-finite value becomes [`FIELD_FAR_SENTINEL_MM`].
 
 #![allow(
     clippy::unwrap_used,
@@ -7,7 +7,9 @@
     clippy::assertions_on_constants
 )]
 
-use occluview_contact::{pack_field_texels, FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM};
+use occluview_contact::{
+    pack_field_texels, ContactScale, CLINICAL, FIELD_FAR_SENTINEL_MM, NO_CONTACT_MM, TIGHTNESS,
+};
 
 /// Finite readings round-trip; non-finite ones become the far sentinel.
 #[test]
@@ -83,16 +85,14 @@ fn an_empty_field_packs_one_sentinel_texel() {
 #[test]
 fn the_sentinel_stays_outside_every_law_paint_range() {
     assert!(FIELD_FAR_SENTINEL_MM.is_finite());
-    for law in [&occluview_contact::TIGHTNESS, &occluview_contact::CLINICAL] {
-        let scale = occluview_contact::ContactScale::new(law, law.load_mm);
+    for law in [&TIGHTNESS, &CLINICAL] {
+        let scale = ContactScale::new(law, law.load_mm);
         assert_eq!(
             scale.color_at(f64::from(FIELD_FAR_SENTINEL_MM)),
             [0, 0, 0, 0],
             "{} must leave the sentinel unpainted",
             law.id
         );
-    }
-    for law in [&occluview_contact::TIGHTNESS, &occluview_contact::CLINICAL] {
         assert!(
             law.stops.iter().all(|(mm, _)| f64::from(FIELD_FAR_SENTINEL_MM) > *mm),
             "{} has a stop at or beyond the sentinel",
