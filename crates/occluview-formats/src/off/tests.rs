@@ -276,3 +276,29 @@ fn reads_geomview_binary_off_with_header_comment_and_face_colors() {
     assert_eq!(mesh.triangle_count(), 1);
     assert_eq!(mesh.vertices()[1].position, [1.0, 0.0, 0.0]);
 }
+
+#[test]
+fn faces_with_fewer_than_three_corners_are_skipped() {
+    let ascii = b"OFF\n3 2 0\n0 0 0\n1 0 0\n0 1 0\n2 0 1\n3 0 1 2\n";
+    let mesh = read(ascii).expect("a two-corner face is skipped, not an error");
+    assert_eq!(mesh.triangle_count(), 1);
+    assert_eq!(mesh.vertices().len(), 3);
+
+    let mut bytes = b"OFF BINARY\n".to_vec();
+    for count in [3_i32, 2, 0] {
+        bytes.extend_from_slice(&count.to_be_bytes());
+    }
+    for coordinate in [0.0_f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
+        bytes.extend_from_slice(&coordinate.to_be_bytes());
+    }
+    for value in [2_i32, 0, 1, 1] {
+        bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    bytes.extend_from_slice(&1.0_f32.to_be_bytes());
+    for value in [3_i32, 0, 1, 2, 0] {
+        bytes.extend_from_slice(&value.to_be_bytes());
+    }
+    let mesh = read(&bytes).expect("binary short face with one color component");
+    assert_eq!(mesh.triangle_count(), 1);
+    assert_eq!(mesh.vertices().len(), 3);
+}

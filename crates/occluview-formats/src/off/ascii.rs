@@ -77,6 +77,7 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             }
             continue;
         }
+        // The token stream has no byte position, so the whole input bounds the reservation.
         let mut idxs: Vec<u32> = Vec::with_capacity(bounded_capacity::<u32>(n, bytes.len()));
         for k in 0..n {
             let idx = lexer.next_u32()?;
@@ -139,6 +140,8 @@ impl<'a> Lexer<'a> {
             if let Some(t) = self.tokens.next() {
                 return Ok(t);
             }
+            // End of input; the token stream does not measure a byte position, so
+            // both counts stay 0 (also at the counts line, line 30).
             let line = self.lines.next().ok_or(FormatError::Truncated {
                 format: "OFF (ascii)",
                 expected: 0,

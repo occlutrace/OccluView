@@ -1,4 +1,5 @@
 use super::*;
+use occluview_core::{MeshTexture, Vertex};
 
 #[test]
 fn case_number_in_a_texture_filename_is_preserved() {
@@ -21,7 +22,6 @@ fn attach_beside(
     attach(mesh, find(path, kind, bytes)?);
     Ok(())
 }
-use occluview_core::{MeshTexture, Vertex};
 
 #[test]
 fn obj_file_refuses_unrepresented_used_material_properties() {

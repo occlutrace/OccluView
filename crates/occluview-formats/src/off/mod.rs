@@ -24,9 +24,10 @@ use self::ascii::read_ascii;
 use self::binary::read_binary;
 use crate::error::FormatError;
 
-/// Cap a file-declared element count at what the remaining bytes can hold.
-fn bounded_capacity<T>(declared: usize, remaining_bytes: usize) -> usize {
-    declared.min(remaining_bytes / size_of::<T>().max(1))
+/// Cap a file-declared element count at what `available_bytes` can hold. The
+/// result bounds only the reservation, never how many elements are read.
+fn bounded_capacity<T>(declared: usize, available_bytes: usize) -> usize {
+    declared.min(available_bytes / size_of::<T>().max(1))
 }
 
 /// Read an OFF file from raw bytes.
