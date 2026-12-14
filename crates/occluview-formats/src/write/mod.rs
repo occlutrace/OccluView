@@ -1,5 +1,9 @@
 //! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
-//! Preflight rejects meshes a writer cannot represent; writers append warnings for dropped payloads.
+//! Coordinates are written as stored, in mesh units, with no unit conversion.
+//! PLY and OBJ bake an attached atlas into per-vertex color when the options allow it;
+//! STL writes geometry only. Preflight rejects meshes a writer cannot represent, and
+//! writers append warnings for payloads they drop. The file helpers stage the export
+//! next to the destination and publish it after a complete write.
 
 mod file;
 mod obj;
@@ -27,7 +31,7 @@ pub enum MeshWriteFormat {
 }
 
 impl MeshWriteFormat {
-    pub(super) fn label(self) -> &'static str {
+    fn label(self) -> &'static str {
         match self {
             Self::StlBinary => "STL",
             Self::PlyBinaryLittleEndian => "PLY",
@@ -101,8 +105,29 @@ impl MeshWriteReport {
         }
     }
 
-    pub(super) fn warn(&mut self, warning: MeshWriteWarning) {
+    fn warn(&mut self, warning: MeshWriteWarning) {
         self.warnings.push(warning);
+    }
+}
+
+/// One RGBA pixel, as stored in a baked atlas.
+type Rgba8 = [u8; 4];
+
+pub(super) fn append_omission_warnings(
+    mesh: &Mesh,
+    options: &MeshWriteOptions,
+    baked: Option<&[Rgba8]>,
+    uvs_written: bool,
+    report: &mut MeshWriteReport,
+) {
+    if mesh.has_vertex_colors() && (!options.include_vertex_colors || baked.is_some()) {
+        report.warn(MeshWriteWarning::VertexColorsNotWritten);
+    }
+    if mesh.has_uvs() && !uvs_written {
+        report.warn(MeshWriteWarning::UvsNotWritten);
+    }
+    if mesh.texture().is_some() && baked.is_none() {
+        report.warn(MeshWriteWarning::TextureImageNotWritten);
     }
 }
 
@@ -159,7 +184,11 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex position"));
     }
-    if options.include_normals
+    // STL writes only a facet normal recomputed from the triangle positions
+    // and carries no texture coordinates, so a non-finite vertex normal or UV
+    // is not part of what it writes and cannot make the export invalid.
+    if format != MeshWriteFormat::StlBinary
+        && options.include_normals
         && mesh
             .vertices()
             .iter()
@@ -167,7 +196,8 @@ fn ensure_format_can_represent(
     {
         return Err(malformed("mesh contains a non-finite vertex normal"));
     }
-    if options.include_uvs
+    if format != MeshWriteFormat::StlBinary
+        && options.include_uvs
         && mesh.has_uvs()
         && mesh
             .vertices()
@@ -194,15 +224,12 @@ fn ensure_format_can_represent(
     Ok(())
 }
 
-pub(super) fn write_f32_le(writer: &mut impl Write, value: f32) -> Result<(), FormatError> {
+fn write_f32_le(writer: &mut impl Write, value: f32) -> Result<(), FormatError> {
     writer.write_all(&value.to_le_bytes())?;
     Ok(())
 }
 
-pub(super) fn write_i32_le(writer: &mut impl Write, value: i32) -> Result<(), FormatError> {
+fn write_i32_le(writer: &mut impl Write, value: i32) -> Result<(), FormatError> {
     writer.write_all(&value.to_le_bytes())?;
     Ok(())
 }
-
-#[cfg(test)]
-mod ply_tests;

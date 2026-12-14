@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 use manifold_csg::Manifold;
 
+use super::disjoint_set::DisjointSet;
 use super::fan_pairing::{pair_edge, pair_edge_fan, EdgeUse};
 use super::native_mesh::manifold_from_closed_shell;
-use super::prepared_solid::DisjointSet;
 use super::solid_compose::{subtract_contained_voids, union_overlapping_clusters};
 use super::{invalid_input, position_bounds, RobustCsgError, RobustMesh};
 
@@ -50,8 +50,9 @@ impl Shell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct PositionKey([u64; 3]);
 
-/// Precondition: `validate_indexed_triangles` accepted `mesh`. Returned shells
-/// are ordered by `shell_ordering`.
+/// Precondition: `validate_indexed_triangles` accepted `mesh`. If the raw index
+/// graph does not close, merges bit-identical positions and retries with
+/// even-count edge fan pairing. Returned shells are ordered by `shell_ordering`.
 pub(super) fn recover_shells(mesh: &RobustMesh) -> Result<Vec<Shell>, RobustCsgError> {
     reject_geometrically_collapsed_faces(mesh)?;
     let raw_triangles = mesh
@@ -90,7 +91,9 @@ fn reject_geometrically_collapsed_faces(mesh: &RobustMesh) -> Result<(), RobustC
     Ok(())
 }
 
-/// Group triangles into shells by pairing edge uses; open or non-manifold edges are refused.
+/// Group triangles into shells by pairing edge uses. Open edges, edges with
+/// inconsistent winding, odd fans, and fans above MAX_EDGE_FAN_PAIRS per
+/// direction are refused; even fans are paired only when allow_edge_fans is set.
 fn recover_from_topology(
     positions: &[[f64; 3]],
     triangles: &[[u64; 3]],
@@ -120,9 +123,7 @@ fn recover_from_topology(
         match uses.as_slice() {
             [_, _] => {}
             _ if allow_edge_fans && uses.len() >= 4 && uses.len() % 2 == 0 => {
-                for (left, right) in pair_edge_fan(*edge, uses, positions, &mut components)? {
-                    components.union(left.triangle, right.triangle);
-                }
+                pair_edge_fan(*edge, uses, positions, &mut components)?;
             }
             _ => return Err(invalid_input("recovered shell is open or non-manifold")),
         }
@@ -319,7 +320,7 @@ fn signed_volume(positions: &[[f64; 3]], indices: &[u64]) -> Result<f64, RobustC
 }
 
 /// Orders shells by minimum corner, then maximum corner, then index count.
-pub(super) fn shell_ordering(left: &Shell, right: &Shell) -> std::cmp::Ordering {
+fn shell_ordering(left: &Shell, right: &Shell) -> std::cmp::Ordering {
     left.minimum
         .iter()
         .chain(left.maximum.iter())
@@ -343,5 +344,31 @@ fn canonical_zero(value: f64) -> f64 {
         0.0
     } else {
         value
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signed_zero_positions_share_one_canonical_vertex() {
+        let mesh = RobustMesh {
+            positions: vec![
+                [-0.0, 1.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0],
+            ],
+            indices: vec![0, 2, 3, 1, 3, 2],
+        };
+
+        let (positions, triangles) = canonicalize_mesh(&mesh).expect("canonical mesh");
+
+        assert_eq!(positions.len(), 3);
+        assert!(positions
+            .iter()
+            .all(|position| position.iter().all(|coordinate| !coordinate.is_sign_negative())));
+        assert_eq!(triangles, vec![[0, 1, 2], [0, 2, 1]]);
     }
 }

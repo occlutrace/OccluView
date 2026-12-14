@@ -41,25 +41,29 @@ impl MessageId {
 
 /// Render the command modifier with the platform's key name; macOS gets ⌘.
 pub(crate) fn platform_shortcut_text(text: &str) -> String {
-    #[cfg(target_os = "macos")]
-    {
-        let mut rendered = text.to_owned();
-        for (source, native) in [
-            ("Ctrl/Command", "⌘"),
-            ("Ctrl/Cmd", "⌘"),
-            ("Strg/Command", "⌘"),
-            ("Strg/Cmd", "⌘"),
-            ("Ctrl", "⌘"),
-            ("Strg", "⌘"),
-        ] {
-            rendered = rendered.replace(source, native);
-        }
-        rendered
+    platform_shortcut_text_for(text, cfg!(target_os = "macos"))
+}
+
+/// Apply the macOS key names when `macos` is true; otherwise collapse the
+/// catalog's `Strg/⌘` to `Strg`.
+fn platform_shortcut_text_for(text: &str, macos: bool) -> String {
+    if !macos {
+        return text.replace("Strg/⌘", "Strg");
     }
-    #[cfg(not(target_os = "macos"))]
-    {
-        text.replace("Strg/⌘", "Strg")
+    let mut rendered = text.to_owned();
+    for (source, native) in [
+        ("Ctrl/Command", "⌘"),
+        ("Ctrl/Cmd", "⌘"),
+        ("Strg/Command", "⌘"),
+        ("Strg/Cmd", "⌘"),
+        ("Strg/⌘", "⌘"),
+        ("Ctrl/⌘", "⌘"),
+        ("Ctrl", "⌘"),
+        ("Strg", "⌘"),
+    ] {
+        rendered = rendered.replace(source, native);
     }
+    rendered
 }
 
 pub(crate) const NATIVE_TITLE_KEY: MessageId = message_id!("app-window-title");

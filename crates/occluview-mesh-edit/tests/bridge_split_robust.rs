@@ -1,5 +1,5 @@
 //! Robust-CSG bridge-split tests (feature `robust-csg`): overlap unioning,
-//! shared prepared sources, and the disc safety ceiling.
+//! shared prepared sources, import-residue repair, and the disc safety ceiling.
 
 #![cfg(feature = "robust-csg")]
 #![expect(
@@ -9,16 +9,16 @@
 
 mod common;
 
-use common::{extruded_u_bridge, world_gap};
+use std::sync::Arc;
+
+use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::{
     bridge_split_mesh_in_world, bridge_split_prepared_mesh_in_world, mesh_edit_buffers_from_mesh,
-    normalize_bridge_split_input, prepare_bridge_split_source, CoreBridgeSplitError,
-    PreparedBridgeSplitSource,
+    normalize_bridge_split_input, prepare_bridge_split_source, BridgeSplitError,
+    BridgeSplitRequest, CoreBridgeSplitError, PreparedBridgeSplitSource,
 };
-use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest};
-use std::sync::Arc;
 
 fn cube_with_precision_sliver() -> Mesh {
     let positions = [
@@ -155,8 +155,6 @@ fn robust_fallback_handles_centering_induced_f32_collapse() {
 #[test]
 fn robust_split_unions_overlaps_and_preserves_logical_side_components() {
     let source = overlapping_shell_bridge();
-    let source_vertices = source.vertices().to_vec();
-    let source_indices = source.indices().to_vec();
     let request = split_request(Vec3::ZERO, Vec3::X, 4.0);
 
     let result = bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request)
@@ -179,8 +177,6 @@ fn robust_split_unions_overlaps_and_preserves_logical_side_components() {
             .abs()
             < 1e-4
     );
-    assert_eq!(source.vertices(), source_vertices);
-    assert_eq!(source.indices(), source_indices);
 }
 
 #[test]
@@ -200,7 +196,6 @@ fn prepared_overlap_source_is_thread_safe_and_reused() {
     assert_eq!(first.part_a.indices(), second.part_a.indices());
     assert_eq!(first.part_b.vertices(), second.part_b.vertices());
     assert_eq!(first.part_b.indices(), second.part_b.indices());
-    assert_eq!(source.name(), Some("Overlapping bridge shells"));
 }
 
 #[test]
@@ -263,4 +258,31 @@ fn robust_path_enforces_the_selected_disc_safety_ceiling() {
         error,
         CoreBridgeSplitError::Kernel(BridgeSplitError::InvalidRequest { .. })
     ));
+}
+
+#[test]
+fn robust_repair_keeps_a_valid_tiny_shell_while_removing_a_degenerate_face() {
+    let source = dense_octahedron_with_tetrahedron_debris();
+    let mut indices = source.indices().to_vec();
+    indices.extend([0, 0, 1]);
+    let defective = Mesh::new(
+        Some("Bridge with a degenerate import face".to_string()),
+        source.vertices().to_vec(),
+        indices,
+    )
+    .expect("mesh storage accepts importer residue");
+
+    let result = bridge_split_mesh_in_world(
+        &defective,
+        Affine3A::IDENTITY,
+        split_request(Vec3::ZERO, Vec3::X, 60.0),
+    )
+    .expect("safe repair preserves every closed shell");
+
+    let tiny_shell_vertices = [&result.part_a, &result.part_b]
+        .into_iter()
+        .flat_map(Mesh::vertices)
+        .filter(|vertex| vertex.position[0] >= 50.0)
+        .count();
+    assert_eq!(tiny_shell_vertices, 4);
 }

@@ -1,5 +1,5 @@
 use super::vertex_color::baked_colors;
-use super::{MeshWriteOptions, MeshWriteReport, MeshWriteWarning};
+use super::{append_omission_warnings, MeshWriteOptions, MeshWriteReport, MeshWriteWarning};
 use crate::error::FormatError;
 use occluview_core::{Mesh, MeshKind};
 use std::io::Write;
@@ -10,21 +10,13 @@ pub(super) fn write_mesh<W: Write>(
     options: MeshWriteOptions,
     report: &mut MeshWriteReport,
 ) -> Result<(), FormatError> {
-    // OBJ cannot carry the atlas, so bake it into per-vertex RGB.
+    // This writer emits no material or image file, so bake the atlas into per-vertex RGB.
     let baked = baked_colors(mesh, &options);
     let write_colors =
         options.include_vertex_colors && (baked.is_some() || mesh.has_vertex_colors());
-    // `vt` stays for an unbaked atlas; a reader with no image draws the scan white.
+    // Write `vt` only when no atlas was baked; the export carries no image for it to reference.
     let write_uvs = options.include_uvs && mesh.has_uvs() && baked.is_none();
-    if mesh.has_vertex_colors() && (!options.include_vertex_colors || baked.is_some()) {
-        report.warn(MeshWriteWarning::VertexColorsNotWritten);
-    }
-    if mesh.has_uvs() && !write_uvs {
-        report.warn(MeshWriteWarning::UvsNotWritten);
-    }
-    if mesh.texture().is_some() && baked.is_none() {
-        report.warn(MeshWriteWarning::TextureImageNotWritten);
-    }
+    append_omission_warnings(mesh, &options, baked.as_deref(), write_uvs, report);
 
     if let Some(name) = mesh.name() {
         writeln!(writer, "o {}", sanitize_obj_name(name))?;
@@ -113,7 +105,7 @@ pub(super) fn write_mesh<W: Write>(
     Ok(())
 }
 
-pub(super) fn sanitize_obj_name(name: &str) -> String {
+fn sanitize_obj_name(name: &str) -> String {
     let trimmed = name.trim();
     if trimmed.is_empty() {
         return "OccluViewExport".to_string();
@@ -125,7 +117,7 @@ pub(super) fn sanitize_obj_name(name: &str) -> String {
 }
 
 /// Format an OBJ coordinate with enough digits to recover the original f32.
-pub(super) struct ObjCoordinate(pub(super) f32);
+struct ObjCoordinate(f32);
 
 impl std::fmt::Display for ObjCoordinate {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

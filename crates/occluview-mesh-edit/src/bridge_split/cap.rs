@@ -3,17 +3,14 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 
 use super::clip::{ClipProvenance, LineageKey};
-use super::planar_cap::{triangulate_regions, triangulate_regions_best_effort};
+use super::planar_cap::{triangulate_regions, triangulate_regions_best_effort, CapPlan};
 use super::rims::{
     build_closed_cut_loops_with_provenance, build_cut_loops_with_provenance, CutLoop,
 };
 #[cfg(test)]
 use super::rims::{build_closed_cut_loops, build_cut_loops};
 use crate::topology::canonical_position_key;
-use crate::{
-    copy_surviving_vertices, recompute_all_normals, remap_triangle_indices, BridgeSplitError,
-    MeshEditBuffers, MeshEditError,
-};
+use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers, MeshEditError};
 
 #[cfg(test)]
 pub(super) fn cap_open_part(
@@ -25,7 +22,8 @@ pub(super) fn cap_open_part(
     cap_open_part_from_loops(mesh, untagged_loops(loops), None, expected_normal)
 }
 
-/// Cap a closed part from its cut edges; a rim with ambiguous source lineage fails the cap.
+/// Cap a clipped part from its cut loops and return it with the accepted loop
+/// count; a rim with ambiguous source lineage fails the cap.
 pub(super) fn cap_open_part_with_provenance(
     mesh: MeshEditBuffers,
     cut_edges: &[[u32; 2]],
@@ -58,7 +56,7 @@ pub(super) fn cap_surface_part_best_effort_with_provenance(
 }
 
 fn cap_open_part_from_loops(
-    mut mesh: MeshEditBuffers,
+    mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,
     provenance: Option<&ClipProvenance>,
     expected_normal: DVec3,
@@ -70,18 +68,14 @@ fn cap_open_part_from_loops(
     }
     let rings = loop_vertices(&loops);
     let plan = triangulate_regions(&mesh, &rings, expected_normal)?;
-    apply_cut_rim_aliases(&mut mesh, &loops, &plan.accepted_loop_indices, provenance)?;
-    mesh.indices.extend(plan.indices);
-    compact_unreferenced_vertices(&mut mesh)?;
-    recompute_all_normals(&mut mesh.vertices, &mesh.indices)?;
-    Ok((mesh, plan.accepted_loop_indices.len()))
+    apply_cap_plan(mesh, &loops, plan, provenance)
 }
 
 /// Cap every region whose rims project and nest cleanly; a region that cannot be
 /// triangulated is skipped, but an empty result, a containment error or a bounds
 /// failure fails the whole part.
 fn cap_open_part_from_loops_best_effort(
-    mut mesh: MeshEditBuffers,
+    mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,
     provenance: Option<&ClipProvenance>,
     expected_normal: DVec3,
@@ -98,11 +92,25 @@ fn cap_open_part_from_loops_best_effort(
         &rejected_geometry,
         expected_normal,
     )?;
-    apply_cut_rim_aliases(&mut mesh, &loops, &plan.accepted_loop_indices, provenance)?;
-    mesh.indices.extend(plan.indices);
-    compact_unreferenced_vertices(&mut mesh)?;
+    apply_cap_plan(mesh, &loops, plan, provenance)
+}
+
+/// Apply an accepted cap plan and return the part with its capped rim count.
+fn apply_cap_plan(
+    mut mesh: MeshEditBuffers,
+    loops: &[CutLoop],
+    plan: CapPlan,
+    provenance: Option<&ClipProvenance>,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    let CapPlan {
+        indices,
+        accepted_loop_indices,
+    } = plan;
+    apply_cut_rim_aliases(&mut mesh, loops, &accepted_loop_indices, provenance)?;
+    mesh.indices.extend(indices);
+    crate::attributes::remove_unreferenced_vertices(&mut mesh)?;
     recompute_all_normals(&mut mesh.vertices, &mesh.indices)?;
-    Ok((mesh, plan.accepted_loop_indices.len()))
+    Ok((mesh, accepted_loop_indices.len()))
 }
 
 #[cfg(test)]
@@ -193,26 +201,5 @@ fn apply_cut_rim_aliases(
             *index = representative;
         }
     }
-    Ok(())
-}
-
-fn compact_unreferenced_vertices(mesh: &mut MeshEditBuffers) -> Result<(), MeshEditError> {
-    let mut referenced = vec![false; mesh.vertices.len()];
-    for &index in &mesh.indices {
-        if let Some(slot) = referenced.get_mut(index as usize) {
-            *slot = true;
-        }
-    }
-    if referenced.iter().all(|is_referenced| *is_referenced) {
-        return Ok(());
-    }
-    let survivors: Vec<usize> = referenced
-        .iter()
-        .enumerate()
-        .filter_map(|(index, is_referenced)| is_referenced.then_some(index))
-        .collect();
-    let (vertices, remap) = copy_surviving_vertices(&mesh.vertices, &survivors)?;
-    mesh.indices = remap_triangle_indices(&mesh.indices, &remap)?;
-    mesh.vertices = vertices;
     Ok(())
 }

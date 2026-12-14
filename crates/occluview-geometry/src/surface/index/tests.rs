@@ -1,4 +1,5 @@
-//! Tests for the nearest-surface index: build rules, exact queries, masks, control and memory.
+//! Tests for the nearest-surface index: build rules, exact queries, masks, sampling,
+//! control and memory.
 
 mod control;
 mod exactness;
@@ -8,7 +9,7 @@ mod support;
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use crate::surface::{BuildOutcome, GeometryControl, GeometryStop};
+use crate::surface::{BuildOutcome, CancelFlag, GeometryControl, GeometryStop};
 use super::{Soup, SurfaceIndex};
 use support::{plane, soup};
 
@@ -242,4 +243,46 @@ fn repeated_builds_answer_identically() {
             b.map(|hit| hit.point.to_array())
         );
     }
+}
+
+#[test]
+fn feature_cloud_is_empty_below_ten_thousand_triangles() {
+    let (positions, indices) = plane(10, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    assert!(index.feature_cloud().is_empty());
+}
+
+#[test]
+fn feature_cloud_is_deterministic_bounded_and_keeps_unit_normals() {
+    let (positions, indices) = plane(100, 1.0);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let first = index.feature_cloud();
+    let second = index.feature_cloud();
+    assert!(!first.is_empty());
+    assert!(first.len() <= 4096);
+    assert_eq!(first.len(), second.len());
+    for (left, right) in first.iter().zip(&second) {
+        assert_eq!(left.position.to_array(), right.position.to_array());
+        assert_eq!(left.normal.to_array(), right.normal.to_array());
+        assert!((left.normal.length() - 1.0).abs() < 1e-12);
+        assert!(left.normal.dot(DVec3::Z) > 0.99);
+        assert!(left.position.z.abs() < 1e-12);
+    }
+}
+
+#[test]
+fn feature_cloud_returns_empty_when_the_query_control_is_stopped() {
+    let (positions, indices) = plane(100, 1.0);
+    let mut index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let cancel = CancelFlag::new();
+    index.set_query_control(GeometryControl::cancellable(cancel.clone()));
+    cancel.cancel();
+    assert!(index.feature_cloud().is_empty());
+}
+
+#[test]
+fn feature_voxel_key_rejects_non_finite_and_out_of_range_coordinates() {
+    assert_eq!(crate::surface::feature_voxel_key(DVec3::ZERO), Some((0, 0, 0)));
+    assert!(crate::surface::feature_voxel_key(DVec3::new(f64::NAN, 0.0, 0.0)).is_none());
+    assert!(crate::surface::feature_voxel_key(DVec3::new(1.0e9, 0.0, 0.0)).is_none());
 }

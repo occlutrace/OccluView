@@ -1,6 +1,6 @@
 //! Retaining, flushing, and submitting sculpt samples.
 
-use super::super::SceneContext;
+use super::super::{egui, overlay, SceneContext};
 use super::geometry::sculpt_target;
 use super::input::{
     pointer_changed, SculptRaySample, SculptSampleAdmission, SculptTargetRaySample,
@@ -238,7 +238,7 @@ impl SceneContext<'_> {
         let bounds = self.effective_scene_bbox(scene);
         camera.fit_clip_planes_to_bbox(bounds);
         let clip_plane = self.active_viewport_clip_plane(bounds);
-        let tip = mesh_editor_overlay::sculpt_tip(ctx, self.scene_key);
+        let tip = overlay::sculpt_tip(ctx, self.scene_key);
         local_brush_ray_step(LocalBrushRayInput {
             camera: &camera,
             viewport_rect: sample.viewport_rect,
@@ -251,8 +251,8 @@ impl SceneContext<'_> {
                 tip,
                 shift: sample.shift,
                 command: sample.command,
-                radius_world_mm: mesh_editor_overlay::sculpt_radius_mm(ctx, self.scene_key, tip),
-                strength: mesh_editor_overlay::sculpt_strength(ctx, self.scene_key, sample.kind),
+                radius_world_mm: overlay::sculpt_radius_mm(ctx, self.scene_key, tip),
+                strength: overlay::sculpt_strength(ctx, self.scene_key, sample.kind),
                 hold: sample.hold,
             },
         })

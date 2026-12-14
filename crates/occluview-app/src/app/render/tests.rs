@@ -36,6 +36,18 @@ fn a_deviation_overlay_forces_unlit_vertex_colors() {
     assert_eq!(mapped.show_vertex_colors, 1);
     assert_eq!(mapped.show_texture, 0);
 
+    let mut textured = entry.clone();
+    textured.show_vertex_colors = true;
+    let textured = textured.with_overlay(
+        OverlayKind::Measured,
+        Some(std::sync::Arc::clone(&colors)),
+    );
+    let textured_mapped = super::uniform::scene_mesh_uniform(&textured);
+    assert_eq!(
+        textured_mapped.show_texture, 0,
+        "a measured map must replace a visible scan texture"
+    );
+
     let paint = entry.with_overlay(OverlayKind::Paint, Some(colors));
     let painted = super::uniform::scene_mesh_uniform(&paint);
     assert_eq!(painted.measured_map, 0, "paint must stay lit");
@@ -238,6 +250,59 @@ fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
             .offscreen_available(),
         "and the wait still ends on its own, so nothing is latched off"
     );
+}
+
+#[test]
+fn a_latched_offscreen_path_reports_the_latch_not_a_readback_timeout() {
+    let mut app = crate::app::app_test_support::test_app("offscreen-latch-cause");
+    app.workspace.scenes[0].document.scene =
+        Some(crate::app::app_test_support::named_scene("scan", 0.0).into());
+    app.workspace.scenes[0].render.offscreen_failed = true;
+    assert!(app.workspace.scenes[0].render.offscreen_retry_after.is_none());
+
+    let error = app
+        .active_context()
+        .expect("live test scene")
+        .ensure_offscreen()
+        .expect_err("a latched path cannot start a frame");
+    let text = format!("{error:#}");
+    assert!(
+        text.contains("disabled after a previous GPU failure"),
+        "{text}"
+    );
+    assert!(!text.contains("readback timed out"), "{text}");
+
+    app.active_context()
+        .expect("live test scene")
+        .note_render_failure(&error);
+    assert!(app.workspace.scenes[0].render.offscreen_failed);
+    assert!(app.workspace.scenes[0].render.offscreen_retry_after.is_none());
+}
+
+#[test]
+fn a_deferred_offscreen_request_does_not_extend_the_retry_deadline() {
+    let mut app = crate::app::app_test_support::test_app("offscreen-deferral-cause");
+    let armed = std::time::Instant::now() + super::offscreen::OFFSCREEN_RETRY_DELAY;
+    app.workspace.scenes[0].render.offscreen_retry_after = Some(armed);
+
+    let error = app
+        .active_context()
+        .expect("live test scene")
+        .ensure_offscreen()
+        .expect_err("a deferred path cannot start a frame");
+    let text = format!("{error:#}");
+    assert!(text.contains("waiting out a retry delay"), "{text}");
+    assert!(!text.contains("readback timed out"), "{text}");
+
+    app.active_context()
+        .expect("live test scene")
+        .note_render_failure(&error);
+    assert_eq!(
+        app.workspace.scenes[0].render.offscreen_retry_after,
+        Some(armed),
+        "a skipped frame must not push the retry deadline out"
+    );
+    assert!(!app.workspace.scenes[0].render.offscreen_failed);
 }
 
 #[test]

@@ -1,5 +1,3 @@
-use super::lock_recover;
-use super::super::{THUMBNAIL_INFLIGHT, ThumbnailAttempt, ThumbnailRequestKey};
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex};
@@ -7,6 +5,9 @@ use std::time::Instant;
 
 #[cfg(test)]
 use std::time::Duration;
+
+use super::lock_recover;
+use super::super::{THUMBNAIL_INFLIGHT, ThumbnailAttempt, ThumbnailRequestKey};
 
 pub(in crate::render_thumb) struct InflightThumbnail {
     state: Mutex<InflightThumbnailState>,
@@ -170,7 +171,7 @@ fn render_coalesced_thumbnail_by_inner(
             }
         }
         InflightThumbnailLease::Follower(entry) => {
-            // Drop the producer closure so followers do not hold the leader's buffers.
+            // Drop this call's producer closure, which owns its copy of the input, while waiting.
             drop(render);
             on_follower_wait();
             if let Some(result) = wait_for_inflight_thumbnail_by(&entry, deadline) {

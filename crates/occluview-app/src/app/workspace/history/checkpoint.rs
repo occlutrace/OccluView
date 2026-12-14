@@ -1,4 +1,4 @@
-//! Edit checkpoints: the baseline an Edit session can cancel back to.
+//! Edit checkpoints: the scene baseline and timeline heads an Edit session restores on Cancel.
 
 use std::collections::HashSet;
 
@@ -8,11 +8,13 @@ use super::journal::EditCheckpoint;
 use super::{EditCheckpointId, SceneKey, WorkspaceHistory};
 
 impl WorkspaceHistory {
+    /// Whether an Edit checkpoint is open for `scope`.
     pub(crate) fn has_active_edit_checkpoint(&self, scope: SceneKey) -> bool {
         self.checkpoints
             .values()
             .any(|checkpoint| checkpoint.scope == Some(scope))
     }
+
     /// Open a checkpoint at `baseline`; `None` if `scope` has one or ids run out.
     pub(crate) fn begin_edit_checkpoint(
         &mut self,
@@ -20,7 +22,7 @@ impl WorkspaceHistory {
         baseline: Scene,
         baseline_bytes: usize,
     ) -> Option<EditCheckpointId> {
-        // Cancel must retain the entry scene even when the retention target is full.
+        // One checkpoint per scope; a second Edit session cannot start here.
         if self
             .checkpoints
             .values()
@@ -49,6 +51,8 @@ impl WorkspaceHistory {
         self.recount_bytes();
         Some(id)
     }
+
+    /// Close the checkpoint, discarding any parked pre-session redo branch; `false` if the id is unknown.
     pub(crate) fn finish_edit_checkpoint(&mut self, checkpoint_id: EditCheckpointId) -> bool {
         let Some(checkpoint) = self.checkpoints.remove(&checkpoint_id) else {
             return false;
@@ -61,6 +65,7 @@ impl WorkspaceHistory {
         self.trim_to_budget();
         true
     }
+
     /// Restore the scene captured on entry and the pre-session undo/redo heads.
     pub(crate) fn cancel_edit_checkpoint(
         &mut self,
@@ -90,7 +95,9 @@ impl WorkspaceHistory {
         self.trim_to_budget();
         Some(checkpoint.baseline)
     }
-    /// Park the pre-session redo branch on the first session edit; later edits discard it.
+
+    /// The first session edit parks the pre-session redo branch for Cancel.
+    /// Later edits discard the session's own redo branch.
     pub(super) fn invalidate_redo_before_edit(&mut self, scope: Option<SceneKey>) {
         let checkpoint_id = self
             .checkpoints

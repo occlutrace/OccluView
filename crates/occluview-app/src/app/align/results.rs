@@ -1,9 +1,8 @@
-//! Applying align-worker results, and invalidating them when the input scene changes.
+//! Align result application and invalidation: worker completions, pose commits,
+//! and the claims a scene change revokes.
 
 use eframe::egui;
 use occluview_align::FitRejection;
-#[cfg(test)]
-use occluview_align::Rigid;
 use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
@@ -58,6 +57,8 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Apply the current generation's worker completions; a stopped worker is
+    /// dropped and reported.
     pub(in crate::app) fn drain_align_worker(&mut self, ctx: &egui::Context) {
         let worker_failed = self
             .tools
@@ -231,7 +232,7 @@ impl SceneContext<'_> {
             );
             return;
         };
-        // Presentation-side guard: clear any previous map before returning.
+        // No reliable observability estimate; drop any previous map and say why.
         if seen.is_none() {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -262,8 +263,9 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Measure again after a pose change, but only if the map is on screen.
-    pub(in crate::app) fn measure_if_shown(&mut self) {
+    /// Re-run the measurement when the map is enabled, the fit is authorized, and
+    /// the brush is closed.
+    pub(super) fn measure_if_shown(&mut self) {
         // Not while the brush is open: markings and map share vertex colours.
         if self.tools.align.brush.is_armed() {
             return;
@@ -277,7 +279,7 @@ impl SceneContext<'_> {
     }
 
     /// Drop the map and any jobs for the pose it described.
-    pub(in crate::app) fn invalidate_deviation_map(&mut self, reason: &str) {
+    pub(super) fn invalidate_deviation_map(&mut self, reason: &str) {
         // Cancel work for the previous pose before clearing its map.
         self.abandon_align_jobs();
         // The claim describes the same pose, so clear it even with no visible map.
@@ -295,7 +297,7 @@ impl SceneContext<'_> {
     }
 
     /// Discard pending and finished align jobs without waiting on the worker.
-    pub(in crate::app) fn abandon_align_jobs(&mut self) {
+    pub(super) fn abandon_align_jobs(&mut self) {
         self.tools.align.pending_fit = None;
         if let Some(worker) = self.tools.align.worker.as_ref() {
             worker.bump_generation();
@@ -303,10 +305,9 @@ impl SceneContext<'_> {
     }
 
     /// Commit the open drag, revoke the fit, and clear tab-owned overlays.
-    pub(in crate::app) fn settle_align_tab_change(&mut self) {
+    pub(super) fn settle_align_tab_change(&mut self) {
         // Commit any open drag before changing which tab owns pointer input.
         self.finish_align_drag();
-        self.abandon_align_drag();
         self.abandon_align_jobs();
         self.tools.align.fitted = None;
         self.tools.align.settings.show_deviation = false;
@@ -316,8 +317,6 @@ impl SceneContext<'_> {
             || !self.tools.align.ghosted.is_empty();
         if had_derived_overlay {
             self.clear_deviation_overlay();
-        }
-        if had_derived_overlay {
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -327,7 +326,7 @@ impl SceneContext<'_> {
     }
 
     /// Commit the pose as one undo step; false if the layer left or history is busy.
-    pub(in crate::app) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
+    pub(super) fn commit_align_affine(&mut self, pose: glam::Affine3A) -> bool {
         let Some(scene) = self.document.scene.clone() else {
             return false;
         };
@@ -348,11 +347,6 @@ impl SceneContext<'_> {
         // An aligned scan is unsaved work; the close guard reads this flag.
         self.document.mark_mesh_edits_unsaved(moving_id);
         true
-    }
-
-    #[cfg(test)]
-    fn commit_align_pose(&mut self, pose: Rigid) -> bool {
-        self.commit_align_affine(pose.to_affine())
     }
 
     /// Forget the fit: outlier marks, map, and in-flight jobs.
@@ -410,34 +404,9 @@ fn fit_rejection_parts(rejection: FitRejection) -> (crate::i18n::MessageId, Stri
     (key, String::new(), String::new())
 }
 
-impl SceneContext<'_> {
-    /// The align worker; a failed one refuses every job, so it is respawned.
-    pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
-        if self
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .is_some_and(AlignWorker::has_failed)
-        {
-            // Dropping it stops the thread and clears its queue.
-            self.tools.align.worker = None;
-        }
-        let repaint_ctx = self.ui.repaint_ctx.clone();
-        self.tools
-            .align
-            .worker
-            .get_or_insert_with(|| AlignWorker::spawn_with_repaint(repaint_ctx))
-    }
-}
-
 #[cfg(test)]
 #[path = "authority_tests.rs"]
 mod authority_tests;
-
-#[cfg(test)]
-#[path = "session_tests.rs"]
-mod session_tests;
 
 #[cfg(test)]
 #[path = "pose_tests.rs"]
@@ -447,7 +416,7 @@ mod pose_tests;
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use super::Rigid;
+    use occluview_align::Rigid;
 
     /// Each typed failure resolves to its intended catalog key.
     #[test]
@@ -548,7 +517,7 @@ mod tests {
         assert!(
             app.active_context()
                 .expect("live test scene")
-                .commit_align_pose(pose),
+                .commit_align_affine(pose.to_affine()),
             "a fit on a live scene commits"
         );
 
@@ -603,4 +572,4 @@ mod tests {
 
 #[cfg(test)]
 #[path = "fit_tests.rs"]
-pub(in crate::app) mod fit_tests;
+pub(super) mod fit_tests;

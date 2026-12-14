@@ -1,11 +1,9 @@
-# occluview-shell: Windows COM shell extension (thumbnail provider).
-# Builds as a `cdylib` (the COM DLL) and an `rlib` (tests and the app link the
-# same Rust logic). Target: x86_64-pc-windows-msvc.
-# Depends on occluview-core, occluview-render, occluview-formats,
-# occluview-i18n, occluview-thumbnail and occluview-geometry.
+# occluview-shell: Windows COM shell extension (thumbnail provider and preview handler).
+# Builds as a `cdylib` (the COM DLL) and an `rlib` (the crate's tests). Target:
+# x86_64-pc-windows-msvc.
 [package]
 name = "occluview-shell"
-description = "Windows COM shell extension for OccluView — out-of-process 3D thumbnails."
+description = "Windows COM shell extension for OccluView: Explorer thumbnails and preview pane."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -38,7 +36,7 @@ pollster          = { workspace = true }
 glam              = { workspace = true }
 
 # Win32 APIs for the COM provider, registration, file attributes, the preview
-# window, DPI, clipboard and module handle.
+# window, DPI and module handle.
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
 features = [

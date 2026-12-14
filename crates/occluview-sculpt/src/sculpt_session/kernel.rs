@@ -1,6 +1,13 @@
-//! One dab: prepare, deform, remesh, then maintain rows, budgets and normals.
+//! One dab of a stroke: prepare the footprint, run the brush solver, remesh and
+//! run per-dab maintenance.
+//!
+//! Stage modules: `smooth`, `clay` and `relax` run the brush; `densify`,
+//! `remesh` and `isotropic` edit topology; `maintenance` refreshes derived data;
+//! `dose` holds the strength law, `path` the swept-dab support, and
+//! `topology_journal` with `topology_rows` the journal and adjacency rows.
 
 use super::*;
+use super::sheet::smoothstep;
 use occluview_geometry::closest_point_on_triangle;
 
 mod clay;
@@ -12,25 +19,35 @@ mod path;
 mod relax;
 mod remesh;
 mod smooth;
-pub(super) mod topology_journal;
+mod topology_journal;
 mod topology_rows;
 #[cfg(test)]
 mod tests;
 
 pub use topology_journal::{TopoJournal, TopoSlice};
+pub(super) use topology_journal::MaterialEdit;
 pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
 
-#[cfg(feature = "parallel")]
-pub(crate) const PAR_FLOOR: usize = 8192;
+/// Grid cells across one brush radius.
 const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
+
 /// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
+
+fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
+    match sheet {
+        Some(normal) if normal.dot(view) > 0.0 => -1.0,
+        _ => 1.0,
+    }
+}
+
 impl SculptSession {
-    /// Apply one brush dab and return the sorted vertex ids whose position or
-    /// display normal changed.
-    /// A rejected dab returns an empty vector; a missing seed or empty footprint is counted in `DabDiagnostics`.
+    /// Apply one brush dab and return the sorted vertex ids in and around the
+    /// footprint that may have moved or whose display normal may have changed.
+    /// A rejected dab returns an empty vector; a missing seed or empty footprint
+    /// is counted in `DabDiagnostics`.
     pub fn dab(&mut self, dab: &Dab) -> Vec<u32> {
         self.dab_dirty_triangles.clear();
         self.dab_added_parents.clear();
@@ -133,13 +150,32 @@ impl SculptSession {
             diag::bump(|diag| diag.region_empty += 1);
             return false;
         }
-        // Publish marks even when the topology dab is skipped.
+        // Take the baseline unconditionally: a dab that skips remesh still compares against it.
         self.dab_topo_mark = self.topo_mark();
         self.snapshot_region();
         true
     }
 
-    /// Rebuild the brush grid when its cell size does not suit `radius`.
+    fn rebuild_brush_grid(&mut self, cell_size: f64) {
+        let origin = self.brush_grid.origin();
+        let topology = &self.topology;
+        let verts = &self.verts;
+        self.brush_grid = GroupGrid::build_with_cell_size(
+            (0..topology.group_count() as u32).map(|group| {
+                let vertex = topology.representative(group) as usize * 3;
+                DVec3::new(
+                    verts[vertex] as f64,
+                    verts[vertex + 1] as f64,
+                    verts[vertex + 2] as f64,
+                )
+            }),
+            origin,
+            cell_size,
+        );
+    }
+
+    /// Rebuild the brush grid when its cell size no longer suits `radius`. A grid built
+    /// for another radius is kept while `radius / brush_grid_radius` stays in `0.6..=1.7`.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
         if self.brush_grid_radius <= 0.0 {
             self.brush_grid_radius = radius;
@@ -244,24 +280,22 @@ impl SculptSession {
                     continue;
                 }
                 let next = distance + (self.group_v(neighbor) - here).length();
-                if next + 1e-12 >= self.region_distance[neighbor as usize] {
+                if !(next + 1e-12 < self.region_distance[neighbor as usize]) {
                     continue;
                 }
                 let Some(next_normal) = self.carried_edge_normal(group, neighbor, carried) else {
                     continue;
                 };
-                if next + 1e-12 < self.region_distance[neighbor as usize] {
-                    self.region_distance[neighbor as usize] = next;
-                    self.region_normal[neighbor as usize] = [
-                        next_normal.x as f32,
-                        next_normal.y as f32,
-                        next_normal.z as f32,
-                    ];
-                    queue.push(RegionQueueEntry {
-                        group: neighbor,
-                        distance: next,
-                    });
-                }
+                self.region_distance[neighbor as usize] = next;
+                self.region_normal[neighbor as usize] = [
+                    next_normal.x as f32,
+                    next_normal.y as f32,
+                    next_normal.z as f32,
+                ];
+                queue.push(RegionQueueEntry {
+                    group: neighbor,
+                    distance: next,
+                });
             }
         }
         for &group in &candidates {

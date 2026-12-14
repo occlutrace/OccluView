@@ -1,6 +1,31 @@
 use super::slice::{TopoSliceBase, TopoSliceMark};
 use super::*;
 
+fn push_rewire_words(out: &mut Vec<u32>, rewire: &TopoRewire) {
+    out.push(rewire.tri);
+    out.extend_from_slice(&rewire.before);
+    out.extend_from_slice(&rewire.after);
+}
+
+fn push_collapsed_slot_words(out: &mut Vec<u32>, slot: &TopoCollapsedSlot) {
+    out.push(slot.removed);
+    out.push(slot.last);
+    out.extend_from_slice(&slot.at_removed_corners);
+    out.push(slot.at_removed_origin);
+    out.extend_from_slice(&slot.at_last_corners);
+    out.push(slot.at_last_origin);
+}
+
+fn push_added_vert_floats(out: &mut Vec<f32>, added: &TopoAddedVert) {
+    out.extend_from_slice(&added.pos);
+    out.extend_from_slice(&added.nrm);
+    out.extend_from_slice(&added.ref_nrm);
+    out.extend_from_slice(&added.reference);
+    out.push(added.budget);
+    out.push(added.area);
+    out.push(added.component as f32);
+}
+
 impl TopoJournal {
     /// Encoded size of the full journal in 32-bit words, equal to
     /// `encode_u32().len() + encode_f32().len()`.
@@ -46,9 +71,7 @@ impl TopoJournal {
             self.next_revision,
         ];
         for rewire in &self.rewired {
-            out.push(rewire.tri);
-            out.extend_from_slice(&rewire.before);
-            out.extend_from_slice(&rewire.after);
+            push_rewire_words(&mut out, rewire);
         }
         for corners in &self.added_tris {
             out.extend_from_slice(corners);
@@ -58,12 +81,7 @@ impl TopoJournal {
         }
         out.push(self.collapsed.len() as u32);
         for slot in &self.collapsed {
-            out.push(slot.removed);
-            out.push(slot.last);
-            out.extend_from_slice(&slot.at_removed_corners);
-            out.push(slot.at_removed_origin);
-            out.extend_from_slice(&slot.at_last_corners);
-            out.push(slot.at_last_origin);
+            push_collapsed_slot_words(&mut out, slot);
         }
         out.push(self.retired.len() as u32);
         out.extend_from_slice(&self.retired);
@@ -84,13 +102,7 @@ impl TopoJournal {
     pub fn encode_f32(&self) -> Vec<f32> {
         let mut out = Vec::with_capacity(self.added_verts.len() * 15 + self.material.len() * 6);
         for added in &self.added_verts {
-            out.extend_from_slice(&added.pos);
-            out.extend_from_slice(&added.nrm);
-            out.extend_from_slice(&added.ref_nrm);
-            out.extend_from_slice(&added.reference);
-            out.push(added.budget);
-            out.push(added.area);
-            out.push(added.component as f32);
+            push_added_vert_floats(&mut out, added);
         }
         for edit in &self.material {
             out.extend_from_slice(&edit.before);
@@ -133,9 +145,7 @@ impl TopoJournal {
             next_revision,
         ];
         for rewire in &self.rewired[mark.rewired.min(self.rewired.len())..] {
-            out.push(rewire.tri);
-            out.extend_from_slice(&rewire.before);
-            out.extend_from_slice(&rewire.after);
+            push_rewire_words(&mut out, rewire);
         }
         for corners in &self.added_tris[mark.added_tris.min(self.added_tris.len())..] {
             out.extend_from_slice(corners);
@@ -145,12 +155,7 @@ impl TopoJournal {
         }
         out.push(collapsed as u32);
         for slot in &self.collapsed[mark.collapsed.min(self.collapsed.len())..] {
-            out.push(slot.removed);
-            out.push(slot.last);
-            out.extend_from_slice(&slot.at_removed_corners);
-            out.push(slot.at_removed_origin);
-            out.extend_from_slice(&slot.at_last_corners);
-            out.push(slot.at_last_origin);
+            push_collapsed_slot_words(&mut out, slot);
         }
         out.push(retired as u32);
         out.extend_from_slice(&self.retired[mark.retired.min(self.retired.len())..]);
@@ -181,18 +186,16 @@ impl TopoJournal {
         let start = mark.added_verts.min(self.added_verts.len());
         let mut out = Vec::with_capacity((self.added_verts.len() - start) * 15);
         for added in &self.added_verts[start..] {
-            out.extend_from_slice(&added.pos);
-            out.extend_from_slice(&added.nrm);
-            out.extend_from_slice(&added.ref_nrm);
-            out.extend_from_slice(&added.reference);
-            out.push(added.budget);
-            out.push(added.area);
-            out.push(added.component as f32);
+            push_added_vert_floats(&mut out, added);
         }
         out
     }
 
-    /// Fail-closed decode: any truncation or count mismatch refuses the journal.
+    /// Decode one journal from its two streams; `None` on any structural mismatch.
+    /// Rejects non-finite floats, a nonzero reserved header word, truncated or trailing
+    /// words, a wrong float count, and per-kind event indexes that do not run 0, 1, 2, ...
+    /// over every record. Corner, face and group ranges are not checked here; replay
+    /// refuses them before any session state changes.
     #[allow(clippy::too_many_lines)]
     pub fn decode(words: &[u32], floats: &[f32]) -> Option<TopoJournal> {
         if floats.iter().any(|value| !value.is_finite()) {
@@ -205,6 +208,7 @@ impl TopoJournal {
             return None;
         }
         let (base_verts, base_tris, base_groups) = (words[0] as usize, words[1] as usize, words[2]);
+        // Vertex and group ids are u32 on the wire; refuse counts that would wrap them.
         if words[0].checked_add(words[5]).is_none() || base_groups.checked_add(words[5]).is_none() {
             return None;
         }
@@ -488,5 +492,128 @@ mod tests {
         assert_eq!(session.vertex_count(), 3);
         journal.collapsed[0].removed = 1;
         assert!(TopoJournal::decode(&journal.encode_u32(), &journal.encode_f32()).is_some());
+    }
+
+    #[test]
+    fn encoded_journal_round_trips_every_record_kind() {
+        let mut journal = TopoJournal {
+            base_verts: 3,
+            base_tris: 2,
+            base_groups: 3,
+            base_live_tris: 2,
+            live_tris: 2,
+            base_revision: 7,
+            next_revision: 9,
+            ..TopoJournal::default()
+        };
+        journal.push_added_vert(TopoAddedVert {
+            vertex: 3,
+            group: 3,
+            component: 1,
+            pos: [0.5, 0.0, 0.0],
+            nrm: [0.0, 0.0, 1.0],
+            ref_nrm: [0.0, 0.0, 1.0],
+            reference: [0.5, 0.0, 0.0],
+            budget: 0.25,
+            area: 0.5,
+        });
+        journal.push_rewire(TopoRewire {
+            tri: 0,
+            before: [0, 1, 2],
+            after: [0, 3, 2],
+        });
+        journal.push_added_tri([0, 3, 2]);
+        journal.added_origins.push(1);
+        journal.push_collapse(TopoCollapsedSlot {
+            removed: 0,
+            last: 2,
+            at_removed_corners: [0, 1, 2],
+            at_removed_origin: 0,
+            at_last_corners: [0, 3, 2],
+            at_last_origin: 1,
+        });
+        journal.push_retired(1);
+        journal.push_material(MaterialEdit {
+            vertex: 1,
+            before: [0.0, 0.0, 0.0],
+            after: [0.1, 0.2, 0.3],
+        });
+        let words = journal.encode_u32();
+        let floats = journal.encode_f32();
+        assert_eq!(journal.encoded_size_words(), words.len() + floats.len());
+        let decoded = TopoJournal::decode(&words, &floats).expect("encoded journal must decode");
+        assert_eq!((decoded.base_verts, decoded.base_tris, decoded.base_groups), (3, 2, 3));
+        assert_eq!((decoded.base_live_tris, decoded.live_tris), (2, 2));
+        assert_eq!((decoded.base_revision, decoded.next_revision), (7, 9));
+        assert_eq!(
+            (decoded.rewired[0].tri, decoded.rewired[0].before, decoded.rewired[0].after),
+            (0, [0, 1, 2], [0, 3, 2])
+        );
+        assert_eq!(decoded.added_tris, vec![[0, 3, 2]]);
+        assert_eq!(decoded.added_origins, vec![1]);
+        let added = &decoded.added_verts[0];
+        assert_eq!((added.vertex, added.group, added.component), (3, 3, 1));
+        assert_eq!(
+            (added.pos, added.nrm, added.ref_nrm, added.reference),
+            ([0.5, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.5, 0.0, 0.0])
+        );
+        assert_eq!((added.budget, added.area), (0.25, 0.5));
+        assert_eq!((decoded.collapsed[0].removed, decoded.collapsed[0].last), (0, 2));
+        assert_eq!((decoded.retired, decoded.events), (vec![1], journal.events));
+        assert_eq!(
+            (decoded.material[0].vertex, decoded.material[0].before, decoded.material[0].after),
+            (1, [0.0, 0.0, 0.0], [0.1, 0.2, 0.3])
+        );
+    }
+
+    fn one_added_vertex_streams() -> (Vec<u32>, Vec<f32>) {
+        let mut journal = TopoJournal {
+            base_verts: 3,
+            base_tris: 1,
+            base_groups: 3,
+            base_live_tris: 1,
+            live_tris: 1,
+            ..TopoJournal::default()
+        };
+        journal.push_added_vert(TopoAddedVert {
+            vertex: 3,
+            group: 3,
+            component: 0,
+            pos: [0.5, 0.0, 0.0],
+            nrm: [0.0, 0.0, 1.0],
+            ref_nrm: [0.0, 0.0, 1.0],
+            reference: [0.5, 0.0, 0.0],
+            budget: 1.0,
+            area: 1.0,
+        });
+        (journal.encode_u32(), journal.encode_f32())
+    }
+
+    #[test]
+    fn decoded_journal_refuses_a_nonzero_reserved_header_word() {
+        let mut words = [3u32, 1, 3, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0];
+        assert!(TopoJournal::decode(&words, &[]).is_some());
+        words[4] = 1;
+        assert!(TopoJournal::decode(&words, &[]).is_none());
+    }
+
+    #[test]
+    fn decoded_journal_refuses_truncated_words() {
+        let (words, floats) = one_added_vertex_streams();
+        assert!(TopoJournal::decode(&words[..words.len() - 1], &floats).is_none());
+    }
+
+    #[test]
+    fn decoded_journal_refuses_truncated_floats() {
+        let (words, floats) = one_added_vertex_streams();
+        assert!(TopoJournal::decode(&words, &floats[..floats.len() - 1]).is_none());
+    }
+
+    #[test]
+    fn decoded_journal_refuses_extra_trailing_words() {
+        let (words, floats) = one_added_vertex_streams();
+        let mut trailing = words.clone();
+        trailing.push(0);
+        assert!(TopoJournal::decode(&trailing, &floats).is_none());
     }
 }

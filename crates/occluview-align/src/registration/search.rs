@@ -26,7 +26,7 @@ const FINE_POINTS: f64 = 300_000.;
 /// Sampled points the coarse spacing aims at.
 const COARSE_POINTS: f64 = 3_000.;
 
-/// Accepted coarse spacing range in millimeters.
+/// Clamp for the smaller surface's coarse spacing, in millimeters.
 const COARSE_RANGE: [f64; 2] = [0.5, 1.];
 
 /// Upper bound on the larger surface's coarse point count.
@@ -292,7 +292,7 @@ impl Search<'_> {
         rounds
     }
 
-    /// Fine clouds: seat, rank, and drop rivals far behind the best. Returns
+    /// Fine clouds: seat, shortlist, and drop rivals far behind the best. Returns
     /// the rounds taken and the support of the best dropped rival.
     fn seat_fine(&self, starts: &mut Vec<Start>) -> (u64, f64) {
         let reaches = self.fine_reaches();
@@ -376,8 +376,8 @@ impl Search<'_> {
         self.fine_reaches()[1]
     }
 
-    /// Read one pose in both directions within the evidence reach and measure
-    /// leave-out drift when the common region determines it.
+    /// Read one pose in both directions within the common-distance cutoff and
+    /// measure leave-out drift at `tightest` when the common region determines it.
     fn read<M: Target, F: Target>(
         &self,
         start: &Start,
@@ -509,9 +509,8 @@ pub(crate) fn register(
     control: &SearchControl,
 ) -> SearchResult {
     let began = Instant::now();
-    let regions = settings.reference_regions;
-    let (moving_area, _) = surface::area_and_centre(input.moving, regions);
-    let (fixed_area, origin) = surface::area_and_centre(input.fixed, regions);
+    let (moving_area, _) = surface::area_and_centre(input.moving);
+    let (fixed_area, origin) = surface::area_and_centre(input.fixed);
     let mut out = SearchResult {
         areas: [moving_area, fixed_area],
         ..SearchResult::default()
@@ -525,7 +524,6 @@ pub(crate) fn register(
         origin,
         fine_mm,
         coarse_mm,
-        regions,
     };
     let (moving, fixed) = rayon::join(
         || ReadScan::read(input.moving, &layout, control.surface_control(settings)),

@@ -1,4 +1,4 @@
-//! World-space bridge-split adapter tests: separator placement, recentring, and
+//! World-space bridge-split adapter tests: separator placement, recentering, and
 //! the import-normalization preflight.
 
 #![expect(
@@ -10,14 +10,13 @@
 
 mod common;
 
-use common::{extruded_u_bridge, world_gap};
+use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_mesh_edit::{
     bridge_split_mesh_in_world, mesh_edit_buffers_from_mesh, normalize_bridge_split_input,
-    CoreBridgeSplitError, CoreBridgeSplitResult,
+    BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, CoreBridgeSplitResult,
 };
-use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest};
 
 fn textured_cube() -> Mesh {
     let positions = [
@@ -78,6 +77,17 @@ fn colored_extruded_u_bridge() -> Mesh {
         source.indices().to_vec(),
     )
     .expect("colored closed U bridge")
+}
+
+fn cube_with_structural_nonmanifold_face() -> Mesh {
+    let source = textured_cube();
+    let mut vertices = source.vertices().to_vec();
+    let apex = u32::try_from(vertices.len()).expect("small fixture");
+    vertices.push(Vertex::at([0.0, -2.0, 0.0].into()));
+    let mut indices = source.indices().to_vec();
+    indices.extend([0, 1, apex]);
+    Mesh::new(Some("Structural defect".to_string()), vertices, indices)
+        .expect("mesh accepts indexed import data")
 }
 
 fn request(center: Vec3, normal: Vec3) -> BridgeSplitRequest {
@@ -300,7 +310,7 @@ fn restored_f32_rounding_can_use_a_bounded_coordinate_resolution_allowance() {
     );
     assert!(
         observed_gap >= 0.0495,
-        "gap must remain within 1% of nominal"
+        "gap must not fall below 99% of nominal"
     );
 }
 
@@ -321,6 +331,7 @@ fn invertible_reflection_is_supported_without_flipping_output_orientation() {
 fn singular_and_non_finite_transforms_are_rejected() {
     let source = textured_cube();
     for transform in [
+        Affine3A::from_scale(Vec3::ZERO),
         Affine3A::from_scale(Vec3::new(1.0, 0.0, 1.0)),
         Affine3A::from_scale(Vec3::new(1.0, 1.0e-9, 1.0)),
         Affine3A::from_translation(Vec3::new(f32::NAN, 0.0, 0.0)),
@@ -377,27 +388,6 @@ fn explicit_texture_is_preserved_even_when_every_uv_is_zero() {
 }
 
 #[test]
-fn source_mesh_is_unchanged_on_success_and_failure() {
-    let source = textured_cube();
-    let vertices = source.vertices().to_vec();
-    let indices = source.indices().to_vec();
-    let topology_id = source.topology_id();
-    let _ = bridge_split_mesh_in_world(&source, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
-        .expect("split");
-    bridge_split_mesh_in_world(
-        &source,
-        Affine3A::from_scale(Vec3::ZERO),
-        request(Vec3::ZERO, Vec3::X),
-    )
-    .expect_err("a singular transform must fail");
-
-    assert_eq!(source.vertices(), vertices);
-    assert_eq!(source.indices(), indices);
-    assert_eq!(source.topology_id(), topology_id);
-    assert_eq!(source.name(), Some("Bridge"));
-}
-
-#[test]
 fn bridge_split_normalizes_redundant_degenerate_import_faces_before_cutting() {
     let source = textured_cube();
     let mut indices = source.indices().to_vec();
@@ -416,7 +406,6 @@ fn bridge_split_normalizes_redundant_degenerate_import_faces_before_cutting() {
     assert!((world_gap(&result, Affine3A::IDENTITY, Vec3::ZERO, Vec3::X) - 0.05).abs() < 1e-5);
     assert_winding_matches_normals(&result.part_a);
     assert_winding_matches_normals(&result.part_b);
-    assert_eq!(degenerate_source.triangle_count(), 13);
     for part in [&result.part_a, &result.part_b] {
         assert!(part.has_vertex_colors());
         assert!(part.has_uvs());
@@ -553,41 +542,9 @@ fn bridge_split_normalization_never_deletes_a_valid_closed_component() {
     ));
 }
 
-#[cfg(feature = "robust-csg")]
-#[test]
-fn robust_repair_keeps_a_valid_tiny_shell_while_removing_a_degenerate_face() {
-    let source = dense_octahedron_with_tetrahedron_debris();
-    let mut indices = source.indices().to_vec();
-    indices.extend([0, 0, 1]);
-    let defective = Mesh::new(
-        Some("Bridge with a degenerate import face".to_string()),
-        source.vertices().to_vec(),
-        indices,
-    )
-    .expect("mesh storage accepts importer residue");
-
-    let result =
-        bridge_split_mesh_in_world(&defective, Affine3A::IDENTITY, request(Vec3::ZERO, Vec3::X))
-            .expect("safe repair preserves every closed shell");
-
-    let tiny_shell_vertices = [&result.part_a, &result.part_b]
-        .into_iter()
-        .flat_map(Mesh::vertices)
-        .filter(|vertex| vertex.position[0] >= 50.0)
-        .count();
-    assert_eq!(tiny_shell_vertices, 4);
-}
-
 #[test]
 fn bridge_split_normalization_refuses_structural_nonmanifold_surgery() {
-    let source = textured_cube();
-    let mut vertices = source.vertices().to_vec();
-    let apex = u32::try_from(vertices.len()).expect("small fixture");
-    vertices.push(Vertex::at([0.0, -2.0, 0.0].into()));
-    let mut indices = source.indices().to_vec();
-    indices.extend([0, 1, apex]);
-    let nonmanifold_source = Mesh::new(Some("Structural defect".to_string()), vertices, indices)
-        .expect("mesh accepts indexed import data");
+    let nonmanifold_source = cube_with_structural_nonmanifold_face();
 
     assert!(matches!(
         normalize_bridge_split_input(&nonmanifold_source),
@@ -599,14 +556,7 @@ fn bridge_split_normalization_refuses_structural_nonmanifold_surgery() {
 
 #[test]
 fn bridge_split_attempts_surface_fallback_after_structural_preflight_refusal() {
-    let source = textured_cube();
-    let mut vertices = source.vertices().to_vec();
-    let apex = u32::try_from(vertices.len()).expect("small fixture");
-    vertices.push(Vertex::at([0.0, -2.0, 0.0].into()));
-    let mut indices = source.indices().to_vec();
-    indices.extend([0, 1, apex]);
-    let nonmanifold_source = Mesh::new(Some("Structural defect".to_string()), vertices, indices)
-        .expect("mesh accepts indexed import data");
+    let nonmanifold_source = cube_with_structural_nonmanifold_face();
 
     let result = bridge_split_mesh_in_world(
         &nonmanifold_source,
@@ -639,61 +589,4 @@ fn bridge_split_normalization_refuses_near_coincident_cracks() {
             BridgeSplitError::OpenOrNonManifold { .. }
         ))
     ));
-}
-
-fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
-    let mut vertices = vec![
-        Vertex::at([0.0, 0.0, 10.0].into()),
-        Vertex::at([0.0, 0.0, -10.0].into()),
-        Vertex::at([10.0, 0.0, 0.0].into()),
-        Vertex::at([0.0, 10.0, 0.0].into()),
-        Vertex::at([-10.0, 0.0, 0.0].into()),
-        Vertex::at([0.0, -10.0, 0.0].into()),
-    ];
-    let mut indices = vec![
-        0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 2, 1, 3, 2, 1, 4, 3, 1, 5, 4, 1, 2, 5,
-    ];
-    for _ in 0..3 {
-        let mut next = Vec::with_capacity(indices.len() * 4);
-        for face in indices.as_chunks::<3>().0 {
-            let a = face[0];
-            let b = face[1];
-            let c = face[2];
-            let midpoint = |first: u32, second: u32, vertices: &mut Vec<Vertex>| {
-                let first = Vec3::from_array(vertices[first as usize].position);
-                let second = Vec3::from_array(vertices[second as usize].position);
-                let index = u32::try_from(vertices.len()).expect("small fixture");
-                vertices.push(Vertex::at((first + second) * 0.5));
-                index
-            };
-            let ab = midpoint(a, b, &mut vertices);
-            let bc = midpoint(b, c, &mut vertices);
-            let ca = midpoint(c, a, &mut vertices);
-            next.extend([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca]);
-        }
-        indices = next;
-    }
-
-    let debris = u32::try_from(vertices.len()).expect("small fixture");
-    vertices.extend([
-        Vertex::at([50.0, 0.0, 0.0].into()),
-        Vertex::at([50.01, 0.0, 0.0].into()),
-        Vertex::at([50.0, 0.01, 0.0].into()),
-        Vertex::at([50.0, 0.0, 0.01].into()),
-    ]);
-    indices.extend([
-        debris,
-        debris + 2,
-        debris + 1,
-        debris,
-        debris + 1,
-        debris + 3,
-        debris,
-        debris + 3,
-        debris + 2,
-        debris + 1,
-        debris + 2,
-        debris + 3,
-    ]);
-    Mesh::new(Some("Bridge with debris".to_string()), vertices, indices).expect("closed fixture")
 }

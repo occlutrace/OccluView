@@ -63,7 +63,7 @@ fn completion_for(worker: &ContactWorker, offset: u64, z_gap: f32) -> ContactCom
     }
 }
 
-/// Wait for one completion, without spinning a fixed sleep in the test body.
+/// Wait up to `deadline` for one completion to drain.
 fn wait_for_completion(worker: &ContactWorker, deadline: Duration) -> Option<ContactCompletion> {
     let deadline = Instant::now() + deadline;
     loop {
@@ -96,8 +96,8 @@ fn a_measurement_comes_back_for_both_sides() {
             assert_eq!(antagonist_signed_mm.len(), 4);
             assert_eq!(diagnostics.subject_verts, 4);
             assert_eq!(diagnostics.antagonist_verts, 4);
-            // Each side measures along the other's outward normal: -0.05 is load,
-            // +0.05 is clearance.
+            // Each side measures along the other's outward normal: -0.05 is
+            // penetration, +0.05 is a gap.
             for value in &subject_signed_mm {
                 assert!(value.is_finite(), "no vertex may be out of reach here");
                 assert!(
@@ -142,6 +142,30 @@ fn a_layer_with_no_surface_is_refused() {
     assert!(matches!(
         completion.outcome,
         ContactOutcome::Failed(ContactFailure::NoSurface)
+    ));
+}
+
+#[test]
+fn a_pair_whose_index_cannot_be_built_is_a_failed_measurement() {
+    let worker = ContactWorker::spawn();
+    let (subject_positions, subject_indices) = plate(0.0, 1.0);
+    // A single degenerate triangle passes the worker's triangle check but
+    // leaves the surface index with no usable facet.
+    let antagonist_positions = Arc::new(vec![0.0, 0.0, 0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1]);
+    let _ = worker.submit(ContactJob {
+        generation: worker.generation(),
+        request_id: 0,
+        keys: job_keys(2, false),
+        subject_positions,
+        subject_indices,
+        antagonist_positions,
+        antagonist_indices: Arc::new(vec![0, 1, 2]),
+        settings: ContactSettings::default(),
+    });
+    let completion = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
+    assert!(matches!(
+        completion.outcome,
+        ContactOutcome::Failed(ContactFailure::WorkerFailed)
     ));
 }
 
@@ -268,6 +292,7 @@ fn a_new_submission_replaces_the_queued_one() {
     let completion = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
     assert_eq!(completion.keys, job_keys(5, false));
 }
+
 #[test]
 fn dropping_the_worker_stops_it_cleanly() {
     let worker = ContactWorker::spawn();

@@ -1,32 +1,51 @@
-//! The `IThumbnailProvider` COM class: the provider's state machine from
-//! `Initialize` through `GetThumbnail`. Shared COM plumbing lives in the parent module.
+//! `IThumbnailProvider` for one Explorer thumbnail request.
+//!
+//! Follows the shell's `IInitializeWith*` calls and renders a square RGBA frame in
+//! `GetThumbnail`. Stream bytes are read once per activation for that request; a
+//! reentrant `Initialize` or stream release retires the old activation and its
+//! in-flight result. Shared COM plumbing lives in the parent module.
 
-use super::{
-    ACTIVE_COM_OBJECTS, Arc, AssertUnwindSafe, BOOL, CLASS_E_NOAGGREGATION, CoTaskMemFree,
-    DEFAULT_THUMBNAIL_TIMEOUT, DeferredSource, GUID, HBITMAP, IClassFactory, IClassFactory_Impl,
-    IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithItem, IInitializeWithItem_Impl,
-    IInitializeWithStream, IInitializeWithStream_Impl, IShellItem, IStream, IThumbnailProvider,
-    IThumbnailProvider_Impl, IUnknown, Interface, MAX_OFFSCREEN_EDGE, Ordering, PCWSTR, PathBuf,
-    Ref, SIGDN_FILESYSPATH, StreamRead, ThumbnailAttempt, ThumbnailRenderRequest, ThumbnailSpec,
-    WTS_ALPHATYPE, WTSAT_ARGB, com_entry, e_fail, e_pointer, implement, path_extension,
-    reserve_thumbnail_stream_job_for_request,
-    try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
-};
-use super::dib::pixels_to_hbitmap;
-use super::{placeholder_for_oversize_input, stream};
-use crate::deferred_source::SourceToken;
-#[cfg(feature = "diagnostic-logs")]
-use crate::shell_diagnostics::{
-    ShellDiagnosticAdapter, Component, ShellDiagnosticErrorClass,
-    ShellDiagnosticOutcome, ShellDiagnosticStage, elapsed_ms_since, prepare_shell_diagnostics,
-    record_event, record_shell_failure,
-};
 use std::os::windows::ffi::OsStringExt;
-use std::panic::catch_unwind;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 #[cfg(feature = "diagnostic-logs")]
 use std::time::Instant;
+use windows::core::{implement, Interface, Ref, BOOL, GUID, IUnknown, PCWSTR};
+use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
+use windows::Win32::Graphics::Gdi::HBITMAP;
+use windows::Win32::System::Com::{CoTaskMemFree, IClassFactory, IClassFactory_Impl, IStream};
+use windows::Win32::UI::Shell::PropertiesSystem::{
+    IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithStream,
+    IInitializeWithStream_Impl,
+};
+use windows::Win32::UI::Shell::{
+    IInitializeWithItem, IInitializeWithItem_Impl, IShellItem, IThumbnailProvider,
+    IThumbnailProvider_Impl, SIGDN_FILESYSPATH, WTSAT_ARGB, WTS_ALPHATYPE,
+};
 
-// Not agile: the fields are RefCell/Cell, so the type is !Sync.
+use occluview_render::ThumbnailSpec;
+use occluview_thumbnail::render_thumb::{
+    placeholder_for_oversize_input, reserve_thumbnail_stream_job_for_request,
+    try_render_thumbnail_file_with_request, try_render_thumbnail_shared_with_reservation,
+    ThumbnailAttempt, ThumbnailRenderRequest, DEFAULT_THUMBNAIL_TIMEOUT,
+};
+use occluview_thumbnail::stream_read::StreamRead;
+
+use super::dib::pixels_to_hbitmap;
+use super::{
+    ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE, com_entry, e_fail, e_pointer, path_extension, stream,
+};
+use crate::deferred_source::{DeferredSource, SourceToken};
+#[cfg(feature = "diagnostic-logs")]
+use crate::shell_diagnostics::{
+    Adapter, Component, ErrorClass, Outcome, Stage, elapsed_ms_since, prepare_writer, record_event,
+    record_shell_failure,
+};
+
+/// COM thumbnail provider for one shell request; the `RefCell`/`Cell` fields
+/// make it not agile, so a caller keeps it on one apartment thread.
 #[implement(
     IThumbnailProvider,
     IInitializeWithFile,
@@ -39,6 +58,7 @@ pub struct ThumbnailProvider {
     /// Stream bytes read at `GetThumbnail` time; empty for file-backed paths.
     bytes: std::cell::RefCell<Arc<[u8]>>,
     source: std::cell::RefCell<DeferredSource<IStream>>,
+    /// Length of an over-cap stream; `Some` renders a placeholder instead of the mesh.
     oversize_stream_len: std::cell::Cell<Option<usize>>,
 }
 
@@ -82,6 +102,7 @@ impl Drop for ThumbnailStreamBytesGuard<'_> {
 }
 
 impl ThumbnailProvider {
+    /// Create a provider with no staged source; it counts toward `DllCanUnloadNow` until dropped.
     pub fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
@@ -105,7 +126,7 @@ impl Default for ThumbnailProvider {
 }
 
 impl ThumbnailProvider {
-    /// Render at `size` px (square, clamped to 1..=2048); a failure returns an error HRESULT.
+    /// Render a square of edge `size` clamped to `1..=MAX_OFFSCREEN_EDGE`; a failure returns an error HRESULT.
     fn render_to_hbitmap(
         &self,
         size: u32,
@@ -123,17 +144,17 @@ impl ThumbnailProvider {
                 if bitmap.is_ok() {
                     record_event(
                         Component::Thumbnail,
-                        ShellDiagnosticStage::BitmapPublish,
-                        ShellDiagnosticOutcome::Completed,
-                        ShellDiagnosticAdapter::NotObserved,
+                        Stage::BitmapPublish,
+                        Outcome::Completed,
+                        Adapter::NotObserved,
                         elapsed_ms_since(started),
                     );
                 } else {
                     record_shell_failure(
                         Component::Thumbnail,
-                        ShellDiagnosticStage::BitmapPublish,
-                        ShellDiagnosticAdapter::NotObserved,
-                        ShellDiagnosticErrorClass::Windows,
+                        Stage::BitmapPublish,
+                        Adapter::NotObserved,
+                        ErrorClass::Windows,
                         elapsed_ms_since(started),
                     );
                 }
@@ -143,9 +164,9 @@ impl ThumbnailProvider {
                 #[cfg(feature = "diagnostic-logs")]
                 record_shell_failure(
                     Component::Thumbnail,
-                    ShellDiagnosticStage::Render,
-                    ShellDiagnosticAdapter::NotObserved,
-                    ShellDiagnosticErrorClass::Transient,
+                    Stage::Render,
+                    Adapter::NotObserved,
+                    ErrorClass::Transient,
                     elapsed_ms_since(started),
                 );
                 Err(e_fail())
@@ -153,7 +174,7 @@ impl ThumbnailProvider {
         }
     }
 
-    /// Cacheable pixels of exactly `spec.size_px`, or a transient failure; a panic does not unwind.
+    /// RGBA pixels for a `spec.size_px` square, or a transient failure; a render panic is caught.
     fn thumbnail_attempt(&self, spec: ThumbnailSpec) -> ThumbnailAttempt {
         let produced = catch_unwind(AssertUnwindSafe(|| self.render_attempt(spec)));
         let attempt = produced.unwrap_or_else(|_panic| {
@@ -180,7 +201,7 @@ impl ThumbnailProvider {
         }
     }
 
-    /// Produces the verdict, reading the shell stream if needed; a read failure is transient.
+    /// Produce a thumbnail from the staged path or stream; a read failure is transient.
     fn render_attempt(&self, spec: ThumbnailSpec) -> ThumbnailAttempt {
         let request = ThumbnailRenderRequest::new(DEFAULT_THUMBNAIL_TIMEOUT);
         if let Some(byte_len) = self.oversize_stream_len.get() {
@@ -272,6 +293,7 @@ impl ThumbnailProvider {
                 Ok(Some(bytes))
             }
             StreamRead::OverCap { byte_len } => {
+                // Empty bytes plus the stored length send the caller to the placeholder.
                 *self.bytes.borrow_mut() = Arc::<[u8]>::from([]);
                 self.oversize_stream_len.set(Some(byte_len));
                 Ok(Some(Arc::<[u8]>::from([])))
@@ -310,22 +332,22 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 #[cfg(feature = "diagnostic-logs")]
                 let started = Instant::now();
                 #[cfg(feature = "diagnostic-logs")]
-                prepare_shell_diagnostics();
+                prepare_writer();
                 #[cfg(feature = "diagnostic-logs")]
                 record_event(
                     Component::Thumbnail,
-                    ShellDiagnosticStage::Activation,
-                    ShellDiagnosticOutcome::Started,
-                    ShellDiagnosticAdapter::NotObserved,
+                    Stage::Activation,
+                    Outcome::Started,
+                    Adapter::NotObserved,
                     0,
                 );
                 if phbmp.is_null() || pdwalpha.is_null() {
                     #[cfg(feature = "diagnostic-logs")]
                     record_shell_failure(
                         Component::Thumbnail,
-                        ShellDiagnosticStage::ComReturn,
-                        ShellDiagnosticAdapter::NotObserved,
-                        ShellDiagnosticErrorClass::Windows,
+                        Stage::ComReturn,
+                        Adapter::NotObserved,
+                        ErrorClass::Windows,
                         elapsed_ms_since(started),
                     );
                     return Err(e_pointer());
@@ -345,17 +367,17 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
                 if result.is_ok() {
                     record_event(
                         Component::Thumbnail,
-                        ShellDiagnosticStage::ComReturn,
-                        ShellDiagnosticOutcome::Completed,
-                        ShellDiagnosticAdapter::NotObserved,
+                        Stage::ComReturn,
+                        Outcome::Completed,
+                        Adapter::NotObserved,
                         elapsed_ms_since(started),
                     );
                 } else {
                     record_shell_failure(
                         Component::Thumbnail,
-                        ShellDiagnosticStage::ComReturn,
-                        ShellDiagnosticAdapter::NotObserved,
-                        ShellDiagnosticErrorClass::Transient,
+                        Stage::ComReturn,
+                        Adapter::NotObserved,
+                        ErrorClass::Transient,
                         elapsed_ms_since(started),
                     );
                 }
@@ -366,6 +388,7 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
 }
 
 impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
+    /// Stage the stream; its bytes are read at the first `GetThumbnail`.
     fn Initialize(&self, pstream: Ref<'_, IStream>, _grfmode: u32) -> windows::core::Result<()> {
         com_entry(
             "thumbnail IInitializeWithStream",
@@ -396,6 +419,9 @@ impl IInitializeWithFile_Impl for ThumbnailProvider_Impl {
             "thumbnail IInitializeWithFile",
             || Err(e_fail()),
             || {
+                if pszfilepath.is_null() {
+                    return Err(e_pointer());
+                }
                 // SAFETY: an OS string keeps the path where `to_string()` would return E_FAIL.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
@@ -460,8 +486,23 @@ impl IClassFactory_Impl for ThumbnailProvider_Impl {
         )
     }
 
-    fn LockServer(&self, _flock: BOOL) -> windows::core::Result<()> {
-        // No-op: this factory does not add to the server lock count.
+    fn LockServer(&self, flock: BOOL) -> windows::core::Result<()> {
+        super::lock_server(flock.as_bool());
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::core::{ComObject, Interface};
+
+    #[test]
+    fn thumbnail_initialize_with_file_rejects_a_null_path() {
+        let provider = ComObject::new(ThumbnailProvider::new());
+        let initialize: IInitializeWithFile = provider.to_interface();
+        // SAFETY: null is the rejected input under test.
+        assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
+        assert!(provider.source.borrow().path().is_none());
     }
 }

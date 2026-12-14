@@ -22,8 +22,9 @@ pub use material::{DEFAULT_COLORED_MESH_TINT, DEFAULT_UNTEXTURED_MESH_TINT};
 pub use mesh_entry::{OverlayKind, SceneMesh};
 pub use picking::ScenePickHit;
 
-use crate::Aabb;
 use glam::{Affine3A, Vec3};
+
+use crate::Aabb;
 
 /// Ordered meshes plus scene-wide display state.
 #[derive(Clone, Debug)]
@@ -95,7 +96,10 @@ impl Scene {
         &mut self.meshes
     }
 
-    /// Estimated memory for layers and rendering; a shared mesh counts once per layer.
+    /// Estimated CPU and GPU memory for the layers, including the layer vector and
+    /// the wireframe index buffer of each non-empty triangle layer. Geometry and
+    /// overlays shared between layers are counted for every layer, so the total
+    /// over-counts shared data.
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> u64 {
         let entries = self

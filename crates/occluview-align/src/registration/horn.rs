@@ -2,7 +2,8 @@
 
 use glam::{DMat3, DQuat};
 
-/// Fixed sweep count, so results do not drift between runs.
+/// Sweep cap; the loop stops earlier once the off-diagonal sum of squares is at
+/// most `f64::EPSILON`.
 const HORN_SWEEPS: usize = 24;
 
 /// Rotation carrying the moving points onto the fixed ones.

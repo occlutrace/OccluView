@@ -502,6 +502,23 @@ fn live_picker_follows_a_triangle_that_left_the_original_bvh_bounds() {
 }
 
 #[test]
+fn touched_escalation_leaves_a_warm_pick_tree() {
+    let worker = test_worker();
+    worker.state.record_touched(
+        Vec::new(),
+        (0..=MAX_DYNAMIC_PICK_TRIANGLES).collect(),
+    );
+    let hit = worker
+        .pick_local_surface(Vec3::new(0.25, 0.25, 10.0), -Vec3::Z, |_| true)
+        .expect("live publication available");
+    assert!(
+        hit.is_some(),
+        "the rebuilt pick tree must answer rays for the rest of the stroke"
+    );
+    assert!(worker.state.pick.read().expect("pick state").mesh.bvh_is_ready());
+}
+
+#[test]
 fn ordered_output_snapshot_keeps_topology_and_completion_together() {
     let worker = test_worker();
     queue_face_delta(&worker, 0, [0, 2, 1]);

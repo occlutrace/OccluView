@@ -4,7 +4,9 @@
 use std::time::Instant;
 
 use glam::DVec3;
-use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
+use occluview_geometry::surface::{
+    CancelFlag, GeometryControl, QueryOutcome, Soup, SurfaceIndex, SurfaceQueryScratch,
+};
 use rayon::prelude::*;
 
 use crate::narrow::{to_f32, to_u32};
@@ -55,6 +57,9 @@ pub struct ContactDiagnostics {
     pub antagonist_penetrating: u32,
     /// Contact clusters counted by the statistics pass.
     pub contacts: u32,
+    /// A spatial index could not be built for one side, so the field probed
+    /// through it is all [`NO_CONTACT_MM`] and the reading is incomplete.
+    pub index_failed: bool,
 }
 
 /// Signed contact measurements for both surfaces of one pair.
@@ -99,10 +104,13 @@ pub fn compute_contact_field(
 
     let mut subject_signed_mm = vec![NO_CONTACT_MM; subject.vertex_count()];
     let mut antagonist_signed_mm = vec![NO_CONTACT_MM; antagonist.vertex_count()];
+    let mut index_failed = false;
 
     if !cancel.is_cancelled() {
         if let Some(index) = SurfaceIndex::build(antagonist) {
             subject_signed_mm = probe(subject.positions, &index, settings.search_radius_mm, cancel);
+        } else {
+            index_failed = true;
         }
         if !cancel.is_cancelled() {
             // The first index is dropped by now, so only one grid is held at a time.
@@ -113,6 +121,8 @@ pub fn compute_contact_field(
                     settings.search_radius_mm,
                     cancel,
                 );
+            } else {
+                index_failed = true;
             }
         }
     }
@@ -132,6 +142,7 @@ pub fn compute_contact_field(
     diagnostics.subject_penetrating = penetrating_count(&subject_signed_mm);
     diagnostics.antagonist_penetrating = penetrating_count(&antagonist_signed_mm);
     diagnostics.contacts = stats.contacts;
+    diagnostics.index_failed = index_failed;
     diagnostics.worker_ms = started.elapsed().as_secs_f64() * 1000.0;
 
     ContactField {
@@ -162,26 +173,43 @@ fn probe(
     values
         .par_iter_mut()
         .enumerate()
-        .for_each(|(vertex, slot)| {
-            if vertex % CANCEL_CHECK_STRIDE == 0 && cancel.is_cancelled() {
-                return;
-            }
-            let offset = vertex * 3;
-            let (Some(x), Some(y), Some(z)) = (
-                positions.get(offset),
-                positions.get(offset + 1),
-                positions.get(offset + 2),
-            ) else {
-                return;
-            };
-            let point = DVec3::new(f64::from(*x), f64::from(*y), f64::from(*z));
-            if !point.is_finite() {
-                return;
-            }
-            if let Some(hit) = index.nearest(point, reach) {
-                *slot = classify(point - hit.point, hit.normal, gap_gate);
-            }
-        });
+        .for_each_init(
+            || {
+                let control = index
+                    .query_control()
+                    .cloned()
+                    .unwrap_or_else(GeometryControl::unlimited);
+                SurfaceQueryScratch::new(&control).ok()
+            },
+            |scratch, (vertex, slot)| {
+                if vertex % CANCEL_CHECK_STRIDE == 0 && cancel.is_cancelled() {
+                    return;
+                }
+                let offset = vertex * 3;
+                let (Some(x), Some(y), Some(z)) = (
+                    positions.get(offset),
+                    positions.get(offset + 1),
+                    positions.get(offset + 2),
+                ) else {
+                    return;
+                };
+                let point = DVec3::new(f64::from(*x), f64::from(*y), f64::from(*z));
+                if !point.is_finite() {
+                    return;
+                }
+                let hit = if let Some(scratch) = scratch {
+                    match index.nearest_with_scratch(point, reach, scratch) {
+                        QueryOutcome::Complete(hit) => hit,
+                        QueryOutcome::Interrupted { .. } => None,
+                    }
+                } else {
+                    index.nearest(point, reach)
+                };
+                if let Some(hit) = hit {
+                    *slot = classify(point - hit.point, hit.normal, gap_gate);
+                }
+            },
+        );
     values
 }
 

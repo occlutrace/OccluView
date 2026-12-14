@@ -19,11 +19,10 @@ pub(crate) mod state;
 #[cfg(test)]
 mod state_tests;
 mod undo;
-pub(crate) mod undo_snapshot;
 
 use crate::app::workspace::history::{
-    EditCheckpointId, HistoryCommandId, HistoryDirection, HistoryStepInfo, WorkspaceHistory,
-    WorkspaceHistoryHandle,
+    DEFAULT_HISTORY_BYTES, DEFAULT_HISTORY_COUNT, EditCheckpointId, HistoryCommandId,
+    HistoryDirection, HistoryStepInfo, WorkspaceHistory, WorkspaceHistoryHandle,
 };
 use crate::app::workspace::id::SceneKey;
 use occluview_core::SceneMeshId;
@@ -34,10 +33,8 @@ pub(crate) use state::{EditModeCommand, EditModeState, EditSessionToken};
 // History/session enums are consumed by tests across modules only.
 #[cfg(test)]
 pub(crate) use state::{BusyFinish, LayerKey};
-pub(crate) use undo_snapshot::StructuralHistoryStep;
-
-const DEFAULT_UNDO_COUNT: usize = crate::app::workspace::history::DEFAULT_HISTORY_COUNT;
-const DEFAULT_UNDO_BYTES: usize = crate::app::workspace::history::DEFAULT_HISTORY_BYTES;
+pub(in crate::edit_mode) use undo::checkpoint_bytes;
+pub(crate) use undo::{MeshEditUndoSnapshot, StructuralHistoryStep};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum EditSessionStartFailure {
@@ -64,7 +61,7 @@ pub(crate) struct EditModeController {
 
 impl Default for EditModeController {
     fn default() -> Self {
-        Self::new(DEFAULT_UNDO_COUNT, DEFAULT_UNDO_BYTES)
+        Self::new(DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_BYTES)
     }
 }
 

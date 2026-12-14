@@ -7,8 +7,8 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
 use super::test_fixtures::{
-    poll_controller_until, poll_worker_until, sample_entry, sample_guard, sample_input, sample_pose,
-    sample_result, sample_target,
+    poll_controller_until, poll_worker_until, sample_entry, sample_input, sample_pose, sample_result,
+    sample_target,
 };
 
 #[test]
@@ -22,10 +22,9 @@ fn worker_failure_becomes_typed_tool_failure() {
             ))
         }));
     controller.start(&entry);
-    let planted = controller
-        .session_mut()
-        .plant(sample_pose(8.0))
-        .unwrap_or(sample_guard(1, 0, live_target));
+    let Some(planted) = controller.session_mut().plant(sample_pose(8.0)) else {
+        panic!("a following session must plant the disc");
+    };
     assert_eq!(planted.generation, 1);
     assert!(controller.submit_current_request(&entry));
 

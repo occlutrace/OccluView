@@ -1,9 +1,11 @@
 //! The surface a live remesh edit must stay on, sampled from the edit's own
-//! neighbourhood before the edit.
+//! neighborhood before the edit. A patch holds at most 32 faces; when it is
+//! full, `push` and `fill_local_surface` fail and the caller skips the edit.
 
 use super::*;
 use occluview_geometry::closest_point_on_triangle;
 
+/// Up to 32 faces of the pre-edit surface, stored with their face slots.
 pub(in crate::sculpt_session::kernel) struct LocalSurface {
     faces: [(u32, [DVec3; 3]); Self::CAPACITY],
     len: usize,

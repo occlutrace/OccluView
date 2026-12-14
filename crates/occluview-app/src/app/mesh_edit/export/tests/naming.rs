@@ -35,6 +35,12 @@ fn generated_stems_avoid_windows_device_names() {
 }
 
 #[test]
+fn generated_stems_remove_path_separators_and_leading_dots() {
+    assert_eq!(sanitize_filename_stem("../../etc/passwd"), "_.._etc_passwd");
+    assert_eq!(sanitize_filename_stem(r"..\..\scan"), "_.._scan");
+}
+
+#[test]
 fn export_status_can_carry_writer_warnings_without_dropping_the_success() {
     let locale = crate::i18n::LocaleManager::for_tests();
     let rendered =

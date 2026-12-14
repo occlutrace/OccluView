@@ -5,11 +5,13 @@ use std::collections::HashSet;
 
 use super::journal::{EntryOwner, HistoryEntry, PendingReservation};
 use super::{
-    HistoryCommandId, HistoryDirection, HistoryPayload, HistoryStepInfo, HistoryStepKind,
-    PayloadSnapshot, SceneKey, WorkspaceHistory,
+    HistoryCommandId, HistoryDirection, HistoryPayload, HistorySnapshot, HistoryStepInfo,
+    HistoryStepKind, SceneKey, WorkspaceHistory,
 };
 
 impl WorkspaceHistory {
+    /// Reserves a pending layer or scene edit; `None` for other kinds, a disabled
+    /// history, or an exhausted id space. Admission is not budget-checked; commit evicts.
     pub(crate) fn push_pending_edit<T: HistoryPayload>(
         &mut self,
         scope: Option<SceneKey>,
@@ -120,7 +122,7 @@ impl WorkspaceHistory {
         scope: Option<SceneKey>,
         direction: HistoryDirection,
         id: HistoryCommandId,
-        current: PayloadSnapshot<T>,
+        current: HistorySnapshot<T>,
     ) -> Option<T> {
         let step = self.top_step(scope, direction)?;
         if step.command_id != id
@@ -156,13 +158,7 @@ impl WorkspaceHistory {
             .entries
             .iter()
             .filter_map(|(id, entry)| {
-                let belongs = match (scope, entry.owner) {
-                    (None, EntryOwner::Standalone) => true,
-                    (Some(key), EntryOwner::Scene(scene)) => key == scene,
-                    (Some(key), EntryOwner::Transfer) => entry.participants.contains(&key),
-                    _ => false,
-                };
-                belongs.then_some(*id)
+                belongs_to_scope(scope, entry.owner, &entry.participants).then_some(*id)
             })
             .collect::<HashSet<_>>();
         self.remove_commands_with_linked_prefixes(ids);
@@ -171,13 +167,7 @@ impl WorkspaceHistory {
             .pending
             .iter()
             .filter_map(|(id, pending)| {
-                (match (scope, pending.owner) {
-                    (None, EntryOwner::Standalone) => true,
-                    (Some(key), EntryOwner::Scene(scene)) => key == scene,
-                    (Some(key), EntryOwner::Transfer) => pending.participants.contains(&key),
-                    _ => false,
-                })
-                .then_some(*id)
+                belongs_to_scope(scope, pending.owner, &pending.participants).then_some(*id)
             })
             .collect::<Vec<_>>();
         for id in pending_ids {
@@ -193,10 +183,17 @@ impl WorkspaceHistory {
             .filter_map(|(id, checkpoint)| (checkpoint.scope == scope).then_some(*id))
             .collect::<Vec<_>>();
         for id in checkpoint_ids {
-            if let Some(checkpoint) = self.checkpoints.remove(&id) {
-                drop(checkpoint);
-            }
+            self.checkpoints.remove(&id);
         }
         self.clear_scope(scope);
+    }
+}
+
+fn belongs_to_scope(scope: Option<SceneKey>, owner: EntryOwner, participants: &[SceneKey]) -> bool {
+    match (scope, owner) {
+        (None, EntryOwner::Standalone) => true,
+        (Some(key), EntryOwner::Scene(scene)) => key == scene,
+        (Some(key), EntryOwner::Transfer) => participants.contains(&key),
+        _ => false,
     }
 }

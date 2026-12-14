@@ -5,13 +5,19 @@
 //! corners, degenerate triangles, and exact repeats are dropped, so a dense scan
 //! becomes a small surface surrogate instead of millions of triangles.
 
+use std::collections::{HashMap, HashSet};
+
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_formats::FormatError;
-use std::collections::{HashMap, HashSet};
 
+/// Points kept when a vertex-only file becomes a point cloud.
 pub(super) const FAST_POINT_CLOUD_TARGET: usize = 32_000;
+
+/// Positions sampled for the robust per-axis bounds.
 pub(super) const ROBUST_BOUNDS_SAMPLE_LIMIT: usize = 16_384;
+
+/// Lattice cells per axis for the surface surrogate.
 pub(super) const CLUSTER_GRID_CELLS: u32 = 256;
 
 /// Step that keeps at most `target` items: 1 when `total <= target`,
@@ -134,6 +140,7 @@ impl SurfaceGridCluster {
         cx + cy * self.grid + cz * self.grid * self.grid
     }
 
+    /// Representative index for `vertex`'s cell; the position is clamped into the robust box first.
     fn corner(&mut self, mut vertex: Vertex) -> u32 {
         vertex.position = Vec3::from_array(vertex.position)
             .clamp(self.min, self.max)

@@ -783,9 +783,12 @@ fn positional_root_record_is_rejected_before_typed_document_deserialization() {
 
     let error = estimate_peak_bytes_with_limit(&glb, 0, TEST_BUDGET)
         .expect_err("positional root records must be rejected before typed parsing");
+    let FormatError::Malformed { reason, .. } = error else {
+        unreachable!("positional records must be malformed, got {error:?}");
+    };
     assert!(
-        matches!(error, FormatError::Malformed { .. }),
-        "expected positional glTF records to be malformed: {error}"
+        reason.contains("glTF records must use JSON objects"),
+        "the JSON scan must refuse positional records before typed parsing: {reason}"
     );
 }
 
@@ -807,8 +810,11 @@ fn positional_nested_node_is_rejected_before_typed_document_deserialization() {
 
     let error = estimate_peak_bytes_with_limit(&glb, 0, TEST_BUDGET)
         .expect_err("positional node records must be rejected before typed parsing");
+    let FormatError::Malformed { reason, .. } = error else {
+        unreachable!("positional records must be malformed, got {error:?}");
+    };
     assert!(
-        matches!(error, FormatError::Malformed { .. }),
-        "expected positional glTF records to be malformed: {error}"
+        reason.contains("glTF records must use JSON objects"),
+        "the JSON scan must refuse positional records before typed parsing: {reason}"
     );
 }

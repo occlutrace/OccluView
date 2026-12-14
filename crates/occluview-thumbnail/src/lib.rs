@@ -7,12 +7,13 @@
 //!
 //! Inputs are read through `occluview-formats`. Files at or below
 //! [`fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES`] prefer the canonical readers, larger
-//! ones prefer the decimating readers in [`fast_thumb`]. Rendered pixels are cached by
-//! path snapshot, by file content hash, and by stream content hash. Inputs above
-//! [`render_thumb::MAX_THUMBNAIL_INPUT_BYTES`] in memory or
+//! ones prefer the decimating readers in [`fast_thumb`]. Pixel lookups use the file
+//! metadata, the file content hash, and the stream content hash; OBJ and PLY file renders
+//! skip the pixel caches because a companion material or image can change without the mesh.
+//! Inputs above [`render_thumb::MAX_THUMBNAIL_INPUT_BYTES`] in memory or
 //! [`render_thumb::MAX_THUMBNAIL_FILE_BYTES`] on disk are rejected before parsing.
 
-#![cfg_attr(not(test), deny(unsafe_code))]
+#![deny(unsafe_code)]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
 
 pub mod error;
@@ -21,7 +22,6 @@ pub mod fidelity;
 mod offscreen_factory;
 pub mod placeholder;
 pub mod render_thumb;
-/// Bounded helpers for copying shell-provided streams into memory.
 pub mod stream_read;
 pub mod thumbnail_format;
 

@@ -55,7 +55,7 @@ fn modified_wheel_waits_for_queued_finish_then_works_when_worker_is_idle() {
         "modified wheel remains owned while the released stroke drains"
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -76,7 +76,7 @@ fn modified_wheel_waits_for_queued_finish_then_works_when_worker_is_idle() {
 
     assert!(sculpt_strength_wheel_frame(&mut app, &ctx, 50.0));
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove

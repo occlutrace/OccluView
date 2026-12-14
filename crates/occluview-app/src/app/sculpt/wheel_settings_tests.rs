@@ -1,7 +1,6 @@
 #![allow(clippy::float_cmp)]
 
-use crate::mesh_editor::mesh_editor_overlay;
-use crate::app::workspace::id::SceneKey;
+use crate::mesh_editor::overlay;
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 use eframe::egui;
 
@@ -46,13 +45,13 @@ fn line_wheel_input(modifiers: egui::Modifiers, delta: egui::Vec2) -> egui::RawI
 #[test]
 fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     let ctx = egui::Context::default();
-    mesh_editor_overlay::set_sculpt_radius_mm(
+    overlay::set_sculpt_radius_mm(
         &ctx,
         SceneKey::INITIAL,
         SculptTip::Ball,
         0.75,
     );
-    mesh_editor_overlay::set_sculpt_strength(
+    overlay::set_sculpt_strength(
         &ctx,
         SceneKey::INITIAL,
         SculptToolKind::AddRemove,
@@ -76,7 +75,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     .drop_without_applying_deltas();
     assert!(changed);
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -85,7 +84,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
         "Ctrl+wheel multiplies by 1.3 and snaps to the 0.05 catalog step"
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Ball
@@ -108,7 +107,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
     .drop_without_applying_deltas();
     assert!(changed);
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Ball
@@ -116,7 +115,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
         0.9
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -148,7 +147,7 @@ fn sculpt_wheel_uses_ratio_detents_and_ctrl_wins_over_shift() {
 fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
     let ctx = egui::Context::default();
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Ball
@@ -156,7 +155,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
         0.75
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Knife
@@ -165,7 +164,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
         "the initial Ball radius's normalized share transfers to Knife"
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Cylinder
@@ -173,14 +172,14 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
         0.5
     );
 
-    mesh_editor_overlay::set_sculpt_radius_mm(
+    overlay::set_sculpt_radius_mm(
         &ctx,
         SceneKey::INITIAL,
         SculptTip::Ball,
         1.25,
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Knife
@@ -188,7 +187,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
         0.85
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Cylinder
@@ -196,14 +195,14 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
         0.7
     );
 
-    mesh_editor_overlay::set_sculpt_radius_mm(
+    overlay::set_sculpt_radius_mm(
         &ctx,
         SceneKey::INITIAL,
         SculptTip::Knife,
         1.0,
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Ball
@@ -211,7 +210,7 @@ fn switching_sculpt_tips_preserves_the_normalized_radius_share() {
         1.5
     );
     assert_eq!(
-        mesh_editor_overlay::sculpt_radius_mm(
+        overlay::sculpt_radius_mm(
             &ctx,
             SceneKey::INITIAL,
             SculptTip::Cylinder
@@ -227,7 +226,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
         ctrl: true,
         ..Default::default()
     };
-    mesh_editor_overlay::set_sculpt_strength(
+    overlay::set_sculpt_strength(
         &ctx,
         SceneKey::INITIAL,
         SculptToolKind::AddRemove,
@@ -245,7 +244,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     .drop_without_applying_deltas();
     assert!(consumed, "the modified wheel remains owned below one notch");
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -263,7 +262,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     .drop_without_applying_deltas();
     assert!(consumed);
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -303,7 +302,7 @@ fn precision_wheel_accumulates_pixels_and_line_events_each_make_a_notch() {
     .drop_without_applying_deltas();
     assert!(consumed);
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -320,7 +319,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
         ctrl: true,
         ..Default::default()
     };
-    mesh_editor_overlay::set_sculpt_strength(
+    overlay::set_sculpt_strength(
         &ctx,
         SceneKey::INITIAL,
         SculptToolKind::AddRemove,
@@ -342,7 +341,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     assert_eq!(output.platform_output.num_completed_passes, 2);
     assert_eq!(pass_ownership, [true, true]);
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -353,7 +352,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     output.drop_without_applying_deltas();
 
     let point_ctx = egui::Context::default();
-    mesh_editor_overlay::set_sculpt_strength(
+    overlay::set_sculpt_strength(
         &point_ctx,
         SceneKey::INITIAL,
         SculptToolKind::AddRemove,
@@ -374,7 +373,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
     assert_eq!(output.platform_output.num_completed_passes, 2);
     assert_eq!(point_ownership, [true, true]);
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &point_ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -394,7 +393,7 @@ fn modified_wheel_is_owned_and_applied_once_across_discard_passes() {
         })
         .drop_without_applying_deltas();
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &point_ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -411,7 +410,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
         ctrl: true,
         ..Default::default()
     };
-    mesh_editor_overlay::set_sculpt_strength(
+    overlay::set_sculpt_strength(
         &ctx,
         SceneKey::INITIAL,
         SculptToolKind::AddRemove,
@@ -440,7 +439,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     assert_eq!(output.platform_output.num_completed_passes, 2);
     assert_eq!(pass_ownership, [true, true]);
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove
@@ -459,7 +458,7 @@ fn busy_modified_wheel_remains_owned_if_finish_drains_before_next_pass() {
     })
     .drop_without_applying_deltas();
     assert_eq!(
-        mesh_editor_overlay::sculpt_strength(
+        overlay::sculpt_strength(
             &ctx,
             SceneKey::INITIAL,
             SculptToolKind::AddRemove

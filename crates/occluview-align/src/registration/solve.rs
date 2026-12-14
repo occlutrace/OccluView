@@ -10,7 +10,7 @@ const DAMPING: f64 = 1e-9;
 /// Factor by which a rejected solve raises the diagonal load.
 const DAMPING_GROWTH: f64 = 100.;
 
-/// Loaded solve attempts before `step` gives up.
+/// Damped solve attempts before `step` gives up.
 const DAMPING_TRIES: usize = 5;
 
 /// Sweep upper bound for the cyclic Jacobi eigen decomposition.
@@ -31,8 +31,9 @@ pub(super) fn rigid_from_pairs(
     let (mut moving, mut fixed, mut total, mut count) = (DVec3::ZERO, DVec3::ZERO, 0., 0usize);
     for (from, to, weight) in pairs.clone() {
         total += weight;
-        moving += (from - moving) * (weight / total);
-        fixed += (to - fixed) * (weight / total);
+        let share = if total == 0. { 0. } else { weight / total };
+        moving += (from - moving) * share;
+        fixed += (to - fixed) * share;
         count += 1;
     }
     if count < 3 || !positive(total) {
@@ -116,7 +117,8 @@ impl PlaneSystem {
 
 /// Finite solution of a symmetric positive definite system by Cholesky factors.
 ///
-/// Returns `None` when a pivot is not positive or the result is not finite.
+/// Returns `None` when a pivot is at most `f64::MIN_POSITIVE`, is NaN, or the
+/// result is not finite.
 pub(super) fn solve_symmetric<const N: usize>(
     matrix: &[[f64; N]; N],
     right: &[f64; N],
@@ -162,8 +164,9 @@ pub(super) fn solve_symmetric<const N: usize>(
 /// Eigenvalues in rising order and their unit vectors, by cyclic Jacobi rotations.
 ///
 /// `matrix` must be symmetric. `vectors[mode][component]` belongs to `values[mode]`.
-/// The sweep loop stops when the largest off-diagonal magnitude is at most 1e-15
-/// or after [`JACOBI_SWEEPS`] sweeps.
+/// Each sweep visits every upper-triangle pair once. The loop stops after a
+/// sweep in which every off-diagonal entry it read was at most 1e-15, or after
+/// [`JACOBI_SWEEPS`] sweeps.
 pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f64; N]; N]) {
     let mut vectors = [[0f64; N]; N];
     for (index, row) in vectors.iter_mut().enumerate() {
@@ -240,6 +243,25 @@ mod tests {
             assert!(found.apply(p).distance(truth.apply(p)) < 1e-9);
         }
         assert!(rigid_from_pairs(moving.iter().take(2).map(|&p| (p, p, 1.))).is_none());
+    }
+
+    #[test]
+    fn a_leading_zero_weight_pair_is_ignored_by_the_fit() {
+        let truth = Rigid::new(
+            DQuat::from_axis_angle(DVec3::new(0.2, 0.9, -0.4).normalize(), 2.1),
+            DVec3::new(12., -3., 7.),
+        );
+        let moving = points();
+        let pairs: Vec<_> = moving
+            .iter()
+            .take(4)
+            .enumerate()
+            .map(|(index, &p)| (p, truth.apply(p), if index == 0 { 0. } else { 1. }))
+            .collect();
+        let found = rigid_from_pairs(pairs.into_iter()).unwrap();
+        for &p in &moving[1..4] {
+            assert!(found.apply(p).distance(truth.apply(p)) < 1e-9);
+        }
     }
 
     #[test]

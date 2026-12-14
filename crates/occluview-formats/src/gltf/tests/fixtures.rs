@@ -3,7 +3,6 @@ use std::fmt::Write as _;
 use occluview_core::Mesh;
 
 use crate::error::FormatError;
-
 use crate::gltf::glb;
 
 pub(super) fn assert_vec3_close(actual: [f32; 3], expected: [f32; 3]) {

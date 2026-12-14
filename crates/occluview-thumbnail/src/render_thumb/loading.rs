@@ -1,26 +1,25 @@
-use super::{
-    MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError, cache,
-    input_too_large_error,
-};
-use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
-use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
-use crate::thumbnail_format::infer_thumbnail_format;
+use std::path::Path;
+
 use glam::Vec3;
 use occluview_core::Mesh;
 use occluview_formats::dispatch::{
     FileBytes, LoadedMesh, OpenedFileBytes, dispatch_by_kind_loaded,
     dispatch_file_bytes_loaded_shaded_with_companions, read_opened_file_bytes_with_limit,
 };
-use occluview_formats::{FormatError, FormatKind};
-use std::path::Path;
+use occluview_formats::{FormatError, FormatKind, MeshShading};
 
-/// Thumbnail meshes keep the normals the file wrote: reconstructing them costs
-/// most of a read and cannot be seen at 256 px.
-const THUMBNAIL_SHADING: occluview_formats::MeshShading = occluview_formats::MeshShading::AsWritten;
+use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
+use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
+use crate::thumbnail_format::infer_thumbnail_format;
 
-// Files at or below THUMBNAIL_FULL_FIDELITY_FILE_BYTES use the canonical reader;
-// larger files use the decimating `fast_thumb` reader. The cutoffs bound memory,
-// not time. `crate::fidelity` owns the table.
+use super::{
+    MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError, cache,
+    input_too_large_error,
+};
+
+/// Thumbnail meshes keep the normals written in the file; normal repair is
+/// skipped because the difference is not visible at thumbnail size.
+const THUMBNAIL_SHADING: MeshShading = MeshShading::AsWritten;
 
 fn reject_oversize_input(bytes: &[u8]) -> Result<(), ThumbnailError> {
     if bytes.len() > MAX_THUMBNAIL_INPUT_BYTES {
@@ -38,6 +37,7 @@ pub(super) fn load_thumbnail_mesh_from_bytes(
     load_thumbnail_mesh_from_bytes_kind(kind, bytes)
 }
 
+/// Load bytes already accepted by the input size cap; `kind` overrides inference.
 pub(super) fn load_thumbnail_mesh_from_bytes_kind(
     kind: FormatKind,
     bytes: &[u8],
@@ -87,8 +87,12 @@ pub(super) fn thumbnail_format_kind_from_file_bytes(
     infer_thumbnail_format(Some(file_bytes.extension()), file_bytes.as_slice()).map_err(Into::into)
 }
 
-/// Pick the mesh to render, falling back to the other source when one yields no
-/// geometry. Never returns an unrenderable mesh.
+// At or below the cutoff the canonical reader is preferred, above it the
+// decimating `fast_thumb` reader; each falls back when its mesh is not
+// renderable. `crate::fidelity` owns the cutoff table (memory, not time).
+/// Pick the mesh to render: try the preferred reader first, fall back to the other
+/// source when it yields drawable geometry, and return the canonical reader's error
+/// when neither does.
 fn select_thumbnail_mesh(
     prefer_full: bool,
     full: impl FnOnce() -> Result<LoadedMesh, FormatError>,
@@ -124,7 +128,8 @@ fn select_thumbnail_mesh(
     }
 }
 
-/// True if `mesh` will project to visible pixels.
+/// True if `mesh` has finite, non-empty bounds and at least one triangle with
+/// nonzero area; point clouds only need a nonzero extent.
 fn thumbnail_mesh_is_renderable(mesh: &Mesh) -> bool {
     if mesh.vertices().is_empty() {
         return false;
@@ -159,6 +164,7 @@ fn mesh_has_drawable_triangle(mesh: &Mesh) -> bool {
 }
 
 /// Corrupt-file error for a recognized format with no renderable geometry.
+/// Offset 0: no single record is at fault; every triangle is degenerate or non-finite.
 fn non_renderable_thumbnail_error(kind: FormatKind) -> FormatError {
     let format = match kind {
         FormatKind::Stl => "STL",

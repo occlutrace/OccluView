@@ -1,9 +1,10 @@
 //! Mesh data model: vertices, triangle indices, an optional texture, and the
-//! lazily built bounds, principal frame and picking tree that travel with it.
+//! bounds, principal frame and lazily built picking tree cached with them.
 //!
 //! File parsing, GPU upload and rendering live in other crates. Triangle meshes
-//! built through [`Mesh::new`] get missing or flat normals repaired here in
-//! `normals`; point clouds keep the normals they arrived with.
+//! built through [`Mesh::new`] get absent normals filled and, when every normal is
+//! usable, a mostly flat facet field on a large mesh smoothed in `normals`; point
+//! clouds keep the normals they arrived with.
 
 mod builder;
 mod bvh;
@@ -36,6 +37,7 @@ pub use texture::MeshTexture;
 pub use vertex::Vertex;
 
 static NEXT_MESH_TOPOLOGY_ID: AtomicU64 = AtomicU64::new(1);
+
 static NEXT_MESH_GEOMETRY_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy)]
@@ -96,7 +98,7 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
-/// Triangle mesh or point cloud with lazily built bounds, principal frame and BVH.
+/// Triangle mesh or point cloud with cached bounds and principal frame, plus a lazy picking tree.
 #[derive(Clone, Debug)]
 pub struct Mesh {
     name: Option<String>,
@@ -104,7 +106,8 @@ pub struct Mesh {
     /// Indices into `vertices`; length is a multiple of 3.
     indices: Vec<u32>,
     has_vertex_colors: bool,
-    /// True when the source supplies UVs, including an all-zero channel.
+    /// True when any vertex has a nonzero texture coordinate, or the builder was
+    /// told the source declares a UV channel (even an all-zero one).
     has_uvs: bool,
     kind: MeshKind,
     texture: Option<MeshTexture>,
@@ -140,22 +143,18 @@ impl Mesh {
     /// Point cloud from vertices alone, with bounds and principal frame precomputed.
     #[must_use]
     pub fn point_cloud(name: Option<String>, vertices: Vec<Vertex>) -> Self {
-        let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
-        let has_uvs = vertices.iter().any(|v| v.uv != [0.0, 0.0]);
-        let cached_bbox = Arc::new(OnceLock::from(Aabb::enclose_points(
-            vertices.iter().map(|v| Vec3::from_array(v.position)),
-        )));
+        let summary = VertexSummary::of(&vertices);
         let cached_principal_frame =
             principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
         Self {
             name,
             vertices,
             indices: Vec::new(),
-            has_vertex_colors,
-            has_uvs,
+            has_vertex_colors: summary.has_vertex_colors,
+            has_uvs: summary.has_uvs,
             kind: MeshKind::PointCloud,
             texture: None,
-            cached_bbox,
+            cached_bbox: summary.bbox,
             cached_principal_frame,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
@@ -163,8 +162,10 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh. Normals are repaired for editing: missing
-    /// ones are filled and flat facet normals replaced.
+    /// Build an editable triangle mesh. When the index list is non-empty, normals
+    /// are repaired for editing: absent ones are filled, usable ones normalized and
+    /// coincident ones averaged. When every normal is usable, a mostly flat facet
+    /// field on a mesh above 100 vertices is smoothed.
     ///
     /// # Errors
     /// [`CoreError::IndexCountNotMultipleOfThree`] when the index count is not a
@@ -202,22 +203,18 @@ impl Mesh {
         if !indices.is_empty() && matches!(normal_policy, MeshNormalPolicy::RepairForEditing) {
             normals::repair_missing_normals(&mut vertices, &indices);
         }
-        let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
-        let has_uvs = vertices.iter().any(|v| v.uv != [0.0, 0.0]);
-        let cached_bbox = Arc::new(OnceLock::from(Aabb::enclose_points(
-            vertices.iter().map(|v| Vec3::from_array(v.position)),
-        )));
+        let summary = VertexSummary::of(&vertices);
         let cached_principal_frame =
             principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
         Ok(Self {
             name,
             vertices,
             indices,
-            has_vertex_colors,
-            has_uvs,
+            has_vertex_colors: summary.has_vertex_colors,
+            has_uvs: summary.has_uvs,
             kind: MeshKind::TriangleMesh,
             texture: None,
-            cached_bbox,
+            cached_bbox: summary.bbox,
             cached_principal_frame,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
@@ -226,7 +223,8 @@ impl Mesh {
     }
 
     /// Build a render-only triangle mesh: no principal frame is computed, and
-    /// normals are kept as authored unless no vertex has a usable one.
+    /// normals are kept as authored unless the index list is non-empty and no
+    /// vertex has a usable normal.
     ///
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
@@ -239,20 +237,16 @@ impl Mesh {
         if !indices.is_empty() {
             normals::fill_absent_normals(&mut vertices, &indices);
         }
-        let has_vertex_colors = vertices.iter().any(|v| v.color != [255, 255, 255, 255]);
-        let has_uvs = vertices.iter().any(|v| v.uv != [0.0, 0.0]);
-        let cached_bbox = Arc::new(OnceLock::from(Aabb::enclose_points(
-            vertices.iter().map(|v| Vec3::from_array(v.position)),
-        )));
+        let summary = VertexSummary::of(&vertices);
         Ok(Self {
             name,
             vertices,
             indices,
-            has_vertex_colors,
-            has_uvs,
+            has_vertex_colors: summary.has_vertex_colors,
+            has_uvs: summary.has_uvs,
             kind: MeshKind::TriangleMesh,
             texture: None,
-            cached_bbox,
+            cached_bbox: summary.bbox,
             cached_principal_frame: None,
             topology_id: next_mesh_topology_id(),
             geometry_id: next_mesh_geometry_id(),
@@ -312,7 +306,8 @@ impl Mesh {
         self.has_vertex_colors
     }
 
-    /// True when the source supplies UVs, including an all-zero channel.
+    /// True when any vertex has a nonzero texture coordinate, or the builder was
+    /// told the source declares a UV channel (even an all-zero one).
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {
@@ -378,7 +373,7 @@ impl Mesh {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
-    /// Enclosing box read through the shared cache, equal to [`Mesh::bbox`].
+    /// Alias of [`Mesh::bbox`]: computes the box on first use and shares it with clones.
     #[must_use]
     pub fn bbox_cached(&self) -> Aabb {
         self.bbox()
@@ -410,6 +405,24 @@ impl Mesh {
     #[must_use]
     pub fn principal_frame_cached(&self) -> Option<PrincipalFrame> {
         self.cached_principal_frame
+    }
+}
+
+struct VertexSummary {
+    has_vertex_colors: bool,
+    has_uvs: bool,
+    bbox: Arc<OnceLock<Aabb>>,
+}
+
+impl VertexSummary {
+    fn of(vertices: &[Vertex]) -> Self {
+        Self {
+            has_vertex_colors: vertices.iter().any(|v| v.color != [255, 255, 255, 255]),
+            has_uvs: vertices.iter().any(|v| v.uv != [0.0, 0.0]),
+            bbox: Arc::new(OnceLock::from(Aabb::enclose_points(
+                vertices.iter().map(|v| Vec3::from_array(v.position)),
+            ))),
+        }
     }
 }
 

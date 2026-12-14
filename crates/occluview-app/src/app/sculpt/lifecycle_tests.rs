@@ -957,7 +957,7 @@ fn entering_sculpt_restores_the_remembered_tool_without_auto_arming_at_startup()
     let ctx = app.ui.repaint_ctx.clone();
     app.active_context()
         .expect("live test scene")
-        .switch_editor_tab(mesh_editor_overlay::EditorTab::Sculpt, &ctx);
+        .switch_editor_tab(overlay::EditorTab::Sculpt, &ctx);
 
     assert_eq!(
         app.workspace.scenes[0].tools.sculpt.armed,

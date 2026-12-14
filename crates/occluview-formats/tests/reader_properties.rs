@@ -5,8 +5,9 @@
 
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use occluview_formats::dispatch::dispatch_by_extension;
 use proptest::prelude::*;
+
+use occluview_formats::dispatch::dispatch_by_extension;
 
 mod support;
 

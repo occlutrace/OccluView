@@ -1,4 +1,4 @@
-use super::super::mesh_editor_overlay::EditorTab;
+use super::super::overlay::EditorTab;
 use super::super::workspace::history::HistoryDirection;
 use super::super::{egui, LayerContextAction, SceneContext};
 

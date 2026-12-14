@@ -1,7 +1,15 @@
 #![forbid(unsafe_code)]
 
-//! Shared Fluent catalogs and locale resolution. A requested language resolves to
-//! a known tag; missing tags and messages fall back to English.
+//! Shared Fluent catalogs and locale resolution for the viewer and the shell.
+//!
+//! `en.ftl` is the canonical catalog. [`EMBEDDED_TAGS`] and [`EMBEDDED_SOURCES`]
+//! list the compiled catalogs and must agree; the app's build script checks the
+//! other catalogs' keys against English.
+//!
+//! [`Catalog`] parses one catalog; [`LocalizedCatalog`] adds a per-message
+//! English fallback. [`NumberFormat`] gives separators, English for unlisted
+//! tags. [`tags`] resolves locale identifiers, including tags without a catalog.
+//! The crate forbids `unsafe`; apart from [`LocalizedCatalog::for_system`], no I/O.
 
 pub mod tags;
 
@@ -189,7 +197,7 @@ impl Catalog {
 /// A resolved catalog with per-message English fallback.
 pub struct LocalizedCatalog {
     active: Catalog,
-    english: Catalog,
+    english: Option<Catalog>,
 }
 
 impl LocalizedCatalog {
@@ -202,9 +210,9 @@ impl LocalizedCatalog {
 
     /// Build a catalog for a requested language tag.
     ///
-    /// The tag is resolved through [`tags::resolve`], so a regional tag selects its
-    /// base catalog. A known tag without an embedded catalog renders English, and a
-    /// missing message falls back per message to English.
+    /// The tag is resolved through [`tags::resolve`] to an embedded catalog
+    /// when one covers it; every other tag renders English. A missing message
+    /// also falls back per message to English.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);
@@ -214,18 +222,28 @@ impl LocalizedCatalog {
             tags::FALLBACK_TAG
         };
         let active = build_or_fallback(active_tag);
-        let english = build_or_fallback(tags::FALLBACK_TAG);
+        let english = (active_tag != tags::FALLBACK_TAG)
+            .then(|| build_or_fallback(tags::FALLBACK_TAG));
         Self { active, english }
     }
 
     /// Format a localized message, using English when the active catalog lacks it.
     #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
-        self.active.text(id).or_else(|| self.english.text(id))
+        self.active.text(id).or_else(|| {
+            self.english.as_ref().and_then(|english| english.text(id))
+        })
     }
 }
 
+#[cfg(test)]
+std::thread_local! {
+    static CATALOG_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn build_or_fallback(tag: &'static str) -> Catalog {
+    #[cfg(test)]
+    CATALOG_BUILDS.with(|count| count.set(count.get() + 1));
     match Catalog::build(tag) {
         Ok(catalog) => catalog,
         Err(_) => Catalog::empty_fallback(),
@@ -244,7 +262,7 @@ pub fn args<'a>(pairs: &[(&'a str, &'a str)]) -> FluentArgs<'a> {
 
 /// Wrap a count as a Fluent number, saturating at `i64::MAX`.
 #[must_use]
-pub fn count(value: usize) -> FluentValue<'static> {
+fn count(value: usize) -> FluentValue<'static> {
     FluentValue::from(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
@@ -346,6 +364,17 @@ mod tests {
     }
 
     #[test]
+    fn fallback_catalog_is_built_once() {
+        CATALOG_BUILDS.with(|count| count.set(0));
+        let _ = LocalizedCatalog::for_tag("en");
+        assert_eq!(CATALOG_BUILDS.with(std::cell::Cell::get), 1);
+
+        let before_german = CATALOG_BUILDS.with(std::cell::Cell::get);
+        let _ = LocalizedCatalog::for_tag("de");
+        assert_eq!(CATALOG_BUILDS.with(std::cell::Cell::get) - before_german, 2);
+    }
+
+    #[test]
     fn zero_fraction_digits_omit_the_decimal_separator() {
         assert_eq!(NumberFormat::for_tag("en").decimal(1234.0, 0), "1,234");
         assert_eq!(NumberFormat::for_tag("de").decimal(1234.0, 0), "1.234");
@@ -357,5 +386,17 @@ mod tests {
         assert_eq!(format.decimal(f64::NAN, 2), "NaN");
         assert_eq!(format.decimal(f64::INFINITY, 2), "inf");
         assert_eq!(format.decimal(f64::NEG_INFINITY, 2), "-inf");
+    }
+
+    #[test]
+    fn format_returns_none_when_a_variable_is_missing() {
+        let source = "counted = { $count } items\n";
+        let catalog = Catalog::from_source("en", source).expect("fixture parses");
+        assert_eq!(catalog.text("counted"), None);
+        let params = args(&[("count", "3")]);
+        let rendered = catalog
+            .format("counted", Some(&params))
+            .expect("message renders");
+        assert!(rendered.contains("items"), "{rendered}");
     }
 }

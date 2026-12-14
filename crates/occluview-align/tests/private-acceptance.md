@@ -10,7 +10,7 @@ Run it with an explicit manifest and corpus directory:
 ```sh
 OCCLUVIEW_PRIVATE_MANIFEST=/private/acceptance.json \
 OCCLUVIEW_PRIVATE_CORPUS=/private/corpus \
-  scripts/validate-release-private.sh
+  scripts/validate-private-acceptance.sh
 ```
 
 The JSON document has `schema_version: 1` and a non-empty `cases` array. Each
@@ -21,8 +21,8 @@ patient identifiers, dates, or other case metadata. IDs must be unique.
 Each case declares `moving` and `fixed` assets. An asset has a corpus-relative
 `file` and an explicit positive `scale_to_mm`. Paths cannot be absolute, use
 parent traversal, contain symlinks, or resolve outside the corpus. The scale is
-an explicit corpus-owner decision; the harness never infers units from the
-scene size or changes coordinates automatically. The production format reader
+an explicit corpus-owner decision; the harness applies it to every vertex and
+never infers units from the scene size. The production format reader
 parses each file from the same owned byte buffer whose SHA-256 contributes to
 the receipt.
 
@@ -53,6 +53,17 @@ per case; the manifest has no acceptance defaults.
   counterexample where the solver must not claim verification. It does not
   mean the parser rejects the file or that the application has
   accepted/rejected an operator action.
+
+The exact keys are `truth.rotation_xyzw`, `truth.translation_mm`,
+`transform_tolerance.rotation_deg`, `transform_tolerance.translation_mm`,
+`control_landmarks[].moving_mm`, `control_landmarks[].fixed_mm`, and
+`maximum_control_landmark_error_mm`; `quality` holds `minimum_confidence`,
+`minimum_overlap_smaller`, `maximum_rms_mm`, and `maximum_p95_mm`. A pose case
+requires 3 to 128 control landmarks. `truth` is the correction that maps the
+moving scan onto the fixed scan, in the same sense as `AlignmentCandidate::pose`.
+For `not_verified`, the keys are `maximum_confidence` and `required_reason`.
+`validate_manifest` enforces the landmark range, and `pose_result` applies the
+pose to every moving control landmark.
 
 Confidence values are `weak`, `ambiguous`, `probable`, and `verified`. A
 `not_verified` case names one manifest `required_reason` from

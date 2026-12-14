@@ -1,4 +1,5 @@
-//! Opt-in acceptance against a private corpus; ordinary runs never read these files.
+//! Opt-in acceptance against a private corpus; ignored by default. The contract
+//! is in `private-acceptance.md`.
 #![allow(
     clippy::expect_used,
     clippy::panic,
@@ -6,19 +7,27 @@
     clippy::cast_precision_loss,
 )]
 
+use std::collections::HashSet;
+use std::env;
+use std::fs;
+use std::io;
+use std::path::{Component, Path, PathBuf};
+use std::process;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use glam::{DAffine3, DQuat, DVec3};
-use occluview_align::{
-    search_alignment, AlignmentInput, Completion, Confidence, InputCheck, MeshInput,
-    Metric, NormalPolicy, PointPair, RegionPolicy, Rigid, SearchControl, SearchProfile,
-    SearchSettings, Soup,
-};
-use occluview_formats::dispatch::read_file_bytes;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use std::fs;
-use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
+
+use occluview_align::{
+    search_alignment, AlignmentCandidate, AlignmentInput, AlignmentSearchResult,
+    CancelFlag, CandidateEvidence, CandidateId, Completion, Confidence, EvidenceReason,
+    InputCheck, MeshInput, Metric, NormalPolicy, PointPair, RefinementTermination,
+    RegionPolicy, ResidualSummary, Rigid, SearchControl, SearchProfile, SearchProvenance,
+    SearchSettings, SearchWork, Soup,
+};
+use occluview_formats::dispatch::read_file_bytes;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -143,7 +152,7 @@ enum ExpectedReason {
     InvalidTopology,
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct CaseResult {
     case_id: String,
     passed: bool,
@@ -165,7 +174,7 @@ struct CaseResult {
     elapsed_ms: f64,
 }
 
-#[derive(Clone, Debug, serde::Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct CandidateOutcome {
     family: u8,
     proposal: u32,
@@ -192,7 +201,7 @@ fn confidence_rank(confidence: Confidence) -> u8 {
 }
 
 fn candidate_outcomes(
-    candidates: &[occluview_align::AlignmentCandidate],
+    candidates: &[AlignmentCandidate],
 ) -> Vec<CandidateOutcome> {
     candidates
         .iter()
@@ -205,8 +214,10 @@ fn candidate_outcomes(
         .collect()
 }
 
+/// Whether every candidate stays at or below the ceiling and the selected
+/// candidate carries the required reason.
 fn not_verified_candidates_pass(
-    result: &occluview_align::AlignmentSearchResult,
+    result: &AlignmentSearchResult,
     maximum_confidence: Confidence,
     required_selected_reason: &str,
 ) -> bool {
@@ -232,8 +243,7 @@ fn required_confidence(spec: ConfidenceSpec) -> Confidence {
     }
 }
 
-fn reason_name(reason: &occluview_align::EvidenceReason) -> &'static str {
-    use occluview_align::EvidenceReason;
+fn reason_name(reason: &EvidenceReason) -> &'static str {
     match reason {
         EvidenceReason::InsufficientSupport => "insufficient_support",
         EvidenceReason::UnobservableMotion => "unobservable_motion",
@@ -263,15 +273,18 @@ fn expected_reason_name(reason: ExpectedReason) -> &'static str {
     }
 }
 
-fn metric_number(metric: Metric<f64>) -> Option<f64> {
+/// Measured overlap fraction in `[0, 1]`, or `None` when missing or outside it.
+fn overlap_fraction(metric: Metric<f64>) -> Option<f64> {
     match metric {
         Metric::Measured(value) if value.is_finite() && (0.0..=1.0).contains(&value) => Some(value),
         Metric::Measured(_) | Metric::Missing(_) => None,
     }
 }
 
+/// Measured Euclidean RMS and p95 in millimeters; `None` when the summary is
+/// missing, non-finite, negative, or out of order.
 fn residual_numbers(
-    metric: Metric<occluview_align::ResidualSummary>,
+    metric: Metric<ResidualSummary>,
 ) -> (Option<f64>, Option<f64>) {
     match metric {
         Metric::Measured(value)
@@ -292,23 +305,32 @@ fn validate_id(id: &str) -> bool {
     let Some(suffix) = id.strip_prefix("case_") else {
         return false;
     };
-    suffix.len() == 12 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    suffix.len() == 12
+        && suffix
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }
 
-fn valid_nonnegative(value: f64) -> bool {
+fn is_finite_nonnegative(value: f64) -> bool {
     value.is_finite() && value >= 0.0
 }
 
 fn validate_manifest(manifest: &Manifest) {
     assert_eq!(manifest.schema_version, 1, "unsupported private manifest schema");
     assert!(!manifest.cases.is_empty(), "private manifest contains no cases");
-    let mut ids = std::collections::HashSet::new();
+    let mut ids = HashSet::new();
     for case in &manifest.cases {
         assert!(validate_id(&case.id), "case ID must be a random case_<12 hex> token");
         assert!(ids.insert(&case.id), "private manifest contains a duplicate case ID");
         for asset in [&case.moving, &case.fixed] {
-            assert!(valid_relative_file(&asset.file), "case asset path must be relative and traversal-free");
-            assert!(asset.scale_to_mm.is_finite() && asset.scale_to_mm > 0.0, "asset scale_to_mm must be finite and positive");
+            assert!(
+                valid_relative_file(&asset.file),
+                "case asset path must be relative and traversal-free"
+            );
+            assert!(
+                asset.scale_to_mm.is_finite() && asset.scale_to_mm > 0.0,
+                "asset scale_to_mm must be finite and positive"
+            );
         }
         assert!((1..=5).contains(&case.search.top_k), "search top_k must be between 1 and 5");
         assert!(case.search.wall_limit_ms > 0, "search wall_limit_ms must be positive");
@@ -320,28 +342,61 @@ fn validate_manifest(manifest: &Manifest) {
             quality,
         } = &case.expectation
         {
-            assert!((3..=128).contains(&control_landmarks.len()), "pose cases require 3 to 128 independent control landmarks");
-            assert!(truth.rotation_xyzw.into_iter().chain(truth.translation_mm).all(f64::is_finite), "expected pose must be finite");
+            assert!(
+                (3..=128).contains(&control_landmarks.len()),
+                "pose cases require 3 to 128 independent control landmarks"
+            );
+            assert!(
+                truth
+                    .rotation_xyzw
+                    .into_iter()
+                    .chain(truth.translation_mm)
+                    .all(f64::is_finite),
+                "expected pose must be finite"
+            );
             let quaternion = DQuat::from_xyzw(
                 truth.rotation_xyzw[0],
                 truth.rotation_xyzw[1],
                 truth.rotation_xyzw[2],
                 truth.rotation_xyzw[3],
             );
-            assert!((quaternion.length() - 1.0).abs() <= 1.0e-9, "expected pose quaternion must be normalized");
-            assert!(valid_nonnegative(transform_tolerance.rotation_deg), "rotation tolerance must be finite and nonnegative");
-            assert!(valid_nonnegative(transform_tolerance.translation_mm), "translation tolerance must be finite and nonnegative");
-            assert!(valid_nonnegative(*maximum_control_landmark_error_mm), "control landmark bound must be finite and nonnegative");
+            assert!(
+                (quaternion.length() - 1.0).abs() <= 1.0e-9,
+                "expected pose quaternion must be normalized"
+            );
+            assert!(
+                is_finite_nonnegative(transform_tolerance.rotation_deg),
+                "rotation tolerance must be finite and nonnegative"
+            );
+            assert!(
+                is_finite_nonnegative(transform_tolerance.translation_mm),
+                "translation tolerance must be finite and nonnegative"
+            );
+            assert!(
+                is_finite_nonnegative(*maximum_control_landmark_error_mm),
+                "control landmark bound must be finite and nonnegative"
+            );
             assert!(control_landmarks.iter().all(|landmark| {
                 landmark.moving_mm.into_iter().chain(landmark.fixed_mm).all(f64::is_finite)
             }), "control landmarks must be finite");
-            assert!(quality.minimum_overlap_smaller.is_finite() && (0.0..=1.0).contains(&quality.minimum_overlap_smaller), "minimum overlap bound must be between zero and one");
-            assert!(valid_nonnegative(quality.maximum_rms_mm), "maximum RMS bound must be finite and nonnegative");
-            assert!(valid_nonnegative(quality.maximum_p95_mm), "maximum p95 bound must be finite and nonnegative");
+            assert!(
+                quality.minimum_overlap_smaller.is_finite()
+                    && (0.0..=1.0).contains(&quality.minimum_overlap_smaller),
+                "minimum overlap bound must be between zero and one"
+            );
+            assert!(
+                is_finite_nonnegative(quality.maximum_rms_mm),
+                "maximum RMS bound must be finite and nonnegative"
+            );
+            assert!(
+                is_finite_nonnegative(quality.maximum_p95_mm),
+                "maximum p95 bound must be finite and nonnegative"
+            );
         }
         if let Expectation::NotVerified { maximum_confidence, .. } = &case.expectation {
             assert!(
-                confidence_rank(required_confidence(*maximum_confidence)) < confidence_rank(Confidence::Verified),
+                confidence_rank(required_confidence(*maximum_confidence))
+                    < confidence_rank(Confidence::Verified),
                 "not_verified case must cap confidence below verified"
             );
         }
@@ -358,6 +413,8 @@ fn valid_relative_file(file: &str) -> bool {
             .all(|component| matches!(component, Component::Normal(_)))
 }
 
+/// Canonical path of an asset below canonical `root`; panics on traversal, a
+/// symlink component, or a missing file.
 fn resolve_asset(root: &Path, asset: &AssetSpec) -> PathBuf {
     let mut candidate = root.to_path_buf();
     for component in Path::new(&asset.file).components() {
@@ -396,7 +453,11 @@ fn update_field(hasher: &mut Sha256, bytes: &[u8]) {
     hasher.update(bytes);
 }
 
-fn corpus_digest(manifest_sha: &[u8; 32], entries: &[(String, String, [u8; 32])]) -> String {
+/// Case ID, corpus-relative path, and file SHA-256, in that order.
+type SourceRecord = (String, String, [u8; 32]);
+
+/// Receipt digest over the manifest hash and each source record in manifest order.
+fn corpus_digest(manifest_sha: &[u8; 32], entries: &[SourceRecord]) -> String {
     let mut hasher = Sha256::new();
     update_field(&mut hasher, b"occluview-private-acceptance-corpus-v1");
     update_field(&mut hasher, manifest_sha);
@@ -414,8 +475,10 @@ struct LoadedGeometry {
     file_sha: [u8; 32],
 }
 
+/// Parse an asset, scale its vertices to millimeters, and hash the same bytes.
 fn load_mesh(path: &Path, scale_to_mm: f64) -> LoadedGeometry {
-    let file_bytes = read_file_bytes(path).unwrap_or_else(|_| panic!("case asset could not be read"));
+    let file_bytes = read_file_bytes(path)
+        .unwrap_or_else(|_| panic!("case asset could not be read"));
     let file_sha = sha256(file_bytes.as_slice());
     let mesh = file_bytes
         .dispatch()
@@ -425,7 +488,10 @@ fn load_mesh(path: &Path, scale_to_mm: f64) -> LoadedGeometry {
         for coordinate in vertex.position {
             let scaled = f64::from(coordinate) * scale_to_mm;
             let coordinate_mm = scaled as f32;
-            assert!(scaled.is_finite() && coordinate_mm.is_finite(), "scaled asset coordinate is not finite");
+            assert!(
+                scaled.is_finite() && coordinate_mm.is_finite(),
+                "scaled asset coordinate is not finite"
+            );
             positions.push(coordinate_mm);
         }
     }
@@ -459,13 +525,15 @@ fn confidence_satisfies(actual: Confidence, expected: Confidence) -> bool {
     confidence_rank(actual) >= confidence_rank(expected)
 }
 
-fn pose_result(case: &Case, result: &occluview_align::AlignmentSearchResult) -> CaseResult {
+fn pose_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
     let candidate = &result.candidates[0];
     let mut passed = result.completion == Completion::Complete
         && result.input_check == InputCheck::Complete;
     let mut rotation_error_deg = None;
     let mut translation_error_mm = None;
     let mut maximum_control_landmark_error_mm = None;
+    let overlap_smaller = overlap_fraction(candidate.evidence.overlap_smaller);
+    let (rms_mm, p95_mm) = residual_numbers(candidate.evidence.euclidean_mm);
 
     if let Expectation::Pose {
         truth,
@@ -498,16 +566,15 @@ fn pose_result(case: &Case, result: &occluview_align::AlignmentSearchResult) -> 
         passed &= angle <= transform_tolerance.rotation_deg
             && translation <= transform_tolerance.translation_mm
             && maximum_landmark_error <= *landmark_bound
-            && confidence_satisfies(candidate.confidence, required_confidence(quality.minimum_confidence));
-        let overlap = metric_number(candidate.evidence.overlap_smaller);
-        let (rms, p95) = residual_numbers(candidate.evidence.euclidean_mm);
-        passed &= overlap.is_some_and(|value| value >= quality.minimum_overlap_smaller)
-            && rms.is_some_and(|value| value <= quality.maximum_rms_mm)
-            && p95.is_some_and(|value| value <= quality.maximum_p95_mm);
+            && confidence_satisfies(
+                candidate.confidence,
+                required_confidence(quality.minimum_confidence),
+            );
+        passed &= overlap_smaller.is_some_and(|value| value >= quality.minimum_overlap_smaller)
+            && rms_mm.is_some_and(|value| value <= quality.maximum_rms_mm)
+            && p95_mm.is_some_and(|value| value <= quality.maximum_p95_mm);
     }
 
-    let overlap_smaller = metric_number(candidate.evidence.overlap_smaller);
-    let (rms_mm, p95_mm) = residual_numbers(candidate.evidence.euclidean_mm);
     CaseResult {
         case_id: case.id.clone(),
         passed,
@@ -536,7 +603,7 @@ fn pose_result(case: &Case, result: &occluview_align::AlignmentSearchResult) -> 
     }
 }
 
-fn rejection_result(case: &Case, result: &occluview_align::AlignmentSearchResult) -> CaseResult {
+fn rejection_result(case: &Case, result: &AlignmentSearchResult) -> CaseResult {
     let candidate = &result.candidates[0];
     let Expectation::NotVerified {
         maximum_confidence,
@@ -574,7 +641,7 @@ fn rejection_result(case: &Case, result: &occluview_align::AlignmentSearchResult
         rotation_error_deg: None,
         translation_error_mm: None,
         maximum_control_landmark_error_mm: None,
-        overlap_smaller: metric_number(candidate.evidence.overlap_smaller),
+        overlap_smaller: overlap_fraction(candidate.evidence.overlap_smaller),
         rms_mm,
         p95_mm,
         examined_poses: result.work.examined_poses,
@@ -583,31 +650,119 @@ fn rejection_result(case: &Case, result: &occluview_align::AlignmentSearchResult
     }
 }
 
-fn write_progress(path: &Path, manifest_sha: &[u8; 32], cases: &[CaseResult], passed: bool) {
-    let document = json!({
+/// Receipt document shared by the progress and final writes.
+fn receipt_document(
+    manifest_sha: &[u8; 32],
+    corpus_sha: Option<&str>,
+    all_passed: bool,
+    cases: &[CaseResult],
+) -> serde_json::Value {
+    json!({
         "schema_version": 1,
         "manifest_sha256": hex_digest(manifest_sha),
-        "corpus_sha256": null,
-        "all_passed": passed,
+        "corpus_sha256": corpus_sha,
+        "all_passed": all_passed,
         "cases": cases,
-    });
+    })
+}
+
+/// Write the partial receipt after one case: no corpus digest and
+/// `all_passed` false until the run completes.
+fn write_progress(path: &Path, manifest_sha: &[u8; 32], cases: &[CaseResult]) {
+    let document = receipt_document(manifest_sha, None, false, cases);
     let bytes = serde_json::to_vec_pretty(&document).expect("acceptance results serialize");
     fs::write(path, bytes).expect("acceptance progress writes");
+}
+
+/// Run one manifest case; return its receipt row and the two source records.
+fn run_case(case: &Case, corpus_root: &Path) -> (CaseResult, Vec<SourceRecord>) {
+    let moving_path = resolve_asset(corpus_root, &case.moving);
+    let fixed_path = resolve_asset(corpus_root, &case.fixed);
+    let moving_geometry = load_mesh(&moving_path, case.moving.scale_to_mm);
+    let fixed_geometry = load_mesh(&fixed_path, case.fixed.scale_to_mm);
+    let records = vec![
+        (case.id.clone(), case.moving.file.clone(), moving_geometry.file_sha),
+        (case.id.clone(), case.fixed.file.clone(), fixed_geometry.file_sha),
+    ];
+
+    let moving_soup = Soup {
+        positions: &moving_geometry.positions,
+        indices: &moving_geometry.indices,
+        mask: None,
+    };
+    let fixed_soup = Soup {
+        positions: &fixed_geometry.positions,
+        indices: &fixed_geometry.indices,
+        mask: None,
+    };
+    let no_constraints: [PointPair; 0] = [];
+    let input = AlignmentInput {
+        moving: MeshInput {
+            soup: moving_soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 1,
+        },
+        fixed: MeshInput {
+            soup: fixed_soup,
+            world_from_local: DAffine3::IDENTITY,
+            revision: 2,
+        },
+        landmarks: &no_constraints,
+        seeds: &[],
+    };
+    let result = search_alignment(
+        &input,
+        &search_settings(&case.search),
+        &SearchControl::new(
+            CancelFlag::new(),
+            Duration::from_millis(case.search.wall_limit_ms),
+        ),
+    )
+    .unwrap_or_else(|_| panic!("case {} has non-finite alignment input", case.id));
+    assert!(!result.candidates.is_empty(), "case {} returned no candidates", case.id);
+    let case_result = match &case.expectation {
+        Expectation::Pose { .. } => pose_result(case, &result),
+        Expectation::NotVerified { .. } => rejection_result(case, &result),
+    };
+    (case_result, records)
+}
+
+fn verify_corpus_unchanged(
+    manifest: &Manifest,
+    corpus_root: &Path,
+    source_records: &[SourceRecord],
+) {
+    for case in &manifest.cases {
+        for asset in [&case.moving, &case.fixed] {
+            let path = resolve_asset(corpus_root, asset);
+            let bytes = read_file_bytes(&path).expect("private corpus changed during acceptance");
+            let before = source_records
+                .iter()
+                .find(|(case_id, relative, _)| case_id == &case.id && relative == &asset.file)
+                .expect("private source snapshot exists")
+                .2;
+            assert_eq!(
+                sha256(bytes.as_slice()),
+                before,
+                "private corpus changed during acceptance"
+            );
+        }
+    }
 }
 
 #[test]
 #[ignore = "requires an explicitly supplied private manifest and corpus"]
 fn private_acceptance_manifest() {
     let manifest_path = PathBuf::from(
-        std::env::var_os("OCCLUVIEW_PRIVATE_MANIFEST")
+        env::var_os("OCCLUVIEW_PRIVATE_MANIFEST")
             .expect("OCCLUVIEW_PRIVATE_MANIFEST is required"),
     );
     let corpus_path = PathBuf::from(
-        std::env::var_os("OCCLUVIEW_PRIVATE_CORPUS")
+        env::var_os("OCCLUVIEW_PRIVATE_CORPUS")
             .expect("OCCLUVIEW_PRIVATE_CORPUS is required"),
     );
     let result_path = PathBuf::from(
-        std::env::var_os("OCCLUVIEW_PRIVATE_RESULT")
+        env::var_os("OCCLUVIEW_PRIVATE_RESULT")
             .expect("OCCLUVIEW_PRIVATE_RESULT is required"),
     );
     let manifest_path = manifest_path
@@ -624,83 +779,23 @@ fn private_acceptance_manifest() {
     validate_manifest(&manifest);
 
     let mut results = Vec::with_capacity(manifest.cases.len());
-    let mut source_records = Vec::with_capacity(manifest.cases.len() * 2);
+    let mut source_records: Vec<SourceRecord> = Vec::with_capacity(manifest.cases.len() * 2);
     for case in &manifest.cases {
-        let moving_path = resolve_asset(&corpus_root, &case.moving);
-        let fixed_path = resolve_asset(&corpus_root, &case.fixed);
-        let moving_geometry = load_mesh(&moving_path, case.moving.scale_to_mm);
-        let fixed_geometry = load_mesh(&fixed_path, case.fixed.scale_to_mm);
-        source_records.push((case.id.clone(), case.moving.file.clone(), moving_geometry.file_sha));
-        source_records.push((case.id.clone(), case.fixed.file.clone(), fixed_geometry.file_sha));
-
-        let moving_soup = Soup {
-            positions: &moving_geometry.positions,
-            indices: &moving_geometry.indices,
-            mask: None,
-        };
-        let fixed_soup = Soup {
-            positions: &fixed_geometry.positions,
-            indices: &fixed_geometry.indices,
-            mask: None,
-        };
-        let no_constraints: [PointPair; 0] = [];
-        let input = AlignmentInput {
-            moving: MeshInput {
-                soup: moving_soup,
-                world_from_local: DAffine3::IDENTITY,
-                revision: 1,
-            },
-            fixed: MeshInput {
-                soup: fixed_soup,
-                world_from_local: DAffine3::IDENTITY,
-                revision: 2,
-            },
-            landmarks: &no_constraints,
-            seeds: &[],
-        };
-        let result = search_alignment(
-            &input,
-            &search_settings(&case.search),
-            &SearchControl::new(
-                occluview_align::CancelFlag::new(),
-                Duration::from_millis(case.search.wall_limit_ms),
-            ),
-        )
-        .unwrap_or_else(|_| panic!("case {} has non-finite alignment input", case.id));
-        assert!(!result.candidates.is_empty(), "case {} returned no candidates", case.id);
-        let case_result = match &case.expectation {
-            Expectation::Pose { .. } => pose_result(case, &result),
-            Expectation::NotVerified { .. } => rejection_result(case, &result),
-        };
+        let (case_result, records) = run_case(case, &corpus_root);
         let passed = case_result.passed;
         results.push(case_result);
-        write_progress(&result_path, &manifest_sha, &results, false);
+        source_records.extend(records);
+        write_progress(&result_path, &manifest_sha, &results);
         assert!(passed, "private acceptance case {} did not meet its manifest contract", case.id);
     }
 
-    let manifest_after = fs::read(&manifest_path).expect("private manifest changed during acceptance");
+    let manifest_after = fs::read(&manifest_path)
+        .expect("private manifest changed during acceptance");
     assert_eq!(sha256(&manifest_after), manifest_sha, "private manifest changed during acceptance");
-    for case in &manifest.cases {
-        for asset in [&case.moving, &case.fixed] {
-            let path = resolve_asset(&corpus_root, asset);
-            let bytes = read_file_bytes(&path).expect("private corpus changed during acceptance");
-            let before = source_records
-                .iter()
-                .find(|(case_id, relative, _)| case_id == &case.id && relative == &asset.file)
-                .expect("private source snapshot exists")
-                .2;
-            assert_eq!(sha256(bytes.as_slice()), before, "private corpus changed during acceptance");
-        }
-    }
+    verify_corpus_unchanged(&manifest, &corpus_root, &source_records);
 
     let corpus_sha = corpus_digest(&manifest_sha, &source_records);
-    let final_document = json!({
-        "schema_version": 1,
-        "manifest_sha256": hex_digest(&manifest_sha),
-        "corpus_sha256": corpus_sha,
-        "all_passed": true,
-        "cases": results,
-    });
+    let final_document = receipt_document(&manifest_sha, Some(corpus_sha.as_str()), true, &results);
     fs::write(
         &result_path,
         serde_json::to_vec_pretty(&final_document).expect("acceptance results serialize"),
@@ -726,11 +821,6 @@ fn changing_asset_bytes_changes_content_identity_at_same_name_and_size() {
 
 #[test]
 fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
-    use occluview_align::{
-        AlignmentCandidate, AlignmentSearchResult, CandidateId, Completion, EvidenceReason,
-        InputCheck, RefinementTermination, Rigid, SearchProvenance, SearchWork,
-    };
-
     let result = AlignmentSearchResult {
         candidates: vec![
             AlignmentCandidate {
@@ -740,7 +830,7 @@ fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
                 },
                 pose: Rigid::IDENTITY,
                 confidence: Confidence::Weak,
-                evidence: occluview_align::CandidateEvidence::default(),
+                evidence: CandidateEvidence::default(),
                 reasons: vec![EvidenceReason::InsufficientSupport],
                 seeds: Vec::new(),
                 refinement: RefinementTermination::NotStarted,
@@ -752,7 +842,7 @@ fn not_verified_rejects_verified_candidate_after_weak_selected_candidate() {
                 },
                 pose: Rigid::IDENTITY,
                 confidence: Confidence::Verified,
-                evidence: occluview_align::CandidateEvidence::default(),
+                evidence: CandidateEvidence::default(),
                 reasons: vec![EvidenceReason::CloseRival],
                 seeds: Vec::new(),
                 refinement: RefinementTermination::NotStarted,
@@ -857,7 +947,7 @@ fn manifest_validation_fails_closed_on_zero_fixtures() {
 }
 
 #[test]
-#[should_panic(expected = "case ID")]
+#[should_panic(expected = "must be a random case_<12 hex> token")]
 fn manifest_validation_fails_closed_on_a_malformed_case_id() {
     validate_manifest(&manifest_with(vec![valid_pose_case("case_0123456789AB")]));
 }
@@ -912,6 +1002,32 @@ fn manifest_validation_caps_a_not_verified_ceiling_below_verified() {
 }
 
 #[test]
+#[should_panic(expected = "between 1 and 5")]
+fn manifest_validation_rejects_top_k_above_five() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    case.search.top_k = 6;
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+#[should_panic(expected = "wall_limit_ms must be positive")]
+fn manifest_validation_rejects_a_zero_wall_limit() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    case.search.wall_limit_ms = 0;
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
+#[should_panic(expected = "quaternion must be normalized")]
+fn manifest_validation_rejects_a_non_unit_truth_quaternion() {
+    let mut case = valid_pose_case("case_0123456789ab");
+    if let Expectation::Pose { truth, .. } = &mut case.expectation {
+        truth.rotation_xyzw[0] = 0.5;
+    }
+    validate_manifest(&manifest_with(vec![case]));
+}
+
+#[test]
 fn asset_paths_must_be_relative_and_traversal_free() {
     assert!(valid_relative_file("arch/scan.stl"));
     assert!(valid_relative_file("a/b/c/scan.stl"));
@@ -925,16 +1041,16 @@ fn asset_paths_must_be_relative_and_traversal_free() {
 }
 
 /// A private temporary directory removed when this guard drops.
-struct TempDir(std::path::PathBuf);
+struct TempDir(PathBuf);
 
 impl TempDir {
     fn new() -> Self {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_nanos());
-        let base = std::env::temp_dir().join(format!(
+        let base = env::temp_dir().join(format!(
             "occluview-private-acceptance-{}-{nanos}",
-            std::process::id(),
+            process::id(),
         ));
         for attempt in 0..1024_u32 {
             let candidate = if attempt == 0 {
@@ -942,9 +1058,9 @@ impl TempDir {
             } else {
                 base.with_extension(format!("retry-{attempt}"))
             };
-            match std::fs::create_dir(&candidate) {
+            match fs::create_dir(&candidate) {
                 Ok(()) => return Self(candidate),
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
                 Err(error) => panic!("cannot create a private fixture directory: {error}"),
             }
         }
@@ -954,7 +1070,7 @@ impl TempDir {
 
 impl Drop for TempDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -964,6 +1080,22 @@ fn a_missing_private_asset_fails_closed() {
     let root = TempDir::new();
     let asset = AssetSpec {
         file: "missing.stl".into(),
+        scale_to_mm: 1.0,
+    };
+    let _ = resolve_asset(&root.0, &asset);
+}
+
+#[test]
+#[cfg(unix)]
+#[should_panic(expected = "cannot include symlinks")]
+fn a_symlinked_private_asset_fails_closed() {
+    let root = TempDir::new();
+    let target = root.0.join("scan.stl");
+    fs::write(&target, b"solid private\n").expect("fixture asset writes");
+    std::os::unix::fs::symlink(&target, root.0.join("link.stl"))
+        .expect("fixture symlink creates");
+    let asset = AssetSpec {
+        file: "link.stl".into(),
         scale_to_mm: 1.0,
     };
     let _ = resolve_asset(&root.0, &asset);

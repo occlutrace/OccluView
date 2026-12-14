@@ -39,11 +39,14 @@ impl Camera {
         Some((right, up, forward))
     }
 
+    /// Stored free-orbit orientation, or the rotation derived from `yaw` and `pitch`.
     pub(super) fn resolved_orientation(self) -> Quat {
         self.orientation
             .unwrap_or_else(|| orientation_from_yaw_pitch(self.yaw, self.pitch))
     }
 
+    /// Store `yaw` and `pitch` and derive `orientation` from them, replacing any
+    /// free-orbit orientation.
     pub(super) fn set_yaw_pitch(&mut self, yaw: f32, pitch: f32) {
         self.yaw = yaw;
         self.pitch = pitch;

@@ -298,6 +298,48 @@ fn preserve_skirt_knife_keeps_incremental_normals_current_through_history() {
 }
 
 #[test]
+fn flatten_skirt_reports_every_moved_vertex() {
+    let radius = 4.0;
+    let mut session = irregular_sheet_session();
+    session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_preserve_skirt(true);
+    let before = session.verts.clone();
+    let moved = session.dab(&Dab {
+        center: DVec3::ZERO,
+        radius,
+        strength: 0.6,
+        view: -DVec3::Z,
+        mode: BrushMode::Flatten,
+    });
+    let mut moved_outside = false;
+    for vertex in 0..before.len() / 3 {
+        let offset = vertex * 3;
+        if session.verts[offset..offset + 3] == before[offset..offset + 3] {
+            continue;
+        }
+        let group = session.topology.group_of(vertex as u32);
+        assert!(
+            moved.contains(&group),
+            "skirt vertex {vertex} moved but is missing from the dab's report"
+        );
+        let position = DVec3::new(
+            f64::from(before[offset]),
+            f64::from(before[offset + 1]),
+            f64::from(before[offset + 2]),
+        );
+        if position.length() > radius {
+            moved_outside = true;
+        }
+    }
+    assert!(
+        moved_outside,
+        "the fixture must move a skirt vertex beyond the brush radius"
+    );
+}
+
+#[test]
 fn knife_displacement_follows_its_stroke_axis() {
     let mut session = grid_session(10, 0.5, 0.0);
     session.set_brush_tip(TipStamp::Knife);
@@ -413,6 +455,36 @@ fn non_finite_dab_input_is_refused_without_geometry_changes() {
 }
 
 #[test]
+fn non_positive_radius_or_strength_is_refused_without_geometry_changes() {
+    let mut session = grid_session(4, 1.0, 0.0);
+    let original_verts = session.verts.clone();
+    let original_faces = session.faces().to_vec();
+    let base = centered_dab(2.0, BrushMode::Deposit, 1.0);
+    for invalid in [
+        Dab {
+            radius: 0.0,
+            ..base
+        },
+        Dab {
+            radius: -1.0,
+            ..base
+        },
+        Dab {
+            strength: 0.0,
+            ..base
+        },
+        Dab {
+            strength: -0.5,
+            ..base
+        },
+    ] {
+        assert!(session.dab(&invalid).is_empty());
+        assert_eq!(session.verts, original_verts);
+        assert_eq!(session.faces(), original_faces);
+    }
+}
+
+#[test]
 fn add_dose_tracks_elapsed_brush_time_and_caps_a_stall() {
     let center = grid_vertex(8, 0, 0);
     let dab = centered_dab(1.0, BrushMode::Deposit, 0.25);
@@ -518,26 +590,37 @@ fn add_remove_amplitude_is_radius_relative_and_time_scaled() {
     });
     let expected = layer_depth_mm(radius, strength);
     assert!((f64::from(session.live_kin.amplitude) - expected).abs() < 1e-7);
+
+    let mut half_radius = grid_session(5, 0.5, 0.0);
+    let _ = half_radius.dab(&centered_dab(radius * 0.5, BrushMode::Deposit, strength));
+    assert!(
+        (f64::from(half_radius.live_kin.amplitude) - expected * 0.5).abs() < 1e-7,
+        "radius must scale the amplitude"
+    );
+
+    let mut erode = grid_session(5, 0.5, 0.0);
+    let _ = erode.dab(&centered_dab(radius, BrushMode::Erode, strength));
+    assert!(
+        (f64::from(erode.live_kin.amplitude) - expected).abs() < 1e-7,
+        "Remove must use the same layer depth as Add"
+    );
+
+    let mut half_dose = grid_session(5, 0.5, 0.0);
+    half_dose.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS * 0.5);
+    let _ = half_dose.dab(&centered_dab(radius, BrushMode::Deposit, strength));
+    assert!(
+        (f64::from(half_dose.live_kin.amplitude) - expected * 0.5).abs() < 1e-7,
+        "elapsed time must scale the amplitude"
+    );
 }
 
 #[test]
-fn flatten_with_preserve_skirt_reports_every_moved_vertex() {
-    let mut session = irregular_sheet_session();
-    session.set_preserve_skirt(true);
-    session.start_stroke();
-    session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
-    let before = session.verts.clone();
-    let moved = session.dab(&centered_dab(2.4, BrushMode::Flatten, 1.0));
-    let mut moved_any = false;
-    for vertex in 0..(before.len() / 3) as u32 {
-        let offset = vertex as usize * 3;
-        if session.verts[offset..offset + 3] != before[offset..offset + 3] {
-            moved_any = true;
-            assert!(
-                moved.binary_search(&vertex).is_ok(),
-                "vertex {vertex} moved but is missing from the dab result"
-            );
-        }
-    }
-    assert!(moved_any, "the flatten dab must move at least one vertex");
+fn clay_denoise_ignores_scratch_from_an_earlier_dab() {
+    let dab = centered_dab(2.0, BrushMode::Deposit, 1.0);
+    let mut clean = grid_session(8, 0.5, 0.0);
+    let mut dirty = grid_session(8, 0.5, 0.0);
+    dirty.denoise_amount.fill(1000.0);
+    assert!(!clean.dab(&dab).is_empty());
+    assert!(!dirty.dab(&dab).is_empty());
+    assert_eq!(dirty.verts, clean.verts);
 }

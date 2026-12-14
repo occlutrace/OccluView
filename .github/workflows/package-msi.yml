@@ -83,8 +83,6 @@ jobs:
       contents: read
       actions: read
     env:
-      OCCLUVIEW_SIGN_CERT_SHA1: ${{ secrets.OCCLUVIEW_SIGN_CERT_SHA1 }}
-      OCCLUVIEW_SIGN_PFX_PASSWORD: ${{ secrets.OCCLUVIEW_SIGN_PFX_PASSWORD }}
       OCCLUVIEW_SIGN_TIMESTAMP_URL: ${{ vars.OCCLUVIEW_SIGN_TIMESTAMP_URL }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -102,6 +100,8 @@ jobs:
         shell: pwsh
         env:
           OCCLUVIEW_SIGN_PFX_BASE64: ${{ secrets.OCCLUVIEW_SIGN_PFX_BASE64 }}
+          OCCLUVIEW_SIGN_CERT_SHA1: ${{ secrets.OCCLUVIEW_SIGN_CERT_SHA1 }}
+          OCCLUVIEW_SIGN_PFX_PASSWORD: ${{ secrets.OCCLUVIEW_SIGN_PFX_PASSWORD }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:OCCLUVIEW_SIGN_PFX_BASE64)) {
             Write-Host "No PFX signing certificate configured."
@@ -121,6 +121,8 @@ jobs:
         shell: pwsh
         env:
           OCCLUVIEW_WINDOWS_CONFIGURATION: ${{ inputs.windows_configuration }}
+          OCCLUVIEW_SIGN_CERT_SHA1: ${{ secrets.OCCLUVIEW_SIGN_CERT_SHA1 }}
+          OCCLUVIEW_SIGN_PFX_PASSWORD: ${{ secrets.OCCLUVIEW_SIGN_PFX_PASSWORD }}
         run: |
           $configuration = "release"
           if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch" -and $env:OCCLUVIEW_WINDOWS_CONFIGURATION -eq "diagnostic") {
@@ -158,6 +160,8 @@ jobs:
       - name: Verify Authenticode signatures
         if: inputs.windows_configuration != 'diagnostic'
         shell: pwsh
+        env:
+          OCCLUVIEW_SIGN_CERT_SHA1: ${{ secrets.OCCLUVIEW_SIGN_CERT_SHA1 }}
         run: |
           $pfxPath = $env:OCCLUVIEW_SIGN_PFX_PATH
           $hasPfx = -not [string]::IsNullOrWhiteSpace($pfxPath) -and (Test-Path $pfxPath)
@@ -317,6 +321,7 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.OCCLUVIEW_NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.OCCLUVIEW_NOTARY_ISSUER }}
         run: |
+          umask 077
           present=0
           for value in "$APP_P12" "$INSTALLER_P12" "$P12_PASSWORD" "$APP_IDENTITY" \
             "$INSTALLER_IDENTITY" "$NOTARY_KEY" "$NOTARY_KEY_ID" "$NOTARY_ISSUER"; do
@@ -347,7 +352,6 @@ jobs:
           existing="$(security list-keychains -d user | tr -d '"')"
           # shellcheck disable=SC2086
           security list-keychains -d user -s "$keychain" $existing
-          umask 077
           printf '%s' "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
           echo "configured=true" >> "$GITHUB_OUTPUT"
       - name: Package, and sign and notarize when configured
@@ -411,7 +415,6 @@ jobs:
     env:
       RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
       RELEASE_SOURCE_SHA: ${{ needs.resolve-release.outputs.source_sha }}
-      GH_TOKEN: ${{ github.token }}
       # Only a signed, notarized macOS build is published or offered to the
       # updater; an unsigned one is a workflow artifact for testing.
       MACOS_NOTARIZED: ${{ needs.macos-package.outputs.notarized }}
@@ -598,6 +601,8 @@ jobs:
             dist/*.dmg
             dist/*.pkg
       - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/publish-release.py --repo "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" --source-sha "$RELEASE_SOURCE_SHA" --assets-dir dist

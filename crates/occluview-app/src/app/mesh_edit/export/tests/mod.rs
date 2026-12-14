@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 mod format;
 mod naming;
+mod pose;
 mod write;
 
 fn v(x: f32, y: f32, z: f32) -> Vertex {

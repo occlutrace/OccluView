@@ -9,18 +9,25 @@
     clippy::print_stdout
 )]
 mod support;
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
 use glam::{DQuat, DVec3};
+use serde::Deserialize;
+use serde_json::json;
+
 use occluview_align::{
     search_alignment, CancelFlag, Completion, Confidence, Rigid, SearchControl, SearchSettings,
 };
-use serde::Deserialize;
-use serde_json::json;
-use std::collections::HashMap;
-use std::time::{Duration, Instant};
-use support::identity::request_sha256;
-use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 
-/// Corpus sizes for the large-mesh search, and whether it reads the exact surface.
+use support::{
+    alignment_input, arch, identity::request_sha256, metrics, operators, SyntheticMesh,
+};
+
+/// Lower bounds on the triangle count of each case, and the
+/// `original_surface_exact` value expected for both scans; `grow_to`
+/// quarters the mesh, so the actual count meets or exceeds the bound.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
 
 /// Finite safety allowance per test search; the deadline is cooperative, not a hard bound.
@@ -28,7 +35,11 @@ const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 /// Discarded runs before measurement.
 const BENCH_WARMUP_RUNS: usize = 1;
+
+/// Measured runs per case after the warm-up runs.
 const BENCH_REPETITIONS: usize = 5;
+
+/// Environment variable holding the declared JSON benchmark context.
 const BENCH_CONTEXT_VAR: &str = "OCCLUVIEW_BENCH_CONTEXT";
 
 /// Truth displacement of the moving scan; search never receives it.
@@ -39,7 +50,8 @@ fn truth_pose() -> Rigid {
     )
 }
 
-/// Each triangle cut into four at its edge middles, shared between neighbours.
+/// Each triangle cut into four at its edge middles, shared between neighbors.
+/// New midpoint parameters are zero; this mesh is used for positions only.
 fn quartered(mesh: &SyntheticMesh) -> SyntheticMesh {
     let mut out = mesh.clone();
     out.triangles.clear();
@@ -260,8 +272,11 @@ fn print_benchmark_header(
     );
 }
 
-/// Manual whole-scan benchmark over the correctness corpora. Set
-/// `OCCLUVIEW_BENCH_CONTEXT` to the declared JSON; `read_context` validates it.
+/// Manual whole-scan benchmark over the correctness corpora. `read_context`
+/// validates the JSON in `OCCLUVIEW_BENCH_CONTEXT`, which must hold exactly:
+/// `{"machine":{"cpu":"...","ram_bytes":1},"build":{"profile":"...",`
+/// `"toolchain":"...","features":[]},"source_sha":"<40 lowercase hex>",`
+/// `"target":{"arch":"...","os":"..."}}`.
 ///
 /// ```text
 /// cargo test -p occluview-align --release --test search_large -- --ignored --nocapture large_scan_search_benchmark

@@ -1,33 +1,13 @@
-//! Integration contract for placeholder output from `occluview-cli thumbnail`.
+//! Integration contract for `occluview-cli thumbnail`: placeholder and real renders.
 
 #![allow(clippy::expect_used)]
 
-use std::path::PathBuf;
 use std::process::Command;
 
-fn unique_temp_path(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    std::env::temp_dir().join(format!("occluview-cli-thumb-{nanos}-{name}"))
-}
-
-/// One triangle per entry as a binary STL; corners must be distinct.
-fn binary_stl_bytes(triangles: &[[[f32; 3]; 3]]) -> Vec<u8> {
-    let mut bytes = vec![0u8; 80];
-    let count = u32::try_from(triangles.len()).expect("fixture triangle count");
-    bytes.extend_from_slice(&count.to_le_bytes());
-    for corners in triangles {
-        occluview_core::test_support::append_binary_stl_facet(
-            &mut bytes,
-            [0.0, 0.0, 1.0],
-            corners[0],
-            corners[1],
-            corners[2],
-        );
-    }
-    bytes
-}
+use occluview_core::test_support::binary_stl;
+use occluview_thumbnail::{
+    PlaceholderKind, ThumbnailSpec, placeholder_thumbnail, placeholder_thumbnail_kind,
+};
 
 fn corrupt_stl_bytes() -> Vec<u8> {
     let mut bytes = vec![0u8; 84];
@@ -39,8 +19,9 @@ fn corrupt_stl_bytes() -> Vec<u8> {
 
 #[test]
 fn thumbnail_of_corrupt_file_exits_zero_and_writes_placeholder_png() {
-    let input = unique_temp_path("garbage.stl");
-    let output = unique_temp_path("garbage.png");
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let input = directory.path().join("garbage.stl");
+    let output = directory.path().join("garbage.png");
     std::fs::write(&input, corrupt_stl_bytes()).expect("write corrupt STL fixture");
 
     let status = Command::new(env!("CARGO_BIN_EXE_occluview-cli"))
@@ -71,23 +52,33 @@ fn thumbnail_of_corrupt_file_exits_zero_and_writes_placeholder_png() {
         any_transparent,
         "placeholder should keep a transparent background"
     );
+}
 
-    let _ = std::fs::remove_file(input);
-    let _ = std::fs::remove_file(output);
+// Without `-o` the thumbnail lands beside the input, published by a hard link.
+#[test]
+fn thumbnail_without_output_flag_writes_a_png_beside_the_input() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(directory.path().join("scan.stl"), corrupt_stl_bytes())
+        .expect("write corrupt STL fixture");
+
+    let status = Command::new(env!("CARGO_BIN_EXE_occluview-cli"))
+        .current_dir(directory.path())
+        .args(["thumbnail", "scan.stl", "--size", "64"])
+        .status()
+        .expect("run occluview-cli thumbnail");
+
+    assert!(status.success(), "a decode verdict exits 0: {status:?}");
+    let bytes = std::fs::read(directory.path().join("scan.png"))
+        .expect("the implicit output is written beside the input");
+    assert!(bytes.starts_with(b"\x89PNG"), "the output must be a PNG");
 }
 
 // A corrupt container exits 0 and writes a placeholder; a missing input does not.
 #[test]
 fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
-    let directory = std::env::temp_dir().join(format!(
-        "occluview-cli-thumb-missing-{}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos())
-    ));
-    std::fs::create_dir_all(&directory).expect("scratch directory");
-    let missing = directory.join("does-not-exist.stl");
-    let output_path = directory.join("out.png");
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let missing = directory.path().join("does-not-exist.stl");
+    let output_path = directory.path().join("out.png");
 
     let status = Command::new(env!("CARGO_BIN_EXE_occluview-cli"))
         .args(["thumbnail"])
@@ -104,25 +95,19 @@ fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
     );
     let bytes = std::fs::read(&output_path).expect("a placeholder PNG is still written");
     assert!(bytes.starts_with(b"\x89PNG"), "the output must be a PNG");
-
-    std::fs::remove_dir_all(&directory).ok();
 }
 
 #[test]
 fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
-    let directory = std::env::temp_dir().join(format!(
-        "occluview-cli-thumb-real-{}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos())
-    ));
-    std::fs::create_dir_all(&directory).expect("scratch directory");
+    let directory = tempfile::tempdir().expect("temporary directory");
 
-    let bytes = binary_stl_bytes(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]]);
-    let mesh_path = directory.join("triangle.stl");
+    let bytes = binary_stl(&[[
+        0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+    ]]);
+    let mesh_path = directory.path().join("triangle.stl");
     std::fs::write(&mesh_path, &bytes).expect("write fixture");
 
-    let output_path = directory.join("out.png");
+    let output_path = directory.path().join("out.png");
     let status = Command::new(env!("CARGO_BIN_EXE_occluview-cli"))
         .args(["thumbnail"])
         .arg(&mesh_path)
@@ -155,13 +140,32 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
          (the bytes path cannot produce this)"
     );
 
-    let unreadable_path = directory.join("coincident.stl");
+    let spec = ThumbnailSpec {
+        size_px: 128,
+        ..Default::default()
+    };
+    let plain = placeholder_thumbnail(spec);
+    let corrupt = placeholder_thumbnail_kind(spec, PlaceholderKind::Corrupt);
+    assert_ne!(
+        image.as_raw().as_slice(),
+        plain.as_slice(),
+        "a real scan must not come back as the plain placeholder image"
+    );
+    assert_ne!(
+        image.as_raw().as_slice(),
+        corrupt.as_slice(),
+        "a real scan must not come back as the corrupt placeholder image"
+    );
+
+    let unreadable_path = directory.path().join("coincident.stl");
     std::fs::write(
         &unreadable_path,
-        binary_stl_bytes(&[[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]]),
+        binary_stl(&[[
+            0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+        ]]),
     )
     .expect("write the unreadable fixture");
-    let unreadable_png = directory.join("refused.png");
+    let unreadable_png = directory.path().join("refused.png");
     let status = Command::new(env!("CARGO_BIN_EXE_occluview-cli"))
         .args(["thumbnail"])
         .arg(&unreadable_path)
@@ -180,6 +184,4 @@ fn a_real_mesh_on_disk_renders_a_real_thumbnail() {
         unreadable_image.as_raw(),
         "a real scan must not come back as the picture of a failure"
     );
-
-    std::fs::remove_dir_all(&directory).ok();
 }
