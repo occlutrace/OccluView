@@ -57,6 +57,7 @@ fn single_relax_step_applies_one_bilaplacian_pair() {
         ..centered_dab(3.0, BrushMode::Relax, 1.0)
     };
     let _ = session.dab(&dab);
+    // Full dose: share 0.55 at strength 1.0; the two Relax passes move the vertex 0.25 of the offset.
     let expected_z = before.z * (1.0 - 0.55 * 0.25);
     let after = session.v(center);
     assert!((after.z - expected_z).abs() < 1e-8);
