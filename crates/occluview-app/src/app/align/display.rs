@@ -8,6 +8,7 @@ use occluview_core::{OverlayKind, SceneMeshId};
 use occluview_render::PreparedSceneTopology;
 
 use super::super::SceneContext;
+use super::super::state_document::DocumentState;
 use super::layer_of;
 
 /// Upper bound on the other scan's drawn opacity while the deviation map is up.
@@ -120,35 +121,17 @@ impl SceneContext<'_> {
         {
             return false;
         }
-        let colors = Arc::make_mut(&mut slot.1);
-        for (index, colour) in touched.iter().zip(patched) {
-            if let Some(entry) = colors.get_mut(*index as usize) {
-                *entry = *colour;
-            }
-        }
-        let shared = Arc::clone(&slot.1);
+        let mesh = Arc::clone(&entry.mesh);
+        let topology = PreparedSceneTopology::from_mesh(&mesh);
+        drop(scene);
 
-        // Drop the clone before the live edit: a second handle makes that edit copy the scene.
-        let topology = PreparedSceneTopology::from_mesh(&entry.mesh);
+        let shared = write_overlay_colors(self.document, layer, &mut slot.1, touched, patched);
         let painted = self
             .tools
             .align
             .painted
-            .patch(&entry.mesh, &shared, touched)
+            .patch(&mesh, &shared, touched)
             .map(<[_]>::to_vec);
-        drop(scene);
-
-        // Retain the full array so a later GPU rebuild can restore it.
-        if let Some(live) = self.document.live_scene_mut() {
-            if let Some(entry) = live
-                .meshes_mut()
-                .iter_mut()
-                .find(|entry| entry.id() == layer)
-            {
-                let kind = entry.overlay_kind().unwrap_or(OverlayKind::Paint);
-                entry.set_overlay(kind, Some(Arc::clone(&shared)));
-            }
-        }
 
         let Some(painted) = painted else {
             return false;
@@ -338,7 +321,48 @@ impl SceneContext<'_> {
     }
 }
 
+/// Write `patched` over `touched` in `colors` and give the live entry the same
+/// array. The live entry's other handle is released for the write, so the edit
+/// stays in place instead of copying every vertex's color.
+fn write_overlay_colors(
+    document: &mut DocumentState,
+    layer: SceneMeshId,
+    colors: &mut Arc<Vec<[u8; 4]>>,
+    touched: &[u32],
+    patched: &[[u8; 4]],
+) -> Arc<Vec<[u8; 4]>> {
+    let mut overlay_kind = None;
+    if let Some(live) = document.live_scene_mut() {
+        if let Some(entry) = live
+            .meshes_mut()
+            .iter_mut()
+            .find(|entry| entry.id() == layer)
+        {
+            overlay_kind = entry.overlay_kind();
+            entry.clear_overlay();
+        }
+    }
+    let written = Arc::make_mut(colors);
+    for (index, colour) in touched.iter().zip(patched) {
+        if let Some(entry) = written.get_mut(*index as usize) {
+            *entry = *colour;
+        }
+    }
+    let shared = Arc::clone(colors);
+    // Reattach the full array so a later GPU rebuild can restore it.
+    if let Some(live) = document.live_scene_mut() {
+        if let Some(entry) = live
+            .meshes_mut()
+            .iter_mut()
+            .find(|entry| entry.id() == layer)
+        {
+            let kind = overlay_kind.unwrap_or(OverlayKind::Paint);
+            entry.set_overlay(kind, Some(Arc::clone(&shared)));
+        }
+    }
+    shared
+}
+
 #[cfg(test)]
 #[path = "display_tests.rs"]
 mod display_tests;
-

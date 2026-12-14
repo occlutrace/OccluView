@@ -77,8 +77,7 @@ def validate_source(repo, release, tag, source_sha):
     require(remote_sha == source_sha, "The remote tag does not match the build source.")
     require(release["tag_name"] == tag, "The release tag changed.")
     require(release["draft"] is True, "Only an unpublished draft can be finalized.")
-    # The trailing parenthesis closes the markdown link in the release notes body.
-    source_link = f"https://github.com/{repo}/commit/{source_sha})"
+    source_link = f"https://github.com/{repo}/commit/{source_sha}"
     require(source_link in (release.get("body") or ""), "The draft names a different source.")
 
 
