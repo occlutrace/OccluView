@@ -62,7 +62,7 @@ fn union_root(parent: &mut [usize], mut node: usize) -> usize {
 }
 
 /// Whether `edges` form one connected path or cycle, so a vertex link is a single fan.
-fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
+pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     let count = edges.len();
     if count == 0 {
         return true;

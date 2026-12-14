@@ -2,6 +2,14 @@ use super::*;
 
 mod commit;
 
+/// State one swap removal leaves in a slot an earlier removal may have rewritten.
+struct PredictedRemovalSlot {
+    slot: u32,
+    corners: [u32; 3],
+    origin: u32,
+    groups: [u32; 3],
+}
+
 /// A validated collapse: survivor, landing point, rewires, swap-deleted faces.
 struct CollapsePlan {
     survivor: u32,
@@ -316,46 +324,66 @@ impl SculptSession {
             live_sets.push(sorted);
         }
         // Capture removals before mutation so rejection leaves the journal unchanged.
+        let removals = self.plan_removals([t0, t1], append_base, self.live_tris, &rewires)?;
+        Some(CollapsePlan {
+            survivor,
+            retired,
+            survivor_raw,
+            retired_raw,
+            survivor_target,
+            survivor_material,
+            rewires,
+            removals,
+        })
+    }
+
+    /// Capture the two swap deletions across the edge, reading predicted state because an
+    /// earlier removal can rewrite a later slot.
+    fn plan_removals(
+        &self,
+        dying: [u32; 2],
+        append_base: u32,
+        predicted_live: u32,
+        rewires: &[(u32, [u32; 3], [u32; 3])],
+    ) -> Option<Vec<CollapseRemoval>> {
         let mut removals: Vec<CollapseRemoval> = Vec::with_capacity(2);
-        let mut predicted_live = self.live_tris;
+        let mut predicted_live = predicted_live;
         // A slot rewritten by an earlier removal reads back its predicted values.
-        let mut predicted: Vec<(u32, [u32; 3], u32, [u32; 3])> = Vec::new();
-        let mut dying = [t0, t1];
+        let mut predicted: Vec<PredictedRemovalSlot> = Vec::new();
+        let mut dying = dying;
         // Descending ids: remove the live tail before the lower slot is read.
         dying.sort_unstable_by(|x, y| y.cmp(x));
+        let read_slot = |session: &Self,
+                         predicted: &[PredictedRemovalSlot],
+                         rewired: &[(u32, [u32; 3], [u32; 3])],
+                         slot: u32|
+         -> Option<([u32; 3], u32, [u32; 3])> {
+            if let Some(state) = predicted.iter().find(|state| state.slot == slot) {
+                return Some((state.corners, state.origin, state.groups));
+            }
+            if let Some((_, _, after)) = rewired.iter().find(|(f, _, _)| *f == slot) {
+                let off = slot as usize * 3;
+                session.tris.get(off..off + 3)?;
+                let origin = *session.face_origin.get(slot as usize)?;
+                let triple = [
+                    session.topology.group_of(after[0]),
+                    session.topology.group_of(after[1]),
+                    session.topology.group_of(after[2]),
+                ];
+                return Some((*after, origin, triple));
+            }
+            let off = slot as usize * 3;
+            let slice = session.tris.get(off..off + 3)?;
+            let corners = [slice[0], slice[1], slice[2]];
+            let origin = *session.face_origin.get(slot as usize)?;
+            let triple = session.topology.triangle(slot)?;
+            Some((corners, origin, triple))
+        };
         for &slot in &dying {
             if slot >= append_base || slot >= predicted_live {
                 return None;
             }
             let last = predicted_live - 1;
-            let read_slot = |session: &Self,
-                             predicted: &[(u32, [u32; 3], u32, [u32; 3])],
-                             rewired: &[(u32, [u32; 3], [u32; 3])],
-                             slot: u32|
-             -> Option<([u32; 3], u32, [u32; 3])> {
-                if let Some((_, corners, origin, triple)) =
-                    predicted.iter().find(|(s, _, _, _)| *s == slot)
-                {
-                    return Some((*corners, *origin, *triple));
-                }
-                if let Some((_, _, after)) = rewired.iter().find(|(f, _, _)| *f == slot) {
-                    let off = slot as usize * 3;
-                    session.tris.get(off..off + 3)?;
-                    let origin = *session.face_origin.get(slot as usize)?;
-                    let triple = [
-                        session.topology.group_of(after[0]),
-                        session.topology.group_of(after[1]),
-                        session.topology.group_of(after[2]),
-                    ];
-                    return Some((*after, origin, triple));
-                }
-                let off = slot as usize * 3;
-                let slice = session.tris.get(off..off + 3)?;
-                let corners = [slice[0], slice[1], slice[2]];
-                let origin = *session.face_origin.get(slot as usize)?;
-                let triple = session.topology.triangle(slot)?;
-                Some((corners, origin, triple))
-            };
             let (
                 Some((tail_corners, at_last_origin, tail_groups)),
                 Some((removed_corners, at_removed_origin, _)),
@@ -375,18 +403,14 @@ impl SculptSession {
                 at_last_origin,
                 tail_groups,
             });
-            predicted.push((slot, tail_corners, at_last_origin, tail_groups));
+            predicted.push(PredictedRemovalSlot {
+                slot,
+                corners: tail_corners,
+                origin: at_last_origin,
+                groups: tail_groups,
+            });
             predicted_live = last;
         }
-        Some(CollapsePlan {
-            survivor,
-            retired,
-            survivor_raw,
-            retired_raw,
-            survivor_target,
-            survivor_material,
-            rewires,
-            removals,
-        })
+        Some(removals)
     }
 }

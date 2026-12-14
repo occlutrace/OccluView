@@ -20,7 +20,7 @@ impl SculptSession {
         self.dab_path.len() >= 2
     }
 
-    /// Distance of `position` from the swept path, or from `center` for a press or hold.
+    /// Distance in millimeters of `position` from the swept path, or from `center` for a press or hold.
     pub(super) fn support_distance(&self, position: DVec3, center: DVec3) -> f64 {
         if self.path_is_active() {
             self.path_distance(position)
@@ -50,6 +50,7 @@ impl SculptSession {
             .clamp(1.0, MAX_STEP_DABS) as usize
     }
 
+    /// Swept path length in millimeters; zero when the path has fewer than two points.
     pub(in crate::sculpt_session) fn path_length(&self) -> f64 {
         self.dab_path
             .windows(2)
@@ -57,7 +58,7 @@ impl SculptSession {
             .sum()
     }
 
-    /// Distance from `point` to the swept path; `INFINITY` when the path has fewer than two points.
+    /// Distance in millimeters from `point` to the swept path; `INFINITY` when the path has fewer than two points.
     pub(super) fn path_distance(&self, point: DVec3) -> f64 {
         self.dab_path
             .windows(2)
