@@ -4,13 +4,14 @@
 
 mod common;
 
-use common::{
-    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline,
-};
 use glam::Vec3;
 use occluview_core::test_support::render_triangle_mesh;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{ClipPlane, ClippedMeshRequest, CutMeshRequest, GpuCamera, Offscreen};
+
+use common::{
+    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, test_render_deadline,
+};
 
 fn closed_cube_mesh() -> Mesh {
     let mut b = MeshBuilder::new();

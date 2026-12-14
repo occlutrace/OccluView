@@ -5,12 +5,13 @@
 //! The cursor is not scene geometry: it never enters picking, export, or the
 //! sculpt result.
 
+use std::f32::consts::TAU;
+
 use bytemuck::{Pod, Zeroable};
 use glam::DVec3;
 use occluview_geometry::{
     stamp_weight, CYLINDER_PLATEAU, KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
 };
-use std::f32::consts::TAU;
 
 pub use occluview_geometry::TipStamp as SculptTipStamp;
 
@@ -271,5 +272,6 @@ pub fn sculpt_surface_light_intensity(strength: f32) -> f32 {
 
 #[cfg(test)]
 mod tests;
+
 #[cfg(test)]
 mod gpu_tests;

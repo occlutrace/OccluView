@@ -4,63 +4,13 @@
 
 mod common;
 
+use common::{
+    camera_looking_at_origin, dark_thumbnail_spec, gpu_test_lock, identity_uniform,
+    test_render_deadline, DARK_TEST_BACKGROUND,
+};
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
-use occluview_render::{GpuCamera, GpuMeshUniform, Offscreen, RenderDeadline, ThumbnailSpec};
-use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
-
-const SIZE: u16 = 64;
-const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
-
-fn gpu_test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    common::ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("measured-map GPU test lock is not poisoned")
-}
-
-fn test_render_deadline() -> RenderDeadline {
-    RenderDeadline::after(Duration::from_secs(5))
-}
-
-fn dark_thumbnail_spec() -> ThumbnailSpec {
-    ThumbnailSpec {
-        size_px: SIZE,
-        background: DARK_TEST_BACKGROUND,
-    }
-}
-
-fn camera_looking_at_origin() -> GpuCamera {
-    let view = glam::camera::rh::view::look_at_mat4(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO, Vec3::Y);
-    let proj = glam::camera::rh::proj::directx::perspective(45.0_f32.to_radians(), 1.0, 0.1, 100.0);
-    GpuCamera::new(
-        view,
-        proj,
-        Vec3::new(0.0, 0.0, 1.0),
-        Vec3::new(0.0, 0.0, 2.0),
-    )
-}
-
-fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
-    GpuMeshUniform {
-        model: [
-            1.0, 0.0, 0.0, 0.0,
-            0.0, 1.0, 0.0, 0.0,
-            0.0, 0.0, 1.0, 0.0,
-            0.0, 0.0, 0.0, 1.0,
-        ],
-        tint,
-        opacity,
-        has_texture: 0,
-        show_orientation: 0,
-        show_vertex_colors: 1,
-        show_texture: 1,
-        measured_map: 0,
-        ..GpuMeshUniform::identity()
-    }
-}
+use occluview_render::{GpuMeshUniform, Offscreen};
 
 /// A shallow dome in one uniform colour; the curvature makes the shading vary.
 fn colored_dome_mesh(color: [u8; 4]) -> Mesh {
@@ -235,5 +185,76 @@ fn a_measured_map_has_visible_scalar_form_and_gloss_contrast() {
     assert!(
         maximum - minimum >= 0.065,
         "the measured surface is too flat to show form/gloss: {minimum:.3}..{maximum:.3}"
+    );
+}
+
+#[test]
+fn a_measured_map_keeps_its_hue_and_its_shading() {
+    let _gpu = gpu_test_lock();
+    let color = [24u8, 200, 64, 255];
+    let mesh = colored_dome_mesh(color);
+    let cam = camera_looking_at_origin();
+    let offscreen = pollster::block_on(Offscreen::new()).expect("offscreen init");
+
+    let render = |measured_map: u32| {
+        let uniform = GpuMeshUniform {
+            measured_map,
+            ..identity_uniform([1.0, 1.0, 1.0, 1.0], 1.0)
+        };
+        let entries = [occluview_render::SceneDrawEntry {
+            mesh: &mesh,
+            uniform: &uniform,
+            texture: None,
+        }];
+        pollster::block_on(offscreen.render_scene_with_deadline(
+            &entries,
+            &cam,
+            dark_thumbnail_spec(),
+            test_render_deadline(),
+        ))
+        .expect("render scene")
+    };
+
+    let map_pixels = render(1);
+    let lit_pixels = render(0);
+
+    let background = DARK_TEST_BACKGROUND;
+    let is_background = |px: &[u8]| {
+        (f64::from(px[0]) / 255.0 - background[0]).abs() < 0.02
+            && (f64::from(px[1]) / 255.0 - background[1]).abs() < 0.02
+    };
+
+    let mut covered = 0usize;
+    let mut brightest = 0u8;
+    let mut darkest = 255u8;
+    for px in map_pixels.as_chunks::<4>().0 {
+        if is_background(px) {
+            continue;
+        }
+        covered += 1;
+        // Shading scales channels equally, so the hue ordering must survive.
+        assert!(
+            px[1] > px[2] && px[2] > px[0],
+            "the measured hue did not survive: {px:?}"
+        );
+        brightest = brightest.max(px[1]);
+        darkest = darkest.min(px[1]);
+    }
+    assert!(covered > 50, "the mapped triangle rendered almost nothing");
+    assert!(
+        brightest.saturating_sub(darkest) > 8,
+        "a measured map must still be shaded: the surface came out flat \
+         ({darkest}..{brightest}), an unreadable blob"
+    );
+
+    let differs_from_plain_lit = lit_pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(map_pixels.as_chunks::<4>().0.iter())
+        .any(|(lit, mapped)| !is_background(mapped) && lit[..3] != mapped[..3]);
+    assert!(
+        differs_from_plain_lit,
+        "the mapped pass must differ from the ordinary lit one, or this proves nothing"
     );
 }

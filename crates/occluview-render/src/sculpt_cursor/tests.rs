@@ -1,11 +1,12 @@
 //! Tests for the Sculpt cursor field and tool geometry.
 
+use std::mem::size_of;
+
 use super::{
     cylinder_geometry, sculpt_footprint_field, sculpt_surface_light_intensity, sculpt_tool_length,
     SculptBrushUniform, SculptFeedbackStyle, SculptTipStamp, SculptToolShape, SculptToolUniform,
     SCULPT_CYLINDER_PLATEAU, SCULPT_KNIFE_CROSS_SHARE,
 };
-use std::mem::size_of;
 
 #[test]
 fn cursor_uniforms_have_the_wgsl_alignment_their_bindings_require() {

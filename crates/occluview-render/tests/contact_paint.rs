@@ -32,7 +32,8 @@ const FEATHER_PX: usize = 49;
 const BARE_PX: usize = 59;
 const SAMPLE_ROW: usize = HEIGHT / 2;
 
-// Stops copied by hand: render must not depend on the metrology crate.
+// Stop colors are copied into the uniform table by hand: the render crate
+// itself has no contact dependency, and only this test reads that crate.
 
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];
 /// Expected sRGB of `TOUCH_STOP_OKLAB`.
@@ -145,7 +146,8 @@ fn channel_gap(left: [u8; 3], right: [u8; 3]) -> i32 {
         .expect("three channels")
 }
 
-/// Compare shade and hue, since the specular is additive in linear space.
+/// Compare shade and hue: the highlight adds a per-channel term, so the ramp
+/// color reaches the pixel scaled and brightened, not byte-identical.
 fn assert_stop_colour(actual: [u8; 3], expected: [u8; 3], what: &str) {
     let dominant = (0..3)
         .max_by_key(|channel| expected[*channel])

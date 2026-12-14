@@ -1,9 +1,10 @@
 //! Uploads a CPU-side [`MeshTexture`] as a `wgpu` texture, view, sampler and
 //! group-2 bind group.
 
+use occluview_core::MeshTexture;
+
 use crate::contact_texture::{inert_field_texture, white_base};
 use crate::pipeline::Renderer;
-use occluview_core::MeshTexture;
 
 /// Box-filter `tex` until both sides fit `limit`; `None` when it already fits or
 /// `limit` is 0.
