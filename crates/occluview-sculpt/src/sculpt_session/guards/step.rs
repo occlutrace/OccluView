@@ -49,7 +49,6 @@ impl SculptSession {
         smallest
     }
 
-    /// Shortest incident edge in millimeters, capped at 1 mm.
     pub(in crate::sculpt_session) fn shortest_incident_edge(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut shortest = f64::MAX;

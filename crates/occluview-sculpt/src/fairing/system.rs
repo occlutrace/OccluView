@@ -150,7 +150,6 @@ pub fn fair_selection<S: FairingSurface + ?Sized>(
     job.recycle(scratch);
 }
 
-/// Stop tolerance and iteration cap.
 #[derive(Clone, Copy)]
 pub(super) struct FairingSolveBounds {
     pub(super) tolerance: f64,
@@ -197,7 +196,6 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
         })
 }
 
-/// Canonical reverse breadth-first order per component, independent of selection order.
 pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

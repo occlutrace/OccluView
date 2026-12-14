@@ -54,7 +54,6 @@ pub(super) fn binary_stl_cube() -> Vec<u8> {
     out
 }
 
-/// Overwrite the STL header prefix so each test gets its own cache key.
 pub(super) fn tag_stl_header(bytes: &mut [u8], tag: &[u8]) {
     bytes[..tag.len()].copy_from_slice(tag);
 }

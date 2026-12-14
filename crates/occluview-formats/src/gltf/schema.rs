@@ -111,7 +111,7 @@ pub struct Accessor {
     pub count: usize,
     #[serde(rename = "type")]
     pub element_type: String,
-    /// Readers accept 5121, 5123, 5125 and 5126.
+    /// Component type: 5121, 5123, 5125 or 5126.
     pub component_type: u32,
     #[serde(default)]
     pub normalized: Option<bool>,

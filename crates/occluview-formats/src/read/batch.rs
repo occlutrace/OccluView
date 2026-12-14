@@ -57,12 +57,10 @@ pub fn read_files(paths: &[PathBuf]) -> Result<Scene, (PathBuf, FormatError)> {
     read_files_with_memory_budget(paths, 0)
 }
 
-/// Read files into a scene in the order given, reserving `retained_scene_bytes`
-/// for layers the caller holds.
+/// Read files into a scene in the order given, reserving `retained_scene_bytes` for caller layers.
 ///
 /// # Errors
-/// Returns the failing path with a [`FormatError`] when a file cannot be read,
-/// parsed, or admitted under the memory budget.
+/// Returns the failing path with a [`FormatError`] when a file cannot be read or admitted.
 pub fn read_files_with_memory_budget(
     paths: &[PathBuf],
     retained_scene_bytes: u64,

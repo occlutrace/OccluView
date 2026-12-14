@@ -8,9 +8,7 @@ const SELF_SKIN_MM: f64 = 0.02;
 const GOLDEN_ANGLE_RAD: f64 = 2.399_963_229_728_653;
 /// Minimum cosine between a face normal and the inward ray to count as an opposing wall.
 const OPPOSING_WALL_COS: f64 = 0.5;
-/// Starting cell edge in mm; the constructor grows it to fit the cell budget.
 const PROBE_CELL_MM: f64 = 0.3;
-/// Upper bound on grid cells; the cell edge grows until the estimate fits.
 const MAX_PROBE_CELLS: f64 = 16_000_000.0;
 /// Largest cell box one face may occupy; broader faces are tested by every ray.
 const MAX_TRIANGLE_CELLS: u64 = 1024;

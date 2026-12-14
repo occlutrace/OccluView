@@ -95,7 +95,6 @@ impl TriBuckets {
         grid
     }
 
-    /// Room for `triangles` appended faces, including the worst-case spill ids.
     pub(super) fn reserve_growth(&mut self, triangles: usize) {
         self.triangle_cells.reserve(triangles);
         self.spilled_triangles.reserve(triangles);
@@ -146,7 +145,6 @@ impl TriBuckets {
         )
     }
 
-    /// Count a cell becoming occupied or empty on the axis bounds.
     fn note_occupancy(&mut self, cell: GridCell, occupied: bool) {
         for (axis, coordinate) in [cell.0, cell.1, cell.2].into_iter().enumerate() {
             if occupied {
@@ -179,7 +177,6 @@ impl TriBuckets {
         debug_assert!(self.bucket_references <= MAX_BUCKET_REFERENCES);
     }
 
-    /// Remove selected ids from `cells`, compacting each affected bucket once.
     fn remove_triangles_from_cells(
         &mut self,
         cells: &[GridCell],
@@ -232,7 +229,6 @@ impl TriBuckets {
         }
     }
 
-    /// Index a triangle only if its span fits the remaining reference budget; else spill it.
     fn try_index_triangle(
         &mut self,
         triangle: u32,
@@ -253,7 +249,6 @@ impl TriBuckets {
         Some(span)
     }
 
-    /// Re-stamp changed triangles, releasing the old batch before reassigning.
     pub(super) fn update_triangles(&mut self, verts: &[f32], tris: &[u32], triangles: &[u32]) {
         let mut touched = triangles.to_vec();
         touched.sort_unstable();
@@ -314,7 +309,6 @@ impl TriBuckets {
         self.refresh_occupied_bounds();
     }
 
-    /// Index appended triangles in `first_new..live_tris`; the allocated tail may hold stale triples.
     pub(super) fn insert_triangles(
         &mut self,
         verts: &[f32],
@@ -334,7 +328,6 @@ impl TriBuckets {
         self.refresh_occupied_bounds();
     }
 
-    /// Forget every triangle at or past `from_id`; the caller truncates its index buffer.
     pub(super) fn drop_triangles(&mut self, from_id: u32) {
         let from = (from_id as usize).min(self.triangle_cells.len());
         #[cfg(test)]
@@ -366,7 +359,6 @@ impl TriBuckets {
         self.refresh_occupied_bounds();
     }
 
-    /// Reconcile the dense grid after topology history replay.
     pub(super) fn reconcile_history(
         &mut self,
         verts: &[f32],

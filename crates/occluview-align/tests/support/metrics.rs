@@ -44,7 +44,6 @@ pub fn analytic_probes(spec: &super::arch::ArchSpec) -> Vec<DVec3> {
         .collect()
 }
 
-/// Eigenvalues for unweighted point/normal pairs, ascending.
 pub fn information_eigenvalues(pairs: &[(DVec3, DVec3)]) -> [f64; 6] {
     weighted_information(&pairs.iter().map(|&(p, n)| (p, n, 1.)).collect::<Vec<_>>())
 }
@@ -118,8 +117,7 @@ pub fn weighted_information(pairs: &[(DVec3, DVec3, f64)]) -> [f64; 6] {
     values
 }
 
-/// Information eigenvalues of `mesh` and the count of millimeter cells the centroids hit.
-/// Panics when `mesh` carries no analytic spec.
+/// Information eigenvalues of `mesh` and the count of millimeter cells hit; panics without a spec.
 pub fn reference_information(mesh: &super::SyntheticMesh) -> ([f64; 6], usize) {
     let spec = mesh.spec.as_ref().unwrap();
     let mut cells = std::collections::BTreeSet::new();

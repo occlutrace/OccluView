@@ -1,6 +1,5 @@
-//! PLY ASCII data reader: reads the data section into a [`Mesh`]. Face `texcoord`
-//! lists become [`FaceTexCoords`]; unknown scalar-only elements are skipped, unknown
-//! list elements refused.
+//! PLY ASCII data reader: reads the data section into a [`Mesh`]; face `texcoord`
+//! lists become [`FaceTexCoords`].
 #![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use glam::Vec3;
@@ -217,7 +216,6 @@ where
                 }
             }
         }
-        // `u v` per corner, in corner order; declared before or after the indices.
         if texcoord_prop_idx.is_some() {
             uvs.face(&corners, &coords)?;
         }

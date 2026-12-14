@@ -6,7 +6,6 @@ use crate::bbox::Aabb;
 
 use super::{Camera, CameraProjection, BBOX_FRAME_FILL, MIN_ORTHOGRAPHIC_HEIGHT_MM};
 
-/// Eye elevation above the horizontal, in radians, for the occlusal preset.
 const OCCLUSAL_ELEVATION_RADIANS: f32 = 0.6;
 
 impl Default for Camera {
