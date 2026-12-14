@@ -34,6 +34,12 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     let declared_count = u32::from_le_bytes(count_bytes) as usize;
     let actual_count = available_stl_triangle_count(bytes, declared_count)?;
     if actual_count == 0 {
+        if declared_count == 0 && bytes.len() == STL_FIRST_TRIANGLE_OFFSET {
+            return Err(FormatError::Deferred {
+                format: "STL (binary)",
+                reason: "binary STL declares no triangles".to_string(),
+            });
+        }
         return Err(FormatError::Truncated {
             format: "STL (binary)",
             expected: STL_FIRST_TRIANGLE_OFFSET + STL_TRIANGLE_SIZE,

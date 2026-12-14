@@ -2,16 +2,16 @@
 
 use occluview_formats::{FormatKind, probe};
 
-/// Largest STL the preview reads whole.
+/// Preview STL cutoff, in bytes.
 pub const FULL_FIDELITY_STL_FILE_BYTES: u64 = 128 * 1024 * 1024;
 
 /// Cutoff for every other format.
 pub const FULL_FIDELITY_FILE_BYTES: u64 = 40 * 1024 * 1024;
 
-/// Largest file the thumbnail path reads at full fidelity, in bytes; one cutoff for every format.
+/// Thumbnail full-parse cutoff for all formats, in bytes.
 pub const THUMBNAIL_FULL_FIDELITY_FILE_BYTES: u64 = FULL_FIDELITY_FILE_BYTES;
 
-/// Largest file read at full fidelity for `kind`, in bytes.
+/// Full-parse cutoff in bytes for `kind`.
 #[must_use]
 pub fn full_fidelity_file_bytes(kind: FormatKind) -> u64 {
     match kind {

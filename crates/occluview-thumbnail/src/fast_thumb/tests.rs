@@ -195,6 +195,16 @@ fn binary_stl_fast_path_declines_all_degenerate_soup() {
 }
 
 #[test]
+fn binary_stl_fast_path_defers_an_empty_zero_triangle_file() {
+    let bytes = binary_stl_from_triangles(&[]);
+    assert!(matches!(
+        fast_binary_stl_thumbnail_mesh(&bytes),
+        Err(FormatError::Deferred { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, &bytes).is_none());
+}
+
+#[test]
 fn binary_stl_fast_path_rejects_a_partial_trailing_record() {
     let mut bytes = binary_stl_from_triangles(&[(
         [0.0, 0.0, 0.0],
@@ -471,6 +481,29 @@ property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n"
     assert!(mesh.is_point_cloud());
     assert_eq!(mesh.vertices()[0].position, [1.0, 2.0, 3.0]);
     assert_eq!(mesh.vertices()[0].color, [10, 20, 30, 255]);
+}
+
+#[test]
+fn ply_point_cloud_fast_path_rejects_bytes_after_the_declared_vertices() {
+    let ascii = b"ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n1 0 0\n";
+    assert!(matches!(
+        fast_ply_thumbnail_mesh(ascii),
+        Err(FormatError::Malformed { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, ascii).is_none());
+
+    let mut binary = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\n\
+property float x\nproperty float y\nproperty float z\nend_header\n"
+        .to_vec();
+    for value in [0.0_f32, 0.0, 0.0] {
+        binary.extend_from_slice(&value.to_le_bytes());
+    }
+    binary.push(0);
+    assert!(matches!(
+        fast_ply_thumbnail_mesh(&binary),
+        Err(FormatError::Malformed { .. })
+    ));
+    assert!(try_read_fast_thumbnail_mesh_for_kind(FormatKind::Ply, &binary).is_none());
 }
 
 #[test]

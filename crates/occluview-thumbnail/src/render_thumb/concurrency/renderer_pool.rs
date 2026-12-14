@@ -9,7 +9,7 @@ use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
 use crate::offscreen_factory::create_thumbnail_offscreen;
 
 use super::lock_recover;
-use super::super::ThumbnailError;
+use crate::ThumbnailError;
 
 // Each Offscreen owns a wgpu device; concurrent D3D creation contends.
 const MAX_THUMBNAIL_RENDERERS: usize = 1;

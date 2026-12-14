@@ -161,6 +161,13 @@ fn fast_ply_ascii_vertices(
         }
         push_finite_point(builder, vertex);
     }
+    if lines.any(|line| line.split_ascii_whitespace().next().is_some()) {
+        return Err(FormatError::Malformed {
+            format: "PLY",
+            offset: 0,
+            reason: "data remains after the declared elements".to_string(),
+        });
+    }
     Ok(())
 }
 
@@ -237,6 +244,13 @@ fn fast_ply_binary_vertices(
             offset: 0,
             reason: "vertex data length overflowed".to_string(),
         })?;
+    if parsed.data.len() > expected_len {
+        return Err(FormatError::Malformed {
+            format: "PLY",
+            offset: expected_len,
+            reason: "data remains after the declared elements".to_string(),
+        });
+    }
     if parsed.data.len() < expected_len {
         return Err(FormatError::Truncated {
             format: "PLY",

@@ -1,6 +1,7 @@
 use super::*;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use occluview_formats::FormatError;
