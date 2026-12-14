@@ -36,7 +36,7 @@ update-dismiss = Ignora
 error-open-title = Impossibile aprire il file
 error-add-title = Impossibile aggiungere il file
 
-## Help surface. Gesture names stay invariant by contract.
+## Help surface. Gesture mapping is fixed; key and button names are localized.
 
 help-title = Controlli da tastiera e mouse
 help-close = Chiudi
@@ -162,6 +162,7 @@ load-file-too-large = Il file è di { $size } GiB, oltre i { $limit } GiB letti 
 load-memory-budget-exceeded = La scena attuale e questi file richiedono circa { $size } GiB; il limite di importazione è { $limit } GiB. Chiudi alcuni livelli o carica meno file.
 load-action-failed-open = Apertura fallita: { $detail }
 load-action-failed-add = Aggiunta fallita: { $detail }
+load-superseded-parked-open = Un’apertura più recente è in attesa: rispondi prima al suo avviso
 
 export-nothing-visible = Niente di visibile da salvare
 export-unsupported-format = Formato di uscita non supportato
@@ -204,6 +205,7 @@ mesh-exported-unmoved-warnings = { $name } esportato (non spostato) come { $form
 mesh-warning-vertex-colors = colori dei vertici non inclusi
 mesh-warning-uvs = UV non inclusi
 mesh-warning-texture-image = immagine texture non inclusa
+mesh-warning-vertex-alpha = l’alfa dei vertici non è stato scritto
 mesh-export-warnings = Avvisi di esportazione: { $warnings }
 mesh-export-failed-title = Export livello fallito
 mesh-export-failed-summary = Export livello fallito: { $detail }
@@ -276,7 +278,6 @@ repair-copy-pinholes = Micro-fori chiusi
 repair-copy-unused = Vertici inutili rimossi
 repair-copy-open-rims = Bordi aperti rimasti (confine scansione)
 repair-copy-skipped-rims = Bordi saltati (non semplici)
-measure-open-no-opposite-wall = aperto: nessuna parete opposta
 repair-toast-welded = { $count ->
     [one] saldato { $count } vertice
    *[other] saldati { $count } vertici
@@ -548,6 +549,7 @@ align-fit-busy = Un adattamento è già in corso — la finestra si sblocca al t
 align-status-measure-dropped = Misura scartata — il pennello ha i colori
 align-status-measure-unavailable = Misura non applicata — la scansione è cambiata; esegui di nuovo Matching preciso
 align-status-map-elsewhere = Mappa di calore rimossa: qui la posa può cambiare — riesegui Matching preciso per riaverla
+
 ## Align result status lines.
 
 align-status-measured = Mappa di calore aggiornata
@@ -723,6 +725,7 @@ measure-line-angle-hint = Come un righello incontra la linea di misura di un alt
 measure-line-angle-shift = cambia finché è premuto
 measure-thickness = Spessore parete: { $len }
 measure-open-wall = Superficie aperta: nessuna parete opposta nella normale
+measure-open-no-opposite-wall = aperto: nessuna parete opposta
 measure-cannot-probe = Qui non si misura: geometria degenere
 measure-cleared = Misure pulite
 
@@ -819,6 +822,7 @@ settings-update-failed = Controllo fallito
 settings-save-error = Preferenze non salvate. Riprovo…
 settings-save-error-hint = File delle preferenze non disponibile
 settings-shortcuts = Scorciatoie da tastiera
+settings-shortcuts-hint = Riferimento tastiera e mouse (F1)
 settings-about = Su OccluView
 
 bridge-busy = Finisci o annulla prima la divisione
@@ -884,7 +888,7 @@ align-markings-dropped = Marcature mollate — la superficie è cambiata dopo
 align-fail-no-surface-fixed = La scansione fissa non ha superficie utile
 align-fail-no-surface-moving = La scansione mobile non ha superficie utile
 align-fail-recolor = Misura scartata prima di colorare
-align-fail-unobservable = La superficie non consente una mappa degli scostamenti affidabile
+align-fail-unobservable = La superficie non consente una mappa di calore affidabile
 align-reject-toofew = Aggiungi frecce o avvicina le scansioni
 align-reject-toomany = Usa al massimo 128 coppie di frecce
 align-reject-unpaired = Completa entrambi i lati di ogni freccia
@@ -896,8 +900,8 @@ align-reject-nonfinite = Il punto o la superficie selezionati non sono validi
 align-status-stepped = Passi nella storia
 align-status-moving-hand = Muovo a mano
 
-# Occlusal contacts: right-click a scan to read where it meets its antagonist.
-# Marks mode shows contact depth; approach mode shows the gap everywhere.
+## Occlusal contacts: right-click a scan to read where it meets its antagonist.
+## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostra i contatti
 layer-menu-hide-contacts = Nascondi i contatti
 
@@ -909,11 +913,11 @@ contact-unknown-layer = una scansione non più aperta
 contact-mode-marks = Contatti
 contact-mode-marks-hint = Dove le superfici si incontrano, colorato per profondità del contatto — il resto resta pulito, come lo lascia la carta di articolazione
 contact-mode-approach = Avvicinamento
-contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, carico compreso
+contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, compresa la profondità del contatto
 
-contact-load-label = carico a
+contact-load-label = rosso a
 contact-load-suffix = mm
-contact-load-hint = La profondità a cui questa scala si legge come carico pieno. Spostarla ricolora la mappa già misurata, senza rimisurare.
+contact-load-hint = La profondità a cui questa scala raggiunge il rosso. Spostarla ricolora la mappa già misurata, senza rimisurare.
 contact-flatten = Un colore per contatto
 contact-flatten-hint = Ridurre ogni area di contatto al suo punto più profondo. Disattivato conserva la distribuzione della profondità dentro ogni segno.
 # Label above the list of layers a contact reading can be measured against.
@@ -927,7 +931,7 @@ contact-stats-contacts = Contatti
 contact-stats-deepest = Più profondo
 
 contact-readout-gap = gioco
-contact-readout-load = carico
+contact-readout-load = profondità
 
 contact-status-measuring = Misurazione…
 contact-status-measuring-hint = Le due superfici vengono lette una contro l’altra
@@ -949,32 +953,29 @@ contact-retry = Leggi di nuovo
 contact-opened = Lettura dei contatti su { $label }
 contact-closed = Lettura dei contatti chiusa
 help-section-contacts = Contatti occlusali
-help-hintline-contacts = Clic destro su un livello · Mostra i contatti · il cursore «carico a» ricolora · Esc chiude
+help-hintline-contacts = Clic destro su un livello · Mostra i contatti · il cursore «rosso a» ricolora · Esc chiude
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Leggere i contatti occlusali contro la scansione antagonista
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Leggere la profondità del contatto sotto il puntatore, su entrambe le arcate
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Spostare la profondità che la scala legge come carico pieno
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Spostare la profondità in cui la scala raggiunge il rosso
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Passare tra soli segni e tutto l’avvicinamento
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Chiudere la lettura e togliere i segni da entrambe le scansioni
 contact-legend-gap = gioco fino a { $mm } mm
 contact-stats-balance = Area per lato
+contact-stats-balance-hover = Area di contatto divisa dalla linea mediana: prima / dopo la linea
 layer-menu-contacts-unavailable = Una lettura dei contatti richiede due mesh triangolari visibili: mostra o apri prima la scansione antagonista
 
 contact-details = Dettagli
-contact-details-hint = I numeri e la regola un colore per contatto
+contact-details-hint = I numeri e la regola di un colore per contatto
 contact-details-close = Nascondi dettagli
-settings-shortcuts-hint = Riferimento tastiera e mouse (F1)
 
 load-units-ambiguous = Unità non verificate: il formato dichiara metri mentre gli scanner esportano di solito millimetri — { $suggestion }
 load-units-suggest-meters = la dimensione suggerisce metri, quindi è circa 1000 volte più piccolo del dovuto
 load-units-suggest-millimeters = la dimensione suggerisce numeri in millimetri, così è stato letto
 load-units-unclear = la dimensione non basta; verifica con una misura nota
-contact-stats-balance-hover = Area di contatto divisa dalla linea mediana: prima / dopo la linea
-mesh-warning-vertex-alpha = l’alfa dei vertici non è stato scritto
-load-superseded-parked-open = Un’apertura più recente è in attesa: rispondi prima al suo avviso
 
 shell-preview-open = Apri in OccluView
 shell-preview-fit-view = Adatta vista
-shell-preview-wireframe = Reticolo
+shell-preview-wireframe = Wireframe
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Scena { $number }
