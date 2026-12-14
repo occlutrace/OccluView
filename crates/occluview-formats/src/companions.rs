@@ -1,7 +1,8 @@
 //! Companion images for a mesh file: the image an OBJ reaches through `mtllib`/`map_Kd`, or
-//! the one a PLY names in a `TextureFile` comment. Without a named image, one unique PNG or
-//! JPEG whose stem is the mesh stem, optionally followed by `_texture`, is read inside the mesh
-//! folder. A missing or undecodable image leaves the mesh usable.
+//! the one a PLY names in a `TextureFile` comment. When no such image is named, an OBJ with no
+//! active face material or a PLY without `TextureFile` falls back to one unique PNG or JPEG
+//! whose stem is the mesh stem, optionally followed by `_texture`, inside the mesh folder. A
+//! missing or undecodable image leaves the mesh usable.
 
 use std::path::{Path, PathBuf};
 
@@ -95,7 +96,8 @@ impl LocateKind {
     }
 }
 
-/// Image of the material the first face uses, else the first material section with an image.
+/// Image of the material active at the first face (or the last `usemtl` when the file has no
+/// face); when that material is unnamed, the first material section with an image.
 fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let used = used_face_material(obj);
     for library in directive_values(obj, "mtllib").take(MAX_MATERIAL_LIBRARIES) {
@@ -219,11 +221,12 @@ fn used_face_material(obj: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(obj).ok()?;
     let mut current = None;
     for line in text.trim_start_matches('\u{feff}').lines() {
-        if let Some(name) = directives(line.as_bytes(), "usemtl").first() {
-            current = Some(name.clone());
-        }
-        if line.split_ascii_whitespace().next() == Some("f") {
-            return current;
+        match line.split_ascii_whitespace().next() {
+            Some("usemtl") => {
+                current = directives(line.as_bytes(), "usemtl").into_iter().next();
+            }
+            Some("f") => return current,
+            _ => {}
         }
     }
     current

@@ -1,4 +1,4 @@
-use occluview_core::{MeshTexture, Vertex};
+use occluview_core::{Mesh, MeshTexture, Vertex};
 
 use crate::write::{MeshWriteWarning, write_mesh_to_new_file};
 use super::*;
@@ -262,7 +262,7 @@ fn preserves_vertex_color_bytes_and_reports_loss_warnings() {
     assert_eq!(&bytes[color_offset..color_offset + 4], [11, 22, 33, 44]);
 }
 
-/// Sampling an image whose buffer disagrees with its size would read past the end.
+/// Sampling an image whose buffer disagrees with its size would index out of bounds and panic.
 #[test]
 fn an_image_whose_pixels_disagree_with_its_size_is_not_baked() {
     let mut mesh = textured_triangle();

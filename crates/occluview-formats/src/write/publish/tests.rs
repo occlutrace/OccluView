@@ -70,6 +70,19 @@ fn overwrite_temp_files_are_unique_siblings_of_the_destination() {
     std::fs::remove_file(second_path).expect("remove second temp");
 }
 
+#[test]
+fn a_long_destination_file_name_still_gets_a_sibling_temporary() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let destination = directory
+        .path()
+        .join(format!("{}.obj", "a".repeat(240)));
+    let (temporary, file) =
+        create_export_temp(&destination, None).expect("a long destination name");
+    drop(file);
+    assert_eq!(temporary.parent(), destination.parent());
+    std::fs::remove_file(temporary).expect("remove temp");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_staged_overwrite_takes_the_destination_mode() {

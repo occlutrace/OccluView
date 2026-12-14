@@ -38,12 +38,16 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`; `magic` must be the whole file.
+/// Detect the format, preferring `magic` over `extension`; binary STL matches only
+/// when `magic` is the whole file, and `extension` is lowercase without a leading dot.
 ///
 /// # Errors
 /// Returns [`FormatError::Unsupported`] when neither names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
-    // A BOM precedes either a text signature or a binary STL header.
+    // A binary STL header is arbitrary bytes and may start with the BOM bytes.
+    if crate::stl::binary_layout_matches(magic) {
+        return Ok(FormatKind::Stl);
+    }
     let magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
@@ -180,6 +184,18 @@ mod tests {
             probe(Some("ply"), &bytes).unwrap(),
             FormatKind::Stl,
             "magic-first must beat the .ply extension"
+        );
+    }
+
+    #[test]
+    fn probe_detects_binary_stl_whose_header_starts_with_bom_bytes() {
+        let mut header = [0u8; 80];
+        header[..3].copy_from_slice(&[0xEF, 0xBB, 0xBF]);
+        let bytes = occluview_core::test_support::binary_stl_with_header(&header, &[[0.0; 12]]);
+        assert_eq!(
+            probe(Some("ply"), &bytes).unwrap(),
+            FormatKind::Stl,
+            "the raw 80-byte header may begin with BOM bytes"
         );
     }
 
