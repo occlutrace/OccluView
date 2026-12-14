@@ -1,7 +1,6 @@
 //! Process entry, logging, graphics preflight, single-instance handoff,
 //! crash reports, and fatal-startup notices.
-// Unsafe code is confined to the Windows AppUserModelID call.
-#![cfg_attr(windows, allow(unsafe_code))]
+// Unsafe code in this file is confined to the Windows AppUserModelID call.
 
 use crate::app;
 use crate::desktop::single_instance;
@@ -27,8 +26,11 @@ use graphics::{
 /// Ceiling for the 2D texture side requested from a device; also the layout
 /// fallback when no device handle is available.
 pub(crate) const MAX_RENDER_TEXTURE_DIMENSION: u32 = 8192;
+
 /// Binary entry behind the library boundary: install the panic hook, then run
-/// startup. A failure writes a crash report, shows a notice, and exits 1.
+/// startup. A startup failure writes a crash report, shows a fatal notice, and
+/// exits with status 1. A panic reaches the hook, which writes a report and
+/// shows a fatal notice.
 pub fn main_entry() {
     append_startup_stage("entry");
     install_panic_hook();
@@ -57,6 +59,9 @@ fn initialize_logging() {
         .init();
 }
 
+/// Initialize logging, handle early-exit flags, validate graphics, acquire the
+/// single-instance lock and run the eframe event loop. A startup failure returns
+/// `Err`; a secondary instance forwards its paths and returns `Ok`.
 fn run_startup() -> Result<()> {
     initialize_logging();
     append_startup_stage("logging-ready");
@@ -87,7 +92,8 @@ fn run_startup() -> Result<()> {
     }
     if args.diagnostics {
         append_startup_stage("diagnostics");
-        // Report the validation error instead of failing, so --diagnostics always writes.
+        // Report the validation error instead of failing, so the report keeps the
+        // error and diagnostics still attempts to write.
         let details = graphics_diagnostics_details(validate_graphics_environment());
         let report_path = require_report_path(write_report("graphics-diagnostics", &details))?;
         show_diagnostics_message(Some(&report_path));
@@ -172,7 +178,7 @@ fn run_startup() -> Result<()> {
 }
 
 /// `--version` for scripts and packaging checks, printed before the
-/// single-instance handshake so it never focuses a running viewer.
+/// single-instance handshake so it does not focus a running viewer.
 #[expect(clippy::print_stdout)]
 fn print_version_line() {
     println!("occluview {}", env!("CARGO_PKG_VERSION"));
@@ -250,6 +256,7 @@ fn load_window_icon() -> Arc<egui::IconData> {
 }
 
 #[cfg(windows)]
+#[allow(unsafe_code)]
 fn set_process_app_user_model_id() {
     use windows::core::HSTRING;
     use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;

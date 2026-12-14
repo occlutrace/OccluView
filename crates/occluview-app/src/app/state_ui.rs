@@ -233,7 +233,24 @@ mod tests {
         let scene_ui = SceneUiState::default();
 
         assert!(!ui.modal_dialog_open());
+        assert!(!ui.command_dialog_open());
         assert!(!ui.foreground_dialog_open());
         assert!(scene_ui.status_message.is_none());
+    }
+
+    #[test]
+    fn status_message_expires_after_four_seconds() {
+        let ctx = egui::Context::default();
+        let mut scene_ui = SceneUiState::default();
+        scene_ui.status_message = Some("saved".to_owned());
+        scene_ui.expire_status_message(&ctx);
+        assert!(scene_ui.status_message_since.is_some());
+
+        scene_ui.status_message_since = Some(Instant::now() - std::time::Duration::from_secs(5));
+        scene_ui.expire_status_message(&ctx);
+
+        assert!(scene_ui.status_message.is_none());
+        assert!(scene_ui.status_message_snapshot.is_none());
+        assert!(scene_ui.status_message_since.is_none());
     }
 }
