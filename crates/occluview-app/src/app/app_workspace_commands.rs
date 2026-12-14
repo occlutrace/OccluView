@@ -14,6 +14,7 @@ use super::workspace::state::{CloseRequest, SceneSession};
 use super::{OccluViewApp, SceneContext};
 
 impl OccluViewApp {
+    /// Build a session for `key` in `pane`, adding a peer to the first live viewport and seeding its sculpt brush.
     pub(in crate::app) fn make_scene_session(
         &self,
         key: SceneKey,
@@ -67,6 +68,7 @@ impl OccluViewApp {
         }
     }
 
+    /// Apply queued workspace commands in order; only RetryGraphics runs while a command dialog is open.
     pub(super) fn apply_workspace_commands(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.ui.render_preferences_changed) {
             for scene in &mut self.workspace.scenes {
@@ -311,6 +313,7 @@ impl OccluViewApp {
         }
     }
 
+    /// Cancel an unconfirmed window close and open the guard when any scene has unsaved edits or live sculpt work.
     pub(super) fn intercept_workspace_close(&mut self, ctx: &egui::Context) {
         if self.ui.close_confirmed || !ctx.input(|input| input.viewport().close_requested()) {
             return;
@@ -328,6 +331,7 @@ impl OccluViewApp {
         }
     }
 
+    /// Show the pending close guard; Save retries while edits are busy and closes after every requested scene saves.
     pub(super) fn show_workspace_close_guard(&mut self, ctx: &egui::Context) {
         let Some(request) = self.workspace.close_request.clone() else {
             return;

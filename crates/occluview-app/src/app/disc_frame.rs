@@ -4,13 +4,15 @@
 //! frame under a pick, section-panel wheel routing into resize and zoom notches, the camera
 //! basis and ray origin, and the on-screen disc placement used by both tools.
 
-use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
 use eframe::egui;
+use glam::{Vec3, Vec3A};
+use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId};
+
 use crate::cut::cut_manipulator::{ArchFrame, DiscPose};
 use crate::cut::cut_overlay;
 use crate::viewer::{project_world_to_viewport, viewport_ray};
-use glam::{Vec3, Vec3A};
-use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId};
+
+use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
 
 /// A per-layer contour tint keyed by layer id, shared by the viewport and slice.
 pub(super) fn contour_tint(
