@@ -1,8 +1,6 @@
 use super::*;
 use crate::app::app_dialogs::{recent_files_popup_id, show_recent_files_popup};
 use crate::app::settings::popup::show_settings_toolbar_toggle;
-#[cfg(target_os = "macos")]
-use crate::app::settings::popup::SettingsAction;
 use crate::app::OccluViewApp;
 #[cfg(target_os = "macos")]
 use crate::app_settings::ScrollBehavior;
@@ -46,10 +44,10 @@ fn run_toolbar_frame(
     events: Vec<egui::Event>,
 ) -> anyhow::Result<ToolbarFrame> {
     let locale = crate::i18n::LocaleManager::for_tests();
-    run_toolbar_frame_in(ctx, events, &locale)
+    run_toolbar_frame_with_locale(ctx, events, &locale)
 }
 
-fn run_toolbar_frame_in(
+fn run_toolbar_frame_with_locale(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
     locale: &crate::i18n::LocaleManager,
@@ -163,7 +161,7 @@ fn pointer_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
 }
 
 fn click(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
-    click_in(
+    click_with_locale(
         ctx,
         &crate::i18n::LocaleManager::for_tests(),
         standard_screen(),
@@ -171,7 +169,7 @@ fn click(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFra
     )
 }
 
-fn click_in(
+fn click_with_locale(
     ctx: &egui::Context,
     locale: &crate::i18n::LocaleManager,
     screen: egui::Rect,
@@ -233,10 +231,10 @@ fn run_tall_toolbar_frame(
     events: Vec<egui::Event>,
 ) -> anyhow::Result<ToolbarFrame> {
     let locale = crate::i18n::LocaleManager::for_tests();
-    run_tall_toolbar_frame_in(ctx, events, &locale)
+    run_tall_toolbar_frame_with_locale(ctx, events, &locale)
 }
 
-fn run_tall_toolbar_frame_in(
+fn run_tall_toolbar_frame_with_locale(
     ctx: &egui::Context,
     events: Vec<egui::Event>,
     locale: &crate::i18n::LocaleManager,
@@ -245,7 +243,7 @@ fn run_tall_toolbar_frame_in(
 }
 
 fn click_tall_screen(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
-    click_in(
+    click_with_locale(
         ctx,
         &crate::i18n::LocaleManager::for_tests(),
         tall_screen(),
@@ -253,12 +251,12 @@ fn click_tall_screen(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Resul
     )
 }
 
-fn click_tall_screen_in(
+fn click_tall_screen_with_locale(
     ctx: &egui::Context,
     locale: &crate::i18n::LocaleManager,
     position: egui::Pos2,
 ) -> anyhow::Result<ToolbarFrame> {
-    click_in(ctx, locale, tall_screen(), position)
+    click_with_locale(ctx, locale, tall_screen(), position)
 }
 
 fn text_center(output: &egui::FullOutput, label: &str) -> anyhow::Result<egui::Pos2> {

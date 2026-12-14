@@ -78,17 +78,10 @@ impl SceneContext<'_> {
             }
             Err(error) => {
                 let detail = error.to_string();
-                let summary = self.ui.locale.tr_with(
-                    message_id!("export-scene-failed-summary"),
-                    &[("detail", detail.as_str())],
+                self.report_scene_export_failure(
+                    &detail,
+                    format!("Scene export failed\n\nError:\n{detail}"),
                 );
-                self.scene_ui.status_message = Some(summary.clone());
-                self.ui.app_error = Some(AppErrorDialog {
-                    title: self.ui.locale.tr(message_id!("export-scene-failed-title")),
-                    summary,
-                    details: format!("Scene export failed\n\nError:\n{detail}"),
-                    action: AppErrorAction::None,
-                });
                 return;
             }
         };
@@ -144,23 +137,29 @@ impl SceneContext<'_> {
                     &self.ui.locale,
                 ));
             }
-            Err(error) => {
-                let summary = self.ui.locale.tr_with(
-                    message_id!("export-scene-failed-summary"),
-                    &[("detail", &error.to_string())],
-                );
-                self.scene_ui.status_message = Some(summary.clone());
-                self.ui.app_error = Some(AppErrorDialog {
-                    title: self.ui.locale.tr(message_id!("export-scene-failed-title")),
-                    summary,
-                    details: format!(
-                        "Scene export failed\n\nPath:\n{}\n\nError:\n{error:#}",
-                        path.display()
-                    ),
-                    action: AppErrorAction::None,
-                });
-            }
+            Err(error) => self.report_scene_export_failure(
+                &error.to_string(),
+                format!(
+                    "Scene export failed\n\nPath:\n{}\n\nError:\n{error:#}",
+                    path.display()
+                ),
+            ),
         }
+    }
+
+    /// Show one failed scene export in the status line and the error dialog.
+    fn report_scene_export_failure(&mut self, detail: &str, details: String) {
+        let summary = self.ui.locale.tr_with(
+            message_id!("export-scene-failed-summary"),
+            &[("detail", detail)],
+        );
+        self.scene_ui.status_message = Some(summary.clone());
+        self.ui.app_error = Some(AppErrorDialog {
+            title: self.ui.locale.tr(message_id!("export-scene-failed-title")),
+            summary,
+            details,
+            action: AppErrorAction::None,
+        });
     }
 
     /// Write every visible layer to its own file in a chosen folder, each in its
