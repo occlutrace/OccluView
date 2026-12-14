@@ -15,6 +15,7 @@ use super::readback::{visible_pixel_stats, PeerIsolationTarget};
 #[allow(clippy::expect_used)]
 #[allow(clippy::too_many_lines)]
 fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let left = pollster::block_on(Renderer::new_headless(wgpu::TextureFormat::Rgba8Unorm))
         .expect("a headless renderer");
     let right = left.new_peer().expect("a peer renderer");
@@ -168,6 +169,7 @@ fn renderer_peers_keep_camera_and_clip_state_independent_in_one_submission() {
 #[test]
 #[allow(clippy::expect_used)]
 fn new_peer_refuses_a_faulted_device() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))

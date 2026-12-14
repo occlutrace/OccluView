@@ -35,11 +35,13 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 }
 
 impl Renderer {
-    /// Create a renderer against a headless device. `target_format` must match
-    /// the color attachment of every pass drawn with it.
+    /// Create a renderer on a headless device, forcing the fallback (software or
+    /// virtual) adapter. `target_format` must match the color attachment of every
+    /// pass drawn with it.
     ///
     /// # Errors
-    /// [`RenderError::NoAdapter`] or [`RenderError::Surface`].
+    /// [`RenderError::NoAdapter`] when no fallback adapter is available;
+    /// [`RenderError::Surface`] when the device cannot be created.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }
