@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -9,7 +11,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "write-private-acceptance-receipt
 
 
 class PrivateAcceptanceReceiptTests(unittest.TestCase):
-    def run_receipt(self, manifest_text, result_text=None, assets=None):
+    def run_receipt(self, manifest_text, result_text=None, assets=None, extra_env=None):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
@@ -25,15 +27,17 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
         if result_text is not None:
             result.write_text(result_text, encoding="utf-8")
         receipt = root / "receipt.json"
+        env = {
+            **os.environ,
+            "PRIVATE_MANIFEST": str(manifest),
+            "PRIVATE_CORPUS": str(corpus),
+            "PRIVATE_RESULT": str(result),
+            "PRIVATE_RECEIPT": str(receipt),
+        }
+        env.update(extra_env or {})
         completed = subprocess.run(
             [sys.executable, str(SCRIPT)],
-            env={
-                **os.environ,
-                "PRIVATE_MANIFEST": str(manifest),
-                "PRIVATE_CORPUS": str(corpus),
-                "PRIVATE_RESULT": str(result),
-                "PRIVATE_RECEIPT": str(receipt),
-            },
+            env=env,
             capture_output=True,
             text=True,
             check=False,
@@ -95,6 +99,85 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             receipt,
             "private acceptance result is invalid; no receipt was written",
         )
+
+    def test_valid_run_writes_a_path_free_receipt(self):
+        manifest_text = (
+            '{"schema_version": 1, "cases": [{"id": "case_0123456789ab", '
+            '"moving": {"file": "moving.stl", "scale_to_mm": 1.0}, '
+            '"fixed": {"file": "fixed.stl", "scale_to_mm": 1.0}, '
+            '"expectation": {"type": "not_verified", "maximum_confidence": "probable", '
+            '"required_reason": "close_rival"}}]}'
+        )
+        manifest_digest = hashlib.sha256(manifest_text.encode("utf-8")).digest()
+        asset_bytes = {"moving.stl": b"a", "fixed.stl": b"b"}
+
+        def update_field(digest, value):
+            digest.update(len(value).to_bytes(8, "big"))
+            digest.update(value)
+
+        corpus_digest = hashlib.sha256()
+        update_field(corpus_digest, b"occluview-private-acceptance-corpus-v1")
+        update_field(corpus_digest, manifest_digest)
+        for name, content in asset_bytes.items():
+            update_field(corpus_digest, b"case_0123456789ab")
+            update_field(corpus_digest, name.encode("utf-8"))
+            update_field(corpus_digest, hashlib.sha256(content).digest())
+
+        result = {
+            "schema_version": 1,
+            "all_passed": True,
+            "manifest_sha256": manifest_digest.hex(),
+            "corpus_sha256": corpus_digest.hexdigest(),
+            "cases": [
+                {
+                    "case_id": "case_0123456789ab",
+                    "passed": True,
+                    "completion": "complete",
+                    "input_check_complete": True,
+                    "confidence": "ambiguous",
+                    "reasons": ["close_rival"],
+                    "candidate_family": 1,
+                    "candidate_proposal": 7,
+                    "candidate_evidence": [
+                        {
+                            "family": 1,
+                            "proposal": 7,
+                            "confidence": "ambiguous",
+                            "reasons": ["close_rival"],
+                        }
+                    ],
+                    "examined_poses": 12,
+                    "iterations": 3,
+                    "elapsed_ms": 4.0,
+                }
+            ],
+        }
+        completed, receipt = self.run_receipt(
+            manifest_text,
+            result_text=json.dumps(result),
+            assets={"moving.stl": "a", "fixed.stl": "b"},
+            extra_env={
+                "PRIVATE_STARTED": "2026-01-01T00:00:00Z",
+                "PRIVATE_FINISHED": "2026-01-01T00:00:05Z",
+                "PRIVATE_REVISION": "0123456789abcdef0123456789abcdef01234567",
+                "PRIVATE_TREE": "clean " + "0123456789abcdef" * 4,
+                "PRIVATE_RUSTC": "rustc 1.98.0",
+                "PRIVATE_CARGO": "cargo 1.98.0",
+                "PRIVATE_PROFILE": "debug",
+                "PRIVATE_FEATURES": "",
+            },
+        )
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertTrue(receipt.exists())
+        receipt_text = receipt.read_text(encoding="utf-8")
+        receipt_json = json.loads(receipt_text)
+        self.assertEqual(receipt_json["schema_version"], 1)
+        self.assertEqual(receipt_json["kind"], "occluview-private-align-acceptance")
+        self.assertEqual(receipt_json["verdict"], "passed")
+        self.assertEqual(receipt_json["executed_case_ids"], ["case_0123456789ab"])
+        self.assertEqual(receipt_json["cases"][0]["case_id"], "case_0123456789ab")
+        self.assertNotIn(str(receipt.parent), receipt_text)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 # Run after one normal install/linux/build-deb.sh so the release binaries and
 # their provenance exist.
 # Usage: bash scripts/tests/test-build-deb-reproducible.sh
+# Exit 77 means the release binaries are absent; a runner must treat it as skipped, not passed.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -14,7 +15,7 @@ if [[ ! -x "target/$release_profile_dir/occluview" ||
   ! -x "target/$release_profile_dir/occluview-cli" ||
   ! -r "$provenance_file" ]]; then
   echo "SKIP: run install/linux/build-deb.sh once before this test" >&2
-  exit 0
+  exit 77
 fi
 
 version="$(awk '
