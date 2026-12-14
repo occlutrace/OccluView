@@ -363,12 +363,15 @@ fn a_malformed_sparse_overlay_write_does_not_mutate_the_scratch() {
         .tools
         .align
         .painted
-        .repaint(&mesh, &[[1, 2, 3, 255]; 3])
-        .expect("the scratch is still addressable");
-    assert!(
-        scratch.iter().all(|vertex| vertex.color == [1, 2, 3, 255]),
-        "the rejected write must leave the scratch exactly as it was"
-    );
+        .patch(&mesh, &[[7, 7, 7, 255]; 3], &[1])
+        .expect("a sorted, in-range write is accepted");
+    assert_eq!(scratch[1].color, [7, 7, 7, 255]);
+    for index in [0, 2] {
+        assert_eq!(
+            scratch[index].color, [1, 2, 3, 255],
+            "the rejected write must leave the other vertices as the last repaint left them"
+        );
+    }
 }
 
 #[test]
@@ -414,6 +417,7 @@ fn the_map_fade_is_drawn_not_written_into_the_scene() {
         layer_entry(&app, moving).opacity
     );
 
+    // Drop the snapshot first: the clear edits the live scene in place.
     drop(scene);
     app.active_context()
         .expect("live test scene")

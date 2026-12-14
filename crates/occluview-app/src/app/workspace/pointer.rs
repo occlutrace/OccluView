@@ -6,7 +6,6 @@ use super::id::{PaneId, SceneKey};
 use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressResult};
 use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
-use crate::app::align::drag::rollback_align_drag;
 use crate::app::OccluViewApp;
 
 #[derive(Clone)]
@@ -301,7 +300,7 @@ impl OccluViewApp {
             },
             GestureKind::AlignDrag => match reason {
                 GestureCancelReason::Escape => scene.cancel_align_session(ctx),
-                GestureCancelReason::FocusLost => rollback_align_drag(&mut scene),
+                GestureCancelReason::FocusLost => scene.rollback_align_drag(),
             },
             GestureKind::CameraPan
             | GestureKind::Click

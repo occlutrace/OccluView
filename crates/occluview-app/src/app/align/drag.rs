@@ -27,7 +27,7 @@ mod tests;
 struct DragFrame {
     viewport: egui::Rect,
     motion: egui::Vec2,
-    rotating: bool,
+    turning: bool,
 }
 
 /// The raw pointer state captured once per frame, before event replay.
@@ -171,7 +171,7 @@ impl SceneContext<'_> {
         response: &egui::Response,
         ctx: &egui::Context,
         motion: egui::Vec2,
-        rotating: bool,
+        turning: bool,
     ) -> bool {
         let Some(drag) = self.tools.align.drag else {
             return false;
@@ -185,7 +185,7 @@ impl SceneContext<'_> {
         let frame = DragFrame {
             viewport: response.rect,
             motion,
-            rotating,
+            turning,
         };
         let Some(step) = self.align_drag_step(drag, &camera, frame) else {
             // The scene or layer went away mid-gesture; keep owning the drag so release closes it.
@@ -220,8 +220,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// World-space step for one drag frame. `None` means a Ctrl turn has no live
-    /// layer or pivot.
+    /// World-space step for one drag frame. `None` only when a Ctrl turn's scene or layer is gone.
     fn align_drag_step(
         &self,
         drag: AlignDrag,
@@ -231,9 +230,9 @@ impl SceneContext<'_> {
         let DragFrame {
             viewport,
             motion,
-            rotating,
+            turning,
         } = frame;
-        if !rotating {
+        if !turning {
             let right = camera
                 .view_direction()
                 .cross(camera.view_up())
@@ -357,8 +356,8 @@ impl SceneContext<'_> {
     /// Commit the open drag as one history step and report the moved distance.
     /// The value is the change of the pose translation, so a Ctrl turn reports
     /// the motion of the layer's local origin.
-    /// Returns false when there is no drag, the pose did not change, or the
-    /// history step is refused.
+    /// Returns false when there is no drag, the layer left the scene, the pose
+    /// did not change, or the history step is refused.
     pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
         self.document.unsaved_drag_pose = false;
         self.tools.align.drag_last_pointer_pos = None;
@@ -423,29 +422,28 @@ impl SceneContext<'_> {
         ));
         true
     }
-}
 
-/// Roll the in-progress drag back when focus leaves the window; earlier completed moves stay.
-pub(in crate::app) fn rollback_align_drag(context: &mut SceneContext<'_>) {
-    let drag = context.tools.align.drag.take();
-    context.discard_align_drag();
-    let Some(drag) = drag else {
-        return;
-    };
-    let changed = context.document.live_scene_mut().is_some_and(|live| {
-        let Some(entry) = live
-            .meshes_mut()
-            .iter_mut()
-            .find(|entry| entry.id() == drag.layer)
-        else {
-            return false;
+    /// Roll the in-progress drag back when focus leaves the window; earlier completed moves stay.
+    pub(in crate::app) fn rollback_align_drag(&mut self) {
+        let drag = self.tools.align.drag.take();
+        self.discard_align_drag();
+        let Some(drag) = drag else {
+            return;
         };
-        let changed = entry.transform != drag.start;
-        entry.transform = drag.start;
-        changed
-    });
-    context.document.unsaved_drag_pose = false;
-    if changed {
-        context.mark_scene_materials_changed();
+        let changed = self.document.live_scene_mut().is_some_and(|live| {
+            let Some(entry) = live
+                .meshes_mut()
+                .iter_mut()
+                .find(|entry| entry.id() == drag.layer)
+            else {
+                return false;
+            };
+            let changed = entry.transform != drag.start;
+            entry.transform = drag.start;
+            changed
+        });
+        if changed {
+            self.mark_scene_materials_changed();
+        }
     }
 }
