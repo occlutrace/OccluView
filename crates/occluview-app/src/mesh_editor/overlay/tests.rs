@@ -2,7 +2,7 @@
 #![expect(clippy::expect_used, reason = "accesskit nodes are located by name in the rendered frame")]
 
 use super::{
-    close_holes_limit_id, close_holes_limit_mm, scoped_id, sculpt_radius_mm, sculpt_strength,
+    close_holes_limit_mm, close_holes_limit_value_id, scoped_id, sculpt_radius_mm, sculpt_strength,
     sculpt_tip, set_close_holes_limit_enabled, set_sculpt_radius_mm, set_sculpt_strength,
     set_sculpt_tip, CLOSE_HOLES_LIMIT_DEFAULT_MM,
 };
@@ -477,7 +477,7 @@ fn mesh_editor_live_settings_are_isolated_by_scene_lifetime() {
     set_sculpt_strength(&ctx, first, SculptToolKind::AddRemove, 0.6);
     set_sculpt_tip(&ctx, first, SculptTip::Knife);
     set_close_holes_limit_enabled(&ctx, first, true);
-    ctx.data_mut(|data| data.insert_temp(close_holes_limit_id(first), 21.0_f32));
+    ctx.data_mut(|data| data.insert_temp(close_holes_limit_value_id(first), 21.0_f32));
 
     assert_eq!(sculpt_radius_mm(&ctx, first, SculptTip::Ball), 1.25);
     assert_eq!(sculpt_strength(&ctx, first, SculptToolKind::AddRemove), 0.6);

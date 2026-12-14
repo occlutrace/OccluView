@@ -8,12 +8,14 @@ use crate::app::workspace::id::SceneKey;
 
 use crate::sculpt::tool::SculptToolKind;
 
-use super::settings::{close_holes_limit_id, scoped_id, sculpt_strength_id};
+use super::settings::{close_holes_limit_value_id, scoped_id, sculpt_strength_id};
 pub(crate) use super::settings::{
-    close_holes_limit_enabled, close_holes_limit_mm, close_holes_limit_value_mm, sculpt_radius_mm,
-    sculpt_radius_share, sculpt_strength, sculpt_tip, set_close_holes_limit_enabled,
-    set_close_holes_limit_mm, set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength,
-    set_sculpt_tip, CLOSE_HOLES_LIMIT_DEFAULT_MM, CLOSE_HOLES_LIMIT_MAX_MM,
+    close_holes_limit_mm, sculpt_radius_mm, sculpt_radius_share, sculpt_strength, sculpt_tip,
+    set_sculpt_radius_mm, set_sculpt_radius_share, set_sculpt_strength, set_sculpt_tip,
+};
+pub(in crate::mesh_editor) use super::settings::{
+    close_holes_limit_enabled, close_holes_limit_value_mm, set_close_holes_limit_enabled,
+    set_close_holes_limit_mm, CLOSE_HOLES_LIMIT_DEFAULT_MM, CLOSE_HOLES_LIMIT_MAX_MM,
     CLOSE_HOLES_LIMIT_MIN_MM,
 };
 
