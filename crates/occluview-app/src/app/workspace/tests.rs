@@ -1,6 +1,5 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::pane_geometry::collapse_single_layout_to_active;
 use super::pointer::{restore_divider_ratio, workspace_owns_escape};
 use crate::app::workspace::id::{PaneId, SceneKey};
 use crate::app::workspace::input::{
@@ -144,9 +143,6 @@ fn deferred_activation_reconciles_the_single_visible_pane_after_release() {
     );
     assert_eq!(layout, WorkspaceLayout::single(first.pane));
     assert_eq!(input.primary_released(), ReleaseResult::Finished(owner));
-    assert!(collapse_single_layout_to_active(
-        &mut layout,
-        input.active().pane
-    ));
+    assert!(layout.collapse_to_active_pane(input.active().pane));
     assert_eq!(layout, WorkspaceLayout::single(second.pane));
 }

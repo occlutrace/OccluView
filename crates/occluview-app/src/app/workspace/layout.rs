@@ -43,6 +43,8 @@ impl WorkspaceLayout {
         Self::Single { pane }
     }
 
+    /// Split two distinct panes at `ratio` of the content width; `ratio` is clamped to
+    /// `MIN_RATIO..=MAX_RATIO`, and a non-finite value becomes `DEFAULT_RATIO`.
     pub(crate) fn side_by_side(
         left: PaneId,
         right: PaneId,
@@ -70,7 +72,20 @@ impl WorkspaceLayout {
         }
     }
 
+    /// Replace a single layout with `active_pane`; returns whether the layout changed.
+    pub(crate) fn collapse_to_active_pane(&mut self, active_pane: PaneId) -> bool {
+        let Self::Single { pane } = self else {
+            return false;
+        };
+        if *pane == active_pane {
+            return false;
+        }
+        *self = Self::single(active_pane);
+        true
+    }
+
     /// Pane rectangles for this frame; a narrow frame falls back to the active pane without changing `self`.
+    /// The rectangle and both constraint values are sanitized against non-finite and negative values.
     #[must_use]
     pub(crate) fn effective_rects(
         self,
@@ -278,5 +293,36 @@ mod tests {
             WorkspaceLayout::side_by_side(pane(1), pane(2), f32::NAN).unwrap(),
             WorkspaceLayout::SideBySide { ratio: 0.5, .. }
         ));
+    }
+
+    #[test]
+    fn split_requires_two_minimum_panes_and_the_divider() {
+        let layout = WorkspaceLayout::side_by_side(pane(1), pane(2), 0.5).unwrap();
+        let constraints = |minimum_pane_width| LayoutConstraints {
+            divider_width: 8.0,
+            minimum_pane_width,
+        };
+        let frame = |width: f32| {
+            layout.effective_rects(
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(width, 400.0)),
+                pane(1),
+                constraints(300.0),
+            )
+        };
+
+        assert!(
+            matches!(frame(608.0), EffectiveLayout::SideBySide { .. }),
+            "two 300-point panes plus the 8-point divider still split"
+        );
+        assert!(
+            matches!(
+                frame(607.0),
+                EffectiveLayout::Single {
+                    reason: SingleViewReason::InsufficientWidth,
+                    ..
+                }
+            ),
+            "one point less falls back to the active pane"
+        );
     }
 }
