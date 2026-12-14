@@ -5,18 +5,10 @@ use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 
+use crate::test_support::{close_holes_options, explode_to_soup};
 use crate::{
     fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology,
 };
-
-/// Close Holes options: healed cut line, compacted vertices.
-fn close_holes_options() -> MeshEditOptions {
-    MeshEditOptions {
-        compact_vertices: true,
-        heal_boundary_rims: true,
-        ..MeshEditOptions::default()
-    }
-}
 
 /// A flat `nu` by `nv` quad sheet without the quads `open` selects; also returns
 /// each triangle's quad.
@@ -47,20 +39,6 @@ fn sheet(
         topology: MeshTopology::TriangleMesh,
     };
     (mesh, quads)
-}
-
-/// One vertex per triangle corner, the way an STL arrives.
-fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
-    let vertices: Vec<EditVertex> = mesh
-        .indices
-        .iter()
-        .map(|&index| mesh.vertices[index as usize])
-        .collect();
-    MeshEditBuffers {
-        indices: (0..vertices.len() as u32).collect(),
-        vertices,
-        topology: mesh.topology,
-    }
 }
 
 /// Boundary half-edges of the surface, with bit-identical corner positions taken as one.

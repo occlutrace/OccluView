@@ -1,4 +1,4 @@
-//! Passes 2+3: degenerate triangles and duplicate faces.
+//! Removal of degenerate triangles and duplicate faces.
 
 use super::RepairReport;
 use crate::MeshEditBuffers;
@@ -6,7 +6,8 @@ use crate::MeshEditBuffers;
 /// Degenerate if the triangle's height over its longest edge is at most this fraction of it.
 const DEGENERATE_HEIGHT_RATIO: f64 = 1e-5;
 
-/// Pass 2: drop triangles with repeated indices or relatively zero area.
+/// Drop triangles with a repeated index or a height of at most
+/// `DEGENERATE_HEIGHT_RATIO` of the longest edge.
 pub(super) fn remove_triangles(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let mut kept = Vec::with_capacity(mesh.indices.len());
     let mut removed = 0_usize;
@@ -41,7 +42,8 @@ fn is_degenerate_triangle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     cross_sq <= (DEGENERATE_HEIGHT_RATIO * longest_sq).powi(2)
 }
 
-/// Pass 3: drop duplicate faces, keyed by sorted index triple.
+/// Drop duplicate faces by sorted index triple; the lowest triangle index of each group
+/// survives.
 pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let triangle_count = mesh.triangle_count();
     if triangle_count < 2 {

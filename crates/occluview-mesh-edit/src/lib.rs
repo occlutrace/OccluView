@@ -58,18 +58,6 @@ mod tests;
 mod holes_whole_mesh_tests;
 
 #[cfg(test)]
-mod holes_region_tests;
-
-#[cfg(test)]
-mod holes_socket_tests;
-
-#[cfg(test)]
-mod holes_soup_tests;
-
-#[cfg(test)]
-mod holes_tests;
-
-#[cfg(test)]
 mod test_support;
 
 pub use attributes::{copy_surviving_vertices, remap_triangle_indices};

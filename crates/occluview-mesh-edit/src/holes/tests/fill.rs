@@ -1,18 +1,9 @@
 //! Hole-filling tests: pinched rims, selection gating, mm perimeter cap.
 
-use crate::test_support::open_edge_count;
+use crate::test_support::{open_edge_count, tri_mesh};
 use crate::{
     fill_holes, fill_selected_holes, EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions,
-    MeshTopology,
 };
-
-fn tri_mesh(vertices: Vec<EditVertex>, indices: Vec<u32>) -> MeshEditBuffers {
-    MeshEditBuffers {
-        vertices,
-        indices,
-        topology: MeshTopology::TriangleMesh,
-    }
-}
 
 /// Two square bowls sharing rim vertex 0, where an unsplit walk dead-ends.
 fn two_bowls_sharing_a_pinch_vertex() -> MeshEditBuffers {
@@ -81,11 +72,16 @@ fn lasso_majority_selection_closes_a_large_rim() {
     let mesh = fan_mesh(64, 1.0);
     let tight = MeshEditOptions {
         max_boundary_loop: 10,
+        protect_scan_border: false,
         ..MeshEditOptions::default()
     };
 
     let unselected = fill_holes(&mesh, None, tight).expect("unselected large rim");
     assert_eq!(unselected.report.filled_holes, 0);
+    assert_eq!(
+        unselected.report.skipped_oversize_rims, 1,
+        "the unselected 64-edge rim exceeds the edge cap"
+    );
     assert_eq!(unselected.report.warnings.len(), 1);
 
     let selection = first_n_selected(64, 64);
@@ -172,11 +168,23 @@ fn lone_triangle_rim_is_never_capped_with_its_reverse_twin() {
         EditVertex::at([0.0, 1.0, 0.0]),
     ];
     let mesh = tri_mesh(vertices, vec![0, 1, 2]);
-    let result =
-        fill_holes(&mesh, None, MeshEditOptions::default()).expect("fill runs on a lone triangle");
+    let result = fill_holes(
+        &mesh,
+        None,
+        MeshEditOptions {
+            protect_scan_border: false,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("fill runs on a lone triangle");
     assert_eq!(
         result.report.filled_holes, 0,
         "the reverse-twin cap must be refused"
+    );
+    assert_eq!(result.report.skipped_border_rims, 0);
+    assert_eq!(
+        result.report.skipped_damaged_rims, 1,
+        "the only cap duplicates the lone face, so it is refused"
     );
     assert_eq!(
         result.mesh.indices.len(),

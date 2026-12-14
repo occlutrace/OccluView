@@ -10,7 +10,7 @@ use glam::Vec3;
 
 use crate::delete_crop::crop_to_selected_faces;
 use crate::fill_holes;
-use crate::test_support::open_edge_count;
+use crate::test_support::{close_holes_options, explode_to_soup, open_edge_count};
 use crate::topology::weld_soup_topology;
 use crate::{
     EditVertex, FaceSelection, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology,
@@ -45,20 +45,6 @@ fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
     }
 }
 
-fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
-    let mut vertices = Vec::with_capacity(mesh.indices.len());
-    let mut indices = Vec::with_capacity(mesh.indices.len());
-    for &vi in &mesh.indices {
-        indices.push(vertices.len() as u32);
-        vertices.push(mesh.vertices[vi as usize]);
-    }
-    MeshEditBuffers {
-        vertices,
-        indices,
-        topology: MeshTopology::TriangleMesh,
-    }
-}
-
 fn punch_holes(mesh: &MeshEditBuffers, holes: &[(Vec3, f32)]) -> MeshEditBuffers {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -80,14 +66,6 @@ fn punch_holes(mesh: &MeshEditBuffers, holes: &[(Vec3, f32)]) -> MeshEditBuffers
         vertices,
         indices,
         topology: MeshTopology::TriangleMesh,
-    }
-}
-
-fn close_holes_options() -> MeshEditOptions {
-    MeshEditOptions {
-        compact_vertices: true,
-        heal_boundary_rims: true,
-        ..MeshEditOptions::default()
     }
 }
 

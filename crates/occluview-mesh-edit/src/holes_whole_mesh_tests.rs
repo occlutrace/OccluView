@@ -5,19 +5,11 @@ use std::collections::HashSet;
 
 use glam::Vec3;
 
-use crate::test_support::open_edge_count;
-use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology, fill_holes};
+use crate::test_support::{open_edge_count, tri_mesh};
+use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, fill_holes};
 
 fn v(p: [f32; 3]) -> EditVertex {
     EditVertex::at(p)
-}
-
-fn tri_mesh(vertices: Vec<EditVertex>, indices: Vec<u32>) -> MeshEditBuffers {
-    MeshEditBuffers {
-        vertices,
-        indices,
-        topology: MeshTopology::TriangleMesh,
-    }
 }
 
 /// Square bowl (apex plus 4-vertex rim) used by the bowl and seam fixtures.

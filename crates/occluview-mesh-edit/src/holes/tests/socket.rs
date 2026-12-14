@@ -257,12 +257,24 @@ fn close_holes_without_healing_refuses_lone_triangle_nick() {
         indices: vec![0, 1, 2],
         topology: MeshTopology::TriangleMesh,
     };
-    let report = fill_holes(&mesh, None, MeshEditOptions::default())
-        .expect("fill")
-        .report;
+    let report = fill_holes(
+        &mesh,
+        None,
+        MeshEditOptions {
+            protect_scan_border: false,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("fill")
+    .report;
     assert_eq!(report.healed_rims, 0, "default options must not heal");
     // A lone triangle has no cap but its reverse twin, so none is filled.
     assert_eq!(report.filled_holes, 0);
+    assert_eq!(report.skipped_border_rims, 0);
+    assert_eq!(
+        report.skipped_damaged_rims, 1,
+        "the only cap duplicates the lone face, so it is refused"
+    );
 }
 
 #[test]

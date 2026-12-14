@@ -19,6 +19,9 @@ mod report;
 mod trim;
 pub(crate) mod walk;
 
+#[cfg(test)]
+mod tests;
+
 use glam::Vec3;
 
 use super::cap_support::{build_vertex_adjacency, VertexTriangleIncidence};
