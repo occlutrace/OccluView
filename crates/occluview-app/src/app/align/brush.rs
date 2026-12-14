@@ -73,7 +73,6 @@ impl SceneContext<'_> {
         if !self.pointer_on_bare_viewport(ctx, response.rect, pointer) {
             return false;
         }
-        // Drop the scene clone before the preview colors attach, avoiding a vertex copy.
         let target = self.tools.align.brush.target();
         let erases = self
             .tools
@@ -82,6 +81,7 @@ impl SceneContext<'_> {
             .erases(ctx.input(|input| input.modifiers.shift));
         let radius_mm = f64::from(self.tools.align.brush.radius_mm());
         let mut painted_layers = Vec::new();
+        // The scene handle ends before the mark colors attach, or the overlay write copies the scene.
         {
             let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) else {
                 return false;
@@ -392,15 +392,18 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Full rebuild, or detach when the last mark is gone.
-    fn repaint_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) -> bool {
-        let marked = self
-            .document
+    /// Whether the layer still carries a mark on `side`.
+    fn layer_has_marks(&self, layer: SceneMeshId, side: AlignSide) -> bool {
+        self.document
             .scene
             .as_ref()
             .and_then(|scene| layer_of(scene, layer))
-            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)));
-        if !marked {
+            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)))
+    }
+
+    /// Full rebuild, or detach when the last mark is gone.
+    fn repaint_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) -> bool {
+        if !self.layer_has_marks(layer, side) {
             self.detach_marks_overlay(layer);
             return true;
         }
@@ -412,13 +415,7 @@ impl SceneContext<'_> {
 
     /// Patch the vertices the last dab touched; an emptied mask detaches the overlay.
     fn patch_marks_overlay(&mut self, layer: SceneMeshId, side: AlignSide) {
-        let marked = self
-            .document
-            .scene
-            .as_ref()
-            .and_then(|scene| layer_of(scene, layer))
-            .is_some_and(|entry| self.tools.align.markings.has_marks(side, mask_identity(entry)));
-        if !marked {
+        if !self.layer_has_marks(layer, side) {
             self.detach_marks_overlay(layer);
             return;
         }

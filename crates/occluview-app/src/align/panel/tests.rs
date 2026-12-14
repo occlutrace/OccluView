@@ -1,5 +1,15 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
+use eframe::egui;
+use glam::Vec3;
+use occluview_align::Orientation;
+use occluview_core::test_support::simple_triangle_mesh;
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+
+use crate::align::drag::DragConstraint;
+use crate::align::tool::{AlignPoint, AlignTool};
+use crate::align::settings::AlignSettings;
+
 #[test]
 fn unavailable_alignment_controls_expose_disabled_responses_for_tooltips() {
     let ctx = egui::Context::default();
@@ -73,10 +83,6 @@ fn panel_controls(
     busy: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Vec<(String, bool)> {
-    use crate::align::drag::DragConstraint;
-    use crate::align::tool::AlignTool;
-    use crate::align::settings::AlignSettings;
-
     let tool = AlignTool::default();
     let mut settings = AlignSettings::default();
     let mut constraint = DragConstraint::default();
@@ -160,8 +166,6 @@ fn the_exclusion_brush_is_offered_on_the_automatic_tab_only() {
 /// The `facing` control is checked directly because the window node has no per-control state.
 #[test]
 fn the_orientation_rule_is_disabled_while_a_fit_runs() {
-    use occluview_align::Orientation;
-
     let locale = crate::i18n::LocaleManager::for_tests();
     let target = locale.tr(crate::i18n::message_id!("align-orientation-match"));
     let ctx = egui::Context::default();
@@ -177,7 +181,7 @@ fn the_orientation_rule_is_disabled_while_a_fit_runs() {
         };
         let mut out = ctx.run_ui(raw, |ui| {
             let mut orientation = Orientation::Match;
-            super::super::panel::settings::orientation_controls(
+            crate::align::panel::settings::orientation_controls(
                 ui,
                 &mut orientation,
                 enabled,
@@ -207,10 +211,6 @@ fn the_orientation_rule_is_disabled_while_a_fit_runs() {
 
 #[test]
 fn the_coarse_fit_button_recovers_after_busy_and_failed_frames() {
-    use crate::align::tool::{AlignPoint, AlignTool};
-    use glam::Vec3;
-    use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
-
     let mut scene = Scene::new();
     for _ in 0..2 {
         let mesh = Mesh::new(
@@ -331,10 +331,6 @@ fn fit_frame(
 
 #[test]
 fn a_single_complete_pair_explains_that_two_pairs_are_required() {
-    use crate::align::tool::{AlignPoint, AlignTool};
-    use glam::Vec3;
-    use occluview_core::{test_support::simple_triangle_mesh, Scene, SceneMesh};
-
     let mut scene = Scene::new();
     for _ in 0..2 {
         scene.add(SceneMesh::new(

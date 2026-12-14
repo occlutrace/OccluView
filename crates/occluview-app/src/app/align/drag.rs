@@ -1,6 +1,7 @@
 //! Moving a scan by hand while Align Scans is armed.
 //!
-//! `align` routes clicks and jobs; this module owns one pointer gesture and its history entry.
+//! The parent module routes clicks and jobs; this module owns one pointer
+//! gesture and its history entry.
 
 use eframe::egui;
 use glam::{Affine3A, Vec3};
@@ -21,7 +22,7 @@ mod replay;
 #[cfg(test)]
 mod tests;
 
-/// One frame's viewport rectangle, pointer travel, and turn modifier.
+/// One frame's viewport rectangle, pointer travel, and whether the step turns.
 #[derive(Clone, Copy)]
 struct DragFrame {
     viewport: egui::Rect,
@@ -354,6 +355,8 @@ impl SceneContext<'_> {
     }
 
     /// Commit the open drag as one history step and report the moved distance.
+    /// The value is the change of the pose translation, so a Ctrl turn reports
+    /// the motion of the layer's local origin.
     /// Returns false when there is no drag, the pose did not change, or the
     /// history step is refused.
     pub(in crate::app) fn finish_align_drag(&mut self) -> bool {
