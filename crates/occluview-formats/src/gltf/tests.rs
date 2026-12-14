@@ -582,7 +582,7 @@ fn rejects_index_count_not_divisible_by_three() {
     assert!(matches!(err, FormatError::Malformed { .. }));
 }
 
-/// A self-child must be refused before recursion; a stack overflow is a guard-page fault.
+/// A node that lists itself as a child is malformed, and the error names the cycle.
 #[test]
 fn rejects_a_node_that_is_its_own_child() {
     let json = br#"{"asset":{"version":"2.0"},

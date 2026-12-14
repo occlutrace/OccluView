@@ -4,8 +4,9 @@ use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
 use occluview_core::MeshTexture;
 
-/// Decode a material's base-colour texture from the GLB binary chunk, or `None`.
-/// An unsupported colour factor, UV transform or external image is an error.
+/// Decode a material's base-color texture from the GLB binary chunk, or `None`.
+/// An unsupported color factor, UV transform or external image is an error.
+/// The declared image mimeType is not consulted; the raster bytes must carry a PNG or JPEG signature.
 pub(super) fn resolve_material_texture(
     doc: &schema::Document,
     material_idx: usize,
