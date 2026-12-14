@@ -25,7 +25,7 @@ pub(super) fn fill_absent_normals(vertices: &mut [Vertex], indices: &[u32]) {
     write_smoothed_normals(vertices, indices);
 }
 
-/// Fill absent normals, replace flat facet normals on large meshes, average coincident ones.
+/// Fill absent normals. When every vertex has a usable normal and there are more than 100 vertices, replace the authored field if more than a quarter of normals disagree with the smoothed normal (dot below 0.85). Merge compatible normals at coincident positions.
 pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
     if vertices
         .iter()
@@ -40,7 +40,8 @@ pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
         .iter()
         .all(|vertex| normal_is_usable(vertex.normal))
     {
-        // STL writers emit one flat normal per facet; replace it when enough disagree.
+        // STL writers emit one flat normal per facet; replace the field when more than a
+        // quarter of the vertices disagree (dot below 0.85).
         if vertices.len() > 100 {
             let smooth = smooth_normals(vertices, indices);
             let mut disagree = 0usize;
@@ -97,7 +98,7 @@ fn smooth_normals(vertices: &[Vertex], indices: &[u32]) -> Vec<Vec3> {
     })
 }
 
-/// Average the normals of vertices that share a position key, in place.
+/// Normalize every usable normal and average compatible directions among vertices sharing a position key, in place; crease directions stay separate and zero-length normals stay untouched.
 fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     if vertices.is_empty() {
         return;

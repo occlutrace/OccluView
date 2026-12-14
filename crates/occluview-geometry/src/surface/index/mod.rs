@@ -62,7 +62,7 @@ pub struct SurfaceQueryHint {
     facet_slot_and_corners: (usize, [DVec3; 3]),
 }
 
-/// Reusable query state that avoids per-query allocation.
+/// Reusable query state that keeps the tested-slot cache and facet hint across queries.
 pub struct SurfaceQueryScratch {
     tested: [u64; 1024],
     generation: u32,
@@ -74,7 +74,7 @@ pub struct SurfaceQueryScratch {
 impl SurfaceQueryScratch {
     /// Reserve the scratch once and release it on drop.
     /// # Errors
-    /// Fails when the control is halted or the memory limit would be exceeded.
+    /// Fails when the control is stopped or its memory ceiling rejects the scratch bytes.
     pub fn new(control: &GeometryControl) -> Result<Self, GeometryStop> {
         let memory = control.reserve(size_of::<Self>())?;
         Ok(Self {
@@ -184,7 +184,8 @@ impl SurfaceIndex {
         }
     }
 
-    /// Build in `local_to_query`; stop or non-finite transform is `Partial`, no kept facet `Empty`.
+    /// Build in `local_to_query`; `Complete` holds the index, a stop or non-finite mapped
+    /// geometry is `Partial`, and no kept facet is `Empty`.
     pub fn build_controlled(
         soup: Soup<'_>,
         local_to_query: DAffine3,
@@ -200,12 +201,12 @@ impl SurfaceIndex {
         }
     }
 
-    /// Use `control` for later [`Self::nearest`] calls. The setting cannot be cleared.
+    /// Use `control` for later [`Self::nearest`] calls and feature-cloud sampling; it cannot be cleared.
     pub fn set_query_control(&mut self, control: GeometryControl) {
         self.query_control = Some(control);
     }
 
-    /// Bytes charged to the control that built the index, not heap capacity.
+    /// Resident bytes charged to the build control; covers stored array capacities, not a heap measurement.
     pub fn resident_size_bytes(&self) -> u64 {
         self.memory.iter().fold(0u64, |sum, allocation| {
             sum.saturating_add(allocation.bytes())
@@ -227,7 +228,8 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether kept edges are used at most twice with zero net direction and all facet normals map.
+    /// Whether every edge of a kept triangle has at most two total uses (connectors
+    /// included), zero net kept direction when used twice, and every kept facet normal maps.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
@@ -256,7 +258,7 @@ impl SurfaceIndex {
         (self.min, self.max)
     }
 
-    /// Bounds of each component after welding identical vertex positions.
+    /// Query-frame bounds of each component of kept facets after welding identical positions.
     #[must_use]
     pub fn component_bounds(&self) -> &[(DVec3, DVec3)] {
         &self.components
@@ -573,13 +575,13 @@ impl SurfaceIndex {
         Ok(())
     }
 
-    /// Grid cell coordinate of `point`, clamped to `[0, dims - 1]` on each axis.
+    /// Grid cell coordinate of `point`; lanes clamp to `[0, dims - 1]`, NaN is 0.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     fn cell_of(&self, point: DVec3) -> [i64; 3] {
         let local = (point - self.min) / self.cell;
         let mut out = [0i64; 3];
         for ((slot, raw), dim) in out.iter_mut().zip(local.to_array()).zip(self.dims) {
-            let value = if raw.is_finite() { raw.floor() } else { 0.0 };
+            let value = if raw.is_nan() { 0.0 } else { raw.floor() };
             *slot = value.clamp(0.0, (dim - 1) as f64) as i64;
         }
         out

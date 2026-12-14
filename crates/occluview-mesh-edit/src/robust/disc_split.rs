@@ -11,7 +11,7 @@ use super::{
 
 const MIN_CYLINDER_SEGMENTS: i32 = 96;
 const MAX_CYLINDER_SEGMENTS: i32 = 512;
-/// Allowed chord sag between the cutter wall and the true circle, in millimeters.
+/// Chord-sag target in millimeters; the `MAX_CYLINDER_SEGMENTS` clamp exceeds it above about 265 mm radius.
 const CUTTER_CHORD_TOLERANCE_MM: f64 = 0.005;
 
 struct PhysicalComponent {
@@ -22,9 +22,9 @@ struct PhysicalComponent {
 
 /// Split a prepared solid at one placement without rebuilding its shell union.
 ///
-/// `transform` is a column-major 4x3 local-to-world matrix; a negative determinant mirrors.
+/// `transform` is a column-major 4x3 local-to-world matrix (negative determinant mirrors); part A is the positive side of `disc.normal`, part B the negative side.
 /// # Errors
-/// Invalid placement, missed or ambiguous cut, or ungroupable components.
+/// `InvalidInput`, `InvalidTransform`, `SeparatorMiss`, `UnexpectedComponents`, `KerfSpanningComponent` or `Kernel`.
 pub fn split_prepared_with_separator_disc(
     prepared: &PreparedRobustSolid,
     transform: &[f64; 12],
@@ -93,7 +93,7 @@ pub fn split_prepared_with_separator_disc(
     if !removed_any {
         return Err(RobustCsgError::SeparatorMiss);
     }
-    if !cut_has_positive || !cut_has_negative || positive.is_empty() || negative.is_empty() {
+    if !cut_has_positive || !cut_has_negative {
         return Err(RobustCsgError::UnexpectedComponents {
             components: positive.len() + negative.len(),
         });
@@ -115,6 +115,8 @@ pub fn split_prepared_with_separator_disc(
 }
 
 /// Split one raw mesh with an identity placement; preparation runs every call.
+/// # Errors
+/// Returns [`RobustCsgError`] for a rejected mesh or placement, a missed, spanning or unexpected cut, an unsupported shell winding, or a kernel failure.
 pub fn split_with_separator_disc(
     mesh: &RobustMesh,
     disc: SeparatorDisc,
@@ -124,6 +126,8 @@ pub fn split_with_separator_disc(
 }
 
 /// Rebuild a closed mesh after storage-position quantization.
+/// # Errors
+/// Returns [`RobustCsgError`] for rejected triangle data, a kernel failure, or malformed kernel output.
 pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, RobustCsgError> {
     let manifold = manifold_from_mesh(mesh)?;
     part_from_manifold(manifold)
@@ -270,21 +274,17 @@ fn cap_triangle_indices(
     let tolerance = separator_extent_tolerance(disc);
     let mut cap_triangles = Vec::new();
     for (triangle_index, triangle) in part.indices.as_chunks::<3>().0.iter().enumerate() {
-        let Some(vertices) = triangle
-            .iter()
-            .map(|&index| {
-                usize::try_from(index)
-                    .ok()
-                    .and_then(|index| part.positions.get(index))
-            })
-            .collect::<Option<Vec<_>>>()
-        else {
+        let [Some(a), Some(b), Some(c)] = (*triangle).map(|index| {
+            usize::try_from(index)
+                .ok()
+                .and_then(|index| part.positions.get(index))
+        }) else {
             return Err(kernel_error(
                 "native CSG returned an out-of-range triangle index",
             ));
         };
-        let on_cap = vertices.iter().all(|&&position| {
-            let offset = DVec3::from_array(position) - center;
+        let on_cap = [a, b, c].into_iter().all(|position| {
+            let offset = DVec3::from_array(*position) - center;
             let axial = offset.dot(normal);
             let radial = offset - normal * axial;
             (axial - cap).abs() <= tolerance && radial.length() <= disc.radius_mm + tolerance
@@ -361,6 +361,7 @@ fn component_ordering_key(part: &RobustMeshPart) -> [f64; 6] {
     ]
 }
 
+/// Order components by bounding-box minimum, then maximum, then triangle count; exact ties keep kernel order.
 fn physical_ordering(left: &PhysicalComponent, right: &PhysicalComponent) -> std::cmp::Ordering {
     left.ordering_key
         .iter()
@@ -389,6 +390,7 @@ fn validate_disc(disc: SeparatorDisc) -> Result<(), RobustCsgError> {
     Ok(())
 }
 
+/// Cylinder of height `kerf_mm` and radius `radius_mm`, centered on `disc.center` with its axis along `disc.normal`.
 fn separator_cutter(disc: SeparatorDisc) -> Manifold {
     let normal = DVec3::from_array(disc.normal).normalize();
     let seed = if normal.x.abs() < 0.9 {

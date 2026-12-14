@@ -18,7 +18,8 @@ const BYTES_PER_VERTEX: u64 = 36;
 const BYTES_PER_INDEX: u64 = 4;
 
 impl MeshBuilder {
-    /// Geometry budget per source byte set by [`Self::from_input_of`].
+    /// Geometry budget in bytes per source byte, applied by [`Self::from_input_of`];
+    /// over-budget pushes are dropped and finalization fails.
     pub const MAX_GEOMETRY_BYTES_PER_INPUT_BYTE: u64 = 12;
 
     /// Empty builder, no byte budget.
@@ -28,7 +29,8 @@ impl MeshBuilder {
         Self::default()
     }
 
-    /// Produce a point cloud, ignoring pushed indices.
+    /// Produce a point cloud, ignoring pushed indices in the built mesh; pushed indices
+    /// still count against the byte budget.
     #[inline]
     #[must_use]
     pub const fn as_point_cloud(mut self) -> Self {
@@ -91,7 +93,7 @@ impl MeshBuilder {
         idx
     }
 
-    /// Assign per-corner UVs, splitting vertices that need several; a length mismatch does nothing.
+    /// Assign per-corner UVs, splitting vertices that need several; a length mismatch or an out-of-range index leaves the builder unchanged.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
         use std::collections::hash_map::Entry;
         use std::collections::HashMap;
@@ -101,8 +103,14 @@ impl MeshBuilder {
         if uvs.len() != self.indices.len() {
             return;
         }
+        let vertex_count = self.vertices.len();
+        if self.indices.iter().any(|&index| {
+            usize::try_from(index).ok().is_none_or(|at| at >= vertex_count)
+        }) {
+            return;
+        }
         self.uvs_declared |= !uvs.is_empty();
-        let mut first: Vec<Option<[u32; 2]>> = vec![None; self.vertices.len()];
+        let mut first: Vec<Option<[u32; 2]>> = vec![None; vertex_count];
         let mut copies: HashMap<(u32, [u32; 2]), u32> = HashMap::new();
         for (corner, uv) in uvs.iter().enumerate() {
             let Some(&vertex) = self.indices.get(corner) else {
@@ -111,10 +119,7 @@ impl MeshBuilder {
             let Some(at) = usize::try_from(vertex).ok() else {
                 continue;
             };
-            let Some(slot) = first.get_mut(at) else {
-                // Index the builder did not produce; `build` refuses it.
-                continue;
-            };
+            let slot = &mut first[at];
             let wanted = key(*uv);
             match *slot {
                 None => {

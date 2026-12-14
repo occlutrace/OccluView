@@ -14,9 +14,11 @@ mod vertex_color;
 pub use file::{write_mesh_overwrite, write_mesh_to_new_file};
 pub use publish::resolve_overwrite_destination;
 
-use crate::error::FormatError;
-use occluview_core::{Mesh, MeshKind};
 use std::io::Write;
+
+use occluview_core::{Mesh, MeshKind};
+
+use crate::error::FormatError;
 
 /// Export container and encoding selected by the caller.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -39,8 +41,9 @@ impl MeshWriteFormat {
     }
 }
 
-/// Optional payloads to include in the export.
-#[allow(clippy::struct_excessive_bools)]
+/// Optional payloads to include in the export; every flag defaults to true.
+// Each flag is an independent payload choice, not a state machine.
+#[expect(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MeshWriteOptions {
     /// Write vertex normals.
@@ -49,7 +52,7 @@ pub struct MeshWriteOptions {
     pub include_vertex_colors: bool,
     /// Write texture coordinates.
     pub include_uvs: bool,
-    /// Write the referenced texture image, where the format supports it.
+    /// Allow sampling the attached texture into per-vertex colors; no writer here writes the image.
     pub include_texture: bool,
 }
 
@@ -67,11 +70,11 @@ impl Default for MeshWriteOptions {
 /// Non-fatal export warnings emitted by the writer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MeshWriteWarning {
-    /// Vertex colors were present but the format or options dropped them.
+    /// Vertex colors were present but not written: excluded by options, dropped by the format, or replaced by the baked atlas.
     VertexColorsNotWritten,
     /// Texture coordinates were present but not written.
     UvsNotWritten,
-    /// A texture image was referenced but could not be embedded.
+    /// A texture image was referenced but not embedded or baked into vertex colors.
     TextureImageNotWritten,
     /// Vertex alpha was dropped because the target carries no alpha channel.
     VertexAlphaNotWritten,
@@ -82,7 +85,7 @@ pub enum MeshWriteWarning {
 pub struct MeshWriteReport {
     /// Format that was written.
     pub format: MeshWriteFormat,
-    /// Number of vertices in the source mesh; binary STL emits only referenced positions.
+    /// Number of vertices in the source mesh; the binary STL file holds three positions per triangle.
     pub vertices: usize,
     /// Number of triangles written; zero for point clouds.
     pub triangles: usize,

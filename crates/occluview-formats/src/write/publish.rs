@@ -1,12 +1,13 @@
-use crate::error::FormatError;
 use std::ffi::OsString;
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Resolve a symlink chain to its overwrite target; a missing path is returned unchanged.
+use crate::error::FormatError;
+
+/// Resolve a symlink chain to its overwrite target; a non-symlink or missing path ends the walk and returns the current path, relative targets resolve against the link directory, and the result is not canonicalized.
 /// # Errors
-/// Inspection or link-read errors, or `InvalidInput` for a chain longer than eight links.
+/// Returns inspection or link-read errors, or `InvalidInput` for a chain longer than eight links.
 pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
     const MAX_DESTINATION_LINKS: usize = 8;
     let mut current = path.to_path_buf();
@@ -42,6 +43,7 @@ pub fn resolve_overwrite_destination(path: &Path) -> std::io::Result<PathBuf> {
 
 static NEXT_EXPORT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
+/// Reserve a create-new sibling temporary for `path`; on Unix `mode` sets its permissions and other platforms ignore it. Tries sixteen names and reports `AlreadyExists` when all collide, propagating other open errors.
 pub(super) fn create_export_temp(
     path: &Path,
     mode: Option<std::fs::Permissions>,
@@ -92,6 +94,7 @@ pub(super) fn create_export_temp(
     .into())
 }
 
+/// Publish `temporary` at a new `destination`, removing `temporary` on success and leaving it on failure. Links when the filesystem permits, otherwise makes an exclusive copy; an existing destination returns `AlreadyExists`.
 #[cfg(not(windows))]
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     match std::fs::hard_link(temporary, destination) {
@@ -101,7 +104,6 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
             Ok(())
         }
         Err(error) if !should_publish_by_copy(&error) => Err(error),
-        // The filesystem will not link here: keep create-new semantics with an exclusive copy.
         Err(_) => publish_by_exclusive_copy(temporary, destination),
     }
 }
@@ -133,21 +135,25 @@ fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) -> std::io::R
     }
 }
 
+/// Publish `temporary` at a new `destination`, consuming it on success and leaving it on failure. The move is write-through; an existing destination returns `AlreadyExists`.
 #[cfg(windows)]
 pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     move_export_file(temporary, destination, false)
 }
 
+/// Replace `destination` with `temporary` by rename, consuming `temporary` on success and leaving it for the caller on failure.
 #[cfg(not(windows))]
 pub(super) fn replace_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     std::fs::rename(temporary, destination)
 }
 
+/// Replace `destination` with `temporary` by a write-through move, consuming `temporary` on success and leaving it for the caller on failure.
 #[cfg(windows)]
 pub(super) fn replace_export_file(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     move_export_file(temporary, destination, true)
 }
 
+/// Move `temporary` to `destination` with write-through; when `replace_existing` is false an existing destination fails with `AlreadyExists`.
 #[cfg(windows)]
 #[expect(
     unsafe_code,

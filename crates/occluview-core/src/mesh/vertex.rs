@@ -3,7 +3,7 @@ use glam::Vec3;
 
 /// `#[repr(C)]` GPU vertex; positions in millimeters.
 #[repr(C)]
-#[derive(Copy, Clone, Debug, Default, Pod, Zeroable, PartialEq)]
+#[derive(Copy, Clone, Debug, Pod, Zeroable, PartialEq)]
 pub struct Vertex {
     /// Position in millimeters.
     pub position: [f32; 3],
@@ -13,6 +13,13 @@ pub struct Vertex {
     pub color: [u8; 4],
     /// Texture coordinates; zero when the file supplied none.
     pub uv: [f32; 2],
+}
+
+impl Default for Vertex {
+    #[inline]
+    fn default() -> Self {
+        Self::at(Vec3::ZERO)
+    }
 }
 
 impl Vertex {

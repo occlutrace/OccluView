@@ -1,6 +1,7 @@
-use super::*;
-use crate::write::{MeshWriteWarning, write_mesh_to_new_file};
 use occluview_core::{MeshTexture, Vertex};
+
+use crate::write::{MeshWriteWarning, write_mesh_to_new_file};
+use super::*;
 
 fn sample_point_cloud() -> Mesh {
     let mut mesh = Mesh::point_cloud(
@@ -256,6 +257,7 @@ fn preserves_vertex_color_bytes_and_reports_loss_warnings() {
             .contains(&MeshWriteWarning::VertexColorsNotWritten)
     );
 
+    // Three position floats and three normal floats precede the first color byte.
     let color_offset = header_terminator_offset(&bytes) + b"end_header\n".len() + 24;
     assert_eq!(&bytes[color_offset..color_offset + 4], [11, 22, 33, 44]);
 }
@@ -395,4 +397,28 @@ fn ply_header_omits_payloads_the_options_exclude() {
             written.warnings
         );
     }
+}
+
+#[test]
+fn a_point_cloud_ply_round_trips_without_a_face_element() {
+    let mesh = sample_point_cloud();
+    let mut bytes = Vec::new();
+    crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        MeshWriteOptions::default(),
+    )
+    .expect("write ply");
+    let header = header_text(&bytes);
+    assert!(
+        !header.contains("element face"),
+        "a point cloud has no faces to declare:\n{header}"
+    );
+    let read = crate::ply::read(&bytes).expect("read back");
+    assert!(read.is_point_cloud());
+    assert_eq!(read.vertices().len(), 1);
+    assert_eq!(read.vertices()[0].position, [1.0, 2.0, 3.0]);
+    assert_eq!(read.vertices()[0].color, [11, 22, 33, 44]);
+    assert_eq!(read.vertices()[0].uv, [0.25, 0.75]);
 }

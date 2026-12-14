@@ -220,6 +220,64 @@ fn zoom_at_screen_point_keeps_the_target_finite() {
     assert_eq!(camera.target, target_before);
 }
 
+#[test]
+fn focus_on_ignores_non_finite_points() {
+    let mut camera = Camera {
+        target: Vec3::new(1.0, 2.0, 3.0),
+        orbit_pivot: Vec3::new(4.0, 5.0, 6.0),
+        ..Camera::default()
+    };
+    let before = camera;
+
+    camera.focus_on(Vec3::new(f32::NAN, 0.0, 0.0));
+    camera.focus_on(Vec3::new(0.0, f32::INFINITY, 0.0));
+
+    assert_eq!(camera, before);
+}
+
+#[test]
+fn zoom_by_ignores_non_positive_and_non_finite_scales() {
+    let mut camera = Camera::default();
+    let height = camera.orthographic_height;
+
+    camera.zoom_by(0.0);
+    camera.zoom_by(-2.0);
+    camera.zoom_by(f32::NAN);
+    camera.zoom_by(f32::INFINITY);
+
+    assert_eq!(camera.orthographic_height, height);
+}
+
+#[test]
+fn zoom_at_screen_point_reports_no_change_at_the_zoom_limit() {
+    let mut camera = Camera {
+        orthographic_height: MIN_ORTHOGRAPHIC_HEIGHT_MM,
+        ..Camera::default()
+    };
+    let target_before = camera.target;
+
+    let changed = camera.zoom_at_screen_point(
+        0.5,
+        Vec2::new(620.0, 180.0),
+        Vec2::new(800.0, 600.0),
+    );
+
+    assert!(!changed);
+    assert_eq!(camera.target, target_before);
+}
+
+#[test]
+fn zoom_at_screen_point_reports_a_change_when_the_height_moves() {
+    let mut camera = Camera::default();
+    let height_before = camera.orthographic_height;
+
+    let changed =
+        camera.zoom_at_screen_point(0.5, Vec2::new(400.0, 300.0), Vec2::new(800.0, 600.0));
+
+    assert!(changed);
+    assert!(camera.orthographic_height < height_before);
+}
+
 fn view_plane_ndc(camera: &Camera, point: Vec3, viewport: Vec2) -> Vec2 {
     let forward = camera.view_direction();
     let up = camera.view_up();

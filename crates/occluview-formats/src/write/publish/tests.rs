@@ -17,10 +17,31 @@ fn overwrite_resolves_eight_links_and_rejects_a_ninth() {
                 target
             );
         } else {
-            assert!(resolve_overwrite_destination(&link).is_err());
+            let error = resolve_overwrite_destination(&link)
+                .expect_err("nine links exceed the chain limit");
+            assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
         }
         last = link;
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn overwrite_resolves_relative_symlink_targets_against_the_link_directory() {
+    use std::os::unix::fs::symlink;
+
+    let directory = tempfile::tempdir().expect("directory");
+    let target = directory.path().join("target.obj");
+    std::fs::write(&target, b"previous export").expect("target");
+    let first = directory.path().join("first.obj");
+    symlink("target.obj", &first).expect("relative link");
+    let second = directory.path().join("second.obj");
+    symlink("first.obj", &second).expect("relative link in the chain");
+
+    assert_eq!(
+        resolve_overwrite_destination(&second).expect("relative chain"),
+        target
+    );
 }
 
 // A component longer than the platform allows cannot be inspected, which is not absence.
@@ -104,6 +125,28 @@ fn a_publish_without_link_support_still_never_replaces_a_destination() {
     );
 }
 
+#[cfg(not(windows))]
+#[test]
+fn publishing_a_new_export_keeps_the_destination_and_temporary_on_collision() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    let temporary = directory.path().join("staged.tmp");
+    let destination = directory.path().join("scan.obj");
+    std::fs::write(&temporary, b"new export").expect("stage temporary");
+    std::fs::write(&destination, b"existing export").expect("seed destination");
+
+    let error = publish_new_export_file(&temporary, &destination)
+        .expect_err("an existing destination must not be replaced");
+    assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(
+        std::fs::read(&destination).expect("read destination"),
+        b"existing export"
+    );
+    assert_eq!(
+        std::fs::read(&temporary).expect("read temporary"),
+        b"new export"
+    );
+}
+
 // Only AlreadyExists skips the copy fallback.
 #[cfg(not(windows))]
 #[test]
@@ -122,4 +165,22 @@ fn a_link_collision_stays_classified_and_other_failures_fall_back() {
             "{kind:?} means the filesystem could not link, so the fallback applies"
         );
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_missing_path_and_a_dangling_link_resolve_to_the_missing_target() {
+    use std::os::unix::fs::symlink;
+    let directory = tempfile::tempdir().expect("directory");
+    let missing = directory.path().join("missing.obj");
+    assert_eq!(
+        resolve_overwrite_destination(&missing).expect("missing path"),
+        missing
+    );
+    let link = directory.path().join("link.obj");
+    symlink("missing.obj", &link).expect("dangling link");
+    assert_eq!(
+        resolve_overwrite_destination(&link).expect("dangling link"),
+        missing
+    );
 }

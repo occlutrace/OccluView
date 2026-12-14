@@ -72,7 +72,7 @@ pub enum SourceUnit {
     Millimeters,
     /// Coordinates measured in meters.
     Meters,
-    /// No declared unit (STL, OBJ, PLY, OFF).
+    /// No declared unit; readers without a unit declaration report this variant.
     Unitless,
 }
 
@@ -250,6 +250,16 @@ mod tests {
             confidence: UnitConfidence::Certain,
         };
         assert_eq!(format!("{policy}"), "meters (x1000 to mm)");
+    }
+
+    #[test]
+    fn certain_millimeters_display_without_a_scale() {
+        let policy = UnitInterpretation {
+            declared: SourceUnit::Millimeters,
+            scale_to_mm: 1.0,
+            confidence: UnitConfidence::Certain,
+        };
+        assert_eq!(format!("{policy}"), "millimeters");
     }
 
     #[test]

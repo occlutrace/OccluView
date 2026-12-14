@@ -201,6 +201,12 @@ fn the_reservation_is_bounded_by_bytes_not_elements() {
 }
 
 #[test]
+fn a_zero_sized_element_reserves_at_most_the_available_bytes() {
+    assert_eq!(bounded_capacity::<()>(usize::MAX, 10), 10);
+    assert_eq!(bounded_capacity::<()>(3, 10), 3);
+}
+
+#[test]
 fn counts_on_the_keyword_line_are_read_instead_of_an_empty_mesh() {
     let text = "OFF 3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
     let mesh = read(text.as_bytes()).expect("keyword-line counts must parse");

@@ -220,6 +220,42 @@ fn surface_recovery_marks_an_ambiguous_edge_cycle_uncapped() {
 }
 
 #[test]
+fn surface_recovery_marks_a_conflicting_vertex_lineage_cycle_uncapped() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 1.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
+    let lineage = |vertex: u32, fan: usize| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan },
+        ambiguous: false,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: vec![
+            [lineage(0, 0), lineage(1, 0)],
+            [lineage(1, 0), lineage(2, 0)],
+            [lineage(2, 0), lineage(3, 0)],
+            [lineage(3, 0), lineage(0, 1)],
+        ],
+    };
+
+    let loops = build_closed_cut_loops_with_provenance(&mesh, &edges, &provenance)
+        .expect("the simple cycle is still recovered");
+
+    assert_eq!(loops.len(), 1);
+    assert_eq!(loops[0].vertices.len(), 4);
+    assert!(!loops[0].bounds_only);
+    assert!(!loops[0].cap_eligible);
+}
+
+#[test]
 fn self_crossing_cut_loop_is_refused_without_partial_cap() {
     let mesh = MeshEditBuffers {
         vertices: vec![
