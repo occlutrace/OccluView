@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 use manifold_csg::Manifold;
 
+use super::disjoint_set::DisjointSet;
 use super::fan_pairing::{pair_edge, pair_edge_fan, EdgeUse};
 use super::native_mesh::manifold_from_closed_shell;
-use super::prepared_solid::DisjointSet;
 use super::solid_compose::{subtract_contained_voids, union_overlapping_clusters};
 use super::{invalid_input, position_bounds, RobustCsgError, RobustMesh};
 

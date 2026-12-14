@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use manifold_csg::Manifold;
 
+use super::disjoint_set::DisjointSet;
 use super::{invalid_input, kernel_error, RobustCsgError};
 
 /// Clusters shells whose intersection has positive volume and unions each
@@ -137,48 +138,4 @@ fn bounds_overlap_with_positive_volume(
     right: ([f64; 3], [f64; 3]),
 ) -> bool {
     (0..3).all(|axis| left.0[axis].max(right.0[axis]) < left.1[axis].min(right.1[axis]))
-}
-
-struct DisjointSet {
-    parent: Vec<usize>,
-    rank: Vec<u8>,
-}
-
-impl DisjointSet {
-    fn new(length: usize) -> Self {
-        Self {
-            parent: (0..length).collect(),
-            rank: vec![0; length],
-        }
-    }
-
-    fn root(&mut self, value: usize) -> usize {
-        let mut root = value;
-        while self.parent[root] != root {
-            root = self.parent[root];
-        }
-        let mut current = value;
-        while self.parent[current] != current {
-            let next = self.parent[current];
-            self.parent[current] = root;
-            current = next;
-        }
-        root
-    }
-
-    fn union(&mut self, left: usize, right: usize) {
-        let left = self.root(left);
-        let right = self.root(right);
-        if left == right {
-            return;
-        }
-        match self.rank[left].cmp(&self.rank[right]) {
-            std::cmp::Ordering::Less => self.parent[left] = right,
-            std::cmp::Ordering::Greater => self.parent[right] = left,
-            std::cmp::Ordering::Equal => {
-                self.parent[right] = left;
-                self.rank[left] = self.rank[left].saturating_add(1);
-            }
-        }
-    }
 }
