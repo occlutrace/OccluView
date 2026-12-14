@@ -111,14 +111,14 @@ fn draw_help_rows(
             .iter()
             .flat_map(|section| section.rows)
             .find(|row| row.gesture == gesture)
-            .map(|row| locale.text(row.action_key(scroll_behavior)))
+            .map(|row| locale.tr(row.action_key(scroll_behavior)))
     };
     let row_height = ((ui.ctx().content_rect().height() - 110.0) / HELP_ROWS.len() as f32 - 3.0)
         .clamp(18.0, HELP_ROW_HEIGHT);
     for (label, action) in HELP_ROWS {
         let action = match action {
             HelpAction::Gesture(gesture) => catalogue(*gesture).unwrap_or_default(),
-            HelpAction::Message(id) => locale.text(*id),
+            HelpAction::Message(id) => locale.tr(*id),
         };
         ui.allocate_ui_with_layout(
             egui::vec2(ui.available_width(), row_height),

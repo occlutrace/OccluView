@@ -8,8 +8,6 @@ pub(crate) mod os;
 pub(crate) mod preference;
 #[cfg(test)]
 pub(crate) mod wireframes;
-#[cfg(test)]
-pub(crate) use wireframes as shots;
 pub(crate) mod tags;
 
 include!(concat!(env!("OUT_DIR"), "/message_ids.rs"));
@@ -24,6 +22,17 @@ use tags::FALLBACK_TAG;
 
 fn missing_marker(id: &str) -> String {
     format!("⟦{id}⟧")
+}
+
+fn render_tag_in(
+    catalogs: &HashMap<&'static str, Catalog>,
+    active_tag: &'static str,
+) -> &'static str {
+    if catalogs.contains_key(active_tag) {
+        active_tag
+    } else {
+        FALLBACK_TAG
+    }
 }
 
 /// Fluent message id produced by the build-time `message_id!` macro.
@@ -119,10 +128,13 @@ impl LocaleManager {
     /// Builds embedded catalogs; an invalid catalog falls back at runtime.
     fn build_all() -> (HashMap<&'static str, Catalog>, Catalog) {
         let mut catalogs = HashMap::new();
-        for tag in EMBEDDED_TAGS {
+        for &tag in EMBEDDED_TAGS {
+            if tag == FALLBACK_TAG {
+                continue;
+            }
             match Catalog::build(tag) {
                 Ok(catalog) => {
-                    catalogs.insert(*tag, catalog);
+                    catalogs.insert(tag, catalog);
                 }
                 Err(error) => {
                     tracing::warn!(tag, %error, "embedded catalog is broken; using English");
@@ -148,11 +160,7 @@ impl LocaleManager {
         };
         let auto_resolved = os::resolve_with(source);
         let active_tag = preference.effective_tag(auto_resolved);
-        let render_tag = if catalogs.contains_key(active_tag) {
-            active_tag
-        } else {
-            FALLBACK_TAG
-        };
+        let render_tag = render_tag_in(&catalogs, active_tag);
         let snapshot = StartupSnapshot {
             preference,
             auto_resolved,
@@ -198,7 +206,7 @@ impl LocaleManager {
     }
 
     pub(crate) fn window_title(&self) -> String {
-        self.text(NATIVE_TITLE_KEY)
+        self.tr(NATIVE_TITLE_KEY)
     }
 
     pub(crate) fn set_preference(&mut self, preference: UiLanguagePreference) {
@@ -211,18 +219,12 @@ impl LocaleManager {
     /// Re-reads the OS locale and selects System.
     pub(crate) fn use_system_language(&mut self, source: &dyn os::OsLocaleSource) {
         let auto_resolved = os::resolve_with(source);
-        self.snapshot.preference = UiLanguagePreference::Auto;
         self.snapshot.auto_resolved = auto_resolved;
-        self.snapshot.active_tag = auto_resolved;
-        self.snapshot.render_tag = self.render_tag_for(auto_resolved);
+        self.set_preference(UiLanguagePreference::Auto);
     }
 
     fn render_tag_for(&self, active_tag: &'static str) -> &'static str {
-        if self.catalogs.contains_key(active_tag) {
-            active_tag
-        } else {
-            FALLBACK_TAG
-        }
+        render_tag_in(&self.catalogs, active_tag)
     }
 
     fn active_catalog(&self) -> &Catalog {
@@ -231,13 +233,8 @@ impl LocaleManager {
             .unwrap_or(&self.fallback)
     }
 
-    /// Resolves a message with per-message English fallback.
-    pub(crate) fn text(&self, id: MessageId) -> String {
-        self.text_with(id, None)
-    }
-
     pub(crate) fn tr(&self, id: MessageId) -> String {
-        self.text(id)
+        self.text_with(id, None)
     }
 
     pub(crate) fn tr_with(&self, id: MessageId, pairs: &[(&str, &str)]) -> String {
