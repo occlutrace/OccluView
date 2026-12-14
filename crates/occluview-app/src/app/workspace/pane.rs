@@ -11,6 +11,7 @@ use crate::app::{egui, OccluViewApp};
 use crate::ui::icons::AppIcon;
 
 impl OccluViewApp {
+    /// Draw one pane header and queue its activate, close, and layout commands.
     #[allow(clippy::too_many_lines)]
     pub(super) fn show_pane_header(
         &mut self,
@@ -183,6 +184,9 @@ impl OccluViewApp {
             },
         );
     }
+
+    /// Draw the split divider and queue ratio changes from drag, double-click, and keys.
+    /// Drag ratios clamp to the same range as `WorkspaceLayout::with_ratio`.
     pub(super) fn show_divider(
         &mut self,
         ui: &mut egui::Ui,

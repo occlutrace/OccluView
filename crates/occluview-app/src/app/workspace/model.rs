@@ -1,3 +1,8 @@
+use std::collections::VecDeque;
+use std::path::PathBuf;
+
+use eframe::egui;
+
 use super::commands::{LayerDragPayload, LayerDropTarget, WorkspaceCommand};
 use super::history::{WorkspaceHistory, WorkspaceHistoryHandle};
 use super::id::{IdAllocator, SceneId, SceneKey};
@@ -5,16 +10,16 @@ use super::input::{InputArbiter, PaneTarget};
 use super::layout::WorkspaceLayout;
 use super::session::{SceneSession, SceneSummary};
 use crate::live_viewport::SharedLiveViewport;
-use eframe::egui;
-use std::collections::VecDeque;
 
 pub(in crate::app) struct WorkspaceState {
     pub(in crate::app) history: WorkspaceHistoryHandle,
+    /// Textures of closed scenes, kept alive until the next frame starts.
     pub(in crate::app) retired_frame_textures: Vec<egui::TextureHandle>,
     pub(in crate::app) scenes: Vec<SceneSession>,
     pub(in crate::app) ids: IdAllocator,
     pub(in crate::app) input: InputArbiter,
     pub(in crate::app) layout: WorkspaceLayout,
+    /// Last split layout, restored when a single pane returns to two.
     pub(in crate::app) saved_split: Option<WorkspaceLayout>,
     pub(in crate::app) commands: VecDeque<WorkspaceCommand>,
     pub(in crate::app) layer_drag: Option<LayerDragPayload>,
@@ -22,7 +27,7 @@ pub(in crate::app) struct WorkspaceState {
     pub(in crate::app) layer_drop_target: Option<LayerDropTarget>,
     pub(in crate::app) scene_tab_rects: Vec<(SceneKey, egui::Rect)>,
     pub(in crate::app) scene_create_rect: Option<egui::Rect>,
-    pub(in crate::app) pending_drop: Option<Vec<std::path::PathBuf>>,
+    pub(in crate::app) pending_drop: Option<Vec<PathBuf>>,
     pub(in crate::app) close_request: Option<CloseRequest>,
     pub(in crate::app) save_before_close_pending: bool,
 }
@@ -76,6 +81,7 @@ impl WorkspaceState {
         self.scenes.iter().map(|scene| scene.key).collect()
     }
 
+    /// Scene summaries ordered by pane: left-pane scenes first, then insertion order within a pane.
     pub(in crate::app) fn summaries(&self) -> Vec<SceneSummary> {
         let mut summaries: Vec<_> = self
             .scenes

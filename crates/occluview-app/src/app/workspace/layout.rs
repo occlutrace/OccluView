@@ -43,6 +43,8 @@ impl WorkspaceLayout {
         Self::Single { pane }
     }
 
+    /// Split two distinct panes at `ratio` of the content width; `ratio` is clamped to
+    /// `MIN_RATIO..=MAX_RATIO`, and a non-finite value becomes `DEFAULT_RATIO`.
     pub(crate) fn side_by_side(
         left: PaneId,
         right: PaneId,
@@ -71,6 +73,7 @@ impl WorkspaceLayout {
     }
 
     /// Pane rectangles for this frame; a narrow frame falls back to the active pane without changing `self`.
+    /// The rectangle and both constraint values are sanitized against non-finite and negative values.
     #[must_use]
     pub(crate) fn effective_rects(
         self,
