@@ -219,4 +219,20 @@ mod tests {
             "{error}"
         );
     }
+
+    #[test]
+    fn image_view_cannot_read_past_the_bin_chunk() {
+        let (doc, png) = image_document();
+        let short = &png[..png.len() - 1];
+        let error = resolve_material_texture(&doc, 0, short)
+            .expect_err("a BIN chunk shorter than the declared view is truncated");
+        match &error {
+            FormatError::Truncated { format, expected, got } => {
+                assert_eq!(*format, "glTF");
+                assert_eq!(*expected, png.len());
+                assert_eq!(*got, png.len() - 1);
+            }
+            other => panic!("expected a truncated glTF error, got {other:?}"),
+        }
+    }
 }

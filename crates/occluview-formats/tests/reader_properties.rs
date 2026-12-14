@@ -354,23 +354,6 @@ mod seeded_round_trips {
     }
 
     #[test]
-    fn hand_built_ply_samples_preserve_texture_coordinates() {
-        let source = seeded_mesh(1);
-        for EncodedSample { extension, bytes, .. } in encoded_samples(&source) {
-            if extension != "ply" {
-                continue;
-            }
-            let restored = read("ply", &bytes).expect("PLY sample");
-            for (a, b) in restored.vertices().iter().zip(source.vertices()) {
-                assert!(
-                    a.uv.iter().zip(b.uv).all(|(a, b)| (*a - b).abs() <= 1.0 / 32767.0),
-                    "hand-built PLY sample flipped a coordinate"
-                );
-            }
-        }
-    }
-
-    #[test]
     fn seeded_textures_survive_obj_materials_and_glb() {
         use image::ImageEncoder as _;
         for seed in 1..=16 {

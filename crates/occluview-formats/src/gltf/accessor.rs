@@ -550,4 +550,33 @@ mod tests {
             .expect_err("USHORT positions are unsupported in this subset");
         assert!(error.to_string().contains("5126"), "{error}");
     }
+
+    #[test]
+    fn accessor_range_reports_a_truncated_bin_chunk() {
+        let doc = accessor_document();
+        let error = read_f32_vec3(&doc, 0, &[0; 24])
+            .expect_err("the BIN chunk is shorter than the buffer view");
+        assert!(
+            matches!(error, FormatError::Truncated { expected: 36, got: 24, .. }),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn non_finite_float_components_are_refused() {
+        let doc = accessor_document();
+        let mut bin = [0_u8; 36];
+        bin[12..16].copy_from_slice(&f32::NAN.to_le_bytes());
+        let error = read_f32_vec3(&doc, 0, &bin)
+            .expect_err("a NaN position component must be refused");
+        assert!(error.to_string().contains("not finite"), "{error}");
+    }
+
+    #[test]
+    fn out_of_range_accessor_index_is_malformed() {
+        let doc = accessor_document();
+        let error = read_f32_vec3(&doc, 1, &[0; 36])
+            .expect_err("accessor index 1 does not exist");
+        assert!(error.to_string().contains("accessor out of range"), "{error}");
+    }
 }

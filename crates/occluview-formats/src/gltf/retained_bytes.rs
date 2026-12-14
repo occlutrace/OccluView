@@ -585,4 +585,16 @@ mod tests {
             .expect_err("trailing data after the JSON document must be rejected");
         assert!(matches!(error, MetadataAdmissionError::Json(_)));
     }
+
+    #[test]
+    fn value_map_entries_are_charged_for_strings_and_btree_nodes() {
+        let entries = (0..8)
+            .map(|index| format!("\"k{index}\":0"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let json = format!(r#"{{"materials":[{{{entries}}}]}}"#);
+        let error = estimate_heap_bytes(json.as_bytes(), 512)
+            .expect_err("retained value map entries must exceed the budget");
+        assert!(matches!(error, MetadataAdmissionError::BudgetExceeded(_)));
+    }
 }

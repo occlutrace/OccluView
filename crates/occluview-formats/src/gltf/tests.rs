@@ -45,7 +45,15 @@ fn unrepresented_glb_base_color_properties_are_refused() {
     doc["materials"] =
         serde_json::json!([{"pbrMetallicRoughness":{"baseColorFactor":[0.2,0.3,0.4,1.0]}}]);
     let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin);
-    assert!(read(&bytes).is_err(), "discarded base color properties");
+    let error = read(&bytes).expect_err("discarded base color properties");
+    assert!(
+        matches!(&error, FormatError::Malformed { .. }),
+        "a non-default baseColorFactor must be malformed: {error}"
+    );
+    assert!(
+        format!("{error}").contains("baseColorFactor"),
+        "the refusal must name baseColorFactor: {error}"
+    );
 }
 
 /// Explicit default-valued base-color fields are representable, not a lost material.
@@ -78,7 +86,13 @@ fn unsupported_base_color_coordinates_are_refused() {
         };
         doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"][field] = texture;
         let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), bin);
-        assert!(read(&bytes).is_err(), "accepted {field}");
+        let Err(error) = read(&bytes) else {
+            unreachable!("accepted {field} for base-color coordinates");
+        };
+        assert!(
+            format!("{error}").contains("alternate or transformed base-color coordinates"),
+            "the refusal must name the unsupported coordinates for {field}: {error}"
+        );
     }
 }
 
