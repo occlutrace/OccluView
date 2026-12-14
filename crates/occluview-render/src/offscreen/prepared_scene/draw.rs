@@ -1,7 +1,8 @@
 use occluview_core::MeshKind;
 
-use crate::offscreen::scene_types::PreparedSceneEntry;
-use crate::offscreen::{PreparedScene, PreparedSceneTopology, SculptSurfaceFeedbackRequest};
+use crate::offscreen::scene_types::{
+    PreparedScene, PreparedSceneEntry, PreparedSceneTopology, SculptSurfaceFeedbackRequest,
+};
 use crate::pipeline::{Renderer, SculptSurfaceFeedbackBindings};
 
 /// Whether the layer draws in the transparent pass; 0.999 and above draw opaque.

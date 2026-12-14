@@ -21,6 +21,7 @@ pub struct GpuMesh {
     index_capacity_bytes: u64,
     wireframe_index_capacity_bytes: u64,
 }
+
 impl GpuMesh {
     /// Upload a CPU mesh into fresh buffers with `COPY_DST` usage.
     pub fn upload(device: &wgpu::Device, queue: &wgpu::Queue, mesh: &Mesh) -> Self {
@@ -103,6 +104,7 @@ impl GpuMesh {
             wireframe_index_capacity_bytes,
         }
     }
+
     pub(crate) fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: size_of::<Vertex>() as u64,
@@ -170,6 +172,7 @@ impl GpuMesh {
         self.wireframe_index_buffer.is_some() && self.wireframe_index_count > 0
     }
 }
+
 fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
     let mut lines = Vec::with_capacity(indices.len() * 2);
     for tri in indices.as_chunks::<3>().0 {
@@ -180,6 +183,7 @@ fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
     }
     lines
 }
+
 #[cfg(test)]
 mod tests {
     use super::wireframe_indices_for_triangle_mesh;

@@ -2,10 +2,8 @@ use std::mem::size_of;
 
 use occluview_core::{MeshKind, Vertex};
 
-use crate::offscreen::scene_types::{ContactPaintSource, EntryContact, PreparedSceneEntry};
 use crate::offscreen::{
-    PreparedScene, PreparedSceneTopology, PreparedSceneUpdate, SculptBufferUpdateStats,
-    SculptTopologyDelta,
+    PreparedScene, PreparedSceneTopology, SculptBufferUpdateStats, SculptTopologyDelta,
 };
 use crate::gpu::SculptGeometry;
 use crate::pipeline::Renderer;
@@ -139,34 +137,4 @@ impl PreparedScene {
             },
         )
     }
-
-    /// Number of GPU-resident layer entries.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    /// Whether this prepared scene contains no layers.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-}
-
-pub(super) fn sync_entry_contact(
-    entry: &mut PreparedSceneEntry,
-    renderer: &Renderer,
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    update: &PreparedSceneUpdate,
-) {
-    let wanted = update.contact.as_ref().map(ContactPaintSource::revision);
-    let bound = entry.contact.as_ref().map(|contact| contact.revision);
-    if wanted == bound {
-        return;
-    }
-    entry.contact = update
-        .contact
-        .as_ref()
-        .map(|source| EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref()));
 }

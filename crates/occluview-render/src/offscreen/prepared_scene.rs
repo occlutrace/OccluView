@@ -8,37 +8,6 @@ use crate::texture::GpuTexture;
 mod draw;
 mod sculpt_io;
 
-use sculpt_io::sync_entry_contact;
-
-/// Inputs for the display-only Sculpt surface feedback pass.
-pub struct SculptSurfaceFeedbackRequest<'a> {
-    renderer: &'a Renderer,
-    camera_bg: &'a wgpu::BindGroup,
-    clip_bg: &'a wgpu::BindGroup,
-    target_index: usize,
-    topology: &'a PreparedSceneTopology,
-}
-
-impl<'a> SculptSurfaceFeedbackRequest<'a> {
-    /// Build a request for the display-only Sculpt surface feedback pass on one prepared entry.
-    #[must_use]
-    pub fn new(
-        renderer: &'a Renderer,
-        camera_bg: &'a wgpu::BindGroup,
-        clip_bg: &'a wgpu::BindGroup,
-        target_index: usize,
-        topology: &'a PreparedSceneTopology,
-    ) -> Self {
-        Self {
-            renderer,
-            camera_bg,
-            clip_bg,
-            target_index,
-            topology,
-        }
-    }
-}
-
 impl EntryContact {
     fn upload(
         renderer: &Renderer,
@@ -138,4 +107,34 @@ impl PreparedScene {
         }
         true
     }
+
+    /// Number of GPU-resident layer entries.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Whether this prepared scene contains no layers.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+fn sync_entry_contact(
+    entry: &mut PreparedSceneEntry,
+    renderer: &Renderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    update: &PreparedSceneUpdate,
+) {
+    let wanted = update.contact.as_ref().map(ContactPaintSource::revision);
+    let bound = entry.contact.as_ref().map(|contact| contact.revision);
+    if wanted == bound {
+        return;
+    }
+    entry.contact = update
+        .contact
+        .as_ref()
+        .map(|source| EntryContact::upload(renderer, device, queue, source, entry.texture.as_ref()));
 }

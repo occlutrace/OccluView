@@ -1,4 +1,4 @@
-// Brush falloff field, shared by the sculpt shaders. `tip` codes: 0 = sphere,
+// Brush falloff field for the sculpt feedback pass. `tip` codes: 0 = ball,
 // 1 = knife, 2 = cylinder.
 fn sculpt_brush_field(
     tip: u32,

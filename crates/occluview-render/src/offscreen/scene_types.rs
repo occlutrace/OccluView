@@ -2,6 +2,7 @@ use super::RenderDeadline;
 use crate::contact_texture::{ContactFieldTexels, GpuContactMaterial};
 use crate::gpu::GpuMesh;
 use crate::mesh_uniform::GpuMeshUniform;
+use crate::pipeline::Renderer;
 use crate::texture::GpuTexture;
 use occluview_core::{Mesh, MeshKind, Vertex};
 use std::sync::Arc;
@@ -196,6 +197,35 @@ pub struct ViewportSpec {
     pub size_px: [u16; 2],
     /// Clear colour as RGBA components in 0.0 to 1.0.
     pub background: [f64; 4],
+}
+
+/// Inputs for the display-only Sculpt surface feedback pass.
+pub struct SculptSurfaceFeedbackRequest<'a> {
+    pub(super) renderer: &'a Renderer,
+    pub(super) camera_bg: &'a wgpu::BindGroup,
+    pub(super) clip_bg: &'a wgpu::BindGroup,
+    pub(super) target_index: usize,
+    pub(super) topology: &'a PreparedSceneTopology,
+}
+
+impl<'a> SculptSurfaceFeedbackRequest<'a> {
+    /// Build a request for the display-only Sculpt surface feedback pass on one prepared entry.
+    #[must_use]
+    pub fn new(
+        renderer: &'a Renderer,
+        camera_bg: &'a wgpu::BindGroup,
+        clip_bg: &'a wgpu::BindGroup,
+        target_index: usize,
+        topology: &'a PreparedSceneTopology,
+    ) -> Self {
+        Self {
+            renderer,
+            camera_bg,
+            clip_bg,
+            target_index,
+            topology,
+        }
+    }
 }
 
 /// Inputs for a prepared-scene render with one hard clipping plane.
