@@ -1,5 +1,3 @@
-#![cfg_attr(test, allow(clippy::expect_used))]
-
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 

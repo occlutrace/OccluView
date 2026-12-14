@@ -111,3 +111,33 @@ fn implicit_thumbnail_naming_steps_aside_a_dangling_symlink() {
     let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
     assert_eq!(destination, directory.path().join("scan-thumb.png"));
 }
+
+#[test]
+fn implicit_thumbnail_naming_steps_aside_an_existing_png() {
+    let directory = tempfile::tempdir().expect("temp directory");
+    std::fs::write(directory.path().join("scan.png"), b"occupied image")
+        .expect("seed occupied image");
+    let destination = implicit_path(&directory.path().join("scan.obj")).expect("implicit name");
+    assert_eq!(destination, directory.path().join("scan-thumb.png"));
+}
+
+#[cfg(unix)]
+#[test]
+fn overwrite_thumbnail_publication_follows_a_symlink_target() {
+    use std::os::unix::fs::symlink;
+
+    let directory = tempfile::tempdir().expect("temp directory");
+    let target = directory.path().join("target.png");
+    let link = directory.path().join("scan.png");
+    std::fs::write(&target, b"symlink target").expect("seed target image");
+    symlink(&target, &link).expect("symlink");
+    let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([9, 8, 7, 255]));
+    write_atomically(&link, &image, true).expect("publish through symlink");
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .expect("inspect link")
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(image::open(&target).expect("decode target").width(), 2);
+}

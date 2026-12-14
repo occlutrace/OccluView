@@ -5,8 +5,9 @@
 use std::process::Command;
 
 use occluview_core::test_support::binary_stl;
+use occluview_render::ThumbnailSpec;
 use occluview_thumbnail::{
-    PlaceholderKind, ThumbnailSpec, placeholder_thumbnail, placeholder_thumbnail_kind,
+    PlaceholderKind, placeholder_thumbnail, placeholder_thumbnail_kind,
 };
 
 fn corrupt_stl_bytes() -> Vec<u8> {

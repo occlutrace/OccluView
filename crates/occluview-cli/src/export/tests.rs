@@ -1,3 +1,5 @@
+#![allow(clippy::expect_used)]
+
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
