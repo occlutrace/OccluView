@@ -1,7 +1,8 @@
 use super::*;
 
+/// Record counts in the stroke journal where a slice begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TopoSliceMark {
+pub(crate) struct TopoSliceMark {
     pub rewired: usize,
     pub added_verts: usize,
     pub added_tris: usize,
@@ -11,8 +12,9 @@ pub struct TopoSliceMark {
     pub event_offset: usize,
 }
 
+/// Session counts and topology revision where a slice begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TopoSliceBase {
+pub(crate) struct TopoSliceBase {
     pub vertex_count: u32,
     pub live_tris: u32,
     pub groups: u32,
@@ -20,11 +22,13 @@ pub struct TopoSliceBase {
 }
 
 /// Journal records past a mark, packed into integer and float streams.
+/// Material edits are not part of a slice; only the full journal carries them.
 #[derive(Clone, Debug, Default)]
 pub struct TopoSlice {
-    /// Integer stream: slice header plus rewrite, face, collapse, retire and event records.
+    /// Integer stream: slice header, rewrite, face, appended-origin, collapse, retire and event records.
     pub words: Vec<u32>,
-    /// Fifteen floats per appended vertex: position, normals, reference, budget, area and component.
+    /// Fifteen floats per appended vertex: position, brush and opening normals, opening
+    /// point, step budget, area weight and sheet component; positions in millimeters.
     pub floats: Vec<f32>,
 }
 
@@ -56,7 +60,8 @@ impl SculptSession {
         )
     }
 
-    /// Publish the records since `mark` as an ordered slice.
+    /// Publish the records since `mark` as an ordered slice; both streams are empty
+    /// when no record lies past the mark and the revision has not changed.
     pub(crate) fn publish_topology_slice(
         &self,
         mark: &TopoSliceMark,

@@ -2,7 +2,7 @@
 
 use glam::Vec3;
 
-/// Convert a count to `f32` byte by byte; exact up to 2^24.
+/// A count as `f32`; exact through 2^24.
 pub(crate) fn count_as_f32(count: usize) -> f32 {
     count
         .to_le_bytes()
@@ -25,4 +25,29 @@ pub(crate) fn basis_from_normal(normal: Vec3) -> (Vec3, Vec3) {
     let u = axis.cross(normal).normalize();
     let v = normal.cross(u);
     (u, v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn count_converts_exactly_up_to_two_to_the_twenty_four() {
+        assert_eq!(count_as_f32(0), 0.0);
+        assert_eq!(count_as_f32(1 << 24), 16_777_216.0);
+        assert_eq!(count_as_f32((1 << 24) + 1), 16_777_216.0);
+    }
+
+    #[test]
+    fn basis_from_normal_returns_a_right_handed_orthonormal_pair() {
+        for normal in [Vec3::X, -Vec3::X, Vec3::Z] {
+            let (u, v) = basis_from_normal(normal);
+            assert!((u.length() - 1.0).abs() < 1e-6);
+            assert!((v.length() - 1.0).abs() < 1e-6);
+            assert!(u.dot(v).abs() < 1e-6);
+            assert!(u.dot(normal).abs() < 1e-6);
+            assert!(v.dot(normal).abs() < 1e-6);
+            assert!((u.cross(v) - normal).length() < 1e-6);
+        }
+    }
 }

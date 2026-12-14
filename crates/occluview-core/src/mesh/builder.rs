@@ -95,7 +95,9 @@ impl MeshBuilder {
         idx
     }
 
-    /// Give every face corner its own texture coordinate, splitting seam vertices.
+    /// Assign texture coordinates per face corner, splitting vertices where one
+    /// position needs several coordinates and marking the mesh as UV-mapped.
+    /// Does nothing when `uvs.len()` differs from the index count.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
         use std::collections::hash_map::Entry;
         use std::collections::HashMap;

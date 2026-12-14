@@ -20,6 +20,8 @@ impl Camera {
             .map_or(Vec3::Y, |(_right, up, _forward)| up)
     }
 
+    /// View basis `(right, up, forward)`; `None` when the orientation is
+    /// degenerate or non-finite.
     pub(super) fn view_basis(self) -> Option<(Vec3, Vec3, Vec3)> {
         let rotation = self.resolved_orientation();
         if !rotation.is_finite() || rotation.length_squared() <= f32::EPSILON {
@@ -37,11 +39,14 @@ impl Camera {
         Some((right, up, forward))
     }
 
+    /// Stored free-orbit orientation, or the rotation derived from `yaw` and `pitch`.
     pub(super) fn resolved_orientation(self) -> Quat {
         self.orientation
             .unwrap_or_else(|| orientation_from_yaw_pitch(self.yaw, self.pitch))
     }
 
+    /// Store `yaw` and `pitch` and derive `orientation` from them, replacing any
+    /// free-orbit orientation.
     pub(super) fn set_yaw_pitch(&mut self, yaw: f32, pitch: f32) {
         self.yaw = yaw;
         self.pitch = pitch;
@@ -60,7 +65,7 @@ impl Camera {
         self.pitch = pitch;
     }
 
-    /// Return the eye position `distance` millimeters behind the target along
+    /// Eye position `distance` millimeters from `target`, on the side opposite
     /// the view direction.
     #[must_use]
     pub fn eye(self) -> Vec3 {

@@ -1,23 +1,32 @@
 //! One scan as the search reads it: even clouds of its eligible surface, plus
 //! its triangles when memory allows.
 
+use glam::{DAffine3, DMat3, DVec3};
+
+use occluview_geometry::surface::{BuildOutcome, GeometryControl};
+
 use super::cloud::{Cloud, CloudBuilder};
 use super::seat::{Exact, Probe};
 use crate::sample::vertex_at;
 use crate::{MeshInput, RegionPolicy, SurfaceIndex};
-use glam::{DAffine3, DMat3, DVec3};
-use occluview_geometry::surface::{BuildOutcome, GeometryControl};
 
+/// Work-frame origin and cloud spacings shared by both scans.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Layout {
+    /// Fixed scan's area-weighted center in world millimeters; the work frame
+    /// subtracts it.
     pub origin: DVec3,
+    /// Fine cloud spacing in millimeters.
     pub fine_mm: f64,
+    /// Coarse cloud spacing in millimeters.
     pub coarse_mm: f64,
+    /// Triangle eligibility for both scans.
     pub regions: RegionPolicy,
 }
 
-/// Eligible triangles in world with `origin` subtracted. `omitted` counts
-/// out-of-range vertex ids only.
+/// Eligible triangles in world with `origin` subtracted. An out-of-range vertex
+/// id increments `omitted`; a masked, non-finite, or partial triangle is skipped
+/// without counting.
 fn world_triangles<'a>(
     mesh: MeshInput<'a>,
     regions: RegionPolicy,
@@ -55,6 +64,8 @@ fn world_triangles<'a>(
         })
 }
 
+/// Inverse transpose of the authored linear part, or `None` when it is singular
+/// or not finite.
 fn authored_normal_matrix(matrix: DMat3) -> Option<DMat3> {
     let determinant = matrix.determinant();
     if !determinant.is_finite() || determinant == 0. {
@@ -64,6 +75,8 @@ fn authored_normal_matrix(matrix: DMat3) -> Option<DMat3> {
     inverse.is_finite().then_some(inverse)
 }
 
+/// Map a local normal with the inverse transpose, scaling the result by its
+/// largest component before normalizing; `None` when the result is unusable.
 fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     let transformed = matrix * normal;
     let scale = transformed.abs().max_element();
@@ -74,9 +87,13 @@ fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     (normalized.is_finite() && normalized.length_squared() > 0.).then_some(normalized)
 }
 
+/// Eligible area in square millimeters and its area-weighted center in world
+/// millimeters; masked and non-finite triangles are skipped.
 pub(super) fn area_and_centre(mesh: MeshInput<'_>, regions: RegionPolicy) -> (f64, DVec3) {
     let (mut area, mut centre, mut omitted) = (0., DVec3::ZERO, 0);
-    for ([first, second, third], _) in world_triangles(mesh, regions, DVec3::ZERO, &mut omitted, None) {
+    for ([first, second, third], _) in
+        world_triangles(mesh, regions, DVec3::ZERO, &mut omitted, None)
+    {
         let piece = (second - first).cross(third - first).length() * 0.5;
         if piece.is_finite() && piece > 0. {
             area += piece;
@@ -86,9 +103,11 @@ pub(super) fn area_and_centre(mesh: MeshInput<'_>, regions: RegionPolicy) -> (f6
     (area, centre)
 }
 
+/// One scan read into the work frame, with its triangles when admitted.
 pub(super) struct ReadScan {
     pub fine: Cloud,
     pub coarse: Cloud,
+    /// Eligible area of the sampled triangles in square millimeters.
     pub area: f64,
     /// Triangles dropped for naming a missing vertex.
     pub omitted: usize,
@@ -98,7 +117,9 @@ pub(super) struct ReadScan {
 }
 
 impl ReadScan {
-    /// Read `mesh`, indexing triangles when `admission` allows.
+    /// Read `mesh` into fine and coarse clouds and index its triangles when
+    /// `admission` allows. A partial or empty index build leaves `exact` unset;
+    /// exact seating is skipped and evidence reads that side's fine cloud.
     pub(super) fn read(mesh: MeshInput<'_>, layout: &Layout, admission: GeometryControl) -> Self {
         let mut omitted = 0;
         let mut gather = CloudBuilder::new(layout.fine_mm);
@@ -129,6 +150,7 @@ impl ReadScan {
         }
     }
 
+    /// The scan's triangles under the admission used to build them, when indexed.
     pub(super) fn indexed(&self) -> Option<Exact<'_>> {
         self.exact.as_ref().map(|index| Exact {
             index,
@@ -136,13 +158,16 @@ impl ReadScan {
         })
     }
 
+    /// Whether all triangles face one way across shared edges; `None` when unindexed.
     pub(super) fn coherent(&self) -> Option<bool> {
         self.exact.as_ref().map(SurfaceIndex::orientation_coherent)
     }
 }
 
-/// At most `most` probes at an even stride, each carrying the area it skips.
-/// A `most` of zero still yields one probe.
+/// At most `most` probes at an even stride, each at a point's anchor position
+/// with `stride` times the point's area; a `most` of zero still yields one probe.
+/// The last probe also carries a full stride, so the sampled area can exceed the
+/// cloud area.
 pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
     let stride = stride(cloud, most);
     #[allow(clippy::cast_precision_loss)]
@@ -159,7 +184,8 @@ pub(super) fn probes(cloud: &Cloud, most: usize) -> Vec<Probe> {
         .collect()
 }
 
-/// Stride that keeps [`probes`] to at most `most` points.
+/// Stride that keeps [`probes`] to at most `most` points; a `most` of zero gives
+/// one point for a non-empty cloud.
 pub(super) fn stride(cloud: &Cloud, most: usize) -> usize {
     cloud.points.len().div_ceil(most.max(1)).max(1)
 }
@@ -252,5 +278,21 @@ mod tests {
         assert!(some.len() <= 10);
         let total = |set: &[Probe]| set.iter().map(|probe| probe.area).sum::<f64>();
         assert!((total(&all) - total(&some)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_zero_probe_budget_returns_one_probe() {
+        let mut gather = CloudBuilder::new(0.5);
+        gather.add_triangle([
+            DVec3::new(0., 0., 0.),
+            DVec3::new(0.5, 0., 0.),
+            DVec3::new(0., 0.5, 0.),
+        ]);
+        let cloud = gather.finish();
+        assert_eq!(
+            probes(&cloud, 0).len(),
+            1,
+            "a zero budget keeps one probe"
+        );
     }
 }

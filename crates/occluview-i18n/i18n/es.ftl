@@ -36,10 +36,9 @@ update-dismiss = Descartar
 error-open-title = No se puede abrir el archivo
 error-add-title = No se puede añadir el archivo
 
-## Help surface. Gesture names stay invariant by contract.
+## Help surface. Key names in this catalog stay invariant; mouse-button abbreviations follow the language.
 
 help-title = Controles de teclado y ratón
-help-subtitle = La referencia corresponde a los controles disponibles en OccluView.
 help-close = Cerrar
 
 help-basic-tools = Editar / Alinear / Vista de corte
@@ -54,9 +53,9 @@ help-section-align-measure = Alineación y medición
 help-section-cut-view = Vista de corte
 help-section-layers-preview = Capas y vista previa del Explorador
 
-help-hintline-navigation = Arrastrar con BRM orbita · MMB desplaza · rueda/pellizco amplía · clic MMB enfoca
-help-hintline-navigation-macos-pan = Arrastrar con BRM orbita · MMB desplaza · scroll del trackpad desplaza · rueda/pellizco amplía · clic MMB enfoca
-help-hintline-navigation-macos-zoom = Arrastrar con BRM orbita · MMB desplaza · scroll del trackpad acerca · rueda/pellizco amplía · clic MMB enfoca
+help-hintline-navigation = Arrastrar con BRM orbita · BCM desplaza · rueda/pellizco amplía · clic BCM enfoca
+help-hintline-navigation-macos-pan = Arrastrar con BRM orbita · BCM desplaza · scroll del trackpad desplaza · rueda/pellizco amplía · clic BCM enfoca
+help-hintline-navigation-macos-zoom = Arrastrar con BRM orbita · BCM desplaza · scroll del trackpad acerca · rueda/pellizco amplía · clic BCM enfoca
 help-hintline-mesh-editing = Clic IZM selecciona · Shift+clic desmarca · rectángulo · Ctrl+Z deshace
 help-hintline-sculpt = IZM esculpe · Shift cambia modo · Shift+rueda tamaño · Ctrl+rueda fuerza
 help-hintline-align = IZM coloca · Ctrl/Command+arrastrar rota · Shift+arrastrar borra · BRM deshace
@@ -125,7 +124,7 @@ toolbar-add-hint = Añadir archivos a la escena actual
 toolbar-cut-label = Vista de corte
 toolbar-cut-hint = Cortar el modelo por un plano ({ $shortcut })
 toolbar-cut-unavailable = La vista de corte necesita una capa visible
-cut-blocked-by-edit = Termine la edición de malla antes de abrir la vista de corte
+cut-blocked-by-edit = Termina la edición de malla antes de abrir la vista de corte
 toolbar-ruler-label = Regla
 toolbar-ruler-hint = Medir una distancia: dos puntos en el modelo ({ $shortcut })
 toolbar-thickness-label = Grosor
@@ -213,8 +212,6 @@ mesh-export-failed-summary = No se pudo exportar la capa: { $detail }
 
 repair-title = Reparación de mallas
 repair-clean-headline = Nada que reparar — malla limpia
-repair-copy-details = Copiar detalles
-repair-copy-tooltip = Copiar el informe completo al portapapeles
 repair-line-welded = { $count ->
     [one] Soldado { $grouped } vértice duplicado
    *[other] Soldados { $grouped } vértices duplicados
@@ -357,8 +354,8 @@ layer-menu-split-bridge = Dividir puente…
 layer-menu-repair = Reparación de mallas
 layer-menu-flip-normals = Invertir normales
 layer-menu-export = Exportar capa…
-layer-menu-hide-wireframe = Ocultar alambre
-layer-menu-show-wireframe = Alambre superpuesto
+layer-menu-hide-wireframe = Ocultar malla de alambre
+layer-menu-show-wireframe = Malla de alambre superpuesta
 layer-menu-remove = Eliminar capa
 
 scene-menu-title = Escena
@@ -372,7 +369,6 @@ scene-menu-fit = Encuadrar vista
 meshedit-tab-edit = Edición de mallas
 meshedit-tab-sculpt = Esculpido
 meshedit-cancel-session = Cancelar la sesión (se revierten las ediciones)
-meshedit-header-edit = Edición de mallas
 meshedit-section-selection = Selección
 meshedit-section-edit-selection = Editar selección
 meshedit-section-close-holes = Cerrar agujeros
@@ -420,7 +416,7 @@ meshedit-slider-force-hint = Fuerza del pincel (Ctrl + rueda)
 meshedit-limit-value = Perímetro máximo
 meshedit-limit-label = límite
 meshedit-limit-checkbox-hint = Limitar la reparación a bordes menores que este perímetro
-meshedit-limit-drag-hint = Off cierra todo agujero seguro del área; el borde queda abierto
+meshedit-limit-drag-hint = Desactivado cierra todo agujero seguro del área; el borde queda abierto
 meshedit-status-unsaved = Ediciones sin guardar
 meshedit-status-unsaved-hint = Sin confirmar: Aceptar aplica, Cancelar revierte
 meshedit-status-hint-sculpt = Arrastra sobre la superficie para esculpir · BRM orbita
@@ -438,7 +434,6 @@ meshedit-session-done-hint = Aplicar las ediciones y cerrar el editor
 
 ## Align Scans window.
 
-align-title = Alinear escaneos
 align-tab-auto = Alinear
 align-tab-manual = Ajustar posición
 align-constraint-free = Mover/rotar en todas direcciones
@@ -466,7 +461,7 @@ align-clear-hint = Soltar todas las flechas y elegir dos escaneos — quedan don
 align-fit-perform = Realizar alineación
 align-fit-perform-hint = Mover la malla a las flechas — mínimo dos flechas
 align-fit-refine = Ajuste fino
-align-fit-refine-hint = Alinear las zonas sin cambios del escaneo preparado con el modelo original. Revisa el resultado antes de aceptarlo
+align-fit-refine-hint = Ajusta la pose aproximada actual sobre las superficies cercanas que coinciden. Coloca primero los puntos de forma aproximada, o salta ese paso si los escaneos ya están cerca. Revisa el resultado antes de aceptarlo
 align-max-influence = influencia máx.
 align-max-influence-hint = Solo influye la superficie bajo esta distancia. Un valor alto puede empeorar
 align-orientation-title = La orientación debe coincidir
@@ -487,7 +482,7 @@ align-commit-done-hint = Conservar la alineación y cerrar — exporta para guar
 
 align-map-heatmap = Mapa de calor
 align-map-heatmap-hint = Colorear un escaneo por su distancia al otro
-align-map-requires-refine = Ejecuta primero Best fit matching
+align-map-requires-refine = Ejecuta primero Ajuste fino
 align-map-max = máx
 align-map-min = mín
 align-map-not-measured = no medido
@@ -503,7 +498,6 @@ align-pair-swap = Intercambiar
 align-pair-swap-hint = Ajustar al revés — las flechas van con él
 
 align-brush-title = Pincel
-align-brush-close-hint = Cerrar el pincel — se conservan las marcas
 align-brush-mesh-selection = Selección de malla
 align-brush-moving = Móvil
 align-brush-fixed = Fija
@@ -552,14 +546,14 @@ align-status-pose-refused = El ajuste terminó, pero su escaneo ya no está
 align-status-worker-unavailable = El proceso de alineación se detuvo — reinicia la herramienta
 align-fit-busy = Ya hay un ajuste en curso — la ventana se desbloquea cuando termine
 align-status-measure-dropped = Medición descartada — el pincel posee los colores
-align-status-measure-unavailable = Medición no aplicada — el escaneo cambió; ejecuta Best fit matching de nuevo
+align-status-measure-unavailable = Medición no aplicada — el escaneo cambió; ejecuta Ajuste fino de nuevo
 align-status-map-elsewhere = Mapa de calor retirado: aquí la pose puede cambiar — ejecuta de nuevo Ajuste fino para recuperarlo
 ## Align result status lines.
 
 align-status-measured = Mapa de calor actualizado
 align-status-aligned-points = Alineado por puntos
-align-status-aligned = Alineado por puntos — ejecuta Best fit matching para asentar las superficies.
-align-status-refined = Best fit listo
+align-status-aligned = Alineado por puntos — ejecuta Ajuste fino para asentar las superficies.
+align-status-refined = Ajuste fino listo
 align-status-remeasure = { $reason } — ejecuta el ajuste fino para medir de nuevo
 align-status-settings-changed = Ajustes de matching cambiados
 align-status-visibility-changed = Cambió la visibilidad de un escaneo seleccionado
@@ -591,7 +585,6 @@ guard-cancel = Cancelar
 
 error-retry-graphics = Intentar de nuevo
 error-close = Cerrar
-error-copy-details = Copiar detalles
 error-details = Detalles del error
 
 about-website = Sitio web
@@ -599,8 +592,6 @@ about-source = Código
 about-licenses = Licencias de terceros
 about-license-kind = Apache License 2.0
 about-graphics = Gráficos: { $adapter }
-about-copy-details = Copiar detalles del sistema
-about-details-copied = Copiado
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -648,7 +639,7 @@ holes-seg-partial = { $n ->
 }
 batchedit-delete = Selección eliminada
 batchedit-crop = Recorte a la selección
-batchedit-cut = Selección cortada a nueva capa
+batchedit-cut = Selección cortada a una nueva capa
 batchedit-separate = Selección separada
 batchedit-invert = Normales invertidas
 batch-close-holes = Agujeros interiores cerrados
@@ -678,7 +669,7 @@ redo-unavailable = Rehacer no disponible — la escena cambió: { $layer }
 
 sculpt-armed-addremove = Añadir/Quitar: arrastra para aportar, Shift excava; Ctrl/⌘+Shift suaviza pequeños detalles
 sculpt-armed-smooth = Suavizar: arrastra para relajar, Shift fuerza
-sculpt-off = Esculpido off
+sculpt-off = Esculpido desactivado
 sculpt-applied-undo = Esculpido aplicado (Ctrl+Z deshace)
 sculpt-applied-locked = Esculpido aplicado (sin deshacer: instantánea enorme)
 sculpt-failed-title = Esculpido fallido
@@ -693,17 +684,17 @@ sculpt-failure-missing-undo-baseline = El trazo de esculpido no tiene base para 
 sculpt-failure-shadow-poisoned = El bloqueo de sombra de esculpido se corrompió
 sculpt-failure-shadow-shape = La sombra del esculpido ya no coincide con la malla activa
 sculpt-failure-invalid-vertex-index = El proceso de esculpido devolvió un índice de vértice no válido
-sculpt-failure-worker-state-poisoned = El estado del proceso de esculpido se corrompió — reinicia Sculpt
+sculpt-failure-worker-state-poisoned = El estado del proceso de esculpido se corrompió — reinicia Esculpido
 sculpt-failure-vertex-count-changed = El resultado de esculpido cambió el número de vértices
 sculpt-failure-topology-rebuild = No se pudo reconstruir la topología del esculpido: { $detail }
 sculpt-worker-unavailable = Esculpido no disponible
-sculpt-input-overflow = Trazo de esculpido cancelado: demasiados cambios rápidos del pincel. Repita el trazo.
+sculpt-input-overflow = Trazo de esculpido cancelado: demasiados cambios rápidos del pincel. Repite el trazo.
 sculpt-finishing = Terminando trazo…
 sculpt-finishing-history = Terminando esculpido antes del historial…
 sculpt-lasso-armed = Lazo armado: clic o arrastre perfila; Enter, doble clic o inicio cierra
 sculpt-lasso-off = Lazo desarmado
 sculpt-object-on = Elegir objeto: clic para elegirlo entero
-sculpt-object-off = Elegir objeto off
+sculpt-object-off = Elegir objeto desactivado
 sculpt-selection-cleared = Selección limpiada
 sculpt-through-on = Selección a través
 sculpt-through-off = Selección de superficie
@@ -714,8 +705,8 @@ session-applied = Sesión aplicada
 session-reverted = Sesión revertida
 edit-session-busy = Termina o cancela la sesión primero
 layers-none-hidden = Sin capas ocultas que traer
-layer-opaque-again = Opaco de nuevo: { $label }
-layer-translucent = Translúcido: { $label } (Shift+clic medio restaura)
+layer-opaque-again = Opaca de nuevo: { $label }
+layer-translucent = Translúcida: { $label } (Shift+clic medio restaura)
 layer-restored = Visible de nuevo: { $label }
 layer-hidden = Oculta: { $label } (Shift+Ctrl+clic medio restaura)
 layer-unnamed = capa { $n }
@@ -811,7 +802,7 @@ settings-theme = Tema
 settings-theme-light = Claro
 settings-theme-dark = Oscuro
 settings-scale = Escala de interfaz
-settings-scale-hint = Escala todo; 1.0 mantiene el sistema
+settings-scale-hint = Escala todo; 1,0 mantiene el sistema
 settings-section-mesh = Edición de mallas
 settings-remember-brush = Recordar pincel
 settings-remember-brush-hint = Conservar tamaño y fuerza entre sesiones
@@ -880,7 +871,7 @@ lasso-dropped = Lazo soltado
 lasso-needs-points = El lazo necesita 3 puntos mínimo
 loading-scene = Cargando escena…
 gpu-failed-status = El driver reportó un problema
-gpu-retry-status = Reintentando gráficos: si el problema persiste, guarde su trabajo y reinicie OccluView
+gpu-retry-status = Reintentando gráficos: si el problema persiste, guarda tu trabajo y reinicia OccluView
 gpu-failed-title = Problema de gráficos
 gpu-failed-summary = El driver falló dibujando. La vista puede estar incompleta. Guarda y reinicia si se repite.
 align-job-align = Alineando…
@@ -916,7 +907,7 @@ contact-against = { $subject } contra { $antagonist }
 contact-unknown-layer = un escaneo que ya no está abierto
 
 contact-mode-marks = Contactos
-contact-mode-marks-hint = Donde las superficies se encuentran, coloreado por intensidad — el resto queda limpio, como lo deja el papel de articular
+contact-mode-marks-hint = Donde las superficies se encuentran, coloreado por profundidad de contacto — el resto queda limpio, como lo deja el papel de articular
 contact-mode-approach = Aproximación
 contact-mode-approach-hint = Cuán cerca está el otro escaneo en todas partes, carga incluida
 
@@ -924,10 +915,10 @@ contact-load-label = carga a
 contact-load-suffix = mm
 contact-load-hint = La profundidad a la que esta escala se lee como carga completa. Moverla recolorea el mapa ya medido, sin volver a medir.
 contact-flatten = Un color por contacto
-contact-flatten-hint = Reducir cada zona de contacto a su punto más profundo. Desactivado conserva la distribución de fuerza dentro de cada marca.
+contact-flatten-hint = Reducir cada zona de contacto a su punto más profundo. Desactivado conserva la distribución de profundidad dentro de cada marca.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Medido contra
-contact-antagonist-pick-hint = El escaneo más cercano se elige automáticamente. Elija otra capa para medir contra ella.
+contact-antagonist-pick-hint = El escaneo más cercano se elige automáticamente. Elige otra capa para medir contra ella.
 
 contact-legend-deepest = { $mm } mm dentro de la mordida
 
@@ -943,22 +934,22 @@ contact-status-measuring-hint = Se están leyendo las dos superficies entre sí
 contact-status-remeasuring = Volviendo a medir…
 contact-status-remeasuring-hint = Un escaneo se movió, así que las distancias cambiaron. El mapa se lee de nuevo.
 contact-status-needs-second = Una lectura de contactos necesita un segundo escaneo visible contra el que medir
-contact-status-needs-second-hint = Abra el escaneo antagonista o muéstrelo de nuevo y empiece la lectura
+contact-status-needs-second-hint = Abre el escaneo antagonista o muéstralo de nuevo y empieza la lectura
 contact-status-subject-unusable = El escaneo del que trata esta lectura no se puede medir ahora mismo
-contact-status-subject-unusable-hint = Muéstrelo de nuevo o déjelo como malla de triángulos, y la lectura continúa
+contact-status-subject-unusable-hint = Muéstralo de nuevo o déjalo como malla de triángulos, y la lectura continúa
 contact-status-antagonist-unusable = El escaneo contra el que se mide no se puede medir ahora mismo
-contact-status-antagonist-unusable-hint = Muéstrelo de nuevo o déjelo como malla de triángulos, y la lectura continúa
+contact-status-antagonist-unusable-hint = Muéstralo de nuevo o déjalo como malla de triángulos, y la lectura continúa
 contact-status-no-overlap = Los escaneos están demasiado separados
-contact-status-no-overlap-hint = Nada de ninguna de las dos superficies quedó al alcance de la lectura. Compruebe que estén en oclusión.
+contact-status-no-overlap-hint = Nada de ninguna de las dos superficies quedó al alcance de la lectura. Comprueba que estén en oclusión.
 contact-status-no-surface = Uno de los dos escaneos no tiene superficie que medir
 contact-status-worker-failed = La medición no se completó
-contact-status-failed-hint = Lea de nuevo; si sigue fallando, puede que el par necesite reparación primero.
+contact-status-failed-hint = Lee de nuevo; si sigue fallando, puede que el par necesite reparación primero.
 contact-retry = Leer de nuevo
 
 contact-opened = Leyendo contactos en { $label }
 contact-closed = Lectura de contactos cerrada
 help-section-contacts = Contactos oclusales
-help-hintline-contacts = Clic derecho en una capa · Mostrar contactos · mueva «carga a» para recolorear · Esc cierra
+help-hintline-contacts = Clic derecho en una capa · Mostrar contactos · mueve «carga a» para recolorear · Esc cierra
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Leer sus contactos oclusales contra el escaneo antagonista
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Leer la profundidad del contacto bajo el puntero, en cualquiera de las arcadas
 help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Mover la profundidad que la escala considera carga completa
@@ -966,7 +957,7 @@ help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Cambiar en
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Cerrar la lectura y quitar las marcas de ambos escaneos
 contact-legend-gap = holgura hasta { $mm } mm
 contact-stats-balance = Área por lado
-layer-menu-contacts-unavailable = Una lectura de contactos necesita dos mallas de triángulos visibles: muestre o abra antes el escaneo antagonista
+layer-menu-contacts-unavailable = Una lectura de contactos necesita dos mallas de triángulos visibles: muestra o abre antes el escaneo antagonista
 
 contact-details = Detalles
 contact-details-hint = Los números y la regla de un color por contacto
@@ -976,19 +967,14 @@ settings-shortcuts-hint = Referencia de teclado y ratón (F1)
 load-units-ambiguous = Unidades sin verificar: el formato declara metros, pero los escáneres suelen exportar milímetros — { $suggestion }
 load-units-suggest-meters = el tamaño sugiere metros, así que es unas 1000 veces más pequeño de lo que debería
 load-units-suggest-millimeters = el tamaño sugiere números en milímetros, así se leyó
-load-units-unclear = el tamaño no lo decide; compruébelo con una medida conocida
+load-units-unclear = el tamaño no lo decide; compruébalo con una medida conocida
 contact-stats-balance-hover = Área de contacto dividida por la línea media: antes / después de la línea
 mesh-warning-vertex-alpha = el alfa de vértice no se escribió
-load-superseded-parked-open = Hay una apertura más reciente esperando: responda primero a su aviso
+load-superseded-parked-open = Hay una apertura más reciente esperando: responde primero a su aviso
 
 shell-preview-open = Abrir en OccluView
-shell-preview-front = Frontal
-shell-preview-top = Superior
-shell-preview-side = Lateral
-shell-preview-isometric = Isométrica
 shell-preview-fit-view = Ajustar vista
 shell-preview-wireframe = Malla de alambre
-shell-preview-copy-image = Copiar imagen
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Escena { $number }
@@ -1014,13 +1000,13 @@ help-workspace-switch = Cambiar la escena activa
 help-workspace-drag = Mover una capa a otra escena o crear una escena en el borde izquierdo o derecho
 help-workspace-divider = Ajustar el ancho de las escenas; Inicio restaura anchos iguales
 
-workspace-wait-edit = Primero termine o cancele la edición en ambas escenas.
-workspace-wait-load = Espere a que terminen de cargar las escenas.
-workspace-wait-gesture = Primero termine el gesto actual del ratón.
-workspace-history-order = Primero deshaga los cambios posteriores en la otra escena.
+workspace-wait-edit = Primero termina o cancela la edición en ambas escenas.
+workspace-wait-load = Espera a que terminen de cargar las escenas.
+workspace-wait-gesture = Primero termina el gesto actual del ratón.
+workspace-history-order = Primero deshaz los cambios posteriores en la otra escena.
 workspace-history-budget = No hay suficiente espacio en el historial para esta operación.
 workspace-stale-target = La escena o capa ya no está disponible.
-workspace-close-dialog = Primero cierre el diálogo abierto.
+workspace-close-dialog = Primero cierra el diálogo abierto.
 workspace-import-cancelled = Las importaciones pendientes se cancelaron al cerrar su escena.
 
 ## Align fit outcome messages.
@@ -1032,6 +1018,6 @@ layer-units-unverified = Unidades sin confirmar
 layer-units-use-mm = Confirmar milímetros (mantener escala)
 layer-units-use-meters = Confirmar metros (escala ×1000)
 layer-units-confirmed = Unidades de la capa confirmadas. Deshacer restaura la interpretación anterior.
-measure-units-unverified = Unidades sin confirmar: revise la capa marcada antes de utilizar las mediciones.
+measure-units-unverified = Unidades sin confirmar: revisa la capa marcada antes de utilizar las mediciones.
 layer-units-source-scope = Se aplica a todas las piezas de esta fuente en esta escena. Las otras escenas conservan sus propias decisiones de unidades.
-load-units-multiple = Las unidades de varias capas no están confirmadas. Revise el menú de cada capa marcada.
+load-units-multiple = Las unidades de varias capas no están confirmadas. Revisa el menú de cada capa marcada.

@@ -3,10 +3,9 @@
 //! The grid is sized from the mean of each triangle's longest edge and visited in
 //! outward shells pruned by a box lower bound. Distance ties go to the lower source
 //! triangle index. Facet normals are mapped through the inverse transpose of the build
-//! transform, and a query stopped by its control returns a best-so-far hit as an upper
-//! bound only.
+//! transform. A controlled query reports a best-so-far hit as an upper bound;
+//! [`SurfaceIndex::nearest`] returns `None` for any interrupted query.
 
-use std::collections::BTreeMap;
 use std::ops::Range;
 
 use glam::{DAffine3, DMat3, DVec3};
@@ -17,9 +16,12 @@ use super::topology::Topology;
 use super::{BuildOutcome, GeometryControl, GeometryMemory, GeometryStop, QueryOutcome, Soup};
 
 mod build;
+mod samples;
 
-/// Minimum cross-product length (twice the triangle area) for an indexed facet,
-/// measured on the transformed corners; flatter facets only join the topology.
+pub use samples::{feature_voxel_key, FeaturePoint, SurfaceSample, FEATURE_VOXEL_MM};
+
+/// Facets whose transformed cross-product length (twice the triangle area) is at
+/// most this value join the topology only as connectors.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 /// Grid cell edge relative to the mean longest triangle edge.
@@ -39,7 +41,7 @@ struct Candidate {
 
 struct Traversal<'a> {
     best: Option<Candidate>,
-    tests: u64,
+    triangle_tests: u64,
     control: &'a GeometryControl,
     // Bucket overlap repeats work; the cache removes it without changing pruning or ties.
     tested: &'a mut [u64; 1024],
@@ -153,60 +155,14 @@ pub struct SurfaceHit {
     /// Unit normal in the query frame, mapped through the inverse transpose of the
     /// build transform; the normalized triangle cross product when that mapping is unusable.
     pub normal: DVec3,
-    /// Source triangle identifier.
+    /// Triangle ordinal in `Soup::indices`, counted in three-index groups.
     pub triangle: u32,
     /// Unit pseudonormal of the closest feature; `(query - point) · pseudo_normal`
-    /// gives the side. Its sign follows the triangle winding, so it is not always outward.
+    /// gives the side. It follows the stored facet normals, so a reflecting build frame
+    /// can orient it opposite to the query-frame winding.
     pub pseudo_normal: DVec3,
     /// Whether the closest feature lies on an open border edge or vertex.
     pub on_border: bool,
-}
-
-#[derive(Clone, Copy, Debug)]
-#[doc(hidden)]
-pub struct SurfaceSample {
-    pub point: DVec3,
-    pub normal: DVec3,
-    pub component: usize,
-}
-
-#[derive(Clone, Copy, Debug)]
-#[doc(hidden)]
-pub struct FeaturePoint {
-    pub position: DVec3,
-    pub normal: DVec3,
-}
-
-#[doc(hidden)]
-pub const FEATURE_VOXEL_MM: f64 = 0.7;
-
-/// Voxel key for the feature grid; a non-finite or huge coordinate yields `None`.
-#[doc(hidden)]
-#[allow(clippy::cast_possible_truncation)]
-pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
-    let coordinate = |value: f64| {
-        let scaled = (value / FEATURE_VOXEL_MM).floor();
-        (scaled.is_finite() && scaled.abs() < 1_000_000.0).then_some(scaled as i32)
-    };
-    Some((
-        coordinate(point.x)?,
-        coordinate(point.y)?,
-        coordinate(point.z)?,
-    ))
-}
-
-/// Digit-reversed fraction of `index` in `base`, the Halton sequence that places
-/// feature-cloud samples; tests reuse it to place probe points.
-#[allow(clippy::cast_precision_loss)]
-fn radical_inverse(mut index: usize, base: usize) -> f64 {
-    let mut result = 0.0;
-    let mut scale = 1.0 / base as f64;
-    while index > 0 {
-        result += (index % base) as f64 * scale;
-        index /= base;
-        scale /= base as f64;
-    }
-    result
 }
 
 /// Uniform grid index for exact nearest-triangle queries.
@@ -263,13 +219,16 @@ impl SurfaceIndex {
         }
     }
 
-    /// Use `control` for later [`Self::nearest`] calls; the per-call query methods use
-    /// the control passed to them. The setting cannot be cleared.
+    /// Use `control` for later [`Self::nearest`] calls. [`Self::nearest_controlled`] uses
+    /// the control passed to it, and [`Self::nearest_with_scratch`] uses the control that
+    /// created the scratch. The setting cannot be cleared.
     pub fn set_query_control(&mut self, control: GeometryControl) {
         self.query_control = Some(control);
     }
 
-    /// Resident bytes tracked across all index allocations.
+    /// Bytes charged to the control that built the index for its storage: the initial
+    /// estimate after shrinking plus the bucket, item and gap-map reservations. This is
+    /// an admission total, not a measurement of heap capacity.
     pub fn resident_size_bytes(&self) -> u64 {
         self.memory.iter().fold(0u64, |sum, allocation| {
             sum.saturating_add(allocation.bytes())
@@ -281,7 +240,9 @@ impl SurfaceIndex {
         self.query_control.as_ref()
     }
 
-    /// Iterate `(source, corners, normal)` for every indexed triangle.
+    /// Iterate `(source, corners, normal)` for every indexed triangle; `source` is the
+    /// triangle ordinal in `Soup::indices`, `corners` are in the query frame and
+    /// `normal` is the stored unit facet normal.
     pub fn triangles(&self) -> impl Iterator<Item = (u32, [DVec3; 3], DVec3)> + '_ {
         self.sources
             .iter()
@@ -291,9 +252,9 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether no shared edge has more than two uses, a twice-used edge has one use in
-    /// each traversal direction (connectors have none), and every kept facet normal
-    /// could be mapped; false for a singular frame.
+    /// Whether every edge of a kept triangle has at most two uses, a twice-used edge
+    /// has one use in each traversal direction (connectors have none), and every kept
+    /// facet normal could be mapped; false for a singular frame.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
@@ -317,170 +278,18 @@ impl SurfaceIndex {
         self.surface_area_mm2
     }
 
-    /// Axis-aligned bounds of the indexed triangles as `(min, max)`.
+    /// Axis-aligned bounds of the indexed triangles in the query frame, as `(min, max)`.
     #[must_use]
     pub fn bounds(&self) -> (DVec3, DVec3) {
         (self.min, self.max)
     }
 
-    /// Axis-aligned bounds of each connected component after welding coincident
-    /// vertices, as `(min, max)`.
+    /// Axis-aligned bounds of each connected component after welding vertices with
+    /// bit-identical local positions (signed zero canonicalized), in the query frame,
+    /// as `(min, max)`.
     #[must_use]
     pub fn component_bounds(&self) -> &[(DVec3, DVec3)] {
         &self.components
-    }
-
-    /// Deterministic area samples by 0.7 mm voxel, at most 4096; empty below 10,000
-    /// triangles or on charge failure.
-    #[allow(clippy::cast_precision_loss)]
-    #[doc(hidden)]
-    pub fn feature_cloud(&self) -> Vec<FeaturePoint> {
-        const SAMPLE_COUNT: usize = 30_000;
-        if self.corners.len() < 10_000 {
-            return Vec::new();
-        }
-        let mut areas = Vec::new();
-        if areas.try_reserve_exact(self.corners.len()).is_err() {
-            if let Some(control) = &self.query_control {
-                control.stop(GeometryStop::ResourceLimit);
-            }
-            return Vec::new();
-        }
-        let mut total = 0.;
-        for triangle in &self.corners {
-            if self
-                .query_control
-                .as_ref()
-                .is_some_and(|c| c.charge_operations(1).is_err())
-            {
-                return Vec::new();
-            }
-            let area = (triangle[1] - triangle[0])
-                .cross(triangle[2] - triangle[0])
-                .length()
-                * 0.5;
-            areas.push(area);
-            total += area;
-        }
-        if !total.is_finite() || total <= 0.0 {
-            return Vec::new();
-        }
-        let mut cells: BTreeMap<(i32, i32, i32), (DVec3, DVec3, u32)> = BTreeMap::new();
-        let mut triangle_slot = 0;
-        let mut preceding_area = 0.0;
-        for sample_slot in 0..SAMPLE_COUNT {
-            if self
-                .query_control
-                .as_ref()
-                .is_some_and(|c| c.charge_operations(1).is_err())
-            {
-                return Vec::new();
-            }
-            let target = (sample_slot as f64 + 0.5) * total / SAMPLE_COUNT as f64;
-            while triangle_slot + 1 < areas.len() && preceding_area + areas[triangle_slot] < target
-            {
-                if self
-                    .query_control
-                    .as_ref()
-                    .is_some_and(|c| c.charge_operations(1).is_err())
-                {
-                    return Vec::new();
-                }
-                preceding_area += areas[triangle_slot];
-                triangle_slot += 1;
-            }
-            let triangle = self.corners[triangle_slot];
-            let bary_u = radical_inverse(sample_slot + 1, 2).sqrt();
-            let bary_v = radical_inverse(sample_slot + 1, 3);
-            let point = triangle[0] * (1.0 - bary_u)
-                + triangle[1] * (bary_u * (1.0 - bary_v))
-                + triangle[2] * (bary_u * bary_v);
-            let Some(key) = feature_voxel_key(point) else {
-                return Vec::new();
-            };
-            let entry = cells.entry(key).or_insert((DVec3::ZERO, DVec3::ZERO, 0));
-            entry.0 += point;
-            entry.1 += self.normals[triangle_slot];
-            entry.2 += 1;
-        }
-        let stride = cells.len().div_ceil(4096).max(1);
-        cells
-            .into_values()
-            .enumerate()
-            .filter(|(ordinal, _)| ordinal.is_multiple_of(stride))
-            .map(|(_, entry)| entry)
-            .filter_map(|(point, normal, count)| {
-                let normal = normal.normalize_or_zero();
-                (count > 0 && normal.length_squared() > 0.0).then_some(FeaturePoint {
-                    position: point / f64::from(count),
-                    normal,
-                })
-            })
-            .collect()
-    }
-
-    #[must_use]
-    #[doc(hidden)]
-    pub fn representative_samples(&self, budget: usize) -> Vec<SurfaceSample> {
-        if budget == 0 || self.corners.is_empty() {
-            return Vec::new();
-        }
-        let target = budget.min(self.corners.len());
-        let mut selected = vec![false; self.corners.len()];
-        let mut slots = Vec::with_capacity(target);
-
-        // Seed up to `target` components at an even stride in the component list, so a
-        // dense component cannot take the whole budget.
-        let component_slots = target.min(self.components.len());
-        let mut first_component_slots = vec![None; self.components.len()];
-        for (slot, &component) in self.triangle_components.iter().enumerate() {
-            if let Some(first) = first_component_slots.get_mut(component) {
-                *first = (*first).or(Some(slot));
-            }
-        }
-        for rank in 0..component_slots {
-            let component = rank * self.components.len() / component_slots;
-            if let Some(Some(slot)) = first_component_slots.get(component).copied() {
-                selected[slot] = true;
-                slots.push(slot);
-            }
-        }
-
-        let stride = self.corners.len().div_ceil(target).max(1);
-        for slot in (0..self.corners.len()).step_by(stride) {
-            if slots.len() == target {
-                break;
-            }
-            if !selected[slot] {
-                selected[slot] = true;
-                slots.push(slot);
-            }
-        }
-        if slots.len() < target {
-            for (slot, is_selected) in selected.iter_mut().enumerate() {
-                if slots.len() == target {
-                    break;
-                }
-                if !*is_selected {
-                    *is_selected = true;
-                    slots.push(slot);
-                }
-            }
-        }
-        slots.sort_unstable();
-        slots
-            .into_iter()
-            .filter_map(|slot| {
-                let corners = self.corners.get(slot)?;
-                let normal = *self.normals.get(slot)?;
-                let component = *self.triangle_components.get(slot)?;
-                Some(SurfaceSample {
-                    point: (corners[0] + corners[1] + corners[2]) / 3.0,
-                    normal,
-                    component,
-                })
-            })
-            .collect()
     }
 
     /// Closest surface point within `radius` (inclusive, query-frame units), or
@@ -496,7 +305,7 @@ impl SurfaceIndex {
     }
 
     /// Exact answer or interrupted best-so-far; a non-finite query or a non-positive
-    /// radius returns `Complete(None)` unless the control is already stopped.
+    /// radius returns `Complete(None)` unless the control stops first.
     pub fn nearest_controlled(
         &self,
         point: DVec3,
@@ -523,7 +332,7 @@ impl SurfaceIndex {
         }
         let mut traversal = Traversal {
             best: None,
-            tests: 0,
+            triangle_tests: 0,
             control: &scratch.control,
             tested: &mut scratch.tested,
             generation: scratch.generation,
@@ -570,7 +379,7 @@ impl SurfaceIndex {
         // The hint facet gives an upper bound; it is reused only when its stored corners match.
         if let Some((slot, corners)) = traversal.hint {
             if self.corners.get(slot) == Some(&corners) {
-                traversal.control.triangle_test(&mut traversal.tests)?;
+                traversal.control.triangle_test(&mut traversal.triangle_tests)?;
                 let (candidate, feature) =
                     closest_feature_on_triangle(point, corners[0], corners[1], corners[2]);
                 let distance = (candidate - point).length_squared();
@@ -764,7 +573,7 @@ impl SurfaceIndex {
                 if floor > ceiling + 32. * f64::EPSILON * ceiling.max(1.) {
                     continue;
                 }
-                traversal.control.triangle_test(&mut traversal.tests)?;
+                traversal.control.triangle_test(&mut traversal.triangle_tests)?;
                 let (candidate, feature) =
                     closest_feature_on_triangle(query.point, corners[0], corners[1], corners[2]);
                 let distance = (candidate - query.point).length_squared();

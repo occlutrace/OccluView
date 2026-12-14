@@ -16,7 +16,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
-# `ureq` uses rustls; `default-features = false` keeps native TLS out of the build.
+# `ureq` uses rustls; default features are off, so gzip and any native TLS path
+# stay out of the build.
 ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
 
 [dev-dependencies]

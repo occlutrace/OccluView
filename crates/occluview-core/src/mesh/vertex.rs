@@ -7,7 +7,7 @@ use glam::Vec3;
 pub struct Vertex {
     /// Position in millimeters.
     pub position: [f32; 3],
-    /// Zero when the file supplied none.
+    /// Zero when the file supplied none; triangle meshes are repaired by `Mesh::new`.
     pub normal: [f32; 3],
     /// RGBA bytes; opaque white when the file supplied none.
     pub color: [u8; 4],

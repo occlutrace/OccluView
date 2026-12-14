@@ -15,7 +15,7 @@ pub struct PrincipalFrame {
 ///
 /// Non-finite points are skipped. The iterator is traversed twice and must yield
 /// the same sequence both times. `None` when fewer than three finite points
-/// remain, when the covariance's largest eigenvalue is at most `1e-12` mm^2, or
+/// remain, when the largest eigenvalue of the scatter matrix is at most `1e-12` mm^2, or
 /// when an axis comes out degenerate.
 #[must_use]
 pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<PrincipalFrame> {
@@ -34,31 +34,31 @@ pub fn principal_frame(points: impl Iterator<Item = Vec3> + Clone) -> Option<Pri
     #[allow(clippy::cast_precision_loss)]
     let centroid = centroid / count as f32;
 
-    let mut cov = [[0.0_f64; 3]; 3];
+    let mut scatter = [[0.0_f64; 3]; 3];
     let mut finite_count: u64 = 0;
     for p in points {
         if !p.is_finite() {
             continue;
         }
         let d = (p - centroid).as_dvec3();
-        cov[0][0] += d.x * d.x;
-        cov[0][1] += d.x * d.y;
-        cov[0][2] += d.x * d.z;
-        cov[1][1] += d.y * d.y;
-        cov[1][2] += d.y * d.z;
-        cov[2][2] += d.z * d.z;
+        scatter[0][0] += d.x * d.x;
+        scatter[0][1] += d.x * d.y;
+        scatter[0][2] += d.x * d.z;
+        scatter[1][1] += d.y * d.y;
+        scatter[1][2] += d.y * d.z;
+        scatter[2][2] += d.z * d.z;
         finite_count += 1;
     }
     if finite_count < 3 {
         return None;
     }
-    cov[1][0] = cov[0][1];
-    cov[2][0] = cov[0][2];
-    cov[2][1] = cov[1][2];
+    scatter[1][0] = scatter[0][1];
+    scatter[2][0] = scatter[0][2];
+    scatter[2][1] = scatter[1][2];
 
-    let (eigenvalues, eigenvectors) = jacobi_eigen_symmetric_3x3(cov)?;
+    let (eigenvalues, eigenvectors) = jacobi_eigen_symmetric_3x3(scatter)?;
 
-    // Coincident points leave Jacobi at an identity basis; reject it.
+    // Coincident points give a zero scatter matrix; reject it.
     let largest_eigenvalue = eigenvalues.iter().copied().fold(0.0_f64, f64::max);
     if largest_eigenvalue <= 1e-12 {
         return None;

@@ -7,7 +7,7 @@ enum ReplayDirection {
     Forward,
 }
 
-/// Sparse face overlay that validates a whole record before writing session state.
+/// Scratch face overlay used to validate a journal; it does not touch session state.
 struct ReplayState<'a> {
     faces: &'a [u32],
     face_overrides: crate::hash::FxHashMap<u32, [u32; 3]>,
@@ -115,6 +115,7 @@ impl ReplayState<'_> {
 }
 
 impl SculptSession {
+    /// Check that `journal` replays cleanly in `redo`'s direction; does not mutate the session.
     pub(crate) fn topology_history_is_valid(&self, journal: &TopoJournal, redo: bool) -> bool {
         self.validate_topology_history(journal, redo).is_some()
     }
@@ -226,10 +227,18 @@ impl TopoJournal {
                         .all(|value| value.is_finite())
             })
     }
+
+    /// Face ids the journal rewires or collapses; an id may appear twice.
+    fn changed_faces(&self) -> Vec<u32> {
+        let mut changed: Vec<u32> = self.rewired.iter().map(|item| item.tri).collect();
+        changed.extend(self.collapsed.iter().flat_map(|slot| [slot.removed, slot.last]));
+        changed
+    }
 }
 
 impl SculptSession {
-    /// Apply one journal record in one direction, refusing on any mismatch.
+    /// Apply one journal record in one direction; false on any mismatch. Some arms
+    /// write before a later check fails, so callers validate the whole journal first.
     #[allow(
         clippy::too_many_lines,
         reason = "one arm per record and direction; splitting it hides the pairing"
@@ -485,7 +494,8 @@ impl SculptSession {
         groups
     }
 
-    /// Undo one split-stroke: restore rewired corners and truncate the appended tail.
+    /// Undo one stroke's journal: restore rewired corners and collapsed slots,
+    /// then truncate the appended tail.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_inverse(&mut self, journal: &TopoJournal) -> bool {
         // Dense live prefix: the vec length is the live count.
@@ -590,21 +600,15 @@ impl SculptSession {
         }
         self.next_stamp();
         self.rebuild_rows(&touched);
-        let mut changed: Vec<u32> = journal.rewired.iter().map(|item| item.tri).collect();
-        changed.extend(
-            journal
-                .collapsed
-                .iter()
-                .flat_map(|slot| [slot.removed, slot.last]),
-        );
+        let changed = journal.changed_faces();
         self.rays
             .reconcile_history(&self.verts, &self.tris, self.live_tris, &changed);
         self.hit_triangle = None;
         true
     }
 
-    /// Redo one split-stroke. The caller must have accepted the journal with
-    /// [`Self::topology_history_is_valid`]; an unaddressable corner can panic.
+    /// Redo one stroke's journal in record order. The caller must have accepted it
+    /// with [`Self::topology_history_is_valid`]; an unaddressable corner can panic.
     #[allow(clippy::too_many_lines)]
     pub(crate) fn apply_topo_forward(&mut self, journal: &TopoJournal) -> bool {
         if self.verts.len() / 3 != journal.base_verts
@@ -624,13 +628,7 @@ impl SculptSession {
         self.live_tris = journal.live_tris;
         let touched = self.journal_corner_groups(journal, u32::MAX);
         self.rebuild_rows(&touched);
-        let mut changed: Vec<u32> = journal.rewired.iter().map(|item| item.tri).collect();
-        changed.extend(
-            journal
-                .collapsed
-                .iter()
-                .flat_map(|slot| [slot.removed, slot.last]),
-        );
+        let changed = journal.changed_faces();
         self.rays
             .reconcile_history(&self.verts, &self.tris, self.live_tris, &changed);
         self.next_tri_stamp();

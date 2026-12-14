@@ -1,7 +1,8 @@
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use super::*;
 use std::mem::offset_of;
+
+use super::*;
 
 fn parse_shader(source: &str) -> naga::Module {
     let module = naga::front::wgsl::parse_str(source).expect("renderer WGSL parses");

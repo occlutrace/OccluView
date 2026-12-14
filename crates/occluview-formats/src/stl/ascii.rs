@@ -11,11 +11,13 @@
 //! endsolid [<optional name>]
 //! ```
 
+use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
 /// Whether `bytes` is text starting with `solid`; binary STL can carry that prefix.
+/// Only the first 512 bytes are checked for printable ASCII and whitespace.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
@@ -37,7 +39,8 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
 /// [`FormatError`].
 ///
 /// # Errors
-/// Returns `Err` for invalid UTF-8, a missing `solid` signature, an unexpected token, no facets, or an over-budget estimate.
+/// Returns `Err` for invalid UTF-8, a missing `solid` signature, a missing or
+/// unexpected token, no facets, an over-budget estimate, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -147,7 +150,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
         .saturating_add(
             u64::try_from(facets)
                 .unwrap_or(u64::MAX)
-                .saturating_mul(240),
+                .saturating_mul(ESTIMATED_BYTES_PER_TRIANGLE),
         ))
 }
 

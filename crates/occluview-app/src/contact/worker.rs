@@ -476,6 +476,10 @@ fn execute(job: &ContactJob, cancel: &CancelFlag) -> ContactOutcome {
         return ContactOutcome::Failed(ContactFailure::WorkerFailed);
     }
 
+    if field.diagnostics.index_failed {
+        return ContactOutcome::Failed(ContactFailure::WorkerFailed);
+    }
+
     tracing::info!(
         subject_verts = field.diagnostics.subject_verts,
         antagonist_verts = field.diagnostics.antagonist_verts,

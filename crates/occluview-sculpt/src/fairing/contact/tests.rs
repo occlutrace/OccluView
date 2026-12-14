@@ -31,8 +31,62 @@ fn solve(
 }
 
 #[test]
+fn block_normal_drops_a_near_parallel_direction() {
+    let mut contact = FairingContact::free(DVec3::ZERO);
+    contact.block_normal(DVec3::X);
+    contact.block_normal(DVec3::X + DVec3::Y * 1e-9);
+    assert_eq!(contact.normal_count, 1);
+    assert_eq!(contact.tangent(DVec3::Y).length(), 1.0);
+}
+
+struct Segment;
+
+impl FairingSurface for Segment {
+    fn vertex_count(&self) -> usize {
+        2
+    }
+
+    fn position(&self, vertex: u32) -> DVec3 {
+        DVec3::new(f64::from(vertex), 0.0, 0.0)
+    }
+
+    fn vertex_area(&self, _vertex: u32) -> f64 {
+        1.0
+    }
+
+    fn neighbors(&self, vertex: u32) -> &[u32] {
+        if vertex == 0 {
+            &[1]
+        } else {
+            &[0]
+        }
+    }
+}
+
+#[test]
+fn non_finite_constraint_discards_the_initial_result() {
+    let surface = Segment;
+    let mut scratch = FairingScratch::default();
+    let mut out = Vec::new();
+    let stats = fair_selection_with_constraint(
+        &surface,
+        &[(0, 1.0), (1, 1.0)],
+        1.0,
+        &mut scratch,
+        &mut out,
+        |_, _, proposed| {
+            let mut contact = FairingContact::free(proposed);
+            contact.position.x = f64::NAN;
+            contact
+        },
+    );
+    assert!(out.is_empty());
+    assert_eq!(stats.outer_steps, 0);
+}
+
+#[test]
 fn contacting_rows_slide_along_different_obstacles() {
-    // Freezing both contacts at the origin leaves tangent forces and a crease.
+    // Freezing both contacts at the origin leaves tangent motion and a crease.
     let rhs = [DVec3::new(-2.0, 1.0, 0.0), DVec3::new(1.0, -2.0, 0.0)];
     let mut positions = [DVec3::ZERO; 2];
     solve(&pair(), &rhs, &mut positions, |row, p| {

@@ -1,6 +1,8 @@
-use super::*;
-use manifold_csg::Manifold;
 use std::ops::Range;
+
+use manifold_csg::Manifold;
+
+use super::*;
 
 fn append_box(mesh: &mut RobustMesh, min: [f64; 3], max: [f64; 3]) -> Range<usize> {
     let base = mesh.positions.len() as u64;
@@ -113,9 +115,9 @@ fn overlapping_closed_shells_are_split_as_one_additive_solid() {
     append_box(&mut mesh, [-2.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
     append_box(&mut mesh, [-1.0, -1.0, -1.0], [2.0, 1.0, 1.0]);
 
-    let result = split_with_separator_disc(&mesh, bridge_disc());
-
-    assert!(result.is_ok(), "{result:?}");
+    let result = split_with_separator_disc(&mesh, bridge_disc()).expect("overlapping shells split");
+    assert_eq!(result.report.part_a_physical_components, 1);
+    assert_eq!(result.report.part_b_physical_components, 1);
 }
 
 #[test]
@@ -488,12 +490,12 @@ fn clearance_tolerance_must_fit_inside_the_disc() {
             Err(RobustCsgError::InvalidInput { .. })
         ));
     }
-    let shallow_kerf = SeparatorDisc {
+    let wide_kerf = SeparatorDisc {
         kerf_mm: 4.0,
         ..disc
     };
     assert!(matches!(
-        validate_separator_clearance(&mesh, shallow_kerf, 1.0),
+        validate_separator_clearance(&mesh, wide_kerf, 1.0),
         Err(RobustCsgError::InvalidInput { .. })
     ));
 }
@@ -608,4 +610,26 @@ fn normalizing_a_quantized_mesh_keeps_a_closed_component() {
         .expect("quantized manifold remains closed");
     assert!(!normalized.positions.is_empty());
     assert!(!normalized.indices.is_empty());
+}
+
+#[test]
+fn malformed_kernel_triangles_are_kernel_errors() {
+    let disc = bridge_disc();
+    let out_of_range = RobustMeshPart {
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        indices: vec![0, 1, 7],
+    };
+    let incomplete = RobustMeshPart {
+        positions: out_of_range.positions.clone(),
+        indices: vec![0, 1, 2, 0],
+    };
+
+    assert!(matches!(
+        cap_triangle_indices(&out_of_range, disc, 1.0),
+        Err(RobustCsgError::Kernel { .. })
+    ));
+    assert!(matches!(
+        cap_triangle_indices(&incomplete, disc, 1.0),
+        Err(RobustCsgError::Kernel { .. })
+    ));
 }
