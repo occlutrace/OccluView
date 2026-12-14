@@ -41,10 +41,12 @@ const MAX_PENDING_TOUCHED_VERTICES: usize = 250_000;
 /// Dirty pick triangles above this bound trigger a refit of the dynamic pick mesh.
 const MAX_DYNAMIC_PICK_TRIANGLES: usize = 100_000;
 
-/// Whether a non-blocking surface read should retain or clear display state.
+/// Why a live-surface read returned no hit.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SculptSurfaceQueryError {
+    /// A pick or shadow lock is busy; retry on the next frame.
     Busy,
+    /// A pick or shadow lock is poisoned; the read cannot recover.
     Unavailable,
 }
 
@@ -399,7 +401,8 @@ impl WorkerState {
         }
     }
 
-    /// Re-queue a drained update the frame path could not apply; never blocks.
+    /// Re-queue a drained update the frame path could not apply; never blocks,
+    /// and a busy publication or backlog lock marks the next drain as a full sync.
     fn restore_update(&self, update: SculptUpdate) {
         let _publish = match self.publish_boundary.try_lock() {
             Ok(publish) => publish,
@@ -641,6 +644,8 @@ impl SculptWorker {
         accepted
     }
 
+    /// Queue the commit of the open stroke; `true` when no stroke is open,
+    /// `false` when the queue is full or shut down.
     pub(crate) fn finish_stroke(&self) -> bool {
         self.queue.push_finish()
     }
@@ -653,6 +658,8 @@ impl SculptWorker {
         self.state.geometry_dirty.load(Ordering::Acquire)
     }
 
+    /// Clear the uncommitted flag when `geometry_revision` is still the newest;
+    /// a busy publication lock leaves it set.
     pub(crate) fn mark_geometry_committed(&self, geometry_revision: u64) {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return;
@@ -663,7 +670,8 @@ impl SculptWorker {
         }
     }
 
-    /// Copy the latest display arrays; `None` while a worker mutation is in flight.
+    /// Copy the latest display arrays; `None` while a worker mutation is in flight
+    /// or a lock is poisoned.
     pub(crate) fn live_geometry(&self) -> Option<(Vec<Vertex>, Vec<u32>)> {
         let before = self.state.geometry_revision.load(Ordering::Acquire);
         if !before.is_multiple_of(2) {
@@ -679,7 +687,8 @@ impl SculptWorker {
         (before == after).then_some((vertices, indices))
     }
 
-    /// Read the hit and interpolated normal; `Busy` means a write is in flight.
+    /// Read the hit and interpolated normal; `Ok(None)` when no triangle is hit,
+    /// `Busy` while a worker mutation holds the lock, `Unavailable` when it is poisoned.
     pub(crate) fn pick_local_surface(
         &self,
         origin: Vec3,
@@ -736,6 +745,8 @@ impl SculptWorker {
         Ok(Some((triangle, point, normal)))
     }
 
+    /// Take the latched failure; `None` while the error lock is busy, so the
+    /// caller retries on a later frame.
     pub(crate) fn take_error(&self) -> Option<SculptFailure> {
         match self.state.error.try_lock() {
             Ok(mut error) => error.take(),
@@ -757,8 +768,9 @@ impl SculptWorker {
         self.state.take_ordered_outputs()
     }
 
+    /// Whether no command or output is pending; a contended lock reports
+    /// non-quiescent so Done and undo wait for the next frame.
     pub(crate) fn is_quiescent(&self) -> bool {
-        // Any undrained slot blocks Done/undo; contention reports busy.
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return false;
         };
