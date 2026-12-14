@@ -7,18 +7,23 @@
 //! or while an Edit session blocks an Append, and the workspace memory budget is
 //! rechecked before a scene is installed.
 
+use std::path::PathBuf;
+use std::sync::mpsc;
+use std::time::Instant;
+
+use anyhow::Result;
+use eframe::egui;
+use occluview_core::Scene;
+
 use super::workspace::loading::DecoderPoll;
 use super::{
-    AppErrorAction, AppErrorDialog, FOREGROUND_PULSE_DURATION, LoadQueueCameraReset, PathBuf,
-    PendingReplaceOpen, Scene, SceneContext, SceneLoadMode, combine_loaded_scene, egui,
-    load_error_dialog, load_failure_summary, load_status_message,
+    AppErrorAction, AppErrorDialog, FOREGROUND_PULSE_DURATION, LoadQueueCameraReset,
+    PendingReplaceOpen, SceneContext, SceneLoadMode, combine_loaded_scene, load_error_dialog,
+    load_failure_summary, load_status_message,
 };
 use super::load_errors::redact_paths_from_failure;
 use crate::desktop::single_instance;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
-use anyhow::Result;
-use std::sync::mpsc;
-use std::time::Instant;
 
 #[derive(Clone, Copy)]
 struct LoadAuthorization {
@@ -73,14 +78,7 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(|pending| pending.scene_key == self.scene_key)
         {
-            self.loader.supersede_scene(self.scene_key);
-            self.ui.pending_replace_open = Some(PendingReplaceOpen {
-                scene_key: self.scene_key,
-                paths: paths.to_vec(),
-                source,
-                requested_at,
-            });
-            self.scene_ui.status_message = None;
+            self.park_pending_replace(paths, source, requested_at);
             return;
         }
 
@@ -89,14 +87,7 @@ impl SceneContext<'_> {
             && !self.ui.modal_dialog_open()
             && self.document.replacement_needs_guard()
         {
-            self.loader.supersede_scene(self.scene_key);
-            self.ui.pending_replace_open = Some(PendingReplaceOpen {
-                scene_key: self.scene_key,
-                paths: paths.to_vec(),
-                source,
-                requested_at,
-            });
-            self.scene_ui.status_message = None;
+            self.park_pending_replace(paths, source, requested_at);
             return;
         }
 
@@ -112,6 +103,23 @@ impl SceneContext<'_> {
                 dirty_at_request: !defer_guard && self.document.replacement_needs_guard(),
             },
         );
+    }
+
+    /// Park a Replace behind the unsaved-work guard; the confirmation starts it.
+    fn park_pending_replace(
+        &mut self,
+        paths: &[PathBuf],
+        source: &'static str,
+        requested_at: Instant,
+    ) {
+        self.loader.supersede_scene(self.scene_key);
+        self.ui.pending_replace_open = Some(PendingReplaceOpen {
+            scene_key: self.scene_key,
+            paths: paths.to_vec(),
+            source,
+            requested_at,
+        });
+        self.scene_ui.status_message = None;
     }
 
     /// Start the Replace the scene-keyed guard authorized, or park it while an Edit session is busy.
