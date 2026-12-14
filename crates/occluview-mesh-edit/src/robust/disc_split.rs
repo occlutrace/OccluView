@@ -115,6 +115,8 @@ pub fn split_prepared_with_separator_disc(
 }
 
 /// Split one raw mesh with an identity placement; preparation runs every call.
+/// # Errors
+/// Returns [`RobustCsgError`] for a rejected mesh or placement, a missed, spanning or unexpected cut, an unsupported shell winding, or a kernel failure.
 pub fn split_with_separator_disc(
     mesh: &RobustMesh,
     disc: SeparatorDisc,
@@ -124,6 +126,8 @@ pub fn split_with_separator_disc(
 }
 
 /// Rebuild a closed mesh after storage-position quantization.
+/// # Errors
+/// Returns [`RobustCsgError`] for rejected triangle data, a kernel failure, or malformed kernel output.
 pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, RobustCsgError> {
     let manifold = manifold_from_mesh(mesh)?;
     part_from_manifold(manifold)

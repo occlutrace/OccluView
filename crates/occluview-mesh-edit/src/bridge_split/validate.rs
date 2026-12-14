@@ -1,8 +1,7 @@
 use glam::DVec3;
 
-use crate::numeric::finite_f64_to_f32;
 use super::BridgeSplitRequest;
-
+use crate::numeric::finite_f64_to_f32;
 use crate::topology::{canonical_topology, indexed_topology, CanonicalTopology, TopologyWeldPolicy};
 use crate::topology_analysis::{connected_components, edge_incidence, topology_defects};
 use crate::{validate_face_edit_buffers, BridgeSplitError, MeshEditBuffers, MeshEditError};
@@ -41,7 +40,7 @@ pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), 
 
 /// Validate one Bridge Split output part and return its edge-connected component count.
 /// # Errors
-/// Returns [`BridgeSplitError`] for malformed, empty, open, non-manifold or misoriented geometry.
+/// Returns [`BridgeSplitError`] for malformed buffers, a non-finite position, UV or normal, or empty, degenerate, open, non-manifold or misoriented geometry.
 pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, BridgeSplitError> {
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
     if mesh.indices.is_empty() {
@@ -77,7 +76,6 @@ pub(super) fn prepare_bridge_split(
 fn validate_closed_topology(
     mesh: &MeshEditBuffers,
 ) -> Result<(CanonicalTopology, usize), BridgeSplitError> {
-    let position_topology = canonical_topology(mesh, TopologyWeldPolicy::PositionOnly)?;
     let collapsed_faces = mesh
         .indices
         .as_chunks::<3>()
@@ -101,6 +99,7 @@ fn validate_closed_topology(
         return Ok((indexed, components));
     }
 
+    let position_topology = canonical_topology(mesh, TopologyWeldPolicy::PositionOnly)?;
     let components = closed_manifold_component_count(&position_topology)?;
     Ok((position_topology, components))
 }
