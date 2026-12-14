@@ -8,6 +8,7 @@
 
 mod commands;
 mod export;
+mod png_output;
 
 use anyhow::{Result, anyhow};
 use std::ffi::OsString;
@@ -121,14 +122,14 @@ fn take_utf8_argument(args: &mut impl Iterator<Item = OsString>, option: &str) -
 }
 
 fn print_usage() {
-    println!("{}", USAGE_TEXT);
+    println!("{USAGE_TEXT}");
 }
 
 fn print_usage_with_error() {
-    eprintln!("{}", USAGE_TEXT);
+    eprintln!("{USAGE_TEXT}");
 }
 
-const USAGE_TEXT: &'static str = "occluview-cli - headless OccluView\n\
+const USAGE_TEXT: &str = "occluview-cli - headless OccluView\n\
          \n\
          USAGE:\n    \
          occluview-cli <SUBCOMMAND> [ARGS]\n\

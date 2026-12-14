@@ -2,10 +2,8 @@
 
 use super::{FileArgument, take_file_argument};
 use crate::commands::close_holes::parse_limit_mm;
-use crate::commands::thumbnail::{
-    implicit_thumbnail_path, normalize_thumbnail_output_path, validate_thumbnail_size,
-    write_thumbnail_atomically,
-};
+use crate::commands::thumbnail::validate_thumbnail_size;
+use crate::png_output::{implicit_path, normalize_path, write_atomically};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -77,11 +75,11 @@ fn close_holes_limit_zero_is_refused() {
 #[test]
 fn thumbnail_output_is_png_and_does_not_duplicate_its_extension() {
     assert_eq!(
-        normalize_thumbnail_output_path(PathBuf::from("scan.png.png")).expect("png"),
+        normalize_path(PathBuf::from("scan.png.png")).expect("png"),
         PathBuf::from("scan.png")
     );
-    assert!(normalize_thumbnail_output_path(PathBuf::from("scan.jpg")).is_err());
-    assert!(normalize_thumbnail_output_path(PathBuf::from("scan")).is_err());
+    assert!(normalize_path(PathBuf::from("scan.jpg")).is_err());
+    assert!(normalize_path(PathBuf::from("scan")).is_err());
 }
 
 #[test]
@@ -91,7 +89,7 @@ fn thumbnail_overwrite_publishes_a_complete_png_without_a_temp_sibling() {
     std::fs::write(&destination, b"previous thumbnail").expect("seed thumbnail");
     let image = image::RgbaImage::from_pixel(3, 2, image::Rgba([12, 34, 56, 255]));
 
-    write_thumbnail_atomically(&destination, &image, true).expect("publish thumbnail");
+    write_atomically(&destination, &image, true).expect("publish thumbnail");
 
     let decoded = image::open(&destination).expect("decode published thumbnail");
     assert_eq!(decoded.width(), 3);
@@ -115,7 +113,7 @@ fn implicit_thumbnail_naming_never_returns_an_occupied_destination() {
         };
         std::fs::write(directory.path().join(name), b"existing image").expect("seed image");
     }
-    let destination = implicit_thumbnail_path(&directory.path().join("scan.obj"));
+    let destination = implicit_path(&directory.path().join("scan.obj"));
     assert!(
         destination.is_err(),
         "exhausted implicit output names must refuse to overwrite"
@@ -129,12 +127,12 @@ fn implicit_thumbnail_naming_never_returns_an_occupied_destination() {
 #[test]
 fn implicit_thumbnail_publication_preserves_a_file_created_during_rendering() {
     let directory = tempfile::tempdir().expect("temp directory");
-    let destination = implicit_thumbnail_path(&directory.path().join("scan.obj"))
+    let destination = implicit_path(&directory.path().join("scan.obj"))
         .expect("implicit name");
     std::fs::write(&destination, b"companion created during rendering")
         .expect("concurrent image");
     let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]));
-    let result = write_thumbnail_atomically(&destination, &image, false);
+    let result = write_atomically(&destination, &image, false);
     assert!(
         result.is_err(),
         "implicit output must refuse a publication collision"

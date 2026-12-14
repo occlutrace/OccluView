@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use crate::export;
 use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
 
+/// Parse `--limit-mm` as a finite, positive rim perimeter cap in millimeters.
 pub(crate) fn parse_limit_mm(arguments: &str) -> Result<f32> {
     let limit: f32 = arguments.parse().context("--limit-mm must be a number")?;
     if !limit.is_finite() || limit <= 0.0 {
