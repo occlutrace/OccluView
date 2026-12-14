@@ -1,5 +1,3 @@
-//! Cache-safe placeholder verdicts for thumbnail requests.
-
 use occluview_formats::FormatError;
 use occluview_render::ThumbnailSpec;
 
@@ -19,7 +17,6 @@ pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> V
     placeholder_thumbnail(spec)
 }
 
-/// Only corrupt-data format errors get the corrupt badge.
 pub(super) fn placeholder_kind_for_error(error: &ThumbnailError) -> PlaceholderKind {
     match error {
         ThumbnailError::Format(format_error) => match format_error {

@@ -11,8 +11,6 @@ use common::{
 use occluview_core::MeshTexture;
 use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
 
-/// A 2x2 checkerboard with two red and two green texels; the test does not depend
-/// on which texel reaches which corner.
 fn checkerboard_texture() -> MeshTexture {
     MeshTexture::new(
         2,

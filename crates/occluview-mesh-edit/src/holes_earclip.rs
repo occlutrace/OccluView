@@ -87,7 +87,7 @@ pub(crate) fn ear_clip_cap(
     Ok(cap_triangles)
 }
 
-/// Push `global` as a `u32` index; `MalformedMesh` past `u32::MAX`.
+/// Push `global` as a `u32` index.
 pub(crate) fn push_cap_index(
     new_indices: &mut Vec<u32>,
     global: usize,
