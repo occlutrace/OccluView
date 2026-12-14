@@ -521,3 +521,26 @@ fn binary_non_finite_vertex_coordinate_is_refused() {
         "unexpected refusal: {error}"
     );
 }
+
+#[test]
+fn binary_integral_float_list_counts_and_indices_are_accepted() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      element face 1\n\
+                      property list float int vertex_indices\n\
+                      end_header\n"
+        .to_vec();
+    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    bytes.extend_from_slice(&3.0_f32.to_le_bytes());
+    for index in [0_i32, 1, 2] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+    let parsed = header::parse(&bytes).expect("header");
+    let mesh = read_le(&parsed).expect("integral float list count");
+    assert_eq!(mesh.triangle_count(), 1);
+}
