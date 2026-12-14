@@ -204,7 +204,7 @@ pub(super) fn read_artifact(path: &Path, max_bytes: u64) -> Result<Vec<u8>, Upda
     Ok(bytes)
 }
 
-/// Create a missing download directory with mode `0o700`; on Unix, refuse an unsafe one.
+/// Create a missing download directory; on Unix, use mode `0o700` and refuse an unsafe existing one.
 pub(super) fn prepare_download_dir(dest_dir: &Path) -> Result<(), UpdateError> {
     #[cfg(unix)]
     {
