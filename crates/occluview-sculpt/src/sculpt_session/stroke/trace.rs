@@ -9,8 +9,10 @@ use crate::sculpt_session::{diag, visible_ray};
 
 use super::*;
 
+/// Knife dab spacing as a share of the brush radius.
 const KNIFE_SPACING_SHARE: f64 = 0.10;
 
+/// Ball and cylinder dab spacing as a share of the brush radius.
 const BALL_SPACING_SHARE: f64 = 0.15;
 
 /// Floor for dab spacing and path sampling, in millimeters.
@@ -27,6 +29,7 @@ pub fn tip_dab_spacing_mm(tip: TipStamp, radius_mm: f64) -> f64 {
     (radius_mm.abs() * share).max(MIN_SPACING_MM)
 }
 
+/// Path sample spacing as a share of the brush radius, floored at `MIN_SPACING_MM`.
 const PATH_SAMPLE_SHARE: f64 = 0.5;
 
 /// Reach limit in millimeters before the radius floor is applied.
@@ -36,8 +39,10 @@ const MIN_STEP_TRAVEL_SHARE: f64 = 2.0;
 
 const MAX_STEP_TRAVEL_SHARE: f64 = 4.0;
 
+/// Tail-start raycasts attempted after a jump longer than the reach.
 const STRETCH_START_TRIES: usize = 3;
 
+/// Bisection depth for a path segment rejected by `hits_are_continuous`.
 const PATH_REFINE_DEPTH: u32 = 3;
 
 enum PathTrace {
@@ -58,8 +63,9 @@ impl SculptSession {
             .max(radius * MIN_STEP_TRAVEL_SHARE)
     }
 
-    /// Whether the next hit is within `max(0.6, 0.8 * |radius|, 8 * |spacing|)` and has
-    /// normal cosine at least -0.35; a degenerate normal on either side counts as continuous.
+    /// Whether the next hit is at a finite distance at most
+    /// `max(0.6, 0.8 * |radius|, 8 * |spacing|)` and has normal cosine at least -0.35;
+    /// a degenerate normal on either side passes the normal test.
     fn hits_are_continuous(
         previous: (DVec3, DVec3),
         hit: DVec3,
@@ -124,10 +130,11 @@ impl SculptSession {
         )
     }
 
-    /// One call is one step and returns at most one journal slice. The sweep path
-    /// carries across calls; different `clip_planes` contents drop it, as does a near
-    /// or far change while the previous or new far bound is infinite. A non-positive
-    /// or non-finite `radius` or `strength` leaves the surface unchanged.
+    /// One call is one step and returns at most one journal slice. `constraints` bounds the
+    /// visible ray interval and clip halfspaces; `hold` dabs once at the endpoint without
+    /// sweeping. The sweep path carries across calls; different `clip_planes` contents drop
+    /// it, as does a near or far change while the previous or new far bound is infinite. A
+    /// non-positive or non-finite `radius` or `strength` leaves the surface unchanged.
     #[expect(
         clippy::too_many_arguments,
         reason = "the public step entry point keeps the brush fields in one call"
@@ -423,8 +430,9 @@ impl SculptSession {
         ))
     }
 
-    /// Sample the pointer path into `dab_path` with interpolated rays; a long jump
-    /// starts at a recent tail.
+    /// Sample the pointer path into `dab_path` with interpolated rays from
+    /// `previous.hit` to `end`. A jump longer than the reach starts at a tail within
+    /// reach of `end` or returns `PathTrace::TooFar`.
     #[expect(
         clippy::too_many_arguments,
         reason = "the sample walk keeps the ray, scale and endpoint in one call"
@@ -547,8 +555,9 @@ impl SculptSession {
         Ok(Some((hit, normal, triangle)))
     }
 
-    /// Append `to` after `from`, bisecting the ray interval while hits are too far apart.
-    /// Returns false when a gap stays open; samples for the reachable prefix are kept.
+    /// Append `to` after `from`, bisecting the ray interval while
+    /// `hits_are_continuous` rejects the pair. Returns false when the pair stays
+    /// discontinuous or a bisected ray misses; samples for the reachable prefix are kept.
     #[expect(
         clippy::too_many_arguments,
         reason = "recursion carries the same ray and scale context"
