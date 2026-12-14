@@ -1,4 +1,4 @@
-#![allow(clippy::float_cmp)]
+#![expect(clippy::float_cmp)] // A drained wheel must leave the camera height unchanged.
 
 use eframe::egui;
 

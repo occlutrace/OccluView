@@ -413,7 +413,7 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::float_cmp)]
+    #![expect(clippy::float_cmp)] // Exact camera height equality asserts an unchanged or default height.
 
     use super::{pan_camera_from_point_scroll, zoom_camera_from_wheel};
     use crate::app_settings::ScrollBehavior;

@@ -1,11 +1,16 @@
-#![allow(clippy::expect_used)]
+#![expect(clippy::expect_used)] // Fixtures and widget lookups use expect on known values.
 
-use super::app_test_support::named_scene;
+use std::path::PathBuf;
+
+use eframe::egui;
+use glam::vec3;
+
+use crate::viewer::project_world_to_viewport;
+
+use super::app_test_support::{named_scene, test_app};
 use super::workspace::commands::SplitSide;
 use super::workspace::layout::WorkspaceLayout;
-use super::OccluViewApp;
-use eframe::egui;
-use std::path::PathBuf;
+use super::{home_camera_for_scene, OccluViewApp, RenderedFrame};
 
 fn key_event(key: egui::Key) -> egui::Event {
     egui::Event::Key {
@@ -18,7 +23,7 @@ fn key_event(key: egui::Key) -> egui::Event {
 }
 
 // AccessKit reports f64 bounds while egui positions widgets in f32.
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation)]
 fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     egui::pos2(
         bounds.x0.midpoint(bounds.x1) as f32,
@@ -59,11 +64,11 @@ fn run_frame(
 
 fn app_with_viewport(ctx: &egui::Context) -> OccluViewApp {
     let mut app = OccluViewApp::new_for_tests(ctx.clone());
-    let model = super::app_test_support::named_scene("surface", 0.0);
+    let model = named_scene("surface", 0.0);
     let scene = &mut app.workspace.scenes[0];
-    scene.render.camera = Some(super::home_camera_for_scene(&model));
+    scene.render.camera = Some(home_camera_for_scene(&model));
     scene.document.scene = Some(std::sync::Arc::new(model));
-    scene.render.rendered = Some(super::RenderedFrame {
+    scene.render.rendered = Some(RenderedFrame {
         texture: ctx.load_texture(
             "viewport",
             egui::ColorImage::filled([1, 1], egui::Color32::GRAY),
@@ -159,7 +164,7 @@ fn viewport_right_click_layer_menu_toggles_the_picked_layer_wireframe() {
     let camera = app.workspace.scenes[0].render.camera.expect("camera");
     let canvas = egui::Rect::from_min_max(egui::pos2(0.0, 30.0), egui::pos2(1000.0, 800.0));
     let (point, _) =
-        crate::viewer::project_world_to_viewport(&camera, canvas, glam::vec3(0.25, 0.25, 0.0))
+        project_world_to_viewport(&camera, canvas, vec3(0.25, 0.25, 0.0))
             .expect("surface projects");
     run_frame(&mut app, &ctx, vec![]);
     run_frame(&mut app, &ctx, vec![egui::Event::PointerMoved(point)]);
@@ -227,10 +232,10 @@ fn viewport_middle_drag_and_wheel_change_only_the_target_scene() {
         .expect("texture")
         .texture
         .clone();
-    let model = super::app_test_support::named_scene("peer", 5.0);
+    let model = named_scene("peer", 5.0);
     app.workspace.scenes[1].render.camera = camera;
     app.workspace.scenes[1].document.scene = Some(std::sync::Arc::new(model));
-    app.workspace.scenes[1].render.rendered = Some(super::RenderedFrame {
+    app.workspace.scenes[1].render.rendered = Some(RenderedFrame {
         texture,
         pixels: vec![128, 128, 128, 255],
         size_px: [1, 1],
@@ -441,7 +446,7 @@ fn focused_divider_cancels_with_escape_and_defers_f6_until_release() {
 
 #[test]
 fn right_pane_tools_do_not_reserve_an_invisible_second_layers_panel() {
-    let mut app = super::app_test_support::test_app("shared-layers-tool-footprint");
+    let mut app = test_app("shared-layers-tool-footprint");
     if let Some(mut scene) = app.active_context() {
         scene.queue_new_scene(SplitSide::Right);
     }
