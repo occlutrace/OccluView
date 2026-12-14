@@ -29,8 +29,9 @@ pub struct ContactLaw {
     /// Penetration depth mapped to the red stop, in millimeters;
     /// [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Deepest penetration depth among the law's own stops, in millimeters.
-    /// [`ContactScale`] scales each negative stop from `stops` directly.
+    /// Magnitude of the deepest stop in `stops`, in millimeters. Runtime
+    /// scaling can move or cap that stop; [`ContactScale::stop_mm`] is the
+    /// authoritative value.
     pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending from the far edge to the
     /// deepest stop.

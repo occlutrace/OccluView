@@ -1,6 +1,5 @@
-//! The measurement: every vertex of one surface against the other.
-//! Positive is the Euclidean gap in millimeters, negative the normal-projected
-//! penetration depth; [`NO_CONTACT_MM`] means unmeasured.
+//! Per-vertex probe, settings, diagnostics, and the assembled field. The sign
+//! convention and units are defined on [`compute_contact_field`].
 
 use std::time::Instant;
 
@@ -78,9 +77,9 @@ pub struct ContactField {
 /// penetration, so the same overlap then reports its Euclidean gap, not a
 /// negated depth.
 ///
-/// `Soup::mask` excludes a surface's triangles from the index built for the
-/// opposite surface. It does not filter that surface's own vertices from the
-/// field or the subject's triangles from the statistics.
+/// `Soup::mask` drops any triangle with an excluded vertex from the index
+/// built from that soup. It does not remove that soup's vertices from probing,
+/// or the subject's triangles from the statistics pass.
 ///
 /// Cancellation is advisory. A run cancelled before it starts measures
 /// nothing; a run cancelled during probing returns whatever was measured,
