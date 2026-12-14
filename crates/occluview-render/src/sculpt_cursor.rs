@@ -29,7 +29,7 @@ pub enum SculptToolShape {
     Cone = 0,
     /// Straight-walled profile at the full radius.
     Cylinder = 1,
-    /// Narrow tapered profile at `0.45` of the base radius.
+    /// Tapered profile at `0.45` of the base radius unless flattened.
     Knife = 2,
 }
 
@@ -49,7 +49,7 @@ pub enum SculptFeedbackStyle {
 pub struct SculptBrushUniform {
     /// Footprint center in world space.
     pub center: [f32; 3],
-    /// Falloff radius in world units; non-positive or NaN hides the field.
+    /// Falloff radius in world units; non-positive or NaN yields a zero field.
     pub radius: f32,
     /// Surface normal at the center, used to orient the dashed rim.
     pub normal: [f32; 3],
@@ -71,11 +71,11 @@ pub struct SculptBrushUniform {
     pub knife_axis_min_length: f32,
     /// Rim style: `0` solid, `1` dashed.
     pub edge_style: u32,
-    /// Padding to a 16-byte stride; unread by the shader.
+    /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_0: u32,
-    /// Padding to a 16-byte stride; unread by the shader.
+    /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_1: u32,
-    /// Padding to a 16-byte stride; unread by the shader.
+    /// Padding to the 96-byte uniform size; unread by the shader.
     pub padding_2: u32,
 }
 
