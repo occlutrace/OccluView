@@ -45,6 +45,20 @@ fn nearest_radius_boundary_is_inclusive() {
 }
 
 #[test]
+fn huge_finite_radius_returns_the_true_nearest_point() {
+    let (positions, indices) = plane(32, 0.25);
+    let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let hit = index
+        .nearest(DVec3::new(4.0, 4.0, 1.0), f64::MAX)
+        .expect("the plane is within any finite radius");
+    assert!(
+        (hit.point - DVec3::new(4.0, 4.0, 0.0)).length() < 1e-9,
+        "expected the foot at (4, 4, 0), got {:?}",
+        hit.point
+    );
+}
+
+#[test]
 fn the_normal_is_the_geometric_plane_normal() {
     let (positions, indices) = plane(4, 1.0);
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
