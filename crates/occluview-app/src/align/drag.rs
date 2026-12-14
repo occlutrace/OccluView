@@ -49,9 +49,10 @@ pub(crate) fn mm_per_pixel(orthographic_height: f32, viewport_height: f32) -> f3
 /// How short a constrained axis, or how flat a plane, may look and still be dragged.
 const MIN_CONSTRAINT_FORESHORTENING: f32 = 0.2;
 
-/// Motion inside a constraint that keeps the scan under the cursor.
-/// `delta` is cursor travel across the view plane and `toward_viewer` its normal.
-/// A plane seen edge-on slides only along the line the view shares with it.
+/// World translation, in millimeters, for cursor motion along `constraint`.
+/// `delta` is cursor travel across the view plane, in millimeters, and `toward_viewer`
+/// the view-plane normal. A plane seen edge-on slides only along the line the view
+/// shares with it.
 pub(crate) fn constrain_translation(
     delta: Vec3,
     constraint: DragConstraint,
@@ -110,7 +111,8 @@ pub(crate) fn screen_delta_to_world(
 const MAX_GRAB_RADII: f32 = 4.0;
 
 /// The camera axes and the scan as it stands, for one Ctrl-drag step.
-/// The axes are world vectors; `centre` and `radius` are in millimeters.
+/// The axes are world vectors; `centre` is the scan bound center and `radius` its bound
+/// radius, both in millimeters.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct TurnFrame {
     pub(crate) toward_viewer: Vec3,
@@ -137,7 +139,8 @@ impl TurnFrame {
     }
 }
 
-/// Point on the turn ball above a view-plane offset; outside the outline the surface continues without reaching the view plane.
+/// Point on the turn ball above a view-plane offset; outside the outline the surface
+/// continues without reaching the view plane.
 fn ball_point(offset: glam::Vec2, radius: f32) -> Vec3 {
     let reach = offset.length();
     let height = if reach < radius * std::f32::consts::FRAC_1_SQRT_2 {
