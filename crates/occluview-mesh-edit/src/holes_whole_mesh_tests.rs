@@ -1,9 +1,12 @@
-//! Fill-holes scenarios: default fill, pinch and shared rims, seams, pinholes,
+//! Whole-mesh fill scenarios: default fill, pinch and shared rims, seams,
 //! attribute blending, termination, the sole-rim border rule, and healing reports.
 
-use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology, fill_holes};
-use glam::Vec3;
 use std::collections::HashSet;
+
+use glam::Vec3;
+
+use crate::test_support::open_edge_count;
+use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology, fill_holes};
 
 fn v(p: [f32; 3]) -> EditVertex {
     EditVertex::at(p)
@@ -15,23 +18,6 @@ fn tri_mesh(vertices: Vec<EditVertex>, indices: Vec<u32>) -> MeshEditBuffers {
         indices,
         topology: MeshTopology::TriangleMesh,
     }
-}
-
-fn boundary_edge_count(indices: &[u32]) -> usize {
-    let mut directed = HashSet::new();
-    for triangle in indices.as_chunks::<3>().0 {
-        for edge in [
-            (triangle[0], triangle[1]),
-            (triangle[1], triangle[2]),
-            (triangle[2], triangle[0]),
-        ] {
-            directed.insert(edge);
-        }
-    }
-    directed
-        .iter()
-        .filter(|(a, b)| !directed.contains(&(*b, *a)))
-        .count()
 }
 
 /// Square bowl (apex plus 4-vertex rim) used by the bowl and seam fixtures.
@@ -257,7 +243,7 @@ fn three_fans_meeting_at_one_vertex_all_close() {
 
     let result = fill_holes(&mesh, None, guard_off()).expect("three-fan fill");
     assert_eq!(result.report.filled_holes, 3);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 }
 
 #[test]
@@ -287,7 +273,7 @@ fn two_holes_joined_through_a_shared_interior_edge_close_as_one() {
     let result = fill_holes(&mesh, None, guard_off()).expect("joined-hole fill");
     assert_eq!(result.report.filled_holes, 1, "one composite hole");
     assert!(result.report.warnings.is_empty());
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 }
 
 #[test]
@@ -304,7 +290,7 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     );
     let result = fill_holes(&tetra, None, guard_off()).expect("tetra fill");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 
     // Square bowl.
     let mut vertices = Vec::new();
@@ -323,7 +309,7 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     let bowl = tri_mesh(vertices, indices);
     let result = fill_holes(&bowl, None, guard_off()).expect("bowl fill");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 
     // Pentagon fan from an apex.
     let mut vertices = Vec::new();
@@ -339,7 +325,7 @@ fn tiny_rims_of_three_four_and_five_edges_close_watertight() {
     let penta = tri_mesh(vertices, indices);
     let result = fill_holes(&penta, None, guard_off()).expect("pentagon fill");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 }
 
 #[test]
@@ -380,7 +366,7 @@ fn unwelded_duplicate_position_seam_closes_watertight() {
     // The projection self-overlaps, so the minimum-weight fallback closes the rim.
     assert_eq!(result.report.filled_holes, 1, "seam slit closes");
     assert_eq!(result.report.skipped_damaged_rims, 0);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 }
 
 #[test]
@@ -405,7 +391,7 @@ fn rim_with_duplicate_position_but_distinct_indices_on_one_loop_still_closes() {
     let mesh = tri_mesh(vertices, indices);
     let result = fill_holes(&mesh, None, guard_off()).expect("dup-position rim fill");
     assert_eq!(result.report.filled_holes, 1);
-    assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+    assert_eq!(open_edge_count(&result.mesh.indices), 0);
 }
 
 #[test]
@@ -443,7 +429,7 @@ fn fifty_pinholes_in_a_plane_all_close_while_the_border_stays() {
     assert_eq!(result.report.skipped_border_rims, 1, "plane border only");
     assert_eq!(result.report.skipped_damaged_rims, 0);
     assert_eq!(
-        boundary_edge_count(&result.mesh.indices),
+        open_edge_count(&result.mesh.indices),
         4 * side,
         "only the outer border remains open"
     );
@@ -521,7 +507,7 @@ fn dense_zigzag_rim_terminates_quickly_and_reports_once() {
         "the rim either fills or warns, exactly once"
     );
     if filled == 1 {
-        assert_eq!(boundary_edge_count(&result.mesh.indices), 0);
+        assert_eq!(open_edge_count(&result.mesh.indices), 0);
     }
     // Generous bound; it only guards against non-termination.
     assert!(
@@ -573,7 +559,7 @@ fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
 
     let mesh = tri_mesh(vertices, indices);
     assert!(
-        boundary_edge_count(&mesh.indices) == SEGMENTS,
+        open_edge_count(&mesh.indices) == SEGMENTS,
         "the fixture must have exactly one rim of {SEGMENTS} edges"
     );
 
@@ -585,7 +571,7 @@ fn the_sole_rim_of_a_closed_shell_is_a_hole_not_a_scan_border() {
     );
     assert_eq!(filled.report.filled_holes, 1);
     assert_eq!(
-        boundary_edge_count(&filled.mesh.indices),
+        open_edge_count(&filled.mesh.indices),
         0,
         "the shell must come back watertight"
     );
@@ -622,4 +608,22 @@ fn healing_reports_the_triangles_it_actually_deleted() {
         report.removed_triangles <= report.input_triangles,
         "cannot remove more triangles than went in"
     );
+}
+
+#[test]
+fn fill_holes_rejects_a_non_finite_vertex_position() {
+    // A closed tetrahedron with one non-finite corner.
+    let mesh = tri_mesh(
+        vec![
+            v([0.0, 0.0, 0.0]),
+            v([1.0, 0.0, 0.0]),
+            v([0.0, 1.0, 0.0]),
+            v([0.0, 0.0, f32::NAN]),
+        ],
+        vec![3, 1, 0, 3, 2, 1, 3, 0, 2, 0, 1, 2],
+    );
+    assert!(matches!(
+        fill_holes(&mesh, None, MeshEditOptions::default()),
+        Err(MeshEditError::MalformedMesh { .. })
+    ));
 }

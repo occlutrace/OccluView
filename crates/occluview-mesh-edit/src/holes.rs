@@ -69,8 +69,8 @@ pub(crate) struct FillLoopStats {
 ///
 /// # Errors
 ///
-/// Returns [`MeshEditError`] for a point cloud, malformed triangle buffers, an
-/// out-of-range selection or invalid options.
+/// Returns [`MeshEditError`] for a point cloud, malformed triangle buffers, a
+/// non-finite vertex position, an out-of-range selection or invalid options.
 pub fn fill_holes(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -98,6 +98,7 @@ fn validate_fill_inputs(
     options: MeshEditOptions,
 ) -> Result<(MeshEditOptions, FillInputCounts), MeshEditError> {
     let options = validate_mesh_edit_options(options)?;
+    super::validate::validate_finite_positions(&mesh.vertices)?;
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
     if let Some(selection) = selection {
         validate_selection_against_triangle_count(mesh.triangle_count(), selection)?;

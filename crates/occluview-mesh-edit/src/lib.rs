@@ -56,7 +56,7 @@ mod world_bridge_split;
 mod tests;
 
 #[cfg(test)]
-mod holes_matrix_tests;
+mod holes_whole_mesh_tests;
 
 #[cfg(test)]
 mod holes_region_tests;
