@@ -60,13 +60,18 @@ fn thumbnail_size_has_a_bounded_allocation_contract() {
 
 #[test]
 fn close_holes_limit_rejects_non_finite_and_negative_values() {
-    assert!(
-        (parse_limit_mm("0").expect("zero is a valid hard limit") - 0.0).abs() <= f32::EPSILON
-    );
     assert!((parse_limit_mm("15.5").expect("finite limit") - 15.5).abs() <= f32::EPSILON);
     assert!(parse_limit_mm("-1").is_err());
     assert!(parse_limit_mm("NaN").is_err());
     assert!(parse_limit_mm("inf").is_err());
+}
+
+#[test]
+fn close_holes_limit_zero_is_refused() {
+    let error = parse_limit_mm("0")
+        .expect_err("the kernel requires a positive perimeter")
+        .to_string();
+    assert!(error.contains("finite positive"), "{error}");
 }
 
 #[test]

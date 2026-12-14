@@ -3,12 +3,12 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use crate::export;
-use crate::{FileArgument, print_usage, take_file_argument, take_path_argument, take_utf8_argument};
+use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
 
 pub(crate) fn parse_limit_mm(arguments: &str) -> Result<f32> {
     let limit: f32 = arguments.parse().context("--limit-mm must be a number")?;
-    if !limit.is_finite() || limit < 0.0 {
-        return Err(anyhow!("--limit-mm must be a finite non-negative number"));
+    if !limit.is_finite() || limit <= 0.0 {
+        return Err(anyhow!("--limit-mm must be a finite positive number"));
     }
     Ok(limit)
 }
@@ -16,12 +16,8 @@ pub(crate) fn parse_limit_mm(arguments: &str) -> Result<f32> {
 /// `close-holes <file> -o out.stl [--limit-mm N]` - run Close Holes headlessly
 /// and print the resulting edit report.
 pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
-    let input: PathBuf = match take_file_argument(args, "close-holes")? {
-        FileArgument::Help => {
-            print_usage();
-            return Ok(());
-        }
-        FileArgument::Path(path) => path,
+    let Some(input) = take_file_or_usage(args, "close-holes")? else {
+        return Ok(());
     };
     let mut output: Option<PathBuf> = None;
     let mut limit_mm: Option<f32> = None;
