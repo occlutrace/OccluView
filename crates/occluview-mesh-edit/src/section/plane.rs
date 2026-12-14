@@ -1,6 +1,7 @@
 use glam::{DVec3, Vec3};
 use thiserror::Error;
 
+/// Largest accepted departure of the normal length from one.
 const UNIT_NORMAL_TOLERANCE: f32 = 1.0e-4;
 
 /// Rejected section plane input.
@@ -30,8 +31,9 @@ impl SectionPlane {
     /// Construct from an already unit-length `normal`.
     ///
     /// # Errors
-    ///
-    /// Returns [`SectionError::NonFinite`] when `normal` or `distance` is not finite, and [`SectionError::NonUnitNormal`] when `normal` length departs from one by more than the tolerance.
+    /// Returns [`SectionError::NonFinite`] when `normal` or `distance` is not finite.
+    /// Returns [`SectionError::NonUnitNormal`] when the normal length departs from
+    /// one by more than the accepted tolerance.
     pub fn new(normal: Vec3, distance: f32) -> Result<Self, SectionError> {
         validate_unit_normal(normal)?;
         if !distance.is_finite() {
@@ -51,7 +53,7 @@ impl SectionPlane {
     }
 }
 
-pub(super) fn validate_unit_normal(normal: Vec3) -> Result<(), SectionError> {
+fn validate_unit_normal(normal: Vec3) -> Result<(), SectionError> {
     if !normal.is_finite() {
         return Err(SectionError::NonFinite);
     }
