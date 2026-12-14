@@ -1,7 +1,8 @@
-use super::registry::{create_key, create_key_at, delete_tree, delete_value_at, set_string};
-use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 use windows::core::{h, HSTRING};
 use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
+
+use super::registry::{create_key, create_key_at, delete_tree, delete_value_at, set_string};
+use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 
 const FRIENDLY_NAME_H: &HSTRING = h!("OccluView Thumbnail Provider");
 const PREVIEW_FRIENDLY_NAME_H: &HSTRING = h!("OccluView Preview Handler");

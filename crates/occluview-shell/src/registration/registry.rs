@@ -21,9 +21,9 @@ impl Drop for RegistryKey {
 }
 
 // Missing keys and values are success on unregister paths.
-pub(super) const ERROR_SUCCESS: u32 = 0;
-pub(super) const ERROR_FILE_NOT_FOUND: u32 = 2;
-pub(super) const ERROR_PATH_NOT_FOUND: u32 = 3;
+const ERROR_SUCCESS: u32 = 0;
+const ERROR_FILE_NOT_FOUND: u32 = 2;
+const ERROR_PATH_NOT_FOUND: u32 = 3;
 
 pub(super) fn create_key(subkey: &HSTRING) -> windows::core::Result<RegistryKey> {
     create_key_at(HKEY_CLASSES_ROOT, subkey)
@@ -40,13 +40,11 @@ pub(super) fn create_key_at(root: HKEY, subkey: &HSTRING) -> windows::core::Resu
     }
 }
 
-pub(super) fn open_key_for_value_update(
-    subkey: &HSTRING,
-) -> windows::core::Result<Option<RegistryKey>> {
+fn open_key_for_value_update(subkey: &HSTRING) -> windows::core::Result<Option<RegistryKey>> {
     open_key_for_value_update_at(HKEY_CLASSES_ROOT, subkey)
 }
 
-pub(super) fn open_key_for_value_update_at(
+fn open_key_for_value_update_at(
     root: HKEY,
     subkey: &HSTRING,
 ) -> windows::core::Result<Option<RegistryKey>> {
@@ -75,10 +73,7 @@ pub(super) fn set_string(
     name: Option<&HSTRING>,
     value: &HSTRING,
 ) -> windows::core::Result<()> {
-    let name_pcwstr = match name {
-        Some(n) => PCWSTR(n.as_ptr()),
-        None => PCWSTR::null(),
-    };
+    let name_pcwstr = value_name_pcwstr(name);
     // Include the trailing NUL wide char in the byte length.
     let units: &[u16] = value;
     let byte_len = (units.len() + 1) * 2;
@@ -183,7 +178,7 @@ pub(super) fn key_default_matches(
     Ok(current.as_ref().is_some_and(|value| value == expected))
 }
 
-pub(super) fn query_string_value(
+fn query_string_value(
     hkey: HKEY,
     name: Option<&HSTRING>,
 ) -> windows::core::Result<Option<HSTRING>> {
@@ -248,7 +243,7 @@ pub(super) fn delete_tree(subkey: &HSTRING) -> windows::core::Result<()> {
     delete_tree_at(HKEY_CLASSES_ROOT, subkey)
 }
 
-pub(super) fn delete_tree_at(root: HKEY, subkey: &HSTRING) -> windows::core::Result<()> {
+fn delete_tree_at(root: HKEY, subkey: &HSTRING) -> windows::core::Result<()> {
     // SAFETY: `subkey` is a valid PCWSTR; RegDeleteTreeW removes the key and its subkeys.
     let r = unsafe { RegDeleteTreeW(root, PCWSTR(subkey.as_ptr())) };
     if r.0 == ERROR_SUCCESS || r.0 == ERROR_FILE_NOT_FOUND {
