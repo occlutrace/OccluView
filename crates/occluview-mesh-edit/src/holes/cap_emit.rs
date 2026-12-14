@@ -7,12 +7,12 @@ use glam::Vec3;
 use crate::cap_fair::{Continuity, RimSupport, shape_cap};
 use crate::cap_guard::{
     candidate_pierces, cap_duplicates_surface, piercing_cap_triangles, CapCandidate,
-    VertexTriangleIncidence,
 };
 use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
 use crate::cap_refine::{refine_cap, CapDomain};
 use crate::cap_support::{
     rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
+    VertexTriangleIncidence,
 };
 use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;

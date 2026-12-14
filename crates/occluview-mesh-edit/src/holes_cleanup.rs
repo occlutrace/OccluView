@@ -188,7 +188,7 @@ fn weld_boundary_vertices(
         boundary.retain(|&vertex| !protected[vertex as usize]);
     }
     boundary.sort_unstable();
-    edge_lengths.sort_by(|l, r| l.partial_cmp(r).unwrap_or(std::cmp::Ordering::Equal));
+    edge_lengths.sort_by(f32::total_cmp);
     let median = edge_lengths[edge_lengths.len() / 2];
     let tol = median * RIM_WELD_FRACTION;
     if !tol.is_finite() || tol <= 0.0 {
