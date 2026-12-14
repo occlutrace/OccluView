@@ -174,3 +174,26 @@ fn sculpt_tool_pipeline_is_compatible_with_a_multisampled_live_pass() {
     assert_eq!(multisampled.sample_count(), 4);
     draw_sculpt_into_a_live_shaped_pass(&multisampled);
 }
+
+#[test]
+#[allow(clippy::expect_used)]
+fn a_zero_sample_count_is_treated_as_one() {
+    let single = pollster::block_on(crate::Renderer::new_headless(
+        wgpu::TextureFormat::Rgba8Unorm,
+    ))
+    .expect("a headless renderer");
+    let clamped = crate::Renderer::with_shared_device_sample_count(
+        std::sync::Arc::clone(&single.device),
+        std::sync::Arc::clone(&single.queue),
+        wgpu::TextureFormat::Rgba8Unorm,
+        0,
+    )
+    .expect("a single-sample renderer");
+
+    assert_eq!(clamped.sample_count(), 1);
+    assert_eq!(
+        clamped.take_gpu_error(),
+        None,
+        "sample count 0 must be clamped before the pipelines are built"
+    );
+}

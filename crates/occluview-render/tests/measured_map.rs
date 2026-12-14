@@ -151,20 +151,20 @@ fn a_measured_map_reaches_the_screen_in_the_colour_it_was_uploaded_in() {
     for uploaded in [DEVIATION_ZERO, DEVIATION_MAX, [24, 200, 64, 255]] {
         let pixels = render_measured_dome(&colored_dome_mesh(uploaded));
         let mut covered = 0usize;
+        // One shade factor must explain all three channels.
+        let (slot, brightest) = (0..3)
+            .map(|slot| (slot, uploaded[slot]))
+            .max_by_key(|(_, value)| *value)
+            .expect("a brightest channel");
+        // Shade stays within 0.96..=1.05, plus one 8-bit step of the brightest channel.
+        let step = 1.0 / f64::from(brightest);
         for px in pixels.as_chunks::<4>().0 {
             // A single-sample target leaves background at the clear colour.
             if px[0].abs_diff(10) <= 1 && px[1].abs_diff(10) <= 1 && px[2].abs_diff(10) <= 1 {
                 continue;
             }
             covered += 1;
-            // One shade factor must explain all three channels.
-            let (slot, brightest) = (0..3)
-                .map(|slot| (slot, uploaded[slot]))
-                .max_by_key(|(_, value)| *value)
-                .expect("a brightest channel");
             let shade = f64::from(px[slot]) / f64::from(brightest);
-            // Shade stays within 0.96..=1.05, plus one 8-bit step of the brightest channel.
-            let step = 1.0 / f64::from(brightest);
             assert!(
                 (0.96 - step..=1.06 + step).contains(&shade),
                 "pixel {px:?} is not {uploaded:?} under any legal shading (factor {shade:.3})"
