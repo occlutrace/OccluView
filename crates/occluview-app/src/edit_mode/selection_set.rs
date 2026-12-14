@@ -37,19 +37,26 @@ impl FaceSelectionSet {
         });
     }
 
+    /// Selection for one pick hit, or `None` when the layer or face is not selectable.
+    fn selection_for_hit(
+        &mut self,
+        scene: &Scene,
+        hit: ScenePickHit,
+    ) -> Option<&mut FaceSelectionState> {
+        let entry = selectable_entry(scene, hit.layer_index, hit.layer_id)?;
+        if hit.triangle_index >= entry.mesh.triangle_count() {
+            return None;
+        }
+        self.ensure_for_entry(entry)
+    }
+
     pub(super) fn select_face_hit(
         &mut self,
         scene: &Scene,
         hit: ScenePickHit,
         unmark: bool,
     ) -> bool {
-        let Some(entry) = selectable_entry(scene, hit.layer_index, hit.layer_id) else {
-            return false;
-        };
-        if hit.triangle_index >= entry.mesh.triangle_count() {
-            return false;
-        }
-        let Some(selection) = self.ensure_for_entry(entry) else {
+        let Some(selection) = self.selection_for_hit(scene, hit) else {
             return false;
         };
         selection.select_scene_hit(scene, hit, unmark).is_some()
@@ -61,13 +68,7 @@ impl FaceSelectionSet {
         hit: ScenePickHit,
         unmark: bool,
     ) -> bool {
-        let Some(entry) = selectable_entry(scene, hit.layer_index, hit.layer_id) else {
-            return false;
-        };
-        if hit.triangle_index >= entry.mesh.triangle_count() {
-            return false;
-        }
-        let Some(selection) = self.ensure_for_entry(entry) else {
+        let Some(selection) = self.selection_for_hit(scene, hit) else {
             return false;
         };
         selection
@@ -108,38 +109,20 @@ impl FaceSelectionSet {
 
     #[cfg(test)]
     pub(super) fn clear_layer(&mut self, layer_id: Option<SceneMeshId>) -> bool {
-        layer_id
-            .and_then(|layer_id| {
-                self.entries
-                    .iter_mut()
-                    .find(|(key, _)| key.layer_id == layer_id)
-                    .map(|(_, selection)| selection.clear_selection())
-            })
-            .unwrap_or(false)
+        self.layer_entry_mut(layer_id)
+            .is_some_and(|selection| selection.clear_selection())
     }
 
     #[cfg(test)]
     pub(super) fn select_all_layer(&mut self, layer_id: Option<SceneMeshId>) -> bool {
-        layer_id
-            .and_then(|layer_id| {
-                self.entries
-                    .iter_mut()
-                    .find(|(key, _)| key.layer_id == layer_id)
-                    .map(|(_, selection)| selection.select_all())
-            })
-            .unwrap_or(false)
+        self.layer_entry_mut(layer_id)
+            .is_some_and(|selection| selection.select_all())
     }
 
     #[cfg(test)]
     pub(super) fn invert_layer(&mut self, layer_id: Option<SceneMeshId>) -> bool {
-        layer_id
-            .and_then(|layer_id| {
-                self.entries
-                    .iter_mut()
-                    .find(|(key, _)| key.layer_id == layer_id)
-                    .map(|(_, selection)| selection.invert_selection())
-            })
-            .unwrap_or(false)
+        self.layer_entry_mut(layer_id)
+            .is_some_and(|selection| selection.invert_selection())
     }
 
     pub(super) fn select_all_visible(&mut self, scene: &Scene) -> bool {
@@ -260,6 +243,18 @@ impl FaceSelectionSet {
                 Some(slot.insert(selection))
             }
         }
+    }
+
+    /// Cached selection for `layer_id`, whatever its topology.
+    fn layer_entry_mut(
+        &mut self,
+        layer_id: Option<SceneMeshId>,
+    ) -> Option<&mut FaceSelectionState> {
+        let layer_id = layer_id?;
+        self.entries
+            .iter_mut()
+            .find(|(key, _)| key.layer_id == layer_id)
+            .map(|(_, selection)| selection)
     }
 
     fn selection_for_entry_mut(&mut self, entry: &SceneMesh) -> Option<&mut FaceSelectionState> {

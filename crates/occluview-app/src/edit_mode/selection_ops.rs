@@ -132,6 +132,7 @@ impl EditModeController {
     }
 
     /// Apply one lasso/marquee polygon to every visible, editable mesh layer.
+    /// Returns whether any face changed; false while an edit is busy.
     pub(crate) fn select_faces_in_screen_polygon(
         &mut self,
         scene: &Scene,

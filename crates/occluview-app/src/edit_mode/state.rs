@@ -89,7 +89,7 @@ impl EditModeState {
         true
     }
 
-    #[cfg(test)]
+    /// Layer the session targets; `None` while inactive.
     pub(crate) fn active_layer(&self) -> Option<LayerKey> {
         match self {
             Self::Inactive => None,
@@ -100,7 +100,7 @@ impl EditModeState {
         }
     }
 
-    #[cfg(test)]
+    /// Whether an applied edit left the session dirty; a busy op keeps its pre-op flag.
     pub(crate) fn is_dirty(&self) -> bool {
         matches!(
             self,
