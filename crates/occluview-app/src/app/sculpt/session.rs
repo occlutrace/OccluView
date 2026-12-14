@@ -2,11 +2,13 @@
 
 use std::sync::Arc;
 
-use super::super::{egui, SceneContext};
+use super::super::SceneContext;
+use super::geometry::is_sculptable;
 use super::stroke;
 use super::stroke::apply_sculpt_wheel_settings;
 use crate::sculpt::sculpt_tool::uniform_scale_factor;
 use crate::sculpt::sculpt_worker::SculptWorker;
+use eframe::egui;
 use occluview_core::SceneMeshId;
 
 impl SceneContext<'_> {
@@ -59,7 +61,7 @@ impl SceneContext<'_> {
             })
             .or_else(|| {
                 let mut sculptable = scene.meshes().iter().enumerate().filter(|(_, entry)| {
-                    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
+                    is_sculptable(entry)
                 });
                 let first = sculptable.next().map(|(index, _)| index);
                 first.filter(|_| sculptable.next().is_none())

@@ -1,10 +1,11 @@
 //! Hit testing and target resolution for the sculpt brushes.
 
-use super::super::{egui, SceneContext};
+use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
 use crate::sculpt::sculpt_tool::uniform_scale_factor;
 use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
 use crate::viewer::viewport_ray;
+use eframe::egui;
 use glam::{Quat, Vec3};
 use occluview_core::{SceneMeshId, ScenePickHit};
 
@@ -163,14 +164,17 @@ pub(super) fn sculpt_target(
     scene: &occluview_core::Scene,
     preferred: Option<SceneMeshId>,
 ) -> Option<(usize, SceneMeshId)> {
-    let is_sculptable = |entry: &occluview_core::SceneMesh| {
-        entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
-    };
     // A hidden session layer yields no fallback target.
     scene
         .meshes()
         .iter()
         .enumerate()
-        .find(|(_, entry)| preferred.is_none_or(|layer_id| entry.id() == layer_id) && is_sculptable(entry))
+        .find(|(_, entry)| {
+            preferred.is_none_or(|layer_id| entry.id() == layer_id) && is_sculptable(entry)
+        })
         .map(|(index, entry)| (index, entry.id()))
+}
+
+pub(super) fn is_sculptable(entry: &occluview_core::SceneMesh) -> bool {
+    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }

@@ -1,13 +1,15 @@
 //! Retaining, flushing, and submitting sculpt samples.
 
-use super::super::{egui, mesh_editor_overlay, SceneContext};
+use super::super::SceneContext;
 use super::geometry::sculpt_target;
 use super::input::{
     pointer_changed, SculptRaySample, SculptSampleAdmission, SculptTargetRaySample,
 };
 use super::stroke::{local_brush_ray_step, BrushSettings, LocalBrushRayInput};
+use crate::mesh_editor::mesh_editor_overlay;
 use crate::sculpt::sculpt_kernel::BrushRayStep;
 use crate::sculpt::sculpt_tool::{uniform_scale_factor, PendingSculptPress, RetainedSculptSample};
+use eframe::egui;
 
 impl SceneContext<'_> {
     /// Retry retained input in order; a path break is consumed before the sample after it.
