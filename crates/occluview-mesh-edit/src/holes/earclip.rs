@@ -16,7 +16,7 @@ const LARGE_EARCLIP_WORK_BUDGET: u64 = 50_000_000;
 /// Planar ear-clip of one rim, addressed by position in `boundary_loop`. The triangles
 /// are positions into `boundary_loop`, wound opposite to the rim so each cap edge
 /// cancels the rim's boundary half-edge. An empty result means the rim was refused.
-pub(crate) fn ear_clip_cap(
+pub(super) fn ear_clip_cap(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
 ) -> Result<Vec<[usize; 3]>, MeshEditError> {

@@ -1,5 +1,5 @@
 //! Fill-holes scenarios: default fill, pinch and shared rims, seams, pinholes,
-//! attribute blending, and termination.
+//! attribute blending, termination, the sole-rim border rule, and healing reports.
 
 use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology, fill_holes};
 use glam::Vec3;
@@ -61,7 +61,7 @@ fn guard_off() -> MeshEditOptions {
     }
 }
 
-/// Shell with four interior holes, a border pinch, and an hourglass island.
+/// Shell with four interior holes, a border pinch, and a self-crossing hourglass rim.
 fn textured_scan_shell() -> (MeshEditBuffers, usize) {
     let radius = 40.0_f32;
     let sectors = 220_usize;

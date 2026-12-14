@@ -20,9 +20,10 @@ use crate::cap_refine::{refine_cap, CapDomain};
 use crate::cap_support::{
     rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
 };
-use crate::holes_earclip::ear_clip_cap;
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
+
+use super::earclip::ear_clip_cap;
 
 /// Rims at least this long take a shaped cap; shorter rims start with a plain lid.
 const MIN_SHAPED_LOOP: usize = 8;

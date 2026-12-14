@@ -3,7 +3,7 @@
 
 use glam::Vec3;
 
-use crate::holes_region::MarkedFaces;
+use super::region::MarkedFaces;
 use crate::holes_walk::DirectedEdgeOwners;
 use crate::MeshEditBuffers;
 

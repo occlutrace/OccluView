@@ -8,10 +8,13 @@
 //! A dangling triangle has three boundary edges, or two and a needle shape, and is
 //! removed when `heal_boundary_rims` is set. A tooth is a face owning two consecutive rim
 //! edges with surface behind it; a rag is a loose unmarked piece inside a hole. Teeth go
-//! when their rim closes; rags are removed with the marked-region cleanup. `holes_gate`
-//! admits rims, `holes_cleanup` pre-cleans them, and `cap_emit` builds caps.
+//! when their rim closes; rags are removed with the marked-region cleanup. `gate` admits
+//! rims, `holes_cleanup` pre-cleans them, and `cap_emit` builds caps.
 
 mod cap_emit;
+mod earclip;
+mod gate;
+mod region;
 mod report;
 mod trim;
 
@@ -20,11 +23,6 @@ use glam::Vec3;
 use super::cap_guard::VertexTriangleIncidence;
 use super::cap_support::build_vertex_adjacency;
 use super::holes_cleanup::RimHealOutcome;
-use super::holes_gate::{
-    border_perimeter_threshold, collect_boundary_loops, ensure_weldable_soup,
-    rim_exceeds_size_cap, rim_hold, MarkedCorners, RimHold,
-};
-use super::holes_region::{hole_leftovers, MarkedFaces, MarkedRegion};
 use super::holes_walk::{build_boundary_maps, DirectedEdgeOwners};
 use super::{
     copy_surviving_vertices, recompute_all_normals, remap_triangle_indices,
@@ -33,6 +31,11 @@ use super::{
     MeshEditError, MeshEditOptions, MeshEditResult,
 };
 use self::cap_emit::{Caps, LoopFillContext, triangulate_loop};
+use self::gate::{
+    border_perimeter_threshold, collect_boundary_loops, ensure_weldable_soup,
+    rim_exceeds_size_cap, rim_hold, MarkedCorners, RimHold,
+};
+use self::region::{hole_leftovers, MarkedFaces, MarkedRegion};
 use self::report::{finalize_fill_result, surviving_vertex_indices, unchanged_fill_result};
 use self::trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
 

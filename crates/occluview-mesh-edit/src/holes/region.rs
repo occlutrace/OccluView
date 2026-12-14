@@ -6,9 +6,9 @@ use std::collections::HashMap;
 
 use glam::Vec3;
 
-use super::topology::canonical_position_key;
-use super::holes::CappedSurface;
-use super::{EditVertex, FaceSelection, MeshEditBuffers};
+use super::CappedSurface;
+use crate::topology::canonical_position_key;
+use crate::{EditVertex, FaceSelection, MeshEditBuffers};
 
 /// Region margin past the marked faces' bounding box, in mean marked edge lengths.
 /// `from_selection` adds [`EDGE_RINGS`] to it so a cap has ring support.
@@ -102,7 +102,10 @@ impl MarkedRegion {
     /// corner inside the marked faces' bounding box grown by [`MARK_REACH_MEAN_EDGES`]
     /// plus [`EDGE_RINGS`] mean marked edge lengths. The selection has one entry per
     /// source triangle; region vertices keep their source order.
-    pub(super) fn from_selection(mesh: &MeshEditBuffers, selection: &FaceSelection) -> (Self, MarkedFaces) {
+    pub(super) fn from_selection(
+        mesh: &MeshEditBuffers,
+        selection: &FaceSelection,
+    ) -> (Self, MarkedFaces) {
         let corners = mesh.indices.as_chunks::<3>().0;
         let marked = selection.as_slice();
         let position = |vertex: u32| {
@@ -201,7 +204,7 @@ impl MarkedRegion {
                     vertices[vertex as usize].normal = capped.vertices[local].normal;
                     vertex
                 }
-                // Past the region's vertices come the filler's, in scan order.
+                // Filler vertices follow the region's, in the order the cap appended them.
                 None => {
                     u32::try_from(scan_vertices + (local - region_vertices)).unwrap_or(u32::MAX)
                 }
@@ -309,13 +312,17 @@ fn rings_from_edge(mesh: &MeshEditBuffers, triangles: &[usize], at_edge: &[bool]
 }
 
 #[derive(Default)]
-pub(crate) struct HoleLeftovers {
-    pub(crate) faces: Vec<usize>,
-    pub(crate) piece_count: usize,
+pub(super) struct HoleLeftovers {
+    /// Triangles of all pieces, sorted ascending.
+    pub(super) faces: Vec<usize>,
+    /// Number of distinct pieces.
+    pub(super) piece_count: usize,
 }
 
-/// Unmarked pieces hanging inside one of `holes`; `mesh` must be welded.
-pub(crate) fn hole_leftovers(
+/// Unmarked pieces hanging inside one of `holes`; `mesh` must be welded. A piece is a
+/// leftover when it joins a marked face over at least one edge, stays off the region
+/// border, has at least as many open edges as joins, and lies inside one hole's box.
+pub(super) fn hole_leftovers(
     mesh: &MeshEditBuffers,
     mark: &MarkedFaces,
     holes: &[(Vec3, Vec3)],

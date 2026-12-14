@@ -61,7 +61,7 @@ fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
     }
 }
 
-/// Boundary half-edges of the surface, with coincident corners taken as one.
+/// Boundary half-edges of the surface, with bit-identical corner positions taken as one.
 fn open_edges(mesh: &MeshEditBuffers) -> usize {
     let key = |index: u32| mesh.vertices[index as usize].position.map(f32::to_bits);
     let mut directed = HashSet::new();
@@ -380,10 +380,12 @@ fn hole_with(extra: &[[u32; 3]], marked: bool) -> (MeshEditBuffers, FaceSelectio
     (mesh, FaceSelection::new(mark), surface)
 }
 
+/// Vertex index in the 30 by 30 sheet `hole_with` builds.
 fn sheet_vertex(i: usize, j: usize) -> u32 {
     (j * 31 + i) as u32
 }
 
+/// The two triangles of quad `(i, j)` in that sheet.
 fn sheet_quad(i: usize, j: usize) -> [[u32; 3]; 2] {
     [
         [
