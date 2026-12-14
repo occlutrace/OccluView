@@ -158,7 +158,8 @@ impl GpuTexture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            // `Rgba8Unorm`, not sRGB: the pipeline writes to an Unorm target.
+            // `Rgba8Unorm`, not sRGB: texel bytes are sampled as stored,
+            // with no sRGB decode.
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
@@ -230,6 +231,10 @@ mod tests {
         assert!(
             super::fit_to_device(&texture, 8).is_none(),
             "and so is one well inside the limit"
+        );
+        assert!(
+            super::fit_to_device(&texture, 0).is_none(),
+            "a zero limit disables boxing"
         );
     }
 
