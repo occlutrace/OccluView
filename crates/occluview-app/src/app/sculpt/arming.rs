@@ -1,7 +1,7 @@
 use eframe::egui;
 use super::super::SceneContext;
 use crate::mesh_editor::overlay::EditorTab;
-use crate::sculpt::sculpt_tool::SculptToolKind;
+use crate::sculpt::tool::SculptToolKind;
 
 impl SceneContext<'_> {
     /// Toggle `kind` for the viewport: commit any live stroke first, arm or disarm the brush,

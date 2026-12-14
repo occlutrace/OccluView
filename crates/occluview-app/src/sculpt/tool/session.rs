@@ -8,9 +8,9 @@ use glam::Affine3A;
 use occluview_core::{Mesh, SceneMeshId, Vertex};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
-use crate::sculpt::sculpt_kernel::{BrushRayStep, BrushSession, BrushStrokeOutcome};
+use crate::sculpt::kernel::{BrushRayStep, BrushSession, BrushStrokeOutcome};
 #[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
 #[cfg(test)]
 use super::SculptTip;
 
@@ -245,7 +245,7 @@ impl SculptSession {
                 live[shadow_count..]
                     .iter()
                     .copied()
-                    .map(crate::sculpt::sculpt_kernel::vertex_from_edit_vertex),
+                    .map(crate::sculpt::kernel::vertex_from_edit_vertex),
             );
         }
         for &vertex_id in moved {

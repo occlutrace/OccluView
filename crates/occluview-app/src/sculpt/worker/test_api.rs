@@ -1,6 +1,6 @@
 use super::{SculptCompletion, SculptUpdate, SculptWorker, SculptWorkerInput};
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
-use crate::sculpt::sculpt_tool::{SculptSession, SculptTip};
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::tool::{SculptSession, SculptTip};
 use occluview_render::SculptTopologyDelta;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;

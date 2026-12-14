@@ -5,8 +5,8 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use eframe::egui;
-use crate::sculpt::sculpt_kernel::BrushRayStep;
-use crate::sculpt::sculpt_tool::{PendingSculptPress, StrokeState, HOLD_DAB_INTERVAL_SEC};
+use crate::sculpt::kernel::BrushRayStep;
+use crate::sculpt::tool::{PendingSculptPress, StrokeState, HOLD_DAB_INTERVAL_SEC};
 use super::super::SceneContext;
 use super::input::{
     collect_sculpt_pointer_events, pointer_changed, SculptDispatchResult, SculptEventState,

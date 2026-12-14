@@ -7,7 +7,7 @@ use super::controls::{tool_cell, ROW_H};
 use super::{EditorTab, MeshEditorAction, MeshEditorPanelState};
 use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::icons::CELL_ROUNDING;
-use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
+use crate::sculpt::tool::{SculptTip, SculptToolKind};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 

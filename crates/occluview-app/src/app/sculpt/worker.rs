@@ -9,7 +9,7 @@ use occluview_core::{Mesh, SceneMeshId};
 use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
 use super::super::{AppErrorAction, AppErrorDialog, EditModeCommand, SceneContext};
-use crate::sculpt::sculpt_worker::{SculptCompletion, SculptFailure, SculptUpdate};
+use crate::sculpt::worker::{SculptCompletion, SculptFailure, SculptUpdate};
 
 /// Result of pushing one sculpt delta into the render targets.
 enum SculptFlushOutcome {
@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn a_terminal_failure_raises_the_error_dialog() {
         use crate::i18n::LocaleManager;
-        use crate::sculpt::sculpt_worker::SculptFailure;
+        use crate::sculpt::worker::SculptFailure;
 
         let locale = LocaleManager::for_tests();
         let failure = SculptFailure::WorkerStatePoisoned;

@@ -16,8 +16,8 @@ use occluview_render::{PreparedSceneTopology, SculptTopologyDelta};
 
 use super::*;
 use crate::edit_mode::{BusyFinish, EditModeCommand, EditModeController};
-use crate::sculpt::sculpt_kernel::BrushSession;
-use crate::sculpt::sculpt_tool::{mean_uniform_scale, SculptTip};
+use crate::sculpt::kernel::BrushSession;
+use crate::sculpt::tool::{mean_uniform_scale, SculptTip};
 
 fn session_for(mesh: &Mesh) -> SculptSession {
     let entry = SceneMesh::new(mesh.clone());

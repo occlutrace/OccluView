@@ -12,10 +12,10 @@ use occluview_core::{Scene, SceneMeshId};
 use occluview_mesh_edit::mesh_edit_buffers_from_mesh;
 use occluview_render::PreparedSceneTopology;
 
-use crate::sculpt::sculpt_kernel::{BrushRayStep, BrushSession};
+use crate::sculpt::kernel::{BrushRayStep, BrushSession};
 #[cfg(test)]
-use crate::sculpt::sculpt_kernel::{BrushMode, BrushStroke, DabDose};
-use crate::sculpt::sculpt_worker::SculptWorker;
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::worker::SculptWorker;
 
 mod catalog;
 mod scale;
@@ -86,13 +86,7 @@ impl SculptTool {
 
     pub(crate) fn disarm(&mut self) {
         self.armed = None;
-        self.stroke = None;
-        self.pending_presses.clear();
-        self.finish_requested = false;
-        self.finish_retry = false;
-        self.pending_history = None;
-        self.worker = None;
-        self.cancel_pending_preparation();
+        self.invalidate_session();
     }
 
     pub(crate) fn invalidate_session(&mut self) {
@@ -308,10 +302,10 @@ impl StrokeState {
             let both_travel = !previous.step.hold && !sample.step.hold;
             let same_stationary_ray = previous.step.hold
                 && sample.step.hold
-                && crate::sculpt::sculpt_worker::same_ray(&previous.step, &sample.step);
+                && crate::sculpt::worker::same_ray(&previous.step, &sample.step);
             if !previous.break_before
                 && !sample.break_before
-                && crate::sculpt::sculpt_worker::same_brush_and_clip(
+                && crate::sculpt::worker::same_brush_and_clip(
                     &previous.step,
                     &sample.step,
                 )
@@ -333,5 +327,9 @@ impl StrokeState {
 }
 
 #[cfg(test)]
-#[path = "tool_tests.rs"]
-mod tests;
+#[path = "catalog_tests.rs"]
+mod catalog_tests;
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod session_tests;

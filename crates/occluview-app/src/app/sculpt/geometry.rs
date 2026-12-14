@@ -3,8 +3,8 @@
 use eframe::egui;
 use glam::{Quat, Vec3};
 use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
-use crate::sculpt::sculpt_tool::uniform_scale_factor;
-use crate::sculpt::sculpt_worker::SculptSurfaceQueryError;
+use crate::sculpt::tool::uniform_scale_factor;
+use crate::sculpt::worker::SculptSurfaceQueryError;
 use crate::viewer::viewport_ray;
 use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
