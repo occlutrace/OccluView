@@ -24,7 +24,8 @@ fn the_table_is_the_shape_the_shader_reads() {
             pair[1][0]
         );
     }
-    // `gap` is reserved and stays zero; the shader's two gap edges arrive as `ramp[2]` and `ramp[3]`.
+    // `gap` is reserved and stays zero; the shader's two gap edges arrive as
+    // `ramp[2]` and `ramp[3]`.
     assert_eq!(table.gap, [0.0, 0.0]);
     // The ramp restates the stops' ends and the law's gate.
     let far = table.stops[0][0];

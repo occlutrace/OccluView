@@ -2,6 +2,7 @@
 
 use std::sync::OnceLock;
 
+use crate::narrow::{to_f32, to_u32};
 use crate::oklab::{
     linear_to_oklab, linear_to_srgb, oklab_to_linear, srgb_to_linear, to_u8, Oklab,
 };
@@ -28,8 +29,9 @@ pub struct ContactLaw {
     /// Penetration depth mapped to the red stop, in millimeters;
     /// [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Deepest penetration depth among the law's own stops, in millimeters.
-    /// [`ContactScale`] scales each negative stop from `stops` directly.
+    /// Magnitude of the deepest stop in `stops`, in millimeters. Runtime
+    /// scaling can move or cap that stop; [`ContactScale::stop_mm`] is the
+    /// authoritative value.
     pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending from the far edge to the
     /// deepest stop.
@@ -256,14 +258,4 @@ impl ContactLaw {
         // t*t*(3 - 2t), the smoothstep the shader mirrors.
         t * t * t.mul_add(-2.0, 3.0)
     }
-}
-
-#[allow(clippy::cast_possible_truncation)]
-fn to_f32(value: f64) -> f32 {
-    value as f32
-}
-
-/// A count narrowed for the GPU payload, saturating rather than wrapping.
-fn to_u32(value: usize) -> u32 {
-    u32::try_from(value).unwrap_or(u32::MAX)
 }
