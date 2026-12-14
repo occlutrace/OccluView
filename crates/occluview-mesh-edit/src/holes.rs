@@ -59,12 +59,14 @@ pub(crate) struct FillLoopStats {
     pub(crate) skipped_partial: usize,
 }
 
-/// Close interior boundary loops except the scan border; a `selection` limits this
-/// to held rims. Fails on point clouds, malformed triangles or invalid options.
+/// Close boundary loops except the scan border; a `selection` limits this to rims the
+/// selection holds. The border guard applies only to whole-mesh fills with
+/// `protect_scan_border` set.
 ///
 /// # Errors
 ///
-/// Returns [`MeshEditError`] for a point cloud, malformed triangle buffers, an out-of-range selection, or invalid options.
+/// Returns [`MeshEditError`] for a point cloud, malformed triangle buffers, an
+/// out-of-range selection or invalid options.
 pub fn fill_holes(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -144,7 +146,8 @@ pub(crate) fn fill_holes_with_outcome(
     Ok((result, stats))
 }
 
-/// Recompute normals for used vertices; unused ones keep theirs and do not vote.
+/// Recompute the normals of vertices referenced by `indices`; other vertices keep
+/// theirs.
 fn recompute_used_normals(
     vertices: &mut [EditVertex],
     indices: &[u32],
