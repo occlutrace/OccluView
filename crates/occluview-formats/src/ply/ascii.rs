@@ -1,7 +1,7 @@
 //! PLY ASCII data reader: reads the data section into a [`Mesh`]; face `texcoord`
 //! lists become [`FaceTexCoords`].
 // The color value is clamped to 0..=255 before narrowing to u8.
-#![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+#![expect(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
