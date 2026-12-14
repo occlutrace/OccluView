@@ -1,6 +1,12 @@
 //! Finder document-open callbacks on winit's AppKit delegate, installed before
 //! eframe creates the window because Finder delivers documents at launch.
 
+use std::ffi::{c_char, CStr};
+use std::os::unix::ffi::OsStringExt;
+use std::path::PathBuf;
+use std::ptr::NonNull;
+use std::sync::Once;
+
 use objc2::ffi;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
@@ -11,11 +17,6 @@ use objc2_app_kit::{
 use objc2_foundation::{
     NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSString, NSURL,
 };
-use std::ffi::{c_char, CStr};
-use std::os::unix::ffi::OsStringExt;
-use std::path::PathBuf;
-use std::ptr::NonNull;
-use std::sync::Once;
 
 static INSTALL: Once = Once::new();
 static OBSERVER_REGISTRATION: Once = Once::new();

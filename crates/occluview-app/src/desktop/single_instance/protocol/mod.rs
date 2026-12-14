@@ -1,11 +1,13 @@
-use super::OpenRequest;
-use anyhow::{bail, Context, Result};
-
 #[cfg(unix)]
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 #[cfg(windows)]
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
+
+use anyhow::{bail, Context, Result};
+
+use super::OpenRequest;
+
 const REQUEST_MAGIC: &[u8; 4] = b"OCVQ";
 const REQUEST_VERSION_PATHS_ONLY: u16 = 1;
 const REQUEST_VERSION_WITH_TOKEN: u16 = 2;
@@ -440,7 +442,6 @@ fn decode_native_path(bytes: &[u8]) -> Result<PathBuf> {
         bail!("native single-instance paths are unsupported on this operating system")
     }
 }
-
 
 #[cfg(test)]
 mod tests;

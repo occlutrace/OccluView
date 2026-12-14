@@ -117,15 +117,20 @@ fn probe_socket(path: &std::path::Path) -> bool {
     stream.read_exact(&mut response).is_ok() && &response == CAPABILITY_ACK
 }
 
+fn xdg_runtime_dir_from(value: Option<PathBuf>) -> Option<PathBuf> {
+    value.filter(|base| base.is_absolute())
+}
+
+fn xdg_runtime_dir() -> Option<PathBuf> {
+    xdg_runtime_dir_from(std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from))
+}
+
 fn socket_path() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .map(|base| base.join("occluview").join(SOCKET_NAME))
+    xdg_runtime_dir().map(|base| base.join("occluview").join(SOCKET_NAME))
 }
 
 fn lock_file_path() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
+    xdg_runtime_dir()
         .map(|base| base.join("occluview").join(LOCK_FILE_NAME))
         .or_else(|| {
             crate::desktop::app_paths::app_state_dir().map(|base| base.join(LOCK_FILE_NAME))

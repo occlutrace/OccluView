@@ -1,9 +1,11 @@
 //! macOS single-instance ownership: an advisory file lock in the app state directory.
 
-use super::SingleInstance;
-use anyhow::{Context, Result};
 use std::fs::OpenOptions;
 use std::path::PathBuf;
+
+use anyhow::{Context, Result};
+
+use super::SingleInstance;
 
 const LOCK_FILE_NAME: &str = "single-instance.lock";
 

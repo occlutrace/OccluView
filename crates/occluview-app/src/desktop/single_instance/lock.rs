@@ -1,5 +1,6 @@
-use anyhow::{Context, Result};
 use std::fs::File;
+
+use anyhow::{Context, Result};
 
 /// Keep `lock_file`, holding its advisory file lock, when this open handle
 /// acquires it; `None` means another handle or process holds it.
