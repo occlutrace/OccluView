@@ -4,9 +4,9 @@
 //! and scan roles follow the click order or a guess from scene order.
 
 pub(crate) mod brush;
-pub(crate) mod map;
+mod map;
 pub(crate) mod roles;
-pub(crate) mod settings;
+mod settings;
 
 use eframe::egui;
 
@@ -102,9 +102,7 @@ pub(crate) fn show(
     )
     .id(id)
     .default_pos(default_pos)
-    .constrain_to(viewport_rect)
-    .resizable(false)
-    .collapsible(false);
+    .constrain_to(viewport_rect);
     if panel_needs_reanchor(previous_rect, viewport_rect, view.layer_count) {
         window = window.current_pos(default_pos);
     }
@@ -161,8 +159,8 @@ fn body(
     ui.add_space(4.0);
 
     let mut action = match *view.tab {
-        AlignTab::Automatically => automatically(ui, &mut view, enabled, locale),
-        AlignTab::Manually => manually(
+        AlignTab::Automatically => automatic_tab(ui, &mut view, enabled, locale),
+        AlignTab::Manually => manual_tab(
             ui,
             view.constraint,
             view.can_undo,
@@ -179,27 +177,28 @@ fn body(
 
 fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::LocaleManager) {
     ui.horizontal(|ui| {
+        let theme = ui_theme::ThemeTokens::from_ui(ui);
         let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
         for value in [AlignTab::Automatically, AlignTab::Manually] {
             let active = *tab == value;
             let (rect, response) =
                 ui.allocate_exact_size(egui::vec2(width, CHIP_HEIGHT), egui::Sense::click());
             let ink = if active {
-                ui_theme::ThemeTokens::from_ui(ui).accent()
+                theme.accent()
             } else {
-                ui_theme::ThemeTokens::from_ui(ui).text_weak()
+                theme.text_weak()
             };
             let painter = ui.painter();
             if active {
-                painter.rect_filled(rect, 4.0, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.14));
+                painter.rect_filled(rect, 4.0, theme.accent().gamma_multiply(0.14));
             } else if response.hovered() {
-                painter.rect_filled(rect, 4.0, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.07));
+                painter.rect_filled(rect, 4.0, theme.accent().gamma_multiply(0.07));
             }
             if response.has_focus() {
                 painter.rect_stroke(
                     rect,
                     4.0,
-                    egui::Stroke::new(1.2_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+                    egui::Stroke::new(1.2_f32, theme.accent()),
                     egui::StrokeKind::Inside,
                 );
             }
@@ -214,26 +213,24 @@ fn tab_strip(ui: &mut egui::Ui, tab: &mut AlignTab, locale: &crate::i18n::Locale
                 painter.hline(
                     egui::Rangef::new(rect.left() + 6.0, rect.right() - 6.0),
                     rect.bottom() - 1.0,
-                    egui::Stroke::new(1.6_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+                    egui::Stroke::new(1.6_f32, theme.accent()),
                 );
             }
             if response.clicked() {
                 *tab = value;
             }
-            response.widget_info(|| {
-                egui::WidgetInfo::selected(
-                    egui::WidgetType::Button,
-                    true,
-                    active,
-                    locale.tr(value.label_key()),
-                )
-            });
+            crate::ui::accessibility::button(
+                &response,
+                &locale.tr(value.label_key()),
+                true,
+                Some(active),
+            );
         }
     });
 }
 
 /// The Automatically tab: arrows, the two fits, and what feeds them.
-fn automatically(
+fn automatic_tab(
     ui: &mut egui::Ui,
     view: &mut AlignPanelView<'_>,
     enabled: bool,
@@ -245,7 +242,7 @@ fn automatically(
         } else {
             None
         };
-    action = action.or(fits(ui, view.tool, enabled, view.busy, locale));
+    action = action.or(fit_buttons(ui, view.tool, enabled, view.busy, locale));
     if view.fit_ready && view.fit_unsure {
         muted_line(ui, &locale.tr(crate::i18n::message_id!("align-fit-unsure")));
     }
@@ -268,7 +265,7 @@ fn automatically(
 /// The Manually tab: the three drag constraints and the history buttons.
 // The window inputs have no shared owner.
 #[expect(clippy::too_many_arguments)]
-fn manually(
+fn manual_tab(
     ui: &mut egui::Ui,
     constraint: &mut DragConstraint,
     can_undo: bool,
@@ -405,7 +402,7 @@ fn back(
 }
 
 /// The two fit buttons: rough point fit, then local surface refinement.
-fn fits(
+fn fit_buttons(
     ui: &mut egui::Ui,
     tool: &AlignTool,
     enabled: bool,
@@ -542,27 +539,28 @@ fn fit_button(
             ui.allocate_exact_size(egui::vec2(width, FIT_BUTTON_HEIGHT), sense)
         })
         .inner;
+    let theme = ui_theme::ThemeTokens::from_ui(ui);
     let ink = if enabled {
         if primary {
-            ui_theme::ThemeTokens::from_ui(ui).accent()
+            theme.accent()
         } else {
-            ui_theme::ThemeTokens::from_ui(ui).text()
+            theme.text()
         }
     } else {
         ui.visuals().weak_text_color()
     };
     let painter = ui.painter();
     if enabled && primary {
-        painter.rect_filled(rect, CHIP_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.14));
+        painter.rect_filled(rect, CHIP_ROUNDING, theme.accent().gamma_multiply(0.14));
     }
     if enabled && response.hovered() {
-        painter.rect_filled(rect, CHIP_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.10));
+        painter.rect_filled(rect, CHIP_ROUNDING, theme.accent().gamma_multiply(0.10));
     }
     if response.has_focus() {
         painter.rect_stroke(
             rect,
             CHIP_ROUNDING,
-            egui::Stroke::new(1.2_f32, ui_theme::ThemeTokens::from_ui(ui).accent()),
+            egui::Stroke::new(1.2_f32, theme.accent()),
             egui::StrokeKind::Inside,
         );
     }

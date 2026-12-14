@@ -17,7 +17,7 @@ pub(crate) struct AlignRoles {
 }
 
 impl AlignRoles {
-    pub(crate) fn sentence(&self, locale: &crate::i18n::LocaleManager) -> String {
+    fn sentence(&self, locale: &crate::i18n::LocaleManager) -> String {
         let moving = shorten_tail(&self.moving);
         let fixed = shorten_tail(&self.fixed);
         let key = if self.implied {
@@ -28,7 +28,7 @@ impl AlignRoles {
         locale.tr_with(key, &[("moving", &moving), ("fixed", &fixed)])
     }
 
-    pub(crate) fn hint(&self, locale: &crate::i18n::LocaleManager) -> String {
+    fn hint(&self, locale: &crate::i18n::LocaleManager) -> String {
         let key = if self.implied {
             crate::i18n::message_id!("align-pair-hint-guessed")
         } else {
@@ -62,7 +62,7 @@ pub(crate) fn shorten_tail(name: &str) -> String {
 }
 
 /// Draw the row; returns whether the operator asked to swap.
-pub(crate) fn show(
+pub(super) fn show(
     ui: &mut egui::Ui,
     roles: Option<&AlignRoles>,
     enabled: bool,

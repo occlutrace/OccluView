@@ -8,7 +8,7 @@ use crate::ui::icons::AppIcon;
 use crate::{align::overlay, ui::ui_theme};
 
 /// Show the Heatmap block; returns what the operator asked for.
-pub(crate) fn show(
+pub(super) fn show(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
     fit_ready: bool,
