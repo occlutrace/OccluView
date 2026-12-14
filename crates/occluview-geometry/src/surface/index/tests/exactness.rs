@@ -91,6 +91,22 @@ fn triangle_winding_sets_the_normal_sign() {
 }
 
 #[test]
+fn reversed_triangle_winding_reverses_the_normal() {
+    let (positions, indices) = plane(4, 1.0);
+    let reversed: Vec<u32> = indices
+        .chunks_exact(3)
+        .flat_map(|triangle| [triangle[0], triangle[2], triangle[1]])
+        .collect();
+    let index = SurfaceIndex::build(soup(&positions, &reversed)).unwrap();
+    let hit = index.nearest(DVec3::new(1.5, 1.5, 3.0), 10.0).unwrap();
+    assert!(
+        hit.normal.dot(DVec3::NEG_Z) > 0.99,
+        "reversed winding must give a -Z normal, got {:?}",
+        hit.normal
+    );
+}
+
+#[test]
 fn border_flag_is_set_only_for_open_border_features() {
     let (positions, indices) = plane(4, 1.0);
     let index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
