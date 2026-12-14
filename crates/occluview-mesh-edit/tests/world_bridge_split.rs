@@ -1,5 +1,6 @@
-//! World-space bridge-split adapter tests: separator placement, recentering, and
-//! the import-normalization preflight.
+//! World-space bridge-split adapter tests: separator placement, recentering, transform
+//! validation, attribute preservation, the import-normalization preflight, and the
+//! open-surface fallback.
 
 #![expect(
     clippy::expect_used,
@@ -10,13 +11,14 @@
 
 mod common;
 
-use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 use glam::{Affine3A, Mat3, Quat, Vec3};
 use occluview_core::{Mesh, MeshTexture, Vertex};
 use occluview_mesh_edit::{
     bridge_split_mesh_in_world, mesh_edit_buffers_from_mesh, normalize_bridge_split_input,
     BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, CoreBridgeSplitResult,
 };
+
+use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 
 fn textured_cube() -> Mesh {
     let positions = [

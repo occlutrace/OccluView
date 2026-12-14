@@ -1,8 +1,7 @@
 //! Integration tests for the core-mesh adapter: buffer round trips, face edits,
 //! component queries, repair, and sculpt commits.
 
-// Tests use expect for fixture setup and assertions.
-#![expect(clippy::expect_used)]
+#![expect(clippy::expect_used, reason = "tests use expect for fixture setup and assertions")]
 
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};
@@ -343,6 +342,35 @@ fn core_fill_holes_closes_a_tetrahedron_and_keeps_the_name() {
     .expect("whole-mesh fill through core");
 
     assert_eq!(output.report.input_triangles, 3);
+    assert_eq!(output.report.filled_holes, 1);
+    assert_eq!(output.report.output_triangles, 4);
+    assert_eq!(output.mesh.name(), Some("open tetrahedron"));
+}
+
+#[test]
+fn core_fill_selected_holes_closes_a_selected_rim() {
+    let mesh = Mesh::new(
+        Some("open tetrahedron".into()),
+        vec![
+            vertex_at(0.0, 0.0, 0.0),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(0.0, 0.0, 1.0),
+        ],
+        vec![0, 2, 1, 0, 1, 3, 1, 2, 3],
+    )
+    .expect("a tetrahedron with one face missing");
+
+    let output = fill_selected_holes_in_mesh(
+        &mesh,
+        &FaceSelection::new(vec![true, true, true]),
+        MeshEditOptions {
+            compact_vertices: true,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("selected rim fill through core");
+
     assert_eq!(output.report.filled_holes, 1);
     assert_eq!(output.report.output_triangles, 4);
     assert_eq!(output.mesh.name(), Some("open tetrahedron"));
