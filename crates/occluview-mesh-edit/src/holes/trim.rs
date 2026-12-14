@@ -1,9 +1,10 @@
 //! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains.
 
+use glam::Vec3;
+
 use crate::holes_region::MarkedFaces;
 use crate::holes_walk::DirectedEdgeOwners;
 use crate::MeshEditBuffers;
-use glam::Vec3;
 
 /// `mesh` without the `gone` faces (ascending); `mark` follows.
 pub(super) fn mesh_without_faces(
@@ -53,7 +54,7 @@ pub(super) struct TrimmedRims {
     pub(super) mesh: MeshEditBuffers,
     pub(super) rims: Vec<TrimmedRim>,
     /// For each dropped rim, its parent rim's place among `rims`; `None` when no parent survives.
-    pub(super) dropped: Vec<Option<usize>>,
+    pub(super) dropped_parents: Vec<Option<usize>>,
 }
 
 /// Drop loose pieces from holes and teeth from rims; a rim on a loose piece is not capped.
@@ -135,7 +136,7 @@ pub(super) fn trim_rim_teeth(
         .filter(|&(index, _)| next_removed.next_if_eq(&index).is_none())
         .flat_map(|(_, triangle)| *triangle)
         .collect();
-    let dropped = dropped_parents
+    let dropped_parent_slots = dropped_parents
         .into_iter()
         .map(|parent| parent.and_then(|parent| surviving.binary_search(&parent).ok()))
         .collect();
@@ -146,7 +147,7 @@ pub(super) fn trim_rim_teeth(
             topology: mesh.topology,
         },
         rims,
-        dropped,
+        dropped_parents: dropped_parent_slots,
     }
 }
 

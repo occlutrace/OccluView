@@ -232,7 +232,7 @@ fn cap_rims(
     } = cap_trimmed_rims(&trimmed, options, &mut stats)?;
     // A rim on a loose piece inside another rim's hole goes with that hole's cap.
     stats.skipped_damaged += trimmed
-        .dropped
+        .dropped_parents
         .iter()
         .filter(|parent| parent.is_none_or(|parent| closed.binary_search(&parent).is_err()))
         .count();
