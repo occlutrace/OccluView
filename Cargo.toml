@@ -94,6 +94,7 @@ occluview-update  = { path = "crates/occluview-update" }
 glam    = "0.33.11"         # permissive (MIT OR Apache-2.0)
 bytemuck = { version = "1.25.2", features = ["derive"] }
 
+# Hashing for update manifests, thumbnail cache keys, and test fixtures.
 sha2     = "0.11.0"
 
 # Parallelism / async.
@@ -102,6 +103,8 @@ rayon   = "1.12.0"
 # Error handling.
 thiserror = "2.0.21"
 anyhow    = "1.0"           # binaries only
+
+# Mesh operations.
 manifold-csg = "0.4.1"      # Native CSG fallback for meshes outside the primary boolean path.
 earcutr = "0.5.0"           # constrained planar triangulation for caps with inner rims
 
@@ -109,17 +112,19 @@ earcutr = "0.5.0"           # constrained planar triangulation for caps with inn
 serde      = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-# Read-only validation for product-owned platform configuration in tests.
+# Read-only validation of product-owned platform configuration in tests.
 roxmltree = "0.21.1"
 serde_yaml_ng = "0.10.0"
+
+# WGSL validation in renderer tests.
 naga = { version = "=30.0.1", features = ["wgsl-in"] }
 
 # Async runtime for offscreen render in the GUI app.
 pollster   = "1.0.1"
 
-# PNG for golden tests and thumbnails, JPEG for glTF textures. The range stays
-# below 0.25.11 until decoder coverage supports newer.
-image      = { version = ">=0.25.5, <0.25.11", default-features = false, features = ["png", "jpeg"] }
+# Stays on 0.25.9 until decoder-graph, golden-thumbnail, and allocation-bound
+# coverage exists; the range, not a dependabot ignore, holds 0.25.10 and later.
+image      = { version = ">=0.25.5, <0.25.10", default-features = false, features = ["png", "jpeg"] }
 
 # ZIP fixtures for recognized archive containers.
 zip        = { version = "8.6.0", default-features = false, features = ["deflate"] }
@@ -134,6 +139,8 @@ wgpu = "=30.0.1"             # pinned; bumps need tests
 # Windowing / GUI.
 egui    = "=0.36.1"
 eframe  = { version = "=0.36.1", default-features = false, features = ["accesskit", "wgpu", "default_fonts", "links"] }
+# Native file dialogs.
+rfd     = { version = "0.17.2", default-features = false, features = ["xdg-portal", "wayland"] }
 
 # Fluent localization stack shared by app and shell: named variables, per-locale
 # plural/select, build-time validatable catalogs. Crates are MIT/Apache-2.0 (see
@@ -145,7 +152,6 @@ sys-locale     = "0.3"
 fluent-syntax        = "0.12"
 epaint_default_fonts = "0.36"
 skrifa               = "0.44"
-rfd     = { version = "0.17.2", default-features = false, features = ["xdg-portal", "wayland"] }
 
 # Linux window activation. The app uses the system Wayland connection exposed
 # by winit to forward startup/handoff activation tokens to its existing surface.

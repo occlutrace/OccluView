@@ -2,7 +2,7 @@
 
 use eframe::egui::{pos2, vec2, Rect};
 
-use super::pane_geometry::{default_split, pane_header_rect};
+use super::pane_geometry::pane_header_rect;
 use super::pointer::VisiblePane;
 use crate::app::workspace::commands::WorkspaceCommand;
 use crate::app::workspace::input::{GestureKind, PaneTarget};
@@ -11,6 +11,7 @@ use crate::app::{egui, OccluViewApp};
 use crate::ui::icons::AppIcon;
 
 impl OccluViewApp {
+    /// Draw one pane header and queue its activate, close, and layout commands.
     #[allow(clippy::too_many_lines)]
     pub(super) fn show_pane_header(
         &mut self,
@@ -20,10 +21,11 @@ impl OccluViewApp {
         modal_open: bool,
     ) {
         let rect = pane_header_rect(pane.frame);
+        let tokens = crate::ui::ui_theme::ThemeTokens::from_ui(ui);
         let is_active = self.workspace.input.active().scene == pane.key;
         let is_split = matches!(layout, EffectiveLayout::SideBySide { .. });
         ui.painter()
-            .rect_filled(rect, 0.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).toolbar_fill());
+            .rect_filled(rect, 0.0, tokens.toolbar_fill());
         let separator_y = rect.bottom() - if is_active && is_split { 1.0 } else { 0.5 };
         ui.painter().line_segment(
             [
@@ -31,9 +33,9 @@ impl OccluViewApp {
                 pos2(rect.right(), separator_y),
             ],
             if is_active && is_split {
-                egui::Stroke::new(2.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent())
+                egui::Stroke::new(2.0, tokens.accent())
             } else {
-                egui::Stroke::new(1.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).hairline())
+                egui::Stroke::new(1.0, tokens.hairline())
             },
         );
 
@@ -54,7 +56,7 @@ impl OccluViewApp {
                         ui.painter().rect_filled(
                             title_rect,
                             4.0,
-                            crate::ui::ui_theme::ThemeTokens::from_ui(ui).row_hover_fill(),
+                            tokens.row_hover_fill(),
                         );
                     }
                     let icon_rect = Rect::from_center_size(
@@ -62,9 +64,9 @@ impl OccluViewApp {
                         vec2(16.0, 16.0),
                     );
                     let ink = if is_active {
-                        crate::ui::ui_theme::ThemeTokens::from_ui(ui).text()
+                        tokens.text()
                     } else {
-                        crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak()
+                        tokens.text_weak()
                     };
                     crate::ui::icons::paint(ui.painter(), icon_rect, AppIcon::Object, ink);
                     let text = egui::RichText::new(&pane.name)
@@ -102,7 +104,7 @@ impl OccluViewApp {
                         ui.painter().rect_stroke(
                             title_response.rect,
                             3.0,
-                            egui::Stroke::new(1.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent()),
+                            egui::Stroke::new(1.0, tokens.accent()),
                             egui::StrokeKind::Inside,
                         );
                     }
@@ -132,9 +134,9 @@ impl OccluViewApp {
                             &response,
                             AppIcon::FitView,
                             if is_active {
-                                crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent()
+                                tokens.accent()
                             } else {
-                                crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak()
+                                tokens.text_weak()
                             },
                             !modal_open,
                         );
@@ -164,7 +166,7 @@ impl OccluViewApp {
                             ui,
                             &response,
                             AppIcon::SplitView,
-                            crate::ui::ui_theme::ThemeTokens::from_ui(ui).text_weak(),
+                            tokens.text_weak(),
                             !modal_open,
                         );
                         let response = response.on_hover_text(&label);
@@ -173,7 +175,7 @@ impl OccluViewApp {
                             let layout = self
                                 .workspace
                                 .saved_split
-                                .unwrap_or_else(|| default_split(&self.workspace.scenes));
+                                .unwrap_or_else(|| self.workspace.default_split());
                             self.workspace
                                 .commands
                                 .push_back(WorkspaceCommand::SetLayout(layout));
@@ -183,6 +185,9 @@ impl OccluViewApp {
             },
         );
     }
+
+    /// Draw the split divider and queue ratio changes from drag, double-click, and keys.
+    /// Drag ratios clamp to the same range as `WorkspaceLayout::with_ratio`.
     pub(super) fn show_divider(
         &mut self,
         ui: &mut egui::Ui,
@@ -198,6 +203,7 @@ impl OccluViewApp {
         else {
             return None;
         };
+        let tokens = crate::ui::ui_theme::ThemeTokens::from_ui(ui);
         let id = egui::Id::new("workspace-scene-divider");
         let response = ui
             .interact(divider, id, egui::Sense::click_and_drag())
@@ -256,12 +262,12 @@ impl OccluViewApp {
             ui.painter().rect_filled(
                 divider.shrink(2.0),
                 2.0,
-                crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.16),
+                tokens.accent().gamma_multiply(0.16),
             );
             ui.painter().rect_stroke(
                 divider.shrink(1.0),
                 2.0,
-                egui::Stroke::new(1.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent()),
+                egui::Stroke::new(1.0, tokens.accent()),
                 egui::StrokeKind::Inside,
             );
         }
@@ -277,14 +283,15 @@ fn paint_pane_action(
     enabled: bool,
 ) {
     let rect = response.rect;
+    let tokens = crate::ui::ui_theme::ThemeTokens::from_ui(ui);
     if enabled && (response.hovered() || response.has_focus()) {
         ui.painter()
-            .rect_filled(rect, 3.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).row_hover_fill());
+            .rect_filled(rect, 3.0, tokens.row_hover_fill());
         if response.has_focus() {
             ui.painter().rect_stroke(
                 rect,
                 3.0,
-                egui::Stroke::new(1.0, crate::ui::ui_theme::ThemeTokens::from_ui(ui).accent()),
+                egui::Stroke::new(1.0, tokens.accent()),
                 egui::StrokeKind::Inside,
             );
         }

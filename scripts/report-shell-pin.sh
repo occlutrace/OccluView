@@ -13,17 +13,51 @@ if [[ ! -f "$pin_file" ]]; then
   exit 1
 fi
 
-# Read fields NUL-delimited; CRLF line endings would otherwise corrupt values.
-mapfile -d '' -t pin_fields < <(
-  python3 -c '
-import json, sys
-pin = json.load(open(sys.argv[1]))
-print(pin["revision"], end="\0")
-print(pin.get("tag", ""), end="\0")
-for crate in pin["shell_crates"]:
+pin_fields_file="$(mktemp -t occluview-shell-pin-fields-XXXXXX)"
+trap 'rm -f -- "$pin_fields_file"' EXIT
+python3 -c '
+import json
+import sys
+
+pin_path = sys.argv[1]
+with open(pin_path, encoding="utf-8") as source:
+    pin = json.load(source)
+
+
+def reject(key, problem):
+    raise SystemExit(f"report-shell-pin: {pin_path} {problem} \"{key}\" field")
+
+
+def text_field(key, required):
+    if key not in pin:
+        if required:
+            reject(key, "is missing the")
+        return ""
+    value = pin[key]
+    if not isinstance(value, str):
+        reject(key, "has an invalid")
+    return value
+
+
+revision = text_field("revision", True)
+if not revision:
+    reject("revision", "has an invalid")
+tag = text_field("tag", False)
+if "shell_crates" not in pin:
+    reject("shell_crates", "is missing the")
+crates = pin["shell_crates"]
+if not isinstance(crates, list) or any(
+    not isinstance(crate, str) or not crate for crate in crates
+):
+    reject("shell_crates", "has an invalid")
+for key in ("why", "retire_when", "backport"):
+    text_field(key, True)
+print(revision, end="\0")
+print(tag, end="\0")
+for crate in crates:
     print(crate, end="\0")
-' "$pin_file"
-)
+' "$pin_file" > "$pin_fields_file"
+mapfile -d '' -t pin_fields < "$pin_fields_file"
 
 revision="${pin_fields[0]%$'\r'}"
 tag="${pin_fields[1]%$'\r'}"
@@ -54,9 +88,13 @@ done
 
 # If the pin is not an ancestor of HEAD, measure from the HEAD commit with the
 # same tree; without one, the pin itself is the base.
+reachable=0
+if git merge-base --is-ancestor "$revision" HEAD 2>/dev/null; then
+  reachable=1
+fi
 pin_tree="$(git rev-parse "${revision}^{tree}" 2>/dev/null || true)"
 delta_base="$revision"
-if [[ -n "$pin_tree" ]] && ! git merge-base --is-ancestor "$revision" HEAD 2>/dev/null; then
+if [[ -n "$pin_tree" ]] && [[ $reachable -eq 0 ]]; then
   # Do not exit early in awk; it SIGPIPEs git log and pipefail aborts the script.
   twin="$(git log --format='%H %T' HEAD 2>/dev/null \
     | awk -v tree="$pin_tree" '!found && $2 == tree { print $1; found = 1 }')"
@@ -67,7 +105,7 @@ fi
 
 # Commits that touched a crate the shell links.
 delta_file="$(mktemp -t occluview-shell-delta-XXXXXX)"
-trap 'rm -f "$delta_file"' EXIT
+trap 'rm -f -- "$pin_fields_file" "$delta_file"' EXIT
 git log --no-merges --pretty=format:'%H %ad %s' --date=short \
   "${delta_base}..HEAD" -- "${paths[@]}" > "$delta_file" || true
 commits="$(git rev-list --no-merges --count "${delta_base}..HEAD" -- "${paths[@]}" 2>/dev/null || echo 0)"
@@ -82,6 +120,7 @@ REPORT_COMMITS="$commits" \
 REPORT_DELTA="$delta_file" \
 REPORT_PIN_FILE="$pin_file" \
 REPORT_DELTA_BASE="$delta_base" \
+REPORT_REACHABLE="$reachable" \
 python3 - "$output" <<'PYTHON'
 """Emit the shell-pin report as JSON."""
 
@@ -97,14 +136,7 @@ revision = os.environ["REPORT_REVISION"]
 tag = os.environ["REPORT_TAG"]
 delta_base = os.environ.get("REPORT_DELTA_BASE", revision)
 
-reachable = (
-    subprocess.run(
-        ["git", "merge-base", "--is-ancestor", revision, "HEAD"],
-        capture_output=True,
-        check=False,
-    ).returncode
-    == 0
-)
+reachable = os.environ["REPORT_REACHABLE"] == "1"
 
 # A rewritten clone can make the pin look unreachable; the remote's tags are
 # authoritative.

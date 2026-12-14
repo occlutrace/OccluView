@@ -8,8 +8,10 @@ use super::cluster::{
     sample_stride, RobustBoundsSampler, SurfaceGridCluster, CLUSTER_GRID_CELLS,
     FAST_POINT_CLOUD_TARGET, ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
-use super::parse_color_channel;
+use super::{parse_color_channel, push_finite_point};
 
+/// Read an OBJ surrogate: welded triangles when the file has faces, else sampled points.
+/// `Err(Deferred)` leaves the file to the canonical reader.
 pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let text = String::from_utf8_lossy(bytes);
     let (total_vertices, face_records) = obj_vertex_and_face_counts(&text);
@@ -24,11 +26,14 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
     let body = text.trim_start_matches('\u{feff}');
     let bom_len = text.len() - body.len();
 
-    let mut source_vertices = Vec::with_capacity(total_vertices);
+    let mut source_vertices = Vec::new();
     let mut cursor = bom_len;
-    for line in body.split_inclusive('\n') {
+    for (line, raw_line) in body
+        .split_inclusive('\n')
+        .zip(bytes[bom_len..].split_inclusive(|byte| *byte == b'\n'))
+    {
         let line_offset = cursor;
-        cursor += line.len();
+        cursor += raw_line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -49,13 +54,15 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
 
     let (min, max) = obj_robust_bounds(&source_vertices);
     let mut cluster = SurfaceGridCluster::new("OBJ", min, max, CLUSTER_GRID_CELLS);
-    let mut seen_faces = 0usize;
     let mut seen_vertices = 0usize;
 
     let mut cursor = bom_len;
-    for line in body.split_inclusive('\n') {
+    for (line, raw_line) in body
+        .split_inclusive('\n')
+        .zip(bytes[bom_len..].split_inclusive(|byte| *byte == b'\n'))
+    {
         let line_offset = cursor;
-        cursor += line.len();
+        cursor += raw_line.len();
         let Some((tag, mut tokens)) = obj_line_tokens(line) else {
             continue;
         };
@@ -83,7 +90,6 @@ pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError>
                 );
             }
         }
-        seen_faces += 1;
     }
 
     // No renderable surface: defer to the full reader.
@@ -173,8 +179,8 @@ fn sampled_obj_point_cloud(source_vertices: &[Vertex]) -> Result<Mesh, FormatErr
         .reserve(source_vertices.len().div_ceil(stride), 0);
 
     for (index, vertex) in source_vertices.iter().copied().enumerate() {
-        if index % stride == 0 && vertex.position.iter().all(|value| value.is_finite()) {
-            let _ = builder.push_vertex(vertex);
+        if index % stride == 0 {
+            push_finite_point(&mut builder, vertex);
         }
     }
 

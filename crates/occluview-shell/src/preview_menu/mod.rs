@@ -1,9 +1,13 @@
-//! Essential commands for the embedded attachment / Explorer preview.
+//! Explorer preview context menu: commands, ids, labels, icons and layout.
 
-pub(crate) mod icons;
+mod icons;
+
+#[cfg(test)]
 mod dib;
-use icons::PreviewMenuIcon;
 
+pub(crate) use icons::PreviewMenuIcon;
+
+/// One action the preview context menu can run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuCommand {
     Open,
@@ -48,12 +52,13 @@ impl PreviewMenuCommand {
     }
 }
 
-pub(crate) const MENU_COMMANDS: [PreviewMenuCommand; 3] = [
+const MENU_COMMANDS: [PreviewMenuCommand; 3] = [
     PreviewMenuCommand::Open,
     PreviewMenuCommand::FitView,
     PreviewMenuCommand::ToggleWireframe,
 ];
 
+/// One row of the context menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMenuEntry {
     Separator,

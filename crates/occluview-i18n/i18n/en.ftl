@@ -884,7 +884,7 @@ align-job-refine = Refining…
 align-job-measure = Measuring…
 align-markings-dropped = Markings dropped — the scan's surface changed since they were painted
 
-## Align failure messages built on the worker thread; details arrive pre-formatted.
+## Align failures and status lines; no message in this block takes a placeholder.
 
 align-fail-no-surface-fixed = The fixed scan has no usable surface
 align-fail-no-surface-moving = The moving scan has no usable surface

@@ -3,8 +3,9 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// Half-space clip plane in 32-byte `std140` layout; geometry on the negative side of
-/// `dot(p, normal) - distance` is cut away.
+/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3: a 32-byte buffer
+/// with `normal` at byte 0, `distance` at 12 and `enabled` at 16. Fragments with
+/// `dot(p, normal) - distance < 0` are cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
@@ -14,7 +15,7 @@ pub struct ClipPlane {
     pub distance: f32,
     /// `0` disables clipping; `1` clips.
     pub enabled: u32,
-    /// Padding to the 32-byte `std140` layout; unused.
+    /// Trailing bytes that no shader reads; keeps the buffer at 32 bytes.
     pub pad: [u32; 3],
 }
 
@@ -30,7 +31,7 @@ impl ClipPlane {
         }
     }
 
-    /// Constructs an enabled plane, normalizing `normal`. A near-zero normal falls back to `+Z`.
+    /// Constructs an enabled plane from an unnormalized `normal`. `distance` is measured along the normalized normal, so a non-unit input does not rescale it. A near-zero normal falls back to `+Z`.
     #[must_use]
     pub fn new(normal: [f32; 3], distance: f32) -> Self {
         let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
@@ -77,6 +78,7 @@ impl Default for CutViewSpec {
 
 /// Returns a square cap of side `2 * half_extent` lying in `plane`, centered on the
 /// projection of `center`, as four vertices and two triangles.
+/// `plane.normal` must be unit length (see [`ClipPlane::new`]).
 #[must_use]
 pub fn cap_quad(
     plane: &ClipPlane,
@@ -148,6 +150,9 @@ mod tests {
     fn clip_plane_disabled_is_identity() {
         let c = ClipPlane::disabled();
         assert_eq!(c.enabled, 0);
+        assert_eq!(c.normal, [0.0, 0.0, 1.0]);
+        assert_eq!(c.distance, 0.0);
+        assert_eq!(c.pad, [0, 0, 0]);
     }
 
     #[test]

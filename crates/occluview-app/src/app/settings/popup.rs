@@ -412,7 +412,12 @@ fn panel_header(ui: &mut egui::Ui, locale: &LocaleManager) {
         |ui| {
             let (icon_rect, _) =
                 ui.allocate_exact_size(egui::vec2(17.0, 17.0), egui::Sense::hover());
-            crate::ui::icons::paint(ui.painter(), icon_rect, AppIcon::Settings, ui_theme::ThemeTokens::from_ui(ui).text());
+            crate::ui::icons::paint(
+                ui.painter(),
+                icon_rect,
+                AppIcon::Settings,
+                ui_theme::ThemeTokens::from_ui(ui).text(),
+            );
             ui.add_space(4.0);
             ui.label(
                 egui::RichText::new(locale.tr(crate::i18n::message_id!("settings-header")))

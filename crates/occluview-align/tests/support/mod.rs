@@ -1,11 +1,9 @@
 //! Synthetic-only registration fixtures. Fixed streams and Box-Muller noise;
 //! no OS randomness.
 #![allow(
-    dead_code,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::float_cmp
+    dead_code, // Each test binary uses a subset of the shared fixtures.
+    clippy::cast_precision_loss, // Fixture grids and vertex ids convert to f64.
+    clippy::cast_possible_truncation, // Positions store as f32; counts index u32 ids.
 )]
 
 pub mod arch;

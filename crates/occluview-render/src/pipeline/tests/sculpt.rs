@@ -1,3 +1,5 @@
+use crate::pipeline::SculptSurfaceFeedbackBindings;
+
 use super::readback::{
     different_pixels, read_sculpt_profile_pixels, SculptProfileTarget,
     SCULPT_PROFILE_BYTES_PER_ROW, SCULPT_PROFILE_HEIGHT, SCULPT_PROFILE_WIDTH,
@@ -28,7 +30,6 @@ fn sculpt_tool_actions_render_distinct_body_profiles() {
     );
 }
 
-#[allow(clippy::expect_used)]
 fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> Vec<[u8; 4]> {
     use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
     use glam::{Mat4, Vec3};
@@ -155,7 +156,6 @@ fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
     assert_eq!(renderer.take_gpu_error(), None);
 }
 
-#[allow(clippy::expect_used)]
 fn render_sculpt_feedback_ground(
     renderer: &crate::Renderer,
     light_ground: bool,
@@ -203,7 +203,7 @@ fn render_sculpt_feedback_ground(
         });
         renderer.draw_sculpt_surface_feedback(
             &mut pass,
-            super::SculptSurfaceFeedbackBindings {
+            SculptSurfaceFeedbackBindings {
                 camera_bg: &camera_bg,
                 mesh_bg: &mesh_bg,
                 clip_bg: renderer.disabled_clip_bind_group(),

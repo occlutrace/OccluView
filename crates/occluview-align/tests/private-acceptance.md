@@ -2,7 +2,7 @@
 
 This is an optional maintainer-run check against a private corpus. The test is
 ignored in ordinary Cargo runs, and `scripts/release-check.sh` does not invoke
-it. A successful receipt records only that the named cases met this manifest;
+it. A successful receipt attests only that the named cases met this manifest;
 it is not a clinical certification or a substitute for operator review.
 
 Run it with an explicit manifest and corpus directory:
@@ -10,7 +10,7 @@ Run it with an explicit manifest and corpus directory:
 ```sh
 OCCLUVIEW_PRIVATE_MANIFEST=/private/acceptance.json \
 OCCLUVIEW_PRIVATE_CORPUS=/private/corpus \
-  scripts/validate-release-private.sh
+  scripts/validate-private-acceptance.sh
 ```
 
 The JSON document has `schema_version: 1` and a non-empty `cases` array. Each

@@ -42,7 +42,8 @@ fn sized_frame(
     };
     let mut native_frame = eframe::Frame::_new_kittest();
     let _ = ctx.run_logic(&input, |ctx| app.logic(ctx, &mut native_frame));
-    // Input tests supply a cached image instead of creating a GPU device.
+    // Keep the UI pass off the offscreen path and give it a cached image
+    // instead of creating a GPU device.
     for scene in &mut app.workspace.scenes {
         if scene.document.scene.is_some() {
             scene.render.offscreen_retry_after =
@@ -164,7 +165,8 @@ fn click_control(
     Ok(())
 }
 
-/// Pump frames until the mesh editor's `label` control is clickable.
+/// Pump frames until the mesh editor's `label` control stops moving and the
+/// sculpt worker is idle.
 fn rest_editor_control(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
@@ -483,7 +485,7 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
             arm_previous_tool(&mut app, &ctx, previous, &model)?;
             // A retained Sculpt tab must not determine the new session's owner.
             app.workspace.scenes[0].tools.editor_tab =
-                crate::mesh_editor::mesh_editor_overlay::EditorTab::Sculpt;
+                crate::mesh_editor::overlay::EditorTab::Sculpt;
             match route {
                 "toolbar" => click_control(&mut app, &ctx, "Edit")?,
                 "key" => {
@@ -518,7 +520,7 @@ fn edit_entry_releases_competing_tools_and_accepts_a_face_click() -> anyhow::Res
             );
             assert_eq!(
                 scene.tools.editor_tab,
-                crate::mesh_editor::mesh_editor_overlay::EditorTab::EditMesh
+                crate::mesh_editor::overlay::EditorTab::EditMesh
             );
             rest_editor_control(&mut app, &ctx, "Lasso")?;
             click_control(&mut app, &ctx, "Lasso")?;

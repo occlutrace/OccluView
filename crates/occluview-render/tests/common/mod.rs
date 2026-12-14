@@ -8,12 +8,14 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use glam::Vec3;
+use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
 
 pub(crate) const SIZE: u16 = 64;
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
-/// Create a private runtime dir and export it as `XDG_RUNTIME_DIR` when unset.
+/// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`
+/// when unset; other platforms do nothing.
 ///
 /// A pre-existing symlink at the path is refused before anything is created or
 /// chmodded.
@@ -56,12 +58,16 @@ fn create_private_runtime_dir(dir: &Path) {
         .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
 }
 
+/// Serialize GPU tests in one test binary.
 pub(crate) fn gpu_test_lock() -> MutexGuard<'static, ()> {
+    gpu_test_lock_for("golden-image GPU test lock is not poisoned")
+}
+
+/// Serialize GPU tests in one test binary; `message` names the poisoning failure.
+pub(crate) fn gpu_test_lock_for(message: &'static str) -> MutexGuard<'static, ()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("golden-image GPU test lock is not poisoned")
+    LOCK.get_or_init(|| Mutex::new(())).lock().expect(message)
 }
 
 pub(crate) fn test_render_deadline() -> RenderDeadline {
@@ -73,6 +79,42 @@ pub(crate) fn dark_thumbnail_spec() -> ThumbnailSpec {
         size_px: SIZE,
         background: DARK_TEST_BACKGROUND,
     }
+}
+
+pub(crate) fn point_cloud_mesh() -> Mesh {
+    let mut builder = MeshBuilder::new();
+    for (x, y) in [
+        (-0.5, -0.5),
+        (0.5, -0.5),
+        (0.0, 0.5),
+        (-0.3, 0.0),
+        (0.3, 0.0),
+    ] {
+        builder.push_vertex(Vertex::at(Vec3::new(x, y, 0.0)).with_normal(Vec3::Z));
+    }
+    builder.as_point_cloud().build().expect("valid point cloud")
+}
+
+/// Triangle whose UVs span the unit square.
+pub(crate) fn textured_triangle_mesh() -> Mesh {
+    let mut b = MeshBuilder::new();
+    let a = b.push_vertex(
+        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([0.0, 0.0]),
+    );
+    let c = b.push_vertex(
+        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([1.0, 0.0]),
+    );
+    let d = b.push_vertex(
+        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
+            .with_normal(Vec3::Z)
+            .with_uv([0.5, 1.0]),
+    );
+    b.push_triangle(a, c, d);
+    b.build().expect("valid textured mesh")
 }
 
 pub(crate) fn camera_looking_at_origin() -> GpuCamera {
@@ -103,6 +145,11 @@ pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
         measured_map: 0,
         ..GpuMeshUniform::identity()
     }
+}
+
+pub(crate) fn pixel_at(pixels: &[u8], width: usize, x: usize, y: usize) -> &[u8] {
+    let start = (y * width + x) * 4;
+    &pixels[start..start + 4]
 }
 
 #[cfg(all(test, unix))]

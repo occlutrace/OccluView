@@ -1,4 +1,6 @@
-//! Dispatch a file to its format reader by extension.
+//! Dispatch a byte buffer to its format reader, by probe or by [`FormatKind`], and
+//! re-export the path-based file readers; [`LoadedMesh`] keeps the probed kind and
+//! the unit policy with the mesh.
 
 use crate::error::FormatError;
 use crate::memory::{check_estimate, estimate_file_peak_bytes};
@@ -28,7 +30,7 @@ pub struct LoadedMesh {
     pub mesh: Mesh,
     /// Format detected from the extension and bytes.
     pub kind: FormatKind,
-    /// Unit interpretation applied to the file's coordinates.
+    /// Unit interpretation reported for the file; the coordinates are not scaled.
     pub units: UnitInterpretation,
 }
 
@@ -82,6 +84,7 @@ pub fn dispatch_by_kind_loaded(
     dispatch_by_kind_loaded_admitted(kind, bytes, shading, false)
 }
 
+/// As [`dispatch_by_kind_loaded`], for bytes whose peak estimate the caller already admitted.
 pub(crate) fn dispatch_by_kind_loaded_admitted(
     kind: FormatKind,
     bytes: &[u8],
@@ -142,8 +145,8 @@ pub fn dispatch_by_extension_loaded(
     dispatch_by_extension_loaded_inner(extension, bytes, shading, None)
 }
 
-/// Read a path-backed file whose companion picture shares the memory budget.
-pub(crate) fn dispatch_by_extension_loaded_with_companion_budget(
+/// Read `bytes` with the companion image admitted to the same budget; `find_atlas` runs once.
+fn dispatch_by_extension_loaded_with_companion_budget(
     extension: &str,
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -152,6 +155,7 @@ pub(crate) fn dispatch_by_extension_loaded_with_companion_budget(
     dispatch_by_extension_loaded_inner(extension, bytes, shading, Some(find_atlas))
 }
 
+/// [`dispatch_by_extension_loaded`] with an optional companion lookup that runs before the reader.
 fn dispatch_by_extension_loaded_inner(
     extension: &str,
     bytes: &[u8],
@@ -179,7 +183,7 @@ pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, Fo
 }
 
 /// Whether `bytes` starts a JSON object; a leading BOM is skipped.
-pub(crate) fn looks_like_json(bytes: &[u8]) -> bool {
+fn looks_like_json(bytes: &[u8]) -> bool {
     matches!(
         strip_utf8_bom(bytes)
             .iter()

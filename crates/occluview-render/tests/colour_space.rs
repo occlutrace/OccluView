@@ -1,44 +1,21 @@
-//! Colour tests: texture, vertex colour and tint reach an unencoded RGBA8 target unchanged.
+//! Color tests for texture, vertex color and layer tint through an unencoded RGBA8 target.
 
 #![allow(clippy::expect_used)]
 
 mod common;
 
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::MutexGuard;
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, MeshTexture, Vertex};
 use occluview_render::{GpuMeshUniform, GpuTexture, Offscreen};
 
-use common::{camera_looking_at_origin, dark_thumbnail_spec, test_render_deadline};
+use common::{
+    camera_looking_at_origin, dark_thumbnail_spec, test_render_deadline, textured_triangle_mesh,
+};
 
 fn gpu_test_lock() -> MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    common::ensure_test_runtime_dir();
-    LOCK.get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("colour-space GPU test lock is not poisoned")
-}
-
-fn textured_triangle_mesh() -> Mesh {
-    let mut b = MeshBuilder::new();
-    let a = b.push_vertex(
-        Vertex::at(Vec3::new(-0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([0.0, 0.0]),
-    );
-    let c = b.push_vertex(
-        Vertex::at(Vec3::new(0.5, -0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([1.0, 0.0]),
-    );
-    let d = b.push_vertex(
-        Vertex::at(Vec3::new(0.0, 0.5, 0.0))
-            .with_normal(Vec3::Z)
-            .with_uv([0.5, 1.0]),
-    );
-    b.push_triangle(a, c, d);
-    b.build().expect("valid textured mesh")
+    common::gpu_test_lock_for("colour-space GPU test lock is not poisoned")
 }
 
 fn vertex_triangle_mesh(rgba: [u8; 4]) -> Mesh {
@@ -193,8 +170,8 @@ fn brightest_lit_pixel(pixels: &[u8]) -> Option<[u8; 4]> {
         .map(|px| [px[0], px[1], px[2], px[3]])
 }
 
-/// A nominal colour reaches the screen the same way through a texture and a vertex.
-/// `TOLERANCE` covers the lighting difference between branches, not colour-space error.
+/// A nominal color reaches the screen the same way through a texture and a vertex.
+/// `TOLERANCE` covers the lighting difference between branches, not color-space error.
 #[test]
 fn a_colour_reaches_the_screen_the_same_way_through_a_texture_or_a_vertex() {
     const TOLERANCE: i32 = 20;

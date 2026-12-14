@@ -1,6 +1,14 @@
 use super::*;
 use crate::ply::header::{self, Format};
 
+fn read_le(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+    read_le_shaded(parsed, crate::MeshShading::Reconstructed)
+}
+
+fn read_be(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+    read_be_shaded(parsed, crate::MeshShading::Reconstructed)
+}
+
 #[test]
 fn binary_list_indices_reject_negative_and_fractional_values() {
     for endian in [Endian::Little, Endian::Big] {
@@ -37,8 +45,11 @@ fn binary_list_counts_reject_negative_values() {
         .replace("list uchar int", "list char int");
     let mut bytes = header.into_bytes();
     bytes.extend_from_slice(&original[header_end..]);
-    let prefix = bytes.len() - 13;
-    bytes[prefix] = 255;
+    // The face row is the last 13 bytes: one count byte plus three u32 indices.
+    const FACE_ROW_BYTES: usize = 1 + 3 * 4;
+    let face_count_at = bytes.len() - FACE_ROW_BYTES;
+    assert_eq!(bytes[face_count_at], 3, "the patched byte is the face count");
+    bytes[face_count_at] = 255;
     assert!(read_le(&header::parse(&bytes).expect("header")).is_err());
 }
 
@@ -270,4 +281,66 @@ fn binary_face_element_before_vertices_keeps_its_coordinates() {
         assert_eq!(mesh.vertices()[0].uv, [0.0, 0.0], "{endian:?}");
         assert_eq!(mesh.vertices()[2].uv, [0.0, 1.0], "{endian:?}");
     }
+}
+
+#[test]
+fn binary_face_index_past_the_vertex_count_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      element face 1\n\
+                      property list uchar int vertex_indices\n\
+                      end_header\n"
+        .to_vec();
+    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    bytes.push(3);
+    for index in [0_i32, 1, 9] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+
+    let parsed = header::parse(&bytes).expect("header");
+    let err = read_le(&parsed).unwrap_err();
+    assert!(matches!(
+        err,
+        FormatError::Core(occluview_core::CoreError::IndexOutOfRange {
+            at_index: 2,
+            value: 9,
+            vertex_count: 3
+        })
+    ));
+}
+
+#[test]
+fn binary_data_after_the_declared_elements_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n".to_vec();
+    bytes.extend_from_slice(&[0_u8; 12]);
+    bytes.push(1);
+
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("a byte after the declared rows");
+
+    assert!(
+        error
+            .to_string()
+            .contains("data remains after the declared elements"),
+        "unexpected refusal: {error}"
+    );
+}
+
+#[test]
+fn a_binary_unknown_element_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nelement edge 1\nproperty float weight\nend_header\n".to_vec();
+    bytes.extend_from_slice(&[0_u8; 12]);
+
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("an unknown binary element is refused");
+
+    assert!(
+        error.to_string().contains("unknown binary element"),
+        "unexpected refusal: {error}"
+    );
 }

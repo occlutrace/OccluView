@@ -5,14 +5,17 @@ use std::thread;
 
 use super::*;
 
+const TEST_WAIT: Duration = Duration::from_secs(5);
+
 #[test]
 fn missing_file_errors_do_not_include_case_paths() {
     let path = fixtures::write_temp_fixture("case-identifier.stl", b"");
     fs::remove_file(&path).expect("remove fixture before metadata lookup");
     let error = cache::thumbnail_file_metadata_and_regular(&path).expect_err("missing file");
-    let diagnostic = format!("{error:?}");
-    assert!(!diagnostic.contains("case-identifier"));
-    assert!(!diagnostic.contains(&path.to_string_lossy().to_string()));
+    for rendered in [format!("{error:?}"), error.to_string()] {
+        assert!(!rendered.contains("case-identifier"));
+        assert!(!rendered.contains(&path.to_string_lossy().to_string()));
+    }
 }
 
 #[test]
@@ -44,7 +47,7 @@ fn a_job_that_outruns_its_budget_after_preparing_is_a_render_timeout() {
         Instant::now() + Duration::from_secs(2),
         move |progress| {
             let _ = progress.send(ThumbnailJobProgress::Prepared);
-            let _ = wait_for_release.recv();
+            let _ = wait_for_release.recv_timeout(TEST_WAIT);
             let _ = progress.send(ThumbnailJobProgress::Finished(7_u8));
         },
     );
@@ -96,11 +99,14 @@ fn file_preflight_returns_only_file_metadata_and_cache_identity() {
     let path = fixtures::write_temp_fixture("obj", b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
     let plan = prepare_file_thumbnail_render(&path)
         .expect("supported mesh file should produce a render plan");
+    let expected_metadata = cache::thumbnail_file_metadata(&path).expect("fresh metadata");
+    assert_eq!(plan.metadata, expected_metadata);
     assert_eq!(
         plan.cache_key,
-        ThumbnailFileCacheKey::new(&path, &plan.metadata),
+        ThumbnailFileCacheKey::new(&path, &expected_metadata),
         "preflight owns cache identity; the request object owns the deadline"
     );
+    let _ = fs::remove_file(path);
 }
 
 #[test]
@@ -181,15 +187,15 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
     let leader_key = key.clone();
     let leader_count = run_count.clone();
     let leader = thread::spawn(move || {
-        render_coalesced_thumbnail(leader_key, Duration::from_millis(250), move || {
+        render_coalesced_thumbnail(leader_key, TEST_WAIT, move || {
             leader_count.fetch_add(1, Ordering::SeqCst);
             let _ = leader_in_render_tx.send(());
-            let _ = wait_for_release.recv();
+            let _ = wait_for_release.recv_timeout(TEST_WAIT);
             ThumbnailAttempt::Bitmap(vec![1, 2, 3, 4])
         })
     });
     leader_in_render_rx
-        .recv()
+        .recv_timeout(TEST_WAIT)
         .expect("leader should enter its render closure");
 
     let (follower_waiting_tx, follower_waiting_rx) = std::sync::mpsc::channel::<()>();
@@ -198,7 +204,7 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
     let follower = thread::spawn(move || {
         concurrency::render_coalesced_thumbnail_with_follower_notice(
             follower_key,
-            Duration::from_millis(250),
+            TEST_WAIT,
             move || {
                 follower_count.fetch_add(1, Ordering::SeqCst);
                 ThumbnailAttempt::Bitmap(vec![5, 6, 7, 8])
@@ -209,7 +215,7 @@ fn inflight_thumbnail_coalesces_duplicate_requests() {
         )
     });
     follower_waiting_rx
-        .recv()
+        .recv_timeout(TEST_WAIT)
         .expect("duplicate request should join the in-flight render");
     let _ = release_leader.send(());
 
@@ -236,16 +242,16 @@ fn inflight_thumbnail_follower_timeout_reports_transient_failure_without_duplica
     let leader_key = key.clone();
     let leader_count = run_count.clone();
     let leader = thread::spawn(move || {
-        render_coalesced_thumbnail(leader_key, Duration::from_millis(250), move || {
+        render_coalesced_thumbnail(leader_key, TEST_WAIT, move || {
             leader_count.fetch_add(1, Ordering::SeqCst);
             let _ = leader_in_render_tx.send(());
-            let _ = wait_for_release.recv();
+            let _ = wait_for_release.recv_timeout(TEST_WAIT);
             ThumbnailAttempt::Bitmap(vec![9, 8, 7, 6])
         })
     });
 
     leader_in_render_rx
-        .recv()
+        .recv_timeout(TEST_WAIT)
         .expect("leader should enter its render closure and register the in-flight entry");
     let follower_key = key.clone();
     let follower_count = run_count.clone();

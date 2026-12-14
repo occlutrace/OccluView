@@ -1,39 +1,52 @@
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
+use std::thread;
+use std::time::Duration;
+
+use glam::Vec3;
+use occluview_core::{MeshBuilder, Vertex};
+
+use crate::pipeline::{drain_gpu_error, record_gpu_error, record_gpu_fault, GpuErrorLatch};
+use crate::{GpuCamera, Offscreen, RenderDeadline, ThumbnailSpec};
+
 #[test]
 fn gpu_error_latch_records_and_drains_once() {
-    let latch: super::GpuErrorLatch = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let latch: GpuErrorLatch = Arc::new(Mutex::new(None));
     assert!(
-        super::drain_gpu_error(&latch).is_none(),
+        drain_gpu_error(&latch).is_none(),
         "fresh latch is empty"
     );
 
-    super::record_gpu_error(&latch, "validation error: bad draw".to_string());
+    record_gpu_error(&latch, "validation error: bad draw".to_string());
     assert_eq!(
-        super::drain_gpu_error(&latch).as_deref(),
+        drain_gpu_error(&latch).as_deref(),
         Some("validation error: bad draw"),
         "a recorded error is surfaced once"
     );
     assert!(
-        super::drain_gpu_error(&latch).is_none(),
+        drain_gpu_error(&latch).is_none(),
         "draining clears the latch so the same fault is not reported forever"
     );
 }
 
 #[test]
 fn gpu_fault_stays_fail_closed_after_its_message_is_drained() {
-    let latch: super::GpuErrorLatch = std::sync::Arc::new(std::sync::Mutex::new(None));
-    let faulted = std::sync::atomic::AtomicBool::new(false);
+    let latch: GpuErrorLatch = Arc::new(Mutex::new(None));
+    let faulted = AtomicBool::new(false);
 
-    super::record_gpu_fault(&latch, &faulted, "device lost".to_string());
+    record_gpu_fault(&latch, &faulted, "device lost".to_string());
     assert!(
-        faulted.load(std::sync::atomic::Ordering::Acquire),
+        faulted.load(Ordering::Acquire),
         "draining the message must not make a failed device look healthy"
     );
     assert_eq!(
-        super::drain_gpu_error(&latch).as_deref(),
+        drain_gpu_error(&latch).as_deref(),
         Some("device lost")
     );
     assert!(
-        faulted.load(std::sync::atomic::Ordering::Acquire),
+        faulted.load(Ordering::Acquire),
         "the paint callback needs a persistent stop signal after UI polling"
     );
 }
@@ -46,7 +59,7 @@ fn an_acknowledged_fault_can_be_cleared_and_re_raised() {
     ))
     .expect("a headless renderer");
 
-    super::record_gpu_fault(
+    record_gpu_fault(
         &renderer.gpu_error,
         &renderer.gpu_faulted,
         "device reset".to_string(),
@@ -63,7 +76,7 @@ fn an_acknowledged_fault_can_be_cleared_and_re_raised() {
         "the unread message must survive the acknowledgement"
     );
 
-    super::record_gpu_fault(
+    record_gpu_fault(
         &renderer.gpu_error,
         &renderer.gpu_faulted,
         "device lost again".to_string(),
@@ -83,15 +96,15 @@ fn an_acknowledged_fault_can_be_cleared_and_re_raised() {
 // Poisoning needs a panic while a guard is held; the drain must return `None`.
 #[allow(clippy::expect_used, clippy::panic)]
 fn gpu_error_latch_poison_is_ignored_not_fatal() {
-    let latch: super::GpuErrorLatch = std::sync::Arc::new(std::sync::Mutex::new(None));
-    let poisoned = std::sync::Arc::clone(&latch);
-    let _ = std::thread::spawn(move || {
+    let latch: GpuErrorLatch = Arc::new(Mutex::new(None));
+    let poisoned = Arc::clone(&latch);
+    let _ = thread::spawn(move || {
         let _guard = poisoned.lock().expect("lock");
         panic!("poison the latch");
     })
     .join();
     assert!(
-        super::drain_gpu_error(&latch).is_none(),
+        drain_gpu_error(&latch).is_none(),
         "poisoned latch drains to None instead of panicking"
     );
 }
@@ -100,11 +113,6 @@ fn gpu_error_latch_poison_is_ignored_not_fatal() {
 #[test]
 #[allow(clippy::expect_used)]
 fn a_recorded_gpu_fault_fails_the_readback_instead_of_returning_a_blank_frame() {
-    use crate::{GpuCamera, Offscreen, RenderDeadline, ThumbnailSpec};
-    use glam::Vec3;
-    use occluview_core::{MeshBuilder, Vertex};
-    use std::time::Duration;
-
     let offscreen = pollster::block_on(Offscreen::new()).expect("an offscreen adapter");
 
     let mut builder = MeshBuilder::new();
@@ -132,7 +140,7 @@ fn a_recorded_gpu_fault_fails_the_readback_instead_of_returning_a_blank_frame() 
     ));
     assert!(clean.is_ok(), "a triangle renders: {clean:?}");
 
-    super::record_gpu_fault(
+    record_gpu_fault(
         &offscreen.renderer().gpu_error,
         &offscreen.renderer().gpu_faulted,
         "buffer allocation refused".to_string(),

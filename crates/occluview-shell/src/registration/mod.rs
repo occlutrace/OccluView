@@ -1,9 +1,13 @@
 //! Self-registration for the shell DLL and the shell-association notification.
 //!
-//! `DllRegisterServer` writes the handler CLSIDs, the approved-extension and
-//! preview-handler lists, per-extension handler keys, ProgIDs, Open with entries
-//! and the file icon. `DllUnregisterServer` removes the entries that still point
-//! at OccluView.
+//! `DllRegisterServer` writes both handler CLSIDs, the approved-extension and
+//! preview-handler lists, the per-extension and `SystemFileAssociations` handler
+//! keys and, when the app exe sits beside the DLL, the `MeshFile.{EXT}` ProgIDs,
+//! `.ext` fallback values, Open with entries and file icons.
+//!
+//! `DllUnregisterServer` deletes the CLSID and ProgID trees unconditionally and
+//! removes the handler, `.ext` default, Open with and icon values that name
+//! OccluView. A missing key counts as success.
 
 // FFI needs raw pointers and ABI casts; the matching lints are relaxed here.
 #![allow(
@@ -38,7 +42,7 @@ use clsid::{
 use paths::app_exe_path;
 use registry::delete_tree;
 
-use crate::com::{own_module_handle, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
+use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID, own_unpinned_dll_module};
 use crate::{APP_EXE_NAME, SUPPORTED_EXTENSIONS, owns_extension};
 use windows::Win32::Foundation::{E_FAIL, S_OK};
 use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
@@ -152,7 +156,7 @@ pub fn notify_shell_associations_changed() {
 }
 
 fn own_dll_path() -> windows::core::Result<HSTRING> {
-    let module = own_module_handle()?;
+    let module = own_unpinned_dll_module()?;
     let mut buf = [0u16; 1024];
     // SAFETY: writes at most `buf.len()` wide chars; `module` is this DLL.
     let n = unsafe { GetModuleFileNameW(Some(module), buf.as_mut_slice()) };

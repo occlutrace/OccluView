@@ -15,6 +15,7 @@ pub(crate) struct SourceToken(u64);
 pub(crate) struct DeferredSource<S> {
     pending_stream: Option<S>,
     path: Option<PathBuf>,
+    /// Format hint from `initialize_path`; a stream activation clears it.
     extension: Option<String>,
     generation: u64,
 }

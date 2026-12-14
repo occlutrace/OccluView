@@ -158,19 +158,37 @@ fn pointer_button(pos: egui::Pos2, pressed: bool) -> egui::Event {
 }
 
 fn click(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
-    let _ = run_toolbar_frame(
+    click_in(
+        ctx,
+        &crate::i18n::LocaleManager::for_tests(),
+        standard_screen(),
+        position,
+    )
+}
+
+fn click_in(
+    ctx: &egui::Context,
+    locale: &crate::i18n::LocaleManager,
+    screen: egui::Rect,
+    position: egui::Pos2,
+) -> anyhow::Result<ToolbarFrame> {
+    let _ = run_toolbar_frame_at(
         ctx,
         vec![
             egui::Event::PointerMoved(position),
             pointer_button(position, true),
         ],
+        locale,
+        screen,
     )?;
-    run_toolbar_frame(
+    run_toolbar_frame_at(
         ctx,
         vec![
             egui::Event::PointerMoved(position),
             pointer_button(position, false),
         ],
+        locale,
+        screen,
     )
 }
 
@@ -222,8 +240,12 @@ fn run_tall_toolbar_frame_in(
 }
 
 fn click_tall_screen(ctx: &egui::Context, position: egui::Pos2) -> anyhow::Result<ToolbarFrame> {
-    let locale = crate::i18n::LocaleManager::for_tests();
-    click_tall_screen_in(ctx, &locale, position)
+    click_in(
+        ctx,
+        &crate::i18n::LocaleManager::for_tests(),
+        tall_screen(),
+        position,
+    )
 }
 
 fn click_tall_screen_in(
@@ -231,22 +253,7 @@ fn click_tall_screen_in(
     locale: &crate::i18n::LocaleManager,
     position: egui::Pos2,
 ) -> anyhow::Result<ToolbarFrame> {
-    let _ = run_tall_toolbar_frame_in(
-        ctx,
-        vec![
-            egui::Event::PointerMoved(position),
-            pointer_button(position, true),
-        ],
-        locale,
-    )?;
-    run_tall_toolbar_frame_in(
-        ctx,
-        vec![
-            egui::Event::PointerMoved(position),
-            pointer_button(position, false),
-        ],
-        locale,
-    )
+    click_in(ctx, locale, tall_screen(), position)
 }
 
 fn text_center(output: &egui::FullOutput, label: &str) -> anyhow::Result<egui::Pos2> {

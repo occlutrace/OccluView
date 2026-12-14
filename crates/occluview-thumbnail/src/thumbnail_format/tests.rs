@@ -15,6 +15,13 @@ fn the_obj_probe_does_not_read_the_whole_file() {
 }
 
 #[test]
+fn the_obj_probe_does_not_decode_more_than_the_record_cap() {
+    let mut bytes = vec![b' '; 4096];
+    bytes.extend_from_slice(b"v 0 0 0\n");
+    assert!(!looks_like_obj_text(&bytes), "a record after the per-line cap must not be decoded");
+}
+
+#[test]
 fn a_text_obj_is_still_recognised_after_comments_and_a_bom() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice("\u{feff}".as_bytes());
@@ -119,6 +126,18 @@ fn threemf_is_deferred_for_thumbnails() {
     assert!(matches!(
         infer_thumbnail_format(Some("3mf"), &[0x50, 0x4B, 0x03, 0x04]),
         Err(FormatError::Unsupported { extension }) if extension == "3mf"
+    ));
+}
+
+#[test]
+fn unread_containers_are_rejected_without_an_extension_hint() {
+    assert!(matches!(
+        infer_thumbnail_format(None, &[0x50, 0x4B, 0x03, 0x04]),
+        Err(FormatError::Unsupported { extension }) if extension == "3mf"
+    ));
+    assert!(matches!(
+        infer_thumbnail_format(None, br#"{"asset":{"version":"2.0"}}"#),
+        Err(FormatError::Unsupported { extension }) if extension == "gltf"
     ));
 }
 

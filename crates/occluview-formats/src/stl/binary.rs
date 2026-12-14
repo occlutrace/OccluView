@@ -1,5 +1,6 @@
 //! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records.
-//! Tolerates a non-ASCII header and an overstated count; refuses trailing bytes.
+//! Tolerates a non-ASCII header and an overstated count within the import budget
+//! while every record is complete; refuses trailing bytes and partial records.
 
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
@@ -29,6 +30,7 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading)
 }
 
+/// Read a binary STL whose memory estimate the caller has already checked.
 pub(crate) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -52,7 +54,7 @@ pub(crate) fn read_admitted(
 
     check_geometry_memory(triangle_count, bytes.len())?;
 
-    // Scanners may write a wrong count: keep full triangles, reject a partial record.
+    // Scanners may overstate the count: read every complete record, but reject a partial one.
     let declared_end = FIRST_TRIANGLE_OFFSET + triangle_count * TRIANGLE_SIZE;
     if bytes.len() > declared_end {
         return Err(FormatError::Malformed {
@@ -85,6 +87,8 @@ pub(crate) fn read_admitted(
     read_triangles(bytes, triangle_count, shading)
 }
 
+/// Decode one 50-byte record into its normal and three vertices; the trailing
+/// 2-byte attribute count is ignored.
 fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]), FormatError> {
     let rec = bytes
         .get(start..start + TRIANGLE_SIZE)
@@ -165,6 +169,8 @@ fn check_geometry_memory(count: usize, source_bytes: usize) -> Result<(), Format
     crate::memory::check_estimate(source_bytes.saturating_add(geometry_bytes))
 }
 
+/// Source bytes plus the declared count's per-triangle estimate; a file shorter
+/// than the 84-byte prefix counts only its bytes.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     if bytes.len() < FIRST_TRIANGLE_OFFSET {
         return Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX));

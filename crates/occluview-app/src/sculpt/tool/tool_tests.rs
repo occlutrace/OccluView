@@ -2,7 +2,7 @@
 use super::*;
 use glam::{Mat3A, Quat, Vec3, Vec3A};
 use occluview_core::test_support::quad_mesh;
-use occluview_core::{Mesh, SceneMesh};
+use occluview_core::{Mesh, SceneMesh, Vertex};
 use std::thread;
 
 #[test]
@@ -48,6 +48,13 @@ fn shift_flips_add_to_remove_and_forces_smooth() {
 }
 
 #[test]
+fn brush_strength_is_clamped_to_the_kernel_range() {
+    assert_eq!(SculptToolKind::AddRemove.dab_strength(-0.5, false), 0.0);
+    assert_eq!(SculptToolKind::AddRemove.dab_strength(1.5, false), 1.0);
+    assert_eq!(SculptToolKind::Smooth.dab_strength(2.0, true), 1.0);
+}
+
+#[test]
 fn sculpt_controls_use_the_donor_catalog_defaults_and_physical_ranges() {
     assert_eq!(SculptTip::Ball.default_radius_mm(), 0.75);
     assert_eq!(SculptTip::Knife.default_radius_mm(), 0.5);
@@ -71,6 +78,27 @@ fn brush_wheel_detents_follow_donor_ratios_and_slider_quantization() {
     assert_eq!(SculptTip::Ball.step_radius_mm(0.75, -1.0), 0.65);
     assert_eq!(SculptTip::Knife.step_radius_mm(2.5, 1.0), 2.5);
     assert_eq!(SculptTip::Cylinder.step_radius_mm(0.25, -1.0), 0.25);
+}
+
+#[test]
+fn a_non_finite_brush_value_steps_from_the_default() {
+    assert_eq!(SculptToolKind::AddRemove.step_strength(f32::NAN, 1.0), 0.45);
+    assert_eq!(SculptToolKind::Smooth.step_strength(f32::INFINITY, -1.0), 0.12);
+}
+
+#[test]
+fn brush_detents_clamp_before_stepping() {
+    assert_eq!(SculptToolKind::AddRemove.step_strength(2.0, 1.0), 1.0);
+    assert_eq!(SculptToolKind::AddRemove.step_strength(-2.0, -1.0), 0.05);
+}
+
+#[test]
+fn every_catalog_tip_has_a_kernel_stamp() {
+    for tip in SculptTip::ALL {
+        let stamp = occluview_sculpt::TipStamp::from_u32(tip.kernel_stamp())
+            .expect("every catalog tip must decode in the kernel");
+        assert_eq!(stamp as u32, tip.kernel_stamp());
+    }
 }
 
 #[test]
@@ -548,7 +576,7 @@ fn an_invalid_remesh_vertex_id_leaves_the_entire_shadow_unchanged() {
     );
 }
 
-/// Spread of moved vertices along x and y from the dab centre at [4, 4].
+/// Spread of moved vertices along x and y from the dab center at [4, 4].
 fn moved_spread(shadow: &Arc<RwLock<Vec<Vertex>>>, original: &[Vertex]) -> (f32, f32) {
     let shadow = shadow.read().expect("shadow lock");
     let mut x: f32 = 0.0;

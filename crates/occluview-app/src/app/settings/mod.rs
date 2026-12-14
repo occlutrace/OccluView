@@ -3,4 +3,3 @@
 mod actions;
 mod about;
 pub(super) mod popup;
-pub(super) use self::popup as panel;

@@ -24,11 +24,19 @@ pub enum PlaceholderKind {
     Corrupt,
 }
 
-/// Cube faces top, right, left in shade order, then the badge palette.
+/// Top face shade.
 const FACE_TOP: [u8; 3] = [201, 206, 212];
+
+/// Right face shade.
 const FACE_RIGHT: [u8; 3] = [170, 176, 183];
+
+/// Left face shade.
 const FACE_LEFT: [u8; 3] = [140, 146, 153];
+
+/// Badge disc color.
 const BADGE_DISC: [u8; 3] = [84, 90, 99];
+
+/// Badge glyph color.
 const BADGE_GLYPH: [u8; 3] = [228, 231, 235];
 
 /// Horizontal half-width of the isometric hexagon at unit radius (sqrt(3)/2).

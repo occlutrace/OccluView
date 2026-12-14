@@ -1,5 +1,4 @@
-#![allow(clippy::float_cmp)]
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(clippy::unwrap_used)]
 
 use super::*;
 
@@ -27,8 +26,7 @@ fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {
         .measure
         .place_ruler_point(Vec3::X);
 
-    let destination = app.workspace.ids.allocate_scene().unwrap();
-    let pane = app.workspace.ids.allocate_pane_id().unwrap();
+    let (destination, pane) = reserved_destination(&mut app);
     let mut destination_session = SceneSession::new(
         destination,
         pane,
@@ -51,6 +49,7 @@ fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {
         ratio: 0.5,
     };
 
+    // A popup open at frame start does not block the transfer.
     app.ui.popup_open_at_frame_start = true;
     app.transfer_layers(
         source,
@@ -60,16 +59,16 @@ fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {
     .unwrap();
     assert_eq!(app.workspace.scenes[0].tools.measure.ruler_count(), 0);
     assert_eq!(app.workspace.scenes[1].tools.measure.ruler_count(), 1);
-    assert_eq!(
-        app.workspace.scenes[1]
-            .document
-            .scene
-            .as_ref()
-            .unwrap()
-            .meshes()[1]
-            .overlay_kind(),
-        None
-    );
+    let transferred = app.workspace.scenes[1]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .find(|layer| layer.id() == layer_id)
+        .unwrap();
+    assert_eq!(transferred.overlay_kind(), None);
 
     app.workspace.scenes[0]
         .tools
@@ -83,14 +82,14 @@ fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {
         .unwrap();
     assert_eq!(app.workspace.scenes[0].tools.measure.ruler_count(), 1);
     assert_eq!(app.workspace.scenes[1].tools.measure.ruler_count(), 0);
-    assert_eq!(
-        app.workspace.scenes[0]
-            .document
-            .scene
-            .as_ref()
-            .unwrap()
-            .meshes()[0]
-            .overlay_kind(),
-        None
-    );
+    let transferred = app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .find(|layer| layer.id() == layer_id)
+        .unwrap();
+    assert_eq!(transferred.overlay_kind(), None);
 }

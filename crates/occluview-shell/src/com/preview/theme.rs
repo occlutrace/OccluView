@@ -4,7 +4,8 @@ use windows::Win32::System::Registry::{
     REG_DWORD, REG_VALUE_TYPE,
 };
 
-use crate::com::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+const ERROR_SUCCESS: u32 = 0;
+const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 const PREVIEW_LIGHT_BACKGROUND_SRGB: [f64; 4] = [0.80, 0.82, 0.84, 1.0];
 const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
@@ -35,7 +36,7 @@ impl PreviewTheme {
     }
 }
 
-/// Pane theme from the Windows personalization registry; missing means `Light`.
+/// Pane theme from the Windows personalization registry; a missing or unreadable value means `Light`.
 pub(super) fn preview_theme() -> PreviewTheme {
     preview_theme_from_apps_use_light_theme(windows_apps_use_light_theme())
 }

@@ -1,11 +1,8 @@
-//! Opt-in acceptance against a private corpus; ignored by default. The contract
-//! is in `private-acceptance.md`.
-#![allow(
-    clippy::expect_used,
-    clippy::panic,
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-)]
+//! Private-corpus acceptance, opt-in and ignored by default, together with the
+//! manifest, path and receipt checks that run in every test run. The acceptance
+//! contract is in `private-acceptance.md`.
+#![allow(clippy::panic, clippy::expect_used)] // a failed acceptance run must stop the harness
+#![allow(clippy::cast_possible_truncation)] // asset coordinates are narrowed to f32
 
 use std::collections::HashSet;
 use std::env;
@@ -78,6 +75,8 @@ enum ProfileSpec {
     Local,
 }
 
+/// Manifest region policy subset. This target exposes no ROI mask, so
+/// `reference_roi` is rejected at deserialization instead of running without one.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum RegionSpec {
@@ -457,6 +456,8 @@ fn update_field(hasher: &mut Sha256, bytes: &[u8]) {
 type SourceRecord = (String, String, [u8; 32]);
 
 /// Receipt digest over the manifest hash and each source record in manifest order.
+/// `scripts/validate-release-private.sh` recomputes it, so the domain tag,
+/// field order and length prefixes must stay identical in both.
 fn corpus_digest(manifest_sha: &[u8; 32], entries: &[SourceRecord]) -> String {
     let mut hasher = Sha256::new();
     update_field(&mut hasher, b"occluview-private-acceptance-corpus-v1");

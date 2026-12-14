@@ -1,7 +1,7 @@
-//! CPU rasteriser for the Explorer preview context-menu icons. Each glyph becomes
-//! a white straight-alpha mask that the Windows layer tints with the menu-text colour.
+//! CPU rasterizer for the Explorer preview context-menu icons. Each glyph becomes
+//! a white straight-alpha mask that the Windows layer tints with the menu-text color.
 
-// Cast-heavy rasteriser: pixel-index and float casts are intentional here.
+// Cast-heavy rasterizer with short math names: the casts and the six-argument distance call are intentional.
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
@@ -24,7 +24,7 @@ pub(crate) enum PreviewMenuIcon {
 }
 
 impl PreviewMenuIcon {
-    /// Rasterise this glyph to a top-down straight-RGBA buffer of `size_px * size_px * 4` bytes.
+    /// Rasterize this glyph to a top-down straight-RGBA buffer of `size_px * size_px * 4` bytes; `size_px` is clamped to at least 1.
     pub(crate) fn rasterize(self, size_px: u32) -> Vec<u8> {
         let mut raster = Raster::new(size_px.max(1) as usize);
         self.paint(&mut raster);
@@ -41,7 +41,7 @@ impl PreviewMenuIcon {
     }
 }
 
-type P = (f32, f32);
+type Point = (f32, f32);
 
 fn paint_open(r: &mut Raster, hw: f32) {
     r.polyline(
@@ -67,12 +67,12 @@ fn paint_fit(r: &mut Raster, hw: f32) {
 }
 
 fn paint_wireframe(r: &mut Raster, hw: f32) {
-    let a: P = (0.50, 0.12);
-    let b: P = (0.12, 0.84);
-    let c: P = (0.88, 0.84);
-    let ab: P = midpoint(a, b);
-    let bc: P = midpoint(b, c);
-    let ca: P = midpoint(c, a);
+    let a: Point = (0.50, 0.12);
+    let b: Point = (0.12, 0.84);
+    let c: Point = (0.88, 0.84);
+    let ab: Point = midpoint(a, b);
+    let bc: Point = midpoint(b, c);
+    let ca: Point = midpoint(c, a);
     r.polyline(&[a, b, c, a], hw);
     r.polyline(&[ab, bc, ca, ab], hw);
 }
@@ -81,7 +81,7 @@ fn paint_wireframe(r: &mut Raster, hw: f32) {
     clippy::manual_midpoint,
     reason = "preserve established icon-pixel output"
 )]
-fn midpoint(a: P, b: P) -> P {
+fn midpoint(a: Point, b: Point) -> Point {
     ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5)
 }
 
@@ -108,8 +108,9 @@ impl Raster {
         }
     }
 
-    /// A thick, round-capped segment between two normalized points.
-    fn stroke(&mut self, a: P, b: P, hw_norm: f32) {
+    /// A thick, round-capped segment between two normalized points; `hw_norm` is the
+    /// half-width in normalized canvas units, where one unit spans the full edge.
+    fn stroke(&mut self, a: Point, b: Point, hw_norm: f32) {
         let s = self.size as f32;
         let (ax, ay) = (a.0 * s, a.1 * s);
         let (bx, by) = (b.0 * s, b.1 * s);
@@ -130,8 +131,8 @@ impl Raster {
         }
     }
 
-    /// A connected polyline of normalized points.
-    fn polyline(&mut self, pts: &[P], hw_norm: f32) {
+    /// A connected polyline of normalized points. All segments use the same half-width.
+    fn polyline(&mut self, pts: &[Point], hw_norm: f32) {
         for window in pts.windows(2) {
             self.stroke(window[0], window[1], hw_norm);
         }

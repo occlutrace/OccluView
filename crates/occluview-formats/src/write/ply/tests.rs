@@ -1,7 +1,6 @@
 use super::*;
-use crate::write::write_mesh_to_new_file;
+use crate::write::{MeshWriteWarning, write_mesh_to_new_file};
 use occluview_core::{MeshTexture, Vertex};
-use crate::write::MeshWriteWarning;
 
 fn sample_point_cloud() -> Mesh {
     let mut mesh = Mesh::point_cloud(
@@ -42,7 +41,18 @@ fn textured_triangle() -> Mesh {
     mesh
 }
 
-/// A textured export bakes colour into vertices and writes no image.
+fn header_terminator_offset(bytes: &[u8]) -> usize {
+    bytes
+        .windows(b"end_header\n".len())
+        .position(|window| window == b"end_header\n")
+        .expect("end header")
+}
+
+fn header_text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(&bytes[..header_terminator_offset(bytes)]).into_owned()
+}
+
+/// A textured export bakes color into vertices and writes no image.
 #[test]
 fn a_scan_texture_is_baked_into_per_vertex_colour() {
     let mesh = textured_triangle();
@@ -62,11 +72,7 @@ fn a_scan_texture_is_baked_into_per_vertex_colour() {
         "the colour was written: {:?}",
         written.warnings
     );
-    let header_end = bytes
-        .windows(b"end_header\n".len())
-        .position(|window| window == b"end_header\n")
-        .expect("end header");
-    let header = String::from_utf8_lossy(&bytes[..header_end]);
+    let header = header_text(&bytes);
     assert!(
         header.contains("property uchar red\nproperty uchar green\nproperty uchar blue\nproperty uchar alpha\n"),
         "the colour is per vertex, the way a scanner writes it:\n{header}"
@@ -79,7 +85,7 @@ fn a_scan_texture_is_baked_into_per_vertex_colour() {
         !header.contains("TextureFile"),
         "nothing is written beside this file, so the header must not name an image"
     );
-    // With the colour baked, coordinates would point at no image.
+    // With the color baked, coordinates would point at no image.
     assert!(
         !header.contains("property float s"),
         "no coordinates are written once the colour is baked:\n{header}"
@@ -167,6 +173,40 @@ fn vertex_colours_alone_are_written_without_a_warning() {
 }
 
 #[test]
+fn vertex_color_alpha_survives_a_ply_round_trip() {
+    let mut mesh = textured_triangle();
+    mesh.clear_texture();
+    let mut vertices = mesh.vertices().to_vec();
+    vertices[0].color = [10, 20, 30, 128];
+    let mesh =
+        Mesh::new(Some("arch".to_string()), vertices, vec![0, 1, 2]).expect("a triangle mesh");
+
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        MeshWriteOptions::default(),
+    )
+    .expect("write ply");
+
+    assert!(
+        !written
+            .warnings
+            .contains(&MeshWriteWarning::VertexColorsNotWritten),
+        "alpha makes the color non-default, so it must be written: {:?}",
+        written.warnings
+    );
+    let header = header_text(&bytes);
+    assert!(
+        header.contains("property uchar alpha\n"),
+        "alpha is part of the vertex color:\n{header}"
+    );
+    let read = crate::ply::read(&bytes).expect("read back");
+    assert_eq!(read.vertices()[0].color, [10, 20, 30, 128]);
+}
+
+#[test]
 fn coordinates_survive_without_an_image() {
     let mut mesh = textured_triangle();
     mesh.clear_texture();
@@ -180,11 +220,7 @@ fn coordinates_survive_without_an_image() {
     .expect("write ply");
 
     assert!(!written.warnings.contains(&MeshWriteWarning::UvsNotWritten));
-    let header_end = bytes
-        .windows(b"end_header\n".len())
-        .position(|window| window == b"end_header\n")
-        .expect("end header");
-    let header = String::from_utf8_lossy(&bytes[..header_end]);
+    let header = header_text(&bytes);
     assert!(header.contains("property float s\nproperty float t\n"));
     assert!(!header.contains("texcoord"));
 
@@ -220,12 +256,7 @@ fn preserves_vertex_color_bytes_and_reports_loss_warnings() {
             .contains(&MeshWriteWarning::VertexColorsNotWritten)
     );
 
-    let header_end = bytes
-        .windows(b"end_header\n".len())
-        .position(|window| window == b"end_header\n")
-        .expect("end header")
-        + b"end_header\n".len();
-    let color_offset = header_end + 24;
+    let color_offset = header_terminator_offset(&bytes) + b"end_header\n".len() + 24;
     assert_eq!(&bytes[color_offset..color_offset + 4], [11, 22, 33, 44]);
 }
 
@@ -254,11 +285,7 @@ fn an_image_whose_pixels_disagree_with_its_size_is_not_baked() {
             .contains(&MeshWriteWarning::TextureImageNotWritten),
         "the operator has to be told the image was dropped"
     );
-    let header_end = bytes
-        .windows(b"end_header\n".len())
-        .position(|window| window == b"end_header\n")
-        .expect("end header");
-    let header = String::from_utf8_lossy(&bytes[..header_end]);
+    let header = header_text(&bytes);
     assert!(
         !header.contains("OccluViewTexture"),
         "an unusable image must not be promised:\n{header}"
@@ -268,28 +295,10 @@ fn an_image_whose_pixels_disagree_with_its_size_is_not_baked() {
     assert!(header.contains("property float s"));
 }
 
-/// Textured export: colour on vertices, one file, no encoded image.
+/// Textured export: color on vertices, one file, no encoded image.
 #[test]
 fn an_exported_ply_carries_its_colour_on_the_vertices() {
-    use occluview_core::{MeshTexture, Vertex};
-
-    let mut mesh = Mesh::new(
-        Some("arch".to_string()),
-        vec![
-            Vertex::at(glam::Vec3::ZERO).with_uv([0.25, 0.25]),
-            Vertex::at(glam::Vec3::X).with_uv([0.75, 0.25]),
-            Vertex::at(glam::Vec3::Y).with_uv([0.25, 0.75]),
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("a triangle mesh");
-    mesh.set_texture(MeshTexture::new(
-        2,
-        2,
-        vec![
-            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255,
-        ],
-    ));
+    let mesh = textured_triangle();
 
     let directory = tempfile::tempdir().expect("temp directory");
     let path = directory.path().join("upper-edited.ply");
@@ -320,11 +329,7 @@ fn an_exported_ply_carries_its_colour_on_the_vertices() {
     );
 
     let bytes = std::fs::read(&path).expect("the exported ply");
-    let header_end = bytes
-        .windows(b"end_header\n".len())
-        .position(|window| window == b"end_header\n")
-        .expect("end header");
-    let header = String::from_utf8_lossy(&bytes[..header_end]);
+    let header = header_text(&bytes);
     assert!(
         !header.contains("TextureFile"),
         "no image sits beside this file, so nothing may name one:\n{header}"
@@ -346,4 +351,48 @@ fn an_exported_ply_carries_its_colour_on_the_vertices() {
     assert_eq!(read.vertices()[0].color, [255, 0, 0, 255]);
     assert_eq!(read.vertices()[1].color, [0, 255, 0, 255]);
     assert_eq!(read.vertices()[2].color, [0, 0, 255, 255]);
+}
+
+#[test]
+fn ply_header_omits_payloads_the_options_exclude() {
+    let mesh = sample_point_cloud();
+    let options = MeshWriteOptions {
+        include_normals: false,
+        include_vertex_colors: false,
+        include_uvs: false,
+        include_texture: false,
+        ..MeshWriteOptions::default()
+    };
+    let mut bytes = Vec::new();
+    let written = crate::write::write_mesh(
+        &mut bytes,
+        &mesh,
+        MeshWriteFormat::PlyBinaryLittleEndian,
+        options,
+    )
+    .expect("write ply");
+    let header = header_text(&bytes);
+    assert!(
+        !header.contains("property float nx"),
+        "no normals are written:\n{header}"
+    );
+    assert!(
+        !header.contains("property uchar red"),
+        "no colours are written:\n{header}"
+    );
+    assert!(
+        !header.contains("property float s"),
+        "no coordinates are written:\n{header}"
+    );
+    for warning in [
+        MeshWriteWarning::VertexColorsNotWritten,
+        MeshWriteWarning::UvsNotWritten,
+        MeshWriteWarning::TextureImageNotWritten,
+    ] {
+        assert!(
+            written.warnings.contains(&warning),
+            "{warning:?} must be reported: {:?}",
+            written.warnings
+        );
+    }
 }

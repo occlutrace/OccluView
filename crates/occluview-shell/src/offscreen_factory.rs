@@ -3,9 +3,11 @@
 //! The first preview creates the renderer and later previews reuse it; a failed
 //! render discards it so the next load builds a fresh device.
 
-use crate::ShellError;
-use occluview_render::Offscreen;
 use std::sync::{Arc, Mutex, OnceLock};
+
+use occluview_render::Offscreen;
+
+use crate::ShellError;
 
 /// Whether this build should try a hardware adapter first; unit tests use the software rasterizer so they do not need a GPU.
 const fn should_prefer_hardware_offscreen() -> bool {
@@ -70,5 +72,28 @@ pub(crate) fn discard_shared_shell_offscreen(sick: &Arc<Offscreen>) {
         .is_some_and(|current| Arc::ptr_eq(current, sick))
     {
         *slot = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{discard_shared_shell_offscreen, shared_shell_offscreen};
+    use std::sync::Arc;
+
+    #[test]
+    fn the_shared_renderer_is_reused_until_it_is_discarded() {
+        let _guard = occluview_core::test_support::acquire_render_test_guard("shell");
+        let first = shared_shell_offscreen().expect("first renderer");
+        let reused = shared_shell_offscreen().expect("reused renderer");
+        assert!(Arc::ptr_eq(&first, &reused), "consecutive calls share one renderer");
+
+        discard_shared_shell_offscreen(&first);
+        let replacement = shared_shell_offscreen().expect("replacement renderer");
+        discard_shared_shell_offscreen(&first);
+        let kept = shared_shell_offscreen().expect("kept renderer");
+        assert!(
+            Arc::ptr_eq(&replacement, &kept),
+            "a stale handle must not retire the replacement"
+        );
     }
 }
