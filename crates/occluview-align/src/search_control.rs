@@ -50,6 +50,9 @@ impl SearchControl {
         self.started.elapsed()
     }
 
+    /// Geometry admission for one scan's index: no work or input-size ceilings
+    /// (the search enforces its own input limits), the shared deadline, and
+    /// `SURFACE_MEMORY_BYTES` of resident memory.
     pub(crate) fn surface_control(&self, settings: &SearchSettings) -> GeometryControl {
         GeometryControl::from_start(
             self.cancel.clone(),

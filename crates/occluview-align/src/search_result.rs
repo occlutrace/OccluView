@@ -15,11 +15,12 @@ use crate::{FitRejection, Rigid};
 pub enum Confidence {
     /// Every cutoff met with complete verification.
     Verified,
-    /// Support cutoffs met but not every verification cutoff.
+    /// Support and agreement cutoffs met, but not every verification cutoff.
     Probable,
     /// Evidence exists but motion is unobservable or a rival is close.
     Ambiguous,
-    /// Support or input is insufficient; the default.
+    /// Evidence is missing, invalid, below a support cutoff, or a blocking
+    /// reason is present; the default.
     #[default]
     Weak,
 }
@@ -224,9 +225,11 @@ pub struct CandidateEvidence {
     /// Whether each scan was measured on its triangles (true) or an even cloud
     /// (false), moving then fixed.
     pub original_surface_exact: [bool; 2],
-    /// Share of each eligible area seated within 0.2 mm, moving then fixed.
+    /// Share of each eligible area seated within 0.2 mm and facing as the
+    /// policy asks, moving then fixed.
     pub coverage_02: Metric<[f64; 2]>,
-    /// Share of each eligible area within 0.5 mm, moving then fixed.
+    /// Share of each eligible area within 0.5 mm and facing as the policy
+    /// asks, moving then fixed.
     pub coverage_05: Metric<[f64; 2]>,
     /// Smaller of the two common areas in square mm.
     pub common_area_mm2: Metric<f64>,
@@ -238,7 +241,7 @@ pub struct CandidateEvidence {
     pub inlier_ratio: Metric<f64>,
     /// Fewer grid cells the two readings occupy.
     pub effective_cells: Metric<u32>,
-    /// Share of nearby area whose normals face as the policy asks.
+    /// Share of nearby area within 0.5 mm whose normals face as the policy asks.
     pub orientation_fraction: Metric<f64>,
     /// Share of the larger common area that is common in both directions.
     pub reciprocal_fraction: Metric<f64>,
@@ -250,7 +253,8 @@ pub struct CandidateEvidence {
     pub weak_twists: Vec<[f64; 6]>,
     /// Score lead over the best rival as a share of own score, capped at one.
     pub rival_gap: Metric<f64>,
-    /// RMS over probes that did not seat the pose over those that did, floored at 0.02 mm.
+    /// RMS over probes not used for seating over the RMS of those used, with
+    /// the used RMS floored at 0.02 mm.
     pub holdout_ratio: Metric<f64>,
     /// Largest center drift (mm) and turn (degrees) when each eighth of the surface is left out.
     pub jackknife_mm_deg: Metric<[f64; 2]>,
@@ -260,11 +264,11 @@ pub struct CandidateEvidence {
     pub size_trend: Metric<f64>,
     /// Whether holdout and jackknife measures both finished within the budget.
     pub verification_complete: bool,
-    /// Whether residual RMS was available for both seated and held-out probes.
+    /// Whether residual RMS was available for both training and held-out probes.
     pub holdout_complete: bool,
-    /// Whether every eighth-out seating produced a drift.
+    /// Whether the leave-one-octant seatings produced a drift.
     pub jackknife_complete: bool,
-    /// Whether rival scoring ran before any stop.
+    /// Whether no stop had occurred when ranking began.
     pub rival_probes_complete: bool,
 }
 
