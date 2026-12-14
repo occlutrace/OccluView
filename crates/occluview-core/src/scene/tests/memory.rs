@@ -59,4 +59,9 @@ fn scene_memory_estimate_includes_render_residency_for_each_layer() {
         scene.estimated_memory_bytes() >= mesh_bytes + renderer_bytes,
         "scene admission reserves GPU geometry and the wireframe buffer"
     );
+    assert!(
+        scene.estimated_memory_bytes()
+            >= mesh_bytes + renderer_bytes + std::mem::size_of::<SceneMesh>() as u64,
+        "the scene layer vector allocation is included"
+    );
 }

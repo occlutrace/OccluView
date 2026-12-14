@@ -68,3 +68,15 @@ fn scene_bbox_covers_rotated_layer_corners() {
         bbox.min.x
     );
 }
+
+#[test]
+fn scene_bbox_ignores_visible_meshes_without_geometry() {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::default());
+    assert!(scene.bbox().is_empty());
+
+    scene.add(SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh")));
+    let bbox = scene.bbox();
+    assert_eq!(bbox.min, Vec3::ZERO);
+    assert_eq!(bbox.max, Vec3::new(1.0, 1.0, 0.0));
+}

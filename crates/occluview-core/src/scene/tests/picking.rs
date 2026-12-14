@@ -223,3 +223,27 @@ fn pick_ray_hit_selects_the_lowest_layer_index_on_equal_distances() {
     assert_eq!(hit.layer_id, scene.meshes()[0].id());
     assert_ne!(hit.layer_id, second_id);
 }
+
+#[test]
+fn pick_ray_hit_applies_a_rotated_layer_transform() {
+    let mut scene = Scene::new();
+    scene.add(
+        SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+            .with_transform(Affine3A::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+    );
+
+    let hit = scene
+        .pick_ray_hit(Vec3::new(-0.25, 0.25, 10.0), Vec3::NEG_Z)
+        .expect("expected the rotated triangle");
+
+    assert!(
+        (hit.point - Vec3::new(-0.25, 0.25, 0.0)).length() < 1e-4,
+        "point={:?}",
+        hit.point
+    );
+    assert!(
+        (hit.distance - 10.0).abs() < 1e-4,
+        "distance={}",
+        hit.distance
+    );
+}
