@@ -488,7 +488,7 @@ align-commit-done-hint = Manter o alinhamento e fechar — exporte para gravar
 
 align-map-heatmap = Mapa de calor
 align-map-heatmap-hint = Colorir um escaneamento pela distância ao outro
-align-map-requires-refine = Execute Best fit matching primeiro
+align-map-requires-refine = Execute o Ajuste fino primeiro
 align-map-max = máx
 align-map-min = mín
 align-map-not-measured = não medido
@@ -553,14 +553,14 @@ align-status-pose-refused = Ajuste pronto, mas seu escaneamento sumiu
 align-status-worker-unavailable = O processo de alinhamento parou — reinicie a ferramenta
 align-fit-busy = Já existe um ajuste em andamento — a janela libera quando ele terminar
 align-status-measure-dropped = Medição descartada — o pincel tem as cores
-align-status-measure-unavailable = Medição não aplicada — o escaneamento mudou; execute Best fit matching novamente
+align-status-measure-unavailable = Medição não aplicada — o escaneamento mudou; execute o Ajuste fino novamente
 align-status-map-elsewhere = Mapa de calor removido: aqui a pose pode mudar — execute o Ajuste fino novamente para trazê-lo de volta
 ## Align result status lines.
 
 align-status-measured = Mapa de calor atualizado
 align-status-aligned-points = Alinhado por pontos
-align-status-aligned = Alinhado pelos pontos — execute Best fit matching para assentar as superfícies.
-align-status-refined = Best fit pronto
+align-status-aligned = Alinhado pelos pontos — execute o Ajuste fino para assentar as superfícies.
+align-status-refined = Ajuste fino pronto
 align-status-remeasure = { $reason } — rode o ajuste fino para medir de novo
 align-status-settings-changed = Configurações de matching alteradas
 align-status-visibility-changed = Visibilidade de um escaneamento selecionado alterada
@@ -694,7 +694,7 @@ sculpt-failure-missing-undo-baseline = O traço de escultura não tem base para 
 sculpt-failure-shadow-poisoned = O bloqueio de sombra de escultura foi corrompido
 sculpt-failure-shadow-shape = A sombra da escultura não corresponde mais à malha ativa
 sculpt-failure-invalid-vertex-index = O processo de escultura retornou um índice de vértice inválido
-sculpt-failure-worker-state-poisoned = O estado do processo de escultura foi corrompido — reinicie o Sculpt
+sculpt-failure-worker-state-poisoned = O estado do processo de escultura foi corrompido — reinicie a Escultura
 sculpt-failure-vertex-count-changed = O resultado da escultura mudou o número de vértices
 sculpt-failure-topology-rebuild = Falha ao reconstruir a topologia da escultura: { $detail }
 sculpt-worker-unavailable = Escultura indisponível

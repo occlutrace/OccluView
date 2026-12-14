@@ -208,3 +208,116 @@ fn localized_catalogs_name_localized_controls() {
         assert!(texts.contains(sculpt), "{tag}: {texts}");
     }
 }
+
+#[test]
+fn refine_hint_describes_refining_the_current_pose() {
+    for tag in ["es", "fr"] {
+        let text = Catalog::build(tag)
+            .expect("catalog builds")
+            .text("align-fit-refine-hint")
+            .expect("message is present");
+        assert!(text.contains("pose"), "{tag}: {text}");
+        assert!(!text.contains("modelo original"), "{tag}: {text}");
+        assert!(!text.contains("modèle initial"), "{tag}: {text}");
+    }
+}
+
+#[test]
+fn spanish_imperative_copy_uses_tu() {
+    let catalog = Catalog::build("es").expect("es catalog builds");
+    for (id, tu, usted) in [
+        ("cut-blocked-by-edit", "Termina la edición", "Termine la edición"),
+        ("sculpt-input-overflow", "Repite el trazo.", "Repita el trazo."),
+        (
+            "gpu-retry-status",
+            "guarda tu trabajo y reinicia OccluView",
+            "guarde su trabajo y reinicie OccluView",
+        ),
+        ("contact-antagonist-pick-hint", "Elige otra capa", "Elija otra capa"),
+        (
+            "contact-status-needs-second-hint",
+            "Abre el escaneo antagonista o muéstralo de nuevo y empieza la lectura",
+            "Abra el escaneo antagonista o muéstrelo de nuevo y empiece la lectura",
+        ),
+        (
+            "contact-status-subject-unusable-hint",
+            "Muéstralo de nuevo o déjalo",
+            "Muéstrelo de nuevo o déjelo",
+        ),
+        (
+            "contact-status-antagonist-unusable-hint",
+            "Muéstralo de nuevo o déjalo",
+            "Muéstrelo de nuevo o déjelo",
+        ),
+        (
+            "contact-status-no-overlap-hint",
+            "Comprueba que estén en oclusión",
+            "Compruebe que estén en oclusión",
+        ),
+        ("contact-status-failed-hint", "Lee de nuevo", "Lea de nuevo"),
+        ("help-hintline-contacts", "mueve «carga a»", "mueva «carga a»"),
+        ("layer-menu-contacts-unavailable", "muestra o abre antes", "muestre o abra antes"),
+        ("load-units-unclear", "compruébalo", "compruébelo"),
+        ("load-superseded-parked-open", "responde primero", "responda primero"),
+        ("workspace-wait-edit", "Primero termina o cancela", "Primero termine o cancele"),
+        ("workspace-wait-load", "Espera a que terminen", "Espere a que terminen"),
+        ("workspace-wait-gesture", "Primero termina el gesto", "Primero termine el gesto"),
+        ("workspace-history-order", "Primero deshaz los cambios", "Primero deshaga los cambios"),
+        ("workspace-close-dialog", "Primero cierra el diálogo", "Primero cierre el diálogo"),
+        ("measure-units-unverified", "revisa la capa marcada", "revise la capa marcada"),
+        ("load-units-multiple", "Revisa el menú", "Revise el menú"),
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains(tu), "{id}: {text}");
+        assert!(!text.contains(usted), "{id}: {text}");
+    }
+}
+
+#[test]
+fn italian_and_brazilian_catalogs_name_the_refine_control() {
+    for (tag, refined) in [("it", "Matching preciso pronto"), ("pt-BR", "Ajuste fino pronto")] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        for id in [
+            "align-map-requires-refine",
+            "align-status-measure-unavailable",
+            "align-status-aligned",
+            "align-status-refined",
+        ] {
+            let text = catalog.text(id).expect("message is present");
+            assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
+        }
+        let text = catalog.text("align-status-refined").expect("message is present");
+        assert_eq!(text, refined, "{tag}");
+    }
+}
+
+#[test]
+fn italian_and_brazilian_catalogs_name_the_sculpt_tool() {
+    for (tag, restart) in [("it", "riavvia Scultura"), ("pt-BR", "reinicie a Escultura")] {
+        let text = Catalog::build(tag)
+            .expect("catalog builds")
+            .text("sculpt-failure-worker-state-poisoned")
+            .expect("message is present");
+        assert!(!text.contains("Sculpt"), "{tag}: {text}");
+        assert!(text.contains(restart), "{tag}: {text}");
+    }
+}
+
+#[test]
+fn italian_interactive_copy_uses_one_second_person_register() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    for (id, phrase) in [
+        ("help-hint-align-measure-end-a-ruler-on-a-ruler-line", "termina il righello"),
+        ("help-hint-align-measure-switch-between-any-angle-and-90", "Passa da angolo libero"),
+        ("contact-status-needs-second-hint", "Apri la scansione antagonista"),
+        ("contact-status-no-overlap-hint", "Verifica che siano in occlusione"),
+        ("load-units-unclear", "verifica con una misura nota"),
+        ("load-superseded-parked-open", "rispondi prima al suo avviso"),
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains(phrase), "{id}: {text}");
+        for wrong in ["terminare", "Passare", "Aprite", "Verificate", "verifichi", "risponda"] {
+            assert!(!text.contains(wrong), "{id}: {text}");
+        }
+    }
+}
