@@ -75,21 +75,31 @@ fn a_hole_painted_out_of_the_fixed_scan_is_not_measured_as_rim_distance() {
     assert!(summary.max_abs < 1e-5, "{summary:?}");
 }
 
-#[test]
-fn outside_a_sharp_ridge_reads_positive_in_either_face_order() {
-    let positions: Vec<f32> = vec![
+/// Six corners of a sharp ridge with its crest at x = 0.
+fn ridge() -> Vec<f32> {
+    vec![
         0.0, 0.0, 0.0, //
         0.0, 4.0, 0.0, //
         -1.0, 0.0, -3.0, //
         -1.0, 4.0, -3.0, //
         1.0, 0.0, -3.0, //
         1.0, 4.0, -3.0,
-    ];
+    ]
+}
+
+/// One thin triangle around `(x, 2, z)` above `ridge()`.
+fn probe(x: f32, z: f32) -> Vec<f32> {
+    vec![x, 2.0, z, x + 0.001, 2.0, z, x, 2.001, z]
+}
+
+#[test]
+fn outside_a_sharp_ridge_reads_positive_in_either_face_order() {
+    let positions = ridge();
     let left = [0, 3, 2, 0, 1, 3];
     let right = [0, 5, 1, 0, 4, 5];
     for indices in [[left, right].concat(), [right, left].concat()] {
         for (x, z) in [(0.5, 0.5), (-0.5, 0.5), (0.0, 0.7), (0.3, 0.9), (-0.3, 0.9)] {
-            let moving_p = vec![x, 2.0, z, x + 0.001, 2.0, z, x, 2.001, z];
+            let moving_p = probe(x, z);
             let map = map_against((&positions, &indices, None), (&moving_p, &[0, 1, 2]));
             assert_eq!(map.validity[0], Validity::Measured);
             assert!(
@@ -103,21 +113,14 @@ fn outside_a_sharp_ridge_reads_positive_in_either_face_order() {
 
 #[test]
 fn an_unwelded_soup_still_shares_its_edges() {
-    let welded: Vec<f32> = vec![
-        0.0, 0.0, 0.0, //
-        0.0, 4.0, 0.0, //
-        -1.0, 0.0, -3.0, //
-        -1.0, 4.0, -3.0, //
-        1.0, 0.0, -3.0, //
-        1.0, 4.0, -3.0,
-    ];
+    let welded = ridge();
     let mut positions = Vec::new();
     for vertex in [0usize, 3, 2, 0, 1, 3, 0, 5, 1, 0, 4, 5] {
         positions.extend_from_slice(&welded[vertex * 3..vertex * 3 + 3]);
     }
     let indices: Vec<u32> = (0..12).collect();
     for (x, z) in [(0.5, 0.5), (-0.5, 0.5), (0.3, 0.9)] {
-        let moving_p = vec![x, 2.0, z, x + 0.001, 2.0, z, x, 2.001, z];
+        let moving_p = probe(x, z);
         let map = map_against((&positions, &indices, None), (&moving_p, &[0, 1, 2]));
         assert_eq!(map.validity[0], Validity::Measured, "({x}, {z})");
         assert!(
