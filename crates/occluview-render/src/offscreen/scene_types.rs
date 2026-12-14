@@ -3,7 +3,7 @@ use std::sync::Arc;
 use occluview_core::{Mesh, MeshKind};
 
 use crate::camera::GpuCamera;
-use crate::clipping::{ClipPlane, CutViewSpec};
+use crate::clipping::ClipPlane;
 use crate::contact_texture::{ContactFieldTexels, GpuContactMaterial};
 use crate::gpu::GpuMesh;
 use crate::mesh_uniform::GpuMeshUniform;
@@ -234,38 +234,6 @@ pub struct PreparedViewportClipRequest<'a> {
     pub spec: ViewportSpec,
     /// Operator preference; the clip plane decides whether a section exists.
     pub show_ghost: bool,
-    /// Time budget for the render.
-    pub deadline: RenderDeadline,
-}
-
-/// Inputs for rendering one mesh with a hard clipping plane.
-#[derive(Clone, Copy)]
-pub struct ClippedMeshRequest<'a> {
-    /// Mesh drawn with the clip applied.
-    pub mesh: &'a Mesh,
-    /// Camera supplying the view and projection.
-    pub camera: &'a GpuCamera,
-    /// Hard clipping plane applied to the draw.
-    pub clip: &'a ClipPlane,
-    /// Output size and clear color.
-    pub spec: ThumbnailSpec,
-    /// Time budget for the render.
-    pub deadline: RenderDeadline,
-}
-
-/// Inputs for rendering one mesh with a solid cross-section cut.
-#[derive(Clone, Copy)]
-pub struct CutMeshRequest<'a> {
-    /// Mesh drawn with the solid cross-section.
-    pub mesh: &'a Mesh,
-    /// Camera supplying the view and projection.
-    pub camera: &'a GpuCamera,
-    /// Cut plane and cap styling.
-    pub cut: &'a CutViewSpec,
-    /// Half extent of the generated cap quad, in mesh coordinates.
-    pub half_extent: f32,
-    /// Output size and clear color.
-    pub spec: ThumbnailSpec,
     /// Time budget for the render.
     pub deadline: RenderDeadline,
 }

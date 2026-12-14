@@ -1,14 +1,46 @@
 use super::{
     readback::padded_bytes_per_row,
     targets::{extent, make_color_target, make_depth_target, RenderTargets},
-    ClippedMeshRequest, CutMeshRequest, Offscreen, RenderDeadline, ThumbnailSpec,
+    Offscreen, RenderDeadline, ThumbnailSpec,
 };
 use crate::camera::GpuCamera;
-use crate::clipping::{cap_quad, CutViewSpec};
+use crate::clipping::{cap_quad, ClipPlane, CutViewSpec};
 use crate::cut_camera::cut_view_camera;
 use crate::error::RenderError;
 use crate::gpu::GpuMesh;
 use occluview_core::{Mesh, MeshKind};
+
+/// Inputs for rendering one mesh with a hard clipping plane.
+#[derive(Clone, Copy)]
+pub struct ClippedMeshRequest<'a> {
+    /// Mesh drawn with the clip applied.
+    pub mesh: &'a Mesh,
+    /// Camera supplying the view and projection.
+    pub camera: &'a GpuCamera,
+    /// Hard clipping plane applied to the draw.
+    pub clip: &'a ClipPlane,
+    /// Output size and clear color.
+    pub spec: ThumbnailSpec,
+    /// Time budget for the render.
+    pub deadline: RenderDeadline,
+}
+
+/// Inputs for rendering one mesh with a solid cross-section cut.
+#[derive(Clone, Copy)]
+pub struct CutMeshRequest<'a> {
+    /// Mesh drawn with the solid cross-section.
+    pub mesh: &'a Mesh,
+    /// Camera supplying the view and projection.
+    pub camera: &'a GpuCamera,
+    /// Cut plane and cap styling.
+    pub cut: &'a CutViewSpec,
+    /// Half extent of the generated cap quad, in mesh coordinates.
+    pub half_extent: f32,
+    /// Output size and clear color.
+    pub spec: ThumbnailSpec,
+    /// Time budget for the render.
+    pub deadline: RenderDeadline,
+}
 
 impl Offscreen {
     /// Render `mesh` with the given camera into an RGBA8 buffer. The mesh draws with
@@ -90,7 +122,7 @@ impl Offscreen {
         self.read_back(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render `mesh` with an active clip plane.
+    /// Render `mesh` with a clip plane.
     ///
     /// # Errors
     ///
