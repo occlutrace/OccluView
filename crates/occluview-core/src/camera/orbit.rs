@@ -98,7 +98,6 @@ impl Camera {
     }
 }
 
-/// Project an NDC point onto the trackball sphere; points off the sphere map to its rim.
 fn trackball_project(point: Vec2) -> Vec3 {
     let clamped = point.clamp(Vec2::splat(-1.35), Vec2::splat(1.35));
     let len_sq = clamped.length_squared();

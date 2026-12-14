@@ -12,7 +12,6 @@ pub(super) use self::simple::rim_is_simple_3d;
 use super::cap_fair::RimSupport;
 use super::cap_support::TakenTriangles;
 
-/// Largest rim the cubic DP accepts; longer rims are ear-clipped toward it and split.
 const MIN_WEIGHT_MAX_RIM: usize = 512;
 
 const MAX_RIM_EDGES_HIERARCHICAL: usize = crate::holes::CLOSE_HOLES_EDGE_CEILING;
