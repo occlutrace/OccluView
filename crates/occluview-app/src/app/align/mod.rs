@@ -110,7 +110,6 @@ impl SceneContext<'_> {
                 self.tools.align.brush.reset_target();
                 self.tools.align.rejected.clear();
                 self.clear_deviation_overlay();
-                self.tools.align.deviation_stats = None;
                 self.abandon_align_jobs();
             }
         }
@@ -164,7 +163,6 @@ impl SceneContext<'_> {
             worker.bump_generation();
         }
         self.tools.align.status = None;
-        self.tools.align.deviation_stats = None;
         self.tools.align.rejected.clear();
         self.tools.align.session_poses.clear();
         self.tools.align.brush.set_armed(false);
@@ -443,7 +441,6 @@ impl SceneContext<'_> {
             moving_indices,
             fixed_world_positions,
             fixed_indices,
-            fixed_key,
             measure_key: MeasureKey {
                 moving: moving_key,
                 fixed: fixed_key,
@@ -473,7 +470,6 @@ impl SceneContext<'_> {
             // The previous heatmap belongs to the previous fit.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
-            self.tools.align.deviation_stats = None;
             // Clear only a map overlay; the brush preview still applies.
             if self.tools.align.overlay == AlignOverlay::Map {
                 self.clear_deviation_overlay();

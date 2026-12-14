@@ -224,7 +224,6 @@ impl SceneContext<'_> {
         let Some(_summary) = stats.summary else {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
-            self.tools.align.deviation_stats = Some(stats);
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -243,7 +242,6 @@ impl SceneContext<'_> {
             );
             return;
         }
-        self.tools.align.deviation_stats = Some(stats);
         if !self.apply_deviation_colors(colors) {
             // The layer can vanish between the worker snapshot and this poll.
             self.tools.align.fitted = None;

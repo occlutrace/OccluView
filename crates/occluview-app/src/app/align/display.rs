@@ -242,7 +242,6 @@ impl SceneContext<'_> {
     pub(in crate::app) fn clear_deviation_overlay(&mut self) {
         self.tools.align.overlay = AlignOverlay::Nothing;
         self.unghost_layers();
-        self.tools.align.deviation_stats = None;
         let had_overlay = !self.tools.align.overlay_colors.is_empty();
         self.tools.align.overlay_colors.clear();
         // The offscreen path needs one queued write; its prepared scene is retained.

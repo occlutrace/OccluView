@@ -292,10 +292,6 @@ fn clearing_an_overlay_also_repairs_stale_display_bookkeeping() {
         "and at its own opacity, not the ghost's"
     );
     assert!(
-        app.workspace.scenes[0].tools.align.deviation_stats.is_none(),
-        "the panel must not keep showing the dropped measurement's numbers"
-    );
-    assert!(
         app.workspace.scenes[0].tools.align.deviation_push_pending,
         "the layers' own colours still have to reach the GPU"
     );

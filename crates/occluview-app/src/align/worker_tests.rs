@@ -386,11 +386,6 @@ fn measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(moving_indices),
         fixed_world_positions: Arc::new(fixed_positions),
         fixed_indices: Arc::new(fixed_indices),
-        fixed_key: SurfaceKey {
-            geometry: 1,
-            pose: 2,
-            markings: 0,
-        },
         measure_key: measure_key_fixture(),
         pose: occluview_align::Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
@@ -437,7 +432,6 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(indices.clone()),
         fixed_world_positions: Arc::new(positions),
         fixed_indices: Arc::new(indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (13, 14),
             fixed: fixed_key,
@@ -480,7 +474,6 @@ fn line_measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(Vec::new()),
         fixed_world_positions: Arc::new(fixed_positions),
         fixed_indices: Arc::new(fixed_indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (23, 24),
             fixed: fixed_key,
@@ -674,6 +667,21 @@ fn a_worker_lock_failure_is_observable() {
     );
 }
 
+/// A poisoned completion lock reports no output, so polling stops.
+#[test]
+fn a_poisoned_completion_lock_ends_the_poll() {
+    let worker = super::AlignWorker::spawn();
+    let completions = std::sync::Arc::clone(&worker.completions);
+    let _ = std::thread::spawn(move || {
+        let _guard = completions.lock().expect("completion lock before poisoning");
+        panic!("poison the align worker completions");
+    })
+    .join();
+
+    assert!(!worker.has_pending_output());
+    assert!(worker.has_failed());
+}
+
 /// An overtaken refine result is dropped.
 #[test]
 fn a_result_from_an_abandoned_generation_is_dropped() {
@@ -791,7 +799,6 @@ fn a_weakly_observable_surface_still_produces_its_map() {
         moving_indices: std::sync::Arc::new(indices.clone()),
         fixed_world_positions: std::sync::Arc::new(positions),
         fixed_indices: std::sync::Arc::new(indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (33, 34),
             fixed: fixed_key,

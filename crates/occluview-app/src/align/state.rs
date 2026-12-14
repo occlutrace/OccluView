@@ -11,7 +11,6 @@ use crate::align::settings::AlignSettings;
 use crate::app::align::display::AlignOverlay;
 use crate::app::align::drag::AlignDrag;
 use glam::Affine3A;
-use occluview_align::DeviationStats;
 use occluview_core::SceneMeshId;
 use std::sync::Arc;
 
@@ -22,8 +21,6 @@ pub(crate) struct AlignState {
     pub(crate) settings: AlignSettings,
     /// Localized status line for the panel.
     pub(crate) status: Option<String>,
-    /// Statistics of the last measurement; cleared whenever the map is invalidated.
-    pub(crate) deviation_stats: Option<DeviationStats>,
     /// The Best fit result the pair sits in; only this authorizes a heatmap.
     pub(crate) fitted: Option<FittedAlignment>,
     /// What the job in flight was computed from; a mismatched result is dropped.

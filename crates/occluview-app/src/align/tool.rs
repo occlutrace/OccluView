@@ -117,6 +117,13 @@ impl AlignTool {
         }
         let layer = point.layer;
 
+        // A click on a third layer is refused before it can settle or swap the arm-time guess.
+        if let (Some(moving), Some(fixed)) = (self.moving, self.fixed) {
+            if layer != moving && layer != fixed {
+                return ClickOutcome::RefusedThirdLayer;
+            }
+        }
+
         // The first layer touched overrides the arm-time guess.
         if self.implied {
             self.implied = false;
@@ -137,18 +144,15 @@ impl AlignTool {
             return ClickOutcome::MovedPending;
         }
 
-        let Some(fixed) = self.fixed else {
+        if self.fixed.is_none() {
             if layer == moving {
                 self.pending = Some(point);
                 return ClickOutcome::StartedPair;
             }
             self.fixed = Some(layer);
             return self.close_pair(point);
-        };
-
-        if layer != moving && layer != fixed {
-            return ClickOutcome::RefusedThirdLayer;
         }
+
         match self.pending {
             None => {
                 self.pending = Some(point);

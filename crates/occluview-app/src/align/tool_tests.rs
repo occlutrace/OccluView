@@ -114,6 +114,21 @@ fn a_click_on_a_third_layer_is_refused_without_mutating_anything() {
 }
 
 #[test]
+fn a_refused_third_layer_click_keeps_the_implied_roles() {
+    let [a, b, c] = ids();
+    let mut tool = armed();
+    tool.imply_pair(&[a, b]);
+    assert_eq!(
+        tool.click(point(c, Vec3::ZERO)),
+        ClickOutcome::RefusedThirdLayer
+    );
+    assert!(tool.roles_are_implied());
+    assert_eq!(tool.moving_layer(), Some(a));
+    assert_eq!(tool.fixed_layer(), Some(b));
+    assert!(!tool.take_role_swap());
+}
+
+#[test]
 fn two_visible_layers_imply_the_pair_before_any_click() {
     let [a, b, _] = ids();
     let mut tool = armed();
