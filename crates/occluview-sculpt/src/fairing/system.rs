@@ -107,15 +107,6 @@ impl FreeOperator {
     }
 }
 
-pub(super) fn update_solution_row(x: &mut DVec3, r: &mut DVec3, p: DVec3, ap: DVec3, alpha: f64) {
-    *x += p * alpha;
-    *r -= ap * alpha;
-}
-
-pub(super) fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
-    *p = z + (*p * beta);
-}
-
 impl FairingSystem {
     pub(super) fn right_hand_side(&self, time: f64) -> (Vec<DVec3>, Vec<f64>) {
         let mut b = Vec::new();
@@ -217,7 +208,8 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
         })
 }
 
-/// Reverse breadth-first order per component; it fixes the float summation order of the solve.
+/// Canonical reverse breadth-first order per component, starting from the lowest
+/// (degree, vertex id), so the summation order does not depend on selection order.
 pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
