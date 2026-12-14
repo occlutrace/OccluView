@@ -75,7 +75,7 @@ fn mesh_vertex_position(mesh: &Mesh, index: u32) -> Result<glam::Vec3, FormatErr
         .vertices()
         .get(index as usize)
         .ok_or_else(|| FormatError::Malformed {
-            format: "mesh export",
+            format: MeshWriteFormat::StlBinary.label(),
             offset: 0,
             reason: format!("mesh index {index} out of range during export"),
         })?;
