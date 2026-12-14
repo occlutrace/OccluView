@@ -33,6 +33,24 @@ fn a_single_contact_reads_its_own_area_and_one_mark() {
     );
 }
 
+#[test]
+fn a_gap_above_the_touch_tolerance_contributes_no_area() {
+    let subject = plate(5.0, 5.0, 10, 10, 0.0, false);
+    let antagonist = plate(6.0, 6.0, 12, 12, -0.03, false);
+    let measured = field(&subject, &antagonist);
+
+    assert!(
+        measured
+            .subject_signed_mm
+            .iter()
+            .all(|value| (f64::from(*value) - 0.03).abs() < 1e-5),
+        "every vertex reads the 0.03 mm gap"
+    );
+    assert_eq!(measured.stats.contact_area_mm2, 0.0);
+    assert_eq!(measured.stats.contacts, 0);
+    assert_eq!(measured.stats.deepest_mm, 0.0);
+}
+
 /// Two contacts four millimeters apart stay two.
 #[test]
 fn two_contacts_four_millimetres_apart_stay_two() {
