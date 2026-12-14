@@ -1,9 +1,13 @@
 //! Self-registration for the shell DLL and the shell-association notification.
 //!
-//! `DllRegisterServer` writes the handler CLSIDs, the approved-extension and
-//! preview-handler lists, per-extension handler keys, ProgIDs, Open with entries
-//! and the file icon. `DllUnregisterServer` removes the entries that still point
-//! at OccluView.
+//! `DllRegisterServer` writes both handler CLSIDs, the approved-extension and
+//! preview-handler lists, the per-extension and `SystemFileAssociations` handler
+//! keys and, when the app exe sits beside the DLL, the `MeshFile.{EXT}` ProgIDs,
+//! `.ext` fallback values, Open with entries and file icons.
+//!
+//! `DllUnregisterServer` deletes the CLSID and ProgID trees unconditionally and
+//! removes the handler, `.ext` default, Open with and icon values that name
+//! OccluView. A missing key counts as success.
 
 // FFI needs raw pointers and ABI casts; the matching lints are relaxed here.
 #![allow(

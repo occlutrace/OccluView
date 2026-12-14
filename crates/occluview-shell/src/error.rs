@@ -28,7 +28,7 @@ impl From<occluview_thumbnail::ThumbnailError> for ShellError {
 }
 
 #[cfg(test)]
-mod error_contract {
+mod tests {
     use super::*;
 
     #[test]
