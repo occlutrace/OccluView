@@ -1,10 +1,11 @@
 #![allow(clippy::expect_used)]
 //! Controller state-machine, selection, and undo/redo tests.
 
-use super::test_fixtures::pick_hit;
-use super::*;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh, ScenePickHit, Vertex};
+
+use super::test_fixtures::pick_hit;
+use super::*;
 
 /// Two disconnected quads in one soup mesh, for testing whole-object picking.
 fn two_object_soup_mesh(name: &str) -> Option<Mesh> {

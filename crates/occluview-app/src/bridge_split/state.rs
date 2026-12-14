@@ -84,7 +84,8 @@ pub(crate) struct BridgeSplitWarmGuard {
 /// Why a preview or warm-up produced no result.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum BridgeSplitToolError {
-    /// The worker stopped, the job was cancelled, the job body panicked, or a worker lock was poisoned.
+    /// The worker stopped, the job was cancelled, the job body panicked, a worker
+    /// lock was poisoned, or the target's warm-up failed.
     WorkerStopped,
     /// The layer transform cannot be used for editing.
     InvalidTransform { reason: String },

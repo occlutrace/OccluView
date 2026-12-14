@@ -38,7 +38,8 @@ impl FaceSelectionState {
         })
     }
 
-    /// The scene entry for `hit` when it is this layer and selectable.
+    /// The scene entry for `hit` when the index names this layer, the layer is
+    /// selectable, and its triangle count still matches the marks.
     fn entry_for_hit<'a>(&self, scene: &'a Scene, hit: ScenePickHit) -> Option<&'a SceneMesh> {
         let entry = scene.meshes().get(hit.layer_index)?;
         (entry.id() == self.layer_id
@@ -147,17 +148,7 @@ impl FaceSelectionState {
         }
 
         let polygon = request.polygon_px;
-        if polygon.len() < 3 || polygon.iter().any(|point| !point.is_finite()) {
-            return None;
-        }
-        let mut polygon_bbox = egui::Rect::NOTHING;
-        for &point in polygon {
-            polygon_bbox.extend_with(point);
-        }
-        let polygon_bbox = polygon_bbox.intersect(request.viewport_rect);
-        if polygon_bbox.width() <= f32::EPSILON || polygon_bbox.height() <= f32::EPSILON {
-            return None;
-        }
+        let polygon_bbox = outline_bounds(polygon, request.viewport_rect)?;
         let polygon_pts: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
 
         // One basis per call; `toward_viewer` is the constant view direction.
@@ -202,18 +193,8 @@ impl FaceSelectionState {
             }
 
             // Surface mode drops back-facing and degenerate triangles.
-            if !request.through_mesh {
-                let e1 = (b - a).as_dvec3();
-                let e2 = (c - a).as_dvec3();
-                let normal = e1.cross(e2);
-                let edge_scale = e1.length_squared() * e2.length_squared();
-                // |sin(corner angle)| <= 1e-12: the face normal is numerically zero.
-                if normal.length_squared() <= edge_scale * 1e-24 {
-                    continue;
-                }
-                if normal.dot(toward_viewer.as_dvec3()) <= 0.0 {
-                    continue;
-                }
+            if !request.through_mesh && !faces_viewer(a, b, c, toward_viewer) {
+                continue;
             }
 
             if self.write_face(triangle_index, mark) {
@@ -237,6 +218,7 @@ impl FaceSelectionState {
     }
 }
 
+/// Visible, non-point-cloud layers with at least one triangle can take marks.
 pub(super) fn is_selectable(entry: &SceneMesh) -> bool {
     entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }
@@ -261,6 +243,33 @@ fn triangle_world_points(
         transform.transform_point3(Vec3::from_array(vertices.get(ib)?.position)),
         transform.transform_point3(Vec3::from_array(vertices.get(ic)?.position)),
     ])
+}
+
+/// Outline bounds clipped to `viewport_rect`; `None` when the outline has fewer
+/// than three points, holds a non-finite point, or the clipped bounds are degenerate.
+fn outline_bounds(polygon_px: &[egui::Pos2], viewport_rect: egui::Rect) -> Option<egui::Rect> {
+    if polygon_px.len() < 3 || polygon_px.iter().any(|point| !point.is_finite()) {
+        return None;
+    }
+    let mut bounds = egui::Rect::NOTHING;
+    for &point in polygon_px {
+        bounds.extend_with(point);
+    }
+    let bounds = bounds.intersect(viewport_rect);
+    (bounds.width() > f32::EPSILON && bounds.height() > f32::EPSILON).then_some(bounds)
+}
+
+/// Whether the world-space triangle faces the viewer with a non-degenerate normal.
+fn faces_viewer(a: Vec3, b: Vec3, c: Vec3, toward_viewer: Vec3) -> bool {
+    let e1 = (b - a).as_dvec3();
+    let e2 = (c - a).as_dvec3();
+    let normal = e1.cross(e2);
+    let edge_scale = e1.length_squared() * e2.length_squared();
+    // |sin(corner angle)| <= 1e-12: the face normal is numerically zero.
+    if normal.length_squared() <= edge_scale * 1e-24 {
+        return false;
+    }
+    normal.dot(toward_viewer.as_dvec3()) > 0.0
 }
 
 #[cfg(test)]
