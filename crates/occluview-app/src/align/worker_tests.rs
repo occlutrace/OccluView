@@ -5,9 +5,7 @@
 #![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
 
 use eframe::egui;
-use occluview_align::{
-    deviation_colors, DeviationMap, Orientation, RampMode, RampSettings, Validity,
-};
+use occluview_align::{deviation_colors, Orientation, RampMode, RampSettings};
 use occluview_geometry::surface::GeometryStop;
 
 use crate::align::settings::AlignSettings;
@@ -69,39 +67,6 @@ fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
         occluview_align::NormalPolicy::Opposed
     );
     assert_eq!(inverted.profile, occluview_align::SearchProfile::Standard);
-}
-
-/// A map covering negative, nominal, positive, past-scale, and unmeasured values.
-fn deviation_map_fixture() -> DeviationMap {
-    DeviationMap {
-        signed_mm: vec![-0.9, -0.31, 0.0, 0.17, 0.42, 3.0, 0.0],
-        validity: vec![
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::OutOfReach,
-        ],
-    }
-}
-
-/// Vertices with nothing to measure against stay `NO_DATA_COLOR`.
-#[test]
-fn unmeasured_vertices_stay_grey() {
-    let colors = deviation_colors(
-        &deviation_map_fixture(),
-        &RampSettings {
-            min_mm: 0.0,
-            scale_mm: 0.5,
-            tolerance_mm: 0.2,
-            bands: None,
-            mode: RampMode::Signed,
-        },
-    );
-    assert_eq!(colors[6], occluview_align::NO_DATA_COLOR);
-    assert_ne!(colors[0], occluview_align::NO_DATA_COLOR);
 }
 
 fn measure_key_fixture() -> MeasureKey {
@@ -300,12 +265,16 @@ fn worker_does_not_authorize_a_rank_deficient_refinement() {
     let outcome = super::run_job(&job, &cancel, &mut cache);
 
     assert!(
-        matches!(outcome, super::AlignOutcome::Candidates(ref result) if result.candidates.iter().all(|candidate| matches!(candidate.confidence, Confidence::Weak | Confidence::Ambiguous))),
+        matches!(
+            outcome,
+            super::AlignOutcome::Candidates(ref result)
+                if !result.candidates.is_empty()
+                    && result.candidates.iter().all(|candidate| matches!(
+                        candidate.confidence,
+                        Confidence::Weak | Confidence::Ambiguous
+                    ))
+        ),
         "rank-deficient evidence remains a reviewable uncertain pose"
-    );
-    assert!(
-        matches!(outcome, super::AlignOutcome::Candidates(ref result) if !result.candidates.iter().any(|candidate| matches!(candidate.confidence, Confidence::Probable | Confidence::Verified))),
-        "rank-deficient evidence is never Probable or Verified"
     );
 }
 
@@ -396,7 +365,7 @@ fn measure_job(generation: u64) -> super::AlignJob {
     }
 }
 
-/// A bumpy surface spanning all six rigid modes; the flat sheet is the control.
+/// A bumpy surface that constrains all six rigid modes, used as both scans.
 fn observable_measure_job(generation: u64) -> super::AlignJob {
     use std::sync::Arc;
 

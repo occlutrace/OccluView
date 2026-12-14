@@ -1,15 +1,15 @@
 //! Exclusion marks on either scan: brush input, the brush footprint, and the
 //! whole-mesh mask commands that repaint the mark overlay.
 use glam::DVec3;
-use occluview_align::{MaskEdit, Rigid};
-use occluview_core::{SceneMesh, SceneMeshId};
+use occluview_align::{EXCLUDED, MaskEdit, Rigid};
+use occluview_core::{SceneMesh, SceneMeshId, Vertex};
 
 use super::super::SceneContext;
 use super::display::AlignOverlay;
 use super::{layer_of, mask_identity};
 use crate::align::brush::AlignBrush;
 use crate::align::markings::{
-    AlignSide, AutomaticKeep, MarkedMesh, MaskCommand, MaskCommandOutcome,
+    AlignSide, AutomaticKeep, MARKED_OUT_COLOR, MarkedMesh, MaskCommand, MaskCommandOutcome,
 };
 use crate::viewer::pick_layer_hit;
 
@@ -222,7 +222,9 @@ impl SceneContext<'_> {
         canvas.circle_filled(pointer, 1.5, ink.gamma_multiply(0.7));
     }
 
-    /// Apply one whole-mesh command to every side the Mesh selection covers.
+    /// Apply one whole-mesh command to every side the brush target covers. A side
+    /// without a layer is skipped, and reaching no side reports why. A command that
+    /// changes marks repaints their overlay and revokes the landed fit and its map.
     pub(super) fn apply_align_mask_command(&mut self, command: MaskCommand) {
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();
@@ -469,12 +471,12 @@ impl SceneContext<'_> {
 /// alpha 0, the paint weight that leaves the scan color. An index without a
 /// vertex yields white at that weight.
 fn region_color(
-    vertices: &[occluview_core::Vertex],
+    vertices: &[Vertex],
     mask: Option<&[u8]>,
     vertex: usize,
 ) -> [u8; 4] {
-    if mask.and_then(|mask| mask.get(vertex).copied()) == Some(occluview_align::EXCLUDED) {
-        return crate::align::markings::MARKED_OUT_COLOR;
+    if mask.and_then(|mask| mask.get(vertex).copied()) == Some(EXCLUDED) {
+        return MARKED_OUT_COLOR;
     }
     let mut color = vertices
         .get(vertex)
