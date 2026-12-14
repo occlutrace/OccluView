@@ -1,5 +1,5 @@
-#![allow(clippy::float_cmp)]
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(clippy::float_cmp, reason = "tests compare brush settings written verbatim")]
+#![expect(clippy::expect_used, reason = "accesskit nodes are located by name in the rendered frame")]
 
 use super::{
     close_holes_limit_id, close_holes_limit_mm, scoped_id, sculpt_radius_mm, sculpt_strength,

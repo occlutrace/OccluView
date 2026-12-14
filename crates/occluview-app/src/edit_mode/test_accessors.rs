@@ -6,11 +6,11 @@ use super::state::{EditModeState, LayerKey};
 use super::EditModeController;
 
 impl EditModeController {
-    pub(crate) fn state(&self) -> &EditModeState {
+    pub(in crate::edit_mode) fn state(&self) -> &EditModeState {
         &self.state
     }
 
-    pub(crate) fn active_layer(&self) -> Option<LayerKey> {
+    pub(in crate::edit_mode) fn active_layer(&self) -> Option<LayerKey> {
         self.state.active_layer()
     }
 

@@ -29,16 +29,13 @@ impl EditModeController {
     ) -> Option<EditSessionToken> {
         let token = self.begin_session(LayerKey::from_scene_mesh_id(layer.id()), command)?;
         let snapshot_bytes = scene_mesh_snapshot_bytes_from_mesh(&snapshot_mesh);
-        self.last_snapshot_stored = false;
-        self.pending_history_command = self.history.borrow_mut().push_pending_edit(
-            self.history_scope,
+        self.store_pending_snapshot(
             HistoryStepKind::LayerEdit {
                 layer_id: layer.id(),
             },
             MeshEditUndoSnapshot::Layer(layer.with_mesh(snapshot_mesh)),
             snapshot_bytes,
         );
-        self.last_snapshot_stored = self.pending_history_command.is_some();
         Some(token)
     }
 
@@ -49,9 +46,7 @@ impl EditModeController {
         command: EditModeCommand,
     ) -> Option<EditSessionToken> {
         let token = self.begin_session(LayerKey::from_scene_mesh_id(layer_id), command)?;
-        self.last_snapshot_stored = false;
-        self.pending_history_command = self.history.borrow_mut().push_pending_edit(
-            self.history_scope,
+        self.store_pending_snapshot(
             HistoryStepKind::SceneEdit { layer_id },
             MeshEditUndoSnapshot::Scene {
                 scene: scene.clone(),
@@ -60,7 +55,6 @@ impl EditModeController {
             },
             scene_snapshot_bytes(scene),
         );
-        self.last_snapshot_stored = self.pending_history_command.is_some();
         Some(token)
     }
 
@@ -70,8 +64,7 @@ impl EditModeController {
             return finish;
         }
         // Commit the pre-op snapshot and drop the displaced redo history.
-        self.commit_pending_snapshot();
-        self.session_dirty = true;
+        self.commit_applied_edit();
         finish
     }
 
@@ -97,8 +90,7 @@ impl EditModeController {
                     });
             }
         }
-        self.commit_pending_snapshot();
-        self.session_dirty = true;
+        self.commit_applied_edit();
         finish
     }
 
@@ -144,6 +136,25 @@ impl EditModeController {
             .pending_history_command
             .take()
             .is_some_and(|id| self.history.borrow_mut().commit_pending_edit(id));
+    }
+
+    fn store_pending_snapshot(
+        &mut self,
+        kind: HistoryStepKind,
+        snapshot: MeshEditUndoSnapshot,
+        bytes: usize,
+    ) {
+        self.last_snapshot_stored = false;
+        self.pending_history_command = self
+            .history
+            .borrow_mut()
+            .push_pending_edit(self.history_scope, kind, snapshot, bytes);
+        self.last_snapshot_stored = self.pending_history_command.is_some();
+    }
+
+    fn commit_applied_edit(&mut self) {
+        self.commit_pending_snapshot();
+        self.session_dirty = true;
     }
 
     fn discard_pending_snapshot(&mut self) {

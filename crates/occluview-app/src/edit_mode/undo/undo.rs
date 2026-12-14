@@ -90,6 +90,8 @@ impl EditModeController {
         {
             return None;
         }
+        // Check the variant before navigate_edit swaps the payload and moves the
+        // history cursor.
         if !matches!(
             self.history
                 .borrow()

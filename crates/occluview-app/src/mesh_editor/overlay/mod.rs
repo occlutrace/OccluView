@@ -1,6 +1,6 @@
 //! Mesh editor tool window: Edit Mesh and Sculpt tabs over a shared status and
-//! commit bar. Buttons map to a [`MeshEditorAction`] the viewport applies; tool
-//! sections render in `sections`, the bars in `session`.
+//! commit bar. Buttons map to a [`MeshEditorAction`] that `app::mesh_edit`
+//! applies; tool sections render in `sections`, the bars in `session`.
 
 use eframe::egui;
 
@@ -29,6 +29,8 @@ pub(crate) enum EditorTab {
     Sculpt,
 }
 
+/// Command emitted by one click in the panel; the window emits at most one per
+/// frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MeshEditorAction {
     SwitchTab(EditorTab),
@@ -51,8 +53,9 @@ pub(crate) enum MeshEditorAction {
     Redo,
 }
 
-/// State the window renders from; each bool is an independent flag.
-#[expect(clippy::struct_excessive_bools)]
+/// Per-frame snapshot of the editor's controller state. The window only reads
+/// it and returns the action, if any.
+#[expect(clippy::struct_excessive_bools, reason = "independent per-frame UI gates")]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct MeshEditorPanelState {
     pub(crate) selected_face_count: usize,
@@ -142,6 +145,7 @@ fn window_body(
     // Structural operations wait for a running write; Done and Cancel depend only on `busy`.
     let ops_enabled = !state.busy && !state.sculpt_pending;
 
+    // Every section renders each frame; the first emitted action wins.
     let mut action = sections::tab_strip(ui, &state, locale);
     ui.add_space(4.0);
     match state.active_tab {
