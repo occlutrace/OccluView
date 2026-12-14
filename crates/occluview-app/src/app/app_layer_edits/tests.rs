@@ -6,7 +6,6 @@ use super::super::{
 use super::apply_visible_selected_face_mesh_edit_action_for_test;
 use super::selection_ops::apply_selection_action;
 use super::undo_redo::apply_layer_undo;
-use super::whole_mesh::apply_layer_mesh_edit_action;
 use crate::edit_mode::EditModeController;
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, Vertex};

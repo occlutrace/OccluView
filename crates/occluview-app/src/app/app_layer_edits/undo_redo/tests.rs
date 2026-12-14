@@ -106,7 +106,7 @@ fn layer_edit_redo_installs_the_undone_mesh_and_marks_the_layer_unsaved() {
         action: LayerContextAction::InvertNormals,
     };
     let Ok((apply, _)) =
-        super::super::whole_mesh::apply_layer_mesh_edit(&mut scene, request, None, None)
+        super::super::whole_mesh::apply_layer_mesh_edit(&mut scene, request, None)
     else {
         panic!("inverting normals succeeds");
     };

@@ -1,3 +1,4 @@
+use super::super::whole_mesh::apply_layer_mesh_edit;
 use super::*;
 
 #[test]
@@ -12,7 +13,7 @@ fn mesh_edit_layer_action_replaces_geometry_and_preserves_layer_material() {
     let before_indices = scene.meshes()[0].mesh.indices().to_vec();
 
     let action = request(&scene, 0, LayerContextAction::InvertNormals);
-    let apply = apply_layer_mesh_edit_action(&mut scene, action, None);
+    let apply = apply_layer_mesh_edit(&mut scene, action, None);
     assert!(apply.is_ok(), "invert-normals action should succeed");
     let Ok((apply, _report)) = apply else {
         panic!("required test setup or expected result was missing");
@@ -40,7 +41,7 @@ fn mesh_edit_layer_action_rejects_point_cloud_without_mutating_scene() {
     )));
 
     let action = request(&scene, 0, LayerContextAction::InvertNormals);
-    let err = apply_layer_mesh_edit_action(&mut scene, action, None);
+    let err = apply_layer_mesh_edit(&mut scene, action, None);
     assert!(err.is_err(), "point cloud edit should be rejected");
     let Err(err) = err else {
         panic!("required test setup or expected result was missing");
@@ -58,7 +59,7 @@ fn mesh_edit_layer_action_ignores_stale_layer_identity_without_mutating_scene() 
     let stale_layer_id = SceneMesh::new(Mesh::empty()).id();
     let before_triangle_count = scene.meshes()[0].mesh.triangle_count();
 
-    let apply = apply_layer_mesh_edit_action(
+    let apply = apply_layer_mesh_edit(
         &mut scene,
         LayerContextRequest {
             index: 0,
@@ -103,7 +104,7 @@ fn undo_leaves_the_restored_layer_with_a_cached_bounding_box() {
     else {
         panic!("required test setup or expected result was missing");
     };
-    let apply = apply_layer_mesh_edit_action(&mut scene, request, None);
+    let apply = apply_layer_mesh_edit(&mut scene, request, None);
     assert!(apply.is_ok(), "mesh edit should succeed");
     let _ = edit_mode.finish_layer_edit_success(token);
 
@@ -137,7 +138,7 @@ fn undo_layer_mesh_edit_restores_geometry_and_keeps_current_display_state() {
         panic!("required test setup or expected result was missing");
     };
 
-    let apply = apply_layer_mesh_edit_action(&mut scene, request, None);
+    let apply = apply_layer_mesh_edit(&mut scene, request, None);
     assert!(apply.is_ok(), "mesh edit should succeed");
     let Ok((apply, _report)) = apply else {
         panic!("required test setup or expected result was missing");
@@ -302,7 +303,7 @@ fn whole_mesh_layer_noop_discards_snapshot_and_stays_clean() {
     let Some(token) = edit_mode.begin_layer_edit(&layer, EditModeCommand::CloseHoles) else {
         panic!("required test setup or expected result was missing");
     };
-    let apply = apply_layer_mesh_edit_action(&mut scene, request, None);
+    let apply = apply_layer_mesh_edit(&mut scene, request, None);
     assert!(
         apply.is_ok(),
         "closing holes on a watertight mesh must not error"
