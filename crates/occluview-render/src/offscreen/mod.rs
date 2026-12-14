@@ -166,6 +166,7 @@ impl Offscreen {
             .await
     }
 
+    /// Borrow the renderer for direct uploads and device queries.
     pub fn renderer(&self) -> &Renderer {
         &self.renderer
     }

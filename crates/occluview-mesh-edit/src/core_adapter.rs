@@ -10,14 +10,18 @@ use crate::{
 /// A core mesh rebuilt after a face edit, with its report.
 #[derive(Clone, Debug)]
 pub struct CoreMeshEditResult {
+    /// Geometry rebuilt by the edit, with texture kept only where the policy allows.
     pub mesh: Mesh,
+    /// Vertex and triangle counts before and after the edit.
     pub report: MeshEditReport,
 }
 
 /// A core mesh rebuilt by the repair pipeline, with its report.
 #[derive(Clone, Debug)]
 pub struct CoreMeshRepairResult {
+    /// Geometry rebuilt by the repair, with normals recomputed.
     pub mesh: Mesh,
+    /// Vertex and triangle counts before and after, plus each repair action's count.
     pub report: RepairReport,
 }
 
