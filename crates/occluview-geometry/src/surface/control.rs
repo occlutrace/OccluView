@@ -218,7 +218,8 @@ impl GeometryControl {
         self.recorded_stop().or_else(|| self.local_stop())
     }
 
-    /// Return a snapshot of the shared counters.
+    /// Return the current shared counter values. Each field is loaded separately, so
+    /// concurrent updates can make the values come from slightly different instants.
     pub fn counters(&self) -> GeometryCounters {
         GeometryCounters {
             query_calls: self.0.queries.load(Ordering::Relaxed),
