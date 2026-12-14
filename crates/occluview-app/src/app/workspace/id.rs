@@ -77,6 +77,7 @@ pub(in crate::app) struct IdAllocator {
     epoch: Option<NonZeroU64>,
 }
 
+#[cfg(test)]
 impl Default for IdAllocator {
     fn default() -> Self {
         Self::new()
@@ -84,6 +85,8 @@ impl Default for IdAllocator {
 }
 
 impl IdAllocator {
+    /// First identity is one. Production starts with `new_with_initial_scene`.
+    #[cfg(test)]
     #[must_use]
     pub(in crate::app) const fn new() -> Self {
         Self {
@@ -161,7 +164,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
     use std::num::NonZeroU64;
 
-    use super::{IdAllocator, SceneId};
+    use super::{IdAllocator, PaneId, SceneId, SceneKey};
 
     #[test]
     fn each_identity_domain_is_monotonic_and_scene_epoch_is_fresh() {
@@ -184,6 +187,19 @@ mod tests {
     #[test]
     fn test_constructor_rejects_zero() {
         assert_eq!(SceneId::from_raw_for_test(0), None);
+    }
+
+    #[test]
+    fn new_with_initial_scene_reserves_one_and_starts_allocation_at_two() {
+        let (mut ids, key, pane) = IdAllocator::new_with_initial_scene();
+        assert_eq!(key, SceneKey::INITIAL);
+        assert_eq!(pane, PaneId::INITIAL);
+
+        let scene = ids.allocate_scene().unwrap();
+        assert_eq!(scene.id.get(), 2);
+        assert_eq!(scene.epoch.get(), 2);
+        assert_eq!(ids.allocate_pane_id().unwrap().get(), 2);
+        assert_eq!(ids.allocate_scene_epoch().unwrap().get(), 3);
     }
 
     #[test]
