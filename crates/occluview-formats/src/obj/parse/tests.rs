@@ -233,9 +233,23 @@ f 1 2 3\n";
         for _ in 0..40_000 {
             obj.push_str("f 1 2 3\n");
         }
-        let error = super::super::read(obj.as_bytes()).expect_err("a mesh many times its file");
+        let error = obj::read(obj.as_bytes()).expect_err("a mesh many times its file");
         assert!(
             format!("{error}").contains("outgrew its source"),
             "unexpected error: {error}"
         );
+    }
+
+    #[test]
+    fn an_index_above_the_u32_range_reports_a_saturated_value() {
+        let error = obj::read(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 4294967297 2 3\n")
+            .expect_err("index above the u32 range");
+        assert!(matches!(
+            error,
+            FormatError::Core(occluview_core::CoreError::IndexOutOfRange {
+                at_index: 0,
+                value: u32::MAX,
+                vertex_count: 3,
+            })
+        ));
     }

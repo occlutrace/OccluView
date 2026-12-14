@@ -1,4 +1,13 @@
-//! OFF reader: ASCII OFF and Geomview binary OFF, n-gons fan-triangulated.
+//! OFF reader: ASCII OFF and Geomview binary OFF.
+//!
+//! A polygon with more than three corners is fan-triangulated, which approximates
+//! a concave polygon; a face with fewer than three corners is skipped. Coordinates
+//! are finite-checked f32 values.
+//!
+//! The ASCII reader accepts the counts on the keyword line or on the next line and
+//! parses and ignores the edge count. The binary reader reads big-endian i32 counts
+//! and indices, rejects a nonzero edge count, and discards per-face color
+//! components. Both readers reject bytes after the declared elements.
 
 // Counts are nonnegative integers bounded by the admitted input; coordinates
 // are checked in the f32 range before narrowing.

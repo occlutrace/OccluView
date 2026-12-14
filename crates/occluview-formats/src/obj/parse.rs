@@ -2,13 +2,12 @@
 //! returns a value or a `FormatError` carrying the byte offset of the offending
 //! line.
 
-// OBJ indices are i64 and color channels parse as i32 or f32; the narrowing
-// casts are unavoidable.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_possible_wrap,
-    clippy::cast_precision_loss
+    clippy::cast_precision_loss,
+    reason = "OBJ indices are i64 and color channels parse as i32 or f32"
 )]
 
 use crate::error::FormatError;
@@ -204,7 +203,7 @@ fn resolve_obj_index(
         return Err(FormatError::Core(
             occluview_core::CoreError::IndexOutOfRange {
                 at_index: corner,
-                value: idx as u32,
+                value: u32::try_from(idx).unwrap_or(u32::MAX),
                 vertex_count: len as u32,
             },
         ));
