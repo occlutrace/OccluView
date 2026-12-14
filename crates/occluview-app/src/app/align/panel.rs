@@ -1,6 +1,5 @@
-//! The Align Scans panel frame: draw the Align Scans and Brush windows, apply the
-//! settings and mask commands they return, and run the fit, measure, role-swap,
-//! history, Cancel, and Done actions, plus the viewport right-click undo.
+//! The Align Scans panel frame: draw the windows, apply their settings and commands, and
+//! run the fit, measure, swap, history and Done actions.
 
 use eframe::egui;
 
@@ -25,8 +24,8 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// A stationary right-click removes the last pending point or the last pair.
-    /// Returns whether it consumed the click; otherwise the scene menu gets it.
+    /// A stationary right-click removes the last pending point or pair; returns whether it
+    /// consumed the click.
     pub(super) fn handle_align_undo_click(
         &mut self,
         response: &egui::Response,
@@ -162,8 +161,7 @@ impl SceneContext<'_> {
         self.tools.align.constraint = constraint;
         self.tools.align.brush = brush;
         if fit_inputs_changed(previous_settings, settings) {
-            // A running job's generation dies when an input moves, so abandon it
-            // unconditionally; stale inputs must not arm the claim.
+            // A moved input kills a running job's generation, so abandon it unconditionally.
             if self.tools.align.fitted.is_some() {
                 self.forget_align_fit(
                     &self
@@ -213,8 +211,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// The two layer names the role row shows; `None` until both roles are set
-    /// and still in the scene.
+    /// The two layer names the role row shows; `None` until both roles resolve in the scene.
     pub(super) fn align_roles(
         &self,
     ) -> Option<crate::align::panel::roles::AlignRoles> {
@@ -254,8 +251,7 @@ impl SceneContext<'_> {
         self.tools.align.status = Some(named);
     }
 
-    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and
-    /// the map measured one direction is forgotten.
+    /// Apply a moving-to-fixed swap: markings and brush follow the surface, and the old fit is dropped.
     pub(super) fn adopt_swapped_roles(&mut self, reason: String) {
         self.tools.align.markings.swap_sides();
         self.tools.align.brush.swap_target();

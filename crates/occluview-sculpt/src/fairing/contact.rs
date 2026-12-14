@@ -8,14 +8,16 @@ use super::*;
 /// A feasible position in millimeters and the directions its contacts block.
 #[derive(Clone, Copy, Debug)]
 pub struct FairingContact {
-    /// Feasible position in millimeters.
+    /// Feasible position in millimeters that the constraint permits.
     pub position: DVec3,
+    /// Unit blocked directions; entries past `normal_count` are zero.
     normals: [DVec3; 3],
+    /// Number of occupied entries in `normals`, at most 3.
     normal_count: usize,
 }
 
 impl FairingContact {
-    /// Returns a contact at `position` that blocks no direction.
+    /// A contact at `position` that blocks no direction.
     pub fn free(position: DVec3) -> Self {
         Self {
             position,
@@ -24,8 +26,7 @@ impl FairingContact {
         }
     }
 
-    /// Block motion along `normal`. Drops non-finite directions and those at most
-    /// 1e-6 after removing held ones; keeps at most three, normalized.
+    /// Block motion along `normal`; non-finite and near-parallel directions are dropped.
     pub fn block_normal(&mut self, normal: DVec3) {
         if self.normal_count == 3 {
             return;
@@ -53,19 +54,18 @@ impl FairingContact {
 /// Counters and last projected step of a contact-aware solve.
 #[derive(Default, Debug)]
 pub struct FairingContactStats {
-    /// Outer active-set iterations started.
+    /// Passes over the full active set.
     pub outer_steps: usize,
-    /// Linear solver steps across all outer iterations.
+    /// Projected conjugate-gradient steps taken across all passes.
     pub linear_steps: usize,
-    /// Half-step retries rejected by the line search.
+    /// Step halvings rejected before a pass made progress.
     pub backtracks: usize,
-    /// Largest projected position change in the last outer iteration, in millimeters.
+    /// Largest projected position change in the last outer iteration, millimeters.
     pub projected_residual_mm: f64,
 }
 
 /// Fair one selection under a caller-owned position constraint; contact only removes
-/// forbidden motion. `constrain` gets `(vertex, original, proposed)` and must be
-/// deterministic; an invalid selection or size leaves `out` empty.
+/// forbidden motion. `constrain` must be deterministic; an invalid selection leaves `out` empty.
 #[expect(
     clippy::too_many_arguments,
     reason = "public entry point mirrors the fair_selection argument list"

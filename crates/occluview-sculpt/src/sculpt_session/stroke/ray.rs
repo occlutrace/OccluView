@@ -1,6 +1,5 @@
 use super::*;
 
-/// Mesh-local position of `index` in a flat xyz `f32` buffer.
 fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
     let offset = index as usize * 3;
     DVec3::new(
@@ -38,7 +37,6 @@ fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
     }
 }
 
-/// One raycast's mesh input, visibility limits and running best hit.
 struct RayTest<'mesh, 'state, 'planes> {
     verts: &'mesh [f32],
     tris: &'mesh [u32],
@@ -88,8 +86,7 @@ impl SculptSession {
         self.raycast_visible(orig, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to a visible ray interval and clip halfspaces; a hit exactly
-    /// on the near or far limit is visible.
+    /// [`Self::raycast`] restricted to a visible interval and clip halfspaces; a hit on either limit is visible.
     pub fn raycast_visible(
         &mut self,
         orig: DVec3,
@@ -129,8 +126,7 @@ impl SculptSession {
         }
     }
 
-    /// Cancellable form of [`Self::raycast_visible`] with welded brush normals; `Ok(None)` is a
-    /// miss or an invalid ray, and `Err` is the stop reported by `cancel`.
+    /// Cancellable [`Self::raycast_visible`] with welded brush normals; `Err` reports the cancellation.
     pub(super) fn raycast_visible_for_brush_with_cancel<C: Cancellation>(
         &mut self,
         orig: DVec3,

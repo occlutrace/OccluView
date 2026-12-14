@@ -1,5 +1,4 @@
-//! Align result application and invalidation: worker completions, pose commits,
-//! and the claims a scene change revokes.
+//! Align result application: worker completions, pose commits, and the claims a scene change revokes.
 
 use eframe::egui;
 use occluview_align::FitRejection;
@@ -21,7 +20,6 @@ fn change_affects_pair(
 }
 
 impl SceneContext<'_> {
-    /// Invalidate the fit when a selected surface changes visibility.
     pub(in crate::app) fn invalidate_alignment_for_visibility_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -39,7 +37,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Invalidate the fit when a selected layer's mesh is replaced in place.
     pub(in crate::app) fn invalidate_alignment_for_geometry_changes(
         &mut self,
         changed_layers: &[SceneMeshId],
@@ -57,8 +54,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply the current generation's worker completions; a stopped worker is
-    /// dropped and reported.
+    /// Apply the current generation's worker completions; a failed worker is dropped and reported.
     pub(in crate::app) fn drain_align_worker(&mut self, ctx: &egui::Context) {
         let worker_failed = self
             .tools
@@ -170,7 +166,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Seat the moving scan in the first candidate pose and show the fit.
     fn apply_best_fit(&mut self, found: &occluview_align::AlignmentSearchResult) {
         let Some(best) = found.candidates.first() else {
             self.tools.align.pending_fit = None;
@@ -199,9 +194,8 @@ impl SceneContext<'_> {
         self.measure_if_shown();
     }
 
-    /// Adopt the measurement's scale and colors when the map is authorized and shown,
-    /// the brush is closed, a summary and an observability estimate exist, and the
-    /// layer accepts one color per vertex; a refused map sets the status that explains it.
+    /// Adopt the measurement's scale and colors when the map is authorized and shown.
+    /// A refused map sets the status that explains it.
     fn apply_measured_outcome(
         &mut self,
         colors: Vec<[u8; 4]>,
@@ -263,8 +257,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Re-run the measurement when the map is enabled, the fit is authorized, and
-    /// the brush is closed.
+    /// Re-run the measurement when the map is enabled, the fit is authorized, and the brush is closed.
     pub(super) fn measure_if_shown(&mut self) {
         // Not while the brush is open: markings and map share vertex colors.
         if self.tools.align.brush.is_armed() {
@@ -278,7 +271,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Drop the map and any jobs for the pose it described.
     pub(super) fn invalidate_deviation_map(&mut self, reason: &str) {
         // Cancel work for the previous pose before clearing its map.
         self.abandon_align_jobs();
@@ -304,7 +296,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Commit the open drag, revoke the fit, and clear tab-owned overlays.
     pub(super) fn settle_align_tab_change(&mut self) {
         // Commit any open drag before changing which tab owns pointer input.
         self.finish_align_drag();
@@ -350,8 +341,6 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Forget the fit: outlier marks, map, and in-flight jobs.
-    /// Rejected marks hold pair positions, so a pair change invalidates them.
     pub(in crate::app) fn forget_align_fit(&mut self, reason: &str) {
         self.tools.align.rejected.clear();
         self.invalidate_deviation_map(reason);
@@ -419,7 +408,6 @@ mod tests {
 
     use occluview_align::Rigid;
 
-    /// Each typed failure resolves to its intended catalog key.
     #[test]
     fn typed_failures_resolve_to_their_catalog_keys() {
         let cases = [

@@ -16,7 +16,7 @@ use occluview_core::Mesh;
 use crate::dispatch::LoadedMesh;
 use crate::error::FormatError;
 
-/// Default file-size limit for the path-based readers, in bytes (1 GiB).
+/// Default file-size limit for the path-based readers, in bytes.
 pub const MAX_IMPORT_BYTES: u64 = 1 << 30;
 
 /// Byte budget for grouping one import batch; a batch always takes its first file.
@@ -39,14 +39,14 @@ pub fn read_file_loaded(path: &Path) -> Result<LoadedMesh, FormatError> {
     read_file_loaded_shaded(path, crate::MeshShading::Reconstructed)
 }
 
-/// Read one file into a mesh, applying the chosen shading where supported.
+/// Read one file into a mesh with the chosen shading where supported.
 /// # Errors
 /// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file_shaded(path: &Path, shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     read_file_loaded_shaded(path, shading).map(|loaded| loaded.mesh)
 }
 
-/// Read one file into geometry plus its format and unit interpretation, applying the chosen shading where supported.
+/// Read one file into geometry, format and units with the chosen shading where supported.
 /// # Errors
 /// [`FormatError`] for an unsupported or deferred format, an oversized file or memory estimate, or unreadable or rejected bytes.
 pub fn read_file_loaded_shaded(

@@ -1,6 +1,5 @@
-//! Bounded copies of shell-provided streams into memory. Reading stops at
-//! `max_bytes`, or one byte past it when the stream continues; a crossing is
-//! [`StreamRead::OverCap`]. A read in progress may finish after the deadline.
+//! Bounded copies of shell-provided streams into memory; [`StreamRead::OverCap`] marks a
+//! crossing, and an in-flight read may finish after the deadline.
 
 use std::time::Instant;
 

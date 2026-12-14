@@ -10,7 +10,6 @@ struct PredictedRemovalSlot {
     groups: [u32; 3],
 }
 
-/// A validated collapse: survivor, landing point, rewires, swap-deleted faces.
 struct CollapsePlan {
     survivor: u32,
     retired: u32,
@@ -34,7 +33,6 @@ struct CollapseRemoval {
     tail_groups: [u32; 3],
 }
 
-/// A collapsing edge after its landing point and survivor are chosen.
 struct CollapseSite {
     a: u32,
     b: u32,
@@ -46,7 +44,6 @@ struct CollapseSite {
     survivor_material: Option<DVec3>,
 }
 
-/// The two faces across a collapsing edge and its opposite corners.
 struct CollapseEdge {
     t0: u32,
     t1: u32,
@@ -75,7 +72,6 @@ impl SculptSession {
         self.commit_collapse_edge(plan, journal)
     }
 
-    /// Collapse admissible footprint edges while the operation budget allows.
     #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
     pub(in crate::sculpt_session::kernel) fn collapse_footprint(
         &mut self,
@@ -394,8 +390,7 @@ impl SculptSession {
         Some(rewires)
     }
 
-    /// Capture the two swap deletions across the edge. Reads predicted state: an earlier
-    /// removal can rewrite a later slot.
+    /// Capture the two swap deletions across the edge; an earlier removal can rewrite a later slot.
     fn plan_removals(
         &self,
         dying: [u32; 2],

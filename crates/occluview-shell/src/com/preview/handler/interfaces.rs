@@ -1,7 +1,5 @@
-//! COM interface implementations for `PreviewHandler`: preview lifecycle, window
-//! parenting, site, the `IInitializeWith*` sources and the class factory.
-//!
-//! Handler state and rendering live in the parent module.
+//! COM interfaces for `PreviewHandler`: preview lifecycle, window parenting, site,
+//! `IInitializeWith*` sources and the class factory. State lives in the parent module.
 
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;

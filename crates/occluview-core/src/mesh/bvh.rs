@@ -8,7 +8,6 @@ use rayon::prelude::*;
 
 use super::{LiveRayPick, Vertex};
 
-/// Maximum triangles per leaf; changing it can change which of two equidistant hits wins.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
 const MAX_TRAVERSAL_DEPTH: usize = 64;
@@ -29,9 +28,7 @@ pub(super) struct DirtyVertexRay<'a> {
 struct Node {
     min: Vec3,
     max: Vec3,
-    /// Leaf: start offset into `order`. Internal: left child node index.
     left_or_start: u32,
-    /// Leaf: triangle count. Internal: right child index.
     right_or_count: u32,
     is_leaf: bool,
 }
@@ -60,9 +57,7 @@ impl TriangleBvh {
             .saturating_add(u64::try_from(bounds_bytes).unwrap_or(u64::MAX))
     }
 
-    /// Build over the triangle list and local positions.
-    /// # Panics
-    /// When `indices` names a vertex at or past `vertices.len()`.
+    /// Build over the triangle list and local positions; panics if an index is out of range.
     pub(super) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
         let bounds: Vec<TriangleBounds> = (0..triangle_count)
@@ -122,7 +117,6 @@ impl TriangleBvh {
         }
     }
 
-    /// Nearest triangle hit along the local ray whose point satisfies `keep`.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn pick<K>(
         &self,

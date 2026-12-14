@@ -6,9 +6,8 @@ use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Destinations for a batch export, one per layer, unique within `directory`
-/// regardless of case and among names already on disk when the directory can be read. A clash gets
-/// " (2)", " (3)", ... before the extension. `stem` is a bare file name.
+/// One destination per layer, unique within `directory` ignoring case and existing files;
+/// a clash gets " (2)", " (3)", ... before the extension.
 pub(in crate::app) fn unique_layer_export_paths(
     directory: &Path,
     layers: &[(String, MeshWriteFormat)],
@@ -39,14 +38,12 @@ fn existing_file_names(directory: &Path) -> HashSet<String> {
         .collect()
 }
 
-/// Export name stem: the source file's stem, else the mesh name, else a numbered fallback.
 pub(in crate::app) fn default_layer_export_stem(
     paths: &[PathBuf],
     scene: &Scene,
     index: usize,
     format: MeshWriteFormat,
 ) -> String {
-    // Source stem, then mesh name, then a numbered fallback.
     let source_stem = source_path_for_export_defaults(paths, index)
         .and_then(|path| path.file_stem())
         .and_then(|stem| stem.to_str());
@@ -63,7 +60,6 @@ pub(in crate::app) fn default_layer_export_stem(
     strip_repeated_export_suffix(stem, format)
 }
 
-/// Drop a source extension that would be emitted twice (`upper.stl` -> `upper`).
 fn strip_repeated_export_suffix(mut stem: String, format: MeshWriteFormat) -> String {
     let extension = mesh_write_extension(format);
     while let Some((prefix, suffix)) = stem.rsplit_once('.') {
@@ -75,7 +71,6 @@ fn strip_repeated_export_suffix(mut stem: String, format: MeshWriteFormat) -> St
     stem
 }
 
-/// Add the default extension when missing, then collapse an extension the dialog appended twice.
 pub(in crate::app) fn normalize_layer_export_path(
     path: PathBuf,
     fallback_format: MeshWriteFormat,
@@ -88,8 +83,6 @@ pub(in crate::app) fn normalize_layer_export_path(
     collapse_repeated_terminal_extension(path)
 }
 
-/// Collapse a terminal extension that a native dialog appended twice
-/// (`scan.stl.stl` -> `scan.stl`); `scan.stl.obj` still selects OBJ.
 fn collapse_repeated_terminal_extension(path: PathBuf) -> PathBuf {
     let Some(extension) = path.extension().map(OsStr::to_os_string) else {
         return path;

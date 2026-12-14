@@ -34,7 +34,6 @@ pub(crate) struct SculptSession {
     pub(crate) stroke_start_mesh: Option<Arc<Mesh>>,
 }
 
-/// A dab failure that ends the session.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum DabFailure {
     /// The shadow lock was poisoned; the live geometry is unreadable.
@@ -119,9 +118,7 @@ impl SculptSession {
         Some(self.publish_outcome(outcome))
     }
 
-    /// Apply one ray step; `None` means the stop flag fired, so the worker must
-    /// discard this session because the kernel may have edited the mesh without
-    /// publishing an outcome.
+    /// Apply one ray step; `None` means the stop flag fired and the session must be discarded.
     pub(crate) fn apply_ray_step_cancellable(
         &mut self,
         step: &BrushRayStep,
@@ -157,7 +154,6 @@ impl SculptSession {
         }
     }
 
-    /// Record one kernel outcome in the session and map it for the caller.
     fn publish_outcome(&mut self, outcome: BrushStrokeOutcome) -> DabOutcome {
         let topology_changed = outcome.topology_changed();
         if outcome.touched_vertices.is_empty() && !topology_changed {
@@ -203,9 +199,7 @@ impl SculptSession {
             })
     }
 
-    /// Copy moved positions and normals into the shadow; rows a remesh minted are
-    /// appended from the mirror with their color and UV, and existing rows keep
-    /// their color and UV.
+    /// Copy moved positions and normals into the shadow, appending remeshed rows from the mirror.
     pub(super) fn patch_shadow(
         &mut self,
         moved: &[usize],

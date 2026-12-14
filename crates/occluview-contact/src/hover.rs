@@ -1,12 +1,12 @@
-//! Surface-value readouts: the side of touch and the field blend inside a triangle.
+//! Surface-value readouts: which side of touch a reading lies on and the field blend inside a triangle.
 
 use crate::narrow::to_f32;
 use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 
-/// Which side of touch a reading lies on; a value within the epsilon counts as `Gap`.
+/// Side of touch for a reading; values within the penetration epsilon count as `Gap`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
-    /// Within the penetration epsilon of touch, including slight overlap.
+    /// Within the penetration epsilon of touch.
     Gap,
     /// Deeper than the penetration epsilon; `magnitude_mm` holds the depth.
     Penetration,
@@ -15,7 +15,7 @@ pub enum ContactReadingKind {
 /// A contact sample with its side and magnitude.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactReading {
-    /// Side of touch the sample lies on.
+    /// Side of touch.
     pub kind: ContactReadingKind,
     /// Unsigned distance from touch, in millimeters.
     pub magnitude_mm: f64,
@@ -42,8 +42,7 @@ impl ContactReading {
     }
 }
 
-/// Field value at a point inside a triangle, blended from its corners.
-/// `None` when a corner is missing or no weighted corner was measured.
+/// Field value at a point inside a triangle; `None` when unmeasured or a corner is missing.
 pub fn interpolate_field_at_triangle(
     values: &[f32],
     indices: &[u32],
@@ -80,7 +79,7 @@ pub fn interpolate_field_at_triangle(
     Some(to_f32(blended))
 }
 
-/// Whether a field value is unmeasured (infinite or NaN); the sentinel counts as measured.
+/// Whether a field value is unmeasured; the sentinel counts as measured.
 pub fn is_no_contact(signed_mm: f32) -> bool {
     !signed_mm.is_finite()
 }

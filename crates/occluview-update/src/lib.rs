@@ -1,8 +1,6 @@
-//! Signed, offer-only update checks.
-//!
-//! Fetches `latest.json`, verifies its minisign signature and the artifact hash,
-//! and offers a release only above the running semver. Nothing is installed
-//! without an explicit handoff call, and plain HTTP is refused.
+//! Signed, offer-only update checks. Fetches and verifies `latest.json` and offers
+//! a release only above the running semver; nothing is installed without an
+//! explicit handoff call, and plain HTTP is refused.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -50,6 +48,7 @@ pub const PLATFORM: &str = "windows-x86_64";
 /// Manifest platform key for a Linux x86_64 build.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub const PLATFORM: &str = "linux-x86_64";
+/// Manifest platform key for a macOS aarch64 build.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
 /// Manifest platform key for a build with no published artifact.

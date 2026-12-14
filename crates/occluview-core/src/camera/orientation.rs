@@ -65,7 +65,6 @@ impl Camera {
     }
 }
 
-/// Wrap an angle in radians into `[-π, π)`.
 pub(super) fn wrap_angle_rad(angle: f32) -> f32 {
     (angle + core::f32::consts::PI).rem_euclid(core::f32::consts::TAU) - core::f32::consts::PI
 }

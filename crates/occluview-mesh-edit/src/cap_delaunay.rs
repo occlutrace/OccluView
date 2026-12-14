@@ -28,14 +28,12 @@ pub(super) fn double_signed_area(uv: &[Vec2], triangle: [usize; 3]) -> f32 {
     (b - a).perp_dot(c - a)
 }
 
-/// Position of a fourth point against a triangle's circumcircle.
 pub(super) enum CircleVerdict {
     Inside,
     Outside,
     Tie,
 }
 
-/// In-circle determinant with a relative tie band, signed by the triangle's winding.
 pub(super) fn circumcircle_verdict(
     tri_a: Vec2,
     tri_b: Vec2,
@@ -63,7 +61,6 @@ pub(super) fn circumcircle_verdict(
     }
 }
 
-/// Project `u -> apex1 -> v -> apex2` into its own tangent plane; `None` when degenerate.
 pub(super) fn quad_from_positions(
     positions: &[Vec3],
     u: usize,

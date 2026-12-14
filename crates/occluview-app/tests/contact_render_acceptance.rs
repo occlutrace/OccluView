@@ -1,6 +1,5 @@
-//! Manual GPU acceptance render: a real scan pair measured and painted. Ignored
-//! by default; set `OCCLUVIEW_CONTACT_FIXTURES` to an `upper`/`lower` pair and run
-//! with `--ignored`.
+//! Manual GPU acceptance render over a real scan pair. Ignored by default; set
+//! `OCCLUVIEW_CONTACT_FIXTURES` to an `upper`/`lower` pair and run with `--ignored`.
 
 #![allow(clippy::expect_used, clippy::panic)]
 
@@ -66,7 +65,6 @@ fn available_fixtures() -> Vec<(String, PathBuf, PathBuf)> {
     cases
 }
 
-/// The `upper`/`lower` pair inside `dir`, if both meshes are there.
 fn pair_in(dir: &Path, name: &str) -> Option<(String, PathBuf, PathBuf)> {
     let read = |stem: &str| -> Option<PathBuf> {
         let entries = std::fs::read_dir(dir).expect("contact case directory must be readable");
@@ -102,7 +100,7 @@ fn layer_soup(mesh: &Mesh) -> (Vec<f32>, Vec<u32>) {
     (positions, mesh.indices().to_vec())
 }
 
-/// A `Mesh` rebuilt from flat positions and indices; normals are recomputed.
+/// A `Mesh` rebuilt from flat positions and indices, with fresh normals.
 fn mesh_from_positions(positions: &[f32], indices: &[u32]) -> Option<Mesh> {
     let mut builder = MeshBuilder::new();
     let vertex_count = positions.len() / 3;
@@ -116,7 +114,6 @@ fn mesh_from_positions(positions: &[f32], indices: &[u32]) -> Option<Mesh> {
     builder.build().ok()
 }
 
-/// Off-axis occlusal camera looking at the contact-marked side.
 fn occlusal_camera(center: Vec3, radius: f32) -> GpuCamera {
     let eye = center + Vec3::new(0.18, -0.14, -0.97).normalize() * radius * 2.4;
     let view = glam::camera::rh::view::look_at_mat4(eye, center, Vec3::Y);
@@ -129,7 +126,6 @@ fn occlusal_camera(center: Vec3, radius: f32) -> GpuCamera {
     GpuCamera::new(view, proj, Vec3::new(0.25, -0.5, -0.83), eye)
 }
 
-/// Render one acceptance frame with both arches, each wearing its own reading.
 fn render_frame(
     subject: &Mesh,
     subject_signed_mm: &[f32],
@@ -199,8 +195,6 @@ fn packed_field(signed_mm: &[f32]) -> ContactFieldTexels {
         .expect("a packed contact field has non-zero dimensions and complete texels")
 }
 
-/// Measure `subject` against `antagonist` with the default search radius and a
-/// fresh cancel flag.
 fn measure_field(
     subject_positions: &[f32],
     subject_indices: &[u32],
@@ -227,7 +221,6 @@ fn measure_field(
     )
 }
 
-/// Measure one pair, check the reading's plausibility, and write the render.
 fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
     let upper_entry = load_layer(&upper).unwrap_or_else(|| panic!("{id}: upper scan failed to load"));
     let lower_entry = load_layer(&lower).unwrap_or_else(|| panic!("{id}: lower scan failed to load"));
@@ -268,7 +261,6 @@ fn run_case(id: &str, upper: PathBuf, lower: PathBuf) {
     );
 }
 
-/// The two renders for one case: the raw reading and the flattened one.
 fn write_renders(
     dir: &Path,
     id: &str,
@@ -389,7 +381,6 @@ fn a_pair_that_cannot_meet_paints_nothing() {
     );
 }
 
-/// The acceptance run: every pair in the local corpus.
 #[test]
 #[ignore = "separate manual contact acceptance; requires private fixtures and a GPU, see module docs"]
 fn real_scan_pairs_measure_and_render_a_readable_contact_map() {
@@ -399,7 +390,6 @@ fn real_scan_pairs_measure_and_render_a_readable_contact_map() {
     }
 }
 
-/// Plausibility checks: one value per vertex and only measured vertices painted.
 fn check_reading_is_plausible(
     id: &str,
     field: &ContactField,

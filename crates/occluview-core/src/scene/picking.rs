@@ -5,9 +5,9 @@ use super::{Scene, SceneMesh, SceneMeshId};
 /// Triangle hit by a world-space ray.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScenePickHit {
-    /// Position of the hit mesh in the scene's mesh list.
+    /// Index of the hit mesh in the scene.
     pub layer_index: usize,
-    /// Stable identity that lets stale edit operations be rejected.
+    /// Stable mesh identity.
     pub layer_id: SceneMeshId,
     /// Hit triangle within the layer's mesh.
     pub triangle_index: usize,

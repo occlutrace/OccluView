@@ -12,10 +12,8 @@ use crate::{
     AlignmentInput, FitBounds, FitRejection, MeshInput, RefinementTermination, Rigid, SeedOrigin,
 };
 
-/// Radii of the two descriptions, in cloud spacings.
 const DESCRIBE_SPACINGS: [f64; 2] = [3.5, 7.];
 
-/// Points of each side that ask for a look-alike.
 const ASKED_PER_SIDE: usize = 4_000;
 
 const MATCH_LIMIT: usize = 6_000;
@@ -32,7 +30,6 @@ pub(super) struct Start {
     pub proposal: u32,
     /// -1 when the surfaces are to meet facing opposite ways.
     pub sign: f64,
-    /// Given starts bypass `most` in the shortlist.
     pub given: bool,
     /// Tukey-weighted probe area in both directions, in square millimeters.
     pub support: f64,
@@ -80,8 +77,7 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts, no two with the same facing sign closer than `same`,
-/// plus every given start. Ties break by family order, then proposal.
+/// Keep the best-supported `most` starts, with no two same-sign starts closer than `same`.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -155,8 +151,7 @@ impl<'a> Described<'a> {
     }
 }
 
-/// Motions where look-alike places agree; `sign` -1 faces the surfaces opposite ways.
-/// Empty when `stop` fires before consensus.
+/// Motions where look-alike places agree; empty when `stop` fires before consensus.
 pub(super) fn look_alike(
     moving: &Cloud,
     fixed: &Described<'_>,
@@ -191,8 +186,7 @@ pub(super) fn look_alike(
     consensus(&pairs, fixed.cloud.spacing, MOTION_LIMIT, stop)
 }
 
-/// The operator's landmarks as a motion in the work frame; `None` when no pairs were given.
-/// `Some(Err)` when the fit refuses them.
+/// The operator's landmarks as a motion in the work frame; `Some(Err)` when the fit refuses them.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,

@@ -21,19 +21,19 @@ pub struct RemeshPolicy {
     pub split_hysteresis: f64,
     /// Collapse edges shorter than this fraction of the target.
     pub collapse_hysteresis: f64,
-    /// Footprint edges considered for remeshing in one dab.
+    /// Footprint edges considered per dab.
     pub max_candidates_per_dab: usize,
-    /// Topology edits allowed in one dab.
+    /// Topology edits allowed per dab.
     pub max_operations_per_dab: usize,
-    /// Densification passes attempted in one dab.
+    /// Densification passes per dab.
     pub max_densify_sweeps: usize,
-    /// Undo journal bytes one dab may append.
+    /// Journal bytes one dab may append.
     pub max_journal_bytes_per_dab: usize,
-    /// Undo journal bytes one stroke may append in total.
+    /// Journal bytes one stroke may append.
     pub max_journal_bytes_per_stroke: usize,
-    /// Live face groups one stroke may add.
+    /// Face groups one stroke may add.
     pub max_added_groups_per_stroke: usize,
-    /// Live face groups one session may add.
+    /// Face groups one session may add.
     pub max_added_groups_per_session: usize,
     /// Cap on the target edge length in millimetres; `None` is uncapped.
     pub max_target_mm: Option<f64>,

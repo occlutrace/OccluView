@@ -1,5 +1,4 @@
-//! OBJ line parsers, one helper per directive, used by `super::read`. Malformed syntax
-//! carries the byte offset of the offending line.
+//! OBJ line parsers, one helper per directive; errors carry the offending line's byte offset.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -15,7 +14,6 @@ use occluview_core::MeshBuilder;
 
 use crate::error::FormatError;
 
-/// Parse a `v` line into a position and an optional RGB color; extra tokens are ignored.
 pub(super) fn vertex_line<'a, I>(
     tokens: &mut I,
     offset: usize,
@@ -58,7 +56,7 @@ where
     Ok(Vec3::new(nx, ny, nz))
 }
 
-/// Parse a `vt` line into `[u, 1 - v]`, flipping to the mesh's top-left origin; a missing V is 0.
+/// Parse a `vt` line into `[u, 1 - v]`; a missing V is 0.
 pub(super) fn texcoord_line<'a, I>(
     tokens: &mut I,
     offset: usize,
@@ -77,7 +75,6 @@ where
     Ok(crate::texture_coordinates::flip_vertical([u, v]))
 }
 
-/// Mesh data parsed so far, passed into `face_line` to resolve indices.
 pub(super) struct MeshArrays<'a> {
     pub(super) positions: &'a [Vec3],
     pub(super) normals: &'a [Vec3],
@@ -85,7 +82,6 @@ pub(super) struct MeshArrays<'a> {
     pub(super) texcoords: &'a [[f32; 2]],
 }
 
-/// Parse an `f` line, fan-triangulating polygons over 3 corners; malformed under 3 corners.
 pub(super) fn face_line<'a, I>(
     tokens: &mut I,
     data: &MeshArrays<'_>,
@@ -173,8 +169,7 @@ fn resolve_obj_index(
         offset,
         reason: format!("bad index {s:?} in: {raw:?}"),
     })?;
-    // `usize` can be 32 bits: narrowing `i64` would wrap past the `idx >= len` check
-    // and select the wrong vertex, so refuse values that do not fit.
+    // On 32-bit targets narrowing an `i64` index can wrap the length check.
     if usize::try_from(n.unsigned_abs()).is_err() {
         return Err(FormatError::Malformed {
             format: "OBJ",

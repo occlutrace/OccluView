@@ -1,4 +1,4 @@
-/// A borrowed triangle mesh of xyz triples and u32 indices; slices are not validated.
+/// A borrowed triangle mesh of xyz triples and u32 indices; not validated.
 #[derive(Clone, Copy, Debug)]
 pub struct Soup<'a> {
     /// Interleaved xyz coordinates, three floats per vertex.
@@ -10,19 +10,19 @@ pub struct Soup<'a> {
 }
 
 impl Soup<'_> {
-    /// Complete xyz triples in `positions`; a trailing partial triple is ignored.
+    /// Whole xyz triples; a trailing partial triple is ignored.
     #[must_use]
     pub fn vertex_count(&self) -> usize {
         self.positions.len() / 3
     }
 
-    /// Complete index triples in `indices`; trailing indices are ignored.
+    /// Whole index triples; trailing indices are ignored.
     #[must_use]
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
     }
 
-    /// Whether the mask excludes `vertex`; a missing or short mask leaves it included.
+    /// Whether the mask excludes `vertex`; a missing or short mask leaves it in.
     #[must_use]
     pub fn is_excluded(&self, vertex: usize) -> bool {
         self.mask

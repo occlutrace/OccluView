@@ -156,8 +156,7 @@ impl GpuTexture {
         )
     }
 
-    /// Upload `tex` with linear filtering and clamp-to-edge on all axes; a texture over the
-    /// device's 2D limit is boxed down first. A zero-sized texture yields the white fallback.
+    /// Upload `tex`, boxing it to the device limit; a zero-sized texture yields the fallback.
     #[must_use]
     pub fn upload(
         renderer: &Renderer,

@@ -12,10 +12,8 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec};
 
 pub(crate) const SIZE: u16 = 64;
-/// Dark test background as RGBA components in `0.0..=1.0`.
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
-/// On Unix, set `XDG_RUNTIME_DIR` to a private temp dir when unset.
 pub(crate) fn ensure_test_runtime_dir() {
     #[cfg(unix)]
     {
@@ -48,7 +46,6 @@ fn create_private_runtime_dir(dir: &Path) {
     match std::fs::DirBuilder::new().mode(0o700).create(dir) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            // Another test binary of this user created it.
             refuse_symlinked_runtime_dir(dir);
             if !std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.is_dir()) {
                 panic!("{dir:?} exists and is not a directory");

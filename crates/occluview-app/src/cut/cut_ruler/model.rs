@@ -1,6 +1,5 @@
-//! In-slice measuring ruler for the Section panel. [`SlicePlaneMap`] maps panel
-//! pixels to section-plane millimetres in pure `f64`; [`CutRuler`] anchors a
-//! two-point distance or a wall-thickness reading in world coordinates.
+//! In-slice measuring ruler for the Section panel: panel-pixel mapping and a
+//! world-anchored distance or wall-thickness reading.
 
 use eframe::egui;
 use glam::Vec3;
@@ -9,12 +8,11 @@ use crate::{
     cut::probe_section::SliceProbe, measure::measure_draw, measure::measure_tool, ui::ui_theme,
 };
 
-/// Tolerances for "the same section"; the normal test is a dot product.
+/// Normal and offset tolerances for "the same section".
 const PLANE_NORMAL_EPS: f32 = 1.0e-3;
 const PLANE_DISTANCE_EPS: f32 = 1.0e-3;
 
-/// Slice camera framing: enough to map panel pixels to section millimetres as
-/// drawn.
+/// Slice camera framing used to map panel pixels to section millimetres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SliceCam {
     pub(crate) focus: Vec3,
@@ -48,7 +46,6 @@ impl SliceBasis {
         Self { right, up }
     }
 
-    /// Basis from projected camera axes, falling back to the normal.
     pub(crate) fn from_view_axes(normal: Vec3, right_hint: Vec3, up_hint: Vec3) -> Self {
         let normal = normal.normalize_or(Vec3::Y);
         let projected_right = right_hint - normal * right_hint.dot(normal);
@@ -73,8 +70,7 @@ impl SliceBasis {
     }
 }
 
-/// Panel-pixel to section-plane mapping in `f64`: `[-half_extent, half_extent]`
-/// mm on `(right, up)`, centered on `focus`.
+/// Panel-pixel to section-plane mapping in `f64`, centered on `focus`.
 pub(crate) struct SlicePlaneMap {
     focus: Vec3,
     right: Vec3,
@@ -89,7 +85,6 @@ impl SlicePlaneMap {
         Self::new_with_basis(cam, image_rect, SliceBasis::from_normal(cam.normal))
     }
 
-    /// Mapping with the in-plane axes of the rendered section.
     pub(crate) fn new_with_basis(cam: SliceCam, image_rect: egui::Rect, basis: SliceBasis) -> Self {
         Self {
             focus: cam.focus,
@@ -130,8 +125,7 @@ impl SlicePlaneMap {
         )
     }
 
-    /// Zoom-to-cursor: `(new_focus, new_half)` keeps the point under `cursor` at
-    /// the same pixel. `half_ratio < 1` magnifies; new focus stays on the plane.
+    /// Zoom to cursor: the point under `cursor` keeps its pixel. `half_ratio < 1` magnifies.
     #[cfg(test)]
     #[must_use]
     #[allow(clippy::cast_possible_truncation, clippy::too_many_arguments)]
@@ -192,8 +186,7 @@ struct ThicknessMark {
     thickness_mm: f32,
 }
 
-/// Section-plane measurement: a two-point distance or a one-click wall
-/// thickness, anchored in world and dropped when the plane changes.
+/// Two-point distance or one-click wall thickness, dropped when the plane changes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct CutRuler {
     anchors: Vec<Vec3>,
@@ -245,7 +238,6 @@ impl CutRuler {
         self.plane = None;
     }
 
-    /// The placed distance anchors (0, 1, or 2 world points).
     #[cfg(test)]
     pub(crate) fn anchors(&self) -> &[Vec3] {
         &self.anchors
@@ -272,7 +264,6 @@ impl CutRuler {
         })
     }
 
-    /// Draw the measurement through `map`, using the viewport thickness-probe look.
     pub(crate) fn draw(
         &self,
         painter: &egui::Painter,

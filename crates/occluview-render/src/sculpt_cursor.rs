@@ -1,5 +1,4 @@
-//! Sculpt brush cursor: display-only uniform blocks, the open tool profile mesh and CPU falloff
-//! helpers. Never scene geometry.
+//! Sculpt brush cursor: display-only uniform blocks, tool profile mesh and CPU falloff helpers. Never scene geometry.
 
 use std::f32::consts::TAU;
 
@@ -51,7 +50,7 @@ pub struct SculptBrushUniform {
     pub center: [f32; 3],
     /// Falloff radius in world units; non-positive or NaN yields a zero field.
     pub radius: f32,
-    /// Surface normal at the center, used to orient the dashed rim.
+    /// Surface normal at the center; orients the dashed rim.
     pub normal: [f32; 3],
     /// Tint strength; the shader scales by `2.5`, then clamps to `0..=1`.
     pub intensity: f32,

@@ -1,9 +1,9 @@
 /// Adapter-selection policy for one headless offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterPolicy {
-    /// Hardware with a draw probe; falls back on failure. An expired deadline fails construction.
+    /// Hardware with a draw probe, falling back on failure.
     HardwareThenFallback,
-    /// Software or virtual adapter only, with no hardware probe.
+    /// Software or virtual adapter only.
     FallbackOnly,
 }
 

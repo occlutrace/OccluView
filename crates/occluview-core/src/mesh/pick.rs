@@ -4,8 +4,7 @@ use super::bvh::{DirtyVertexRay, TriangleBvh};
 use super::{LiveRayPick, Mesh, MeshKind, Vertex};
 
 impl Mesh {
-    /// Nearest triangle hit along a ray in mesh-local coordinates, in millimeters.
-    /// `direction` need not be normalized; `keep` can reject hits.
+    /// Nearest triangle hit along a ray in mesh-local millimeters; `direction` need not be normalized.
     pub fn pick_ray_local<K>(&self, origin: Vec3, direction: Vec3, keep: K) -> Option<(usize, Vec3)>
     where
         K: Fn(Vec3) -> bool,
@@ -20,8 +19,7 @@ impl Mesh {
             .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Nearest hit against live editor vertices and indices; the picking tree must
-    /// already be warm. Returns the same as [`Mesh::pick_ray_local`].
+    /// Nearest hit against live editor geometry; the picking tree must already be warm.
     pub fn pick_ray_local_with_vertices<K>(
         &self,
         query: LiveRayPick<'_>,
@@ -43,8 +41,7 @@ impl Mesh {
             .map(|hit| (hit.triangle_index, hit.point))
     }
 
-    /// Unit normal of `triangle` from the live vertices and the mesh's indices.
-    /// `None` for a short vertex slice, a bad index, or a degenerate triangle.
+    /// Unit normal of `triangle` from live vertices and mesh indices, or `None` if it cannot be formed.
     #[must_use]
     pub fn triangle_normal_local_with_vertices(
         &self,

@@ -7,7 +7,6 @@ use crate::align::settings::{AlignSettings, DISPLAY_MAX_MM, WORKING_SCALE_MIN_MM
 use crate::ui::icons::AppIcon;
 use crate::{align::overlay, ui::ui_theme};
 
-/// Show the Heatmap block; returns what the operator asked for.
 pub(super) fn show(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
@@ -15,8 +14,6 @@ pub(super) fn show(
     enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
-    // The toggle can outlive the fit it was turned on for; a pose without an
-    // authorized measurement draws no map.
     if !fit_ready {
         settings.show_deviation = false;
     }
@@ -81,7 +78,6 @@ fn heatmap_toggle(
     action
 }
 
-/// Set the cool and hot absolute-deviation limits of the same color bar.
 fn display_range(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
@@ -89,7 +85,6 @@ fn display_range(
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
     let (min_mm, scale_mm) = settings.display_limits();
-    // Keep both DragValue intervals non-empty; a persisted minimum may equal the maximum.
     settings.scale_mm = scale_mm.max(0.001);
     settings.min_display_mm = min_mm.min(settings.scale_mm - 0.001);
     let mut changed = false;

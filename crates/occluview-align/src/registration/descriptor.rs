@@ -1,5 +1,4 @@
-//! Rotation-invariant FPFH descriptors per cloud point, at two radii, stored as
-//! square roots so squared Euclidean distance is twice the squared Hellinger distance.
+//! Rotation-invariant FPFH descriptors per cloud point at two radii, stored as square roots.
 
 use glam::DVec3;
 use rayon::prelude::*;
@@ -17,7 +16,6 @@ pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
-/// The three angles of one point pair, each mapped into `0..=1`.
 fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -> Option<[f64; 3]> {
     let line = other - point;
     let length = line.length();
@@ -26,7 +24,6 @@ fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -
     }
     let mut line = line / length;
     let (along_first, along_second) = (normal.dot(line), other_normal.dot(line));
-    // The frame stands on the point whose normal is closer to the line.
     let (first, second, lean) = if along_first.abs() < along_second.abs() {
         line = -line;
         (other_normal, normal, -along_second)
@@ -43,7 +40,6 @@ fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -
     ])
 }
 
-/// Split `weight` between the two bins around `value` in `0..=1`; `periodic` wraps.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -70,7 +66,6 @@ fn deposit(histogram: &mut [f64], value: f64, weight: f64, periodic: bool) {
     histogram[bin(low + 1.)] += weight * share;
 }
 
-/// Each point's neighbors within `radius`, with distances in millimeters, sorted by ordinal.
 fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
     cloud
         .points
@@ -89,8 +84,7 @@ fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
         .collect()
 }
 
-/// One radius: each point's histograms blended with its neighbors' by area and
-/// distance, plus its own; `sign` chooses the side read.
+/// One radius: each point's histograms blended with its neighbors' plus its own; `sign` chooses the side read.
 fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SCALE]> {
     let near = neighbours(cloud, radius);
     let own: Vec<[f64; PER_SCALE]> = near

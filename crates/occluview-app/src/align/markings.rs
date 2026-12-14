@@ -18,7 +18,6 @@ impl AlignSide {
     pub(crate) const BOTH: [Self; 2] = [Self::Moving, Self::Fixed];
 }
 
-/// Result of a whole-mesh command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MaskCommandOutcome {
     pub(crate) marked: usize,
@@ -30,7 +29,6 @@ pub(crate) enum MaskCommand {
     FitEverywhere,
     FitNowhere,
     InvertMarkings,
-    /// Keep only a disc of surface at each arrow end as the matching region.
     MarkAutomatic,
 }
 
@@ -89,7 +87,6 @@ pub(crate) struct MaskIdentity {
 struct SideMarkings {
     mask: Option<Arc<Vec<u8>>>,
     painted_on: Option<MaskIdentity>,
-    /// Count of `EXCLUDED` bytes, kept in step with `mask`.
     marked: usize,
     touched: Vec<u32>,
 }
@@ -125,7 +122,7 @@ impl SideMarkings {
 pub(crate) struct Markings {
     moving: SideMarkings,
     fixed: SideMarkings,
-    /// Bumped on every change; caches key on this, not on mask contents.
+    /// Bumped on every change; caches key on this.
     revision: u64,
     stroke_open: bool,
 }
@@ -166,7 +163,6 @@ impl Markings {
         std::mem::take(&mut self.stroke_open)
     }
 
-    /// Whether either side still holds a mask, including one whose last mark was erased.
     pub(crate) fn has_any_mask(&self) -> bool {
         self.moving.mask.is_some() || self.fixed.mask.is_some()
     }
@@ -181,7 +177,6 @@ impl Markings {
         let mut touched = std::mem::take(&mut self.side_mut(side).touched);
         let mut owned = self.side_mut(side).take_for_edit(mesh.identity());
         touched.clear();
-        // The dab holds the only reference, so Arc::make_mut edits in place.
         let changed = apply_brush(
             Arc::make_mut(&mut owned).as_mut_slice(),
             mesh.positions,
@@ -204,7 +199,6 @@ impl Markings {
         changed
     }
 
-    /// Run one whole-mesh command on one side; `None` if nothing to act on.
     pub(crate) fn apply_command(
         &mut self,
         side: AlignSide,
@@ -275,7 +269,6 @@ impl Markings {
         true
     }
 
-    /// Drop every marking; bumps the revision when either side held a mask.
     pub(crate) fn clear(&mut self) -> bool {
         if !self.has_any_mask() {
             self.stroke_open = false;

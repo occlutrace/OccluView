@@ -14,8 +14,7 @@ pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
 }
 
-/// Softened copy of `map`, or `None` when `cancel` fires; a length mismatch or
-/// empty mesh returns a plain copy.
+/// Softened copy of `map`, or `None` when `cancel` fires; a length mismatch returns a plain copy.
 #[must_use]
 pub fn display_map_cancellable(
     map: &DeviationMap,
@@ -76,7 +75,6 @@ pub fn display_map_cancellable(
     (!cancel.is_cancelled()).then_some(displayed)
 }
 
-/// Welded vertex sites, one displayed value per site, and triangle-edge adjacency.
 struct PositionSites {
     vertex_site: Vec<u32>,
     values: Vec<f32>,

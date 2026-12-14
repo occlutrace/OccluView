@@ -14,7 +14,6 @@ pub(super) fn write_mesh<W: Write>(
     let baked = baked_colors(mesh, &options);
     let write_colors =
         options.include_vertex_colors && (baked.is_some() || mesh.has_vertex_colors());
-    // Write `vt` only when no atlas was baked; the export carries no image for it to reference.
     let write_uvs = options.include_uvs && mesh.has_uvs() && baked.is_none();
     append_omission_warnings(mesh, &options, baked.as_deref(), write_uvs, report);
 
@@ -90,7 +89,6 @@ pub(super) fn write_mesh<W: Write>(
             }
         }
     } else if !mesh.vertices().is_empty() {
-        // `p` keeps a vertex-only mesh loadable.
         write!(writer, "p")?;
         for index in 1..=mesh.vertices().len() {
             write!(writer, " {index}")?;
@@ -116,7 +114,6 @@ fn sanitize_obj_name(name: &str) -> String {
         .collect()
 }
 
-/// Format an OBJ coordinate with enough digits to recover the original f32.
 struct ObjCoordinate(f32);
 
 impl std::fmt::Display for ObjCoordinate {

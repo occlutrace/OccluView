@@ -1,5 +1,3 @@
-//! Surface data a cap reads around its rim.
-
 use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
@@ -34,7 +32,6 @@ pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> 
     adjacency
 }
 
-/// Rim vertices and the vertices within `GUARD_RING_DEPTH` rings of them.
 pub(super) fn rim_neighbourhood(
     boundary_loop: &[usize],
     adjacency: &[Vec<usize>],
@@ -58,7 +55,6 @@ pub(super) fn rim_neighbourhood(
     seen
 }
 
-/// Per rim edge, the hinge data of the triangle across it; default when missing.
 pub(super) fn rim_outside_support(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -73,7 +69,6 @@ pub(super) fn rim_outside_support(
     (0..loop_len)
         .map(|index| {
             let (from, to) = (boundary_loop[index], boundary_loop[(index + 1) % loop_len]);
-            // The edge between the two copies of a split junction has no owner.
             let apex = incidence.triangles_of(from).iter().find_map(|&triangle| {
                 let corners = mesh.indices.get(triangle * 3..triangle * 3 + 3)?;
                 (0..3)

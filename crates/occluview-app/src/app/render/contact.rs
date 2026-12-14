@@ -5,9 +5,7 @@ use occluview_render::GpuMeshUniform;
 
 use super::uniform::scene_mesh_uniform;
 
-/// Per-mesh uniform for `scene_mesh_uniform` with the contact stop ramp and
-/// stops applied; `contact: None` leaves the layer unpainted. `field_width` is
-/// the field's row stride in texels and is ignored when `contact` is `None`.
+/// Per-mesh uniform with the contact stops applied; `field_width` is the field stride in texels.
 pub(in crate::app) fn scene_mesh_uniform_with_contact(
     scene_mesh: &SceneMesh,
     contact: Option<&occluview_contact::ContactScale>,
@@ -22,7 +20,6 @@ pub(in crate::app) fn scene_mesh_uniform_with_contact(
             table.ramp[3],
             &table.stops[..usize::try_from(table.count).unwrap_or(0)],
         );
-        // A reading adds paint, not measured-map shading.
     }
     uniform
 }

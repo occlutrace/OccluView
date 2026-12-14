@@ -18,7 +18,7 @@ pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
     Ok(())
 }
 
-/// Read the stream under `MAX_THUMBNAIL_INPUT_BYTES`.
+/// Read the stream capped at `MAX_THUMBNAIL_INPUT_BYTES`.
 pub(super) fn read(stream: &IStream) -> windows::core::Result<StreamRead> {
     read_inner(stream, None)
 }
@@ -30,7 +30,7 @@ fn read_until(stream: &IStream, deadline: Instant) -> windows::core::Result<Stre
     read_inner(stream, Some(deadline))
 }
 
-/// Rewind, then read under `deadline`; an expired deadline returns `TimedOut` without a read.
+/// Rewind and read before `deadline`; an expired deadline returns `TimedOut`.
 pub(super) fn rewind_and_read_until(
     stream: &IStream,
     deadline: Instant,

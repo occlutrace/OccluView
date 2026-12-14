@@ -6,7 +6,7 @@ use occluview_geometry::surface::{CancelFlag, GeometryControl, GeometryLimits};
 
 use crate::{Completion, SearchSettings};
 
-/// Resident-memory ceiling of one scan's exact surface; larger scans are sampled.
+/// Memory ceiling of one scan's exact surface; larger scans are sampled.
 const SURFACE_MEMORY_BYTES: usize = 1 << 30;
 
 /// Cancellation flag and wall clock that bound one alignment search.

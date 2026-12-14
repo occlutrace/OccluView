@@ -8,7 +8,6 @@ use super::{
     EditCheckpointId, HistoryCommandId, HistoryPayload, HistoryStepKind, SceneKey, WorkspaceHistory,
 };
 
-/// A committed command. `bytes` is a caller estimate.
 pub(super) struct HistoryEntry {
     pub(super) id: HistoryCommandId,
     pub(super) participants: Vec<SceneKey>,
@@ -25,11 +24,9 @@ pub(super) struct PendingEntry {
     pub(super) kind: HistoryStepKind,
     pub(super) payload: Box<dyn HistoryPayload>,
     pub(super) bytes: usize,
-    /// Oldest-command removals reserved during transfer preflight.
     pub(super) eviction_plan: Vec<HistoryCommandId>,
 }
 
-/// Where a command belongs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum EntryOwner {
     Standalone,
@@ -56,11 +53,9 @@ pub(super) struct EditCheckpoint {
     pub(super) scope: Option<SceneKey>,
     pub(super) baseline: Scene,
     pub(super) baseline_bytes: usize,
-    /// First id allocated after the checkpoint; Edit undo/redo cannot cross it.
     pub(super) first_session_command: HistoryCommandId,
     pub(super) undo_at_start: VecDeque<HistoryCommandId>,
     pub(super) redo_at_start: VecDeque<HistoryCommandId>,
-    /// Pre-session redo branch parked until Done so Cancel can restore it.
     pub(super) redo_parked: bool,
 }
 
@@ -122,7 +117,6 @@ impl WorkspaceHistory {
         Some(id)
     }
 
-    /// Store a committed entry; the caller trims to the budget afterwards.
     pub(super) fn record_committed(&mut self, entry: HistoryEntry) {
         self.entry_order.push_back(entry.id);
         self.entries.insert(entry.id, entry);
@@ -151,7 +145,6 @@ impl WorkspaceHistory {
         self.remove_commands_with_linked_prefixes(ids);
     }
 
-    /// Remove ids plus the linked prefixes they depend on, then recount bytes.
     pub(super) fn remove_commands_with_linked_prefixes(
         &mut self,
         remove: HashSet<HistoryCommandId>,
@@ -164,7 +157,6 @@ impl WorkspaceHistory {
         self.recount_bytes();
     }
 
-    /// Extend `remove` with the earlier commands a candidate depends on.
     pub(super) fn collect_linked_prefixes(
         entries: &HashMap<HistoryCommandId, HistoryEntry>,
         timelines: &mut HashMap<Option<SceneKey>, SceneTimeline>,

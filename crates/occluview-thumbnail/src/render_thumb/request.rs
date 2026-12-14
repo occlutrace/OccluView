@@ -4,7 +4,7 @@ use occluview_render::{AdapterPolicy, RenderDeadline};
 
 use super::ThumbnailRendererPool;
 
-/// Default timeout for one thumbnail render request.
+/// Default request timeout.
 pub const DEFAULT_THUMBNAIL_TIMEOUT: Duration = Duration::from_millis(6_000);
 
 const THUMBNAIL_RENDERER_PREWARM_TIMEOUT: Duration = Duration::from_secs(15);

@@ -1,10 +1,7 @@
 //! 3D file format readers and writers for OccluView meshes.
 //!
-//! Readers cover binary and ASCII STL, ASCII and binary PLY, Wavefront OBJ, ASCII
-//! and Geomview binary OFF, and GLB; `.gltf` and 3MF report [`FormatError::Deferred`].
-//! Units are reported ([`LoadedMesh::units`]), not applied. OBJ and PLY flip the
-//! texture V axis unless the PLY header marks the origin as top-left. STL, PLY and
-//! OBJ honor [`MeshShading`]; GLB and OFF always reconstruct.
+//! Readers cover STL, PLY, OBJ, OFF and GLB; `.gltf` and 3MF are deferred. Units are
+//! reported, not applied. STL, PLY and OBJ honor [`MeshShading`].
 
 #![deny(unsafe_code)]
 // Test-only lint relaxation.
@@ -58,15 +55,14 @@ pub trait FormatReader {
 /// How a reader produces vertex normals.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum MeshShading {
-    /// Fill absent normals and build editing caches from geometry.
+    /// Fill absent normals and build editing caches.
     #[default]
     Reconstructed,
-    /// Keep authored normals for preview rendering; skips the editing caches.
+    /// Keep authored normals; skip the editing caches.
     AsWritten,
 }
 
 impl MeshShading {
-    /// Build the mesh with the normals and caches this mode selects.
     pub(crate) fn build(
         self,
         builder: occluview_core::MeshBuilder,

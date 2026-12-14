@@ -2,9 +2,6 @@ use glam::Mat4;
 
 use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
 
-/// Draw Sculpt's display-only volume into a pass with this renderer's depth format
-/// and sample count and an Rgba8Unorm color target, the same attachment formats
-/// the pipeline declares.
 fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
     let device = renderer.device();
     let size = wgpu::Extent3d {
@@ -91,7 +88,6 @@ fn draw_sculpt_into_a_live_shaped_pass(renderer: &crate::Renderer) {
     );
 }
 
-/// Asserts the live pass keeps `Depth24PlusStencil8`.
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_pipeline_is_compatible_with_the_live_depth_pass() {

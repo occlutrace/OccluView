@@ -31,7 +31,6 @@ fn boundary_edge_count(indices: &[u32]) -> usize {
         .count()
 }
 
-/// Two square bowls sharing rim vertex 0, where an unsplit walk dead-ends.
 fn two_bowls_sharing_a_pinch_vertex() -> MeshEditBuffers {
     let vertices = vec![
         EditVertex::at([0.0, 0.0, 0.0]), // shared pinch vertex
@@ -133,7 +132,6 @@ fn mm_perimeter_cap_gates_the_unselected_button() {
     let over = fan_mesh(16, 3.0);
     let capped = MeshEditOptions {
         max_rim_perimeter_mm: Some(15.0),
-        // Lone-fan fixtures have no real border.
         protect_scan_border: false,
         ..MeshEditOptions::default()
     };
@@ -182,7 +180,6 @@ fn default_options_leave_mm_gating_off() {
 
 #[test]
 fn lone_triangle_rim_is_never_capped_with_its_reverse_twin() {
-    // A lone triangle's only cap is its reverse twin, a sliver cleanup removes.
     let vertices = vec![
         EditVertex::at([0.0, 0.0, 0.0]),
         EditVertex::at([1.0, 0.0, 0.0]),
