@@ -168,3 +168,34 @@ fn smooth_and_relax_have_a_shared_full_time_rate() {
     }
 }
 
+#[test]
+fn smooth_stroke_travel_caps_motion_per_stroke() {
+    let center = grid_vertex(6, 0, 0);
+    let radius = 2.5;
+    let strength = 1.0;
+    let mut session = grid_session(6, 0.5, 2.0);
+    session.start_stroke();
+    session.remesh_armed = false;
+    let group = session.topology.group_of(center);
+    let start = session.group_v(group);
+    for _ in 0..60 {
+        let dab = Dab {
+            center: session.group_v(group),
+            radius,
+            strength,
+            view: DVec3::new(0.0, 0.0, -1.0),
+            mode: BrushMode::Smooth,
+        };
+        let _ = session.dab(&dab);
+    }
+    let travel = (session.group_v(group) - start).length();
+    let cap = 2.0 * crate::smoothing_scale_mm(radius, strength);
+    assert!(
+        travel > 0.25,
+        "the stroke must move the spike, moved {travel} mm"
+    );
+    assert!(
+        travel <= cap + 1e-3,
+        "stroke travel {travel} mm exceeded the cap {cap} mm"
+    );
+}
