@@ -9,21 +9,32 @@ use super::{framing::fit_orthographic_view, Camera};
 /// Named dental viewpoints; occlusal looks down, the others along ±X or ±Z.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
+    /// Looking down at the model from 0.6 radians above the horizontal.
     Occlusal,
+    /// View from +Z, looking along -Z.
     Buccal,
+    /// View from -Z, looking along +Z.
     Lingual,
+    /// View from +X, looking along -X.
     Mesial,
+    /// View from -X, looking along +X.
     Distal,
 }
 
 /// Principal axis direction used by the axis gizmo and axis snapping.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraAxisView {
+    /// Eye on the +X side, looking toward -X.
     PositiveX,
+    /// Eye on the -X side, looking toward +X.
     NegativeX,
+    /// Eye above, looking down along -Y.
     PositiveY,
+    /// Eye below, looking up along +Y.
     NegativeY,
+    /// Eye on the +Z side, looking toward -Z.
     PositiveZ,
+    /// Eye on the -Z side, looking toward +Z.
     NegativeZ,
 }
 
