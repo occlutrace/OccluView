@@ -12,10 +12,13 @@ const PER_SCALE: usize = 3 * BINS;
 
 const SCALES: usize = 2;
 
+/** Entries in one descriptor: one block of three angle histograms per scale. */
 pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 
+/** One point's descriptor: square roots of three angle histograms per scale. */
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
+/// Three FPFH angles mapped onto the unit interval and equal from either end; `None` when the points coincide or are not finite, or the line is parallel to a normal.
 fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -> Option<[f64; 3]> {
     let line = other - point;
     let length = line.length();
@@ -40,6 +43,7 @@ fn pair_angles(point: DVec3, normal: DVec3, other: DVec3, other_normal: DVec3) -
     ])
 }
 
+/// Add `weight` split linearly between the two bins around `value`; `value` is clamped to the unit interval and `periodic` joins the ends.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -174,9 +178,10 @@ pub(super) fn describe(cloud: &Cloud, sign: f64, radii: [f64; SCALES]) -> Vec<De
 #[cfg(test)]
 mod tests {
     #![allow(clippy::cast_precision_loss)]
+    use glam::DQuat;
+
     use super::super::cloud::CloudBuilder;
     use super::*;
-    use glam::DQuat;
 
     fn bumpy(turn: DQuat, shift: DVec3) -> Cloud {
         let height = |x: f64, y: f64| (x * 0.9).sin() * 1.5 + (y * 0.6).cos() * (x * 0.3).sin();

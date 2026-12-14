@@ -14,11 +14,12 @@ const JACOBI_SWEEPS: usize = 64;
 
 /// True only for a finite, strictly positive value.
 pub(super) fn positive(value: f64) -> bool {
-    value > 0.
+    value.is_finite() && value > 0.
 }
 
 /// Weighted rigid motion carrying the moving points onto their fixed partners.
-/// `None` for fewer than three pairs, non-positive total weight, or a non-finite pose.
+/// `None` for fewer than three pairs, a total weight that is not finite and
+/// positive, or a non-finite pose.
 pub(super) fn rigid_from_pairs(
     pairs: impl Iterator<Item = (DVec3, DVec3, f64)> + Clone,
 ) -> Option<Rigid> {
@@ -317,5 +318,12 @@ mod tests {
         let moving = points();
         let pairs = moving.iter().take(4).map(|&point| (point, point, 0.));
         assert!(rigid_from_pairs(pairs).is_none());
+    }
+
+    #[test]
+    fn positive_rejects_positive_infinity() {
+        assert!(!positive(f64::INFINITY));
+        assert!(positive(1.));
+        assert!(!positive(f64::NAN));
     }
 }

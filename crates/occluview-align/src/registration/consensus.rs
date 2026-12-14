@@ -22,6 +22,7 @@ const MIN_PARTNERS: u32 = 3;
 
 const LEADING: usize = 192;
 
+/// A candidate match from one moving point to one fixed point, in the work frame and millimeters; `moving_normal` already carries the facing sign.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pairing {
     pub moving: DVec3,
@@ -30,12 +31,14 @@ pub(super) struct Pairing {
     pub fixed_normal: DVec3,
 }
 
+/// A motion and the number of pairs that follow it.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Hypothesis {
     pub pose: Rigid,
     pub support: u32,
 }
 
+/// Whether two pairs can share one rigid motion: both separations clear [`MIN_APART`] spacings, their length change is within [`LENGTH_TOLERANCE`] spacings, and the three normal cosine comparisons hold within [`ANGLE_TOLERANCE`].
 fn agree(a: &Pairing, b: &Pairing, spacing: f64) -> bool {
     let (moving, fixed) = (b.moving - a.moving, b.fixed - a.fixed);
     let (from, to) = (moving.length(), fixed.length());
@@ -176,6 +179,7 @@ pub(super) fn consensus(
     found
 }
 
+/// Refit `pose` to every pair whose moving point lands within `follow` of its fixed target, at most [`REFITS`] passes.
 fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid, Vec<usize>) {
     let mut followers = Vec::new();
     for _ in 0..REFITS {
@@ -195,6 +199,7 @@ fn refit_to_followers(pairs: &[Pairing], mut pose: Rigid, follow: f64) -> (Rigid
     (pose, followers)
 }
 
+/// Whether every `stride`-th pair keeps an already found motion within `follow` of `pose`.
 fn repeats(
     found: &[Hypothesis],
     pairs: &[Pairing],
@@ -215,8 +220,9 @@ fn repeats(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use glam::DQuat;
+
+    use super::*;
 
     fn surface(index: u32) -> (DVec3, DVec3) {
         let t = f64::from(index);
