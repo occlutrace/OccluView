@@ -1,16 +1,21 @@
 //! Workspace composition: which scenes are visible and how one frame is drawn.
 
-use eframe::egui::{pos2, Rect};
+use eframe::egui::{self, pos2, Rect};
 
+use super::id::SceneKey;
+use super::layout::{EffectiveLayout, LayoutConstraints, PaneRect};
 use super::pane_geometry::{divider_rect, pane_header_rect, pane_is_visible, PANE_HEADER_HEIGHT};
 use super::pointer::{VisiblePane, WorkspaceInputFrame};
 use crate::app::app_loading::native_drop_paths;
-use crate::app::workspace::id::SceneKey;
-use crate::app::workspace::layout::{EffectiveLayout, LayoutConstraints, PaneRect};
-use crate::app::{egui, OccluViewApp};
+use crate::app::OccluViewApp;
 
 const DIVIDER_WIDTH: f32 = 8.0;
 const MIN_PANE_WIDTH: f32 = 320.0;
+
+const LAYOUT_CONSTRAINTS: LayoutConstraints = LayoutConstraints {
+    divider_width: DIVIDER_WIDTH,
+    minimum_pane_width: MIN_PANE_WIDTH,
+};
 
 impl OccluViewApp {
     /// Scenes with a visible viewport; hidden peers keep their invalidation pending.
@@ -19,10 +24,7 @@ impl OccluViewApp {
         let effective = self.workspace.layout.effective_rects(
             ctx.content_rect(),
             active_pane,
-            LayoutConstraints {
-                divider_width: DIVIDER_WIDTH,
-                minimum_pane_width: MIN_PANE_WIDTH,
-            },
+            LAYOUT_CONSTRAINTS,
         );
         self.workspace
             .scenes
@@ -31,7 +33,8 @@ impl OccluViewApp {
             .map(|scene| scene.key)
             .collect()
     }
-    /// Draws the central surface and routes input to one scene key.
+
+    /// Draws the pane layout, routes this frame's pointer input, and repaints each visible scene.
     #[allow(clippy::too_many_lines)]
     pub(in crate::app) fn show_workspace(&mut self, root_ui: &mut egui::Ui) {
         let ctx = root_ui.ctx().clone();
@@ -71,10 +74,7 @@ impl OccluViewApp {
             let mut effective = self.workspace.layout.effective_rects(
                 bounds,
                 self.workspace.input.active().pane,
-                LayoutConstraints {
-                    divider_width: DIVIDER_WIDTH,
-                    minimum_pane_width: MIN_PANE_WIDTH,
-                },
+                LAYOUT_CONSTRAINTS,
             );
             let mut panes = self.visible_panes(effective);
             let canvas_bounds = Rect::from_min_max(
@@ -99,10 +99,7 @@ impl OccluViewApp {
                 effective = self.workspace.layout.effective_rects(
                     bounds,
                     self.workspace.input.active().pane,
-                    LayoutConstraints {
-                        divider_width: DIVIDER_WIDTH,
-                        minimum_pane_width: MIN_PANE_WIDTH,
-                    },
+                    LAYOUT_CONSTRAINTS,
                 );
                 panes = self.visible_panes(effective);
             }
@@ -162,6 +159,7 @@ impl OccluViewApp {
 
         self.show_workspace_dialogs(&ctx);
     }
+
     fn visible_panes(&self, layout: EffectiveLayout) -> Vec<VisiblePane> {
         let pane_rects = match layout {
             EffectiveLayout::Single { pane, rect, .. } => vec![PaneRect { pane, rect }],
@@ -189,6 +187,7 @@ impl OccluViewApp {
             })
             .collect()
     }
+
     fn ensure_single_layout_matches_active(&mut self) -> bool {
         self.workspace
             .layout
