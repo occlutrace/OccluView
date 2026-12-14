@@ -141,7 +141,7 @@ impl GpuTexture {
         &self.sampler
     }
 
-    /// 1x1 white fallback material; the shader always requires group-2 bindings.
+    /// 1x1 white fallback material; the mesh shader requires group-2 bindings.
     #[must_use]
     pub fn fallback(renderer: &Renderer, device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let (texture, view, sampler) = white_base(device, queue);
@@ -269,6 +269,7 @@ mod tests {
 
     #[test]
     fn a_zero_sized_mesh_texture_uploads_the_fallback_without_a_gpu_error() {
+        let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
         let renderer = pollster::block_on(crate::Renderer::new_headless(
             wgpu::TextureFormat::Rgba8Unorm,
         ))

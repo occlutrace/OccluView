@@ -61,8 +61,9 @@ pub fn camera_ortho_proj_matrix(camera: &occluview_core::Camera, aspect: f32) ->
 mod tests {
     #![allow(clippy::expect_used, clippy::panic)]
 
-    use super::*;
     use core::mem::{offset_of, size_of};
+    use glam::{Mat4, Vec3};
+    use super::*;
 
     #[test]
     fn size_matches_wgsl_layout() {
