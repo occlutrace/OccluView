@@ -1,4 +1,4 @@
-//! Round-trip tests for the core-mesh adapter.
+//! Integration tests for the core-mesh adapter: buffer round trips, face edits, repair, and sculpt commits.
 
 #![allow(
     clippy::unwrap_used,
@@ -14,12 +14,13 @@
 use glam::Vec3;
 use occluview_core::{CoreError, Mesh, MeshTexture, Vertex};
 use occluview_mesh_edit::{
-    delete_selected_faces_in_mesh, invert_mesh_orientation, mesh_edit_buffers_from_mesh,
+    crop_mesh_to_selected_faces, delete_selected_faces_in_mesh, fill_holes_in_mesh,
+    fill_selected_holes_in_mesh, invert_mesh_orientation, mesh_edit_buffers_from_mesh,
     mesh_from_edit_buffers_like, mesh_from_sculpt_session_like, repair_mesh_in_mesh, EditVertex,
     FaceSelection, MeshEditOptions, RepairOptions, SculptSessionBuffers,
 };
 
-/// A sculpt session exposes its live buffers to the whole-layer rebuild.
+/// Test double for a live sculpt session's vertex and index buffers.
 struct Session {
     vertices: Vec<EditVertex>,
     indices: Vec<u32>,
@@ -211,7 +212,7 @@ fn core_delete_selected_faces_preserves_mesh_metadata_and_reports() {
 
 #[test]
 fn core_edit_drops_texture_when_surviving_uvs_are_all_zero() {
-    // [0,0] UVs mean "absent" for dental formats.
+    // The adapter treats an all-zero UV channel as absent and drops the texture.
     let mut mesh = Mesh::new(
         Some("zero-uv".into()),
         vec![
@@ -253,10 +254,28 @@ fn core_invert_orientation_is_an_app_facing_mesh_edit() {
 #[test]
 fn core_face_edit_wrappers_reject_point_clouds() {
     let cloud = Mesh::point_cloud(Some("cloud".into()), vec![v(0.0, 0.0, 0.0)]);
+    let selection = FaceSelection::new(Vec::new());
 
-    let err = invert_mesh_orientation(&cloud, None).expect_err("point cloud rejected");
-
-    assert!(matches!(err, CoreError::Geometry(message) if message.contains("point cloud")));
+    assert!(matches!(
+        delete_selected_faces_in_mesh(&cloud, &selection, MeshEditOptions::default()),
+        Err(CoreError::Geometry(message)) if message.contains("point cloud")
+    ));
+    assert!(matches!(
+        crop_mesh_to_selected_faces(&cloud, &selection, MeshEditOptions::default()),
+        Err(CoreError::Geometry(message)) if message.contains("point cloud")
+    ));
+    assert!(matches!(
+        fill_holes_in_mesh(&cloud, None, MeshEditOptions::default()),
+        Err(CoreError::Geometry(message)) if message.contains("point cloud")
+    ));
+    assert!(matches!(
+        fill_selected_holes_in_mesh(&cloud, &selection, MeshEditOptions::default()),
+        Err(CoreError::Geometry(message)) if message.contains("point cloud")
+    ));
+    assert!(matches!(
+        invert_mesh_orientation(&cloud, None),
+        Err(CoreError::Geometry(message)) if message.contains("point cloud")
+    ));
 }
 
 #[test]
@@ -282,7 +301,6 @@ fn core_repair_cleans_defective_mesh_and_preserves_name() {
     assert_eq!(output.mesh.triangle_count(), 4);
 }
 
-/// A sculpt commit keeps the session rows and indices unmodified.
 #[test]
 fn a_sculpt_commit_keeps_the_sessions_rows_and_indices() {
     let source = Mesh::new(
