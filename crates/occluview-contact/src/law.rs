@@ -219,7 +219,8 @@ impl ContactScale {
     /// Piecewise-linear in Oklab between the stops, clamped to the end stops.
     fn interpolate_oklab(&self, signed_mm: f64) -> Option<Oklab> {
         let oklab = self.compiled_oklab()?;
-        let last = oklab.len().checked_sub(1)?;
+        // Walk no further than the payload `stop_table` and the shader carry.
+        let last = oklab.len().min(MAX_CONTACT_STOPS).checked_sub(1)?;
         let value = signed_mm.clamp(self.stop_mm(last), self.stop_mm(0));
         for index in 0..last {
             let high_mm = self.stop_mm(index);
@@ -264,4 +265,50 @@ fn to_f32(value: f64) -> f32 {
 /// A count narrowed for the GPU payload, saturating rather than wrapping.
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::float_cmp)]
+
+    use super::*;
+
+    /// Seventeen stops, one more than the shader payload carries.
+    static SEVENTEEN_STOPS: ContactLaw = ContactLaw {
+        id: "seventeen-stop-test-law",
+        paint_far_mm: 0.2,
+        far_fade_mm: 0.0,
+        load_mm: 0.5,
+        clamp_mm: 0.5,
+        stops: &[
+            (0.0, [255, 255, 255]),
+            (-0.01, [240, 240, 240]),
+            (-0.02, [225, 225, 225]),
+            (-0.03, [210, 210, 210]),
+            (-0.04, [195, 195, 195]),
+            (-0.05, [180, 180, 180]),
+            (-0.06, [165, 165, 165]),
+            (-0.07, [150, 150, 150]),
+            (-0.08, [135, 135, 135]),
+            (-0.09, [120, 120, 120]),
+            (-0.10, [105, 105, 105]),
+            (-0.11, [90, 90, 90]),
+            (-0.12, [75, 75, 75]),
+            (-0.13, [60, 60, 60]),
+            (-0.14, [45, 45, 45]),
+            (-0.15, [30, 30, 30]),
+            (-0.16, [255, 0, 255]),
+        ],
+        oklab: OnceLock::new(),
+    };
+
+    #[test]
+    fn stops_past_the_payload_cap_are_clamped_identically() {
+        let scale = ContactScale::new(&SEVENTEEN_STOPS, SEVENTEEN_STOPS.load_mm);
+        let table = scale.stop_table();
+        assert_eq!(
+            scale.color_at(-0.16),
+            scale.color_at(f64::from(table.stops[15][0]))
+        );
+    }
 }

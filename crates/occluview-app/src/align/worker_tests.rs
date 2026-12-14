@@ -15,6 +15,7 @@ use eframe::egui;
 use occluview_align::{
     deviation_colors, DeviationMap, Orientation, RampMode, RampSettings, Validity,
 };
+use occluview_geometry::surface::GeometryStop;
 
 #[test]
 fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
@@ -22,7 +23,7 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     let cancelled = occluview_align::CancelFlag::new();
     cancelled.cancel();
     let mut cache = None;
-    assert!(super::surface_index(&mut cache, &job, &cancelled).is_none());
+    assert!(super::surface_index(&mut cache, &job, &cancelled).is_err());
     assert!(cache.is_none());
 
     let first = occluview_align::CancelFlag::new();
@@ -34,6 +35,21 @@ fn cancelled_index_build_does_not_publish_and_retry_can_reuse_it() {
     let reused = super::surface_index(&mut cache, &job, &next).expect("fresh lifetime");
     assert_eq!(reused.resident_size_bytes(), retained);
     assert!(reused.query_control().is_none());
+}
+
+#[test]
+fn a_stopped_index_build_is_not_reported_as_a_missing_surface() {
+    assert!(matches!(
+        super::surface_outcome(super::BuildOutcome::<occluview_align::SurfaceIndex>::Empty),
+        Err(super::AlignFailure::FixedSurfaceMissing)
+    ));
+    assert!(matches!(
+        super::surface_outcome(super::BuildOutcome::<occluview_align::SurfaceIndex>::Partial {
+            value: None,
+            reason: GeometryStop::ResourceLimit,
+        }),
+        Err(super::AlignFailure::MeasurementUnavailable)
+    ));
 }
 
 #[test]

@@ -53,6 +53,9 @@ pub struct ContactDiagnostics {
     pub antagonist_penetrating: u32,
     /// Contact patches counted by the statistics pass.
     pub contacts: u32,
+    /// A spatial index could not be built for one side, so the field probed
+    /// through it is all [`NO_CONTACT_MM`] and the reading is incomplete.
+    pub index_failed: bool,
 }
 
 /// Signed contact measurements for both surfaces of one pair.
@@ -96,10 +99,13 @@ pub fn compute_contact_field(
 
     let mut subject_signed_mm = vec![NO_CONTACT_MM; subject.vertex_count()];
     let mut antagonist_signed_mm = vec![NO_CONTACT_MM; antagonist.vertex_count()];
+    let mut index_failed = false;
 
     if !cancel.is_cancelled() {
         if let Some(index) = SurfaceIndex::build(antagonist) {
             subject_signed_mm = probe(subject.positions, &index, settings.search_radius_mm, cancel);
+        } else {
+            index_failed = true;
         }
         if !cancel.is_cancelled() {
             // The first index is dropped by now, so only one grid is held at a time.
@@ -110,6 +116,8 @@ pub fn compute_contact_field(
                     settings.search_radius_mm,
                     cancel,
                 );
+            } else {
+                index_failed = true;
             }
         }
     }
@@ -129,6 +137,7 @@ pub fn compute_contact_field(
     diagnostics.subject_penetrating = penetrating_count(&subject_signed_mm);
     diagnostics.antagonist_penetrating = penetrating_count(&antagonist_signed_mm);
     diagnostics.contacts = stats.contacts;
+    diagnostics.index_failed = index_failed;
     diagnostics.worker_ms = started.elapsed().as_secs_f64() * 1000.0;
 
     ContactField {

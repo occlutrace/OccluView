@@ -298,6 +298,48 @@ fn preserve_skirt_knife_keeps_incremental_normals_current_through_history() {
 }
 
 #[test]
+fn flatten_skirt_reports_every_moved_vertex() {
+    let radius = 4.0;
+    let mut session = irregular_sheet_session();
+    session.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS);
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_preserve_skirt(true);
+    let before = session.verts.clone();
+    let moved = session.dab(&Dab {
+        center: DVec3::ZERO,
+        radius,
+        strength: 0.6,
+        view: -DVec3::Z,
+        mode: BrushMode::Flatten,
+    });
+    let mut moved_outside = false;
+    for vertex in 0..before.len() / 3 {
+        let offset = vertex * 3;
+        if session.verts[offset..offset + 3] == before[offset..offset + 3] {
+            continue;
+        }
+        let group = session.topology.group_of(vertex as u32);
+        assert!(
+            moved.contains(&group),
+            "skirt vertex {vertex} moved but is missing from the dab's report"
+        );
+        let position = DVec3::new(
+            f64::from(before[offset]),
+            f64::from(before[offset + 1]),
+            f64::from(before[offset + 2]),
+        );
+        if position.length() > radius {
+            moved_outside = true;
+        }
+    }
+    assert!(
+        moved_outside,
+        "the fixture must move a skirt vertex beyond the brush radius"
+    );
+}
+
+#[test]
 fn knife_displacement_follows_its_stroke_axis() {
     let mut session = grid_session(10, 0.5, 0.0);
     session.set_brush_tip(TipStamp::Knife);
@@ -519,4 +561,3 @@ fn add_remove_amplitude_is_radius_relative_and_time_scaled() {
     let expected = layer_depth_mm(radius, strength);
     assert!((f64::from(session.live_kin.amplitude) - expected).abs() < 1e-7);
 }
-

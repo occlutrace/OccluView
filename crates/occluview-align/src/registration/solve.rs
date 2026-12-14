@@ -20,8 +20,9 @@ pub(super) fn rigid_from_pairs(
     let (mut moving, mut fixed, mut total, mut count) = (DVec3::ZERO, DVec3::ZERO, 0., 0usize);
     for (from, to, weight) in pairs.clone() {
         total += weight;
-        moving += (from - moving) * (weight / total);
-        fixed += (to - fixed) * (weight / total);
+        let share = if total == 0. { 0. } else { weight / total };
+        moving += (from - moving) * share;
+        fixed += (to - fixed) * share;
         count += 1;
     }
     if count < 3 || !positive(total) {
@@ -215,6 +216,25 @@ mod tests {
             assert!(found.apply(p).distance(truth.apply(p)) < 1e-9);
         }
         assert!(rigid_from_pairs(moving.iter().take(2).map(|&p| (p, p, 1.))).is_none());
+    }
+
+    #[test]
+    fn a_leading_zero_weight_pair_is_ignored_by_the_fit() {
+        let truth = Rigid::new(
+            DQuat::from_axis_angle(DVec3::new(0.2, 0.9, -0.4).normalize(), 2.1),
+            DVec3::new(12., -3., 7.),
+        );
+        let moving = points();
+        let pairs: Vec<_> = moving
+            .iter()
+            .take(4)
+            .enumerate()
+            .map(|(index, &p)| (p, truth.apply(p), if index == 0 { 0. } else { 1. }))
+            .collect();
+        let found = rigid_from_pairs(pairs.into_iter()).unwrap();
+        for &p in &moving[1..4] {
+            assert!(found.apply(p).distance(truth.apply(p)) < 1e-9);
+        }
     }
 
     #[test]
