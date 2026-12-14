@@ -1,3 +1,4 @@
+use super::error::malformed;
 use super::glb;
 use super::retained_bytes;
 use super::schema;
@@ -73,11 +74,7 @@ pub(super) fn estimate_peak_bytes_with_limit(
             });
         }
         Err(retained_bytes::MetadataAdmissionError::Json(error)) => {
-            return Err(FormatError::Malformed {
-                format: "glTF",
-                offset: 0,
-                reason: format!("invalid JSON: {error}"),
-            });
+            return Err(malformed(&format!("invalid JSON: {error}")));
         }
     };
     check_estimate_with_limit(
@@ -87,12 +84,8 @@ pub(super) fn estimate_peak_bytes_with_limit(
         budget_limit,
     )?;
 
-    let doc: schema::Document =
-        serde_json::from_slice(json_chunk).map_err(|error| FormatError::Malformed {
-            format: "glTF",
-            offset: 0,
-            reason: format!("invalid JSON: {error}"),
-        })?;
+    let doc: schema::Document = serde_json::from_slice(json_chunk)
+        .map_err(|error| malformed(&format!("invalid JSON: {error}")))?;
     let largest_primitive =
         doc.meshes
             .iter()

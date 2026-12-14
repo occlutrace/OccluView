@@ -355,7 +355,7 @@ mod tests {
     }
 
     #[test]
-    fn accessor_range_includes_interleaved_gaps() {
+    fn strided_span_must_fit_inside_the_buffer_view() {
         let mut doc = accessor_document();
         doc.buffer_views[0].byte_stride = Some(24);
         doc.buffers[0].byte_length = 60;
@@ -416,6 +416,63 @@ mod tests {
         assert!(
             error.to_string().contains("bufferView"),
             "the error must name the missing member: {error}"
+        );
+    }
+
+    #[test]
+    fn normalized_ubyte_texcoords_scale_by_255() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":2,"type":"VEC2","componentType":5121,"normalized":true}],
+                "bufferViews":[{"buffer":0,"byteLength":4}],
+                "buffers":[{"byteLength":4}]}"#,
+        )
+        .expect("document");
+        assert_eq!(
+            read_texcoord(&doc, 0, &[0, 128, 255, 64]).expect("ubyte texcoords"),
+            vec![[0.0, 128.0 / 255.0], [1.0, 64.0 / 255.0]]
+        );
+    }
+
+    #[test]
+    fn normalized_ushort_texcoords_scale_by_65535() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":2,"type":"VEC2","componentType":5123,"normalized":true}],
+                "bufferViews":[{"buffer":0,"byteLength":8}],
+                "buffers":[{"byteLength":8}]}"#,
+        )
+        .expect("document");
+        let bin = [0_u8, 0, 255, 255, 0, 128, 1, 0];
+        assert_eq!(
+            read_texcoord(&doc, 0, &bin).expect("ushort texcoords"),
+            vec![[0.0, 1.0], [32768.0 / 65535.0, 1.0 / 65535.0]]
+        );
+    }
+
+    #[test]
+    fn ubyte_colors_expand_vec3_to_opaque_alpha() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":1,"type":"VEC3","componentType":5121}],
+                "bufferViews":[{"buffer":0,"byteLength":3}],
+                "buffers":[{"byteLength":3}]}"#,
+        )
+        .expect("document");
+        assert_eq!(
+            read_color(&doc, 0, &[10, 20, 30]).expect("ubyte colors"),
+            vec![[10, 20, 30, 255]]
+        );
+    }
+
+    #[test]
+    fn ubyte_indices_read_as_u32() {
+        let doc: schema::Document = serde_json::from_str(
+            r#"{"accessors":[{"bufferView":0,"count":3,"type":"SCALAR","componentType":5121}],
+                "bufferViews":[{"buffer":0,"byteLength":3}],
+                "buffers":[{"byteLength":3}]}"#,
+        )
+        .expect("document");
+        assert_eq!(
+            read_indices(&doc, 0, &[0, 1, 2]).expect("ubyte indices"),
+            vec![0, 1, 2]
         );
     }
 }
