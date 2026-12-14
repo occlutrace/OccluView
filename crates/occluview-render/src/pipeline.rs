@@ -22,6 +22,7 @@ use std::sync::{
     Arc, Mutex,
 };
 
+mod builders;
 mod ghost;
 mod init;
 mod layouts;
@@ -124,6 +125,7 @@ pub struct Renderer {
     pub(crate) ghost_pipeline: wgpu::RenderPipeline,
     pub(crate) sculpt_feedback_pipeline: wgpu::RenderPipeline,
     pub(crate) sculpt_tool_pipeline: wgpu::RenderPipeline,
+
     pub(crate) camera_layout: wgpu::BindGroupLayout,
     pub(crate) camera_buffer: wgpu::Buffer,
     pub(crate) mesh_layout: wgpu::BindGroupLayout,
@@ -132,6 +134,7 @@ pub struct Renderer {
     /// Sculpt brush uniform layout, shared with peer renderers.
     pub(crate) sculpt_brush_layout: wgpu::BindGroupLayout,
     pub(crate) sculpt_tool_layout: wgpu::BindGroupLayout,
+
     /// Mutable per-renderer state; peers share only immutable handles.
     sculpt_brush_buffer: wgpu::Buffer,
     sculpt_brush_bind_group: wgpu::BindGroup,
@@ -147,12 +150,15 @@ pub struct Renderer {
     sculpt_tool_knife_buffer: wgpu::Buffer,
     sculpt_tool_knife_vertex_bytes: u64,
     sculpt_tool_knife_index_count: u32,
+
     point_splat_viewport_width_bits: AtomicU32,
     point_splat_viewport_height_bits: AtomicU32,
+
     /// Cached group-3 bind group for draws that do not clip; the buffer keeps it alive.
     #[allow(dead_code)]
     pub(crate) disabled_clip_buffer: wgpu::Buffer,
     pub(crate) disabled_clip_bind_group: wgpu::BindGroup,
+
     pub(crate) depth_format: wgpu::TextureFormat,
     /// Stencil three-pass cap: back faces increment, front faces decrement,
     /// then the cap polygon tests NotEqual(0).
@@ -160,6 +166,7 @@ pub struct Renderer {
     pub(crate) stencil_front_faces_pipeline: wgpu::RenderPipeline,
     pub(crate) cap_pipeline: wgpu::RenderPipeline,
     pub(crate) cap_uniform_layout: wgpu::BindGroupLayout,
+
     sample_count: u32,
     pub(crate) gpu_error: GpuErrorLatch,
     /// Set by the error handler; cleared by [`Renderer::clear_gpu_fault`].
