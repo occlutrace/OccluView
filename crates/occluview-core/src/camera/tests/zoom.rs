@@ -206,6 +206,20 @@ fn zoom_at_screen_point_rejects_invalid_input() {
     assert_eq!(camera.orthographic_height, height_before);
 }
 
+#[test]
+fn zoom_at_screen_point_keeps_the_target_finite() {
+    let mut camera = Camera {
+        target: Vec3::new(3.0e38, 0.0, 0.0),
+        orthographic_height: f32::MAX,
+        ..Camera::default()
+    };
+    let target_before = camera.target;
+
+    camera.zoom_at_screen_point(0.5, Vec2::new(800.0, 300.0), Vec2::new(800.0, 600.0));
+
+    assert_eq!(camera.target, target_before);
+}
+
 fn view_plane_ndc(camera: &Camera, point: Vec3, viewport: Vec2) -> Vec2 {
     let forward = camera.view_direction();
     let up = camera.view_up();

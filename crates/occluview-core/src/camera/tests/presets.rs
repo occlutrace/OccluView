@@ -78,6 +78,25 @@ fn axis_views_have_stable_labels() {
 }
 
 #[test]
+fn axis_view_directions_match_snap_eye_side() {
+    for axis in CameraAxisView::ALL {
+        let mut camera = Camera {
+            distance: 100.0,
+            yaw: 0.7,
+            pitch: 0.4,
+            ..Camera::default()
+        };
+        camera.snap_to_axis(axis);
+        let eye_offset = (camera.eye() - camera.target).normalize();
+        assert!(
+            (eye_offset - axis.direction()).length() < 1e-4,
+            "{axis:?}: eye offset {eye_offset} does not match {}",
+            axis.direction()
+        );
+    }
+}
+
+#[test]
 fn snap_to_axis_preserves_distance_and_planes() {
     let mut camera = Camera {
         target: Vec3::new(10.0, 20.0, 30.0),
@@ -121,6 +140,22 @@ fn frame_bbox_ignores_a_non_finite_bbox() {
         assert_eq!(
             preset.frame_bbox(infinite, 45.0_f32.to_radians()),
             Camera::default()
+        );
+    }
+}
+
+#[test]
+fn frame_bbox_rejects_a_non_finite_fovy() {
+    for preset in CameraPreset::ALL {
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), f32::NAN),
+            Camera::default(),
+            "{preset:?}"
+        );
+        assert_eq!(
+            preset.frame_bbox(cube_bbox(), f32::NEG_INFINITY),
+            Camera::default(),
+            "{preset:?}"
         );
     }
 }

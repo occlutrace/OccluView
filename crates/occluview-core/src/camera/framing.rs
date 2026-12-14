@@ -72,7 +72,7 @@ impl Camera {
     /// Sets `target` and `orbit_pivot` to the box center; a bad box or view changes nothing.
     #[must_use]
     pub fn frame_occlusal(mut self, bbox: Aabb, fovy: f32) -> Self {
-        if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() {
+        if bbox.is_empty() || !bbox.min.is_finite() || !bbox.max.is_finite() || !fovy.is_finite() {
             return self;
         }
         let center = bbox.center();
