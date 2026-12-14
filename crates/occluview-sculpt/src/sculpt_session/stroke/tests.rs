@@ -281,3 +281,129 @@ fn opposite_normal_coincident_faces_choose_the_lower_triangle_id() {
     assert_eq!(session.hit_triangle, Some(0));
     assert!(normal.z > 0.9, "lower-id face normal should win: {normal:?}");
 }
+
+#[test]
+fn raycast_visible_rejects_invalid_constraints() {
+    let mut session = cancellable_path_grid();
+    let origin = DVec3::new(0.0, 0.0, 5.0);
+    let direction = -DVec3::Z;
+    assert!(session
+        .raycast_visible(origin, direction, SculptRayConstraints::default())
+        .is_some());
+    let inverted = SculptRayConstraints {
+        near: 2.0,
+        far: 1.0,
+        clip_planes: &[],
+    };
+    assert!(session.raycast_visible(origin, direction, inverted).is_none());
+    assert_eq!(
+        session.hit_triangle, None,
+        "an invalid interval must clear the recorded face"
+    );
+    assert!(session
+        .raycast_visible(origin, DVec3::ZERO, SculptRayConstraints::default())
+        .is_none());
+    let nan_origin = DVec3::new(f64::NAN, 0.0, 5.0);
+    assert!(session
+        .raycast_visible(nan_origin, direction, SculptRayConstraints::default())
+        .is_none());
+}
+
+#[test]
+fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
+    let clip_a = [[0.0, 0.0, 1.0, 0.0]];
+    let clip_b = [[0.0, 0.0, 2.0, 0.0]];
+    let planes_a = SculptRayConstraints {
+        near: 0.0,
+        far: f64::INFINITY,
+        clip_planes: &clip_a,
+    };
+    let planes_b = SculptRayConstraints {
+        near: 0.0,
+        far: f64::INFINITY,
+        clip_planes: &clip_b,
+    };
+    // Row 2, column 2 of the 5x5 fixture grid sits at (0, 0, 0).
+    let centre = 12;
+    let mut kept = cancellable_path_grid();
+    kept.start_stroke();
+    kept.remesh_armed = false;
+    kept.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let centre_before = kept.group_v(centre);
+    let _ = kept.dab_at_ray_visible(
+        DVec3::new(-1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        planes_a,
+    );
+    let _swept = kept.dab_at_ray_visible(
+        DVec3::new(1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        planes_a,
+    );
+    assert!(
+        kept.group_v(centre) != centre_before,
+        "unchanged planes must sweep through the centre vertex"
+    );
+
+    let mut dropped = cancellable_path_grid();
+    dropped.start_stroke();
+    dropped.remesh_armed = false;
+    dropped.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let centre_before = dropped.group_v(centre);
+    let _ = dropped.dab_at_ray_visible(
+        DVec3::new(-1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        planes_a,
+    );
+    let _pressed = dropped.dab_at_ray_visible(
+        DVec3::new(1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        planes_b,
+    );
+    assert!(
+        dropped.group_v(centre) == centre_before,
+        "changed planes must restart as a press at the endpoint"
+    );
+}
+
+#[test]
+fn tip_spacing_scales_with_the_radius_magnitude() {
+    assert_eq!(tip_dab_spacing_mm(TipStamp::Knife, 10.0), 1.0);
+    assert_eq!(tip_dab_spacing_mm(TipStamp::Ball, 10.0), 1.5);
+    assert_eq!(tip_dab_spacing_mm(TipStamp::Cylinder, 10.0), 1.5);
+    assert_eq!(tip_dab_spacing_mm(TipStamp::Knife, -10.0), 1.0);
+}
+
+#[test]
+fn tip_spacing_shares_one_floor_across_tips() {
+    let floor = tip_dab_spacing_mm(TipStamp::Ball, 0.0);
+    assert_eq!(tip_dab_spacing_mm(TipStamp::Knife, 0.0), floor);
+    assert_eq!(tip_dab_spacing_mm(TipStamp::Cylinder, 0.0), floor);
+}
+
+#[test]
+fn step_reach_caps_a_narrow_brush_at_three_millimeters() {
+    assert_eq!(SculptSession::step_reach_mm(0.25), 1.0);
+    assert_eq!(SculptSession::step_reach_mm(1.0), 3.0);
+}
+
+#[test]
+fn step_reach_floors_a_wide_brush_at_two_radii() {
+    assert_eq!(SculptSession::step_reach_mm(5.0), 10.0);
+}
