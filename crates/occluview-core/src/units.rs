@@ -1,5 +1,14 @@
-//! Units of measure. OccluView works in millimeters; most APIs carry plain `f32`
-//! millimeters with the unit in the name. Conversion lives in `occluview-formats`.
+//! Units of measure.
+//!
+//! OccluView geometry is in millimeters. Most APIs take plain `f32` values whose
+//! unit is stated in the parameter doc or constant name; [`Millimeters`] carries
+//! the unit for reported sizes.
+//!
+//! The import records a [`UnitInterpretation`]: the declared unit, the factor
+//! that maps its coordinates to millimeters, and how firmly the unit is known.
+//! `occluview-formats` chooses the initial policy from the format kind and
+//! starts the factor at `1.0`; the operator can confirm meters or millimeters,
+//! which rescales every piece of that source in the scene.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -75,6 +84,27 @@ pub enum SourceUnit {
     Unitless,
 }
 
+impl SourceUnit {
+    /// Millimeters per declared unit; `None` when the format declares no unit.
+    #[must_use]
+    pub const fn millimeters_per_unit(self) -> Option<f32> {
+        match self {
+            SourceUnit::Millimeters => Some(1.0),
+            SourceUnit::Meters => Some(1000.0),
+            SourceUnit::Unitless => None,
+        }
+    }
+
+    /// Lowercase English name for operator-facing text.
+    const fn name(self) -> &'static str {
+        match self {
+            SourceUnit::Millimeters => "millimeters",
+            SourceUnit::Meters => "meters",
+            SourceUnit::Unitless => "no unit",
+        }
+    }
+}
+
 /// How firmly the source unit is established.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
@@ -88,12 +118,14 @@ pub enum UnitConfidence {
     ConfirmedByOperator,
 }
 
-/// Per-layer import units; a `1.0` factor below `Certain` is kept as-is and flagged.
+/// Per-layer import units: the declared unit, the applied factor, and how it was established.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
     /// Unit the file states, or `Unitless` when it states none.
     pub declared: SourceUnit,
-    /// Multiply file coordinates by this to get millimeters; finite and positive.
+    /// Factor that maps file coordinates to millimeters; `1.0` means no
+    /// conversion. The constructors set `1.0`; operator confirmation sets `1.0`
+    /// for millimeters or `1000.0` for meters.
     pub scale_to_mm: f32,
     /// How the declared unit was established.
     pub confidence: UnitConfidence,
@@ -132,14 +164,14 @@ impl fmt::Display for UnitInterpretation {
             }
             (_, UnitConfidence::Ambiguous) => write!(
                 f,
-                "ambiguous: declares {:?}, coordinates kept as-is",
-                self.declared
+                "ambiguous: declares {}, coordinates kept as-is",
+                self.declared.name()
             ),
             (_, UnitConfidence::ConfirmedByOperator) => {
                 write!(f, "operator confirmed (x{} to mm)", self.scale_to_mm)
             }
             (declared, UnitConfidence::Certain) => {
-                write!(f, "{:?} (x{} to mm)", declared, self.scale_to_mm)
+                write!(f, "{} (x{} to mm)", declared.name(), self.scale_to_mm)
             }
         }
     }
@@ -150,22 +182,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn new_and_as_mm_roundtrip() {
+    fn new_returns_the_value_it_was_given() {
         assert_eq!(Millimeters::new(12.5).as_mm(), 12.5);
     }
 
     #[test]
-    fn from_meters_converts_correctly() {
+    fn one_meter_is_one_thousand_millimeters() {
         assert!((Millimeters::from_meters(1.0).as_mm() - 1000.0).abs() < 1e-3);
     }
 
     #[test]
-    fn from_inches_converts_correctly() {
+    fn one_inch_is_twenty_five_point_four_millimeters() {
         assert!((Millimeters::from_inches(1.0).as_mm() - 25.4).abs() < 1e-3);
     }
 
     #[test]
-    fn add_sub_are_linear() {
+    fn add_and_sub_combine_lengths() {
         let a = Millimeters::new(10.0);
         let b = Millimeters::new(3.0);
         assert_eq!((a + b).as_mm(), 13.0);
@@ -173,8 +205,9 @@ mod tests {
     }
 
     #[test]
-    fn zero_is_identity() {
+    fn zero_is_the_additive_identity() {
         assert_eq!(Millimeters::ZERO.as_mm(), 0.0);
+        assert_eq!((Millimeters::new(7.5) + Millimeters::ZERO).as_mm(), 7.5);
     }
 
     #[test]
@@ -183,12 +216,17 @@ mod tests {
     }
 
     #[test]
-    fn assumed_millimeters_keeps_coordinates() {
+    fn assumed_millimeters_reports_unitless_unscaled() {
         let policy = UnitInterpretation::assumed_millimeters();
+        assert_eq!(policy.declared, SourceUnit::Unitless);
         assert_eq!(policy.scale_to_mm, 1.0);
         assert_eq!(policy.confidence, UnitConfidence::AssumedMillimeters);
+    }
+
+    #[test]
+    fn assumed_millimeters_display_names_the_unitless_assumption() {
         assert_eq!(
-            format!("{policy}"),
+            format!("{}", UnitInterpretation::assumed_millimeters()),
             "millimeters (assumed; unitless format)"
         );
     }
@@ -200,5 +238,35 @@ mod tests {
         assert_eq!(policy.scale_to_mm, 1.0);
         assert_eq!(policy.confidence, UnitConfidence::Ambiguous);
         assert!(format!("{policy}").starts_with("ambiguous:"));
+    }
+
+    #[test]
+    fn ambiguous_display_names_the_declared_unit_in_lowercase() {
+        let policy = UnitInterpretation {
+            declared: SourceUnit::Meters,
+            scale_to_mm: 1.0,
+            confidence: UnitConfidence::Ambiguous,
+        };
+        assert_eq!(
+            format!("{policy}"),
+            "ambiguous: declares meters, coordinates kept as-is"
+        );
+    }
+
+    #[test]
+    fn certain_meters_display_states_the_scale() {
+        let policy = UnitInterpretation {
+            declared: SourceUnit::Meters,
+            scale_to_mm: 1000.0,
+            confidence: UnitConfidence::Certain,
+        };
+        assert_eq!(format!("{policy}"), "meters (x1000 to mm)");
+    }
+
+    #[test]
+    fn source_unit_scale_table() {
+        assert_eq!(SourceUnit::Millimeters.millimeters_per_unit(), Some(1.0));
+        assert_eq!(SourceUnit::Meters.millimeters_per_unit(), Some(1000.0));
+        assert_eq!(SourceUnit::Unitless.millimeters_per_unit(), None);
     }
 }
