@@ -12,10 +12,7 @@ use super::concurrency::render_coalesced_thumbnail;
 use super::file::{FileThumbnailCacheKeys, render_file_thumbnail_job};
 use super::loading::{load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file};
 use super::outcome::{thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome};
-use super::preflight::{
-    FileThumbnailPreflightError, StreamThumbnailPreflightError, prepare_file_thumbnail_render,
-    prepare_stream_thumbnail_render,
-};
+use super::preflight::prepare_stream_thumbnail_render;
 use super::stream::render_stream_thumbnail_worker;
 use super::test_support::wait_for_thumbnail_file_cache;
 
