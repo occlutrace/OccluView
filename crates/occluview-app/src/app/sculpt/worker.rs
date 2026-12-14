@@ -1,4 +1,6 @@
-//! UI-side bridge to the persistent sculpt worker.
+//! Bridge from the frame thread to the persistent sculpt worker.
+//!
+//! Valid output is applied before a terminal failure is reported.
 
 use super::super::{egui, AppErrorAction, AppErrorDialog, EditModeCommand, SceneContext};
 use crate::sculpt::sculpt_worker::{SculptCompletion, SculptFailure, SculptUpdate};
@@ -6,7 +8,7 @@ use occluview_core::{Mesh, SceneMeshId};
 use std::sync::Arc;
 
 /// Result of pushing one sculpt delta into the render targets.
-pub(in crate::app) enum SculptFlushOutcome {
+enum SculptFlushOutcome {
     Applied,
     Deferred,
     GpuRejected,
@@ -54,7 +56,7 @@ fn describe_sculpt_failure(locale: &crate::i18n::LocaleManager, failure: &Sculpt
 }
 
 impl SceneContext<'_> {
-    pub(in crate::app) fn complete_pending_mesh_edit_session(&mut self, ctx: &egui::Context) {
+    fn complete_pending_mesh_edit_session(&mut self, ctx: &egui::Context) {
         if !self.tools.sculpt.finish_requested || self.tools.sculpt.worker_has_pending_work() {
             return;
         }
@@ -69,7 +71,7 @@ impl SceneContext<'_> {
         }
     }
 
-    pub(in crate::app) fn complete_pending_history_navigation(&mut self, ctx: &egui::Context) {
+    fn complete_pending_history_navigation(&mut self, ctx: &egui::Context) {
         let Some(redo) = self.tools.sculpt.pending_history else {
             return;
         };
@@ -147,6 +149,7 @@ impl SceneContext<'_> {
         self.complete_pending_history_navigation(ctx);
     }
 
+    /// Clear the unsaved-stroke marker once the worker has no queued or running work.
     pub(in crate::app) fn settle_sculpt_work_marker(&mut self) {
         if !self.document.unsaved_sculpt_stroke {
             return;
@@ -155,6 +158,13 @@ impl SceneContext<'_> {
             return;
         }
         self.document.unsaved_sculpt_stroke = false;
+    }
+
+    /// Mark the cut view stale when the scene can render one.
+    fn mark_sculpt_cut_view_dirty(&mut self) {
+        if self.can_render_cut_view() {
+            self.tools.cut_view.mark_dirty();
+        }
     }
 
     fn flush_sculpt_topology(
@@ -191,16 +201,12 @@ impl SceneContext<'_> {
         }
         if rejected {
             self.render.invalidation.sculpt_topology_changed();
-            if self.can_render_cut_view() {
-                self.tools.cut_view.mark_dirty();
-            }
+            self.mark_sculpt_cut_view_dirty();
             SculptFlushOutcome::GpuRejected
         } else if deferred {
             SculptFlushOutcome::Deferred
         } else if has_target {
-            if self.can_render_cut_view() {
-                self.tools.cut_view.mark_dirty();
-            }
+            self.mark_sculpt_cut_view_dirty();
             SculptFlushOutcome::Applied
         } else {
             SculptFlushOutcome::NoTarget
@@ -300,20 +306,18 @@ impl SceneContext<'_> {
         if rejected {
             worker.request_full_sync();
             self.render.invalidation.sculpt_topology_changed();
-            if self.can_render_cut_view() {
-                self.tools.cut_view.mark_dirty();
-            }
+            self.mark_sculpt_cut_view_dirty();
             SculptFlushOutcome::GpuRejected
         } else if has_target {
-            if self.can_render_cut_view() {
-                self.tools.cut_view.mark_dirty();
-            }
+            self.mark_sculpt_cut_view_dirty();
             SculptFlushOutcome::Applied
         } else {
             SculptFlushOutcome::NoTarget
         }
     }
 
+    /// Push uncommitted geometry into the prepared live viewport; `None` when a worker,
+    /// geometry, target or lock is unavailable, `Some(false)` when the GPU rejects the write.
     pub(in crate::app) fn push_sculpt_shadow_live(&self) -> Option<bool> {
         let worker = self.tools.sculpt.worker.as_ref()?;
         let live_viewport = self.render.live_viewport.as_ref()?;
@@ -477,9 +481,7 @@ impl SceneContext<'_> {
         self.render.invalidation.scene_geometry_changed();
         // Alignment results measured on the old surface are stale.
         self.invalidate_alignment_for_geometry_changes(&[layer_id]);
-        if self.can_render_cut_view() {
-            self.tools.cut_view.mark_dirty();
-        }
+        self.mark_sculpt_cut_view_dirty();
         ctx.request_repaint();
         true
     }
