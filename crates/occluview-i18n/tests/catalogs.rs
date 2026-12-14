@@ -657,3 +657,31 @@ fn italian_and_brazilian_ui_scale_use_a_decimal_comma() {
         assert!(!text.contains("1.0"), "{tag}: {text}");
     }
 }
+
+#[test]
+fn brazilian_layer_state_adjectives_agree_with_camada() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    let opaque = catalog
+        .format("layer-opaque-again", Some(&args(&[("label", "L")])))
+        .expect("message is present");
+    let translucent = catalog
+        .format("layer-translucent", Some(&args(&[("label", "L")])))
+        .expect("message is present");
+    assert!(opaque.starts_with("Opaca de novo"), "{opaque}");
+    assert!(translucent.starts_with("Translúcida:"), "{translucent}");
+    for text in [&opaque, &translucent] {
+        assert!(!text.starts_with("Opaco"), "{text}");
+        assert!(!text.starts_with("Translúcido"), "{text}");
+    }
+}
+
+#[test]
+fn italian_gpu_retry_uses_second_person() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("gpu-retry-status")
+        .expect("message is present");
+    assert!(text.contains("salva il lavoro e riavvia OccluView"), "{text}");
+    assert!(!text.contains("salvare"), "{text}");
+    assert!(!text.contains("riavviare"), "{text}");
+}
