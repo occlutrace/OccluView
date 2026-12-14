@@ -37,7 +37,8 @@ pub(super) trait Target: Sync {
     /// Nearest point within `reach` and its outward normal.
     ///
     /// `None` when no complete hit is within `reach`, on the open border of an
-    /// indexed surface, or when the scratch state is unavailable.
+    /// indexed surface, or when the scratch state is unavailable or the query was
+    /// interrupted.
     fn nearest(
         &self,
         scratch: &mut Self::Scratch,
@@ -140,7 +141,7 @@ pub(super) struct Schedule<'a> {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Seated {
-    /// Pose after the last completed round.
+    /// Pose after the last completed round, or the start when no round ran.
     pub pose: Rigid,
     /// Completed rounds across all reaches.
     pub rounds: u32,
@@ -297,7 +298,7 @@ fn advance<T: Target>(
         return Err(ended);
     }
     let found = Round::from_pairs(&pairs(probes, target, pose, reach, schedule.meet));
-    // A round cut short by the clock has read only some points.
+    // A stop requested during pairing discards the completed pairs.
     if let Some(ended) = (schedule.stop)() {
         return Err(ended);
     }
