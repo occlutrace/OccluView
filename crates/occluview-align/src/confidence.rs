@@ -1,5 +1,4 @@
-//! Confidence classes from independent geometric support and information (Gelfand
-//! et al., 3DIM 2003); cutoffs are engineering criteria, not probabilities.
+//! Confidence classes from geometric support and information; cutoffs are engineering criteria.
 
 use crate::{
     AlignmentCandidate, CandidateEvidence, Completion, Confidence, EvidenceReason, InputCheck,

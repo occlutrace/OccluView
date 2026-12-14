@@ -1,5 +1,4 @@
-//! Collapsing penetration patches to one depth, chained by Euclidean distance within
-//! [`FLATTEN_CHAIN_RADIUS_MM`] and ignoring mesh topology.
+//! Collapsing penetration patches to one depth, chained by distance within [`FLATTEN_CHAIN_RADIUS_MM`].
 
 use glam::DVec3;
 

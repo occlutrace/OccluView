@@ -80,8 +80,8 @@ pub(super) fn apart(first: &Rigid, second: &Rigid, probes: &[Probe]) -> f64 {
     }
 }
 
-/// Keep the best-supported `most` starts, no two with the same facing sign closer
-/// than `same`, plus every given start. Ties break by family order, then proposal.
+/// Keep the best-supported `most` starts, no two with the same facing sign closer than `same`,
+/// plus every given start. Ties break by family order, then proposal.
 pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, most: usize) {
     starts.sort_by(|a, b| {
         b.support
@@ -102,8 +102,7 @@ pub(super) fn shortlist(starts: &mut Vec<Start>, probes: &[Probe], same: f64, mo
     *starts = kept;
 }
 
-/// Poses turning `moving`'s principal axes onto `fixed`'s, centers together; four
-/// axis-sign variants.
+/// Poses turning `moving`'s principal axes onto `fixed`'s, centers together; four sign variants.
 pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     let frame = |cloud: &Cloud| {
         let (mut centre, mut total) = (DVec3::ZERO, 0.);
@@ -156,8 +155,7 @@ impl<'a> Described<'a> {
     }
 }
 
-/// Motions where look-alike places agree; `sign` -1 faces the surfaces opposite
-/// ways. Empty when `stop` fires before consensus.
+/// Motions where look-alike places agree; `sign` -1 faces the surfaces opposite ways.
 pub(super) fn look_alike(
     moving: &Cloud,
     fixed: &Described<'_>,
@@ -192,8 +190,7 @@ pub(super) fn look_alike(
     consensus(&pairs, fixed.cloud.spacing, MOTION_LIMIT, stop)
 }
 
-/// The operator's landmarks as a motion in the work frame.
-/// `None` when no pairs were given; `Some(Err)` when the fit refuses them.
+/// The operator's landmarks as a motion in the work frame; `None` when no pairs were given.
 pub(super) fn landmark(
     input: &AlignmentInput<'_>,
     origin: DVec3,

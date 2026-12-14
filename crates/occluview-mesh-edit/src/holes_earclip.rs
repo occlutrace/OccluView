@@ -5,7 +5,6 @@ use glam::Vec3;
 use crate::numeric::basis_from_normal;
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Rims up to this many edges use the quadratic ear-clip.
 const MAX_SMALL_EARCLIP_EDGES: usize = 64;
 
 const LARGE_EARCLIP_WORK_BUDGET: u64 = 50_000_000;
@@ -116,8 +115,8 @@ pub(crate) fn vertex_position(
         })
 }
 
-/// Ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past `u16::MAX` yield an
-/// empty result.
+/// Linked-ring ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past
+/// `u16::MAX` yield an empty result.
 fn ear_clip_cap_linked_ring(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -256,8 +255,7 @@ fn cross_z(projected: &[[f32; 2]], i0: usize, i1: usize, i2: usize) -> f32 {
     (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 
-/// Ear test against the reflex set only; each visited entry spends one unit of
-/// `work_left`.
+/// Ear test against the reflex set only; each visited entry spends one unit of `work_left`.
 fn is_ear_reflex(
     projected: &[[f32; 2]],
     reflex_list: &[usize],

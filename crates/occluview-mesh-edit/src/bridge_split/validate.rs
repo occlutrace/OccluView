@@ -32,16 +32,15 @@ pub fn validate_bridge_split(
     prepare_bridge_split(mesh, request).map(|_| ())
 }
 
-/// Validate separator geometry without a source mesh; the CSG disc carries no radius ceiling.
-/// Backend adapters must call this before choosing a clipping or CSG path.
+/// Validate separator geometry without a source mesh; backend adapters must call this before
+/// choosing a clipping or CSG path. The CSG disc carries no radius ceiling.
 /// # Errors
 /// Returns [`BridgeSplitError::InvalidRequest`] for non-finite, zero or out-of-range geometry.
 pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), BridgeSplitError> {
     normalize_request(request).map(|_| ())
 }
 
-/// Validate one Bridge Split output part: closed, oriented and manifold per component.
-/// Returns the edge-connected component count.
+/// Validate one Bridge Split output part and return its edge-connected component count.
 /// # Errors
 /// Returns [`BridgeSplitError`] for malformed, empty, open, non-manifold or misoriented geometry.
 pub fn validate_bridge_split_part(mesh: &MeshEditBuffers) -> Result<usize, BridgeSplitError> {

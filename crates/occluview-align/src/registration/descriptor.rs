@@ -149,7 +149,6 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
         .collect()
 }
 
-/// Scale each of the three angle histograms to sum one; a zero histogram stays zero.
 fn normalize(histogram: &mut [f64; PER_SCALE]) {
     for angle in histogram.as_chunks_mut::<BINS>().0 {
         let sum: f64 = angle.iter().sum();

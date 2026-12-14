@@ -78,8 +78,8 @@ impl SculptSession {
         }
     }
 
-    /// Shape-preserve skirt: smoothstep falloff over the preserve rings, weights
-    /// inherited along the shortest path.
+    /// Shape-preserve skirt: smoothstep falloff over the preserve rings, weights inherited
+    /// along the shortest path.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
@@ -159,8 +159,8 @@ impl SculptSession {
         }
     }
 
-    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters
-    /// the displacement except at the knife tip. `direction` is +1 to deposit, -1 to erode.
+    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters the
+    /// displacement except at the knife tip. `direction` is +1 to deposit, -1 to erode.
     #[allow(clippy::too_many_lines)]
     pub(super) fn dab_clay(
         &mut self,

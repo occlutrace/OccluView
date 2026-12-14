@@ -68,7 +68,6 @@ pub(super) fn manifold_from_closed_shell(
     Ok(manifold)
 }
 
-/// Positions and indices from kernel output; extra vertex properties are ignored.
 pub(super) fn part_from_manifold(manifold: Manifold) -> Result<RobustMeshPart, RobustCsgError> {
     let (properties, property_count, indices) = manifold.to_mesh_f64();
     if property_count < 3 || properties.len() % property_count != 0 {

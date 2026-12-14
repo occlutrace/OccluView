@@ -9,7 +9,6 @@ use super::super::Rng;
 pub struct ArchSpec {
     pub a_mm: f64,
     pub b_mm: f64,
-    /// Angular span, in radians.
     pub theta_range: [f64; 2],
     pub gum_half_width_mm: f64,
     pub crest_mm: f64,
@@ -83,8 +82,7 @@ pub fn band(spec: &ArchSpec, theta: f64, v: f64) -> (DVec3, DVec3, DVec3) {
     )
 }
 
-/// Point and theta/r partials on the palate dome, in mm; at `r = 1` it meets
-/// [`band`] at `v = -gum_half_width_mm`.
+/// Point and theta/r partials on the palate dome, in mm; at `r = 1` it meets [`band`].
 pub fn palate(spec: &ArchSpec, theta: f64, r: f64) -> (DVec3, DVec3, DVec3) {
     let (rim, dt, _) = band(spec, theta, -spec.gum_half_width_mm);
     let z = r * rim.z - spec.palate_mm * (1. - r * r) + 0.6 * r * (1. - r) * (3. * theta).sin();

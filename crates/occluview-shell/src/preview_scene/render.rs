@@ -100,7 +100,6 @@ pub(super) fn prepared_scene_sources(scene: &Scene) -> Vec<PreparedSceneSource<'
             uniform: scene_mesh_uniform(entry),
             visible: entry.visible,
             wireframe: entry.wireframe,
-            // The Explorer preview shows a scan, never a measurement.
             contact: None,
         })
         .collect()

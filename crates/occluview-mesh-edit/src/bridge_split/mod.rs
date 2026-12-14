@@ -1,6 +1,5 @@
-//! Bridge splitting by a separator disc: clip a mesh by two parallel planes `kerf_mm`
-//! apart, then cap each side. All lengths are millimeters; `split_bridge` needs a
-//! closed manifold, `split_bridge_surface` accepts an open surface.
+//! Bridge splitting by a separator disc: clip a mesh by two parallel planes `kerf_mm` apart,
+//! then cap each side. Lengths are millimeters; `split_bridge` needs a closed manifold.
 
 mod attributes;
 mod cap;
