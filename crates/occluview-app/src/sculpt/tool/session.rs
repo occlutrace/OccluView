@@ -201,8 +201,9 @@ impl SculptSession {
             })
     }
 
-    /// Copy moved positions and normals into the shadow, appending vertices a
-    /// remesh minted. Color and UV stay untouched.
+    /// Copy moved positions and normals into the shadow; rows a remesh minted are
+    /// appended from the mirror with their color and UV, and existing rows keep
+    /// their color and UV.
     pub(super) fn patch_shadow(
         &mut self,
         moved: &[usize],
