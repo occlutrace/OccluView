@@ -93,6 +93,8 @@ pub(crate) enum AlignFailure {
     Fit(FitRejection),
     FixedSurfaceMissing,
     MovingSurfaceMissing,
+    /// No map to show: the surface build was partial, the job was cancelled, or no
+    /// cached map was available.
     MeasurementUnavailable,
     /// The map does not expose enough rigid motion to confirm the match.
     MeasurementUnobservable,

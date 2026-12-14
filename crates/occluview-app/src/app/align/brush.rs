@@ -38,7 +38,7 @@ impl SceneContext<'_> {
         clippy::too_many_lines,
         reason = "one stroke transaction pairs hit capture with mask invalidation"
     )]
-    pub(in crate::app) fn handle_align_brush(
+    pub(super) fn handle_align_brush(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -155,7 +155,7 @@ impl SceneContext<'_> {
 
     /// Resize the armed brush by a Shift wheel notch over the bare viewport.
     /// Returns whether the wheel was consumed.
-    pub(in crate::app) fn handle_align_brush_wheel(
+    pub(super) fn handle_align_brush_wheel(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -186,7 +186,7 @@ impl SceneContext<'_> {
 
     /// Draw the brush footprint at the pointer; nothing while it is off the bare
     /// viewport or the footprint is under two pixels.
-    pub(in crate::app) fn paint_align_brush_cursor(
+    pub(super) fn paint_align_brush_cursor(
         &self,
         ui: &egui::Ui,
         viewport_rect: egui::Rect,
@@ -223,7 +223,7 @@ impl SceneContext<'_> {
     }
 
     /// Apply one whole-mesh command to every side the Mesh selection covers.
-    pub(in crate::app) fn apply_align_mask_command(&mut self, command: MaskCommand) {
+    pub(super) fn apply_align_mask_command(&mut self, command: MaskCommand) {
         let sides = self.tools.align.brush.target().sides();
         let mut reached_sides = Vec::new();
         for side in sides {
@@ -357,7 +357,7 @@ impl SceneContext<'_> {
     }
 
     /// Clear every exclusion mark; a mark overlay is dropped with them.
-    pub(in crate::app) fn clear_align_mask(&mut self) {
+    pub(super) fn clear_align_mask(&mut self) {
         self.tools.align.markings.clear();
         if self.tools.align.overlay == AlignOverlay::Marks {
             self.clear_deviation_overlay();
@@ -366,7 +366,7 @@ impl SceneContext<'_> {
 
     /// Repaint the mark overlay for the current brush state; a closed brush drops
     /// the marks overlay and re-runs an authorized measurement.
-    pub(in crate::app) fn refresh_marks_overlay(&mut self) {
+    pub(super) fn refresh_marks_overlay(&mut self) {
         if !self.tools.align.brush.is_armed() {
             if self.tools.align.overlay == AlignOverlay::Marks {
                 self.clear_deviation_overlay();
@@ -419,7 +419,7 @@ impl SceneContext<'_> {
             self.detach_marks_overlay(layer);
             return;
         }
-        // Copy, not `mem::take`: the markings need the list for the rest of the frame.
+        // Copied: `colors_for_touched` takes `&mut self` while the marking list is borrowed.
         let touched = self.tools.align.markings.touched(side).to_vec();
         let Some(patched) = self.colors_for_touched(layer, side, &touched) else {
             self.repaint_marks_overlay(layer, side);
@@ -465,7 +465,9 @@ impl SceneContext<'_> {
     }
 }
 
-/// Opaque `MARKED_OUT_COLOR` when excluded, else the scan's RGB at weight 0.
+/// One RGBA color: `MARKED_OUT_COLOR` when excluded, else the scan's RGB with
+/// alpha 0, the paint weight that leaves the scan color. An index without a
+/// vertex yields white at that weight.
 fn region_color(
     vertices: &[occluview_core::Vertex],
     mask: Option<&[u8]>,
