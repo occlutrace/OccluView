@@ -8,13 +8,14 @@ pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
     radius_mm * SMOOTH_SCALE_FRACTION
 }
 
-/// Surface geometry the fairing solve reads.
+/// Surface geometry the fairing solve reads. `position`, `vertex_area` and
+/// `neighbors` receive a vertex id below [`FairingSurface::vertex_count`].
 pub trait FairingSurface {
     /// Number of vertices addressable by index.
     fn vertex_count(&self) -> usize;
     /// Vertex position in millimeters.
     fn position(&self, vertex: u32) -> DVec3;
-    /// Area in mm²; the mass matrix diagonal.
+    /// Area in mm²; the solve floors it before using it as the mass diagonal.
     fn vertex_area(&self, vertex: u32) -> f64;
     /// One-ring neighbor indices of `vertex`; each is below `vertex_count` and
     /// appears once.
@@ -22,6 +23,9 @@ pub trait FairingSurface {
 }
 
 /// Reusable buffers that avoid reallocating across repeated fairing solves.
+/// A full solve starts from the displacement stored by the last full solve when
+/// `feature_size_mm` matches bit for bit, so results can depend on earlier calls;
+/// pass a fresh scratch for an independent result.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,
