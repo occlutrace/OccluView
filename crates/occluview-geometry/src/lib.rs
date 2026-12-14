@@ -17,14 +17,25 @@
 
 use glam::{DVec3, Vec2, Vec3};
 
-mod sculpt_field;
-pub use sculpt_field::{
+mod tip_stamp;
+pub use tip_stamp::{
     ball_weight, cylinder_weight, knife_weight, stamp_weight, TipStamp, CYLINDER_PLATEAU,
     KNIFE_AXIS_MIN_LENGTH, KNIFE_CROSS_RADIUS_SHARE,
 };
 
 /// Triangle-surface queries: mesh view, nearest-surface index, cancellation flag.
 pub mod surface;
+
+/// Above this many coincident vertices, normal agreement uses clustering.
+pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
+
+/// Cap on direction clusters for one coincident group; a group that needs more
+/// leaves every slot in that group untouched.
+pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
+
+/// Inclusive minimum dot product for a normal to join a group in the pairwise path,
+/// or the running cluster direction in the clustered path.
+pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
 
 /// Average a coincident-position normal run into `out`, which must have at least
 /// `member_count` slots; only those slots are written. A slot the average cannot
@@ -131,16 +142,6 @@ pub fn closest_param_on_segment_2d(point: Vec2, a: Vec2, b: Vec2) -> (f32, f32) 
     (t, point.distance_squared(a + along * t))
 }
 
-/// Above this many coincident vertices, normal agreement uses clustering.
-pub const MAX_PAIRWISE_DUPLICATE_GROUP: usize = 256;
-
-/// Cap on direction clusters for one coincident group; a group that needs more
-/// leaves every slot in that group untouched.
-pub const MAX_DUPLICATE_CLUSTERS: usize = 16;
-
-/// Minimum dot product for two normals to share an averaged cluster.
-pub const DUPLICATE_NORMAL_DOT: f32 = 0.5;
-
 /// Lattice step for deciding two positions are the same point. Keys round to the
 /// nearest step, so points closer than the step can land in different cells; a
 /// non-finite lane maps to 0.
@@ -227,8 +228,10 @@ pub enum ClosestTriangleFeature {
 
 /// Closest point on triangle `a b c` and the feature that holds it.
 ///
-/// Inputs and output share one frame. A finite degenerate triangle falls back to
-/// a corner or edge point without dividing by zero.
+/// Inputs and output share one frame. The region tests assume a nonzero-area
+/// triangle; a finite degenerate triangle falls back to a corner or edge point
+/// that is not necessarily the closest point of its hull. No branch divides by
+/// zero.
 #[must_use]
 pub fn closest_feature_on_triangle(
     point: DVec3,
