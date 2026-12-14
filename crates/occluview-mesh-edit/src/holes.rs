@@ -256,7 +256,18 @@ fn cap_rims(
     }
 
     let trimmed = trim_rim_teeth(mesh, &admitted, &walked.owner_by_edge, mark.as_ref());
-    let CappedRun { caps, teeth: tooth_faces } = cap_trimmed_rims(&trimmed, options, &mut stats)?;
+    let CappedRun {
+        caps,
+        teeth: tooth_faces,
+        closed,
+    } = cap_trimmed_rims(&trimmed, options, &mut stats)?;
+    // A rim left out for lying on a loose piece in another rim's hole goes with
+    // that hole's cap. When the cap is refused, the piece and its rim stay open.
+    stats.skipped_degenerate += trimmed
+        .dropped
+        .iter()
+        .filter(|parent| parent.is_none_or(|parent| closed.binary_search(&parent).is_err()))
+        .count();
     // A rim that closed lost its teeth to the cap; one left open keeps them.
     if !tooth_faces.is_empty() {
         let mut next = tooth_faces.iter().copied().peekable();
@@ -373,9 +384,11 @@ fn welded_soup(
 struct CappedRun {
     caps: Caps,
     teeth: Vec<usize>,
+    /// Places among `trimmed.rims` of the rims that closed.
+    closed: Vec<usize>,
 }
 
-/// Cap each trimmed rim; returns caps, the closed rims' teeth, and updates `stats`.
+/// Cap each trimmed rim; returns caps, the closed rims' teeth, and their places.
 fn cap_trimmed_rims(
     trimmed: &TrimmedRims,
     options: MeshEditOptions,
@@ -391,10 +404,12 @@ fn cap_trimmed_rims(
     };
     let mut caps = Caps::default();
     let mut tooth_faces: Vec<usize> = Vec::new();
-    for rim in &trimmed.rims {
+    let mut closed: Vec<usize> = Vec::new();
+    for (slot, rim) in trimmed.rims.iter().enumerate() {
         // Only a complete cap counts as a filled hole.
         if triangulate_loop(&context, &rim.vertices, options, &mut caps)? {
             stats.filled += 1;
+            closed.push(slot);
             tooth_faces.extend(&rim.removed_faces);
         } else {
             stats.skipped_degenerate += 1;
@@ -405,6 +420,7 @@ fn cap_trimmed_rims(
     Ok(CappedRun {
         caps,
         teeth: tooth_faces,
+        closed,
     })
 }
 
