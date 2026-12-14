@@ -54,6 +54,7 @@ pub(super) struct PlaneSystem {
 }
 
 impl PlaneSystem {
+    /// Empty system whose plane offsets are measured about `pivot`.
     pub(super) fn new(pivot: DVec3) -> Self {
         Self {
             pivot,
@@ -76,7 +77,8 @@ impl PlaneSystem {
         self.weight += weight;
     }
 
-    /// Linearized step lowering the weighted squared offsets; `None` when no damping is finite.
+    /// Step from the damped normal equations of the weighted squared offsets;
+    /// `None` when no weight was added or no damped Cholesky solve succeeds.
     pub(super) fn step(&self) -> Option<Rigid> {
         if !positive(self.weight) {
             return None;
@@ -147,7 +149,8 @@ pub(super) fn solve_symmetric<const N: usize>(
 }
 
 /// Eigenvalues in rising order and their unit vectors, by cyclic Jacobi rotations.
-/// `matrix` must be symmetric; `vectors[mode][component]` belongs to `values[mode]`.
+/// `matrix` must be finite and symmetric; `vectors[mode][component]` belongs
+/// to `values[mode]`.
 pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f64; N]; N]) {
     let mut vectors = [[0f64; N]; N];
     for (index, row) in vectors.iter_mut().enumerate() {
