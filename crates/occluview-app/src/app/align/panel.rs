@@ -278,7 +278,7 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Dental CAD "Back": drop the half-placed point, else the last whole arrow.
+    /// Drop the half-placed point, else the last whole arrow.
     fn undo_align_arrow(&mut self) -> bool {
         if !self.tools.align.tool.back() {
             return false;
