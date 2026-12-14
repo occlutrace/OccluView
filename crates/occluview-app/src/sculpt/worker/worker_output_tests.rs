@@ -1,5 +1,13 @@
-use super::*;
+use std::collections::VecDeque;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
 use glam::Vec3;
+use occluview_core::test_support::coarse_ridge_mesh;
+use occluview_core::Vertex;
+use occluview_render::{SculptFaceUpdate, SculptTopologyDelta};
+
+use super::*;
 
 fn append_triangle_delta(worker: &SculptWorker) -> SculptTopologyDelta {
     let appended = Vertex::at(Vec3::new(0.0, 0.0, 1.0));
@@ -14,7 +22,7 @@ fn append_triangle_delta(worker: &SculptWorker) -> SculptTopologyDelta {
         updated_vertices: Vec::new(),
         base_index_count: 6,
         live_index_count: 9,
-        face_updates: vec![occluview_render::SculptFaceUpdate {
+        face_updates: vec![SculptFaceUpdate {
             triangle: 2,
             indices: [1, 4, 2],
         }],

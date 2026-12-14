@@ -173,7 +173,12 @@ impl SculptCommandQueue {
     }
 
     /// Queue an idle opposite-wall warm-up, replacing a queued warm-up in place; `false` while a stroke is open, the queue is full or shut down.
-    pub(super) fn push_prime_wall_region(&self, center: DVec3, radius_mm: f64, budget: usize) -> bool {
+    pub(super) fn push_prime_wall_region(
+        &self,
+        center: DVec3,
+        radius_mm: f64,
+        budget: usize,
+    ) -> bool {
         let Some(mut state) = self.lock_state() else {
             return false;
         };

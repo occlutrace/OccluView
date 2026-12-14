@@ -258,7 +258,7 @@ fn an_active_stroke_stops_sampling_when_pointer_leaves_viewport() {
         .worker
         .as_ref()
         .is_some_and(|worker| {
-            worker.has_pending_sparse_update() || worker.has_pending_topology_delta()
+            worker.has_pending_vertex_update() || worker.has_pending_topology_delta()
         });
     assert!(
         !worker_pending,

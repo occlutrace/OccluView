@@ -1,15 +1,18 @@
-use super::{SculptCompletion, SculptUpdate, SculptWorker, SculptWorkerInput};
-use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
-use crate::sculpt::tool::{SculptSession, SculptTip};
-use occluview_render::SculptTopologyDelta;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use occluview_render::SculptTopologyDelta;
+
+use crate::sculpt::kernel::{BrushMode, BrushStroke, DabDose};
+use crate::sculpt::tool::{SculptSession, SculptTip};
+
+use super::{SculptCompletion, SculptUpdate, SculptWorker, SculptWorkerInput};
+
 impl SculptWorker {
     /// Test-only worker that panics on its first command.
-    pub(crate) fn spawn_panicking(session: SculptSession) -> Self {
+    pub(super) fn spawn_panicking(session: SculptSession) -> Self {
         let worker = Self::spawn(session);
         worker
             .state
@@ -34,7 +37,7 @@ impl SculptWorker {
             .map_or_else(|_| Vec::new(), |mut trace| std::mem::take(&mut *trace))
     }
 
-    pub(crate) fn has_pending_sparse_update(&self) -> bool {
+    pub(crate) fn has_pending_vertex_update(&self) -> bool {
         self.state.full_sync.load(Ordering::Acquire)
             || self
                 .state
@@ -54,11 +57,11 @@ impl SculptWorker {
             .is_ok_and(|deltas| !deltas.is_empty())
     }
 
-    pub(crate) fn queue_topology_delta_for_tests(&self, delta: SculptTopologyDelta) {
+    pub(super) fn queue_topology_delta_for_tests(&self, delta: SculptTopologyDelta) {
         self.state.record_topology(delta);
     }
 
-    pub(crate) fn take_update(&self) -> Option<SculptUpdate> {
+    pub(super) fn take_update(&self) -> Option<SculptUpdate> {
         // Non-blocking: a contended backlog stays queued for the next frame.
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return None;
@@ -71,13 +74,13 @@ impl SculptWorker {
         (full_sync || !touched.is_empty()).then_some(SculptUpdate { touched, full_sync })
     }
 
-    pub(crate) fn try_take_topology_delta(&self) -> Result<Option<SculptTopologyDelta>, ()> {
+    pub(super) fn try_take_topology_delta(&self) -> Result<Option<SculptTopologyDelta>, ()> {
         let _publish = self.state.publish_boundary.try_lock().map_err(|_| ())?;
         let mut deltas = self.state.topology_deltas.try_lock().map_err(|_| ())?;
         Ok(deltas.pop_front())
     }
 
-    pub(crate) fn take_completion(&self) -> Option<SculptCompletion> {
+    pub(super) fn take_completion(&self) -> Option<SculptCompletion> {
         let Ok(_publish) = self.state.publish_boundary.try_lock() else {
             return None;
         };
@@ -104,7 +107,7 @@ impl SculptWorker {
         .join();
     }
 
-    pub(crate) fn wait_until_active(&self, timeout: Duration) -> bool {
+    pub(super) fn wait_until_active(&self, timeout: Duration) -> bool {
         let Ok(state) = self.queue.state.lock() else {
             return false;
         };
