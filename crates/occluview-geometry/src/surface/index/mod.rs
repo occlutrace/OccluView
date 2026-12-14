@@ -1,5 +1,5 @@
 //! Uniform-grid index for exact nearest-point queries over a triangle soup.
-//! Shells are pruned by a box lower bound; ties go to the lower source index.
+//! Rings are pruned by a box lower bound; ties go to the lower source index.
 
 use std::ops::Range;
 
@@ -139,7 +139,7 @@ impl QueryWindow {
 pub struct SurfaceHit {
     /// Closest point on the surface, in the query frame.
     pub point: DVec3,
-    /// Unit normal in the query frame, mapped through the inverse transpose of the build transform.
+    /// Unit normal in the query frame: inverse-transpose image, or transformed triangle normal.
     pub normal: DVec3,
     /// Triangle ordinal in `Soup::indices`, counted in three-index groups.
     pub triangle: u32,
@@ -410,7 +410,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Lower bound on squared distance to shell `ring`; infinity when the shell is empty.
+    /// Lower bound on squared distance to cell ring `ring`; infinity when the ring has no cells.
     #[allow(clippy::cast_precision_loss)]
     fn ring_floor(&self, query: &QueryWindow, ring: i64) -> f64 {
         let point = query.point.to_array();
@@ -620,7 +620,7 @@ fn box_distance_squared(point: DVec3, low: DVec3, high: DVec3) -> f64 {
     (point.clamp(low, high) - point).length_squared()
 }
 
-/// Unit normal after the inverse-transpose map; `None` when the mapped vector has no usable direction.
+/// Unit normal after the inverse-transpose map; `None` when the mapped vector is unusable.
 fn mapped_normal(matrix: DMat3, normal: DVec3) -> Option<DVec3> {
     let transformed = matrix * normal;
     let scale = transformed.abs().max_element();

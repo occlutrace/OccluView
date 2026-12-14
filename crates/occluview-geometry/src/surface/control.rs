@@ -313,11 +313,30 @@ impl GeometryControl {
                 .is_err()
             {
                 local.stopped.store(true, Ordering::Relaxed);
+                // Undo this call's charges on inner allowances before returning.
+                let mut charged = self.1.as_ref();
+                while let Some(done) = charged {
+                    if std::ptr::eq(done, local) {
+                        break;
+                    }
+                    done.used.fetch_sub(count, Ordering::Relaxed);
+                    charged = done.parent.as_ref();
+                }
                 return Err(GeometryStop::WorkLimit);
             }
             allowance = local.parent.as_ref();
         }
-        self.charge(&self.0.point_pairs, self.0.limits.point_pair_tests, count)
+        match self.charge(&self.0.point_pairs, self.0.limits.point_pair_tests, count) {
+            Ok(()) => Ok(()),
+            Err(stop) => {
+                let mut charged = self.1.as_ref();
+                while let Some(done) = charged {
+                    done.used.fetch_sub(count, Ordering::Relaxed);
+                    charged = done.parent.as_ref();
+                }
+                Err(stop)
+            }
+        }
     }
 
     pub(super) fn begin_query(&self) -> Result<(), GeometryStop> {
@@ -566,6 +585,17 @@ mod tests {
         let inner = outer.with_point_pair_allowance(2);
         assert!(inner.charge_point_pairs(2).is_ok());
         assert_eq!(outer.charge_point_pairs(1), Err(GeometryStop::WorkLimit));
+        assert_eq!(parent.counters().point_pair_tests, 2);
+    }
+
+    #[test]
+    fn refused_point_pair_charge_restores_inner_allowances() {
+        let parent = GeometryControl::unlimited();
+        let outer = parent.with_point_pair_allowance(5);
+        let inner = outer.with_point_pair_allowance(5);
+        assert!(outer.charge_point_pairs(1).is_ok());
+        assert_eq!(inner.charge_point_pairs(5), Err(GeometryStop::WorkLimit));
+        assert!(inner.charge_point_pairs(1).is_ok());
         assert_eq!(parent.counters().point_pair_tests, 2);
     }
 
