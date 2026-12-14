@@ -1,9 +1,11 @@
 use super::*;
 
+/// Share of a group's smallest incident-face altitude one step may travel.
 const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
 
 impl SculptSession {
-    /// How far each group may travel before inverting a triangle, in millimetres; uncapped.
+    /// Smallest altitude of each group's incident faces, in millimeters, or 1 mm
+    /// with no usable face; the step clamp allows half of it.
     pub(in crate::sculpt_session) fn compute_step_budgets_mm(&self) -> Vec<f32> {
         (0..self.topology.group_count() as u32)
             .map(|group| self.step_budget_mm_for(group) as f32)
@@ -103,12 +105,12 @@ impl SculptSession {
         self.clamp_step_scaled(group, here, proposed, 1.0)
     }
 
-    pub(super) fn step_limit_mm(&self, group: u32, dabs: f64) -> f64 {
+    fn step_limit_mm(&self, group: u32, dabs: f64) -> f64 {
         self.step_budget[group as usize] as f64 * MAX_STEP_SHARE_OF_ALTITUDE * dabs.max(1.0)
     }
 
     /// Clamp `proposed` to the altitude bound scaled for `dabs`, then to one-ring clearance.
-    pub(super) fn clamp_step_scaled(
+    fn clamp_step_scaled(
         &self,
         group: u32,
         here: DVec3,
@@ -131,6 +133,8 @@ impl SculptSession {
         self.hold_neighbour_distance(group, here, clamped)
     }
 
+    /// Cap the step so the distance to every neighbor stays at least
+    /// [`MIN_NEIGHBOUR_APPROACH_SHARE`] of its pre-step value.
     fn hold_neighbour_distance(&self, group: u32, here: DVec3, proposed: DVec3) -> DVec3 {
         let step = proposed - here;
         let length_squared = step.dot(step);
