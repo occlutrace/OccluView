@@ -62,3 +62,39 @@ fn baking_requires_the_color_and_texture_options() {
         assert!(baked_colors(&mesh, &options).is_none(), "{options:?}");
     }
 }
+
+#[test]
+fn baking_requires_uvs_and_at_least_one_face() {
+    let texture = MeshTexture::new(1, 1, vec![9, 8, 7, 6]);
+    let mut without_faces = Mesh::new(
+        Some("unindexed".to_string()),
+        vec![
+            Vertex::at(glam::Vec3::ZERO).with_uv([0.0, 0.0]),
+            Vertex::at(glam::Vec3::X).with_uv([1.0, 0.0]),
+            Vertex::at(glam::Vec3::Y).with_uv([0.0, 1.0]),
+        ],
+        Vec::new(),
+    )
+    .expect("vertices without faces");
+    without_faces.set_texture(texture.clone());
+    assert!(
+        baked_colors(&without_faces, &MeshWriteOptions::default()).is_none(),
+        "a mesh without faces has no surface to color"
+    );
+
+    let mut without_uvs = Mesh::new(
+        Some("plain".to_string()),
+        vec![
+            Vertex::at(glam::Vec3::ZERO),
+            Vertex::at(glam::Vec3::X),
+            Vertex::at(glam::Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("a triangle mesh");
+    without_uvs.set_texture(texture);
+    assert!(
+        baked_colors(&without_uvs, &MeshWriteOptions::default()).is_none(),
+        "there are no coordinates to sample"
+    );
+}
