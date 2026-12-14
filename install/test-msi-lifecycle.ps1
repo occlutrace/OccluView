@@ -320,6 +320,26 @@ function Assert-DiagnosticPayload {
     }
 }
 
+function Assert-DiagnosticManifestMatchesPayload {
+    param([Parameter(Mandatory = $true)][string]$MsiPath)
+
+    $manifestPath = [IO.Path]::ChangeExtension($MsiPath, ".manifest.json")
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+        throw "Diagnostic manifest missing: $manifestPath"
+    }
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    foreach ($entry in $manifest.contents) {
+        $installedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $installDir ($entry.path -replace '^OccluView/', ''))).Hash.ToLowerInvariant()
+        if ($installedHash -ne $entry.sha256) {
+            throw "Diagnostic manifest hash for $($entry.path) does not match the installed file."
+        }
+    }
+    $packageHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $MsiPath).Hash.ToLowerInvariant()
+    if ($manifest.package.sha256 -ne $packageHash) {
+        throw "Diagnostic manifest package hash does not match $MsiPath."
+    }
+}
+
 function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
     $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
     $logDirectory = Join-Path $localLow "OccluView\diagnostics"
@@ -596,6 +616,7 @@ try {
         Assert-DiagnosticPayload
         Assert-DiagnosticSwitchUnchanged $diagnosticSwitchBefore
         Assert-DiagnosticCollectionCoversEveryRegisteredExtension
+        Assert-DiagnosticManifestMatchesPayload $resolvedMsi
     } else {
         Assert-PathAbsent $diagnosticDir
     }
