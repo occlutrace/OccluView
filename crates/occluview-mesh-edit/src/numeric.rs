@@ -35,6 +35,7 @@ mod tests {
     #[test]
     fn count_converts_exactly_up_to_two_to_the_twenty_four() {
         assert_eq!(count_as_f32(0), 0.0);
+        assert_eq!(count_as_f32((1 << 24) - 1), 16_777_215.0);
         assert_eq!(count_as_f32(1 << 24), 16_777_216.0);
         assert_eq!(count_as_f32((1 << 24) + 1), 16_777_216.0);
     }
@@ -50,5 +51,19 @@ mod tests {
             assert!(v.dot(normal).abs() < 1e-6);
             assert!((u.cross(v) - normal).length() < 1e-6);
         }
+    }
+
+    #[test]
+    fn basis_from_normal_returns_a_nan_basis_for_a_zero_normal() {
+        let (u, v) = basis_from_normal(Vec3::ZERO);
+        assert!(u.to_array().iter().all(|value| value.is_nan()));
+        assert!(v.to_array().iter().all(|value| value.is_nan()));
+    }
+
+    #[test]
+    fn finite_f64_to_f32_narrows_and_overflows_above_f32_range() {
+        assert_eq!(finite_f64_to_f32(0.5), 0.5);
+        assert_eq!(finite_f64_to_f32(f64::from(f32::MAX)), f32::MAX);
+        assert_eq!(finite_f64_to_f32(1.0e300), f32::INFINITY);
     }
 }
