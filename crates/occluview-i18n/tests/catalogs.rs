@@ -223,6 +223,32 @@ fn refine_hint_describes_refining_the_current_pose() {
 }
 
 #[test]
+fn italian_and_brazilian_refine_hint_describes_the_current_pose() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("align-fit-refine-hint")
+        .expect("message is present");
+    assert!(italian.contains("posa"), "{italian}");
+    assert!(
+        italian.contains("superfici corrispondenti vicine"),
+        "{italian}"
+    );
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("align-fit-refine-hint")
+        .expect("message is present");
+    assert!(brazilian.contains("pose"), "{brazilian}");
+    assert!(
+        brazilian.contains("superfícies correspondentes próximas"),
+        "{brazilian}"
+    );
+    for text in [italian, brazilian] {
+        assert!(!text.contains("modello originale"), "{text}");
+        assert!(!text.contains("modelo original"), "{text}");
+    }
+}
+
+#[test]
 fn spanish_imperative_copy_uses_tu() {
     let catalog = Catalog::build("es").expect("es catalog builds");
     for (id, tu, usted) in [
@@ -323,6 +349,16 @@ fn italian_interactive_copy_uses_one_second_person_register() {
 }
 
 #[test]
+fn italian_layer_contact_hint_uses_the_informal_register() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("layer-menu-contacts-unavailable")
+        .expect("message is present");
+    assert!(text.contains("mostra o apri prima"), "{text}");
+    assert!(!text.contains("mostrate o aprite"), "{text}");
+}
+
+#[test]
 fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
     let name = [("name", "Layer")];
     for tag in ["it", "pt-BR"] {
@@ -374,6 +410,24 @@ fn brazilian_hole_hint_is_a_complete_sentence() {
         .expect("message is present");
     assert!(text.contains("ficam abertas."), "{text}");
     assert!(!text.contains("Bordas abertas."), "{text}");
+}
+
+#[test]
+fn italian_and_brazilian_repair_limit_includes_the_boundary() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("meshedit-limit-checkbox-hint")
+        .expect("message is present");
+    assert!(italian.contains("fino a questo valore"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("meshedit-limit-checkbox-hint")
+        .expect("message is present");
+    assert!(brazilian.contains("até este valor"), "{brazilian}");
+    for text in [italian, brazilian] {
+        assert!(!text.contains("sotto questo perimetro"), "{text}");
+        assert!(!text.contains("menores que este perímetro"), "{text}");
+    }
 }
 
 #[test]
@@ -676,6 +730,20 @@ fn lasso_armed_hint_names_the_start_click() {
 }
 
 #[test]
+fn italian_and_brazilian_lasso_hint_names_the_start_click() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("sculpt-lasso-armed")
+        .expect("message is present");
+    assert!(italian.contains("clic sul punto di partenza"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("sculpt-lasso-armed")
+        .expect("message is present");
+    assert!(brazilian.contains("clique no início"), "{brazilian}");
+}
+
+#[test]
 fn italian_contact_copy_names_depth_not_force() {
     let catalog = Catalog::build("it").expect("it catalog builds");
     let marks = catalog
@@ -731,6 +799,30 @@ fn brazilian_layer_state_adjectives_agree_with_camada() {
     for text in [&opaque, &translucent] {
         assert!(!text.starts_with("Opaco"), "{text}");
         assert!(!text.starts_with("Translúcido"), "{text}");
+    }
+}
+
+#[test]
+fn brazilian_unmoved_export_says_not_moved() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    let fields = [("name", "S"), ("format", "F"), ("path", "P")];
+    let plain = catalog
+        .format("mesh-exported-unmoved", Some(&args(&fields)))
+        .expect("message is present");
+    let warnings = catalog
+        .format(
+            "mesh-exported-unmoved-warnings",
+            Some(&args(&[
+                ("name", "S"),
+                ("format", "F"),
+                ("warnings", "1"),
+                ("path", "P"),
+            ])),
+        )
+        .expect("message is present");
+    for text in [plain, warnings] {
+        assert!(text.contains("não movido"), "{text}");
+        assert!(!text.contains("parado"), "{text}");
     }
 }
 
