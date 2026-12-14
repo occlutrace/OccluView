@@ -1,8 +1,8 @@
+use eframe::egui;
+use crate::sculpt::sculpt_kernel::BrushMode;
 use super::cursor_style::{
     sculpt_cursor_action, sculpt_cursor_color, sculpt_cursor_height, sculpt_cursor_linear_rgba,
 };
-use crate::sculpt::sculpt_kernel::BrushMode;
-use eframe::egui;
 
 #[test]
 fn cursor_palette_is_published_to_the_linear_gpu_uniform() {

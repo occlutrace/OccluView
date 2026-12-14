@@ -71,7 +71,6 @@ impl SceneContext<'_> {
 
     fn retry_pending_sculpt_finish(&mut self, ctx: &egui::Context) {
         if self.tools.sculpt.finish_retry {
-            let _ = self.flush_retained_sculpt_samples();
             let _ = self.commit_sculpt_stroke(ctx);
         }
     }
@@ -344,8 +343,10 @@ impl SceneContext<'_> {
     }
 
     /// Finish the drag: the worker builds the mesh off-thread and the next poll commits it.
-    /// Returns `false` while samples remain retained or the worker rejects the
-    /// finish; the stroke is kept for retry.
+    /// Returns `true` when no stroke is open or the worker accepted the finish. Returns
+    /// `false` while retained samples or a rejected finish defer the stroke to a later poll,
+    /// and when the worker is gone: that path drops the stroke, invalidates the session and
+    /// reports it in the status line.
     pub(in crate::app) fn commit_sculpt_stroke(&mut self, ctx: &egui::Context) -> bool {
         let _ = self.flush_retained_sculpt_samples();
         if self
