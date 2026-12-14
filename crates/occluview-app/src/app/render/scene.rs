@@ -290,4 +290,4 @@ mod input_diagnostics_tests;
 mod pane_camera_tests;
 
 #[cfg(test)]
-mod tests;
+mod pane_paint_tests;

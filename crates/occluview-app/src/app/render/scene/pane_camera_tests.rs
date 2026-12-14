@@ -113,3 +113,45 @@ fn assert_camera_in_pane(
     sized_frame(app, ctx, vec![], true, size);
     Ok(())
 }
+
+#[test]
+fn loading_without_auto_framing_initializes_only_a_missing_camera() {
+    for (mode, existing_camera) in [
+        (SceneLoadMode::Append, false),
+        (SceneLoadMode::Replace, false),
+        (SceneLoadMode::Append, true),
+        (SceneLoadMode::Replace, true),
+    ] {
+        let ctx = egui::Context::default();
+        let mut app = input_app(&ctx);
+        app.persistence.settings.frame_scene_on_open = false;
+        if existing_camera {
+            app.workspace.scenes[0].render.camera = Some(crate::app::Camera {
+                target: glam::vec3(8.0, 9.0, 10.0),
+                orthographic_height: 77.0,
+                ..Default::default()
+            });
+        }
+        let previous = app.workspace.scenes[0].render.camera;
+        let model = crate::app::app_test_support::named_scene("surface", 0.0);
+        let pending =
+            crate::app::app_test_support::delivered_load(&app, model, mode, "input-test.stl");
+        app.loader.install_active(pending);
+        frame(&mut app, &ctx, vec![]);
+        let camera = app.workspace.scenes[0].render.camera;
+        assert!(
+            camera.is_some(),
+            "{mode:?}: a first load always needs a camera"
+        );
+        if let Some(previous) = previous {
+            assert_eq!(camera.map(|camera| camera.target), Some(previous.target));
+            assert!(
+                camera.is_some_and(|camera| {
+                    (camera.orthographic_height - previous.orthographic_height).abs()
+                        < f32::EPSILON
+                }),
+                "{mode:?}: preserve the existing view when auto framing is off"
+            );
+        }
+    }
+}
