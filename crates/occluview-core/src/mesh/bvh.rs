@@ -61,7 +61,7 @@ impl TriangleBvh {
             .saturating_add(u64::try_from(bounds_bytes).unwrap_or(u64::MAX))
     }
 
-    /// Build over the triangle list and local positions; panics if an index is out of range.
+    /// Build over `vertices` and `indices`; a trailing partial triangle is ignored, and the build panics if an index is at or beyond `vertices.len()`.
     pub(super) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
         let bounds: Vec<TriangleBounds> = (0..triangle_count)
@@ -87,7 +87,7 @@ impl TriangleBvh {
         Self { nodes, order }
     }
 
-    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse. Panics if a corner index in `indices` is at or beyond `vertices.len()`.
+    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse. `indices` must be the list the tree was built over: triangles past its end are skipped and a leaf with no remaining triangle gets a zero box. Panics if a corner index in `indices` is at or beyond `vertices.len()`.
     pub(super) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];

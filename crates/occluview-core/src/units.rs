@@ -1,6 +1,6 @@
-//! Units of measure.
-//!
-//! Geometry is in millimeters; [`Millimeters`] carries the unit for reported sizes.
+//! Units of measure and per-layer import provenance: [`Millimeters`] for reported
+//! sizes, [`SourceUnit`] for a declared unit or its absence, and [`UnitConfidence`]
+//! and [`UnitInterpretation`] for how a unit and its scale to millimeters are recorded.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -8,7 +8,7 @@ use core::ops::{Add, Sub};
 /// A length in millimeters. Add and subtract only; no `Mul`.
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(transparent)]
-pub struct Millimeters(pub(crate) f32);
+pub struct Millimeters(f32);
 
 impl Millimeters {
     /// Zero millimeters; adding it leaves a length unchanged.
@@ -65,7 +65,7 @@ impl fmt::Display for Millimeters {
     }
 }
 
-/// The unit a source format declares, or fails to declare.
+/// The unit a source format declares, or its absence.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
     /// Coordinates measured in millimeters.
@@ -96,10 +96,10 @@ impl SourceUnit {
     }
 }
 
-/// How firmly the source unit is established.
+/// How the source unit and its scale were established.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum UnitConfidence {
-    /// Source declares a trusted unit; no reader reports it.
+    /// The source declares its unit explicitly; no reader reports this variant.
     Certain,
     /// Unitless coordinates treated as millimeters without scaling.
     AssumedMillimeters,
@@ -109,14 +109,14 @@ pub enum UnitConfidence {
     ConfirmedByOperator,
 }
 
-/// Per-layer import units.
+/// Per-layer import units: declared unit, scale factor to millimeters, and confidence.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
     /// Unit the file declares, or [`SourceUnit::Unitless`] when absent.
     pub declared: SourceUnit,
     /// File coordinates to millimeters; `1.0` means no conversion.
     pub scale_to_mm: f32,
-    /// Evidence behind the declared unit and scale.
+    /// How the declared unit and scale were established.
     pub confidence: UnitConfidence,
 }
 

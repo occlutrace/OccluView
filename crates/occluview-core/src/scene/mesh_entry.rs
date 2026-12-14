@@ -113,7 +113,10 @@ impl SceneMesh {
     }
 
     /// Confirm an explicit source unit for an `Ambiguous` or operator-confirmed layer,
-    /// rescale the placement and record the new scale; `false` leaves the layer untouched.
+    /// rescale the placement and record the new scale. Returns `false` for an assumed
+    /// or certain layer, a unitless request, a stored scale that is not positive and
+    /// finite, a repeated operator-confirmed scale, or a rescaled transform or bound
+    /// that is not finite; a `false` result leaves the layer untouched.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(
