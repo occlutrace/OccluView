@@ -26,7 +26,8 @@ const TIME_PER_SCALE_SQUARED: f64 = 1.0;
 /// Relative residual norm at which the linear solve stops.
 const SOLVE_TOLERANCE: f64 = 1e-4;
 
-/// Diagonal-scaled residual threshold in mm; a local settling test, not an error bound.
+/// Diagonal-scaled residual threshold in mm, also the outer active-set stop on the
+/// largest projected position step; a local settling test, not an error bound.
 const SOLVE_SETTLED_MM: f64 = 1.0e-7;
 
 /// Iteration cap for the inner CG loop and the contact active set.

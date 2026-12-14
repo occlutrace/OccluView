@@ -2,9 +2,8 @@ use glam::DVec3;
 
 use super::preconditioner::ModifiedIncompleteCholesky;
 use super::system::{
-    build_system, dot, graph_order_rows, selection_is_valid, update_direction_row,
-    update_solution_row, FairingSystem, FairingScratch, FairingSolvePolicy, FairingSurface,
-    FreeOperator,
+    build_system, dot, graph_order_rows, selection_is_valid, FairingSystem, FairingScratch,
+    FairingSolvePolicy, FairingSurface, FreeOperator,
 };
 use super::{MAX_SOLVE_STEPS, SOLVE_SETTLED_MM, SOLVE_TOLERANCE, TIME_PER_SCALE_SQUARED};
 
@@ -28,6 +27,15 @@ pub(super) struct FairingJob {
     done: bool,
     feature_size_mm: f64,
     persist_warm_start: bool,
+}
+
+fn update_solution_row(x: &mut DVec3, r: &mut DVec3, p: DVec3, ap: DVec3, alpha: f64) {
+    *x += p * alpha;
+    *r -= ap * alpha;
+}
+
+fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
+    *p = z + (*p * beta);
 }
 
 impl FairingJob {
