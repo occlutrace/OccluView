@@ -1,17 +1,17 @@
-//! Per-scene state for Align Scans: tool, worker, settings, caches, markings, overlay and drag.
+//! Per-scene state for Align Scans: tool, worker, settings, fit bookkeeping, caches,
+//! markings, overlay and drag.
 
-use crate::align::align_brush::AlignBrush;
-use crate::align::align_drag::DragConstraint;
-use crate::align::align_geometry::{AlignGeometry, PaintedVertexCache};
-use crate::align::align_markings::Markings;
-use crate::align::align_panel::AlignTab;
-use crate::align::align_tool::AlignTool;
-use crate::align::align_worker::AlignWorker;
+use crate::align::brush::AlignBrush;
+use crate::align::drag::DragConstraint;
+use crate::align::geometry_cache::{AlignGeometry, PaintedVertexCache};
+use crate::align::markings::Markings;
+use crate::align::panel::AlignTab;
+use crate::align::tool::AlignTool;
+use crate::align::worker::AlignWorker;
 use crate::align::settings::AlignSettings;
 use crate::app::align::display::AlignOverlay;
 use crate::app::align::drag::AlignDrag;
 use glam::Affine3A;
-use occluview_align::DeviationStats;
 use occluview_core::SceneMeshId;
 use std::sync::Arc;
 
@@ -22,8 +22,6 @@ pub(crate) struct AlignState {
     pub(crate) settings: AlignSettings,
     /// Localized status line for the panel.
     pub(crate) status: Option<String>,
-    /// Statistics of the last measurement; cleared whenever the map is invalidated.
-    pub(crate) deviation_stats: Option<DeviationStats>,
     /// The Best fit result the pair sits in; only this authorizes a heatmap.
     pub(crate) fitted: Option<FittedAlignment>,
     /// What the job in flight was computed from; a mismatched result is dropped.
@@ -52,7 +50,8 @@ pub(crate) struct AlignState {
     pub(crate) ghosted: Vec<SceneMeshId>,
 }
 
-/// Scene inputs one fit depends on; a result is applied only while they still match.
+/// Scene inputs a fit and the map it authorizes depend on; a result is applied
+/// only while they still match.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FitKey {
     /// Document content revision.

@@ -6,7 +6,7 @@ use occluview_contact::{
 };
 
 use super::super::SceneContext;
-use crate::contact::state::{field_value_at, reading_of};
+use crate::contact::{field_value_at, reading_of};
 use crate::ui::ui_theme;
 
 const READOUT_OFFSET: f32 = 14.0;
@@ -40,7 +40,7 @@ impl SceneContext<'_> {
         let (Some(camera), Some(scene)) = (self.render.camera, self.document.scene.as_ref()) else {
             return;
         };
-        // Either side can provide the readout; pick each layer independently.
+        // Either layer can carry the readout; the first measured hit wins.
         let mut read = None;
         for layer in [pair.subject, pair.antagonist] {
             let (Some(entry), Some(field)) = (

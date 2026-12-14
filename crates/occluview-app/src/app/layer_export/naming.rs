@@ -7,7 +7,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// Destinations for a batch export, one per layer, unique within `directory`
-/// regardless of case and including names already on disk. A clash gets
+/// regardless of case and among names already on disk when the directory can be read. A clash gets
 /// " (2)", " (3)", ... before the extension. `stem` is a bare file name.
 pub(in crate::app) fn unique_layer_export_paths(
     directory: &Path,
@@ -39,6 +39,7 @@ fn existing_file_names(directory: &Path) -> HashSet<String> {
         .collect()
 }
 
+/// Export name stem: the source file's stem, else the mesh name, else a numbered fallback.
 pub(in crate::app) fn default_layer_export_stem(
     paths: &[PathBuf],
     scene: &Scene,
@@ -74,6 +75,7 @@ fn strip_repeated_export_suffix(mut stem: String, format: MeshWriteFormat) -> St
     stem
 }
 
+/// Add the default extension when missing, then collapse an extension the dialog appended twice.
 pub(in crate::app) fn normalize_layer_export_path(
     path: PathBuf,
     fallback_format: MeshWriteFormat,
@@ -144,7 +146,7 @@ pub(super) fn default_layer_export_name(
     format!("{stem}-edited.{}", mesh_write_extension(format))
 }
 
-pub(in crate::app) fn sanitize_filename_stem(raw: &str) -> String {
+pub(super) fn sanitize_filename_stem(raw: &str) -> String {
     let cleaned = raw
         .trim()
         .chars()

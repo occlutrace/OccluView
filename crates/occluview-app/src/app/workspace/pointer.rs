@@ -6,7 +6,6 @@ use super::id::{PaneId, SceneKey};
 use super::input::{GestureKind, GestureOwner, PaneTarget, PointerButtons, PressResult};
 use super::layout::WorkspaceLayout;
 use super::pane_geometry::pane_header_rect;
-use crate::app::align::drag::rollback_align_drag;
 use crate::app::OccluViewApp;
 
 #[derive(Clone)]
@@ -104,36 +103,35 @@ impl OccluViewApp {
                         .input
                         .suppress_non_primary_buttons_until_release(buttons);
                 } else if in_layers_panel {
-                    let _ =
-                        self.workspace
-                            .input
-                            .primary_pressed(active, GestureKind::LayerDrag, None);
+                    let _ = self
+                        .workspace
+                        .input
+                        .primary_pressed(active, GestureKind::LayerDrag);
                     self.workspace
                         .input
                         .suppress_non_primary_buttons_until_release(buttons);
                 } else if in_workspace_chrome {
-                    let _ = self.workspace.input.primary_pressed(
-                        active,
-                        GestureKind::WorkspaceControl,
-                        None,
-                    );
+                    let _ = self
+                        .workspace
+                        .input
+                        .primary_pressed(active, GestureKind::WorkspaceControl);
                     self.workspace
                         .input
                         .suppress_non_primary_buttons_until_release(buttons);
                 } else if over_noncentral_ui
                     || (target.is_none() && frame.workspace_rect.contains(pointer))
                 {
-                    let _ =
-                        self.workspace
-                            .input
-                            .primary_pressed(active, GestureKind::UiControl, None);
+                    let _ = self
+                        .workspace
+                        .input
+                        .primary_pressed(active, GestureKind::UiControl);
                     self.workspace
                         .input
                         .suppress_non_primary_buttons_until_release(buttons);
                 } else if let Some(target) = target {
                     let kind = self.primary_gesture_kind(target.scene);
                     if matches!(
-                        self.workspace.input.primary_pressed(target, kind, None),
+                        self.workspace.input.primary_pressed(target, kind),
                         PressResult::ActivateOnly(_)
                     ) {
                         self.workspace
@@ -301,7 +299,7 @@ impl OccluViewApp {
             },
             GestureKind::AlignDrag => match reason {
                 GestureCancelReason::Escape => scene.cancel_align_session(ctx),
-                GestureCancelReason::FocusLost => rollback_align_drag(&mut scene),
+                GestureCancelReason::FocusLost => scene.rollback_align_drag(),
             },
             GestureKind::CameraPan
             | GestureKind::Click
@@ -393,7 +391,8 @@ fn pointer_buttons(input: &egui::InputState) -> PointerButtons {
     }
 }
 
-/// Whether the workspace handles Escape: cancelable gestures and layer drags only.
+/// Whether the workspace consumes Escape: any captured gesture other than a plain click,
+/// or a layer drag with no captured gesture.
 pub(super) fn workspace_owns_escape(layer_drag_active: bool, owner: Option<GestureOwner>) -> bool {
     let owner_needs_cancel = owner.is_some_and(|owner| {
         matches!(

@@ -1,5 +1,4 @@
-//! Delaunay predicates and quad parameterization for cap triangulations: the in-circle
-//! verdict with a relative tie band, and the 3D quad projection shared by the Lawson paths.
+//! Delaunay predicates and quad parameterization for cap triangulations.
 
 use glam::{Vec2, Vec3};
 
@@ -9,7 +8,6 @@ pub(super) fn apex_of(triangle: [usize; 3], u: usize, v: usize) -> Option<usize>
         .find(|&vertex| vertex != u && vertex != v)
 }
 
-/// Replace the corner of `triangle` equal to `edge.1` with `new_apex`; unchanged when it is absent.
 pub(super) fn replace_edge_apex(
     triangle: [usize; 3],
     edge: (usize, usize),
@@ -25,22 +23,19 @@ pub(super) fn replace_edge_apex(
     result
 }
 
-/// Twice the signed area of `triangle` in the plane; the sign encodes winding.
 pub(super) fn double_signed_area(uv: &[Vec2], triangle: [usize; 3]) -> f32 {
     let [a, b, c] = triangle.map(|index| uv[index]);
     (b - a).perp_dot(c - a)
 }
 
-/// Position of a fourth point against a triangle's circumcircle; `Tie` covers the band
-/// where the determinant is within floating-point noise.
+/// Position of a fourth point against a triangle's circumcircle.
 pub(super) enum CircleVerdict {
     Inside,
     Outside,
     Tie,
 }
 
-/// In-circle determinant with a relative tie band, since the determinant scales
-/// with the quad size. The sign is taken against the triangle's winding.
+/// In-circle determinant with a relative tie band, signed by the triangle's winding.
 pub(super) fn circumcircle_verdict(
     tri_a: Vec2,
     tri_b: Vec2,
@@ -68,8 +63,7 @@ pub(super) fn circumcircle_verdict(
     }
 }
 
-/// Project the quad `u -> apex1 -> v -> apex2` into its own tangent plane.
-/// `None` when the `u`-`v` diagonal, the normal, or the basis is degenerate.
+/// Project `u -> apex1 -> v -> apex2` into its own tangent plane; `None` when degenerate.
 pub(super) fn quad_from_positions(
     positions: &[Vec3],
     u: usize,
@@ -111,7 +105,6 @@ pub(super) fn quad_from_positions(
     normalized_quad([project(pu), project(pv), project(pa1), project(pa2)])
 }
 
-/// Translate to the first corner and divide by the largest extent; `None` if degenerate.
 pub(super) fn normalized_quad(points: [Vec2; 4]) -> Option<[Vec2; 4]> {
     let origin = points[0];
     let extent = points

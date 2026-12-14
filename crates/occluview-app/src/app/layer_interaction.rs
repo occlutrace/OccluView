@@ -459,7 +459,7 @@ impl SceneContext<'_> {
             contacts: self.tools.contacts.pair().is_some_and(|pair| {
                 pair.subject == hit.layer_id || pair.antagonist == hit.layer_id
             }),
-            can_read_contacts: crate::contact::state::can_read_contacts(&scene, hit.layer_id),
+            can_read_contacts: crate::contact::can_read_contacts(&scene, hit.layer_id),
         })
     }
 
@@ -477,7 +477,7 @@ impl SceneContext<'_> {
         let readable = scene
             .meshes()
             .iter()
-            .map(|entry| crate::contact::state::can_read_contacts(scene, entry.id()))
+            .map(|entry| crate::contact::can_read_contacts(scene, entry.id()))
             .collect();
         (marked, readable)
     }

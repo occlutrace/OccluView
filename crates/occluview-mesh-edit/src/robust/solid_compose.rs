@@ -5,9 +5,7 @@ use manifold_csg::Manifold;
 use super::disjoint_set::DisjointSet;
 use super::{invalid_input, kernel_error, RobustCsgError};
 
-/// Clusters shells whose intersection has positive volume and unions each
-/// cluster. Empty input, a bounds/manifold length mismatch, kernel errors, and
-/// non-finite overlap volumes are refused.
+/// Unions shells that overlap with positive volume; refuses inconsistent inventory or non-finite volumes.
 pub(super) fn union_overlapping_clusters(
     manifolds: &[Manifold],
     bounds: &[([f64; 3], [f64; 3])],
@@ -55,8 +53,6 @@ pub(super) fn union_overlapping_clusters(
         .collect()
 }
 
-/// Subtracts each inward shell from the one cluster that fully contains it; a
-/// partial or dual fit is refused.
 pub(super) fn subtract_contained_voids(
     mut solids: Vec<Manifold>,
     voids: Vec<(usize, Manifold)>,
@@ -76,8 +72,6 @@ pub(super) fn subtract_contained_voids(
     Ok(solids)
 }
 
-/// Index of the unique solid that fully contains the void; none, several, or
-/// a partial overlap is an error.
 fn find_void_container(
     shell_index: usize,
     void: &Manifold,
@@ -90,7 +84,6 @@ fn find_void_container(
             "inward shell has no positive volume",
         ));
     }
-    // Tolerance as a fraction of the void volume.
     let tolerance = void_volume * 1.0e-8;
     let mut container = None;
     for (index, solid) in solids.iter().enumerate() {
@@ -132,7 +125,6 @@ fn ambiguous_void(shell: usize, reason: &str) -> RobustCsgError {
     }
 }
 
-/// Strict overlap on every axis; touching bounds do not overlap.
 fn bounds_overlap_with_positive_volume(
     left: ([f64; 3], [f64; 3]),
     right: ([f64; 3], [f64; 3]),

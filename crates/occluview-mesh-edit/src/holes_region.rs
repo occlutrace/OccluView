@@ -10,17 +10,13 @@ use super::topology::canonical_position_key;
 use super::holes::CappedSurface;
 use super::{EditVertex, FaceSelection, MeshEditBuffers};
 
-/// Rim reach past the marked faces' bounding box, in mean marked edge lengths.
-/// `from_selection` adds [`EDGE_RINGS`] to it so a cap has ring support.
+/// Rim reach past the marked faces, in mean marked edge lengths.
 const MARK_REACH_MEAN_EDGES: f32 = 8.0;
 
-/// Face rings counted inward from the region border. Ring 0 crosses the border;
-/// a face at this ring or deeper counts as inside the region.
+/// Inward face rings counted from the border; ring 0 crosses it.
 const EDGE_RINGS: u8 = 3;
 
-/// Flags for the faces of the region mesh a mark was built for: marked, and rings
-/// from the region border capped at [`EDGE_RINGS`]. Indexed by triangle position;
-/// [`Self::retain_faces`] keeps both vectors aligned.
+/// Per-face flags of the region mesh: marked, and rings from the border.
 pub(super) struct MarkedFaces {
     marked: Vec<bool>,
     from_edge: Vec<u8>,
@@ -31,25 +27,22 @@ impl MarkedFaces {
         FaceSelection::new(self.marked.clone())
     }
 
-    /// Whether the region face at `triangle` is marked.
     pub(super) fn is_marked(&self, triangle: usize) -> bool {
         self.marked.get(triangle) == Some(&true)
     }
 
-    /// Whether the face lies at least [`EDGE_RINGS`] rings inside the region border.
+    /// Whether the face lies at least [`EDGE_RINGS`] rings inside the border.
     pub(super) fn is_inside(&self, triangle: usize) -> bool {
         self.from_edge
             .get(triangle)
             .is_some_and(|&ring| ring >= EDGE_RINGS)
     }
 
-    /// Whether the face crosses the region border.
     pub(super) fn is_at_edge(&self, triangle: usize) -> bool {
         self.from_edge.get(triangle) == Some(&0)
     }
 
-    /// Keep the faces `keep` marks, in triangle order; faces past the slice are kept.
-    /// Keeps `marked` and `from_edge` aligned with the mesh that remains.
+    /// Keep the faces `keep` marks; faces past the slice are kept. Both vectors stay aligned.
     pub(super) fn retain_faces(&mut self, keep: &[bool]) {
         let mut kept = keep.iter();
         self.marked.retain(|_| kept.next().copied().unwrap_or(true));
@@ -58,12 +51,10 @@ impl MarkedFaces {
             .retain(|_| kept.next().copied().unwrap_or(true));
     }
 
-    /// Per vertex of `mesh`, whether it is a corner of a marked face.
     pub(super) fn marked_corners(&self, mesh: &MeshEditBuffers) -> Vec<bool> {
         corners_of(mesh, self.marked.iter().copied())
     }
 
-    /// Per vertex of `mesh`, whether it is a corner of a face crossing the region border.
     pub(super) fn edge_corners(&self, mesh: &MeshEditBuffers) -> Vec<bool> {
         corners_of(mesh, self.from_edge.iter().map(|&ring| ring == 0))
     }
@@ -88,8 +79,7 @@ fn corners_of(mesh: &MeshEditBuffers, wanted: impl Iterator<Item = bool>) -> Vec
     corners
 }
 
-/// A mesh cut out around a selection: the marked faces and the surface within a
-/// cap's reach, kept with the map back into the source mesh.
+/// A mesh cut out around a selection, with the map back into the source mesh.
 pub(super) struct MarkedRegion {
     pub(super) mesh: MeshEditBuffers,
     scan_triangles: Vec<usize>,
@@ -98,12 +88,9 @@ pub(super) struct MarkedRegion {
 }
 
 impl MarkedRegion {
-    /// Cut out the region a selection can cap: every marked face and every face with
-    /// a corner inside the marked faces' bounding box grown by
-    /// [`MARK_REACH_MEAN_EDGES`] plus [`EDGE_RINGS`] mean marked edge lengths. The
-    /// selection has one entry per source triangle. Corners that are not finite do
-    /// not grow the box; when the mean marked edge length is zero or not finite the
-    /// box is unbounded. Region vertices keep their source order.
+    /// Cut out every marked face plus the faces within a cap's reach. The selection has
+    /// one entry per source triangle; non-finite corners do not grow the box, and a
+    /// non-finite or zero mean edge length leaves it unbounded.
     pub(super) fn from_selection(
         mesh: &MeshEditBuffers,
         selection: &FaceSelection,
@@ -190,9 +177,8 @@ impl MarkedRegion {
         (region, faces)
     }
 
-    /// Put a capped region back into the scan; scan triangle order is kept and caps follow.
-    /// Rewritten region triangles take their vertices' normals from the capped mesh; a
-    /// face that crossed the region border keeps its scan indices unchanged.
+    /// Put a capped region back into the scan; caps follow it and scan order is kept.
+    /// Region triangles take their normals from the capped mesh.
     pub(super) fn splice(&self, mesh: &MeshEditBuffers, capped: CappedSurface) -> CappedSurface {
         let scan_vertices = mesh.vertices.len();
         let region_vertices = self.scan_vertices.len();
@@ -259,7 +245,6 @@ fn rings_from_edge(mesh: &MeshEditBuffers, triangles: &[usize], at_edge: &[bool]
     }
 
     let corners = mesh.indices.as_chunks::<3>().0;
-    // Corners sorted by position, so equal positions form a run.
     let mut by_position: Vec<([u32; 3], usize)> = triangles
         .iter()
         .enumerate()
@@ -365,8 +350,7 @@ pub(crate) fn hole_leftovers(
                 }
             }
         }
-        // A rag hangs on marked faces, has at least as much open boundary as joined
-        // boundary, does not reach the region edge, and sits inside a hole's box.
+        // A rag hangs on marked faces, has open >= joined boundary, and sits inside a hole.
         let in_a_hole = holes
             .iter()
             .any(|&(hole_lo, hole_hi)| lo.cmpge(hole_lo).all() && hi.cmple(hole_hi).all());

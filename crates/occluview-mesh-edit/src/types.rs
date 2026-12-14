@@ -1,6 +1,6 @@
 use super::MeshEditError;
 
-/// Product-neutral vertex payload. Kernels must not weld by position alone.
+/// Product-neutral vertex payload; do not weld by position alone.
 #[derive(Copy, Clone, Debug, Default, PartialEq)]
 pub struct EditVertex {
     /// Position in mesh space, in millimeters.
@@ -9,7 +9,7 @@ pub struct EditVertex {
     pub normal: [f32; 3],
     /// sRGBA, packed 0..=255; white often means no color.
     pub color: [u8; 4],
-    /// Texture coordinates, `(u, v)`.
+    /// Texture coordinates.
     pub uv: [f32; 2],
 }
 
@@ -109,10 +109,9 @@ impl Default for MeshEditOptions {
 }
 
 impl MeshEditOptions {
-    /// Validate option values; [`MeshEditError::InvalidOptions`] when nonsensical.
+    /// Validate option values.
     ///
     /// # Errors
-    ///
     /// Returns [`MeshEditError::InvalidOptions`] when `max_boundary_loop` is zero or `max_rim_perimeter_mm` is not finite and positive.
     pub fn validate(self) -> Result<Self, MeshEditError> {
         if self.max_boundary_loop == 0 {
@@ -134,7 +133,6 @@ impl MeshEditOptions {
 /// Per-triangle selection mask.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FaceSelection {
-    /// One flag per triangle; `true` means selected.
     selected_faces: Vec<bool>,
 }
 
@@ -172,10 +170,9 @@ impl FaceSelection {
             .count()
     }
 
-    /// Require one entry per triangle; [`MeshEditError::InvalidSelectionLength`] on mismatch.
+    /// Require one entry per triangle.
     ///
     /// # Errors
-    ///
     /// Returns [`MeshEditError::InvalidSelectionLength`] when the mask length differs from `triangle_count`.
     pub fn validate_for_triangle_count(&self, triangle_count: usize) -> Result<(), MeshEditError> {
         let actual = self.len();

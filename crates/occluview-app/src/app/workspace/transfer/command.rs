@@ -2,9 +2,7 @@
 
 use super::record::{transfer_payload_bytes, MoveDirection, TransferIntent};
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
-use crate::app::workspace::history::{
-    AutoCreatedDestination, HistoryNavigateError, HistoryRecordError,
-};
+use crate::app::workspace::history::{AutoCreatedDestination, HistoryRecordError};
 use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::layout::WorkspaceLayout;
 use crate::app::workspace::state::SceneSession;
@@ -23,48 +21,8 @@ impl OccluViewApp {
         destination: TransferDestination,
         layers: LayerIds,
     ) -> Result<(), String> {
-        if self.ui.command_dialog_open() {
-            return Err(self
-                .ui
-                .locale
-                .tr(crate::i18n::message_id!("workspace-close-dialog")));
-        }
-        if self.workspace.input.capture().is_some() {
-            return Err(self
-                .ui
-                .locale
-                .tr(crate::i18n::message_id!("workspace-wait-gesture")));
-        }
-
         let active_before = self.workspace.input.active().scene;
-        let source_index = self
-            .workspace
-            .scenes
-            .iter()
-            .position(|scene| scene.key == source)
-            .ok_or_else(|| {
-                self.ui
-                    .locale
-                    .tr(crate::i18n::message_id!("workspace-stale-target"))
-            })?;
-        if self.loader.has_work_for(source) {
-            return Err(self
-                .ui
-                .locale
-                .tr(crate::i18n::message_id!("workspace-wait-load")));
-        }
-        self.ensure_transfer_ready(source)?;
-        if !self
-            .workspace
-            .scenes
-            .iter()
-            .any(|scene| scene.key == active_before)
-        {
-            return Err(self
-                .ui
-                .locale
-                .tr(crate::i18n::message_id!("workspace-stale-target")));
-        }
+        let source_index = self.preflight_transfer(source, active_before)?;
 
         let (destination_key, auto_created) = match destination {
             TransferDestination::Existing(key) => {
@@ -212,7 +170,7 @@ impl OccluViewApp {
             .borrow_mut()
             .commit_transfer(history_id);
         if let Err(error) = commit_result {
-            // The reservation makes this commit infallible after preflight.
+            // A commit error means the journal changed after the reservation; undo the applied move before returning.
             let rollback = self.apply_transfer_transaction(&record, MoveDirection::Undo);
             self.workspace
                 .history
@@ -246,6 +204,58 @@ impl OccluViewApp {
         Ok(())
     }
 
+    /// Rejects a transfer while a dialog, gesture, load, or unsaved edit blocks the source;
+    /// returns the source scene index.
+    fn preflight_transfer(
+        &self,
+        source: SceneKey,
+        active_before: SceneKey,
+    ) -> Result<usize, String> {
+        if self.ui.command_dialog_open() {
+            return Err(self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("workspace-close-dialog")));
+        }
+        if self.workspace.input.capture().is_some() {
+            return Err(self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("workspace-wait-gesture")));
+        }
+
+        let source_index = self
+            .workspace
+            .scenes
+            .iter()
+            .position(|scene| scene.key == source)
+            .ok_or_else(|| {
+                self.ui
+                    .locale
+                    .tr(crate::i18n::message_id!("workspace-stale-target"))
+            })?;
+        if self.loader.has_work_for(source) {
+            return Err(self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("workspace-wait-load")));
+        }
+        self.ensure_transfer_ready(source)?;
+        if !self
+            .workspace
+            .scenes
+            .iter()
+            .any(|scene| scene.key == active_before)
+        {
+            return Err(self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("workspace-stale-target")));
+        }
+
+        Ok(source_index)
+    }
+
     pub(super) fn ensure_transfer_ready(&self, key: SceneKey) -> Result<(), String> {
         let scene = self
             .workspace
@@ -277,7 +287,7 @@ impl OccluViewApp {
                 .align
                 .worker
                 .as_ref()
-                .is_some_and(crate::align::align_worker::AlignWorker::is_busy)
+                .is_some_and(crate::align::worker::AlignWorker::is_busy)
             || scene.document.unsaved_sculpt_stroke
             || scene.tools.sculpt.is_busy()
             || scene.tools.bridge_split_active()
@@ -350,23 +360,6 @@ fn history_error_text(error: HistoryRecordError, locale: &crate::i18n::LocaleMan
         HistoryRecordError::SameSceneTransfer => "Choose another scene for the layer.".to_owned(),
         HistoryRecordError::UnknownCommand(_) => {
             locale.tr(crate::i18n::message_id!("workspace-stale-target"))
-        }
-    }
-}
-
-pub(super) fn navigation_error_text(
-    error: HistoryNavigateError,
-    locale: &crate::i18n::LocaleManager,
-) -> String {
-    match error {
-        HistoryNavigateError::EditSessionActive(_) => {
-            locale.tr(crate::i18n::message_id!("workspace-wait-edit"))
-        }
-        HistoryNavigateError::SceneClosed(_) | HistoryNavigateError::UnknownCommand(_) => {
-            locale.tr(crate::i18n::message_id!("workspace-stale-target"))
-        }
-        HistoryNavigateError::CommandNotAtHead(_) => {
-            locale.tr(crate::i18n::message_id!("workspace-history-order"))
         }
     }
 }

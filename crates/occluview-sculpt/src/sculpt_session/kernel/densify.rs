@@ -1,15 +1,13 @@
 //! Densify: the split stage of the isotropic cycle, run under the live dab.
 //!
-//! Edges over the policy target split at their f32-rounded midpoint, so no
-//! existing vertex moves. The journal records each rewire, appended face and
-//! minted vertex; adjacency rows are derived from the faces and never journaled.
+//! Edges over the target split at their f32-rounded midpoint, so no existing
+//! vertex moves. The journal records rewires, appended faces and minted vertices.
 
 use super::*;
 use super::topology_journal::{TopoAddedVert, TopoRewire};
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-/// One incident face of the edge being split; `pair` is the directed group pair
-/// that starts at corner `slot` of `corners`.
+/// One incident face of the edge being split.
 #[derive(Clone, Copy)]
 struct EdgeSplitFace {
     tri: u32,
@@ -135,8 +133,7 @@ impl SculptSession {
             self.tris[offset] = in_place[0];
             self.tris[offset + 1] = in_place[1];
             self.tris[offset + 2] = in_place[2];
-            // Recompute from the written vertices so soup duplicates agree with
-            // topology.
+            // Recompute from the written vertices so soup duplicates agree.
             let written = [
                 self.topology.group_of(in_place[0]),
                 self.topology.group_of(in_place[1]),
@@ -201,8 +198,7 @@ impl SculptSession {
         Self::refresh_neighbor_rows(&mut self.topology, &scope);
     }
 
-    /// Validate both children against the live parent; `u32::MAX` stands for the split
-    /// vertex, measured at `mid`.
+    /// Validate both children against the live parent; `u32::MAX` means the split vertex.
     fn split_children_pass_quality(
         &self,
         plan: &[EdgeSplitFace],
@@ -265,8 +261,7 @@ impl SculptSession {
         found
     }
 
-    /// Split welded edge (a, b) at its midpoint; returns the new or welded group. A
-    /// child below the quality floor refuses the whole edge.
+    /// Split welded edge (a, b) at its midpoint; `None` when a child falls below the floor.
     #[allow(clippy::too_many_arguments)]
     fn split_welded_edge(
         &mut self,
@@ -347,12 +342,10 @@ impl SculptSession {
         ]);
         let group = self.topology.append_group(vertex);
         self.grow_group_slot();
-        // The child inherits the edge's sheet component.
         self.sheet_component[group as usize] = self.sheet_component[a_group as usize];
         self.inherit_stroke_normal(group, a_group, b_group);
         self.inherit_wall_reading(group, a_group, b_group);
-        // Record the vertex before the rewires that reference it; finalize fills
-        // its evidence.
+        // Record the vertex before the rewires that reference it.
         let record = journal.added_verts.len() as u32;
         journal.push_added_vert(TopoAddedVert {
             vertex,
@@ -388,8 +381,7 @@ impl SculptSession {
             && self.topology.neighbors(existing).contains(&b)
     }
 
-    /// Split footprint edges longer than the dab target, longest first, within the
-    /// per-dab operation and journal budgets; minted groups join the footprint.
+    /// Split footprint edges longer than the dab target, longest first, within budget.
     #[allow(clippy::too_many_lines)]
     pub(super) fn split_footprint_edges(
         &mut self,
@@ -404,8 +396,7 @@ impl SculptSession {
         if target <= 1e-9 {
             return;
         }
-        // Groups retired before this stroke stay in the array; offset them so growth
-        // counts only live groups added since stroke start.
+        // Offset retired groups so growth counts only live groups added this stroke.
         let stroke_base = journal.base_groups.saturating_sub(self.stroke_retired_base);
         if policy.remaining_group_growth(
             self.live_group_count(),
@@ -468,7 +459,7 @@ impl SculptSession {
                     {
                         continue;
                     }
-                    // The budget is checked before each split; only the length test runs in this scan.
+                    // Budget is checked before each split; this scan tests length only.
                     let length = (self.group_v(group) - self.group_v(neighbor)).length();
                     if !policy.should_split(length, target) {
                         continue;
@@ -543,7 +534,6 @@ impl SculptSession {
         if fresh.is_empty() && new_tris.is_empty() {
             return;
         }
-        // Per-triangle slots for every appended face id.
         while (self.tri_marks.len() as u32) < self.topology.triangle_len() {
             self.tri_marks.push(0);
             self.ray_test_marks.push(0);
@@ -564,7 +554,6 @@ impl SculptSession {
                     .update_triangles(&self.verts, &self.tris, &rewired);
             }
         }
-        // Finalize minted groups: normal, area, budget, grid slot, journal evidence.
         for &(group, a, b, record) in &fresh {
             let mut sum = DVec3::ZERO;
             let mut area = 0.0f64;
@@ -612,7 +601,6 @@ impl SculptSession {
                 entry.component = self.sheet_component[group as usize];
             }
         }
-        // Refresh areas and normals before the next solve.
         {
             let fresh_groups: Vec<u32> = fresh.iter().map(|(group, _, _, _)| *group).collect();
             let scope = self.collect_normal_scope(&fresh_groups);

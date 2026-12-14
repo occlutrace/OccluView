@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use super::super::SceneContext;
-use super::geometry::is_sculptable;
-use super::wheel;
-use super::wheel::apply_sculpt_wheel_settings;
-use crate::sculpt::tool::uniform_scale_factor;
-use crate::sculpt::worker::SculptWorker;
 use eframe::egui;
-use occluview_core::SceneMeshId;
+use occluview_core::{Scene, SceneMeshId};
+
+use crate::sculpt::tool::{is_sculptable, uniform_scale_factor};
+use crate::sculpt::worker::SculptWorker;
+
+use super::super::SceneContext;
+use super::wheel::{self, apply_sculpt_wheel_settings};
 
 impl SceneContext<'_> {
     /// Ensures a worker session: `true` when one is ready; otherwise starts preparation and
@@ -17,7 +17,7 @@ impl SceneContext<'_> {
     /// or a transform that is not a positive uniform scale also returns `false`.
     pub(super) fn ensure_sculpt_session_for_layer(
         &mut self,
-        scene: &Arc<occluview_core::Scene>,
+        scene: &Arc<Scene>,
         index: usize,
         layer_id: SceneMeshId,
     ) -> bool {

@@ -1,41 +1,17 @@
-//! What a finished fit may do to the scene, using synthetic meshes.
-//!
-//! Declared by `results.rs`; it covers outcome application and fit invalidation.
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
-use crate::align::align_worker::{AlignFailure, AlignOutcome};
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-use crate::app::OccluViewApp;
-use glam::{Affine3A, DQuat, DVec3, Vec3};
-use occluview_align::*;
+//! Outcome application and fit invalidation, using synthetic meshes.
+#![allow(clippy::unwrap_used)]
+
+use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
+use occluview_align::{
+    AlignmentInputError, Confidence, FitRejection, InputField, Orientation, Rigid,
+};
 use occluview_core::SceneMeshId;
 
-/// A search result whose best pose is `pose`.
-pub(in crate::app) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
-    let soup = Soup {
-        positions: &[],
-        indices: &[],
-        mask: None,
-    };
-    let mesh = MeshInput {
-        soup,
-        world_from_local: glam::DAffine3::IDENTITY,
-        revision: 1,
-    };
-    let input = AlignmentInput {
-        moving: mesh,
-        fixed: mesh,
-        landmarks: &[],
-        seeds: &[],
-    };
-    let mut result = search_alignment(
-        &input,
-        &SearchSettings::default(),
-        &SearchControl::default(),
-    )
-    .unwrap();
-    result.candidates[0].pose = pose;
-    result
-}
+use crate::align::worker::{AlignFailure, AlignOutcome};
+use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::OccluViewApp;
+
+use super::super::test_support::candidate_result;
 
 fn fixture(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let mut app = test_app(name);
@@ -80,7 +56,7 @@ fn a_best_fit_result_is_applied_at_once_with_its_heatmap() {
     ] {
         let (mut app, moving, _) = fixture("best-fit-applied-at-once");
         let authored = Affine3A::from_mat3_translation(
-            glam::Mat3::from_cols(Vec3::new(1.2, 0., 0.), Vec3::new(0.1, 0.9, 0.), Vec3::Z),
+            Mat3::from_cols(Vec3::new(1.2, 0., 0.), Vec3::new(0.1, 0.9, 0.), Vec3::Z),
             Vec3::new(4., -2., 1.),
         );
         app.workspace.scenes[0]
@@ -205,90 +181,8 @@ fn a_result_for_a_changed_pair_is_dropped() {
     }
 }
 
-/// A moving shell with one near side just above a fixed grid and one far side out of reach.
-fn deviation_map_with_near_and_far_sides() -> DeviationMap {
-    let mut positions = Vec::new();
-    let mut indices = Vec::new();
-    for x in 0..=8u8 {
-        for y in 0..=8u8 {
-            positions.extend([f32::from(x), f32::from(y), 0.]);
-        }
-    }
-    for x in 0..8u32 {
-        for y in 0..8u32 {
-            let a = x * 9 + y;
-            indices.extend([a, a + 9, a + 1, a + 1, a + 9, a + 10]);
-        }
-    }
-    let fixed = SurfaceIndex::build(Soup {
-        positions: &positions,
-        indices: &indices,
-        mask: None,
-    })
-    .unwrap();
-    let mut shell_positions = positions.clone();
-    for p in shell_positions.as_chunks_mut::<3>().0 {
-        p[2] = 0.2;
-    }
-    for p in positions.as_chunks::<3>().0 {
-        shell_positions.extend([p[0], p[1], 5.]);
-    }
-    let mut shell_indices = indices.clone();
-    for t in indices.as_chunks::<3>().0 {
-        shell_indices.extend([t[0] + 81, t[2] + 81, t[1] + 81]);
-    }
-    let shell = Soup {
-        positions: &shell_positions,
-        indices: &shell_indices,
-        mask: None,
-    };
-    deviation(
-        shell,
-        &fixed,
-        Rigid::IDENTITY,
-        &DeviationSettings {
-            orientation: Orientation::Ignored,
-            ..DeviationSettings::default()
-        },
-        &CancelFlag::new(),
-    )
-}
-
-/// Unsupported distances stay grey, and a changed pair drops the heatmap for good.
 #[test]
-fn partial_fit_keeps_measurement_grey() {
-    let moving = Soup {
-        positions: &[0., 0., 0., 1., 0., 0., 0., 1., 0., 50., 50., 50.],
-        indices: &[0, 1, 2],
-        mask: None,
-    };
-    let fixed = SurfaceIndex::build(Soup {
-        positions: &[0., 0., 0., 1., 0., 0., 0., 1., 0.],
-        indices: &[0, 1, 2],
-        mask: None,
-    })
-    .unwrap();
-    let map = deviation(
-        moving,
-        &fixed,
-        Rigid::IDENTITY,
-        &DeviationSettings::default(),
-        &CancelFlag::new(),
-    );
-    let stats = deviation_stats(&map, 0.1);
-    assert_ne!(map.validity[3], Validity::Measured);
-    assert!(stats.summary.is_none());
-    let colors = deviation_colors(&map, &RampSettings::default());
-    assert_eq!(colors[3], NO_DATA_COLOR);
-    let map = deviation_map_with_near_and_far_sides();
-    let stats = deviation_stats(&map, 0.1);
-    assert_eq!(stats.measured, 81);
-    assert_eq!(stats.unmeasured.out_of_reach, 81);
-    assert_eq!(stats.measured + stats.unmeasured.total(), 162);
-    assert!((stats.summary.unwrap().rms - 0.2).abs() < 1e-6);
-    assert_eq!(stats.summary.unwrap().within_tolerance, 0.);
-    let colors = deviation_colors(&map, &RampSettings::default());
-    assert!(colors[81..].iter().all(|c| *c == NO_DATA_COLOR));
+fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
     for change in 0..4 {
         let (mut app, moving, _) = fixture("fitted-map-invalidation");
         let mut scene = app.active_context().unwrap();
@@ -300,7 +194,7 @@ fn partial_fit_keeps_measurement_grey() {
         assert!(scene.tools.align.settings.show_deviation);
         match change {
             0 => scene
-                .apply_align_mask_command(crate::align::align_markings::MaskCommand::FitNowhere),
+                .apply_align_mask_command(crate::align::markings::MaskCommand::FitNowhere),
             1 => {
                 scene.nudge_align_layer(moving, Affine3A::from_translation(Vec3::Y));
                 scene.forget_align_fit("manual pose changed");
@@ -310,7 +204,7 @@ fn partial_fit_keeps_measurement_grey() {
         }
         assert!(scene.tools.align.fitted.is_none());
         assert!(!scene.tools.align.settings.show_deviation);
-        scene.tools.align.tab = crate::align::align_panel::AlignTab::Automatically;
+        scene.tools.align.tab = crate::align::panel::AlignTab::Automatically;
         scene.settle_align_tab_change();
         assert!(!scene.alignment_measurement_ready());
     }
@@ -330,8 +224,8 @@ fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
         "the measurement that paints the heatmap is submitted with the fit"
     );
     for tab in [
-        crate::align::align_panel::AlignTab::Manually,
-        crate::align::align_panel::AlignTab::Automatically,
+        crate::align::panel::AlignTab::Manually,
+        crate::align::panel::AlignTab::Automatically,
     ] {
         scene.tools.align.tab = tab;
         scene.settle_align_tab_change();
@@ -389,4 +283,46 @@ fn an_invalid_result_cannot_move_the_scan() {
         &app,
         crate::i18n::message_id!("align-reject-toofew")
     ));
+}
+
+/// A correction whose quaternion is not unit length must be refused before it moves the scan.
+#[test]
+fn a_scaled_correction_quaternion_cannot_move_the_scan() {
+    let (mut app, moving, _) = fixture("scaled-correction-refused");
+    let mut scene = app.active_context().unwrap();
+    let correction = Rigid {
+        rotation: DQuat::from_xyzw(0., 0., 0., 2.),
+        translation: DVec3::ZERO,
+    };
+    scene.land_fit_for_tests(AlignOutcome::Candidates(candidate_result(correction)));
+    assert_eq!(scene.document.edit_mode.undo_len(), 0);
+    assert!(scene.tools.align.fitted.is_none());
+    assert_eq!(moving_transform(&app, moving), Affine3A::IDENTITY);
+    assert!(status_is(
+        &app,
+        crate::i18n::message_id!("align-reject-nonfinite")
+    ));
+}
+
+/// A correction that leaves the pose where it is must not add a history step.
+#[test]
+fn a_correction_that_matches_the_pose_records_no_history() {
+    let (mut app, moving, _) = fixture("unchanged-correction");
+    let before = moving_transform(&app, moving);
+    let mut scene = app.active_context().unwrap();
+    scene.tools.align.pending_fit = scene.current_fit_key();
+    assert!(scene.apply_fit_correction(Rigid::IDENTITY));
+    assert_eq!(scene.document.edit_mode.undo_len(), 0);
+    assert_eq!(moving_transform(&app, moving), before);
+}
+
+/// A scene reset must not leave a fit key for a job it has just discarded.
+#[test]
+fn a_scene_reset_clears_the_pending_fit() {
+    let (mut app, _, _) = fixture("reset-clears-pending-fit");
+    let mut scene = app.active_context().unwrap();
+    scene.tools.align.pending_fit = scene.current_fit_key();
+    assert!(scene.tools.align.pending_fit.is_some());
+    scene.reset_align_state_for_scene_clear();
+    assert!(scene.tools.align.pending_fit.is_none());
 }

@@ -136,7 +136,7 @@ impl OccluViewApp {
                 );
             }
 
-            // Layers spans the whole work area but belongs to the active document.
+            // The Layers panel spans the whole work area but belongs to the active document.
             let layers_enabled = ctx.input(|input| input.focused) && !self.ui.command_dialog_open();
             ui.add_enabled_ui(layers_enabled, |ui| {
                 if let Some(mut scene) = self.active_context() {

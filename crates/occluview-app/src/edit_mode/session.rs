@@ -5,9 +5,9 @@
 
 use occluview_core::{Scene, SceneMesh};
 
+use super::checkpoint_bytes;
 use super::gesture::SelectGesture;
 use super::state::{EditModeState, LayerKey};
-use super::checkpoint_bytes;
 use super::{EditModeController, EditSessionStartFailure};
 
 impl EditModeController {
@@ -70,14 +70,15 @@ impl EditModeController {
         self.state.reset_inactive();
     }
 
-    /// Revert the whole session (Cancel) and return its baseline scene, or `None` when
-    /// no session is open.
+    /// Revert the whole session (Cancel) and return its baseline scene when the
+    /// history still stores it. `None` when no session is open or the checkpoint is
+    /// gone; in both cases the session is closed.
     pub(crate) fn cancel_edit_session(&mut self) -> Option<Scene> {
         let checkpoint_id = self.edit_checkpoint.take()?;
         let baseline = self
             .history
             .borrow_mut()
-            .cancel_edit_checkpoint(checkpoint_id)?;
+            .cancel_edit_checkpoint(checkpoint_id);
         self.selections.clear_all();
         self.active_layer_id = None;
         self.session_layer_id = None;
@@ -88,7 +89,7 @@ impl EditModeController {
         self.last_snapshot_stored = false;
         self.gesture = SelectGesture::default();
         self.state.reset_inactive();
-        Some(baseline)
+        baseline
     }
 
     pub(crate) fn is_dirty(&self) -> bool {

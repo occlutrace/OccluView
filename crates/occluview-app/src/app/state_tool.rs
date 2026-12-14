@@ -2,11 +2,8 @@
 //! mesh-editor tab. Stale worker results are rejected at the tool boundary.
 //! Selection and undo live in `DocumentState`.
 
-use eframe::egui;
-
-use occluview_core::SceneMeshId;
-
-use crate::align::align_state::AlignState;
+use super::{egui, SceneContext};
+use crate::align::state::AlignState;
 use crate::bridge_split::{BridgeSplitController, BridgeSplitMode};
 use crate::cut::cut_manipulator::CutManipulator;
 use crate::cut::cut_tool::CutTool;

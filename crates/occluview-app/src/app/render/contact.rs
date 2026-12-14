@@ -1,12 +1,13 @@
 //! Turns a finished contact reading into one layer's per-mesh uniform.
 
-use super::uniform::scene_mesh_uniform;
 use occluview_core::SceneMesh;
 use occluview_render::GpuMeshUniform;
 
-/// Per-mesh uniform for `scene_mesh`. `contact` supplies the stop ramp and
-/// stops; `None` leaves the layer unpainted. `field_width` is the field's row
-/// stride in texels and is ignored when `contact` is `None`.
+use super::uniform::scene_mesh_uniform;
+
+/// Per-mesh uniform for `scene_mesh_uniform` with the contact stop ramp and
+/// stops applied; `contact: None` leaves the layer unpainted. `field_width` is
+/// the field's row stride in texels and is ignored when `contact` is `None`.
 pub(in crate::app) fn scene_mesh_uniform_with_contact(
     scene_mesh: &SceneMesh,
     contact: Option<&occluview_contact::ContactScale>,
@@ -31,8 +32,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::float_cmp)]
 
     use glam::Vec3;
-    use occluview_core::scene::SceneMesh;
-    use occluview_core::{Mesh, Vertex};
+    use occluview_core::{Mesh, SceneMesh, Vertex};
 
     fn triangle_entry() -> SceneMesh {
         let mesh = Mesh::new(

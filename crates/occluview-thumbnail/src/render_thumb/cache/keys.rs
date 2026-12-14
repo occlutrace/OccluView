@@ -5,8 +5,7 @@ use sha2::{Digest, Sha256};
 
 use super::metadata::ThumbnailFileMetadata;
 
-/// Coalescing identity for one render: content key, output size, and background
-/// as `f64` bit patterns.
+/// Coalescing identity for one render: content key, size and background bits.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) enum ThumbnailRequestKey {
     FileContent {
@@ -29,8 +28,7 @@ pub(in crate::render_thumb) struct ThumbnailFileCacheKey {
     pub(in crate::render_thumb) modified_nanos: u128,
 }
 
-/// Content identity for copies with the same extension and bytes: format tag, length, and SHA-256.
-/// The path is not part of the key.
+/// Content identity for copies with the same extension and bytes; the path is not part of it.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::render_thumb) struct ThumbnailFileContentKey {
     format_tag: u8,
@@ -56,8 +54,7 @@ impl ThumbnailFileCacheKey {
     }
 }
 
-/// Bit patterns of the four `f64` background channels, so bit-identical backgrounds share an entry;
-/// `-0.0` and `0.0` are different keys.
+/// Bit patterns of the four background channels; `-0.0` and `0.0` are different keys.
 pub(in crate::render_thumb) fn thumbnail_background_key(background: [f64; 4]) -> [u64; 4] {
     [
         background[0].to_bits(),
@@ -67,7 +64,6 @@ pub(in crate::render_thumb) fn thumbnail_background_key(background: [f64; 4]) ->
     ]
 }
 
-/// Content key over the owned bytes: format tag, length, and SHA-256.
 pub(in crate::render_thumb) fn thumbnail_file_content_key(
     path: &Path,
     bytes: &[u8],
@@ -86,7 +82,6 @@ pub(in crate::render_thumb) fn thumbnail_file_content_key(
     }
 }
 
-/// Cache tag for a path extension; 0 when the extension is not one this build opens.
 fn thumbnail_file_format_tag(path: &Path) -> u8 {
     match path
         .extension()
@@ -125,7 +120,6 @@ fn thumbnail_kind_tag(kind: FormatKind) -> u8 {
     }
 }
 
-/// SHA-256 over the length, a zero separator byte, and the whole stream.
 fn thumbnail_bytes_fingerprint(bytes: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_le_bytes());

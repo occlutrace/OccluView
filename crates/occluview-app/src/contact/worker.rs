@@ -62,6 +62,7 @@ pub(crate) enum ContactOutcome {
     Failed(ContactFailure),
 }
 
+/// A finished job: the generation and request it answers, and what it produced.
 pub(crate) struct ContactCompletion {
     pub(crate) generation: u64,
     pub(crate) request_id: u64,
@@ -74,11 +75,13 @@ struct QueueState {
     shutdown: bool,
 }
 
+/// Job slot and wake signal; the queue lock is always taken before the running-token lock.
 struct JobQueue {
     state: Mutex<QueueState>,
     wake: Condvar,
 }
 
+/// Handle to the measurement thread, its queue, and the completions it published.
 pub(crate) struct ContactWorker {
     queue: Arc<JobQueue>,
     completions: Arc<Mutex<Vec<ContactCompletion>>>,
@@ -535,5 +538,5 @@ fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "contact_worker_tests.rs"]
+#[path = "worker_tests.rs"]
 mod tests;

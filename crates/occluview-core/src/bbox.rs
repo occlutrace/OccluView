@@ -1,8 +1,4 @@
-//! Axis-aligned bounding box used for camera framing, cut-view sizing and ray
-//! picking.
-//!
-//! Coordinates and reported sizes are in millimeters. `center`, `size` and
-//! `half_diagonal` assume a non-empty box.
+//! Axis-aligned box in millimeters for framing, cut-view sizing and ray picking.
 
 use glam::Vec3;
 
@@ -18,10 +14,9 @@ pub struct Aabb {
 }
 
 impl Aabb {
-    /// Where a ray first meets this box, or `None` on a miss. Expects a
-    /// unit-length `direction`; a component at or below `f32::EPSILON` counts as
-    /// parallel to that axis. A ray starting inside returns its own origin.
-    /// Empty boxes and non-finite input return `None`.
+    /// Where a ray first meets this box, or `None` on a miss; `direction` must be unit
+    /// length. Empty boxes and non-finite input return `None`; a ray starting inside
+    /// returns its origin.
     #[must_use]
     pub fn ray_entry(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         if self.is_empty()
@@ -107,9 +102,7 @@ impl Aabb {
         self.enclose_point(other.min).enclose_point(other.max)
     }
 
-    /// True when `min.x > max.x`, the empty state [`Aabb::EMPTY`] starts in.
-    /// The other axes are not checked, so `from_min_max` must receive ordered
-    /// corners.
+    /// True when `min.x > max.x`; the other axes are not checked.
     #[inline]
     #[must_use]
     pub fn is_empty(self) -> bool {
@@ -248,5 +241,14 @@ mod tests {
         assert!(nan_box.ray_entry(Vec3::ZERO, Vec3::X).is_none());
         assert!(box_.ray_entry(Vec3::new(f32::NAN, 0.0, 0.0), Vec3::X).is_none());
         assert!(box_.ray_entry(Vec3::ZERO, Vec3::new(0.0, f32::INFINITY, 0.0)).is_none());
+    }
+
+    #[test]
+    fn empty_box_has_no_ray_entry() {
+        let from_origin = Aabb::EMPTY.ray_entry(Vec3::ZERO, Vec3::new(0.3, 0.5, -0.8));
+        assert!(from_origin.is_none());
+        let from_elsewhere =
+            Aabb::EMPTY.ray_entry(Vec3::new(4.0, -2.0, 7.0), Vec3::new(1.1, 2.2, 3.3));
+        assert!(from_elsewhere.is_none());
     }
 }

@@ -20,7 +20,7 @@ fn first_press_on_inactive_pane_consumes_press_motion_and_release() {
     let mut input = InputArbiter::new(first);
 
     assert_eq!(
-        input.primary_pressed(second, GestureKind::SculptStroke, None),
+        input.primary_pressed(second, GestureKind::SculptStroke),
         PressResult::ActivateOnly(second)
     );
     assert_eq!(input.active(), second);
@@ -40,7 +40,7 @@ fn first_press_on_inactive_pane_consumes_press_motion_and_release() {
     );
 
     assert!(matches!(
-        input.primary_pressed(second, GestureKind::SculptStroke, None),
+        input.primary_pressed(second, GestureKind::SculptStroke),
         PressResult::Begin(_)
     ));
 }
@@ -50,7 +50,7 @@ fn captured_gesture_keeps_owner_and_defers_scene_switch_until_release() {
     let first = target(1, 1, 1);
     let second = target(2, 2, 2);
     let mut input = InputArbiter::new(first);
-    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::Lasso, None)
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::Lasso)
     else {
         panic!("active pane should start the gesture");
     };
@@ -73,7 +73,7 @@ fn escape_consumes_the_release_of_a_cancelled_press() {
     let first = target(1, 1, 1);
     let mut input = InputArbiter::new(first);
     assert!(matches!(
-        input.primary_pressed(first, GestureKind::CameraOrbit, None),
+        input.primary_pressed(first, GestureKind::CameraOrbit),
         PressResult::Begin(_)
     ));
     assert!(input
@@ -111,7 +111,7 @@ fn focus_loss_returns_owner_and_consumes_a_press_held_on_return() {
     let first = target(1, 1, 1);
     let mut input = InputArbiter::new(first);
     let PressResult::Begin(owner) =
-        input.primary_pressed(first, GestureKind::SculptStroke, None)
+        input.primary_pressed(first, GestureKind::SculptStroke)
     else {
         panic!("the focused active pane should own the stroke");
     };
@@ -131,7 +131,7 @@ fn focus_loss_returns_owner_and_consumes_a_press_held_on_return() {
         ..PointerButtons::default()
     });
     assert_eq!(
-        input.primary_pressed(first, GestureKind::SculptStroke, None),
+        input.primary_pressed(first, GestureKind::SculptStroke),
         PressResult::Suppressed
     );
     assert_eq!(input.primary_released(), ReleaseResult::Suppressed);
@@ -158,7 +158,7 @@ fn repeated_focused_frames_do_not_suppress_a_new_primary_press() {
         PointerRoute::Target(first)
     );
     assert!(matches!(
-        input.primary_pressed(first, GestureKind::SculptStroke, None),
+        input.primary_pressed(first, GestureKind::SculptStroke),
         PressResult::Begin(_)
     ));
 }
@@ -168,7 +168,7 @@ fn ui_capture_blocks_viewport_input_without_suppressing_the_control_press() {
     let first = target(1, 1, 1);
     let mut input = InputArbiter::new(first);
 
-    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::UiControl, None)
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::UiControl)
     else {
         panic!("an active floating control should capture its press");
     };

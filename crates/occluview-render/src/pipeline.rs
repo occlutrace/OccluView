@@ -1,13 +1,7 @@
-//! Mesh render pipeline state: shader modules, render pipelines, bind-group
-//! layouts and the per-renderer uniforms used by live and offscreen draws.
+//! Mesh render pipeline state: shaders, pipelines, bind-group layouts and the
+//! per-renderer uniforms used by live and offscreen draws.
 //!
-//! The mesh, transparent, point-splat, wireframe, ghost and stencil-face
-//! pipelines share one four-group layout: 0 camera, 1 mesh uniform, 2 texture
-//! and contact field, 3 clip plane. The Sculpt feedback, Sculpt tool and cap
-//! pipelines use their own layouts. Each [`Renderer`] owns its camera and
-//! Sculpt uniforms; [`Renderer::new_peer`] clones the immutable handles to make
-//! a sibling on the same device. Uncaptured wgpu errors are latched;
-//! [`Renderer::new_peer`] siblings share the latch and the fault flag.
+//! Uncaptured wgpu errors are latched and shared with peer renderers.
 
 use std::sync::{
     atomic::{AtomicBool, AtomicU32, Ordering},
@@ -54,8 +48,7 @@ pub(crate) fn drain_gpu_error(latch: &GpuErrorLatch) -> Option<String> {
     latch.lock().ok().and_then(|mut slot| slot.take())
 }
 
-/// Bind groups for the Sculpt surface feedback pass: 0 camera, 1 mesh,
-/// 2 clip plane, 3 brush uniform.
+/// Bind groups for the Sculpt surface feedback pass.
 pub(crate) struct SculptSurfaceFeedbackBindings<'a> {
     pub(crate) camera_bg: &'a wgpu::BindGroup,
     pub(crate) mesh_bg: &'a wgpu::BindGroup,
@@ -66,12 +59,12 @@ pub(crate) struct SculptSurfaceFeedbackBindings<'a> {
 const SHADER_SRC: &str = include_str!("../shaders/mesh.wgsl");
 const CAP_SHADER_SRC: &str = include_str!("../shaders/cap.wgsl");
 const SCULPT_TOOL_SHADER_SRC: &str = include_str!("../shaders/sculpt_tool.wgsl");
-/// Vertices of the two triangles that make up each point-splat quad.
+/// Vertices of the two triangles making up one point-splat quad.
 const POINT_SPLAT_VERTEX_COUNT: u32 = 6;
-/// Point-splat viewport in pixels used until `set_point_splat_viewport` runs.
+/// Viewport in pixels until `set_point_splat_viewport` runs.
 const DEFAULT_POINT_SPLAT_VIEWPORT: [f32; 2] = [1024.0, 768.0];
 
-/// Cap quad vertex layout: one `Float32x3` position per vertex, 12-byte stride.
+/// Cap quad vertex layout.
 fn cap_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
         array_stride: 12,
@@ -84,8 +77,7 @@ fn cap_vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
-/// Instance layout for one `Vertex`: position at 0, normal at 12, packed
-/// RGBA8 color at 24 and uv at 28; stride is `size_of::<Vertex>()`.
+/// Instance layout for one `Vertex`.
 fn point_instance_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
         array_stride: size_of::<Vertex>() as u64,
@@ -115,9 +107,8 @@ fn point_instance_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
-/// Long-lived GPU state for one viewport or offscreen renderer: device, queue,
-/// shader pipelines, bind-group layouts and the camera and Sculpt uniforms.
-/// Uniform writes go through `&self` and are ordered before later submissions.
+/// Long-lived GPU state for one viewport or offscreen renderer. Uniform writes go
+/// through `&self` and are ordered before later submissions.
 pub struct Renderer {
     pub(crate) device: Arc<wgpu::Device>,
     pub(crate) queue: Arc<wgpu::Queue>,
@@ -163,8 +154,7 @@ pub struct Renderer {
     pub(crate) disabled_clip_bind_group: wgpu::BindGroup,
 
     pub(crate) depth_format: wgpu::TextureFormat,
-    /// Stencil three-pass cap: back faces increment, front faces decrement,
-    /// then the cap polygon tests NotEqual(0).
+    /// Stencil three-pass cap: back faces increment, front faces decrement, then the cap polygon tests NotEqual(0).
     pub(crate) stencil_back_faces_pipeline: wgpu::RenderPipeline,
     pub(crate) stencil_front_faces_pipeline: wgpu::RenderPipeline,
     pub(crate) cap_pipeline: wgpu::RenderPipeline,
@@ -177,9 +167,8 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// Upload the camera uniform with the point-splat viewport size written into
-    /// `pad0` and `pad1`. Call `set_point_splat_viewport` first; this call reads
-    /// the size it recorded.
+    /// Upload the camera uniform with the point-splat viewport size in `pad0` and
+    /// `pad1`; call `set_point_splat_viewport` first.
     pub fn set_camera(&self, camera: &GpuCamera) {
         let mut camera = *camera;
         camera.pad0 = f32::from_bits(self.point_splat_viewport_width_bits.load(Ordering::Relaxed));
@@ -213,7 +202,6 @@ impl Renderer {
         })
     }
 
-    /// Create a buffer sized for one mesh uniform.
     pub(crate) fn mesh_uniform_buffer(&self) -> wgpu::Buffer {
         self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("occluview mesh uniform"),
@@ -223,7 +211,6 @@ impl Renderer {
         })
     }
 
-    /// Create a group-1 bind group over `uniform_buffer`.
     pub(crate) fn mesh_bind_group(&self, uniform_buffer: &wgpu::Buffer) -> wgpu::BindGroup {
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("occluview mesh bind group"),
@@ -262,7 +249,6 @@ impl Renderer {
         })
     }
 
-    /// Upload the sculpt brush uniform.
     pub(crate) fn set_sculpt_brush(&self, brush: &SculptBrushUniform) {
         self.queue
             .write_buffer(&self.sculpt_brush_buffer, 0, bytemuck::bytes_of(brush));
@@ -319,7 +305,6 @@ impl Renderer {
         );
     }
 
-    /// Draw only mesh edges through the wireframe pipeline.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_wireframe(
         &self,
@@ -338,8 +323,7 @@ impl Renderer {
         mesh.draw_wireframe(rpass);
     }
 
-    /// Draw the cut-away side of a triangle mesh as a translucent ghost, after
-    /// the opaque pass.
+    /// Draw the cut-away side of a triangle mesh as a translucent ghost.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_ghost(
         &self,
@@ -447,8 +431,7 @@ impl Renderer {
         }
     }
 
-    /// Maximum 2D texture dimension this device accepts, in texels; may be
-    /// below the requested size.
+    /// Maximum 2D texture dimension this device accepts, in texels.
     #[must_use]
     pub fn granted_texture_dimension(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d
@@ -505,7 +488,6 @@ impl Renderer {
         self.depth_format
     }
 
-    /// Multisample count used by this renderer.
     #[must_use]
     #[cfg(test)]
     pub(crate) fn sample_count(&self) -> u32 {

@@ -7,7 +7,7 @@ use crate::align::settings::AlignSettings;
 use crate::ui::ui_theme;
 
 /// The reach slider and the orientation rule of best-fit matching.
-pub(crate) fn matching(
+pub(super) fn matching(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
     enabled: bool,
@@ -60,7 +60,7 @@ pub(crate) fn matching(
 }
 
 /// The surface-orientation rule for matching; disabled while a fit runs.
-pub(crate) fn orientation_controls(
+pub(super) fn orientation_controls(
     ui: &mut egui::Ui,
     orientation: &mut Orientation,
     enabled: bool,
@@ -104,7 +104,7 @@ pub(crate) fn orientation_controls(
     });
 }
 
-pub(crate) fn exclude(
+pub(super) fn exclude(
     ui: &mut egui::Ui,
     excluding: &mut bool,
     enabled: bool,

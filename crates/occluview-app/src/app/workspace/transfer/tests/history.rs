@@ -1,6 +1,15 @@
-#![allow(clippy::unwrap_used)]
+use std::path::PathBuf;
+use std::sync::Arc;
 
-use super::*;
+use occluview_core::{Mesh, Scene, SceneMesh};
+
+use crate::app::workspace::commands::{LayerIds, TransferDestination};
+use crate::app::workspace::history::{HistoryDirection, HistoryStepKind};
+use crate::app::workspace::layout::WorkspaceLayout;
+use crate::app::workspace::state::SceneSession;
+use crate::edit_mode::{BusyFinish, EditModeCommand};
+
+use super::{app_with_layer, move_to_new_scene, reserved_destination};
 
 #[test]
 fn transfer_undo_keeps_previously_committed_scene_history() {
@@ -138,15 +147,7 @@ fn auto_created_destination_with_later_transfer_redo_keeps_both_commands_navigab
     app.navigate_workspace_history(source, HistoryDirection::Redo)
         .unwrap();
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(
-        app.workspace
-            .scenes
-            .iter()
-            .find(|scene| scene.key == destination)
-            .unwrap()
-            .key,
-        destination
-    );
+    assert_eq!(app.workspace.scenes[1].key, destination);
     assert!(app.workspace.scenes[0]
         .document
         .scene
@@ -272,15 +273,7 @@ fn undone_local_edit_keeps_auto_created_destination_for_transfer_redo() {
     app.navigate_workspace_history(source, HistoryDirection::Redo)
         .unwrap();
     assert_eq!(app.workspace.scenes.len(), 2);
-    assert_eq!(
-        app.workspace
-            .scenes
-            .iter()
-            .find(|scene| scene.key == destination)
-            .unwrap()
-            .key,
-        destination
-    );
+    assert_eq!(app.workspace.scenes[1].key, destination);
     assert_eq!(
         app.workspace
             .scenes
@@ -386,4 +379,118 @@ fn pending_load_in_either_participant_blocks_linked_undo() {
             .kind,
         HistoryStepKind::Transfer
     );
+}
+
+#[test]
+fn source_pending_load_blocks_linked_undo() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    move_to_new_scene(&mut app, source, layer_id);
+    app.loader.enqueue(crate::scene_loading::SceneLoadRequest {
+        scene_key: source,
+        paths: vec![PathBuf::from("scan.stl")],
+        source: "test",
+        mode: crate::scene_loading::SceneLoadMode::Append,
+        content_revision_at_request: 0,
+        dirty_at_request: false,
+        requested_at: std::time::Instant::now(),
+    });
+
+    assert!(app
+        .navigate_workspace_history(source, HistoryDirection::Undo)
+        .is_err());
+    assert_eq!(app.workspace.scenes.len(), 2);
+    assert_eq!(
+        app.workspace
+            .history
+            .borrow()
+            .top_step(Some(source), HistoryDirection::Undo)
+            .unwrap()
+            .kind,
+        HistoryStepKind::Transfer
+    );
+}
+
+#[test]
+fn undo_returns_activation_to_the_source_scene() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    assert_eq!(app.workspace.active_id(), source.id);
+    let destination = move_to_new_scene(&mut app, source, layer_id);
+    assert_eq!(app.workspace.active_id(), destination.id);
+
+    app.navigate_workspace_history(destination, HistoryDirection::Undo)
+        .unwrap();
+    assert_eq!(app.workspace.active_id(), source.id);
+}
+
+#[test]
+fn undo_of_untouched_auto_created_destination_restores_the_single_scene_layout() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    let layout_before = app.workspace.layout;
+    let saved_split_before = app.workspace.saved_split;
+    let destination = move_to_new_scene(&mut app, source, layer_id);
+    assert_ne!(app.workspace.layout, layout_before);
+    assert!(app.workspace.saved_split.is_some());
+
+    app.navigate_workspace_history(destination, HistoryDirection::Undo)
+        .unwrap();
+    assert_eq!(app.workspace.scenes.len(), 1);
+    assert_eq!(app.workspace.layout, layout_before);
+    assert_eq!(app.workspace.saved_split, saved_split_before);
+}
+
+#[test]
+fn undo_returns_an_uninitialized_destination_to_no_scene() {
+    let (mut app, source, layer_id, _) = app_with_layer();
+    let (destination, pane) = reserved_destination(&mut app);
+    let destination_session = SceneSession::new(
+        destination,
+        pane,
+        "Destination".to_owned(),
+        None,
+        &app.workspace.history,
+    );
+    app.workspace.scenes.push(destination_session);
+    app.workspace.layout = WorkspaceLayout::SideBySide {
+        left: app.workspace.scenes[0].pane,
+        right: pane,
+        ratio: 0.5,
+    };
+
+    app.transfer_layers(
+        source,
+        TransferDestination::Existing(destination),
+        LayerIds::one(layer_id),
+    )
+    .unwrap();
+    assert!(app.workspace.scenes[1]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .any(|layer| layer.id() == layer_id));
+
+    app.navigate_workspace_history(destination, HistoryDirection::Undo)
+        .unwrap();
+    assert!(app.workspace.scenes[1].document.scene.is_none());
+    assert!(app.workspace.scenes[0]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .any(|layer| layer.id() == layer_id));
+
+    app.navigate_workspace_history(source, HistoryDirection::Redo)
+        .unwrap();
+    assert!(app.workspace.scenes[1]
+        .document
+        .scene
+        .as_ref()
+        .unwrap()
+        .meshes()
+        .iter()
+        .any(|layer| layer.id() == layer_id));
 }

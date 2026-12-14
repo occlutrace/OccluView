@@ -1,19 +1,17 @@
 /// RGBA8 pixels for a mesh material.
 #[derive(Clone, Debug)]
 pub struct MeshTexture {
-    /// Texture width in texels.
+    /// Width in texels.
     pub width: u32,
-    /// Texture height in texels.
+    /// Height in texels.
     pub height: u32,
     /// `width * height * 4` bytes, row-major RGBA8.
     pub rgba: Vec<u8>,
 }
 
 impl MeshTexture {
-    /// Construct from RGBA8 pixels; panics unless `rgba.len()` is `width * height * 4`.
-    ///
+    /// Construct from RGBA8 pixels.
     /// # Panics
-    ///
     /// Panics when the dimensions overflow `usize` or `rgba` has the wrong length.
     #[must_use]
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Self {
@@ -32,7 +30,7 @@ impl MeshTexture {
         }
     }
 
-    /// One white texel, for meshes that need a complete material without an image.
+    /// One white texel.
     #[must_use]
     pub fn white_1x1() -> Self {
         Self {

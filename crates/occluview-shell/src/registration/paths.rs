@@ -9,8 +9,6 @@ pub(super) fn app_exe_path(dll_path: &HSTRING) -> Option<HSTRING> {
     path_exists(&exe).then_some(exe)
 }
 
-/// Path of `filename` in the directory of `path`; `None` when `path` has no
-/// backslash separator.
 pub(super) use crate::com::sibling_path;
 
 pub(super) fn path_exists(path: &HSTRING) -> bool {

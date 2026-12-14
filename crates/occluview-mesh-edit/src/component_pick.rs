@@ -1,14 +1,10 @@
-//! Select the connected component (one object) that owns a picked triangle.
-
 use super::{selected_connected_components, validate_face_edit_buffers, FaceSelection};
 use super::{MeshEditBuffers, MeshEditError};
 
-/// Ascending triangle indices of the object that owns `triangle_index`, in the
-/// caller's buffers. `Ok(None)` when the index is out of range or the mesh has
-/// no triangles.
+/// Ascending triangle indices of the component owning `triangle_index`; `Ok(None)` if absent.
 ///
 /// # Errors
-/// Returns [`MeshEditError::UnsupportedPointCloud`] for point clouds and [`MeshEditError::MalformedMesh`] when the buffers are inconsistent.
+/// [`MeshEditError::UnsupportedPointCloud`] for point clouds, [`MeshEditError::MalformedMesh`] for inconsistent buffers.
 pub fn component_at_triangle(
     mesh: &MeshEditBuffers,
     triangle_index: usize,
@@ -20,7 +16,6 @@ pub fn component_at_triangle(
         return Ok(None);
     }
 
-    // Select everything so the kernel returns the true objects, then find the picking triangle.
     let selection = FaceSelection::new(vec![true; triangle_count]);
     let components = selected_connected_components(mesh, &selection)?;
     Ok(components
@@ -179,7 +174,6 @@ mod tests {
         );
     }
 
-    /// A square grid emitted as STL soup, welding into one object.
     fn soup_grid(cells: u32) -> MeshEditBuffers {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();

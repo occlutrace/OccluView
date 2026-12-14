@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
 use crate::app::OccluViewApp;
 
@@ -20,7 +20,13 @@ fn rig(name: &str) -> (OccluViewApp, SceneMeshId, Camera) {
         .expect("scene")
         .meshes()[0]
         .id();
-    let camera = Camera::default().frame_occlusal(
+    let camera = frame_camera(&app);
+    app.workspace.scenes[0].render.camera = Some(camera);
+    (app, id, camera)
+}
+
+fn frame_camera(app: &OccluViewApp) -> Camera {
+    Camera::default().frame_occlusal(
         app.workspace.scenes[0]
             .document
             .scene
@@ -28,16 +34,14 @@ fn rig(name: &str) -> (OccluViewApp, SceneMeshId, Camera) {
             .expect("scene")
             .bbox(),
         45.0_f32.to_radians(),
-    );
-    app.workspace.scenes[0].render.camera = Some(camera);
-    (app, id, camera)
+    )
 }
 
-fn drag_frame(rotating: bool) -> DragFrame {
+fn drag_frame(turning: bool) -> DragFrame {
     DragFrame {
         viewport: egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(800.0, 600.0)),
         motion: egui::vec2(40.0, 0.0),
-        rotating,
+        turning,
     }
 }
 
@@ -53,7 +57,7 @@ struct DragFixture {
 }
 
 fn drag_fixture(name: &str) -> DragFixture {
-    use crate::align::align_panel::AlignTab;
+    use crate::align::panel::AlignTab;
     use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
 
     let mesh = Mesh::new(
@@ -71,15 +75,7 @@ fn drag_fixture(name: &str) -> DragFixture {
     let id = scene.meshes()[0].id();
     let mut app = test_app(name);
     app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    let camera = Camera::default().frame_occlusal(
-        app.workspace.scenes[0]
-            .document
-            .scene
-            .as_ref()
-            .expect("scene")
-            .bbox(),
-        45.0_f32.to_radians(),
-    );
+    let camera = frame_camera(&app);
     app.workspace.scenes[0].render.camera = Some(camera);
     app.workspace.scenes[0].tools.align.tool.arm();
     app.workspace.scenes[0].tools.align.tab = AlignTab::Manually;
@@ -149,8 +145,8 @@ fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui
         .cross(camera.view_up())
         .normalize_or_zero();
     let world_per_pixel =
-        crate::align::align_drag::mm_per_pixel(camera.orthographic_height, viewport.height());
-    crate::align::align_drag::screen_delta_to_world(
+        crate::align::drag::mm_per_pixel(camera.orthographic_height, viewport.height());
+    crate::align::drag::screen_delta_to_world(
         motion,
         right,
         camera.view_up(),
@@ -162,9 +158,9 @@ fn expected_free_translation(camera: &Camera, viewport: egui::Rect, motion: egui
 fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
     let mut steps = Vec::new();
     for constraint in [
-        crate::align::align_drag::DragConstraint::Free,
-        crate::align::align_drag::DragConstraint::ZOnly,
-        crate::align::align_drag::DragConstraint::XyPlane,
+        crate::align::drag::DragConstraint::Free,
+        crate::align::drag::DragConstraint::ZOnly,
+        crate::align::drag::DragConstraint::XyPlane,
     ] {
         let (mut app, id, _) = rig("ctrl-step-centre");
         app.workspace.scenes[0].tools.align.constraint = constraint;
@@ -184,15 +180,7 @@ fn a_ctrl_drag_step_turns_the_scan_about_its_centre_for_every_constraint() {
             .expect("layer")
             .transform = pose;
         app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene));
-        let mut camera = Camera::default().frame_occlusal(
-            app.workspace.scenes[0]
-                .document
-                .scene
-                .as_ref()
-                .expect("scene")
-                .bbox(),
-            45.0_f32.to_radians(),
-        );
+        let mut camera = frame_camera(&app);
         camera.orbit_view_by(0.35, -0.2);
         app.workspace.scenes[0].render.camera = Some(camera);
 
@@ -275,7 +263,7 @@ fn a_ctrl_drag_step_keeps_the_ball_under_the_cursor() {
             DragFrame {
                 viewport,
                 motion,
-                rotating: true,
+                turning: true,
             },
         )
         .expect("a Ctrl-drag over a live layer must produce a step");
@@ -318,6 +306,25 @@ fn an_absurd_grab_still_produces_a_usable_step() {
 #[test]
 fn a_step_for_a_missing_layer_produces_nothing() {
     let (mut app, id, camera) = rig("missing-layer");
+    app.workspace.scenes[0].document.scene =
+        Some(std::sync::Arc::new(occluview_core::Scene::new()));
+    let drag = AlignDrag {
+        layer: id,
+        start: Affine3A::IDENTITY,
+        grab_local: Vec3::ZERO,
+    };
+    assert!(
+        app.active_context()
+            .expect("live test scene")
+            .align_drag_step(drag, &camera, drag_frame(true))
+            .is_none(),
+        "a step for a missing layer must refuse rather than guess"
+    );
+}
+
+#[test]
+fn a_step_without_a_scene_produces_nothing() {
+    let (mut app, id, camera) = rig("missing-scene");
     app.workspace.scenes[0].document.scene = None;
     let drag = AlignDrag {
         layer: id,
@@ -405,7 +412,7 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
             DragFrame {
                 viewport,
                 motion: egui::vec2(12.0, -6.0),
-                rotating: false,
+                turning: false,
             },
         )
         .expect("plain movement step");
@@ -465,7 +472,7 @@ fn changing_between_translation_and_tilt_turns_about_the_carried_centre() {
             DragFrame {
                 viewport,
                 motion: egui::vec2(-5.0, 7.0),
-                rotating: false,
+                turning: false,
             },
         )
         .expect("plain movement after Ctrl");

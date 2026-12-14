@@ -7,13 +7,13 @@ use eframe::egui;
 use occluview_core::SceneMeshId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SplitSide {
+pub(in crate::app) enum SplitSide {
     Left,
     Right,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TransferDestination {
+pub(in crate::app) enum TransferDestination {
     Existing(SceneKey),
     CreateBeside {
         scene: SceneKey,
@@ -24,32 +24,37 @@ pub(crate) enum TransferDestination {
 
 /// Ordered, non-empty layer IDs for one workspace transfer.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct LayerIds(Vec<SceneMeshId>);
+pub(in crate::app) struct LayerIds(Vec<SceneMeshId>);
 
 impl LayerIds {
     #[must_use]
-    pub(crate) fn one(id: SceneMeshId) -> Self {
+    pub(in crate::app) fn one(id: SceneMeshId) -> Self {
         Self(vec![id])
     }
 
+    #[cfg(test)]
+    pub(crate) fn many(ids: Vec<SceneMeshId>) -> Self {
+        Self(ids)
+    }
+
     #[must_use]
-    pub(crate) fn as_slice(&self) -> &[SceneMeshId] {
+    pub(in crate::app) fn as_slice(&self) -> &[SceneMeshId] {
         &self.0
     }
 }
 
 /// Drag data; geometry stays with the source scene until commit.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct LayerDragPayload {
-    pub(crate) source: SceneKey,
-    pub(crate) layer: SceneMeshId,
-    pub(crate) label: String,
-    pub(crate) tint: [f32; 4],
+pub(in crate::app) struct LayerDragPayload {
+    pub(in crate::app) source: SceneKey,
+    pub(in crate::app) layer: SceneMeshId,
+    pub(in crate::app) label: String,
+    pub(in crate::app) tint: [f32; 4],
 }
 
 /// Where a live layer drag would land; `rect` is the area to highlight.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum LayerDropTarget {
+pub(in crate::app) enum LayerDropTarget {
     SceneTab { key: SceneKey, rect: egui::Rect },
     NewScene { rect: egui::Rect },
     Pane { key: SceneKey, rect: egui::Rect },
@@ -57,7 +62,7 @@ pub(crate) enum LayerDropTarget {
 }
 
 impl LayerDropTarget {
-    pub(crate) fn rect(self) -> egui::Rect {
+    pub(in crate::app) fn rect(self) -> egui::Rect {
         match self {
             Self::SceneTab { rect, .. }
             | Self::NewScene { rect }
@@ -68,7 +73,7 @@ impl LayerDropTarget {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum WorkspaceCommand {
+pub(in crate::app) enum WorkspaceCommand {
     RetryGraphics,
     /// Split `anchor`'s pane toward `side`; `scene` and `pane` are ids allocated for the new scene.
     CreateScene {

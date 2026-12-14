@@ -4,12 +4,13 @@ use eframe::egui;
 use occluview_contact::{format_contact_value_in, ContactStats};
 
 use super::super::SceneContext;
-use super::bar::status_hint_key;
+use super::status_hint_key;
 use super::contact_length_unit;
-use crate::align::align_panel::chip;
 use crate::app_settings::UnitDisplay;
-use crate::contact::state::{antagonist_candidates, ContactStatus};
+use crate::contact::antagonist_candidates;
+use crate::contact::state::ContactStatus;
 use crate::i18n::message_id;
+use crate::ui::chip::chip;
 use crate::ui::ui_theme;
 
 pub(in crate::app) fn contact_details_rect(
@@ -19,6 +20,11 @@ pub(in crate::app) fn contact_details_rect(
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_details_occupied_rect", scene_key))))
 }
 
+/// Width of the details popover, in points.
+const DETAILS_WIDTH: f32 = 268.0;
+/// Space kept between the popover and the viewport edge, in points.
+const DETAILS_EDGE_MARGIN: f32 = 4.0;
+
 impl SceneContext<'_> {
     pub(super) fn show_contact_details(
         &mut self,
@@ -27,9 +33,9 @@ impl SceneContext<'_> {
         shown: DetailsContent,
     ) {
         let locale = &self.ui.locale;
-        let width = 268.0;
         let clip = ui.clip_rect();
-        let left = (bar.right() - width).max(clip.left() + 4.0);
+        let width = DETAILS_WIDTH.min((clip.width() - DETAILS_EDGE_MARGIN * 2.0).max(0.0));
+        let left = (bar.right() - width).max(clip.left() + DETAILS_EDGE_MARGIN);
         let top = bar.bottom() + 6.0;
         let available = (clip.bottom() - 4.0 - top).max(0.0);
         let rect = egui::Rect::from_min_size(egui::pos2(left, top), egui::vec2(width, available));
@@ -123,11 +129,7 @@ impl SceneContext<'_> {
         });
 
         if let Some(next) = toggle {
-            if self.tools.contacts.set_flatten_patches(next) {
-                self.tools.contacts.drop_fields();
-                self.mark_scene_materials_changed();
-                self.submit_contacts_job();
-            }
+            self.set_contacts_flatten_patches(next);
         }
         if let Some(antagonist) = pick {
             if self.tools.contacts.set_antagonist(antagonist) {
@@ -162,7 +164,7 @@ fn paint_antagonist_picker(
             ui,
             ui.available_width(),
             None,
-            &crate::align::align_panel_roles::shorten(name),
+            &crate::ui::text::shorten_tail(name),
             !busy,
             false,
         )
@@ -181,7 +183,8 @@ pub(super) struct DetailsContent {
     pub(super) sentence: Option<ContactStatus>,
 }
 
-/// Contact area, patch count, deepest penetration, and left/right balance.
+/// Contact area, contact count, deepest penetration, and the area split left
+/// and right of the subject's mean x.
 fn paint_stats(
     ui: &mut egui::Ui,
     stats: ContactStats,

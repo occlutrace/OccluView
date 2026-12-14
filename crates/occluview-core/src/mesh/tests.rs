@@ -625,3 +625,43 @@ fn sculpted_geometry_keeps_a_texture_when_the_declared_uv_channel_is_all_zero() 
     assert!(rebuilt.texture().is_some());
     assert_eq!(rebuilt.name(), Some("uv-zero"));
 }
+
+#[test]
+fn a_sculpted_geometry_snapshot_keeps_source_texture_and_given_normals() {
+    let side = 17_usize;
+    let mut builder = MeshBuilder::new().with_name("sculpted");
+    let mut ids = Vec::with_capacity(side * side);
+    for row in 0..side {
+        for column in 0..side {
+            let position = Vec3::new(column as f32, row as f32, 0.0);
+            ids.push(builder.push_vertex(Vertex::at(position)));
+        }
+    }
+    builder.mark_texture_coordinates();
+    for row in 0..side - 1 {
+        for column in 0..side - 1 {
+            let base = row * side + column;
+            builder.push_triangle(ids[base], ids[base + 1], ids[base + side]);
+            builder.push_triangle(ids[base + 1], ids[base + side + 1], ids[base + side]);
+        }
+    }
+    let mut mesh = builder.build().expect("valid mesh");
+    mesh.set_texture(MeshTexture::white_1x1());
+
+    let sculpted: Vec<Vertex> = mesh
+        .vertices()
+        .iter()
+        .map(|vertex| vertex.with_normal(Vec3::Y))
+        .collect();
+    let snapshot = mesh
+        .with_sculpted_geometry(sculpted.clone(), mesh.indices().to_vec())
+        .expect("valid topology");
+
+    assert_eq!(
+        snapshot.vertices(),
+        sculpted.as_slice(),
+        "the snapshot must keep the normals the sculpt stage supplied"
+    );
+    assert!(snapshot.has_uvs());
+    assert!(snapshot.texture().is_some());
+}

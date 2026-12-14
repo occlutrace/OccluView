@@ -8,9 +8,7 @@ use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
 use super::fallback::placeholder_kind_for_error;
 use super::{ThumbnailError, ThumbnailJobOutcome};
 
-/// Result of one thumbnail request. `TransientFailure` must be reported as a failed
-/// request and must not enter a cache; [`ThumbnailAttempt::into_pixels_or_placeholder`]
-/// turns it into a one-off fallback image for display.
+/// Result of one request; a transient failure is never cached.
 #[derive(Debug, Eq, PartialEq)]
 pub enum ThumbnailAttempt {
     /// RGBA8 pixels of one square image, rows top to bottom.
@@ -20,7 +18,7 @@ pub enum ThumbnailAttempt {
 }
 
 impl ThumbnailAttempt {
-    /// Collapse to pixels, substituting the deterministic placeholder for a transient failure.
+    /// Pixels for display, with a placeholder for a transient failure.
     #[must_use]
     pub fn into_pixels_or_placeholder(self, spec: ThumbnailSpec) -> Vec<u8> {
         match self {
@@ -30,9 +28,7 @@ impl ThumbnailAttempt {
     }
 }
 
-/// Map a finished or failed worker job to an attempt. A `Finished` result that arrives
-/// after `request`'s response deadline, a timeout, and a worker failure all report
-/// `TransientFailure`; `source` labels the warning.
+/// Map a worker outcome to an attempt; late, timed-out and failed jobs are transient.
 pub(super) fn thumbnail_attempt_for_worker_outcome(
     outcome: ThumbnailJobOutcome<ThumbnailAttempt>,
     request: super::ThumbnailRenderRequest,
@@ -78,9 +74,7 @@ pub(super) fn thumbnail_attempt_for_worker_outcome(
     }
 }
 
-/// A successful decode becomes `Bitmap`. A reproducible format error becomes a placeholder
-/// bitmap carrying its kind badge; a deferred source, an I/O error during decode, and a
-/// render error become `TransientFailure`.
+/// Map a decode result: format errors become placeholder bitmaps, other errors are transient.
 pub(super) fn thumbnail_attempt_for_job_result(
     result: Result<Vec<u8>, ThumbnailError>,
     spec: ThumbnailSpec,

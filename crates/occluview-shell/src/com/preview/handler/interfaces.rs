@@ -1,8 +1,7 @@
-//! COM interface implementations for `PreviewHandler`: the preview lifecycle,
-//! window parenting, site, the three `IInitializeWith*` sources, and the
-//! class factory.
+//! COM interface implementations for `PreviewHandler`: preview lifecycle, window
+//! parenting, site, the `IInitializeWith*` sources and the class factory.
 //!
-//! The handler state and rendering live in the parent module.
+//! Handler state and rendering live in the parent module.
 
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
@@ -222,8 +221,7 @@ impl IInitializeWithFile_Impl for PreviewHandler_Impl {
                 if pszfilepath.is_null() {
                     return Err(e_pointer());
                 }
-                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide
-                // string valid for this call; `OsString` keeps every code unit.
+                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide string.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
                 Ok(())

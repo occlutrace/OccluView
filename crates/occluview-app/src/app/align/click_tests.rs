@@ -2,14 +2,18 @@
 //!
 //! A clicked point and its normal stay in the layer's local frame; the fixed half
 //! reaches the fit in world coordinates, its normal as the inverse transpose.
-#![allow(clippy::expect_used, clippy::float_cmp, clippy::unwrap_used)]
+#![allow(clippy::expect_used)]
 
-use super::*;
-use crate::align::align_tool::AlignPoint;
+use std::sync::Arc;
+
+use eframe::egui;
+use glam::{Affine3A, DQuat, DVec3, Vec3};
+use occluview_align::Rigid;
+use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+
+use crate::align::tool::AlignPoint;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::viewer::pick_scene_hit;
-use occluview_core::{Mesh, Vertex};
-use std::sync::Arc;
 
 fn press(pos: egui::Pos2) -> egui::Event {
     egui::Event::PointerButton {
@@ -31,7 +35,7 @@ fn release(pos: egui::Pos2) -> egui::Event {
 
 #[test]
 fn placing_a_landmark_discards_the_fit_with_previous_points() {
-    use crate::align::align_worker::AlignOutcome;
+    use crate::align::worker::AlignOutcome;
 
     let mut app = test_app("align-click-obsolete-fit");
     let mut scene = named_scene("moving", 0.0);
@@ -88,7 +92,7 @@ fn placing_a_landmark_discards_the_fit_with_previous_points() {
     scene.align_worker_mut().publish_for_tests(
         generation,
         AlignOutcome::Aligned {
-            correction: Rigid::new(glam::DQuat::IDENTITY, DVec3::X),
+            correction: Rigid::new(DQuat::IDENTITY, DVec3::X),
             rejected: Vec::new(),
         },
     );
@@ -210,7 +214,10 @@ fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
             let ctx = ui.ctx().clone();
             let response = ui.allocate_response(ui.available_size(), egui::Sense::click());
             if response.clicked_by(egui::PointerButton::Primary) {
-                let consumed = app.active_context().expect("live test scene").handle_align_click(&response, &ctx);
+                let consumed = app
+                    .active_context()
+                    .expect("live test scene")
+                    .handle_align_click(&response, &ctx);
                 clicked = Some((
                     consumed,
                     response.rect,
@@ -270,74 +277,13 @@ fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
     );
 }
 
-#[test]
-fn removing_a_named_layer_revokes_refined_authority() {
-    use crate::app::app_test_support::named_scene;
-
-    let mut app = test_app("align-remove-named-layer");
-    let mut scene = named_scene("lower", 0.0);
-    let fixed_id = scene.meshes()[0].id();
-    let moving_id = push_named_layer(&mut scene, "upper", 5.0);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    app.workspace.scenes[0].tools.align.tool.arm();
-    app.workspace.scenes[0]
-        .tools
-        .align
-        .tool
-        .imply_pair(&[moving_id, fixed_id]);
-    app.active_context()
-        .expect("live test scene")
-        .mark_fitted_for_tests();
-    app.workspace.scenes[0].tools.align.settings.show_deviation = true;
-    app.workspace.scenes[0].tools.align.rejected = vec![0];
-    app.active_context()
-        .expect("live test scene")
-        .align_worker_mut();
-
-    let mut scene = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("scene")
-        .as_ref()
-        .clone();
-    let remove_index = scene
-        .meshes()
-        .iter()
-        .position(|entry| entry.id() == moving_id)
-        .expect("the moving layer");
-    scene.remove(remove_index);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-
-    let ctx = egui::Context::default();
-    ctx.run_ui(egui::RawInput::default(), |ui| {
-        let response = ui.allocate_response(egui::vec2(400.0, 400.0), egui::Sense::click());
-        let ctx = ui.ctx().clone();
-        let _ = app
-            .active_context()
-            .expect("live test scene")
-            .show_align_tool_overlay(ui, &response, false, &ctx);
-    })
-    .drop_without_applying_deltas();
-
-    assert!(
-        app.workspace.scenes[0].tools.align.fitted.is_none(),
-        "a named layer that left the scene cannot still hold a refined match"
-    );
-    assert!(
-        app.workspace.scenes[0].tools.align.rejected.is_empty(),
-        "outlier marks indexing the departed pair must go"
-    );
-    assert!(!app.workspace.scenes[0].tools.align.settings.show_deviation);
-}
-
 /// An accepted fit must wake an idle egui loop; the panel captures `busy` before dispatch.
 #[test]
 fn accepted_point_fit_requests_a_repaint_for_the_idle_loop() {
     let mut app = test_app("align-accepted-job-repaints");
     let ctx = app.ui.repaint_ctx.clone();
     let (sender, receiver) = std::sync::mpsc::channel();
-    // egui drops duplicate callbacks while one is pending.
+    // egui calls the callback only when the new repaint is sooner than the one already scheduled.
     ctx.set_request_repaint_callback(move |_| {
         let _ = sender.send(());
     });

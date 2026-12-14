@@ -1,6 +1,5 @@
 //! Adapter policy and offscreen renderer construction for thumbnail jobs.
-//! Production builds prefer hardware and fall back to software; `cfg(test)` builds use
-//! software only, so unit tests do not depend on the host GPU.
+//! `cfg(test)` builds use software only; production prefers hardware with a software fallback.
 
 use crate::ThumbnailError;
 use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};

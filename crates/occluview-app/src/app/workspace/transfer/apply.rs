@@ -80,17 +80,18 @@ impl OccluViewApp {
             restore_destination_uninitialized,
         );
 
-        if let Some(scene) = source_session.document.scene.as_deref() {
-            if source_session.render.camera.is_none() && !scene.meshes().is_empty() {
-                source_session.render.camera = Some(home_camera_for_scene(scene));
-            }
-        }
-        if let Some(scene) = destination_session.document.scene.as_deref() {
-            if destination_session.render.camera.is_none() && !scene.meshes().is_empty() {
-                destination_session.render.camera = Some(home_camera_for_scene(scene));
-            }
-        }
+        ensure_home_camera(source_session);
+        ensure_home_camera(destination_session);
         Ok(())
+    }
+}
+
+/// Gives `session` a home camera when it has layers and no camera yet.
+fn ensure_home_camera(session: &mut SceneSession) {
+    if let Some(scene) = session.document.scene.as_deref() {
+        if session.render.camera.is_none() && !scene.meshes().is_empty() {
+            session.render.camera = Some(home_camera_for_scene(scene));
+        }
     }
 }
 
@@ -251,6 +252,7 @@ fn move_backward(
         );
     }
 
+    let mut hidden_restore = Vec::new();
     let mut ordered = record.layers.iter().collect::<Vec<_>>();
     ordered.sort_by_key(|item| item.source_index);
     for item in ordered {
@@ -266,15 +268,20 @@ fn move_backward(
             source.unsaved_edit_layer_ids.insert(layer.id());
         }
         if destination_hidden.is_some() {
-            let source_hidden = item
-                .source_hidden_stack_position
-                .unwrap_or(source.hidden_layer_stack.len())
-                .min(source.hidden_layer_stack.len());
-            source.hidden_layer_stack.insert(source_hidden, layer.id());
+            hidden_restore.push((
+                item.source_hidden_stack_position.unwrap_or(usize::MAX),
+                layer.id(),
+            ));
         }
         if let Some(value) = translucent {
             source.translucent_layer_restore.insert(layer.id(), value);
         }
+    }
+    // Recorded positions are restored in ascending order so the stack matches the pre-transfer order.
+    hidden_restore.sort_by_key(|(position, _)| *position);
+    for (position, id) in hidden_restore {
+        let index = position.min(source.hidden_layer_stack.len());
+        source.hidden_layer_stack.insert(index, id);
     }
     Ok(())
 }
@@ -283,13 +290,6 @@ fn available_focus(requested: Option<SceneMeshId>, scene: &Scene) -> Option<Scen
     requested
         .filter(|id| scene.meshes().iter().any(|layer| layer.id() == *id))
         .or_else(|| scene.meshes().first().map(SceneMesh::id))
-}
-
-pub(super) fn opposite(direction: MoveDirection) -> MoveDirection {
-    match direction {
-        MoveDirection::Apply | MoveDirection::Redo => MoveDirection::Undo,
-        MoveDirection::Undo => MoveDirection::Redo,
-    }
 }
 
 #[cfg(test)]

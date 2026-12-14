@@ -30,7 +30,7 @@ pub struct RepairOptions {
     pub weld_epsilon: f32,
     /// Merge only bit-identical positions instead of quantizing by `weld_epsilon`.
     pub exact_weld_only: bool,
-    /// Largest rim, in edges, that gets filled; larger rims stay open. A fill run applies it as `MeshEditOptions::max_boundary_loop`.
+    /// Largest rim, in edges, that gets filled; larger rims stay open.
     pub tiny_hole_max_edges: usize,
     /// Debris test: face count below this fraction of the largest component.
     pub debris_face_fraction: f32,
@@ -55,7 +55,6 @@ impl Default for RepairOptions {
 
 impl RepairOptions {
     /// Validate option values.
-    ///
     /// # Errors
     /// [`MeshEditError::InvalidOptions`] when a value is out of range.
     pub fn validate(self) -> Result<Self, MeshEditError> {
@@ -104,7 +103,7 @@ pub struct RepairReport {
     pub split_nonmanifold_edges: usize,
     /// Vertices split into separate edge-connected fans.
     pub split_bowtie_vertices: usize,
-    /// Triangles the orientation pass flagged for reversal; a closed component flipped as a whole is counted in `flipped_components`.
+    /// Triangles the orientation pass flagged for reversal, excluding whole flipped components.
     pub reoriented_triangles: usize,
     /// Closed components flipped as a whole to face outward.
     pub flipped_components: usize,
@@ -114,7 +113,7 @@ pub struct RepairReport {
     pub removed_debris_triangles: usize,
     /// Boundary rims closed by filling.
     pub filled_holes: usize,
-    /// Rims left open because their edge count exceeds `tiny_hole_max_edges`; a rim whose cap is refused is reported as a `DegenerateGeometry` warning instead.
+    /// Rims left open because their edge count exceeds `tiny_hole_max_edges`.
     pub open_rims_left: usize,
     /// Vertices removed because no triangle referenced them.
     pub removed_unreferenced_vertices: usize,
@@ -150,7 +149,6 @@ pub struct RepairResult {
 }
 
 /// Run the full repair pipeline in pass order; an unchanged run returns a clone.
-///
 /// # Errors
 /// Validation, unsupported-topology, and index-overflow errors.
 pub fn repair_mesh(
@@ -216,7 +214,7 @@ fn run_fill_pass(
         compact_vertices: false,
         max_boundary_loop: options.tiny_hole_max_edges,
         attribute_policy: options.attribute_policy,
-        // Edge count only: never a perimeter cap, never the scan-border guard.
+        // Edge count only: no perimeter cap and no scan-border guard.
         max_rim_perimeter_mm: None,
         protect_scan_border: false,
         heal_boundary_rims: false,

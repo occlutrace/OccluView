@@ -1,15 +1,8 @@
 #![forbid(unsafe_code)]
 
 //! Shared Fluent catalogs and locale resolution for the viewer and the shell.
-//!
-//! `en.ftl` is the canonical catalog. [`EMBEDDED_TAGS`] and [`EMBEDDED_SOURCES`]
-//! list the compiled catalogs and must agree; the app's build script checks the
-//! other catalogs' keys against English.
-//!
-//! [`Catalog`] parses one catalog; [`LocalizedCatalog`] adds a per-message
-//! English fallback. [`NumberFormat`] gives separators, English for unlisted
-//! tags. [`tags`] resolves locale identifiers, including tags without a catalog.
-//! The crate forbids `unsafe`; apart from [`LocalizedCatalog::for_system`], no I/O.
+//! `en.ftl` is canonical; [`Catalog`] parses a catalog, [`LocalizedCatalog`] adds an English
+//! fallback per message, and [`NumberFormat`] gives separators.
 
 pub mod tags;
 
@@ -19,7 +12,7 @@ use unic_langid::LanguageIdentifier;
 /// Language tags with an embedded Fluent catalog.
 pub const EMBEDDED_TAGS: &[&str] = &["en", "ru", "de", "es", "fr", "it", "pt-BR"];
 
-/// Embedded catalog sources paired with their language tags.
+/// Tag and Fluent source pairs for every embedded catalog.
 pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("en", include_str!("../i18n/en.ftl")),
     ("ru", include_str!("../i18n/ru.ftl")),
@@ -30,7 +23,7 @@ pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("pt-BR", include_str!("../i18n/pt-BR.ftl")),
 ];
 
-/// Return the embedded Fluent source for `tag`, or `None` when the tag has none.
+/// Fluent source embedded for `tag`; `None` when no catalog ships it.
 #[must_use]
 pub fn embedded_source(tag: &str) -> Option<&'static str> {
     EMBEDDED_SOURCES
@@ -46,7 +39,7 @@ pub struct NumberFormat {
 }
 
 impl NumberFormat {
-    /// Return the decimal and grouping separators for `tag`.
+    /// Separators for `tag`; unrecognized tags use the English pair.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         match tag {
@@ -70,10 +63,8 @@ impl NumberFormat {
         }
     }
 
-    /// Render `value` with `fraction_digits` decimals and this format's separators.
-    ///
-    /// Fixed precision rounds the value and `0` omits the decimal separator.
-    /// Non-finite values render as `NaN`, `inf`, or `-inf` without separators.
+    /// Render `value` with `fraction_digits` decimals and this format's separators;
+    /// `0` omits the separator and non-finite values render as `NaN`, `inf` or `-inf`.
     #[must_use]
     pub fn decimal(&self, value: f64, fraction_digits: usize) -> String {
         let rendered = format!("{value:.fraction_digits$}");
@@ -86,7 +77,7 @@ impl NumberFormat {
         out
     }
 
-    /// Render a whole number with this format's grouping separator.
+    /// Render a nonnegative integer with this format's grouping separator.
     #[must_use]
     pub fn grouped(&self, value: usize) -> String {
         self.group_digits(&value.to_string())
@@ -119,18 +110,14 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    /// Build a catalog for an embedded tag.
-    /// # Errors
-    /// The tag is not embedded or its catalog cannot be parsed.
+    /// Build a catalog for an embedded tag; errors when the tag is missing or unparseable.
     pub fn build(tag: &'static str) -> Result<Self, String> {
         let source =
             embedded_source(tag).ok_or_else(|| format!("no embedded catalog for '{tag}'"))?;
         Self::from_source(tag, source)
     }
 
-    /// Build a catalog from a Fluent source string.
-    /// # Errors
-    /// The tag is invalid or the source cannot be parsed.
+    /// Build a catalog from a Fluent source string; errors on a bad tag or source.
     pub fn from_source(tag: &'static str, source: &str) -> Result<Self, String> {
         let langid: LanguageIdentifier = tag.parse().map_err(|_| format!("bad tag '{tag}'"))?;
         let resource = FluentResource::try_new(source.to_owned())
@@ -152,23 +139,19 @@ impl Catalog {
         }
     }
 
-    /// Return the language tag the catalog was built for.
+    /// Language tag this catalog was built for.
     #[must_use]
     pub const fn tag(&self) -> &'static str {
         self.tag
     }
 
-    /// Return the separators for this catalog's tag.
+    /// Separators for this catalog's language tag.
     #[must_use]
     pub fn number_format(&self) -> NumberFormat {
         NumberFormat::for_tag(self.tag)
     }
 
-    /// Format the message `id`, written as `key` or `key.attribute`.
-    ///
-    /// Returns `None` when the message or attribute is absent, and when Fluent
-    /// reports any error, which includes a variable that the message uses but
-    /// `args` does not supply.
+    /// Format the message `id` (`key` or `key.attribute`); `None` when absent or on a Fluent error.
     #[must_use]
     pub fn format(&self, id: &str, args: Option<&FluentArgs<'_>>) -> Option<String> {
         let (head, attribute) = match id.split_once('.') {
@@ -185,9 +168,7 @@ impl Catalog {
         errors.is_empty().then(|| value.into_owned())
     }
 
-    /// Format the message `id` with no arguments.
-    ///
-    /// Returns `None` under the same conditions as [`Self::format`].
+    /// Format the message `id` with no arguments; `None` as in [`Self::format`].
     #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
         self.format(id, None)
@@ -208,11 +189,7 @@ impl LocalizedCatalog {
         Self::for_tag(tags::resolve(&preferred))
     }
 
-    /// Build a catalog for a requested language tag.
-    ///
-    /// The tag is resolved through [`tags::resolve`] to an embedded catalog
-    /// when one covers it; every other tag renders English. A missing message
-    /// also falls back per message to English.
+    /// Build a catalog for a requested language tag; unlisted tags and missing messages use English.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);

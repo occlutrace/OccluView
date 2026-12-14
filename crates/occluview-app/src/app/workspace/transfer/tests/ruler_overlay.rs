@@ -1,6 +1,15 @@
-#![allow(clippy::unwrap_used)]
+use std::sync::Arc;
 
-use super::*;
+use glam::Vec3;
+
+use occluview_core::{Mesh, Scene, SceneMesh};
+
+use crate::app::workspace::commands::{LayerIds, TransferDestination};
+use crate::app::workspace::history::HistoryDirection;
+use crate::app::workspace::layout::WorkspaceLayout;
+use crate::app::workspace::state::SceneSession;
+
+use super::{app_with_layer, reserved_destination};
 
 #[test]
 fn transfer_drops_derived_layer_overlay_and_clears_only_removed_scene_rulers() {

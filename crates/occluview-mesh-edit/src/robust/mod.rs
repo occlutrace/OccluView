@@ -1,12 +1,8 @@
 //! Finite-cylinder subtraction for closed meshes (feature `robust-csg`).
 //!
 //! All meshes are indexed triangles in millimeters. `prepare_robust_solid`
-//! recovers closed shells, classifies them by signed volume, unions overlapping
-//! additive shells, subtracts contained voids, and rejects input that is not a
-//! closed solid. A split subtracts the finite cylinder and returns Part A on the
-//! positive side of `SeparatorDisc::normal` and Part B on the negative side; a
-//! source component the cylinder does not cut goes to the side of its extent
-//! midpoint. Failures are `RobustCsgError` values.
+//! recovers closed shells, unions overlapping additive shells, subtracts contained
+//! voids, and rejects input that is not a closed solid. Failures are `RobustCsgError`.
 
 use thiserror::Error;
 
@@ -95,8 +91,7 @@ pub enum RobustCsgError {
         /// Index of the offending component in result order.
         component: usize,
     },
-    /// The result mesh intersects the inset clearance cylinder around the separator,
-    /// or the intersection volume is not finite.
+    /// The result mesh intersects the separator clearance, or the volume is not finite.
     #[error("result mesh intersects the interior of the separator clearance")]
     SeparatorClearanceLost,
     /// An inward shell is not a proper cavity of the additive solids.

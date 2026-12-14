@@ -74,13 +74,18 @@ impl SceneContext<'_> {
         else {
             return;
         };
+        let moved: Vec<SceneMeshId> = next
+            .meshes()
+            .iter()
+            .filter(|entry| entry.transform != Affine3A::IDENTITY)
+            .map(SceneMesh::id)
+            .collect();
         for entry in next.meshes_mut() {
             entry.transform = Affine3A::IDENTITY;
         }
         self.document
             .edit_mode
             .finish_scene_edit_success(token, &next);
-        let moved: Vec<SceneMeshId> = next.meshes().iter().map(SceneMesh::id).collect();
         self.set_scene(next, false);
         for layer in moved {
             self.document.mark_mesh_edits_unsaved(layer);
@@ -147,5 +152,24 @@ mod tests {
             .expect("scene");
         assert_eq!(restored.meshes()[0].transform, moved[0]);
         assert_eq!(restored.meshes()[1].transform, moved[1]);
+    }
+
+    #[test]
+    fn resetting_positions_marks_only_layers_that_moved_as_unsaved() {
+        let mut app = test_app("reset-positions-dirty");
+        let mut scene = named_scene("lower", 0.0);
+        push_named_layer(&mut scene, "upper", 5.0);
+        scene.meshes_mut()[0].transform = Affine3A::from_translation(Vec3::new(2.0, 1.0, 0.0));
+        let moved_id = scene.meshes()[0].id();
+        let untouched_id = scene.meshes()[1].id();
+        app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+
+        app.active_context()
+            .expect("live test scene")
+            .reset_layer_positions(&egui::Context::default());
+
+        let document = &app.workspace.scenes[0].document;
+        assert!(document.unsaved_edit_layer_ids.contains(&moved_id));
+        assert!(!document.unsaved_edit_layer_ids.contains(&untouched_id));
     }
 }

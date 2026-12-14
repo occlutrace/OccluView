@@ -1,7 +1,16 @@
 #![allow(clippy::float_cmp)]
-#![allow(clippy::unwrap_used)]
 
-use super::*;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use eframe::egui;
+use occluview_core::{Mesh, Scene, SceneMesh};
+
+use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
+use crate::app::workspace::history::HistoryDirection;
+use crate::app::OccluViewApp;
+
+use super::{app_with_layer, reserved_destination};
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "one transfer and its undo and redo share a fixture")]
@@ -161,4 +170,39 @@ fn save_after_transfer_keeps_layer_state_through_undo_redo() {
     );
     assert!(redone.visible);
     assert_eq!(redone.opacity, 0.65);
+}
+
+#[test]
+fn undo_restores_hidden_stack_order_for_several_layers() {
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let source = app.workspace.scenes[0].key;
+    let mut scene = Scene::new();
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        let layer = SceneMesh::new(Arc::new(Mesh::empty()));
+        ids.push(layer.id());
+        scene.add(layer);
+    }
+    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
+    app.workspace.scenes[0].document.hidden_layer_stack = vec![ids[2], ids[1], ids[0]];
+    let (destination, pane) = reserved_destination(&mut app);
+
+    app.transfer_layers(
+        source,
+        TransferDestination::CreateBeside {
+            scene: destination,
+            pane,
+            side: SplitSide::Right,
+        },
+        LayerIds::many(vec![ids[0], ids[1], ids[2]]),
+    )
+    .unwrap();
+
+    app.navigate_workspace_history(destination, HistoryDirection::Undo)
+        .unwrap();
+
+    assert_eq!(
+        app.workspace.scenes[0].document.hidden_layer_stack,
+        [ids[2], ids[1], ids[0]]
+    );
 }

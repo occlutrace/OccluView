@@ -1,6 +1,5 @@
 //! State of one contact reading: pair, mode, penetration depth, stored fields,
-//! and request in flight. Re-exports the packing, readout, and selection
-//! helpers used by the app.
+//! and request in flight.
 
 use occluview_contact::{
     ContactLaw, ContactScale, ContactStats, CLINICAL, LOAD_MAX_MM, LOAD_MIN_MM, TIGHTNESS,
@@ -9,14 +8,8 @@ use occluview_core::{Scene, SceneMeshId};
 use occluview_render::ContactFieldTexels;
 use std::sync::Arc;
 
-use crate::align::align_geometry::AlignGeometry;
+use crate::align::geometry_cache::AlignGeometry;
 use crate::contact::worker::{ContactFailure, ContactJobKeys, ContactWorker};
-
-pub(crate) use super::packing::{contact_field_width, CONTACT_FIELD_TEXTURE_WIDTH};
-pub(crate) use super::readout::{field_value_at, reading_of};
-pub(crate) use super::selection::{
-    antagonist_candidates, antagonist_for, can_read_contacts, contact_job_keys,
-};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ContactMode {
@@ -107,13 +100,17 @@ pub(crate) struct ContactLayerField {
     /// Signed millimeters per vertex in the layer's vertex order: negative is
     /// penetration depth, positive a gap, and infinite where unmeasured.
     pub(crate) signed_mm: Arc<Vec<f32>>,
+    /// Packed field texels the renderer uploads.
     pub(crate) texels: Arc<ContactFieldTexels>,
-    /// Monotone identity of `texels`.
+    /// Identity of texels; the renderer re-uploads when it changes.
     pub(crate) revision: u64,
 }
 
 /// One reading: pair, measurement keys, painted fields, and the worker.
-#[expect(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the four flags track independent reading state"
+)]
 pub(crate) struct ContactState {
     pair: Option<ContactPair>,
     mode: ContactMode,
@@ -241,8 +238,7 @@ impl ContactState {
             if self.fields.is_empty() {
                 self.status = None;
             } else {
-                self.fields.clear();
-                self.measured = None;
+                self.drop_fields();
                 self.status = Some(ContactStatus::Remeasuring);
             }
         }
@@ -379,6 +375,7 @@ impl ContactState {
         self.status = Some(ContactStatus::Failed(ContactFailure::WorkerFailed));
     }
 
+    /// Next identity for a newly packed field.
     pub(crate) fn take_revision(&mut self) -> u64 {
         self.next_revision = self.next_revision.wrapping_add(1);
         self.next_revision
@@ -421,6 +418,7 @@ impl ContactState {
         self.worker.as_ref()
     }
 
+    /// Drop the painted fields, their measurement keys, and their statistics.
     pub(crate) fn drop_fields(&mut self) {
         self.fields.clear();
         self.measured = None;

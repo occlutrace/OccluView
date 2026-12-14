@@ -2,10 +2,9 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use eframe::egui;
-use occluview_core::Scene;
+use occluview_core::{Scene, SceneMeshId};
 
-use super::super::SceneContext;
-use super::super::state_document::DocumentState;
+use crate::app::{SceneContext, state_document::DocumentState};
 
 /// Map each layer of `new_scene` to its source file recorded in `old_paths`,
 /// matching by layer ID, then by lineage root. A recorded empty path counts as
@@ -34,24 +33,22 @@ pub(in crate::app) fn reconcile_scene_paths(
         .map(|entry| {
             let lineage_root = entry.export_source_layer_id();
             // An empty slot must not hide a later lineage path.
-            [entry.id(), lineage_root]
-                .into_iter()
-                .find_map(|id| {
-                    paths_by_id
-                        .get(&id)
-                        .filter(|path| !path.as_os_str().is_empty())
-                })
-                .or_else(|| {
-                    [entry.id(), lineage_root].into_iter().find_map(|id| {
-                        paths_by_lineage_root
-                            .get(&id)
-                            .filter(|path| !path.as_os_str().is_empty())
-                    })
-                })
+            let candidates = [entry.id(), lineage_root];
+            first_non_empty_path(&paths_by_id, candidates)
+                .or_else(|| first_non_empty_path(&paths_by_lineage_root, candidates))
                 .cloned()
                 .unwrap_or_default()
         })
         .collect()
+}
+
+/// First recorded path for `ids` in order, skipping empty slots.
+fn first_non_empty_path<'a>(
+    paths: &'a HashMap<SceneMeshId, PathBuf>,
+    ids: [SceneMeshId; 2],
+) -> Option<&'a PathBuf> {
+    ids.into_iter()
+        .find_map(|id| paths.get(&id).filter(|path| !path.as_os_str().is_empty()))
 }
 
 impl DocumentState {
@@ -164,6 +161,33 @@ mod tests {
         context.commit_structural_scene(Some(&only_upper), both, &ctx);
         assert_eq!(context.document.current_paths, paths);
         assert!(context.document.departed_layer_paths.is_empty());
+    }
+
+    #[test]
+    fn a_structural_commit_drops_unsaved_edits_of_removed_layers() {
+        let kept = named_layer("Kept");
+        let removed = named_layer("Removed");
+        let kept_id = kept.id();
+        let removed_id = removed.id();
+        let scene = scene_with_layers([kept.clone(), removed]);
+        let draft = scene_with_layers([kept]);
+        let mut app = crate::app::app_test_support::test_app("unsaved-edit-retention");
+        let ctx = egui::Context::default();
+        let mut context = app.active_context().expect("live test scene");
+        context.document.scene = Some(std::sync::Arc::new(scene.clone()));
+        context.document.current_paths = vec![PathBuf::new(); scene.meshes().len()];
+        context
+            .document
+            .unsaved_edit_layer_ids
+            .extend([kept_id, removed_id]);
+
+        context.commit_structural_scene(Some(&scene), draft, &ctx);
+
+        assert_eq!(
+            context.document.unsaved_edit_layer_ids,
+            BTreeSet::from([kept_id]),
+            "a removed layer must not stay marked as an unsaved edit"
+        );
     }
 
     #[test]

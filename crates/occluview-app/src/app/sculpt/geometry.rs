@@ -2,8 +2,8 @@
 
 use eframe::egui;
 use glam::{Quat, Vec3};
-use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit};
-use crate::sculpt::tool::uniform_scale_factor;
+use occluview_core::{Camera, Scene, SceneMeshId, ScenePickHit};
+use crate::sculpt::tool::{is_sculptable, uniform_scale_factor};
 use crate::sculpt::worker::SculptSurfaceQueryError;
 use crate::viewer::viewport_ray;
 use super::super::SceneContext;
@@ -182,8 +182,4 @@ pub(super) fn sculpt_target(
             preferred.is_none_or(|layer_id| entry.id() == layer_id) && is_sculptable(entry)
         })
         .map(|(index, entry)| (index, entry.id()))
-}
-
-pub(super) fn is_sculptable(entry: &SceneMesh) -> bool {
-    entry.visible && !entry.mesh.is_point_cloud() && entry.mesh.triangle_count() > 0
 }

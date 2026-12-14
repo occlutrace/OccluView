@@ -376,6 +376,28 @@ fn warm_failure_blocks_pose_and_kerf_until_restart() {
 }
 
 #[test]
+fn warm_failure_latches_the_kerf_against_change() {
+    let target = sample_target();
+    let mut session = BridgeSplitSession::default();
+    session.start(target);
+    assert!(session.plant(sample_pose(8.0)).is_some());
+    let Some(guard) = session.warm_guard() else {
+        panic!("a started session must have a warm guard");
+    };
+    assert!(session.apply_warm_failure(
+        Some(target),
+        guard,
+        BridgeSplitToolError::WorkerStopped,
+    ));
+    assert!(session.set_kerf_mm(0.5).is_none());
+    assert_eq!(
+        session.kerf_mm().to_bits(),
+        DEFAULT_BRIDGE_SPLIT_KERF_MM.to_bits(),
+        "a latched warm failure must not change the kerf"
+    );
+}
+
+#[test]
 fn preview_report_never_overwrites_the_placed_disc_radius() {
     let target = sample_target();
     let mut session = BridgeSplitSession::default();

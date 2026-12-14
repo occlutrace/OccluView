@@ -63,6 +63,23 @@ pub(super) fn wait_for_worker_idle(worker: &SculptWorker, deadline: Instant) -> 
     worker.wait_until_idle(deadline.saturating_duration_since(Instant::now()))
 }
 
+/// Length of the worker's live display shadow.
+pub(super) fn sculpt_shadow_len(app: &OccluViewApp) -> usize {
+    app.workspace.scenes[0]
+        .tools
+        .sculpt
+        .worker
+        .as_ref()
+        .and_then(|worker| {
+            worker
+                .shadow()
+                .try_read()
+                .ok()
+                .map(|vertices| vertices.len())
+        })
+        .unwrap_or(0)
+}
+
 pub(super) fn app_with_a_live_stroke(name: &str) -> (OccluViewApp, SceneMeshId) {
     let mut app = test_app(name);
     let mesh = coarse_ridge_mesh().expect("ridge mesh");

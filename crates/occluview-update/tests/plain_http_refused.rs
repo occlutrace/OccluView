@@ -1,6 +1,5 @@
-//! The shipped updater refuses a plain-HTTP manifest URL at the transport, not in
-//! signature verification. Integration test only: `download.rs` sets
-//! `.https_only(!cfg!(test))`, so a unit test would run with plain HTTP allowed.
+//! The shipped updater refuses a plain-HTTP manifest URL at the transport, so this
+//! test must stay an integration test: `download.rs` allows plain HTTP under `cfg(test)`.
 
 #![allow(clippy::expect_used)]
 

@@ -6,15 +6,14 @@ use thiserror::Error;
 /// GPU surface, readback, and adapter failures.
 #[derive(Debug, Error)]
 pub enum RenderError {
-    /// Surface creation or configuration failed; carries a human-readable message.
+    /// Surface creation or configuration failed.
     #[error("wgpu surface error: {0}")]
     Surface(String),
 
     /// A GPU readback did not finish before its deadline; retryable under load.
     #[error("offscreen GPU readback timed out after {timeout:?}")]
     ReadbackTimeout {
-        /// The requested wait, not elapsed time; `ZERO` for an absolute deadline
-        /// (`RenderDeadline::at`) or a requested wait of zero.
+        /// Requested wait, not elapsed time; `ZERO` for an absolute deadline or a zero wait.
         timeout: Duration,
     },
 

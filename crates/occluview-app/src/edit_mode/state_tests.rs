@@ -1,5 +1,3 @@
-#![allow(clippy::expect_used)]
-
 use super::*;
 
 #[test]
@@ -7,7 +5,6 @@ fn edit_mode_tracks_dirty_state_and_discard_without_scene_indices() {
     let layer = LayerKey::new(42);
     let mut state = EditModeState::default();
 
-    assert_eq!(layer.get(), 42);
     state.begin_clean(layer);
     assert_eq!(state.active_layer(), Some(layer));
     assert!(!state.is_dirty());
@@ -27,7 +24,6 @@ fn busy_completion_ignores_stale_tokens_and_restores_dirty_state() {
     let stale_token = EditSessionToken::new(101);
     let mut edit_state = EditModeState::default();
 
-    assert_eq!(token.get(), 100);
     edit_state.begin_clean(layer);
     edit_state.mark_dirty();
     assert!(edit_state.begin_busy(EditModeCommand::InvertNormals, token));

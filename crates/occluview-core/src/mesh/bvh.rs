@@ -11,12 +11,9 @@ use super::{LiveRayPick, Vertex};
 /// Maximum triangles per leaf; changing it can change which of two equidistant hits wins.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
-/// Traversal stack depth in nodes. A median split over at most `u32::MAX`
-/// triangles is 32 levels deep, so 64 covers any pending path.
 const MAX_TRAVERSAL_DEPTH: usize = 64;
 
 pub(super) struct BvhHit {
-    /// Triangle index (chunk index into the mesh's `indices`).
     pub(super) triangle_index: usize,
     pub(super) point: Vec3,
     pub(super) distance: f32,
@@ -52,7 +49,6 @@ impl TriangleBvh {
         u64::try_from(node_bytes.saturating_add(order_bytes)).unwrap_or(u64::MAX)
     }
 
-    /// Upper bound on bytes held during [`TriangleBvh::build`].
     pub(super) fn peak_memory_bytes_for_triangles(triangle_count: usize) -> u64 {
         let node_capacity = triangle_count.max(1).saturating_mul(2);
         let node_bytes = node_capacity.saturating_mul(size_of::<Node>());
@@ -65,9 +61,8 @@ impl TriangleBvh {
     }
 
     /// Build over the triangle list and local positions.
-    ///
     /// # Panics
-    /// Panics when `indices` names a vertex at or past `vertices.len()`.
+    /// When `indices` names a vertex at or past `vertices.len()`.
     pub(super) fn build(vertices: &[Vertex], indices: &[u32]) -> Self {
         let triangle_count = indices.len() / 3;
         let bounds: Vec<TriangleBounds> = (0..triangle_count)
@@ -93,8 +88,7 @@ impl TriangleBvh {
         Self { nodes, order }
     }
 
-    /// Recompute node bounds after vertex positions moved and topology did not.
-    /// Nodes are allocated parent-first, so a reverse sweep refits children first.
+    /// Recompute node bounds after positions moved; nodes are parent-first, so sweep in reverse.
     pub(super) fn refit(&mut self, vertices: &[Vertex], indices: &[u32]) {
         for node_index in (0..self.nodes.len()).rev() {
             let node = self.nodes[node_index];
@@ -224,7 +218,6 @@ impl TriangleBvh {
         best
     }
 
-    /// Pick with a live vertex array; moved triangles are checked directly.
     pub(super) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
@@ -345,8 +338,7 @@ fn vertex_position(vertices: &[Vertex], raw: u32) -> Vec3 {
     Vec3::from_array(vertices[raw as usize].position)
 }
 
-/// Reciprocal of a ray-direction component, finite for near-zero values.
-/// An infinite reciprocal would make `0 · ∞` NaN in the slab test.
+/// Reciprocal finite at zero; an infinite value would make the slab test NaN.
 fn finite_inverse(value: f32) -> f32 {
     const NEAR_ZERO_RECIPROCAL: f32 = 1.0e30;
     if value.abs() > f32::EPSILON {
@@ -358,7 +350,6 @@ fn finite_inverse(value: f32) -> f32 {
     }
 }
 
-/// Ray-AABB slab test: entry `t` clamped to 0, or `None` on a miss.
 fn ray_box_entry(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
     let t0 = (min - origin) * inv_dir;
     let t1 = (max - origin) * inv_dir;
@@ -369,7 +360,6 @@ fn ray_box_entry(origin: Vec3, inv_dir: Vec3, min: Vec3, max: Vec3) -> Option<f3
     (exit >= enter.max(0.0)).then(|| enter.max(0.0))
 }
 
-/// Möller-Trumbore ray-triangle intersection, front and back faces.
 fn ray_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, Vec3)> {
     const EPSILON: f32 = 1e-6;
     let edge0 = b - a;

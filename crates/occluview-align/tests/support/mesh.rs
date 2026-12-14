@@ -9,27 +9,17 @@ use super::arch;
 /// One synthetic surface with per-triangle region tags.
 #[derive(Clone, Debug)]
 pub struct SyntheticMesh {
-    /// Vertex coordinates as xyz triples, in millimeters.
     pub positions: Vec<f32>,
-    /// Vertex ids, three per triangle.
     pub triangles: Vec<u32>,
-    /// One tag per triangle: 0 band, 1 palate, 2 intaglio, 3 outer surface,
-    /// 4 rim, 5 outlier patch, 6 outer-extent patch.
+    /// One tag per triangle: 0 band, 1 palate, 2 intaglio, 3 outer, 4 rim, 5 outlier, 6 outer-extent.
     pub region_ids: Vec<u16>,
-    /// Identity of the analytic surface: `asymmetry_seed` for arches and
-    /// 100 + kind for primitives; appended fixtures keep the first id.
     pub analytic_surface_id: u64,
-    /// One parameter pair per vertex: `[theta, v]` in radians and millimeters
-    /// on arches (a unitless r from 0 at the dome center to 1 at the rim on the
-    /// palate), or `[u, v]` in 0..1 on primitives. Palate rim vertices reuse the
-    /// band row at `v = -gum_half_width_mm` and are read as r = 1.
+    /// Per vertex `[theta, v]` on arches, `[u, v]` in 0..1 on primitives.
     pub parameters: Vec<[f64; 2]>,
-    /// Analytic arch parameters, or `None` for primitives.
     pub spec: Option<arch::ArchSpec>,
 }
 
 impl SyntheticMesh {
-    /// Borrowed geometry with no mask.
     pub fn soup(&self) -> Soup<'_> {
         Soup {
             positions: &self.positions,
@@ -62,7 +52,7 @@ impl SyntheticMesh {
             .sum()
     }
 
-    /// Append `other` with its triangle ids shifted; `spec` and `analytic_surface_id` stay this mesh's.
+    /// Append `other` with shifted triangle ids; `spec` and `analytic_surface_id` stay this mesh's.
     pub fn append(&mut self, other: &Self) {
         let offset = (self.positions.len() / 3) as u32;
         self.positions.extend_from_slice(&other.positions);

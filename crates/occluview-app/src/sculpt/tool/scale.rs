@@ -39,3 +39,7 @@ pub(crate) fn uniform_scale_factor(transform: &Affine3A) -> Option<f32> {
     }
     Some((lengths[0] + lengths[1] + lengths[2]) / 3.0)
 }
+
+#[cfg(test)]
+#[path = "scale_tests.rs"]
+mod scale_tests;

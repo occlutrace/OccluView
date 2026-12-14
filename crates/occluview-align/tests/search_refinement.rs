@@ -1,5 +1,4 @@
 //! Synthetic multiscale registration gates; no patient fixtures.
-//!
 //! Elapsed time is printed for diagnosis, never asserted.
 #![expect(clippy::unwrap_used, reason = "A failed search or an empty candidate list fails the test.")]
 #![expect(clippy::print_stdout, reason = "Case diagnostics are read with --nocapture; elapsed time is never asserted.")]
@@ -18,22 +17,16 @@ use occluview_align::{
 
 use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 
-/// Safety wall for one test search, far above the production limit.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
-/// One acceptance case: the truth pose and the limits a result must meet.
 struct Accuracy<'a> {
-    /// Case id used in messages.
     id: &'a str,
     truth: Rigid,
-    /// Inclusive pose tolerance, `[degrees, millimeters]`; read only by
-    /// `Observation::passes`.
+    /// Inclusive pose tolerance, `[degrees, millimeters]`.
     tolerance: [f64; 2],
-    /// Compare against the first candidate only.
     top1: bool,
 }
 
-/// One search result with its pose and probe errors against the truth.
 struct Observation {
     result: AlignmentSearchResult,
     /// Pose error, `[degrees, millimeters]`.
@@ -64,11 +57,8 @@ fn observe(
     )
 }
 
-/// Search a prepared request under the admission lock and return the best
-/// candidate's errors; `moving` supplies the probe points. The wall limit is
-/// replaced by `TEST_SEARCH_SAFETY_ALLOWANCE` and one diagnostic line is
-/// printed. Panics when the search fails, the search does not return one to
-/// five candidates, or a candidate is not a finite unit rotation.
+/// Search a prepared request and return the best candidate's errors.
+/// Panics when the search fails or a candidate is not a finite unit rotation.
 fn observe_input(
     input: &AlignmentInput<'_>,
     moving: &SyntheticMesh,
@@ -141,8 +131,6 @@ fn small_truth() -> Rigid {
     )
 }
 
-/// A far truth: one twentieth of a turn about a seeded axis with a wide
-/// translation; indexes 0..20 cover the turn.
 fn far_truth(index: u32) -> Rigid {
     let axis = DVec3::new(
         (f64::from(index) * 1.17 + 0.3).sin(),
@@ -160,8 +148,6 @@ fn far_truth(index: u32) -> Rigid {
     )
 }
 
-/// One crop acceptance case: the label, moving fraction, limits a result must
-/// meet and the window.
 struct CropCase<'a> {
     id: &'a str,
     fraction: f64,
@@ -173,7 +159,6 @@ struct CropCase<'a> {
 
 const WIDE_CROP_PROBE_RMS_MM: f64 = 0.12;
 
-/// Crop cases in diagnostic order.
 const CROP_CASES: &[CropCase<'static>] = &[
     CropCase { id: "ID04", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: WIDE_CROP_PROBE_RMS_MM, top1: false, window: operators::CropWindow::Centered },
     CropCase { id: "ID05", fraction: 0.5, tolerance: [0.3, 0.07], probe_rms: 0.08, top1: true, window: operators::CropWindow::Centered },
@@ -182,7 +167,6 @@ const CROP_CASES: &[CropCase<'static>] = &[
     CropCase { id: "ID09", fraction: 0.3, tolerance: [0.5, 0.1], probe_rms: 0.10, top1: false, window: operators::CropWindow::TwoIslands },
 ];
 
-/// Search the identity and a far truth against a crop; both must pass.
 fn crop_case(id: &str) {
     let case = CROP_CASES
         .iter()
@@ -349,8 +333,7 @@ fn density_ratio_does_not_reweight() {
     assert!((overlap[0] - overlap[1]).abs() <= 0.03);
 }
 
-/// Search the fixed noise seeds; every run must meet `tolerance` and the probe
-/// RMS `rms`, except at most one run may miss them.
+/// Search the fixed noise seeds; all but at most one run must meet the limits.
 fn noisy_corpus(sigma: f64, id: &str, tolerance: [f64; 2], top1: bool, rms: f64) {
     let fixed = arch::dental_arch(&arch::ArchSpec::default());
     let remesh = operators::resample_density(&fixed, 1.);
@@ -554,8 +537,7 @@ fn same_sphere_has_free_rotations() {
     assert_eq!(observation.result.completion, Completion::Complete);
 }
 
-/// Search the asymmetry seeds at `factor` scale; every run must complete with
-/// only `Weak` or `Ambiguous` candidates.
+/// Search the asymmetry seeds at `factor` scale; every run must end Weak or Ambiguous.
 fn scale_corpus(factor: f64, id: &str) {
     let mut unverified = 0;
     for seed in 0..20 {

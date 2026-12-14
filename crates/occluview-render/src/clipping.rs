@@ -3,13 +3,11 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3: a 32-byte buffer
-/// with `normal` at byte 0, `distance` at 12 and `enabled` at 16. Fragments with
-/// `dot(p, normal) - distance < 0` are cut away.
+/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3; `dot(p, normal) - distance < 0` is cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
-    /// Unit normal of the cutting plane.
+    /// Unit-length plane normal.
     pub normal: [f32; 3],
     /// Signed offset from the origin along `normal`.
     pub distance: f32,
@@ -20,7 +18,7 @@ pub struct ClipPlane {
 }
 
 impl ClipPlane {
-    /// Returns a disabled plane with a `+Z` normal and zero distance.
+    /// A disabled plane: `+Z` normal, zero distance.
     #[must_use]
     pub const fn disabled() -> Self {
         Self {
@@ -31,7 +29,7 @@ impl ClipPlane {
         }
     }
 
-    /// Constructs an enabled plane from an unnormalized `normal`. `distance` is measured along the normalized normal, so a non-unit input does not rescale it. A near-zero normal falls back to `+Z`.
+    /// Enable a plane from an unnormalized `normal`; `distance` is along the normalized normal, and a near-zero normal falls back to `+Z`.
     #[must_use]
     pub fn new(normal: [f32; 3], distance: f32) -> Self {
         let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
@@ -58,7 +56,7 @@ impl Default for ClipPlane {
 /// Clip plane plus cap styling for a cut view.
 #[derive(Clone, Debug)]
 pub struct CutViewSpec {
-    /// Plane to cut with; a disabled plane leaves the scene whole.
+    /// Half-space clip plane; disabled by default.
     pub plane: ClipPlane,
     /// RGBA sRGB 0..1 fill for the cut-surface cap.
     pub cap_color: [f32; 4],
@@ -76,9 +74,7 @@ impl Default for CutViewSpec {
     }
 }
 
-/// Returns a square cap of side `2 * half_extent` lying in `plane`, centered on the
-/// projection of `center`, as four vertices and two triangles.
-/// `plane.normal` must be unit length (see [`ClipPlane::new`]).
+/// Square cap of side `2 * half_extent` in `plane`, centered on `center`'s projection; `plane.normal` must be unit length.
 #[must_use]
 pub fn cap_quad(
     plane: &ClipPlane,

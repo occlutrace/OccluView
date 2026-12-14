@@ -4,13 +4,14 @@
 
 use std::sync::Arc;
 
-use occluview_core::SceneMeshId;
+use occluview_core::{OverlayKind, SceneMeshId};
 use occluview_render::PreparedSceneTopology;
 
 use super::super::SceneContext;
+use super::super::state_document::DocumentState;
 use super::layer_of;
 
-/// Opacity of the other scan while the deviation map is up.
+/// Upper bound on the other scan's drawn opacity while the deviation map is up.
 const GHOST_OPACITY: f32 = 0.16;
 
 /// The overlay drawn on the live scene: a measured map, brush marks, or none.
@@ -24,7 +25,8 @@ pub(crate) enum AlignOverlay {
 
 impl SceneContext<'_> {
     /// Attach the measured colors to the moving layer and fade the fixed one.
-    /// The next renderer sync uploads them.
+    /// The next renderer sync uploads them. Returns false when there is no
+    /// moving layer or the attach is refused.
     pub(in crate::app) fn apply_deviation_colors(&mut self, colors: Vec<[u8; 4]>) -> bool {
         let Some(layer) = self.tools.align.tool.moving_layer() else {
             return false;
@@ -36,8 +38,7 @@ impl SceneContext<'_> {
         true
     }
 
-    /// Attach one layer's overlay colors as `Map` or `Marks`.
-    ///
+    /// Attach one layer's overlay colors as `Map` or `Marks`, refusing `Nothing`.
     /// Returns false when the layer is missing from the live scene or `colors`
     /// does not hold one entry per vertex. A successful attach queues a full
     /// overlay upload for the next renderer sync.
@@ -49,8 +50,9 @@ impl SceneContext<'_> {
     ) -> bool {
         let shared = Arc::new(colors);
         let overlay_kind = match kind {
-            AlignOverlay::Map => occluview_core::OverlayKind::Measured,
-            _ => occluview_core::OverlayKind::Paint,
+            AlignOverlay::Map => OverlayKind::Measured,
+            AlignOverlay::Marks => OverlayKind::Paint,
+            AlignOverlay::Nothing => return false,
         };
         let Some(live) = self.document.live_scene_mut() else {
             return false;
@@ -74,8 +76,11 @@ impl SceneContext<'_> {
     }
 
     /// Patch the `touched` vertices of one layer's overlay and upload only those.
-    /// `touched` must be strictly increasing, in range, and one entry per color.
-    /// Returns false when the layer, its buffers or the renderer are unavailable.
+    /// `touched` must be strictly increasing and in range, with one color per index.
+    /// Returns false when the scene, viewport, layer, retained colors, or scratch
+    /// slot is missing, when the lists disagree, or when the GPU refuses the write.
+    /// The retained array and the live scene take the new colors first, so a caller
+    /// that sees false recovers with a full repaint.
     pub(super) fn patch_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -116,37 +121,17 @@ impl SceneContext<'_> {
         {
             return false;
         }
-        let colors = Arc::make_mut(&mut slot.1);
-        for (index, colour) in touched.iter().zip(patched) {
-            if let Some(entry) = colors.get_mut(*index as usize) {
-                *entry = *colour;
-            }
-        }
-        let shared = Arc::clone(&slot.1);
+        let mesh = Arc::clone(&entry.mesh);
+        let topology = PreparedSceneTopology::from_mesh(&mesh);
+        drop(scene);
 
-        // Finish reads through the cloned scene before editing the live scene.
-        let topology = PreparedSceneTopology::from_mesh(&entry.mesh);
+        let shared = write_overlay_colors(self.document, layer, &mut slot.1, touched, patched);
         let painted = self
             .tools
             .align
             .painted
-            .patch(&entry.mesh, &shared, touched)
+            .patch(&mesh, &shared, touched)
             .map(<[_]>::to_vec);
-        drop(scene);
-
-        // Retain the full array so a later GPU rebuild can restore it.
-        if let Some(live) = self.document.live_scene_mut() {
-            if let Some(entry) = live
-                .meshes_mut()
-                .iter_mut()
-                .find(|entry| entry.id() == layer)
-            {
-                let kind = entry
-                    .overlay_kind()
-                    .unwrap_or(occluview_core::OverlayKind::Paint);
-                entry.set_overlay(kind, Some(Arc::clone(&shared)));
-            }
-        }
 
         let Some(painted) = painted else {
             return false;
@@ -202,8 +187,8 @@ impl SceneContext<'_> {
 
     /// Upload the retained overlay colors for every overlaid layer without
     /// touching the CPU meshes. Returns true when no overlay is retained, and
-    /// false when a layer or the renderer is not ready for the write, so the
-    /// caller keeps the request pending.
+    /// false when the scene is gone or a layer or the renderer is not ready for
+    /// the write, so the caller keeps the request pending.
     pub(in crate::app) fn push_deviation_colors(&mut self) -> bool {
         let (Some(scene), Some(live_viewport)) = (
             self.document.scene.clone(),
@@ -242,7 +227,6 @@ impl SceneContext<'_> {
     pub(in crate::app) fn clear_deviation_overlay(&mut self) {
         self.tools.align.overlay = AlignOverlay::Nothing;
         self.unghost_layers();
-        self.tools.align.deviation_stats = None;
         let had_overlay = !self.tools.align.overlay_colors.is_empty();
         self.tools.align.overlay_colors.clear();
         // The offscreen path needs one queued write; its prepared scene is retained.
@@ -337,7 +321,48 @@ impl SceneContext<'_> {
     }
 }
 
+/// Write `patched` over `touched` in `colors` and give the live entry the same
+/// array. The live entry's other handle is released for the write, so the edit
+/// stays in place instead of copying every vertex's color.
+fn write_overlay_colors(
+    document: &mut DocumentState,
+    layer: SceneMeshId,
+    colors: &mut Arc<Vec<[u8; 4]>>,
+    touched: &[u32],
+    patched: &[[u8; 4]],
+) -> Arc<Vec<[u8; 4]>> {
+    let mut overlay_kind = None;
+    if let Some(live) = document.live_scene_mut() {
+        if let Some(entry) = live
+            .meshes_mut()
+            .iter_mut()
+            .find(|entry| entry.id() == layer)
+        {
+            overlay_kind = entry.overlay_kind();
+            entry.clear_overlay();
+        }
+    }
+    let written = Arc::make_mut(colors);
+    for (index, colour) in touched.iter().zip(patched) {
+        if let Some(entry) = written.get_mut(*index as usize) {
+            *entry = *colour;
+        }
+    }
+    let shared = Arc::clone(colors);
+    // Reattach the full array so a later GPU rebuild can restore it.
+    if let Some(live) = document.live_scene_mut() {
+        if let Some(entry) = live
+            .meshes_mut()
+            .iter_mut()
+            .find(|entry| entry.id() == layer)
+        {
+            let kind = overlay_kind.unwrap_or(OverlayKind::Paint);
+            entry.set_overlay(kind, Some(Arc::clone(&shared)));
+        }
+    }
+    shared
+}
+
 #[cfg(test)]
 #[path = "display_tests.rs"]
 mod display_tests;
-

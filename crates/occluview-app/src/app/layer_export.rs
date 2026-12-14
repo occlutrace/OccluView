@@ -16,10 +16,9 @@ mod naming;
 pub(in crate::app) use self::naming::{
     default_layer_export_stem, normalize_layer_export_path, unique_layer_export_paths,
 };
-#[cfg(test)]
-pub(in crate::app) use self::naming::sanitize_filename_stem;
 use self::naming::default_layer_export_name;
 
+/// What Save should do with the edited layers: export this snapshot, nothing to save, or wait for a landing stroke.
 pub(in crate::app) enum PendingLayerExports {
     Ready {
         scene: Arc<Scene>,
@@ -33,7 +32,7 @@ pub(in crate::app) enum PendingLayerExports {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum SaveEditedLayersOutcome {
     AllSaved,
-    /// A dialog was cancelled or an export failed; unsaved edits remain.
+    /// A dialog was canceled, an export failed, or a stroke is landing; unsaved edits remain.
     Aborted,
     NothingToSave,
 }
@@ -79,9 +78,7 @@ impl SceneContext<'_> {
         match write_layer_export_to_path(scene, request, &path) {
             Ok(report) => {
                 // The file now matches the scene, so it leaves the unsaved guard.
-                self.document
-                    .unsaved_edit_layer_ids
-                    .remove(&request.layer_id);
+                self.document.forget_unsaved_edits(&[request.layer_id]);
                 self.remember_export_directory(&path);
                 let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
                 let name = self
@@ -203,6 +200,7 @@ impl SceneContext<'_> {
         PendingLayerExports::Ready { scene, pending }
     }
 
+    /// Export each edited layer through its own dialog; the first cancel or failed write aborts the rest.
     pub(in crate::app) fn save_edited_layers_flow(&mut self) -> SaveEditedLayersOutcome {
         let (scene, pending) = match self.pending_layer_exports() {
             PendingLayerExports::Ready { scene, pending } => (scene, pending),
@@ -430,14 +428,14 @@ pub(in crate::app) fn automatic_export_format(
 }
 
 /// Whether this scan carries anything STL cannot hold.
-fn carries_colour_payload(mesh: &Mesh) -> bool {
+fn stl_loses_payload(mesh: &Mesh) -> bool {
     mesh.texture().is_some() || mesh.has_vertex_colors() || mesh.has_uvs()
 }
 
-/// PLY when the scan has color or is not a triangle mesh, STL for plain geometry.
+/// PLY when the scan holds color, UVs or a texture atlas, or is not a triangle mesh, STL for plain geometry.
 /// The writer refuses a point cloud as STL.
 pub(in crate::app) fn format_for_mesh_payload(mesh: &Mesh) -> MeshWriteFormat {
-    if mesh.kind() != MeshKind::TriangleMesh || carries_colour_payload(mesh) {
+    if mesh.kind() != MeshKind::TriangleMesh || stl_loses_payload(mesh) {
         MeshWriteFormat::PlyBinaryLittleEndian
     } else {
         MeshWriteFormat::StlBinary
@@ -482,7 +480,7 @@ fn export_directory_candidates(
             .filter(|parent| !parent.as_os_str().is_empty())
             .map(Path::to_path_buf)
     };
-    let mut candidates: Vec<PathBuf> = [
+    let candidates: Vec<PathBuf> = [
         parent_of(exact_layer_source_path(paths, index)),
         parent_of(nearest_layer_source_path(paths, index)),
         last_export_dir
@@ -492,8 +490,13 @@ fn export_directory_candidates(
     .into_iter()
     .flatten()
     .collect();
-    candidates.dedup();
-    candidates
+    let mut unique: Vec<PathBuf> = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        if !unique.contains(&candidate) {
+            unique.push(candidate);
+        }
+    }
+    unique
 }
 
 /// The first candidate that is still a directory, skipping ones that are gone.

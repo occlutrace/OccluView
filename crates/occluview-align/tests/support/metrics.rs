@@ -1,6 +1,5 @@
 //! Independent reference metrics, after Gelfand et al. (2003),
 //! <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>.
-//! Units are millimeters and degrees; scores and eigenvalues are unitless.
 
 use glam::DVec3;
 
@@ -32,7 +31,7 @@ pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2]
     [(squared / probes.len().max(1) as f64).sqrt(), max]
 }
 
-/// Deterministic probes sampled on the analytic band surface; never supplied to search.
+/// Deterministic probes on the analytic band surface; never fed to search.
 pub fn analytic_probes(spec: &super::arch::ArchSpec) -> Vec<DVec3> {
     (0..1024)
         .map(|i| {
@@ -45,13 +44,11 @@ pub fn analytic_probes(spec: &super::arch::ArchSpec) -> Vec<DVec3> {
         .collect()
 }
 
-/// Eigenvalues for unweighted point/normal pairs, ascending.
 pub fn information_eigenvalues(pairs: &[(DVec3, DVec3)]) -> [f64; 6] {
     weighted_information(&pairs.iter().map(|&(p, n)| (p, n, 1.)).collect::<Vec<_>>())
 }
 
-/// Eigenvalues for area-weighted point/normal pairs, ascending. Rows are coupled,
-/// so a slot does not name a degree of freedom.
+/// Eigenvalues for area-weighted point/normal pairs, ascending; slots are not degrees of freedom.
 #[expect(
     clippy::many_single_char_names,
     clippy::needless_range_loop,
@@ -120,10 +117,7 @@ pub fn weighted_information(pairs: &[(DVec3, DVec3, f64)]) -> [f64; 6] {
     values
 }
 
-/// Eigenvalues of the area-weighted information matrix of `mesh`, ascending by
-/// value, and the number of distinct integer-millimeter cells that the
-/// parameter-space triangle centroids land in. Region 0 is read as the band and
-/// every other region as the palate. Panics when `mesh` carries no analytic spec.
+/// Information eigenvalues of `mesh` and the count of millimeter cells hit; panics without a spec.
 pub fn reference_information(mesh: &super::SyntheticMesh) -> ([f64; 6], usize) {
     let spec = mesh.spec.as_ref().unwrap();
     let mut cells = std::collections::BTreeSet::new();

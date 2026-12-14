@@ -1,16 +1,6 @@
 //! Explorer integration for OccluView: a thumbnail provider and a preview handler.
 //!
-//! Explorer loads the DLL as a COM server. The thumbnail provider renders one
-//! square RGBA frame for a file or stream; the preview handler draws the scene
-//! into a child window with orbit, pan, zoom, fit and wireframe.
-//!
-//! `shell_contract` lists the registered extensions and shell category CLSIDs;
-//! `registration` writes and removes the CLSIDs, `ProgID` entries and file
-//! associations. Format dispatch, camera control and offscreen rendering also
-//! build on non-Windows targets, where the tests run without COM.
-//!
-//! `unsafe_code` is denied outside tests; the COM and registration modules
-//! re-enable it for Win32 calls.
+//! `unsafe_code` is denied outside tests; the COM and registration modules re-enable it.
 #![cfg_attr(not(test), deny(unsafe_code))]
 #![cfg_attr(test, allow(clippy::expect_used, clippy::panic))]
 

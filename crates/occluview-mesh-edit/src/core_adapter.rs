@@ -10,18 +10,18 @@ use crate::{
 /// A core mesh rebuilt after a face edit, with its report.
 #[derive(Clone, Debug)]
 pub struct CoreMeshEditResult {
-    /// Rebuilt mesh carrying the edit.
+    /// Rebuilt geometry; keeps the source name, and the texture only when vertices carry UVs.
     pub mesh: Mesh,
-    /// Counts from the kernel edit.
+    /// Vertex and triangle counts before and after the edit.
     pub report: MeshEditReport,
 }
 
 /// A core mesh rebuilt by the repair pipeline, with its report.
 #[derive(Clone, Debug)]
 pub struct CoreMeshRepairResult {
-    /// Repaired mesh.
+    /// Repaired geometry with missing normals filled in.
     pub mesh: Mesh,
-    /// Counts from every repair pass that ran.
+    /// Vertex and triangle counts before and after, plus each repair action's count.
     pub report: RepairReport,
 }
 
@@ -33,7 +33,6 @@ enum RebuildPolicy {
 }
 
 impl RebuildPolicy {
-    /// Whether the rebuild keeps the source texture even when every UV is zero.
     fn keeps_texture_without_uvs(self) -> bool {
         matches!(self, Self::PreserveTexture)
     }
@@ -65,9 +64,6 @@ impl From<&EditVertex> for Vertex {
     }
 }
 
-/// Whether any output vertex carries a non-zero UV. `[0.0, 0.0]` is the absent-UV
-/// sentinel of the format loaders; without compaction, unreferenced vertices still
-/// count toward the texture decision.
 fn mesh_has_uvs(buffers: &MeshEditBuffers) -> bool {
     buffers
         .vertices
@@ -97,10 +93,6 @@ pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
 }
 
 /// Rebuild a core mesh from edit buffers, keeping the source name.
-///
-/// The source texture is kept when any output vertex has a non-zero UV; a
-/// non-compacting edit keeps unreferenced vertices, so their UVs still count.
-///
 /// # Errors
 /// Returns `CoreError` when the buffers hold invalid indices or a point cloud carries indices.
 pub fn mesh_from_edit_buffers_like(
@@ -111,10 +103,6 @@ pub fn mesh_from_edit_buffers_like(
 }
 
 /// Vertex and index slices of a live sculpt session.
-///
-/// Implementors return the session's current buffers. The adapter clones them,
-/// keeps every authored normal, and mints a fresh `topology_id` for the rebuilt
-/// mesh.
 pub trait SculptSessionBuffers {
     /// Vertices currently held by the session.
     fn sculpt_vertices(&self) -> &[EditVertex];
@@ -123,11 +111,6 @@ pub trait SculptSessionBuffers {
 }
 
 /// Rebuild a core mesh from a live sculpt session.
-///
-/// Clones the session buffers, keeps every authored normal, keeps the source name,
-/// and mints a fresh `topology_id`. The source texture is kept when any vertex has
-/// a non-zero UV.
-///
 /// # Errors
 /// Returns `CoreError` when the session indices do not form a valid triangle mesh.
 pub fn mesh_from_sculpt_session_like<S: SculptSessionBuffers + ?Sized>(
@@ -207,7 +190,6 @@ fn rebuild_mesh_from_edit_buffers(
 }
 
 /// Delete selected faces from a core mesh.
-///
 /// # Errors
 /// Returns `CoreError` when the selection, mesh, or options fail validation, or the rebuild fails.
 pub fn delete_selected_faces_in_mesh(
@@ -221,7 +203,6 @@ pub fn delete_selected_faces_in_mesh(
 }
 
 /// Keep only selected faces from a core mesh.
-///
 /// # Errors
 /// Returns `CoreError` when the selection, mesh, or options fail validation, or the rebuild fails.
 pub fn crop_mesh_to_selected_faces(
@@ -234,11 +215,7 @@ pub fn crop_mesh_to_selected_faces(
     })
 }
 
-/// Fill boundary holes in a core mesh that pass the loop and perimeter limits.
-///
-/// `None` runs the whole-mesh fill, which protects the scan border when
-/// `protect_scan_border` is set; `Some` fills only rims the selection holds.
-///
+/// Fill boundary holes that pass the loop and perimeter limits.
 /// # Errors
 /// Returns `CoreError` when the mesh, selection, or options fail validation, or the rebuild fails.
 pub fn fill_holes_in_mesh(
@@ -250,7 +227,6 @@ pub fn fill_holes_in_mesh(
 }
 
 /// Close only holes covered by an explicit face selection.
-///
 /// # Errors
 /// Returns `CoreError` when the mesh, selection, or options fail validation, or the rebuild fails.
 pub fn fill_selected_holes_in_mesh(
@@ -264,7 +240,6 @@ pub fn fill_selected_holes_in_mesh(
 }
 
 /// Flip selected triangle winding, or the whole mesh when no selection is given.
-///
 /// # Errors
 /// Returns `CoreError` when the mesh or optional selection fails validation, or the rebuild fails.
 pub fn invert_mesh_orientation(
@@ -275,7 +250,6 @@ pub fn invert_mesh_orientation(
 }
 
 /// Connected face components within `selection`, with components and members ascending.
-///
 /// # Errors
 /// Returns `CoreError` when the mesh is a point cloud, malformed, or the selection length is wrong.
 pub fn selected_connected_components_in_mesh(
@@ -286,9 +260,7 @@ pub fn selected_connected_components_in_mesh(
     selected_connected_components(&buffers, selection).map_err(mesh_edit_error_to_core)
 }
 
-/// Triangle indices of the connected component owning `triangle_index`, ascending.
-/// Out-of-range or faceless input gives `Ok(None)`.
-///
+/// Triangle indices of the component owning `triangle_index`; `None` when out of range.
 /// # Errors
 /// Returns `CoreError` when the mesh is a point cloud or malformed.
 pub fn component_at_triangle_in_mesh(
@@ -300,7 +272,6 @@ pub fn component_at_triangle_in_mesh(
 }
 
 /// Run the full mesh-repair pipeline on a core mesh.
-///
 /// # Errors
 /// Returns `CoreError` when repair validation fails or the mesh rebuild fails.
 pub fn repair_mesh_in_mesh(

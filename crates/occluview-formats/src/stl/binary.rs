@@ -1,6 +1,4 @@
-//! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records.
-//! Tolerates a non-ASCII header and an overstated count within the import budget
-//! while every record is complete; refuses trailing bytes and partial records.
+//! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records; refuses trailing or partial data and tolerates an overstated count.
 
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
@@ -16,7 +14,7 @@ const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 /// Read a binary STL from `bytes`.
 ///
 /// # Errors
-/// Returns `Err` when the data is truncated or has trailing bytes, contains a non-finite coordinate, exceeds the import memory budget, or the mesh build fails.
+/// Returns `Err` on truncated or trailing data, a non-finite coordinate, budget overflow, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -30,7 +28,6 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
     read_admitted(bytes, shading)
 }
 
-/// Read a binary STL whose memory estimate the caller has already checked.
 pub(super) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
@@ -87,8 +84,6 @@ pub(super) fn read_admitted(
     read_triangles(bytes, triangle_count, shading)
 }
 
-/// Decode one 50-byte record into its normal and three vertices; the trailing
-/// 2-byte attribute count is ignored.
 fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]), FormatError> {
     let rec = bytes
         .get(start..start + TRIANGLE_SIZE)
@@ -160,7 +155,6 @@ fn read_triangles(
     .map_err(FormatError::Core)
 }
 
-/// Check source bytes plus the per-triangle estimate against the import budget.
 fn check_geometry_memory(count: usize, source_bytes: usize) -> Result<(), FormatError> {
     let geometry_bytes = u64::try_from(count)
         .unwrap_or(u64::MAX)
@@ -169,8 +163,6 @@ fn check_geometry_memory(count: usize, source_bytes: usize) -> Result<(), Format
     crate::memory::check_estimate(source_bytes.saturating_add(geometry_bytes))
 }
 
-/// Source bytes plus the declared count's per-triangle estimate; a file shorter
-/// than the 84-byte prefix counts only its bytes.
 pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     if bytes.len() < FIRST_TRIANGLE_OFFSET {
         return Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX));

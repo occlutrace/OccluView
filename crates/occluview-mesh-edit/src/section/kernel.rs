@@ -2,7 +2,6 @@ use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
 use glam::DVec3;
 
-/// Squared minimum crossing-segment length, in mesh units.
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
 /// One connected contour where the plane crosses the mesh.
@@ -21,10 +20,7 @@ pub struct SectionResult {
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane`.
-///
-/// Triangles with a missing, non-finite or out-of-range vertex are skipped;
-/// trailing indices beyond the last complete triangle are ignored.
+/// Intersect a triangle mesh with `plane`, skipping triangles with invalid vertices.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -61,7 +57,6 @@ pub(super) struct Segment {
     pub(super) b: DVec3,
 }
 
-/// Segment where one triangle straddles the plane; `proj >= offset` is the kept side.
 fn triangle_segment(
     positions: &[[f32; 3]],
     tri: [u32; 3],
@@ -107,7 +102,6 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
         .unwrap_or(0)
 }
 
-/// Plane crossing on edge `from -> to`; on-plane endpoints return the stored vertex.
 #[allow(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {

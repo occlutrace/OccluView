@@ -1,9 +1,10 @@
 #![allow(clippy::expect_used)]
 //! Session lifecycle, sync re-arming, redo and no-op controller tests.
 
-use super::*;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh};
+
+use super::*;
 
 fn check_stale_completion(
     structural: bool,
@@ -608,4 +609,22 @@ fn baseline_failure_leaves_no_half_open_session() {
     assert_eq!(second.undo_len(), 0);
     assert!(first.has_active_session());
     assert!(first.cancel_edit_session().is_some());
+}
+
+#[test]
+fn cancel_after_history_scope_close_leaves_no_open_session() {
+    let layer = SceneMesh::new(simple_triangle_mesh(Some("closed")).expect("valid triangle mesh"));
+    let mut scene = Scene::new();
+    scene.add(layer.clone());
+    let mut controller = EditModeController::new(4, 1_000_000);
+    assert!(controller.begin_face_selection(&layer, &scene));
+    controller
+        .history
+        .borrow_mut()
+        .close_scope(controller.history_scope);
+    assert!(controller.cancel_edit_session().is_none());
+    assert!(!controller.has_active_session());
+    assert_eq!(controller.selected_layer_id(), None);
+    assert!(!controller.is_dirty());
+    assert!(!controller.lasso_armed());
 }

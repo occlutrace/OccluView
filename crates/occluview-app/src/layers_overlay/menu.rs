@@ -1,7 +1,6 @@
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
-use crate::mesh_editor::icons::CELL_ROUNDING;
 use crate::ui::icons::AppIcon;
-use crate::ui::ui_theme;
+use crate::ui::ui_theme::{self, RADIUS_CELL};
 use eframe::egui;
 use occluview_core::SceneMeshId;
 
@@ -467,7 +466,7 @@ fn menu_item_state(
 
     let painter = ui.painter();
     if hovered {
-        painter.rect_filled(rect, CELL_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12));
+        painter.rect_filled(rect, RADIUS_CELL, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12));
     }
     let icon_center = egui::pos2(rect.left() + PAD_L + GUTTER * 0.5, rect.center().y);
     let icon_rect = egui::Rect::from_center_size(icon_center, egui::vec2(ICON, ICON));
