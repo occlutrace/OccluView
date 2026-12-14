@@ -1,6 +1,5 @@
-//! Streaming heap estimate for the typed glTF JSON document, run before
-//! `Document` is deserialized. This is an admission estimate, not a
-//! process-RSS bound.
+//! Streaming heap estimate for the typed glTF JSON document before deserialization;
+//! an admission estimate, not a process-RSS bound.
 
 use std::fmt;
 use std::mem::size_of;
@@ -10,11 +9,9 @@ use serde::{Deserialize, Deserializer};
 
 use super::schema;
 
-// First Vec growth allocates four slots for element sizes from 2 to 1024 bytes;
-// every element type charged here is in that range.
+// First Vec growth allocates four slots for the element sizes charged here.
 const VEC_FIRST_CAPACITY: u64 = 4;
-// std::collections::BTreeMap nodes hold up to 2 * B - 1 key/value pairs and
-// 2 * B children, with B = 6 in the standard library.
+// BTreeMap nodes hold at most 2 * B - 1 key/value pairs and 2 * B children, with B = 6.
 const BTREE_DEGREE: u64 = 6;
 const BTREE_MAX_KEYS: u64 = 2 * BTREE_DEGREE - 1;
 const BTREE_MIN_NON_ROOT_KEYS: u64 = BTREE_DEGREE - 1;
@@ -74,8 +71,7 @@ impl EstimateBudget {
         Ok(())
     }
 
-    /// Charge one element slot; after the first allocation, capacity doubling
-    /// leaves at most two slots per element.
+    /// Charge one element slot; past the first allocation, doubling leaves two per element.
     fn charge_vec_slot<E: de::Error>(&mut self, element_bytes: u64, index: u64) -> Result<(), E> {
         let slots = if index == 0 { VEC_FIRST_CAPACITY } else { 2 };
         self.charge(element_bytes.saturating_mul(slots))
@@ -524,8 +520,7 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
     }
 }
 
-/// Largest node count for `entries` keys, counting every non-root node as
-/// minimally filled.
+/// Largest node count for `entries` keys, every non-root node minimally filled.
 fn btree_node_count(entries: u64) -> u64 {
     if entries == 0 {
         0

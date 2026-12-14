@@ -1,6 +1,4 @@
-//! Implicit fairing over a selected surface.
-//!
-//! Weights in `0..=1` set each vertex's share of its displacement.
+//! Implicit fairing over a selected surface. Weights in `0..=1` scale each displacement.
 
 mod contact;
 mod job;
@@ -23,8 +21,6 @@ const SOLVE_TOLERANCE: f64 = 1e-4;
 /// Settlement threshold in mm for the scaled residual and the largest projected step.
 const SOLVE_SETTLED_MM: f64 = 1.0e-7;
 
-/// Iteration cap for the inner CG loop and the contact active set.
 const MAX_SOLVE_STEPS: usize = 192;
 
-/// Floor on a vertex's own area, so a collapsed sliver cannot divide by zero.
 const MIN_VERTEX_AREA_MM2: f64 = 1e-9;

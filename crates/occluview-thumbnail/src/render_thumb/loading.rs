@@ -15,7 +15,6 @@ use crate::thumbnail_format::infer_thumbnail_format;
 use super::limits::{file_too_large_error, input_too_large_error};
 use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES, ThumbnailError, cache};
 
-/// Keep the normals written in the file; repair is not visible at thumbnail size.
 const THUMBNAIL_SHADING: MeshShading = MeshShading::AsWritten;
 
 fn reject_oversize_input(bytes: &[u8]) -> Result<(), ThumbnailError> {
@@ -34,7 +33,7 @@ pub(super) fn load_thumbnail_mesh_from_bytes(
     load_thumbnail_mesh_from_bytes_kind(kind, bytes)
 }
 
-/// Load bytes already under the input cap; `kind` overrides inference.
+/// Bytes are already under the input cap; `kind` overrides inference.
 pub(super) fn load_thumbnail_mesh_from_bytes_kind(
     kind: FormatKind,
     bytes: &[u8],
@@ -82,8 +81,6 @@ pub(super) fn thumbnail_format_kind_from_file_bytes(
     infer_thumbnail_format(Some(file_bytes.extension()), file_bytes.as_slice()).map_err(Into::into)
 }
 
-/// At or below the fidelity cutoff the canonical reader runs first, above it the fast one;
-/// each falls back to the other.
 fn select_thumbnail_mesh(
     prefer_full: bool,
     full: impl FnOnce() -> Result<LoadedMesh, FormatError>,
@@ -119,7 +116,6 @@ fn select_thumbnail_mesh(
     }
 }
 
-/// True when `mesh` has finite, non-empty bounds and drawable geometry.
 fn thumbnail_mesh_is_renderable(mesh: &Mesh) -> bool {
     if mesh.vertices().is_empty() {
         return false;
@@ -153,7 +149,6 @@ fn mesh_has_drawable_triangle(mesh: &Mesh) -> bool {
     false
 }
 
-/// Corrupt-file error for a recognized format with no renderable geometry.
 fn non_renderable_thumbnail_error(kind: FormatKind) -> FormatError {
     let format = match kind {
         FormatKind::Stl => "STL",

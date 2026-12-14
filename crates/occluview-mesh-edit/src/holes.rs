@@ -39,7 +39,6 @@ pub(crate) struct FillLoopStats {
     pub(crate) filled: usize,
     pub(crate) skipped_border: usize,
     pub(crate) skipped_oversize: usize,
-    /// Damaged rims, reported as `MeshEditReport::skipped_damaged_rims`.
     pub(crate) skipped_degenerate: usize,
     pub(crate) skipped_partial: usize,
 }
@@ -140,7 +139,7 @@ fn recompute_used_normals(
 pub(super) struct CappedSurface {
     pub(super) vertices: Vec<EditVertex>,
     pub(super) indices: Vec<u32>,
-    /// One flag per source triangle; `false` marks a removed triangle. `None` when no faces were removed.
+    /// One flag per source triangle; `false` marks a removed triangle.
     pub(super) kept: Option<Vec<bool>>,
 }
 

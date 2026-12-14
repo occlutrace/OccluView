@@ -10,7 +10,6 @@ pub(in crate::offscreen) fn uses_blended_pass(opacity: f32) -> bool {
 }
 
 impl PreparedSceneEntry {
-    /// Group-2 bind group: contact field, else the layer texture, else the fallback.
     fn material_bind_group<'a>(&'a self, fallback: &'a wgpu::BindGroup) -> &'a wgpu::BindGroup {
         if let Some(contact) = self.contact.as_ref() {
             return contact.material.bind_group();

@@ -1,7 +1,4 @@
 //! Platform-neutral thumbnail pipeline: load, frame occlusally, render offscreen RGBA8.
-//!
-//! Worker entry points take a job lane and a pooled renderer; failures come back as
-//! [`ThumbnailAttempt`] rather than being cached.
 
 use std::sync::{Arc, Mutex, OnceLock};
 

@@ -99,3 +99,31 @@ fn a_disconnected_download_worker_becomes_a_failure() {
     assert!(outcome.finished);
     assert!(matches!(phase, Phase::Failed(_)));
 }
+
+#[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "The permille arithmetic yields exact binary fractions for these inputs."
+)]
+fn progress_fraction_is_zero_without_a_usable_total() {
+    assert_eq!(progress_fraction(0, None), 0.0);
+    assert_eq!(progress_fraction(10, Some(0)), 0.0);
+}
+
+#[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "The permille arithmetic yields exact binary fractions for these inputs."
+)]
+fn progress_fraction_saturates_when_received_exceeds_total() {
+    assert_eq!(progress_fraction(1500, Some(1000)), 1.0);
+}
+
+#[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "The permille arithmetic yields exact binary fractions for these inputs."
+)]
+fn progress_fraction_is_half_for_equal_parts() {
+    assert_eq!(progress_fraction(1, Some(2)), 0.5);
+}

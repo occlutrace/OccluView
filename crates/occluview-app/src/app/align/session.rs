@@ -1,6 +1,4 @@
-//! Align session commit and rollback: Cancel restores every scan to its session
-//! pose as one undo step, or refuses while another edit owns history; Done keeps
-//! the poses and commits an open drag first.
+//! Align session commit and rollback: Cancel restores session poses, Done keeps them.
 
 use eframe::egui;
 use glam::Affine3A;
@@ -12,8 +10,7 @@ use crate::edit_mode::EditModeCommand;
 use super::super::SceneContext;
 
 impl SceneContext<'_> {
-    /// Restore every scan to its session pose and disarm the tool. A refused
-    /// history step keeps the session open for a retry.
+    /// Restore every scan to its session pose and disarm the tool; a refused history step keeps the session open.
     pub(in crate::app) fn cancel_align_session(&mut self, ctx: &egui::Context) {
         let Some(restored) = self.restore_session_poses() else {
             self.abandon_align_jobs();
@@ -38,8 +35,7 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Keep the current poses and disarm the tool, reporting a running job, kept
-    /// poses, or a close with neither.
+    /// Keep the current poses and disarm the tool.
     pub(in crate::app) fn finish_align_session(&mut self, ctx: &egui::Context) {
         let moved = self.align_session_moved();
         let running = self
@@ -65,8 +61,6 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Whether any live layer's pose differs from its session pose or has none
-    /// recorded; false without a scene.
     pub(super) fn align_session_moved(&self) -> bool {
         let Some(scene) = self.document.scene.as_ref() else {
             return false;
@@ -77,7 +71,6 @@ impl SceneContext<'_> {
         })
     }
 
-    /// Enrol layers added mid-session at their arrival pose.
     pub(in crate::app) fn enrol_align_arrivals(&mut self) {
         if !self.tools.align.tool.is_armed() {
             return;
@@ -104,8 +97,7 @@ impl SceneContext<'_> {
             .map(|(_, pose)| *pose)
     }
 
-    /// Restore every layer to its session pose as one undo step.
-    /// `None` when the edit controller refuses, `Some(false)` when nothing moved.
+    /// Restore every layer to its session pose as one undo step; `None` when the edit controller refuses, `Some(false)` when nothing moved.
     fn restore_session_poses(&mut self) -> Option<bool> {
         if !self.align_session_moved() {
             return Some(false);

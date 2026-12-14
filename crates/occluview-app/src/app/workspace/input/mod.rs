@@ -39,7 +39,6 @@ impl GestureKind {
     }
 }
 
-/// Gesture owner from press until release or cancellation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct GestureOwner {
     pub(crate) target: PaneTarget,
@@ -151,7 +150,7 @@ impl InputArbiter {
         self.suppress_primary_until_release
     }
 
-    /// Deferred while a gesture or fence owns input, so an active stroke keeps its pane.
+    /// Deferred while a gesture or fence owns input.
     pub(crate) fn request_activation(&mut self, target: PaneTarget) -> ActivationResult {
         if self.capture.is_some() || self.pointer_is_suppressed() {
             self.pending_activation = Some(target);
@@ -191,7 +190,6 @@ impl InputArbiter {
         PressResult::Begin(owner)
     }
 
-    /// Begin a divider drag, remembering the split to restore on cancel.
     pub(crate) fn begin_divider_resize(
         &mut self,
         target: PaneTarget,
@@ -209,7 +207,6 @@ impl InputArbiter {
         }
     }
 
-    /// Camera gestures activate the hovered pane and capture in one step.
     pub(crate) fn begin_safe_gesture(
         &mut self,
         target: PaneTarget,
@@ -238,8 +235,8 @@ impl InputArbiter {
         self.request_activation(target)
     }
 
-    /// Route to the capture, else the hovered pane, else the active pane.
-    /// Suppressed while the window is unfocused or a button fence is held.
+    /// Route to the capture, else the hovered pane, else the active pane; suppressed while
+    /// unfocused or fenced.
     #[must_use]
     pub(crate) fn route_pointer(&self, hovered: Option<PaneTarget>) -> PointerRoute {
         if !self.focused || self.pointer_is_suppressed() {
@@ -253,7 +250,6 @@ impl InputArbiter {
         }
     }
 
-    /// End capture; applies any deferred scene switch.
     pub(crate) fn gesture_finished(&mut self) -> Option<GestureOwner> {
         let owner = self.capture.take()?;
         self.apply_pending_activation_if_idle();
@@ -280,7 +276,6 @@ impl InputArbiter {
         owner
     }
 
-    /// Focus loss cancels ownership; `buttons` fences presses still held.
     pub(crate) fn focus_lost(&mut self, buttons: PointerButtons) -> Option<GestureOwner> {
         self.focused = false;
         let owner = self.capture.take();
@@ -289,7 +284,6 @@ impl InputArbiter {
         owner
     }
 
-    /// Fence held buttons when focus returns, so a press from before the loss starts nothing.
     pub(crate) fn focus_gained(&mut self, buttons: PointerButtons) {
         let regained_focus = !self.focused;
         self.focused = true;
@@ -331,7 +325,6 @@ impl InputArbiter {
         }
     }
 
-    /// Clear fences for buttons egui reports as released, then apply a deferred pane switch.
     pub(crate) fn synchronize_pointer_state(&mut self, buttons: PointerButtons) {
         if !buttons.primary {
             self.suppress_primary_until_release = false;
@@ -351,7 +344,6 @@ impl InputArbiter {
         self.suppress_middle_until_release |= buttons.middle;
     }
 
-    /// Stop a press that began on chrome from becoming an orbit or pan in a viewport.
     pub(crate) fn suppress_non_primary_buttons_until_release(&mut self, buttons: PointerButtons) {
         self.suppress_secondary_until_release |= buttons.secondary;
         self.suppress_middle_until_release |= buttons.middle;

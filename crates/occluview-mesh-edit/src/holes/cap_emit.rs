@@ -1,6 +1,4 @@
-//! Cap construction for one admitted rim: choose a base triangulation, refine and shape
-//! it against the scan, relax it clear of the surface, and emit it. A candidate that
-//! duplicates a surface triangle or pierces the surface is refused.
+//! Cap construction for one admitted rim: triangulate, refine against the scan, relax, and emit.
 
 use std::collections::HashSet;
 
@@ -20,10 +18,8 @@ use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
-/// Rims at least this long try a shaped cap; shorter rims start with a plain lid.
 const MIN_SHAPED_LOOP: usize = 8;
 
-/// Rims longer than this skip the planar base, whose projection can fold over itself.
 const MAX_PLANAR_LOOP: usize = 4096;
 
 const RELAX_RINGS: usize = 2;
@@ -49,12 +45,10 @@ struct Rim<'a> {
     positions: Vec<Vec3>,
     neighbourhood: HashSet<usize>,
     support: Vec<RimSupport>,
-    /// Surface triangles on the rim, as sorted local triples.
     taken: TakenTriangles,
 }
 
-/// Triangulate and emit one boundary loop. Appends only a complete cap to `caps`;
-/// `false` when every candidate was refused.
+/// Triangulate and emit one boundary loop; appends only a complete cap and returns false when every candidate is refused.
 pub(super) fn triangulate_loop(
     context: &LoopFillContext<'_>,
     boundary_loop: &[usize],
@@ -99,7 +93,6 @@ pub(super) fn triangulate_loop(
         return Ok(true);
     }
 
-    // Membrane fallback for rims the planar base cannot cover.
     let membrane = if rim_is_simple_3d(&rim.positions) {
         min_weight_triangulation_hierarchical(&rim.positions, &rim.support, &rim.taken)
     } else {

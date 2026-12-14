@@ -1,7 +1,4 @@
-//! OFF reader: ASCII OFF and `OFF BINARY`.
-//!
-//! Fan-triangulates larger polygons, skips faces with fewer than three corners, and
-//! rejects bytes after the declared elements.
+//! OFF reader for ASCII OFF and `OFF BINARY`, rejecting bytes after the declared elements.
 
 // Counts and coordinates are bounded by the admitted input before casting.
 #![allow(clippy::cast_possible_truncation)]
@@ -22,9 +19,8 @@ fn bounded_capacity<T>(declared: usize, available_bytes: usize) -> usize {
 }
 
 /// Read an OFF file from raw bytes.
-///
 /// # Errors
-/// Returns [`FormatError`] on budget overflow, an unknown signature, or a parse failure.
+/// [`FormatError`] on budget overflow, an unknown signature, or a parse failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(crate::memory::estimate_file_peak_bytes(
         crate::probe::FormatKind::Off,

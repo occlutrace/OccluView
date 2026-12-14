@@ -10,10 +10,8 @@ use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
 
 impl SceneContext<'_> {
-    /// World-space hit on the sculpt target under one viewport pointer, with the worker's local
-    /// normal when it answered. `None` when the camera, scene, target, ray, or pick source cannot
-    /// resolve a hit, or when the hit lies outside `0..=camera.far - camera.near` along the ray;
-    /// `Err` when the worker reports `Busy` or `Unavailable`.
+    /// World-space hit under one viewport pointer, with the worker's local normal when it
+    /// answered. `Err` when the worker reports `Busy` or `Unavailable`.
     pub(super) fn sculpt_surface_query(
         &self,
         viewport_rect: egui::Rect,
@@ -92,8 +90,8 @@ impl SceneContext<'_> {
     }
 }
 
-/// Rotates `base` about `surface_normal` so its `+Y` axis follows `requested_axis` projected into
-/// the tangent plane. Returns `base` for a degenerate input.
+/// Rotates `base` about `surface_normal` so its `+Y` follows `requested_axis` in the tangent
+/// plane; returns `base` for a degenerate input.
 pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis: Vec3) -> Quat {
     let target =
         (requested_axis - surface_normal * requested_axis.dot(surface_normal)).normalize_or_zero();
@@ -110,9 +108,8 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
     Quat::from_axis_angle(surface_normal, angle) * base
 }
 
-/// World-space normal of the picked triangle, from the worker's local normal when it answered.
-/// Returns `None` for a stale hit or a degenerate triangle or transform; the result is flipped to
-/// face the camera.
+/// World-space normal of the picked triangle, facing the camera; `None` for a stale hit or a
+/// degenerate triangle or transform.
 pub(super) fn sculpt_face_normal(
     scene: &Scene,
     hit: &ScenePickHit,
@@ -167,9 +164,8 @@ pub(super) fn sculpt_face_normal(
     }
 }
 
-/// Index and id of the layer a brush may edit. With no preferred layer, the first visible triangle
-/// mesh wins; a preferred layer that is missing, hidden, a point cloud, or empty yields `None`
-/// rather than a fallback.
+/// Index and id of the layer a brush may edit; the first visible triangle mesh when no layer is
+/// preferred. `None` when the preferred layer is not sculptable.
 pub(super) fn sculpt_target(
     scene: &Scene,
     preferred: Option<SceneMeshId>,

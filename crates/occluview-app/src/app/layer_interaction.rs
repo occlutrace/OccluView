@@ -1,10 +1,8 @@
 //! Layers panel and viewport layer gestures.
 //!
-//! Draws the workspace-wide Layers panel, applies its row edits and scene tab
-//! commands, and runs the viewport layer gestures: right-click menu, Ctrl+middle-click
-//! hide, Shift+middle-click translucency, and Shift+Ctrl+middle-click restore.
-//! The panel is drawn once, by the active scene, and row edits commit through
-//! the same paths as the context menu.
+//! Draws the workspace-wide Layers panel and applies its row edits and scene tab
+//! commands. The viewport gestures are right-click menu, Ctrl+middle-click hide,
+//! Shift+middle-click translucency, and Shift+Ctrl+middle-click restore.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -32,7 +30,6 @@ const TRANSLUCENT_LAYER_OPACITY: f32 = 0.35;
 const LAYER_WINDOW_MAX_HEIGHT_PX: f32 = 1200.0;
 
 impl SceneContext<'_> {
-    /// The shared Layers panel footprint, including its collapsed footer.
     pub(super) fn layers_panel_rect(
         &self,
         ctx: &egui::Context,
@@ -210,7 +207,6 @@ impl SceneContext<'_> {
         self.apply_layer_edits_to_scene(scene, paths, changes, ctx);
     }
 
-    /// Queue the drag and the scene command that the panel or menu requested.
     fn apply_layer_overlay_intents(&mut self, changes: &mut LayerOverlayChanges) {
         if self.is_active && !self.ui.modal_dialog_open() {
             if let Some(source) = changes.drag_started.take() {
@@ -283,7 +279,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply the context request and row edits to a draft, then install it.
     fn apply_layer_edits_to_scene(
         &mut self,
         scene: Arc<Scene>,
@@ -416,7 +411,6 @@ impl SceneContext<'_> {
         egui::Id::new(("occluview_viewport_layer_menu_target", self.scene_key))
     }
 
-    /// Scene and surface hit under the viewport pointer; `None` over empty space.
     fn pointer_scene_hit(&self, response: &egui::Response) -> Option<(Arc<Scene>, ScenePickHit)> {
         let camera = self.render.camera?;
         let scene = self.document.scene.clone()?;
@@ -425,7 +419,6 @@ impl SceneContext<'_> {
         Some((scene, hit))
     }
 
-    /// Layer under the pointer for a viewport right-click; `None` over empty space.
     fn pick_viewport_menu_target(
         &self,
         response: &egui::Response,
@@ -700,7 +693,6 @@ impl SceneContext<'_> {
                 .iter_mut()
                 .find(|entry| entry.id() == layer_id)
             else {
-                // Gone from the scene; try the next.
                 continue;
             };
             if entry.visible {

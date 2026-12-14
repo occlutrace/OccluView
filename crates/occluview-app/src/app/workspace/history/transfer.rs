@@ -207,8 +207,7 @@ impl WorkspaceHistory {
         Ok(())
     }
 
-    /// Requires the id on the matching stack and at the head of every participant
-    /// timeline, with no participant in an edit session.
+    /// Requires `id` at the head of every participant timeline, with no participant in an edit session.
     pub(in crate::app::workspace) fn validate_navigation(
         &self,
         id: HistoryCommandId,
@@ -241,7 +240,6 @@ impl WorkspaceHistory {
         Ok(())
     }
 
-    /// Validates with `validate_navigation` before moving the id between stacks.
     pub(in crate::app::workspace) fn commit_navigation(
         &mut self,
         id: HistoryCommandId,

@@ -41,7 +41,6 @@ impl Mesh {
         )));
         let cached_principal_frame =
             principal_axis::principal_frame(vertices.iter().map(|v| Vec3::from_array(v.position)));
-        // Refit a warm BVH so the next stroke stays immediate.
         let bvh = Arc::new(OnceLock::new());
         if let Some(previous) = self.bvh.get() {
             let mut refit = previous.clone();

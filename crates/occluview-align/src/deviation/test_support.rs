@@ -4,12 +4,9 @@
 use super::{deviation, DeviationMap, DeviationSettings, Validity};
 use crate::{CancelFlag, Orientation, Rigid, Soup, SurfaceIndex};
 
-/// Zero deviation at the cool stop of the ramp table.
 pub(super) const ZERO_RGBA: [u8; 4] = [49, 111, 216, 255];
-/// At or beyond the display scale.
 pub(super) const HOT_RGBA: [u8; 4] = [222, 77, 57, 255];
 
-/// Two triangles forming a 10 x 10 sheet on z = 0, outward normal +Z.
 pub(super) fn sheet() -> (Vec<f32>, Vec<u32>) {
     (
         vec![
@@ -22,7 +19,6 @@ pub(super) fn sheet() -> (Vec<f32>, Vec<u32>) {
     )
 }
 
-/// Piecewise-planar offset that rises to 0.2 mm by x = 5, then stays flat.
 pub(super) fn offset_profile_grid(x_coordinates: &[f32]) -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
     for y in 0_u16..=10 {
@@ -124,7 +120,6 @@ pub(super) fn grid(x0: f32, y0: f32, nx: u32, ny: u32, step: f32) -> (Vec<f32>, 
     (positions, indices)
 }
 
-/// Measure a moving soup against a fixed soup with a 2 mm influence radius.
 pub(super) fn map_against(
     fixed: (&[f32], &[u32], Option<&[u8]>),
     moving: (&[f32], &[u32]),

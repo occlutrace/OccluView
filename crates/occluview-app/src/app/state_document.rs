@@ -1,7 +1,7 @@
 //! Document-owned scene state: scene, selection, unsaved tracking, load pipeline.
 //! `scene` is the only content handle; `edit_mode` owns undo and redo.
 
-use super::egui;
+use eframe::egui;
 use crate::edit_mode::EditModeController;
 use crate::scene_loading::{replace_result_requires_guard, LoadQueueCameraReset};
 use occluview_core::{Scene, SceneMeshId};

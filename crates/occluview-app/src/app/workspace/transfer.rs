@@ -1,6 +1,4 @@
 //! Layer moves between two scenes as one workspace history step.
-//! Applying clones `SceneMesh` entries that share the original `Arc<Mesh>`; geometry buffers
-//! are not copied.
 
 mod apply;
 mod command;

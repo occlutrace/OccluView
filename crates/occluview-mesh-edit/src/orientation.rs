@@ -4,9 +4,8 @@ use super::{
 };
 
 /// Flip the selected triangles' winding, or all when `selection` is `None`; recomputes normals.
-///
 /// # Errors
-/// [`MeshEditError::UnsupportedPointCloud`] for point clouds, [`MeshEditError::InvalidSelectionLength`] for a selection length mismatch, [`MeshEditError::MalformedMesh`] for inconsistent buffers.
+/// Fails on point clouds, mismatched selection length, or inconsistent buffers.
 pub fn invert_orientation(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,

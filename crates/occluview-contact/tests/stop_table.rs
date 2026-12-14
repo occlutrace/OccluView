@@ -15,7 +15,6 @@ fn the_table_is_the_shape_the_shader_reads() {
             "unused slots are zeroed so a stale stop cannot be read"
         );
     }
-    // Descending, as the shader's span search requires.
     for pair in table.stops[..table.count as usize].windows(2) {
         assert!(
             pair[0][0] > pair[1][0],
@@ -24,7 +23,6 @@ fn the_table_is_the_shape_the_shader_reads() {
             pair[1][0]
         );
     }
-    // `gap` is reserved and stays zero; the gap edges arrive in `ramp[2]` and `ramp[3]`.
     assert_eq!(table.gap, [0.0, 0.0]);
     let far = table.stops[0][0];
     let deepest = table.stops[table.count as usize - 1][0];

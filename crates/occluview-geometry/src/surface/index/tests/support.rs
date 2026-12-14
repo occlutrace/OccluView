@@ -44,7 +44,6 @@ impl Xorshift {
         Self(0x2545_F491_4F6C_DD1D)
     }
 
-    /// The next value in `[0, 1)`.
     #[allow(clippy::cast_precision_loss)]
     fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
@@ -107,7 +106,6 @@ pub(super) fn assert_same(index: &SurfaceIndex, point: DVec3, radius: f64) {
     );
 }
 
-/// Even quads, a bumpy sheet and two far slabs with a wide empty gap.
 pub(super) fn awkward_mesh() -> (Vec<f32>, Vec<u32>) {
     let (mut positions, mut indices) = plane(11, 0.9);
 

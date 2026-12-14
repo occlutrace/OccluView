@@ -12,7 +12,6 @@ use super::{BridgeSplitRequest, BridgeSplitResult, SurfaceSplitResult};
 use crate::{recompute_all_normals, BridgeSplitError, MeshEditBuffers};
 
 /// Split one closed bridge mesh into two closed parts at `±kerf_mm / 2`.
-///
 /// # Errors
 /// Malformed buffers, an invalid request, a bad disc, a missed cut, or invalid output.
 pub fn split_bridge(
@@ -55,7 +54,6 @@ pub fn split_bridge(
 }
 
 /// Clip an open surface and cap only simple closed cut rims.
-///
 /// # Errors
 /// Malformed buffers, an invalid request, a bad disc, a missed cut, or invalid output.
 pub fn split_bridge_surface(

@@ -14,6 +14,8 @@ use ::windows::Win32::Foundation::{CloseHandle, HANDLE};
 
 mod activation;
 mod fallback;
+#[cfg(not(windows))]
+mod lock;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -152,19 +154,12 @@ pub(crate) struct OpenRequestListener {
 impl OpenRequestListener {
     #[cfg(test)]
     pub(crate) fn for_tests() -> Self {
-        Self::for_tests_with_sender().0
-    }
-
-    #[cfg(test)]
-    pub(crate) fn for_tests_with_sender() -> (Self, mpsc::Sender<OpenRequest>) {
         let (sender, receiver) = mpsc::channel();
-        (
-            Self {
-                receiver,
-                _listener_alive: std::sync::Arc::new(()),
-            },
-            sender,
-        )
+        drop(sender);
+        Self {
+            receiver,
+            _listener_alive: std::sync::Arc::new(()),
+        }
     }
 
     pub(crate) fn spawn(repaint_ctx: egui::Context) -> Self {

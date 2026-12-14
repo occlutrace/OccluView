@@ -4,18 +4,19 @@
 //!
 //! Renders real egui surfaces without a GPU; text extents are magenta boxes.
 
-use resvg::tiny_skia;
 use std::path::PathBuf;
 
 use eframe::egui;
+use resvg::tiny_skia;
 
-pub(crate) fn shots_dir() -> PathBuf {
+/// Screenshot directory under the workspace `target` directory.
+fn shots_dir() -> PathBuf {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     manifest.join("../../target/i18n-shots")
 }
 
 /// Tessellate a finished UI pass; the font-atlas delta is dropped.
-pub(crate) fn tessellate(
+fn tessellate(
     ctx: &egui::Context,
     mut output: egui::FullOutput,
     pixels_per_point: f32,
@@ -67,8 +68,9 @@ fn average_color(colors: &[egui::Color32; 3]) -> egui::Color32 {
     let third = |sum: u32| u8::try_from(sum / 3).unwrap_or(u8::MAX);
     egui::Color32::from_rgba_unmultiplied(third(r), third(g), third(b), third(a))
 }
+
 /// Paint tessellated primitives with magenta text boxes from the pre-tessellation shapes.
-pub(crate) fn paint_wireframe(
+fn paint_wireframe(
     primitives: &[egui::ClippedPrimitive],
     texts: &[(egui::Rect, String)],
     width: u32,
@@ -121,7 +123,7 @@ pub(crate) fn paint_wireframe(
     pixmap
 }
 
-pub(crate) fn collect_texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(egui::Rect, String)> {
+fn collect_texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(egui::Rect, String)> {
     fn walk(shape: &egui::epaint::Shape, out: &mut Vec<(egui::Rect, String)>) {
         match shape {
             egui::epaint::Shape::Text(text) => {

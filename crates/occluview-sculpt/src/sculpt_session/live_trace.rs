@@ -6,7 +6,7 @@ use glam::DVec3;
 use super::*;
 use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
-/// Packed live dab evidence. Native operator diagnostics consume this wire order.
+/// Packed live dab evidence in wire order.
 #[derive(Clone, Copy, Debug)]
 pub struct LiveTrace {
     /// Integer counters and flags in wire order.
@@ -77,9 +77,7 @@ pub(super) struct LiveKinematics {
 
 impl SculptSession {
     /// Build the fixed wire record for one pointer call; `before` is the counter snapshot.
-    // The wire record keeps every per-call measurement in one call.
     #[expect(clippy::too_many_arguments)]
-    // One fixed-order write per wire slot.
     #[expect(clippy::too_many_lines)]
     pub(super) fn capture_live_trace(
         &self,
@@ -177,7 +175,6 @@ impl SculptSession {
             1
         };
 
-        // 16 and 17 are reserved and stay zero.
         let mut words = [0u32; LiveTrace::WORDS];
         words[0] = flags;
         words[1] = dabs_in_call;

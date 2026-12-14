@@ -1,9 +1,8 @@
-//! Canonical weld keys and topology recovery for triangle meshes, including STL-style
-//! soups. `canonical_topology` maps vertices to their lowest-index representative.
+//! Canonical weld keys and topology recovery for triangle meshes, including STL-style soups.
 
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 
-/// Weld key: exact position bits and sRGBA color; normals and UVs are excluded.
+/// Weld key: exact position bits and sRGBA color.
 type SoupWeldKey = ([u32; 3], [u8; 4]);
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -62,8 +61,7 @@ fn topology_weld_key(vertex: &EditVertex, policy: TopologyWeldPolicy) -> Topolog
     }
 }
 
-/// Map every vertex to its weld-key representative and rewrite the indices; the vertex
-/// array is unchanged. Errors on an out-of-range index.
+/// Map vertices to weld-key representatives and rewrite the indices; errors on an out-of-range index.
 pub(crate) fn canonical_topology(
     mesh: &MeshEditBuffers,
     policy: TopologyWeldPolicy,
@@ -122,8 +120,7 @@ pub(crate) fn canonical_topology(
     })
 }
 
-/// Weld an STL-style soup by rewriting the indices; merged duplicates stay unreferenced
-/// and `Ok(None)` means nothing merged.
+/// Rewrite an STL-style soup's indices; duplicates stay unreferenced and `None` means nothing merged.
 pub(crate) fn weld_soup_topology(
     mesh: &MeshEditBuffers,
 ) -> Result<Option<MeshEditBuffers>, MeshEditError> {

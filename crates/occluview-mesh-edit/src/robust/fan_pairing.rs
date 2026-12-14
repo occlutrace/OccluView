@@ -3,11 +3,9 @@ use glam::DVec3;
 use super::disjoint_set::DisjointSet;
 use super::{invalid_input, RobustCsgError};
 
-/// Two pairing costs this close are ambiguous.
 const FAN_PAIRING_TIE_TOLERANCE: f64 = 1.0e-10;
 const MAX_EDGE_FAN_PAIRS: usize = 8;
 
-/// One triangle's use of a directed edge.
 #[derive(Clone, Copy)]
 pub(super) struct EdgeUse {
     pub(super) triangle: usize,
@@ -16,7 +14,6 @@ pub(super) struct EdgeUse {
     pub(super) opposite: u64,
 }
 
-/// Joins two triangles that share an edge in opposite directions.
 pub(super) fn pair_edge(
     components: &mut DisjointSet,
     left: EdgeUse,
@@ -37,8 +34,7 @@ fn union_pairs(components: &mut DisjointSet, pairs: &[(EdgeUse, EdgeUse)]) {
     }
 }
 
-/// Pairs a non-manifold edge fan by shared component, else by minimal radial cost.
-/// A tie in cost is an error.
+/// Pairs a non-manifold edge fan; a cost tie is an error.
 pub(super) fn pair_edge_fan(
     edge: (u64, u64),
     uses: &[EdgeUse],

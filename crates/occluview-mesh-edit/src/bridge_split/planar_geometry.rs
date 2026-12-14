@@ -1,5 +1,4 @@
 //! Two-dimensional predicates for cut rims projected onto the separator plane, in millimeters.
-//! Loops close implicitly; crossing tests cap the pair count and treat exhaustion as a crossing.
 
 pub(super) type Point2 = [f64; 2];
 

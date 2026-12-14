@@ -1,5 +1,4 @@
-//! PLY binary data reader for little- and big-endian files. Vertex and face
-//! properties are routed as in [`super::ascii`]; an unknown element is refused.
+//! PLY binary reader for little- and big-endian files; unknown elements are refused.
 // Scalars narrow into f32 fields; list counts and indices are range-checked.
 #![allow(
     clippy::cast_possible_truncation,
@@ -35,7 +34,6 @@ enum Endian {
     Big,
 }
 
-/// Cursor over the data section, tracking position and endianness.
 struct Cursor<'a> {
     bytes: &'a [u8],
     pos: usize,
@@ -65,7 +63,6 @@ impl<'a> Cursor<'a> {
     }
 
     fn read_scalar(&mut self, ty: ScalarType) -> Result<ScalarValue, FormatError> {
-        // `take_array<N>` returns a fixed-size array, so this cannot panic.
         Ok(match ty {
             ScalarType::Char => {
                 ScalarValue::Int(i64::from(i8::from_ne_bytes([self.take_byte()?])))
@@ -173,7 +170,6 @@ impl Endian {
     }
 }
 
-/// A scalar tagged integer or float, routed without the declared type.
 #[derive(Clone, Copy, Debug)]
 enum ScalarValue {
     Int(i64),
@@ -300,7 +296,6 @@ fn read_faces(
     builder: &mut MeshBuilder,
     uvs: &mut FaceTexCoords,
 ) -> Result<(), FormatError> {
-    // Every list is consumed so the next row's bytes line up.
     let indices_prop_idx = element
         .properties
         .iter()
@@ -320,7 +315,7 @@ fn read_faces(
         });
     }
 
-    // A row must consume at least one byte, so a nonzero count with no property is refused.
+    // A nonzero row count with no property would consume nothing.
     if element.properties.is_empty() {
         if element.count == 0 {
             return Ok(());
@@ -343,7 +338,6 @@ fn read_faces(
         .position(|p| matches!(p, Property::List { name, .. } if name == "texcoord"));
 
     for _ in 0..element.count {
-        // Consume every declared property in order; only indices and texcoords are kept.
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
@@ -378,7 +372,6 @@ fn read_faces(
                 }
             }
         }
-        // Coordinates are `u v` per corner, in corner order.
         if texcoord_prop_idx.is_some() {
             uvs.face(&corners, &coords)?;
         }

@@ -9,7 +9,6 @@ const LANGUAGE_SELECTOR_ID: &str = "settings-language-selector-v2";
 // Radio sentinel for the System row; never a catalog tag.
 const SYSTEM_LANGUAGE_OPTION: &str = "__system_language__";
 
-/// Heading of the language selector: the label and the rendered language.
 pub(super) fn language_header(locale: &LocaleManager) -> String {
     format!(
         "{} · {}",

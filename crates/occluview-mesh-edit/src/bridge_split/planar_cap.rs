@@ -1,12 +1,8 @@
-//! Planar caps for nested cut rims.
+//! Planar caps for nested cut rims, filled per region by ear clipping with the region's
+//! direct holes.
 //!
-//! Rims are projected onto the separator plane, ordered by containment depth and
-//! filled per region with their direct holes by ear clipping. A rim is refused when
-//! it is not a planar simple loop or crosses the rim that contains it, so a touch
-//! between two rims is only caught against the containing rim. A region is left
-//! unfilled when its outer bounds overlap a rejected rim, and containment work
-//! beyond the vertex-test budget refuses the cap. A region that cannot be
-//! triangulated fails the cap, or is skipped in best-effort mode.
+//! A rim is refused when it is not a planar simple loop or crosses its containing rim; a region
+//! overlapping a rejected rim is left unfilled; best-effort mode skips refused regions.
 
 use earcutr::earcut;
 use glam::DVec3;

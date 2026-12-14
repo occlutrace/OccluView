@@ -14,9 +14,8 @@ pub struct Aabb {
 }
 
 impl Aabb {
-    /// Where a ray first meets this box, or `None` on a miss; `direction` must be unit
-    /// length. Empty boxes and non-finite input return `None`; a ray starting inside
-    /// returns its origin.
+    /// Where a ray of unit `direction` first meets this box; `None` on a miss, an empty box
+    /// or non-finite input. A ray starting inside returns its origin.
     #[must_use]
     pub fn ray_entry(&self, origin: Vec3, direction: Vec3) -> Option<Vec3> {
         if self.is_empty()

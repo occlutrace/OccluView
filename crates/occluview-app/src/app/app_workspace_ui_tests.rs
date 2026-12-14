@@ -3,7 +3,8 @@
 use super::app_test_support::named_scene;
 use super::workspace::commands::SplitSide;
 use super::workspace::layout::WorkspaceLayout;
-use super::{egui, OccluViewApp};
+use super::OccluViewApp;
+use eframe::egui;
 use std::path::PathBuf;
 
 fn key_event(key: egui::Key) -> egui::Event {
@@ -467,7 +468,7 @@ fn right_pane_tools_do_not_reserve_an_invisible_second_layers_panel() {
             assert!(scene.pointer_on_bare_viewport(&ctx, right, pointer));
             assert!(
                 scene
-                    .viewport_pointer(&ctx, right, &model, false)
+                    .viewport_pointer(&ctx, right, false)
                     .over_viewport
             );
             assert!(scene.scene_contact_bar_rect(&ctx, right).top() < 60.0);

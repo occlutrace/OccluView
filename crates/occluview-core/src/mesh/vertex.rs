@@ -1,7 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-/// `#[repr(C)]` GPU vertex, 36 bytes, no padding; positions in millimeters.
+/// `#[repr(C)]` GPU vertex; positions in millimeters.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default, Pod, Zeroable, PartialEq)]
 pub struct Vertex {
@@ -9,7 +9,7 @@ pub struct Vertex {
     pub position: [f32; 3],
     /// Zero when the file supplied none.
     pub normal: [f32; 3],
-    /// RGBA bytes; opaque white when the file supplied none.
+    /// RGBA bytes; opaque white when missing.
     pub color: [u8; 4],
     /// Texture coordinates; zero when the file supplied none.
     pub uv: [f32; 2],

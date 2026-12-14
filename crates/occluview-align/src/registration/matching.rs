@@ -14,13 +14,11 @@ pub(super) struct Match {
 
 const BLOCK: usize = 24;
 
-/// Fixed lane count fixes the summation order inside each block.
 const SUMS_PER_BLOCK: usize = 8;
 
 // The chunked sums read whole descriptor blocks and whole lanes.
 const _: () = assert!(DESCRIPTOR_LEN.is_multiple_of(BLOCK) && BLOCK.is_multiple_of(SUMS_PER_BLOCK));
 
-/// Squared distance, or a value above `limit` once the running sum passes it.
 fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     let mut total = 0f32;
     for (left, right) in a
@@ -49,7 +47,6 @@ fn bounded_distance(a: &Descriptor, b: &Descriptor, limit: f32) -> f32 {
     total
 }
 
-/// Closest entry of `to` for each `stride`-th entry of `from`; others are `None`.
 fn nearest_descriptions(
     from: &[Descriptor],
     to: &[Descriptor],
@@ -74,7 +71,6 @@ fn nearest_descriptions(
         .collect()
 }
 
-/// At most `limit` pairs, mutual ones first, then rising distance and ordinal.
 pub(super) fn match_descriptions(
     moving: &[Descriptor],
     fixed: &[Descriptor],

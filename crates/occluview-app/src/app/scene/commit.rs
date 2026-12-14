@@ -6,16 +6,14 @@ use occluview_core::{Scene, SceneMeshId};
 
 use crate::app::{SceneContext, state_document::DocumentState};
 
-/// Map each layer of `new_scene` to its source file recorded in `old_paths`,
-/// matching by layer ID, then by lineage root. A recorded empty path counts as
-/// no file, so the layer falls back to its root or gets an empty path.
+/// Map each layer of `new_scene` to its source file by layer ID, then lineage root.
 pub(in crate::app) fn reconcile_scene_paths(
     old_scene: &Scene,
     old_paths: &[PathBuf],
     new_scene: &Scene,
 ) -> Vec<PathBuf> {
     let mut paths_by_id = HashMap::with_capacity(old_scene.meshes().len());
-    // Path per lineage root: a derived layer keeps its file after the source leaves.
+    // A derived layer keeps its file after the source leaves.
     let mut paths_by_lineage_root = HashMap::with_capacity(old_scene.meshes().len());
     for (index, entry) in old_scene.meshes().iter().enumerate() {
         let path = old_paths.get(index).cloned().unwrap_or_default();
@@ -42,7 +40,6 @@ pub(in crate::app) fn reconcile_scene_paths(
         .collect()
 }
 
-/// First recorded path for `ids` in order, skipping empty slots.
 fn first_non_empty_path<'a>(
     paths: &'a HashMap<SceneMeshId, PathBuf>,
     ids: [SceneMeshId; 2],
@@ -52,8 +49,6 @@ fn first_non_empty_path<'a>(
 }
 
 impl DocumentState {
-    /// Reconcile paths, keeping the file of each dropped layer for history
-    /// restore and restoring it when the layer comes back with no other path.
     fn reconcile_paths_across_history(&mut self, old_scene: &Scene, draft: &Scene) -> Vec<PathBuf> {
         for (entry, path) in old_scene.meshes().iter().zip(&self.current_paths) {
             let leaves = !draft.meshes().iter().any(|kept| kept.id() == entry.id());
@@ -85,10 +80,7 @@ impl DocumentState {
 }
 
 impl SceneContext<'_> {
-    /// Install `draft` as the live scene, or clear the scene and its recorded
-    /// source paths when it is empty. `previous_scene` is the scene `draft` was
-    /// derived from: its paths carry over by layer ID or lineage root, and `None`
-    /// gives every layer an empty path.
+    /// Install `draft` as the live scene, or clear when it is empty; `previous_scene` supplies source paths.
     pub(in crate::app) fn commit_structural_scene(
         &mut self,
         previous_scene: Option<&Scene>,

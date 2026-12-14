@@ -1,6 +1,5 @@
 //! Clay (Deposit and Erode) and Flatten solvers and the skirt they share.
-//! Region build, weights and the pre-dab snapshot stay in the parent module;
-//! operation budgets live in `remesh` and the wall and step guards in `guards`.
+//! Region build, weights, the pre-dab snapshot, operation budgets and guards live in the parent modules.
 
 use super::*;
 use crate::hash::FxHashMap;
@@ -77,8 +76,7 @@ impl SculptSession {
         }
     }
 
-    /// Shape-preserve skirt: smoothstep falloff over the preserve rings, weights inherited
-    /// along the shortest path.
+    /// Shape-preserve skirt: smoothstep falloff over the preserve rings, weights inherited along the shortest path.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
@@ -158,7 +156,7 @@ impl SculptSession {
         }
     }
 
-    /// Deposit/Erode moves along each group's transported sheet axis; Taubin filters the
+    /// Deposit/Erode moves each group along its transported sheet axis; Taubin filters the
     /// displacement except at the knife tip. `direction` is +1 to deposit, -1 to erode.
     #[allow(clippy::too_many_lines)]
     pub(super) fn dab_clay(

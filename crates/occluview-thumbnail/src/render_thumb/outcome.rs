@@ -28,7 +28,6 @@ impl ThumbnailAttempt {
     }
 }
 
-/// Map a worker outcome to an attempt; late, timed-out and failed jobs are transient.
 pub(super) fn thumbnail_attempt_for_worker_outcome(
     outcome: ThumbnailJobOutcome<ThumbnailAttempt>,
     request: super::ThumbnailRenderRequest,
@@ -74,7 +73,6 @@ pub(super) fn thumbnail_attempt_for_worker_outcome(
     }
 }
 
-/// Map a decode result: format errors become placeholder bitmaps, other errors are transient.
 pub(super) fn thumbnail_attempt_for_job_result(
     result: Result<Vec<u8>, ThumbnailError>,
     spec: ThumbnailSpec,

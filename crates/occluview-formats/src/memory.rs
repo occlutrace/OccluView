@@ -1,12 +1,9 @@
-//! Import memory estimates shared by direct readers and scene loading.
-
 use crate::error::FormatError;
 use crate::probe::FormatKind;
 
 /// Maximum estimated bytes for a scene and its active import (2 GiB).
 pub const SCENE_IMPORT_MEMORY_BUDGET_BYTES: u64 = 2 << 30;
 
-/// Peak bytes for one input file, excluding companions ([`estimate_companion_peak_bytes`]).
 pub(crate) fn estimate_file_peak_bytes(
     kind: FormatKind,
     bytes: &[u8],
@@ -37,7 +34,6 @@ pub(crate) fn estimate_file_peak_bytes(
 }
 
 pub(crate) fn estimate_companion_peak_bytes(kind: FormatKind, _bytes: &[u8]) -> u64 {
-    // OBJ and PLY can decode an image no header mentions.
     if matches!(kind, FormatKind::Obj | FormatKind::Ply) {
         crate::companions::MAX_COMPANION_IMAGE_BYTES
             .saturating_add(crate::texture_decode::MAX_TEXTURE_RGBA_BYTES.saturating_mul(2))

@@ -5,8 +5,7 @@ use occluview_core::{Aabb, Scene};
 
 use crate::app::SceneContext;
 
-/// Conservative: the result encloses all eight transformed corners, so it can
-/// overstate the box but never clip the model. An empty box stays `Aabb::EMPTY`.
+/// Conservative box around all eight transformed corners; empty stays empty.
 fn transformed_bbox(local: Aabb, transform: Affine3A) -> Aabb {
     if local.is_empty() {
         return Aabb::EMPTY;
@@ -28,8 +27,6 @@ fn transformed_bbox(local: Aabb, transform: Affine3A) -> Aabb {
 }
 
 impl SceneContext<'_> {
-    /// Bounds of the visible layers, for camera and clip framing. The Sculpt layer
-    /// uses the worker's shadow when it is readable, finite and not empty.
     pub(in crate::app) fn effective_scene_bbox(&self, scene: &Scene) -> Aabb {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return scene.bbox();

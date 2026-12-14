@@ -1,6 +1,4 @@
-//! The Brush tool window for excluding parts from matching, opened from the
-//! "Exclude selected parts" checkbox. A separate movable window, not a section
-//! of the main window or a mode of the manual tab.
+//! The Brush tool window for excluding parts from matching, opened from the "Exclude selected parts" checkbox.
 
 use eframe::egui;
 
@@ -11,10 +9,8 @@ use crate::ui::chip::chip;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
-/// Fixed window width; holds one slider's worth of content.
 const WINDOW_WIDTH: f32 = 236.0;
 
-/// What the Brush tool window asked for this frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BrushPanelAction {
     Mask(MaskCommand),
@@ -29,13 +25,11 @@ pub(crate) struct BrushPanelView<'a> {
     pub(crate) locale: &'a crate::i18n::LocaleManager,
 }
 
-/// Top-left at first open, 16 points left of the Align window's default corner.
 fn brush_default_pos(viewport_rect: egui::Rect) -> egui::Pos2 {
     let align_left = crate::align::panel::panel_default_pos(viewport_rect, 0).x;
     egui::pos2(align_left - 16.0 - WINDOW_WIDTH, viewport_rect.top() + 16.0)
 }
 
-/// Show the Brush tool window; returns what the operator asked for.
 pub(crate) fn show(
     ctx: &egui::Context,
     scope: egui::Id,
@@ -88,7 +82,6 @@ fn body(
     action
 }
 
-/// Choose which mesh the brush edits; defaults to Both.
 fn mesh_selection(
     ui: &mut egui::Ui,
     brush: &mut AlignBrush,

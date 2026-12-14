@@ -1,6 +1,5 @@
-//! The cut-out region around a face selection: marked faces plus the surface a
-//! cap may read, its map back into the scan, and the unmarked pieces left inside
-//! a rim.
+//! The cut-out region around a face selection: marked faces, the surface a cap may
+//! read, and the map back into the scan.
 
 use std::collections::HashMap;
 
@@ -88,9 +87,8 @@ pub(super) struct MarkedRegion {
 }
 
 impl MarkedRegion {
-    /// Cut out every marked face plus the faces within a cap's reach. The selection has
-    /// one entry per source triangle; non-finite corners do not grow the box, and a
-    /// non-finite or zero mean edge length leaves it unbounded.
+    /// Cut out every marked face plus the faces within a cap's reach. Non-finite corners
+    /// do not grow the box; a non-finite or zero mean edge leaves it unbounded.
     pub(super) fn from_selection(
         mesh: &MeshEditBuffers,
         selection: &FaceSelection,
@@ -178,7 +176,6 @@ impl MarkedRegion {
     }
 
     /// Put a capped region back into the scan; caps follow it and scan order is kept.
-    /// Region triangles take their normals from the capped mesh.
     pub(super) fn splice(&self, mesh: &MeshEditBuffers, capped: CappedSurface) -> CappedSurface {
         let scan_vertices = mesh.vertices.len();
         let region_vertices = self.scan_vertices.len();

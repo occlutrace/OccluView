@@ -1,17 +1,14 @@
-//! Exclusion-brush state: open flag, stroke and automatic-mark radii, erase mode, and target
-//! scan.
+//! Exclusion-brush state: armed flag, stroke and auto-mark radii, erase mode, and target scan.
 
 use crate::align::markings::AlignSide;
 
 pub(in crate::align) const MIN_RADIUS_MM: f32 = 0.1;
 pub(in crate::align) const MAX_RADIUS_MM: f32 = 20.0;
-/// Initial stroke radius, in millimeters.
 const DEFAULT_RADIUS_MM: f32 = 1.5;
-/// Default radius of the disc kept at each pair point by the automatic mark, in millimeters.
 const DEFAULT_AUTO_RADIUS_MM: f32 = 3.0;
 const WHEEL_STEP_MM: f32 = 0.25;
 
-/// Which scan(s) the Brush tool acts on; `Both` is the default.
+/// Which scan the Brush tool acts on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum BrushTarget {
     #[default]
@@ -31,7 +28,6 @@ impl BrushTarget {
         }
     }
 
-    /// Keep aiming at the same physical mesh after the roles trade.
     pub(crate) fn swapped(self) -> Self {
         match self {
             Self::Both => Self::Both,
@@ -63,7 +59,6 @@ impl Default for AlignBrush {
 }
 
 impl AlignBrush {
-    /// Whether the exclusion brush panel is open and pointer drags are painting.
     pub(crate) fn is_armed(self) -> bool {
         self.armed
     }
@@ -88,7 +83,6 @@ impl AlignBrush {
         self.target = BrushTarget::default();
     }
 
-    /// Whether a plain stroke clears instead of marks.
     pub(crate) fn is_inverse(self) -> bool {
         self.inverse
     }
@@ -110,7 +104,6 @@ impl AlignBrush {
         self.radius_mm = clamp_radius(radius_mm, DEFAULT_RADIUS_MM);
     }
 
-    /// Radius of the disc kept around each pair point by the automatic mark, in millimeters.
     pub(crate) fn auto_radius_mm(self) -> f32 {
         self.auto_radius_mm
     }
@@ -128,7 +121,6 @@ impl AlignBrush {
     }
 }
 
-/// Clamp to the usable range; non-finite input gets `fallback`.
 fn clamp_radius(radius_mm: f32, fallback: f32) -> f32 {
     if radius_mm.is_finite() {
         radius_mm.clamp(MIN_RADIUS_MM, MAX_RADIUS_MM)

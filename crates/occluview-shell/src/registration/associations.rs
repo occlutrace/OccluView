@@ -56,7 +56,7 @@ fn clear_handler_clsid(key_path: HSTRING, clsid: &str) -> windows::core::Result<
     delete_value_if_matches(&key_path, None, &HSTRING::from(clsid))
 }
 
-/// Clear the thumbnail-handler default value only when it still points at us.
+/// Clear the handler only while it points at OccluView.
 pub(super) fn unregister_extension(ext: &str) -> windows::core::Result<()> {
     clear_handler_clsid(
         HSTRING::from(format!(".{ext}\\ShellEx\\{THUMBNAIL_PROVIDER_CATEGORY}")),
@@ -106,7 +106,6 @@ pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::R
         &preview_clsid,
     )?;
 
-    // Falls back to the exe icon when the .ico is absent, so a raw build still has one.
     let icon_key = HSTRING::from(format!("{progid_string}\\DefaultIcon"));
     let hk = create_key(&icon_key)?;
     let icon_val = format_icon_value(app_path);
@@ -119,7 +118,6 @@ pub(super) fn register_progid(ext: &str, app_path: &HSTRING) -> windows::core::R
     Ok(())
 }
 
-/// Register direct extension fallback values; Windows owns `UserChoice`.
 pub(super) fn register_extension_fallback(
     ext: &str,
     app_path: &HSTRING,
@@ -168,7 +166,6 @@ pub(super) fn unregister_progid(ext: &str) -> windows::core::Result<()> {
     delete_tree(&legacy)
 }
 
-/// Register the ProgID in `OpenWithProgids`; the shell keys on the value name.
 pub(super) fn register_open_with(ext: &str) -> windows::core::Result<()> {
     let progid = HSTRING::from(format_progid(ext));
     let key_path = HSTRING::from(format!(".{ext}\\OpenWithProgids"));
@@ -206,7 +203,6 @@ fn format_file_type_name(ext: &str) -> String {
     format!("{} File", ext.to_ascii_uppercase())
 }
 
-/// Default icon value: the sibling `occluview-3d.ico` if present, else `app.exe,0`.
 fn format_icon_value(app_path: &HSTRING) -> HSTRING {
     if let Some(icon_path) = sibling_path(app_path, "occluview-3d.ico").filter(path_exists) {
         return icon_path;
@@ -217,7 +213,6 @@ fn format_icon_value(app_path: &HSTRING) -> HSTRING {
     HSTRING::from_wide(&value)
 }
 
-/// `"<app_path>" "%1"` with the path kept in UTF-16.
 fn format_open_command(app_path: &HSTRING) -> HSTRING {
     let wide: &[u16] = app_path;
     let mut command = Vec::with_capacity(wide.len() + 7);
@@ -246,7 +241,6 @@ fn is_occluview_default_icon_value(value: &HSTRING) -> bool {
         || path_without_index.ends_with("\\occluview\\occluview.exe")
 }
 
-/// True when `value` is an icon or executable path this DLL's own directory registers.
 fn is_registered_icon_value(value: &HSTRING, dll_path: &HSTRING) -> bool {
     let normalized = utf16_to_string(value)
         .replace('/', "\\")

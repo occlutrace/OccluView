@@ -27,8 +27,7 @@ use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
     /// One frame of the tool; returns whether it consumed viewport input.
-    /// `suppress_click` reports a press another overlay already claimed, so the
-    /// tool consumes the click without acting on it.
+    /// `suppress_click` consumes a press another overlay already claimed.
     pub(super) fn show_align_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -88,7 +87,6 @@ impl SceneContext<'_> {
         self.handle_align_click(response, ctx)
     }
 
-    /// Revoke tool state when a named layer is no longer in the scene.
     fn forget_removed_align_layers(&mut self) {
         let Some(scene) = self.document.scene.as_ref() else {
             self.tools.align.tool.clear();
@@ -104,7 +102,6 @@ impl SceneContext<'_> {
         .collect();
         for layer in named {
             if !live.contains(&layer) {
-                // Revoke the pair's fit, both masks, brush target, outliers, and pending jobs.
                 self.tools.align.tool.forget_layer(layer);
                 self.tools.align.fitted = None;
                 self.tools.align.settings.show_deviation = false;
@@ -153,8 +150,6 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Clear every alignment claim and tool selection; used before a scene is
-    /// replaced and when the tool is disarmed.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
         self.clear_deviation_overlay();
@@ -312,8 +307,7 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Measure, Vec::new());
     }
 
-    /// Whether a job of `kind` is still authorized: only a measurement needs a
-    /// visible, authorized map.
+    /// Whether a job of `kind` is still authorized; a measurement also needs a visible, authorized map.
     fn align_measure_allowed(&self, kind: AlignJobKind) -> bool {
         kind != AlignJobKind::Measure
             || (self.alignment_measurement_ready() && self.tools.align.settings.show_deviation)
@@ -348,7 +342,6 @@ impl SceneContext<'_> {
             .collect()
     }
 
-    /// Build and queue one job.
     #[expect(
         clippy::too_many_lines,
         reason = "Job preconditions, surface keys, and submission must read one scene snapshot."
@@ -407,8 +400,7 @@ impl SceneContext<'_> {
         let pose = rigid_pose.unwrap_or(Rigid::IDENTITY);
         let fit_key = self.current_fit_key();
 
-        // Geometry, not topology: a sculpt mints a fresh geometry id so
-        // geometry-derived caches see that the surface changed.
+        // Geometry, not topology: a sculpt mints a fresh geometry id.
         let markings = &self.tools.align.markings;
         let geometry = &mut self.tools.align.geometry;
         let mask_revision = markings.revision();
@@ -536,9 +528,8 @@ pub(in crate::app::align) fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
     }
 }
 
-/// The geometric normal of one triangle, in the layer's local frame. Falls back
-/// to +Z when the triangle index is out of range, the triangle is degenerate, or
-/// the computed normal is not finite.
+/// The geometric normal of one triangle, in the layer's local frame. Falls back to +Z
+/// for an out-of-range index, a degenerate triangle, or a non-finite normal.
 fn triangle_normal(entry: &SceneMesh, triangle: usize) -> Vec3 {
     entry
         .mesh
@@ -550,8 +541,7 @@ fn to_dvec3(value: Vec3) -> DVec3 {
     DVec3::new(f64::from(value.x), f64::from(value.y), f64::from(value.z))
 }
 
-/// World form of a normal under a possibly scaled instance (inverse transpose),
-/// normalized; zero when the transformed normal is zero or non-finite.
+/// World form of a normal under a possibly scaled instance; zero when the result is zero or non-finite.
 fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
     let world = Vec3::from(transform.matrix3.inverse().transpose() * Vec3A::from(local));
     world.normalize_or_zero()

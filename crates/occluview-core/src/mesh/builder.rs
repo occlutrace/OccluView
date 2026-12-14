@@ -70,8 +70,7 @@ impl MeshBuilder {
             + (self.indices.len() as u64).saturating_mul(BYTES_PER_INDEX)
     }
 
-    /// Reserve capacity for `vertices` and `indices`. Not charged against the budget,
-    /// so a caller deriving the counts from file data must bound them.
+    /// Reserve capacity; not charged against the byte budget, so the caller must bound the counts.
     #[inline]
     #[must_use]
     pub fn reserve(mut self, vertices: usize, indices: usize) -> Self {
@@ -80,8 +79,7 @@ impl MeshBuilder {
         self
     }
 
-    /// Push a vertex and return its index. Over budget the vertex is dropped and the
-    /// last stored index returned (0 when empty); finalization then fails.
+    /// Push a vertex and return its index; over budget it is dropped and the last index returned (0 when empty).
     #[inline]
     pub fn push_vertex(&mut self, v: Vertex) -> u32 {
         if !self.within_budget(BYTES_PER_VERTEX) {
@@ -93,8 +91,7 @@ impl MeshBuilder {
         idx
     }
 
-    /// Assign per-corner UVs, splitting vertices that need several. Does nothing
-    /// when `uvs.len()` differs from the index count.
+    /// Assign per-corner UVs, splitting vertices that need several; a length mismatch does nothing.
     pub fn set_corner_uvs(&mut self, uvs: &[[f32; 2]]) {
         use std::collections::hash_map::Entry;
         use std::collections::HashMap;

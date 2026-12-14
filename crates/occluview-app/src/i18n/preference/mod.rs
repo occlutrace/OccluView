@@ -144,6 +144,5 @@ fn write_temporary(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-
 #[cfg(test)]
 mod tests;

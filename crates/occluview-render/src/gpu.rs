@@ -1,5 +1,4 @@
-//! GPU mesh: vertex and index buffers from `occluview_core::Mesh`. The CPU
-//! `Vertex` is `#[repr(C)]` and cast directly to the WGSL layout.
+//! GPU mesh buffers from `occluview_core::Mesh`; the CPU `Vertex` matches the WGSL layout.
 
 use occluview_core::{Mesh, MeshKind, Vertex};
 
@@ -10,7 +9,7 @@ pub use sculpt_buffers::{
     SculptBufferUpdateStats, SculptFaceUpdate, SculptTopologyDelta, SculptVertexUpdate,
 };
 
-/// Vertex and index buffers for one uploaded mesh, plus optional wireframe indices.
+/// Vertex and index buffers for one mesh, plus optional wireframe indices.
 pub struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     pub(crate) index_buffer: wgpu::Buffer,
@@ -166,7 +165,7 @@ impl GpuMesh {
     }
 }
 
-/// Expand each triangle into three line edges; a trailing partial triangle is ignored.
+/// Three line edges per triangle; a trailing partial triangle is ignored.
 fn wireframe_indices_for_triangle_mesh(indices: &[u32]) -> Vec<u32> {
     let mut lines = Vec::with_capacity(indices.len() * 2);
     for tri in indices.as_chunks::<3>().0 {

@@ -1,6 +1,4 @@
-//! White-box tests for the sculpt command queue and worker: queue bounds and
-//! coalescing, stroke lifecycle, topology publication, pick readiness,
-//! cancellation and failure recovery.
+//! White-box tests for the sculpt command queue and worker.
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::panic)]
 
 use std::sync::atomic::Ordering;
@@ -53,7 +51,7 @@ fn dispatch_clock_doses_elapsed_time_once_and_survives_stroke_boundaries() {
         30.0,
         "the next dose is measured between dispatch starts"
     );
-    // Only another ray dispatch advances the clock; Finish and BreakPath do not.
+    // Finish and BreakPath do not advance the clock.
     assert_eq!(
         clock.next_elapsed_ms(start + Duration::from_millis(80)),
         50.0
@@ -399,7 +397,6 @@ fn second_ray_stroke_undo_baseline_matches_the_previous_add_commit() {
     assert_eq!(second.before.topology_id(), first.mesh.topology_id());
 }
 
-/// The next stroke needs a pickable layer before and after the commit.
 #[test]
 fn a_densified_layer_is_still_pickable_so_the_next_stroke_can_land() {
     let mesh = coarse_ridge_mesh().expect("ridge mesh");
@@ -441,7 +438,6 @@ fn a_topology_changing_dab_publishes_a_local_delta() {
     );
 }
 
-/// The worker keeps the topology token it was spawned with.
 #[test]
 fn a_pending_topology_delta_leaves_the_worker_token_frozen() {
     let worker = test_worker();
@@ -456,8 +452,6 @@ fn a_pending_topology_delta_leaves_the_worker_token_frozen() {
     assert!(worker.live_geometry().expect("live geometry").0.len() > 4);
 }
 
-/// A missing undo baseline or a shadow with a changed vertex count must latch a
-/// failure.
 #[test]
 fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
     let open_queued_stroke = |worker: &SculptWorker| {
@@ -481,7 +475,6 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
     );
     assert_no_further_output(&worker);
 
-    // A display shadow whose vertex count differs from the kernel mesh.
     let mesh = quad_mesh(Some("worker-test")).expect("test mesh");
     let mut session = session_for(&mesh);
     session.dirty_stroke = true;
@@ -498,16 +491,13 @@ fn terminal_finish_invariant_errors_stop_the_worker_command_loop() {
     assert_no_further_output(&worker);
 }
 
-/// A dab that waits for the shadow lock when the worker stops publishes no
-/// shadow patch, sparse update or completion.
-/// The session is dropped mid-dab on undo, layer removal and scene replace.
 #[test]
 fn worker_passes_its_cancellation_token_into_the_kernel() {
     let mut worker = test_worker();
     let shadow = worker.shadow();
     let before = shadow.read().expect("the display shadow").clone();
 
-    // Park the dab inside the baseline snapshot, before the kernel.
+    // Hold the shadow so the dab parks before the kernel.
     let held = shadow
         .write()
         .expect("the test holds the shadow write lock");
@@ -516,7 +506,7 @@ fn worker_passes_its_cancellation_token_into_the_kernel() {
         worker.wait_until_active(Duration::from_secs(2)),
         "the worker has to pick the dab up"
     );
-    // Give the worker time to park on the held shadow before cancellation.
+    // Let the worker park on the held shadow.
     thread::sleep(Duration::from_millis(200));
     worker.state.stopping.store(true, Ordering::Release);
     drop(held);
@@ -553,7 +543,6 @@ fn wait_for_error(worker: &SculptWorker) -> Option<SculptFailure> {
     worker.take_error()
 }
 
-/// After a terminal failure, a queued command is never consumed.
 fn assert_no_further_output(worker: &SculptWorker) {
     assert!(
         worker.wait_until_idle(Duration::from_secs(2)),
@@ -592,7 +581,6 @@ fn terminal_output_guard_rejects_a_worker_that_is_only_idle() {
     assert_no_further_output(&worker);
 }
 
-/// A topology patch must match the current index prefix.
 #[test]
 fn malformed_topology_delta_is_rejected_before_publication() {
     let worker = test_worker();
@@ -618,8 +606,6 @@ fn malformed_topology_delta_is_rejected_before_publication() {
     assert!(!worker.has_pending_topology_delta());
 }
 
-/// A panic in the worker body must latch a typed failure the UI can show,
-/// without taking the viewer down. `spawn_panicking` panics at the command boundary.
 #[test]
 fn worker_entry_converts_panics_to_a_visible_failure() {
     let worker = SculptWorker::spawn_panicking(session_for(

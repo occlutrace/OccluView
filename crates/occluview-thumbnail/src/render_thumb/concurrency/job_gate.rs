@@ -8,7 +8,7 @@ use std::time::Duration;
 use super::lock_recover;
 use super::super::THUMBNAIL_JOB_GATE;
 
-// Explorer asks for about twelve thumbnails at once; jobs mostly wait on the renderer.
+// Explorer requests about twelve thumbnails at once.
 const MAX_THUMBNAIL_JOB_LANES: usize = 12;
 
 pub(in crate::render_thumb) struct ThumbnailJobGate {
@@ -36,7 +36,6 @@ impl ThumbnailJobGateState {
     }
 }
 
-/// One acquired job lane; dropping it releases the lane to the next waiter.
 pub(in crate::render_thumb) struct ThumbnailJobPermit {
     gate: Arc<ThumbnailJobGateInner>,
 }
@@ -61,7 +60,6 @@ impl ThumbnailJobGate {
         lock_recover(&self.inner.state).active_jobs
     }
 
-    /// Acquire a permit by `timeout`, or `None` if it expires.
     #[cfg(test)]
     pub(in crate::render_thumb) fn acquire_timeout(
         &self,
@@ -70,7 +68,7 @@ impl ThumbnailJobGate {
         self.acquire_by(Instant::now() + timeout)
     }
 
-    /// Acquire a permit by `deadline`, or `None` if it expires.
+    /// Waits for a lane until `deadline`; `None` if it expires first.
     pub(in crate::render_thumb) fn acquire_by(
         &self,
         deadline: Instant,

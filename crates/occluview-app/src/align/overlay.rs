@@ -30,13 +30,11 @@ pub(crate) struct PairPaint<'a> {
     pub(crate) viewport_rect: egui::Rect,
     pub(crate) scene: &'a Scene,
     pub(crate) tool: &'a AlignTool,
-    /// Pair indices the fit rejected.
     pub(crate) rejected: &'a [u32],
     /// Pointer position while the pending point waits for its partner.
     pub(crate) hover: Option<egui::Pos2>,
 }
 
-/// Paint all pairs, the pending point, and the rubber band.
 pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     let theme = ui_theme::ThemeTokens::from_painter(painter);
     let PairPaint {
@@ -96,7 +94,6 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     }
 }
 
-/// Paint the Ctrl-drag turn ball and its center dot.
 pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f32) {
     painter.circle_stroke(
         centre,
@@ -152,12 +149,10 @@ fn marker(
     );
 }
 
-/// Swatches drawn across the legend bar.
 const LEGEND_STEPS: usize = 64;
 
-/// Value at `step` of `steps` along the legend bar, in millimeters; `steps` below 2 are
-/// read as 2. Magnitude runs from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`.
-/// `legend_color_at` stretches the magnitude values over `min_mm..scale_mm`.
+/// Value at `step` of `steps` along the legend bar, in millimetres. Magnitude runs
+/// from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`; `steps` below 2 are read as 2.
 pub(in crate::align) fn legend_value_mm(
     step: usize, steps: usize, mode: RampMode, scale_mm: f64,
 ) -> f64 {
@@ -187,8 +182,7 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
     }
 }
 
-/// Color of one legend step. A scale at or below zero has no gradation: each step takes the
-/// exact-zero color or, on the signed bar, the stop of an unbounded deviation on that side.
+/// Color of one legend step; a non-positive scale maps to the unbounded stops.
 fn legend_color_at(
     step: usize,
     steps: usize,
@@ -224,7 +218,6 @@ fn legend_color_at(
     occluview_align::ramp_color(value, ramp)
 }
 
-/// Paint the deviation legend and its bounds.
 pub(in crate::align) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,

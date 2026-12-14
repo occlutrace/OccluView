@@ -1,5 +1,3 @@
-//! Vertex lookup, deterministic sampling, bounds, and query control shared across the crate.
-
 use glam::DVec3;
 
 use occluview_geometry::surface::{CancelFlag, GeometryControl, Soup};

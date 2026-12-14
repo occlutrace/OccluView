@@ -403,7 +403,6 @@ impl SceneContext<'_> {
         } = self.viewport_pointer(
             ctx,
             *viewport_rect,
-            scene,
             self.tools.bridge_split_section.slice_visible(),
         );
         let pointer = pointer.filter(|_| self.input_allowed);

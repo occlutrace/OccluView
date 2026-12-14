@@ -1,6 +1,4 @@
-//! Headless OccluView CLI: thumbnails, conversion, hole closing, and mesh statistics;
-//!
-//! `stdout` carries results and usage; `stderr` carries progress, warnings, and errors.
+//! Headless OccluView CLI: thumbnails, conversion, hole closing, and mesh statistics.
 
 // CLI tool: stdout and stderr are its output.
 #![allow(clippy::print_stdout, clippy::print_stderr)]

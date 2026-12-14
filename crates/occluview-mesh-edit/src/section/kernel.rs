@@ -4,23 +4,23 @@ use glam::DVec3;
 
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
-/// One connected contour where the plane crosses the mesh.
+/// One contour where the plane crosses the mesh.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionPolyline {
-    /// Contour vertices in walk order; the repeated closing point is omitted.
+    /// Contour vertices in walk order, without the repeated closing point.
     pub points: Vec<DVec3>,
     /// Whether the last point links back to the first.
     pub closed: bool,
 }
 
-/// Contours from one plane cut through a mesh.
+/// All contours from one plane cut.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SectionResult {
-    /// Contours, ordered by their first point.
+    /// Contours ordered by first point.
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane`, skipping triangles with invalid vertices.
+/// Intersect a triangle mesh with `plane`, skipping invalid vertices.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],

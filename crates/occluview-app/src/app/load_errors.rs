@@ -1,8 +1,5 @@
-//! Load failure dialogs and log redaction.
-//!
-//! Builds the localized summary for a failed open or add, including the
-//! too-large and memory-budget variants, and the error dialog payload. The
-//! crash-log text has every input path replaced by its format tag.
+//! Load failure dialogs and log redaction: the localized summary and dialog payload, with
+//! input paths replaced by their format tag in the crash-log text.
 
 use std::path::PathBuf;
 
@@ -102,8 +99,8 @@ pub(super) fn redact_paths_from_failure(error: &anyhow::Error, paths: &[PathBuf]
     text
 }
 
-/// Localized one-line summary for a failed load; the memory-budget and too-large
-/// failures get dedicated text, everything else names the failed action.
+/// Localized one-line summary for a failed load; the budget and too-large failures get
+/// dedicated text.
 pub(super) fn load_failure_summary(
     locale: &crate::i18n::LocaleManager,
     action: LoadAction,
@@ -228,7 +225,6 @@ mod tests {
 
     #[test]
     fn a_failed_load_reaches_the_log_without_the_path_it_failed_on() {
-        // This text goes into the crash log ring operators attach to issues.
         let path = PathBuf::from("/mnt/cases/Ivanov 2026-08-23/upper.stl");
         let error = anyhow::anyhow!("{}: {}", path.display(), "unexpected end of file");
 

@@ -9,7 +9,7 @@ use super::{framing::fit_orthographic_view, Camera};
 /// Named dental viewpoints; occlusal looks down, the others along ±X or ±Z.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CameraPreset {
-    /// Looking down at the model from 0.6 radians above the horizontal.
+    /// Looking down at the model.
     Occlusal,
     /// View from +Z, looking along -Z.
     Buccal,

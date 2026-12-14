@@ -32,8 +32,7 @@ impl Offscreen {
         .await
     }
 
-    /// Render a multi-mesh scene offscreen: opaque entries draw before blended ones,
-    /// each group in slice order.
+    /// Render a multi-mesh scene; opaque groups draw first, each group in slice order.
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past `deadline`.
     #[allow(
@@ -406,8 +405,7 @@ impl Offscreen {
         self.read_back_extent(&output_buffer, padded, spec.size_px, deadline)
     }
 
-    /// Render an uploaded scene, optional overlay and optional cut-away ghost. The
-    /// ghost is depth-tested against the kept side and writes no depth.
+    /// Render a scene, overlay and cut-away ghost; the ghost is depth-tested against the kept side and writes no depth.
     /// # Errors
     /// [`RenderError::Surface`] on device loss or map failure, [`RenderError::ReadbackTimeout`] past the deadline.
     #[allow(
@@ -497,7 +495,6 @@ impl Offscreen {
                 &clip_bg,
             );
         }
-        // Fade the cut-away side when the viewport toggle is on.
         if show_ghost {
             scene.draw_ghost_side(
                 &self.renderer,

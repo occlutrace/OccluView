@@ -432,7 +432,7 @@ fn msi_lifecycle_smoke_lists_every_supported_extension() {
     }
 
     let friendly_names = smoke_script_map(&source, "formatFriendlyNames");
-    for (prog_id, _) in &prog_ids {
+    for (_, prog_id) in &prog_ids {
         let class = prog_id
             .strip_prefix("MeshFile.")
             .expect("the smoke ProgID names a mesh format");

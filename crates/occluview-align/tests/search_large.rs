@@ -1,5 +1,4 @@
-//! Whole-scan search on synthetic meshes: a correctness check and an opt-in
-//! benchmark. The correctness case requires the true pose with `Verified` confidence.
+//! Whole-scan search on synthetic meshes: a correctness check and an opt-in benchmark.
 #![expect(
     clippy::expect_used,
     clippy::unwrap_used,
@@ -259,9 +258,7 @@ fn print_benchmark_header(
     );
 }
 
-/// Manual whole-scan benchmark over the correctness corpora. `read_context`
-/// validates the JSON in `OCCLUVIEW_BENCH_CONTEXT`.
-///
+/// Manual whole-scan benchmark over the correctness corpora.
 /// ```text
 /// cargo test -p occluview-align --release --test search_large -- --ignored --nocapture large_scan_search_benchmark
 /// ```

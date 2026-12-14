@@ -38,7 +38,7 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
 /// # Errors
 /// Returns [`FormatError::Unsupported`] when neither names a known format.
 pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, FormatError> {
-    // A leading BOM is metadata before either a text signature or a binary STL header.
+    // A BOM precedes either a text signature or a binary STL header.
     let magic = magic.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(magic);
     if crate::stl::binary_layout_matches(magic) {
         return Ok(FormatKind::Stl);
@@ -63,7 +63,7 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
         return Ok(FormatKind::Off);
     }
     if magic.starts_with(b"solid") {
-        // Binary STL headers may also start with `solid`; the reader disambiguates.
+        // A binary header may also start with `solid`; the reader disambiguates.
         return Ok(FormatKind::Stl);
     }
     if magic.get(first_non_whitespace(magic, 0)) == Some(&b'{') {

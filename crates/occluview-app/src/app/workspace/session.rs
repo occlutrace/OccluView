@@ -7,7 +7,6 @@ use crate::app::state_tool::ToolState;
 use crate::app::state_ui::SceneUiState;
 use crate::live_viewport::SharedLiveViewport;
 
-/// One open scene and its document, render, tool, and UI state.
 pub(in crate::app) struct SceneSession {
     pub(in crate::app) key: SceneKey,
     pub(in crate::app) pane: PaneId,
@@ -55,7 +54,6 @@ impl SceneSession {
     }
 }
 
-/// One scene as listed in tabs and scene menus: stable key, pane, and display name.
 #[derive(Clone)]
 pub(in crate::app) struct SceneSummary {
     pub(in crate::app) key: SceneKey,

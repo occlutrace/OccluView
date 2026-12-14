@@ -87,7 +87,7 @@ pub fn dispatch_by_kind_loaded(
 }
 
 /// As [`dispatch_by_kind_loaded`], for bytes whose peak the caller admitted.
-/// `atlas_beside` keeps per-corner texture coordinates in the PLY reader.
+/// `atlas_beside` keeps per-corner PLY texture coordinates.
 pub(crate) fn dispatch_by_kind_loaded_admitted(
     kind: FormatKind,
     bytes: &[u8],
@@ -98,7 +98,6 @@ pub(crate) fn dispatch_by_kind_loaded_admitted(
         FormatKind::Stl => crate::stl::read_admitted(bytes, shading),
         FormatKind::Ply => crate::ply::read_admitted(bytes, shading, atlas_beside),
         FormatKind::Obj => crate::obj::read_admitted(bytes, shading),
-        // The GLB reader takes the binary container only.
         FormatKind::Gltf if looks_like_json(bytes) => Err(FormatError::Deferred {
             format: "glTF",
             reason: ".gltf (JSON) is not read; export .glb".to_string(),
@@ -166,7 +165,6 @@ fn dispatch_by_extension_loaded_inner(
     shading: crate::MeshShading,
     find_atlas: Option<&mut dyn FnMut(FormatKind) -> Result<bool, FormatError>>,
 ) -> Result<LoadedMesh, FormatError> {
-    // Unchanged bytes: `probe` accepts a leading BOM and the readers strip it.
     let kind = probe_kind(extension, bytes)?;
     let file_estimate = estimate_file_peak_bytes(kind, bytes, 0)?;
     let companion_estimate = if find_atlas.is_some() {
@@ -186,7 +184,6 @@ pub(crate) fn probe_kind(extension: &str, bytes: &[u8]) -> Result<FormatKind, Fo
     crate::probe::probe(Some(extension), bytes)
 }
 
-/// Whether `bytes` starts a JSON object; a leading BOM is skipped.
 fn looks_like_json(bytes: &[u8]) -> bool {
     matches!(
         strip_utf8_bom(bytes)
