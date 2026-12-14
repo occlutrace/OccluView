@@ -8,12 +8,16 @@ use super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
 use super::selection_geometry::point_in_polygon_pts;
 use crate::viewer::OrthoProjector;
 
-/// Lasso or marquee region request; surface mode also requires front-facing.
+/// Lasso or marquee region request in screen coordinates.
 #[derive(Clone, Debug)]
 pub(crate) struct ScreenPolygonSelectionRequest<'a> {
+    /// Viewport the screen coordinates are measured in.
     pub(crate) viewport_rect: egui::Rect,
+    /// Closed outline; the first point need not be repeated.
     pub(crate) polygon_px: &'a [egui::Pos2],
+    /// Clear covered marks instead of setting them.
     pub(crate) unmark: bool,
+    /// Select back-facing triangles as well as front-facing ones.
     pub(crate) through_mesh: bool,
 }
 
@@ -125,7 +129,8 @@ impl FaceSelectionState {
     }
 
     /// Region selection from a lasso or marquee polygon; returns whether any
-    /// face changed.
+    /// face changed. `None` when the layer is missing, hidden, stale, or the
+    /// outline, viewport, or camera is invalid.
     pub(super) fn select_screen_polygon(
         &mut self,
         scene: &Scene,

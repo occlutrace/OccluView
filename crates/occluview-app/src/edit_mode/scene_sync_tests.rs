@@ -91,3 +91,43 @@ fn controller_sync_to_scene_discards_active_state_and_undo_for_removed_layer() {
     assert_eq!(controller.undo_len(), 0);
     assert_eq!(controller.undo_layer_id(), None);
 }
+
+#[test]
+fn sync_after_transfer_keeps_undo_history_for_a_removed_layer() {
+    let Some(first_mesh) = simple_triangle_mesh(Some("first")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let Some(second_mesh) = simple_triangle_mesh(Some("second")) else {
+        panic!("required test setup or expected result was missing");
+    };
+    let mut scene = Scene::new();
+    let first_index = scene.add(SceneMesh::new(first_mesh));
+    scene.add(SceneMesh::new(second_mesh));
+    let layer = scene.meshes()[first_index].clone();
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let Some(token) = controller.begin_layer_edit(&layer, EditModeCommand::InvertNormals) else {
+        panic!("required test setup or expected result was missing");
+    };
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    assert_eq!(controller.undo_len(), 1);
+
+    scene.remove(first_index);
+    controller.sync_after_transfer(&scene);
+    assert_eq!(
+        controller.undo_len(),
+        1,
+        "a transfer owns the journal head"
+    );
+    assert_eq!(controller.selected_layer_id(), None);
+
+    controller.sync_to_scene(&scene);
+    assert_eq!(
+        controller.undo_len(),
+        0,
+        "plain sync clears the removed layer's history"
+    );
+}
