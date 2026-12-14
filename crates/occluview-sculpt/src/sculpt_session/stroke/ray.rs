@@ -10,7 +10,7 @@ fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
 }
 
 /// Möller–Trumbore, front and back faces; returns t along the ray.
-fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
+fn ray_triangle(origin: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
     let e1 = b - a;
     let e2 = c - a;
     let pv = dir.cross(e2);
@@ -19,7 +19,7 @@ fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option
         return None;
     }
     let inv = 1.0 / det;
-    let tv = orig - a;
+    let tv = origin - a;
     let u = tv.dot(pv) * inv;
     if !(-1e-9..=1.0 + 1e-9).contains(&u) {
         return None;
@@ -41,7 +41,7 @@ struct RayTest<'mesh, 'state, 'planes> {
     verts: &'mesh [f32],
     tris: &'mesh [u32],
     constraints: SculptRayConstraints<'planes>,
-    orig: DVec3,
+    origin: DVec3,
     dir: DVec3,
     epoch: u32,
     marks: &'state mut [u32],
@@ -62,12 +62,12 @@ impl RayTest<'_, '_, '_> {
             mesh_vertex(self.verts, self.tris[offset + 1]),
             mesh_vertex(self.verts, self.tris[offset + 2]),
         );
-        let Some(hit_t) = ray_triangle(self.orig, self.dir, a, b, c) else {
+        let Some(hit_t) = ray_triangle(self.origin, self.dir, a, b, c) else {
             return;
         };
         if hit_t < self.constraints.near
             || hit_t > self.constraints.far
-            || !self.constraints.contains(self.orig + self.dir * hit_t)
+            || !self.constraints.contains(self.origin + self.dir * hit_t)
         {
             return;
         }
@@ -82,40 +82,42 @@ impl RayTest<'_, '_, '_> {
 impl SculptSession {
     /// Raycast the live surface: mesh-local hit point and shading normal. The direction is
     /// normalized internally; an invalid ray returns `None` and a miss clears the cached face.
-    pub fn raycast(&mut self, orig: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
-        self.raycast_visible(orig, dir, SculptRayConstraints::default())
+    pub fn raycast(&mut self, origin: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
+        self.raycast_visible(origin, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to a visible interval and clip halfspaces; a hit on either limit is visible.
+    /// [`Self::raycast`] restricted to the visible interval `near..=far` and the clip
+    /// halfspaces. Invalid constraints (`near < 0`, `near > far`, a non-finite
+    /// coefficient or a zero plane normal) return `None`.
     pub fn raycast_visible(
         &mut self,
-        orig: DVec3,
+        origin: DVec3,
         dir: DVec3,
         constraints: SculptRayConstraints<'_>,
     ) -> Option<(DVec3, DVec3)> {
-        self.raycast_visible_with_normal(orig, dir, constraints, false)
+        self.raycast_visible_with_normal(origin, dir, constraints, false)
     }
 
     /// [`Self::raycast_visible`] with the hit normal blended from welded brush normals; test-only.
     #[cfg(test)]
     pub(in crate::sculpt_session) fn raycast_visible_for_brush(
         &mut self,
-        orig: DVec3,
+        origin: DVec3,
         dir: DVec3,
         constraints: SculptRayConstraints<'_>,
     ) -> Option<(DVec3, DVec3)> {
-        self.raycast_visible_with_normal(orig, dir, constraints, true)
+        self.raycast_visible_with_normal(origin, dir, constraints, true)
     }
 
     fn raycast_visible_with_normal(
         &mut self,
-        orig: DVec3,
+        origin: DVec3,
         dir: DVec3,
         constraints: SculptRayConstraints<'_>,
         brush_normal: bool,
     ) -> Option<(DVec3, DVec3)> {
         match self.raycast_visible_with_normal_inner(
-            orig,
+            origin,
             dir,
             constraints,
             brush_normal,
@@ -126,15 +128,15 @@ impl SculptSession {
         }
     }
 
-    /// Cancellable [`Self::raycast_visible`] with welded brush normals; `Err` reports the cancellation.
+    /// Cancellable [`Self::raycast_visible`] with welded brush normals; `Err` reports a stop.
     pub(super) fn raycast_visible_for_brush_with_cancel<C: Cancellation>(
         &mut self,
-        orig: DVec3,
+        origin: DVec3,
         dir: DVec3,
         constraints: SculptRayConstraints<'_>,
         cancel: &C,
     ) -> Result<Option<(DVec3, DVec3)>, C::Error> {
-        self.raycast_visible_with_normal_inner(orig, dir, constraints, true, cancel)
+        self.raycast_visible_with_normal_inner(origin, dir, constraints, true, cancel)
     }
 
     /// Shared raycast; `brush_normal` selects welded normals and the hit face is cached.
@@ -144,7 +146,7 @@ impl SculptSession {
     )]
     fn raycast_visible_with_normal_inner<C: Cancellation>(
         &mut self,
-        orig: DVec3,
+        origin: DVec3,
         dir: DVec3,
         constraints: SculptRayConstraints<'_>,
         brush_normal: bool,
@@ -152,7 +154,7 @@ impl SculptSession {
     ) -> Result<Option<(DVec3, DVec3)>, C::Error> {
         ensure_not_cancelled(cancel, CancelCheckpoint::Entry)?;
         self.hit_triangle = None;
-        if !constraints.valid(orig, dir) {
+        if !constraints.valid(origin, dir) {
             return Ok(None);
         }
         let dir = dir.normalize_or_zero();
@@ -183,7 +185,7 @@ impl SculptSession {
             verts,
             tris,
             constraints,
-            orig,
+            origin,
             dir,
             epoch: test_epoch,
             marks: self.ray_test_marks.as_mut_slice(),
@@ -213,9 +215,9 @@ impl SculptSession {
             let mut intersects_grid = true;
             for k in 0..3 {
                 let (o, d, l, h) = match k {
-                    0 => (orig.x, dir.x, box_lo.x, hi.x),
-                    1 => (orig.y, dir.y, box_lo.y, hi.y),
-                    _ => (orig.z, dir.z, box_lo.z, hi.z),
+                    0 => (origin.x, dir.x, box_lo.x, hi.x),
+                    1 => (origin.y, dir.y, box_lo.y, hi.y),
+                    _ => (origin.z, dir.z, box_lo.z, hi.z),
                 };
                 if d.abs() < 1e-12 {
                     if o < l || o > h {
@@ -235,7 +237,7 @@ impl SculptSession {
                 // A start at the near limit stays exact; nudge only past a farther
                 // box entry so the first cell lookup lands inside.
                 let nudge = if t0 > constraints.near { 1e-9 } else { 0.0 };
-                let start = orig + (dir * (t0 + nudge));
+                let start = origin + (dir * (t0 + nudge));
                 let mut cx = ((start.x - lo.x) / cell).floor() as i64;
                 let mut cy = ((start.y - lo.y) / cell).floor() as i64;
                 let mut cz = ((start.z - lo.z) / cell).floor() as i64;
@@ -251,9 +253,9 @@ impl SculptSession {
                     let edge = l + (c as f64 + f64::from(u8::from(d > 0.0))) * cell;
                     (edge - o) / d
                 };
-                let mut tmx = next_t(cx, orig.x, dir.x, lo.x);
-                let mut tmy = next_t(cy, orig.y, dir.y, lo.y);
-                let mut tmz = next_t(cz, orig.z, dir.z, lo.z);
+                let mut tmx = next_t(cx, origin.x, dir.x, lo.x);
+                let mut tmy = next_t(cy, origin.y, dir.y, lo.y);
+                let mut tmz = next_t(cz, origin.z, dir.z, lo.z);
                 let (tdx, tdy, tdz) = (
                     (cell / dir.x.abs()).abs(),
                     (cell / dir.y.abs()).abs(),
@@ -342,7 +344,7 @@ impl SculptSession {
         );
         let face = (b - a).cross(c - a);
         let face_normal = face.normalize_or_zero();
-        let hit = orig + dir * t;
+        let hit = origin + dir * t;
         // Barycentrics are unstable on a face this small; keep the face normal.
         let normal = if face.length_squared() > 1e-24 {
             let wa = (c - b).cross(hit - b).dot(face) / face.length_squared();

@@ -587,3 +587,34 @@ fn a_stop_after_the_dab_reports_err_and_leaves_the_edit_unpublished() {
         "the dab moved the surface before the stop was observed"
     );
 }
+
+#[test]
+fn non_positive_or_non_finite_brush_arguments_leave_the_surface_unchanged() {
+    let cases: [(f64, f64); 8] = [
+        (0.0, 0.5),
+        (-1.0, 0.5),
+        (f64::NAN, 0.5),
+        (f64::INFINITY, 0.5),
+        (1.0, 0.0),
+        (1.0, -0.5),
+        (1.0, f64::NAN),
+        (1.0, f64::INFINITY),
+    ];
+    for (radius, strength) in cases {
+        let mut session = cancellable_path_grid();
+        session.start_stroke();
+        session.remesh_armed = false;
+        let before = session.verts.clone();
+        let result = session.dab_at_ray_visible(
+            DVec3::new(0.0, 0.0, 5.0),
+            -DVec3::Z,
+            radius,
+            strength,
+            BrushMode::Deposit,
+            false,
+            SculptRayConstraints::default(),
+        );
+        assert!(result.moved.is_empty());
+        assert_eq!(session.verts, before);
+    }
+}
