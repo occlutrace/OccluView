@@ -2,8 +2,9 @@
 //! At most one representative per grid cell and facing; input order fixes the
 //! representative ordinals.
 
-use glam::DVec3;
 use std::collections::HashMap;
+
+use glam::DVec3;
 
 /// Upper bound on lookup-grid cells; the cell size grows until the grid fits.
 const MAX_GRID_CELLS: usize = 4_000_000;
