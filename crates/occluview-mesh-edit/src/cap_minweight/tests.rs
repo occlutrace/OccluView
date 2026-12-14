@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use super::*;
 
 #[test]
@@ -103,4 +105,83 @@ fn the_cover_goes_round_a_triangle_the_surface_already_has() {
 
     let taken = TakenTriangles::from([[0, 1, 2]]);
     assert!(min_weight_triangulation_hierarchical(&SPIKED_RIM[..3], &[], &taken).is_none());
+}
+
+#[test]
+fn hierarchical_membrane_caps_a_large_rim_watertight() {
+    let n = 600;
+    let points: Vec<Vec3> = (0..n)
+        .map(|k| {
+            let a = k as f32 / n as f32 * std::f32::consts::TAU;
+            let r = 10.0 + 0.4 * (a * 7.0).sin();
+            Vec3::new(r * a.cos(), r * a.sin(), 1.5 * (a * 5.0).cos())
+        })
+        .collect();
+
+    let tris = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new())
+        .expect("large rim must triangulate");
+    assert_eq!(tris.len(), n - 2, "a full fan has n - 2 triangles");
+
+    let mut edge_use: HashMap<(usize, usize), i32> = HashMap::new();
+    for t in &tris {
+        assert!(t[0] < n && t[1] < n && t[2] < n);
+        assert!(
+            t[0] != t[1] && t[1] != t[2] && t[2] != t[0],
+            "no degenerate"
+        );
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            *edge_use.entry((a.min(b), a.max(b))).or_default() += 1;
+        }
+    }
+    assert!(
+        edge_use.values().all(|&c| c <= 2),
+        "no interior edge may be shared by more than two cap triangles"
+    );
+    assert_eq!(
+        edge_use.values().filter(|&&c| c == 1).count(),
+        n,
+        "exactly the rim edges stay on the boundary"
+    );
+}
+
+#[test]
+fn hierarchical_membrane_is_deterministic() {
+    let n = 640;
+    let points: Vec<Vec3> = (0..n)
+        .map(|k| {
+            let a = k as f32 / n as f32 * std::f32::consts::TAU;
+            Vec3::new(10.0 * a.cos(), 10.0 * a.sin(), (a * 6.0).sin())
+        })
+        .collect();
+    let a = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap a");
+    let b = min_weight_triangulation_hierarchical(&points, &[], &TakenTriangles::new()).expect("cap b");
+    assert_eq!(a, b, "the membrane triangulation must be deterministic");
+}
+
+#[test]
+fn rim_simplicity_passes_simple_wiggles_and_catches_crossings() {
+    let n = 60;
+    let wiggly: Vec<Vec3> = (0..n)
+        .map(|k| {
+            let t = (k as f32 + 0.45 * (k as f32).sin()) / n as f32;
+            let a = t * std::f32::consts::TAU;
+            let r = 10.0 + 1.5 * (a * 4.0).sin();
+            Vec3::new(r * a.cos(), r * a.sin(), 1.2 * (a * 3.0).cos())
+        })
+        .collect();
+    assert!(
+        rim_is_simple_3d(&wiggly),
+        "a wiggly rim with non-uniform edges must stay simple"
+    );
+
+    let crossing = vec![
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(1.0, 1.0, 0.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(0.0, 1.0, 0.0),
+    ];
+    assert!(
+        !rim_is_simple_3d(&crossing),
+        "a real self-crossing must still be refused"
+    );
 }
