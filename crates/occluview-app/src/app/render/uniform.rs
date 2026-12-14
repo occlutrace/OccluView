@@ -5,8 +5,8 @@ use occluview_core::{OverlayKind, SceneMesh};
 use occluview_render::GpuMeshUniform;
 
 /// A measured overlay selects the deviation map, forces vertex colors on and
-/// hides the scan texture; a paint overlay mixes over the base color and
-/// keeps the layer's vertex-color and texture flags.
+/// hides the scan texture; a paint overlay mixes the layer's vertex colors over
+/// the base color by alpha, with the visibility flags of a plain layer.
 pub(super) fn scene_mesh_uniform(entry: &SceneMesh) -> GpuMeshUniform {
     let measured = entry.overlay_kind() == Some(OverlayKind::Measured);
     let paint = entry.overlay_kind() == Some(OverlayKind::Paint);

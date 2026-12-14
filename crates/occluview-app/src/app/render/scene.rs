@@ -263,7 +263,16 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod scene_input_tests;
+mod test_support;
+
+#[cfg(test)]
+mod input_tests;
+
+#[cfg(test)]
+mod input_diagnostics_tests;
+
+#[cfg(test)]
+mod pane_camera_tests;
 
 #[cfg(test)]
 mod tests;

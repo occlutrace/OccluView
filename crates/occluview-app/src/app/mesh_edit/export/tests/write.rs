@@ -59,7 +59,7 @@ fn write_layer_export_uses_current_edited_mesh_snapshot() -> Result<()> {
         &selection,
         MeshEditOptions::default(),
     )?;
-    scene.meshes_mut()[0].mesh = std::sync::Arc::new(edit.mesh);
+    scene.meshes_mut()[0].mesh = Arc::new(edit.mesh);
 
     let path = temp_file("stl");
     let request = LayerContextRequest {
@@ -159,7 +159,7 @@ fn a_batch_export_folder_is_remembered_when_the_setting_is_on() {
     let mut scene = app.active_context().expect("live test scene");
     scene.persistence.settings.remember_export_dir = true;
 
-    scene.remember_export_folder(std::path::Path::new("/case/exports"));
+    scene.remember_export_folder(Path::new("/case/exports"));
 
     assert_eq!(
         scene.persistence.settings.last_export_dir.as_deref(),
