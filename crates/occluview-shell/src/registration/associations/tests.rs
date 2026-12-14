@@ -3,20 +3,10 @@ use super::{
     format_progid, is_occluview_default_icon_value, is_registered_icon_value,
     system_file_association_shell_ex_key, utf16_to_string, THUMBNAIL_PROVIDER_CATEGORY,
 };
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::fs;
 use windows::core::HSTRING;
 
-fn unique_temp_dir(name: &str) -> PathBuf {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system clock should be after unix epoch")
-        .as_nanos();
-    std::env::temp_dir().join(format!("occluview-{name}-{}-{stamp}", std::process::id()))
-}
+use crate::registration::test_support::unique_temp_dir;
 
 #[test]
 fn format_icon_value_prefers_sibling_icon_when_present() {
