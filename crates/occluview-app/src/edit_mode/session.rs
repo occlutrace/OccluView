@@ -1,7 +1,4 @@
 //! Edit-session lifecycle: entry, finish, cancel, dirty and busy state, full reset.
-//!
-//! The first face selection of a session stores the Cancel baseline in the shared
-//! history. Finish keeps the edit steps for undo; Cancel restores the baseline.
 
 use occluview_core::{Scene, SceneMesh};
 
@@ -13,7 +10,7 @@ use super::{EditModeController, EditSessionStartFailure};
 impl EditModeController {
     /// Enter face selection on `layer`, storing the Cancel baseline on the first entry.
     /// Returns false for a hidden, point-cloud or empty layer, while an edit is busy,
-    /// or when the shared history cannot hold the baseline.
+    /// or when the history cannot hold the baseline, which `take_session_start_failure` reports.
     pub(crate) fn begin_face_selection(&mut self, layer: &SceneMesh, scene: &Scene) -> bool {
         self.session_start_failure = None;
         if matches!(self.state, EditModeState::Busy { .. })
@@ -30,7 +27,6 @@ impl EditModeController {
         self.active_layer_id = Some(layer.id());
         let _ = self.state.begin_clean(LayerKey::from_scene_mesh_id(layer.id()));
 
-        // Capture the pre-edit scene once per session so Cancel reverts every edit.
         if starting_session {
             let checkpoint = self.history.borrow_mut().begin_edit_checkpoint(
                 self.history_scope,
@@ -55,7 +51,7 @@ impl EditModeController {
         true
     }
 
-    /// Close the session (Done); edits are already live.
+    /// Close the session (Done): keep the edit steps, drop the checkpoint, marks and gesture.
     pub(crate) fn finish_edit_session(&mut self) {
         self.selections.clear_all();
         self.active_layer_id = None;
@@ -70,9 +66,9 @@ impl EditModeController {
         self.state.reset_inactive();
     }
 
-    /// Revert the whole session (Cancel) and return its baseline scene when the
-    /// history still stores it. `None` when no session is open or the checkpoint is
-    /// gone; in both cases the session is closed.
+    /// Revert the whole session (Cancel) and return the baseline scene captured on entry;
+    /// `None` when no session is open or the history no longer stores the checkpoint.
+    /// An open session always ends here and its pending history command is discarded.
     pub(crate) fn cancel_edit_session(&mut self) -> Option<Scene> {
         let checkpoint_id = self.edit_checkpoint.take()?;
         let baseline = self

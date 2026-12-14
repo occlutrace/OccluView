@@ -57,6 +57,7 @@ pub(crate) enum EditSessionStartFailure {
     HistoryCapacityUnavailable,
 }
 
+/// Edit-mode state for one document: face marks, session state, and the scene undo journal.
 pub(crate) struct EditModeController {
     state: EditModeState,
     history: WorkspaceHistoryHandle,
@@ -81,6 +82,7 @@ impl Default for EditModeController {
 }
 
 impl EditModeController {
+    /// Controller over a new journal with the given limits, scoped to no scene.
     pub(crate) fn new(max_undo_count: usize, max_undo_bytes: usize) -> Self {
         Self::new_with_history(
             WorkspaceHistory::shared(max_undo_count, max_undo_bytes),
@@ -88,6 +90,8 @@ impl EditModeController {
         )
     }
 
+    /// Controller over a journal shared with the workspace, recording steps under
+    /// `scene_key`, with limits capped at the given step and byte counts.
     pub(crate) fn new_for_scene(
         history: WorkspaceHistoryHandle,
         scene_key: SceneKey,
@@ -133,8 +137,7 @@ impl EditModeController {
         matches!(self.gesture, SelectGesture::Object)
     }
 
-    /// Arm or disarm lasso capture; disarming returns to marquee.
-    /// Returns true when the gesture changed.
+    /// Arm or disarm lasso capture; disarming returns to marquee. True when the gesture changed.
     pub(crate) fn set_lasso_armed(&mut self, armed: bool) -> bool {
         self.set_gesture(if armed {
             SelectGesture::Lasso
@@ -143,8 +146,7 @@ impl EditModeController {
         })
     }
 
-    /// Arm or disarm object mode; disarming returns to marquee.
-    /// Returns true when the gesture changed.
+    /// Arm or disarm object mode; disarming returns to marquee. True when the gesture changed.
     pub(crate) fn set_object_mode(&mut self, active: bool) -> bool {
         self.set_gesture(if active {
             SelectGesture::Object
@@ -173,6 +175,7 @@ impl EditModeController {
         self.edit_checkpoint.is_some()
     }
 
+    /// The failure recorded by the last `begin_face_selection`, consumed on read.
     pub(crate) fn take_session_start_failure(&mut self) -> Option<EditSessionStartFailure> {
         self.session_start_failure.take()
     }
@@ -192,7 +195,7 @@ impl EditModeController {
             .top_step(self.history_scope, direction)
     }
 
-    /// Move to a fresh scene lifetime after Replace.
+    /// Start a new scene lifetime under `new_key`; the session and old scope's steps are dropped.
     pub(crate) fn rebind_scene_scope(&mut self, new_key: SceneKey) {
         self.clear();
         self.history_scope = Some(new_key);
