@@ -121,13 +121,36 @@ mod tests {
 
     #[test]
     fn runtime_name_with_a_path_separator_is_rejected() {
-        let escaped = std::env::temp_dir().join("escape-wgpu-runtime");
-        let result = std::panic::catch_unwind(|| acquire_render_test_guard("../escape"));
+        let unique = format!(
+            "escape-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("system clock after the Unix epoch")
+                .as_nanos()
+        );
+        let runtime_name = format!("nested/{unique}");
+        let escaped = std::env::temp_dir()
+            .join("occluview-nested")
+            .join(format!("{unique}-wgpu-runtime"));
+        let result = std::panic::catch_unwind(|| acquire_render_test_guard(&runtime_name));
+
         assert!(result.is_err(), "a separator in runtime_name must be rejected");
         assert!(
             !escaped.exists(),
-            "no runtime directory may be created outside the temp directory"
+            "no runtime directory may be created for a runtime name with a separator"
         );
+    }
+
+    #[test]
+    fn empty_dot_and_dotdot_runtime_names_are_rejected() {
+        for invalid in ["", ".", ".."] {
+            let result = std::panic::catch_unwind(|| acquire_render_test_guard(invalid));
+            assert!(
+                result.is_err(),
+                "invalid runtime_name {invalid:?} must be rejected"
+            );
+        }
     }
 
     #[test]
