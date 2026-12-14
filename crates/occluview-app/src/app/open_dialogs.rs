@@ -1,4 +1,4 @@
-//! Which modal dialogs are in front of the viewport.
+//! Which prompts, dialogs, popups and the report window own input ahead of the viewport.
 
 /// Input-owning surfaces in front of the viewport. The flags are independent:
 /// an error can arrive while the unsaved-changes prompt is up.

@@ -1,4 +1,8 @@
 //! Pointer and camera arithmetic shared by the Cut View and Bridge Split discs.
+//!
+//! Provides the per-layer contour tint, the world-space triangle normal and principal-axis
+//! frame under a pick, section-panel wheel routing into resize and zoom notches, the camera
+//! basis and ray origin, and the on-screen disc placement used by both tools.
 
 use super::cut_view::CUT_WHEEL_PX_PER_NOTCH;
 use super::{egui, Scene};
@@ -63,7 +67,9 @@ pub(super) fn world_arch_frame(entry: &occluview_core::SceneMesh) -> Option<Arch
     })
 }
 
-/// Split raw wheel input over the Section panel into `(resize, zoom)` notches; Ctrl resizes.
+/// Split raw wheel input over the Section panel into `(resize, zoom)` notches;
+/// Ctrl selects resize. Drains the wheel delta only when the panel owns the
+/// pointer and the delta is non-zero, leaving other input untouched.
 pub(super) fn section_panel_wheel(
     ctx: &egui::Context,
     over_section_panel: bool,

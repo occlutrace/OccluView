@@ -41,6 +41,8 @@ impl SelectionOverlayScene {
     }
 }
 
+/// Wireframe overlay for the visible face selection in `scene`; `None` when no
+/// layer has a drawable selection.
 pub(super) fn selection_overlay_for_scene(
     scene: &Scene,
     edit_mode: &EditModeController,
@@ -52,6 +54,8 @@ pub(super) fn selection_overlay_for_scene(
     overlay_scene_for_selections(scene, selections)
 }
 
+/// Build one overlay from `(layer, selection)` pairs, dropping hidden layers
+/// and selections whose triangle count no longer matches the mesh.
 fn overlay_scene_for_selections<I>(
     scene: &Scene,
     selections: I,
