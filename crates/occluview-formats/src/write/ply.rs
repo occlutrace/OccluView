@@ -1,7 +1,7 @@
 use super::vertex_color::baked_colors;
 use super::{
-    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_f32_le,
-    write_i32_le,
+    MeshWriteFormat, MeshWriteOptions, MeshWriteReport, Rgba8, append_omission_warnings,
+    write_f32_le, write_i32_le,
 };
 use crate::error::FormatError;
 use occluview_core::{Mesh, MeshKind};
@@ -22,7 +22,7 @@ pub(super) fn write_mesh<W: Write>(
         uvs: options.include_uvs && mesh.has_uvs() && baked.is_none(),
         baked: baked.as_deref(),
     };
-    append_omission_warnings(mesh, &options, plan, report);
+    append_omission_warnings(mesh, &options, plan.baked, plan.uvs, report);
 
     write_header(writer, mesh, plan)?;
     write_vertices(writer, mesh, plan)?;
@@ -37,25 +37,7 @@ struct VertexPlan<'a> {
     colors: bool,
     normals: bool,
     uvs: bool,
-    baked: Option<&'a [[u8; 4]]>,
-}
-
-fn append_omission_warnings(
-    mesh: &Mesh,
-    options: &MeshWriteOptions,
-    plan: VertexPlan<'_>,
-    report: &mut MeshWriteReport,
-) {
-    let colors_replaced = plan.baked.is_some() && mesh.has_vertex_colors();
-    if mesh.has_vertex_colors() && (!options.include_vertex_colors || colors_replaced) {
-        report.warn(MeshWriteWarning::VertexColorsNotWritten);
-    }
-    if mesh.has_uvs() && !plan.uvs {
-        report.warn(MeshWriteWarning::UvsNotWritten);
-    }
-    if mesh.texture().is_some() && plan.baked.is_none() {
-        report.warn(MeshWriteWarning::TextureImageNotWritten);
-    }
+    baked: Option<&'a [Rgba8]>,
 }
 
 fn write_header<W: Write>(
