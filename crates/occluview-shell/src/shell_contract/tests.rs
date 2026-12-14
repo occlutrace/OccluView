@@ -507,51 +507,28 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
     assert!(warm_sample.ends_with(".stl"));
 }
 
-#[test]
-fn diagnostic_events_keep_a_fixed_privacy_safe_shape() {
-    use crate::shell_diagnostics::{
-        ShellDiagnosticAdapter, Component, ShellDiagnosticEvent,
-        ShellDiagnosticEventInput, ShellDiagnosticOutcome, ShellDiagnosticProcess,
-        ShellDiagnosticStage,
-    };
-
-    let event = ShellDiagnosticEvent::normal(
-        ShellDiagnosticEventInput {
-            component: Component::Preview,
-            stage: ShellDiagnosticStage::BitmapPublish,
-            adapter: ShellDiagnosticAdapter::Hardware,
-            elapsed_ms: 18,
-        },
-        ShellDiagnosticOutcome::Completed,
-        ShellDiagnosticProcess {
-            timestamp_unix_ms: 1_725_000_001,
-            process_id: 42,
-        },
-    )
-    .json_line();
-    let parsed: serde_json::Value = serde_json::from_str(&event).expect("diagnostic JSON parses");
-
-    for (field, expected) in [
-        ("component", "preview"),
-        ("stage", "bitmap_publish"),
-        ("outcome", "completed"),
-        ("adapter", "hardware"),
-    ] {
-        assert_eq!(parsed[field], expected);
-    }
-    assert_eq!(parsed["elapsed_ms"], 18);
-    for field in ["path", "filename", "driver", "error"] {
-        assert!(parsed.get(field).is_none(), "diagnostics omit {field}");
-    }
-}
-
 #[cfg(windows)]
 #[test]
-#[allow(clippy::panic)]
-fn com_entry_returns_the_fallback_when_the_body_panics() {
-    let value = crate::com::com_entry("test::body_returns", || 0_u32, || 7);
-    assert_eq!(value, 7, "a successful COM body returns its result");
+fn shell_registration_clsids_match_the_com_server() {
+    let wix_source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&wix_source).expect("WiX source is well-formed XML");
+    assert_eq!(
+        wix_variable(&wix, "ShellClsid").as_deref(),
+        Some(crate::com::OCCLUVIEW_THUMBNAIL_CLSID)
+    );
+    assert_eq!(
+        wix_variable(&wix, "PreviewClsid").as_deref(),
+        Some(crate::com::OCCLUVIEW_PREVIEW_CLSID)
+    );
 
-    let caught = crate::com::com_entry("test::body_panics", || 0_u32, || panic!("boom"));
-    assert_eq!(caught, 0, "a COM entry converts a panic into its fallback");
+    let manual = repo_file("install/occluview-shell-registration.reg");
+    for clsid in [
+        crate::com::OCCLUVIEW_THUMBNAIL_CLSID,
+        crate::com::OCCLUVIEW_PREVIEW_CLSID,
+    ] {
+        assert!(registry_section_exists(
+            &manual,
+            &format!("HKEY_CLASSES_ROOT\\CLSID\\{clsid}")
+        ));
+    }
 }

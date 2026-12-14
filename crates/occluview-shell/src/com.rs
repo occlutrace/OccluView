@@ -208,3 +208,6 @@ pub extern "system" fn DllCanUnloadNow() -> HRESULT {
         S_FALSE
     }
 }
+
+#[cfg(test)]
+mod tests;

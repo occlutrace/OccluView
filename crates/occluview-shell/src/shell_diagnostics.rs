@@ -1,6 +1,17 @@
-//! Opt-in, privacy-safe lifecycle diagnostics for the Windows shell hosts.
-//! Events carry only fixed fields; a bundle must never collect scan names, paths,
-//! mesh data, driver strings or error text.
+//! Opt-in lifecycle log for the Windows shell hosts.
+//!
+//! The log is `%LOCALAPPDATA%Low\OccluView\diagnostics\shell-events.jsonl`: one
+//! JSON object per line with a fixed set of fields and enum strings. Scan names,
+//! paths, mesh data, driver strings and error text are not written; a failure is
+//! reduced to an error class. Key names and values are the log schema, so keep
+//! them compatible with existing readers.
+//!
+//! A registry DWORD of 1 under `Software\OccluTrace\OccluView\Diagnostics`
+//! (`ShellEventLogEnabled`, or the legacy `PreviewFailureLogEnabled`) enables
+//! the writer when a host next starts a preview or thumbnail request. The switch
+//! is rechecked for every queued event, so switching it off discards pending
+//! events. Delivery is best effort: events are dropped when the queue is full or
+//! the host exits before the writer drains it.
 #![cfg_attr(all(windows, feature = "diagnostic-logs"), allow(unsafe_code))]
 #![cfg_attr(test, allow(dead_code))]
 
@@ -550,5 +561,38 @@ mod tests {
         assert!(!diagnostic_switch_enabled(None));
         assert!(!diagnostic_switch_enabled(Some(0)));
         assert!(diagnostic_switch_enabled(Some(1)));
+    }
+
+    #[test]
+    fn diagnostic_events_keep_a_fixed_privacy_safe_shape() {
+        let event = ShellDiagnosticEvent::normal(
+            ShellDiagnosticEventInput {
+                component: Component::Preview,
+                stage: ShellDiagnosticStage::BitmapPublish,
+                adapter: ShellDiagnosticAdapter::Hardware,
+                elapsed_ms: 18,
+            },
+            ShellDiagnosticOutcome::Completed,
+            ShellDiagnosticProcess {
+                timestamp_unix_ms: 1_725_000_001,
+                process_id: 42,
+            },
+        )
+        .json_line();
+        let parsed: serde_json::Value =
+            serde_json::from_str(&event).expect("diagnostic JSON parses");
+
+        for (field, expected) in [
+            ("component", "preview"),
+            ("stage", "bitmap_publish"),
+            ("outcome", "completed"),
+            ("adapter", "hardware"),
+        ] {
+            assert_eq!(parsed[field], expected);
+        }
+        assert_eq!(parsed["elapsed_ms"], 18);
+        for field in ["path", "filename", "driver", "error"] {
+            assert!(parsed.get(field).is_none(), "diagnostics omit {field}");
+        }
     }
 }
