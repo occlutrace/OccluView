@@ -1,3 +1,4 @@
+use crate::EditVertex;
 use super::*;
 
 #[test]

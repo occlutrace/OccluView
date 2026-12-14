@@ -9,6 +9,12 @@ use crate::error::FormatError;
 
 /// Read the default scene into a mesh.
 pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh, FormatError> {
+    if doc.asset.version != "2.0" {
+        return Err(malformed(&format!(
+            "unsupported glTF asset version {:?} (only 2.0)",
+            doc.asset.version
+        )));
+    }
     if !doc.extensions_required.is_empty() {
         return Err(malformed(&format!(
             "required glTF extensions are unsupported: {}",
@@ -59,4 +65,24 @@ pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh,
         }
     }
     Ok(mesh)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsupported_or_missing_asset_version_is_refused() {
+        for version in [Some("1.0"), None] {
+            let mut json = serde_json::json!({ "scenes": [{}] });
+            if let Some(version) = version {
+                json["asset"] = serde_json::json!({ "version": version });
+            }
+            let doc: schema::Document =
+                serde_json::from_value(json).expect("document with scenes");
+            let error = read_doc(&doc, &[])
+                .expect_err("only glTF 2.0 asset.version is read");
+            assert!(error.to_string().contains("asset version"), "{error}");
+        }
+    }
 }

@@ -1,8 +1,11 @@
+use std::io::Write;
+
+use occluview_core::{Mesh, MeshKind};
+
+use crate::error::FormatError;
+
 use super::vertex_color::baked_colors;
 use super::{append_omission_warnings, MeshWriteOptions, MeshWriteReport, MeshWriteWarning};
-use crate::error::FormatError;
-use occluview_core::{Mesh, MeshKind};
-use std::io::Write;
 
 pub(super) fn write_mesh<W: Write>(
     writer: &mut W,

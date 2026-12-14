@@ -318,3 +318,14 @@ fn selected_radius_above_the_ceiling_is_rejected_without_a_source_mesh() {
         Err(BridgeSplitError::InvalidRequest { .. })
     ));
 }
+
+#[test]
+fn output_part_with_non_finite_normal_is_rejected() {
+    let mut mesh = closed_cube();
+    mesh.vertices[0].normal = [f32::NAN, 0.0, 0.0];
+
+    assert!(matches!(
+        validate_bridge_split_part(&mesh),
+        Err(BridgeSplitError::Mesh(MeshEditError::MalformedMesh { .. }))
+    ));
+}

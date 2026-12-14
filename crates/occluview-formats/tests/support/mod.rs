@@ -6,9 +6,13 @@ use occluview_formats::{
     FormatError, MeshShading, MeshWriteFormat, MeshWriteOptions, write_mesh, write_textured_glb,
 };
 
-pub(super) struct TestRng(pub(super) u64);
+pub(super) struct TestRng(u64);
 
 impl TestRng {
+    pub(super) fn new(seed: u64) -> Self {
+        Self(seed)
+    }
+
     pub(super) fn next_bytes(&mut self) -> [u8; 8] {
         self.0 = self
             .0
@@ -24,7 +28,7 @@ impl TestRng {
 }
 
 pub(super) fn seeded_mesh(seed: u64) -> Mesh {
-    let mut rng = TestRng(seed);
+    let mut rng = TestRng::new(seed);
     let scale = [1e-8, 1.0, 1e6][usize::from(rng.next_bytes()[4] % 3)];
     let triangles = usize::from(rng.next_bytes()[4] % 4) + 1;
     let mut vertices = Vec::new();
@@ -55,7 +59,7 @@ fn ply(mesh: &Mesh, binary: bool) -> Vec<u8> {
         "ascii"
     };
     let mut bytes = format!(
-        "ply\nformat {encoding} 1.0\nelement vertex {}\n\
+        "ply\nformat {encoding} 1.0\ncomment TextureCoordinateOrigin top-left\nelement vertex {}\n\
              property float x\nproperty float y\nproperty float z\n\
              property float nx\nproperty float ny\nproperty float nz\n\
              property uchar red\nproperty uchar green\nproperty uchar blue\nproperty uchar alpha\n\
@@ -175,8 +179,8 @@ pub(super) struct EncodedSample {
     pub(super) preserves_color_and_uv: bool,
 }
 
-pub(super) fn files(mesh: &Mesh) -> Vec<EncodedSample> {
-    let mut files = Vec::new();
+pub(super) fn encoded_samples(mesh: &Mesh) -> Vec<EncodedSample> {
+    let mut samples = Vec::new();
     for (extension, format) in [
         ("stl", MeshWriteFormat::StlBinary),
         ("ply", MeshWriteFormat::PlyBinaryLittleEndian),
@@ -184,7 +188,7 @@ pub(super) fn files(mesh: &Mesh) -> Vec<EncodedSample> {
     ] {
         let mut bytes = Vec::new();
         write_mesh(&mut bytes, mesh, format, MeshWriteOptions::default()).expect("write mesh");
-        files.push(EncodedSample {
+        samples.push(EncodedSample {
             extension,
             bytes,
             preserves_color_and_uv: extension != "stl",
@@ -192,12 +196,12 @@ pub(super) fn files(mesh: &Mesh) -> Vec<EncodedSample> {
     }
     let mut textured = mesh.clone();
     textured.set_texture(MeshTexture::white_1x1());
-    files.push(EncodedSample {
+    samples.push(EncodedSample {
         extension: "glb",
         bytes: write_textured_glb(&textured).expect("write GLB"),
         preserves_color_and_uv: true,
     });
-    files.extend([
+    samples.extend([
         EncodedSample {
             extension: "stl",
             bytes: ascii_stl(mesh),
@@ -224,7 +228,7 @@ pub(super) fn files(mesh: &Mesh) -> Vec<EncodedSample> {
             preserves_color_and_uv: false,
         },
     ]);
-    files
+    samples
 }
 
 pub(super) fn read(extension: &str, bytes: &[u8]) -> Result<Mesh, FormatError> {

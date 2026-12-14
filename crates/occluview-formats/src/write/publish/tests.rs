@@ -17,10 +17,31 @@ fn overwrite_resolves_eight_links_and_rejects_a_ninth() {
                 target
             );
         } else {
-            assert!(resolve_overwrite_destination(&link).is_err());
+            let error = resolve_overwrite_destination(&link)
+                .expect_err("nine links exceed the chain limit");
+            assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
         }
         last = link;
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn overwrite_resolves_relative_symlink_targets_against_the_link_directory() {
+    use std::os::unix::fs::symlink;
+
+    let directory = tempfile::tempdir().expect("directory");
+    let target = directory.path().join("target.obj");
+    std::fs::write(&target, b"previous export").expect("target");
+    let first = directory.path().join("first.obj");
+    symlink("target.obj", &first).expect("relative link");
+    let second = directory.path().join("second.obj");
+    symlink("first.obj", &second).expect("relative link in the chain");
+
+    assert_eq!(
+        resolve_overwrite_destination(&second).expect("relative chain"),
+        target
+    );
 }
 
 // A component longer than the platform allows cannot be inspected, which is not absence.

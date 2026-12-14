@@ -24,6 +24,8 @@ fn debris_extent_threshold_is_scale_independent() {
                 },
             )
             .unwrap();
+            // The speck diagonal is about 1% of the whole diagonal and 1 face is under
+            // 2% of the largest component, so 0.001 keeps it and 0.1 drops it.
             let should_remove = diameter_fraction > 0.01;
             assert_eq!(
                 result.report.removed_debris_components,

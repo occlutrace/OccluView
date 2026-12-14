@@ -1,12 +1,13 @@
 //! Deviation map measurement tests.
-#![allow(clippy::expect_used)]
+
+use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
 
 use super::test_support::{lifted, many_positions, map_of, settings, sheet};
 use super::{
-    deviation, deviation_colors, deviation_stats, DeviationMap, DeviationSettings, RampSettings,
-    Validity, NO_DATA_COLOR,
+    deviation, deviation_colors, deviation_stats, DeviationMap, DeviationSettings, Orientation,
+    RampSettings, Validity, NO_DATA_COLOR,
 };
-use crate::{CancelFlag, Orientation, Rigid, Soup, SurfaceIndex};
+use crate::Rigid;
 
 #[test]
 fn a_surface_above_the_target_reads_positive() {

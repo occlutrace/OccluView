@@ -13,7 +13,7 @@ use super::{GeometryControl, GeometryStop};
 /// Triangle data, welded-vertex normals and border flags, including connector-only vertices.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Topology {
-    /// Weld representative's dense id at each corner, in first-use order.
+    /// Dense vertex id of each corner per kept triangle slot; ids are assigned in first-use order.
     pub(super) triangle_vertices: Vec<[u32; 3]>,
     /// Unit pseudonormal of edge `k` per slot; zero when the contributions cancel.
     pub(super) edge_normals: Vec<[Vec3; 3]>,
@@ -326,6 +326,8 @@ mod tests {
         let topology = builder.finish(&control).unwrap();
         assert_eq!(topology.edge_border, vec![0b110]);
         assert_eq!(topology.vertex_border, vec![true, true, true, false]);
+        assert_eq!(topology.triangle_vertices.len(), 1);
+        assert_eq!(topology.vertex_normals[3], Vec3::ZERO);
         assert!(!topology.orientation_coherent);
         assert!((topology.edge_normals[0][0] - Vec3::Z).length() < 1e-6);
     }
@@ -399,5 +401,37 @@ mod tests {
         assert!((topology.vertex_normals[1].as_dvec3() - second).length() < 1e-6);
         let edge = (DVec3::X + DVec3::Z).normalize();
         assert!((topology.edge_normals[0][0].as_dvec3() - edge).length() < 1e-6);
+    }
+
+    #[test]
+    fn feature_normal_wraps_edge_and_corner_ids_modulo_three() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(3, 1, &control).unwrap();
+        let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
+        builder.add_kept([0, 1, 2], &corners, DVec3::Z, &control).unwrap();
+        let topology = builder.finish(&control).unwrap();
+        let face = DVec3::Z;
+        for (wrapped, plain) in [
+            (ClosestTriangleFeature::Edge(3), ClosestTriangleFeature::Edge(0)),
+            (ClosestTriangleFeature::Corner(4), ClosestTriangleFeature::Corner(1)),
+        ] {
+            assert_eq!(
+                topology.feature_normal(0, wrapped, face),
+                topology.feature_normal(0, plain, face)
+            );
+        }
+    }
+
+    #[test]
+    fn connector_only_edges_do_not_affect_orientation_coherence() {
+        let control = unlimited();
+        let mut builder = TopologyBuilder::with_capacity(5, 1, &control).unwrap();
+        let corners = [DVec3::ZERO, DVec3::X, DVec3::Y];
+        builder.add_kept([0, 1, 2], &corners, DVec3::Z, &control).unwrap();
+        for _ in 0..3 {
+            builder.add_connector([2, 3, 4], &control).unwrap();
+        }
+        let topology = builder.finish(&control).unwrap();
+        assert!(topology.orientation_coherent);
     }
 }

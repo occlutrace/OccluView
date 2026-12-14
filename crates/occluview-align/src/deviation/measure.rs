@@ -1,12 +1,15 @@
 //! Per-vertex nearest-surface measurement and sign assignment.
 
 use glam::DVec3;
-use occluview_geometry::surface::{QueryOutcome, SurfaceQueryScratch};
 use rayon::prelude::*;
+
+use occluview_geometry::surface::{
+    CancelFlag, QueryOutcome, Soup, SurfaceHit, SurfaceIndex, SurfaceQueryScratch,
+};
 
 use super::{DeviationMap, DeviationSettings, Orientation, Validity};
 use crate::sample::{surface_query_control, vertex_at};
-use crate::{CancelFlag, Rigid, Soup, SurfaceHit, SurfaceIndex};
+use crate::Rigid;
 
 /// Shortest usable mapped normal; below it the hit reads [`Validity::DegenerateNormal`].
 const MIN_NORMAL_LENGTH: f64 = 1e-9;

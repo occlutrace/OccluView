@@ -6,8 +6,8 @@ use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
 
 /// Decode a material's base-color texture from the GLB binary chunk, or `None`.
-/// A non-default color factor, an alternate UV set or texture extension, or an
-/// external image is an error; the PNG/JPEG signature decides, not the mimeType.
+/// A non-default color factor, alternate UVs or texture extensions, or an image
+/// without a `bufferView` are errors; the PNG/JPEG signature decides, not the mimeType.
 pub(super) fn resolve_material_texture(
     doc: &schema::Document,
     material_idx: usize,
@@ -123,14 +123,20 @@ mod tests {
         let (mut doc, png) = image_document();
         doc.buffer_views[0].byte_offset = Some(usize::MAX);
         doc.buffer_views[0].byte_length = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("offset plus length must not overflow");
+        assert!(format!("{error}").contains("overflows"), "{error}");
     }
 
     #[test]
     fn image_view_rejects_the_wrong_buffer() {
         let (mut doc, png) = image_document();
         doc.buffer_views[0].buffer = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png).expect_err("only buffer 0 exists");
+        assert!(
+            format!("{error}").contains("image buffer out of range"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -154,7 +160,12 @@ mod tests {
     fn image_view_cannot_read_past_its_declared_buffer() {
         let (mut doc, png) = image_document();
         doc.buffers[0].byte_length = 1;
-        assert!(resolve_material_texture(&doc, 0, &png).is_err());
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("the view must fit its buffer");
+        assert!(
+            format!("{error}").contains("extends past its declared buffer"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -207,5 +218,21 @@ mod tests {
             format!("{error}").contains("pbrMetallicRoughness must be a JSON object"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn image_view_cannot_read_past_the_bin_chunk() {
+        let (doc, png) = image_document();
+        let short = &png[..png.len() - 1];
+        let error = resolve_material_texture(&doc, 0, short)
+            .expect_err("a BIN chunk shorter than the declared view is truncated");
+        match &error {
+            FormatError::Truncated { format, expected, got } => {
+                assert_eq!(*format, "glTF");
+                assert_eq!(*expected, png.len());
+                assert_eq!(*got, png.len() - 1);
+            }
+            other => panic!("expected a truncated glTF error, got {other:?}"),
+        }
     }
 }

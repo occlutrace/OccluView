@@ -1,14 +1,16 @@
 //! Close Holes on STL triangle soup: every triangle owns its corners, so every
 //! edge is a boundary until the mesh is welded.
 
-// Torus grid loops use i, j, u, v.
+// Torus and triangle fixtures use conventional single-letter coordinates and indices.
 #![allow(clippy::many_single_char_names)]
+
+use std::collections::HashSet;
+
+use glam::Vec3;
 
 use crate::holes::fill_holes;
 use crate::topology::weld_soup_topology;
 use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology};
-use glam::Vec3;
-use std::collections::HashSet;
 
 fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(nu * nv);

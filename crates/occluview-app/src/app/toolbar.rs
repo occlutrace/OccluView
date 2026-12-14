@@ -10,7 +10,7 @@ use super::information_dialog::InformationDialog;
 use super::settings::popup::{settings_popup_id, show_settings_toolbar_toggle};
 use super::state_tool::ViewportTool;
 use super::{SceneContext, OPEN_DIALOG_EXTENSIONS};
-use crate::measure::measure_overlay::{toolbar_toggle, toolbar_toggle_width, ToolbarToggle};
+use crate::ui::toolbar_toggle::{toolbar_toggle, toolbar_toggle_width, ToolbarToggle};
 use crate::measure::measure_tool::{self, MeasureMode};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
