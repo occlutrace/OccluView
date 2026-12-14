@@ -26,7 +26,8 @@ pub struct SectionResult {
 ///
 /// `positions` are `f32` triples and `indices` holds three vertex indices per
 /// triangle; a trailing partial triangle is ignored. A triangle with an
-/// out-of-range index or a non-finite vertex is skipped.
+/// out-of-range index or a non-finite vertex is skipped. A vertex exactly on
+/// the plane counts as on the positive side.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -67,7 +68,7 @@ pub(super) struct Segment {
 
 /// Crossing segment of a triangle that straddles the plane; `None` when all
 /// three vertices are on the same side, with on-plane counted positive.
-pub(super) fn triangle_segment(
+fn triangle_segment(
     positions: &[[f32; 3]],
     tri: [u32; 3],
     normal: DVec3,
@@ -97,7 +98,7 @@ pub(super) fn triangle_segment(
     })
 }
 
-pub(super) fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
+fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
     let index = usize::try_from(index).ok()?;
     let v = positions.get(index)?;
     let point = DVec3::new(f64::from(v[0]), f64::from(v[1]), f64::from(v[2]));

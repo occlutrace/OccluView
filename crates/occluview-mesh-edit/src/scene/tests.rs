@@ -236,3 +236,28 @@ fn hidden_layer_contributes_no_contour_and_invalidates_the_cache() {
         "visibility change invalidates the cache"
     );
 }
+
+#[test]
+fn plane_change_invalidates_the_cache() {
+    let scene = scene_with(cube());
+    let mut cache = SectionCache::new();
+    let first = cache.get_or_compute(&scene, xplane(0.5));
+    let second = cache.get_or_compute(&scene, xplane(0.6));
+    assert!(
+        !Arc::ptr_eq(&first, &second),
+        "plane change invalidates the cache"
+    );
+    assert_ne!(
+        first.per_layer[0].polylines, second.per_layer[0].polylines,
+        "the contour moves with the plane"
+    );
+}
+
+#[test]
+fn visible_layer_missed_by_the_plane_is_omitted() {
+    let section = SceneSection::compute(&scene_with(cube()), xplane(2.0));
+    assert!(
+        section.per_layer.is_empty(),
+        "a layer the plane misses contributes no contour"
+    );
+}

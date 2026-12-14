@@ -1,7 +1,7 @@
 use glam::{DVec3, Vec3};
 use thiserror::Error;
 
-/// Maximum deviation of the normal length from unity that [`SectionPlane::new`] accepts.
+/// Unit-length tolerance for [`SectionPlane::new`]: a normal must be longer than this and within this distance of unit length.
 const UNIT_NORMAL_TOLERANCE: f32 = 1.0e-4;
 
 /// Rejected section plane input.
@@ -44,7 +44,7 @@ impl SectionPlane {
         Ok(Self { normal, distance })
     }
 
-    /// Signed distance of a point; `>= 0` is the kept side.
+    /// Signed offset of `point` along `normal`, computed in `f32`; positive on the normal-facing side.
     #[must_use]
     pub fn signed_distance(&self, point: Vec3) -> f32 {
         self.normal.dot(point) - self.distance
