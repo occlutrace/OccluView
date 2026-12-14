@@ -461,47 +461,31 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
     where
         A: SeqAccess<'de>,
     {
-        match self.schema {
-            Schema::Sequence(kind) => {
-                let mut index = 0_u64;
-                while sequence
-                    .next_element_seed(ScanSeed {
-                        budget: &mut *self.budget,
-                        schema: kind.element_schema(),
-                        vector_slot: Some(VectorSlot {
-                            element_bytes: kind.element_bytes(),
-                            index,
-                        }),
-                    })?
-                    .is_some()
-                {
-                    index = index.saturating_add(1);
-                }
-                Ok(())
+        let kind = match self.schema {
+            Schema::Sequence(kind) => kind,
+            Schema::Value => SequenceKind::Value,
+            Schema::Object(_) => {
+                return Err(<A::Error as de::Error>::custom(
+                    "glTF records must use JSON objects",
+                ));
             }
-            Schema::Value => {
-                let kind = SequenceKind::Value;
-                let mut index = 0_u64;
-                while sequence
-                    .next_element_seed(ScanSeed {
-                        budget: &mut *self.budget,
-                        schema: Schema::Value,
-                        vector_slot: Some(VectorSlot {
-                            element_bytes: kind.element_bytes(),
-                            index,
-                        }),
-                    })?
-                    .is_some()
-                {
-                    index = index.saturating_add(1);
-                }
-                Ok(())
-            }
-            Schema::Object(_) => Err(<A::Error as de::Error>::custom(
-                "glTF records must use JSON objects",
-            )),
-            _ => Self::skip_sequence(sequence),
+            _ => return Self::skip_sequence(sequence),
+        };
+        let mut index = 0_u64;
+        while sequence
+            .next_element_seed(ScanSeed {
+                budget: &mut *self.budget,
+                schema: kind.element_schema(),
+                vector_slot: Some(VectorSlot {
+                    element_bytes: kind.element_bytes(),
+                    index,
+                }),
+            })?
+            .is_some()
+        {
+            index = index.saturating_add(1);
         }
+        Ok(())
     }
 
     fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
