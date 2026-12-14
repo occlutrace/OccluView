@@ -1,8 +1,9 @@
 //! STL reading: binary when the length matches an 80-byte header, a count and 50-byte
 //! records; ASCII when the first bytes look textual; otherwise binary.
 
-use crate::error::FormatError;
 use occluview_core::Mesh;
+
+use crate::error::FormatError;
 
 const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
 
