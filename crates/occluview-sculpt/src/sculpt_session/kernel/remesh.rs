@@ -140,6 +140,15 @@ pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u
 }
 
 impl SculptSession {
+    /// Faces on the undirected edge `(a, b)`, sorted and deduplicated.
+    fn edge_faces(&self, a: u32, b: u32) -> Vec<u32> {
+        let mut faces = self.topology.edge_triangles(a, b).to_vec();
+        faces.extend_from_slice(&self.topology.edge_triangles(b, a));
+        faces.sort_unstable();
+        faces.dedup();
+        faces
+    }
+
     /// Largest distance in millimeters a new remesh sample may lie from the pre-edit local surface.
     pub(in crate::sculpt_session::kernel) fn tolerance_for_target_mm(target: f64) -> f64 {
         (0.25 * target).clamp(0.010, 0.100)
@@ -162,7 +171,7 @@ impl SculptSession {
     }
 
     /// Normalized bisector of the two face normals; `None` when either face is missing or degenerate or the normals cancel.
-    pub(super) fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
+    fn edge_sheet_normal(&self, face0: u32, face1: u32) -> Option<DVec3> {
         let sum = self.triangle_normal(face0)? + self.triangle_normal(face1)?;
         (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
     }
@@ -227,10 +236,7 @@ impl SculptSession {
     }
 
     fn collapse_result_is_manifold(&self, a: u32, b: u32) -> bool {
-        let mut incident = self.topology.edge_triangles(a, b).to_vec();
-        incident.extend_from_slice(&self.topology.edge_triangles(b, a));
-        incident.sort_unstable();
-        incident.dedup();
+        let incident = self.edge_faces(a, b);
         if incident.len() != 2 {
             return false;
         }

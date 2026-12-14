@@ -234,10 +234,7 @@ impl SculptSession {
                 return None;
             }
         }
-        let mut incident = self.topology.edge_triangles(a, b).to_vec();
-        incident.extend_from_slice(&self.topology.edge_triangles(b, a));
-        incident.sort_unstable();
-        incident.dedup();
+        let incident = self.edge_faces(a, b);
         if incident.len() != 2 || incident[0] == incident[1] {
             return None;
         }

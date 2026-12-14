@@ -60,4 +60,11 @@ mod tests {
         assert_eq!(smooth_rate(0.0), 0.0);
         assert_eq!(smooth_rate(2.0), smooth_rate(1.0));
     }
+
+    #[test]
+    fn compounded_share_compounds_below_full_strength() {
+        let share = compounded_share(2.0, 0.5);
+        assert!((share - 0.75).abs() < 1e-12);
+        assert_eq!(compounded_share(0.5, 2.0), 0.5);
+    }
 }

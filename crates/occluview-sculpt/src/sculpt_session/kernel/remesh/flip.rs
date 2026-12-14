@@ -31,7 +31,7 @@ struct FlipPlan {
 
 impl SculptSession {
     /// Flip the shared diagonal of `(a, b)` when valence or shape improves and the link stays manifold.
-    #[allow(clippy::too_many_arguments, reason = "the edge, diagonal limit, tolerance and journal are separate inputs")]
+    #[expect(clippy::too_many_arguments, reason = "the edge, diagonal limit, tolerance and journal are separate inputs")]
     pub(in crate::sculpt_session::kernel) fn try_flip_edge(
         &mut self,
         a: u32,
@@ -163,10 +163,7 @@ impl SculptSession {
             .copied()
             .unwrap_or(u32::MAX);
         // Winding is checked later by `replacement_preserves_boundary`.
-        let mut incident = self.topology.edge_triangles(a, b).to_vec();
-        incident.extend_from_slice(&self.topology.edge_triangles(b, a));
-        incident.sort_unstable();
-        incident.dedup();
+        let incident = self.edge_faces(a, b);
         if incident.len() != 2 || incident[0] == incident[1] {
             return None;
         }
@@ -362,7 +359,7 @@ impl SculptSession {
     }
 
     /// Flip every admissible footprint edge within the budget.
-    #[allow(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
+    #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
     pub(in crate::sculpt_session::kernel) fn flip_footprint(
         &mut self,
         region: &[SurfacePoint],
