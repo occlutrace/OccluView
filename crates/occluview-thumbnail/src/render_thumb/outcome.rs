@@ -29,14 +29,6 @@ impl ThumbnailAttempt {
     }
 }
 
-pub(super) fn thumbnail_attempt_for_file_worker_outcome(
-    outcome: ThumbnailJobOutcome<ThumbnailAttempt>,
-    spec: ThumbnailSpec,
-    request: super::ThumbnailRenderRequest,
-) -> ThumbnailAttempt {
-    thumbnail_attempt_for_thumbnail_worker_outcome(outcome, spec, request, "file")
-}
-
 pub(super) fn thumbnail_attempt_for_thumbnail_worker_outcome(
     outcome: ThumbnailJobOutcome<ThumbnailAttempt>,
     spec: ThumbnailSpec,

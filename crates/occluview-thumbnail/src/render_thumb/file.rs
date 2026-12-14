@@ -14,7 +14,7 @@ use super::loading::{
     thumbnail_format_kind_from_file_bytes,
 };
 use super::outcome::{
-    thumbnail_attempt_for_file_worker_outcome, thumbnail_attempt_for_job_outcome,
+    thumbnail_attempt_for_job_outcome, thumbnail_attempt_for_thumbnail_worker_outcome,
 };
 use super::preflight::{
     FileThumbnailPreflightError, path_has_supported_thumbnail_extension,
@@ -91,7 +91,7 @@ pub fn try_render_thumbnail_file_with_request(
     let outcome = run_thumbnail_job_by_deadline(request.response_deadline(), move |progress| {
         render_file_thumbnail_worker(path, spec, request, progress);
     });
-    thumbnail_attempt_for_file_worker_outcome(outcome, spec, request)
+    thumbnail_attempt_for_thumbnail_worker_outcome(outcome, spec, request, "file")
 }
 
 fn finish(
