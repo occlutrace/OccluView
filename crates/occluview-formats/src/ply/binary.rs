@@ -1,6 +1,10 @@
 //! PLY binary data reader for little- and big-endian files. Vertex and face
 //! properties are routed as in [`super::ascii`]; an unknown element is refused
-//! because its rows have no known width.
+//! even when its row width is known, while the ASCII reader skips one with only
+//! scalar properties.
+// Scalars narrow into the mesh's f32 fields; list counts and indices are range-checked and
+// color channels declared as integers are clamped to 0..=255. A color property declared as
+// float is ignored.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -15,12 +19,7 @@ use super::plan::FieldPlan;
 use super::FaceTexCoords;
 use crate::error::FormatError;
 
-/// Read a little-endian binary PLY.
-pub(super) fn read_le(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
-    read_le_shaded(parsed, crate::MeshShading::Reconstructed)
-}
-
-/// As [`read_le`], choosing how vertex normals are produced. Errors as [`read_le`].
+/// Read a little-endian binary PLY, choosing how vertex normals are produced.
 pub(super) fn read_le_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -28,12 +27,7 @@ pub(super) fn read_le_shaded(
     read_endian(parsed, Endian::Little, shading)
 }
 
-/// Read a big-endian binary PLY. Errors as [`read_le`].
-pub(super) fn read_be(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
-    read_be_shaded(parsed, crate::MeshShading::Reconstructed)
-}
-
-/// As [`read_be`], choosing how vertex normals are produced. Errors as [`read_le`].
+/// Read a big-endian binary PLY, choosing how vertex normals are produced.
 pub(super) fn read_be_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
@@ -107,7 +101,7 @@ impl<'a> Cursor<'a> {
                     self.pos - 4,
                 )?)
             }
-            // PLY `double` narrows to f32; out-of-range values fail `finite_coordinate`.
+            // PLY `double` narrows to f32; a non-finite or overflowing value is refused.
             ScalarType::Double => {
                 let a = self.take_array::<8>()?;
                 ScalarValue::Float(crate::finite_coordinate(
@@ -150,30 +144,35 @@ impl Endian {
             Endian::Big => i16::from_be_bytes(a),
         }
     }
+
     fn read_u16(self, a: [u8; 2]) -> u16 {
         match self {
             Endian::Little => u16::from_le_bytes(a),
             Endian::Big => u16::from_be_bytes(a),
         }
     }
+
     fn read_i32(self, a: [u8; 4]) -> i32 {
         match self {
             Endian::Little => i32::from_le_bytes(a),
             Endian::Big => i32::from_be_bytes(a),
         }
     }
+
     fn read_u32(self, a: [u8; 4]) -> u32 {
         match self {
             Endian::Little => u32::from_le_bytes(a),
             Endian::Big => u32::from_be_bytes(a),
         }
     }
+
     fn read_f32(self, a: [u8; 4]) -> f32 {
         match self {
             Endian::Little => f32::from_le_bytes(a),
             Endian::Big => f32::from_be_bytes(a),
         }
     }
+
     fn read_f64(self, a: [u8; 8]) -> f64 {
         match self {
             Endian::Little => f64::from_le_bytes(a),
@@ -361,39 +360,36 @@ fn read_faces(
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
-            let Property::List {
-                count_ty, elem_ty, ..
-            } = prop
-            else {
-                let Property::Scalar { ty, .. } = prop else {
-                    continue;
-                };
-                let _ = cursor.read_scalar(*ty)?;
-                continue;
-            };
-            let poly_n = read_u32_field(cursor, *count_ty)?;
-            if i == indices_prop_idx {
-                // Read every corner before fan-triangulating.
-                for _ in 0..poly_n {
-                    corners.push(read_u32_field(cursor, *elem_ty)?);
+            match prop {
+                Property::Scalar { ty, .. } => {
+                    let _ = cursor.read_scalar(*ty)?;
                 }
-                if poly_n >= 3 {
-                    let first = corners[0];
-                    for pair in corners[1..].windows(2) {
-                        builder.push_triangle(first, pair[0], pair[1]);
+                Property::List { count_ty, elem_ty, .. } => {
+                    let poly_n = read_u32_field(cursor, *count_ty)?;
+                    if i == indices_prop_idx {
+                        // Read every corner before fan-triangulating.
+                        for _ in 0..poly_n {
+                            corners.push(read_u32_field(cursor, *elem_ty)?);
+                        }
+                        if poly_n >= 3 {
+                            let first = corners[0];
+                            for pair in corners[1..].windows(2) {
+                                builder.push_triangle(first, pair[0], pair[1]);
+                            }
+                        }
+                    } else if Some(i) == texcoord_prop_idx {
+                        for _ in 0..poly_n {
+                            coords.push(match cursor.read_scalar(*elem_ty)? {
+                                ScalarValue::Float(f) => f,
+                                ScalarValue::Int(n) => n as f32,
+                            });
+                        }
+                    } else {
+                        // Discard non-geometry lists.
+                        for _ in 0..poly_n {
+                            let _ = cursor.read_scalar(*elem_ty)?;
+                        }
                     }
-                }
-            } else if Some(i) == texcoord_prop_idx {
-                for _ in 0..poly_n {
-                    coords.push(match cursor.read_scalar(*elem_ty)? {
-                        ScalarValue::Float(f) => f,
-                        ScalarValue::Int(n) => n as f32,
-                    });
-                }
-            } else {
-                // Discard non-geometry lists.
-                for _ in 0..poly_n {
-                    let _ = cursor.read_scalar(*elem_ty)?;
                 }
             }
         }

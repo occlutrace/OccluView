@@ -1,4 +1,5 @@
 //! Base64 for the texture stored in a PLY header comment.
+// Each cast keeps the byte selected by the preceding shift.
 #![allow(clippy::cast_possible_truncation)]
 
 /// Decode standard base64 with padding; whitespace is ignored and malformed input yields `None`.
