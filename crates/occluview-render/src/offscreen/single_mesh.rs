@@ -492,7 +492,7 @@ impl Offscreen {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn encode_single_mesh_pass(
+    fn encode_single_mesh_pass(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         targets: &RenderTargets<'_>,
