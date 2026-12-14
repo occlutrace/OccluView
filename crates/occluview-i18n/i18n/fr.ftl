@@ -123,8 +123,8 @@ toolbar-add-label = Ajouter
 toolbar-add-hint = Ajouter des fichiers à la scène
 toolbar-cut-label = Vue en coupe
 toolbar-cut-hint = Couper le modèle par un plan ({ $shortcut })
-toolbar-cut-unavailable = La coupe exige un calque visible
-cut-blocked-by-edit = Terminez l’édition du maillage avant d’ouvrir la coupe
+toolbar-cut-unavailable = La vue en coupe exige un calque visible
+cut-blocked-by-edit = Terminez l’édition de maillages avant d’ouvrir la vue en coupe
 toolbar-ruler-label = Règle
 toolbar-ruler-hint = Mesurer une distance : deux points sur le modèle ({ $shortcut })
 toolbar-thickness-label = Épaisseur
@@ -282,8 +282,8 @@ repair-toast-welded = { $count ->
    *[other] soudés { $count } sommets
 }
 repair-toast-slivers = { $count ->
-    [one] supprimée { $count } dégénérée
-   *[other] supprimées { $count } dégénérées
+    [one] supprimée { $count } face dégénérée
+   *[other] supprimées { $count } faces dégénérées
 }
 repair-toast-duplicate-faces = { $count ->
     [one] { $count } face dupliquée
@@ -330,7 +330,7 @@ repair-toast-clean = Maillage déjà propre : { $layer }
 repair-edit-busy = Édition de calque en cours
 repair-edit-failed-title = Édition du calque impossible
 repair-edit-failed-summary = Édition du calque impossible : { $detail }
-edit-locked-status = { $status } (non annulable : instantané trop gros)
+edit-locked-status = { $status } (non annulable : instantané trop volumineux)
 
 ## Layers overlay, layer menu, scene menu.
 
@@ -671,7 +671,7 @@ sculpt-armed-addremove = Ajouter/Enlever : glisser pour apporter, Shift creuse ;
 sculpt-armed-smooth = Lisser : glisser pour détendre, Shift force
 sculpt-off = Sculpture désactivée
 sculpt-applied-undo = Sculpture appliquée (Ctrl+Z annule)
-sculpt-applied-locked = Sculpture appliquée (non annulable : instantané énorme)
+sculpt-applied-locked = Sculpture appliquée (non annulable : instantané trop volumineux)
 sculpt-failed-title = Sculpture échouée
 sculpt-failed = Impossible de sculpter ce calque : { $detail }
 sculpt-worker-stopped = Processus de sculpture arrêté : { $detail }
@@ -836,7 +836,7 @@ bridge-preview-stale = Aperçu périmé
 bridge-not-applied = Division non appliquée
 bridge-complete = Division terminée
 bridge-complete-surface = Division terminée (surface ; bords naturels intacts)
-bridge-complete-locked = Division terminée (non annulable : instantané énorme)
+bridge-complete-locked = Division terminée (non annulable : instantané trop volumineux)
 
 render-failed-title = Rendu impossible
 render-failed-summary = Fichier ouvert, mais viewport non rendable.

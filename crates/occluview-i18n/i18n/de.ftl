@@ -499,7 +499,7 @@ align-pair-swap = Tauschen
 align-pair-swap-hint = Andersherum fitten — Pfeile wandern mit
 
 align-brush-title = Pinsel
-align-brush-mesh-selection = Mesh-Auswahl
+align-brush-mesh-selection = Netzauswahl
 align-brush-moving = Beweglich
 align-brush-fixed = Fest
 align-brush-both = Beide
@@ -670,7 +670,7 @@ redo-redid = Netzbearbeitung wiederholt: { $layer }
 redo-unavailable = Redo nicht möglich — Szene hat sich seitdem geändert: { $layer }
 
 sculpt-armed-addremove = Hinzufügen/Entfernen: ziehen zum Aufbauen, Shift trägt ab; Strg/⌘+Shift ebnet kleine Oberflächendetails
-sculpt-armed-smooth = Glätten: ziehen zum Entspannen, Shift forciert
+sculpt-armed-smooth = Glätten: ziehen zum Entspannen, Shift verstärkt die Glättung
 sculpt-off = Sculpting aus
 sculpt-applied-undo = Sculpting angewendet (Strg+Z macht rückgängig)
 sculpt-applied-locked = Sculpting angewendet (nicht rückgängig: Snapshot zu groß)

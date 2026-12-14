@@ -124,7 +124,7 @@ toolbar-add-hint = Añadir archivos a la escena actual
 toolbar-cut-label = Vista de corte
 toolbar-cut-hint = Cortar el modelo por un plano ({ $shortcut })
 toolbar-cut-unavailable = La vista de corte necesita una capa visible
-cut-blocked-by-edit = Termina la edición de malla antes de abrir la vista de corte
+cut-blocked-by-edit = Termina la edición de mallas antes de abrir la vista de corte
 toolbar-ruler-label = Regla
 toolbar-ruler-hint = Medir una distancia: dos puntos en el modelo ({ $shortcut })
 toolbar-thickness-label = Grosor
@@ -282,8 +282,8 @@ repair-toast-welded = { $count ->
    *[other] soldados { $count } vértices
 }
 repair-toast-slivers = { $count ->
-    [one] eliminada { $count } degenerada
-   *[other] eliminadas { $count } degeneradas
+    [one] eliminada { $count } cara degenerada
+   *[other] eliminadas { $count } caras degeneradas
 }
 repair-toast-duplicate-faces = { $count ->
     [one] { $count } cara duplicada
@@ -671,7 +671,7 @@ sculpt-armed-addremove = Añadir/Quitar: arrastra para aportar, Shift excava; Ct
 sculpt-armed-smooth = Suavizar: arrastra para relajar, Shift fuerza
 sculpt-off = Esculpido desactivado
 sculpt-applied-undo = Esculpido aplicado (Ctrl+Z deshace)
-sculpt-applied-locked = Esculpido aplicado (sin deshacer: instantánea enorme)
+sculpt-applied-locked = Esculpido aplicado (sin deshacer: instantánea demasiado grande)
 sculpt-failed-title = Esculpido fallido
 sculpt-failed = No se puede esculpir esta capa: { $detail }
 sculpt-worker-stopped = Proceso de esculpido detenido: { $detail }
@@ -836,7 +836,7 @@ bridge-preview-stale = Vista previa caducada
 bridge-not-applied = División no aplicada
 bridge-complete = División completa
 bridge-complete-surface = División completa (superficie; bordes naturales intactos)
-bridge-complete-locked = División completa (sin deshacer: instantánea enorme)
+bridge-complete-locked = División completa (sin deshacer: instantánea demasiado grande)
 
 render-failed-title = No se pudo renderizar
 render-failed-summary = El archivo abrió, pero el visor no renderiza.

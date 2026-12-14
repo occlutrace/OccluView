@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use occluview_i18n::{Catalog, args, embedded_source};
+use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
 fn german_catalog() -> Catalog {
     Catalog::build("de").expect("de catalog builds")
@@ -778,5 +778,102 @@ fn english_and_german_contact_copy_avoid_physical_load_terms() {
                 assert!(!text.contains(banned), "{tag} {id}: {text}");
             }
         }
+    }
+}
+
+#[test]
+fn german_smooth_shortcut_uses_the_strengthen_verb() {
+    let text = german_catalog()
+        .text("sculpt-armed-smooth")
+        .expect("message is present");
+    assert!(text.contains("Shift verstärkt die Glättung"), "{text}");
+    assert!(!text.contains("forciert"), "{text}");
+}
+
+#[test]
+fn german_mesh_selection_uses_netz() {
+    assert_eq!(
+        Catalog::build("de")
+            .expect("de catalog builds")
+            .text("align-brush-mesh-selection")
+            .as_deref(),
+        Some("Netzauswahl")
+    );
+}
+
+#[test]
+fn cut_hints_name_the_mesh_editing_and_cut_view_labels() {
+    let spanish = Catalog::build("es").expect("es catalog builds");
+    let blocked = spanish
+        .text("cut-blocked-by-edit")
+        .expect("message is present");
+    assert!(blocked.contains("edición de mallas"), "{blocked}");
+
+    let french = Catalog::build("fr").expect("fr catalog builds");
+    let blocked = french
+        .text("cut-blocked-by-edit")
+        .expect("message is present");
+    assert!(blocked.contains("édition de maillages"), "{blocked}");
+    assert!(blocked.contains("vue en coupe"), "{blocked}");
+    let unavailable = french
+        .text("toolbar-cut-unavailable")
+        .expect("message is present");
+    assert!(unavailable.contains("vue en coupe"), "{unavailable}");
+}
+
+/// Remove the bidi isolation marks Fluent inserts around placeables.
+fn strip_bidi_isolation(text: String) -> String {
+    text.replace(['\u{2068}', '\u{2069}'], "")
+}
+
+#[test]
+fn repair_toast_names_the_degenerate_face() {
+    let spanish = Catalog::build("es").expect("es catalog builds");
+    let one = strip_bidi_isolation(
+        spanish
+            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 1)])))
+            .expect("message is present"),
+    );
+    assert!(one.contains("eliminada 1 cara degenerada"), "{one}");
+    let other = strip_bidi_isolation(
+        spanish
+            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 3)])))
+            .expect("message is present"),
+    );
+    assert!(other.contains("eliminadas 3 caras degeneradas"), "{other}");
+
+    let french = Catalog::build("fr").expect("fr catalog builds");
+    let one = strip_bidi_isolation(
+        french
+            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 1)])))
+            .expect("message is present"),
+    );
+    assert!(one.contains("supprimée 1 face dégénérée"), "{one}");
+    let other = strip_bidi_isolation(
+        french
+            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 3)])))
+            .expect("message is present"),
+    );
+    assert!(other.contains("supprimées 3 faces dégénérées"), "{other}");
+}
+
+#[test]
+fn locked_status_names_the_snapshot_limit() {
+    let spanish = Catalog::build("es").expect("es catalog builds");
+    let french = Catalog::build("fr").expect("fr catalog builds");
+    for id in [
+        "edit-locked-status",
+        "sculpt-applied-locked",
+        "bridge-complete-locked",
+    ] {
+        let status = args(&[("status", "S")]);
+        let text = spanish
+            .format(id, Some(&status))
+            .expect("message is present");
+        assert!(text.contains("instantánea demasiado grande"), "{id}: {text}");
+        let text = french
+            .format(id, Some(&status))
+            .expect("message is present");
+        assert!(text.contains("instantané trop volumineux"), "{id}: {text}");
     }
 }
