@@ -1,13 +1,18 @@
-//! Align session commit and rollback: Cancel restores session poses as one undo step, Done keeps them.
+//! Align session commit and rollback: Cancel restores the session poses as one
+//! undo step; Done keeps them.
 
 use eframe::egui;
-use occluview_core::SceneMeshId;
-
-use super::super::SceneContext;
-use crate::edit_mode::EditModeCommand;
 use glam::Affine3A;
 
+use occluview_core::{SceneMesh, SceneMeshId};
+
+use crate::edit_mode::EditModeCommand;
+
+use super::super::SceneContext;
+
 impl SceneContext<'_> {
+    /// Restore every scan to its session pose and disarm the tool. A refused
+    /// history step keeps the session open for a retry.
     pub(in crate::app) fn cancel_align_session(&mut self, ctx: &egui::Context) {
         let Some(restored) = self.restore_session_poses() else {
             self.abandon_align_jobs();
@@ -32,6 +37,8 @@ impl SceneContext<'_> {
         });
     }
 
+    /// Keep the current poses and disarm the tool, reporting a running job, kept
+    /// poses, or a close with neither.
     pub(in crate::app) fn finish_align_session(&mut self, ctx: &egui::Context) {
         let moved = self.align_session_moved();
         let running = self
@@ -57,6 +64,7 @@ impl SceneContext<'_> {
         });
     }
 
+    /// Whether a layer's pose differs from its session pose, or has none recorded.
     pub(super) fn align_session_moved(&self) -> bool {
         let Some(scene) = self.document.scene.as_ref() else {
             return false;
@@ -104,7 +112,7 @@ impl SceneContext<'_> {
             return Some(false);
         };
         let mut next = scene.as_ref().clone();
-        let Some(focus) = next.meshes().first().map(occluview_core::SceneMesh::id) else {
+        let Some(focus) = next.meshes().first().map(SceneMesh::id) else {
             return Some(false);
         };
         let token =

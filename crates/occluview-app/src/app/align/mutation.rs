@@ -1,16 +1,24 @@
-//! A layer-pose transaction needs scene content and its history controller.
-//! Installation and render/tool reconciliation remain with the scene owner.
+//! Staging one undoable layer-pose change against a scene clone. Installing the
+//! staged scene, its render state, and its tool claims stays with the caller.
 
 use crate::edit_mode::{EditModeCommand, EditModeController};
 use glam::Affine3A;
 use occluview_core::{Scene, SceneMeshId};
 
+/// Outcome of staging one layer-pose change.
 pub(super) enum PoseMutation {
+    /// The layer is not in the scene, or the edit controller refused the step.
     Refused,
+    /// The layer already has the requested pose.
     Unchanged,
+    /// The scene with the new pose, already recorded as one history step.
     Changed(Scene),
 }
 
+/// Stage `pose` for `moving` as one history step, leaving `scene` untouched.
+///
+/// Poses compare with `Affine3A` equality. `Refused` when the layer is absent or
+/// another edit owns the controller, `Unchanged` when the pose already matches.
 pub(super) fn stage_layer_pose(
     scene: &Scene,
     history: &mut EditModeController,
