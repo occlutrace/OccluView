@@ -64,13 +64,8 @@ fn preview_orbit_matches_main_viewer_direction_for_right_and_down_drags() {
         let before = state.camera;
         let viewport = [320, 180];
         let viewport_vec = Vec2::new(f32::from(viewport[0]), f32::from(viewport[1]));
-        let orbit_delta = orbit_delta_from_pointer_motion(drag_delta_px, viewport_vec);
-        assert!(
-            orbit_delta.is_some(),
-            "drag should map to a main-viewer orbit delta"
-        );
-        let Some(orbit_delta) = orbit_delta else {
-            panic!("required test setup or expected result was missing");
+        let Some(orbit_delta) = orbit_delta_from_pointer_motion(drag_delta_px, viewport_vec) else {
+            panic!("drag should map to a main-viewer orbit delta");
         };
 
         let mut reference = before;

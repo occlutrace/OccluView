@@ -51,6 +51,7 @@ pub(crate) fn shared_shell_offscreen() -> Result<Arc<Offscreen>, ShellError> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
+/// Create the shared renderer now; a failure is ignored because the next load retries.
 pub(crate) fn prewarm_shared_shell_offscreen() {
     let _ = shared_shell_offscreen();
 }

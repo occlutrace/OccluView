@@ -23,12 +23,14 @@ impl PreviewMenuCommand {
             Self::ToggleWireframe => 30,
         }
     }
+
     pub(crate) fn from_id(id: u32) -> Option<Self> {
         MENU_COMMANDS
             .iter()
             .copied()
             .find(|command| command.id() == id)
     }
+
     pub(crate) const fn label_key(self) -> &'static str {
         match self {
             Self::Open => "shell-preview-open",
@@ -36,6 +38,7 @@ impl PreviewMenuCommand {
             Self::ToggleWireframe => "shell-preview-wireframe",
         }
     }
+
     pub(crate) const fn icon(self) -> PreviewMenuIcon {
         match self {
             Self::Open => PreviewMenuIcon::Open,
@@ -43,9 +46,11 @@ impl PreviewMenuCommand {
             Self::ToggleWireframe => PreviewMenuIcon::Wireframe,
         }
     }
+
     pub(crate) const fn is_default(self) -> bool {
         matches!(self, Self::Open)
     }
+
     pub(crate) const fn is_checkable(self) -> bool {
         matches!(self, Self::ToggleWireframe)
     }
@@ -73,6 +78,7 @@ pub(crate) const PREVIEW_MENU_LAYOUT: &[PreviewMenuEntry] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn retired_actions_cannot_be_dispatched() {
         for id in [0, 2, 10, 11, 12, 13, 40] {
