@@ -47,10 +47,7 @@ fn german_calls_a_layer_ebene() {
         "contact-antagonist-pick-hint",
     ] {
         let text = catalog.text(id).expect("message is present");
-        assert!(
-            text.contains("Ebene") || text.contains("Ebenen"),
-            "{id}: {text}"
-        );
+        assert!(text.contains("Ebene"), "{id}: {text}");
         assert!(!text.contains("Schicht"), "{id}: {text}");
     }
 }

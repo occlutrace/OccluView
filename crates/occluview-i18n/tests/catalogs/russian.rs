@@ -1,6 +1,6 @@
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
-use super::spanish_french::strip_bidi_isolation;
+use super::strip_bidi_isolation;
 
 #[test]
 fn russian_layer_units_confirmation_translates_undo() {

@@ -4,7 +4,7 @@
 pub const FALLBACK_TAG: &str = "en";
 
 /// Canonical tags the resolver may return; unavailable ones render English.
-pub const KNOWN_TAGS: &[&str] = &[
+const KNOWN_TAGS: &[&str] = &[
     "en", "ru", "de", "es", "fr", "it", "pt-BR", "zh-Hans", "ja", "ko",
 ];
 
@@ -125,7 +125,7 @@ pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     FALLBACK_TAG
 }
 
-/// Canonical tag from [`KNOWN_TAGS`], or `None`.
+/// Canonical tag from `KNOWN_TAGS`, or `None`.
 pub fn validate_explicit(raw: &str) -> Option<&'static str> {
     let canonical = canonicalize(raw.trim())?;
     KNOWN_TAGS

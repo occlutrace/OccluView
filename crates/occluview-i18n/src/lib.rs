@@ -387,4 +387,19 @@ mod tests {
             .expect("message renders");
         assert!(rendered.contains("items"), "{rendered}");
     }
+
+    #[test]
+    fn invalid_tags_and_sources_are_rejected() {
+        assert!(Catalog::build("xx").is_err());
+        assert!(Catalog::from_source("not a tag", "key = value\n").is_err());
+        assert!(Catalog::from_source("en", "key = { $unclosed\n").is_err());
+    }
+
+    #[test]
+    fn empty_fallback_has_the_fallback_tag_and_no_messages() {
+        let fallback = Catalog::empty_fallback();
+        assert_eq!(fallback.tag(), tags::FALLBACK_TAG);
+        assert_eq!(fallback.number_format(), NumberFormat::for_tag("en"));
+        assert_eq!(fallback.text("app-window-title"), None);
+    }
 }

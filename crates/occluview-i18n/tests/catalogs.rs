@@ -28,6 +28,11 @@ mod spanish;
 #[path = "catalogs/spanish_french.rs"]
 mod spanish_french;
 
+/// Remove the bidi isolation marks Fluent inserts around placeables.
+fn strip_bidi_isolation(text: String) -> String {
+    text.replace(['\u{2068}', '\u{2069}'], "")
+}
+
 #[test]
 fn refine_remeasure_status_names_the_refine_control() {
     let reason = [("reason", "R")];
