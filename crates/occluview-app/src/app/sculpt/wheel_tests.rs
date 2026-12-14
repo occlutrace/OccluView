@@ -1,7 +1,7 @@
 #![allow(clippy::expect_used)]
 
 use crate::app::workspace::id::SceneKey;
-use crate::mesh_editor::mesh_editor_overlay;
+use crate::mesh_editor::overlay;
 use super::test_support::{
     app_with_a_live_stroke, pump_sculpt_worker_until_idle, sculpt_strength_wheel_frame,
 };

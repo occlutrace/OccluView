@@ -1,5 +1,6 @@
 #![allow(clippy::float_cmp)]
 
+use crate::app::workspace::id::SceneKey;
 use crate::mesh_editor::overlay;
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 use eframe::egui;

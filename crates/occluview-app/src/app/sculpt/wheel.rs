@@ -1,6 +1,6 @@
 use eframe::egui;
 use crate::app::workspace::id::SceneKey;
-use crate::mesh_editor::mesh_editor_overlay;
+use crate::mesh_editor::overlay;
 use crate::sculpt::sculpt_tool::SculptToolKind;
 
 /// Wheel travel that resolves to one notch, in egui points.
@@ -34,17 +34,17 @@ pub(super) fn apply_sculpt_wheel_settings(
         if ctrl {
             let kind = kind.unwrap_or(SculptToolKind::AddRemove);
             let next = kind.step_strength(
-                mesh_editor_overlay::sculpt_strength(ctx, scene_key, kind),
+                overlay::sculpt_strength(ctx, scene_key, kind),
                 direction,
             );
-            mesh_editor_overlay::set_sculpt_strength(ctx, scene_key, kind, next);
+            overlay::set_sculpt_strength(ctx, scene_key, kind, next);
         } else {
-            let tip = mesh_editor_overlay::sculpt_tip(ctx, scene_key);
+            let tip = overlay::sculpt_tip(ctx, scene_key);
             let next = tip.step_radius_mm(
-                mesh_editor_overlay::sculpt_radius_mm(ctx, scene_key, tip),
+                overlay::sculpt_radius_mm(ctx, scene_key, tip),
                 direction,
             );
-            mesh_editor_overlay::set_sculpt_radius_mm(ctx, scene_key, tip, next);
+            overlay::set_sculpt_radius_mm(ctx, scene_key, tip, next);
         }
     }
     true

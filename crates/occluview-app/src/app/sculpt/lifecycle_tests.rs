@@ -7,7 +7,7 @@ use super::test_support::{
 use crate::app::app_test_support::delivered_load;
 use crate::app::mesh_edit::export::PendingLayerExports;
 use crate::app::OccluViewApp;
-use crate::mesh_editor::mesh_editor_overlay;
+use crate::mesh_editor::overlay;
 use crate::scene_loading::SceneLoadMode;
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep};
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
