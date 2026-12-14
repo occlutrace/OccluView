@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use occluview_core::SceneMeshId;
+use occluview_core::{OverlayKind, SceneMeshId};
 use occluview_render::PreparedSceneTopology;
 
 use super::super::SceneContext;
 use super::layer_of;
 
-/// Opacity of the other scan while the deviation map is up.
+/// Upper bound on the other scan's drawn opacity while the deviation map is up.
 const GHOST_OPACITY: f32 = 0.16;
 
 /// The overlay drawn on the live scene: a measured map, brush marks, or none.
@@ -24,7 +24,8 @@ pub(crate) enum AlignOverlay {
 
 impl SceneContext<'_> {
     /// Attach the measured colors to the moving layer and fade the fixed one.
-    /// The next renderer sync uploads them.
+    /// The next renderer sync uploads them. Returns false when there is no
+    /// moving layer or the attach is refused.
     pub(in crate::app) fn apply_deviation_colors(&mut self, colors: Vec<[u8; 4]>) -> bool {
         let Some(layer) = self.tools.align.tool.moving_layer() else {
             return false;
@@ -48,8 +49,8 @@ impl SceneContext<'_> {
     ) -> bool {
         let shared = Arc::new(colors);
         let overlay_kind = match kind {
-            AlignOverlay::Map => occluview_core::OverlayKind::Measured,
-            AlignOverlay::Marks => occluview_core::OverlayKind::Paint,
+            AlignOverlay::Map => OverlayKind::Measured,
+            AlignOverlay::Marks => OverlayKind::Paint,
             AlignOverlay::Nothing => return false,
         };
         let Some(live) = self.document.live_scene_mut() else {
@@ -74,8 +75,9 @@ impl SceneContext<'_> {
     }
 
     /// Patch the `touched` vertices of one layer's overlay and upload only those.
-    /// `touched` must be strictly increasing, in range, and one entry per color.
-    /// Returns false when the layer, its buffers or the renderer are unavailable.
+    /// `touched` must be strictly increasing and in range, with one color per
+    /// index. Returns false for malformed input, a layer with no retained
+    /// colors, a missing scratch slot, or an unavailable renderer.
     pub(super) fn patch_overlay_colors(
         &mut self,
         layer: SceneMeshId,
@@ -141,9 +143,7 @@ impl SceneContext<'_> {
                 .iter_mut()
                 .find(|entry| entry.id() == layer)
             {
-                let kind = entry
-                    .overlay_kind()
-                    .unwrap_or(occluview_core::OverlayKind::Paint);
+                let kind = entry.overlay_kind().unwrap_or(OverlayKind::Paint);
                 entry.set_overlay(kind, Some(Arc::clone(&shared)));
             }
         }

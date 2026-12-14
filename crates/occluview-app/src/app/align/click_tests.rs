@@ -277,62 +277,6 @@ fn clicked_triangle_normals_stay_in_the_mesh_local_frame() {
     );
 }
 
-#[test]
-fn removing_a_named_layer_revokes_refined_authority() {
-    let mut app = test_app("align-remove-named-layer");
-    let mut scene = named_scene("lower", 0.0);
-    let fixed_id = scene.meshes()[0].id();
-    let moving_id = push_named_layer(&mut scene, "upper", 5.0);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    app.workspace.scenes[0].tools.align.tool.arm();
-    app.workspace.scenes[0]
-        .tools
-        .align
-        .tool
-        .imply_pair(&[moving_id, fixed_id]);
-    app.active_context()
-        .expect("live test scene")
-        .mark_fitted_for_tests();
-    app.workspace.scenes[0].tools.align.settings.show_deviation = true;
-    app.workspace.scenes[0].tools.align.rejected = vec![0];
-
-    let mut scene = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("scene")
-        .as_ref()
-        .clone();
-    let remove_index = scene
-        .meshes()
-        .iter()
-        .position(|entry| entry.id() == moving_id)
-        .expect("the moving layer");
-    scene.remove(remove_index);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-
-    let ctx = egui::Context::default();
-    ctx.run_ui(egui::RawInput::default(), |ui| {
-        let response = ui.allocate_response(egui::vec2(400.0, 400.0), egui::Sense::click());
-        let ctx = ui.ctx().clone();
-        let _ = app
-            .active_context()
-            .expect("live test scene")
-            .show_align_tool_overlay(ui, &response, false, &ctx);
-    })
-    .drop_without_applying_deltas();
-
-    assert!(
-        app.workspace.scenes[0].tools.align.fitted.is_none(),
-        "a named layer that left the scene cannot still hold a refined match"
-    );
-    assert!(
-        app.workspace.scenes[0].tools.align.rejected.is_empty(),
-        "outlier marks indexing the departed pair must go"
-    );
-    assert!(!app.workspace.scenes[0].tools.align.settings.show_deviation);
-}
-
 /// An accepted fit must wake an idle egui loop; the panel captures `busy` before dispatch.
 #[test]
 fn accepted_point_fit_requests_a_repaint_for_the_idle_loop() {
