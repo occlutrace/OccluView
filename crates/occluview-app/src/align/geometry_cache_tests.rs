@@ -32,7 +32,11 @@ fn moving_a_layer_rebuilds_its_world_positions() {
     assert!(!std::sync::Arc::ptr_eq(&before, &after));
     assert_eq!(after[2], 5.0, "the array must carry the new pose");
     // The earlier pose stays remembered, so undoing a drag is free too.
-    assert!(cache.world.len() <= SLOTS);
+    entry.transform = Affine3A::IDENTITY;
+    assert!(
+        std::sync::Arc::ptr_eq(&before, &cache.world_positions(&entry)),
+        "returning to the earlier pose must reuse its cached array"
+    );
 }
 
 #[test]

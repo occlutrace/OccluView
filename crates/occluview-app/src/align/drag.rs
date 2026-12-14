@@ -61,8 +61,14 @@ pub(crate) fn constrain_translation(
     constraint: DragConstraint,
     toward_viewer: Vec3,
 ) -> Vec3 {
+    if !delta.is_finite() || !toward_viewer.is_finite() {
+        return Vec3::ZERO;
+    }
     let normal = toward_viewer.normalize_or_zero();
-    match constraint {
+    if normal.length_squared() <= f32::EPSILON {
+        return Vec3::ZERO;
+    }
+    let moved = match constraint {
         DragConstraint::Free => delta,
         DragConstraint::ZOnly => {
             let shown = 1.0 - normal.z * normal.z;
@@ -81,6 +87,11 @@ pub(crate) fn constrain_translation(
                 Vec3::new(in_plane.x, in_plane.y, 0.0)
             }
         }
+    };
+    if moved.is_finite() {
+        moved
+    } else {
+        Vec3::ZERO
     }
 }
 

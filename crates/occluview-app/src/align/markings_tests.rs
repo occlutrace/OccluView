@@ -484,3 +484,41 @@ fn every_command_can_report_one_named_scan() {
         assert_ne!(command.report_side_key(), command.report_key());
     }
 }
+
+#[test]
+fn inverting_the_mask_clears_marks_and_marks_the_rest() {
+    let positions = grid(8);
+    let handle = mesh(&positions);
+    let mut markings = Markings::default();
+    markings.dab(AlignSide::Moving, &handle, &dab_at(DVec3::ZERO, 2.0, false));
+    let before = markings
+        .mask_for(AlignSide::Moving, handle.identity())
+        .expect("the dab leaves a mask");
+    let marked_before = before.iter().filter(|slot| **slot == EXCLUDED).count();
+    assert!(marked_before > 0, "the fixture needs marked vertices");
+
+    let outcome = markings
+        .apply_command(
+            AlignSide::Moving,
+            MaskCommand::InvertMarkings,
+            &handle,
+            &AutomaticKeep {
+                centres: &[],
+                radius_mm: 0.0,
+            },
+        )
+        .expect("inversion returns an outcome");
+
+    assert_eq!(outcome.vertex_count, 64);
+    assert_eq!(outcome.marked, 64 - marked_before);
+    let after = markings
+        .mask_for(AlignSide::Moving, handle.identity())
+        .expect("the inverted mask stays resident");
+    assert_eq!(
+        after.iter().filter(|slot| **slot == EXCLUDED).count(),
+        outcome.marked
+    );
+    for (old, new) in before.iter().zip(after.iter()) {
+        assert_ne!(*old, *new, "a vertex kept its mask byte across inversion");
+    }
+}
