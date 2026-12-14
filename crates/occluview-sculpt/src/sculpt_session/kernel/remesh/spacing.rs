@@ -37,21 +37,3 @@ pub(in crate::sculpt_session) fn input_spacing_mm(verts: &[f32], tris: &[u32]) -
     }
     f64::NAN
 }
-
-impl SculptSession {
-    /// Target edge length for a dab: the smaller of the input spacing and the policy target.
-    pub(in crate::sculpt_session::kernel) fn target_edge_mm(
-        &self,
-        radius: f64,
-        policy: &RemeshPolicy,
-    ) -> Option<f64> {
-        let requested = policy.target_for_radius(radius)?;
-        Some(
-            if self.input_spacing_mm.is_finite() && self.input_spacing_mm > 0.0 {
-                self.input_spacing_mm.min(requested)
-            } else {
-                requested
-            },
-        )
-    }
-}
