@@ -74,7 +74,8 @@ fn coord_from_flat(dims: [i64; 3], flat: i64) -> [i64; 3] {
 }
 
 /// One raster sweep of the chessboard distance transform over `gaps`, which holds
-/// `cell_count(dims)` entries; distances saturate at 255.
+/// `cell_count(dims)` entries; `dims` entries must be positive. Distances
+/// saturate at 255.
 pub(super) fn sweep(
     dims: [i64; 3],
     gaps: &mut [u8],

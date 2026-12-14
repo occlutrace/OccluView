@@ -9,8 +9,8 @@ mod local_surface;
 mod spacing;
 pub(in crate::sculpt_session) use spacing::input_spacing_mm;
 pub(super) use local_surface::LocalSurface;
-const FLIP_GATE_EPSILON: f64 = 1e-6;
 
+/// Directed edges that bound the raw triangles, sorted; `None` when an edge is used by more than two faces or twice in the same direction.
 fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     let mut edges: Vec<((u32, u32), (u32, u32))> = Vec::with_capacity(raw.len() * 3);
     for &[a, b, c] in raw {
@@ -43,6 +43,7 @@ fn directed_raw_boundary(raw: &[[u32; 3]]) -> Option<Vec<(u32, u32)>> {
     Some(boundary)
 }
 
+/// Whether the local raw boundary is unchanged by replacing `before` with `after`.
 fn replacement_preserves_raw_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -> bool {
     matches!(
         (directed_raw_boundary(before), directed_raw_boundary(after)),
@@ -60,6 +61,7 @@ fn union_root(parent: &mut [usize], mut node: usize) -> usize {
     node
 }
 
+/// Whether `edges` form one connected path or cycle, so a vertex link is a single fan.
 fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
     let count = edges.len();
     if count == 0 {
@@ -135,9 +137,26 @@ fn link_edges_are_one_fan(edges: &[(u32, u32)]) -> bool {
 }
 
 impl SculptSession {
-    /// Largest distance in millimetres a remesh edit may move the surface.
+    /// Largest distance in millimetres a new remesh sample may lie from the pre-edit local surface.
     pub(in crate::sculpt_session::kernel) fn tolerance_for_target_mm(target: f64) -> f64 {
         (0.25 * target).clamp(0.010, 0.100)
+    }
+
+    /// Target edge length for a dab: the smaller of the input spacing and the policy target,
+    /// or the policy target alone when no finite positive input spacing is known.
+    pub(in crate::sculpt_session::kernel) fn target_edge_mm(
+        &self,
+        radius: f64,
+        policy: &RemeshPolicy,
+    ) -> Option<f64> {
+        let requested = policy.target_for_radius(radius)?;
+        Some(
+            if self.input_spacing_mm.is_finite() && self.input_spacing_mm > 0.0 {
+                self.input_spacing_mm.min(requested)
+            } else {
+                requested
+            },
+        )
     }
 
     /// Sum of the two face normals at an interior edge; `None` if missing, degenerate or opposed.
@@ -146,6 +165,7 @@ impl SculptSession {
         (sum.length() > 1e-12).then(|| sum.normalize_or_zero())
     }
 
+    /// Whether a group lies on an open mesh boundary: fewer incident faces than neighbors.
     pub(super) fn group_is_boundary(&self, group: u32) -> bool {
         self.topology.incident_triangles(group).len() < self.topology.neighbors(group).len()
     }
@@ -240,7 +260,8 @@ impl SculptSession {
         true
     }
 
-    /// The shortest footprint edges, up to `cap`, ties by group id.
+    /// The shortest edges incident to the region, up to `cap`, ties by group id.
+    /// Edges from a region group to a group outside the region are included.
     fn footprint_edges(&mut self, region: &[SurfacePoint], cap: usize) -> Vec<(u32, u32)> {
         let inside_stamp = self.mark_region_groups(region);
         let mut edges: Vec<(f64, (u32, u32))> = Vec::new();
@@ -272,7 +293,7 @@ impl SculptSession {
         edges.into_iter().map(|(_, edge)| edge).collect()
     }
 
-    pub(super) fn mark_region_groups(&mut self, region: &[SurfacePoint]) -> u32 {
+    fn mark_region_groups(&mut self, region: &[SurfacePoint]) -> u32 {
         let inside_stamp = self.next_stamp();
         for point in region {
             self.group_stamp[point.group as usize] = inside_stamp;
@@ -280,6 +301,8 @@ impl SculptSession {
         inside_stamp
     }
 
+    /// Whether another edit fits the per-dab operation budget, the stroke byte cap
+    /// and the per-dab byte growth.
     pub(super) fn topology_operation_open(
         &self,
         policy: &RemeshPolicy,
@@ -303,7 +326,7 @@ impl SculptSession {
         }
     }
 
-    /// Give each stage a share of the per-dab budget; at least one operation.
+    /// Give the stage a share of the per-dab budget; the stage cap is at least one.
     pub(super) fn begin_op_stage(&mut self, share: usize) {
         self.op_stage_base = self.dab_topo_ops;
         self.op_stage_limit = share.max(1);

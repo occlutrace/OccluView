@@ -1,9 +1,12 @@
-//! Bake an attached texture into per-vertex colour for PLY and OBJ, which embed no image.
+//! Bake an attached texture into per-vertex color for the PLY and OBJ writers, whose
+//! exports carry no image file.
 
 use super::MeshWriteOptions;
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 
-/// One RGBA per vertex from the attached atlas; `None` when colours, texture or UVs are unusable.
+/// One RGBA per vertex in mesh vertex order, sampled bilinearly from the attached atlas.
+/// `None` unless both `include_vertex_colors` and `include_texture` are set and the mesh is
+/// a triangle mesh with UVs, indices, and a correctly sized, non-empty texture.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<[u8; 4]>> {
     if !options.include_vertex_colors || !options.include_texture {
         return None;
@@ -29,13 +32,14 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     )
 }
 
-/// Bilinear sample at normalized `uv`, clamped at the edges; non-finite input returns opaque white.
+/// Bilinear sample at normalized `uv` with clamp-to-edge addressing; a non-finite `uv`
+/// or a zero-sized texture returns opaque white.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
-pub(super) fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> [u8; 4] {
+fn sample_bilinear(texture: &MeshTexture, uv: [f32; 2]) -> [u8; 4] {
     if !uv[0].is_finite() || !uv[1].is_finite() {
         return [255, 255, 255, 255];
     }

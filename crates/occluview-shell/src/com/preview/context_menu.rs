@@ -2,6 +2,7 @@
 
 use super::window::window_owns_handler;
 use super::PreviewHandler;
+use crate::com::dib::create_top_down_bgra_dib;
 use crate::preview_menu::icons::PreviewMenuIcon;
 use crate::preview_menu::{PreviewMenuCommand, PreviewMenuEntry, PREVIEW_MENU_LAYOUT};
 use crate::preview_scene::PreviewSceneState;
@@ -25,7 +26,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const BASE_ICON_PX: u32 = 16;
 
 impl PreviewHandler {
-    #[allow(clippy::too_many_lines)]
+    /// Show the modal context menu at `client_point` and run the chosen command.
+    ///
+    /// The menu opens when a scene is loaded or the source has a path; after the
+    /// modal loop a command runs only if `hwnd` still belongs to this handler.
+    #[expect(clippy::too_many_lines, reason = "one block per menu entry")]
     pub(super) fn show_context_menu(&self, hwnd: HWND, client_point: POINT) {
         let wireframe_on = self
             .preview_scene
@@ -224,13 +229,5 @@ fn menu_icon_hbitmap(icon: PreviewMenuIcon, size_px: u32) -> HBITMAP {
         bgra[i * 4 + 2] = ((cr * a) / 255) as u8;
         bgra[i * 4 + 3] = a as u8;
     }
-    create_premultiplied_dib(size_px, size_px, &bgra).unwrap_or_default()
-}
-
-fn create_premultiplied_dib(
-    width: u32,
-    height: u32,
-    bgra: &[u8],
-) -> windows::core::Result<HBITMAP> {
-    super::super::dib::create_top_down_bgra_dib(width, height, bgra)
+    create_top_down_bgra_dib(size_px, size_px, &bgra).unwrap_or_default()
 }

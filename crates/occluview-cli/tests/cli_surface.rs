@@ -36,6 +36,10 @@ fn triangle_obj() -> &'static str {
     "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
 }
 
+fn tetrahedron_obj() -> &'static str {
+    "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
+}
+
 #[test]
 fn info_reports_the_detected_format_for_mislabeled_files() {
     let directory = tempfile::tempdir().expect("temporary directory");
@@ -57,6 +61,21 @@ fn info_reports_the_detected_format_for_mislabeled_files() {
             .any(|line| line.strip_prefix("Format:").map(str::trim) == Some("ply")),
         "{stdout}"
     );
+}
+
+#[test]
+fn help_prints_output_placeholders_with_single_braces() {
+    let directory = scratch("help-braces");
+    let output = run(&directory, &["--help"]);
+
+    assert!(output.status.success(), "--help should succeed");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("-o output.{stl|ply|obj}"),
+        "the output placeholder must be literal text: {stdout:?}"
+    );
+    assert!(!stdout.contains("{{"), "no doubled braces: {stdout:?}");
+    std::fs::remove_dir_all(&directory).ok();
 }
 
 #[test]
@@ -194,4 +213,27 @@ fn convert_collapses_a_repeated_terminal_extension_before_writing() {
     );
 
     std::fs::remove_dir_all(&directory).ok();
+}
+
+#[test]
+fn close_holes_writes_the_repaired_mesh_and_prints_the_aligned_report() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    std::fs::write(directory.path().join("tetra.obj"), tetrahedron_obj())
+        .expect("write OBJ fixture");
+
+    let output = run(
+        directory.path(),
+        &["close-holes", "tetra.obj", "-o", "repaired.stl", "--limit-mm", "5"],
+    );
+
+    assert!(
+        output.status.success(),
+        "close-holes should repair the closed tetrahedron: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(directory.path().join("repaired.stl").is_file());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("Closed holes:"), "{stdout}");
+    assert!(stdout.contains("repaired.stl"), "{stdout}");
+    assert!(stdout.contains("Skipped (oversize): 0"), "{stdout}");
 }

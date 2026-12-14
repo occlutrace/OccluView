@@ -1,6 +1,7 @@
 //! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records.
 //! Tolerates a non-ASCII header and an overstated count; refuses trailing bytes.
 
+use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, Vertex};
@@ -11,10 +12,10 @@ const COUNT_SIZE: usize = 4;
 const TRIANGLE_SIZE: usize = 50;
 const FIRST_TRIANGLE_OFFSET: usize = HEADER_SIZE + COUNT_SIZE;
 
-/// Read a binary STL from `bytes`; errors are `Truncated`, `Malformed`, or a memory-budget failure.
+/// Read a binary STL from `bytes`.
 ///
 /// # Errors
-/// Returns `Err` when the data is truncated or has trailing bytes, contains a non-finite coordinate, or exceeds the import memory budget.
+/// Returns `Err` when the data is truncated or has trailing bytes, contains a non-finite coordinate, exceeds the import memory budget, or the mesh build fails.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
@@ -133,7 +134,10 @@ fn read_triangles(
                 vertex_chunk[1] = Vertex::at(b).with_normal(normal);
                 vertex_chunk[2] = Vertex::at(c).with_normal(normal);
 
-                #[allow(clippy::cast_possible_truncation)]
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "the import budget caps the triangle count, so i * 3 fits u32"
+                )]
                 let base = (i * 3) as u32;
                 index_chunk[0] = base;
                 index_chunk[1] = base + 1;
@@ -152,9 +156,11 @@ fn read_triangles(
     .map_err(FormatError::Core)
 }
 
-/// Check source bytes plus 240 bytes per triangle against the import budget.
+/// Check source bytes plus the per-triangle estimate against the import budget.
 fn check_geometry_memory(count: usize, source_bytes: usize) -> Result<(), FormatError> {
-    let geometry_bytes = u64::try_from(count).unwrap_or(u64::MAX).saturating_mul(240);
+    let geometry_bytes = u64::try_from(count)
+        .unwrap_or(u64::MAX)
+        .saturating_mul(ESTIMATED_BYTES_PER_TRIANGLE);
     let source_bytes = u64::try_from(source_bytes).unwrap_or(u64::MAX);
     crate::memory::check_estimate(source_bytes.saturating_add(geometry_bytes))
 }
@@ -173,7 +179,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let count = u64::from(u32::from_le_bytes(count_bytes));
     Ok(u64::try_from(bytes.len())
         .unwrap_or(u64::MAX)
-        .saturating_add(count.saturating_mul(240)))
+        .saturating_add(count.saturating_mul(ESTIMATED_BYTES_PER_TRIANGLE)))
 }
 
 #[cfg(test)]

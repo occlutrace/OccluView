@@ -1,9 +1,9 @@
 use thiserror::Error;
 
-/// Errors raised by mesh edit validation and preparation helpers.
+/// Errors raised by the mesh edit kernels and their validation helpers.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum MeshEditError {
-    /// Face editing requires a triangle mesh, not a point cloud.
+    /// The operation requires a triangle mesh, not a point cloud.
     #[error("mesh edit operations do not support point clouds")]
     UnsupportedPointCloud,
 
@@ -145,6 +145,34 @@ pub enum BridgeSplitError {
 mod tests {
     use super::*;
 
+    fn every_mesh_edit_variant_is_listed(error: &MeshEditError) {
+        match error {
+            MeshEditError::UnsupportedPointCloud
+            | MeshEditError::InvalidSelectionLength { .. }
+            | MeshEditError::MalformedMesh { .. }
+            | MeshEditError::InvalidOptions { .. } => {}
+        }
+    }
+
+    fn every_bridge_split_variant_is_listed(error: &BridgeSplitError) {
+        match error {
+            BridgeSplitError::Mesh(_)
+            | BridgeSplitError::InvalidRequest { .. }
+            | BridgeSplitError::EmptyInput
+            | BridgeSplitError::DegenerateInput { .. }
+            | BridgeSplitError::DisconnectedInput { .. }
+            | BridgeSplitError::OpenOrNonManifold { .. }
+            | BridgeSplitError::NoIntersection
+            | BridgeSplitError::TangentContact
+            | BridgeSplitError::DiscLimitExceeded { .. }
+            | BridgeSplitError::DiscTooSmall { .. }
+            | BridgeSplitError::DamagedCutRim { .. }
+            | BridgeSplitError::CapFailed { .. }
+            | BridgeSplitError::InvalidOutput { .. }
+            | BridgeSplitError::SeparationViolation { .. } => {}
+        }
+    }
+
     #[test]
     fn every_mesh_edit_error_variant_renders_an_operator_message() {
         let variants = [
@@ -161,6 +189,7 @@ mod tests {
             },
         ];
         for variant in &variants {
+            every_mesh_edit_variant_is_listed(variant);
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
@@ -212,6 +241,7 @@ mod tests {
             },
         ];
         for variant in &variants {
+            every_bridge_split_variant_is_listed(variant);
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(

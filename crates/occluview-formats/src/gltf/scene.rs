@@ -1,14 +1,17 @@
-use super::error::malformed;
-use super::schema;
-use super::primitive::emit_primitive;
-use crate::error::FormatError;
 use glam::{Mat4, Quat, Vec3};
 use occluview_core::MeshBuilder;
 
-/// Nodes already entered; a second entry is malformed and bounds cycles.
+use super::error::malformed;
+use super::primitive::emit_primitive;
+use super::schema;
+use crate::error::FormatError;
+
+/// Nodes already entered; a repeated index is malformed, which bounds cycles and
+/// rejects shared child nodes.
 struct VisitedNodes(Vec<bool>);
 
-/// Maximum node depth, root at 0; deeper chains would overflow the stack.
+/// Node nesting limit, root at 0; a node at depth `MAX_NODE_DEPTH` is rejected
+/// before it recurses.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {
@@ -151,4 +154,47 @@ fn node_transform(node: &schema::Node) -> Result<Mat4, FormatError> {
         rotation,
         translation,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matrix_wins_over_translation_when_both_are_present() {
+        let node: schema::Node = serde_json::from_value(serde_json::json!({
+            "matrix": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+                       0.0, 0.0, 1.0, 0.0, 10.0, 0.0, 0.0, 1.0],
+            "translation": [99.0, 99.0, 99.0]
+        }))
+        .expect("node with matrix and TRS");
+        let transform = node_transform(&node).expect("matrix");
+        assert_eq!(transform.transform_point3(Vec3::ZERO), Vec3::new(10.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn a_child_reached_through_two_parents_is_rejected() {
+        let doc: schema::Document = serde_json::from_value(serde_json::json!({
+            "nodes": [{"children": [2]}, {"children": [2]}, {}]
+        }))
+        .expect("two parents of one child");
+        let mut builder = MeshBuilder::new();
+        let mut walk = SceneWalk::new(&doc, &[], &mut builder);
+        walk.emit_node(0, Mat4::IDENTITY).expect("first root");
+        let error = walk
+            .emit_node(1, Mat4::IDENTITY)
+            .expect_err("the second root must not enter the shared child again");
+        assert!(error.to_string().contains("shares a child"), "{error}");
+    }
+
+    #[test]
+    fn a_node_matrix_must_have_sixteen_elements() {
+        let node: schema::Node = serde_json::from_value(serde_json::json!({
+            "matrix": [1.0, 0.0, 0.0, 1.0]
+        }))
+        .expect("node with a short matrix");
+        let error = node_transform(&node).expect_err("a four-element matrix is malformed");
+        assert!(matches!(&error, FormatError::Malformed { .. }), "{error}");
+        assert!(error.to_string().contains("16"), "{error}");
+    }
 }

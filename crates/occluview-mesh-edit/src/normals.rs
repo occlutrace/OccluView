@@ -1,5 +1,5 @@
 use glam::{DVec3, Vec3};
-use occluview_geometry::{coincident_position_key, DUPLICATE_NORMAL_DOT, MAX_DUPLICATE_CLUSTERS};
+use occluview_geometry::{average_duplicate_normal_group, coincident_position_key};
 
 /// Defined in `occluview-geometry` and shared with the loader.
 pub use occluview_geometry::DEGENERATE_AREA_SIN;
@@ -64,40 +64,6 @@ pub fn recompute_all_normals(
     Ok(())
 }
 
-/// Average one coincident group by direction cluster, so a hard crease keeps
-/// two normals.
-fn average_by_cluster(indices: &[usize], source_normals: &[Vec3], smoothed: &mut [Vec3]) {
-    let mut sums: Vec<Vec3> = Vec::new();
-    let mut assigned: Vec<(usize, usize)> = Vec::with_capacity(indices.len());
-
-    for &index in indices {
-        let current = source_normals[index];
-        if current.length_squared() <= f32::EPSILON {
-            continue;
-        }
-        let existing = sums
-            .iter()
-            .position(|sum| sum.normalize_or_zero().dot(current) >= DUPLICATE_NORMAL_DOT);
-        if let Some(cluster) = existing {
-            sums[cluster] += current;
-            assigned.push((index, cluster));
-        } else {
-            if sums.len() == MAX_DUPLICATE_CLUSTERS {
-                return;
-            }
-            sums.push(current);
-            assigned.push((index, sums.len() - 1));
-        }
-    }
-
-    for (index, cluster) in assigned {
-        let mean = sums[cluster].normalize_or_zero();
-        if mean.length_squared() > f32::EPSILON {
-            smoothed[index] = mean;
-        }
-    }
-}
-
 #[cfg(test)]
 pub(crate) fn smooth_duplicate_position_normals_for_tests(vertices: &mut [EditVertex]) {
     smooth_duplicate_position_normals(vertices);
@@ -125,31 +91,16 @@ fn smooth_duplicate_position_normals(vertices: &mut [EditVertex]) {
         .collect();
     let mut smoothed = source_normals.clone();
 
+    let mut source = Vec::new();
+    let mut out = Vec::new();
     for indices in groups.values().filter(|indices| indices.len() > 1) {
-        if indices.len() > MAX_PAIRWISE_DUPLICATE_GROUP {
-            average_by_cluster(indices, &source_normals, &mut smoothed);
-            continue;
-        }
-
-        for &index in indices {
-            let current = source_normals[index];
-            if current.length_squared() <= f32::EPSILON {
-                continue;
-            }
-
-            let mut normal = Vec3::ZERO;
-            for &neighbor in indices {
-                let candidate = source_normals[neighbor];
-                if candidate.length_squared() > f32::EPSILON
-                    && candidate.dot(current) >= DUPLICATE_NORMAL_DOT
-                {
-                    normal += candidate;
-                }
-            }
-
-            if normal.length_squared() > f32::EPSILON {
-                smoothed[index] = normal.normalize();
-            }
+        source.clear();
+        source.extend(indices.iter().map(|&index| source_normals[index]));
+        out.clear();
+        out.extend_from_slice(&source);
+        average_duplicate_normal_group(indices.len(), |slot| source[slot], &mut out);
+        for (slot, &index) in indices.iter().enumerate() {
+            smoothed[index] = out[slot];
         }
     }
 

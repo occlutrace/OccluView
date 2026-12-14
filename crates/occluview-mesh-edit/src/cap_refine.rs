@@ -1,34 +1,47 @@
 //! Cap refinement: interior vertices for a rim-only cap at the rim's edge density.
 //! Interior edges are bisected and Lawson-repaired; rim vertices and edges never move.
 
+use std::collections::BTreeSet;
+
+use glam::{Vec2, Vec3};
+
 use super::cap_lawson::CapMesh;
 use super::cap_support::TakenTriangles;
 use super::{EditVertex, GeneratedVertexPolicy};
 use crate::numeric::{basis_from_normal, count_as_f32};
-use glam::{Vec2, Vec3};
-use std::collections::BTreeSet;
 
-const ALPHA: f32 = std::f32::consts::SQRT_2;
+/// Split an edge once it is longer than this multiple of its target length.
+const BISECT_LENGTH_FACTOR: f32 = std::f32::consts::SQRT_2;
 const MAX_REFINE_PASSES: usize = 16;
 /// Runaway cap on generated vertices per hole, as a multiple of the rim length.
 const MAX_GENERATED_PER_RIM: usize = 32;
 /// Interior-vertex budget per hole; above it the target scale is raised.
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
+/// Coordinate frame used to measure and triangulate the cap.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum CapDomain {
+    /// Measure edge lengths and areas in the projection onto the rim plane.
     Plane,
+    /// Measure them in 3D, for rims that do not fit a plane.
     Space,
 }
 
+/// One refinement level: `triangles` use only vertices below `vertex_count`.
 pub(super) struct CapLevel {
     pub(super) vertex_count: usize,
     pub(super) triangles: Vec<[usize; 3]>,
 }
 
+/// A rim-only cap after refinement: generated interior vertices in creation
+/// order, the two parents each was split from, and one entry per level.
 pub(super) struct RefinedCap {
+    /// Interior vertices in creation order; index `i` is local vertex `rim_len + i`
+    /// in every level's triangles.
     pub(super) generated: Vec<EditVertex>,
+    /// Split endpoints for `generated[i]`, both with a smaller local index.
     pub(super) parents: Vec<[usize; 2]>,
+    /// Level snapshots from the repaired initial fan to the final triangulation.
     pub(super) levels: Vec<CapLevel>,
 }
 
@@ -187,7 +200,7 @@ impl CapPatch {
                 reason = "preserve established last-bit cap geometry"
             )]
             let target = (self.scale[u] + self.scale[v]) * 0.5;
-            if self.length(u, v) <= ALPHA * target {
+            if self.length(u, v) <= BISECT_LENGTH_FACTOR * target {
                 continue;
             }
             let midpoint_index = self.positions.len();

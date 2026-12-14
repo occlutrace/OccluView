@@ -14,13 +14,17 @@ use support::{alignment_input, arch, metrics, operators, SyntheticMesh};
 /// Safety wall for one test search, far above the production limit.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
+/// One acceptance case: the truth pose and the limits a result must meet.
 struct Accuracy<'a> {
+    /// Case id used in messages.
     id: &'a str,
     truth: Rigid,
     /// Allowed pose error, `[degrees, millimetres]`.
     tolerance: [f64; 2],
+    /// Compare against the first candidate only.
     top1: bool,
 }
+/// One search result with its pose and probe errors against the truth.
 struct Observation {
     result: occluview_align::AlignmentSearchResult,
     /// Pose error, `[degrees, millimetres]`.
@@ -109,6 +113,8 @@ fn small_truth() -> Rigid {
         DVec3::new(3., -2., 1.),
     )
 }
+/// A far truth: one twentieth of a turn about a seeded axis with a wide
+/// translation; indexes 0..20 cover the turn.
 fn far_truth(index: u32) -> Rigid {
     let axis = DVec3::new(
         (f64::from(index) * 1.17 + 0.3).sin(),
@@ -125,6 +131,7 @@ fn far_truth(index: u32) -> Rigid {
         ),
     )
 }
+/// Search the identity and a far truth against a crop; both must pass.
 fn crop_case(
     fraction: f64,
     id: &str,
@@ -141,7 +148,8 @@ fn crop_case(
         "ID04" | "ID08" => 0.12,
         "ID05" => 0.08,
         "ID06" => 0.06,
-        _ => 0.10,
+        "ID09" => 0.10,
+        _ => unreachable!("unknown crop case id"),
     };
     for truth in [Rigid::IDENTITY, far_truth(7)] {
         let accuracy = Accuracy {
@@ -345,7 +353,7 @@ fn low_noise_is_supported() {
     noisy_corpus(0.02, "ID12", [0.25, 0.05], true, 0.06);
 }
 #[test]
-fn higher_noise_returns_probable() {
+fn higher_noise_still_recovers() {
     noisy_corpus(0.06, "ID13", [0.5, 0.1], false, 0.12);
 }
 #[test]

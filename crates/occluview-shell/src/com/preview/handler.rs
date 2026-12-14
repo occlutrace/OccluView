@@ -1,41 +1,52 @@
-use super::super::{
-    center_square_on_canvas, com_entry, e_fail, e_notimpl, e_pointer, implement,
-    own_pinned_dll_module, path_extension, placeholder_for_oversize_input,
-    s_false, w, BeginPaint, BitBlt, CoTaskMemFree, CreateCompatibleDC, CreateWindowExW,
-    DeferredSource, DeleteDC, DeleteObject, DestroyWindow, EndPaint, GetKeyboardFocus,
-    IClassFactory, IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithItem,
-    IInitializeWithItem_Impl, IInitializeWithStream, IInitializeWithStream_Impl, IObjectWithSite,
-    IObjectWithSite_Impl, IOleWindow, IOleWindow_Impl, IPreviewHandler, IPreviewHandler_Impl,
-    IShellItem, IStream, IUnknown, Interface, MoveWindow, Ordering, PathBuf, PreviewSceneState,
-    RedrawWindow, Ref, SelectObject, SetKeyboardFocus, SetParent, ShellError, StreamRead,
-    ThumbnailSpec, Vec2, ACTIVE_COM_OBJECTS, BOOL, GUID, GWLP_USERDATA, HBITMAP,
-    HGDIOBJ, HINSTANCE, HRESULT, HWND, MAX_OFFSCREEN_EDGE, MSG, PAINTSTRUCT, PCWSTR, POINT,
-    PREVIEW_WINDOW_CLASS_NAME, RDW_INVALIDATE, RDW_UPDATENOW, RECT, SIGDN_FILESYSPATH, SRCCOPY,
-    WINDOW_EX_STYLE, WS_CHILD, WS_CLIPSIBLINGS, WS_VISIBLE,
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::atomic::Ordering;
+#[cfg(feature = "diagnostic-logs")]
+use std::time::Instant;
+
+use glam::Vec2;
+use windows::core::{implement, w, HRESULT, IUnknown};
+use windows::Win32::Foundation::{HINSTANCE, HWND, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, BitBlt, CreateCompatibleDC, DeleteDC, DeleteObject, EndPaint, HGDIOBJ, HBITMAP,
+    PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow, SRCCOPY, SelectObject,
+};
+use windows::Win32::System::Com::{IClassFactory, IStream};
+use windows::Win32::System::Ole::{IObjectWithSite, IOleWindow};
+use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithFile, IInitializeWithStream};
+use windows::Win32::UI::Shell::{IInitializeWithItem, IPreviewHandler};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DestroyWindow, GWLP_USERDATA, MoveWindow, WINDOW_EX_STYLE, WS_CHILD,
+    WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
-#[path = "interfaces.rs"]
-mod interfaces;
+#[cfg(feature = "diagnostic-logs")]
+use occluview_render::AdapterResult;
+use occluview_render::ThumbnailSpec;
+use occluview_thumbnail::render_thumb::placeholder_for_oversize_input;
+use occluview_thumbnail::stream_read::StreamRead;
 
-use super::super::dib::pixels_to_hbitmap;
-use super::super::stream;
-#[cfg(test)]
-use super::super::ThumbnailProvider;
-use super::theme::preview_theme;
-use super::window::ensure_preview_window_class;
-
+use crate::com::dib::pixels_to_hbitmap;
+use crate::com::module::own_pinned_dll_module;
+use crate::com::{
+    ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE, PREVIEW_WINDOW_CLASS_NAME, e_fail, path_extension,
+    stream,
+};
+use crate::deferred_source::DeferredSource;
+use crate::preview_canvas::center_square_on_canvas;
+use crate::preview_scene::PreviewSceneState;
+use crate::ShellError;
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
     elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
     ShellDiagnosticAdapter, Component, ShellDiagnosticOutcome, ShellDiagnosticStage,
 };
-#[cfg(feature = "diagnostic-logs")]
-use occluview_render::AdapterResult;
-use std::os::windows::ffi::OsStringExt;
-use std::rc::Rc;
-#[cfg(feature = "diagnostic-logs")]
-use std::time::Instant;
-use windows::core::IUnknownImpl;
+#[cfg(test)]
+use super::super::ThumbnailProvider;
+use super::theme::preview_theme;
+use super::window::ensure_preview_window_class;
+
+mod interfaces;
 
 #[cfg(feature = "diagnostic-logs")]
 const fn diagnostic_adapter(result: AdapterResult) -> ShellDiagnosticAdapter {
@@ -122,6 +133,7 @@ impl PreviewHandler {
         drop(retired);
     }
 
+    /// Size of the pane from the last `SetRect`, clamped so a frame can be drawn.
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
@@ -138,6 +150,8 @@ impl PreviewHandler {
         ]
     }
 
+    /// Render the current scene at `width` x `height`, each edge clamped to
+    /// `MAX_OFFSCREEN_EDGE`; a render failure returns a placeholder instead.
     fn render_to_hbitmap(&self, width: u32, height: u32) -> windows::core::Result<HBITMAP> {
         // Capture activation first: a reentrant stream call can supersede it.
         let activation = self.source.borrow().token();
@@ -168,28 +182,30 @@ impl PreviewHandler {
                 }
                 tracing::warn!(?error, "preview render failed; returning placeholder");
                 self.preview_scene.borrow_mut().take();
-                let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
-                let spec = ThumbnailSpec {
-                    size_px: preview_edge_px,
-                    background: [0.0, 0.0, 0.0, 0.0],
-                };
-                let square = if let Some(byte_len) = self.oversize_stream_len.get() {
-                    placeholder_for_oversize_input(spec, byte_len)
+                if let Some(byte_len) = self.oversize_stream_len.get() {
+                    oversize_preview_placeholder(width, height, byte_len, theme.canvas_rgba())
                 } else {
-                    occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
-                };
-                center_square_on_canvas(
-                    &square,
-                    preview_edge_px,
-                    width,
-                    height,
-                    theme.canvas_rgba(),
-                )
+                    let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
+                    let spec = ThumbnailSpec {
+                        size_px: preview_edge_px,
+                        background: [0.0, 0.0, 0.0, 0.0],
+                    };
+                    let square = occluview_thumbnail::placeholder::placeholder_thumbnail(spec);
+                    center_square_on_canvas(
+                        &square,
+                        preview_edge_px,
+                        width,
+                        height,
+                        theme.canvas_rgba(),
+                    )
+                }
             }
         };
         pixels_to_hbitmap(&pixels, width, height)
     }
 
+    /// Pixels of one frame over `background_linear`; an over-cap stream yields
+    /// its placeholder instead of a scene.
     fn render_preview_pixels(
         &self,
         size_px: [u16; 2],
@@ -197,17 +213,10 @@ impl PreviewHandler {
         canvas_rgba: [u8; 4],
     ) -> Result<Vec<u8>, ShellError> {
         if let Some(byte_len) = self.oversize_stream_len.get() {
-            let preview_edge_px = u32::from(size_px[0]).min(u32::from(size_px[1])) as u16;
-            let spec = ThumbnailSpec {
-                size_px: preview_edge_px.max(1),
-                background: [0.0, 0.0, 0.0, 0.0],
-            };
-            let square = placeholder_for_oversize_input(spec, byte_len);
-            return Ok(center_square_on_canvas(
-                &square,
-                spec.size_px,
+            return Ok(oversize_preview_placeholder(
                 u32::from(size_px[0]),
                 u32::from(size_px[1]),
+                byte_len,
                 canvas_rgba,
             ));
         }
@@ -266,6 +275,10 @@ impl PreviewHandler {
         rendered
     }
 
+    /// Load the path or staged stream once and install the scene.
+    ///
+    /// An over-cap stream records its length instead of a scene. A result is
+    /// installed only while its activation token is current.
     pub(super) fn ensure_preview_scene_loaded(&self) -> Result<(), ShellError> {
         if self.preview_scene.borrow().is_some() || self.oversize_stream_len.get().is_some() {
             return Ok(());
@@ -329,6 +342,7 @@ impl PreviewHandler {
         Ok(())
     }
 
+    /// Render at the current pane size and repaint the preview window.
     pub(super) fn render_preview_now(&self) -> windows::core::Result<()> {
         let hwnd = self.preview_hwnd.get();
         if hwnd.0.is_null() {
@@ -501,6 +515,7 @@ impl PreviewHandler {
         Ok(())
     }
 
+    /// Blit the cached bitmap into `hwnd`'s paint cycle.
     pub(super) fn paint_preview(&self, hwnd: HWND) {
         let mut paint = PAINTSTRUCT::default();
         // SAFETY: `hwnd` is this object's preview child window and `paint` is valid.
@@ -538,6 +553,21 @@ impl PreviewHandler {
         // SAFETY: completes the paint cycle begun with BeginPaint above.
         let _ = unsafe { EndPaint(hwnd, &paint) };
     }
+}
+
+fn oversize_preview_placeholder(
+    width: u32,
+    height: u32,
+    byte_len: usize,
+    canvas_rgba: [u8; 4],
+) -> Vec<u8> {
+    let edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
+    let spec = ThumbnailSpec {
+        size_px: edge_px,
+        background: [0.0, 0.0, 0.0, 0.0],
+    };
+    let square = placeholder_for_oversize_input(spec, byte_len);
+    center_square_on_canvas(&square, edge_px, width, height, canvas_rgba)
 }
 
 impl Default for PreviewHandler {

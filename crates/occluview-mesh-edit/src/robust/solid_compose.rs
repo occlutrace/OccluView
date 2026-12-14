@@ -2,11 +2,13 @@ use std::collections::BTreeMap;
 
 use manifold_csg::Manifold;
 
+use super::disjoint_set::DisjointSet;
 use super::{invalid_input, kernel_error, RobustCsgError};
 
-/// Clusters shells whose intersection has positive volume and unions each.
-/// Fails on kernel error, non-finite overlap, or mismatched input lengths.
-pub(crate) fn union_overlapping_clusters(
+/// Clusters shells whose intersection has positive volume and unions each
+/// cluster. Empty input, a bounds/manifold length mismatch, kernel errors, and
+/// non-finite overlap volumes are refused.
+pub(super) fn union_overlapping_clusters(
     manifolds: &[Manifold],
     bounds: &[([f64; 3], [f64; 3])],
 ) -> Result<Vec<Manifold>, RobustCsgError> {
@@ -55,7 +57,7 @@ pub(crate) fn union_overlapping_clusters(
 
 /// Subtracts each inward shell from the one cluster that fully contains it; a
 /// partial or dual fit is refused.
-pub(crate) fn subtract_contained_voids(
+pub(super) fn subtract_contained_voids(
     mut solids: Vec<Manifold>,
     voids: Vec<(usize, Manifold)>,
 ) -> Result<Vec<Manifold>, RobustCsgError> {
@@ -74,7 +76,8 @@ pub(crate) fn subtract_contained_voids(
     Ok(solids)
 }
 
-/// Index of the solid containing the void; none or several is an error.
+/// Index of the unique solid that fully contains the void; none, several, or
+/// a partial overlap is an error.
 fn find_void_container(
     shell_index: usize,
     void: &Manifold,
@@ -87,7 +90,7 @@ fn find_void_container(
             "inward shell has no positive volume",
         ));
     }
-    // Fraction of the void volume, not the millimetre tolerance of the disc split.
+    // Tolerance as a fraction of the void volume.
     let tolerance = void_volume * 1.0e-8;
     let mut container = None;
     for (index, solid) in solids.iter().enumerate() {
@@ -135,48 +138,4 @@ fn bounds_overlap_with_positive_volume(
     right: ([f64; 3], [f64; 3]),
 ) -> bool {
     (0..3).all(|axis| left.0[axis].max(right.0[axis]) < left.1[axis].min(right.1[axis]))
-}
-
-struct DisjointSet {
-    parent: Vec<usize>,
-    rank: Vec<u8>,
-}
-
-impl DisjointSet {
-    fn new(length: usize) -> Self {
-        Self {
-            parent: (0..length).collect(),
-            rank: vec![0; length],
-        }
-    }
-
-    fn root(&mut self, value: usize) -> usize {
-        let mut root = value;
-        while self.parent[root] != root {
-            root = self.parent[root];
-        }
-        let mut current = value;
-        while self.parent[current] != current {
-            let next = self.parent[current];
-            self.parent[current] = root;
-            current = next;
-        }
-        root
-    }
-
-    fn union(&mut self, left: usize, right: usize) {
-        let left = self.root(left);
-        let right = self.root(right);
-        if left == right {
-            return;
-        }
-        match self.rank[left].cmp(&self.rank[right]) {
-            std::cmp::Ordering::Less => self.parent[left] = right,
-            std::cmp::Ordering::Greater => self.parent[right] = left,
-            std::cmp::Ordering::Equal => {
-                self.parent[right] = left;
-                self.rank[left] = self.rank[left].saturating_add(1);
-            }
-        }
-    }
 }

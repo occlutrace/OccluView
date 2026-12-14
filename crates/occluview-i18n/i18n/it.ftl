@@ -39,7 +39,6 @@ error-add-title = Impossibile aggiungere il file
 ## Help surface. Gesture names stay invariant by contract.
 
 help-title = Controlli da tastiera e mouse
-help-subtitle = Il riferimento corrisponde ai controlli di OccluView.
 help-close = Chiudi
 
 help-basic-tools = Modifica / Allinea / Vista in sezione
@@ -94,8 +93,8 @@ help-hint-sculpt-gentle-relax = Tieni premuti Ctrl/⌘+Shift durante il trascina
 help-hint-sculpt-change-brush-size = Cambia la misura del pennello
 help-hint-sculpt-change-brush-intensity = Cambia la forza del pennello
 help-hint-align-measure-place-an-alignment-point-or-measurement-point = Piazza un punto di allineamento o misura
-help-hint-align-measure-end-a-ruler-on-a-ruler-line = Dopo il primo punto, terminare il righello su una linea di misura; l'estremo scorre lungo la linea
-help-hint-align-measure-switch-between-any-angle-and-90 = Passare da angolo libero a 90° rispetto alla linea
+help-hint-align-measure-end-a-ruler-on-a-ruler-line = Dopo il primo punto, termina il righello su una linea di misura; l’estremo scorre lungo la linea
+help-hint-align-measure-switch-between-any-angle-and-90 = Passa da angolo libero a 90° rispetto alla linea
 help-hint-align-measure-rotate-a-scan-in-align-s-manual-mode = Ruota una scansione in manuale
 help-hint-align-measure-erase-an-align-exclusion-region = Cancella una zona di esclusione
 help-hint-align-measure-change-align-exclusion-brush-size = Cambia la misura del pennello di esclusione
@@ -213,8 +212,6 @@ mesh-export-failed-summary = Export livello fallito: { $detail }
 
 repair-title = Riparazione delle mesh
 repair-clean-headline = Niente da riparare — mesh pulita
-repair-copy-details = Copia dettagli
-repair-copy-tooltip = Copia il report completo negli appunti
 repair-line-welded = { $count ->
     [one] Saldato { $grouped } vertice duplicato
    *[other] Saldati { $grouped } vertici duplicati
@@ -372,7 +369,6 @@ scene-menu-fit = Inquadra la vista
 meshedit-tab-edit = Editing delle mesh
 meshedit-tab-sculpt = Scultura
 meshedit-cancel-session = Annulla la sessione (modifiche scartate)
-meshedit-header-edit = Editing delle mesh
 meshedit-section-selection = Selezione
 meshedit-section-edit-selection = Modifica selezione
 meshedit-section-close-holes = Chiudi i buchi
@@ -420,7 +416,7 @@ meshedit-slider-force-hint = Forza del pennello (Ctrl + rotella)
 meshedit-limit-value = Perimetro massimo
 meshedit-limit-label = limite
 meshedit-limit-checkbox-hint = Limita la riparazione ai bordi sotto questo perimetro
-meshedit-limit-drag-hint = Off chiude ogni buco sicuro nella zona; il bordo resta aperto
+meshedit-limit-drag-hint = Disattivato chiude ogni buco sicuro nella zona; il bordo resta aperto
 meshedit-status-unsaved = Modifiche non salvate
 meshedit-status-unsaved-hint = Da confermare: Fine applica, Annulla scarta
 meshedit-status-hint-sculpt = Trascina per scolpire · DX orbita
@@ -438,7 +434,6 @@ meshedit-session-done-hint = Applica e chiudi l’editor
 
 ## Align Scans window.
 
-align-title = Allinea le scansioni
 align-tab-auto = Allinea
 align-tab-manual = Regola posizione
 align-constraint-free = Muovi/ruota in ogni direzione
@@ -487,7 +482,7 @@ align-commit-done-hint = Tieni l’allineamento e chiudi — esporta per scriver
 
 align-map-heatmap = Mappa di calore
 align-map-heatmap-hint = Colora una scansione per distanza dall’altra
-align-map-requires-refine = Esegui prima Best fit matching
+align-map-requires-refine = Esegui prima Matching preciso
 align-map-max = max
 align-map-min = min
 align-map-not-measured = non misurato
@@ -503,12 +498,11 @@ align-pair-swap = Scambia
 align-pair-swap-hint = Adatta al contrario — le frecce seguono
 
 align-brush-title = Pennello
-align-brush-close-hint = Chiudi il pennello — i segni restano
 align-brush-mesh-selection = Selezione mesh
 align-brush-moving = Mobile
 align-brush-fixed = Fissa
 align-brush-both = Entrambi
-align-brush-both-hint = Disegna e applica su entrambi gli scan — la superficie sotto il cursore riceve il tratto
+align-brush-both-hint = Disegna e applica su entrambe le scansioni — la superficie sotto il cursore riceve il tratto
 align-brush-size = misura del pennello
 align-brush-inverse = Pennello inverso
 align-brush-inverse-hint = Un trascinamento cancella invece di marcare. Shift inverte di nuovo
@@ -524,7 +518,7 @@ align-mask-fit-everywhere-report-one = { $name }: contrassegni cancellati
 align-mask-fit-nowhere = Non adattare da nessuna parte
 align-mask-fit-nowhere-hint = Marca tutta la mesh — matching senza effetto
 align-mask-fit-nowhere-report = Mesh intera marcata — matching senza effetto
-align-mask-fit-nowhere-report-one = { $name }: scan intero escluso dalla corrispondenza
+align-mask-fit-nowhere-report-one = { $name }: scansione intera esclusa dalla corrispondenza
 align-mask-invert = Inverti marcature
 align-mask-invert-hint = Marca le non marcate e viceversa
 align-mask-invert-report = Marcature invertite
@@ -533,7 +527,7 @@ align-mask-automatic = Marca automatica
 align-mask-automatic-hint = Adatta solo su una piccola zona a ogni capo
 align-mask-automatic-report = Matching ai capi freccia
 align-mask-automatic-report-one = { $name }: corrispondenza solo attorno alle punte delle frecce
-align-mask-automatic-empty = Corrispondenza ovunque: la regione copriva l'intera scansione, quindi nulla è stato escluso
+align-mask-automatic-empty = Corrispondenza ovunque: la regione copriva l’intera scansione, quindi nulla è stato escluso
 
 align-status-half-dropped = Freccia a metà scartata
 align-status-turned = Coppia girata
@@ -552,14 +546,14 @@ align-status-pose-refused = Fit finito, ma la sua scansione non c’è più
 align-status-worker-unavailable = Il worker di allineamento si è fermato — riavvia lo strumento
 align-fit-busy = Un adattamento è già in corso — la finestra si sblocca al termine
 align-status-measure-dropped = Misura scartata — il pennello ha i colori
-align-status-measure-unavailable = Misura non applicata — la scansione è cambiata; esegui di nuovo Best fit matching
+align-status-measure-unavailable = Misura non applicata — la scansione è cambiata; esegui di nuovo Matching preciso
 align-status-map-elsewhere = Mappa di calore rimossa: qui la posa può cambiare — riesegui Matching preciso per riaverla
 ## Align result status lines.
 
 align-status-measured = Mappa di calore aggiornata
 align-status-aligned-points = Allineato sui punti
-align-status-aligned = Allineato sui punti — esegui Best fit matching per posare le superfici.
-align-status-refined = Best fit pronto
+align-status-aligned = Allineato sui punti — esegui Matching preciso per posare le superfici.
+align-status-refined = Matching preciso pronto
 align-status-remeasure = { $reason } — rilancia il matching per misurare
 align-status-settings-changed = Impostazioni di matching cambiate
 align-status-visibility-changed = Visibilità di una scansione selezionata modificata
@@ -591,7 +585,6 @@ guard-cancel = Annulla
 
 error-retry-graphics = Riprova
 error-close = Chiudi
-error-copy-details = Copia dettagli
 error-details = Dettagli dell’errore
 
 about-website = Sito web
@@ -599,8 +592,6 @@ about-source = Sorgenti
 about-licenses = Licenze di terze parti
 about-license-kind = Licenza Apache 2.0
 about-graphics = Grafica: { $adapter }
-about-copy-details = Copia i dettagli di sistema
-about-details-copied = Copiato
 
 ## Mesh-edit operations, undo/redo, sculpt, measure, cut ruler, scene menu.
 
@@ -678,7 +669,7 @@ redo-unavailable = Ripeti non disponibile — la scena è cambiata: { $layer }
 
 sculpt-armed-addremove = Aggiungi/Rimuovi: trascina per costruire, Shift scava; Ctrl/⌘+Shift attenua i piccoli dettagli
 sculpt-armed-smooth = Leviga: trascina per rilassare, Shift forza
-sculpt-off = Scultura off
+sculpt-off = Scultura disattivata
 sculpt-applied-undo = Scultura applicata (Ctrl+Z annulla)
 sculpt-applied-locked = Scultura applicata (non annullabile: snapshot enorme)
 sculpt-failed-title = Scultura non riuscita
@@ -690,10 +681,10 @@ sculpt-failure-worker-panicked = Worker di scultura in crash: { $detail }
 sculpt-failure-spawn = Impossibile avviare il worker di scultura: { $detail }
 sculpt-failure-kernel-pool = Impossibile creare il pool di kernel di scultura: { $detail }
 sculpt-failure-missing-undo-baseline = Il tratto di scultura non ha una base di annullamento
-sculpt-failure-shadow-poisoned = Il lock dell'ombra di scultura è avvelenato
+sculpt-failure-shadow-poisoned = Il lock dell’ombra di scultura è avvelenato
 sculpt-failure-shadow-shape = L’ombra della scultura non corrisponde più alla mesh attiva
 sculpt-failure-invalid-vertex-index = Il worker di scultura ha restituito un indice di vertice non valido
-sculpt-failure-worker-state-poisoned = Lo stato del worker di scultura è corrotto — riavvia Sculpt
+sculpt-failure-worker-state-poisoned = Lo stato del worker di scultura è corrotto — riavvia Scultura
 sculpt-failure-vertex-count-changed = Il risultato di scultura ha modificato il numero di vertici
 sculpt-failure-topology-rebuild = Ricostruzione della topologia di scultura non riuscita: { $detail }
 sculpt-worker-unavailable = Scultura non disponibile
@@ -703,7 +694,7 @@ sculpt-finishing-history = Finitura scultura prima della storia…
 sculpt-lasso-armed = Lazo armato: clic o trascina profila; Invio, doppio clic o inizio chiude
 sculpt-lasso-off = Lazo disarmato
 sculpt-object-on = Scegli oggetto: clic per tutto l’oggetto
-sculpt-object-off = Scegli oggetto off
+sculpt-object-off = Scegli oggetto disattivato
 sculpt-selection-cleared = Selezione pulita
 sculpt-through-on = Selezione attraverso
 sculpt-through-off = Selezione di superficie
@@ -728,7 +719,7 @@ measure-to-line = Fino alla linea: { $len }, angolo { $angle }
 measure-line-angle = Estremo su una linea
 measure-line-angle-free = Angolo libero
 measure-line-angle-right = 90°
-measure-line-angle-hint = Come un righello incontra la linea di misura di un altro. Con angolo libero l'estremo va dove si fa clic sulla linea e l'angolo viene mostrato; a 90° è il piede della perpendicolare.
+measure-line-angle-hint = Come un righello incontra la linea di misura di un altro. Con angolo libero l’estremo va dove si fa clic sulla linea e l’angolo viene mostrato; a 90° è il piede della perpendicolare.
 measure-line-angle-shift = cambia finché è premuto
 measure-thickness = Spessore parete: { $len }
 measure-open-wall = Superficie aperta: nessuna parete opposta nella normale
@@ -882,7 +873,7 @@ loading-scene = Caricamento scena…
 gpu-failed-status = Il driver segnala un problema
 gpu-retry-status = Nuovo tentativo grafico — se il problema persiste, salvare il lavoro e riavviare OccluView
 gpu-failed-title = Problema grafico
-gpu-failed-summary = Il driver ha toppato il disegno. La vista può essere incompleta. Salva e riavvia se ricapita.
+gpu-failed-summary = Il driver ha segnalato un problema durante il disegno. La vista può essere incompleta. Salva e riavvia se ricapita.
 align-job-align = Allineo…
 align-job-refine = Rifinisco…
 align-job-measure = Misuro…
@@ -918,7 +909,7 @@ contact-unknown-layer = una scansione non più aperta
 contact-mode-marks = Contatti
 contact-mode-marks-hint = Dove le superfici si incontrano, colorato per intensità — il resto resta pulito, come lo lascia la carta di articolazione
 contact-mode-approach = Avvicinamento
-contact-mode-approach-hint = Quanto è vicina l'altra scansione ovunque, carico compreso
+contact-mode-approach-hint = Quanto è vicina l’altra scansione ovunque, carico compreso
 
 contact-load-label = carico a
 contact-load-suffix = mm
@@ -929,7 +920,7 @@ contact-flatten-hint = Ridurre ogni area di contatto al suo punto più profondo.
 contact-antagonist-pick = Misurato contro
 contact-antagonist-pick-hint = La scansione più vicina viene scelta automaticamente. Scegli un altro livello per misurarlo invece.
 
-contact-legend-deepest = { $mm } mm nell'occlusione
+contact-legend-deepest = { $mm } mm nell’occlusione
 
 contact-stats-area = Area di contatto
 contact-stats-contacts = Contatti
@@ -939,17 +930,17 @@ contact-readout-gap = gioco
 contact-readout-load = carico
 
 contact-status-measuring = Misurazione…
-contact-status-measuring-hint = Le due superfici vengono lette una contro l'altra
+contact-status-measuring-hint = Le due superfici vengono lette una contro l’altra
 contact-status-remeasuring = Nuova misurazione…
 contact-status-remeasuring-hint = Una scansione si è spostata, quindi le distanze sono cambiate. La mappa viene riletta.
 contact-status-needs-second = Una lettura dei contatti richiede una seconda scansione visibile con cui misurare
-contact-status-needs-second-hint = Aprite la scansione antagonista o mostratela di nuovo, poi avviate la lettura
+contact-status-needs-second-hint = Apri la scansione antagonista o mostrala di nuovo, poi avvia la lettura
 contact-status-subject-unusable = La scansione di cui parla questa lettura non è misurabile al momento
 contact-status-subject-unusable-hint = Mostrala di nuovo o lasciala come mesh triangolare: la lettura riprende
 contact-status-antagonist-unusable = La scansione con cui si misura non è misurabile al momento
 contact-status-antagonist-unusable-hint = Mostrala di nuovo o lasciala come mesh triangolare: la lettura riprende
 contact-status-no-overlap = Le scansioni sono troppo distanti
-contact-status-no-overlap-hint = Nulla su nessuna delle due superfici era a portata della lettura. Verificate che siano in occlusione.
+contact-status-no-overlap-hint = Nulla su nessuna delle due superfici era a portata della lettura. Verifica che siano in occlusione.
 contact-status-no-surface = Una delle due scansioni non ha superficie da misurare
 contact-status-worker-failed = La misurazione non è stata completata
 contact-status-failed-hint = Rileggi; se continua a fallire, la coppia potrebbe dover essere riparata prima.
@@ -962,7 +953,7 @@ help-hintline-contacts = Clic destro su un livello · Mostra i contatti · il cu
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Leggere i contatti occlusali contro la scansione antagonista
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Leggere la profondità del contatto sotto il puntatore, su entrambe le arcate
 help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Spostare la profondità che la scala legge come carico pieno
-help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Passare tra soli segni e tutto l'avvicinamento
+help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Passare tra soli segni e tutto l’avvicinamento
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Chiudere la lettura e togliere i segni da entrambe le scansioni
 contact-legend-gap = gioco fino a { $mm } mm
 contact-stats-balance = Area per lato
@@ -976,19 +967,14 @@ settings-shortcuts-hint = Riferimento tastiera e mouse (F1)
 load-units-ambiguous = Unità non verificate: il formato dichiara metri mentre gli scanner esportano di solito millimetri — { $suggestion }
 load-units-suggest-meters = la dimensione suggerisce metri, quindi è circa 1000 volte più piccolo del dovuto
 load-units-suggest-millimeters = la dimensione suggerisce numeri in millimetri, così è stato letto
-load-units-unclear = la dimensione non basta; verifichi con una misura nota
+load-units-unclear = la dimensione non basta; verifica con una misura nota
 contact-stats-balance-hover = Area di contatto divisa dalla linea mediana: prima / dopo la linea
-mesh-warning-vertex-alpha = l'alfa dei vertici non è stato scritto
-load-superseded-parked-open = Un'apertura più recente è in attesa: risponda prima al suo avviso
+mesh-warning-vertex-alpha = l’alfa dei vertici non è stato scritto
+load-superseded-parked-open = Un’apertura più recente è in attesa: rispondi prima al suo avviso
 
 shell-preview-open = Apri in OccluView
-shell-preview-front = Fronte
-shell-preview-top = Dall’alto
-shell-preview-side = Laterale
-shell-preview-isometric = Isometrica
 shell-preview-fit-view = Adatta vista
 shell-preview-wireframe = Reticolo
-shell-preview-copy-image = Copia immagine
 
 ## Two-scene workspace and layer transfer.
 workspace-scene-name = Scena { $number }

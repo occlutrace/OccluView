@@ -1,4 +1,25 @@
-use super::*;
+use std::os::windows::ffi::OsStringExt;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use windows::core::{Interface, Ref, BOOL, GUID, PCWSTR, IUnknown};
+use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::System::Com::{CoTaskMemFree, IStream};
+use windows::Win32::System::Ole::{IObjectWithSite_Impl, IOleWindow_Impl};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetFocus as GetKeyboardFocus, SetFocus as SetKeyboardFocus,
+};
+use windows::Win32::UI::Shell::PropertiesSystem::{
+    IInitializeWithFile_Impl, IInitializeWithStream_Impl,
+};
+use windows::Win32::UI::Shell::{
+    IInitializeWithItem_Impl, IPreviewHandler, IPreviewHandler_Impl, IShellItem,
+    SIGDN_FILESYSPATH,
+};
+use windows::Win32::UI::WindowsAndMessaging::{MSG, SetParent};
+
+use super::PreviewHandler_Impl;
+use crate::com::{com_entry, e_fail, e_notimpl, e_pointer, s_false};
 
 impl IPreviewHandler_Impl for PreviewHandler_Impl {
     fn SetWindow(&self, hwnd: HWND, prc: *const RECT) -> windows::core::Result<()> {
@@ -192,8 +213,11 @@ impl IInitializeWithFile_Impl for PreviewHandler_Impl {
             "preview IInitializeWithFile",
             || Err(e_fail()),
             || {
-                // SAFETY: `to_string()` on an unpaired surrogate returns E_FAIL;
-                // the wide string keeps every code unit.
+                if pszfilepath.is_null() {
+                    return Err(e_pointer());
+                }
+                // SAFETY: COM supplies `pszfilepath` as a NUL-terminated wide
+                // string valid for this call; `OsString` keeps every code unit.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
                 Ok(())

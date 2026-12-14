@@ -2,10 +2,13 @@
 //! A delta is validated against the live buffer counts before any bytes move;
 //! stale, unsorted or out-of-range updates return `None`.
 
-use super::{wireframe_indices_for_triangle_mesh, GpuMesh};
-use crate::offscreen::{SculptBufferUpdateStats, SculptTopologyDelta};
-use occluview_core::Vertex;
 use std::mem::size_of;
+
+use occluview_core::Vertex;
+
+use crate::offscreen::{SculptBufferUpdateStats, SculptTopologyDelta};
+
+use super::{wireframe_indices_for_triangle_mesh, GpuMesh};
 
 /// Full vertex and index arrays for one triangle mesh plus the wireframe flag.
 pub(crate) struct SculptGeometry<'a> {

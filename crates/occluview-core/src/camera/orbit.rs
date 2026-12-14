@@ -6,8 +6,14 @@ use super::{orientation::wrap_angle_rad, Camera};
 
 impl Camera {
     /// Orbit around `orbit_pivot` by yaw/pitch deltas in radians; a non-finite
-    /// component leaves that angle unchanged.
+    /// component leaves that angle unchanged, and a call that changes neither
+    /// angle leaves the camera unchanged.
     pub fn orbit_by(&mut self, yaw_delta: f32, pitch_delta: f32) {
+        let yaw_changes = yaw_delta.is_finite() && yaw_delta.abs() > 0.0;
+        let pitch_changes = pitch_delta.is_finite() && pitch_delta.abs() > 0.0;
+        if !yaw_changes && !pitch_changes {
+            return;
+        }
         let orientation_before = self.resolved_orientation();
         let mut yaw = self.yaw;
         let mut pitch = self.pitch;
@@ -18,8 +24,7 @@ impl Camera {
             pitch = wrap_angle_rad(pitch + pitch_delta);
         }
         self.set_yaw_pitch(yaw, pitch);
-        let rotation = self.resolved_orientation() * orientation_before.inverse();
-        self.rotate_view_center_around_pivot(rotation);
+        self.rotate_view_center_by_orientation_change(orientation_before);
     }
 
     /// Orbit using the current viewport axes instead of fixed world axes; the
@@ -78,6 +83,13 @@ impl Camera {
         self.rotate_view_center_around_pivot(world_delta);
         self.orientation = Some(next_orientation);
         self.sync_yaw_pitch_from_orientation();
+    }
+
+    /// Rotate `target` around `orbit_pivot` by the orientation change since
+    /// `before`.
+    pub(super) fn rotate_view_center_by_orientation_change(&mut self, before: Quat) {
+        let rotation = self.resolved_orientation() * before.inverse();
+        self.rotate_view_center_around_pivot(rotation);
     }
 
     pub(super) fn rotate_view_center_around_pivot(&mut self, rotation: Quat) {
