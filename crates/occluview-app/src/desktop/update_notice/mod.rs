@@ -1,6 +1,7 @@
-//! Launch-time update check and notice: offer, never install silently. Network
-//! and verification live in `occluview-update`; `OCCLUVIEW_NO_UPDATE_CHECK=1`
-//! disables the check.
+//! Update check, download, and install notice: the check runs at launch when
+//! enabled and on request; downloading and installing start from a button.
+//! Network access and signature verification live in `occluview-update`; any
+//! set `OCCLUVIEW_NO_UPDATE_CHECK` disables the check.
 
 use std::path::PathBuf;
 use std::sync::mpsc;

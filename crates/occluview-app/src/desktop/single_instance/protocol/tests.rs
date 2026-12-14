@@ -7,7 +7,7 @@ fn request(paths: &[&str], token: Option<&str>) -> OpenRequest {
     }
 }
 
-/// The handoff carries paths and a token, never a language.
+/// The envelope carries paths and an optional activation token.
 #[test]
 fn request_envelope_round_trips_multiple_paths() {
     let original = request(&["/tmp/a.stl", "/tmp/b/scan.ply"], None);
