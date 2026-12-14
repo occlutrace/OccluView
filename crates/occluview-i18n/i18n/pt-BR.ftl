@@ -902,7 +902,6 @@ align-status-stepped = Passos pelo histórico
 align-status-moving-hand = Movendo à mão
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
-## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostrar contatos
 layer-menu-hide-contacts = Ocultar contatos
 

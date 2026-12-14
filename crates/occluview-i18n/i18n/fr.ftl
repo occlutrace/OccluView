@@ -901,7 +901,6 @@ align-status-stepped = Parcours de l’historique
 align-status-moving-hand = Déplacé à la main
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
-## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Afficher les contacts
 layer-menu-hide-contacts = Masquer les contacts
 
@@ -911,7 +910,7 @@ contact-against = { $subject } contre { $antagonist }
 contact-unknown-layer = un scan qui n’est plus ouvert
 
 contact-mode-marks = Contacts
-contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par profondeur de contact — le reste reste nu, comme le laisse le papier d’articulation
+contact-mode-marks-hint = Là où les surfaces se rencontrent, coloré par profondeur de contact — le reste demeure nu, comme le laisse le papier d’articulation
 contact-mode-approach = Approche
 contact-mode-approach-hint = À quelle distance se trouve l’autre scan partout, y compris la profondeur de contact
 

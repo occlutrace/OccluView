@@ -575,3 +575,20 @@ fn italian_and_brazilian_remeasure_status_names_the_refine_control() {
     assert!(brazilian.contains("Ajuste fino"), "{brazilian}");
     assert!(!brazilian.contains("o ajuste fino"), "{brazilian}");
 }
+
+#[test]
+fn italian_mask_markings_use_one_term() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    let fields = args(&[("name", "L")]);
+    let fit = catalog
+        .format("align-mask-fit-everywhere-report-one", Some(&fields))
+        .expect("message is present");
+    let invert = catalog
+        .format("align-mask-invert-report-one", Some(&fields))
+        .expect("message is present");
+    assert!(fit.contains("marcature cancellate"), "{fit}");
+    assert!(invert.contains("marcature invertite"), "{invert}");
+    for text in [fit, invert] {
+        assert!(!text.contains("contrassegni"), "{text}");
+    }
+}

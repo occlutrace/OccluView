@@ -469,7 +469,7 @@ align-orientation-title = La orientación debe coincidir
 align-orientation-match = La orientación debe coincidir
 align-orientation-inverted = La orientación debe coincidir invertida
 align-orientation-ignored = Se ignora la orientación
-align-orientation-either-hint = Acepta ambas caras. El cálculo suele tardar más
+align-orientation-either-hint = Acepta ambos sentidos. El cálculo suele tardar más
 align-orientation-facing-hint = Cómo se enfrentan ambas superficies
 align-exclude = Ajuste: excluir partes marcadas
 align-exclude-hint = Pintar la superficie que el ajuste debe ignorar
@@ -901,7 +901,6 @@ align-status-stepped = Pasos por el historial
 align-status-moving-hand = Moviendo a mano
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
-## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostrar contactos
 layer-menu-hide-contacts = Ocultar contactos
 

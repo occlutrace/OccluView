@@ -192,3 +192,13 @@ fn french_installer_verification_names_the_installer() {
     assert!(text.contains("Installateur vérifié"), "{text}");
     assert!(!text.contains("Programme vérifié"), "{text}");
 }
+
+#[test]
+fn french_contact_marks_hint_does_not_repeat_reste() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .format("contact-mode-marks-hint", None)
+        .expect("message is present");
+    assert!(text.contains("le reste demeure nu"), "{text}");
+    assert!(!text.contains("reste reste"), "{text}");
+}

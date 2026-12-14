@@ -515,7 +515,7 @@ align-status-no-summary = Nessuna superficie comparabile
 align-mask-fit-everywhere = Adatta ovunque
 align-mask-fit-everywhere-hint = Pulisci ogni marcatura
 align-mask-fit-everywhere-report = Marcature pulite — matching su tutta la scansione
-align-mask-fit-everywhere-report-one = { $name }: contrassegni cancellati
+align-mask-fit-everywhere-report-one = { $name }: marcature cancellate
 align-mask-fit-nowhere = Non adattare da nessuna parte
 align-mask-fit-nowhere-hint = Marca tutta la mesh — matching senza effetto
 align-mask-fit-nowhere-report = Mesh intera marcata — matching senza effetto
@@ -523,7 +523,7 @@ align-mask-fit-nowhere-report-one = { $name }: scansione intera esclusa dalla co
 align-mask-invert = Inverti marcature
 align-mask-invert-hint = Marca le non marcate e viceversa
 align-mask-invert-report = Marcature invertite
-align-mask-invert-report-one = { $name }: contrassegni invertiti
+align-mask-invert-report-one = { $name }: marcature invertite
 align-mask-automatic = Marca automatica
 align-mask-automatic-hint = Adatta solo su una piccola zona a ogni capo
 align-mask-automatic-report = Matching ai capi freccia
@@ -901,7 +901,6 @@ align-status-stepped = Passi nella storia
 align-status-moving-hand = Muovo a mano
 
 ## Occlusal contacts: right-click a scan to read where it meets its antagonist.
-## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostra i contatti
 layer-menu-hide-contacts = Nascondi i contatti
 
