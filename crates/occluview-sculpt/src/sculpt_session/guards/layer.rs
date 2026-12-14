@@ -61,7 +61,7 @@ impl SculptSession {
         }
     }
 
-    /// Taper the rollback field through welded neighbours, one step per edge.
+    /// Taper the rollback field through welded neighbors, one step per edge.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
 
@@ -160,9 +160,8 @@ impl SculptSession {
         }
     }
 
-    /// Commit a brush field, backing unsafe corners off with an edge-continuous
-    /// taper.
-    #[allow(clippy::too_many_lines)]
+    /// Commit a brush field: `proposals` are full-dose `(group, target)` pairs and
+    /// unsafe corners back off through an edge-continuous taper.
     pub(in super::super) fn commit_even_layer(
         &mut self,
         proposals: &[(u32, DVec3)],
