@@ -21,18 +21,26 @@ fn registry_key<'a, 'input>(document: &'a Document<'input>, key: &str) -> Option
     })
 }
 
+fn wix_definitions(document: &Document<'_>) -> Vec<(String, String)> {
+    document
+        .descendants()
+        .filter_map(|node| node.pi())
+        .filter(|instruction| instruction.target == "define")
+        .filter_map(|instruction| instruction.value)
+        .filter_map(|definition| definition.split_once('='))
+        .map(|(name, value)| {
+            (
+                name.trim().to_owned(),
+                value.trim().trim_matches('"').to_owned(),
+            )
+        })
+        .collect()
+}
+
 fn expand_wix_value(document: &Document<'_>, value: &str) -> String {
     let mut expanded = value.to_owned();
-    for instruction in document.descendants().filter_map(|node| node.pi()) {
-        let Some(definition) = instruction.value.filter(|_| instruction.target == "define") else {
-            continue;
-        };
-        let Some((name, value)) = definition.split_once('=') else {
-            continue;
-        };
-        let name = name.trim();
-        let value = value.trim().trim_matches('"');
-        expanded = expanded.replace(&format!("$(var.{name})"), value);
+    for (name, definition) in wix_definitions(document) {
+        expanded = expanded.replace(&format!("$(var.{name})"), &definition);
     }
     expanded
 }
@@ -109,31 +117,22 @@ fn assert_supported_registry_entry(wix: &Document<'_>, extension: &str) {
         assert!(registry_key(wix, &key).is_some());
     }
     let dot_extension_key = format!("Software\\Classes\\.{extension}");
-    if owns_extension(extension) {
-        assert_eq!(
-            registry_value(wix, &dot_extension_key, None).as_deref(),
-            Some(progid.as_str()),
-            "the owned extension must resolve to its Open with ProgID"
-        );
-        for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
-            let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
-            let system = format!(
-                "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
-            );
-            assert!(registry_key(wix, &direct).is_some());
-            assert!(registry_key(wix, &system).is_some());
-        }
-    } else {
-        assert_eq!(registry_value(wix, &dot_extension_key, None), None);
+    let owned = owns_extension(extension);
+    assert_eq!(
+        registry_value(wix, &dot_extension_key, None).as_deref(),
+        owned.then_some(progid.as_str()),
+        "the extension default names the ProgID only for an owned extension"
+    );
+    if !owned {
         assert!(registry_key(wix, &format!("{dot_extension_key}\\DefaultIcon")).is_none());
-        for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
-            let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
-            let system = format!(
-                "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
-            );
-            assert!(registry_key(wix, &direct).is_none());
-            assert!(registry_key(wix, &system).is_none());
-        }
+    }
+    for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
+        let direct = format!("{dot_extension_key}\\ShellEx\\{category}");
+        let system = format!(
+            "Software\\Classes\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
+        );
+        assert_eq!(registry_key(wix, &direct).is_some(), owned);
+        assert_eq!(registry_key(wix, &system).is_some(), owned);
     }
 
     let edit_key =
@@ -194,8 +193,11 @@ fn explorer_open_with_and_icon_entries_match_the_reader_set() {
     }
 
     assert!(OFFERED_ONLY_EXTENSIONS.is_empty());
-    for extension in ["stl", "ply", "obj", "glb"] {
-        assert!(owns_extension(extension));
+    for extension in SUPPORTED_EXTENSIONS {
+        assert!(
+            owns_extension(extension),
+            "every supported extension must be owned while OFFERED_ONLY_EXTENSIONS is empty"
+        );
     }
     assert!(
         registry_key(
@@ -232,29 +234,24 @@ fn assert_manual_registry_contract(wix: &Document<'_>) {
     ));
     for extension in SUPPORTED_EXTENSIONS {
         let dot_extension = format!("HKEY_CLASSES_ROOT\\.{extension}");
-        if owns_extension(extension) {
-            assert_eq!(
-                registry_string_value(&manual, &dot_extension, "@"),
-                Some(format!("MeshFile.{}", progid_extension(extension)))
-            );
-        } else {
-            assert_eq!(registry_string_value(&manual, &dot_extension, "@"), None);
+        let owned = owns_extension(extension);
+        assert_eq!(
+            registry_string_value(&manual, &dot_extension, "@"),
+            owned.then(|| format!("MeshFile.{}", progid_extension(extension)))
+        );
+        if !owned {
             assert!(!registry_section_exists(
                 &manual,
                 &format!("{dot_extension}\\DefaultIcon")
             ));
-            for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
-                assert!(!registry_section_exists(
-                    &manual,
-                    &format!("{dot_extension}\\ShellEx\\{category}")
-                ));
-                assert!(!registry_section_exists(
-                    &manual,
-                    &format!(
-                        "HKEY_CLASSES_ROOT\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
-                    )
-                ));
-            }
+        }
+        for category in [THUMBNAIL_PROVIDER_CATEGORY, PREVIEW_HANDLER_CATEGORY] {
+            let direct = format!("{dot_extension}\\ShellEx\\{category}");
+            let system = format!(
+                "HKEY_CLASSES_ROOT\\SystemFileAssociations\\.{extension}\\ShellEx\\{category}"
+            );
+            assert_eq!(registry_section_exists(&manual, &direct), owned);
+            assert_eq!(registry_section_exists(&manual, &system), owned);
         }
     }
 }
@@ -289,15 +286,9 @@ fn the_shipped_icon_entries_match_the_declared_icon_list() {
 }
 
 fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
-    document
-        .descendants()
-        .filter_map(|node| node.pi())
-        .filter(|instruction| instruction.target == "define")
-        .filter_map(|instruction| instruction.value)
-        .filter_map(|definition| definition.split_once('='))
-        .find_map(|(defined_name, value)| {
-            (defined_name.trim() == name).then(|| value.trim().trim_matches('"').to_owned())
-        })
+    wix_definitions(document)
+        .into_iter()
+        .find_map(|(defined_name, value)| (defined_name == name).then_some(value))
 }
 
 #[test]
