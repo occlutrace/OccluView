@@ -9,8 +9,10 @@ pub mod tags;
 use fluent_bundle::{FluentArgs, FluentBundle, FluentResource, FluentValue};
 use unic_langid::LanguageIdentifier;
 
+/// Language tags with an embedded Fluent catalog.
 pub const EMBEDDED_TAGS: &[&str] = &["en", "ru", "de", "es", "fr", "it", "pt-BR"];
 
+/// Tag and Fluent source pairs for every embedded catalog.
 pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("en", include_str!("../i18n/en.ftl")),
     ("ru", include_str!("../i18n/ru.ftl")),
@@ -21,6 +23,7 @@ pub const EMBEDDED_SOURCES: &[(&str, &str)] = &[
     ("pt-BR", include_str!("../i18n/pt-BR.ftl")),
 ];
 
+/// Fluent source embedded for `tag`; `None` when no catalog ships it.
 #[must_use]
 pub fn embedded_source(tag: &str) -> Option<&'static str> {
     EMBEDDED_SOURCES
@@ -36,6 +39,7 @@ pub struct NumberFormat {
 }
 
 impl NumberFormat {
+    /// Separators for `tag`; unrecognized tags use the English pair.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         match tag {
@@ -73,6 +77,7 @@ impl NumberFormat {
         out
     }
 
+    /// Render a nonnegative integer with this format's grouping separator.
     #[must_use]
     pub fn grouped(&self, value: usize) -> String {
         self.group_digits(&value.to_string())
@@ -134,11 +139,13 @@ impl Catalog {
         }
     }
 
+    /// Language tag this catalog was built for.
     #[must_use]
     pub const fn tag(&self) -> &'static str {
         self.tag
     }
 
+    /// Separators for this catalog's language tag.
     #[must_use]
     pub fn number_format(&self) -> NumberFormat {
         NumberFormat::for_tag(self.tag)

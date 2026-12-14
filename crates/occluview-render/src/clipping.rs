@@ -7,6 +7,7 @@ use bytemuck::{Pod, Zeroable};
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
+    /// Unit-length plane normal.
     pub normal: [f32; 3],
     /// Signed offset from the origin along `normal`.
     pub distance: f32,
@@ -55,6 +56,7 @@ impl Default for ClipPlane {
 /// Clip plane plus cap styling for a cut view.
 #[derive(Clone, Debug)]
 pub struct CutViewSpec {
+    /// Half-space clip plane; disabled by default.
     pub plane: ClipPlane,
     /// RGBA sRGB 0..1 fill for the cut-surface cap.
     pub cap_color: [f32; 4],

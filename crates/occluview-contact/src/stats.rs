@@ -14,12 +14,15 @@ const CONTACT_CLUSTER_RADIUS_MM: f64 = 3.0;
 /// What one contact reading counted.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactStats {
+    /// Triangle area weighted by the share of touching corners, in square millimeters.
     pub contact_area_mm2: f64,
     /// Clusters of touching-triangle centroids.
     pub contacts: u32,
     /// Deepest normal-projected penetration, in mm; never negative.
     pub deepest_mm: f64,
+    /// Touching area whose centroid X lies below the finite-vertex mean, in square millimeters.
     pub minus_x_area_mm2: f64,
+    /// Touching area whose centroid X lies at or above the finite-vertex mean, in square millimeters.
     pub plus_x_area_mm2: f64,
 }
 

@@ -21,8 +21,11 @@ pub fn policy_for(kind: FormatKind) -> UnitInterpretation {
 /// Advisory scale suggestion for an ambiguous glTF import.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum GlbScaleRecommendation {
+    /// The extents read as meters; multiplying by 1000 is suggested.
     MetersToMillimeters,
+    /// The extents already read as millimeters; no scaling is suggested.
     KeepAsMillimeters,
+    /// The extents do not decide; the operator picks the factor.
     Unclear,
 }
 

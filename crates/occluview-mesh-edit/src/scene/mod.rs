@@ -13,13 +13,16 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 /// The section contour of one scene layer, in world space (`f64`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerSection {
+    /// `Scene` mesh id of the layer these contours came from.
     pub layer_id: SceneMeshId,
+    /// Contours in world space, ordered by their first point.
     pub polylines: Vec<SectionPolyline>,
 }
 
 /// Per-layer section contours for a scene, in world space (`f64`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneSection {
+    /// One entry per visible triangle mesh that produced a contour.
     pub per_layer: Vec<LayerSection>,
 }
 

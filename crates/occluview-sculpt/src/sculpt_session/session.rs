@@ -199,10 +199,12 @@ impl SculptSession {
         self.topo_revision.0
     }
 
+    /// Number of live vertices.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
 
+    /// Set the tip stamp used by subsequent dabs.
     pub fn set_brush_tip(&mut self, tip: TipStamp) {
         self.brush_tip = tip;
     }
@@ -212,6 +214,7 @@ impl SculptSession {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
 
+    /// Enable the shape-preserve skirt for subsequent deposit and flatten dabs.
     pub fn set_preserve_skirt(&mut self, on: bool) {
         self.preserve_skirt = on;
     }
@@ -578,6 +581,7 @@ impl SculptSession {
         &self.tris
     }
 
+    /// The live mesh's welded group and adjacency structure.
     pub fn topology(&self) -> &SurfaceTopology {
         &self.topology
     }

@@ -137,6 +137,7 @@ impl QueryWindow {
 /// Nearest surface point and the primitive that produced it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SurfaceHit {
+    /// Closest point on the surface, in the query frame.
     pub point: DVec3,
     /// Unit normal in the query frame, mapped through the inverse transpose of the build transform.
     pub normal: DVec3,
@@ -144,6 +145,7 @@ pub struct SurfaceHit {
     pub triangle: u32,
     /// Unit pseudonormal of the closest feature; `(query - point) · pseudo_normal` gives the side.
     pub pseudo_normal: DVec3,
+    /// Whether the closest feature lies on an open mesh boundary.
     pub on_border: bool,
 }
 

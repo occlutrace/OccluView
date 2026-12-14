@@ -6,8 +6,11 @@ pub const FIELD_FAR_SENTINEL_MM: f32 = 0.5;
 /// Row-major texels holding the packed signed field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldTexels {
+    /// Four little-endian `f32` bytes per texel, row-major.
     pub rgba: Vec<u8>,
+    /// Texel columns; at least 1.
     pub width: u32,
+    /// Texel rows; at least 1.
     pub height: u32,
 }
 

@@ -5,13 +5,17 @@ use crate::error::FormatError;
 /// Mesh container format; a kind may still be deferred by the importer.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum FormatKind {
+    /// ASCII or binary STL.
     Stl,
+    /// ASCII or binary PLY.
     Ply,
+    /// Wavefront OBJ text.
     Obj,
     /// glTF JSON or the GLB binary container.
     Gltf,
     /// Recognized but not read by this build.
     Threemf,
+    /// OFF polygon mesh.
     Off,
 }
 

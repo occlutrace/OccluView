@@ -11,6 +11,7 @@ use core::ops::{Add, Sub};
 pub struct Millimeters(pub(crate) f32);
 
 impl Millimeters {
+    /// Zero millimeters; adding it leaves a length unchanged.
     pub const ZERO: Self = Self(0.0);
 
     /// Wrap a length already in millimeters.
@@ -67,7 +68,9 @@ impl fmt::Display for Millimeters {
 /// The unit a source format declares, or fails to declare.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum SourceUnit {
+    /// Coordinates measured in millimeters.
     Millimeters,
+    /// Coordinates measured in meters.
     Meters,
     /// No declared unit (STL, OBJ, PLY, OFF).
     Unitless,
@@ -98,6 +101,7 @@ impl SourceUnit {
 pub enum UnitConfidence {
     /// Source declares a trusted unit; no reader reports it.
     Certain,
+    /// Unitless coordinates treated as millimeters without scaling.
     AssumedMillimeters,
     /// glTF declares meters but may already be millimeters; nothing is scaled.
     Ambiguous,
@@ -108,9 +112,11 @@ pub enum UnitConfidence {
 /// Per-layer import units.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
+    /// Unit the file declares, or [`SourceUnit::Unitless`] when absent.
     pub declared: SourceUnit,
     /// File coordinates to millimeters; `1.0` means no conversion.
     pub scale_to_mm: f32,
+    /// Evidence behind the declared unit and scale.
     pub confidence: UnitConfidence,
 }
 

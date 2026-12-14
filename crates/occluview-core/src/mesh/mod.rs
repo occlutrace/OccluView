@@ -45,7 +45,9 @@ enum MeshNormalPolicy {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub enum MeshKind {
     #[default]
+    /// Indexed triangles, drawn from the index buffer.
     TriangleMesh,
+    /// Loose points with no index buffer.
     PointCloud,
 }
 
@@ -58,6 +60,7 @@ pub struct LiveRayPick<'a> {
     pub dirty_triangles: &'a [usize],
     /// Live topology when it changed; `None` uses the mesh's indices.
     pub indices: Option<&'a [u32]>,
+    /// Ray start in mesh-local coordinates.
     pub origin: Vec3,
     /// Ray direction in mesh-local coordinates, normalized internally.
     pub direction: Vec3,

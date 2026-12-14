@@ -41,6 +41,7 @@ impl MeshBuilder {
         self.uvs_declared = true;
     }
 
+    /// Name the mesh reported by [`Mesh::name`], replacing any earlier name.
     #[inline]
     #[must_use]
     pub fn with_name(mut self, name: impl Into<String>) -> Self {

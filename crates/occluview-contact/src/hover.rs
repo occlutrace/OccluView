@@ -6,6 +6,7 @@ use crate::{field_texture::FIELD_FAR_SENTINEL_MM, PENETRATION_EPS_MM};
 /// Which side of touch a reading lies on; a value within the epsilon counts as `Gap`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactReadingKind {
+    /// Within the penetration epsilon of touch, including slight overlap.
     Gap,
     /// Deeper than the penetration epsilon; `magnitude_mm` holds the depth.
     Penetration,
@@ -14,7 +15,9 @@ pub enum ContactReadingKind {
 /// A contact sample with its side and magnitude.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactReading {
+    /// Side of touch the sample lies on.
     pub kind: ContactReadingKind,
+    /// Unsigned distance from touch, in millimeters.
     pub magnitude_mm: f64,
 }
 
