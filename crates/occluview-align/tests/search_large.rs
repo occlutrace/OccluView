@@ -26,6 +26,7 @@ use support::{
 /// Triangle-count lower bound and expected `original_surface_exact` per case.
 const LARGE_SCAN_CASES: [(usize, bool); 2] = [(300_000, true), (1_200_000, false)];
 
+/// Wall allowance for every search in this target. A safety timeout, not a performance budget.
 const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 const BENCH_WARMUP_RUNS: usize = 1;

@@ -41,6 +41,7 @@ pub(super) fn corpus_digest(manifest_sha: &[u8; 32], entries: &[SourceRecord]) -
     hex_digest(&hasher.finalize())
 }
 
+/// Receipt document with the manifest digest, optional corpus digest, pass flag and case rows.
 pub(super) fn receipt_document(
     manifest_sha: &[u8; 32],
     corpus_sha: Option<&str>,
@@ -56,6 +57,7 @@ pub(super) fn receipt_document(
     })
 }
 
+/// Write the progress receipt after one case: no corpus digest and `all_passed` false.
 pub(super) fn write_progress(path: &Path, manifest_sha: &[u8; 32], cases: &[CaseResult]) {
     let document = receipt_document(manifest_sha, None, false, cases);
     let bytes = serde_json::to_vec_pretty(&document).expect("acceptance results serialize");
