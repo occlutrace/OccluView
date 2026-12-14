@@ -124,3 +124,10 @@ fn refuses_a_ply_header_that_claims_more_vertices_than_the_scene_budget() {
 
     assert!(matches!(error, FormatError::MemoryBudgetExceeded { .. }));
 }
+
+#[test]
+fn dispatch_by_kind_reads_binary_stl() {
+    let bytes = one_triangle_binary_stl();
+    let mesh = dispatch_by_kind(FormatKind::Stl, &bytes).expect("STL should read");
+    assert_eq!(mesh.triangle_count(), 1);
+}
