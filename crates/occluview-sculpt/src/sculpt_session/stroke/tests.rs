@@ -1,5 +1,6 @@
-use super::*;
 use std::cell::Cell;
+
+use super::*;
 
 struct CancelAfterPathRaycasts {
     seen: Cell<usize>,
@@ -306,6 +307,76 @@ fn raycast_visible_rejects_invalid_constraints() {
     let nan_origin = DVec3::new(f64::NAN, 0.0, 5.0);
     assert!(session
         .raycast_visible(nan_origin, direction, SculptRayConstraints::default())
+        .is_none());
+}
+
+#[test]
+fn raycast_visible_rejects_invalid_planes_and_bounds() {
+    let mut session = cancellable_path_grid();
+    let origin = DVec3::new(0.0, 0.0, 5.0);
+    let direction = -DVec3::Z;
+
+    let zero_normal = [[0.0, 0.0, 0.0, 1.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &zero_normal,
+            },
+        )
+        .is_none());
+
+    let non_finite_plane = [[f64::NAN, 0.0, 0.0, 0.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &non_finite_plane,
+            },
+        )
+        .is_none());
+
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: -1.0,
+                far: 10.0,
+                clip_planes: &[],
+            },
+        )
+        .is_none());
+
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::NEG_INFINITY,
+                clip_planes: &[],
+            },
+        )
+        .is_none());
+
+    let excluding_plane = [[0.0, 0.0, 1.0, -1.0]];
+    assert!(session
+        .raycast_visible(
+            origin,
+            direction,
+            SculptRayConstraints {
+                near: 0.0,
+                far: f64::INFINITY,
+                clip_planes: &excluding_plane,
+            },
+        )
         .is_none());
 }
 
