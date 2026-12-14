@@ -6,7 +6,7 @@ use crate::error::FormatError;
 use glam::Mat4;
 use occluview_core::{Mesh, MeshBuilder};
 
-/// Read the default scene into a mesh; unsupported features are an error.
+/// Read the default scene into a mesh.
 pub(super) fn read_doc(doc: &schema::Document, bin_chunk: &[u8]) -> Result<Mesh, FormatError> {
     if !doc.extensions_required.is_empty() {
         return Err(malformed(&format!(

@@ -1,5 +1,8 @@
-//! Typed glTF 2.0 document, limited to what the GLB reader can decode.
-//! Field names are camelCase; unsupported features stay opaque so the reader can reject them.
+//! Typed glTF 2.0 document for the GLB reader.
+//!
+//! Members use their glTF spelling (camelCase, or the uppercase attribute
+//! keys). Features the reader cannot represent are kept as opaque JSON so the
+//! reader can reject them with a message.
 
 #![allow(clippy::missing_docs_in_private_items)]
 

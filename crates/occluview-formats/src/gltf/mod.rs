@@ -1,5 +1,10 @@
-//! GLB reader for the glTF 2.0 subset: triangles with `POSITION`, optional
-//! `NORMAL`/`COLOR_0`/`TEXCOORD_0`, and integer indices. External files are out.
+//! GLB reader for a glTF 2.0 subset: the default scene, node transforms,
+//! triangle primitives with POSITION, optional NORMAL/COLOR_0/TEXCOORD_0
+//! and integer indices, and one embedded base-color texture.
+//!
+//! Only the binary GLB container is read. Buffers and images must be embedded in
+//! the BIN chunk; sparse accessors, animation, skinning, morph targets, required
+//! extensions and non-triangle primitive modes are rejected.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -35,6 +40,7 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_admitted(bytes)
 }
 
+/// Decode a GLB whose memory estimate the caller has already checked.
 pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     if !bytes.starts_with(b"glTF") {
         return Err(FormatError::BadSignature {

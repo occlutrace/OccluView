@@ -23,6 +23,11 @@ pub(super) fn decoded_element_bytes(channel: DecodedChannel) -> usize {
 }
 
 /// Estimated peak bytes for the source, metadata and largest decoded primitive.
+///
+/// reserved_bytes is already held by the caller; it is checked against the
+/// scene budget but not added to the return value. Non-GLB input returns its raw
+/// length without a budget check. Returns [`FormatError::MemoryBudgetExceeded`]
+/// when the total exceeds the budget.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8], reserved_bytes: u64) -> Result<u64, FormatError> {
     estimate_peak_bytes_with_limit(
         bytes,
@@ -31,6 +36,7 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8], reserved_bytes: u64) -> Result<u
     )
 }
 
+/// As estimate_peak_bytes, with an explicit budget limit.
 pub(super) fn estimate_peak_bytes_with_limit(
     bytes: &[u8],
     reserved_bytes: u64,
