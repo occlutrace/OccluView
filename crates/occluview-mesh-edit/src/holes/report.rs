@@ -1,6 +1,6 @@
 //! Fill result assembly: report counts, skip warnings, vertex compaction and normals.
 
-use crate::attributes::surviving_vertex_indices;
+use crate::adjacency::vertex_index;
 use crate::{
     MeshEditBuffers, MeshEditError, MeshEditReport, MeshEditResult, MeshEditWarning, MeshTopology,
     copy_surviving_vertices, recompute_all_normals, remap_triangle_indices,
@@ -97,4 +97,23 @@ pub(super) fn finalize_fill_result(
             warnings,
         },
     })
+}
+
+/// Indices referenced by `indices`, each listed at its first use; `MalformedMesh` on a bad index.
+pub(super) fn surviving_vertex_indices(
+    indices: &[u32],
+    vertex_count: usize,
+) -> Result<Vec<usize>, MeshEditError> {
+    let mut seen = vec![false; vertex_count];
+    let mut surviving = Vec::new();
+    for (triangle_index, &raw_index) in indices.iter().enumerate() {
+        let index = vertex_index(raw_index, triangle_index)?;
+        if seen.get(index).is_none_or(|seen| !*seen) {
+            if let Some(seen) = seen.get_mut(index) {
+                *seen = true;
+            }
+            surviving.push(index);
+        }
+    }
+    Ok(surviving)
 }

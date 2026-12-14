@@ -2,11 +2,9 @@
 
 use super::{edge_incidence, triangle_area_f64, RepairReport};
 use crate::pinch::{push_duplicate_vertex, split_vertex_fans};
-use crate::topology_analysis::vertex_incidence;
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Split each edge with more than two faces, keeping the two with the largest area; ties go
-/// to the lower triangle index.
+/// Split each edge with more than two faces, keeping the two largest.
 pub(super) fn split_edges(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,
@@ -27,6 +25,7 @@ pub(super) fn split_edges(
                 .iter()
                 .map(|&(_, triangle)| (triangle_area_f64(mesh, triangle), triangle))
                 .collect();
+            // Largest area first; ties break on the lower triangle index.
             faces.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
             for &(_, triangle) in &faces[2..] {
                 detach.push((triangle, a));
@@ -58,13 +57,18 @@ pub(super) fn split_edges(
     Ok(())
 }
 
-/// Split a vertex's faces into edge-connected fans; the fan holding the lowest triangle index
-/// keeps the original vertex.
+/// Split each vertex's faces into edge-connected fans, keeping the lowest index.
 pub(super) fn split_bowties(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,
 ) -> Result<(), MeshEditError> {
-    let incidence = vertex_incidence(&mesh.indices);
+    let mut incidence: Vec<(u32, usize)> = Vec::with_capacity(mesh.indices.len());
+    for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
+        for &vertex in tri {
+            incidence.push((vertex, triangle));
+        }
+    }
+    incidence.sort_unstable();
 
     let mut run_start = 0;
     while run_start < incidence.len() {

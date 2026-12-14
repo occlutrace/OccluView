@@ -4,7 +4,7 @@
 //! Order of attempts: a plain ear-clip lid below `MIN_SHAPED_LOOP` edges; a refined cap
 //! from the planar ear clip up to `MAX_PLANAR_LOOP`; a refined membrane from the
 //! hierarchical minimum-weight triangulation; then a plain membrane or ear-clip lid. A
-//! candidate that duplicates a surface triangle or pierces itself or the surface is refused.
+//! candidate that duplicates a surface triangle or pierces the surface is refused.
 
 use std::collections::HashSet;
 
@@ -13,25 +13,21 @@ use glam::Vec3;
 use crate::cap_fair::{Continuity, RimSupport, shape_cap};
 use crate::cap_guard::{
     candidate_pierces, cap_duplicates_surface, piercing_cap_triangles, CapCandidate,
+    VertexTriangleIncidence,
 };
 use crate::cap_minweight::{min_weight_triangulation_hierarchical, rim_is_simple_3d};
 use crate::cap_refine::{refine_cap, CapDomain};
 use crate::cap_support::{
     rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
-    VertexTriangleIncidence,
 };
+use crate::holes_walk::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
-use super::earclip::ear_clip_cap;
-
-/// Rims at least this long are tried as a shaped cap first; shorter rims start with a
-/// plain lid.
+/// Rims at least this long take a shaped cap; shorter rims start with a plain lid.
 const MIN_SHAPED_LOOP: usize = 8;
 
-/// Rims longer than this skip the planar shaped base and start from the 3D membrane:
-/// the planar base measures in the projection onto the rim plane, which folds for a rim
-/// spanning a large curved region.
+/// Rims longer than this skip the planar shaped base and use the membrane.
 const MAX_PLANAR_LOOP: usize = 4096;
 
 /// Neighbor rings that give way when a vertex runs into something.
@@ -58,8 +54,7 @@ pub(super) struct LoopFillContext<'a> {
     pub(super) incidence: &'a VertexTriangleIncidence,
 }
 
-/// One rim under triangulation: ring vertices, positions, guard neighborhood and taken
-/// surface triangles.
+/// One rim under triangulation: ring vertices, positions, guard neighborhood and taken surface triangles.
 struct Rim<'a> {
     vertices: &'a [usize],
     positions: Vec<Vec3>,
@@ -71,9 +66,9 @@ struct Rim<'a> {
 }
 
 /// Triangulate and emit one boundary loop. Candidates are tried in the order stated in
-/// the module doc; one that duplicates a surface triangle or pierces itself or the
-/// surface is not emitted. Appends only a complete cap to `caps`; `false` when every
-/// candidate was refused.
+/// the module doc; one that duplicates a surface triangle or pierces the surface is not
+/// emitted. Appends only a complete cap to `caps`; `false` when every candidate was
+/// refused.
 pub(super) fn triangulate_loop(
     context: &LoopFillContext<'_>,
     boundary_loop: &[usize],
@@ -89,7 +84,7 @@ pub(super) fn triangulate_loop(
         vertices: boundary_loop,
         positions: boundary_loop
             .iter()
-            .map(|&vertex_index| mesh.vertex_position(vertex_index))
+            .map(|&vertex_index| vertex_position(mesh, vertex_index))
             .collect::<Result<_, _>>()?,
         neighbourhood: rim_neighbourhood(boundary_loop, context.adjacency),
         support: rim_outside_support(mesh, boundary_loop, context.incidence),
@@ -150,7 +145,7 @@ pub(super) fn triangulate_loop(
     Ok(false)
 }
 
-/// Whether a cap doubles a surface triangle or pierces itself or the surface.
+/// Whether a cap doubles a surface triangle or pierces the surface.
 fn cap_collides(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
@@ -198,16 +193,6 @@ fn emit_plain_cap(
     Ok(())
 }
 
-/// Push `global` as a `u32` index; `MalformedMesh` past `u32::MAX`.
-fn push_cap_index(new_indices: &mut Vec<u32>, global: usize) -> Result<(), MeshEditError> {
-    new_indices.push(
-        u32::try_from(global).map_err(|_| MeshEditError::MalformedMesh {
-            reason: "boundary loop vertex index exceeds u32::MAX".to_string(),
-        })?,
-    );
-    Ok(())
-}
-
 /// Relax a shaped cap clear of itself and the surface within two rings of the rim;
 /// `None` when it cannot settle.
 fn settle_cap(
@@ -219,7 +204,7 @@ fn settle_cap(
 ) -> Option<Vec<Vec3>> {
     let rim_len = rim.vertices.len();
     let mut gave_way = vec![false; interior.len()];
-    // Built lazily: only a cap that pierces needs them.
+    // Built lazily: most caps never run into anything.
     let mut neighbours: Vec<Vec<usize>> = Vec::new();
     for round in 0..=MAX_RELAX_ROUNDS {
         let piercing = piercing_cap_triangles(
@@ -314,7 +299,6 @@ fn settle_cap(
     None
 }
 
-/// Copies of the rim's edit vertices, in ring order; attributes are kept.
 fn rim_edit_vertices(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],
@@ -336,8 +320,7 @@ fn rim_edit_vertices(
         .collect::<Result<_, _>>()
 }
 
-/// Refine, shape, settle and emit a rim-only cap; `false` when it is refused. Tries
-/// tangent continuity first, then position only.
+/// Refine, shape, settle and emit a rim-only cap; `false` when it is refused.
 fn emit_shaped_cap(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
@@ -354,7 +337,6 @@ fn emit_shaped_cap(
         &rim.taken,
         options.attribute_policy.generated_vertex_policy,
     );
-    // A space membrane without interior vertices is the plain membrane below.
     if cap.generated.is_empty() && domain == CapDomain::Space {
         return Ok(false);
     }

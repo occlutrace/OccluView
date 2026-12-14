@@ -1,68 +1,21 @@
-//! Surface data a cap reads around its rim: vertex adjacency, vertex-to-triangle incidence,
-//! the scan triangle across each rim edge, and the surface triangles on the rim.
+//! Surface data a cap reads around its rim: vertex adjacency, the scan triangle across
+//! each rim edge, and the surface triangles on the rim.
 
 use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 
 use super::cap_fair::RimSupport;
+use super::cap_guard::VertexTriangleIncidence;
 use super::MeshEditBuffers;
 
 /// Surface triangles whose three corners all lie on the rim, as sorted rim-local triples.
 pub(super) type TakenTriangles = HashSet<[usize; 3]>;
 
-/// Vertex-to-triangle incidence in compressed row form: `offsets[v]..offsets[v + 1]`
-/// indexes `data`, which holds the triangle slots that use vertex `v`.
-pub(super) struct VertexTriangleIncidence {
-    offsets: Vec<usize>,
-    data: Vec<usize>,
-}
-
-impl VertexTriangleIncidence {
-    /// Build from `mesh.indices`; out-of-range vertex indices are ignored.
-    pub(super) fn build(mesh: &MeshEditBuffers) -> Self {
-        let vertex_count = mesh.vertices.len();
-        let mut counts = vec![0_usize; vertex_count + 1];
-        for &index in &mesh.indices {
-            let vertex = index as usize;
-            if vertex < vertex_count {
-                counts[vertex + 1] += 1;
-            }
-        }
-        for slot in 1..counts.len() {
-            counts[slot] += counts[slot - 1];
-        }
-        let mut data = vec![0_usize; *counts.last().unwrap_or(&0)];
-        let mut cursor = counts.clone();
-        for (triangle, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
-            for &index in tri {
-                let vertex = index as usize;
-                if vertex < vertex_count {
-                    data[cursor[vertex]] = triangle;
-                    cursor[vertex] += 1;
-                }
-            }
-        }
-        Self {
-            offsets: counts,
-            data,
-        }
-    }
-
-    /// Triangle slots that use `vertex`, ascending; empty when `vertex` is out of range.
-    pub(super) fn triangles_of(&self, vertex: usize) -> &[usize] {
-        if vertex + 1 >= self.offsets.len() {
-            return &[];
-        }
-        &self.data[self.offsets[vertex]..self.offsets[vertex + 1]]
-    }
-}
-
 /// Neighbor rings kept around the rim when testing a cap for piercing.
 const GUARD_RING_DEPTH: usize = 2;
 
-/// Undirected vertex adjacency, without duplicate neighbors; edges with an out-of-range
-/// corner are skipped.
+/// Undirected vertex adjacency, without duplicate neighbors.
 pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> {
     let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); mesh.vertices.len()];
     for triangle in mesh.indices.as_chunks::<3>().0 {
@@ -85,7 +38,6 @@ pub(super) fn build_vertex_adjacency(mesh: &MeshEditBuffers) -> Vec<Vec<usize>> 
     adjacency
 }
 
-/// The rim vertices plus `GUARD_RING_DEPTH` neighbor rings around them.
 pub(super) fn rim_neighbourhood(
     boundary_loop: &[usize],
     adjacency: &[Vec<usize>],
@@ -109,8 +61,7 @@ pub(super) fn rim_neighbourhood(
     seen
 }
 
-/// For each rim edge, the scan triangle across it as `RimSupport`; default when missing.
-/// A directed edge used by several faces takes the first in triangle order.
+/// For each rim edge, the fixed hinge side the scan triangle across it adds.
 pub(super) fn rim_outside_support(
     mesh: &MeshEditBuffers,
     boundary_loop: &[usize],

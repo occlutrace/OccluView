@@ -1,13 +1,11 @@
 //! Per-layer section contours for a `Scene`, in world space (`f64`). Point clouds
 //! and invisible layers contribute none.
 
-use std::sync::Arc;
-
-use glam::{Affine3A, DAffine3, DMat3, DVec3};
-use occluview_core::{Scene, SceneMesh, SceneMeshId};
-
 use crate::section::plane_section_f64;
 pub use crate::section::{SectionPlane, SectionPolyline, SectionResult};
+use glam::{Affine3A, DAffine3, DMat3, DVec3};
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
+use std::sync::Arc;
 
 fn contributes_contour(entry: &SceneMesh) -> bool {
     !entry.mesh.is_point_cloud() && entry.visible
@@ -18,14 +16,14 @@ fn contributes_contour(entry: &SceneMesh) -> bool {
 pub struct LayerSection {
     /// Scene layer that produced these contours.
     pub layer_id: SceneMeshId,
-    /// Contours in world space (`f64`); a branch splits a connected curve into separate polylines.
+    /// Contours in world space (`f64`), one entry per connected section curve.
     pub polylines: Vec<SectionPolyline>,
 }
 
 /// Per-layer section contours for a scene, in world space (`f64`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneSection {
-    /// Contours per contributing layer; point clouds, hidden layers, and layers with no contour are omitted.
+    /// Contours per contributing layer; point clouds and hidden layers are omitted.
     pub per_layer: Vec<LayerSection>,
 }
 
@@ -59,19 +57,15 @@ fn layer_positions(entry: &SceneMesh) -> Vec<[f32; 3]> {
     entry.mesh.vertices().iter().map(|v| v.position).collect()
 }
 
-/// Promote the `f32` linear part to `f64`.
-fn to_dmat3(matrix: glam::Mat3A) -> DMat3 {
-    DMat3::from_cols(
-        matrix.x_axis.as_dvec3(),
-        matrix.y_axis.as_dvec3(),
-        matrix.z_axis.as_dvec3(),
-    )
-}
-
 /// Map the world plane `n·x = d` into `transform`'s local space; `None` if degenerate.
 fn world_plane_to_local(plane: SectionPlane, transform: &Affine3A) -> Option<(DVec3, f64)> {
     let normal = plane.normal.as_dvec3();
-    let matrix = to_dmat3(transform.matrix3);
+    let m = transform.matrix3;
+    let matrix = DMat3::from_cols(
+        m.x_axis.as_dvec3(),
+        m.y_axis.as_dvec3(),
+        m.z_axis.as_dvec3(),
+    );
     let local_normal = matrix.transpose() * normal;
     let local_distance = f64::from(plane.distance) - normal.dot(transform.translation.as_dvec3());
     let length = local_normal.length();
@@ -98,10 +92,13 @@ fn to_world(polylines: Vec<SectionPolyline>, transform: &Affine3A) -> Vec<Sectio
 }
 
 fn to_daffine3(transform: &Affine3A) -> DAffine3 {
-    DAffine3::from_mat3_translation(
-        to_dmat3(transform.matrix3),
-        transform.translation.as_dvec3(),
-    )
+    let m = transform.matrix3;
+    let matrix = DMat3::from_cols(
+        m.x_axis.as_dvec3(),
+        m.y_axis.as_dvec3(),
+        m.z_axis.as_dvec3(),
+    );
+    DAffine3::from_mat3_translation(matrix, transform.translation.as_dvec3())
 }
 
 #[derive(Clone, PartialEq, Eq)]

@@ -1,18 +1,19 @@
-//! Removal of degenerate triangles and duplicate faces.
+//! Passes 2+3: degenerate triangles and duplicate faces.
+
+use glam::DVec3;
 
 use super::RepairReport;
-use crate::MeshEditBuffers;
+use crate::{EditVertex, MeshEditBuffers};
 
 /// Degenerate if the triangle's height over its longest edge is at most this fraction of it.
 const DEGENERATE_HEIGHT_RATIO: f64 = 1e-5;
 
-/// Drop triangles with a repeated index or a height of at most
-/// `DEGENERATE_HEIGHT_RATIO` of the longest edge.
+/// Pass 2: drop triangles with repeated indices or relatively zero area.
 pub(super) fn remove_triangles(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let mut kept = Vec::with_capacity(mesh.indices.len());
     let mut removed = 0_usize;
     for tri in mesh.indices.as_chunks::<3>().0 {
-        if is_degenerate_triangle(mesh, tri) {
+        if is_degenerate_triangle(&mesh.vertices, tri) {
             removed += 1;
         } else {
             kept.extend_from_slice(tri);
@@ -24,13 +25,13 @@ pub(super) fn remove_triangles(mesh: &mut MeshEditBuffers, report: &mut RepairRe
     }
 }
 
-fn is_degenerate_triangle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
+fn is_degenerate_triangle(vertices: &[EditVertex], tri: &[u32]) -> bool {
     if tri[0] == tri[1] || tri[1] == tri[2] || tri[2] == tri[0] {
         return true;
     }
-    let a = super::position_f64(mesh, tri[0]);
-    let b = super::position_f64(mesh, tri[1]);
-    let c = super::position_f64(mesh, tri[2]);
+    let a = position_f64(vertices, tri[0]);
+    let b = position_f64(vertices, tri[1]);
+    let c = position_f64(vertices, tri[2]);
     let longest_sq = (b - a)
         .length_squared()
         .max((c - a).length_squared())
@@ -42,8 +43,12 @@ fn is_degenerate_triangle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     cross_sq <= (DEGENERATE_HEIGHT_RATIO * longest_sq).powi(2)
 }
 
-/// Drop duplicate faces by sorted index triple; the lowest triangle index of each group
-/// survives.
+fn position_f64(vertices: &[EditVertex], index: u32) -> DVec3 {
+    let p = vertices[index as usize].position;
+    DVec3::new(f64::from(p[0]), f64::from(p[1]), f64::from(p[2]))
+}
+
+/// Pass 3: drop duplicate faces, keyed by sorted index triple.
 pub(super) fn remove_duplicates(mesh: &mut MeshEditBuffers, report: &mut RepairReport) {
     let triangle_count = mesh.triangle_count();
     if triangle_count < 2 {

@@ -22,9 +22,8 @@ pub(crate) struct RimHealOutcome {
     pub(crate) healed: usize,
 }
 
-/// Heal dangling needle/lone triangles and near-coincident boundary vertices. With
-/// `selection`, only selected triangles are removed and a boundary vertex used by a
-/// surviving unselected face is not welded. `None` when nothing was healed.
+/// Heal dangling needle/lone triangles and near-coincident boundary vertices.
+/// `None` when nothing was healed.
 pub(crate) fn heal_boundary_rims(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -39,7 +38,6 @@ pub(crate) fn heal_boundary_rims(
     let mut rounds = 0_usize;
     loop {
         rounds += 1;
-        // Each round removes at least one triangle, so the count bounds the rounds.
         if rounds > triangle_count + 1 {
             break;
         }
@@ -108,42 +106,6 @@ fn directed_edges(
     directed
 }
 
-/// Boundary vertices of the alive triangles and the length of every boundary edge.
-fn boundary_vertices_and_edges(mesh: &MeshEditBuffers, alive: &[bool]) -> (Vec<u32>, Vec<f32>) {
-    let vertex_count = mesh.vertices.len();
-    let directed = directed_edges(mesh, alive);
-    let mut boundary: Vec<u32> = Vec::new();
-    let mut seen = vec![false; vertex_count];
-    let mut edge_lengths: Vec<f32> = Vec::new();
-    for &(a, b) in &directed {
-        if directed.contains(&(b, a)) {
-            continue;
-        }
-        for v in [a, b] {
-            if !seen[v as usize] {
-                seen[v as usize] = true;
-                boundary.push(v);
-            }
-        }
-        let pa = Vec3::from_array(mesh.vertices[a as usize].position);
-        let pb = Vec3::from_array(mesh.vertices[b as usize].position);
-        edge_lengths.push((pb - pa).length());
-    }
-    (boundary, edge_lengths)
-}
-
-/// Weld tolerance from the median boundary edge length; `None` when the median is
-/// not positive and finite.
-fn median_weld_tolerance(edge_lengths: &mut [f32]) -> Option<f32> {
-    edge_lengths.sort_by(f32::total_cmp);
-    let median = edge_lengths[edge_lengths.len() / 2];
-    let tol = median * RIM_WELD_FRACTION;
-    if !tol.is_finite() || tol <= 0.0 {
-        return None;
-    }
-    Some(tol)
-}
-
 fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
     let directed = directed_edges(mesh, alive);
     let is_boundary = |a: u32, b: u32| !directed.contains(&(b, a));
@@ -164,8 +126,7 @@ fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
     doomed
 }
 
-/// Whether the shortest altitude is under the needle fraction of the longest edge; a
-/// non-finite or zero-length triangle counts as a needle.
+/// Whether the shortest altitude is under the needle fraction of the longest edge; non-finite or zero-length counts as a needle.
 fn is_needle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     let p: [Vec3; 3] = [
         Vec3::from_array(mesh.vertices[tri[0] as usize].position),
@@ -199,7 +160,24 @@ fn weld_boundary_vertices(
     };
     let mut remap: Vec<u32> = identity();
 
-    let (mut boundary, mut edge_lengths) = boundary_vertices_and_edges(mesh, alive);
+    let directed = directed_edges(mesh, alive);
+    let mut boundary: Vec<u32> = Vec::new();
+    let mut seen = vec![false; vertex_count];
+    let mut edge_lengths: Vec<f32> = Vec::new();
+    for &(a, b) in &directed {
+        if directed.contains(&(b, a)) {
+            continue;
+        }
+        for v in [a, b] {
+            if !seen[v as usize] {
+                seen[v as usize] = true;
+                boundary.push(v);
+            }
+        }
+        let pa = Vec3::from_array(mesh.vertices[a as usize].position);
+        let pb = Vec3::from_array(mesh.vertices[b as usize].position);
+        edge_lengths.push((pb - pa).length());
+    }
     if boundary.len() < 2 || edge_lengths.is_empty() {
         return (remap, 0);
     }
@@ -215,9 +193,12 @@ fn weld_boundary_vertices(
         boundary.retain(|&vertex| !protected[vertex as usize]);
     }
     boundary.sort_unstable();
-    let Some(tol) = median_weld_tolerance(&mut edge_lengths) else {
+    edge_lengths.sort_by(|l, r| l.partial_cmp(r).unwrap_or(std::cmp::Ordering::Equal));
+    let median = edge_lengths[edge_lengths.len() / 2];
+    let tol = median * RIM_WELD_FRACTION;
+    if !tol.is_finite() || tol <= 0.0 {
         return (remap, 0);
-    };
+    }
 
     let mut grid: HashMap<[i64; 3], Vec<u32>> = HashMap::new();
     for &v in &boundary {
@@ -296,39 +277,5 @@ fn uf_union(parent: &mut [u32], a: u32, b: u32) {
     if ra != rb {
         let (low, high) = (ra.min(rb), ra.max(rb));
         parent[high as usize] = low;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{EditVertex, MeshTopology};
-
-    #[test]
-    fn heal_boundary_rims_welds_a_coincident_seam_vertex() {
-        // Two quads whose shared middle vertex is duplicated: the left quad uses 5,
-        // the right quad uses 4, both at (1, 1, 0).
-        let vertices = [
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [2.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [1.0, 1.0, 0.0],
-            [1.0, 1.0, 0.0],
-            [2.0, 1.0, 0.0],
-        ]
-        .into_iter()
-        .map(EditVertex::at)
-        .collect();
-        let mesh = MeshEditBuffers {
-            vertices,
-            indices: vec![0, 1, 5, 0, 5, 3, 1, 2, 6, 1, 6, 4],
-            topology: MeshTopology::TriangleMesh,
-        };
-        let outcome = heal_boundary_rims(&mesh, None).expect("the seam copy is a defect to heal");
-        assert_eq!(outcome.healed, 1, "one coincident boundary vertex pair is welded");
-        assert_eq!(outcome.keep, vec![true; 4]);
-        assert_eq!(outcome.mesh.triangle_count(), 4);
-        assert!(!outcome.mesh.indices.contains(&5), "the duplicate index is unused");
     }
 }

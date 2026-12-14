@@ -1,6 +1,5 @@
-//! Cap shaping: generated cap vertex positions for a refined rim-only cap, from the
-//! rim and, in tangent mode, the scan hinge across each rim edge. Does not refine the
-//! cap or touch the scan.
+//! Cap shape: the surface that carries the scan across a hole.
+//! Does not refine the cap or touch the scan.
 
 use glam::Vec3;
 
@@ -9,10 +8,8 @@ use crate::numeric::count_as_f32;
 
 /// Most relaxation sweeps per level.
 const MAX_FAIR_SWEEPS: usize = 160;
-
 /// Stop when no vertex moves more than this fraction of the cap scale.
 const FAIR_TOLERANCE_FACTOR: f32 = 1e-5;
-
 /// Clamp on a triangle's cotangents; near-degenerate triangles would otherwise
 /// dominate the hinge weights.
 const COTANGENT_LIMIT: f32 = 1.0e3;
@@ -23,7 +20,7 @@ const COTANGENT_LIMIT: f32 = 1.0e3;
 pub(super) struct RimSupport {
     /// Cotangent-weighted conormal across the rim edge; not normalized.
     pub(super) conormal: Vec3,
-    /// Area of the scan triangle in mm²; zero when there is no valid triangle.
+    /// Area of the scan triangle in mm²; zero when there is none.
     area: f32,
 }
 
@@ -74,11 +71,8 @@ pub(super) enum Continuity {
     Position,
 }
 
-/// Positions of the generated vertices of `cap`, in `cap.generated` order; the rim
-/// vertices keep their positions. `rim` is in ring order and `support[i]` spans the
-/// edge to vertex `i + 1`; a missing or degenerate entry adds no scan hinge across
-/// that edge. `Continuity::Tangent` folds against those hinges, `Continuity::Position`
-/// ignores them and leaves the rim edges free.
+/// Positions of the generated vertices of `cap`, in `cap.generated` order.
+/// `rim` is in ring order; `support[i]` spans the edge to vertex `i + 1`.
 pub(super) fn shape_cap(
     rim: &[Vec3],
     cap: &RefinedCap,
@@ -254,8 +248,7 @@ impl LevelHinges {
         }
     }
 
-    /// Relax the interior toward the minimum of the summed bending energy, stopping
-    /// when no vertex moves more than `FAIR_TOLERANCE_FACTOR` or the sweep cap is hit.
+    /// Move the interior to the minimum of the summed bending energy.
     fn relax(&self, positions: &mut [Vec3]) {
         let count = positions.len();
         let mut bend = self.fixed.clone();
@@ -303,8 +296,7 @@ impl LevelHinges {
     }
 }
 
-/// Half the bounding-box diagonal; the cap is shaped in units of it. Returns 1.0 when
-/// the box has no extent.
+/// Half the bounding-box diagonal; the cap is shaped in units of it.
 fn cap_scale(positions: &[Vec3]) -> f32 {
     let mut lo = Vec3::splat(f32::MAX);
     let mut hi = Vec3::splat(f32::MIN);

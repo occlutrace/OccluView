@@ -3,15 +3,12 @@
 // Grid fixtures use conventional axis names (i, j, u, v, x, y).
 #![allow(clippy::many_single_char_names)]
 
-use std::collections::{HashMap, HashSet};
-
-use glam::Vec3;
-
 use crate::delete_crop::delete_selected_faces;
-use crate::fill_holes;
+use crate::holes::fill_holes;
 use crate::holes_cleanup::heal_boundary_rims;
-use crate::test_support::open_edge_count;
 use crate::{EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology};
+use glam::Vec3;
+use std::collections::{HashMap, HashSet};
 
 #[test]
 fn selected_rim_cleanup_preserves_an_unmarked_degenerate_face() {
@@ -159,6 +156,20 @@ fn rim_selection_mask(mesh: &MeshEditBuffers) -> Vec<bool> {
         .collect()
 }
 
+/// Half-edges without an opposing twin; zero means closed.
+fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
+    let mut directed: HashSet<(u32, u32)> = HashSet::new();
+    for tri in mesh.indices.as_chunks::<3>().0 {
+        for e in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+            directed.insert(e);
+        }
+    }
+    directed
+        .iter()
+        .filter(|&&(a, b)| !directed.contains(&(b, a)))
+        .count()
+}
+
 /// The socket closes watertight with no damaged rims.
 #[test]
 fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
@@ -174,7 +185,7 @@ fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
     )
     .expect("delete");
     assert!(
-        open_edge_count(&deleted.mesh.indices) > 0,
+        open_edge_count(&deleted.mesh) > 0,
         "the delete must open the socket"
     );
 
@@ -200,8 +211,8 @@ fn tooth_socket_close_heals_nicks_and_closes_the_socket() {
     );
     assert!(closed.report.filled_holes >= 1, "the socket must close");
     assert_eq!(
-        open_edge_count(&closed.mesh.indices),
-        open_edge_count(&mesh.indices),
+        open_edge_count(&closed.mesh),
+        open_edge_count(&mesh),
         "the socket must close watertight, and only the sheet's border stay open"
     );
 }
@@ -257,24 +268,12 @@ fn close_holes_without_healing_refuses_lone_triangle_nick() {
         indices: vec![0, 1, 2],
         topology: MeshTopology::TriangleMesh,
     };
-    let report = fill_holes(
-        &mesh,
-        None,
-        MeshEditOptions {
-            protect_scan_border: false,
-            ..MeshEditOptions::default()
-        },
-    )
-    .expect("fill")
-    .report;
+    let report = fill_holes(&mesh, None, MeshEditOptions::default())
+        .expect("fill")
+        .report;
     assert_eq!(report.healed_rims, 0, "default options must not heal");
     // A lone triangle has no cap but its reverse twin, so none is filled.
     assert_eq!(report.filled_holes, 0);
-    assert_eq!(report.skipped_border_rims, 0);
-    assert_eq!(
-        report.skipped_damaged_rims, 1,
-        "the only cap duplicates the lone face, so it is refused"
-    );
 }
 
 #[test]

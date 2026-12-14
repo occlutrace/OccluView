@@ -55,7 +55,21 @@ mod cap_refine;
 mod cap_support;
 mod holes;
 mod holes_cleanup;
-mod normals;
+mod holes_earclip;
+mod holes_gate;
+mod holes_region;
+mod holes_walk;
+
+// Bridge splitting, plane sections and scene contours.
+mod bridge_split;
+pub mod scene;
+mod section;
+mod world_bridge_split;
+
+// Shared topology, buffers and numeric helpers.
+mod adjacency;
+mod attributes;
+mod error;
 mod numeric;
 mod pinch;
 mod topology;
@@ -69,10 +83,19 @@ pub mod robust;
 mod tests;
 
 #[cfg(test)]
-mod holes_whole_mesh_tests;
+mod holes_matrix_tests;
 
 #[cfg(test)]
-mod test_support;
+mod holes_region_tests;
+
+#[cfg(test)]
+mod holes_socket_tests;
+
+#[cfg(test)]
+mod holes_soup_tests;
+
+#[cfg(test)]
+mod holes_tests;
 
 pub use attributes::{copy_surviving_vertices, remap_triangle_indices};
 

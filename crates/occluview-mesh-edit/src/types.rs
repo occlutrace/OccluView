@@ -1,5 +1,3 @@
-use glam::Vec3;
-
 use super::MeshEditError;
 
 /// Product-neutral vertex payload. Kernels must not weld by position alone.
@@ -55,20 +53,6 @@ impl MeshEditBuffers {
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
     }
-
-    /// Position of `index`; [`MeshEditError::MalformedMesh`] when out of range.
-    pub(crate) fn vertex_position(&self, index: usize) -> Result<Vec3, MeshEditError> {
-        let vertex_index = index;
-        self.vertices
-            .get(vertex_index)
-            .map(|vertex| Vec3::from_array(vertex.position))
-            .ok_or_else(|| MeshEditError::MalformedMesh {
-                reason: format!(
-                    "boundary loop vertex index {vertex_index} is out of range for vertex_count {}",
-                    self.vertices.len()
-                ),
-            })
-    }
 }
 
 /// Source of attributes for vertices created during an edit.
@@ -99,8 +83,7 @@ impl Default for MeshEditAttributePolicy {
 pub struct MeshEditOptions {
     /// Drop unreferenced vertices and renumber the output indices.
     pub compact_vertices: bool,
-    /// Hard ceiling on boundary loop length, in edges; a face selection uses at least
-    /// `CLOSE_HOLES_EDGE_CEILING`.
+    /// Hard ceiling on boundary loop length, in edges; a selection raises it.
     pub max_boundary_loop: usize,
     /// Attribute rules for geometry created by the edit.
     pub attribute_policy: MeshEditAttributePolicy,
@@ -232,13 +215,11 @@ pub struct MeshEditReport {
     pub skipped_border_rims: usize,
     /// Rims left open because they exceed the loop or perimeter cap.
     pub skipped_oversize_rims: usize,
-    /// Rims left open as damaged: under three edges, open chains that start at the mark,
-    /// or refused when capping.
+    /// Rims left open because their cap could not be built.
     pub skipped_damaged_rims: usize,
     /// Hole filling: rims a selection touches but does not hold.
     pub skipped_partial_rims: usize,
-    /// Rim repairs: dangling triangles removed, boundary vertices welded, loose pieces
-    /// dropped.
+    /// Rims repaired by welding or cleanup.
     pub healed_rims: usize,
     /// Non-fatal issues raised by the edit.
     pub warnings: Vec<MeshEditWarning>,

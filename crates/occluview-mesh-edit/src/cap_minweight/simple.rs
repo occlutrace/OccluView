@@ -1,18 +1,10 @@
 use glam::{DVec3, Vec3};
 
-/// Segment distance under this fraction of the shorter edge counts as touching; dimensionless.
 const RIM_PROXIMITY_FRACTION: f64 = 1e-3;
 
-/// Pair comparisons one rim test may spend; exhaustion counts as not simple. A ring
-/// needs about `n * n / 2` comparisons, so above roughly 6,300 edges the budget is
-/// spent before the test can pass, making it, not `MAX_RIM_EDGES_HIERARCHICAL`, the
-/// binding limit of the membrane path.
-const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 20_000_000;
+/// Pair comparisons one rim test may spend; exhaustion counts as not simple.
+const RIM_SIMPLICITY_PAIR_BUDGET: u64 = 200_000_000;
 
-/// Whether every pair of non-adjacent rim segments stays at least
-/// `RIM_PROXIMITY_FRACTION` of the shorter edge apart, except for pairs that share an
-/// endpoint exactly. Three or fewer points are simple; exhausting the pair budget
-/// returns `false`.
 pub(crate) fn rim_is_simple_3d(points: &[Vec3]) -> bool {
     let n = points.len();
     if n < 4 {

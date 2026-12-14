@@ -1,11 +1,8 @@
+use super::kernel::{SectionPolyline, SectionResult, Segment};
+use glam::DVec3;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
-use glam::DVec3;
-
-use super::kernel::{SectionPolyline, SectionResult, Segment};
-
-/// Weld-cell quantization for crossing points, in cells per input unit.
 const WELD_SCALE: f64 = 1.0e6;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -17,7 +14,7 @@ fn weld_key(point: DVec3) -> WeldKey {
     WeldKey([quant(point.x), quant(point.y), quant(point.z)])
 }
 
-/// Stitch segments into polylines, dropping duplicate undirected segments; the result is sorted by first point.
+/// Stitch loose segments into deterministically ordered polylines.
 pub(super) fn stitch(mut segments: Vec<Segment>) -> SectionResult {
     if segments.is_empty() {
         return SectionResult::default();
@@ -85,7 +82,7 @@ impl Stitcher {
         }
     }
 
-    /// Walk every segment once, starting from nodes that are not degree two.
+    /// Walk every polyline in deterministic order.
     fn run(mut self) -> SectionResult {
         let mut polylines = Vec::new();
         for node in 0..self.points.len() {

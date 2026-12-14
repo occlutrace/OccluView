@@ -1,9 +1,8 @@
 //! Vertex-fan splitting for bowtie vertices and boundary junctions; only vertices are duplicated.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use crate::holes::walk::DirectedEdgeOwners;
-use crate::topology_analysis::{vertex_fan_clusters, vertex_incidence};
+use crate::topology_analysis::vertex_fan_clusters;
 use crate::{MeshEditBuffers, MeshEditError};
 
 /// Append an exact copy of `vertex` and return its index.
@@ -55,17 +54,22 @@ pub(crate) fn split_boundary_pinch_vertices(
     mesh: &MeshEditBuffers,
     frozen: Option<&[bool]>,
 ) -> Result<Option<(MeshEditBuffers, usize)>, MeshEditError> {
-    let mut junctions: HashSet<usize> =
-        DirectedEdgeOwners::from_mesh(mesh)?.boundary_junction_vertices();
+    let mut junctions = boundary_junction_vertices(mesh);
     if let Some(frozen) = frozen {
-        junctions.retain(|&vertex| !frozen.get(vertex).copied().unwrap_or(false));
+        junctions.retain(|&vertex| !frozen.get(vertex as usize).copied().unwrap_or(false));
     }
     if junctions.is_empty() {
         return Ok(None);
     }
 
     let mut work = mesh.clone();
-    let incidence = vertex_incidence(&work.indices);
+    let mut incidence: Vec<(u32, usize)> = Vec::with_capacity(work.indices.len());
+    for (triangle, tri) in work.indices.as_chunks::<3>().0.iter().enumerate() {
+        for &vertex in tri {
+            incidence.push((vertex, triangle));
+        }
+    }
+    incidence.sort_unstable();
 
     let mut split_count = 0_usize;
     let mut run_start = 0;
@@ -75,7 +79,7 @@ pub(crate) fn split_boundary_pinch_vertices(
         while run_end < incidence.len() && incidence[run_end].0 == vertex {
             run_end += 1;
         }
-        if junctions.contains(&(vertex as usize)) {
+        if junctions.contains(&vertex) {
             let faces: Vec<usize> = incidence[run_start..run_end]
                 .iter()
                 .map(|&(_, triangle)| triangle)
@@ -91,4 +95,30 @@ pub(crate) fn split_boundary_pinch_vertices(
         return Ok(None);
     }
     Ok(Some((work, split_count)))
+}
+
+fn boundary_junction_vertices(mesh: &MeshEditBuffers) -> HashSet<u32> {
+    let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
+    for tri in mesh.indices.as_chunks::<3>().0 {
+        for edge in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+            directed.insert(edge);
+        }
+    }
+
+    let mut out_degree: HashMap<u32, u32> = HashMap::new();
+    let mut in_degree: HashMap<u32, u32> = HashMap::new();
+    for &(a, b) in &directed {
+        if !directed.contains(&(b, a)) {
+            *out_degree.entry(a).or_default() += 1;
+            *in_degree.entry(b).or_default() += 1;
+        }
+    }
+
+    let mut junctions = HashSet::new();
+    for (&vertex, &degree) in out_degree.iter().chain(in_degree.iter()) {
+        if degree > 1 {
+            junctions.insert(vertex);
+        }
+    }
+    junctions
 }

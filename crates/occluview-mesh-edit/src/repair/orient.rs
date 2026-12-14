@@ -23,23 +23,23 @@ pub(super) fn run(
     let mut flip = vec![false; triangle_count];
     let mut visited = vec![false; triangle_count];
 
-    let mut reoriented = vec![0_usize; components.members.len()];
-    for (component, members) in components.members.iter().enumerate() {
+    for members in &components.members {
         propagate_orientation(mesh, incidence, members[0], &mut visited, &mut flip);
         flip_to_dominant_side(mesh, members, &mut flip);
-        reoriented[component] = members.iter().filter(|&&t| flip[t]).count();
+        report.reoriented_triangles += members.iter().filter(|&&t| flip[t]).count();
     }
 
     let closed = closed_component_mask(components, incidence);
     for (component, members) in components.members.iter().enumerate() {
-        if closed[component] && six_times_signed_volume(mesh, members, &flip) < 0.0 {
+        if !closed[component] {
+            continue;
+        }
+        if six_times_signed_volume(mesh, members, &flip) < 0.0 {
             for &triangle in members {
                 flip[triangle] = !flip[triangle];
             }
             report.flipped_components += 1;
-            continue;
         }
-        report.reoriented_triangles += reoriented[component];
     }
 
     for (triangle, &flagged) in flip.iter().enumerate() {
@@ -49,8 +49,8 @@ pub(super) fn run(
     }
 }
 
-/// BFS from `seed`, flagging a reached neighbor when it traverses the shared edge in the
-/// same effective direction as the current triangle; opposite traversal is consistent.
+/// BFS from `seed`, flagging each neighbor that does not traverse the shared edge
+/// opposite to the current effective direction.
 fn propagate_orientation(
     mesh: &MeshEditBuffers,
     incidence: &[EdgeIncidence],

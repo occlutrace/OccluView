@@ -24,24 +24,22 @@ impl CoverWeight {
     };
 
     /// Whether this cover is the better one: the one that folds less, and of
-    /// two that fold alike the smaller. A cover that does not exist is never
+    /// two that fold alike the smaller. A cover that is not a number is never
     /// the better one.
     fn beats(self, other: Self) -> bool {
-        // Exact equality is expected: the cosine of a cover's sharpest fold is
-        // carried up unchanged through every part that holds it.
-        #[expect(
-            clippy::float_cmp,
-            reason = "equal cover straightness arrives by construction"
-        )]
+        // Exactly alike is the common case: the sharpest fold of a cover is
+        // one number, carried up unchanged through every part that holds it.
+        #[allow(clippy::float_cmp)]
         let alike = self.straightness == other.straightness;
         self.straightness > other.straightness || (alike && self.area < other.area)
     }
 }
 
-/// Fold frame of the edge: the unit normal of the triangle across it with a zero w, or
-/// `Vec4::W` when there is no triangle. Dotting it with a triangle's
-/// `(doubled area vector, |doubled|)` gives `|doubled|` times the fold cosine, or
-/// `|doubled|` when nothing is across.
+/// The triangle across an edge, as a fold is taken against it: its unit
+/// normal with a zero behind it, or all zeros and a one where there is no
+/// triangle. The dot product with a triangle's doubled area vector and its
+/// length behind it is then that length times the cosine of the fold, and
+/// that length times one where nothing folds.
 fn fold_frame(normal: Vec3) -> Vec4 {
     if normal == Vec3::ZERO {
         Vec4::W
@@ -60,7 +58,8 @@ struct CoverTable {
 }
 
 impl CoverTable {
-    /// Initial table: every cell is one uncovered edge with nothing across.
+    /// Every part covered by nothing, with nothing across: the state of a
+    /// single edge.
     fn edges(cells: usize) -> Self {
         Self {
             straightness: vec![1.0; cells],

@@ -3,44 +3,37 @@
 //!
 //! Vocabulary: a rim is one closed chain of boundary edges; a cap is the triangles that
 //! close it; a mark is a face selection. A mark holds a rim when at least half the rim
-//! edges are marked and every owning face is at least `EDGE_RINGS` rings inside the
-//! region border. The scan border is the outermost rim of a scan, left open by default.
-//! A dangling triangle has three boundary edges, or two and a needle shape, and is
-//! removed when `heal_boundary_rims` is set. A tooth is a face owning two consecutive rim
-//! edges with surface behind it; a rag is a loose unmarked piece inside a hole. Teeth go
-//! when their rim closes; rags are removed with the marked-region cleanup. `gate` admits
-//! rims, `holes_cleanup` pre-cleans them, and `cap_emit` builds caps.
+//! edges are marked and every owning face is inside the marked region. The scan border
+//! is the outermost rim of a scan, left open by default. A dangling triangle has three
+//! boundary edges, or two and a needle shape, and is removed when `heal_boundary_rims`
+//! is set. A tooth is a face owning two consecutive rim edges with surface behind it; a
+//! rag is a loose unmarked piece inside a hole. Teeth go when their rim closes; rags
+//! are removed with the marked-region cleanup. `holes_gate` admits rims, `holes_cleanup`
+//! pre-cleans them, and `cap_emit` builds caps.
 
 mod cap_emit;
-mod earclip;
-mod gate;
-mod region;
 mod report;
 mod trim;
-pub(crate) mod walk;
-
-#[cfg(test)]
-mod tests;
 
 use glam::Vec3;
 
-use super::cap_support::{build_vertex_adjacency, VertexTriangleIncidence};
+use super::cap_guard::VertexTriangleIncidence;
+use super::cap_support::build_vertex_adjacency;
 use super::holes_cleanup::RimHealOutcome;
-use self::walk::{build_boundary_maps, DirectedEdgeOwners};
+use super::holes_gate::{
+    border_perimeter_threshold, collect_boundary_loops, ensure_weldable_soup,
+    rim_exceeds_size_cap, rim_hold, MarkedCorners, RimHold,
+};
+use super::holes_region::{hole_leftovers, MarkedFaces, MarkedRegion};
+use super::holes_walk::{build_boundary_maps, DirectedEdgeOwners};
 use super::{
     copy_surviving_vertices, recompute_all_normals, remap_triangle_indices,
     validate_face_edit_buffers, validate_mesh_edit_options,
     validate_selection_against_triangle_count, EditVertex, FaceSelection, MeshEditBuffers,
     MeshEditError, MeshEditOptions, MeshEditResult,
 };
-use crate::attributes::surviving_vertex_indices;
 use self::cap_emit::{Caps, LoopFillContext, triangulate_loop};
-use self::gate::{
-    border_perimeter_threshold, collect_boundary_loops, ensure_weldable_soup,
-    rim_exceeds_size_cap, rim_hold, MarkedCorners, RimHold,
-};
-use self::region::{hole_leftovers, MarkedFaces, MarkedRegion};
-use self::report::{finalize_fill_result, unchanged_fill_result};
+use self::report::{finalize_fill_result, surviving_vertex_indices, unchanged_fill_result};
 use self::trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
 
 /// Edge-count floor for face-selection fills: the limit is
@@ -73,8 +66,8 @@ pub(crate) struct FillLoopStats {
 ///
 /// # Errors
 ///
-/// Returns [`MeshEditError`] for a point cloud, malformed triangle buffers, a
-/// non-finite vertex position, an out-of-range selection or invalid options.
+/// Returns [`MeshEditError`] for a point cloud, malformed triangle buffers, an
+/// out-of-range selection or invalid options.
 pub fn fill_holes(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -102,7 +95,6 @@ fn validate_fill_inputs(
     options: MeshEditOptions,
 ) -> Result<(MeshEditOptions, FillInputCounts), MeshEditError> {
     let options = validate_mesh_edit_options(options)?;
-    super::validate::validate_finite_positions(&mesh.vertices)?;
     validate_face_edit_buffers(mesh.topology, &mesh.vertices, &mesh.indices)?;
     if let Some(selection) = selection {
         validate_selection_against_triangle_count(mesh.triangle_count(), selection)?;
@@ -231,7 +223,7 @@ fn cap_rims(
                 .iter()
                 .map(|&rim| rim_box(walked_on, &walked.loops[rim].0))
                 .collect();
-            let leftovers = hole_leftovers(walked_on, mark, &holes, &walked.owner_by_edge);
+            let leftovers = hole_leftovers(walked_on, mark, &holes);
             (!leftovers.faces.is_empty()).then(|| {
                 drop_triangles(&mut kept, triangles, &leftovers.faces);
                 healed_rims += leftovers.piece_count;
@@ -305,9 +297,7 @@ struct RimWalk {
     /// The mesh the rims were walked on when boundary junctions were split.
     split: Option<MeshEditBuffers>,
     owner_by_edge: DirectedEdgeOwners,
-    /// Rim vertices and perimeter in millimeters, one per loop.
     loops: Vec<(Vec<usize>, f64)>,
-    /// Slots into `loops` that passed the hold and size gates.
     admitted: Vec<usize>,
     stats: FillLoopStats,
 }

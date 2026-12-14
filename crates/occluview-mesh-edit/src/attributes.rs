@@ -57,22 +57,28 @@ pub fn remap_triangle_indices(
     Ok(remapped)
 }
 
-/// Indices referenced by `indices`, each listed at its first use; `MalformedMesh` when an
-/// index does not fit `usize`.
-pub(crate) fn surviving_vertex_indices(
-    indices: &[u32],
-    vertex_count: usize,
-) -> Result<Vec<usize>, MeshEditError> {
-    let mut seen = vec![false; vertex_count];
-    let mut surviving = Vec::new();
-    for (triangle_index, &raw_index) in indices.iter().enumerate() {
-        let index = vertex_index(raw_index, triangle_index)?;
-        if seen.get(index).is_none_or(|seen| !*seen) {
-            if let Some(seen) = seen.get_mut(index) {
-                *seen = true;
-            }
-            surviving.push(index);
+/// Drop vertices that no triangle references and return the number removed.
+/// Errors when a surviving index or the remap is out of range.
+pub(crate) fn remove_unreferenced_vertices(
+    mesh: &mut MeshEditBuffers,
+) -> Result<usize, MeshEditError> {
+    let mut referenced = vec![false; mesh.vertices.len()];
+    for &index in &mesh.indices {
+        if let Some(slot) = referenced.get_mut(index as usize) {
+            *slot = true;
         }
     }
-    Ok(surviving)
+    let survivors: Vec<usize> = referenced
+        .iter()
+        .enumerate()
+        .filter_map(|(index, is_referenced)| is_referenced.then_some(index))
+        .collect();
+    let removed = mesh.vertices.len() - survivors.len();
+    if survivors.len() == mesh.vertices.len() {
+        return Ok(removed);
+    }
+    let (vertices, remap) = copy_surviving_vertices(&mesh.vertices, &survivors)?;
+    mesh.indices = remap_triangle_indices(&mesh.indices, &remap)?;
+    mesh.vertices = vertices;
+    Ok(removed)
 }

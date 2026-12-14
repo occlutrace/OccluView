@@ -12,13 +12,9 @@ use crate::numeric::{basis_from_normal, count_as_f32};
 
 /// Split an edge once it is longer than this multiple of its target length.
 const BISECT_LENGTH_FACTOR: f32 = std::f32::consts::SQRT_2;
-
-/// Refinement passes per cap; each pass bisects over-long interior edges and repairs.
 const MAX_REFINE_PASSES: usize = 16;
-
 /// Runaway cap on generated vertices per hole, as a multiple of the rim length.
 const MAX_GENERATED_PER_RIM: usize = 32;
-
 /// Interior-vertex budget per hole; above it the target scale is raised.
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
@@ -27,7 +23,7 @@ const CAP_INTERIOR_BUDGET: usize = 12_000;
 pub(super) enum CapDomain {
     /// Measure edge lengths and areas in the projection onto the rim plane.
     Plane,
-    /// Measure them in 3D; used when the planar base is skipped or refused.
+    /// Measure them in 3D, for rims that do not fit a plane.
     Space,
 }
 
@@ -45,7 +41,7 @@ pub(super) struct RefinedCap {
     pub(super) generated: Vec<EditVertex>,
     /// Split endpoints for `generated[i]`, both with a smaller local index.
     pub(super) parents: Vec<[usize; 2]>,
-    /// Level snapshots from the repaired base triangulation to the final one.
+    /// Level snapshots from the repaired initial fan to the final triangulation.
     pub(super) levels: Vec<CapLevel>,
 }
 
@@ -57,8 +53,7 @@ impl RefinedCap {
     }
 }
 
-/// Refine a rim-only cap over `rim` in ring order; `initial` holds rim-local triangles
-/// over the same ring. No flip produces a `taken` triangle.
+/// Refine a rim-only cap over `rim` in ring order; no flip produces a `taken` triangle.
 pub(super) fn refine_cap(
     rim: &[EditVertex],
     initial: Vec<[usize; 3]>,
@@ -152,7 +147,6 @@ fn project_to_rim_plane(rim: &[Vec3]) -> Vec<Vec2> {
 struct CapPatch {
     uv: Option<Vec<Vec2>>,
     positions: Vec<Vec3>,
-    /// Target edge length at each vertex, in the measuring frame.
     scale: Vec<f32>,
     vertices: Vec<EditVertex>,
     parents: Vec<[usize; 2]>,
@@ -183,7 +177,6 @@ impl CapPatch {
         }
     }
 
-    /// Bisect each over-long interior edge once and repair the result; `false` when no edge split.
     fn bisect_pass(
         &mut self,
         cap_mesh: &mut CapMesh,
@@ -228,8 +221,7 @@ impl CapPatch {
         split_any
     }
 
-    /// Raise the target edge scale when the estimated interior count exceeds
-    /// [`CAP_INTERIOR_BUDGET`].
+    /// Raise the target edge scale to keep the interior count within [`CAP_INTERIOR_BUDGET`].
     fn rescale_for_budget(&mut self, rim_len: usize, initial: &[[usize; 3]]) {
         if rim_len < 3 {
             return;

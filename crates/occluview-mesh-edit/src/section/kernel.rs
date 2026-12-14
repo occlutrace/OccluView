@@ -1,9 +1,7 @@
-use glam::DVec3;
-
 use super::plane::SectionPlane;
 use super::stitch::{cmp_point, stitch};
+use glam::DVec3;
 
-/// Squared length below which a crossing is degenerate and dropped, in input units squared.
 const SEGMENT_MIN_SQ: f64 = 1.0e-9 * 1.0e-9;
 
 /// One connected contour where the plane crosses the mesh.
@@ -22,12 +20,7 @@ pub struct SectionResult {
     pub polylines: Vec<SectionPolyline>,
 }
 
-/// Intersect a triangle mesh with `plane`.
-///
-/// `positions` are `f32` triples and `indices` holds three vertex indices per
-/// triangle; a trailing partial triangle is ignored. A triangle with an
-/// out-of-range index or a non-finite vertex is skipped. A vertex exactly on
-/// the plane counts as on the positive side.
+/// Intersect a triangle mesh with `plane`; invalid vertices skip their triangle.
 #[must_use]
 pub fn plane_section(
     positions: &[[f32; 3]],
@@ -42,9 +35,7 @@ pub fn plane_section(
     )
 }
 
-/// Intersect with `normal · p = offset` in `f64`; `normal` is used as given and is
-/// unit length within the tolerance enforced by [`SectionPlane::new`]. Triangles
-/// with an out-of-range index or a non-finite position are skipped.
+/// Intersect with `normal · p = offset` in `f64`; `normal` must be unit length.
 pub(crate) fn plane_section_f64(
     positions: &[[f32; 3]],
     indices: &[u32],
@@ -61,15 +52,13 @@ pub(crate) fn plane_section_f64(
     stitch(segments)
 }
 
-/// The two unordered endpoints of one triangle-plane crossing.
 pub(super) struct Segment {
     pub(super) a: DVec3,
     pub(super) b: DVec3,
 }
 
-/// Crossing segment of a triangle that straddles the plane; `None` when all
-/// three vertices are on the same side, with on-plane counted positive.
-fn triangle_segment(
+/// Segment where one triangle straddles the plane; `proj >= offset` is the kept side.
+pub(super) fn triangle_segment(
     positions: &[[f32; 3]],
     tri: [u32; 3],
     normal: DVec3,
@@ -99,7 +88,7 @@ fn triangle_segment(
     })
 }
 
-fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
+pub(super) fn promote(positions: &[[f32; 3]], index: u32) -> Option<DVec3> {
     let index = usize::try_from(index).ok()?;
     let v = positions.get(index)?;
     let point = DVec3::new(f64::from(v[0]), f64::from(v[1]), f64::from(v[2]));
@@ -114,10 +103,8 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
         .unwrap_or(0)
 }
 
-/// Plane crossing on edge `from -> to`; an on-plane endpoint returns the stored
-/// vertex. Endpoints are ordered by [`cmp_point`] before interpolation, so either
-/// endpoint order yields the same point.
-#[expect(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
+/// Plane crossing on edge `from -> to`; on-plane endpoints return the stored vertex.
+#[allow(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {
         return from;

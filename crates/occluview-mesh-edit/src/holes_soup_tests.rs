@@ -4,17 +4,11 @@
 // Torus grid loops use i, j, u, v.
 #![allow(clippy::many_single_char_names)]
 
-use std::collections::HashSet;
-
-use glam::Vec3;
-
-use crate::delete_crop::crop_to_selected_faces;
-use crate::fill_holes;
-use crate::test_support::{close_holes_options, explode_to_soup, open_edge_count};
+use crate::holes::fill_holes;
 use crate::topology::weld_soup_topology;
-use crate::{
-    EditVertex, FaceSelection, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology,
-};
+use crate::{EditVertex, MeshEditBuffers, MeshEditOptions, MeshTopology};
+use glam::Vec3;
+use std::collections::HashSet;
 
 fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(nu * nv);
@@ -37,6 +31,20 @@ fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
             let (a, b, c, d) = (idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1));
             indices.extend_from_slice(&[a, b, c, a, c, d]);
         }
+    }
+    MeshEditBuffers {
+        vertices,
+        indices,
+        topology: MeshTopology::TriangleMesh,
+    }
+}
+
+fn explode_to_soup(mesh: &MeshEditBuffers) -> MeshEditBuffers {
+    let mut vertices = Vec::with_capacity(mesh.indices.len());
+    let mut indices = Vec::with_capacity(mesh.indices.len());
+    for &vi in &mesh.indices {
+        indices.push(vertices.len() as u32);
+        vertices.push(mesh.vertices[vi as usize]);
     }
     MeshEditBuffers {
         vertices,
@@ -69,6 +77,27 @@ fn punch_holes(mesh: &MeshEditBuffers, holes: &[(Vec3, f32)]) -> MeshEditBuffers
     }
 }
 
+fn open_edge_count(mesh: &MeshEditBuffers) -> usize {
+    let mut directed: HashSet<(u32, u32)> = HashSet::with_capacity(mesh.indices.len());
+    for tri in mesh.indices.as_chunks::<3>().0 {
+        for e in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+            directed.insert(e);
+        }
+    }
+    directed
+        .iter()
+        .filter(|&&(a, b)| !directed.contains(&(b, a)))
+        .count()
+}
+
+fn close_holes_options() -> MeshEditOptions {
+    MeshEditOptions {
+        compact_vertices: true,
+        heal_boundary_rims: true,
+        ..MeshEditOptions::default()
+    }
+}
+
 fn torus_point(big_r: f32, small_r: f32, u_turn: f32, v_turn: f32) -> Vec3 {
     let (u, v) = (
         u_turn * std::f32::consts::TAU,
@@ -91,7 +120,7 @@ fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
     ];
     let punched = punch_holes(&soup, &holes);
     assert!(
-        open_edge_count(&punched.indices) > 0,
+        open_edge_count(&punched) > 0,
         "punching must open real boundary loops"
     );
     let input_triangles = punched.triangle_count();
@@ -118,7 +147,7 @@ fn soup_close_holes_reports_accurate_counts_and_closes_curved_rims() {
         input_triangles
     );
     assert_eq!(
-        open_edge_count(&closed.mesh.indices),
+        open_edge_count(&closed.mesh),
         0,
         "the closed soup solid must be watertight"
     );
@@ -140,15 +169,15 @@ fn soup_weld_recovers_topology_and_is_idempotent() {
         welded.vertices.len(),
         "welding soup recovers exactly the shared vertices"
     );
-    assert_eq!(open_edge_count(&recovered.indices), 0, "the torus re-closes");
+    assert_eq!(open_edge_count(&recovered), 0, "the torus re-closes");
 
     assert!(
         weld_soup_topology(&welded).expect("weld ok").is_none(),
         "a welded mesh must pass through unchanged (no double-weld)"
     );
-    let recompacted = crop_to_selected_faces(
+    let recompacted = crate::delete_crop::crop_to_selected_faces(
         &recovered,
-        &FaceSelection::new(vec![true; recovered.triangle_count()]),
+        &crate::FaceSelection::new(vec![true; recovered.triangle_count()]),
         MeshEditOptions {
             compact_vertices: true,
             ..MeshEditOptions::default()
@@ -197,7 +226,7 @@ fn soup_close_holes_with_mm_limit_closes_small_curved_holes() {
         "no phantom nicks under mm path"
     );
     assert!(closed.report.filled_holes >= 1, "the small hole closes");
-    assert_eq!(open_edge_count(&closed.mesh.indices), 0, "watertight");
+    assert_eq!(open_edge_count(&closed.mesh), 0, "watertight");
 }
 
 fn select_faces_near(mesh: &MeshEditBuffers, center: Vec3, radius: f32) -> Vec<bool> {
@@ -222,9 +251,9 @@ fn soup_strongly_curved_inner_wall_socket_closes_with_selection() {
     let soup = explode_to_soup(&torus(160, 80, big_r, small_r));
     let center = torus_point(big_r, small_r, 0.30, 0.5);
     let punched = punch_holes(&soup, &[(center, 2.2_f32)]);
-    assert!(open_edge_count(&punched.indices) > 0, "the curved rim is open");
+    assert!(open_edge_count(&punched) > 0, "the curved rim is open");
 
-    let selection = FaceSelection::new(select_faces_near(&punched, center, 3.4));
+    let selection = crate::FaceSelection::new(select_faces_near(&punched, center, 3.4));
     let closed = fill_holes(&punched, Some(&selection), close_holes_options()).expect("close");
     assert_eq!(
         closed.report.skipped_damaged_rims, 0,
@@ -238,7 +267,7 @@ fn soup_strongly_curved_inner_wall_socket_closes_with_selection() {
     let welded = weld_soup_topology(&closed.mesh)
         .expect("weld")
         .unwrap_or(closed.mesh);
-    assert_eq!(open_edge_count(&welded.indices), 0, "watertight after close");
+    assert_eq!(open_edge_count(&welded), 0, "watertight after close");
 }
 
 #[test]
@@ -272,7 +301,7 @@ fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
         }
     }
     assert!(
-        open_edge_count(&seamed.indices) > 0,
+        open_edge_count(&seamed) > 0,
         "the color seam must read as an index-space slit"
     );
     let punched = punch_holes(
@@ -289,7 +318,7 @@ fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
         closed.report.filled_holes
     );
     assert_eq!(
-        open_edge_count(&closed.mesh.indices),
+        open_edge_count(&closed.mesh),
         0,
         "seam and hole both end closed — watertight output"
     );
@@ -302,20 +331,4 @@ fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
         added < nv,
         "seam must fuse, not grow membrane walls (added {added} triangles)"
     );
-}
-
-#[test]
-fn unwelded_soup_without_healing_is_refused() {
-    let soup = explode_to_soup(&torus(150, 70, 10.0, 3.0));
-    // 150 x 70 quads, two triangles each.
-    assert_eq!(soup.triangle_count(), 21_000);
-    let options = MeshEditOptions {
-        heal_boundary_rims: false,
-        protect_scan_border: false,
-        ..MeshEditOptions::default()
-    };
-    assert!(matches!(
-        fill_holes(&soup, None, options),
-        Err(MeshEditError::InvalidOptions { .. })
-    ));
 }

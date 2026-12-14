@@ -5,13 +5,13 @@ use std::collections::{HashMap, HashSet};
 
 use glam::Vec3;
 
-use super::region::MarkedFaces;
-use super::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
-use super::walk::{
-    split_loop_at_coincident_positions, walk_boundary_loop, BoundaryNextMap, DirectedEdgeOwners,
-    BoundaryWalk,
+use super::holes_region::MarkedFaces;
+use super::holes_walk::{
+    split_loop_at_coincident_positions, vertex_position, walk_boundary_loop, BoundaryNextMap,
+    DirectedEdgeOwners, BoundaryWalk,
 };
-use crate::{MeshEditBuffers, MeshEditError, MeshEditOptions};
+use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
+use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
 
 /// A rim must reach this share of the largest rim's perimeter to count as border.
 const BORDER_RIM_RATIO: f64 = 0.5;
@@ -56,8 +56,6 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
                     marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
-                // An open chain joins the rim that owns its stop vertex, or a new slot at
-                // the region edge; `rim_counted` charges each rim's partial skip once.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
                     None if at_edge => {
@@ -110,8 +108,6 @@ pub(super) fn border_perimeter_threshold(
     (largest * BORDER_RIM_RATIO).max(diagonal * BORDER_BBOX_FRACTION)
 }
 
-/// Bounding-box diagonal of the vertices the indices reference, in millimeters; `0.0`
-/// when none is referenced or the diagonal is not finite.
 fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     let mut referenced = vec![false; mesh.vertices.len()];
     for &index in &mesh.indices {
@@ -162,19 +158,14 @@ pub(super) fn rim_exceeds_size_cap(
         .is_some_and(|limit_mm| perimeter_mm > f64::from(limit_mm))
 }
 
-/// How a mark relates to a rim.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum RimHold {
-    /// At least half the rim's edges marked and every owning face inside the region.
     Held,
-    /// At least one edge marked, but fewer than half marked or an owner outside the region.
     Partial,
-    /// No rim edge marked.
     Untouched,
 }
 
-/// Whether the mark holds a rim: at least half its edges marked and every owning face
-/// inside the region. A rim edge without an owning face counts as unmarked.
+/// Whether the mark holds a rim: half its edges marked and every owner inside.
 pub(super) fn rim_hold(
     boundary_loop: &[usize],
     owner_by_edge: &DirectedEdgeOwners,
@@ -191,9 +182,9 @@ pub(super) fn rim_hold(
         marked += usize::from(mark.is_marked(owner));
         out_of_reach |= !mark.is_inside(owner);
     }
-    // At least half, in integers to stay exact.
     if marked == 0 {
         RimHold::Untouched
+    // `marked / loop_len >= 0.5`, in integers to stay exact.
     } else if out_of_reach || 2 * marked < loop_len {
         RimHold::Partial
     } else {
@@ -205,15 +196,14 @@ fn rim_perimeter_mm(mesh: &MeshEditBuffers, boundary_loop: &[usize]) -> Result<f
     let loop_len = boundary_loop.len();
     let mut perimeter = 0.0_f64;
     for index in 0..loop_len {
-        let current = mesh.vertex_position(boundary_loop[index])?;
-        let next = mesh.vertex_position(boundary_loop[(index + 1) % loop_len])?;
+        let current = vertex_position(mesh, boundary_loop[index])?;
+        let next = vertex_position(mesh, boundary_loop[(index + 1) % loop_len])?;
         perimeter += f64::from((current - next).length());
     }
     Ok(perimeter)
 }
 
-/// Refuse a large triangle soup: filling one whose corners are not shared is quadratic.
-/// Runs only for meshes of at least `SOUP_MIN_TRIANGLES` triangles.
+/// Refuse a large triangle soup whose corners are not shared: filling it is quadratic.
 pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEditError> {
     let triangles = mesh.triangle_count();
     const SOUP_MIN_TRIANGLES: usize = 20_000;
@@ -232,7 +222,6 @@ pub(super) fn ensure_weldable_soup(mesh: &MeshEditBuffers) -> Result<(), MeshEdi
             distinct += 1;
         }
     }
-    // Refuse once the distinct referenced vertices reach half the index count.
     if distinct.saturating_mul(2) < mesh.indices.len() {
         return Ok(());
     }
