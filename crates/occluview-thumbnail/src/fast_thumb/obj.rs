@@ -1,7 +1,12 @@
-use super::{
-    sample_stride, FormatError, Mesh, MeshBuilder, Ordering, RobustBoundsSampler,
-    SurfaceGridCluster, Vec3, Vertex, CLUSTER_GRID_CELLS, FAST_POINT_CLOUD_TARGET,
-    ROBUST_BOUNDS_SAMPLE_LIMIT,
+use std::cmp::Ordering;
+
+use glam::Vec3;
+use occluview_core::{Mesh, MeshBuilder, Vertex};
+use occluview_formats::FormatError;
+
+use super::cluster::{
+    sample_stride, RobustBoundsSampler, SurfaceGridCluster, CLUSTER_GRID_CELLS,
+    FAST_POINT_CLOUD_TARGET, ROBUST_BOUNDS_SAMPLE_LIMIT,
 };
 
 pub(super) fn fast_obj_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
@@ -158,7 +163,7 @@ fn sampled_obj_point_cloud(source_vertices: &[Vertex]) -> Result<Mesh, FormatErr
         .reserve(source_vertices.len().div_ceil(stride), 0);
 
     for (index, vertex) in source_vertices.iter().copied().enumerate() {
-        if index % stride == 0 {
+        if index % stride == 0 && vertex.position.iter().all(|value| value.is_finite()) {
             let _ = builder.push_vertex(vertex);
         }
     }
@@ -185,6 +190,8 @@ fn obj_vertex_from_tokens<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Opt
     Some(vertex)
 }
 
+/// OBJ color tokens are byte values in `0..=255` or normalized floats in
+/// `0.0..=1.0`, and both become one RGBA8 channel.
 fn parse_obj_color_channel(token: &str) -> Option<u8> {
     if let Ok(value) = token.parse::<i32>() {
         return Some(value.clamp(0, 255) as u8);

@@ -6,8 +6,8 @@
 //! `unsafe`.
 //!
 //! [`surface::Soup`] is a borrowed mesh view. [`surface::SurfaceIndex`] builds an
-//! exact nearest-triangle index in a private `f64` frame and answers queries with
-//! a source-id tie-break. [`surface::GeometryControl`] carries cancellation, a
+//! exact nearest-triangle index in `f64` and answers queries in its build frame
+//! with a source-id tie-break. [`surface::GeometryControl`] carries cancellation, a
 //! wall-clock deadline, work ceilings and resident-byte admission.
 //! [`surface::BuildOutcome`] and [`surface::QueryOutcome`] report stops.
 //! [`TipStamp`] and its weight functions define the sculpt tip falloffs.
@@ -26,12 +26,12 @@ pub use sculpt_field::{
 /// Triangle-surface queries: mesh view, nearest-surface index, cancellation flag.
 pub mod surface;
 
-/// Average a coincident-position normal run. A slot left as `Vec3::ZERO` means
-/// the caller keeps that member's source normal.
+/// Average a coincident-position normal run into `out`, which must have at least
+/// `member_count` slots; only those slots are written. A slot the average cannot
+/// improve keeps its existing value, so a caller that prefills with `Vec3::ZERO`
+/// keeps that member's source normal.
 ///
-/// `source_normal` must return unit-length vectors or `Vec3::ZERO`; `out` is
-/// indexed like `source_normal`. A slot whose source is zero or whose summed
-/// direction cancels keeps its existing value. Above
+/// `source_normal` must return unit-length vectors or `Vec3::ZERO`. Above
 /// [`MAX_PAIRWISE_DUPLICATE_GROUP`] members, a group that needs more than
 /// [`MAX_DUPLICATE_CLUSTERS`] directions is left untouched.
 pub fn average_duplicate_normal_group(
@@ -173,10 +173,14 @@ fn position_lane_key(value: f32) -> i32 {
     }
 }
 
-/// Area-weighted vertex normals; degenerate facets leave zero.
+/// Summed area-weighted face normals. Each triangle adds `(b - a) x (c - a)` to
+/// its three corners, so the result is not normalized; callers that need unit
+/// normals normalize the nonzero entries.
 ///
 /// Triangles with an out-of-range index or a missing position from `position`
-/// are skipped. The result has `vertex_count` entries.
+/// are skipped, as is a trailing partial index triple. Degenerate facets add
+/// nothing, so a vertex with no contributing facet stays `Vec3::ZERO`. The
+/// result has `vertex_count` entries.
 #[must_use]
 pub fn accumulate_smooth_normals(
     vertex_count: usize,

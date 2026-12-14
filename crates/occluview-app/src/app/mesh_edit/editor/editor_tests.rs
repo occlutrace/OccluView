@@ -250,3 +250,51 @@ fn whole_selection_refusal_is_visible_from_panel_and_menu() {
         }
     }
 }
+
+#[test]
+fn delete_shortcut_does_not_remove_faces_from_the_sculpt_tab() {
+    for (tab, expected_triangles, expected_undo) in [
+        (mesh_editor::EditorTab::Sculpt, 2, 0),
+        (mesh_editor::EditorTab::EditMesh, 1, 1),
+    ] {
+        let ctx = egui::Context::default();
+        let (mut app, _) = scene_with_marked_faces(&ctx);
+        let Some(mut context) = app.active_context() else {
+            panic!("active scene");
+        };
+        context.tools.editor_tab = tab;
+        let raw = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Delete,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        ctx.run_ui(raw, |ui| {
+            context.handle_edit_shortcuts_unguarded(ui.ctx());
+        })
+        .drop_without_applying_deltas();
+
+        assert_eq!(
+            context
+                .document
+                .scene
+                .as_ref()
+                .map(|scene| scene
+                    .meshes()
+                    .iter()
+                    .map(|entry| entry.mesh.triangle_count())
+                    .collect::<Vec<_>>()),
+            Some(vec![expected_triangles, expected_triangles]),
+            "{tab:?}"
+        );
+        assert_eq!(
+            context.document.edit_mode.undo_len(),
+            expected_undo,
+            "{tab:?}"
+        );
+    }
+}

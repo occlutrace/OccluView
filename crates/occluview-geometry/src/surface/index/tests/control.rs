@@ -177,6 +177,25 @@ fn local_query_stop_does_not_poison_later_exact_queries() {
 }
 
 #[test]
+fn cancelled_query_control_makes_nearest_return_none() {
+    let (positions, indices) = plane(4, 1.);
+    let mut index = SurfaceIndex::build(soup(&positions, &indices)).unwrap();
+    let cancel = CancelFlag::new();
+    index.set_query_control(GeometryControl::new(
+        cancel.clone(),
+        Duration::from_secs(10),
+        GeometryLimits::default(),
+    ));
+    let point = DVec3::new(1.5, 1.5, 1.);
+    assert!(index.nearest(point, 2.).is_some());
+    cancel.cancel();
+    assert!(
+        index.nearest(point, 2.).is_none(),
+        "a stopped query control must yield no hit, not a best-so-far hit"
+    );
+}
+
+#[test]
 fn per_query_test_cap_does_not_stop_the_shared_control() {
     let positions = [0., 0., 0., 10., 0., 0., 0., 10., 0.];
     let indices: Vec<u32> = (0..4_000).flat_map(|_| [0, 1, 2]).collect();
@@ -271,7 +290,7 @@ fn deadline_and_work_caps_are_honest_in_builds() {
     }
 }
 
-/// How many times a cancel that arrived too late is repeated.
+/// Attempts allowed for a cancellation to land at one operation boundary.
 const CANCEL_ATTEMPTS: usize = 16;
 
 /// Run `work` while a thread cancels it once `due` holds; returns the delay after cancel.

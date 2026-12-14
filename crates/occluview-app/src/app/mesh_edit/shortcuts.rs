@@ -1,3 +1,4 @@
+use super::super::mesh_editor_overlay::EditorTab;
 use super::super::workspace::history::HistoryDirection;
 use super::super::{egui, LayerContextAction, SceneContext};
 
@@ -34,6 +35,7 @@ impl SceneContext<'_> {
         }
 
         let delete_pressed = self.document.edit_mode.has_active_session()
+            && self.tools.editor_tab == EditorTab::EditMesh
             && self.document.scene.as_ref().is_some_and(|scene| {
                 self.document.edit_mode.visible_selected_face_count(scene) > 0
             })

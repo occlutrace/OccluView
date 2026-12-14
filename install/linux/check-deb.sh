@@ -101,7 +101,6 @@ for deb in "$@"; do
   require_path "$root" "usr/share/icons/hicolor/scalable/mimetypes/model-obj.svg"
   require_path "$root" "usr/share/icons/hicolor/scalable/mimetypes/model-gltf-binary.svg"
   require_path "$root" "usr/share/icons/hicolor/scalable/mimetypes/application-x-ply.svg"
-  require_path "$root" \
   require_path "$root" "usr/share/doc/occluview/README.md"
   require_path "$root" "usr/share/doc/occluview/copyright"
   require_path "$root" "usr/share/doc/occluview/changelog.gz"

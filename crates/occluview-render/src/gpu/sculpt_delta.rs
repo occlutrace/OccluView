@@ -1,14 +1,20 @@
+//! Incremental vertex, index and wireframe writes for a sculpt topology delta.
+//! A delta is validated against the live buffer counts before any bytes move;
+//! stale, unsorted or out-of-range updates return `None`.
+
 use super::{wireframe_indices_for_triangle_mesh, GpuMesh};
 use crate::offscreen::{SculptBufferUpdateStats, SculptTopologyDelta};
 use occluview_core::Vertex;
 use std::mem::size_of;
 
+/// Full vertex and index arrays for one triangle mesh plus the wireframe flag.
 pub(crate) struct SculptGeometry<'a> {
     pub(crate) vertices: &'a [Vertex],
     pub(crate) indices: &'a [u32],
     pub(crate) draw_wireframe: bool,
 }
 
+/// Counts and byte sizes validated against one `SculptTopologyDelta`.
 struct SculptDeltaLayout {
     vertex_count: u32,
     live_index_count: u32,
@@ -24,7 +30,12 @@ struct SculptDeltaLayout {
     wireframe_index_count: u32,
     draw_wireframe: bool,
 }
+
 impl GpuMesh {
+    /// Apply `delta` to the current vertex, index and wireframe buffers.
+    ///
+    /// Returns `None` when `delta` is stale for the live counts, an update is
+    /// out of order or out of range, or a buffer cannot grow within the device limit.
     pub(crate) fn write_sculpt_delta(
         &mut self,
         device: &wgpu::Device,
@@ -41,6 +52,7 @@ impl GpuMesh {
         Some(stats)
     }
 
+    /// Validate `delta` and derive buffer sizes; `None` when it cannot be applied.
     fn sculpt_delta_layout(
         &self,
         delta: &SculptTopologyDelta,
@@ -124,6 +136,7 @@ impl GpuMesh {
         })
     }
 
+    /// Grow the vertex, index and wireframe buffers to `layout`, copying the live bytes.
     fn ensure_sculpt_delta_capacity(
         &mut self,
         device: &wgpu::Device,
@@ -156,6 +169,7 @@ impl GpuMesh {
         Some(stats)
     }
 
+    /// Write appended vertices, moved vertices, changed faces and, when shrinking, the degenerate tail.
     fn upload_sculpt_delta(
         &mut self,
         queue: &wgpu::Queue,
@@ -202,6 +216,10 @@ impl GpuMesh {
         }
     }
 
+    /// Replace the full vertex and index buffers from a published sculpt pose.
+    ///
+    /// Returns `None` when the indices are empty, not a multiple of three or out
+    /// of range, or a buffer cannot grow within the device limit.
     pub(crate) fn write_sculpt_geometry(
         &mut self,
         device: &wgpu::Device,
@@ -344,6 +362,7 @@ impl GpuMesh {
     }
 }
 
+/// Double capacity until `required_bytes` fits, copy up to `copy_bytes`, and refuse sizes above the device limit.
 #[allow(clippy::too_many_arguments)]
 fn grow_buffer(
     device: &wgpu::Device,

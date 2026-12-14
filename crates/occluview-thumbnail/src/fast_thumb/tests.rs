@@ -1,6 +1,10 @@
-use super::cluster::robust_axis_range;
-use super::*;
 use std::io::Write;
+
+use glam::Vec3;
+use occluview_formats::FormatError;
+
+use super::cluster::{robust_axis_range, RobustBoundsSampler, CLUSTER_GRID_CELLS};
+use super::*;
 
 #[test]
 fn fast_obj_refuses_the_minimum_signed_face_index_without_panicking() {
@@ -224,6 +228,20 @@ v 0 1 0 0.5 0.25 0.0
 }
 
 #[test]
+fn obj_point_cloud_fast_path_skips_non_finite_positions() {
+    let bytes = b"v 0 0 0\nv nan 0 0\nv 1 0 0\n";
+
+    let mesh = fast_obj_thumbnail_mesh(bytes).expect("fast OBJ point cloud");
+
+    assert!(mesh.is_point_cloud());
+    assert_eq!(mesh.vertices().len(), 2);
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.position.iter().all(|value| value.is_finite())));
+}
+
+#[test]
 fn obj_fast_path_declines_when_declared_faces_are_all_degenerate() {
     let bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 1 1\nf 2 2 2\n";
     assert!(matches!(
@@ -254,6 +272,53 @@ end_header
     assert!(mesh.is_point_cloud());
     assert_eq!(mesh.vertices().len(), 3);
     assert_eq!(mesh.vertices()[1].color, [200, 180, 120, 255]);
+}
+
+#[test]
+fn ply_ascii_point_cloud_fast_path_skips_non_finite_positions() {
+    let bytes = br"ply
+format ascii 1.0
+element vertex 3
+property float x
+property float y
+property float z
+end_header
+0 0 0
+nan 0 0
+1 0 0
+";
+
+    let mesh = fast_ply_thumbnail_mesh(bytes).expect("fast PLY point cloud");
+
+    assert_eq!(mesh.vertices().len(), 2);
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.position.iter().all(|value| value.is_finite())));
+}
+
+#[test]
+fn ply_binary_point_cloud_fast_path_skips_non_finite_positions() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\nelement vertex 3\n\
+property float x\nproperty float y\nproperty float z\nend_header\n"
+        .to_vec();
+    for position in [
+        [f32::NAN, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+    ] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+
+    let mesh = fast_ply_thumbnail_mesh(&bytes).expect("fast binary PLY point cloud");
+
+    assert_eq!(mesh.vertices().len(), 2);
+    assert!(mesh
+        .vertices()
+        .iter()
+        .all(|vertex| vertex.position.iter().all(|value| value.is_finite())));
 }
 
 #[test]

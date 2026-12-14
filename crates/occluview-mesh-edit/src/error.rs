@@ -145,34 +145,6 @@ pub enum BridgeSplitError {
 mod tests {
     use super::*;
 
-    fn mesh_edit_variant_name(error: &MeshEditError) -> &'static str {
-        match error {
-            MeshEditError::UnsupportedPointCloud => "UnsupportedPointCloud",
-            MeshEditError::InvalidSelectionLength { .. } => "InvalidSelectionLength",
-            MeshEditError::MalformedMesh { .. } => "MalformedMesh",
-            MeshEditError::InvalidOptions { .. } => "InvalidOptions",
-        }
-    }
-
-    fn bridge_split_variant_name(error: &BridgeSplitError) -> &'static str {
-        match error {
-            BridgeSplitError::Mesh(_) => "Mesh",
-            BridgeSplitError::InvalidRequest { .. } => "InvalidRequest",
-            BridgeSplitError::EmptyInput => "EmptyInput",
-            BridgeSplitError::DegenerateInput { .. } => "DegenerateInput",
-            BridgeSplitError::DisconnectedInput { .. } => "DisconnectedInput",
-            BridgeSplitError::OpenOrNonManifold { .. } => "OpenOrNonManifold",
-            BridgeSplitError::NoIntersection => "NoIntersection",
-            BridgeSplitError::TangentContact => "TangentContact",
-            BridgeSplitError::DiscLimitExceeded { .. } => "DiscLimitExceeded",
-            BridgeSplitError::DiscTooSmall { .. } => "DiscTooSmall",
-            BridgeSplitError::DamagedCutRim { .. } => "DamagedCutRim",
-            BridgeSplitError::CapFailed { .. } => "CapFailed",
-            BridgeSplitError::InvalidOutput { .. } => "InvalidOutput",
-            BridgeSplitError::SeparationViolation { .. } => "SeparationViolation",
-        }
-    }
-
     #[test]
     fn every_mesh_edit_error_variant_renders_an_operator_message() {
         let variants = [
@@ -189,7 +161,6 @@ mod tests {
             },
         ];
         for variant in &variants {
-            assert!(!mesh_edit_variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
@@ -241,7 +212,6 @@ mod tests {
             },
         ];
         for variant in &variants {
-            assert!(!bridge_split_variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(

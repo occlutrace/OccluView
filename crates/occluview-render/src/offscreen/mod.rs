@@ -1,5 +1,12 @@
 //! Headless render-to-texture for the thumbnail worker, preview pane and app
-//! fallback viewport. RGBA8 output in framebuffer order.
+//! fallback viewport.
+//!
+//! `Offscreen` owns a `Renderer` and the fallback bind groups. Each render call
+//! clears the target, draws and copies it into a mapped buffer. The returned
+//! pixels are RGBA8, four bytes per pixel, row-major from the top row, with the
+//! 256-byte row padding removed. Construction either probes hardware or forces
+//! the software fallback, and the `_with_deadline` methods bound the render and
+//! readback with a [`RenderDeadline`].
 
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
@@ -134,7 +141,8 @@ impl Offscreen {
         }
     }
 
-    /// Draw a known triangle and report whether any of it reached the target.
+    /// Render a 16x16 thumbnail of a known triangle and report whether any pixel
+    /// is non-transparent. Returns `false` when the render fails.
     #[must_use]
     pub async fn can_draw_with_deadline(&self, deadline: RenderDeadline) -> bool {
         use glam::Vec3;
@@ -163,7 +171,7 @@ impl Offscreen {
             .is_ok_and(|pixels| pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0))
     }
 
-    /// Report whether a known triangle reaches the target, with no deadline.
+    /// Render the probe triangle with an unbounded deadline and report the result.
     #[must_use]
     pub async fn can_draw(&self) -> bool {
         self.can_draw_with_deadline(RenderDeadline::unbounded())

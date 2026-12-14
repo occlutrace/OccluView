@@ -94,7 +94,12 @@ impl SculptSession {
         }
     }
 
-    pub(in crate::sculpt_session) fn clamp_step_at(&self, group: u32, here: DVec3, proposed: DVec3) -> DVec3 {
+    pub(in crate::sculpt_session) fn clamp_step_at(
+        &self,
+        group: u32,
+        here: DVec3,
+        proposed: DVec3,
+    ) -> DVec3 {
         self.clamp_step_scaled(group, here, proposed, 1.0)
     }
 

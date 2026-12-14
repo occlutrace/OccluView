@@ -18,13 +18,6 @@ pub enum ThumbnailError {
 mod error_contract {
     use super::*;
 
-    fn variant_name(error: &ThumbnailError) -> &'static str {
-        match error {
-            ThumbnailError::Format(_) => "Format",
-            ThumbnailError::Render(_) => "Render",
-        }
-    }
-
     #[test]
     fn every_thumbnail_error_variant_renders_an_operator_message() {
         let variants = [
@@ -34,7 +27,6 @@ mod error_contract {
             ThumbnailError::Render(occluview_render::RenderError::NoAdapter),
         ];
         for variant in &variants {
-            assert!(!variant_name(variant).is_empty());
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(

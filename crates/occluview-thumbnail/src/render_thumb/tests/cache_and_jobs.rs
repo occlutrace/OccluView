@@ -721,7 +721,7 @@ fn oversize_obj_stream_returns_placeholder_via_size_guard_before_parser() {
     let result = render_thumbnail_bytes(Some("obj"), &bytes, ThumbnailSpec::default());
     assert!(matches!(
         result,
-        Err(ThumbnailError::Format(FormatError::Malformed { .. }))
+        Err(ThumbnailError::Format(FormatError::TooLarge { .. }))
     ));
 
     let spec = ThumbnailSpec {

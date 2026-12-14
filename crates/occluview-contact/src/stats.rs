@@ -1,10 +1,11 @@
-//! Corner-weighted contact area, clustered patches, and deepest normal-projected
+//! Corner-weighted contact area, contact clusters, and deepest normal-projected
 //! penetration. The X split is against the subject's finite-vertex mean, not an
 //! anatomical axis.
 
 use glam::DVec3;
 
 use crate::components::connected_components;
+use crate::narrow::to_u32;
 use crate::NO_CONTACT_MM;
 
 /// A finite corner value at or below this counts as touching, in millimeters;
@@ -143,7 +144,25 @@ fn to_f64(value: usize) -> f64 {
     value as f64
 }
 
-/// A count narrowed for the panel, saturating rather than wrapping.
-fn to_u32(value: usize) -> u32 {
-    u32::try_from(value).unwrap_or(u32::MAX)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shape_mismatch_returns_the_default() {
+        let positions = [0.0; 9];
+        let indices = [0, 1, 2];
+        assert_eq!(
+            compute_contact_stats(&positions, &indices, &[0.0; 2]),
+            ContactStats::default()
+        );
+        assert_eq!(
+            compute_contact_stats(&positions, &[0, 1], &[0.0; 3]),
+            ContactStats::default()
+        );
+        assert_eq!(
+            compute_contact_stats(&[0.0; 8], &indices, &[0.0; 3]),
+            ContactStats::default()
+        );
+    }
 }

@@ -10,7 +10,10 @@ use serde::{Deserialize, Deserializer};
 
 use super::schema;
 
+// First Vec growth allocates four slots for elements up to 1 KiB.
 const VEC_FIRST_CAPACITY: u64 = 4;
+// std::collections::BTreeMap nodes hold up to 2 * B - 1 key/value pairs and
+// 2 * B children, with B = 6 in the standard library.
 const BTREE_DEGREE: u64 = 6;
 const BTREE_MAX_KEYS: u64 = 2 * BTREE_DEGREE - 1;
 const BTREE_MIN_NON_ROOT_KEYS: u64 = BTREE_DEGREE - 1;
@@ -69,6 +72,8 @@ impl EstimateBudget {
         Ok(())
     }
 
+    /// Charge one element slot; after the first allocation, capacity doubling
+    /// leaves at most two slots per element.
     fn charge_vec_slot<E: de::Error>(&mut self, element_bytes: u64, index: u64) -> Result<(), E> {
         let slots = if index == 0 { VEC_FIRST_CAPACITY } else { 2 };
         self.charge(element_bytes.saturating_mul(slots))
@@ -515,7 +520,6 @@ impl<'de> Visitor<'de> for ScanVisitor<'_> {
             Schema::Object(_) => Err(<A::Error as de::Error>::custom(
                 "glTF records must use JSON objects",
             )),
-            Schema::FixedF32Array => Self::skip_sequence(sequence),
             _ => Self::skip_sequence(sequence),
         }
     }

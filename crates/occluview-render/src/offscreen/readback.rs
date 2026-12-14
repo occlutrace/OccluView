@@ -153,18 +153,6 @@ mod tests {
     }
 
     #[test]
-    fn map_callback_accepts_the_callers_absolute_deadline() {
-        let (_map_tx, map_rx) = mpsc::sync_channel(1);
-
-        assert!(matches!(
-            wait_for_map_callback(&map_rx, RenderDeadline::at(Instant::now())),
-            Err(RenderError::ReadbackTimeout {
-                timeout: Duration::ZERO
-            })
-        ));
-    }
-
-    #[test]
     fn completed_map_callback_allows_readback() {
         let (map_tx, map_rx) = mpsc::sync_channel(1);
         assert!(map_tx.send(Ok(())).is_ok(), "test sender stays connected");

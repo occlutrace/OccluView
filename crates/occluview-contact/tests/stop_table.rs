@@ -24,7 +24,8 @@ fn the_table_is_the_shape_the_shader_reads() {
             pair[1][0]
         );
     }
-    // `gap` is reserved and stays zero; the shader's two gap edges arrive as `ramp[2]` and `ramp[3]`.
+    // `gap` is reserved and stays zero; the shader's two gap edges arrive as
+    // `ramp[2]` and `ramp[3]`.
     assert_eq!(table.gap, [0.0, 0.0]);
     // The ramp restates the stops' ends and the law's gate.
     let far = table.stops[0][0];
@@ -42,6 +43,21 @@ fn the_table_is_the_shape_the_shader_reads() {
     );
     assert!((f64::from(table.ramp[2]) - TIGHTNESS.paint_far_mm).abs() < 1e-6);
     assert!((f64::from(table.ramp[3]) - TIGHTNESS.far_fade_mm).abs() < 1e-6);
+}
+
+#[test]
+fn the_ramp_puts_the_paint_gate_before_the_feather() {
+    let table = ContactScale::new(&CLINICAL, CLINICAL.load_mm).stop_table();
+    assert!(
+        (f64::from(table.ramp[2]) - CLINICAL.paint_far_mm).abs() < 1e-6,
+        "ramp[2] is the paint gate, not the feather: {}",
+        table.ramp[2]
+    );
+    assert!(
+        (f64::from(table.ramp[3]) - CLINICAL.far_fade_mm).abs() < 1e-6,
+        "ramp[3] is the feather width, not the paint gate: {}",
+        table.ramp[3]
+    );
 }
 
 #[test]
