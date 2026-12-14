@@ -263,3 +263,18 @@ fn an_ascii_face_element_with_no_property_is_refused() {
         "unexpected refusal: {error}"
     );
 }
+
+#[test]
+fn ascii_face_index_past_the_vertex_count_is_refused() {
+    let ply = b"ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 9\n";
+    let parsed = header::parse(ply).expect("header");
+    let err = read(&parsed).unwrap_err();
+    assert!(matches!(
+        err,
+        FormatError::Core(occluview_core::CoreError::IndexOutOfRange {
+            at_index: 2,
+            value: 9,
+            vertex_count: 3
+        })
+    ));
+}

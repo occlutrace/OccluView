@@ -1,6 +1,7 @@
 //! OFF reader: ASCII OFF and Geomview binary OFF, n-gons fan-triangulated.
 
-// Counts are checked i32 values; coordinates are rejected unless finite.
+// Counts are nonnegative integers bounded by the admitted input; coordinates
+// are checked in the f32 range before narrowing.
 #![allow(clippy::cast_possible_truncation)]
 
 mod ascii;

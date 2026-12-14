@@ -57,22 +57,16 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
             .map_err(|_| malformed_ascii("bad edge count"))?;
     }
 
-    let mut positions: Vec<Vec3> =
-        Vec::with_capacity(bounded_capacity::<Vec3>(v_count, bytes.len()));
+    let mut builder = MeshBuilder::new()
+        .with_name("OFF")
+        .from_input_of(bytes.len());
     let mut lexer = Lexer::new(lines);
 
     for _ in 0..v_count {
         let x = lexer.next_f32()?;
         let y = lexer.next_f32()?;
         let z = lexer.next_f32()?;
-        positions.push(Vec3::new(x, y, z));
-    }
-
-    let mut builder = MeshBuilder::new()
-        .with_name("OFF")
-        .from_input_of(bytes.len());
-    for p in &positions {
-        builder.push_vertex(Vertex::at(*p));
+        builder.push_vertex(Vertex::at(Vec3::new(x, y, z)));
     }
 
     for _ in 0..f_count {
@@ -114,14 +108,14 @@ pub(super) fn read_ascii(bytes: &[u8]) -> Result<Mesh, FormatError> {
 /// Whitespace-split token stream; skips comments and blank lines.
 struct Lexer<'a> {
     lines: std::str::Lines<'a>,
-    tokens: std::vec::IntoIter<&'a str>,
+    tokens: std::str::SplitWhitespace<'a>,
 }
 
 impl<'a> Lexer<'a> {
     fn new(lines: std::str::Lines<'a>) -> Self {
         Self {
             lines,
-            tokens: Vec::new().into_iter(),
+            tokens: "".split_whitespace(),
         }
     }
 
@@ -154,7 +148,7 @@ impl<'a> Lexer<'a> {
             if trimmed.is_empty() || trimmed.starts_with('#') {
                 continue;
             }
-            self.tokens = trimmed.split_whitespace().collect::<Vec<_>>().into_iter();
+            self.tokens = trimmed.split_whitespace();
         }
     }
 }

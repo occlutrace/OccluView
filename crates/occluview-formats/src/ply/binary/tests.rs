@@ -271,3 +271,34 @@ fn binary_face_element_before_vertices_keeps_its_coordinates() {
         assert_eq!(mesh.vertices()[2].uv, [0.0, 1.0], "{endian:?}");
     }
 }
+
+#[test]
+fn binary_face_index_past_the_vertex_count_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element vertex 3\n\
+                      property float x\nproperty float y\nproperty float z\n\
+                      element face 1\n\
+                      property list uchar int vertex_indices\n\
+                      end_header\n"
+        .to_vec();
+    for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        for component in position {
+            bytes.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    bytes.push(3);
+    for index in [0_i32, 1, 9] {
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+
+    let parsed = header::parse(&bytes).expect("header");
+    let err = read_le(&parsed).unwrap_err();
+    assert!(matches!(
+        err,
+        FormatError::Core(occluview_core::CoreError::IndexOutOfRange {
+            at_index: 2,
+            value: 9,
+            vertex_count: 3
+        })
+    ));
+}
