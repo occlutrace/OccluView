@@ -1,6 +1,4 @@
 //! Fixtures shared by the bridge-split test files; each file owns one subject.
-//!
-//! `clip`, `hostile`, `manifold` and `preflight` import the helpers below through `super`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
