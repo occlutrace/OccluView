@@ -13,8 +13,7 @@ pub(crate) const MIN_BRIDGE_SPLIT_KERF_MM: f32 = 0.01;
 pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
 
 /// Shares Cut's disc radius bound.
-const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 =
-    crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
+const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 = crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
 /// Clamps a requested kerf, in millimeters, to the inclusive range
 /// `MIN_BRIDGE_SPLIT_KERF_MM..=MAX_BRIDGE_SPLIT_KERF_MM`; a non-finite value
