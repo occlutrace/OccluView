@@ -29,13 +29,14 @@ use super::{
     validate_selection_against_triangle_count, EditVertex, FaceSelection, MeshEditBuffers,
     MeshEditError, MeshEditOptions, MeshEditResult,
 };
+use crate::attributes::surviving_vertex_indices;
 use self::cap_emit::{Caps, LoopFillContext, triangulate_loop};
 use self::gate::{
     border_perimeter_threshold, collect_boundary_loops, ensure_weldable_soup,
     rim_exceeds_size_cap, rim_hold, MarkedCorners, RimHold,
 };
 use self::region::{hole_leftovers, MarkedFaces, MarkedRegion};
-use self::report::{finalize_fill_result, surviving_vertex_indices, unchanged_fill_result};
+use self::report::{finalize_fill_result, unchanged_fill_result};
 use self::trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
 
 /// Edge-count floor for face-selection fills: the limit is

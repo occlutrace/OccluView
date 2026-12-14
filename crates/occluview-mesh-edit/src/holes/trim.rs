@@ -1,5 +1,5 @@
-//! Rim trimming: remove rim-tip faces and the unmarked pieces a hole contains, then drop
-//! their triangles.
+//! Rim trimming: remove rim teeth and the rags a hole contains, then drop their
+//! triangles.
 
 use glam::Vec3;
 
@@ -43,15 +43,15 @@ pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     (lo, hi)
 }
 
-/// One rim about to be capped, with its teeth and debris removed.
+/// One rim about to be capped, with its teeth and rags removed.
 pub(super) struct TrimmedRim {
-    /// Rim vertices after tip removal.
+    /// Rim vertices after tooth removal.
     pub(super) vertices: Vec<usize>,
     /// Input face indices removed with this rim.
     pub(super) removed_faces: Vec<usize>,
 }
 
-/// The rims about to be capped, and the mesh with their teeth and debris gone.
+/// The rims about to be capped, and the mesh with their teeth and rags gone.
 pub(super) struct TrimmedRims {
     /// The input mesh with every removed face dropped.
     pub(super) mesh: MeshEditBuffers,
@@ -59,24 +59,25 @@ pub(super) struct TrimmedRims {
     pub(super) rims: Vec<TrimmedRim>,
 }
 
-/// Take teeth off the rims and loose pieces out of their holes in one round.
+/// Take teeth off the rims and rags out of their holes in one round.
 /// A rim on a loose piece inside another rim's hole is not capped.
+/// `rims` are closed chains of at least three indices on `mesh`.
 pub(super) fn trim_rim_teeth(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
     owner_by_edge: &DirectedEdgeOwners,
     mark: Option<&MarkedFaces>,
 ) -> TrimmedRims {
-    let debris = mark.map(|mark| debris_by_rim(mesh, rims, mark));
+    let rags = mark.map(|mark| rags_by_rim(mesh, rims, mark));
     let mut rims: Vec<TrimmedRim> = rims
         .iter()
         .enumerate()
-        .filter(|&(slot, _)| debris.as_ref().is_none_or(|debris| debris[slot].is_some()))
+        .filter(|&(slot, _)| rags.as_ref().is_none_or(|rags| rags[slot].is_some()))
         .map(|(slot, rim)| {
             let rim_len = rim.len();
             let owner = |index: usize| owner_by_edge.owner(rim[index], rim[(index + 1) % rim_len]);
-            // A tip is one face owning two rim edges in a row, with surface behind it.
-            let tip_of: Vec<Option<usize>> = (0..rim_len)
+            // A tooth is one face owning two rim edges in a row, with surface behind it.
+            let tooth_of: Vec<Option<usize>> = (0..rim_len)
                 .map(|index| {
                     let face =
                         owner(index).filter(|&face| owner((index + 1) % rim_len) == Some(face))?;
@@ -87,46 +88,46 @@ pub(super) fn trim_rim_teeth(
                         .then_some(face)
                 })
                 .collect();
-            let tips = tip_of.iter().flatten().count();
-            let mut pieces = debris
+            let tooth_count = tooth_of.iter().flatten().count();
+            let mut pieces = rags
                 .as_ref()
-                .and_then(|debris| debris[slot].clone())
+                .and_then(|rags| rags[slot].clone())
                 .unwrap_or_default();
             // A rim needs three vertices left; if one face owns the whole rim, leave it.
-            if rim_len - tips < 3 {
+            if rim_len - tooth_count < 3 {
                 return TrimmedRim {
                     vertices: rim.to_vec(),
                     removed_faces: pieces,
                 };
             }
-            pieces.extend(tip_of.iter().flatten());
+            pieces.extend(tooth_of.iter().flatten());
             TrimmedRim {
                 vertices: (0..rim_len)
-                    .filter(|&index| tip_of[(index + rim_len - 1) % rim_len].is_none())
+                    .filter(|&index| tooth_of[(index + rim_len - 1) % rim_len].is_none())
                     .map(|index| rim[index])
                     .collect(),
                 removed_faces: pieces,
             }
         })
         .collect();
-    let mut teeth: Vec<usize> = rims
+    let mut removed: Vec<usize> = rims
         .iter()
         .flat_map(|rim| rim.removed_faces.iter().copied())
         .collect();
-    teeth.sort_unstable();
-    teeth.dedup();
+    removed.sort_unstable();
+    removed.dedup();
     for rim in &mut rims {
         rim.removed_faces.sort_unstable();
     }
 
-    let mut next_tooth = teeth.into_iter().peekable();
+    let mut next_removed = removed.into_iter().peekable();
     let indices = mesh
         .indices
         .as_chunks::<3>()
         .0
         .iter()
         .enumerate()
-        .filter(|&(index, _)| next_tooth.next_if_eq(&index).is_none())
+        .filter(|&(index, _)| next_removed.next_if_eq(&index).is_none())
         .flat_map(|(_, triangle)| *triangle)
         .collect();
     TrimmedRims {
@@ -139,8 +140,8 @@ pub(super) fn trim_rim_teeth(
     }
 }
 
-/// For each rim, the faces of loose pieces in its hole; `None` when the rim is on one.
-fn debris_by_rim(
+/// For each rim, the faces of rags in its hole; `None` when the rim is on one.
+fn rags_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],
     mark: &MarkedFaces,
@@ -195,22 +196,22 @@ fn debris_by_rim(
         }
     }
 
-    let mut debris: Vec<Option<Vec<usize>>> = rims
+    let mut rags: Vec<Option<Vec<usize>>> = rims
         .iter()
         .map(|rim| {
-            let on_debris = rim
+            let on_rag = rim
                 .first()
                 .is_some_and(|&first| hole_of[root(&mut piece_of, first)].is_some());
-            (!on_debris).then(Vec::new)
+            (!on_rag).then(Vec::new)
         })
         .collect();
     for (face, triangle) in triangles.iter().enumerate() {
         let piece = root(&mut piece_of, triangle[0] as usize);
-        if let Some(faces) = hole_of[piece].and_then(|slot| debris[slot].as_mut()) {
+        if let Some(faces) = hole_of[piece].and_then(|slot| rags[slot].as_mut()) {
             faces.push(face);
         }
     }
-    debris
+    rags
 }
 
 /// Record that `dropped` (ascending) of the surviving triangles are gone.

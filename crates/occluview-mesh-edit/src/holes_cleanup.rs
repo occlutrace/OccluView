@@ -108,6 +108,42 @@ fn directed_edges(
     directed
 }
 
+/// Boundary vertices of the alive triangles and the length of every boundary edge.
+fn boundary_vertices_and_edges(mesh: &MeshEditBuffers, alive: &[bool]) -> (Vec<u32>, Vec<f32>) {
+    let vertex_count = mesh.vertices.len();
+    let directed = directed_edges(mesh, alive);
+    let mut boundary: Vec<u32> = Vec::new();
+    let mut seen = vec![false; vertex_count];
+    let mut edge_lengths: Vec<f32> = Vec::new();
+    for &(a, b) in &directed {
+        if directed.contains(&(b, a)) {
+            continue;
+        }
+        for v in [a, b] {
+            if !seen[v as usize] {
+                seen[v as usize] = true;
+                boundary.push(v);
+            }
+        }
+        let pa = Vec3::from_array(mesh.vertices[a as usize].position);
+        let pb = Vec3::from_array(mesh.vertices[b as usize].position);
+        edge_lengths.push((pb - pa).length());
+    }
+    (boundary, edge_lengths)
+}
+
+/// Weld tolerance from the median boundary edge length; `None` when the median is
+/// not positive and finite.
+fn median_weld_tolerance(edge_lengths: &mut [f32]) -> Option<f32> {
+    edge_lengths.sort_by(|l, r| l.partial_cmp(r).unwrap_or(std::cmp::Ordering::Equal));
+    let median = edge_lengths[edge_lengths.len() / 2];
+    let tol = median * RIM_WELD_FRACTION;
+    if !tol.is_finite() || tol <= 0.0 {
+        return None;
+    }
+    Some(tol)
+}
+
 fn dangling_triangles(mesh: &MeshEditBuffers, alive: &[bool]) -> Vec<usize> {
     let directed = directed_edges(mesh, alive);
     let is_boundary = |a: u32, b: u32| !directed.contains(&(b, a));
@@ -163,24 +199,7 @@ fn weld_boundary_vertices(
     };
     let mut remap: Vec<u32> = identity();
 
-    let directed = directed_edges(mesh, alive);
-    let mut boundary: Vec<u32> = Vec::new();
-    let mut seen = vec![false; vertex_count];
-    let mut edge_lengths: Vec<f32> = Vec::new();
-    for &(a, b) in &directed {
-        if directed.contains(&(b, a)) {
-            continue;
-        }
-        for v in [a, b] {
-            if !seen[v as usize] {
-                seen[v as usize] = true;
-                boundary.push(v);
-            }
-        }
-        let pa = Vec3::from_array(mesh.vertices[a as usize].position);
-        let pb = Vec3::from_array(mesh.vertices[b as usize].position);
-        edge_lengths.push((pb - pa).length());
-    }
+    let (mut boundary, mut edge_lengths) = boundary_vertices_and_edges(mesh, alive);
     if boundary.len() < 2 || edge_lengths.is_empty() {
         return (remap, 0);
     }
@@ -196,12 +215,9 @@ fn weld_boundary_vertices(
         boundary.retain(|&vertex| !protected[vertex as usize]);
     }
     boundary.sort_unstable();
-    edge_lengths.sort_by(|l, r| l.partial_cmp(r).unwrap_or(std::cmp::Ordering::Equal));
-    let median = edge_lengths[edge_lengths.len() / 2];
-    let tol = median * RIM_WELD_FRACTION;
-    if !tol.is_finite() || tol <= 0.0 {
+    let Some(tol) = median_weld_tolerance(&mut edge_lengths) else {
         return (remap, 0);
-    }
+    };
 
     let mut grid: HashMap<[i64; 3], Vec<u32>> = HashMap::new();
     for &v in &boundary {

@@ -50,11 +50,8 @@ impl MarkedFaces {
     /// Keep the faces `keep` marks, in triangle order; faces past the slice are kept.
     /// Keeps `marked` and `from_edge` aligned with the mesh that remains.
     pub(super) fn retain_faces(&mut self, keep: &[bool]) {
-        let mut kept = keep.iter();
-        self.marked.retain(|_| kept.next().copied().unwrap_or(true));
-        let mut kept = keep.iter();
-        self.from_edge
-            .retain(|_| kept.next().copied().unwrap_or(true));
+        retain_flags(&mut self.marked, keep);
+        retain_flags(&mut self.from_edge, keep);
     }
 
     /// Per vertex of `mesh`, whether it is a corner of a marked face.
@@ -85,6 +82,12 @@ fn corners_of(mesh: &MeshEditBuffers, wanted: impl Iterator<Item = bool>) -> Vec
         }
     }
     corners
+}
+
+/// Keep the flags `keep` marks, in order; flags past the slice are kept.
+fn retain_flags<T>(flags: &mut Vec<T>, keep: &[bool]) {
+    let mut keep = keep.iter();
+    flags.retain(|_| keep.next().copied().unwrap_or(true));
 }
 
 /// Position of a mesh vertex; `NaN` when the index is out of range.

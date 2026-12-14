@@ -56,3 +56,23 @@ pub fn remap_triangle_indices(
     }
     Ok(remapped)
 }
+
+/// Indices referenced by `indices`, each listed at its first use; `MalformedMesh` when an
+/// index does not fit `usize`.
+pub(crate) fn surviving_vertex_indices(
+    indices: &[u32],
+    vertex_count: usize,
+) -> Result<Vec<usize>, MeshEditError> {
+    let mut seen = vec![false; vertex_count];
+    let mut surviving = Vec::new();
+    for (triangle_index, &raw_index) in indices.iter().enumerate() {
+        let index = vertex_index(raw_index, triangle_index)?;
+        if seen.get(index).is_none_or(|seen| !*seen) {
+            if let Some(seen) = seen.get_mut(index) {
+                *seen = true;
+            }
+            surviving.push(index);
+        }
+    }
+    Ok(surviving)
+}
