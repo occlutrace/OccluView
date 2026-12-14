@@ -1,12 +1,14 @@
+use eframe::egui;
+use glam::Vec2;
+use occluview_core::Camera;
+
+use crate::app_settings::{ScrollBehavior, Settings};
+
 use super::{
     desired_render_extent_px, overlay, orbit_delta_from_drag, pick_scene_point,
     render_extent_change_requires_rerender, viewport_orbit_drag_active, viewport_pan_drag_active,
     zoom_factor_from_scroll, MeshSelectionDrag, SceneContext,
 };
-use crate::app_settings::{ScrollBehavior, Settings};
-use eframe::egui;
-use glam::Vec2;
-use occluview_core::Camera;
 
 #[derive(Clone, Copy)]
 struct SecondaryPointerSample {
@@ -34,7 +36,7 @@ fn pan_camera_from_point_scroll(
     behavior: ScrollBehavior,
 ) -> bool {
     let scroll = super::app_input::take_raw_point_wheel_delta_for_pan(ctx, behavior);
-    if scroll == egui::Vec2::ZERO {
+    if scroll == egui::Vec2::ZERO || !scroll.is_finite() {
         return false;
     }
     let viewport_size = viewport_rect.size();
@@ -111,7 +113,7 @@ pub(super) fn zoom_camera_from_wheel(
     false
 }
 
-/// The cursor commands one orbit-lock state owes: grab and hide together.
+/// Cursor grab command and visibility for one lock state: locked grabs and hides, unlocked releases and shows.
 #[must_use]
 fn orbit_cursor_commands(locked: bool) -> (egui::CursorGrab, bool) {
     let grab = if locked {
@@ -381,7 +383,7 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Start a primary-drag selection marquee when an edit session is active.
+    /// Start a primary-drag marquee during an edit session. Clear the stored drag when no primary drag or stop is present.
     pub(super) fn begin_mesh_selection_drag(
         &mut self,
         ctx: &egui::Context,
@@ -643,5 +645,39 @@ mod tests {
 
         assert!(!changed);
         assert_eq!(height, initial_height);
+    }
+
+    #[test]
+    fn non_finite_point_scroll_does_not_report_a_camera_change() {
+        let ctx = egui::Context::default();
+        let viewport_rect =
+            egui::Rect::from_min_size(egui::pos2(100.0, 80.0), egui::vec2(800.0, 600.0));
+        let input = egui::RawInput {
+            screen_rect: Some(viewport_rect),
+            events: vec![egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, f32::NAN),
+                phase: egui::TouchPhase::Move,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let mut camera = Camera::default();
+        let mut changed = true;
+        ctx.run_ui(input, |ui| {
+            changed = pan_camera_from_point_scroll(
+                &mut camera,
+                ui.ctx(),
+                viewport_rect,
+                ScrollBehavior::Pan,
+            );
+        })
+        .drop_without_applying_deltas();
+        assert!(!changed, "a non-finite delta must not report a camera change");
+        assert_eq!(camera.target, Camera::default().target);
+        assert_eq!(
+            camera.orthographic_height,
+            Camera::default().orthographic_height
+        );
     }
 }

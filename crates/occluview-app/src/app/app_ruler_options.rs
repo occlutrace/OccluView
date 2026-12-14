@@ -129,7 +129,7 @@ impl SceneContext<'_> {
     }
 }
 
-/// Centre a strip over `viewport_rect`, right of `clear_of`, kept inside.
+/// Center a strip over `viewport_rect`, right of `clear_of`, kept inside.
 fn strip_origin(
     viewport_rect: egui::Rect,
     width: f32,

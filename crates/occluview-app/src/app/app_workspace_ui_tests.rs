@@ -26,9 +26,9 @@ fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     )
 }
 
-/// Drive the workspace layer of one frame. The toolbar, modal dialogs and GPU
-/// frame rendering are not run; texture deltas are dropped because no texture
-/// manager is installed.
+/// Drive one workspace frame: drop-target dialog, context menu and queued
+/// commands. The toolbar, close and replace guards and GPU rendering are not
+/// run; texture deltas are dropped because no texture manager is installed.
 fn run_frame(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
