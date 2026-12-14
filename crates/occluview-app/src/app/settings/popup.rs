@@ -9,6 +9,7 @@ use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::LocaleManager;
 use crate::measure::measure_overlay::ruler_line_angle_key;
 use crate::ui::icons::AppIcon;
+use crate::ui::toolbar_toggle::{toolbar_toggle, ToolbarToggle};
 use crate::ui::ui_theme;
 use eframe::egui;
 
@@ -33,9 +34,9 @@ pub(in crate::app) fn show_settings_toolbar_toggle(
     locale: &LocaleManager,
     compact: bool,
 ) -> egui::Response {
-    crate::measure::measure_overlay::toolbar_toggle(
+    toolbar_toggle(
         ui,
-        crate::measure::measure_overlay::ToolbarToggle::new(
+        ToolbarToggle::new(
             AppIcon::Settings,
             &locale.tr(crate::i18n::message_id!("toolbar-settings-label")),
             enabled,

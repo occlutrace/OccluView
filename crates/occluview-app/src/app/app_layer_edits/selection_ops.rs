@@ -1,26 +1,33 @@
-//! Selection-scoped layer actions: the visible-batch entry point, whole-mesh
-//! and component guards, and the status text for an outcome or refusal.
+//! Selection-scoped layer actions: the single-layer and visible-batch entry
+//! points, whole-mesh and component guards, status text, and the face-edit adapter.
 
-use super::super::{
-    AppErrorAction, AppErrorDialog, EditModeController, LayerContextAction, LayerContextApply,
-    LayerContextRequest, PathBuf, Scene, SceneContext,
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use occluview_core::{CoreError, Mesh, Scene, SceneMesh, SceneMeshId};
+use occluview_mesh_edit::{
+    crop_mesh_to_selected_faces, delete_selected_faces_in_mesh,
+    selected_connected_components_in_mesh, CoreMeshEditResult, FaceSelection, MeshEditOptions,
+};
+
+use crate::app::state_ui::{AppErrorAction, AppErrorDialog};
+use crate::app::SceneContext;
+use crate::edit_mode::EditModeController;
+use crate::i18n::{message_id, LocaleManager};
+use crate::layer_actions::{LayerContextAction, LayerContextApply, LayerContextRequest};
+use crate::layers_overlay::layer_label;
+
+use super::cut_separate::{
+    apply_cut_selection_to_new_layer, apply_separate_selected_components, MAX_SEPARATE_COMPONENTS,
 };
 use super::selection_batch::{
     apply_visible_selected_face_mesh_edit_action_with_limit, SelectionBatchOutcome,
     SelectionBatchRefusal,
 };
-use super::cut_separate::{
-    apply_cut_selection_to_new_layer, apply_separate_selected_components, MAX_SEPARATE_COMPONENTS,
+use super::whole_mesh::{
+    batch_action_label, close_holes_status, edit_command_for_layer_action, layer_edit_status,
 };
-use super::whole_mesh::{edit_command_for_layer_action, layer_edit_status};
 use super::{resolve_layer, structural_apply, with_undoable_note, SelectedFaceEditContext};
-use crate::i18n::message_id;
-use occluview_core::{CoreError, SceneMeshId};
-use occluview_mesh_edit::{
-    crop_mesh_to_selected_faces, delete_selected_faces_in_mesh,
-    selected_connected_components_in_mesh, MeshEditOptions,
-};
-use std::sync::Arc;
 
 /// One requested layer action and the millimeter limit used by its status.
 pub(crate) struct SelectionActionOptions {
@@ -36,7 +43,7 @@ pub(crate) fn selection_batch_status(
     scene: &Scene,
     paths: &[PathBuf],
     options: SelectionActionOptions,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     let SelectionActionOptions {
         action,
@@ -50,7 +57,7 @@ pub(crate) fn selection_batch_status(
             .find(|(_, layer)| layer.id() == id)
             .map_or_else(
                 || locale.tr(message_id!("batch-edited")),
-                |(index, layer)| crate::layers_overlay::layer_label(paths, layer, index, locale),
+                |(index, layer)| layer_label(paths, layer, index, locale),
             )
     };
     if let Some(reason) = &outcome.refusal {
@@ -81,7 +88,7 @@ pub(crate) fn selection_batch_status(
             .holes
             .iter()
             .map(|(id, report)| {
-                super::whole_mesh::close_holes_status(
+                close_holes_status(
                     &label(*id),
                     Some(report),
                     limit,
@@ -96,7 +103,7 @@ pub(crate) fn selection_batch_status(
         message_id!("batchedit-status"),
         &[(
             "label",
-            &super::whole_mesh::batch_action_label(action, locale),
+            &batch_action_label(action, locale),
         )],
         &[("n", outcome.changed_layers.len() + outcome.removed_layers)],
     )
@@ -146,7 +153,7 @@ pub(super) fn apply_selection_action_with_status(
     let ids_before: Vec<_> = scene
         .meshes()
         .iter()
-        .map(occluview_core::SceneMesh::id)
+        .map(SceneMesh::id)
         .collect();
     match apply_selection_action(scene, request, &mut app.document.edit_mode) {
         Ok(apply) => {
@@ -156,7 +163,7 @@ pub(super) fn apply_selection_action_with_status(
                     let spawned: Vec<_> = scene
                         .meshes()
                         .iter()
-                        .map(occluview_core::SceneMesh::id)
+                        .map(SceneMesh::id)
                         .filter(|id| !ids_before.contains(id))
                         .collect();
                     for id in spawned {
@@ -195,22 +202,30 @@ pub(super) fn apply_selection_action_with_status(
             apply
         }
         Err(error) => {
-            let summary = app.ui.locale.tr_with(
-                message_id!("edit-apply-failed-summary"),
-                &[("detail", &error.to_string())],
-            );
-            app.scene_ui.status_message = Some(summary.clone());
-            app.ui.app_error = Some(AppErrorDialog {
-                title: app.ui.locale.tr(message_id!("edit-apply-failed-title")),
-                summary,
-                details: format!(
-                    "Selection edit failed\n\nLayer:\n{layer_label}\n\nError:\n{error:#}"
-                ),
-                action: AppErrorAction::None,
-            });
+            report_selection_edit_failure(app, error, &layer_label);
             LayerContextApply::default()
         }
     }
+}
+
+fn report_selection_edit_failure(
+    app: &mut SceneContext<'_>,
+    error: CoreError,
+    layer_label: &str,
+) {
+    let summary = app.ui.locale.tr_with(
+        message_id!("edit-apply-failed-summary"),
+        &[("detail", &error.to_string())],
+    );
+    app.scene_ui.status_message = Some(summary.clone());
+    app.ui.app_error = Some(AppErrorDialog {
+        title: app.ui.locale.tr(message_id!("edit-apply-failed-title")),
+        summary,
+        details: format!(
+            "Selection edit failed\n\nLayer:\n{layer_label}\n\nError:\n{error:#}"
+        ),
+        action: AppErrorAction::None,
+    });
 }
 
 /// Apply a context-menu action to visible marked layers, falling back to one layer.
@@ -234,7 +249,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
     let ids_before: Vec<SceneMeshId> = scene
         .meshes()
         .iter()
-        .map(occluview_core::SceneMesh::id)
+        .map(SceneMesh::id)
         .collect();
     let action = request.action;
     let options = SelectionActionOptions {
@@ -255,7 +270,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
             for id in scene
                 .meshes()
                 .iter()
-                .map(occluview_core::SceneMesh::id)
+                .map(SceneMesh::id)
                 .filter(|id| !ids_before.contains(id))
             {
                 app.document.mark_mesh_edits_unsaved(id);
@@ -387,7 +402,7 @@ fn apply_single_layer_selected_face_edit(
     scene: &mut Scene,
     context: SelectedFaceEditContext,
     action: LayerContextAction,
-    selection: &occluview_mesh_edit::FaceSelection,
+    selection: &FaceSelection,
     edit_mode: &mut EditModeController,
 ) -> Result<LayerContextApply, CoreError> {
     let Some(entry) = scene.meshes_mut().get_mut(context.index) else {
@@ -414,10 +429,10 @@ fn apply_single_layer_selected_face_edit(
 }
 
 pub(super) fn run_face_edit(
-    mesh: &occluview_core::Mesh,
-    selection: &occluview_mesh_edit::FaceSelection,
+    mesh: &Mesh,
+    selection: &FaceSelection,
     action: LayerContextAction,
-) -> Result<occluview_mesh_edit::CoreMeshEditResult, CoreError> {
+) -> Result<CoreMeshEditResult, CoreError> {
     match action {
         LayerContextAction::DeleteSelectedFaces => delete_selected_faces_in_mesh(
             mesh,
