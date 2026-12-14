@@ -1,5 +1,4 @@
-//! `occluview-core`: pure units, math, mesh, scene and camera logic shared by
-//! the app, the thumbnail renderer and the command-line tools.
+//! `occluview-core`: pure units, math, mesh, scene and camera logic used across the workspace.
 //!
 //! All lengths are in millimeters. The world frame is right-handed with +Y up.
 //!
@@ -15,7 +14,7 @@
 
 #![cfg_attr(not(test), deny(clippy::panic))]
 #![forbid(unsafe_code)]
-// Test code may use unwrap/expect, float comparisons, and numeric casts.
+// Test code may use unwrap/expect/panic, float comparisons, and numeric casts.
 #![cfg_attr(
     test,
     allow(

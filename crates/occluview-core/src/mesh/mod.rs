@@ -312,7 +312,7 @@ impl Mesh {
         self.has_vertex_colors
     }
 
-    /// True when any vertex UV differs from zero.
+    /// True when the source supplies UVs, including an all-zero channel.
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {
