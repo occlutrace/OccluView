@@ -242,7 +242,10 @@ impl TriangleBvh {
             let Some(base) = triangle.checked_mul(3) else {
                 continue;
             };
-            let Some(corners) = ray.indices.get(base..base + 3) else {
+            let Some(end) = base.checked_add(3) else {
+                continue;
+            };
+            let Some(corners) = ray.indices.get(base..end) else {
                 continue;
             };
             if corners

@@ -4,10 +4,10 @@
 //! runtime directory.
 #![allow(clippy::missing_errors_doc, clippy::missing_panics_doc)]
 
-mod fixtures;
+mod files;
 mod gpu;
 mod mesh;
 
-pub use fixtures::*;
+pub use files::*;
 pub use gpu::*;
 pub use mesh::*;
