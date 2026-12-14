@@ -1,9 +1,12 @@
 //! Planar caps for nested cut rims.
 //!
 //! Rims are projected onto the separator plane, ordered by containment depth and
-//! filled per region with their direct holes by ear clipping. A region is refused
-//! when a rim is not coplanar, is self-crossing, touches another rim, or overlaps a
-//! rim that was rejected; in best-effort mode a refused region is skipped instead.
+//! filled per region with their direct holes by ear clipping. A rim is refused when
+//! it is not a planar simple loop or crosses the rim that contains it, so a touch
+//! between two rims is only caught against the containing rim. A region is left
+//! unfilled when its outer bounds overlap a rejected rim, and containment work
+//! beyond the vertex-test budget refuses the cap. A region that cannot be
+//! triangulated fails the cap, or is skipped in best-effort mode.
 
 use earcutr::earcut;
 use glam::DVec3;
@@ -39,6 +42,7 @@ struct ProjectionBasis {
     tolerance: f64,
 }
 
+/// Cap every region; a refused rim fails the whole cap.
 pub(super) fn triangulate_regions(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],
@@ -47,6 +51,7 @@ pub(super) fn triangulate_regions(
     triangulate_regions_with_policy(mesh, loops, None, expected_normal, false)
 }
 
+/// Cap each region independently; a refused rim or region is skipped, and an empty accepted set is an error.
 pub(super) fn triangulate_regions_best_effort(
     mesh: &MeshEditBuffers,
     loops: &[Vec<usize>],

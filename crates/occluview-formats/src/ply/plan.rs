@@ -32,7 +32,7 @@ impl FieldPlan {
         Ok(plan)
     }
 
-    pub(crate) fn vertex_plan(element: &Element) -> Vec<(FieldPlan, ScalarType)> {
+    fn vertex_plan(element: &Element) -> Vec<(FieldPlan, ScalarType)> {
         element
             .properties
             .iter()

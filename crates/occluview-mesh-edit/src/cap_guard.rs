@@ -11,12 +11,15 @@ use super::MeshEditBuffers;
 
 const PIERCE_EPSILON: f64 = 1e-9;
 
+/// Vertex-to-triangle incidence in compressed row form: `offsets[v]..offsets[v + 1]`
+/// indexes `data`, which holds the triangle slots that use vertex `v`.
 pub(super) struct VertexTriangleIncidence {
     offsets: Vec<usize>,
     data: Vec<usize>,
 }
 
 impl VertexTriangleIncidence {
+    /// Build from `mesh.indices`; out-of-range vertex indices are ignored.
     pub(super) fn build(mesh: &MeshEditBuffers) -> Self {
         let vertex_count = mesh.vertices.len();
         let mut counts = vec![0_usize; vertex_count + 1];
@@ -46,6 +49,7 @@ impl VertexTriangleIncidence {
         }
     }
 
+    /// Triangle slots that use `vertex`, ascending; empty when `vertex` is out of range.
     pub(super) fn triangles_of(&self, vertex: usize) -> &[usize] {
         if vertex + 1 >= self.offsets.len() {
             return &[];
@@ -172,15 +176,15 @@ pub(super) fn cap_duplicates_surface(triangles: &[[usize; 3]], taken: &TakenTria
 
 /// One triangle in the guard's world; generated ids sit past the mesh vertex
 /// count, so they never collide with surface ids.
-pub(super) struct GuardTriangle {
+struct GuardTriangle {
     /// Used only to reject pairs sharing a vertex.
-    pub(super) ids: [usize; 3],
-    pub(super) positions: [Vec3; 3],
+    ids: [usize; 3],
+    positions: [Vec3; 3],
 }
 
 /// Whether any cap triangle pierces another or a surrounding one; shared-vertex
 /// pairs are skipped.
-pub(super) fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
+fn cap_pierces(cap: &[GuardTriangle], surround: &[GuardTriangle]) -> bool {
     let mut pierces = false;
     piercing_pairs(cap, surround, |_, _| {
         pierces = true;
@@ -317,6 +321,14 @@ fn edge_pierces(seg_start: DVec3, seg_end: DVec3, tri: &[DVec3; 3]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cap_reusing_a_surface_triangle_is_detected_whatever_its_winding() {
+        let taken = TakenTriangles::from([[0, 1, 2]]);
+        assert!(cap_duplicates_surface(&[[2, 0, 1]], &taken));
+        assert!(!cap_duplicates_surface(&[[0, 1, 3]], &taken));
+        assert!(!cap_duplicates_surface(&[[2, 0, 1]], &TakenTriangles::new()));
+    }
 
     #[test]
     fn cap_piercing_is_scale_independent() {

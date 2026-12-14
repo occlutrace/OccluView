@@ -1,4 +1,4 @@
-use super::scene_types::{EntryContact, PreparedSceneEntry};
+use super::scene_types::{ContactPaintSource, EntryContact, PreparedSceneEntry};
 use super::{PreparedScene, PreparedSceneSource, PreparedSceneTopology, PreparedSceneUpdate};
 use crate::contact_texture::GpuContactMaterial;
 use crate::gpu::GpuMesh;
@@ -38,8 +38,21 @@ impl<'a> SculptSurfaceFeedbackRequest<'a> {
         }
     }
 }
-/// Above this many touched vertices a sparse update writes the whole buffer.
-const SPARSE_WRITE_MAX_TOUCHED_VERTICES: usize = 8192;
+
+impl EntryContact {
+    fn upload(
+        renderer: &Renderer,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        source: &ContactPaintSource,
+        texture: Option<&GpuTexture>,
+    ) -> Self {
+        Self {
+            material: GpuContactMaterial::upload(renderer, device, queue, source.field(), texture),
+            revision: source.revision(),
+        }
+    }
+}
 
 impl PreparedScene {
     pub(super) fn upload(renderer: &Renderer, sources: &[PreparedSceneSource<'_>]) -> Self {
@@ -58,15 +71,8 @@ impl PreparedScene {
                     .mesh
                     .texture()
                     .map(|texture| GpuTexture::upload(renderer, device, queue, texture));
-                let contact = source.contact.as_ref().map(|source| EntryContact {
-                    material: GpuContactMaterial::upload(
-                        renderer,
-                        device,
-                        queue,
-                        source.field(),
-                        texture.as_ref(),
-                    ),
-                    revision: source.revision(),
+                let contact = source.contact.as_ref().map(|source| {
+                    EntryContact::upload(renderer, device, queue, source, texture.as_ref())
                 });
                 PreparedSceneEntry {
                     mesh,
@@ -92,7 +98,11 @@ impl PreparedScene {
     }
 
     /// Update uniforms, visibility, wireframe and contact paint without
-    /// re-uploading mesh buffers. Returns `false` when the scene must be rebuilt.
+    /// re-uploading mesh buffers.
+    ///
+    /// Returns `false` without writing anything when the entry count or a
+    /// topology identity differs, or when a layer requests wireframe without
+    /// stored wireframe indices; the caller must rebuild the scene.
     pub fn update(&mut self, renderer: &Renderer, updates: &[PreparedSceneUpdate]) -> bool {
         if self.entries.len() != updates.len() {
             return false;

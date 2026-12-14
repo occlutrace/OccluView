@@ -31,3 +31,18 @@ fn default_camera_uses_orthographic_projection_for_mesh_inspection() {
     assert_eq!(camera.projection, CameraProjection::Orthographic);
     assert!(camera.orthographic_height > 0.0);
 }
+
+#[test]
+fn frame_occlusal_ignores_a_non_finite_bbox() {
+    let infinite = Aabb::from_min_max(Vec3::splat(f32::NEG_INFINITY), Vec3::splat(f32::INFINITY));
+    let nan = Aabb::from_min_max(Vec3::splat(f32::NAN), Vec3::splat(f32::NAN));
+
+    assert_eq!(
+        Camera::default().frame_occlusal(infinite, 45.0_f32.to_radians()),
+        Camera::default()
+    );
+    assert_eq!(
+        Camera::default().frame_occlusal(nan, 45.0_f32.to_radians()),
+        Camera::default()
+    );
+}

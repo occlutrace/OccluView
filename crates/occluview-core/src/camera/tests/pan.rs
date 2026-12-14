@@ -70,3 +70,14 @@ fn pan_screen_ignores_a_non_positive_viewport_height() {
     camera.pan_screen(Vec2::new(40.0, 20.0), Vec2::new(400.0, -600.0));
     assert_eq!(camera.target, target);
 }
+
+#[test]
+fn panning_the_view_center_does_not_replace_the_orbit_pivot() {
+    let mut camera = Camera::default();
+    let pivot = camera.orbit_pivot;
+
+    camera.pan_screen(Vec2::new(80.0, -40.0), Vec2::new(800.0, 600.0));
+
+    assert_eq!(camera.orbit_pivot, pivot);
+    assert_ne!(camera.target, pivot);
+}

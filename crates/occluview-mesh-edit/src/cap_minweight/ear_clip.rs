@@ -1,5 +1,6 @@
-use crate::cap_support::TakenTriangles;
 use glam::Vec3;
+
+use crate::cap_support::TakenTriangles;
 
 /// An ear whose shortest altitude is under this fraction of its longest edge is a needle.
 const EAR_NEEDLE_FRACTION: f32 = 0.02;

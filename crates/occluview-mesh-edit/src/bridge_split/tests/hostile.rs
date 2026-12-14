@@ -3,8 +3,11 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 
 use super::{closed_cube, closed_u_prism, exploded_cube_with_payload_seams, request};
-use super::super::rims::{build_closed_cut_loops, build_cut_loops};
+use super::super::rims::{
+    build_closed_cut_loops, build_cut_loops, build_cut_loops_with_provenance,
+};
 use crate::bridge_split::cap::cap_open_part;
+use crate::bridge_split::clip::{ClipProvenance, LineageKey, VertexLineage};
 use crate::{
     split_bridge, validate_bridge_split_part, BridgeSplitError, EditVertex, MeshEditBuffers,
     MeshTopology,
@@ -92,22 +95,68 @@ fn surface_recovery_refuses_a_fully_collapsed_cut() {
 }
 
 #[test]
-fn self_crossing_cut_loop_is_refused_without_partial_cap() {
+fn strict_walker_refuses_an_ambiguous_source_edge() {
     let mesh = MeshEditBuffers {
         vertices: vec![
-            EditVertex::at([-1.0, -1.0, 0.0]),
-            EditVertex::at([1.0, 1.0, 0.0]),
-            EditVertex::at([-1.0, 1.0, 0.0]),
-            EditVertex::at([1.0, -1.0, 0.0]),
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([1.0, 0.0, 0.0]),
+            EditVertex::at([0.0, 1.0, 0.0]),
         ],
         indices: Vec::new(),
         topology: MeshTopology::TriangleMesh,
     };
-    let edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
+    let edges = [[0, 1], [1, 2], [2, 0]];
+    let lineage = |vertex: u32, ambiguous: bool| VertexLineage {
+        key: LineageKey::SourceCorner { vertex, fan: 0 },
+        ambiguous,
+    };
+    let provenance = ClipProvenance {
+        corner_lineages: Vec::new(),
+        cut_edge_lineages: vec![
+            [lineage(0, true), lineage(1, false)],
+            [lineage(1, false), lineage(2, false)],
+            [lineage(2, false), lineage(0, true)],
+        ],
+    };
+
+    assert!(matches!(
+        build_cut_loops_with_provenance(&mesh, &edges, &provenance),
+        Err(BridgeSplitError::DamagedCutRim { reason })
+            if reason == "cut rim contains an ambiguous source edge"
+    ));
+}
+
+#[test]
+fn self_crossing_cut_loop_is_refused_without_partial_cap() {
+    let mesh = MeshEditBuffers {
+        vertices: vec![
+            EditVertex::at([0.0, 0.0, 0.0]),
+            EditVertex::at([4.0, 0.0, 0.0]),
+            EditVertex::at([4.0, 4.0, 0.0]),
+            EditVertex::at([0.0, 4.0, 0.0]),
+            EditVertex::at([0.0, 2.0, 0.0]),
+            EditVertex::at([2.0, 2.0, 0.0]),
+            EditVertex::at([2.0, -2.0, 0.0]),
+            EditVertex::at([0.0, -2.0, 0.0]),
+        ],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    let edges = [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [5, 6],
+        [6, 7],
+        [7, 0],
+    ];
 
     assert!(matches!(
         cap_open_part(mesh, &edges, DVec3::Z),
-        Err(BridgeSplitError::CapFailed { .. })
+        Err(BridgeSplitError::CapFailed { reason })
+            if reason == "planar cut loop is self-crossing"
     ));
 }
 
@@ -127,7 +176,8 @@ fn non_planar_cut_loop_is_refused() {
 
     assert!(matches!(
         cap_open_part(mesh, &edges, DVec3::Z),
-        Err(BridgeSplitError::CapFailed { .. })
+        Err(BridgeSplitError::CapFailed { reason })
+            if reason == "cut loops are not coplanar"
     ));
 }
 

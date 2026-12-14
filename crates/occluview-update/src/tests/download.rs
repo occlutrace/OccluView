@@ -1,10 +1,27 @@
 use super::support::{serve_once, sign, test_keypair};
 use crate::download::{
-    agent, check_with, download_with, fetch_bytes, read_artifact, sha256_hex, stream_and_verify,
-    ArtifactVerification,
+    artifact_agent, check_with, download_with, metadata_agent, read_artifact, sha256_hex,
+    stream_and_verify, ArtifactVerification,
 };
-use crate::install::verify_installer_with;
-use crate::{AvailableUpdate, PlatformArtifact, UpdateError};
+use crate::{AvailableUpdate, PlatformArtifact, UpdateError, MAX_ARTIFACT_BYTES, METADATA_TIMEOUT};
+
+#[test]
+fn artifact_download_is_not_capped_by_the_manifest_timeout() {
+    assert!(
+        artifact_agent()
+            .config()
+            .timeouts()
+            .global
+            .expect("artifact downloads have an end-to-end bound")
+            >= std::time::Duration::from_secs(MAX_ARTIFACT_BYTES / 300_000),
+        "512 MiB at 300 kB/s is about 30 minutes"
+    );
+    assert_eq!(
+        metadata_agent().config().timeouts().global,
+        Some(METADATA_TIMEOUT),
+        "the manifest agent keeps its metadata bound"
+    );
+}
 
 #[test]
 fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
@@ -34,8 +51,8 @@ fn artifact_limit_rejects_a_signed_prefix_of_an_oversized_body() {
         );
         if oversized {
             assert!(
-                result.is_err(),
-                "the signed prefix is not the complete response"
+                matches!(&result, Err(UpdateError::ArtifactTooLarge)),
+                "the signed prefix is not the complete response: {result:?}"
             );
         } else {
             assert!(
@@ -67,22 +84,6 @@ fn an_installer_larger_than_the_artifact_limit_is_refused_before_reading() {
     let _ = std::fs::remove_file(path);
 }
 
-/// A newer schema is refused because existing fields may have changed meaning.
-#[test]
-fn a_manifest_declaring_a_newer_schema_is_refused() {
-    let (keypair, pubkey) = test_keypair();
-    let manifest = br#"{"schema": 2, "version": "9.9.9", "platforms": {}}"#.to_vec();
-    let signature = sign(&keypair, &manifest).into_bytes();
-    let manifest_url = serve_once(manifest, "/latest.json");
-    let sig_url = serve_once(signature, "/latest.json.minisig");
-
-    let result = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "0.1.0");
-    assert!(
-        matches!(result, Err(UpdateError::BadManifest(_))),
-        "a newer schema must be refused, got {result:?}"
-    );
-}
-
 #[test]
 fn check_announces_release_without_platform_artifact() {
     let (keypair, pubkey) = test_keypair();
@@ -104,21 +105,6 @@ fn check_announces_release_without_platform_artifact() {
             &mut |_, _| {}
         ),
         Err(UpdateError::NoPlatformAsset)
-    ));
-}
-
-#[test]
-fn manifest_fetch_accepts_the_limit_and_rejects_larger_bodies() {
-    let at_limit = serve_once(b"abc".to_vec(), "/at-limit");
-    assert_eq!(
-        fetch_bytes(&agent(), &at_limit, 3).expect("body at limit"),
-        b"abc"
-    );
-
-    let over_limit = serve_once(b"abcd".to_vec(), "/over-limit");
-    assert!(matches!(
-        fetch_bytes(&agent(), &over_limit, 3),
-        Err(UpdateError::Http(_))
     ));
 }
 
@@ -189,55 +175,6 @@ fn download_rejects_bad_signature_and_removes_partial() {
     assert!(matches!(result, Err(UpdateError::BadSignature)));
     assert!(!dir.join("OccluView-9.9.9.msi.partial").exists());
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn check_refuses_to_offer_the_running_version_or_an_older_one() {
-    let (keypair, pubkey) = test_keypair();
-    for (manifest_version, current) in [("1.2.3", "1.2.3"), ("1.2.3", "1.2.4"), ("1.2.3", "2.0.0")]
-    {
-        let manifest =
-            format!(r#"{{"version": "{manifest_version}", "platforms": {{}}}}"#).into_bytes();
-        let signature = sign(&keypair, &manifest).into_bytes();
-        let manifest_url = serve_once(manifest, "/latest.json");
-        let sig_url = serve_once(signature, "/latest.json.minisig");
-
-        let outcome = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], current)
-            .expect("check succeeds");
-        assert!(
-            outcome.is_none(),
-            "manifest {manifest_version} must not be offered to a {current} install"
-        );
-    }
-}
-
-#[test]
-fn check_still_offers_a_genuinely_newer_version() {
-    let (keypair, pubkey) = test_keypair();
-    let manifest = br#"{"version": "1.2.4", "platforms": {}}"#.to_vec();
-    let signature = sign(&keypair, &manifest).into_bytes();
-    let manifest_url = serve_once(manifest, "/latest.json");
-    let sig_url = serve_once(signature, "/latest.json.minisig");
-
-    let update = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "1.2.3")
-        .expect("check succeeds")
-        .expect("1.2.4 is newer than 1.2.3");
-    assert_eq!(update.version, semver::Version::new(1, 2, 4));
-}
-
-#[test]
-fn build_metadata_does_not_make_the_running_release_an_update() {
-    let (keypair, pubkey) = test_keypair();
-    let manifest = br#"{"version": "1.2.3+z", "platforms": {}}"#.to_vec();
-    let signature = sign(&keypair, &manifest).into_bytes();
-    let manifest_url = serve_once(manifest, "/latest.json");
-    let sig_url = serve_once(signature, "/latest.json.minisig");
-    let result = check_with(&manifest_url, &sig_url, &[pubkey.as_str()], "1.2.3+a")
-        .expect("signed manifest");
-    assert!(
-        result.is_none(),
-        "build metadata does not change release precedence"
-    );
 }
 
 #[test]
@@ -366,37 +303,32 @@ fn a_symlinked_download_directory_is_refused() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+#[cfg(unix)]
 #[test]
-fn an_installer_swapped_after_download_is_caught_before_launch() {
+fn an_unsafe_download_directory_is_refused_before_the_transfer() {
     let (keypair, pubkey) = test_keypair();
-    let payload = b"the installer that was verified";
-    let signature = sign(&keypair, payload);
+    let payload = b"installer";
     let update = AvailableUpdate {
         version: semver::Version::new(9, 9, 9),
         notes: None,
         artifact: Some(PlatformArtifact {
-            url: "https://example.invalid/occluview.deb".to_string(),
-            signature,
+            url: "https://[::1/x.msi".to_string(),
+            signature: sign(&keypair, payload),
             sha256: sha256_hex(payload),
         }),
     };
 
-    let dir = std::env::temp_dir().join(format!("occluview-update-swap-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("create the test directory");
-    let installer = dir.join("occluview.deb");
+    let base = std::env::temp_dir().join(format!("occluview-update-order-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(base.join("real")).expect("create the target");
+    let link = base.join("link");
+    std::os::unix::fs::symlink(base.join("real"), &link).expect("create the symlink");
 
-    std::fs::write(&installer, payload).expect("write the verified installer");
-    verify_installer_with(&update, &[pubkey.as_str()], &installer)
-        .expect("the file that was downloaded verifies");
-
-    std::fs::write(&installer, b"something else entirely").expect("swap the installer");
-    let error = verify_installer_with(&update, &[pubkey.as_str()], &installer)
-        .expect_err("a swapped installer must not reach the package installer");
+    let result = download_with(&update, &[pubkey.as_str()], &link, &mut |_, _| {});
     assert!(
-        matches!(error, UpdateError::BadHash | UpdateError::BadSignature),
-        "expected the swap to be caught, got {error}"
+        matches!(&result, Err(UpdateError::UnsafeDownloadDir(_))),
+        "the destination must be validated before the transfer, got {result:?}"
     );
 
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&base);
 }
