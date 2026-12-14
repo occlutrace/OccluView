@@ -1,16 +1,19 @@
 #![allow(clippy::expect_used)]
 
-use super::super::*;
 use super::test_support::{
     app_with_a_live_stroke, pump_sculpt_worker_until_idle, wait_for_worker_idle,
 };
 use crate::app::app_test_support::delivered_load;
 use crate::app::mesh_edit::export::PendingLayerExports;
+use crate::app::OccluViewApp;
+use crate::mesh_editor::mesh_editor_overlay;
 use crate::scene_loading::SceneLoadMode;
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushRayStep, BrushStroke};
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 use crate::sculpt::sculpt_worker::SculptWorker;
+use eframe::egui;
 use glam::Vec3;
+use occluview_core::Camera;
 use occluview_core::test_support::coarse_ridge_mesh;
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
 use std::sync::Arc;

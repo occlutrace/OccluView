@@ -1,6 +1,6 @@
 #![allow(clippy::expect_used)]
 
-use super::super::*;
+use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use super::test_support::app_with_a_live_stroke;
 
 #[test]

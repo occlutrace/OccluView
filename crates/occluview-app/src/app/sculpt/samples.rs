@@ -12,7 +12,8 @@ use crate::sculpt::sculpt_tool::{uniform_scale_factor, PendingSculptPress, Retai
 use eframe::egui;
 
 impl SceneContext<'_> {
-    /// Retry retained input in order; a path break is consumed before the sample after it.
+    /// Retries retained samples in order and stops at the first refused path break or step.
+    /// Returns `false` while any retained work remains.
     pub(super) fn flush_retained_sculpt_samples(&mut self) -> bool {
         let Some(worker) = self.tools.sculpt.worker.as_ref() else {
             return self
@@ -56,7 +57,8 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Retain the sample when the worker queue refuses it; a full FIFO cancels the stroke.
+    /// Sends the sample now, or retains it behind earlier samples when the worker queue refuses
+    /// it. A missing worker or a full retention queue cancels the stroke and returns `Overflow`.
     pub(super) fn submit_retained_sculpt_sample(
         &mut self,
         step: BrushRayStep,
@@ -220,6 +222,7 @@ impl SceneContext<'_> {
         })
     }
 
+    /// Local ray step from the live camera and brush settings; no worker is required.
     pub(super) fn sculpt_pending_ray_step(
         &self,
         ctx: &egui::Context,

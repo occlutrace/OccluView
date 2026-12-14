@@ -1,15 +1,12 @@
 use super::geometry::sculpt_target;
+use super::input::{SculptRaySample, SculptTargetRaySample};
+use crate::sculpt::sculpt_tool::SculptToolKind;
 use eframe::egui;
-use glam::Vec3;
-use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
+use glam::{Affine3A, Vec3};
+use occluview_core::{Camera, Mesh, Scene, SceneMesh, Vertex};
 
 #[test]
 fn sculpt_rays_include_visible_geometry_behind_the_orbital_eye() -> anyhow::Result<()> {
-    use super::input::{SculptRaySample, SculptTargetRaySample};
-    use crate::sculpt::sculpt_tool::SculptToolKind;
-    use glam::Affine3A;
-    use occluview_core::Camera;
-
     let mesh = Mesh::new(
         None,
         vec![

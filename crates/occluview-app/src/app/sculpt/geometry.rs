@@ -1,4 +1,4 @@
-//! Hit testing and target resolution for the sculpt brushes.
+//! Surface hit testing, sculpt target resolution, and tool orientation for the sculpt cursor.
 
 use super::super::SceneContext;
 use super::stroke::{local_clip_plane, local_ray_hit_is_visible};
@@ -10,7 +10,9 @@ use glam::{Quat, Vec3};
 use occluview_core::{SceneMeshId, ScenePickHit};
 
 impl SceneContext<'_> {
-    /// A busy live publication must not be mistaken for leaving the surface.
+    /// World-space hit on the sculpt target under one viewport pointer, with the worker's local
+    /// normal when it answered. `None` when the camera, scene, target, ray, or pick source cannot
+    /// resolve a hit; `Err` when the worker reports `Busy` or `Unavailable`.
     pub(super) fn sculpt_surface_query(
         &self,
         viewport_rect: egui::Rect,
@@ -81,6 +83,7 @@ impl SceneContext<'_> {
         resolve().transpose()
     }
 
+    /// Id of the layer `sculpt_target` resolves for the open edit session.
     pub(super) fn sculpt_target_layer_id(
         &self,
         scene: &occluview_core::Scene,
@@ -90,6 +93,8 @@ impl SceneContext<'_> {
     }
 }
 
+/// Rotates `base` about `surface_normal` so its `+Y` axis follows `requested_axis` projected into
+/// the tangent plane. Returns `base` for a degenerate input.
 pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis: Vec3) -> Quat {
     let target =
         (requested_axis - surface_normal * requested_axis.dot(surface_normal)).normalize_or_zero();
@@ -106,6 +111,9 @@ pub(super) fn orient_tool_axis(base: Quat, surface_normal: Vec3, requested_axis:
     Quat::from_axis_angle(surface_normal, angle) * base
 }
 
+/// World-space normal of the picked triangle, from the worker's local normal when it answered.
+/// Returns `None` for a stale hit or a degenerate triangle or transform; the result is flipped to
+/// face the camera.
 pub(super) fn sculpt_face_normal(
     scene: &occluview_core::Scene,
     hit: &ScenePickHit,
@@ -160,11 +168,13 @@ pub(super) fn sculpt_face_normal(
     }
 }
 
+/// Index and id of the layer a brush may edit. With no preferred layer, the first visible triangle
+/// mesh wins; a preferred layer that is missing, hidden, a point cloud, or empty yields `None`
+/// rather than a fallback.
 pub(super) fn sculpt_target(
     scene: &occluview_core::Scene,
     preferred: Option<SceneMeshId>,
 ) -> Option<(usize, SceneMeshId)> {
-    // A hidden session layer yields no fallback target.
     scene
         .meshes()
         .iter()
