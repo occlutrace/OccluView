@@ -27,6 +27,8 @@ use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
     /// One frame of the tool; returns whether it consumed viewport input.
+    /// `suppress_click` reports a press another overlay already claimed, so the
+    /// tool consumes the click without acting on it.
     pub(super) fn show_align_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -102,7 +104,7 @@ impl SceneContext<'_> {
         .collect();
         for layer in named {
             if !live.contains(&layer) {
-                // Revoke the fit, mask, target, outliers and pending jobs of this layer.
+                // Revoke the pair's fit, both masks, brush target, outliers, and pending jobs.
                 self.tools.align.tool.forget_layer(layer);
                 self.tools.align.fitted = None;
                 self.tools.align.settings.show_deviation = false;
@@ -151,7 +153,8 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Clear every alignment claim before the scene is replaced.
+    /// Clear every alignment claim and tool selection; used before a scene is
+    /// replaced and when the tool is disarmed.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
         self.clear_deviation_overlay();
@@ -202,7 +205,7 @@ impl SceneContext<'_> {
         self.tools.align.tool.imply_pair(&eligible);
     }
 
-    /// Route one primary click onto a surface.
+    /// Route one primary click onto a surface; true when the armed tool consumed it.
     pub(in crate::app::align) fn handle_align_click(
         &mut self,
         response: &egui::Response,
@@ -211,7 +214,7 @@ impl SceneContext<'_> {
         if !response.clicked_by(egui::PointerButton::Primary) {
             return false;
         }
-        // Arrows exist only on the Automatically tab.
+        // Only the Automatically tab places landmarks; the other tabs still consume the click.
         if self.tools.align.tab != crate::align::panel::AlignTab::Automatically {
             return true;
         }
@@ -356,7 +359,7 @@ impl SceneContext<'_> {
         if !self.align_measure_allowed(kind) {
             return;
         }
-        // A worker that still reports failure refuses this job.
+        // A failed worker is replaced first; only a failed spawn refuses this job.
         let worker_alive = !self.align_worker_mut().has_failed();
         if !worker_alive {
             return;
