@@ -7,6 +7,7 @@ use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+/// Keys kept per cache. One key may hold several sizes before the least recently used key is evicted.
 const MAX_CACHED_THUMBNAILS: usize = 96;
 const MAX_CACHED_THUMBNAIL_BYTES: usize = 32 * 1024 * 1024;
 /// Fixture size for the interior-byte hash test.
@@ -98,6 +99,8 @@ where
         self.get_with_background(key, size_px, [0; 4])
     }
 
+    /// Exact size and background hit, otherwise the smallest larger cached size that
+    /// divides evenly, downsampled with premultiplied alpha. A hit refreshes recency.
     pub(in crate::render_thumb) fn get_with_background(
         &mut self,
         key: &K,

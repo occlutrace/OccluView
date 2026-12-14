@@ -1,4 +1,3 @@
-use super::job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,6 +6,8 @@ use std::time::Instant;
 
 #[cfg(test)]
 use std::time::Duration;
+
+use super::job_gate::{ThumbnailJobGate, ThumbnailJobPermit};
 
 pub(in crate::render_thumb) enum ThumbnailJobProgress<T> {
     Prepared,

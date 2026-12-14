@@ -1,3 +1,7 @@
+//! Thumbnail caches shared by the render pipeline.
+//! `keys` owns the path, content-hash, and stream keys and the LRU map; `metadata` reads the
+//! file snapshot behind a path key. Eviction is by key count and packed RGBA pixel bytes.
+
 mod keys;
 mod metadata;
 

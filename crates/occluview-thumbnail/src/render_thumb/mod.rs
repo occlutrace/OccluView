@@ -1,20 +1,24 @@
 //! Platform-neutral thumbnail pipeline: load through `occluview-formats`, frame with
 //! the dental occlusal preset and render offscreen RGBA8 through `occluview-render`.
 
-#![cfg_attr(
-    test,
-    allow(
-        clippy::cast_possible_wrap,
-        clippy::cast_precision_loss,
-        clippy::expect_used
-    )
-)]
+#![cfg_attr(test, allow(clippy::cast_possible_wrap, clippy::cast_precision_loss))]
+
+use std::sync::{Arc, Mutex, OnceLock};
+#[cfg(test)]
+use std::sync::Condvar;
+#[cfg(test)]
+use std::time::{Duration, Instant};
+
+#[cfg(test)]
+use occluview_formats::FormatError;
+#[cfg(test)]
+use occluview_render::AdapterPolicy;
+use occluview_render::{RenderDeadline, ThumbnailSpec};
 
 use crate::ThumbnailError;
 #[cfg(test)]
 use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
-#[cfg(test)]
-use occluview_formats::FormatError;
+
 #[cfg(test)]
 use loading::{
     load_thumbnail_mesh_from_bytes_kind, load_thumbnail_mesh_from_file,
@@ -23,14 +27,6 @@ use loading::{
 use loading::load_thumbnail_mesh_from_bytes;
 #[cfg(test)]
 use preflight::{prepare_file_thumbnail_render, prepare_stream_thumbnail_render};
-#[cfg(test)]
-use occluview_render::AdapterPolicy;
-use occluview_render::{RenderDeadline, ThumbnailSpec};
-#[cfg(test)]
-use std::sync::Condvar;
-use std::sync::{Arc, Mutex, OnceLock};
-#[cfg(test)]
-use std::time::{Duration, Instant};
 
 mod cache;
 mod concurrency;

@@ -1,10 +1,24 @@
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use occluview_formats::dispatch::{OpenedFileBytes, read_opened_file_bytes_with_limit};
+use occluview_formats::{FormatError, FormatKind};
+use occluview_render::{RenderDeadline, ThumbnailSpec};
+
+use crate::placeholder::placeholder_thumbnail;
+use crate::ThumbnailError;
+
+use super::fallback::placeholder_for_oversize_input;
 use super::loading::{
     load_thumbnail_mesh_from_file, load_thumbnail_mesh_from_opened_file,
     thumbnail_format_kind_from_file_bytes,
 };
-use super::preflight::prepare_file_thumbnail_render;
-use super::outcome::{thumbnail_attempt_for_file_worker_outcome, thumbnail_attempt_for_job_outcome};
-use super::fallback::placeholder_for_oversize_input;
+#[cfg(test)]
+use super::notify_thumbnail_file_cache_changed;
+use super::outcome::{
+    thumbnail_attempt_for_file_worker_outcome, thumbnail_attempt_for_job_outcome,
+};
+use super::preflight::{path_has_supported_thumbnail_extension, prepare_file_thumbnail_render};
 use super::{
     DEFAULT_THUMBNAIL_TIMEOUT, FileThumbnailPreflightError, MAX_THUMBNAIL_FILE_BYTES,
     ThumbnailAttempt, ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
@@ -12,14 +26,6 @@ use super::{
     render_coalesced_thumbnail_by, rendering, thumbnail_background_key, thumbnail_file_cache,
     thumbnail_file_content_cache, thumbnail_file_content_key, run_thumbnail_job_by_deadline,
 };
-#[cfg(test)]
-use super::notify_thumbnail_file_cache_changed;
-use crate::placeholder::placeholder_thumbnail;
-use crate::ThumbnailError;
-use occluview_formats::FormatError;
-use occluview_render::{RenderDeadline, ThumbnailSpec};
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 
 /// Load a local file through the shared reader and render a thumbnail.
 /// The filename supplies the extension hint.
@@ -85,15 +91,68 @@ pub fn try_render_thumbnail_file_with_request(
     thumbnail_attempt_for_file_worker_outcome(outcome, spec, request)
 }
 
-fn path_has_supported_thumbnail_extension(path: &Path) -> bool {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .map(str::to_ascii_lowercase)
-        .is_some_and(|extension| {
-            crate::SUPPORTED_EXTENSIONS
-                .iter()
-                .any(|supported| extension == *supported)
-        })
+fn finish(
+    progress: &std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>,
+    attempt: ThumbnailAttempt,
+) {
+    let _ = progress.send(ThumbnailJobProgress::Finished(attempt));
+}
+
+fn preflight_failure_attempt(
+    error: FileThumbnailPreflightError,
+    path: &Path,
+    spec: ThumbnailSpec,
+) -> ThumbnailAttempt {
+    match error {
+        FileThumbnailPreflightError::UnsupportedExtension => {
+            ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec))
+        }
+        FileThumbnailPreflightError::Metadata(error) => {
+            tracing::warn!(?error, extension = ?path.extension(), "thumbnail file metadata failed");
+            ThumbnailAttempt::TransientFailure
+        }
+        FileThumbnailPreflightError::NotAFile => {
+            tracing::warn!(
+                extension = ?path.extension(),
+                "thumbnail path is not a regular file; returning placeholder"
+            );
+            ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec))
+        }
+        FileThumbnailPreflightError::Oversize { byte_len } => {
+            ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(spec, byte_len))
+        }
+    }
+}
+
+fn read_thumbnail_file_source(
+    path: &Path,
+    expected: &ThumbnailFileMetadata,
+    spec: ThumbnailSpec,
+) -> Result<OpenedFileBytes, ThumbnailAttempt> {
+    let source = match read_opened_file_bytes_with_limit(path, MAX_THUMBNAIL_FILE_BYTES as u64) {
+        Ok(source) => source,
+        Err(FormatError::TooLarge { bytes, .. }) => {
+            let byte_len = usize::try_from(bytes).unwrap_or(usize::MAX);
+            return Err(ThumbnailAttempt::Bitmap(placeholder_for_oversize_input(spec, byte_len)));
+        }
+        Err(error) => {
+            tracing::warn!(?error, extension = ?path.extension(), "thumbnail file read failed");
+            return Err(ThumbnailAttempt::TransientFailure);
+        }
+    };
+    let opened_metadata = cache::thumbnail_file_metadata_from_std(source.initial_metadata());
+    if !source.initial_metadata().is_file()
+        || opened_metadata != *expected
+        || u64::try_from(source.file_bytes().as_slice().len()).unwrap_or(u64::MAX)
+            != expected.byte_len
+    {
+        tracing::warn!(
+            extension = ?path.extension(),
+            "thumbnail source changed between preflight and bounded read"
+        );
+        return Err(ThumbnailAttempt::TransientFailure);
+    }
+    Ok(source)
 }
 
 fn render_file_thumbnail_worker(
@@ -104,73 +163,19 @@ fn render_file_thumbnail_worker(
 ) {
     let plan = match prepare_file_thumbnail_render(&path) {
         Ok(plan) => plan,
-        Err(FileThumbnailPreflightError::UnsupportedExtension) => {
-            let _ = progress.send(ThumbnailJobProgress::Finished(ThumbnailAttempt::Bitmap(
-                placeholder_thumbnail(spec),
-            )));
-            return;
-        }
-        Err(FileThumbnailPreflightError::Metadata(error)) => {
-            tracing::warn!(?error, extension = ?path.extension(), "thumbnail file metadata failed");
-            let _ = progress.send(ThumbnailJobProgress::Finished(
-                ThumbnailAttempt::TransientFailure,
-            ));
-            return;
-        }
-        Err(FileThumbnailPreflightError::NotAFile) => {
-            tracing::warn!(
-                extension = ?path.extension(),
-                "thumbnail path is not a regular file; returning placeholder"
-            );
-            let _ = progress.send(ThumbnailJobProgress::Finished(ThumbnailAttempt::Bitmap(
-                placeholder_thumbnail(spec),
-            )));
-            return;
-        }
-        Err(FileThumbnailPreflightError::Oversize { byte_len }) => {
-            let _ = progress.send(ThumbnailJobProgress::Finished(ThumbnailAttempt::Bitmap(
-                placeholder_for_oversize_input(spec, byte_len),
-            )));
-            return;
-        }
-    };
-
-    let source = match occluview_formats::dispatch::read_opened_file_bytes_with_limit(
-        &path,
-        MAX_THUMBNAIL_FILE_BYTES as u64,
-    ) {
-        Ok(source) => source,
-        Err(FormatError::TooLarge { bytes, .. }) => {
-            let byte_len = usize::try_from(bytes).unwrap_or(usize::MAX);
-            let _ = progress.send(ThumbnailJobProgress::Finished(ThumbnailAttempt::Bitmap(
-                placeholder_for_oversize_input(spec, byte_len),
-            )));
-            return;
-        }
         Err(error) => {
-            tracing::warn!(?error, extension = ?path.extension(), "thumbnail file read failed");
-            let _ = progress.send(ThumbnailJobProgress::Finished(
-                ThumbnailAttempt::TransientFailure,
-            ));
+            finish(&progress, preflight_failure_attempt(error, &path, spec));
             return;
         }
     };
 
-    let opened_metadata = cache::thumbnail_file_metadata_from_std(source.initial_metadata());
-    if !source.initial_metadata().is_file()
-        || opened_metadata != plan.metadata
-        || u64::try_from(source.file_bytes().as_slice().len()).unwrap_or(u64::MAX)
-            != plan.metadata.byte_len
-    {
-        tracing::warn!(
-            extension = ?path.extension(),
-            "thumbnail source changed between preflight and bounded read"
-        );
-        let _ = progress.send(ThumbnailJobProgress::Finished(
-            ThumbnailAttempt::TransientFailure,
-        ));
-        return;
-    }
+    let source = match read_thumbnail_file_source(&path, &plan.metadata, spec) {
+        Ok(source) => source,
+        Err(attempt) => {
+            finish(&progress, attempt);
+            return;
+        }
+    };
 
     let kind = match thumbnail_format_kind_from_file_bytes(source.file_bytes()) {
         Ok(kind) => kind,
@@ -181,7 +186,7 @@ fn render_file_thumbnail_worker(
                 request.response_timeout(),
                 "file",
             );
-            let _ = progress.send(ThumbnailJobProgress::Finished(attempt));
+            finish(&progress, attempt);
             return;
         }
     };
@@ -195,18 +200,14 @@ fn render_file_thumbnail_worker(
             extension = ?path.extension(),
             "thumbnail source changed during content preparation"
         );
-        let _ = progress.send(ThumbnailJobProgress::Finished(
-            ThumbnailAttempt::TransientFailure,
-        ));
+        finish(&progress, ThumbnailAttempt::TransientFailure);
         return;
     }
 
     if let Some(content_key) = content_key.as_ref() {
         if let Some(pixels) = file_content_cache_lookup(content_key, spec) {
             if !thumbnail_file_source_matches(&path, &source, &plan.metadata) {
-                let _ = progress.send(ThumbnailJobProgress::Finished(
-                    ThumbnailAttempt::TransientFailure,
-                ));
+                finish(&progress, ThumbnailAttempt::TransientFailure);
                 return;
             }
             if let Ok(mut path_cache) = thumbnail_file_cache().lock() {
@@ -217,44 +218,26 @@ fn render_file_thumbnail_worker(
                     &pixels,
                 );
             }
-            let _ = progress.send(ThumbnailJobProgress::Finished(ThumbnailAttempt::Bitmap(
-                pixels,
-            )));
+            finish(&progress, ThumbnailAttempt::Bitmap(pixels));
             return;
         }
     }
 
-    let cache_keys = if cacheable_by_primary_bytes {
-        FileThumbnailCacheKeys {
-            path: Some(plan.cache_key.clone()),
-            content: content_key.clone(),
-        }
-    } else {
-        FileThumbnailCacheKeys {
-            path: None,
-            content: None,
-        }
-    };
     let metadata = plan.metadata;
-    if !cacheable_by_primary_bytes {
+    let Some(content_key) = content_key else {
         let attempt = render_file_thumbnail_mesh_job(
-            path,
-            source,
-            kind,
-            metadata,
-            cache_keys,
+            ThumbnailFileSource { path, source, kind, metadata },
+            FileThumbnailCacheKeys { path: None, content: None },
             spec,
             request,
             Some(progress.clone()),
         );
-        let _ = progress.send(ThumbnailJobProgress::Finished(attempt));
+        finish(&progress, attempt);
         return;
-    }
-    let Some(content_key) = content_key else {
-        let _ = progress.send(ThumbnailJobProgress::Finished(
-            ThumbnailAttempt::TransientFailure,
-        ));
-        return;
+    };
+    let cache_keys = FileThumbnailCacheKeys {
+        path: Some(plan.cache_key.clone()),
+        content: Some(content_key.clone()),
     };
     let inflight_key = ThumbnailRequestKey::FileContent {
         cache_key: content_key,
@@ -265,31 +248,26 @@ fn render_file_thumbnail_worker(
     let attempt =
         render_coalesced_thumbnail_by(inflight_key, request.response_deadline(), move || {
             render_file_thumbnail_mesh_job(
-                path,
-                source,
-                kind,
-                metadata,
+                ThumbnailFileSource { path, source, kind, metadata },
                 cache_keys,
                 spec,
                 request,
                 Some(progress_for_render),
             )
         });
-    let _ = progress.send(ThumbnailJobProgress::Finished(attempt));
+    finish(&progress, attempt);
 }
 
-pub(super) fn file_thumbnail_can_share_primary_bytes(
-    kind: occluview_formats::FormatKind,
-) -> bool {
-    !matches!(
-        kind,
-        occluview_formats::FormatKind::Obj | occluview_formats::FormatKind::Ply
-    )
+/// Whether the primary bytes alone identify the render, so the path and content
+/// caches and in-flight joins may share its pixels. OBJ and PLY also load a
+/// material or atlas beside the file, so those files skip the pixel caches.
+pub(super) fn file_thumbnail_can_share_primary_bytes(kind: FormatKind) -> bool {
+    !matches!(kind, FormatKind::Obj | FormatKind::Ply)
 }
 
 fn thumbnail_file_source_matches(
     path: &Path,
-    source: &occluview_formats::dispatch::OpenedFileBytes,
+    source: &OpenedFileBytes,
     expected: &ThumbnailFileMetadata,
 ) -> bool {
     source
@@ -325,10 +303,7 @@ pub(super) fn render_file_thumbnail_job(
     spec: ThumbnailSpec,
     request: ThumbnailRenderRequest,
 ) -> ThumbnailAttempt {
-    let source = match occluview_formats::dispatch::read_opened_file_bytes_with_limit(
-        &path,
-        MAX_THUMBNAIL_FILE_BYTES as u64,
-    ) {
+    let source = match read_opened_file_bytes_with_limit(&path, MAX_THUMBNAIL_FILE_BYTES as u64) {
         Ok(source) => source,
         Err(error) => {
             return thumbnail_attempt_for_job_outcome(
@@ -356,20 +331,29 @@ pub(super) fn render_file_thumbnail_job(
         }
     };
     render_file_thumbnail_mesh_job(
-        path, source, kind, metadata, cache_keys, spec, request, None,
+        ThumbnailFileSource { path, source, kind, metadata },
+        cache_keys,
+        spec,
+        request,
+        None,
     )
 }
 
-fn render_file_thumbnail_mesh_job(
+struct ThumbnailFileSource {
     path: PathBuf,
-    source: occluview_formats::dispatch::OpenedFileBytes,
-    kind: occluview_formats::FormatKind,
+    source: OpenedFileBytes,
+    kind: FormatKind,
     metadata: ThumbnailFileMetadata,
+}
+
+fn render_file_thumbnail_mesh_job(
+    file: ThumbnailFileSource,
     cache_keys: FileThumbnailCacheKeys,
     spec: ThumbnailSpec,
     request: ThumbnailRenderRequest,
     progress: Option<std::sync::mpsc::SyncSender<ThumbnailJobProgress<ThumbnailAttempt>>>,
 ) -> ThumbnailAttempt {
+    let ThumbnailFileSource { path, source, kind, metadata } = file;
     let may_warm_cache = cache_keys.path.is_some() || cache_keys.content.is_some();
     if !may_warm_cache && Instant::now() >= request.response_deadline() {
         return ThumbnailAttempt::TransientFailure;

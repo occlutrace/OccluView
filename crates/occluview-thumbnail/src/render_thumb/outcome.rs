@@ -1,17 +1,20 @@
-use super::fallback::placeholder_kind_for_error;
-use super::{ThumbnailError, ThumbnailJobOutcome};
-use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
-use occluview_formats::FormatError;
-use occluview_render::ThumbnailSpec;
 use std::time::{Duration, Instant};
 
-/// Result of one thumbnail request. `TransientFailure` must become a failure
-/// `HRESULT`; only verdicts that reproduce may become pixels.
+use occluview_formats::FormatError;
+use occluview_render::ThumbnailSpec;
+
+use crate::placeholder::{placeholder_thumbnail, placeholder_thumbnail_kind};
+
+use super::fallback::placeholder_kind_for_error;
+use super::{ThumbnailError, ThumbnailJobOutcome};
+
+/// Result of one thumbnail request. `TransientFailure` must be reported as a
+/// failed request, not cached; only verdicts that reproduce may become pixels.
 #[derive(Debug, Eq, PartialEq)]
 pub enum ThumbnailAttempt {
     /// RGBA8 pixels of one square image, rows top to bottom.
     Bitmap(Vec<u8>),
-    /// No verdict inside the budget; the COM layer returns a failure `HRESULT`.
+    /// No verdict inside the budget; the caller reports a failure for this request.
     TransientFailure,
 }
 
