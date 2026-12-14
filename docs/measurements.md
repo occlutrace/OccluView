@@ -25,7 +25,7 @@ formats still do not carry the GLB decision as a project history.
 
 The summary uses measured vertices: the mean absolute deviation, the RMS, the
 signed median, the 95th percentile of the absolute values, and the share within
-the selected tolerance. Each measured vertex has weight one.
+the selected tolerance. Each finite measured vertex has weight one.
 Remeshing the same surface can therefore change the summary without changing
 its physical shape.
 
@@ -33,10 +33,11 @@ Search-candidate residual evidence uses its own area-weighted population. It is
 separate from this vertex-weighted deviation summary; their RMS and percentile
 values need not agree.
 
-The maximum is sampled over the measured moving vertices; it is not a
-certified continuous-surface maximum. Unmeasured vertices are excluded, with
-their causes retained separately. If fewer than 32 vertices are measured, the
-summary is absent. Absence does not mean zero deviation or perfect alignment.
+The maximum is sampled over the finite measured moving vertices; it is not a
+certified continuous-surface maximum. Unmeasured vertices are excluded and
+counted by cause; non-finite readings are counted as unusable. If fewer than 32
+finite measured vertices remain, the summary is absent. Absence does not mean
+zero deviation or perfect alignment.
 
 The heatmap smooths a copy of the measured field for display. Statistics retain
 the raw readings. Display smoothing uses three triangle-edge neighborhood
@@ -50,15 +51,16 @@ the fraction of its three corners marked as touching. A corner counts as
 touching when its signed value is at or below 0.02 mm; penetration of any depth
 counts. This does not clip an exact contact contour through every triangle. The
 reported negative-X and positive-X portions assign each touching triangle's
-whole area by the sign of its centroid's X relative to the mean of the subject's
-finite vertex positions, rather than clipping at that plane or using an
+whole contribution by the sign of its centroid's X relative to the mean of the
+subject's finite vertex positions, rather than clipping at that plane or using
 anatomical left/right reference. Rotating or mirroring a scan can change that
 split.
 
 Positive gaps use Euclidean closest-point distance. Negative penetration uses
 the displacement projected onto the closest triangle's normal; near an edge,
-its magnitude can be smaller than the Euclidean distance. It is a local
-normal-depth estimate, not a signed distance field.
+its magnitude can be smaller than the Euclidean distance. A normal offset inside
+the 0.001 mm sign tolerance reads as a gap, so only deeper penetration is
+negative. It is a local normal-depth estimate, not a signed distance field.
 
 Contact color is a display ramp over the signed field. Stops are defined in
 sRGB, converted to Oklab, and interpolated in Oklab; the field is interpolated

@@ -42,7 +42,8 @@ local state-directory handoff on macOS; it never leaves the machine.
 
 ## Local state
 
-The viewer writes one state directory: `%APPDATA%\OccluView\` on Windows,
+The viewer writes one state directory: `%APPDATA%\OccluView\` on Windows
+(falling back to `%LOCALAPPDATA%\OccluView\` when `APPDATA` is unset),
 `$XDG_STATE_HOME/OccluView/` (falling back to `~/.local/state/OccluView/`) on
 Linux, or `~/Library/Application Support/OccluView/` on macOS. It contains
 `settings.json` (preferences and the optional last export directory), recent-file

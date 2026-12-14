@@ -18,6 +18,8 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-targets --locked
 cargo test --workspace --doc --all-features --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked
+cargo deny --all-features check
+python3 scripts/check-layer-ranks.py
 ```
 
 The `Manual verification` GitHub Actions workflow is started on demand. It is
@@ -25,9 +27,9 @@ not a pull-request or release gate and adds Windows and macOS checks, parser
 fuzz smoke tests, and package builds. The minimum supported Rust version is
 pinned in `rust-toolchain.toml`.
 
-The render tests need a software rasterizer: Lavapipe on Linux, WARP on
-Windows. Lanes that provide one run them; without a usable adapter they report
-a skip as described under Tests.
+Headless render tests need a usable adapter: Lavapipe on Linux, WARP on Windows,
+and Metal on the macOS lane. A lane without one reports a skip as described under
+Tests.
 
 ## Workspace
 
@@ -92,14 +94,15 @@ Choose the lowest level that fits:
   the rules below apply.
 - `trace!` — unused; prefer `debug!`.
 
-Forbidden fields. Never log a path, a file name, a patient name, or any other
-case identifier, whether as an event field or inside the message. A file path is
-never a log field: record the shape of the session instead — a file count, a
-format extension, a `path_count` — never the location. An error logged with
-`%error` must already be scrubbed of paths by its constructor. `CrashLogLayer`
-redacts event fields whose name is a known path field or whose rendered value
-contains a path separator; it does not scan the message text, so a message must
-never contain a path. The mask is a backstop, not permission to log the value.
+Forbidden fields. Never log a scan path, an export path, a patient name, or any
+other case identifier, whether as an event field or inside the message. A scan
+path is never a log field: record the shape of the session instead: a file
+count, a format extension, or a `path_count`, never the location. An error
+logged with `%error` must already be scrubbed of such paths by its constructor.
+`CrashLogLayer` redacts event fields whose name is a known path field or whose
+rendered value contains a path separator; it does not scan the message text, so
+a message must never contain a scan path. The mask is a backstop, not permission
+to log the value.
 
 Subscribers live in the binaries. A library crate that does not already depend
 on `tracing` must not add it to emit a breadcrumb; return a value or an error
@@ -111,13 +114,14 @@ A fallible operation returns a typed error enum owned by the crate that first
 names the failure; a caller that only forwards it returns the same type instead
 of re-wrapping it. Application code carries the failure as `anyhow::Error` and
 downcasts to the typed enum at the UI boundary, where the operator-facing
-sentence is produced. Every `Display` message is such a sentence: it names what
-failed and what the operator can do, never an internal crate, module, or
-variant identifier, and never a path, file name, or case identifier. A file
-path belongs in the caller's `anyhow` context, not in the enum. Where a
-public error enum has a message test, it constructs every variant and asserts
-its rendered message is non-empty and free of internal crate names; keep those
-lists complete when a variant is added.
+sentence is produced. Messages that reach the operator name what failed. Where
+the operator has a next step, the message names it. They never name an internal
+crate, module, or variant identifier, and never a local file path or a case
+identifier. A local source path belongs in the caller's `anyhow` context, not in
+the enum; a rejected archive entry or a request URL may be named where it
+explains the failure. Where a public error enum has a message test, it constructs
+every variant and asserts its rendered message is non-empty and free of internal
+crate names; keep those lists complete when a variant is added.
 
 ## Tests
 

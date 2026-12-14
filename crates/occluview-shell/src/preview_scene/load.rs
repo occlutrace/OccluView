@@ -30,10 +30,7 @@ impl PreviewSceneState {
     #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn from_file(path: &Path) -> Result<Self, ShellError> {
         let metadata = std::fs::metadata(path).map_err(|error| {
-            ShellError::Platform(format!(
-                "preview metadata read failed for {}: {error}",
-                path.display()
-            ))
+            ShellError::Platform(format!("preview metadata read failed: {error}"))
         })?;
         let mesh = load_preview_mesh_from_file(path, metadata.len())?;
         Self::from_scene(single_mesh_scene(mesh))
@@ -203,5 +200,22 @@ f 1 2 3
             state.is_ok(),
             "Explorer preview streams should recover noisy OBJ geometry without relying on a file extension hint"
         );
+    }
+
+    #[test]
+    fn preview_metadata_error_does_not_name_the_scan_path() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after the Unix epoch")
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!("occluview-missing-{stamp}-scan.stl"));
+        let error = match PreviewSceneState::from_file(&file) {
+            Ok(_) => panic!("a missing file must fail"),
+            Err(error) => error,
+        };
+        let message = error.to_string();
+        assert!(message.contains("preview metadata read failed"), "{message}");
+        assert!(!message.contains("occluview-missing-"), "{message}");
+        assert!(!message.contains("scan.stl"), "{message}");
     }
 }
