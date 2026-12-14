@@ -535,5 +535,5 @@ fn carries_triangle(positions: &[f32], indices: &[u32]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "contact_worker_tests.rs"]
+#[path = "worker_tests.rs"]
 mod tests;

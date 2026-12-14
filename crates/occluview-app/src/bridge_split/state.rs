@@ -258,14 +258,14 @@ impl BridgeSplitSession {
     }
 
     pub(crate) fn set_kerf_mm(&mut self, value: f32) -> Option<BridgeSplitGuard> {
+        if self.warm_failure {
+            return None;
+        }
         let clamped = clamp_bridge_split_kerf_mm(value);
         if self.kerf_mm.to_bits() == clamped.to_bits() {
             return None;
         }
         self.kerf_mm = clamped;
-        if self.warm_failure {
-            return None;
-        }
         if self.planted_or_failed() {
             return self.bump_generation_pending();
         }
