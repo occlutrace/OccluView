@@ -118,7 +118,8 @@ impl EditModeController {
         matches!(self.gesture, SelectGesture::Object)
     }
 
-    /// Arm or disarm lasso capture. Returns true when the gesture changed.
+    /// Arm or disarm lasso capture; disarming returns to marquee.
+    /// Returns true when the gesture changed.
     pub(crate) fn set_lasso_armed(&mut self, armed: bool) -> bool {
         self.set_gesture(if armed {
             SelectGesture::Lasso
@@ -127,6 +128,8 @@ impl EditModeController {
         })
     }
 
+    /// Arm or disarm object mode; disarming returns to marquee.
+    /// Returns true when the gesture changed.
     pub(crate) fn set_object_mode(&mut self, active: bool) -> bool {
         self.set_gesture(if active {
             SelectGesture::Object

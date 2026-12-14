@@ -6,7 +6,7 @@ pub(crate) struct LayerKey(u64);
 
 impl LayerKey {
     #[cfg(test)]
-    pub(crate) const fn new(value: u64) -> Self {
+    pub(super) const fn new(value: u64) -> Self {
         Self(value)
     }
 
@@ -15,7 +15,7 @@ impl LayerKey {
     }
 
     #[cfg(test)]
-    pub(crate) const fn get(self) -> u64 {
+    pub(super) const fn get(self) -> u64 {
         self.0
     }
 }
@@ -25,12 +25,12 @@ impl LayerKey {
 pub(crate) struct EditSessionToken(u64);
 
 impl EditSessionToken {
-    pub(crate) const fn new(value: u64) -> Self {
+    pub(super) const fn new(value: u64) -> Self {
         Self(value)
     }
 
     #[cfg(test)]
-    pub(crate) const fn get(self) -> u64 {
+    pub(super) const fn get(self) -> u64 {
         self.0
     }
 }

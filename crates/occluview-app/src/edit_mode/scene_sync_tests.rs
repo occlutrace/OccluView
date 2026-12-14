@@ -1,4 +1,4 @@
-//! Selection invalidation when the live scene changes.
+//! Selection, state, and undo-history invalidation when the live scene changes.
 
 use occluview_core::{Scene, SceneMesh, ScenePickHit};
 

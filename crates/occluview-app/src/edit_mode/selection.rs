@@ -4,8 +4,6 @@ use occluview_core::{Camera, Scene, SceneMesh, SceneMeshId, ScenePickHit};
 use occluview_mesh_edit::FaceSelection;
 
 use super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
-#[cfg(test)]
-use super::selection_geometry::point_in_polygon_pts;
 use crate::viewer::OrthoProjector;
 
 /// Lasso or marquee region request in screen coordinates.
@@ -209,6 +207,7 @@ impl FaceSelectionState {
                 let e2 = (c - a).as_dvec3();
                 let normal = e1.cross(e2);
                 let edge_scale = e1.length_squared() * e2.length_squared();
+                // |sin(corner angle)| <= 1e-12: the face normal is numerically zero.
                 if normal.length_squared() <= edge_scale * 1e-24 {
                     continue;
                 }
@@ -258,12 +257,6 @@ fn triangle_world_points(
         transform.transform_point3(Vec3::from_array(vertices.get(ib)?.position)),
         transform.transform_point3(Vec3::from_array(vertices.get(ic)?.position)),
     ])
-}
-
-#[cfg(test)]
-fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
-    let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
-    point_in_polygon_pts(ScreenPoint::new(point), &polygon)
 }
 
 #[cfg(test)]

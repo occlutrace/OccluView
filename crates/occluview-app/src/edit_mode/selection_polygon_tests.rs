@@ -1,8 +1,15 @@
 #![allow(clippy::panic)]
 
-use super::super::selection_geometry::{triangle_intersects_polygon, ScreenPoint};
+use super::super::selection_geometry::{
+    point_in_polygon_pts, triangle_intersects_polygon, ScreenPoint,
+};
 use super::*;
 use occluview_core::{CameraProjection, Mesh, SceneMesh, Vertex};
+
+fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
+    let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
+    point_in_polygon_pts(ScreenPoint::new(point), &polygon)
+}
 
 pub(super) fn ortho_camera_above() -> Camera {
     Camera {
