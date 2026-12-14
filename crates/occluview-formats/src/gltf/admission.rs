@@ -22,7 +22,57 @@ pub(super) fn decoded_element_bytes(channel: DecodedChannel) -> usize {
     }
 }
 
-/// Estimated peak bytes for the source, metadata and largest decoded primitive.
+fn packed_element_bytes(channel: DecodedChannel, accessor: &schema::Accessor) -> usize {
+    match channel {
+        DecodedChannel::Position | DecodedChannel::Normal => {
+            if accessor.component_type == 5126 && accessor.element_type == "VEC3" {
+                size_of::<[f32; 3]>()
+            } else {
+                0
+            }
+        }
+        DecodedChannel::Color => {
+            let width = match accessor.element_type.as_str() {
+                "VEC3" => 3,
+                "VEC4" => 4,
+                _ => return 0,
+            };
+            match accessor.component_type {
+                5126 => width * size_of::<f32>(),
+                5121 => width * size_of::<u8>(),
+                _ => 0,
+            }
+        }
+        DecodedChannel::TexCoord => {
+            if accessor.element_type != "VEC2"
+                || (matches!(accessor.component_type, 5121 | 5123)
+                    && accessor.normalized != Some(true))
+            {
+                return 0;
+            }
+            match accessor.component_type {
+                5126 => size_of::<[f32; 2]>(),
+                5121 => size_of::<[u8; 2]>(),
+                5123 => size_of::<[u16; 2]>(),
+                _ => 0,
+            }
+        }
+        DecodedChannel::Index => {
+            if accessor.element_type != "SCALAR" {
+                return 0;
+            }
+            match accessor.component_type {
+                5125 => size_of::<u32>(),
+                5123 => size_of::<u16>(),
+                5121 => size_of::<u8>(),
+                _ => 0,
+            }
+        }
+    }
+}
+
+/// Estimated peak bytes for a GLB's source, metadata and largest decoded primitive.
+/// `reserved_bytes` counts against the budget and error totals, not the result.
 ///
 /// # Errors
 /// GLB split or JSON scan errors, and [`FormatError::MemoryBudgetExceeded`] over budget.
@@ -40,13 +90,15 @@ pub(super) fn estimate_peak_bytes_with_limit(
     budget_limit: u64,
 ) -> Result<u64, FormatError> {
     if !bytes.starts_with(b"glTF") {
-        return Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
+        let estimate = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        check_estimate_with_limit(reserved_bytes.saturating_add(estimate), budget_limit)?;
+        return Ok(estimate);
     }
     let (json_chunk, bin_chunk) = glb::split(bytes)?;
     let source_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
     let json_bytes = u64::try_from(json_chunk.len()).unwrap_or(u64::MAX);
     let bin_bytes = u64::try_from(bin_chunk.len()).unwrap_or(u64::MAX);
-    // The builder caps decoded mesh bytes at 12 per BIN byte; `json * 4` leaves room for the typed document.
+    // Builder cap is 12 bytes per BIN byte; `json * 4` is a parse allowance; metadata scan follows.
     let base_estimate = source_bytes
         .saturating_add(json_bytes.saturating_mul(4))
         .saturating_add(bin_bytes.saturating_mul(12));
@@ -99,14 +151,15 @@ pub(super) fn estimate_peak_bytes_with_limit(
                     accessor
                         .and_then(|index| doc.accessors.get(index))
                         .map_or(total, |accessor| {
-                            total.saturating_add(
-                                u64::try_from(accessor.count)
-                                    .unwrap_or(u64::MAX)
-                                    .saturating_mul(
-                                        u64::try_from(decoded_element_bytes(channel))
-                                            .unwrap_or(u64::MAX),
-                                    ),
-                            )
+                            let count = u64::try_from(accessor.count).unwrap_or(u64::MAX);
+                            let decoded = u64::try_from(decoded_element_bytes(channel))
+                                .unwrap_or(u64::MAX);
+                            let packed =
+                                u64::try_from(packed_element_bytes(channel, accessor))
+                                    .unwrap_or(u64::MAX);
+                            total
+                                .saturating_add(count.saturating_mul(decoded))
+                                .saturating_add(count.saturating_mul(packed))
                         })
                 });
                 largest.max(stream_bytes)
@@ -165,5 +218,24 @@ mod tests {
         let reserved =
             estimate_peak_bytes_with_limit(&glb, 512, 1024).expect("fits with reserved bytes");
         assert_eq!(reserved, unreserved);
+    }
+
+    #[test]
+    fn packed_accessor_copy_counts_toward_the_budget() {
+        let json = br#"{"accessors":[{"bufferView":0,"count":10000,"type":"VEC4","componentType":5126}],"bufferViews":[{"buffer":0,"byteLength":12}],"buffers":[{"byteLength":12}],"meshes":[{"primitives":[{"attributes":{"COLOR_0":0}}]}]}"#;
+        let glb = super::glb::build_glb(json, &[0; 12]);
+        let error = estimate_peak_bytes_with_limit(&glb, 0, 64 * 1024)
+            .expect_err("the packed copy of a float COLOR_0 accessor must be counted");
+        assert!(matches!(error, FormatError::MemoryBudgetExceeded { .. }));
+    }
+
+    #[test]
+    fn non_glb_input_checks_reserved_bytes_against_the_budget() {
+        let error = estimate_peak_bytes_with_limit(b"not a glb", 4096, 4096)
+            .expect_err("reserved bytes must count for non-GLB input");
+        assert!(
+            matches!(error, FormatError::MemoryBudgetExceeded { limit: 4096, .. }),
+            "{error}"
+        );
     }
 }

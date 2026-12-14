@@ -9,10 +9,9 @@ use occluview_formats::{
 };
 
 fn entries(directory: &std::path::Path) -> std::io::Result<Vec<String>> {
-    Ok(std::fs::read_dir(directory)?
-        .filter_map(Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect())
+    std::fs::read_dir(directory)?
+        .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
+        .collect()
 }
 
 /// A quad whose four UVs land on four different texels.
