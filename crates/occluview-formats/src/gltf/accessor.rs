@@ -95,8 +95,9 @@ pub(super) fn read_texcoord(
     }
 }
 
-/// `COLOR_0` as `Vec<[u8; 4]>`; FLOAT is clamped to `0..=1` and scaled by 255, UBYTE is
-/// copied, a missing alpha is 255.
+/// `COLOR_0` as `Vec<[u8; 4]>`; only FLOAT and UNSIGNED_BYTE components are
+/// accepted. FLOAT components are clamped to `0..=1` and scaled by 255, UBYTE
+/// components are copied, a missing alpha is 255, and `normalized` is ignored.
 pub(super) fn read_color(
     doc: &schema::Document,
     acc_idx: usize,
@@ -204,8 +205,9 @@ fn u32_at(b: &[u8]) -> u32 {
     u32::from_le_bytes(arr)
 }
 
-/// Copy `acc.count` elements from the BIN chunk, honoring view and accessor byte offsets and the
-/// view stride. FLOAT components must be finite; ranges are checked before any read.
+/// Copy `acc.count` elements from the BIN chunk, honoring the view and accessor
+/// byte offsets and the view stride. The result is tightly packed; FLOAT
+/// components must be finite and every range is checked before any read.
 fn read_accessor_elements(
     doc: &schema::Document,
     acc: &schema::Accessor,

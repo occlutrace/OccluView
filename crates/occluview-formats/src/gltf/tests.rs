@@ -629,6 +629,7 @@ fn rejects_a_node_that_is_its_own_child() {
     );
 }
 
+/// A two-node cycle is rejected by the cycle check, not by the depth bound.
 #[test]
 fn rejects_a_two_node_cycle() {
     let json = br#"{"asset":{"version":"2.0"},
@@ -646,7 +647,11 @@ fn rejects_a_two_node_cycle() {
 "buffers":[{"byteLength":48}]}"#;
     let bin = unit_triangle_bin();
 
-    assert!(read(&glb::build_glb(json, &bin)).is_err());
+    let error = read(&glb::build_glb(json, &bin)).expect_err("a two-node cycle is malformed");
+    assert!(
+        format!("{error}").contains("cyclic"),
+        "error should name the cycle: {error}"
+    );
 }
 
 #[test]
