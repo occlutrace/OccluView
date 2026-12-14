@@ -78,7 +78,7 @@ impl SculptToolKind {
     }
 }
 
-/// One catalog wheel detent, canonicalized to decimals so repeated notches do not drift.
+/// Slider bounds, start value and step for one wheel detent.
 #[derive(Clone, Copy)]
 struct DetentCatalog {
     min: f32,
@@ -149,6 +149,7 @@ impl SculptTip {
     /// Every tip, in the order the Sculpt panel offers them.
     pub(crate) const ALL: [Self; 3] = [Self::Ball, Self::Knife, Self::Cylinder];
 
+    /// Selectable falloff radius range in millimeters.
     pub(crate) const fn radius_range_mm(self) -> (f32, f32) {
         match self {
             Self::Ball => (0.25, 4.0),
@@ -157,6 +158,7 @@ impl SculptTip {
         }
     }
 
+    /// Radius the slider starts at, in millimeters.
     pub(crate) const fn default_radius_mm(self) -> f32 {
         match self {
             Self::Ball => 0.75,

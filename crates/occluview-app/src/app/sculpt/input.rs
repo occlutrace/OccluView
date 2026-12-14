@@ -2,9 +2,9 @@
 //! egui screen points; a ray sample pairs one with the viewport rect it came from.
 
 use eframe::egui;
+use glam::Affine3A;
 
 use crate::sculpt::tool::SculptToolKind;
-use glam::Affine3A;
 
 #[derive(Clone, Copy)]
 pub(super) enum SculptPointerEvent {
