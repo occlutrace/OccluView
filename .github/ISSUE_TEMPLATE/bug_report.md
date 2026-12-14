@@ -20,9 +20,10 @@ labels: bug
 
 ## Crash report
 
-If the viewer closed unexpectedly, it wrote a report. Attaching it is the
-single most useful thing in this form. It contains the version, thread, and
-crash location, plus the most recent log lines. It never contains scan paths.
+If the viewer closed unexpectedly, it writes a report when it can. Attaching it
+is the single most useful thing in this form. It contains the version, thread,
+and crash location, plus the most recent log lines. Fields whose name or value
+looks like a file path are redacted. Review the report before attaching it.
 
 - Windows: `%APPDATA%\OccluView\crashes\`
 - Linux: `~/.local/state/OccluView/crashes/` (or `$XDG_STATE_HOME/OccluView/crashes/`)

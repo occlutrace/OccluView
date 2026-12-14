@@ -8,8 +8,8 @@ updates:
     labels: ["deps", "cargo"]
     commit-message:
       prefix: "build(deps)"
-    # Security updates always arrive as separate PRs; these groups cover
-    # version updates only (routine minor/patch flow apart from major bumps).
+    # These groups cover version updates only; security updates arrive as
+    # separate PRs and are filtered by the same ignore rules.
     groups:
       cargo-minor-patch:
         patterns:
@@ -24,7 +24,10 @@ updates:
           - "major"
     ignore:
       - dependency-name: "image"
-        # Ignore image 0.25.10+ until decoder-graph, golden-thumbnail and allocation-bound coverage exists.
+        # Hold image 0.25.10+ until decoder-graph, golden-thumbnail and
+        # allocation-bound coverage exists. The ignore also suppresses security
+        # updates to those versions; review image advisories by hand until the
+        # hold is lifted.
         versions: [">=0.25.10"]
 
   # The excluded fuzz crate has its own lockfile.
