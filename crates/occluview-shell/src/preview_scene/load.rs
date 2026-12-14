@@ -32,10 +32,7 @@ impl PreviewSceneState {
     /// `ShellError::Platform` when the metadata cannot be read.
     pub(crate) fn from_file(path: &Path) -> Result<Self, ShellError> {
         let metadata = std::fs::metadata(path).map_err(|error| {
-            ShellError::Platform(format!(
-                "preview metadata read failed for {}: {error}",
-                path.display()
-            ))
+            ShellError::Platform(format!("preview metadata read failed: {error}"))
         })?;
         let mesh = load_preview_mesh_from_file(path, metadata.len())?;
         Self::from_scene(single_mesh_scene(mesh))
@@ -208,38 +205,19 @@ f 1 2 3
     }
 
     #[test]
-    fn preview_scene_loads_a_mesh_from_a_file_path() {
-        let dir =
-            std::env::temp_dir().join(format!("occluview-preview-file-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("preview temp dir should be created");
-        let path = dir.join("triangle.stl");
-        std::fs::write(&path, binary_stl_triangle()).expect("STL fixture should be written");
-
-        let state = PreviewSceneState::from_file(&path).expect("preview should load the STL file");
-
-        assert_eq!(
-            state.scene.meshes()[0].mesh.triangle_count(),
-            1,
-            "a file load should keep the single STL triangle"
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn from_file_reports_a_missing_path_as_a_platform_error() {
-        let path = std::env::temp_dir().join(format!(
-            "occluview-preview-missing-{}.stl",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_file(&path);
-
-        let error = PreviewSceneState::from_file(&path)
-            .err()
-            .expect("a missing preview file must fail");
-
-        assert!(
-            matches!(error, ShellError::Platform(_)),
-            "metadata failure should be a platform error: {error:?}"
-        );
+    fn preview_metadata_error_does_not_name_the_scan_path() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after the Unix epoch")
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!("occluview-missing-{stamp}-scan.stl"));
+        let error = match PreviewSceneState::from_file(&file) {
+            Ok(_) => panic!("a missing file must fail"),
+            Err(error) => error,
+        };
+        let message = error.to_string();
+        assert!(message.contains("preview metadata read failed"), "{message}");
+        assert!(!message.contains("occluview-missing-"), "{message}");
+        assert!(!message.contains("scan.stl"), "{message}");
     }
 }

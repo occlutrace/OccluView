@@ -455,6 +455,36 @@ fn non_finite_dab_input_is_refused_without_geometry_changes() {
 }
 
 #[test]
+fn non_positive_radius_or_strength_is_refused_without_geometry_changes() {
+    let mut session = grid_session(4, 1.0, 0.0);
+    let original_verts = session.verts.clone();
+    let original_faces = session.faces().to_vec();
+    let base = centered_dab(2.0, BrushMode::Deposit, 1.0);
+    for invalid in [
+        Dab {
+            radius: 0.0,
+            ..base
+        },
+        Dab {
+            radius: -1.0,
+            ..base
+        },
+        Dab {
+            strength: 0.0,
+            ..base
+        },
+        Dab {
+            strength: -0.5,
+            ..base
+        },
+    ] {
+        assert!(session.dab(&invalid).is_empty());
+        assert_eq!(session.verts, original_verts);
+        assert_eq!(session.faces(), original_faces);
+    }
+}
+
+#[test]
 fn add_dose_tracks_elapsed_brush_time_and_caps_a_stall() {
     let center = grid_vertex(8, 0, 0);
     let dab = centered_dab(1.0, BrushMode::Deposit, 0.25);
@@ -582,4 +612,15 @@ fn add_remove_amplitude_is_radius_relative_and_time_scaled() {
         (f64::from(half_dose.live_kin.amplitude) - expected * 0.5).abs() < 1e-7,
         "elapsed time must scale the amplitude"
     );
+}
+
+#[test]
+fn clay_denoise_ignores_scratch_from_an_earlier_dab() {
+    let dab = centered_dab(2.0, BrushMode::Deposit, 1.0);
+    let mut clean = grid_session(8, 0.5, 0.0);
+    let mut dirty = grid_session(8, 0.5, 0.0);
+    dirty.denoise_amount.fill(1000.0);
+    assert!(!clean.dab(&dab).is_empty());
+    assert!(!dirty.dab(&dab).is_empty());
+    assert_eq!(dirty.verts, clean.verts);
 }

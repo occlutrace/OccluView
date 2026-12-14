@@ -7,6 +7,7 @@
 //! `topology_journal` with `topology_rows` the journal and adjacency rows.
 
 use super::*;
+use super::sheet::smoothstep;
 use occluview_geometry::closest_point_on_triangle;
 
 mod clay;
@@ -18,12 +19,13 @@ mod path;
 mod relax;
 mod remesh;
 mod smooth;
-pub(super) mod topology_journal;
+mod topology_journal;
 mod topology_rows;
 #[cfg(test)]
 mod tests;
 
 pub use topology_journal::{TopoJournal, TopoSlice};
+pub(super) use topology_journal::MaterialEdit;
 pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
@@ -33,6 +35,13 @@ const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;
 
 /// Minimum dot for the next face to stay on the same sheet.
 const SHEET_MIN_NORMAL_DOT: f64 = -0.35;
+
+fn facing_sign(sheet: Option<DVec3>, view: DVec3) -> f64 {
+    match sheet {
+        Some(normal) if normal.dot(view) > 0.0 => -1.0,
+        _ => 1.0,
+    }
+}
 
 impl SculptSession {
     /// Apply one brush dab and return the sorted vertex ids in and around the
@@ -147,6 +156,24 @@ impl SculptSession {
         true
     }
 
+    fn rebuild_brush_grid(&mut self, cell_size: f64) {
+        let origin = self.brush_grid.origin();
+        let topology = &self.topology;
+        let verts = &self.verts;
+        self.brush_grid = GroupGrid::build_with_cell_size(
+            (0..topology.group_count() as u32).map(|group| {
+                let vertex = topology.representative(group) as usize * 3;
+                DVec3::new(
+                    verts[vertex] as f64,
+                    verts[vertex + 1] as f64,
+                    verts[vertex + 2] as f64,
+                )
+            }),
+            origin,
+            cell_size,
+        );
+    }
+
     /// Rebuild the brush grid when its cell size no longer suits `radius`. A grid built
     /// for another radius is kept while `radius / brush_grid_radius` stays in `0.6..=1.7`.
     fn sync_brush_grid_for_radius(&mut self, radius: f64) {
@@ -253,24 +280,22 @@ impl SculptSession {
                     continue;
                 }
                 let next = distance + (self.group_v(neighbor) - here).length();
-                if next + 1e-12 >= self.region_distance[neighbor as usize] {
+                if !(next + 1e-12 < self.region_distance[neighbor as usize]) {
                     continue;
                 }
                 let Some(next_normal) = self.carried_edge_normal(group, neighbor, carried) else {
                     continue;
                 };
-                if next + 1e-12 < self.region_distance[neighbor as usize] {
-                    self.region_distance[neighbor as usize] = next;
-                    self.region_normal[neighbor as usize] = [
-                        next_normal.x as f32,
-                        next_normal.y as f32,
-                        next_normal.z as f32,
-                    ];
-                    queue.push(RegionQueueEntry {
-                        group: neighbor,
-                        distance: next,
-                    });
-                }
+                self.region_distance[neighbor as usize] = next;
+                self.region_normal[neighbor as usize] = [
+                    next_normal.x as f32,
+                    next_normal.y as f32,
+                    next_normal.z as f32,
+                ];
+                queue.push(RegionQueueEntry {
+                    group: neighbor,
+                    distance: next,
+                });
             }
         }
         for &group in &candidates {

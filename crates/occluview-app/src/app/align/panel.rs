@@ -1,4 +1,5 @@
-//! The Align Scans panel and Brush windows, and the actions they return.
+//! The Align Scans and Brush windows, and the viewport actions they dispatch:
+//! undo click, role swap, fit, measure, history steps, Cancel, and Done.
 
 use eframe::egui;
 
@@ -23,9 +24,9 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// A stationary right-click removes the last point; empty space opens the
-    /// scene menu.
-    pub(in crate::app) fn handle_align_undo_click(
+    /// A stationary right-click removes the last pending point or the last pair.
+    /// Returns whether it consumed the click; otherwise the scene menu gets it.
+    pub(super) fn handle_align_undo_click(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -212,7 +213,9 @@ impl SceneContext<'_> {
         }
     }
 
-    pub(in crate::app) fn align_roles(
+    /// The two layer names the role row shows; `None` until both roles are set
+    /// and still in the scene.
+    pub(super) fn align_roles(
         &self,
     ) -> Option<crate::align::align_panel_roles::AlignRoles> {
         Some(crate::align::align_panel_roles::AlignRoles {
@@ -253,7 +256,7 @@ impl SceneContext<'_> {
 
     /// Apply a moving-to-fixed swap: markings and brush follow the surface, and
     /// the map measured one direction is forgotten.
-    pub(in crate::app) fn adopt_swapped_roles(&mut self, reason: String) {
+    pub(super) fn adopt_swapped_roles(&mut self, reason: String) {
         self.tools.align.markings.swap_sides();
         self.tools.align.brush.swap_target();
         self.forget_align_fit(&reason);

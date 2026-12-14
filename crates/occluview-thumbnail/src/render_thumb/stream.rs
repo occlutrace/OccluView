@@ -12,10 +12,10 @@ use super::preflight::{
     StreamThumbnailPreflightError, StreamThumbnailRenderPlan, prepare_stream_thumbnail_render,
 };
 use super::outcome::{
-    thumbnail_attempt_for_job_outcome, thumbnail_attempt_for_thumbnail_worker_outcome,
+    thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
 };
 use super::{
-    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobOutcome, ThumbnailJobPermit,
+    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobPermit,
     ThumbnailJobProgress, ThumbnailRenderRequest,
     ThumbnailRequestKey, concurrency, render_coalesced_thumbnail_by, rendering,
     thumbnail_background_key, thumbnail_stream_cache, run_thumbnail_job_with_permit,
@@ -23,23 +23,19 @@ use super::{
 };
 
 /// A stream job lane reserved before shell bytes are copied into memory.
-#[cfg_attr(not(windows), allow(dead_code))]
 pub struct ThumbnailJobReservation {
     permit: ThumbnailJobPermit,
-    /// Deadline set at reservation time; slot wait, stream copy and rendering share it.
+    /// Request fixed at reservation time: the slot wait and the shell's stream copy use its
+    /// response deadline; the render uses its cache-warm deadline.
     request: ThumbnailRenderRequest,
 }
 
-#[must_use]
-#[cfg_attr(not(windows), allow(dead_code))]
-/// Reserve one bounded stream thumbnail job before copying shell bytes.
-pub fn reserve_thumbnail_stream_job(timeout: Duration) -> Option<ThumbnailJobReservation> {
-    reserve_thumbnail_stream_job_for_request(ThumbnailRenderRequest::new(timeout))
-}
-
 /// Reserve one bounded stream thumbnail job for a prepared render request.
+///
+/// Returns `None` when no lane frees up before `request.response_deadline()`, including
+/// a deadline that has already passed; no render is queued and the caller answers the
+/// request itself.
 #[must_use]
-#[cfg_attr(not(windows), allow(dead_code))]
 pub fn reserve_thumbnail_stream_job_for_request(
     request: ThumbnailRenderRequest,
 ) -> Option<ThumbnailJobReservation> {
@@ -78,9 +74,9 @@ pub fn render_thumbnail_or_placeholder_with_timeout(
     render_thumbnail_shared_or_placeholder_with_timeout(extension, bytes, spec, timeout)
 }
 
-#[must_use]
 /// Render shared stream bytes with a bounded wait and placeholder fallback.
-pub fn render_thumbnail_shared_or_placeholder_with_timeout(
+#[must_use]
+fn render_thumbnail_shared_or_placeholder_with_timeout(
     extension: Option<String>,
     bytes: Arc<[u8]>,
     spec: ThumbnailSpec,
@@ -95,8 +91,8 @@ pub fn render_thumbnail_shared_or_placeholder_with_timeout(
     .into_pixels_or_placeholder(spec)
 }
 
-#[must_use]
 /// Render shared bytes with a bounded wait, reporting transient failures instead of placeholder pixels.
+#[must_use]
 pub fn try_render_thumbnail_shared(
     extension: Option<String>,
     bytes: Arc<[u8]>,
@@ -126,7 +122,6 @@ pub fn try_render_thumbnail_shared_with_request(
 /// Render shared bytes on a job lane reserved for the same request, reporting
 /// transient failures instead of placeholder pixels.
 #[must_use]
-#[cfg_attr(not(windows), allow(dead_code))]
 pub fn try_render_thumbnail_shared_with_reservation(
     extension: Option<String>,
     bytes: Arc<[u8]>,
@@ -177,9 +172,11 @@ fn try_render_thumbnail_shared_impl(
         }
         None => run_thumbnail_job_by_deadline(request.response_deadline(), work),
     };
-    thumbnail_attempt_for_thumbnail_worker_outcome(outcome, spec, worker_request, "stream")
+    thumbnail_attempt_for_worker_outcome(outcome, worker_request, "stream")
 }
 
+/// Worker body for one stream thumbnail: preflight, cache lookup, coalesced render.
+/// Sends exactly one `Finished` progress message. `prepare` lets a test block preflight.
 pub(super) fn render_stream_thumbnail_worker<F>(
     extension: Option<String>,
     bytes: Arc<[u8]>,
@@ -268,12 +265,7 @@ pub(super) fn render_stream_thumbnail_worker<F>(
                     );
                 }
             }
-            thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(result),
-                spec,
-                request.response_timeout(),
-                "stream",
-            )
+            thumbnail_attempt_for_job_result(result, spec, "stream")
         });
     let _ = progress.send(ThumbnailJobProgress::Finished(attempt));
 }

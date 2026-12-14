@@ -3,9 +3,9 @@
 use super::*;
 
 impl SculptSession {
-    /// Grow every per-group slot by one. Callers must extend the vertex arrays.
-    /// New slots hold neutral sentinels (no sheet component, infinite region distance,
-    /// NaN wall readings); redo overwrites the recorded per-group values.
+    /// Grow every per-group slot by one after `SurfaceTopology::append_group`; callers
+    /// must extend the vertex arrays. New slots hold neutral sentinels (no sheet
+    /// component, infinite region distance, NaN wall readings); later passes fill them.
     pub(super) fn grow_group_slot(&mut self) {
         self.sheet_component.push(u32::MAX);
         self.group_retired.push(false);

@@ -1,12 +1,20 @@
+//! Live mesh-editor settings in egui temporary data, keyed by [`SceneKey`].
+//!
+//! A new scene starts from the built-in defaults. Sculpt setters clamp or
+//! replace non-finite input; getters fall back to the built-in default when
+//! nothing was stored.
+
 use eframe::egui;
 
 use crate::app::workspace::id::SceneKey;
 
 use crate::sculpt::sculpt_tool::{SculptTip, SculptToolKind};
 
-/// Close Holes rim-perimeter bounds in millimetres; the limit is off by default.
+/// Default Close Holes rim-perimeter limit in millimeters; the limit is off by default.
 pub(crate) const CLOSE_HOLES_LIMIT_DEFAULT_MM: f32 = 15.0;
+/// Smallest Close Holes rim-perimeter limit the panel accepts, in millimeters.
 pub(crate) const CLOSE_HOLES_LIMIT_MIN_MM: f32 = 1.0;
+/// Largest Close Holes rim-perimeter limit the panel accepts, in millimeters.
 pub(crate) const CLOSE_HOLES_LIMIT_MAX_MM: f32 = 100.0;
 
 pub(super) fn scoped_id(label: &'static str, scene_key: SceneKey) -> egui::Id {
@@ -21,15 +29,22 @@ fn close_holes_limit_enabled_id(scene_key: SceneKey) -> egui::Id {
     scoped_id("occluview_close_holes_limit_enabled", scene_key)
 }
 
-/// Close Holes rim-perimeter limit in millimetres, or `None` when off.
+/// Close Holes rim-perimeter limit in millimeters, or `None` when off.
 pub(crate) fn close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey) -> Option<f32> {
-    let enabled = ctx
-        .data(|data| data.get_temp::<bool>(close_holes_limit_enabled_id(scene_key)))
-        .unwrap_or(false);
-    enabled.then(|| {
-        ctx.data(|data| data.get_temp::<f32>(close_holes_limit_id(scene_key)))
-            .unwrap_or(CLOSE_HOLES_LIMIT_DEFAULT_MM)
-    })
+    close_holes_limit_enabled(ctx, scene_key).then(|| close_holes_limit_value_mm(ctx, scene_key))
+}
+
+/// Close Holes rim-perimeter value in millimeters, or the default when none was
+/// stored. Ignores the enabled flag.
+pub(crate) fn close_holes_limit_value_mm(ctx: &egui::Context, scene_key: SceneKey) -> f32 {
+    ctx.data(|data| data.get_temp::<f32>(close_holes_limit_id(scene_key)))
+        .unwrap_or(CLOSE_HOLES_LIMIT_DEFAULT_MM)
+}
+
+/// Store the Close Holes rim-perimeter value in millimeters; the enabled flag
+/// is separate.
+pub(crate) fn set_close_holes_limit_mm(ctx: &egui::Context, scene_key: SceneKey, limit_mm: f32) {
+    ctx.data_mut(|data| data.insert_temp(close_holes_limit_id(scene_key), limit_mm));
 }
 
 pub(crate) fn set_close_holes_limit_enabled(
@@ -107,11 +122,13 @@ pub(crate) fn set_sculpt_radius_share(ctx: &egui::Context, scene_key: SceneKey, 
     ctx.data_mut(|data| data.insert_temp(sculpt_radius_share_id(scene_key), share));
 }
 
-/// Brush radius in millimetres for `tip`, from the normalized share.
+/// Brush radius in millimeters for `tip`, quantized to the tip's radius step.
 pub(crate) fn sculpt_radius_mm(ctx: &egui::Context, scene_key: SceneKey, tip: SculptTip) -> f32 {
     radius_for_share(tip, sculpt_radius_share(ctx, scene_key))
 }
 
+/// Store `radius_mm` as the scene's normalized brush share for `tip`; finite
+/// values outside the tip's range clamp, and every tip reads the same share.
 pub(crate) fn set_sculpt_radius_mm(
     ctx: &egui::Context,
     scene_key: SceneKey,

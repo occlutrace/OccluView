@@ -519,3 +519,54 @@ fn step_reach_caps_a_narrow_brush_at_three_millimeters() {
 fn step_reach_floors_a_wide_brush_at_two_radii() {
     assert_eq!(SculptSession::step_reach_mm(5.0), 10.0);
 }
+
+struct CancelAfterTheDab;
+
+impl Cancellation for CancelAfterTheDab {
+    type Error = Cancelled;
+
+    fn is_cancelled(&self, point: CancelCheckpoint) -> Option<Self::Error> {
+        (point == CancelCheckpoint::AfterDab).then_some(Cancelled)
+    }
+}
+
+#[test]
+fn a_stop_after_the_dab_reports_err_and_leaves_the_edit_unpublished() {
+    let mut session = cancellable_path_grid();
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let _ = session
+        .dab_at_ray_visible_with_cancel(
+            DVec3::new(-1.5, 0.5, 5.0),
+            -DVec3::Z,
+            1.0,
+            0.5,
+            BrushMode::Deposit,
+            false,
+            SculptRayConstraints::default(),
+            &NoCancellation,
+        )
+        .expect("the first ray establishes a path");
+    let before = session.verts.clone();
+
+    let outcome = session.dab_at_ray_visible_with_cancel(
+        DVec3::new(0.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints::default(),
+        &CancelAfterTheDab,
+    );
+
+    assert!(
+        outcome.is_err(),
+        "a stop after the dab must be reported, not hidden"
+    );
+    assert!(
+        session.verts != before,
+        "the dab moved the surface before the stop was observed"
+    );
+}

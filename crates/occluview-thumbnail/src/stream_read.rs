@@ -1,18 +1,26 @@
+//! Bounded copies of shell-provided streams into memory.
+//!
+//! Reading stops at `max_bytes`, or one byte past it when the stream continues; a
+//! crossing is reported as [`StreamRead::OverCap`]. A source that declares a length
+//! above `max_bytes` is reported as `OverCap` without reading, with the declared
+//! length. [`read_capped_stream_until`] checks its deadline before each chunk, so a
+//! read in progress may finish after it.
+
 use std::time::Instant;
 
 /// Result of a bounded stream copy.
 #[derive(Debug, PartialEq, Eq)]
 pub enum StreamRead {
-    /// Every byte read, within the cap.
+    /// The stream ended at or below `max_bytes`; holds every byte read.
     Complete(Vec<u8>),
-    /// Cap crossing; the field holds the length that crossed it.
+    /// The declared length or the read crossed the cap.
     OverCap {
-        /// Declared or observed length that exceeded the cap.
+        /// Declared length when it exceeds the cap, otherwise `max_bytes + 1`.
         byte_len: usize,
     },
-    /// The reader errored, over-reported, or the chunk size was zero.
+    /// The reader errored, reported more bytes than requested, or `chunk_bytes` was zero.
     ReadFailed,
-    /// The deadline passed before a chunk could start.
+    /// The deadline was reached before a chunk could start.
     TimedOut,
 }
 
@@ -28,7 +36,7 @@ pub struct StreamReadBounds {
     /// Floor for the initial allocation, capped at `max_bytes`.
     pub min_buffer_bytes: usize,
     /// Upper bound on bytes requested per read; zero returns `ReadFailed` before
-    /// any read.
+    /// any read and before `declared_len` is checked.
     pub chunk_bytes: usize,
 }
 
@@ -110,7 +118,7 @@ fn read_capped_stream_inner(
 #[cfg(test)]
 mod tests {
     use super::{read_capped_stream, read_capped_stream_until, StreamRead, StreamReadBounds};
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     const BOUNDS: StreamReadBounds = StreamReadBounds {
         declared_len: Some(8),
@@ -181,6 +189,29 @@ mod tests {
             !read_started,
             "an expired request must not issue a shell read"
         );
+    }
+
+    #[test]
+    fn stream_read_with_a_future_deadline_completes() {
+        let data = *b"deadline";
+        let mut cursor = 0usize;
+        let result = read_capped_stream_until(
+            StreamReadBounds {
+                declared_len: Some(data.len() as u64),
+                ..BOUNDS
+            },
+            Instant::now() + Duration::from_secs(1),
+            |buf| {
+                if cursor >= data.len() {
+                    return Ok(0);
+                }
+                let take = (data.len() - cursor).min(buf.len());
+                buf[..take].copy_from_slice(&data[cursor..cursor + take]);
+                cursor += take;
+                Ok(take)
+            },
+        );
+        assert_eq!(result, StreamRead::Complete(data.to_vec()));
     }
 
     #[test]

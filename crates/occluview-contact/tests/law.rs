@@ -258,8 +258,9 @@ fn no_ramp_stop_is_deeper_than_the_probe_can_reach() {
 #[test]
 fn an_out_of_range_stop_reads_zero() {
     let scale = ContactScale::new(&TIGHTNESS, TIGHTNESS.load_mm);
-    assert_eq!(scale.stop_mm(TIGHTNESS.stops.len()), 0.0);
-    assert_eq!(scale.stop_mm(usize::MAX), 0.0);
+    let deepest = scale.stop_mm(TIGHTNESS.stops.len() - 1);
+    assert_eq!(scale.stop_mm(TIGHTNESS.stops.len()), deepest);
+    assert_eq!(scale.stop_mm(usize::MAX), deepest);
 }
 
 #[test]

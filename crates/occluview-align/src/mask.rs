@@ -2,31 +2,14 @@
 //! out of matching and deviation statistics, 0 keeps it in. A mask shorter than
 //! the position array leaves the remaining vertices included.
 //!
-//! Brushes are applied in the posed frame and report changed indices in
-//! ascending order so a caller can apply the changes in order.
+//! Brushes are applied in the posed frame and report changed indices in ascending
+//! vertex order.
 
 use glam::DVec3;
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
 
 use crate::sample::vertex_at;
-use crate::{RegionPolicy, Rigid, Soup};
-
-/// `Some(0)` when every corner index is within the mesh and unmasked, `None`
-/// otherwise. The tag is always 0 and callers only test the `Option`. The policy
-/// argument is not read: the reference-region restriction is carried by the
-/// soup's exclusion mask.
-pub(crate) fn eligible_region(
-    soup: Soup<'_>,
-    corners: [u32; 3],
-    _policy: RegionPolicy,
-) -> Option<u16> {
-    corners
-        .iter()
-        .all(|&corner| {
-            (corner as usize) < soup.vertex_count() && !soup.is_excluded(corner as usize)
-        })
-        .then_some(0)
-}
+use crate::Rigid;
 
 /// Mask value that keeps a vertex out of matching and deviation statistics.
 pub const EXCLUDED: u8 = 1;
@@ -49,11 +32,10 @@ const VERTICES_PER_CHUNK: usize = 8_192;
 /// Applies one dab in the posed frame, appends the indices of vertices that
 /// changed to `touched` in ascending order, and returns their count.
 ///
-/// The brush radius is inclusive. A non-finite center or
-/// radius, or a radius at or below zero, changes nothing. Vertices whose index
-/// is outside `mask` or whose posed position is not finite are skipped;
-/// vertices already holding the target value are not reported. `touched` is
-/// appended to, not cleared.
+/// The brush radius is inclusive. A non-finite center or radius, or a radius at
+/// or below zero, changes nothing. Vertices without a finite posed position are
+/// skipped; vertices already holding the target value are not reported. `touched`
+/// is appended to, not cleared.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

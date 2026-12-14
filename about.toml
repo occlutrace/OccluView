@@ -1,6 +1,6 @@
 # cargo-about configuration: generates THIRD-PARTY-NOTICES.md.
-# Regenerate with scripts/gen-third-party.sh; CI fails when the committed
-# file is stale.
+# Regenerate with scripts/gen-third-party.sh. The manual verification workflow
+# fails when the committed file is stale.
 #
 # MIT first: most crates are "MIT OR Apache-2.0", and MIT's short texts carry
 # the copyright lines.

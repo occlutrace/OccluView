@@ -1,4 +1,9 @@
 //! Viewport orchestration for the interactive Bridge Split separator disc.
+//!
+//! Starts the tool from a layer, routes pointer and wheel input to the disc and
+//! the Section panel, polls the split worker, and applies the preview through
+//! the edit-mode transaction. The scene orchestrator calls
+//! `show_bridge_split_overlay` and treats `true` as consumed input.
 
 use super::{egui, Scene, SceneContext};
 use crate::bridge_split::{apply_preview_to_scene, BridgeSplitMode, BridgeSplitTarget};
@@ -89,6 +94,8 @@ impl SceneContext<'_> {
         self.ui.repaint_ctx.request_repaint();
     }
 
+    /// Draw the overlay and return true when it consumed this frame's pointer
+    /// input or ended the tool.
     pub(super) fn show_bridge_split_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -99,42 +106,22 @@ impl SceneContext<'_> {
             return false;
         }
         let Some(scene) = self.document.scene.clone() else {
-            self.cancel_bridge_split(
-                &self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("bridge-canceled-scene")),
-            );
+            self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-canceled-scene"));
             return false;
         };
         let Some(camera) = self.render.camera else {
-            self.cancel_bridge_split(
-                &self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("bridge-canceled-camera")),
-            );
+            self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-canceled-camera"));
             return false;
         };
         let Some(entry) = live_bridge_entry(&scene, self.tools.bridge_split.session().target())
         else {
-            self.cancel_bridge_split(
-                &self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("bridge-canceled-changed")),
-            );
+            self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-canceled-changed"));
             return false;
         };
 
         self.poll_bridge_split_for_entry(entry, ctx);
         if self.consume_bridge_split_escape(ctx) {
-            self.cancel_bridge_split(
-                &self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("bridge-canceled")),
-            );
+            self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-canceled"));
             return true;
         }
 
@@ -273,12 +260,7 @@ impl SceneContext<'_> {
             panel.command,
             crate::cut::cut_ruler::SectionPanelCommand::Close
         ) {
-            self.cancel_bridge_split(
-                &self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("bridge-canceled")),
-            );
+            self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-canceled"));
             return true;
         }
         if panel.viewport_needs_render {
@@ -336,17 +318,20 @@ impl SceneContext<'_> {
             }
             Some(BridgeSplitPanelAction::Apply) => self.apply_bridge_split_preview(scene, ctx),
             Some(BridgeSplitPanelAction::Cancel) => {
-                self.cancel_bridge_split(
-                    &self
-                        .ui
-                        .locale
-                        .tr(crate::i18n::message_id!("bridge-canceled")),
-                );
+                self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-canceled"));
                 return true;
             }
             None => {}
         }
         false
+    }
+
+    /// Poll the worker for `target`; a new result invalidates the overlay.
+    fn poll_bridge_split_target(&mut self, target: Option<BridgeSplitTarget>, ctx: &egui::Context) {
+        if self.tools.bridge_split.poll(target) {
+            self.render.invalidation.overlay_tools_changed();
+            ctx.request_repaint();
+        }
     }
 
     pub(super) fn poll_bridge_split_for_scene(&mut self, ctx: &egui::Context) {
@@ -356,21 +341,11 @@ impl SceneContext<'_> {
             .as_deref()
             .and_then(|scene| live_bridge_entry(scene, self.tools.bridge_split.session().target()))
             .map(BridgeSplitTarget::capture);
-        if self.tools.bridge_split.poll(target) {
-            self.render.invalidation.overlay_tools_changed();
-            ctx.request_repaint();
-        }
+        self.poll_bridge_split_target(target, ctx);
     }
 
     fn poll_bridge_split_for_entry(&mut self, entry: &SceneMesh, ctx: &egui::Context) {
-        if self
-            .tools
-            .bridge_split
-            .poll(Some(BridgeSplitTarget::capture(entry)))
-        {
-            self.render.invalidation.overlay_tools_changed();
-            ctx.request_repaint();
-        }
+        self.poll_bridge_split_target(Some(BridgeSplitTarget::capture(entry)), ctx);
     }
 
     fn submit_bridge_preview(&mut self, entry: &SceneMesh) {
@@ -419,7 +394,8 @@ impl SceneContext<'_> {
             entry,
             viewport_rect,
         } = frame_context;
-        // Same call that painted the gizmo, so the avoid-rect matches.
+        // The gizmo paint pass uses the same avoid rect, so a gizmo click never
+        // moves or grabs the disc.
         let super::app_cut::ViewportPointer {
             pointer,
             over_section_panel,
@@ -486,12 +462,7 @@ impl SceneContext<'_> {
         };
         let parts_left_open = !preview.result.report.parts_closed;
         let Some(entry) = live_bridge_entry(scene, Some(preview.guard.target)) else {
-            self.cancel_bridge_split(
-                &self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("bridge-canceled-changed")),
-            );
+            self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-canceled-changed"));
             return;
         };
         let Some(token) = self.document.edit_mode.begin_scene_edit(
@@ -510,12 +481,7 @@ impl SceneContext<'_> {
         let applied = apply_preview_to_scene(scene, preview.guard.target, &preview.result);
         let Ok(applied) = applied else {
             let _ = self.document.edit_mode.finish_layer_edit_noop(token);
-            self.cancel_bridge_split(
-                &self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("bridge-preview-stale")),
-            );
+            self.cancel_bridge_split_with(crate::i18n::message_id!("bridge-preview-stale"));
             return;
         };
         if self
@@ -536,9 +502,7 @@ impl SceneContext<'_> {
         self.commit_structural_scene(Some(scene), applied.scene, ctx);
         self.document.mark_mesh_edits_unsaved(source_layer_id);
         self.document.mark_mesh_edits_unsaved(part_b_layer_id);
-        self.tools.bridge_split.cancel();
-        self.tools.bridge_split_disc.disarm();
-        self.tools.bridge_split_section.reset();
+        self.teardown_bridge_split();
         self.scene_ui.status_message = Some(if parts_left_open {
             self.ui
                 .locale
@@ -555,10 +519,21 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    pub(super) fn cancel_bridge_split(&mut self, message: &str) {
+    /// Cancel the split session with the catalog message `id` as its status.
+    fn cancel_bridge_split_with(&mut self, id: crate::i18n::MessageId) {
+        let message = self.ui.locale.tr(id);
+        self.cancel_bridge_split(&message);
+    }
+
+    /// Cancel the split session and reset the disc and Section view.
+    pub(super) fn teardown_bridge_split(&mut self) {
         self.tools.bridge_split.cancel();
         self.tools.bridge_split_disc.disarm();
         self.tools.bridge_split_section.reset();
+    }
+
+    pub(super) fn cancel_bridge_split(&mut self, message: &str) {
+        self.teardown_bridge_split();
         self.document.mesh_selection_drag = None;
         self.scene_ui.status_message = Some(message.to_string());
         self.render.invalidation.overlay_tools_changed();
@@ -586,7 +561,8 @@ fn bridge_surface_sample(
     scene: &Scene,
     layer_id: SceneMeshId,
 ) -> Option<SurfaceSample> {
-    // A cold pick would build on this thread or wait on the warm.
+    // Skip picking until the warm BVH build finishes; a cold pick would block
+    // this thread.
     if !scene
         .meshes()
         .iter()

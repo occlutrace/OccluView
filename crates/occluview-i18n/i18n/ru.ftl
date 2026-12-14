@@ -169,6 +169,7 @@ load-file-too-large = Файл { $size } GiB — больше, чем { $limit }
 load-memory-budget-exceeded = Текущая сцена и эти файлы займут около { $size } GiB; лимит импорта программы — { $limit } GiB. Закройте слои или загрузите меньше файлов.
 load-action-failed-open = Не удалось открыть: { $detail }
 load-action-failed-add = Не удалось добавить: { $detail }
+load-superseded-parked-open = Ожидает более новый запрос на открытие: сначала ответьте на него
 
 export-nothing-visible = Нет видимого для сохранения
 export-unsupported-format = Неподдерживаемый формат
@@ -227,6 +228,7 @@ mesh-exported-unmoved-warnings = { $name } экспортирован (скан 
 mesh-warning-vertex-colors = цвета вершин не записаны
 mesh-warning-uvs = UV не записаны
 mesh-warning-texture-image = изображение текстуры не записано
+mesh-warning-vertex-alpha = альфа вершин не записана
 mesh-export-warnings = Предупреждения экспорта: { $warnings }
 mesh-export-failed-title = Не удалось экспортировать слой
 mesh-export-failed-summary = Не удалось экспортировать слой: { $detail }
@@ -323,7 +325,6 @@ repair-copy-pinholes = Точечные отверстия закрыты
 repair-copy-unused = Неиспользуемые вершины удалены
 repair-copy-open-rims = Осталось открытых кромок (граница скана)
 repair-copy-skipped-rims = Кромки пропущены (непростой контур)
-measure-open-no-opposite-wall = открыто: нет противоположной стенки
 repair-toast-welded = { $count ->
     [one] Сварена { $count } вершина
     [few] Сварены { $count } вершины
@@ -623,6 +624,7 @@ align-fit-busy = Совмещение уже идёт — окно разбло�
 align-status-measure-dropped = Измерение сброшено — цветами владеет кисть пометок
 align-status-measure-unavailable = Измерение не применено — скан изменился; снова выполните точное совмещение
 align-status-map-elsewhere = Теплокарта убрана: здесь поза может измениться — выполните точное совмещение ещё раз, чтобы вернуть её
+
 ## Align result status lines.
 
 align-status-measured = Теплокарта обновлена
@@ -817,6 +819,7 @@ measure-line-angle-hint = Как линейка встречает линию д
 measure-line-angle-shift = пока зажат — другой вариант
 measure-thickness = Толщина стенки: { $len }
 measure-open-wall = Открытая поверхность: нет встречной стенки вдоль внутренней нормали
+measure-open-no-opposite-wall = открыто: нет противоположной стенки
 measure-cannot-probe = Здесь нельзя измерить: вырожденная геометрия
 measure-cleared = Измерения очищены
 
@@ -848,13 +851,13 @@ bridge-err-miss = Диск мимо моста. Сдвиньте его в ко�
 bridge-err-tangent = Диск лишь касается поверхности. Проведите его сквозь коннектор.
 bridge-err-small = Диаметр диска { $have } мм; здесь нужно минимум { $need } мм.
 bridge-err-limit = Резу нужен диск { $need } мм, выше безопасного лимита { $max } мм.
-bridge-err-no-result = Разделение попытались выполнить с сохранением исходной поверхности, но пригодного результата нет. Исходный меш сохранён.
-bridge-err-invalid-cut = Разделение попытались выполнить, но рез не прошёл проверку. Исходный меш сохранён.
-bridge-err-invalid-side = Разделение попытались выполнить, но проверка для { $side } не прошла. Исходный меш сохранён.
-bridge-err-gap = Разделение попытались выполнить, но запрошенный зазор не сохранён. Исходный меш сохранён.
+bridge-err-no-result = Разделение попытались выполнить с сохранением исходной поверхности, но пригодного результата нет. Исходная сетка сохранена.
+bridge-err-invalid-cut = Разделение попытались выполнить, но рез не прошёл проверку. Исходная сетка сохранена.
+bridge-err-invalid-side = Разделение попытались выполнить, но проверка для { $side } не прошла. Исходная сетка сохранена.
+bridge-err-gap = Разделение попытались выполнить, но запрошенный зазор не сохранён. Исходная сетка сохранена.
 bridge-err-empty = У выбранного слоя нет треугольной сетки для разделения.
 bridge-err-invalid = Настройки диска неверны. Сбросьте инструмент и попробуйте снова.
-bridge-err-unusable = Разделение не дало пригодного результата. Исходный меш сохранён.
+bridge-err-unusable = Разделение не дало пригодного результата. Исходная сетка сохранена.
 
 align-session-canceled = Сопоставление отменено — все сканы вернулись на место (Ctrl+Z вернёт обратно)
 align-session-closed = Сопоставление закрыто
@@ -896,7 +899,7 @@ settings-theme = Тема
 settings-theme-light = Светлая
 settings-theme-dark = Тёмная
 settings-scale = Масштаб интерфейса
-settings-scale-hint = Масштабирует все элементы; 1.0 оставляет системный
+settings-scale-hint = Масштабирует все элементы; 1,0 оставляет системный масштаб
 settings-section-mesh = Редактирование сетки
 settings-remember-brush = Запоминать кисть скульптинга
 settings-remember-brush-hint = Хранить ползунки размера и силы между сессиями
@@ -913,16 +916,17 @@ settings-update-failed = Не удалось проверить
 settings-save-error = Не удалось сохранить настройки. Повторная попытка…
 settings-save-error-hint = Файл настроек сейчас недоступен
 settings-shortcuts = Горячие клавиши
+settings-shortcuts-hint = Справка по клавиатуре и мыши (F1)
 settings-about = Об OccluView
 
 bridge-busy = Сначала завершите или отмените разделение моста
 bridge-active = Разделение моста уже активно
 bridge-target-gone = Цель разделения моста больше недоступна
-bridge-needs-mesh = Для разделения моста нужен видимый треугольный меш
+bridge-needs-mesh = Для разделения моста нужна видимая треугольная сетка
 bridge-place-disc = Разделение моста: установите диск-разделитель
 bridge-canceled-scene = Разделение моста отменено: сцена закрыта
 bridge-canceled-camera = Разделение моста отменено: камера недоступна
-bridge-canceled-changed = Разделение моста отменено: исходный меш изменился
+bridge-canceled-changed = Разделение моста отменено: исходная сетка изменилась
 bridge-canceled = Разделение моста отменено
 bridge-calculating = Разделение моста: расчёт…
 bridge-unavailable = Разделение моста временно недоступно
@@ -989,8 +993,8 @@ align-reject-nonfinite = Выбранная точка или поверхнос
 align-status-stepped = Прошлись по истории
 align-status-moving-hand = Двигаем вручную
 
-# Occlusal contacts: right-click a scan to read where it meets its antagonist.
-# Marks mode shows contact depth; approach mode shows the gap everywhere.
+## Окклюзионные контакты: правый клик по скану показывает, где он встречает антагониста.
+## Режим меток окрашивает только полосу контакта; режим сближения окрашивает более широкое поле зазора и глубины.
 layer-menu-contacts = Показать контакты
 layer-menu-hide-contacts = Скрыть контакты
 
@@ -1000,15 +1004,15 @@ contact-against = { $subject } относительно { $antagonist }
 contact-unknown-layer = скан, который больше не открыт
 
 contact-mode-marks = Контакты
-contact-mode-marks-hint = Где поверхности смыкаются, с цветом по силе — остальное остаётся чистым, как после артикуляционной бумаги
+contact-mode-marks-hint = Где поверхности смыкаются, с цветом по глубине контакта — остальное остаётся чистым, как после артикуляционной бумаги
 contact-mode-approach = Сближение
-contact-mode-approach-hint = Насколько близко встречный скан везде, включая нагрузку
+contact-mode-approach-hint = Насколько близко встречный скан везде, включая глубину контакта
 
-contact-load-label = нагрузка при
+contact-load-label = красный при
 contact-load-suffix = мм
-contact-load-hint = Глубина, при которой шкала читается как полная нагрузка. Сдвиг перекрашивает уже измеренную карту — без повторного измерения.
+contact-load-hint = Глубина, при которой шкала достигает красного. Сдвиг перекрашивает уже измеренную карту — без повторного измерения.
 contact-flatten = Один цвет на контакт
-contact-flatten-hint = Свести каждый отпечаток контакта к его самой глубокой точке. Выключено — сохраняется распределение силы внутри отпечатка.
+contact-flatten-hint = Свести каждый отпечаток контакта к его самой глубокой точке. Выключено — сохраняется распределение глубины внутри отпечатка.
 # Label above the list of layers a contact reading can be measured against.
 contact-antagonist-pick = Измеряется относительно
 contact-antagonist-pick-hint = Ближайший скан выбирается автоматически. Выберите другой слой, чтобы измерять относительно него.
@@ -1020,7 +1024,7 @@ contact-stats-contacts = Контакты
 contact-stats-deepest = Самая глубокая
 
 contact-readout-gap = зазор
-contact-readout-load = нагрузка
+contact-readout-load = глубина
 
 contact-status-measuring = Измерение…
 contact-status-measuring-hint = Поверхности читаются одна относительно другой
@@ -1042,28 +1046,25 @@ contact-retry = Прочитать заново
 contact-opened = Чтение контактов на { $label }
 contact-closed = Чтение контактов закрыто
 help-section-contacts = Окклюзионные контакты
-help-hintline-contacts = Правый клик по слою · Показать контакты · ползунок «нагрузка при» перекрашивает карту · Esc закрывает
+help-hintline-contacts = Правый клик по слою · Показать контакты · ползунок «красный при» перекрашивает карту · Esc закрывает
 help-hint-contacts-read-its-occlusal-contacts-against-the-scan-it-bites = Прочитать окклюзионные контакты относительно встречного скана
 help-hint-contacts-read-the-contact-depth-under-the-cursor = Прочитать глубину контакта под курсором, на любой из челюстей
-help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Сдвинуть глубину, которую шкала считает полной нагрузкой
+help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded = Сдвинуть глубину, при которой шкала достигает красного
 help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Переключить между только отпечатками и всей зоной сближения
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Закрыть чтение и снять отметки с обоих сканов
 contact-legend-gap = зазор до { $mm } мм
 contact-stats-balance = Площадь по сторонам
+contact-stats-balance-hover = Площадь контакта по средней линии: до линии / после линии
 layer-menu-contacts-unavailable = Для чтения контактов нужны два видимых полигональных скана — сначала покажите или откройте встречный
 
 contact-details = Подробности
 contact-details-hint = Числа и правило «один цвет на контакт»
 contact-details-close = Скрыть подробности
-settings-shortcuts-hint = Справка по клавиатуре и мыши (F1)
 
 load-units-ambiguous = Единицы не подтверждены: формат объявляет метры, а сканеры обычно пишут миллиметры — { $suggestion }
 load-units-suggest-meters = размер говорит о метрах, то есть модель примерно в 1000 раз меньше нужного
 load-units-suggest-millimeters = размер говорит о миллиметрах — так и прочитано
 load-units-unclear = по размеру не определить; проверьте известным измерением
-contact-stats-balance-hover = Площадь контакта по средней линии: до линии / после линии
-mesh-warning-vertex-alpha = альфа вершин не записана
-load-superseded-parked-open = Ожидает более новый запрос на открытие: сначала ответьте на него
 
 shell-preview-open = Открыть в OccluView
 shell-preview-fit-view = Вписать в окно

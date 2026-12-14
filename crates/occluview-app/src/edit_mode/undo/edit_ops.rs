@@ -27,14 +27,7 @@ impl EditModeController {
         snapshot_mesh: Arc<Mesh>,
         command: EditModeCommand,
     ) -> Option<EditSessionToken> {
-        let layer_key = LayerKey::from_scene_mesh_id(layer.id());
-        if !self.state.begin_clean(layer_key) {
-            return None;
-        }
-        let token = self.next_session_token();
-        if !self.state.begin_busy(command, token) {
-            return None;
-        }
+        let token = self.begin_session(LayerKey::from_scene_mesh_id(layer.id()), command)?;
         let snapshot_bytes = scene_mesh_snapshot_bytes_from_mesh(&snapshot_mesh);
         self.last_snapshot_stored = false;
         self.pending_history_command = self.history.borrow_mut().push_pending_edit(
@@ -55,14 +48,7 @@ impl EditModeController {
         layer_id: SceneMeshId,
         command: EditModeCommand,
     ) -> Option<EditSessionToken> {
-        let layer_key = LayerKey::from_scene_mesh_id(layer_id);
-        if !self.state.begin_clean(layer_key) {
-            return None;
-        }
-        let token = self.next_session_token();
-        if !self.state.begin_busy(command, token) {
-            return None;
-        }
+        let token = self.begin_session(LayerKey::from_scene_mesh_id(layer_id), command)?;
         self.last_snapshot_stored = false;
         self.pending_history_command = self.history.borrow_mut().push_pending_edit(
             self.history_scope,
@@ -84,10 +70,7 @@ impl EditModeController {
             return finish;
         }
         // Commit the pre-op snapshot and drop the displaced redo history.
-        self.last_snapshot_stored = self
-            .pending_history_command
-            .take()
-            .is_some_and(|id| self.history.borrow_mut().commit_pending_edit(id));
+        self.commit_pending_snapshot();
         self.session_dirty = true;
         finish
     }
@@ -114,10 +97,7 @@ impl EditModeController {
                     });
             }
         }
-        self.last_snapshot_stored = self
-            .pending_history_command
-            .take()
-            .is_some_and(|id| self.history.borrow_mut().commit_pending_edit(id));
+        self.commit_pending_snapshot();
         self.session_dirty = true;
         finish
     }
@@ -131,10 +111,7 @@ impl EditModeController {
         if finish != BusyFinish::Applied {
             return finish;
         }
-        if let Some(command_id) = self.pending_history_command.take() {
-            self.history.borrow_mut().discard_pending(command_id);
-        }
-        self.last_snapshot_stored = false;
+        self.discard_pending_snapshot();
         finish
     }
 
@@ -142,11 +119,37 @@ impl EditModeController {
     pub(crate) fn finish_layer_edit_noop(&mut self, token: EditSessionToken) -> BusyFinish {
         let finish = self.state.finish_busy_success(token, false);
         if finish == BusyFinish::Applied {
-            if let Some(command_id) = self.pending_history_command.take() {
-                self.history.borrow_mut().discard_pending(command_id);
-            }
-            self.last_snapshot_stored = false;
+            self.discard_pending_snapshot();
         }
         finish
+    }
+
+    fn begin_session(
+        &mut self,
+        layer_key: LayerKey,
+        command: EditModeCommand,
+    ) -> Option<EditSessionToken> {
+        if !self.state.begin_clean(layer_key) {
+            return None;
+        }
+        let token = self.next_session_token();
+        if !self.state.begin_busy(command, token) {
+            return None;
+        }
+        Some(token)
+    }
+
+    fn commit_pending_snapshot(&mut self) {
+        self.last_snapshot_stored = self
+            .pending_history_command
+            .take()
+            .is_some_and(|id| self.history.borrow_mut().commit_pending_edit(id));
+    }
+
+    fn discard_pending_snapshot(&mut self) {
+        if let Some(command_id) = self.pending_history_command.take() {
+            self.history.borrow_mut().discard_pending(command_id);
+        }
+        self.last_snapshot_stored = false;
     }
 }

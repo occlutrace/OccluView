@@ -1,41 +1,29 @@
-//! Session construction, vertex and normal accessors, and the opposing-wall
-//! thickness memo. Stroke begin/end and undo records live in `history.rs`.
+//! Session construction, capacity reservation, configuration setters, vertex
+//! and group accessors, stamp and dirty-batch scratch helpers, the wall-thickness
+//! memo, and the dab reach and apply-safety checks. Stroke begin/end and undo
+//! logic live in `history.rs`.
 
 use super::*;
 use crate::TopologyRevision;
 
-/// Remove wall guard: reading cap, millimetres.
+/// Fallback and maximum opposing-wall thickness reading, in millimeters.
 const WALL_PROBE_CAP_MM: f64 = 10.0;
+/// Cone rays sampled per probe point.
 const WALL_PROBE_RAYS: usize = 8;
+/// Maximum tilt of a cone ray from the surface normal, in degrees.
 const WALL_PROBE_CONE_DEG: f64 = 30.0;
 /// Drift beyond which a memoized wall reading is re-probed, millimetres.
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
-
-/// Exact kernel-owned state on both sides of a completed stroke.
-#[derive(Default)]
-pub struct StrokeRecord {
-    /// Vertices this stroke moved, ascending.
-    pub indices: Vec<u32>,
-    /// Positions before the stroke, xyz per `indices` entry, millimetres.
-    pub before: Vec<f32>,
-    /// Positions after the stroke, xyz per `indices` entry, millimetres.
-    pub after: Vec<f32>,
-    /// Display normals for `indices`, refreshed per dab.
-    pub normal_indices: Vec<u32>,
-    /// Display normals for `normal_indices`, xyz each.
-    pub normal_values: Vec<f32>,
-    /// Reversible topology edits made during the stroke.
-    pub journal: TopoJournal,
-    /// Dab counters accumulated over the stroke.
-    pub dab: DabDiagnostics,
-}
 
 impl SculptSession {
     /// Open a session over a welded triangle mesh in millimetres.
     ///
     /// # Errors
     /// Returns [`crate::SculptInputError`] for malformed mesh buffers.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one constructor fills every session field in one place"
+    )]
     pub fn new(verts: Vec<f32>, tris: Vec<u32>) -> Result<SculptSession, crate::SculptInputError> {
         let nv = verts.len() / 3;
         let triangle_count = tris.len() / 3;
@@ -173,7 +161,8 @@ impl SculptSession {
         Ok(s)
     }
 
-    /// Reserve session capacity before the first stroke so no array grows inside a step.
+    /// Reserve the per-group and per-face arrays for the session growth budget.
+    /// The stroke record vectors and per-step scratch vectors are not covered.
     fn reserve_session_growth(&mut self) {
         let groups = RemeshPolicy::standard().max_added_groups_per_session;
         let faces = 2 * groups;
@@ -236,7 +225,7 @@ impl SculptSession {
         self.dab_axis = axis.filter(|value| value.is_finite() && value.length() > 1e-12);
     }
 
-    /// Arm the Ctrl shape-preserve skirt for the next dab; not reset here.
+    /// Enable the shape-preserve skirt; the flag stays set until the next call.
     pub fn set_preserve_skirt(&mut self, on: bool) {
         self.preserve_skirt = on;
     }
@@ -388,8 +377,8 @@ impl SculptSession {
         }
     }
 
-    /// Pointer time the next dab stands for, milliseconds. Non-finite means no
-    /// dose; delayed input is capped at one full interval.
+    /// Elapsed time since the previous dab, in milliseconds. The dose is
+    /// clamped to one full interval; non-finite input gives no dose.
     pub fn set_dab_elapsed_ms(&mut self, elapsed_ms: f64) {
         self.dab_dose = if elapsed_ms.is_finite() {
             (elapsed_ms / DWELL_FULL_DOSE_MS).clamp(0.0, 1.0)
@@ -472,12 +461,16 @@ impl SculptSession {
         )
     }
 
-    /// Build the immutable opposing-wall probe. Without it, every opening thickness is unknown.
+    /// Build the immutable opposing-wall probe from the session-opening mesh.
+    /// Before it exists, thickness readings fall back to the probe cap.
     pub fn prepare_wall_probe(&mut self) {
         self.ensure_wall_probe();
     }
 
-    /// Warm the wall-thickness memo around `center`, at most `budget` fresh readings.
+    /// Warm the wall-thickness memo for groups within `radius` of `center`,
+    /// probing at most `budget` uncached groups; non-finite arguments, a
+    /// non-positive radius, or a zero budget return 0. Returns the number of
+    /// fresh readings.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -523,7 +516,9 @@ impl SculptSession {
         }
     }
 
-    /// Opening thickness for one welded group, memoized with the material pose.
+    /// Opening thickness for one welded group, in millimeters, memoized at its
+    /// material pose: drift up to `WALL_REPROBE_DRIFT_MM` is subtracted, and a
+    /// larger drift re-probes every member and keeps the smallest reading.
     pub(super) fn reference_group_wall_mm(&mut self, group: u32) -> f64 {
         let index = group as usize;
         let cached = self.reference_wall_mm[index];

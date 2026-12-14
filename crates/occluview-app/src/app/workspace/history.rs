@@ -1,4 +1,6 @@
-//! One bounded command journal shared by every scene in an app workspace.
+//! One command journal shared by every scene in an app workspace.
+//! Retention is a soft target: eviction runs at commit, and a step that
+//! exceeds the byte target is kept.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -23,7 +25,9 @@ use self::journal::{EditCheckpoint, HistoryEntry, PendingEntry, SceneTimeline};
 pub(crate) use self::budget::MemoryContribution;
 pub(crate) use self::payload::HistoryPayload;
 
+/// Default byte target for the shared journal.
 pub(crate) const DEFAULT_HISTORY_BYTES: usize = 1024 * 1024 * 1024;
+/// Default command-count target; `usize::MAX` disables the count limit.
 pub(crate) const DEFAULT_HISTORY_COUNT: usize = usize::MAX;
 
 pub(crate) type WorkspaceHistoryHandle = Rc<RefCell<WorkspaceHistory>>;
@@ -36,6 +40,7 @@ pub(crate) enum HistoryDirection {
     Redo,
 }
 
+/// What a committed step restores: one layer, the whole scene, or a transfer between scenes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HistoryStepKind {
     LayerEdit { layer_id: SceneMeshId },
@@ -56,6 +61,7 @@ pub(crate) enum HistoryRecordError {
     SameSceneTransfer,
     EditSessionActive(SceneKey),
     UnknownCommand(HistoryCommandId),
+    /// History cannot take a step: the count limit is zero or command ids are exhausted.
     BudgetExceeded,
 }
 
@@ -84,9 +90,9 @@ pub(crate) struct AutoCreatedDestination {
     pub(crate) previous_layout: WorkspaceLayout,
     pub(crate) previous_saved_split: Option<WorkspaceLayout>,
     pub(crate) layout_with_destination: WorkspaceLayout,
-    /// Undo keeps the auto-created scene while it still has this user activity.
+    /// Undo keeps the auto-created scene when it has other history or was touched.
     pub(crate) preserve_on_undo: bool,
-    /// Captured by Undo and consumed by Redo.
+    /// Set by Undo; Redo recreates the scene when this is false and the scene is gone.
     pub(crate) retained_after_undo: bool,
 }
 
@@ -103,12 +109,11 @@ pub(crate) struct TransferRecord {
     pub(crate) active_scene_after: SceneKey,
 }
 
-pub(crate) struct PayloadSnapshot<T> {
+/// Payload value plus the caller's byte estimate.
+pub(crate) struct HistorySnapshot<T> {
     pub(crate) value: T,
     pub(crate) bytes: usize,
 }
-
-pub(crate) type HistorySnapshot<T> = PayloadSnapshot<T>;
 
 /// One command store with a timeline view per scene; a `None` scope is local.
 pub(crate) struct WorkspaceHistory {
@@ -147,6 +152,7 @@ impl WorkspaceHistory {
     pub(crate) fn used_bytes(&self) -> usize {
         self.used_bytes
     }
+
     #[cfg(test)]
     pub(crate) fn undo_len(&self, scope: Option<SceneKey>) -> usize {
         self.timelines

@@ -3,9 +3,14 @@
 
 use super::*;
 
-/// Per-dab smoothing rate for `strength`; at most 0.55.
+/// Per-dab smoothing rate for `strength`; 0 for a non-positive or NaN
+/// `strength`, at most 0.55.
 pub(super) fn smooth_rate(strength: f64) -> f64 {
-    (strength.clamp(0.0, 1.0) * 0.55).min(1.0)
+    let strength = strength.clamp(0.0, 1.0);
+    if !(strength > 0.0) {
+        return 0.0;
+    }
+    strength * 0.55
 }
 
 /// Layer depth in millimeters at the brush center for one full-dose dab of
@@ -48,5 +53,12 @@ mod tests {
         assert_eq!(layer_depth_mm(1.0, 2.5), 0.12);
         assert_eq!(layer_depth_mm(1.0, -1.0), 0.0);
         assert_eq!(layer_depth_mm(1.0, f64::NAN), 0.0);
+    }
+
+    #[test]
+    fn smooth_rate_is_bounded_and_zero_for_nan_strength() {
+        assert_eq!(smooth_rate(f64::NAN), 0.0);
+        assert_eq!(smooth_rate(-1.0), 0.0);
+        assert_eq!(smooth_rate(1.0), 0.55);
     }
 }

@@ -12,11 +12,12 @@ pub const KNOWN_TAGS: &[&str] = &[
 
 const DENYLIST: &[&str] = &["c", "posix"];
 
-/// Canonicalize a raw locale identifier to BCP-47 shape; `None` for malformed,
-/// `C`, `POSIX`, or private-use input. Drops encoding and modifier suffixes and
-/// everything from the first single-letter subtag, then normalizes case.
+/// Canonicalize a raw locale identifier; `None` for an empty result, an
+/// over-long normalized tag, a language outside 2-8 ASCII letters, a later
+/// subtag outside 2-8 ASCII alphanumerics, `C`, and `POSIX`. Encoding
+/// (`.UTF-8`) and modifier (`@euro`) suffixes and everything from the first
+/// single-letter subtag are dropped; the rest is case-normalized.
 pub fn canonicalize(raw: &str) -> Option<String> {
-    // Encoding (`.UTF-8`) and modifier (`@euro`) suffixes are not BCP-47.
     let without_suffix = raw.split(['.', '@']).next().unwrap_or_default();
     let mut parts: Vec<&str> = without_suffix
         .split(['-', '_'])
@@ -76,7 +77,7 @@ fn split_tag(tag: &str) -> (&str, Option<&str>, Option<&str>) {
     (language, script, region)
 }
 
-/// Map one canonical tag to a catalog tag, or `None` to try the next language.
+/// Map one canonical tag to a known tag, or `None` to try the next language.
 fn map_canonical(tag: &str) -> Option<&'static str> {
     if let Some(known) = KNOWN_TAGS
         .iter()
@@ -118,9 +119,10 @@ fn map_canonical(tag: &str) -> Option<&'static str> {
     }
 }
 
-/// Return the first preferred entry that maps to a known tag, or [`FALLBACK_TAG`].
+/// Return the first preferred member that maps to a known tag, or [`FALLBACK_TAG`].
 ///
-/// Entries split on `:` and members are tried in order; `pt-PT` canonicalizes but is skipped.
+/// Each entry splits on `:` and its members are tried in order; `pt-PT`
+/// canonicalizes but maps to no known tag and is skipped.
 pub fn resolve(preferred: &[impl AsRef<str>]) -> &'static str {
     for raw in preferred {
         for member in raw.as_ref().split(':') {
@@ -217,5 +219,21 @@ mod tests {
         assert_eq!(validate_explicit("pt-PT"), None);
         assert_eq!(validate_explicit("klingon"), None);
         assert_eq!(validate_explicit(""), None);
+    }
+
+    #[test]
+    fn canonicalize_normalizes_suffixes_and_rejects_malformed_tags() {
+        assert_eq!(canonicalize("ru_RU.UTF-8"), Some("ru-RU".to_owned()));
+        assert_eq!(canonicalize("de_DE@euro"), Some("de-DE".to_owned()));
+        assert_eq!(canonicalize("zh-hans-cn"), Some("zh-Hans-CN".to_owned()));
+        assert_eq!(canonicalize("en-US-u-va-posix"), Some("en-US".to_owned()));
+        assert_eq!(canonicalize(""), None);
+        assert_eq!(canonicalize("C"), None);
+        assert_eq!(canonicalize("POSIX"), None);
+        assert_eq!(canonicalize("x-private"), None);
+        assert_eq!(canonicalize("de-abcdefghi"), None);
+        let long = format!("de{}", "-DE-1901".repeat(5));
+        assert_eq!(canonicalize(&long), None);
+        assert_eq!(canonicalize("dé"), None);
     }
 }

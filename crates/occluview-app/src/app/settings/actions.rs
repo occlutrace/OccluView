@@ -1,11 +1,9 @@
-//! Applies settings actions and shows the About dialog.
+//! Applies the action chosen in the settings popup, including the dialogs it opens.
 
 use super::super::information_dialog::InformationDialog;
 use super::super::SceneContext;
 use super::popup::{settings_popup, settings_popup_id, SettingsAction};
 use eframe::egui;
-
-pub(in crate::app) use crate::ui::modal_surface::show_information_modal;
 
 impl SceneContext<'_> {
     pub(in crate::app) fn show_settings_popup(&mut self, trigger: &egui::Response) {

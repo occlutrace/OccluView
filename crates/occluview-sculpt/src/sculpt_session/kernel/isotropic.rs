@@ -72,9 +72,9 @@ impl SculptSession {
         self.topo_touched = touched;
     }
 
-    #[allow(clippy::too_many_lines)]
     /// Respace the footprint for up to two passes; each accepted vertex lands on the
     /// local star it replaces.
+    #[allow(clippy::too_many_lines)]
     fn respace_dab(&mut self, target_mm: f64, tolerance: f64, journal: &mut TopoJournal) {
         if self.region_points.is_empty() {
             return;

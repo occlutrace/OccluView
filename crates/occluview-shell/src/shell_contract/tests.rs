@@ -285,6 +285,41 @@ fn the_shipped_icon_entries_match_the_declared_icon_list() {
     );
 }
 
+#[test]
+fn private_candidate_downgrade_is_not_blocked_in_the_execute_sequence() {
+    let source = repo_file("install/occluview.wxs");
+    let wix = Document::parse(&source).expect("WiX source is well-formed XML");
+    let sequence = wix
+        .descendants()
+        .find(|node| node.is_element() && node.tag_name().name() == "InstallExecuteSequence")
+        .expect("the execute sequence is declared");
+    for action in [
+        "AppendPrivateVersionCandidate",
+        "AcceptPrivateVersionCandidate",
+    ] {
+        let custom = sequence
+            .children()
+            .find(|node| {
+                node.is_element()
+                    && node.tag_name().name() == "Custom"
+                    && node.attribute("Action") == Some(action)
+            })
+            .expect("the candidate property action runs in the execute sequence");
+        let condition = custom
+            .text()
+            .map(str::trim)
+            .expect("the candidate property action carries a condition");
+        assert!(
+            condition.contains("$(var.IsPrivateCandidate)"),
+            "{action} must stay limited to the candidate ProductCodes"
+        );
+        assert!(
+            !condition.contains("OCCLUVIEW_PRIVATE_CANDIDATE_ACCEPTED"),
+            "{action} must not depend on a UI sequence marker in the execute sequence"
+        );
+    }
+}
+
 fn wix_variable(document: &Document<'_>, name: &str) -> Option<String> {
     wix_definitions(document)
         .into_iter()
@@ -421,6 +456,7 @@ fn check_deb_reports_missing_readme() {
         "model-obj.svg",
         "model-gltf-binary.svg",
         "application-x-ply.svg",
+        "application-x-off.svg",
     ] {
         write_file(
             &package.join(format!("usr/share/icons/hicolor/scalable/mimetypes/{icon}")),
@@ -523,6 +559,14 @@ fn ci_macos_launch_services_assigns_sample_inputs() {
     assert!(warm_sample.ends_with(".stl"));
 }
 
+#[test]
+fn workspace_repository_is_the_public_repository() {
+    assert_eq!(
+        env!("CARGO_PKG_REPOSITORY"),
+        "https://github.com/occlutrace/OccluView"
+    );
+}
+
 #[cfg(windows)]
 #[test]
 fn shell_registration_clsids_match_the_com_server() {
@@ -546,5 +590,57 @@ fn shell_registration_clsids_match_the_com_server() {
             &manual,
             &format!("HKEY_CLASSES_ROOT\\CLSID\\{clsid}")
         ));
+    }
+}
+
+#[test]
+fn workflow_secrets_and_tokens_stay_in_their_steps() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let mut workflows = std::fs::read_dir(&root)
+        .expect("the workflow directory is readable")
+        .map(|entry| entry.expect("the workflow entry is readable").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "yml"))
+        .collect::<Vec<_>>();
+    workflows.sort();
+    assert!(!workflows.is_empty(), "the repository has workflow files");
+
+    for path in workflows {
+        let file = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("workflow file names are UTF-8");
+        let source = std::fs::read_to_string(&path).expect("the workflow is readable");
+        let workflow: serde_yaml_ng::Value =
+            serde_yaml_ng::from_str(&source).expect("the workflow is well-formed YAML");
+
+        assert_environment_is_free(&workflow["env"], file, "top level");
+        for (name, job) in workflow["jobs"].as_mapping().into_iter().flatten() {
+            let name = name.as_str().expect("job names are strings");
+            assert_environment_is_free(&job["env"], file, name);
+            for step in job["steps"].as_sequence().into_iter().flatten() {
+                let Some(run) = step["run"].as_str() else {
+                    continue;
+                };
+                let Some(decode) = run.find("base64 --decode") else {
+                    continue;
+                };
+                let umask = run.find("umask 077");
+                assert!(
+                    umask.is_some_and(|umask| umask < decode),
+                    "{file}: a {name} step decodes data before setting umask 077"
+                );
+            }
+        }
+    }
+}
+
+fn assert_environment_is_free(env: &serde_yaml_ng::Value, file: &str, scope: &str) {
+    for (key, value) in env.as_mapping().into_iter().flatten() {
+        let key = key.as_str().unwrap_or("<non-string>");
+        let value = value.as_str().unwrap_or_default();
+        assert!(
+            !value.contains("secrets.") && !value.contains("github.token"),
+            "{file}: the {scope} environment must not carry {key}"
+        );
     }
 }

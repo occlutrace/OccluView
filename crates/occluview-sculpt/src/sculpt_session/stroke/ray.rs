@@ -10,6 +10,34 @@ fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
     )
 }
 
+/// Möller–Trumbore, front and back faces; returns t along the ray.
+fn ray_triangle(orig: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
+    let e1 = b - a;
+    let e2 = c - a;
+    let pv = dir.cross(e2);
+    let det = e1.dot(pv);
+    if det.abs() < 1e-12 {
+        return None;
+    }
+    let inv = 1.0 / det;
+    let tv = orig - a;
+    let u = tv.dot(pv) * inv;
+    if !(-1e-9..=1.0 + 1e-9).contains(&u) {
+        return None;
+    }
+    let qv = tv.cross(e1);
+    let v = dir.dot(qv) * inv;
+    if v < -1e-9 || u + v > 1.0 + 1e-9 {
+        return None;
+    }
+    let t = e2.dot(qv) * inv;
+    if t > 1e-9 {
+        Some(t)
+    } else {
+        None
+    }
+}
+
 /// One raycast's mesh input, visibility limits and running best hit.
 struct RayTest<'mesh, 'state, 'planes> {
     verts: &'mesh [f32],
@@ -55,14 +83,16 @@ impl RayTest<'_, '_, '_> {
 }
 
 impl SculptSession {
-    /// Raycast the live surface: mesh-local hit point and shading normal; `dir` is
-    /// normalized and an invalid ray returns `None`. The normal blends the hit
-    /// face's shading normals, else the face normal; a miss clears the cached face.
+    /// Raycast the live surface: mesh-local hit point and shading normal. The
+    /// direction is normalized internally; an invalid ray returns `None`. The
+    /// normal blends the hit face's shading normals, else the face normal; a miss
+    /// clears the cached face.
     pub fn raycast(&mut self, orig: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
         self.raycast_visible(orig, dir, SculptRayConstraints::default())
     }
 
     /// [`Self::raycast`] restricted to a visible ray interval and clip halfspaces.
+    /// A hit exactly on the near or far limit is visible.
     pub fn raycast_visible(
         &mut self,
         orig: DVec3,
@@ -103,7 +133,9 @@ impl SculptSession {
         }
     }
 
-    /// Cancellable [`Self::raycast_visible`] using the welded brush normals.
+    /// Cancellable form of [`Self::raycast_visible`] whose hit normal uses the
+    /// welded brush normals; `Ok(None)` is a miss or an invalid ray, and `Err` is
+    /// the stop reported by `cancel`.
     pub(super) fn raycast_visible_for_brush_with_cancel<C: Cancellation>(
         &mut self,
         orig: DVec3,

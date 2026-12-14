@@ -1,7 +1,8 @@
 # Fuzz seeds
 
-One minimal, valid file per reader, small enough that libFuzzer can mutate
-every byte and structured enough that it starts past the header check.
+The ordinary seeds are one minimal valid file for each seeded reader (STL,
+PLY, OBJ, and GLB), small enough that libFuzzer can mutate every byte and
+structured enough to start past the header check.
 
 Without seeds, sixty seconds of mutation from random bytes spends its whole
 budget rediscovering magic numbers. The formats that most need coverage are the
@@ -15,5 +16,5 @@ seeds deliberately claim counts that exceed the import budget and must be
 refused before allocation.
 
 `fuzz/corpus/` is the accumulating working corpus libFuzzer writes into. It is
-generated, gitignored, and cached between CI runs so a weekly deep run feeds the
+generated, gitignored, and cached between CI runs so an opt-in deep run feeds the
 next one; these seeds are the floor it starts from.

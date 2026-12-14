@@ -14,28 +14,39 @@ use super::loading::{
     thumbnail_format_kind_from_file_bytes,
 };
 use super::outcome::{
-    thumbnail_attempt_for_file_worker_outcome, thumbnail_attempt_for_job_outcome,
+    thumbnail_attempt_for_job_result, thumbnail_attempt_for_worker_outcome,
 };
 use super::preflight::{
     FileThumbnailPreflightError, path_has_supported_thumbnail_extension,
     prepare_file_thumbnail_render,
 };
 #[cfg(test)]
-use super::tests::support::notify_thumbnail_file_cache_changed;
+use super::test_support::notify_thumbnail_file_cache_changed;
 use super::{
     DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES, ThumbnailAttempt,
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
-    ThumbnailJobOutcome, ThumbnailJobProgress, ThumbnailRenderRequest, ThumbnailRequestKey, cache,
+    ThumbnailJobProgress, ThumbnailRenderRequest, ThumbnailRequestKey, cache,
     render_coalesced_thumbnail_by, rendering, thumbnail_background_key, thumbnail_file_cache,
     thumbnail_file_content_cache, thumbnail_file_content_key, run_thumbnail_job_by_deadline,
 };
 
-/// Load a local file through the shared reader and render a thumbnail.
+fn non_regular_file_error() -> ThumbnailError {
+    ThumbnailError::Format(FormatError::Io(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        "thumbnail path is not a regular file",
+    )))
+}
+
+/// Load a regular local file through the shared reader and render a thumbnail.
 /// The filename supplies the extension hint.
 /// # Errors
 /// [`ThumbnailError::Format`] for bad input, [`ThumbnailError::Render`] for GPU failure.
+/// A path that is not a regular file is an `InvalidInput` I/O error.
 pub fn render_thumbnail_file(path: &Path, spec: ThumbnailSpec) -> Result<Vec<u8>, ThumbnailError> {
-    let metadata = cache::thumbnail_file_metadata(path)?;
+    let (metadata, is_regular_file) = cache::thumbnail_file_metadata_and_regular(path)?;
+    if !is_regular_file {
+        return Err(non_regular_file_error());
+    }
     let mesh = load_thumbnail_mesh_from_file(path, metadata)?;
     rendering::render_mesh_thumbnail(mesh, spec, RenderDeadline::after(DEFAULT_THUMBNAIL_TIMEOUT))
 }
@@ -87,11 +98,23 @@ pub fn try_render_thumbnail_file_with_request(
         return ThumbnailAttempt::Bitmap(placeholder_thumbnail(spec));
     }
 
+    // Answer an unchanged path before it waits for a worker lane.
+    if let Some(pixels) = prepare_file_thumbnail_render(path)
+        .ok()
+        .and_then(|plan| file_path_cache_lookup(&plan.cache_key, spec))
+    {
+        return if Instant::now() < request.response_deadline() {
+            ThumbnailAttempt::Bitmap(pixels)
+        } else {
+            ThumbnailAttempt::TransientFailure
+        };
+    }
+
     let path = path.to_path_buf();
     let outcome = run_thumbnail_job_by_deadline(request.response_deadline(), move |progress| {
         render_file_thumbnail_worker(path, spec, request, progress);
     });
-    thumbnail_attempt_for_file_worker_outcome(outcome, spec, request)
+    thumbnail_attempt_for_worker_outcome(outcome, request, "file")
 }
 
 fn finish(
@@ -172,6 +195,11 @@ fn render_file_thumbnail_worker(
         }
     };
 
+    if let Some(pixels) = file_path_cache_lookup(&plan.cache_key, spec) {
+        finish(&progress, ThumbnailAttempt::Bitmap(pixels));
+        return;
+    }
+
     let source = match read_thumbnail_file_source(&path, &plan.metadata, spec) {
         Ok(source) => source,
         Err(attempt) => {
@@ -183,12 +211,7 @@ fn render_file_thumbnail_worker(
     let kind = match thumbnail_format_kind_from_file_bytes(source.file_bytes()) {
         Ok(kind) => kind,
         Err(error) => {
-            let attempt = thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(Err(error)),
-                spec,
-                request.response_timeout(),
-                "file",
-            );
+            let attempt = thumbnail_attempt_for_job_result(Err(error), spec, "file");
             finish(&progress, attempt);
             return;
         }
@@ -293,6 +316,15 @@ fn file_content_cache_lookup(
         })
 }
 
+fn file_path_cache_lookup(key: &ThumbnailFileCacheKey, spec: ThumbnailSpec) -> Option<Vec<u8>> {
+    thumbnail_file_cache()
+        .lock()
+        .ok()
+        .and_then(|mut cache| {
+            cache.get_with_background(key, spec.size_px, thumbnail_background_key(spec.background))
+        })
+}
+
 pub(super) struct FileThumbnailCacheKeys {
     pub(super) path: Option<ThumbnailFileCacheKey>,
     pub(super) content: Option<ThumbnailFileContentKey>,
@@ -309,12 +341,7 @@ pub(super) fn render_file_thumbnail_job(
     let source = match read_opened_file_bytes_with_limit(&path, MAX_THUMBNAIL_FILE_BYTES as u64) {
         Ok(source) => source,
         Err(error) => {
-            return thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(Err(error.into())),
-                spec,
-                request.response_timeout(),
-                "file",
-            );
+            return thumbnail_attempt_for_job_result(Err(error.into()), spec, "file");
         }
     };
     if !source.initial_metadata().is_file()
@@ -325,12 +352,7 @@ pub(super) fn render_file_thumbnail_job(
     let kind = match thumbnail_format_kind_from_file_bytes(source.file_bytes()) {
         Ok(kind) => kind,
         Err(error) => {
-            return thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(Err(error)),
-                spec,
-                request.response_timeout(),
-                "file",
-            );
+            return thumbnail_attempt_for_job_result(Err(error), spec, "file");
         }
     };
     render_file_thumbnail_mesh_job(
@@ -374,12 +396,7 @@ fn render_file_thumbnail_mesh_job(
             if !thumbnail_file_source_matches(&path, &source, &metadata) {
                 return ThumbnailAttempt::TransientFailure;
             }
-            return thumbnail_attempt_for_job_outcome(
-                ThumbnailJobOutcome::Finished(Err(error)),
-                spec,
-                request.response_timeout(),
-                "file",
-            );
+            return thumbnail_attempt_for_job_result(Err(error), spec, "file");
         }
     };
     if !thumbnail_file_source_matches(&path, &source, &metadata) {
@@ -424,12 +441,7 @@ fn render_file_thumbnail_mesh_job(
             );
         }
     }
-    thumbnail_attempt_for_job_outcome(
-        ThumbnailJobOutcome::Finished(result),
-        spec,
-        request.response_timeout(),
-        "file",
-    )
+    thumbnail_attempt_for_job_result(result, spec, "file")
 }
 
 fn cache_file_thumbnail(

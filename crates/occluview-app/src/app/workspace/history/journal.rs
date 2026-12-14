@@ -90,7 +90,7 @@ impl WorkspaceHistory {
         &mut self,
         reservation: PendingReservation<T>,
     ) -> Option<HistoryCommandId> {
-        // Resolve the transaction before expiring history, so an error or no-op preserves Undo.
+        // Admission is not budget-checked; commit trims, so a discarded or failed edit leaves Undo intact.
         if self.max_count == 0 {
             return None;
         }

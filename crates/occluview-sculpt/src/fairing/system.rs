@@ -8,13 +8,14 @@ pub fn smoothing_scale_mm(radius_mm: f64, _strength: f64) -> f64 {
     radius_mm * SMOOTH_SCALE_FRACTION
 }
 
-/// Surface geometry the fairing solve reads.
+/// Surface geometry the fairing solve reads. `position`, `vertex_area` and
+/// `neighbors` receive a vertex id below [`FairingSurface::vertex_count`].
 pub trait FairingSurface {
     /// Number of vertices addressable by index.
     fn vertex_count(&self) -> usize;
     /// Vertex position in millimeters.
     fn position(&self, vertex: u32) -> DVec3;
-    /// Area in mm²; the mass matrix diagonal.
+    /// Area in mm²; the solve floors it before using it as the mass diagonal.
     fn vertex_area(&self, vertex: u32) -> f64;
     /// One-ring neighbor indices of `vertex`; each is below `vertex_count` and
     /// appears once.
@@ -22,6 +23,9 @@ pub trait FairingSurface {
 }
 
 /// Reusable buffers that avoid reallocating across repeated fairing solves.
+/// A full solve starts from the displacement stored by the last full solve when
+/// `feature_size_mm` matches bit for bit, so results can depend on earlier calls;
+/// pass a fresh scratch for an independent result.
 #[derive(Default)]
 pub struct FairingScratch {
     slot_of: Vec<u32>,
@@ -101,15 +105,6 @@ impl FreeOperator {
         }
         (x[row] * diagonal[row]) - sum
     }
-}
-
-pub(super) fn update_solution_row(x: &mut DVec3, r: &mut DVec3, p: DVec3, ap: DVec3, alpha: f64) {
-    *x += p * alpha;
-    *r -= ap * alpha;
-}
-
-pub(super) fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
-    *p = z + (*p * beta);
 }
 
 impl FairingSystem {
@@ -213,7 +208,8 @@ pub(super) fn selection_is_valid<S: FairingSurface + ?Sized>(
         })
 }
 
-/// Reverse breadth-first order per component; it fixes the float summation order of the solve.
+/// Canonical reverse breadth-first order per component, starting from the lowest
+/// (degree, vertex id), so the summation order does not depend on selection order.
 pub(super) fn graph_order_rows<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],
