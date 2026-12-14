@@ -59,7 +59,7 @@ pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, Fo
 }
 
 /// Read an ASCII STL whose memory estimate the caller has already checked.
-pub(crate) fn read_admitted(
+pub(super) fn read_admitted(
     bytes: &[u8],
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
@@ -143,7 +143,7 @@ pub(crate) fn read_admitted(
 
 /// Peak bytes for an ASCII import: source bytes plus one per-triangle estimate per
 /// `facet` token; invalid UTF-8 is malformed.
-pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
+pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let text = std::str::from_utf8(bytes).map_err(|_| FormatError::Malformed {
         format: "STL (ascii)",
         offset: 0,

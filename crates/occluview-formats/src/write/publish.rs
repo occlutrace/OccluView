@@ -116,13 +116,13 @@ pub(super) fn publish_new_export_file(temporary: &Path, destination: &Path) -> s
 /// Whether a failed hard link falls back to a copy: every error except an existing
 /// destination, which the caller must report as a collision.
 #[cfg(not(windows))]
-pub(super) fn should_publish_by_copy(error: &std::io::Error) -> bool {
+fn should_publish_by_copy(error: &std::io::Error) -> bool {
     error.kind() != std::io::ErrorKind::AlreadyExists
 }
 
 /// Publish by copy into a reserved name: create-new holds, atomicity does not.
 #[cfg(not(windows))]
-pub(super) fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) -> std::io::Result<()> {
+fn publish_by_exclusive_copy(temporary: &Path, destination: &Path) -> std::io::Result<()> {
     let mut source = File::open(temporary)?;
     let mut target = OpenOptions::new()
         .write(true)
@@ -158,7 +158,10 @@ pub(super) fn replace_export_file(temporary: &Path, destination: &Path) -> std::
 }
 
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[expect(
+    unsafe_code,
+    reason = "MoveFileExW gives a write-through replace that std::fs::rename cannot"
+)]
 fn move_export_file(
     temporary: &Path,
     destination: &Path,
