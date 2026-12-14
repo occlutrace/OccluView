@@ -215,3 +215,11 @@
             assert!((normal.as_dvec3().dot(*point) - f64::from(plane.distance)).abs() < 1.0);
         }
     }
+
+    #[test]
+    fn hidden_layers_contribute_no_contour() {
+        let mut scene = scene_with(cube());
+        scene.meshes_mut()[0].visible = false;
+        let section = SceneSection::compute(&scene, xplane(0.5));
+        assert!(section.per_layer.is_empty());
+    }
