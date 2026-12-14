@@ -951,3 +951,63 @@ fn spanish_names_articulating_paper() {
     assert!(text.contains("papel de articulación"), "{text}");
     assert!(!text.contains("papel de articular"), "{text}");
 }
+
+#[test]
+fn spanish_inconsistent_arrows_hint_names_each_arrow() {
+    let text = Catalog::build("es")
+        .expect("es catalog builds")
+        .text("align-reject-inconsistent")
+        .expect("message is present");
+    assert!(text.contains("cada flecha una el mismo punto"), "{text}");
+    assert!(!text.contains("cada una una"), "{text}");
+}
+
+#[test]
+fn spanish_smooth_shortcut_uses_the_strengthen_verb() {
+    let text = Catalog::build("es")
+        .expect("es catalog builds")
+        .text("sculpt-armed-smooth")
+        .expect("message is present");
+    assert!(text.contains("Shift refuerza"), "{text}");
+    assert!(!text.contains("Shift fuerza"), "{text}");
+}
+
+#[test]
+fn french_names_the_shift_key_maj() {
+    let source = embedded_source("fr").expect("fr catalog is embedded");
+    for line in source.lines() {
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        assert!(!line.contains("Shift"), "{line}");
+    }
+    let catalog = Catalog::build("fr").expect("fr catalog builds");
+    let hint = catalog
+        .text("help-hintline-sculpt")
+        .expect("message is present");
+    assert!(hint.contains("Maj change de mode"), "{hint}");
+    let smooth = catalog
+        .text("sculpt-armed-smooth")
+        .expect("message is present");
+    assert!(smooth.contains("Maj renforce"), "{smooth}");
+}
+
+#[test]
+fn french_object_hint_names_a_multipart_stl() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("meshedit-cell-object-hint")
+        .expect("message is present");
+    assert!(text.contains("STL composé de plusieurs parties"), "{text}");
+    assert!(!text.contains("multiparties"), "{text}");
+}
+
+#[test]
+fn french_hole_hint_is_a_complete_sentence() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("meshedit-cell-close-holes-hint")
+        .expect("message is present");
+    assert!(text.contains("Les bords du scan restent ouverts."), "{text}");
+    assert!(!text.contains("Bords du scan ouverts."), "{text}");
+}

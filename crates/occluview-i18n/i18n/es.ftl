@@ -668,7 +668,7 @@ redo-redid = Edición rehecha: { $layer }
 redo-unavailable = Rehacer no disponible — la escena cambió: { $layer }
 
 sculpt-armed-addremove = Añadir/Quitar: arrastra para aportar, Shift excava; Ctrl/⌘+Shift suaviza pequeños detalles
-sculpt-armed-smooth = Suavizar: arrastra para relajar, Shift fuerza
+sculpt-armed-smooth = Suavizar: arrastra para relajar, Shift refuerza
 sculpt-off = Esculpido desactivado
 sculpt-applied-undo = Esculpido aplicado (Ctrl+Z deshace)
 sculpt-applied-locked = Esculpido aplicado (sin deshacer: instantánea demasiado grande)
@@ -891,7 +891,7 @@ align-reject-unpaired = Completa ambos lados de cada flecha
 align-reject-degenerate-plain = Distribuye los puntos por la superficie
 align-reject-unit = Los escaneos usan unidades distintas
 align-reject-apart = Revisa las flechas y acerca los escaneos
-align-reject-inconsistent = Las flechas no concuerdan: revisa que cada una una el mismo punto en ambos escaneos
+align-reject-inconsistent = Las flechas no concuerdan: revisa que cada flecha una el mismo punto en ambos escaneos
 align-reject-nonfinite = El punto o la superficie seleccionados no son válidos
 align-status-stepped = Pasos por el historial
 align-status-moving-hand = Moviendo a mano
