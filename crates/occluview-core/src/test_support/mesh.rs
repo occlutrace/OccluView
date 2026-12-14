@@ -1,5 +1,6 @@
-use crate::{CoreError, Mesh, MeshBuilder, Vertex};
 use glam::Vec3;
+
+use crate::{CoreError, Mesh, MeshBuilder, Vertex};
 
 /// Triangle with vertices at the origin, `X`, and `Y`. Returns `None` if the data is rejected.
 pub fn simple_triangle_mesh(name: Option<&str>) -> Option<Mesh> {
