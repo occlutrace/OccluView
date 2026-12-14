@@ -99,3 +99,15 @@ fn snap_to_vertical_axes_uses_clamped_pitch() {
     let bottom_eye = camera.eye();
     assert!(bottom_eye.y < camera.target.y - 90.0, "eye={bottom_eye}");
 }
+
+#[test]
+fn frame_bbox_ignores_a_non_finite_bbox() {
+    let infinite = Aabb::from_min_max(Vec3::splat(f32::NEG_INFINITY), Vec3::splat(f32::INFINITY));
+
+    for preset in CameraPreset::ALL {
+        assert_eq!(
+            preset.frame_bbox(infinite, 45.0_f32.to_radians()),
+            Camera::default()
+        );
+    }
+}
