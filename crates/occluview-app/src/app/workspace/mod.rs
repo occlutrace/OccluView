@@ -9,7 +9,6 @@ pub(crate) mod input;
 mod layer_drag;
 pub(crate) mod layout;
 pub(crate) mod loading;
-mod model;
 mod pane;
 mod pane_geometry;
 mod pointer;
