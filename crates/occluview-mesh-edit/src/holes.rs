@@ -288,8 +288,8 @@ fn walk_rims(
     let mut stats = FillLoopStats::default();
 
     let marked_vertices = mark.map(|mark| MarkedCorners {
-        marked_corners: mark.marked_corners(mesh),
-        edge_corners: mark.edge_corners(mesh),
+        marked: mark.marked_corners(mesh),
+        edge: mark.edge_corners(mesh),
     });
     let loops = collect_boundary_loops(
         mesh,

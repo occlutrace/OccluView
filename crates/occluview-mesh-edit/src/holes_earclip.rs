@@ -2,6 +2,7 @@
 
 use glam::Vec3;
 
+use crate::holes_walk::vertex_position;
 use crate::numeric::basis_from_normal;
 use crate::{MeshEditBuffers, MeshEditError};
 
@@ -83,33 +84,6 @@ pub(crate) fn ear_clip_cap(
         return Ok(Vec::new());
     }
     Ok(cap_triangles)
-}
-
-pub(crate) fn push_cap_index(
-    new_indices: &mut Vec<u32>,
-    global: usize,
-) -> Result<(), MeshEditError> {
-    new_indices.push(
-        u32::try_from(global).map_err(|_| MeshEditError::MalformedMesh {
-            reason: "boundary loop vertex index exceeds u32::MAX".to_string(),
-        })?,
-    );
-    Ok(())
-}
-
-pub(crate) fn vertex_position(
-    mesh: &MeshEditBuffers,
-    vertex_index: usize,
-) -> Result<Vec3, MeshEditError> {
-    mesh.vertices
-        .get(vertex_index)
-        .map(|vertex| Vec3::from_array(vertex.position))
-        .ok_or_else(|| MeshEditError::MalformedMesh {
-            reason: format!(
-                "boundary loop vertex index {vertex_index} is out of range for vertex_count {}",
-                mesh.vertices.len()
-            ),
-        })
 }
 
 /// Linked-ring ear-clip for rims past [`MAX_SMALL_EARCLIP_EDGES`]; rims past `u16::MAX` return empty.

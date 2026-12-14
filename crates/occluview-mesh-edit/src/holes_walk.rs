@@ -3,6 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use glam::Vec3;
+
 use super::adjacency::vertex_index;
 use super::{MeshEditBuffers, MeshEditError};
 
@@ -71,6 +73,21 @@ impl DirectedEdgeOwners {
 pub(crate) enum BoundaryWalk {
     Rim(Vec<usize>),
     Open { path: Vec<usize>, stopped_at: usize },
+}
+
+pub(crate) fn vertex_position(
+    mesh: &MeshEditBuffers,
+    vertex_index: usize,
+) -> Result<Vec3, MeshEditError> {
+    mesh.vertices
+        .get(vertex_index)
+        .map(|vertex| Vec3::from_array(vertex.position))
+        .ok_or_else(|| MeshEditError::MalformedMesh {
+            reason: format!(
+                "boundary loop vertex index {vertex_index} is out of range for vertex_count {}",
+                mesh.vertices.len()
+            ),
+        })
 }
 
 /// Follow the boundary chain from `start` until it closes; every touched vertex enters `visited`.
