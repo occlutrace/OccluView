@@ -1,6 +1,7 @@
 //! Adapter between the app's sculpt contract and the `occluview-sculpt` kernel.
-//! The kernel owns raycast, path continuity, dose and remeshing; this adapter
-//! mirrors colour and UV for the vertices it mints.
+//! The kernel owns raycast, path continuity, dose and remeshing. This adapter
+//! keeps the render-side mirror: vertex positions and normals, the color and UV
+//! of minted vertices, and the live triangle rows after appends and rewires.
 
 use crate::sculpt::sculpt_tool::SculptTip;
 use glam::DVec3;
@@ -375,7 +376,7 @@ impl BrushSession {
         if cancel.load(Ordering::Relaxed) {
             return None;
         }
-        // words[1] is the kernel's applied-dab flag from LiveTrace; zero means this ray step applied no dab.
+        // `LiveTrace::words[1]` counts dabs applied in this call; zero means none ran.
         let applied = result.live.words[1] > 0;
         let added = if applied {
             self.kernel.dab_added_parents().to_vec()

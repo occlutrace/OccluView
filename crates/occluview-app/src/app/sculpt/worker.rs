@@ -514,7 +514,7 @@ fn sculpt_failure_dialog(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::panic)]
+    #![allow(clippy::expect_used)]
 
     /// A terminal failure outlives the status line; no later result can explain it.
     #[test]
