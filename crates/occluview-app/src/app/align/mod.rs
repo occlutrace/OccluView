@@ -86,7 +86,7 @@ impl SceneContext<'_> {
         self.handle_align_click(response, ctx)
     }
 
-    /// Drop a pair whose layer has left the scene.
+    /// Revoke tool state when a named layer is no longer in the scene.
     fn forget_removed_align_layers(&mut self) {
         let Some(scene) = self.document.scene.as_ref() else {
             self.tools.align.tool.clear();
@@ -146,7 +146,7 @@ impl SceneContext<'_> {
     }
 
     /// Disarm and drop all tool state; an open drag is committed first.
-    pub(super) fn disarm_align_tool(&mut self, ctx: &egui::Context) {
+    pub(in crate::app::align) fn disarm_align_tool(&mut self, ctx: &egui::Context) {
         self.finish_align_drag();
         self.reset_align_state_for_scene_clear();
         ctx.request_repaint();
@@ -205,7 +205,7 @@ impl SceneContext<'_> {
     }
 
     /// Route one primary click onto a surface.
-    pub(super) fn handle_align_click(
+    pub(in crate::app::align) fn handle_align_click(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -286,7 +286,7 @@ impl SceneContext<'_> {
         true
     }
 
-    pub(super) fn run_align_fit(&mut self) {
+    pub(in crate::app::align) fn run_align_fit(&mut self) {
         if self.tools.align.tool.pairs().len() > occluview_align::MAX_PAIRS {
             self.tools.align.status = Some(
                 self.ui
@@ -302,11 +302,11 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Align, pairs);
     }
 
-    pub(super) fn run_align_refine(&mut self) {
+    pub(in crate::app::align) fn run_align_refine(&mut self) {
         self.submit_align_job(AlignJobKind::Refine, Vec::new());
     }
 
-    pub(super) fn run_align_measure(&mut self) {
+    pub(in crate::app::align) fn run_align_measure(&mut self) {
         if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
             return;
         }
@@ -504,7 +504,7 @@ impl SceneContext<'_> {
     }
 
     /// The align worker; a failed one refuses every job, so it is respawned.
-    pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
+    pub(in crate::app::align) fn align_worker_mut(&mut self) -> &mut AlignWorker {
         if self
             .tools
             .align
@@ -528,43 +528,29 @@ pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
 }
 
 /// The geometry id and vertex count that key a painted mask.
-pub(super) fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
+pub(in crate::app::align) fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
     MaskIdentity {
         geometry: entry.mesh.geometry_id(),
         vertex_count: entry.mesh.vertices().len(),
     }
 }
 
-/// The geometric normal of one triangle, in the layer's local frame.
+/// The geometric normal of one triangle, in the layer's local frame. Falls back
+/// to +Z when the triangle index is out of range, the triangle is degenerate, or
+/// the computed normal is not finite.
 fn triangle_normal(entry: &SceneMesh, triangle: usize) -> Vec3 {
-    let indices = entry.mesh.indices();
-    let vertices = entry.mesh.vertices();
-    let Some(slice) = indices.get(triangle * 3..triangle * 3 + 3) else {
-        return Vec3::Z;
-    };
-    let corner = |slot: usize| -> Option<Vec3> {
-        let index = usize::try_from(slice[slot]).ok()?;
-        vertices
-            .get(index)
-            .map(|vertex| Vec3::from_array(vertex.position))
-    };
-    let (Some(a), Some(b), Some(c)) = (corner(0), corner(1), corner(2)) else {
-        return Vec3::Z;
-    };
-    let normal = (b - a).cross(c - a);
-    if normal.length_squared() > 0.0 {
-        normal.normalize()
-    } else {
-        Vec3::Z
-    }
+    entry
+        .mesh
+        .triangle_normal_local_with_vertices(entry.mesh.vertices(), triangle)
+        .unwrap_or(Vec3::Z)
 }
 
 fn to_dvec3(value: Vec3) -> DVec3 {
     DVec3::new(f64::from(value.x), f64::from(value.y), f64::from(value.z))
 }
 
-/// World form of a normal under a possibly scaled instance (inverse transpose);
-/// a singular transform yields zero.
+/// World form of a normal under a possibly scaled instance (inverse transpose),
+/// normalized; zero when the transformed normal is zero or non-finite.
 fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
     let world = Vec3::from(transform.matrix3.inverse().transpose() * Vec3A::from(local));
     world.normalize_or_zero()
@@ -575,3 +561,6 @@ mod test_support;
 
 #[cfg(test)]
 mod click_tests;
+
+#[cfg(test)]
+mod triangle_tests;
