@@ -5,9 +5,9 @@
 
 use occluview_core::{Scene, SceneMesh};
 
+use super::checkpoint_bytes;
 use super::gesture::SelectGesture;
 use super::state::{EditModeState, LayerKey};
-use super::checkpoint_bytes;
 use super::{EditModeController, EditSessionStartFailure};
 
 impl EditModeController {

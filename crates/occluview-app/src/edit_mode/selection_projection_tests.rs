@@ -1,10 +1,10 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::*;
-use crate::viewer::OrthoProjector;
 use occluview_core::{Mesh, Vertex};
 
+use crate::viewer::OrthoProjector;
 use super::polygon_tests::{box_polygon, ortho_camera_above, polygon_selected};
+use super::*;
 
 #[test]
 fn selection_projection_rejects_invalid_camera_scale_and_viewport() {

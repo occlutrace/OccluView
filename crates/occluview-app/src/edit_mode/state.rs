@@ -35,6 +35,7 @@ impl EditSessionToken {
     }
 }
 
+/// One mesh operation a busy session step runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EditModeCommand {
     BridgeSplit,
@@ -49,6 +50,7 @@ pub(crate) enum EditModeCommand {
     MoveLayer,
 }
 
+/// Result of reporting a busy step's completion; only `Applied` changes the state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BusyFinish {
     Applied,
@@ -56,6 +58,8 @@ pub(crate) enum BusyFinish {
     NotBusy,
 }
 
+/// Session state of the edit controller. A `Busy` step may only complete with
+/// the token returned when it started; other completions leave the state unchanged.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum EditModeState {
     #[default]
@@ -81,7 +85,7 @@ pub(crate) enum EditModeState {
 
 impl EditModeState {
     /// Enters a clean session on `layer`. Returns false while an op is busy.
-    pub(crate) fn begin_clean(&mut self, layer: LayerKey) -> bool {
+    pub(super) fn begin_clean(&mut self, layer: LayerKey) -> bool {
         if matches!(self, Self::Busy { .. }) {
             return false;
         }
@@ -90,7 +94,7 @@ impl EditModeState {
     }
 
     /// Layer the session targets; `None` while inactive.
-    pub(crate) fn active_layer(&self) -> Option<LayerKey> {
+    pub(super) fn active_layer(&self) -> Option<LayerKey> {
         match self {
             Self::Inactive => None,
             Self::ActiveClean { layer }
@@ -101,7 +105,7 @@ impl EditModeState {
     }
 
     /// Whether an applied edit left the session dirty; a busy op keeps its pre-op flag.
-    pub(crate) fn is_dirty(&self) -> bool {
+    pub(super) fn is_dirty(&self) -> bool {
         matches!(
             self,
             Self::ActiveDirty { .. }
@@ -123,7 +127,7 @@ impl EditModeState {
     }
 
     /// Leaves the session without restoring the baseline or touching the scene.
-    pub(crate) fn reset_inactive(&mut self) {
+    pub(super) fn reset_inactive(&mut self) {
         *self = Self::Inactive;
     }
 

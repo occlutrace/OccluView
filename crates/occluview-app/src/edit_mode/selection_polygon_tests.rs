@@ -1,10 +1,11 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
+use occluview_core::{CameraProjection, Mesh, SceneMesh, Vertex};
+
 use super::super::selection_geometry::{
     point_in_polygon_pts, triangle_intersects_polygon, ScreenPoint,
 };
 use super::*;
-use occluview_core::{CameraProjection, Mesh, SceneMesh, Vertex};
 
 fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
     let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();

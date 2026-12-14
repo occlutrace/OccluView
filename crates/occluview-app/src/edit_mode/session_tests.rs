@@ -1,9 +1,10 @@
 #![allow(clippy::expect_used)]
 //! Session lifecycle, sync re-arming, redo and no-op controller tests.
 
-use super::*;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh};
+
+use super::*;
 
 fn check_stale_completion(
     structural: bool,
