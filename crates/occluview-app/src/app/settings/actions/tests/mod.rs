@@ -11,6 +11,7 @@ use crate::desktop::recent_files::RecentFiles;
 use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::os::OsLocaleSource;
 use crate::i18n::preference::UiLanguagePreference;
+use crate::ui::modal_surface::show_information_modal;
 
 struct FixedLocales(&'static [&'static str]);
 
@@ -296,34 +297,6 @@ fn text_center_containing(
 fn popup_rect(ctx: &egui::Context, id: egui::Id) -> anyhow::Result<egui::Rect> {
     ctx.memory(|memory| memory.area_rect(id))
         .ok_or_else(|| anyhow::anyhow!("the production popup {id:?} should render"))
-}
-
-struct ModalFrame {
-    should_close: bool,
-    backdrop_clicked: bool,
-}
-
-fn run_modal_frame(ctx: &egui::Context, events: Vec<egui::Event>) -> ModalFrame {
-    let input = egui::RawInput {
-        screen_rect: Some(standard_screen()),
-        events,
-        ..Default::default()
-    };
-    let mut should_close = false;
-    let mut backdrop_clicked = false;
-    ctx.run_ui(input, |ui| {
-        let response =
-            egui::Modal::new(egui::Id::new("about-modal-close-contract")).show(ui.ctx(), |ui| {
-                ui.set_min_size(egui::vec2(160.0, 96.0));
-            });
-        backdrop_clicked = response.backdrop_response.clicked();
-        should_close = response.should_close();
-    })
-    .drop_without_applying_deltas();
-    ModalFrame {
-        should_close,
-        backdrop_clicked,
-    }
 }
 
 fn responsive_information_modal_frame(

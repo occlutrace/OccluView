@@ -1,8 +1,8 @@
 //! Third-party Rust, native code and asset licenses, readable from About.
 
 use super::information_dialog::InformationDialog;
-use super::settings::window::show_information_modal;
 use super::SceneContext;
+use crate::ui::modal_surface::show_information_modal;
 use crate::ui::ui_theme;
 use std::sync::OnceLock;
 
