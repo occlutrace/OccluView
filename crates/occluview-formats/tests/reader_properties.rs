@@ -140,18 +140,6 @@ mod non_finite_positions {
     }
 }
 
-/// A binary STL with one triangle per twelve coordinates; a trailing partial
-/// group is dropped.
-fn binary_stl(coordinates: &[f32]) -> Vec<u8> {
-    let triangles = coordinates.len() / 12;
-    let mut bytes = vec![0u8; 80];
-    bytes.extend_from_slice(&u32::try_from(triangles).unwrap_or(0).to_le_bytes());
-    for triangle in coordinates.as_chunks::<12>().0 {
-        occluview_core::test_support::append_binary_stl_triangle(&mut bytes, triangle);
-    }
-    bytes
-}
-
 /// An OBJ with `vertices` positions and faces from `face_indices`, which may
 /// point anywhere.
 fn obj(vertices: &[f32], face_indices: &[u32]) -> String {
@@ -173,8 +161,7 @@ proptest! {
     fn a_binary_stl_reads_into_a_mesh_that_indexes_only_its_own_vertices(
         coordinates in proptest::collection::vec(-1.0e3_f32..1.0e3, 12..=120),
     ) {
-        let usable = coordinates.len() / 12 * 12;
-        let bytes = binary_stl(&coordinates[..usable]);
+        let bytes = occluview_core::test_support::binary_stl(coordinates.as_chunks::<12>().0);
         let mesh = dispatch_by_extension("stl", &bytes).expect("a well-formed binary STL");
 
         let vertices = mesh.vertices().len();
@@ -220,8 +207,7 @@ proptest! {
     fn reading_the_same_bytes_twice_gives_the_same_mesh(
         coordinates in proptest::collection::vec(-1.0e3_f32..1.0e3, 12..=240),
     ) {
-        let usable = coordinates.len() / 12 * 12;
-        let bytes = binary_stl(&coordinates[..usable]);
+        let bytes = occluview_core::test_support::binary_stl(coordinates.as_chunks::<12>().0);
         let first = dispatch_by_extension("stl", &bytes).expect("a well-formed binary STL");
         let second = dispatch_by_extension("stl", &bytes).expect("a well-formed binary STL");
 

@@ -19,8 +19,12 @@ pub(super) fn one_triangle_glb() -> Vec<u8> {
     glb::build_glb(json, &bin)
 }
 
-pub(super) fn unit_triangle_bin() -> Vec<u8> {
-    occluview_core::test_support::minimal_triangle_glb_chunks().1
+/// The minimal triangle GLB after `edit` mutates its JSON document.
+pub(super) fn edited_triangle_glb(edit: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+    let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
+    let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+    edit(&mut doc);
+    glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin)
 }
 
 /// One textured triangle; `declared_mime` is metadata only, not the raster format.
@@ -204,4 +208,40 @@ pub(super) fn two_primitive_glb_with_index(corner: u32) -> Vec<u8> {
     bin.extend_from_slice(&1u32.to_le_bytes());
     bin.extend_from_slice(&2u32.to_le_bytes());
     glb::build_glb(json, &bin)
+}
+
+/// A triangle scene with explicit normals and u32 indices, transformed by `nodes`.
+pub(super) fn transformed_triangle_glb(
+    nodes: serde_json::Value,
+    positions: [f32; 9],
+    normals: [f32; 9],
+) -> Vec<u8> {
+    let json = serde_json::json!({
+        "asset": {"version": "2.0"},
+        "scenes": [{"nodes": [0]}],
+        "nodes": nodes,
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1}, "indices": 2}]}],
+        "accessors": [
+            {"bufferView": 0, "count": 3, "type": "VEC3", "componentType": 5126},
+            {"bufferView": 1, "count": 3, "type": "VEC3", "componentType": 5126},
+            {"bufferView": 2, "count": 3, "type": "SCALAR", "componentType": 5125}
+        ],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": 36},
+            {"buffer": 0, "byteOffset": 36, "byteLength": 36},
+            {"buffer": 0, "byteOffset": 72, "byteLength": 12}
+        ],
+        "buffers": [{"byteLength": 84}]
+    });
+    let mut bin = Vec::with_capacity(84);
+    for value in positions {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    for value in normals {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    for index in 0u32..3 {
+        bin.extend_from_slice(&index.to_le_bytes());
+    }
+    glb::build_glb(&serde_json::to_vec(&json).expect("JSON"), &bin)
 }

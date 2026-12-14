@@ -4,8 +4,9 @@ mod admission;
 mod fixtures;
 
 use fixtures::{
-    assert_vec3_close, assert_whitelist_rejection, chain_glb, one_triangle_glb, solid_raster,
-    textured_quad_glb, textured_triangle_glb, two_primitive_glb_with_index, unit_triangle_bin,
+    assert_vec3_close, assert_whitelist_rejection, chain_glb, edited_triangle_glb, one_triangle_glb,
+    solid_raster, textured_quad_glb, textured_triangle_glb, transformed_triangle_glb,
+    two_primitive_glb_with_index,
 };
 
 #[test]
@@ -136,9 +137,10 @@ fn optional_attribute_counts_must_match_positions() {
                 }));
             doc["buffers"][0]["byteLength"] = serde_json::json!(data.len());
             let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &data);
+            let error = read(&bytes).expect_err("attribute count must match positions");
             assert!(
-                read(&bytes).is_err(),
-                "accepted {attribute} count {count} for three positions"
+                format!("{error}").contains("count does not match POSITION count"),
+                "accepted {attribute} count {count} for three positions: {error}"
             );
         }
     }
@@ -191,43 +193,47 @@ fn reads_minimal_triangle() {
 
 #[test]
 fn rejects_non_glb() {
-    assert!(read(b"not gltf").is_err());
+    let error = read(b"not gltf").expect_err("bytes without the glTF magic are refused");
+    assert!(
+        matches!(error, FormatError::BadSignature { format: "glTF", offset: 0 }),
+        "{error}"
+    );
 }
 
 #[test]
 fn rejects_unsupported_primitive_mode() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"mode":6,"attributes":{"POSITION":0}}]}],
-"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5126}],
-"bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}"#;
-    let bin = [0u8; 36];
-    let bytes = glb::build_glb(json, &bin);
+    let bytes = edited_triangle_glb(|doc| {
+        let primitive = &mut doc["meshes"][0]["primitives"][0];
+        primitive["mode"] = serde_json::json!(6);
+        primitive.as_object_mut().expect("primitive").remove("indices");
+    });
     let err = read(&bytes).unwrap_err();
     assert!(matches!(err, FormatError::Malformed { .. }));
+    assert!(
+        format!("{err}").contains("primitive mode 6 not supported"),
+        "{err}"
+    );
 }
 
 #[test]
 fn explicit_triangles_mode_is_accepted() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"mode":4,"attributes":{"POSITION":0}}]}],
-"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5126}],
-"bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}"#;
-    let bin = [0u8; 36];
-    let mesh = read(&glb::build_glb(json, &bin)).expect("mode 4 is triangles");
+    let bytes = edited_triangle_glb(|doc| {
+        let primitive = &mut doc["meshes"][0]["primitives"][0];
+        primitive["mode"] = serde_json::json!(4);
+        primitive.as_object_mut().expect("primitive").remove("indices");
+    });
+    let mesh = read(&bytes).expect("mode 4 is triangles");
     assert_eq!(mesh.triangle_count(), 1);
 }
 
 #[test]
 fn handles_non_indexed_primitive() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
-"accessors":[{"bufferView":0,"count":3,"type":"VEC3","componentType":5126}],
-"bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}"#;
-    let bin = [0u8; 36];
-    let bytes = glb::build_glb(json, &bin);
+    let bytes = edited_triangle_glb(|doc| {
+        doc["meshes"][0]["primitives"][0]
+            .as_object_mut()
+            .expect("primitive")
+            .remove("indices");
+    });
     let mesh = read(&bytes).expect("valid");
     assert_eq!(mesh.triangle_count(), 1);
 }
@@ -350,36 +356,15 @@ fn untextured_glb_has_no_texture() {
 
 #[test]
 fn applies_node_matrix_transform_through_hierarchy() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[
-  {"children":[1],"translation":[10,0,0]},
-  {"mesh":0,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,5,0,1]}
-],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2}]}],
-"accessors":[
-  {"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":1,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":2,"count":3,"type":"SCALAR","componentType":5125}
-],
-"bufferViews":[
-  {"buffer":0,"byteLength":36},
-  {"buffer":0,"byteOffset":36,"byteLength":36},
-  {"buffer":0,"byteOffset":72,"byteLength":12}
-],
-"buffers":[{"byteLength":84}]}"#;
-    let mut bin = Vec::new();
-    for f in [1.0f32, 2.0, 3.0, 2.0, 2.0, 3.0, 1.0, 3.0, 3.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for f in [0.0f32, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
-
-    let mesh = read(&glb::build_glb(json, &bin)).expect("valid GLB");
+    let transform = transformed_triangle_glb(
+        serde_json::json!([
+            {"children": [1], "translation": [10, 0, 0]},
+            {"mesh": 0, "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 5, 0, 1]}
+        ]),
+        [1.0, 2.0, 3.0, 2.0, 2.0, 3.0, 1.0, 3.0, 3.0],
+        [0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0],
+    );
+    let mesh = read(&transform).expect("valid GLB");
     assert_eq!(mesh.triangle_count(), 1);
     assert_vec3_close(mesh.vertices()[0].position, [11.0, 7.0, 3.0]);
     assert_vec3_close(mesh.vertices()[0].normal, [0.0, 0.0, 1.0]);
@@ -387,33 +372,14 @@ fn applies_node_matrix_transform_through_hierarchy() {
 
 #[test]
 fn applies_node_trs_transform_and_normalizes_normals() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[{"mesh":0,"translation":[10,20,30],"rotation":[0,0,0.70710677,0.70710677],"scale":[2,3,4]}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2}]}],
-"accessors":[
-  {"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":1,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":2,"count":3,"type":"SCALAR","componentType":5125}
-],
-"bufferViews":[
-  {"buffer":0,"byteLength":36},
-  {"buffer":0,"byteOffset":36,"byteLength":36},
-  {"buffer":0,"byteOffset":72,"byteLength":12}
-],
-"buffers":[{"byteLength":84}]}"#;
-    let mut bin = Vec::new();
-    for f in [1.0f32, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for f in [1.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
-
-    let mesh = read(&glb::build_glb(json, &bin)).expect("valid GLB");
+    let transform = transformed_triangle_glb(
+        serde_json::json!([
+            {"mesh": 0, "translation": [10, 20, 30], "rotation": [0, 0, 0.70710677, 0.70710677], "scale": [2, 3, 4]}
+        ]),
+        [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+    );
+    let mesh = read(&transform).expect("valid GLB");
     assert_eq!(mesh.triangle_count(), 1);
     assert_vec3_close(mesh.vertices()[0].position, [10.0, 22.0, 30.0]);
     assert_vec3_close(mesh.vertices()[0].normal, [0.0, 1.0, 0.0]);
@@ -421,65 +387,32 @@ fn applies_node_trs_transform_and_normalizes_normals() {
 
 #[test]
 fn transforms_normals_with_inverse_transpose_for_non_uniform_scale() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[{"mesh":0,"scale":[2,1,1]}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2}]}],
-"accessors":[
-  {"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":1,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":2,"count":3,"type":"SCALAR","componentType":5125}
-],
-"bufferViews":[
-  {"buffer":0,"byteLength":36},
-  {"buffer":0,"byteOffset":36,"byteLength":36},
-  {"buffer":0,"byteOffset":72,"byteLength":12}
-],
-"buffers":[{"byteLength":84}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for f in [
-        0.707_106_77_f32,
-        0.707_106_77,
-        0.0,
-        0.707_106_77,
-        0.707_106_77,
-        0.0,
-        0.707_106_77,
-        0.707_106_77,
-        0.0,
-    ] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
-
-    let mesh = read(&glb::build_glb(json, &bin)).expect("valid GLB");
+    let transform = transformed_triangle_glb(
+        serde_json::json!([{"mesh": 0, "scale": [2, 1, 1]}]),
+        [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+        [
+            0.707_106_77_f32,
+            0.707_106_77,
+            0.0,
+            0.707_106_77,
+            0.707_106_77,
+            0.0,
+            0.707_106_77,
+            0.707_106_77,
+            0.0,
+        ],
+    );
+    let mesh = read(&transform).expect("valid GLB");
     assert_vec3_close(mesh.vertices()[0].normal, [0.447_213_6, 0.894_427_2, 0.0]);
 }
 
 #[test]
 fn tolerates_material_without_pbr_base_color_texture() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],
-"materials":[{"name":"plain-material"}],
-"accessors":[
-  {"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":1,"count":3,"type":"SCALAR","componentType":5125}
-],
-"bufferViews":[
-  {"buffer":0,"byteLength":36},
-  {"buffer":0,"byteOffset":36,"byteLength":12}
-],
-"buffers":[{"byteLength":48}]}"#;
-    let bin = unit_triangle_bin();
-
-    let mesh = read(&glb::build_glb(json, &bin)).expect("valid GLB");
+    let bytes = edited_triangle_glb(|doc| {
+        doc["materials"] = serde_json::json!([{"name": "plain-material"}]);
+        doc["meshes"][0]["primitives"][0]["material"] = serde_json::json!(0);
+    });
+    let mesh = read(&bytes).expect("valid GLB");
     assert_eq!(mesh.triangle_count(), 1);
     assert!(mesh.texture().is_none());
 }
@@ -510,50 +443,28 @@ fn external_buffer_uris_and_nonzero_buffers_are_refused() {
 
 #[test]
 fn rejects_index_count_not_divisible_by_three() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],
-"accessors":[
-  {"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":1,"count":4,"type":"SCALAR","componentType":5125}
-],
-"bufferViews":[
-  {"buffer":0,"byteLength":36},
-  {"buffer":0,"byteOffset":36,"byteLength":16}
-],
-"buffers":[{"byteLength":52}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in [0u32, 1, 2, 0] {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
-
-    let err = read(&glb::build_glb(json, &bin)).unwrap_err();
+    let (json, mut bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
+    let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+    doc["accessors"][1]["count"] = serde_json::json!(4);
+    doc["bufferViews"][1]["byteLength"] = serde_json::json!(16);
+    doc["buffers"][0]["byteLength"] = serde_json::json!(52);
+    bin.extend_from_slice(&0u32.to_le_bytes());
+    let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin);
+    let err = read(&bytes).unwrap_err();
     assert!(matches!(err, FormatError::Malformed { .. }));
+    assert!(
+        format!("{err}").contains("index count not divisible by 3"),
+        "{err}"
+    );
 }
 
 /// A node that lists itself as a child is malformed, and the error names the cycle.
 #[test]
 fn rejects_a_node_that_is_its_own_child() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[{"children":[0],"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],
-"accessors":[
-  {"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":1,"count":3,"type":"SCALAR","componentType":5125}
-],
-"bufferViews":[
-  {"buffer":0,"byteLength":36},
-  {"buffer":0,"byteOffset":36,"byteLength":12}
-],
-"buffers":[{"byteLength":48}]}"#;
-    let bin = unit_triangle_bin();
-
-    let error = read(&glb::build_glb(json, &bin)).expect_err("a cyclic node graph is malformed");
+    let bytes = edited_triangle_glb(|doc| {
+        doc["nodes"] = serde_json::json!([{"children": [0], "mesh": 0}]);
+    });
+    let error = read(&bytes).expect_err("a cyclic node graph is malformed");
     assert!(
         format!("{error}").contains("cyclic"),
         "error should name the cycle: {error}"
@@ -563,22 +474,10 @@ fn rejects_a_node_that_is_its_own_child() {
 /// A two-node cycle is rejected by the cycle check, not by the depth bound.
 #[test]
 fn rejects_a_two_node_cycle() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[{"children":[1]},{"children":[0],"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],
-"accessors":[
-  {"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":1,"count":3,"type":"SCALAR","componentType":5125}
-],
-"bufferViews":[
-  {"buffer":0,"byteLength":36},
-  {"buffer":0,"byteOffset":36,"byteLength":12}
-],
-"buffers":[{"byteLength":48}]}"#;
-    let bin = unit_triangle_bin();
-
-    let error = read(&glb::build_glb(json, &bin)).expect_err("a two-node cycle is malformed");
+    let bytes = edited_triangle_glb(|doc| {
+        doc["nodes"] = serde_json::json!([{"children": [1]}, {"children": [0], "mesh": 0}]);
+    });
+    let error = read(&bytes).expect_err("a two-node cycle is malformed");
     assert!(
         format!("{error}").contains("cyclic"),
         "error should name the cycle: {error}"
@@ -587,26 +486,14 @@ fn rejects_a_two_node_cycle() {
 
 #[test]
 fn accepts_a_parent_with_two_distinct_children() {
-    let json = br#"{"asset":{"version":"2.0"},
-"scenes":[{"nodes":[0]}],
-"nodes":[
-  {"children":[1,2]},
-  {"mesh":0,"translation":[0,0,0]},
-  {"mesh":0,"translation":[5,0,0]}
-],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}],
-"accessors":[
-  {"bufferView":0,"count":3,"type":"VEC3","componentType":5126},
-  {"bufferView":1,"count":3,"type":"SCALAR","componentType":5125}
-],
-"bufferViews":[
-  {"buffer":0,"byteLength":36},
-  {"buffer":0,"byteOffset":36,"byteLength":12}
-],
-"buffers":[{"byteLength":48}]}"#;
-    let bin = unit_triangle_bin();
-
-    let mesh = read(&glb::build_glb(json, &bin)).expect("a tree is valid");
+    let bytes = edited_triangle_glb(|doc| {
+        doc["nodes"] = serde_json::json!([
+            {"children": [1, 2]},
+            {"mesh": 0, "translation": [0, 0, 0]},
+            {"mesh": 0, "translation": [5, 0, 0]}
+        ]);
+    });
+    let mesh = read(&bytes).expect("a tree is valid");
     assert_eq!(mesh.triangle_count(), 2);
 }
 

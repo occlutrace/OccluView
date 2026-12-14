@@ -6,8 +6,8 @@ use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
 
 /// Decode a material's base-color texture from the GLB binary chunk, or `None`.
-/// A non-default color factor, an alternate UV set or texture extension, or an
-/// external image is an error; the PNG/JPEG signature decides, not the mimeType.
+/// A non-default color factor, alternate UVs or texture extensions, or an image
+/// without a `bufferView` are errors; the PNG/JPEG signature decides, not the mimeType.
 pub(super) fn resolve_material_texture(
     doc: &schema::Document,
     material_idx: usize,
