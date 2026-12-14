@@ -152,7 +152,7 @@ pub(super) fn trim_rim_teeth(
 }
 
 /// Faces of the loose pieces in each rim's hole (`None` when the rim is on one), and the
-/// hole holding each rim that lies on a piece.
+/// hole holding the piece each rim lies on.
 fn debris_by_rim(
     mesh: &MeshEditBuffers,
     rims: &[&[usize]],

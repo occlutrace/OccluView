@@ -4,7 +4,7 @@
 use bytemuck::{Pod, Zeroable};
 
 /// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3: a 32-byte buffer
-/// with fragments where `dot(p, normal) - distance < 0` cut away.
+/// where `dot(p, normal) - distance < 0` is cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {

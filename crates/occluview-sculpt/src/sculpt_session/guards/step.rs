@@ -2,20 +2,16 @@ use glam::DVec3;
 
 use super::*;
 
-/// Share of a group's smallest incident-face altitude one step may travel.
 const MAX_STEP_SHARE_OF_ALTITUDE: f64 = 0.5;
 
 impl SculptSession {
-    /// Smallest altitude of each group's incident faces, in millimeters, or 1 mm
-    /// with no usable face; the step clamp allows half of it.
+    /// Smallest incident-face altitude per group, in millimeters; 1 mm when no usable face.
     pub(in crate::sculpt_session) fn compute_step_budgets_mm(&self) -> Vec<f32> {
         (0..self.topology.group_count() as u32)
             .map(|group| self.step_budget_mm_for(group) as f32)
             .collect()
     }
 
-    /// Smallest altitude from `group` to the opposite edge; 1 mm when no incident
-    /// triangle yields a positive finite altitude.
     fn step_budget_mm_for(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut smallest = f64::MAX;
@@ -53,8 +49,7 @@ impl SculptSession {
         smallest
     }
 
-    /// Shortest incident edge in millimeters, capped at 1 mm; 1 mm when no
-    /// neighbor has a positive finite distance.
+    /// Shortest incident edge in millimeters, capped at 1 mm.
     pub(in crate::sculpt_session) fn shortest_incident_edge(&self, group: u32) -> f64 {
         let here = self.group_v(group);
         let mut shortest = f64::MAX;
@@ -74,8 +69,7 @@ impl SculptSession {
     pub(in crate::sculpt_session) fn refresh_step_budget(&mut self, scope: &[u32]) {
         #[cfg(feature = "parallel")]
         if scope.len() >= PAR_FLOOR {
-            // Each group writes only its own slot, so any worker count matches.
-            use rayon::prelude::*;
+            let mut computed
             let mut computed = std::mem::take(&mut self.budget_scratch);
             computed.resize(scope.len(), 0.0);
             computed
@@ -114,7 +108,6 @@ impl SculptSession {
         self.step_budget[group as usize] as f64 * MAX_STEP_SHARE_OF_ALTITUDE * dabs.max(1.0)
     }
 
-    /// Clamp `proposed` to the altitude bound scaled for `dabs`, then to one-ring clearance.
     fn clamp_step_scaled(
         &self,
         group: u32,
@@ -138,8 +131,7 @@ impl SculptSession {
         self.hold_neighbour_distance(group, here, clamped)
     }
 
-    /// Cap the step so the distance to every neighbor stays at least
-    /// [`MIN_NEIGHBOUR_APPROACH_SHARE`] of its pre-step value.
+    /// Cap the step so each neighbor keeps [`MIN_NEIGHBOUR_APPROACH_SHARE`] of its pre-step distance.
     fn hold_neighbour_distance(&self, group: u32, here: DVec3, proposed: DVec3) -> DVec3 {
         let step = proposed - here;
         let length_squared = step.dot(step);

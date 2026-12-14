@@ -55,7 +55,8 @@ pub(super) struct TriBuckets {
     pub(super) spilled_triangles: Vec<u32>,
     bucket_references: usize,
     /// Test-only: buckets scanned by the last batch removal.
-    #[cfg(test)]    last_batch_cell_passes: usize,
+    #[cfg(test)]
+    last_batch_cell_passes: usize,
 }
 
 impl TriBuckets {
