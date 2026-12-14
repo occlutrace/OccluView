@@ -18,7 +18,6 @@ impl Offscreen {
     /// # Errors
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure.
-    #[allow(clippy::unused_async)]
     pub async fn render_prepared_viewport(
         &self,
         scene: &PreparedScene,
@@ -41,11 +40,10 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses `deadline`.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::unused_async)]
     pub async fn render_scene_with_deadline(
         &self,
         entries: &[SceneDrawEntry<'_>],
@@ -165,11 +163,11 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::too_many_lines,
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::too_many_lines, clippy::unused_async)]
     pub async fn render_prepared_scene_with_clip_with_deadline(
         &self,
         request: PreparedSceneClipRequest<'_>,
@@ -300,11 +298,11 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::too_many_lines,
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::too_many_lines, clippy::unused_async)]
     pub async fn render_prepared_viewport_with_overlay_with_deadline(
         &self,
         request: PreparedViewportRequest<'_>,
@@ -417,11 +415,11 @@ impl Offscreen {
     ///
     /// Returns [`RenderError::Surface`] on device loss or buffer-map failure, and
     /// [`RenderError::ReadbackTimeout`] when the readback misses the request's deadline.
-    #[expect(
-        clippy::unused_async_trait_impl,
+    #[allow(
+        clippy::too_many_lines,
+        clippy::unused_async,
         reason = "preserve the lazy async renderer API and first-poll execution boundary"
     )]
-    #[allow(clippy::too_many_lines, clippy::unused_async)]
     pub async fn render_prepared_viewport_with_clip_and_overlay_with_deadline(
         &self,
         request: PreparedViewportClipRequest<'_>,

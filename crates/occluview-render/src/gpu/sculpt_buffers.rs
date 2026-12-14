@@ -32,17 +32,22 @@ pub struct SculptVertexUpdate {
 /// Local geometry changes for one sculpt topology publication.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SculptTopologyDelta {
-    /// Vertex count the GPU buffer held before the delta.
+    /// Vertex count the GPU buffer held before the delta; a mismatch with the
+    /// live count rejects the delta.
     pub base_vertex_count: usize,
     /// Vertices appended directly after the base range.
     pub appended_vertices: Vec<Vertex>,
-    /// Moved vertices already present in the base range, strictly ascending by index.
+    /// Moved vertices already present in the base range, strictly ascending by
+    /// index; unsorted or out-of-range indices reject the delta.
     pub updated_vertices: Vec<SculptVertexUpdate>,
-    /// Index count the GPU buffer held before the delta; must be a multiple of three.
+    /// Index count the GPU buffer held before the delta; must equal the live
+    /// count and be a multiple of three.
     pub base_index_count: usize,
-    /// Index count after the delta; must be a multiple of three or the delta is rejected.
+    /// Index count after the delta; must be a multiple of three or the delta is
+    /// rejected.
     pub live_index_count: usize,
-    /// Changed faces, strictly ascending by triangle slot.
+    /// Changed faces, strictly ascending by triangle slot. Every triangle slot
+    /// from the base index count to the live index count must be present.
     pub face_updates: Vec<SculptFaceUpdate>,
     /// Faces whose bounds may have moved, for pick-tree refresh.
     pub dirty_triangles: Vec<usize>,

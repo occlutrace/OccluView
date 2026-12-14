@@ -64,7 +64,7 @@ pub(crate) struct SculptSurfaceFeedbackBindings<'a> {
 const SHADER_SRC: &str = include_str!("../shaders/mesh.wgsl");
 const CAP_SHADER_SRC: &str = include_str!("../shaders/cap.wgsl");
 const SCULPT_TOOL_SHADER_SRC: &str = include_str!("../shaders/sculpt_tool.wgsl");
-/// Corners in the point-splat quad drawn per instance.
+/// Vertices of the two triangles that make up each point-splat quad.
 const POINT_SPLAT_VERTEX_COUNT: u32 = 6;
 /// Point-splat viewport in pixels used until `set_point_splat_viewport` runs.
 const DEFAULT_POINT_SPLAT_VIEWPORT: [f32; 2] = [1024.0, 768.0];
@@ -168,6 +168,9 @@ pub struct Renderer {
 
 impl Renderer {
     /// Upload the camera uniform, with the point-splat viewport written into its padding.
+    ///
+    /// Call `set_point_splat_viewport` first; the padding carries the size recorded at
+    /// this call.
     pub fn set_camera(&self, camera: &GpuCamera) {
         let mut camera = *camera;
         camera.pad0 = f32::from_bits(self.point_splat_viewport_width_bits.load(Ordering::Relaxed));
