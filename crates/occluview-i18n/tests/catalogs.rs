@@ -405,3 +405,60 @@ fn italian_and_brazilian_catalogs_translate_the_off_state() {
         }
     }
 }
+
+#[test]
+fn russian_layer_units_confirmation_translates_undo() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("layer-units-confirmed")
+        .expect("renders");
+    assert!(text.contains("Отмена возвращает"), "{text}");
+    assert!(!text.contains("Undo"), "{text}");
+}
+
+#[test]
+fn russian_bridge_side_failure_is_grammatical() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .format(
+            "bridge-err-invalid-side",
+            Some(&args(&[("side", "Part A")])),
+        )
+        .expect("renders");
+    assert!(text.contains("проверка для"), "{text}");
+    assert!(text.contains("Part A"), "{text}");
+    assert!(text.contains("не прошла"), "{text}");
+}
+
+#[test]
+fn russian_sculpt_failure_names_the_localized_tool() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("sculpt-failure-worker-state-poisoned")
+        .expect("renders");
+    assert!(text.contains("перезапустите скульптинг"), "{text}");
+    assert!(!text.contains("Sculpt"), "{text}");
+}
+
+#[test]
+fn russian_smooth_shortcut_uses_one_verb() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .text("sculpt-armed-smooth")
+        .expect("renders");
+    assert!(text.contains("Shift усиливает сглаживание"), "{text}");
+    assert!(!text.contains("форсирует"), "{text}");
+}
+
+#[test]
+fn russian_selection_split_count_is_grammatical() {
+    let text = Catalog::build("ru")
+        .expect("ru builds")
+        .format(
+            "select-splits",
+            Some(&args(&[("parts", "261"), ("layer", "L")])),
+        )
+        .expect("renders");
+    assert!(text.contains("несколько частей"), "{text}");
+    assert!(text.contains("261"), "{text}");
+}

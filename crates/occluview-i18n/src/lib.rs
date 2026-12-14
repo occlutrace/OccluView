@@ -1,7 +1,15 @@
 #![forbid(unsafe_code)]
 
-//! Shared Fluent catalogs and locale resolution. A requested language resolves to
-//! a known tag; missing tags and messages fall back to English.
+//! Shared Fluent catalogs and locale resolution for the viewer and the shell.
+//!
+//! `en.ftl` is the canonical catalog. [`EMBEDDED_TAGS`] and [`EMBEDDED_SOURCES`]
+//! list the compiled catalogs and must agree; the app's build script checks the
+//! other catalogs' keys against English.
+//!
+//! [`Catalog`] parses one catalog; [`LocalizedCatalog`] adds a per-message
+//! English fallback. [`NumberFormat`] gives separators, English for unlisted
+//! tags. [`tags`] resolves locale identifiers, including tags without a catalog.
+//! The crate forbids `unsafe`; apart from [`LocalizedCatalog::for_system`], no I/O.
 
 pub mod tags;
 
