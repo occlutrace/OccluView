@@ -122,7 +122,6 @@ fn ear_clip_cap_linked_ring(
         return Ok(Vec::new());
     }
 
-    // f64 centroid: f32 sums would drift.
     let mut centroid_sum = glam::DVec3::ZERO;
     for &vertex_index in boundary_loop {
         centroid_sum += vertex_position(mesh, vertex_index)?.as_dvec3();

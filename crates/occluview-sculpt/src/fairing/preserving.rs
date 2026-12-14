@@ -10,8 +10,7 @@ const BRUSH_TOLERANCE: f64 = 1e-2;
 
 const BRUSH_SOLVE_STEPS: usize = 48;
 
-/// Two bounded solves combined into one correction; `out` receives selected vertices whose target moves.
-/// Both passes use unit shares; the caller's weight is applied once at the end.
+/// Two bounded solves combined into one correction; both passes use unit shares and `out` receives selected vertices whose target moves.
 pub fn fair_selection_preserving<S: FairingSurface + ?Sized>(
     surface: &S,
     selection: &[(u32, f64)],

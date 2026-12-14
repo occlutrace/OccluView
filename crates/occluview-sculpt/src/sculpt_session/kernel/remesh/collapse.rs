@@ -10,7 +10,6 @@ struct PredictedRemovalSlot {
     groups: [u32; 3],
 }
 
-/// A validated collapse: survivor, landing point, rewires, swap-deleted faces.
 struct CollapsePlan {
     survivor: u32,
     retired: u32,
@@ -73,7 +72,6 @@ impl SculptSession {
         self.commit_collapse_edge(plan, journal)
     }
 
-    /// Collapse admissible footprint edges while the operation budget allows.
     #[expect(clippy::too_many_arguments, reason = "the footprint walk needs the region and every stage limit")]
     pub(in crate::sculpt_session::kernel) fn collapse_footprint(
         &mut self,

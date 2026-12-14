@@ -8,7 +8,6 @@ use rayon::prelude::*;
 
 use super::{LiveRayPick, Vertex};
 
-/// Maximum triangles per leaf; ties between equidistant hits resolve by build order.
 const MAX_TRIANGLES_PER_LEAF: usize = 8;
 
 const MAX_TRAVERSAL_DEPTH: usize = 64;

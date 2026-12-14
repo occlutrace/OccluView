@@ -18,10 +18,8 @@ use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
-/// Rims at least this long try a shaped cap; shorter rims start with a plain lid.
 const MIN_SHAPED_LOOP: usize = 8;
 
-/// Rims longer than this skip the planar base.
 const MAX_PLANAR_LOOP: usize = 4096;
 
 const RELAX_RINGS: usize = 2;
