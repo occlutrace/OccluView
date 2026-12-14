@@ -1,5 +1,7 @@
 # Windows Shell thumbnail provider smoke test. Builds STL, PLY and OBJ
-# fixtures and compares provider bitmaps across init routes.
+# fixtures, compares provider bitmaps across init routes, checks the
+# corrupt-input placeholder, and exercises a mixed-folder burst.
+# Requires the provider registered by the MSI (install it first).
 # Usage: .\test-thumbnail-provider.ps1 [-SamplePath <file>] [-Sizes 16,32,96]
 [CmdletBinding()]
 param(

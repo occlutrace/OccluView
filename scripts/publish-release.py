@@ -20,8 +20,10 @@ def api(repo, path, method="GET", payload=None):
         input=json.dumps(payload) if payload is not None else None,
         text=True,
         capture_output=True,
-        check=True,
+        check=False,
     )
+    if result.returncode != 0:
+        raise SystemExit(result.stderr.strip() or f"gh api failed with exit code {result.returncode}.")
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
@@ -45,6 +47,11 @@ def sha256(path):
 def require(condition, message):
     if not condition:
         raise SystemExit(message)
+
+
+def asset_path(folder, name):
+    require(name == Path(name).name and name not in {"", ".", ".."}, "Release asset name is not a file name.")
+    return folder / name
 
 
 def validate_source(repo, release, tag, source_sha):
@@ -122,7 +129,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="occluview-release-assets-") as directory:
         folder = Path(directory)
         for name, asset in assets.items():
-            path = folder / name
+            path = asset_path(folder, name)
             with path.open("wb") as stream:
                 subprocess.run([
                     "gh", "api", f"repos/{args.repo}/releases/assets/{asset['id']}",
