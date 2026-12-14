@@ -65,9 +65,9 @@ impl From<&EditVertex> for Vertex {
     }
 }
 
-/// Whether any vertex carries a non-zero UV. `[0.0, 0.0]` is the absent-UV sentinel
-/// of the format loaders, so an edit rebuild drops the source texture when every
-/// surviving UV is zero.
+/// Whether any output vertex carries a non-zero UV. `[0.0, 0.0]` is the absent-UV
+/// sentinel of the format loaders; without compaction, unreferenced vertices still
+/// count toward the texture decision.
 fn mesh_has_uvs(buffers: &MeshEditBuffers) -> bool {
     buffers
         .vertices
@@ -98,7 +98,8 @@ pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
 
 /// Rebuild a core mesh from edit buffers, keeping the source name.
 ///
-/// The source texture is kept when any surviving vertex has a non-zero UV.
+/// The source texture is kept when any output vertex has a non-zero UV; a
+/// non-compacting edit keeps unreferenced vertices, so their UVs still count.
 ///
 /// # Errors
 /// Returns `CoreError` when the buffers hold invalid indices or a point cloud carries indices.
@@ -145,7 +146,7 @@ pub fn mesh_from_sculpt_session_like<S: SculptSessionBuffers + ?Sized>(
     )
 }
 
-pub(crate) fn mesh_from_edit_buffers_with_name(
+fn mesh_from_edit_buffers_with_name(
     source: &Mesh,
     buffers: MeshEditBuffers,
     name: Option<String>,
