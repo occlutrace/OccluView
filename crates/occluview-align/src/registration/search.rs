@@ -129,6 +129,7 @@ impl Search<'_> {
         })
     }
 
+    /// Move a world pose into the work frame centered at the layout origin.
     fn to_work(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -137,6 +138,7 @@ impl Search<'_> {
         )
     }
 
+    /// Move a work-frame pose back into world coordinates.
     fn to_world(&self, pose: Rigid) -> Rigid {
         let origin = self.layout.origin;
         Rigid::new(
@@ -235,6 +237,8 @@ impl Search<'_> {
         )
     }
 
+    /// Seat `start` with a plan of reaches, rounds per reach, and least facing
+    /// cosine.
     fn seat_on<T: Target>(
         &self,
         start: &mut Start,
@@ -262,6 +266,7 @@ impl Search<'_> {
         u64::from(seated.rounds)
     }
 
+    /// Seat and shortlist starts on the coarse clouds.
     fn seat_coarse(&self, starts: &mut Vec<Start>) -> u64 {
         let same = SAME_COARSE * self.layout.coarse_mm;
         for start in starts.iter_mut() {
@@ -289,7 +294,7 @@ impl Search<'_> {
     /// Fine clouds: seat, rank, and drop rivals far behind the best. Returns
     /// the rounds taken and the support of the best dropped rival.
     fn seat_fine(&self, starts: &mut Vec<Start>) -> (u64, f64) {
-        let reaches = FINE_REACH.map(|reach| reach.max(self.layout.fine_mm * 2.));
+        let reaches = self.fine_reaches();
         let mut rounds = 0;
         for start in starts.iter_mut() {
             rounds += self.seat_on(
@@ -308,6 +313,7 @@ impl Search<'_> {
         }
         let most = self.settings.top_k.clamp(1, 5);
         shortlist(starts, &self.moving_coarse, SAME_MM, most);
+        // The result cap applies after the shortlist given-start exception.
         starts.truncate(most);
         let best = starts.first().map_or(0., |start| start.support);
         let (mut behind, mut rank) = (0f64, 0usize);
@@ -324,6 +330,7 @@ impl Search<'_> {
         (rounds, behind)
     }
 
+    /// Seat starts on the indexed fixed triangles when available.
     fn seat_exact(&self, starts: &mut [Start]) -> u64 {
         let Some(target) = self.fixed.indexed() else {
             return 0;
@@ -358,10 +365,18 @@ impl Search<'_> {
         found
     }
 
-    fn cloud_reach(&self) -> f64 {
-        FINE_REACH[1].max(self.layout.fine_mm * 2.)
+    /// Fine seating reaches in millimeters, each floored at two fine spacings.
+    fn fine_reaches(&self) -> [f64; 2] {
+        FINE_REACH.map(|reach| reach.max(self.layout.fine_mm * 2.))
     }
 
+    /// Evidence reach against a cloud target: the second fine reach.
+    fn cloud_reach(&self) -> f64 {
+        self.fine_reaches()[1]
+    }
+
+    /// Read one pose in both directions within the evidence reach and measure
+    /// leave-out drift when the common region determines it.
     fn read<M: Target, F: Target>(
         &self,
         start: &Start,
@@ -473,6 +488,7 @@ impl Search<'_> {
     }
 }
 
+/// Fine and coarse cloud spacings in millimeters from the two eligible areas.
 fn spacings(areas: [f64; 2]) -> [f64; 2] {
     let spacing = |area: f64, points: f64| (area * POINTS_PER_CELL / points).sqrt();
     let (smaller, larger) = (areas[0].min(areas[1]), areas[0].max(areas[1]));
