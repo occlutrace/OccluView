@@ -14,6 +14,7 @@ pub(crate) const fn test_adapter_policy() -> AdapterPolicy {
     AdapterPolicy::FallbackOnly
 }
 
+/// The shell policy normally; the fallback-only policy in `cfg(test)` builds.
 pub(crate) const fn default_thumbnail_adapter_policy() -> AdapterPolicy {
     if cfg!(test) {
         test_adapter_policy()

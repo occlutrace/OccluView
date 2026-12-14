@@ -125,8 +125,10 @@ fn stl_robust_bounds(bytes: &[u8], count: usize) -> Result<(Vec3, Vec3), FormatE
     })
 }
 
-/// Triangles the payload can supply: the declared count capped by the whole 50-byte
-/// records present. A trailing partial record is an error.
+/// Triangles the payload can supply: the declared count when the buffer holds every
+/// declared 50-byte record, otherwise the largest whole number of records present.
+/// A partial record is an error; bytes past the declared count are ignored.
+/// Callers have checked `bytes.len() >= STL_FIRST_TRIANGLE_OFFSET`.
 fn available_stl_triangle_count(bytes: &[u8], declared_count: usize) -> Result<usize, FormatError> {
     let declared_end = STL_FIRST_TRIANGLE_OFFSET + declared_count * STL_TRIANGLE_SIZE;
     if bytes.len() >= declared_end {

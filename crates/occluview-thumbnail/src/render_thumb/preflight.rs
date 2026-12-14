@@ -1,12 +1,50 @@
 use std::path::Path;
 
-use crate::thumbnail_format::infer_thumbnail_format;
+use occluview_formats::{FormatError, FormatKind};
 
-use super::cache;
-use super::{
-    FileThumbnailPreflightError, MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES,
-    StreamThumbnailPreflightError,
-};
+use crate::thumbnail_format::infer_thumbnail_format;
+use crate::ThumbnailError;
+
+use super::cache::{self, ThumbnailFileCacheKey, ThumbnailFileMetadata, ThumbnailStreamCacheKey};
+use super::{MAX_THUMBNAIL_FILE_BYTES, MAX_THUMBNAIL_INPUT_BYTES};
+
+/// Preflight result for a path: the metadata snapshot and the cache key derived from it.
+#[derive(Debug)]
+pub(in crate::render_thumb) struct FileThumbnailRenderPlan {
+    pub(in crate::render_thumb) metadata: ThumbnailFileMetadata,
+    pub(in crate::render_thumb) cache_key: ThumbnailFileCacheKey,
+}
+
+/// Why a path cannot be rendered.
+#[derive(Debug)]
+pub(in crate::render_thumb) enum FileThumbnailPreflightError {
+    /// Extension is not a format this build opens.
+    UnsupportedExtension,
+    /// The stat call failed and wrapped its error.
+    Metadata(ThumbnailError),
+    /// A directory, pipe, or device; opening a pipe blocks forever.
+    NotAFile,
+    /// Length is above the file cap.
+    Oversize {
+        byte_len: usize,
+    },
+}
+
+/// Preflight result for a stream: the detected kind and the content key.
+#[derive(Debug)]
+pub(in crate::render_thumb) struct StreamThumbnailRenderPlan {
+    pub(in crate::render_thumb) kind: FormatKind,
+    pub(in crate::render_thumb) cache_key: ThumbnailStreamCacheKey,
+}
+
+/// Why a stream cannot be rendered.
+#[derive(Debug)]
+pub(in crate::render_thumb) enum StreamThumbnailPreflightError {
+    /// Length is above the input cap.
+    Oversize { byte_len: usize },
+    /// Format inference failed.
+    Format(FormatError),
+}
 
 pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Path) -> bool {
     path.extension()
@@ -21,7 +59,7 @@ pub(in crate::render_thumb) fn path_has_supported_thumbnail_extension(path: &Pat
 
 pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
     path: &Path,
-) -> Result<cache::FileThumbnailRenderPlan, FileThumbnailPreflightError> {
+) -> Result<FileThumbnailRenderPlan, FileThumbnailPreflightError> {
     if !path_has_supported_thumbnail_extension(path) {
         return Err(FileThumbnailPreflightError::UnsupportedExtension);
     }
@@ -37,7 +75,7 @@ pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
         });
     }
 
-    Ok(cache::FileThumbnailRenderPlan {
+    Ok(FileThumbnailRenderPlan {
         metadata,
         cache_key: cache::ThumbnailFileCacheKey::new(path, &metadata),
     })
@@ -46,7 +84,7 @@ pub(in crate::render_thumb) fn prepare_file_thumbnail_render(
 pub(in crate::render_thumb) fn prepare_stream_thumbnail_render(
     extension: Option<&str>,
     bytes: &[u8],
-) -> Result<cache::StreamThumbnailRenderPlan, StreamThumbnailPreflightError> {
+) -> Result<StreamThumbnailRenderPlan, StreamThumbnailPreflightError> {
     if bytes.len() > MAX_THUMBNAIL_INPUT_BYTES {
         return Err(StreamThumbnailPreflightError::Oversize {
             byte_len: bytes.len(),
@@ -55,7 +93,7 @@ pub(in crate::render_thumb) fn prepare_stream_thumbnail_render(
     let kind =
         infer_thumbnail_format(extension, bytes).map_err(StreamThumbnailPreflightError::Format)?;
 
-    Ok(cache::StreamThumbnailRenderPlan {
+    Ok(StreamThumbnailRenderPlan {
         kind,
         cache_key: cache::ThumbnailStreamCacheKey::new(kind, bytes),
     })

@@ -8,14 +8,16 @@ use crate::ThumbnailError;
 
 use super::fallback::placeholder_for_oversize_input;
 use super::loading::load_thumbnail_mesh_from_bytes_kind;
-use super::preflight::prepare_stream_thumbnail_render;
+use super::preflight::{
+    StreamThumbnailPreflightError, StreamThumbnailRenderPlan, prepare_stream_thumbnail_render,
+};
 use super::outcome::{
     thumbnail_attempt_for_job_outcome, thumbnail_attempt_for_thumbnail_worker_outcome,
 };
 use super::{
-    DEFAULT_THUMBNAIL_TIMEOUT, StreamThumbnailPreflightError, ThumbnailAttempt,
-    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRenderRequest,
-    ThumbnailRequestKey, cache, concurrency, render_coalesced_thumbnail_by, rendering,
+    DEFAULT_THUMBNAIL_TIMEOUT, ThumbnailAttempt, ThumbnailJobOutcome, ThumbnailJobPermit,
+    ThumbnailJobProgress, ThumbnailRenderRequest,
+    ThumbnailRequestKey, concurrency, render_coalesced_thumbnail_by, rendering,
     thumbnail_background_key, thumbnail_stream_cache, run_thumbnail_job_with_permit,
     run_thumbnail_job_by_deadline,
 };
@@ -189,7 +191,7 @@ pub(super) fn render_stream_thumbnail_worker<F>(
     F: FnOnce(
         Option<&str>,
         &[u8],
-    ) -> Result<cache::StreamThumbnailRenderPlan, StreamThumbnailPreflightError>,
+    ) -> Result<StreamThumbnailRenderPlan, StreamThumbnailPreflightError>,
 {
     // Probe and hash inside the bounded worker; the fence after preflight stops a late cache hit.
     let preflight = prepare(extension.as_deref(), bytes.as_ref());

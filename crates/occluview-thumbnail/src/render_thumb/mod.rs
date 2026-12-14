@@ -16,6 +16,15 @@ use occluview_render::{RenderDeadline, ThumbnailSpec};
 use crate::ThumbnailError;
 
 use loading::load_thumbnail_mesh_from_bytes;
+use concurrency::{
+    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRendererPool,
+    render_coalesced_thumbnail_by, run_thumbnail_job_with_permit, run_thumbnail_job_by_deadline,
+};
+use cache::{
+    ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey,
+    input_too_large_error, thumbnail_background_key, thumbnail_file_cache,
+    thumbnail_file_content_cache, thumbnail_file_content_key, thumbnail_stream_cache,
+};
 
 mod cache;
 mod concurrency;
@@ -61,17 +70,6 @@ static THUMBNAIL_FILE_CONTENT_CACHE: OnceLock<Mutex<cache::ThumbnailFileContentC
 static THUMBNAIL_STREAM_CACHE: OnceLock<Mutex<cache::ThumbnailStreamCache>> = OnceLock::new();
 static THUMBNAIL_RENDERER_POOL: OnceLock<ThumbnailRendererPool> = OnceLock::new();
 static THUMBNAIL_JOB_GATE: OnceLock<concurrency::ThumbnailJobGate> = OnceLock::new();
-
-use concurrency::{
-    ThumbnailJobOutcome, ThumbnailJobPermit, ThumbnailJobProgress, ThumbnailRendererPool,
-    render_coalesced_thumbnail_by, run_thumbnail_job_with_permit, run_thumbnail_job_by_deadline,
-};
-use cache::{
-    FileThumbnailPreflightError, StreamThumbnailPreflightError, ThumbnailFileCacheKey,
-    ThumbnailFileContentKey, ThumbnailFileMetadata, ThumbnailRequestKey, input_too_large_error,
-    thumbnail_background_key, thumbnail_file_cache, thumbnail_file_content_cache,
-    thumbnail_file_content_key, thumbnail_stream_cache,
-};
 
 /// Render `bytes` with format hint `extension` (lowercase, no dot) to a `spec`-sized
 /// RGBA8 image; blocking.
