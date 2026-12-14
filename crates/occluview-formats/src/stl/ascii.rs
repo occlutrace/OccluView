@@ -1,4 +1,4 @@
-//! ASCII STL reader; keywords are case-insensitive and a missing normal is left zero.
+//! ASCII STL reader; keywords are case-insensitive; a missing normal is passed as zero.
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
@@ -6,7 +6,8 @@ use occluview_core::{Mesh, MeshBuilder, Vertex};
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
 
-/// Whether `bytes` has a `solid` prefix and no control bytes but whitespace in the first 512.
+/// Whether `bytes` starts with `solid`, followed by a space, newline, carriage return or tab,
+/// and its first 512 bytes hold no control byte other than ASCII whitespace.
 #[must_use]
 pub fn looks_like_ascii(bytes: &[u8]) -> bool {
     let prefix_ok = bytes.len() >= 5 && bytes[..5].eq_ignore_ascii_case(b"solid");
@@ -24,14 +25,14 @@ pub fn looks_like_ascii(bytes: &[u8]) -> bool {
         .all(|&b| !b.is_ascii_control() || b.is_ascii_whitespace())
 }
 
-/// Read an ASCII STL from `bytes`.
+/// Read an ASCII STL from `bytes`; the bytes must start with `solid`, with no BOM stripped.
 /// # Errors
 /// Fails for invalid UTF-8, a bad signature or token, no facets, an over-budget estimate, or a mesh failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
-/// Read an ASCII STL using the requested normal shading policy.
+/// Read an ASCII STL using `shading`; fails for the same reasons as [`read`].
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)

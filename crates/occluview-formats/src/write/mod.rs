@@ -1,8 +1,8 @@
 //! Mesh export writers for binary STL, binary little-endian PLY, and OBJ.
-//! Coordinates are written as stored, in mesh units, with no conversion. PLY and OBJ
-//! bake an attached atlas into per-vertex color when allowed; STL writes geometry only.
-//! Preflight rejects meshes a writer cannot represent, and writers warn about dropped
-//! vertex colors, texture coordinates and image data.
+//! Vertex positions are written as stored, in mesh units, with no unit conversion. PLY
+//! and OBJ bake an attached atlas into per-vertex color when allowed; STL writes positions
+//! and facet normals only. Preflight rejects meshes a writer cannot represent. Writers warn
+//! about dropped vertex colors, vertex alpha, texture coordinates and image data.
 
 mod file;
 mod obj;
