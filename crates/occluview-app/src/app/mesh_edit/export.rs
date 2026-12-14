@@ -77,9 +77,7 @@ impl SceneContext<'_> {
         match write_layer_export_to_path(scene, request, &path) {
             Ok(report) => {
                 // The file now matches the scene, so it leaves the unsaved guard.
-                self.document
-                    .unsaved_edit_layer_ids
-                    .remove(&request.layer_id);
+                self.document.forget_unsaved_edits(&[request.layer_id]);
                 self.remember_export_directory(&path);
                 let warnings = mesh_export_warning_summary(&report.warnings, &self.ui.locale);
                 let name = self

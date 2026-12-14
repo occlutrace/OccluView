@@ -487,4 +487,4 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod editor_tests;
+mod tests;

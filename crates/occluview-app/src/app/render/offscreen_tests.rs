@@ -187,6 +187,28 @@ fn a_frame_during_the_retry_wait_cannot_latch_the_offscreen_path_off() {
 }
 
 #[test]
+fn a_frame_deferred_by_the_retry_delay_keeps_its_redraw_pending() {
+    let mut app = crate::app::app_test_support::test_app("offscreen-deferral-keeps-redraw");
+    app.workspace.scenes[0].render.offscreen_retry_after =
+        Some(std::time::Instant::now() + super::offscreen::OFFSCREEN_RETRY_DELAY);
+    app.workspace.scenes[0].render.invalidation.request_redraw();
+
+    let ctx = egui::Context::default();
+    app.active_context()
+        .expect("live test scene")
+        .render_pending_frame(&ctx);
+
+    assert!(
+        app.workspace.scenes[0].render.invalidation.redraw_pending(),
+        "a deferred frame must stay pending, or the deadline wake-up finds nothing to render"
+    );
+    assert!(
+        ctx.has_requested_repaint(),
+        "the retry must wake the UI when the retry delay ends"
+    );
+}
+
+#[test]
 fn a_latched_offscreen_path_reports_the_latch_not_a_readback_timeout() {
     let mut app = crate::app::app_test_support::test_app("offscreen-latch-cause");
     app.workspace.scenes[0].document.scene =
