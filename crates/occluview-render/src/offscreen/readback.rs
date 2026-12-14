@@ -177,6 +177,16 @@ mod tests {
     }
 
     #[test]
+    fn row_copy_removes_padding_between_rows() {
+        let data = [1, 2, 3, 4, 0, 0, 0, 0, 5, 6, 7, 8, 0, 0, 0, 0];
+
+        assert_eq!(
+            copy_rows(&data, 8, [1, 2]),
+            Some(vec![1, 2, 3, 4, 5, 6, 7, 8])
+        );
+    }
+
+    #[test]
     fn failed_map_callback_reports_the_driver_error() {
         let (map_tx, map_rx) = mpsc::sync_channel(1);
         assert!(
