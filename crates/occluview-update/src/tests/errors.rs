@@ -17,6 +17,23 @@ fn macos_pkg_handoff_uses_launch_services_and_rejects_disk_images() {
     ));
 }
 
+#[cfg(target_os = "windows")]
+#[test]
+fn windows_handoff_runs_the_system_msiexec_and_not_a_path_lookup() {
+    use std::ffi::OsStr;
+
+    let command =
+        crate::install::windows_installer_command(std::path::Path::new(r"C:\Temp\occluview.msi"))
+            .expect("SystemRoot names the system directory");
+    let program = std::path::Path::new(command.get_program());
+    assert!(
+        program.is_absolute(),
+        "msiexec must come from the system directory, not the search path"
+    );
+    assert_eq!(program.file_name(), Some(OsStr::new("msiexec.exe")));
+    assert_eq!(command.get_args().next(), Some(OsStr::new("/i")));
+}
+
 /// Every update failure renders an operator sentence that names no crate.
 #[test]
 fn every_update_error_variant_renders_an_operator_message() {

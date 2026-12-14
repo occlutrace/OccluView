@@ -1,6 +1,6 @@
-//! Connected components over 3D points: patches, marks, and contacts.
-//! Points join when a chain of hops, each at most the radius, links them;
-//! grouping is distance-based, not mesh-topological.
+//! Connected components over 3D points: penetration patches and contact
+//! clusters. Points join when a chain of hops, each at most the radius,
+//! links them; grouping is distance-based, not mesh-topological.
 
 use std::collections::HashMap;
 

@@ -1,7 +1,9 @@
-use crate::Rigid;
+//! Exclusion-mask tests: brush coverage, the posed frame, reported order, and rejected dabs.
+
 use glam::{DQuat, DVec3};
 
 use super::{apply_brush, invert, set_all, MaskEdit, VERTICES_PER_CHUNK, EXCLUDED, INCLUDED};
+use crate::Rigid;
 
 /// A dab that discards its touched indices when only the mask matters.
 fn dab_into(mask: &mut [u8], positions: &[f32], pose: Rigid, edit: &MaskEdit) -> usize {
@@ -146,6 +148,7 @@ fn a_large_finite_brush_does_not_paint_vertices_outside_its_radius() {
     assert_eq!(mask, [INCLUDED]);
     assert!(touched.is_empty());
 }
+
 #[test]
 fn a_dab_reports_exactly_the_vertices_it_changed() {
     let positions = line(10);

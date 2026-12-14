@@ -1,4 +1,4 @@
-//! Corner-weighted contact area, clustered patches, and deepest normal-projected
+//! Corner-weighted contact area, contact clusters, and deepest normal-projected
 //! penetration. The X split is against the subject's finite-vertex mean, not an
 //! anatomical axis.
 
