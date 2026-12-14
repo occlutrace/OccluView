@@ -361,4 +361,18 @@ mod tests {
             .fold(f64::INFINITY, f64::min);
         assert!(best < 0.2, "{best}");
     }
+
+    #[test]
+    fn a_support_tie_shortlists_by_family_then_proposal() {
+        let probes = probes(100);
+        let mut starts = vec![
+            start(10., 5., SeedOrigin::PrincipalFrame),
+            start(20., 5., SeedOrigin::FeatureSame),
+            start(30., 5., SeedOrigin::FeatureSame),
+        ];
+        starts[1].proposal = 1;
+        shortlist(&mut starts, &probes, 1., 2);
+        let kept: Vec<f64> = starts.iter().map(|s| s.pose.translation.x).collect();
+        assert_eq!(kept, [30., 20.]);
+    }
 }

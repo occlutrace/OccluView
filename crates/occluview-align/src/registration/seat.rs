@@ -419,4 +419,21 @@ mod tests {
         assert_eq!(seated.termination, RefinementTermination::Deadline);
         assert_eq!(seated.rounds, 0);
     }
+
+    #[test]
+    fn a_stop_request_during_pairing_discards_the_round() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let fixed = bumpy(0.5);
+        let all = probes(&fixed, |_| true);
+        let asked = AtomicUsize::new(0);
+        let stop = || {
+            (asked.fetch_add(1, Ordering::Relaxed) > 0).then_some(RefinementTermination::Cancelled)
+        };
+        let start = Rigid::new(DQuat::from_rotation_z(0.02), DVec3::new(0.2, 0., 0.));
+        let seated = seat(&all, &fixed, start, &plan(1., &[1.], 3, &stop));
+        assert_eq!(seated.termination, RefinementTermination::Cancelled);
+        assert_eq!(seated.rounds, 0);
+        assert_eq!(seated.pose, start);
+    }
 }
