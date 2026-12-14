@@ -1,6 +1,11 @@
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
-/// Reports a GPU-test skip, or fails when the test lane requires GPU coverage.
+/// Report a GPU-test skip on stderr, or fail when the test lane requires GPU
+/// coverage.
+///
+/// `OCCLUVIEW_REQUIRE_GPU_TESTS` set to any value other than `0` makes a skip a
+/// failure; unset or `0` allows it.
+// A skipped GPU test must report on stderr; a required GPU is a test failure.
 #[allow(clippy::panic, clippy::print_stderr)]
 pub fn report_gpu_test_skip(test_name: &str, reason: &str) {
     let reason = reason.replace(['\n', '\r'], " ");
@@ -24,6 +29,7 @@ pub fn acquire_render_test_guard(runtime_name: &str) -> MutexGuard<'static, ()> 
 }
 
 #[cfg(unix)]
+// Test setup failures are the intended outcome.
 #[allow(clippy::panic)]
 fn ensure_test_runtime_dir(runtime_name: &str) {
     use std::os::unix::fs::PermissionsExt;

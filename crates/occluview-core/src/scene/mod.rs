@@ -58,7 +58,7 @@ impl Scene {
         i
     }
 
-    /// Insert at `index`, clamping out-of-range values to append.
+    /// Insert at `index`, clamping past-the-end values to an append; returns the final index.
     #[inline]
     pub fn insert(&mut self, index: usize, entry: SceneMesh) -> usize {
         let index = index.min(self.meshes.len());
