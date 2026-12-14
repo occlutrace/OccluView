@@ -15,10 +15,10 @@ pub use measure::deviation;
 pub use ramp::{deviation_colors, ramp_color, suggested_scale_mm};
 pub use stats::deviation_stats;
 
-/// Direction convention for signing a measured distance against the closest fixed feature's outward normal.
+/// Sign convention for a measured distance along the closest fixed feature's pseudonormal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Orientation {
-    /// Sign by the closest feature's outward normal, so a vertex outside reads positive.
+    /// Sign along that pseudonormal, so a vertex outside reads positive.
     #[default]
     Match,
     /// Negate that sign, so a vertex inside reads positive.
@@ -27,7 +27,7 @@ pub enum Orientation {
     Ignored,
 }
 
-/// Opaque grey RGBA written where no deviation was measured.
+/// Opaque gray RGBA for a vertex without a usable deviation.
 pub const NO_DATA_COLOR: [u8; 4] = [128, 128, 128, 255];
 
 /// Reason a vertex did or did not produce a deviation value.
@@ -119,41 +119,41 @@ pub const MIN_MEASURED: u32 = 32;
 pub struct DeviationSummary {
     /// Fraction of measured vertices with magnitude at or below the tolerance.
     pub within_tolerance: f64,
-    /// Mean absolute deviation in millimetres.
+    /// Mean absolute deviation in millimeters.
     pub mean_abs: f64,
-    /// Root mean square deviation in millimetres.
+    /// Root mean square deviation in millimeters.
     pub rms: f64,
-    /// Median signed deviation in millimetres.
+    /// Median signed deviation in millimeters.
     pub median: f64,
     /// 95th percentile of absolute deviation in millimeters: the `ceil(0.95 n)`-th smallest magnitude.
     pub p95: f64,
-    /// Largest absolute deviation in millimetres.
+    /// Largest absolute deviation in millimeters.
     pub max_abs: f64,
 }
 
-/// Colour mapping that either discards or preserves the sign.
+/// Color mapping that either discards or preserves the sign.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RampMode {
-    /// Colour by absolute deviation, so both sides read alike.
+    /// Color by absolute deviation, so both sides read alike.
     #[default]
     Magnitude,
-    /// Colour by signed deviation, blue below zero and red above.
+    /// Color by signed deviation, blue below zero and red above.
     Signed,
 }
 
-/// Display and tolerance settings for colouring a deviation map.
+/// Display and tolerance settings for coloring a deviation map.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RampSettings {
     /// Magnitudes at or below this value share the zero color, in millimeters: the
     /// coolest stop in magnitude mode and the center in signed mode.
     pub min_mm: f64,
-    /// Magnitude that reaches the hottest colour, in millimetres; larger values clamp.
+    /// Magnitude at which the color reaches a ramp end, in millimeters; larger values clamp.
     pub scale_mm: f64,
-    /// Used by statistics only; it does not flatten the displayed ramp.
+    /// Tolerance carried from the caller's settings; the color mapping ignores it.
     pub tolerance_mm: f64,
     /// Divide the ramp into this many equal steps; `None` or zero keeps it continuous.
     pub bands: Option<u32>,
-    /// Selects magnitude-only or signed colouring; defaults to magnitude.
+    /// Selects magnitude-only or signed coloring; defaults to magnitude.
     pub mode: RampMode,
 }
 
