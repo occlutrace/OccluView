@@ -46,7 +46,10 @@ pub fn display_map_cancellable(
                     members += 1.0;
                 }
             }
-            #[allow(clippy::cast_possible_truncation)]
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "a mean of finite f32 values stays in the f32 range"
+            )]
             {
                 *out = (sum / members) as f32;
             }
