@@ -592,3 +592,59 @@ fn italian_mask_markings_use_one_term() {
         assert!(!text.contains("contrassegni"), "{text}");
     }
 }
+
+#[test]
+fn italian_mask_report_one_uses_the_matching_term() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    let fields = args(&[("name", "L")]);
+    for id in [
+        "align-mask-fit-nowhere-report-one",
+        "align-mask-automatic-report-one",
+    ] {
+        let text = catalog
+            .format(id, Some(&fields))
+            .expect("message is present");
+        assert!(text.contains("matching"), "{id}: {text}");
+        assert!(!text.contains("corrispondenza"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn brazilian_measurement_tool_hint_names_the_tool() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("help-hint-align-measure-close-the-active-measurement-tool")
+        .expect("message is present");
+    assert!(text.contains("ferramenta de medição ativa"), "{text}");
+    assert!(!text.contains("Fechar a medição ativa"), "{text}");
+}
+
+#[test]
+fn brazilian_fixed_scan_label_agrees_with_escaneamento() {
+    let catalog = Catalog::build("pt-BR").expect("pt-BR catalog builds");
+    assert_eq!(catalog.text("align-brush-fixed").as_deref(), Some("Fixo"));
+    let status = catalog
+        .text("align-fail-no-surface-fixed")
+        .expect("message is present");
+    assert!(status.contains("escaneamento fixo"), "{status}");
+}
+
+#[test]
+fn brazilian_settings_changed_status_uses_the_localized_matching_term() {
+    let text = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("align-status-settings-changed")
+        .expect("message is present");
+    assert!(text.contains("correspondência"), "{text}");
+    assert!(!text.to_lowercase().contains("matching"), "{text}");
+}
+
+#[test]
+fn italian_load_units_suggest_meters_agrees_with_dimensione() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("load-units-suggest-meters")
+        .expect("message is present");
+    assert!(text.contains("più piccola"), "{text}");
+    assert!(!text.contains("più piccolo"), "{text}");
+}

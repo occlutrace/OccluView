@@ -519,7 +519,7 @@ align-mask-fit-everywhere-report-one = { $name }: marcature cancellate
 align-mask-fit-nowhere = Non adattare da nessuna parte
 align-mask-fit-nowhere-hint = Marca tutta la mesh — matching senza effetto
 align-mask-fit-nowhere-report = Mesh intera marcata — matching senza effetto
-align-mask-fit-nowhere-report-one = { $name }: scansione intera esclusa dalla corrispondenza
+align-mask-fit-nowhere-report-one = { $name }: scansione intera esclusa dal matching
 align-mask-invert = Inverti marcature
 align-mask-invert-hint = Marca le non marcate e viceversa
 align-mask-invert-report = Marcature invertite
@@ -527,7 +527,7 @@ align-mask-invert-report-one = { $name }: marcature invertite
 align-mask-automatic = Marca automatica
 align-mask-automatic-hint = Adatta solo su una piccola zona a ogni capo
 align-mask-automatic-report = Matching ai capi freccia
-align-mask-automatic-report-one = { $name }: corrispondenza solo attorno alle punte delle frecce
+align-mask-automatic-report-one = { $name }: matching solo attorno alle punte delle frecce
 align-mask-automatic-empty = Corrispondenza ovunque: la regione copriva l’intera scansione, quindi nulla è stato escluso
 
 align-status-half-dropped = Freccia a metà scartata
@@ -968,7 +968,7 @@ contact-details-hint = I numeri e la regola di un colore per contatto
 contact-details-close = Nascondi dettagli
 
 load-units-ambiguous = Unità non verificate: il formato dichiara metri mentre gli scanner esportano di solito millimetri — { $suggestion }
-load-units-suggest-meters = la dimensione suggerisce metri, quindi è circa 1000 volte più piccolo del dovuto
+load-units-suggest-meters = la dimensione suggerisce metri, quindi è circa 1000 volte più piccola del dovuto
 load-units-suggest-millimeters = la dimensione suggerisce numeri in millimetri, così è stato letto
 load-units-unclear = la dimensione non basta; verifica con una misura nota
 
