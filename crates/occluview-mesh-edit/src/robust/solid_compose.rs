@@ -53,7 +53,6 @@ pub(super) fn union_overlapping_clusters(
         .collect()
 }
 
-/// Subtracts each inward shell from its unique containing cluster; partial or dual fits are refused.
 pub(super) fn subtract_contained_voids(
     mut solids: Vec<Manifold>,
     voids: Vec<(usize, Manifold)>,

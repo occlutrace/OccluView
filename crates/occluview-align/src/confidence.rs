@@ -33,7 +33,6 @@ fn push_reason(candidate: &mut AlignmentCandidate, evidence_reason: EvidenceReas
     }
 }
 
-/// Support metrics of one candidate; `from_evidence` returns `None` when one is missing or out of range.
 pub(crate) struct Support {
     overlap: f64,
     area: f64,

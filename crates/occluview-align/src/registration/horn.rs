@@ -2,7 +2,6 @@
 
 use glam::{DMat3, DQuat};
 
-/// Sweep cap; the loop stops early once the off-diagonal sum of squares is at most `f64::EPSILON`.
 const HORN_SWEEPS: usize = 24;
 
 /// Rotation carrying the moving points onto the fixed ones; `covariance` uses centroid-centered offsets.

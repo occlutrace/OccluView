@@ -1,7 +1,6 @@
 use super::DVec3;
 
 type GridCell = (i32, i32, i32);
-/// Inclusive `(low, high)` grid-cell range covered by a triangle's AABB.
 pub(super) type CellSpan = (GridCell, GridCell);
 
 /// Maximum triangle-to-cell references in the ray index; excess spans spill.
@@ -14,7 +13,6 @@ fn cells_in_span(span: CellSpan) -> impl Iterator<Item = GridCell> {
     })
 }
 
-/// Count an inclusive span without visiting it; `None` if it overflows or is out of range.
 fn span_cell_count(span: CellSpan) -> Option<usize> {
     let extent = |low: i32, high: i32| {
         u64::try_from(
@@ -31,7 +29,6 @@ fn span_cell_count(span: CellSpan) -> Option<usize> {
     usize::try_from(cells).ok()
 }
 
-/// Grid coordinate of a point, or `None` when non-finite or outside `i32`.
 fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
     let coordinate = ((value - origin) / cell).floor();
     if !coordinate.is_finite()
@@ -43,14 +40,13 @@ fn cell_coordinate(value: f64, origin: f64, cell: f64) -> Option<i32> {
     Some(coordinate as i32)
 }
 
-/// Triangle bucket grid for raycasts; broad or unrepresentable spans spill to exact tests.
 pub(super) struct TriBuckets {
     /// Cell edge length in millimetres; must be positive, else every span spills.
     pub(super) cell_size_mm: f64,
     pub(super) origin_mm: DVec3,
     pub(super) min_cell: GridCell,
     pub(super) max_cell: GridCell,
-    /// Per-axis count of occupied cells at each coordinate.
+    /// Per-axis count of occupied cells.
     pub(super) occupied_axes: [std::collections::BTreeMap<i32, usize>; 3],
     pub(super) cell_triangles: crate::hash::FxHashMap<GridCell, Vec<u32>>,
     /// Per triangle, its regular cell span; `None` means it is scanned from `spilled_triangles`.
@@ -59,8 +55,7 @@ pub(super) struct TriBuckets {
     pub(super) spilled_triangles: Vec<u32>,
     bucket_references: usize,
     /// Test-only: buckets scanned by the last batch removal.
-    #[cfg(test)]
-    last_batch_cell_passes: usize,
+    #[cfg(test)]    last_batch_cell_passes: usize,
 }
 
 impl TriBuckets {

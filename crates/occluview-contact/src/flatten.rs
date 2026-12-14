@@ -1,5 +1,5 @@
-//! Collapsing penetration patches to one depth: vertices deeper than the epsilon are
-//! chained by Euclidean distance within [`FLATTEN_CHAIN_RADIUS_MM`], ignoring topology.
+//! Collapsing penetration patches to one depth, chained by Euclidean distance within
+//! [`FLATTEN_CHAIN_RADIUS_MM`] and ignoring mesh topology.
 
 use glam::DVec3;
 
@@ -7,8 +7,7 @@ use crate::components::connected_components;
 
 const FLATTEN_CHAIN_RADIUS_MM: f64 = 0.75;
 
-/// Collapses every connected penetration patch to its peak depth; fewer than two penetrating
-/// vertices or invalid input leaves `signed_mm` untouched.
+/// Collapses each connected penetration patch to its peak depth; leaves `signed_mm` untouched otherwise.
 pub(crate) fn flatten_penetration_patches(positions: &[f32], signed_mm: &mut [f32]) {
     let mut penetrating: Vec<usize> = Vec::new();
     for (index, value) in signed_mm.iter().enumerate() {

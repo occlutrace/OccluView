@@ -29,8 +29,7 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     )
 }
 
-/// Bilinear sample at normalized `uv` with clamp-to-edge addressing and no sRGB decode.
-/// A non-finite `uv` or a zero-sized texture returns opaque white.
+/// Bilinear sample at `uv` with clamp-to-edge and no sRGB decode; a non-finite `uv` or empty texture is white.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

@@ -9,30 +9,25 @@ use super::cap_support::TakenTriangles;
 use super::{EditVertex, GeneratedVertexPolicy};
 use crate::numeric::{basis_from_normal, count_as_f32};
 
-/// Split an edge once it is longer than this multiple of its target length.
 const BISECT_LENGTH_FACTOR: f32 = std::f32::consts::SQRT_2;
-/// Maximum bisection passes; the generated-vertex cap can stop refinement earlier.
+
 const MAX_REFINE_PASSES: usize = 16;
-/// Runaway cap on generated vertices per hole, as a multiple of the rim length.
+
 const MAX_GENERATED_PER_RIM: usize = 32;
-/// Interior-vertex budget per hole; above it the target scale is raised.
+
 const CAP_INTERIOR_BUDGET: usize = 12_000;
 
-/// Coordinate frame used to measure and triangulate the cap.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(super) enum CapDomain {
     Plane,
     Space,
 }
 
-/// One refinement level: `triangles` use only vertices below `vertex_count`.
 pub(super) struct CapLevel {
     pub(super) vertex_count: usize,
     pub(super) triangles: Vec<[usize; 3]>,
 }
 
-/// A rim-only cap after refinement: generated interior vertices in creation
-/// order, the two parents each was split from, and one entry per level.
 pub(super) struct RefinedCap {
     /// Interior vertices in creation order; index `i` is local vertex `rim_len + i`.
     pub(super) generated: Vec<EditVertex>,
@@ -212,7 +207,6 @@ impl CapPatch {
         split_any
     }
 
-    /// Raise the target edge scale to keep the interior count within [`CAP_INTERIOR_BUDGET`].
     fn rescale_for_budget(&mut self, rim_len: usize, initial: &[[usize; 3]]) {
         if rim_len < 3 {
             return;
