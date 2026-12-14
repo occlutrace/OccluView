@@ -238,6 +238,10 @@ pub(super) fn apply_visible_selection_batch_with_status(
         .map(occluview_core::SceneMesh::id)
         .collect();
     let action = request.action;
+    let options = SelectionActionOptions {
+        action,
+        close_holes_limit_mm: None,
+    };
     match apply_visible_selected_face_mesh_edit_action_with_limit(
         scene,
         &mut app.document.edit_mode,
@@ -261,10 +265,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
                 &outcome,
                 scene,
                 paths,
-                SelectionActionOptions {
-                    action,
-                    close_holes_limit_mm: None,
-                },
+                options,
                 &app.ui.locale,
             ));
             apply
@@ -274,10 +275,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
                 &outcome,
                 scene,
                 paths,
-                SelectionActionOptions {
-                    action,
-                    close_holes_limit_mm: None,
-                },
+                options,
                 &app.ui.locale,
             ));
             LayerContextApply::default()
