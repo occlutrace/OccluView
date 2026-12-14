@@ -42,7 +42,8 @@ fn sized_frame(
     };
     let mut native_frame = eframe::Frame::_new_kittest();
     let _ = ctx.run_logic(&input, |ctx| app.logic(ctx, &mut native_frame));
-    // Input tests supply a cached image instead of creating a GPU device.
+    // Keep the UI pass off the offscreen path and give it a cached image
+    // instead of creating a GPU device.
     for scene in &mut app.workspace.scenes {
         if scene.document.scene.is_some() {
             scene.render.offscreen_retry_after =
@@ -164,7 +165,8 @@ fn click_control(
     Ok(())
 }
 
-/// Pump frames until the mesh editor's `label` control is clickable.
+/// Pump frames until the mesh editor's `label` control stops moving and the
+/// sculpt worker is idle.
 fn rest_editor_control(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
