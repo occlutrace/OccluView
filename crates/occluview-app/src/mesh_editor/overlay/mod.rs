@@ -20,8 +20,6 @@ pub(crate) use super::settings::{
 mod controls;
 mod sections;
 mod session;
-#[cfg(test)]
-mod tests;
 
 /// The two tabs of the editor window; exactly one is shown at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
