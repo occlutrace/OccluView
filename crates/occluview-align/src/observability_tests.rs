@@ -6,11 +6,10 @@
 
 use glam::{DMat3, DQuat, DVec3};
 
+use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
+
 use super::{observability, NEGLIGIBLE_SENSITIVITY};
-use crate::{
-    deviation, deviation_stats, CancelFlag, DeviationSettings, Observability, Orientation, Rigid,
-    Soup, SurfaceIndex,
-};
+use crate::{deviation, deviation_stats, DeviationSettings, Observability, Orientation, Rigid};
 
 fn settings() -> DeviationSettings {
     DeviationSettings {

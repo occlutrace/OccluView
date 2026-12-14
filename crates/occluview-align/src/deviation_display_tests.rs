@@ -6,10 +6,10 @@
     reason = "test grid coordinates, triangle indices, and counts are small integers"
 )]
 
+use occluview_geometry::surface::{CancelFlag, Soup};
+
 use super::{display_map, display_map_cancellable};
-use crate::{
-    deviation_colors, CancelFlag, DeviationMap, RampSettings, Soup, Validity, NO_DATA_COLOR,
-};
+use crate::{deviation_colors, DeviationMap, RampSettings, Validity, NO_DATA_COLOR};
 
 const SIDE: usize = 24;
 

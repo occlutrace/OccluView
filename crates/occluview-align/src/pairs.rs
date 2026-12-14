@@ -1,7 +1,7 @@
 //! Rigid fitting from clicked surface point pairs; lengths in millimeters.
 //!
-//! Three or more pairs use Horn's method with one-outlier trimming; two pairs need
-//! one normal per point. A reflection is never produced.
+//! Three or more pairs use Horn's method, trimming one outlier at a time, never below three;
+//! two pairs need one normal per point. A reflection is never produced.
 
 use glam::{DMat3, DQuat, DVec3};
 
@@ -22,6 +22,7 @@ const MIN_OFF_LINE_SPREAD_MM: f64 = 2.0;
 
 /// Inclusive lower bound of the accepted fixed-to-moving pair distance ratio.
 const UNIT_RATIO_LOW: f64 = 0.5;
+
 /// Inclusive upper bound of the accepted fixed-to-moving pair distance ratio.
 const UNIT_RATIO_HIGH: f64 = 2.0;
 
@@ -84,8 +85,8 @@ pub enum FitRejection {
     },
     /// Point spread or normals leave some rotation undetermined.
     Degenerate {
-        /// Per axis, whether the dominant click direction is near it; `[true; 3]` when
-        /// no direction is available.
+        /// Per world axis, whether the dominant click direction is at least half
+        /// aligned with it; `[true; 3]` is the sentinel when no direction is available.
         weak_axes: [bool; 3],
     },
     /// Pair spacing ratio lies outside the accepted unit range.
@@ -93,16 +94,16 @@ pub enum FitRejection {
         /// Upper median fixed pair distance over upper median moving pair distance.
         ratio: f64,
     },
-    /// Transformed bounds are farther apart than the overlap guard accepts.
+    /// Posed moving and fixed centers are farther apart than the overlap guard accepts.
     Apart {
         /// Center-to-center separation, in mm.
         separation: f64,
         /// Largest accepted center separation, in millimeters.
         allowed: f64,
     },
-    /// Input or computed pose is not finite.
+    /// Input or a computed value is not finite, or a bound diagonal is negative.
     NonFinite,
-    /// A clicked normal ends up at or beyond perpendicular to its fitted image.
+    /// A clicked moving normal ends up at or beyond perpendicular to its fixed counterpart.
     Inconsistent {
         /// Implied lateral displacement, in mm.
         error_mm: f64,
