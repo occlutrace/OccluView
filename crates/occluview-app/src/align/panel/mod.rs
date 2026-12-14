@@ -97,7 +97,7 @@ pub(crate) fn show(
     let previous_rect = ctx.memory(|memory| memory.area_rect(id));
     let mut window = ui_theme::window(
         ui_theme::ThemeTokens::from_context(ctx),
-        locale.text(crate::i18n::message_id!("align-panel-title")),
+        locale.tr(crate::i18n::message_id!("align-panel-title")),
         WINDOW_WIDTH,
     )
     .id(id)

@@ -398,7 +398,7 @@ fn late_measurement_cannot_reopen_hidden_or_unrefined_map() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("align-status-measured"))
+                .tr(crate::i18n::message_id!("align-status-measured"))
                 .as_str()
         )
     );
@@ -439,7 +439,7 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("align-status-no-summary"))
+                .tr(crate::i18n::message_id!("align-status-no-summary"))
                 .as_str()
         )
     );
@@ -571,7 +571,7 @@ fn measurement_requires_a_landed_refined_match() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("align-job-measure"))
+                .tr(crate::i18n::message_id!("align-job-measure"))
                 .as_str()
         ),
         "the same call does submit once the refined match has landed"
@@ -706,7 +706,7 @@ fn returning_to_automatic_does_not_measure_implicitly() {
         Some(
             app.ui
                 .locale
-                .text(crate::i18n::message_id!("align-job-measure"))
+                .tr(crate::i18n::message_id!("align-job-measure"))
                 .as_str()
         ),
         "returning to the tab must not submit a measurement"
