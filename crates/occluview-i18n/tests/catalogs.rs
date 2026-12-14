@@ -1440,3 +1440,50 @@ fn brazilian_sculpt_kernel_pool_keeps_kernel() {
     assert!(text.contains("kernels de escultura"), "{text}");
     assert!(!text.contains("núcleos"), "{text}");
 }
+
+#[test]
+fn italian_and_brazilian_repair_toast_names_the_degenerate_face() {
+    for (tag, one_expected, other_expected) in [
+        ("it", "faccia degenere", "facce degeneri"),
+        ("pt-BR", "face degenerada", "faces degeneradas"),
+    ] {
+        let catalog = Catalog::build(tag).expect("catalog builds");
+        let one = catalog
+            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 1)])))
+            .expect("message is present");
+        assert!(one.contains(one_expected), "{tag}: {one}");
+        let other = catalog
+            .format("repair-toast-slivers", Some(&plural_args(&[], &[("count", 3)])))
+            .expect("message is present");
+        assert!(other.contains(other_expected), "{tag}: {other}");
+    }
+}
+
+#[test]
+fn italian_scaled_scan_status_uses_italian_pose_word() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("align-status-scaled")
+        .expect("message is present");
+    assert!(text.contains("posa scalata"), "{text}");
+    assert!(!text.contains("placement"), "{text}");
+}
+
+#[test]
+fn italian_alignment_status_uses_adattamento_not_fit() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    let refused = catalog
+        .text("align-status-pose-refused")
+        .expect("message is present");
+    assert!(refused.contains("Adattamento finito"), "{refused}");
+    let closed = catalog
+        .text("align-session-closed-running")
+        .expect("message is present");
+    assert!(closed.contains("adattamento era in corso"), "{closed}");
+    for text in [refused, closed] {
+        let lower = text.to_lowercase();
+        for token in lower.split(|c: char| !c.is_alphabetic()) {
+            assert!(token != "fit", "{text}");
+        }
+    }
+}

@@ -162,6 +162,7 @@ load-file-too-large = El archivo ocupa { $size } GiB, por encima de los { $limit
 load-memory-budget-exceeded = La escena actual y estos archivos necesitan unos { $size } GiB; el límite de importación es { $limit } GiB. Cierra capas o carga menos archivos.
 load-action-failed-open = Falló la apertura: { $detail }
 load-action-failed-add = Falló la adición: { $detail }
+load-superseded-parked-open = Hay una apertura más reciente esperando: responde primero a su aviso
 
 export-nothing-visible = Nada visible que guardar
 export-unsupported-format = Formato de salida no soportado
@@ -204,6 +205,7 @@ mesh-exported-unmoved-warnings = { $name } exportado (sin mover) como { $format 
 mesh-warning-vertex-colors = colores de vértice no incluidos
 mesh-warning-uvs = UV no incluidos
 mesh-warning-texture-image = imagen de textura no incluida
+mesh-warning-vertex-alpha = el alfa de vértice no se escribió
 mesh-export-warnings = Advertencias de exportación: { $warnings }
 mesh-export-failed-title = No se pudo exportar la capa
 mesh-export-failed-summary = No se pudo exportar la capa: { $detail }
@@ -276,7 +278,6 @@ repair-copy-pinholes = Poros cerrados
 repair-copy-unused = Vértices sin uso eliminados
 repair-copy-open-rims = Bordes abiertos restantes (límite del escaneo)
 repair-copy-skipped-rims = Bordes omitidos (no simples)
-measure-open-no-opposite-wall = abierto: sin pared opuesta
 repair-toast-welded = { $count ->
     [one] soldado { $count } vértice
    *[other] soldados { $count } vértices
@@ -548,6 +549,7 @@ align-fit-busy = Ya hay un ajuste en curso — la ventana se desbloquea cuando t
 align-status-measure-dropped = Medición descartada — el pincel posee los colores
 align-status-measure-unavailable = Medición no aplicada — el escaneo cambió; ejecuta Ajuste fino de nuevo
 align-status-map-elsewhere = Mapa de calor retirado: aquí la pose puede cambiar — ejecuta de nuevo Ajuste fino para recuperarlo
+
 ## Align result status lines.
 
 align-status-measured = Mapa de calor actualizado
@@ -723,6 +725,7 @@ measure-line-angle-hint = Cómo una regla se encuentra con la línea de medició
 measure-line-angle-shift = cambia mientras se mantiene
 measure-thickness = Grosor de pared: { $len }
 measure-open-wall = Superficie abierta: sin pared opuesta en la normal
+measure-open-no-opposite-wall = abierto: sin pared opuesta
 measure-cannot-probe = Aquí no se puede medir: geometría degenerada
 measure-cleared = Mediciones limpiadas
 
@@ -819,6 +822,7 @@ settings-update-failed = No se pudo comprobar
 settings-save-error = No se pudieron guardar los ajustes. Reintentando…
 settings-save-error-hint = El archivo de ajustes no está disponible
 settings-shortcuts = Atajos de teclado
+settings-shortcuts-hint = Referencia de teclado y ratón (F1)
 settings-about = Acerca de OccluView
 
 bridge-busy = Termina o cancela la división primero
@@ -896,8 +900,8 @@ align-reject-nonfinite = El punto o la superficie seleccionados no son válidos
 align-status-stepped = Pasos por el historial
 align-status-moving-hand = Moviendo a mano
 
-# Occlusal contacts: right-click a scan to read where it meets its antagonist.
-# Marks mode shows contact depth; approach mode shows the gap everywhere.
+## Occlusal contacts: right-click a scan to read where it meets its antagonist.
+## Marks mode shows contact depth; approach mode shows the gap everywhere.
 layer-menu-contacts = Mostrar contactos
 layer-menu-hide-contacts = Ocultar contactos
 
@@ -957,20 +961,17 @@ help-hint-contacts-switch-between-marks-only-and-the-whole-approach = Cambiar en
 help-hint-contacts-close-the-reading-and-take-the-marks-off-both-scans = Cerrar la lectura y quitar las marcas de ambos escaneos
 contact-legend-gap = holgura hasta { $mm } mm
 contact-stats-balance = Área por lado
+contact-stats-balance-hover = Área de contacto dividida por la línea media: antes / después de la línea
 layer-menu-contacts-unavailable = Una lectura de contactos necesita dos mallas de triángulos visibles: muestra o abre antes el escaneo antagonista
 
 contact-details = Detalles
 contact-details-hint = Los números y la regla de un color por contacto
 contact-details-close = Ocultar detalles
-settings-shortcuts-hint = Referencia de teclado y ratón (F1)
 
 load-units-ambiguous = Unidades sin verificar: el formato declara metros, pero los escáneres suelen exportar milímetros — { $suggestion }
 load-units-suggest-meters = el tamaño sugiere metros, así que es unas 1000 veces más pequeño de lo que debería
 load-units-suggest-millimeters = el tamaño sugiere números en milímetros, así se leyó
 load-units-unclear = el tamaño no lo decide; compruébalo con una medida conocida
-contact-stats-balance-hover = Área de contacto dividida por la línea media: antes / después de la línea
-mesh-warning-vertex-alpha = el alfa de vértice no se escribió
-load-superseded-parked-open = Hay una apertura más reciente esperando: responde primero a su aviso
 
 shell-preview-open = Abrir en OccluView
 shell-preview-fit-view = Ajustar vista

@@ -284,8 +284,8 @@ repair-toast-welded = { $count ->
    *[other] soldados { $count } vértices
 }
 repair-toast-slivers = { $count ->
-    [one] removida { $count } degenerada
-   *[other] removidas { $count } degeneradas
+    [one] removida { $count } face degenerada
+   *[other] removidas { $count } faces degeneradas
 }
 repair-toast-duplicate-faces = { $count ->
     [one] { $count } face duplicada
