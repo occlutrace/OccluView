@@ -518,6 +518,28 @@ fn add_remove_amplitude_is_radius_relative_and_time_scaled() {
     });
     let expected = layer_depth_mm(radius, strength);
     assert!((f64::from(session.live_kin.amplitude) - expected).abs() < 1e-7);
+
+    let mut half_radius = grid_session(5, 0.5, 0.0);
+    let _ = half_radius.dab(&centered_dab(radius * 0.5, BrushMode::Deposit, strength));
+    assert!(
+        (f64::from(half_radius.live_kin.amplitude) - expected * 0.5).abs() < 1e-7,
+        "radius must scale the amplitude"
+    );
+
+    let mut erode = grid_session(5, 0.5, 0.0);
+    let _ = erode.dab(&centered_dab(radius, BrushMode::Erode, strength));
+    assert!(
+        (f64::from(erode.live_kin.amplitude) - expected).abs() < 1e-7,
+        "Remove must use the same layer depth as Add"
+    );
+
+    let mut half_dose = grid_session(5, 0.5, 0.0);
+    half_dose.set_dab_elapsed_ms(DWELL_FULL_DOSE_MS * 0.5);
+    let _ = half_dose.dab(&centered_dab(radius, BrushMode::Deposit, strength));
+    assert!(
+        (f64::from(half_dose.live_kin.amplitude) - expected * 0.5).abs() < 1e-7,
+        "elapsed time must scale the amplitude"
+    );
 }
 
 #[test]

@@ -192,7 +192,11 @@ impl TopoJournal {
         out
     }
 
-    /// Fail-closed decode: any truncation or count mismatch refuses the journal.
+    /// Decode one journal from its two streams; `None` on any structural mismatch.
+    /// Rejects non-finite floats, a nonzero reserved header word, truncated or trailing
+    /// words, a wrong float count, and per-kind event indexes that do not run 0, 1, 2, ...
+    /// over every record. Corner, face and group ranges are not checked here; replay
+    /// refuses them before any session state changes.
     #[allow(clippy::too_many_lines)]
     pub fn decode(words: &[u32], floats: &[f32]) -> Option<TopoJournal> {
         if floats.iter().any(|value| !value.is_finite()) {
