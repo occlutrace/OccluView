@@ -1,4 +1,5 @@
-//! Applying align-worker results, and invalidating them when the input scene changes.
+//! Align result application and invalidation: worker completions, pose commits,
+//! and the claims a scene change revokes.
 
 use eframe::egui;
 use occluview_align::FitRejection;
@@ -58,6 +59,8 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Apply the current generation's worker completions; a stopped worker is
+    /// dropped and reported.
     pub(in crate::app) fn drain_align_worker(&mut self, ctx: &egui::Context) {
         let worker_failed = self
             .tools
@@ -231,7 +234,7 @@ impl SceneContext<'_> {
             );
             return;
         };
-        // Presentation-side guard: clear any previous map before returning.
+        // No reliable observability estimate; drop any previous map and say why.
         if seen.is_none() {
             self.tools.align.settings.show_deviation = false;
             self.clear_deviation_overlay();
@@ -262,7 +265,8 @@ impl SceneContext<'_> {
         );
     }
 
-    /// Measure again after a pose change, but only if the map is on screen.
+    /// Re-run the measurement when the map is enabled, the fit is authorized, and
+    /// the brush is closed.
     pub(super) fn measure_if_shown(&mut self) {
         // Not while the brush is open: markings and map share vertex colours.
         if self.tools.align.brush.is_armed() {

@@ -4,12 +4,11 @@ use super::super::mesh_edit::export::{
     append_mesh_export_warnings, automatic_export_format, default_layer_export_directory,
     default_layer_export_stem, format_for_mesh_payload, layer_export_file_dialog,
     mesh_export_format_from_path, mesh_export_warning_summary, mesh_write_extension,
-    normalize_layer_export_path, representable_export_format, unique_layer_export_paths,
+    normalize_layer_export_path, posed_mesh, representable_export_format, unique_layer_export_paths,
 };
 use super::super::{AppErrorAction, AppErrorDialog, Scene, SceneContext};
 use crate::i18n::message_id;
-use glam::{Affine3A, DAffine3, DMat3, DVec3};
-use occluview_core::{Mesh, SceneMesh, SceneMeshId, Vertex};
+use occluview_core::{Mesh, MeshKind, SceneMesh, SceneMeshId, Vertex};
 use occluview_formats::write::{
     write_mesh_overwrite, write_mesh_to_new_file, MeshWriteFormat, MeshWriteOptions,
     MeshWriteReport,
@@ -248,7 +247,7 @@ impl SceneContext<'_> {
         let failed = failures.len();
 
         if written > 0 {
-            self.persistence.last_export_dir = Some(directory.clone());
+            self.remember_export_folder(&directory);
         }
         if !successful_layers.is_empty() {
             // Failed layers stay dirty; successful ones need no second export.
@@ -302,7 +301,8 @@ impl SceneContext<'_> {
 }
 
 /// Write one batch layer without replacing an existing file. A collision advances
-/// to the next numbered name.
+/// to the next numbered name; after 1024 attempts the export fails with
+/// `FormatError::Io(AlreadyExists)`.
 fn write_layer_export_new_with_retry(
     initial_path: &Path,
     directory: &Path,
@@ -338,51 +338,6 @@ fn export_path_already_exists(error: &occluview_formats::FormatError) -> bool {
     )
 }
 
-/// The layer's mesh with its scene transform baked into positions and normals in `f64`.
-pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
-    if entry.transform == Affine3A::IDENTITY {
-        return (*entry.mesh).clone();
-    }
-    let affine = double_affine(entry.transform);
-    // Normals transform by the inverse transpose; a placement may carry scale.
-    let normal_basis = affine.matrix3.inverse().transpose();
-    let vertices: Vec<Vertex> = entry
-        .mesh
-        .vertices()
-        .iter()
-        .map(|vertex| {
-            let mut posed = *vertex;
-            posed.position = affine
-                .transform_point3(double_vec(vertex.position))
-                .as_vec3()
-                .to_array();
-            posed.normal = (normal_basis * double_vec(vertex.normal))
-                .normalize_or_zero()
-                .as_vec3()
-                .to_array();
-            posed
-        })
-        .collect();
-
-    let name = entry.mesh.name().map(str::to_owned);
-    if entry.mesh.is_point_cloud() {
-        return Mesh::point_cloud(name, vertices);
-    }
-    // Indices are unchanged, so validation cannot fail; on failure keep the posed
-    // vertices rather than the source mesh.
-    let Ok(mut posed) = Mesh::new(
-        name.clone(),
-        vertices.clone(),
-        entry.mesh.indices().to_vec(),
-    ) else {
-        return Mesh::point_cloud(name, vertices);
-    };
-    if let Some(texture) = entry.mesh.texture() {
-        posed.set_texture(texture.clone());
-    }
-    posed
-}
-
 /// Every visible layer merged into one posed mesh, or `None` when nothing visible
 /// remains. A merge drops textures; a single visible layer is exported as itself.
 fn merged_scene_mesh(scene: &Scene) -> Result<Option<Mesh>, SceneMergeError> {
@@ -406,10 +361,10 @@ fn merged_layers(visible: &[&SceneMesh]) -> Result<Option<Mesh>, SceneMergeError
     }
     let has_triangle_mesh = visible
         .iter()
-        .any(|entry| entry.mesh.kind() == occluview_core::MeshKind::TriangleMesh);
+        .any(|entry| entry.mesh.kind() == MeshKind::TriangleMesh);
     let has_point_cloud = visible
         .iter()
-        .any(|entry| entry.mesh.kind() == occluview_core::MeshKind::PointCloud);
+        .any(|entry| entry.mesh.kind() == MeshKind::PointCloud);
     if has_triangle_mesh && has_point_cloud {
         return Err(SceneMergeError::MixedGeometryKinds);
     }
@@ -441,34 +396,23 @@ fn merged_layers(visible: &[&SceneMesh]) -> Result<Option<Mesh>, SceneMergeError
         .map_err(|_| SceneMergeError::InvalidGeometry)
 }
 
-fn double_affine(transform: Affine3A) -> DAffine3 {
-    let basis = transform.matrix3;
-    DAffine3::from_mat3_translation(
-        DMat3::from_cols(
-            basis.x_axis.as_dvec3(),
-            basis.y_axis.as_dvec3(),
-            basis.z_axis.as_dvec3(),
-        ),
-        transform.translation.as_dvec3(),
-    )
-}
-
-fn double_vec(value: [f32; 3]) -> DVec3 {
-    DVec3::new(
-        f64::from(value[0]),
-        f64::from(value[1]),
-        f64::from(value[2]),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used, clippy::panic)]
 
+    use super::{
+        merged_scene_mesh, scene_export_format, unique_layer_export_paths,
+        write_layer_export_new_with_retry, SceneMergeError,
+    };
+    use anyhow::Result;
+    use glam::Vec3;
+    use occluview_core::{Mesh, MeshTexture, Scene, SceneMesh, Vertex};
+    use occluview_formats::write::MeshWriteFormat;
+    use std::path::Path;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
     #[test]
     fn a_merged_scene_takes_the_format_its_geometry_and_payload_can_be_written_as() {
-        use occluview_formats::write::MeshWriteFormat;
-
         let triangle = Mesh::new(
             Some("arch".to_owned()),
             vec![
@@ -493,24 +437,13 @@ mod tests {
         );
 
         let mut textured = triangle;
-        textured.set_texture(occluview_core::MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
+        textured.set_texture(MeshTexture::new(1, 1, vec![1, 2, 3, 255]));
         assert_eq!(
             scene_export_format(&textured),
             MeshWriteFormat::PlyBinaryLittleEndian,
             "a merged scene with colour keeps it in PLY instead of losing it in STL"
         );
     }
-
-    use super::{
-        merged_scene_mesh, posed_mesh, scene_export_format, unique_layer_export_paths,
-        write_layer_export_new_with_retry, SceneMergeError,
-    };
-    use anyhow::Result;
-    use glam::Vec3;
-    use occluview_core::{Mesh, Scene, SceneMesh, Vertex};
-    use occluview_formats::write::MeshWriteFormat;
-    use std::path::Path;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn v(x: f32, y: f32, z: f32) -> Vertex {
         Vertex::at(Vec3::new(x, y, z))
@@ -525,52 +458,6 @@ mod tests {
         let mut scene = Scene::new();
         scene.add(SceneMesh::new(mesh));
         Ok(scene)
-    }
-
-    #[test]
-    fn export_bakes_the_layer_transform_into_positions() -> Result<()> {
-        let mut scene = exportable_scene()?;
-        let original = scene.meshes()[0].mesh.vertices()[1].position;
-        scene.meshes_mut()[0].transform =
-            glam::Affine3A::from_translation(Vec3::new(10.0, -3.0, 2.0));
-
-        let posed = posed_mesh(&scene.meshes()[0]);
-
-        assert!((posed.vertices()[1].position[0] - original[0] - 10.0).abs() < 1e-4);
-        assert!((posed.vertices()[1].position[1] - original[1] + 3.0).abs() < 1e-4);
-        assert!((posed.vertices()[1].position[2] - original[2] - 2.0).abs() < 1e-4);
-        Ok(())
-    }
-
-    #[test]
-    fn export_bakes_rotation_into_normals() -> Result<()> {
-        let mut scene = exportable_scene()?;
-        scene.meshes_mut()[0].transform =
-            glam::Affine3A::from_rotation_x(std::f32::consts::FRAC_PI_2);
-
-        let posed = posed_mesh(&scene.meshes()[0]);
-
-        let normal = posed.vertices()[0].normal;
-        let length = normal.iter().map(|value| value * value).sum::<f32>().sqrt();
-        assert!(
-            (length - 1.0).abs() < 1e-3,
-            "a baked normal must stay unit length, got {length}"
-        );
-        let before = scene.meshes()[0].mesh.vertices()[0].normal;
-        assert!(
-            (normal[1] - before[1]).abs() > 0.5 || (normal[2] - before[2]).abs() > 0.5,
-            "a quarter turn must actually move the normal"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn an_identity_transform_leaves_the_mesh_byte_identical() -> Result<()> {
-        let scene = exportable_scene()?;
-        let posed = posed_mesh(&scene.meshes()[0]);
-        assert_eq!(posed.vertices(), scene.meshes()[0].mesh.vertices());
-        assert_eq!(posed.indices(), scene.meshes()[0].mesh.indices());
-        Ok(())
     }
 
     #[test]

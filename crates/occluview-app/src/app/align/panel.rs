@@ -1,4 +1,5 @@
-//! The Align Scans panel and Brush windows, and the actions they return.
+//! The Align Scans and Brush windows, and the viewport actions they dispatch:
+//! undo click, role swap, fit, measure, history steps, Cancel, and Done.
 
 use eframe::egui;
 
@@ -23,8 +24,8 @@ fn worker_needs_poll(worker: Option<&AlignWorker>) -> bool {
 }
 
 impl SceneContext<'_> {
-    /// A stationary right-click removes the last point; empty space opens the
-    /// scene menu.
+    /// A stationary right-click removes the last pending point or the last pair.
+    /// Returns whether it consumed the click; otherwise the scene menu gets it.
     pub(super) fn handle_align_undo_click(
         &mut self,
         response: &egui::Response,
@@ -212,6 +213,8 @@ impl SceneContext<'_> {
         }
     }
 
+    /// The two layer names the role row shows; `None` until both roles are set
+    /// and still in the scene.
     pub(super) fn align_roles(
         &self,
     ) -> Option<crate::align::align_panel_roles::AlignRoles> {

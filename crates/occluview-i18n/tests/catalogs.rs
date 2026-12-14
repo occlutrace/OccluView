@@ -1,4 +1,16 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![expect(
+    clippy::expect_used,
+    reason = "test lookups panic when an embedded catalog or message is missing"
+)]
+
+//! Copy checks for the embedded Fluent catalogs.
+//!
+//! These tests pin the wording that a key-parity check does not cover: terminology,
+//! grammatical agreement, second-person register, keyboard and mouse names,
+//! decimal separators, and typographic apostrophes. Expected phrases are
+//! literals from the `.ftl` files. Change a message and its test together.
+//! `en.ftl` is canonical, and the app build script rejects a catalog whose keys
+//! differ from English.
 
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
@@ -40,12 +52,23 @@ fn german_ui_scale_uses_a_decimal_comma() {
 }
 
 #[test]
+fn english_ui_scale_uses_a_decimal_point() {
+    let text = Catalog::build("en")
+        .expect("en catalog builds")
+        .text("settings-scale-hint")
+        .expect("message is present");
+    assert!(text.contains("1.0"), "{text}");
+    assert!(!text.contains("1,0"), "{text}");
+}
+
+#[test]
 fn german_calls_a_layer_ebene() {
     let catalog = german_catalog();
     for id in [
         "layer-units-confirmed",
         "measure-units-unverified",
         "load-units-multiple",
+        "contact-antagonist-pick-hint",
     ] {
         let text = catalog.text(id).expect("message is present");
         assert!(
@@ -165,7 +188,7 @@ fn french_messages_use_typographic_apostrophes() {
 
 #[test]
 fn catalogs_translate_the_off_state() {
-    for tag in ["es", "fr"] {
+    for (tag, translated) in [("es", "desactivad"), ("fr", "désactiv")] {
         let catalog = Catalog::build(tag).expect("catalog builds");
         for id in [
             "meshedit-limit-drag-hint",
@@ -175,6 +198,10 @@ fn catalogs_translate_the_off_state() {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Off"), "{tag} {id}: {text}");
             assert!(!text.contains(" off"), "{tag} {id}: {text}");
+            assert!(
+                text.to_lowercase().contains(translated),
+                "{tag} {id}: {text}"
+            );
         }
     }
 }
@@ -363,13 +390,11 @@ fn italian_and_brazilian_catalogs_name_a_scan_consistently() {
     let name = [("name", "Layer")];
     for tag in ["it", "pt-BR"] {
         let catalog = Catalog::build(tag).expect("catalog builds");
-        let mut ids = vec![
+        let ids = [
             "align-brush-both-hint",
             "align-mask-fit-nowhere-report-one",
+            "contact-antagonist-pick-hint",
         ];
-        if tag == "pt-BR" {
-            ids.push("contact-antagonist-pick-hint");
-        }
         for id in ids {
             let text = catalog
                 .format(id, Some(&args(&name)))

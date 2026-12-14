@@ -2,7 +2,8 @@
 
 use occluview_core::Aabb;
 
-/// Transform a local AABB conservatively for camera and section framing.
+/// Conservative: the result encloses all eight transformed corners, so it can
+/// overstate the box but never clip the model. An empty box stays `Aabb::EMPTY`.
 pub(super) fn transformed_bbox(local: Aabb, transform: glam::Affine3A) -> Aabb {
     if local.is_empty() {
         return Aabb::EMPTY;

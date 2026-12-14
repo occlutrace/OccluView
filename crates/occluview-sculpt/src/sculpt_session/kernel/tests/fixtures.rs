@@ -203,6 +203,24 @@ pub(super) fn grid_vertex(half_cells: usize, x: usize, y: usize) -> u32 {
     ((y + half_cells) * (half_cells * 2 + 1) + x + half_cells) as u32
 }
 
+/// Four by four vertex grid in the XY plane with two triangles per cell.
+pub(super) fn four_by_four_grid_mesh() -> (Vec<f32>, Vec<u32>) {
+    let mut verts = Vec::new();
+    let mut tris = Vec::new();
+    for y in 0..4 {
+        for x in 0..4 {
+            verts.extend_from_slice(&[x as f32, y as f32, 0.0]);
+        }
+    }
+    for y in 0..3 {
+        for x in 0..3 {
+            let a = y * 4 + x;
+            tris.extend_from_slice(&[a, a + 1, a + 5, a, a + 5, a + 4]);
+        }
+    }
+    (verts, tris)
+}
+
 /// Two perpendicular cube faces meeting at a shared crease.
 pub(super) fn cube_crease_session() -> SculptSession {
     let faces = [

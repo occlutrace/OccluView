@@ -676,4 +676,15 @@ mod tests {
             assert!(fresh_groups.is_empty());
         }
     }
+
+    #[test]
+    fn midpoint_that_rounds_onto_an_endpoint_is_refused() {
+        let a = DVec3::new(1.0, 0.0, 0.0);
+        let next = f64::from(f32::from_bits(1.0f32.to_bits() + 1));
+        assert_eq!(midpoint_f32(a, DVec3::new(next, 0.0, 0.0)), None);
+        assert_eq!(
+            midpoint_f32(a, DVec3::new(1.5, 0.0, 0.0)),
+            Some(DVec3::new(1.25, 0.0, 0.0))
+        );
+    }
 }

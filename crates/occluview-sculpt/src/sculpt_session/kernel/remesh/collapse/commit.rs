@@ -101,8 +101,8 @@ impl SculptSession {
     }
 
     fn collapsed_affected_groups(&self, plan: &CollapsePlan) -> Vec<u32> {
-        // Retire the group: consumers gate on the bitmap and emptied rows, not the
-        // grid. Rows are not journaled, replay derives them.
+        // The retired group joins the scope so its rows are emptied. Consumers gate
+        // on the retirement bitmap and rows, not the grid; replay derives the rows.
         let mut affected: Vec<u32> = vec![plan.retired];
         for (_, before, after) in &plan.rewires {
             for &group in self
