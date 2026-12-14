@@ -123,8 +123,8 @@ impl Offscreen {
             multiview_mask: None,
         });
         let clip_bg = self.renderer.disabled_clip_bind_group();
-        for (index, (gpu_mesh, _, mesh_bg, kind)) in uploaded.iter().enumerate() {
-            let tex_bg = texture_bind_groups[index].unwrap_or(&self.texture_bind_group);
+        for (index, (gpu_mesh, _, mesh_bg, kind, tex_bg)) in uploaded.iter().enumerate() {
+            let tex_bg = tex_bg.unwrap_or(&self.texture_bind_group);
             if uses_blended_pass(entries[index].uniform.opacity) {
                 self.renderer.draw_transparent(
                     &mut rpass, &camera_bg, mesh_bg, tex_bg, clip_bg, gpu_mesh, *kind,
