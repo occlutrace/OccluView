@@ -564,7 +564,7 @@ impl SurfaceIndex {
         if !point.is_finite() || !radius.is_finite() || radius <= 0.0 {
             return Ok(());
         }
-        if (point.clamp(self.min, self.max) - point).length_squared() > radius * radius {
+        if box_distance_squared(point, self.min, self.max) > radius * radius {
             return Ok(());
         }
         // The hint facet gives an upper bound; it is reused only when its stored corners match.
@@ -759,7 +759,7 @@ impl SurfaceIndex {
                 let Some(&(low, high)) = self.facet_bounds.get(slot) else {
                     return Err(GeometryStop::Numerical);
                 };
-                let floor = (query.point.clamp(low, high) - query.point).length_squared();
+                let floor = box_distance_squared(query.point, low, high);
                 let ceiling = traversal.best.map_or(query.limit_sq, |found| found.distance_sq);
                 if floor > ceiling + 32. * f64::EPSILON * ceiling.max(1.) {
                     continue;
@@ -837,8 +837,13 @@ impl SurfaceIndex {
     fn cell_distance_squared(&self, point: DVec3, cell: [i64; 3]) -> f64 {
         let low = self.min + DVec3::new(cell[0] as f64, cell[1] as f64, cell[2] as f64) * self.cell;
         let high = low + DVec3::splat(self.cell);
-        (point.clamp(low, high) - point).length_squared()
+        box_distance_squared(point, low, high)
     }
+}
+
+/// Squared distance from `point` to the box `low..=high`; `low` must not exceed `high`.
+fn box_distance_squared(point: DVec3, low: DVec3, high: DVec3) -> f64 {
+    (point.clamp(low, high) - point).length_squared()
 }
 
 /// Unit normal after the inverse-transpose map; `None` when the mapped vector has no usable direction.
