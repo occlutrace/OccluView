@@ -126,18 +126,31 @@ function Resolve-MsiPath {
     return $candidate.FullName
 }
 
+function Get-MsiExecExitCode {
+    param([Parameter(Mandatory = $true)][string]$Arguments, [Parameter(Mandatory = $true)][string]$LogPath)
+
+    $process = Start-Process -FilePath "msiexec.exe" -ArgumentList "$Arguments /l*v `"$LogPath`"" -Wait -PassThru
+    return $process.ExitCode
+}
+
+function Write-MsiLogTail {
+    param([Parameter(Mandatory = $true)][string]$LogPath)
+
+    if (Test-Path $LogPath) {
+        Get-Content $LogPath -Tail 120 | Write-Host
+    }
+}
+
 function Invoke-MsiExec {
     param(
         [Parameter(Mandatory = $true)][string]$Arguments,
         [Parameter(Mandatory = $true)][string]$LogPath
     )
 
-    $process = Start-Process -FilePath "msiexec.exe" -ArgumentList "$Arguments /l*v `"$LogPath`"" -Wait -PassThru
-    if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 3010) {
-        if (Test-Path $LogPath) {
-            Get-Content $LogPath -Tail 120 | Write-Host
-        }
-        throw "msiexec failed with exit code $($process.ExitCode). Log: $LogPath"
+    $exitCode = Get-MsiExecExitCode -Arguments $Arguments -LogPath $LogPath
+    if ($exitCode -ne 0 -and $exitCode -ne 3010) {
+        Write-MsiLogTail -LogPath $LogPath
+        throw "msiexec failed with exit code $exitCode. Log: $LogPath"
     }
 }
 
@@ -147,12 +160,10 @@ function Invoke-MsiExecExpectFailure {
         [Parameter(Mandatory = $true)][string]$LogPath
     )
 
-    $process = Start-Process -FilePath "msiexec.exe" -ArgumentList "$Arguments /l*v `"$LogPath`"" -Wait -PassThru
-    if ($process.ExitCode -ne 1603) {
-        if (Test-Path $LogPath) {
-            Get-Content $LogPath -Tail 120 | Write-Host
-        }
-        throw "Expected Windows Installer downgrade block 1603, got $($process.ExitCode). Log: $LogPath"
+    $exitCode = Get-MsiExecExitCode -Arguments $Arguments -LogPath $LogPath
+    if ($exitCode -ne 1603) {
+        Write-MsiLogTail -LogPath $LogPath
+        throw "Expected Windows Installer downgrade block 1603, got $exitCode. Log: $LogPath"
     }
     Write-Host "Blocked downgrade exited as expected with 1603."
 }

@@ -17,6 +17,7 @@ pin_fields_file="$(mktemp -t occluview-shell-pin-fields-XXXXXX)"
 trap 'rm -f -- "$pin_fields_file"' EXIT
 python3 -c '
 import json
+import re
 import sys
 
 pin_path = sys.argv[1]
@@ -47,7 +48,8 @@ if "shell_crates" not in pin:
     reject("shell_crates", "is missing the")
 crates = pin["shell_crates"]
 if not isinstance(crates, list) or any(
-    not isinstance(crate, str) or not crate for crate in crates
+    not isinstance(crate, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", crate)
+    for crate in crates
 ):
     reject("shell_crates", "has an invalid")
 for key in ("why", "retire_when", "backport"):
