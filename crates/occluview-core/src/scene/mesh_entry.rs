@@ -8,10 +8,10 @@ use std::sync::Arc;
 /// What a layer's per-vertex RGBA overlay means.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayKind {
-    /// A measured colour map, drawn opaque without the tint.
+    /// A measured color map, drawn opaque without the tint.
     #[default]
     Measured,
-    /// Paint over the material: RGB is colour, alpha is weight.
+    /// Paint over the material: RGB is color, alpha is weight.
     Paint,
 }
 
@@ -43,11 +43,12 @@ pub struct SceneMesh {
     pub show_orientation: bool,
     /// Whether vertex colors and textures may replace the neutral material.
     pub show_vertex_colors: bool,
-    /// Sample the attached texture when the layer has one.
+    /// Sample the attached texture when the layer has one and
+    /// `show_vertex_colors` is set.
     pub show_texture: bool,
     overlay: Option<MeshOverlay>,
     source_layer_id: Option<SceneMeshId>,
-    /// Declared units and the scale applied to reach millimetres.
+    /// Declared units and the scale applied to reach millimeters.
     import_units: UnitInterpretation,
     import_bbox: Option<crate::Aabb>,
 }
@@ -108,8 +109,15 @@ impl SceneMesh {
         self
     }
 
-    /// Confirm an explicit source unit; `false` when settled, unitless, repeated,
-    /// or not finite. Undo history must hold the layer before the call.
+    /// Confirm an explicit source unit and rescale the placement to match.
+    ///
+    /// On success the transform gains a uniform factor to millimeters,
+    /// `import_units` records the new scale and
+    /// [`UnitConfidence::ConfirmedByOperator`], and `true` is returned. Returns
+    /// `false` and leaves the layer untouched when the units are already settled
+    /// or unitless, the request repeats the current scale, the stored scale is not
+    /// finite and positive, or the rescaled bounds overflow. Undo history must
+    /// hold the layer before the call.
     #[must_use]
     pub fn confirm_import_units(&mut self, interpreted: SourceUnit) -> bool {
         if !matches!(self.import_units.confidence,
@@ -269,7 +277,8 @@ impl SceneMesh {
         self
     }
 
-    /// Set whether the attached texture is sampled.
+    /// Set whether the attached texture is sampled; the shader ignores it
+    /// while `show_vertex_colors` is off.
     #[inline]
     #[must_use]
     pub fn with_show_texture(mut self, show_texture: bool) -> Self {

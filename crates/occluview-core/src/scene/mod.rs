@@ -24,13 +24,12 @@ pub use picking::ScenePickHit;
 
 use crate::Aabb;
 use glam::{Affine3A, Vec3};
-use material::srgb_to_linear;
 
 /// Ordered meshes plus scene-wide display state.
 #[derive(Clone, Debug)]
 pub struct Scene {
     meshes: Vec<SceneMesh>,
-    /// Scene-wide background colour, linear sRGB.
+    /// Scene-wide background color, linear sRGB.
     pub background: [f32; 4],
 }
 
@@ -117,9 +116,7 @@ impl Scene {
     pub fn visible_count(&self) -> usize {
         self.meshes.iter().filter(|m| m.visible).count()
     }
-}
 
-impl Scene {
     /// Bounding box of all visible meshes, or [`Aabb::EMPTY`] when there are none.
     #[must_use]
     pub fn bbox(&self) -> Aabb {
@@ -149,4 +146,16 @@ fn transform_bbox(bbox: Aabb, t: Affine3A) -> Aabb {
         .into_iter()
         .map(|c| t.transform_point3(c))
         .fold(Aabb::EMPTY, Aabb::enclose_point)
+}
+
+/// sRGB to linear, for the default scene background.
+fn srgb_to_linear(srgb: [f32; 4]) -> [f32; 4] {
+    let f = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    [f(srgb[0]), f(srgb[1]), f(srgb[2]), srgb[3]]
 }

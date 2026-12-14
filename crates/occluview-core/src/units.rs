@@ -1,5 +1,12 @@
-//! Units of measure. OccluView works in millimeters; most APIs carry plain `f32`
-//! millimeters with the unit in the name. Conversion lives in `occluview-formats`.
+//! Units of measure.
+//!
+//! OccluView geometry is in millimeters. Most APIs take plain `f32` values whose
+//! unit is stated in the parameter doc or constant name; [`Millimeters`] is the
+//! typed length for code that needs typed arithmetic.
+//!
+//! Readers report a [`UnitInterpretation`]: the declared unit plus the factor
+//! applied to file coordinates. `occluview-formats` chooses the initial policy
+//! and the app confirms or overrides it per layer.
 
 use core::fmt;
 use core::ops::{Add, Sub};
@@ -88,12 +95,13 @@ pub enum UnitConfidence {
     ConfirmedByOperator,
 }
 
-/// Per-layer import units; a `1.0` factor below `Certain` is kept as-is and flagged.
+/// Per-layer import units: the declared unit, the applied factor, and how it was established.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct UnitInterpretation {
     /// Unit the file states, or `Unitless` when it states none.
     pub declared: SourceUnit,
-    /// Multiply file coordinates by this to get millimeters; finite and positive.
+    /// Factor applied to file coordinates to reach millimeters; finite and
+    /// positive. `1.0` means unscaled (assumed millimeters, ambiguous glTF).
     pub scale_to_mm: f32,
     /// How the declared unit was established.
     pub confidence: UnitConfidence,
