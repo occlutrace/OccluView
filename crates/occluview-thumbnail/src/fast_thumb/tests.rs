@@ -186,6 +186,16 @@ fn binary_stl_fast_path_declines_all_degenerate_soup() {
 }
 
 #[test]
+fn fast_stl_path_declines_ascii_stl_for_the_canonical_reader() {
+    let bytes = b"solid tri\nfacet normal 0 0 1\nouter loop\n\
+vertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid tri\n";
+    assert!(
+        try_read_fast_thumbnail_mesh_for_kind(FormatKind::Stl, bytes).is_none(),
+        "ASCII STL must be read by the canonical reader"
+    );
+}
+
+#[test]
 fn byte_backed_fast_path_detects_binary_stl_without_extension() {
     let mut bytes = vec![0u8; STL_FIRST_TRIANGLE_OFFSET];
     bytes[80..84].copy_from_slice(&1u32.to_le_bytes());

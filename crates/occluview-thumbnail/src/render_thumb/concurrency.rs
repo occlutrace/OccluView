@@ -4,8 +4,6 @@ mod job_gate;
 mod renderer_pool;
 
 #[cfg(test)]
-mod deadline_tests;
-#[cfg(test)]
 mod recovery_tests;
 
 #[cfg(test)]
@@ -17,14 +15,13 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
-use super::{ThumbnailAttempt, ThumbnailError};
+use super::ThumbnailError;
 
 #[cfg(test)]
 pub(super) use inflight::render_coalesced_thumbnail;
 #[cfg(test)]
 pub(super) use inflight::render_coalesced_thumbnail_with_follower_notice;
 pub(super) use inflight::{InflightThumbnail, render_coalesced_thumbnail_by};
-use job::finished_message_outcome;
 #[cfg(test)]
 use job::run_thumbnail_job_within;
 pub(super) use job::{

@@ -23,9 +23,6 @@ pub fn placeholder_for_oversize_input(spec: ThumbnailSpec, byte_len: usize) -> V
 pub(super) fn placeholder_kind_for_error(error: &ThumbnailError) -> PlaceholderKind {
     match error {
         ThumbnailError::Format(format_error) => match format_error {
-            FormatError::Malformed { format, .. } if format.starts_with("thumbnail") => {
-                PlaceholderKind::Plain
-            }
             FormatError::BadSignature { .. }
             | FormatError::Truncated { .. }
             | FormatError::Malformed { .. }

@@ -7,8 +7,6 @@ mod keys;
 mod lru;
 mod metadata;
 
-#[cfg(test)]
-pub(super) use keys::LARGE_CONTENT_FIXTURE_BYTES;
 pub(super) use keys::{
     ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailRequestKey, ThumbnailStreamCacheKey,
     thumbnail_background_key, thumbnail_file_content_key,
