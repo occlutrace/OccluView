@@ -1,7 +1,13 @@
 //! A physically scaled scan stays below `Probable` confidence.
 #![allow(clippy::unwrap_used)]
 mod support;
-use occluview_align::{Confidence, SearchControl, SearchSettings};
+
+use std::time::Duration;
+use occluview_align::{
+    CancelFlag, Completion, Confidence, EvidenceReason, SearchControl, SearchSettings,
+};
+
+const TEST_SEARCH_SAFETY_ALLOWANCE: Duration = Duration::from_secs(600);
 
 #[test]
 fn incomplete_scale_conflict_cannot_publish_probable() {
@@ -15,11 +21,18 @@ fn incomplete_scale_conflict_cannot_publish_probable() {
         support::operators::scale_geometry(&support::operators::resample_density(&fixed, 1.), 1.1);
     let result = occluview_align::search_alignment(
         &support::alignment_input(moving.soup(), fixed.soup()),
-        &SearchSettings::default(),
-        &SearchControl::default(),
+        &SearchSettings {
+            wall_limit: TEST_SEARCH_SAFETY_ALLOWANCE,
+            ..SearchSettings::default()
+        },
+        &SearchControl::new(CancelFlag::new(), TEST_SEARCH_SAFETY_ALLOWANCE),
     )
     .unwrap();
     assert!(!result.candidates.is_empty());
+    assert_eq!(result.completion, Completion::Complete);
+    assert!(result.candidates[0]
+        .reasons
+        .contains(&EvidenceReason::SuspectedUnitsOrDeformation));
     assert!(result.candidates.iter().all(|candidate| {
         candidate.pose.is_finite()
             && matches!(

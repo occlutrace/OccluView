@@ -1,6 +1,7 @@
 //! Contract every format must keep: a parsed mesh has in-range indices and finite
-//! attributes, identical bytes parse identically, malformed input returns an error
-//! without a panic or a hang, and writer output parses back to the same geometry.
+//! attributes, a second read of the same bytes yields the same positions, normals
+//! and indices, malformed input returns an error without a panic or a hang, and
+//! writer output parses back to the same geometry.
 
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
@@ -327,7 +328,7 @@ mod seeded_round_trips {
     fn seeded_meshes_round_trip_through_every_writer_and_reader() {
         for seed in 1..=48 {
             let source = seeded_mesh(seed);
-            for EncodedSample { extension, bytes, preserves_attributes } in files(&source) {
+            for EncodedSample { extension, bytes, preserves_color_and_uv } in files(&source) {
                 let restored = read(extension, &bytes).expect("read encoded mesh");
                 assert_eq!(
                     restored.indices(),
@@ -344,7 +345,7 @@ mod seeded_round_trips {
                             .all(|(a, b)| (*a - b).abs() <= 1e-6),
                         "{extension}, seed {seed}"
                     );
-                    if preserves_attributes {
+                    if preserves_color_and_uv {
                         assert_eq!(a.color, b.color, "{extension}, seed {seed}");
                         assert!(
                             a.uv.iter()

@@ -11,7 +11,9 @@ use occluview_mesh_edit::{
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Load, close holes with the app's whole-mesh pipeline, and write the result.
+/// Load, close holes over the whole mesh, and write the result.
+/// Whole-mesh fills use `max_boundary_loop` alone, so `--limit-mm` also raises
+/// the edge cap to `CLOSE_HOLES_EDGE_CEILING`, which the app's selection path always uses.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
@@ -20,7 +22,6 @@ pub(crate) fn close_holes_file(
     let mesh = read_file(input).with_context(|| format!("loading {}", input.display()))?;
     let format = ExportFormat::from_output_path(output, "close-holes")?;
 
-    // Only the mm-limited branch raises `max_boundary_loop`, matching the app's button.
     let options = match limit_mm {
         Some(limit_mm) => MeshEditOptions {
             compact_vertices: true,

@@ -9,7 +9,7 @@ use glam::{Affine3A, DAffine3, DMat3, DVec3, Vec3};
 use std::sync::Arc;
 use thiserror::Error;
 
-use crate::edit::{mesh_edit_buffers_from_mesh, mesh_from_edit_buffers_named_preserving_texture};
+use crate::core_adapter::{mesh_edit_buffers_from_mesh, mesh_from_edit_buffers_named_preserving_texture};
 use occluview_core::{CoreError, Mesh};
 
 #[cfg(feature = "robust-csg")]

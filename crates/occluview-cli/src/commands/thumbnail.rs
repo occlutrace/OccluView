@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::export;
-use crate::{FileArgument, print_usage, take_file_argument, take_path_argument, take_utf8_argument};
+use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
 
 const MAX_CLI_THUMBNAIL_SIZE: u16 = 4096;
 
@@ -35,12 +35,8 @@ pub(crate) fn normalize_thumbnail_output_path(path: PathBuf) -> Result<PathBuf> 
 
 /// `thumbnail <file> [-o out.png] [--size N]`
 pub(crate) fn cmd_thumbnail(args: &mut impl Iterator<Item = OsString>) -> Result<()> {
-    let file: PathBuf = match take_file_argument(args, "thumbnail")? {
-        FileArgument::Help => {
-            print_usage();
-            return Ok(());
-        }
-        FileArgument::Path(path) => path,
+    let Some(file) = take_file_or_usage(args, "thumbnail")? else {
+        return Ok(());
     };
     let mut output: Option<PathBuf> = None;
     let mut size: u16 = 256;

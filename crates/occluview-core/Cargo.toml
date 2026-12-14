@@ -1,5 +1,5 @@
 # occluview-core: product data model (math, units, mesh, scene graph, camera).
-# No I/O, GPU or Win32; mesh editing lives in `occluview-mesh-edit`.
+# No I/O, GPU or Win32 in production code; mesh editing lives in `occluview-mesh-edit`.
 [package]
 name = "occluview-core"
 description = "Pure logic for OccluView: math, units, mesh data model, scene graph, camera."

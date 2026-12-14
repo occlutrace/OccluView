@@ -1,5 +1,8 @@
 //! STL reading: binary when the size formula matches, ASCII when the text starts with `solid`.
 
+/// Estimated retained bytes per triangle used by the STL memory estimates.
+pub(in crate::stl) const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
+
 pub mod ascii;
 pub mod binary;
 
