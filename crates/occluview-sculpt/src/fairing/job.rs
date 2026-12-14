@@ -37,9 +37,9 @@ fn update_direction_row(p: &mut DVec3, z: DVec3, beta: f64) {
 }
 
 impl FairingJob {
-    /// Returns `None` for an empty selection, a non-finite weight or one outside
-    /// `0..=1`, a selected or neighbor id at or above `vertex_count`, a
-    /// non-positive or non-finite feature size, or no movable row.
+    /// Returns `None` for an empty selection, a duplicated selected vertex, a
+    /// non-finite weight or one outside `0..=1`, a selected or neighbor id at or
+    /// above `vertex_count`, a non-positive or non-finite feature size, or no movable row.
     pub(super) fn new<S: FairingSurface + ?Sized>(
         surface: &S,
         selection: &[(u32, f64)],
@@ -235,6 +235,7 @@ impl FairingJob {
     }
 
     /// Targets are relative to the surface passed to `new`, never an intermediate iterate.
+    /// Zero-weight rows, non-finite results and moves not longer than `1e-15` mm are omitted.
     pub(super) fn targets(&self, out: &mut Vec<(u32, DVec3)>) {
         out.clear();
         for (row, &(vertex, weight)) in self.selection.iter().enumerate() {

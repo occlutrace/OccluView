@@ -2,6 +2,7 @@
 
 use glam::DVec3;
 
+use super::job::FairingJob;
 use super::system::{dot, FreeOperator};
 use super::*;
 
