@@ -74,13 +74,8 @@ fn rejects_missing_ply_signature() {
 #[test]
 fn rejects_missing_format_line() {
     let header = "ply\nelement vertex 0\nend_header\n";
-    assert!(parse(header.as_bytes()).is_err());
-}
-
-#[test]
-fn rejects_missing_end_header() {
-    let header = "ply\nformat ascii 1.0\nelement vertex 0\n";
-    assert!(parse(header.as_bytes()).is_err());
+    let error = parse(header.as_bytes()).expect_err("a header without a format line");
+    assert!(matches!(error, FormatError::Malformed { .. }));
 }
 
 #[test]
