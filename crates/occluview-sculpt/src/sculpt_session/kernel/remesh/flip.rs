@@ -49,9 +49,8 @@ impl SculptSession {
         t1: u32,
         new_faces: [[u32; 3]; 2],
     ) -> bool {
-        if !self.topology.edge_triangles(c, d).is_empty()
-            || !self.topology.edge_triangles(d, c).is_empty()
-        {
+        // `edge_triangles` ignores winding, so one lookup covers both directions.
+        if !self.topology.edge_triangles(c, d).is_empty() {
             return false;
         }
         for &v in &[a, b, c, d] {
@@ -105,7 +104,8 @@ impl SculptSession {
             .get(a as usize)
             .copied()
             .unwrap_or(u32::MAX);
-        // A clean interior edge carries one face per direction.
+        // Two distinct faces contain the edge; the winding pair is checked by
+        // `replacement_preserves_boundary` in the candidate selection.
         let mut incident = self.topology.edge_triangles(a, b).to_vec();
         incident.extend_from_slice(&self.topology.edge_triangles(b, a));
         incident.sort_unstable();

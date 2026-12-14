@@ -85,7 +85,7 @@ impl SculptSession {
         if a == b || !(target > 0.0) {
             return None;
         }
-        // Face-level guards validate each surviving triangle; a normal break alone is not unsafe.
+        // Length limits only; every surviving face is rechecked for orientation and area below.
         let length = (self.group_v(a) - self.group_v(b)).length();
         if length >= policy.collapse_threshold(target) {
             return None;
@@ -111,7 +111,7 @@ impl SculptSession {
         let survivor_material = (!survivor_pinned).then(|| {
             (self.reference_group_v(a) + self.reference_group_v(b)) * 0.5
         });
-        // The midpoint lies on the surface already, so the merge needs no projection.
+        // The chord midpoint stands in for the surface point; the patch checks below bound the offset.
         let survivor_target = if survivor_pinned {
             self.group_v(survivor)
         } else {
@@ -227,7 +227,7 @@ impl SculptSession {
         if !self.collapse_result_is_manifold(a, b) {
             return None;
         }
-        // A backface collapse would smuggle a fold past the checks below.
+        // Both faces across the edge must point along the sheet, or the collapse would fold the surface.
         for &face in &[t0, t1] {
             let normal = self.triangle_normal(face)?;
             if normal.dot(sheet) <= 1e-9 {
