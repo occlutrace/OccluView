@@ -6,6 +6,7 @@ use super::attributes::{interpolate_vertex, VertexAttributeKey};
 pub(super) use super::lineage::{ClipProvenance, LineageKey, VertexLineage};
 use super::lineage::{build_source_lineage, SourceLineage};
 use super::validate::{normalize_request, prepare_bridge_split, NormalizedBridgeSplitRequest};
+use crate::numeric::finite_f64_to_f32;
 use crate::topology::{canonical_topology, CanonicalTopology, TopologyWeldPolicy};
 use crate::{
     validate_face_edit_buffers, BridgeSplitError, BridgeSplitReport, BridgeSplitRequest,
@@ -13,14 +14,7 @@ use crate::{
 };
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-enum PlaneSide {
-    PartA,
-    PartB,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct IntersectionKey {
-    plane: PlaneSide,
     edge: (u32, u32),
     endpoint_attributes: (VertexAttributeKey, VertexAttributeKey),
 }
@@ -45,7 +39,6 @@ struct ClipPlaneSpec {
     request: NormalizedBridgeSplitRequest,
     offset: f64,
     keep_positive: bool,
-    side: PlaneSide,
     epsilon: f64,
 }
 
@@ -337,7 +330,6 @@ fn clip_faces(
                 request: frame.request,
                 offset: frame.half_kerf,
                 keep_positive: true,
-                side: PlaneSide::PartA,
                 epsilon: frame.epsilon,
             },
         )?;
@@ -348,7 +340,6 @@ fn clip_faces(
                 request: frame.request,
                 offset: -frame.half_kerf,
                 keep_positive: false,
-                side: PlaneSide::PartB,
                 epsilon: frame.epsilon,
             },
         )?;
@@ -413,7 +404,6 @@ fn clip_triangle(
             let residual = plane_distance(position, plane.request, plane.offset);
             position -= plane.request.normal * residual;
             let key = intersection_key(
-                plane.side,
                 first_canonical,
                 second_canonical,
                 first.vertex,
@@ -436,10 +426,9 @@ fn clip_triangle(
     Ok(output)
 }
 
-/// Plane side, canonical edge and both endpoint payloads, so intersections that
-/// differ only by side or payload stay distinct and are not welded.
+/// Canonical edge and both endpoint payloads in canonical order, so intersections
+/// that differ only by payload stay distinct within one part.
 fn intersection_key(
-    plane: PlaneSide,
     first_canonical: u32,
     second_canonical: u32,
     first: EditVertex,
@@ -447,13 +436,11 @@ fn intersection_key(
 ) -> IntersectionKey {
     if first_canonical < second_canonical {
         IntersectionKey {
-            plane,
             edge: (first_canonical, second_canonical),
             endpoint_attributes: (first.into(), second.into()),
         }
     } else {
         IntersectionKey {
-            plane,
             edge: (second_canonical, first_canonical),
             endpoint_attributes: (second.into(), first.into()),
         }
@@ -597,7 +584,8 @@ fn push_vertex(vertices: &mut Vec<EditVertex>, vertex: EditVertex) -> Result<u32
 }
 
 /// On-plane snap tolerance in millimeters: the bounding-box diagonal, at least 1,
-/// times `8 * f32::EPSILON`, floored at `64 * f64::EPSILON` and capped at 5 % of the kerf.
+/// times `8 * f32::EPSILON`, raised to at least `64 * f64::EPSILON`, then capped at
+/// 5 % of the kerf; the kerf cap wins when the cap falls below the floor.
 fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
     let mut min = DVec3::splat(f64::INFINITY);
     let mut max = DVec3::splat(f64::NEG_INFINITY);
@@ -610,10 +598,4 @@ fn snap_epsilon(mesh: &MeshEditBuffers, kerf_mm: f64) -> f64 {
     (scale * (8.0 * f64::from(f32::EPSILON)))
         .max(f64::EPSILON * 64.0)
         .min(kerf_mm * 0.05)
-}
-
-#[expect(clippy::cast_possible_truncation)]
-pub(super) fn finite_f64_to_f32(value: f64) -> f32 {
-    debug_assert!(value.is_finite());
-    value as f32
 }

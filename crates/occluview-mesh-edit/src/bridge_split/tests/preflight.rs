@@ -10,6 +10,22 @@ use crate::{
     BridgeSplitError, EditVertex, MeshEditBuffers, MeshEditError, MeshTopology,
 };
 
+fn collinear_tetrahedron() -> MeshEditBuffers {
+    MeshEditBuffers {
+        vertices: [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [3.0, 0.0, 0.0],
+        ]
+        .into_iter()
+        .map(EditVertex::at)
+        .collect(),
+        indices: vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
+        topology: MeshTopology::TriangleMesh,
+    }
+}
+
 #[test]
 fn point_cloud_is_rejected() {
     let mesh = MeshEditBuffers {
@@ -207,22 +223,6 @@ fn collinear_faces_are_rejected_in_closed_output_parts() {
     );
 }
 
-fn collinear_tetrahedron() -> MeshEditBuffers {
-    MeshEditBuffers {
-        vertices: [
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [2.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-        ]
-        .into_iter()
-        .map(EditVertex::at)
-        .collect(),
-        indices: vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
-        topology: MeshTopology::TriangleMesh,
-    }
-}
-
 #[test]
 fn inconsistent_winding_is_rejected() {
     let mut mesh = closed_cube();
@@ -262,16 +262,6 @@ fn separate_closed_output_components_are_not_welded_at_one_touching_point() {
 fn closed_stl_soup_passes_geometric_preflight() {
     let mesh = exploded_cube_with_payload_seams();
     validate_bridge_split(&mesh, request()).expect("closed soup is valid");
-}
-
-#[test]
-fn geometric_preflight_does_not_mutate_payload_seams() {
-    let mesh = exploded_cube_with_payload_seams();
-    let original = mesh.clone();
-
-    validate_bridge_split(&mesh, request()).expect("payload seams are geometrically closed");
-
-    assert_eq!(mesh, original);
 }
 
 #[test]

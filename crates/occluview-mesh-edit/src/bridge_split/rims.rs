@@ -1,15 +1,15 @@
 //! Recovery of closed cut rims from the clipper's cut edges.
 //!
-//! `build_cut_loops*` requires one incoming and one outgoing cut segment at
-//! every cut position and fails otherwise. `build_closed_cut_loops*` walks an
-//! undirected position graph and keeps every simple cycle; a component that is
-//! not a simple cycle becomes a bounds-only record, while a closed component
-//! with an ambiguous source edge, an ambiguous position or an unresolved
-//! lineage becomes an uncapped ring.
+//! `build_cut_loops_with_provenance` requires one incoming and one outgoing
+//! cut segment at every cut position and fails otherwise.
+//! `build_closed_cut_loops_with_provenance` walks an undirected position graph
+//! and keeps every simple cycle; a component that is not a simple cycle becomes
+//! a bounds-only record, while a closed component with an ambiguous source
+//! edge, an ambiguous position or an unresolved lineage becomes an uncapped ring.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::clip::{ClipProvenance, LineageKey};
+use super::lineage::{ClipProvenance, LineageKey};
 use crate::topology::canonical_position_key;
 use crate::{BridgeSplitError, MeshEditBuffers, MeshEditError};
 
@@ -45,7 +45,10 @@ struct CutScan {
     representative: BTreeMap<PositionKey, usize>,
     directed: BTreeSet<CutEdge>,
     lineage_representatives: BTreeMap<PositionKey, BTreeMap<LineageKey, usize>>,
+    /// Positions where a cut-edge endpoint carries an ambiguous lineage.
     ambiguous_positions: BTreeSet<PositionKey>,
+    /// Cut edges whose endpoint lineage is ambiguous or conflicts with another
+    /// segment at the same position.
     ambiguous_edges: BTreeSet<CutEdge>,
     has_lineage: bool,
 }
