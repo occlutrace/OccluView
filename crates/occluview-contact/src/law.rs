@@ -81,7 +81,7 @@ pub static CLINICAL: ContactLaw = ContactLaw {
 /// A law compiled to scaled stops and Oklab colors for the GPU uniform.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StopTable {
-    /// `(mm, L, a, b)` per stop, descending; unused slots zeroed.
+    /// `(mm, L, a, b)` per stop, non-increasing in `mm`; scaled stops that reach the `-SEARCH_RADIUS_MM` cap can share a position, and unused slots are zeroed.
     pub stops: [[f32; 4]; MAX_CONTACT_STOPS],
     /// Number of valid stops in `stops`.
     pub count: u32,
