@@ -663,3 +663,75 @@ fn italian_and_brazilian_markings_dropped_names_the_painting() {
     );
     assert!(!brazilian.contains("mudou depois"), "{brazilian}");
 }
+
+#[test]
+fn italian_and_brazilian_selection_split_count_names_parts() {
+    let fields = [("parts", "261"), ("layer", "L")];
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .format("select-splits", Some(&args(&fields)))
+        .expect("message is present");
+    assert!(italian.contains("in 261 parti"), "{italian}");
+    assert!(!italian.contains("261 —"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .format("select-splits", Some(&args(&fields)))
+        .expect("message is present");
+    assert!(brazilian.contains("em 261 partes"), "{brazilian}");
+    assert!(!brazilian.contains("261 —"), "{brazilian}");
+}
+
+#[test]
+fn italian_hole_hint_is_a_complete_sentence() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("meshedit-cell-close-holes-hint")
+        .expect("message is present");
+    assert!(text.contains("Chiudi i buchi"), "{text}");
+    assert!(
+        text.contains("I bordi della scansione restano aperti."),
+        "{text}"
+    );
+    assert!(!text.contains("Chiudi solo con"), "{text}");
+}
+
+#[test]
+fn italian_object_select_copy_names_the_whole_object() {
+    let catalog = Catalog::build("it").expect("it catalog builds");
+    let status = catalog
+        .text("meshedit-status-hint-object")
+        .expect("message is present");
+    assert!(status.contains("per selezionarlo tutto"), "{status}");
+    assert!(!status.contains("per tutto"), "{status}");
+    let sculpt = catalog
+        .text("sculpt-object-on")
+        .expect("message is present");
+    assert!(sculpt.contains("selezionare tutto l’oggetto"), "{sculpt}");
+    assert!(!sculpt.contains("per tutto"), "{sculpt}");
+}
+
+#[test]
+fn italian_automatic_mask_report_uses_the_matching_term() {
+    let text = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("align-mask-automatic-empty")
+        .expect("message is present");
+    assert!(text.starts_with("Matching ovunque"), "{text}");
+    assert!(!text.contains("Corrispondenza"), "{text}");
+}
+
+#[test]
+fn italian_and_brazilian_smooth_shortcut_uses_one_verb() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("sculpt-armed-smooth")
+        .expect("message is present");
+    assert!(italian.contains("Shift rafforza"), "{italian}");
+    assert!(!italian.contains("Shift forza"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("sculpt-armed-smooth")
+        .expect("message is present");
+    assert!(brazilian.contains("Shift reforça"), "{brazilian}");
+    assert!(!brazilian.contains("Shift força"), "{brazilian}");
+}

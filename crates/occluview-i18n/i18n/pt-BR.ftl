@@ -660,7 +660,7 @@ batchedit-status = { $label } em { $n ->
 
 select-covers-all = A seleção já cobre a malha toda: { $layer }
 select-covers-remove = A seleção cobre tudo — remova a camada: { $layer }
-select-splits = A seleção divide em { $parts } — refine a seleção: { $layer }
+select-splits = A seleção divide em { $parts } partes — refine a seleção: { $layer }
 select-faces-cannot = Não dá para selecionar faces: { $layer }
 
 undo-nothing = Nada para desfazer
@@ -671,7 +671,7 @@ redo-redid = Edição refeita: { $layer }
 redo-unavailable = Refazer indisponível — a cena mudou: { $layer }
 
 sculpt-armed-addremove = Adicionar/Remover: arraste para depositar, Shift escava; Ctrl/⌘+Shift suaviza pequenos detalhes
-sculpt-armed-smooth = Suavizar: arraste para relaxar, Shift força
+sculpt-armed-smooth = Suavizar: arraste para relaxar, Shift reforça
 sculpt-off = Escultura desativada
 sculpt-applied-undo = Escultura aplicada (Ctrl+Z desfaz)
 sculpt-applied-locked = Escultura aplicada (sem desfazer: snapshot enorme)
