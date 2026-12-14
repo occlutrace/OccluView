@@ -8,14 +8,18 @@ pub enum CoreError {
     /// An index points at or beyond the vertex count.
     #[error("index out of range at position {at_index}: {value} >= vertex_count {vertex_count}")]
     IndexOutOfRange {
+        /// Position of the offending entry in the index buffer.
         at_index: usize,
+        /// Index value that is at or beyond the vertex count.
         value: u32,
+        /// Number of vertices the index must stay below.
         vertex_count: u32,
     },
 
     /// The index buffer does not form whole triangles.
     #[error("index count {index_count} is not a multiple of 3")]
     IndexCountNotMultipleOfThree {
+        /// Length of the index buffer.
         index_count: usize,
     },
 
@@ -28,7 +32,9 @@ pub enum CoreError {
         "mesh outgrew its source: {mesh_bytes} bytes of geometry from {input_bytes} bytes of file"
     )]
     MeshOutgrewItsSource {
+        /// Size in bytes of the vertex and index buffers.
         mesh_bytes: u64,
+        /// Size in bytes of the source file.
         input_bytes: u64,
     },
 }
