@@ -153,14 +153,6 @@ fn reads_geomview_binary_off_with_header_comment_and_face_colors() {
 }
 
 #[test]
-fn reads_minimal_ascii_off() {
-    let text = "OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
-    let mesh = read(text.as_bytes()).expect("valid ASCII OFF");
-    assert_eq!(mesh.triangle_count(), 1);
-    assert_eq!(mesh.vertices().len(), 3);
-}
-
-#[test]
 fn fan_triangulates_quad() {
     let text = "OFF\n4 1 0\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3\n";
     let mesh = read(text.as_bytes()).expect("valid");

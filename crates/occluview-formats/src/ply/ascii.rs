@@ -1,7 +1,7 @@
 //! PLY ASCII data reader: reads the data section into a [`Mesh`]; face `texcoord`
 //! lists become [`FaceTexCoords`].
 // The color value is clamped to 0..=255 before narrowing to u8.
-#![allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+#![expect(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
 
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
@@ -81,8 +81,8 @@ where
     for _ in 0..element.count {
         let mut fields = VertexFields::default();
         for (route, ty) in &plan {
-            if matches!(route, FieldPlan::List(_)) {
-                let count = read_u32_token(tokens, data_len)?;
+            if let FieldPlan::List(count_ty) = route {
+                let count = read_count_token(tokens, *count_ty, data_len)?;
                 for _ in 0..count {
                     let tok = tokens.next().ok_or(truncated(data_len))?;
                     apply_scalar(tok, *ty, FieldPlan::Skip, &mut fields)?;
@@ -183,14 +183,13 @@ where
         corners.clear();
         coords.clear();
         for (i, prop) in element.properties.iter().enumerate() {
-            let Property::List { elem_ty, .. } = prop else {
+            let Property::List { count_ty, elem_ty, .. } = prop else {
                 if tokens.next().is_none() {
                     return Err(truncated(data_len));
                 }
                 continue;
             };
-            let count_tok = tokens.next().ok_or(truncated(data_len))?;
-            let n = parse_index(count_tok)?;
+            let n = read_count_token(tokens, *count_ty, data_len)?;
             if i == indices_prop_idx {
                 // Read every corner before fan-triangulating: `FaceTexCoords` needs them all.
                 for _ in 0..n {
@@ -252,6 +251,34 @@ where
 {
     let tok = tokens.next().ok_or(truncated(data_len))?;
     parse_index(tok)
+}
+
+fn read_count_token<'a, I>(
+    tokens: &mut I,
+    ty: ScalarType,
+    data_len: usize,
+) -> Result<u32, FormatError>
+where
+    I: Iterator<Item = &'a str>,
+{
+    let tok = tokens.next().ok_or(truncated(data_len))?;
+    if !matches!(ty, ScalarType::Float | ScalarType::Double) {
+        return parse_index(tok);
+    }
+    let value: f32 = tok.parse().map_err(|_| FormatError::Malformed {
+        format: "PLY (ascii)",
+        offset: 0,
+        reason: format!("bad list count: {tok:?}"),
+    })?;
+    if value >= 0.0 && f64::from(value) <= f64::from(u32::MAX) && value.fract() == 0.0 {
+        Ok(value as u32)
+    } else {
+        Err(FormatError::Malformed {
+            format: "PLY (ascii)",
+            offset: 0,
+            reason: format!("list count must be a non-negative integer, got {tok:?}"),
+        })
+    }
 }
 
 fn skip_element<'a, I>(
