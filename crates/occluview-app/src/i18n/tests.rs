@@ -60,6 +60,14 @@ fn mac_command_modifier_is_not_doubled() {
 }
 
 #[test]
+fn mac_command_modifier_is_not_doubled_for_ctrl_slash_glyph() {
+    assert_eq!(
+        super::platform_shortcut_text_for("Ctrl/⌘+Shift", true),
+        "⌘+Shift"
+    );
+}
+
+#[test]
 fn auto_cold_launch_resolves_os_language() {
     let source = Fixed(vec!["de-DE"]);
     let (manager, snapshot) = LocaleManager::startup(None, &source);
