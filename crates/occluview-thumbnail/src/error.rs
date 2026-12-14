@@ -15,7 +15,7 @@ pub enum ThumbnailError {
 }
 
 #[cfg(test)]
-mod error_contract {
+mod tests {
     use super::*;
 
     #[test]
