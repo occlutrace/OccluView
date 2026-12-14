@@ -1,6 +1,14 @@
 use super::*;
 use crate::ply::header::{self, Format};
 
+fn read_le(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+    read_le_shaded(parsed, crate::MeshShading::Reconstructed)
+}
+
+fn read_be(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+    read_be_shaded(parsed, crate::MeshShading::Reconstructed)
+}
+
 #[test]
 fn binary_list_indices_reject_negative_and_fractional_values() {
     for endian in [Endian::Little, Endian::Big] {

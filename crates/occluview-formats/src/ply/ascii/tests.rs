@@ -1,6 +1,10 @@
 use super::*;
 use crate::ply::header::{self, Format};
 
+fn read(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+    read_shaded(parsed, crate::MeshShading::Reconstructed)
+}
+
 fn parse_ascii_fixture(text: &str) -> ParsedHeader<'_> {
     let parsed = header::parse(text.as_bytes()).expect("header parses");
     assert_eq!(parsed.format, Format::Ascii, "test fixture must be ASCII");
