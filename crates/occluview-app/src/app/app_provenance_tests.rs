@@ -1,9 +1,4 @@
-#![allow(
-    clippy::expect_used,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
+#![allow(clippy::expect_used, clippy::cast_precision_loss)]
 
 use super::app_layer_edits;
 use super::app_test_support::{named_scene, push_named_layer, scene_names, test_app};
@@ -30,7 +25,7 @@ fn layer_ids(app: &OccluViewApp) -> Vec<occluview_core::SceneMeshId> {
 }
 
 #[test]
-#[allow(clippy::too_many_lines)]
+#[expect(clippy::too_many_lines, reason = "One fixture drives split, undo, redo and the export defaults.")]
 fn split_then_undo_redo_keeps_source_paths_and_export_defaults() {
     let mut app = test_app("provenance-history");
     let cases = std::env::temp_dir().join(format!("occluview-provenance-{}", std::process::id()));
@@ -139,6 +134,11 @@ fn split_then_undo_redo_keeps_source_paths_and_export_defaults() {
             .expect("scene")
             .meshes()
             .len()
+    );
+    assert_eq!(
+        redone_paths,
+        vec![source_file.clone(), source_file.clone()],
+        "redo restores the inherited source path for the derived layer"
     );
 
     let scene = app.workspace.scenes[0]
