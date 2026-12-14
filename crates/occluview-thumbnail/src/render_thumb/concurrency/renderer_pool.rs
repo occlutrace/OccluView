@@ -162,7 +162,7 @@ impl Drop for ThumbnailRendererPool {
 
 pub(super) struct ThumbnailRendererLease<'a> {
     pool: &'a ThumbnailRendererPool,
-    pub(super) offscreen: Option<Offscreen>,
+    offscreen: Option<Offscreen>,
 }
 
 impl<'a> ThumbnailRendererLease<'a> {

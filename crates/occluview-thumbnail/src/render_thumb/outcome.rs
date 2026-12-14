@@ -49,7 +49,7 @@ pub(super) fn thumbnail_attempt_for_thumbnail_worker_outcome(
                 attempt
             } else {
                 tracing::warn!(
-                    ?request.response_timeout,
+                    response_timeout = ?request.response_timeout(),
                     source,
                     "thumbnail completion arrived after the response deadline; reporting transient failure"
                 );

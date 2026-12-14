@@ -106,7 +106,8 @@ pub fn try_render_thumbnail_shared(
     )
 }
 
-/// Render shared bytes for a Shell request whose deadline starts at entry, reporting transient failures instead of cacheable placeholder pixels.
+/// Render shared bytes with a prepared request deadline, reporting transient
+/// failures instead of cacheable placeholder pixels.
 #[must_use]
 pub fn try_render_thumbnail_shared_with_request(
     extension: Option<String>,
@@ -204,7 +205,8 @@ pub(super) fn render_stream_thumbnail_worker<F>(
             return;
         }
         Err(StreamThumbnailPreflightError::Format(error)) => {
-            // Deterministic: no shipped reader matches these bytes, so a retry cannot change the outcome.
+            // Deterministic: inference depends only on the extension and bytes, so a retry
+            // cannot change the outcome.
             tracing::warn!(
                 ?error,
                 "thumbnail stream format inference failed; returning placeholder"

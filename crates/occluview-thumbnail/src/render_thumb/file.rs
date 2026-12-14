@@ -64,7 +64,7 @@ pub fn try_render_thumbnail_file(
     try_render_thumbnail_file_with_request(path, spec, ThumbnailRenderRequest::new(timeout))
 }
 
-/// Render a local file for a Shell request whose deadline starts at entry.
+/// Render a local file with a prepared request deadline.
 #[must_use]
 pub fn try_render_thumbnail_file_with_request(
     path: &Path,

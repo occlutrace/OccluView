@@ -44,6 +44,19 @@ fn shell_request_anchors_response_and_cache_warm_deadlines_at_entry() {
 }
 
 #[test]
+fn an_unrepresentable_request_timeout_expires_at_start() {
+    let started_at = Instant::now();
+    let request = ThumbnailRenderRequest::from_started_at(
+        started_at,
+        Duration::MAX,
+        AdapterPolicy::HardwareThenFallback,
+    );
+
+    assert_eq!(request.response_deadline(), started_at);
+    assert_eq!(request.cache_warm_deadline(), started_at);
+}
+
+#[test]
 fn expired_shell_request_never_starts_a_fresh_file_render_budget() {
     let spec = spec_64();
     let mut bytes = fixtures::binary_stl_cube();
