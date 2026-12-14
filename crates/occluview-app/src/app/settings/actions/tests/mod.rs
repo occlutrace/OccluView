@@ -11,6 +11,7 @@ use crate::desktop::recent_files::RecentFiles;
 use crate::desktop::update_notice::UpdateCheckStatus;
 use crate::i18n::os::OsLocaleSource;
 use crate::i18n::preference::UiLanguagePreference;
+use crate::ui::modal_surface::show_information_modal;
 
 struct FixedLocales(&'static [&'static str]);
 

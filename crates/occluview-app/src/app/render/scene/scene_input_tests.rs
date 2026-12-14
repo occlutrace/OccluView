@@ -609,7 +609,7 @@ fn entering_a_viewport_tool_finishes_edit_selection_except_cut_view() -> anyhow:
         }
         let scene = &app.workspace.scenes[0];
         if tool == "cut" {
-            // Cut View is refused while an edit is open; the pending selection stays.
+            // Cut View is refused while an edit is open; the face selection stays.
             assert!(
                 scene.document.edit_mode.has_active_session(),
                 "Edit -> cut: the refused Cut View must leave the session open"
@@ -617,6 +617,11 @@ fn entering_a_viewport_tool_finishes_edit_selection_except_cut_view() -> anyhow:
             assert!(
                 !scene.tools.cut_view.is_active(),
                 "Edit -> cut: Cut View must not enter over an open session"
+            );
+            assert_eq!(
+                scene.document.edit_mode.visible_selected_face_count(&model),
+                1,
+                "Edit -> cut: the refused Cut View must keep the face selection"
             );
             continue;
         }

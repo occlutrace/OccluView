@@ -1,9 +1,10 @@
-use super::super::scene::export::posed_mesh;
 use super::super::{
     AppErrorAction, AppErrorDialog, LayerContextAction, LayerContextRequest, PathBuf, Scene,
     SceneContext,
 };
 use anyhow::{Context, Result, bail};
+use glam::{Affine3A, DAffine3, DMat3, DVec3};
+use occluview_core::{Mesh, SceneMesh, Vertex};
 use occluview_formats::write::{
     MeshWriteFormat, MeshWriteOptions, MeshWriteReport, MeshWriteWarning, write_mesh_overwrite,
 };
@@ -251,6 +252,71 @@ fn write_layer_export_to_path(
         MeshWriteOptions::default(),
     )
     .with_context(|| format!("writing {}", path.display()))
+}
+
+/// The layer's mesh with its scene transform baked into positions and normals in `f64`.
+pub(in crate::app) fn posed_mesh(entry: &SceneMesh) -> Mesh {
+    if entry.transform == Affine3A::IDENTITY {
+        return (*entry.mesh).clone();
+    }
+    let affine = double_affine(entry.transform);
+    // Normals transform by the inverse transpose; a placement may carry scale.
+    let normal_basis = affine.matrix3.inverse().transpose();
+    let vertices: Vec<Vertex> = entry
+        .mesh
+        .vertices()
+        .iter()
+        .map(|vertex| {
+            let mut posed = *vertex;
+            posed.position = affine
+                .transform_point3(double_vec(vertex.position))
+                .as_vec3()
+                .to_array();
+            posed.normal = (normal_basis * double_vec(vertex.normal))
+                .normalize_or_zero()
+                .as_vec3()
+                .to_array();
+            posed
+        })
+        .collect();
+
+    let name = entry.mesh.name().map(str::to_owned);
+    if entry.mesh.is_point_cloud() {
+        return Mesh::point_cloud(name, vertices);
+    }
+    // Indices are unchanged, so validation cannot fail; on failure keep the posed
+    // vertices rather than the source mesh.
+    let Ok(mut posed) = Mesh::new(
+        name.clone(),
+        vertices.clone(),
+        entry.mesh.indices().to_vec(),
+    ) else {
+        return Mesh::point_cloud(name, vertices);
+    };
+    if let Some(texture) = entry.mesh.texture() {
+        posed.set_texture(texture.clone());
+    }
+    posed
+}
+
+fn double_affine(transform: Affine3A) -> DAffine3 {
+    let basis = transform.matrix3;
+    DAffine3::from_mat3_translation(
+        DMat3::from_cols(
+            basis.x_axis.as_dvec3(),
+            basis.y_axis.as_dvec3(),
+            basis.z_axis.as_dvec3(),
+        ),
+        transform.translation.as_dvec3(),
+    )
+}
+
+fn double_vec(value: [f32; 3]) -> DVec3 {
+    DVec3::new(
+        f64::from(value[0]),
+        f64::from(value[1]),
+        f64::from(value[2]),
+    )
 }
 
 pub(in crate::app) fn mesh_export_format_from_path(path: &Path) -> Result<MeshWriteFormat> {
