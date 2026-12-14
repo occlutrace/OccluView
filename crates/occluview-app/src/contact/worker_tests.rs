@@ -203,7 +203,13 @@ fn a_completion_for_a_superseded_request_is_not_drained() {
             .all(|completion| completion.keys != job_keys(1, false)),
         "the superseded completion must not be delivered as the current answer"
     );
-    let second = wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion");
+    let second = match drained
+        .into_iter()
+        .find(|completion| completion.request_id == second_id)
+    {
+        Some(completion) => completion,
+        None => wait_for_completion(&worker, Duration::from_secs(20)).expect("a completion"),
+    };
     assert_eq!(second.keys, job_keys(2, false));
     assert_eq!(second.request_id, second_id);
 }
