@@ -109,6 +109,23 @@ pub(crate) fn selection_batch_status(
     )
 }
 
+fn scene_layer_ids(scene: &Scene) -> Vec<SceneMeshId> {
+    scene.meshes().iter().map(SceneMesh::id).collect()
+}
+
+fn mark_spawned_layers_unsaved(
+    app: &mut SceneContext<'_>,
+    scene: &Scene,
+    ids_before: &[SceneMeshId],
+) {
+    for id in scene.meshes().iter().map(SceneMesh::id) {
+        if !ids_before.contains(&id) {
+            app.document.mark_mesh_edits_unsaved(id);
+        }
+    }
+}
+
+/// Apply one layer request through the single-layer path and set the status or error dialog.
 pub(super) fn apply_selection_action_with_status(
     app: &mut SceneContext<'_>,
     scene: &mut Scene,
@@ -150,25 +167,13 @@ pub(super) fn apply_selection_action_with_status(
         }
     }
 
-    let ids_before: Vec<_> = scene
-        .meshes()
-        .iter()
-        .map(SceneMesh::id)
-        .collect();
+    let ids_before = scene_layer_ids(scene);
     match apply_selection_action(scene, request, &mut app.document.edit_mode) {
         Ok(apply) => {
             if apply.scene_changed {
                 app.document.mark_mesh_edits_unsaved(request.layer_id);
                 if apply.structural_scene_change {
-                    let spawned: Vec<_> = scene
-                        .meshes()
-                        .iter()
-                        .map(SceneMesh::id)
-                        .filter(|id| !ids_before.contains(id))
-                        .collect();
-                    for id in spawned {
-                        app.document.mark_mesh_edits_unsaved(id);
-                    }
+                    mark_spawned_layers_unsaved(app, scene, &ids_before);
                 }
                 let status = layer_edit_status(&layer_label, request.action, &app.ui.locale);
                 app.scene_ui.status_message = Some(with_undoable_note(
@@ -246,11 +251,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
     if plan.is_empty() {
         return apply_selection_action_with_status(app, scene, paths, request);
     }
-    let ids_before: Vec<SceneMeshId> = scene
-        .meshes()
-        .iter()
-        .map(SceneMesh::id)
-        .collect();
+    let ids_before = scene_layer_ids(scene);
     let action = request.action;
     let options = SelectionActionOptions {
         action,
@@ -267,14 +268,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
             for layer_id in &outcome.changed_layers {
                 app.document.mark_mesh_edits_unsaved(*layer_id);
             }
-            for id in scene
-                .meshes()
-                .iter()
-                .map(SceneMesh::id)
-                .filter(|id| !ids_before.contains(id))
-            {
-                app.document.mark_mesh_edits_unsaved(id);
-            }
+            mark_spawned_layers_unsaved(app, scene, &ids_before);
             app.scene_ui.status_message = Some(selection_batch_status(
                 &outcome,
                 scene,
@@ -311,6 +305,7 @@ pub(super) fn apply_visible_selection_batch_with_status(
     }
 }
 
+/// Apply one selection action to the request layer; an ineligible selection leaves the scene unchanged.
 pub(super) fn apply_selection_action(
     scene: &mut Scene,
     request: LayerContextRequest,
@@ -428,6 +423,7 @@ fn apply_single_layer_selected_face_edit(
     Ok(structural_apply())
 }
 
+/// Dispatch Delete or Crop on the face selection; any other action logs an error and fails.
 pub(super) fn run_face_edit(
     mesh: &Mesh,
     selection: &FaceSelection,
