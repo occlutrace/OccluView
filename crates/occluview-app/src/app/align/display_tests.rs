@@ -482,3 +482,21 @@ fn attaching_nothing_as_an_overlay_is_refused() {
         AlignOverlay::Nothing
     );
 }
+
+#[test]
+fn attaching_a_color_array_shorter_than_the_layer_is_refused() {
+    let (mut app, moving, _fixed) = app_with_a_pair("align-overlay-count");
+    assert!(!app
+        .active_context()
+        .expect("live test scene")
+        .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 2], AlignOverlay::Map));
+    assert!(!app
+        .active_context()
+        .expect("live test scene")
+        .align_overlay_is_up());
+    assert_eq!(layer_entry(&app, moving).overlay_kind(), None);
+    assert_eq!(
+        app.workspace.scenes[0].tools.align.overlay,
+        AlignOverlay::Nothing
+    );
+}

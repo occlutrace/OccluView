@@ -747,7 +747,8 @@ fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     indices
 }
 
-/// A cylinder is weak along its axis but still measured: observability warns, it does not withhold.
+/// A cylinder is weak along its axis but still measured: the estimate is produced,
+/// not withheld.
 #[test]
 fn a_weakly_observable_surface_still_produces_its_map() {
     let cancel = occluview_align::CancelFlag::new();
