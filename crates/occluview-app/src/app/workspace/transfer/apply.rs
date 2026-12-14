@@ -1,16 +1,18 @@
 //! Applying one transfer transaction to both documents.
 
 use std::collections::HashMap;
-use std::mem::size_of;
 
 use super::record::{DocumentDraft, MoveDirection};
-use crate::app::workspace::history::{TransferRecord, TransferredLayer};
+use crate::app::workspace::history::TransferRecord;
 use crate::app::workspace::state::{SceneSession, WorkspaceState};
 use crate::app::OccluViewApp;
 use crate::viewer::home_camera_for_scene;
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 impl OccluViewApp {
+    /// Applies `record` in `direction` to both session documents.
+    ///
+    /// Each side is changed in a draft first; both documents are installed only after both drafts succeed.
     pub(super) fn apply_transfer_transaction(
         &mut self,
         record: &TransferRecord,
@@ -92,6 +94,9 @@ impl OccluViewApp {
     }
 }
 
+/// The two distinct sessions at `source_index` and `destination_index`, source first.
+///
+/// Panics when an index is out of bounds or the two indices are equal.
 fn two_sessions_mut(
     workspace: &mut WorkspaceState,
     source_index: usize,
@@ -281,23 +286,4 @@ pub(super) fn opposite(direction: MoveDirection) -> MoveDirection {
         MoveDirection::Apply | MoveDirection::Redo => MoveDirection::Undo,
         MoveDirection::Undo => MoveDirection::Redo,
     }
-}
-pub(super) fn transfer_payload_bytes(record: &TransferRecord) -> usize {
-    let layers = record.layers.iter().fold(0usize, |bytes, item| {
-        bytes
-            .saturating_add(size_of::<TransferredLayer>())
-            .saturating_add(
-                item.source_path
-                    .as_ref()
-                    .map_or(0, |path| path.as_os_str().len()),
-            )
-    });
-    size_of::<TransferRecord>()
-        .saturating_add(layers)
-        .saturating_add(
-            record
-                .auto_created_destination
-                .as_ref()
-                .map_or(0, |destination| destination.name.len()),
-        )
 }

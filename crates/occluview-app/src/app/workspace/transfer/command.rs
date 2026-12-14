@@ -1,7 +1,6 @@
 //! The transfer command: preflight, record, and apply.
 
-use super::apply::transfer_payload_bytes;
-use super::record::{MoveDirection, TransferIntent};
+use super::record::{transfer_payload_bytes, MoveDirection, TransferIntent};
 use crate::app::workspace::commands::{LayerIds, SplitSide, TransferDestination};
 use crate::app::workspace::history::{
     AutoCreatedDestination, HistoryNavigateError, HistoryRecordError,
