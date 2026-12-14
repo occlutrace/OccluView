@@ -190,7 +190,7 @@ until that same source can be retried.
 
 The MSI builds `occluview_shell.dll` from the revision in
 `install/shell-pin.json` while the viewer builds from the tagged tree. Explorer
-loads this DLL in its own process, so its pin names a revision exercised through
+loads this DLL in its own process, so the pin must name a revision exercised through
 thumbnails, interactive preview, file association, and uninstall on Windows.
 `scripts/report-shell-pin.sh` records that revision and any linked-crate changes
 in `dist/occluview-shell-revision.json`. Move the pin when a new shell revision

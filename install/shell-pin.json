@@ -5,14 +5,11 @@
   "shell_crates": [
     "occluview-shell",
     "occluview-thumbnail",
-    "occluview-formats",
     "occluview-render",
+    "occluview-formats",
     "occluview-core",
-    "occlu-mesh-edit",
-    "occluview-mesh-edit",
-    "occlu-geometry-math",
-    "occluview-geometry-math",
-    "occluview-geometry"
+    "occluview-geometry",
+    "occluview-i18n"
   ],
   "retire_when": "The shell built from the current tree has been used in Explorer on a real machine through the thumbnail, preview-pane, file-association and uninstall paths, and nothing in the pin-to-HEAD delta for the crates above is still wanted.",
   "backport": "Move the pin only to reviewed source. Exercise thumbnail, preview-pane, file-association and uninstall paths in Explorer before recording a revision as verified.",
