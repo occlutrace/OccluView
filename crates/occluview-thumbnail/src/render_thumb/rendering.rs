@@ -25,11 +25,11 @@ const THUMBNAIL_AREA_SAMPLE_LIMIT: usize = 12_000;
 /// Largest output size rendered at 2x and given the one-pixel spread in `dilate_sparse_thumbnail_pixels`.
 const MAX_SUPERSAMPLED_THUMBNAIL_SIZE_PX: u16 = 256;
 
-/// Projected-area ratio a side preset must beat before it replaces the occlusal preset.
+/// Minimum gain in projected coverage (sampled triangle area over framed area) before a
+/// side preset replaces the occlusal view.
 const EDGE_ON_FALLBACK_AREA_GAIN: f32 = 2.5;
 
-/// Render `mesh` through the shared pool, retrying once on any error. A failed render
-/// discards its device, so the retry after one gets a fresh device.
+/// Render `mesh` through the shared pool with the default adapter policy.
 pub(super) fn render_mesh_thumbnail(
     mesh: Mesh,
     spec: ThumbnailSpec,
@@ -43,6 +43,9 @@ pub(super) fn render_mesh_thumbnail(
     )
 }
 
+/// Render `mesh` through the shared pool, retrying once after any error with the same
+/// deadline and adapter policy. The pool discards the device of a failed render, so the
+/// retry creates a fresh one.
 pub(super) fn render_mesh_thumbnail_with_adapter_policy(
     mesh: Mesh,
     spec: ThumbnailSpec,
@@ -105,12 +108,13 @@ pub(super) fn render_mesh_thumbnail_with_offscreen(
     let pixels = if render_spec.size_px == spec.size_px {
         pixels
     } else {
-        downsample_rgba_premultiplied(&pixels, render_spec.size_px, spec.size_px)
+        downsample_rgba_alpha_weighted(&pixels, render_spec.size_px, spec.size_px)
     };
     Ok(dilate_sparse_thumbnail_pixels(pixels, spec.size_px))
 }
 
-/// Frame the mesh with the occlusal preset, switching when it is nearly edge-on.
+/// Frame the mesh with the occlusal preset, replaced by the best side preset when its
+/// projected coverage is more than `EDGE_ON_FALLBACK_AREA_GAIN` times the occlusal coverage.
 pub(super) fn thumbnail_camera_for_mesh(mesh: &Mesh) -> Camera {
     let bbox = mesh.bbox_cached();
     let mut camera = thumbnail_camera_for_bbox(bbox);
@@ -138,9 +142,10 @@ fn supersampled_thumbnail_spec(spec: ThumbnailSpec) -> ThumbnailSpec {
     ThumbnailSpec { size_px, ..spec }
 }
 
-/// Box-filter downscale of RGBA8 pixels with alpha-weighted color. Returns
-/// `pixels` unchanged unless the source is a whole multiple of the target.
-pub(super) fn downsample_rgba_premultiplied(
+/// Box-filter downscale of straight RGBA8 pixels: output color is the source-alpha-weighted
+/// mean and output alpha is the mean alpha. Returns `pixels` unchanged unless the source is
+/// a whole multiple of the target.
+pub(super) fn downsample_rgba_alpha_weighted(
     pixels: &[u8],
     source_size: u16,
     target_size: u16,
@@ -370,9 +375,9 @@ struct ProjectedMeshFrame {
     span: f32,
 }
 
-/// UV center and span of the mesh in the camera plane, or `None` when the
-/// camera basis is degenerate, the mesh is empty, or the projected span is not
-/// finite or is at most `f32::EPSILON`.
+/// Center and span of the mesh in the camera-plane `u`/`v` axes, or `None` when the camera
+/// basis is degenerate, the mesh is empty, or the projected span is not finite or is at most
+/// `f32::EPSILON`.
 #[expect(
     clippy::manual_midpoint,
     reason = "preserve established thumbnail geometry output"
