@@ -229,7 +229,8 @@ pub(super) fn validate_output(
         })
 }
 
-/// Check that the gap reaches `kerf_mm` within a position tolerance.
+/// Check that the projected gap `min(part_a) - max(part_b)` along the normalized request
+/// normal is at least `kerf_mm - local_resolution_tolerance`.
 pub(super) fn validate_separation(
     part_a: &MeshEditBuffers,
     part_b: &MeshEditBuffers,
