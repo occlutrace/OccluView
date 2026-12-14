@@ -1,6 +1,11 @@
 //! Recovery of closed cut rims from the clipper's cut edges.
 //!
-//! `build_cut_loops*` demands one simple directed cycle per position and fails otherwise. `build_closed_cut_loops*` walks an undirected position graph and keeps every simple cycle, downgrading an open, branching or ambiguous component to a bounds-only record that only constrains projected bounds.
+//! `build_cut_loops*` requires one incoming and one outgoing cut segment at
+//! every cut position and fails otherwise. `build_closed_cut_loops*` walks an
+//! undirected position graph and keeps every simple cycle; a component that is
+//! not a simple cycle becomes a bounds-only record, while a closed component
+//! with an ambiguous source edge, an ambiguous position or an unresolved
+//! lineage becomes an uncapped ring.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,7 +34,7 @@ struct CutGraph {
 enum CutPolicy {
     /// Refuse a collapsed, opposing, branching or open rim.
     Strict,
-    /// Skip a collapsed segment and keep an open, branching or ambiguous component as a bounds-only record.
+    /// Skip a collapsed segment instead of failing.
     Lenient,
 }
 
@@ -57,7 +62,9 @@ pub(in crate::bridge_split) struct CutLoop {
 
 /// Index every cut edge by canonical position key.
 ///
-/// Fails when `cut_edges` is empty, an index is out of range, or a provenance lineage count differs from the edge count.
+/// Fails when `cut_edges` is empty, a vertex index is out of range, a provenance
+/// lineage count differs from the edge count, or a segment collapses under
+/// `Strict`.
 fn collect_cut_scan(
     mesh: &MeshEditBuffers,
     cut_edges: &[[u32; 2]],
