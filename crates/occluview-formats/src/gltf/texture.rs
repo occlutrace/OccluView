@@ -235,4 +235,46 @@ mod tests {
             other => panic!("expected a truncated glTF error, got {other:?}"),
         }
     }
+
+    #[test]
+    fn material_reference_out_of_range_is_refused() {
+        let (doc, png) = image_document();
+        let error = resolve_material_texture(&doc, 1, &png)
+            .expect_err("material index 1 does not exist");
+        assert!(
+            format!("{error}").contains("material out of range"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn missing_texture_references_are_refused() {
+        let (mut doc, png) = image_document();
+        doc.textures.clear();
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("base color texture index 0 has no texture");
+        assert!(format!("{error}").contains("texture out of range"), "{error}");
+
+        let (mut doc, png) = image_document();
+        doc.textures[0].source = None;
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("texture has no source image");
+        assert!(format!("{error}").contains("texture has no source"), "{error}");
+
+        let (mut doc, png) = image_document();
+        doc.textures[0].source = Some(1);
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("image index 1 does not exist");
+        assert!(format!("{error}").contains("image out of range"), "{error}");
+
+        let (mut doc, png) = image_document();
+        doc.materials =
+            vec![serde_json::json!({"pbrMetallicRoughness":{"baseColorTexture":{}}})];
+        let error = resolve_material_texture(&doc, 0, &png)
+            .expect_err("baseColorTexture without index is malformed");
+        assert!(
+            format!("{error}").contains("baseColorTexture has no index"),
+            "{error}"
+        );
+    }
 }
