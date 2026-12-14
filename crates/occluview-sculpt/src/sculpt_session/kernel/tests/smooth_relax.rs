@@ -129,6 +129,17 @@ fn smooth_reduces_the_curvature_of_a_synthetic_spike() {
 }
 
 #[test]
+fn smooth_reports_its_committed_proposals_in_the_live_trace() {
+    let mut session = grid_session(6, 0.5, 2.0);
+    session.start_stroke();
+    session.live_kin.proposals = 0;
+    let moved = session.dab(&centered_dab(2.5, BrushMode::Smooth, 1.0));
+    assert!(!moved.is_empty(), "the spike accepts the Smooth dab");
+    assert!(session.live_kin.proposals > 0, "the trace reports this dab's proposals");
+    assert_eq!(session.live_kin.proposals as usize, session.proposals.len());
+}
+
+#[test]
 fn smooth_and_relax_have_a_shared_full_time_rate() {
     let center = grid_vertex(6, 0, 0);
     for mode in [BrushMode::Smooth, BrushMode::Relax] {
