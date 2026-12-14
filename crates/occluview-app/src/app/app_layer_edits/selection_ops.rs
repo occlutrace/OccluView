@@ -1,4 +1,4 @@
-//! Selection-scoped ops: guards for empty and whole-mesh selections, then routing.
+//! Selection-scoped layer actions: visible-batch entry point, selection guards, and status text.
 
 use super::super::{
     AppErrorAction, AppErrorDialog, EditModeController, LayerContextAction, LayerContextApply,
@@ -22,11 +22,14 @@ use occluview_mesh_edit::{
 };
 use std::sync::Arc;
 
+/// One requested layer action and the millimeter limit used by its status.
 pub(crate) struct SelectionActionOptions {
     pub(crate) action: LayerContextAction,
+    /// Rim perimeter limit in millimeters shown in the Close Holes status.
     pub(crate) close_holes_limit_mm: Option<f32>,
 }
 
+/// Status line for a batch outcome: the refusal, the Close Holes reports, or the change count.
 pub(crate) fn selection_batch_status(
     outcome: &SelectionBatchOutcome,
     scene: &Scene,

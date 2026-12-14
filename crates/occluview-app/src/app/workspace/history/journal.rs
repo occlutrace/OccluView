@@ -67,7 +67,7 @@ pub(super) struct EditCheckpoint {
 
 impl WorkspaceHistory {
     /// Whether this scene still owns history references besides `except`, including checkpoints and pending reservations.
-    pub(crate) fn has_other_commands_for_scene(
+    pub(in crate::app::workspace) fn has_other_commands_for_scene(
         &self,
         scope: SceneKey,
         except: HistoryCommandId,

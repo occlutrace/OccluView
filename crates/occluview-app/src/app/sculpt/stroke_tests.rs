@@ -146,3 +146,33 @@ fn ctrl_preserves_skirt_except_when_add_remove_resolves_to_relax() {
     assert_eq!(relax.mode, BrushMode::Relax);
     assert!(!relax.preserve_skirt);
 }
+
+#[test]
+fn local_brush_ray_step_rejects_non_finite_or_degenerate_input() {
+    let camera = transformed_camera();
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
+    let step = |camera: Camera, radius_world_mm: f32, strength: f32| {
+        local_brush_ray_step(LocalBrushRayInput {
+            camera: &camera,
+            viewport_rect: viewport,
+            pointer: viewport.center(),
+            world_to_local: Affine3A::IDENTITY,
+            local_per_world: 1.0,
+            clip_plane: ClipPlane::default(),
+            brush: BrushSettings {
+                kind: SculptToolKind::AddRemove,
+                tip: SculptTip::Ball,
+                shift: false,
+                command: false,
+                radius_world_mm,
+                strength,
+                hold: false,
+            },
+        })
+    };
+
+    assert!(step(Camera { near: f32::NAN, ..camera }, 0.75, 0.35).is_none());
+    assert!(step(Camera { near: 5.0, far: 1.0, ..camera }, 0.75, 0.35).is_none());
+    assert!(step(camera, 0.0, 0.35).is_none());
+    assert!(step(camera, 0.75, f32::NAN).is_none());
+}

@@ -224,9 +224,11 @@ mod tests {
 
     use super::{
         EffectiveLayout, LayoutConstraints, LayoutError, SingleViewReason, WorkspaceLayout,
+        edge_drop_band,
     };
+    use crate::app::workspace::commands::SplitSide;
     use crate::app::workspace::id::PaneId;
-    use eframe::egui::{pos2, Rect};
+    use eframe::egui::{pos2, vec2, Rect};
 
     fn pane(id: u64) -> PaneId {
         PaneId::from_raw_for_test(id).unwrap()
@@ -323,6 +325,26 @@ mod tests {
                 }
             ),
             "one point less falls back to the active pane"
+        );
+    }
+
+    #[test]
+    fn the_create_bands_cover_the_outer_two_fifths_and_leave_the_middle() {
+        let workspace = Rect::from_min_size(pos2(0.0, 100.0), vec2(1000.0, 600.0));
+        let left = edge_drop_band(workspace, SplitSide::Left);
+        let right = edge_drop_band(workspace, SplitSide::Right);
+
+        assert!(left.contains(pos2(399.0, 400.0)), "inside the left band");
+        assert!(!left.contains(pos2(401.0, 400.0)), "past the left band");
+        assert!(right.contains(pos2(601.0, 400.0)), "inside the right band");
+        assert!(!right.contains(pos2(599.0, 400.0)), "past the right band");
+        assert!(
+            left.right() < right.left(),
+            "the middle must stay a cancellation"
+        );
+        assert!(
+            left.width() >= workspace.width() * 0.35,
+            "the create target must be far wider than a sliver: {left:?}"
         );
     }
 }

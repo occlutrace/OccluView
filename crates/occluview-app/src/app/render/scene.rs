@@ -1,6 +1,11 @@
-use super::super::{
-    egui, live_viewport, paint_axis_gizmo, paint_scale_bar, AxisGizmoInput, Instant, SceneContext,
-};
+use std::time::Instant;
+
+use eframe::egui;
+
+use crate::app::app_scale_bar::paint_scale_bar;
+use crate::app::SceneContext;
+use crate::live_viewport;
+use crate::viewer::{paint_axis_gizmo, AxisGizmoInput};
 
 impl SceneContext<'_> {
     /// Draw one scene into its assigned canvas; the workspace root owns the `CentralPanel`.
@@ -80,7 +85,7 @@ impl SceneContext<'_> {
         ctx: &egui::Context,
         input_allowed: bool,
     ) {
-        Self::set_drop_hover_cursor_if_hovering(ctx);
+        crate::app::viewport_overlays::set_drop_hover_cursor(ctx);
         if self
             .document
             .scene
@@ -140,7 +145,7 @@ impl SceneContext<'_> {
             return;
         }
         self.show_mesh_editor_overlay(response.rect, ctx);
-        self.paint_mesh_selection_drag_overlay_impl(ui);
+        self.paint_mesh_selection_drag_overlay(ui);
         // Contact strip first, so scene tools see its consumed presses.
         self.drain_contacts_worker(ctx);
         self.sync_contacts_with_scene(ctx);
@@ -151,7 +156,6 @@ impl SceneContext<'_> {
         // A click the axis gizmo snapped on never doubles as a measure anchor.
         let align_ui_consumed =
             self.show_align_tool_overlay(ui, response, axis_snap.is_some(), ctx);
-        let contact_ui_consumed = contact_ui_consumed && !align_ui_consumed;
         let measure_ui_consumed =
             self.show_measure_tool_overlay(ui, response, axis_snap.is_some(), ctx);
         self.handle_contact_escape(ctx);
@@ -202,7 +206,7 @@ impl SceneContext<'_> {
         viewport: egui::Rect,
         ctx: &egui::Context,
     ) {
-        self.paint_mesh_selection_drag_overlay_impl(ui);
+        self.paint_mesh_selection_drag_overlay(ui);
         if let Some(camera) = self.render.camera {
             crate::measure::measure_overlay::paint_measurements(
                 ui.painter(),
@@ -259,4 +263,16 @@ impl SceneContext<'_> {
 }
 
 #[cfg(test)]
-mod scene_input_tests;
+mod test_support;
+
+#[cfg(test)]
+mod input_tests;
+
+#[cfg(test)]
+mod input_diagnostics_tests;
+
+#[cfg(test)]
+mod pane_camera_tests;
+
+#[cfg(test)]
+mod tests;

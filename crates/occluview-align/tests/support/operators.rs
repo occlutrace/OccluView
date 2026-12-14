@@ -1,5 +1,6 @@
-//! Synthetic geometry operators; areas are measured independently from triangle
-//! sums. Clipping follows Sutherland and Hodgman <https://doi.org/10.1145/360767.360802>.
+//! Synthetic geometry operators for registration fixtures. Areas are the
+//! fixture triangle sums, not values reported by the solver. Clipping follows
+//! Sutherland and Hodgman <https://doi.org/10.1145/360767.360802>.
 
 use glam::DVec3;
 use occluview_align::Rigid;
@@ -163,8 +164,9 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     out
 }
 
-/// Rebuild at about `factor` times the triangle density; `factor == 1` returns a
-/// 193x47 remesh.
+/// Rebuild with cell counts scaled by `sqrt(factor)` and clamped as in
+/// `arch::dental_arch`; `factor == 1` returns a fixed 193x47 remesh, and a mesh
+/// without `spec` is rebuilt as the default arch.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut spec = mesh.spec.clone().unwrap_or_default();
     if (factor - 1.).abs() < 1e-12 {

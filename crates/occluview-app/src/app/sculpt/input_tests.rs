@@ -1,5 +1,6 @@
-use super::input::{collect_sculpt_pointer_events, SculptPointerEvent};
 use eframe::egui;
+
+use super::input::{collect_sculpt_pointer_events, SculptPointerEvent};
 
 #[test]
 fn raw_pointer_moves_keep_modifier_changes_in_event_order() {
@@ -37,5 +38,22 @@ fn raw_pointer_moves_keep_modifier_changes_in_event_order() {
             && *second_modifiers == ctrl
             && *press == egui::pos2(40.0, 50.0)
             && *press_modifiers == ctrl
+    ));
+}
+
+#[test]
+fn raw_pointer_move_without_a_modifier_event_uses_the_frame_modifiers() {
+    let ctrl = egui::Modifiers {
+        ctrl: true,
+        command: false,
+        ..Default::default()
+    };
+    let events = [egui::Event::PointerMoved(egui::pos2(20.0, 30.0))];
+    let captured = collect_sculpt_pointer_events(&events, egui::Modifiers::NONE, ctrl);
+
+    assert!(matches!(
+        captured.as_slice(),
+        [SculptPointerEvent::Moved(pos, modifiers)]
+            if *pos == egui::pos2(20.0, 30.0) && *modifiers == ctrl
     ));
 }

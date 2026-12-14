@@ -45,11 +45,17 @@ class WorktreeSnapshotTests(unittest.TestCase):
         )
         return completed
 
-    def create_repository(self):
+    def create_repository(self, tracked=None):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
         git(root, "init", "--quiet")
+        if tracked:
+            for name, content in tracked.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            git(root, "add", "--", *tracked)
         git(
             root,
             "-c",
@@ -94,6 +100,23 @@ class WorktreeSnapshotTests(unittest.TestCase):
         self.assertNotEqual(second.split()[1], first.split()[1])
         note.unlink()
         self.assertEqual(self.snapshot(root), initial)
+
+    def test_tracked_and_staged_changes_change_the_digest(self):
+        root = self.create_repository({"tracked.txt": "a"})
+        initial = self.snapshot(root)
+        self.assertTrue(initial.startswith("clean "))
+        tracked = root / "tracked.txt"
+        tracked.write_text("b", encoding="utf-8")
+        modified = self.snapshot(root)
+        self.assertTrue(modified.startswith("dirty "))
+        self.assertNotEqual(modified.split()[1], initial.split()[1])
+        git(root, "restore", "--source=HEAD", "--staged", "--worktree", "tracked.txt")
+        self.assertEqual(self.snapshot(root), initial)
+        tracked.write_text("b", encoding="utf-8")
+        git(root, "add", "--", "tracked.txt")
+        staged = self.snapshot(root)
+        self.assertTrue(staged.startswith("dirty "))
+        self.assertNotEqual(staged.split()[1], initial.split()[1])
 
     @unittest.skipUnless(os.name == "posix", "symlink text requires POSIX")
     def test_symlink_text_changes_the_digest(self):

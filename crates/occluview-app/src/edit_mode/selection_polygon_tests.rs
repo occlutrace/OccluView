@@ -1,10 +1,11 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
+use occluview_core::{CameraProjection, Mesh, SceneMesh, Vertex};
+
 use super::super::selection_geometry::{
     point_in_polygon_pts, triangle_intersects_polygon, ScreenPoint,
 };
 use super::*;
-use occluview_core::{CameraProjection, Mesh, SceneMesh, Vertex};
 
 fn point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> bool {
     let polygon: Vec<ScreenPoint> = polygon.iter().copied().map(ScreenPoint::new).collect();
@@ -533,6 +534,18 @@ fn point_in_polygon_handles_box_and_concave_outlines() {
     assert!(!point_in_polygon(egui::pos2(25.0, 20.0), &box_poly));
     // Only strict interior and exterior are asserted.
     assert!(!point_in_polygon(egui::pos2(15.0, 40.0), &box_poly));
+
+    let concave = vec![
+        egui::pos2(0.0, 0.0),
+        egui::pos2(30.0, 0.0),
+        egui::pos2(30.0, 10.0),
+        egui::pos2(10.0, 10.0),
+        egui::pos2(10.0, 30.0),
+        egui::pos2(0.0, 30.0),
+    ];
+    assert!(point_in_polygon(egui::pos2(5.0, 20.0), &concave));
+    assert!(point_in_polygon(egui::pos2(20.0, 5.0), &concave));
+    assert!(!point_in_polygon(egui::pos2(20.0, 20.0), &concave));
 }
 
 #[test]

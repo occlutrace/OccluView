@@ -1,25 +1,32 @@
 //! Scene actions for the empty-viewport context menu.
 
-use super::super::SceneContext;
-use crate::edit_mode::EditModeCommand;
-use crate::i18n::message_id;
-use crate::layers_overlay::SceneContextAction;
 use eframe::egui;
 use glam::Affine3A;
 use occluview_core::{SceneMesh, SceneMeshId};
 
+use crate::app::SceneContext;
+use crate::edit_mode::EditModeCommand;
+use crate::i18n::message_id;
+use crate::layers_overlay::SceneContextAction;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::app) struct SceneMenuState {
+    pub(in crate::app) has_layers: bool,
+    pub(in crate::app) any_moved: bool,
+}
+
 impl SceneContext<'_> {
     /// Whether the scene has layers and whether any moved.
-    pub(in crate::app) fn scene_menu_state(&self) -> (bool, bool) {
+    pub(in crate::app) fn scene_menu_state(&self) -> SceneMenuState {
         let Some(scene) = self.document.scene.as_ref() else {
-            return (false, false);
+            return SceneMenuState::default();
         };
         let has_layers = !scene.meshes().is_empty();
         let any_moved = scene
             .meshes()
             .iter()
             .any(|entry| entry.transform != Affine3A::IDENTITY);
-        (has_layers, any_moved)
+        SceneMenuState { has_layers, any_moved }
     }
 
     pub(in crate::app) fn apply_scene_context_action(
@@ -39,7 +46,7 @@ impl SceneContext<'_> {
     }
 
     /// Return every layer to the identity pose, as one undo step.
-    pub(in crate::app) fn reset_layer_positions(&mut self, ctx: &egui::Context) {
+    fn reset_layer_positions(&mut self, ctx: &egui::Context) {
         let Some(scene) = self.document.scene.clone() else {
             return;
         };

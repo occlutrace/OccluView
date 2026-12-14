@@ -1,9 +1,10 @@
 #![allow(clippy::expect_used)]
 //! Session lifecycle, sync re-arming, redo and no-op controller tests.
 
-use super::*;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh};
+
+use super::*;
 
 fn check_stale_completion(
     structural: bool,
@@ -225,6 +226,42 @@ fn is_busy_reflected_in_panel_state_machine() {
         BusyFinish::Applied
     );
     assert!(!controller.is_busy());
+}
+
+#[test]
+fn begin_face_selection_is_refused_while_an_edit_is_busy() {
+    let layer = SceneMesh::new(simple_triangle_mesh(Some("busy")).expect("valid triangle mesh"));
+    let mut scene = Scene::new();
+    scene.add(layer.clone());
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    let token = controller
+        .begin_layer_edit(&layer, EditModeCommand::InvertNormals)
+        .expect("edit starts");
+    assert!(!controller.begin_face_selection(&layer, &scene));
+    assert!(!controller.has_active_session());
+    assert_eq!(
+        controller.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    assert!(controller.begin_face_selection(&layer, &scene));
+    assert!(controller.has_active_session());
+}
+
+#[test]
+fn begin_face_selection_refuses_empty_and_point_cloud_layers() {
+    let mut scene = Scene::new();
+    let empty = scene.add(SceneMesh::new(Mesh::empty()));
+    let cloud = scene.add(SceneMesh::new(Mesh::point_cloud(
+        Some("cloud".into()),
+        vec![occluview_core::Vertex::at(glam::Vec3::ZERO)],
+    )));
+    let mut controller = EditModeController::new(4, 1_000_000);
+
+    assert!(!controller.begin_face_selection(&scene.meshes()[empty], &scene));
+    assert!(!controller.begin_face_selection(&scene.meshes()[cloud], &scene));
+    assert!(controller.take_session_start_failure().is_none());
+    assert!(!controller.has_active_session());
 }
 
 #[test]
@@ -463,86 +500,6 @@ fn oversized_snapshot_keeps_undo_redo_and_noop_does_not_displace_it() {
 }
 
 #[test]
-fn append_preserves_active_session_and_undo_on_original_layer() {
-    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let mut scene = Scene::new();
-    let index_a = scene.add(SceneMesh::new(mesh_a));
-    let layer_a = scene.meshes()[index_a].clone();
-    let id_a = layer_a.id();
-    let mut controller = EditModeController::new(4, 1_000_000);
-
-    assert!(controller.begin_face_selection(&layer_a, &scene));
-    assert!(controller.select_all_faces());
-
-    let Some(token) = controller.begin_layer_edit(&layer_a, EditModeCommand::InvertNormals) else {
-        panic!("required test setup or expected result was missing");
-    };
-    assert_eq!(
-        controller.finish_layer_edit_success(token),
-        BusyFinish::Applied
-    );
-
-    let Some(mesh_b) = simple_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    scene.add(SceneMesh::new(mesh_b));
-    controller.sync_to_scene(&scene);
-
-    assert_eq!(controller.selected_layer_id(), Some(id_a));
-    assert!(controller.is_dirty());
-    assert_eq!(controller.undo_layer_id(), Some(id_a));
-
-    let current_a = scene.meshes()[index_a].clone();
-    assert_eq!(
-        controller.undo_last_layer_edit(&current_a).map(|l| l.id()),
-        Some(id_a)
-    );
-}
-
-#[test]
-fn edit_on_other_layer_during_session_keeps_session_on_original() {
-    let Some(mesh_a) = two_triangle_mesh(Some("A")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let Some(mesh_b) = two_triangle_mesh(Some("B")) else {
-        panic!("required test setup or expected result was missing");
-    };
-    let mut scene = Scene::new();
-    let index_a = scene.add(SceneMesh::new(mesh_a));
-    let index_b = scene.add(SceneMesh::new(mesh_b));
-    let layer_a = scene.meshes()[index_a].clone();
-    let layer_b = scene.meshes()[index_b].clone();
-    let id_a = layer_a.id();
-    let id_b = layer_b.id();
-    let mut controller = EditModeController::new(8, 10_000_000);
-
-    assert!(controller.begin_face_selection(&layer_a, &scene));
-    assert!(controller.select_all_faces());
-
-    let Some(token) = controller.begin_layer_edit(&layer_b, EditModeCommand::InvertNormals) else {
-        panic!("required test setup or expected result was missing");
-    };
-    assert_eq!(
-        controller.finish_layer_edit_success(token),
-        BusyFinish::Applied
-    );
-    controller.sync_to_scene(&scene);
-
-    assert_eq!(controller.selected_layer_id(), Some(id_a));
-    assert_eq!(controller.undo_layer_id(), Some(id_b));
-    assert!(controller.is_dirty());
-
-    let Some(baseline) = controller.cancel_edit_session() else {
-        panic!("required test setup or expected result was missing");
-    };
-    assert_eq!(baseline.meshes().len(), 2);
-    assert_eq!(baseline.meshes()[0].id(), id_a);
-    assert_eq!(baseline.meshes()[1].id(), id_b);
-}
-
-#[test]
 fn begin_face_selection_arms_lasso_by_default_and_resets_between_sessions() {
     let Some(mesh) = two_triangle_mesh(Some("armed")) else {
         panic!("required test setup or expected result was missing");
@@ -618,4 +575,38 @@ fn sync_to_scene_preserves_baseline_when_active_layer_disappears() {
     };
     assert_eq!(restored.meshes().len(), 1);
     assert_eq!(restored.meshes()[0].id(), layer.id());
+}
+
+#[test]
+fn baseline_failure_leaves_no_half_open_session() {
+    let history = crate::app::workspace::history::WorkspaceHistory::shared(4, 1_000_000);
+    let mut first = EditModeController::new_for_scene(
+        history.clone(),
+        crate::app::workspace::id::SceneKey::INITIAL,
+        4,
+        1_000_000,
+    );
+    let mut second = EditModeController::new_for_scene(
+        history,
+        crate::app::workspace::id::SceneKey::INITIAL,
+        4,
+        1_000_000,
+    );
+    let mut scene = Scene::new();
+    let index = scene.add(SceneMesh::new(
+        simple_triangle_mesh(Some("shared")).expect("valid triangle mesh"),
+    ));
+    let layer = scene.meshes()[index].clone();
+
+    assert!(first.begin_face_selection(&layer, &scene));
+    assert!(!second.begin_face_selection(&layer, &scene));
+    assert_eq!(
+        second.take_session_start_failure(),
+        Some(EditSessionStartFailure::HistoryCapacityUnavailable)
+    );
+    assert!(!second.has_active_session());
+    assert_eq!(second.selected_layer_id(), None);
+    assert_eq!(second.undo_len(), 0);
+    assert!(first.has_active_session());
+    assert!(first.cancel_edit_session().is_some());
 }

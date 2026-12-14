@@ -45,6 +45,9 @@ done
   printf '\r\n'
   printf -- '- zcrate\r\n'
   printf -- '- acrate\r\n'
+  if [[ -n "${STUB_EXTRA_CRATE:-}" ]]; then
+    printf -- '%s\r\n' "$STUB_EXTRA_CRATE"
+  fi
   printf '\r\n'
   printf 'zlib license text.  \r\n'
   printf '\r\n'
@@ -55,7 +58,7 @@ done
   printf -- '- ocrate\r\n'
   printf -- '- bcrate\r\n'
   printf '\r\n'
-  printf 'SIL OPEN FONT LICENSE and UBUNTU FONT LICENCE sample.\r\n'
+  printf '%s\r\n' "${STUB_LICENCES:-SIL OPEN FONT LICENSE and UBUNTU FONT LICENCE sample.}"
 } > "$out"
 CARGO
 chmod +x "$work/bin/cargo"
@@ -127,6 +130,57 @@ CARGO
     || fail "a mismatched cargo-about version did not name the required version"
 }
 
+test_missing_ofl_text_is_rejected() {
+  set +e
+  (cd "$fixture" && STUB_LICENCES="Apache License 2.0 sample." PATH="$work/bin:$PATH" \
+    bash scripts/gen-third-party.sh) \
+    > "$work/ofl-stdout" 2> "$work/ofl-stderr"
+  status=$?
+  set -e
+
+  [[ $status -eq 1 ]] || fail "a notice without OFL text exited $status, expected 1"
+  grep -q "OFL font license text missing" "$work/ofl-stderr" \
+    || fail "a notice without OFL text did not report the missing OFL license"
+  if grep -q "Traceback" "$work/ofl-stderr"; then
+    fail "a notice without OFL text raised a traceback"
+  fi
+}
+
+test_missing_ubuntu_text_is_rejected() {
+  set +e
+  (cd "$fixture" && STUB_LICENCES="SIL OPEN FONT LICENSE sample." PATH="$work/bin:$PATH" \
+    bash scripts/gen-third-party.sh) \
+    > "$work/ubuntu-stdout" 2> "$work/ubuntu-stderr"
+  status=$?
+  set -e
+
+  [[ $status -eq 1 ]] || fail "a notice without Ubuntu text exited $status, expected 1"
+  grep -q "Ubuntu font licence text missing" "$work/ubuntu-stderr" \
+    || fail "a notice without Ubuntu text did not report the missing Ubuntu license"
+  if grep -q "Traceback" "$work/ubuntu-stderr"; then
+    fail "a notice without Ubuntu text raised a traceback"
+  fi
+}
+
+test_first_party_crate_is_rejected() {
+  set +e
+  (cd "$fixture" && STUB_EXTRA_CRATE="- occluview-core" PATH="$work/bin:$PATH" \
+    bash scripts/gen-third-party.sh) \
+    > "$work/first-party-stdout" 2> "$work/first-party-stderr"
+  status=$?
+  set -e
+
+  [[ $status -eq 1 ]] || fail "a notice with a first-party crate exited $status, expected 1"
+  grep -q "first-party crate leaked" "$work/first-party-stderr" \
+    || fail "a notice with a first-party crate did not report the leak"
+  if grep -q "Traceback" "$work/first-party-stderr"; then
+    fail "a notice with a first-party crate raised a traceback"
+  fi
+}
+
 test_notice_normalization_preserves_mode
 test_cargo_about_version_mismatch_is_rejected
+test_missing_ofl_text_is_rejected
+test_missing_ubuntu_text_is_rejected
+test_first_party_crate_is_rejected
 echo "gen-third-party tests passed."

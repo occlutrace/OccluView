@@ -2,15 +2,18 @@
 //! reports per-pass counts; a content no-op leaves no undo step.
 
 use super::super::{
-    EditModeCommand, LayerContextApply, LayerContextRequest, PathBuf, Scene, SceneContext,
+    EditModeCommand, LayerContextApply, LayerContextRequest, Scene, SceneContext,
 };
 use super::resolve_layer;
+use crate::i18n::LocaleManager;
 use super::cut_separate::structural_apply;
 use occluview_core::CoreError;
 use occluview_mesh_edit::{repair_mesh_in_mesh, RepairOptions, RepairReport};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(super) enum LayerRepairOutcome {
+    /// The request no longer names a live layer.
     Stale,
     /// Nothing to fix; the mesh is untouched.
     Clean(RepairReport),
@@ -114,7 +117,7 @@ pub(super) fn apply_layer_repair_action(
 pub(super) fn repaired_status(
     layer_label: &str,
     report: &RepairReport,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     let mut parts = repair_parts(report, locale);
     let skipped = report.warnings.len();
@@ -134,7 +137,7 @@ pub(super) fn repaired_status(
 pub(super) fn clean_mesh_status(
     layer_label: &str,
     report: &RepairReport,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
 ) -> String {
     let rims = report.open_rims_left;
     if rims > 0 {
@@ -151,8 +154,8 @@ pub(super) fn clean_mesh_status(
     }
 }
 
-/// One phrase per non-zero pass count: every counter that can set `changed_content`.
-fn repair_parts(report: &RepairReport, locale: &crate::i18n::LocaleManager) -> Vec<String> {
+/// One phrase per non-zero pass count. Debris triangles are counted with the debris components.
+fn repair_parts(report: &RepairReport, locale: &LocaleManager) -> Vec<String> {
     let entries: [(usize, crate::i18n::MessageId); 10] = [
         (
             report.welded_vertices,

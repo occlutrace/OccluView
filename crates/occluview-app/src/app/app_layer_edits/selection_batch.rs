@@ -1,4 +1,5 @@
-//! Atomic operations over the canonical visible multi-layer selection plan.
+//! One selection action applied to every layer with a visible face selection as
+//! a single undo step; a refused or failed plan leaves the scene unchanged.
 
 use super::super::{
     EditModeCommand, EditModeController, LayerContextAction, LayerContextApply, Scene,
@@ -45,6 +46,7 @@ impl SelectionBatchOutcome {
             removed_layers: 0,
         }
     }
+
     fn completed(
         apply: LayerContextApply,
         holes: Vec<(SceneMeshId, MeshEditReport)>,
@@ -159,7 +161,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
         }
     }
 
-    // Closing the scene belongs to Remove.
+    // Refuse a plan that removes every layer: Layer > Remove is the action for that.
     let removed = planned.iter().filter(|edit| !edit.keeps_layer()).count();
     if removed == scene.meshes().len() {
         return Ok(SelectionBatchOutcome::refused(

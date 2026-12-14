@@ -1,17 +1,38 @@
-//! Keyboard and pointer reference dialog plus the hint line; reference only.
+//! Keyboard and pointer reference dialog and the hint-context selection for the status line.
 
-use super::information_dialog::InformationDialog;
-use super::SceneContext;
-use crate::ui::interaction_hints::{HintContext, ALL_SECTIONS};
-
-use crate::ui::modal_surface::show_information_modal;
-use crate::ui::ui_theme;
 use eframe::egui;
 
 use crate::i18n::LocaleManager;
+use crate::mesh_editor::overlay::EditorTab;
+use crate::ui::interaction_hints::{ALL_SECTIONS, HintContext};
+use crate::ui::modal_surface::show_information_modal;
+use crate::ui::ui_theme;
+
+use super::information_dialog::InformationDialog;
+use super::SceneContext;
 
 const HELP_ROW_HEIGHT: f32 = 22.0;
 const HELP_GESTURE_WIDTH: f32 = 172.0;
+
+enum HelpAction {
+    Gesture(&'static str),
+    Message(crate::i18n::MessageId),
+}
+
+const HELP_ROWS: &[(&str, HelpAction)] = &[
+    ("Ctrl+O", HelpAction::Gesture("Ctrl+O")),
+    ("RMB drag", HelpAction::Gesture("RMB drag")),
+    ("MMB drag", HelpAction::Gesture("MMB drag")),
+    ("Wheel / pinch", HelpAction::Gesture("Wheel")),
+    ("MMB click", HelpAction::Gesture("MMB click")),
+    ("E / A / C", HelpAction::Message(crate::i18n::message_id!("help-basic-tools"))),
+    ("Ctrl+Z", HelpAction::Gesture("Ctrl+Z")),
+    ("Ctrl+Y / Ctrl+Shift+Z", HelpAction::Gesture("Ctrl+Y / Ctrl+Shift+Z")),
+    ("Delete", HelpAction::Gesture("Delete / Backspace")),
+    ("1 / 2", HelpAction::Message(crate::i18n::message_id!("help-basic-sculpt"))),
+    ("F6 / Shift+F6", HelpAction::Gesture("F6 / Shift+F6")),
+    ("MMB: scene tab", HelpAction::Message(crate::i18n::message_id!("help-basic-close-scene"))),
+];
 
 impl SceneContext<'_> {
     pub(super) fn show_help_dialog(&mut self, ctx: &egui::Context) {
@@ -68,8 +89,8 @@ impl SceneContext<'_> {
             HintContext::Align
         } else if self.document.edit_mode.has_active_session() {
             match self.tools.editor_tab {
-                super::overlay::EditorTab::EditMesh => HintContext::MeshEditing,
-                super::overlay::EditorTab::Sculpt => HintContext::Sculpt,
+                EditorTab::EditMesh => HintContext::MeshEditing,
+                EditorTab::Sculpt => HintContext::Sculpt,
             }
         } else if self.tools.contacts.is_open() {
             // An open reading replaces the navigation hint.
@@ -92,41 +113,13 @@ fn draw_help_rows(
             .find(|row| row.gesture == gesture)
             .map(|row| locale.text(row.action_key(scroll_behavior)))
     };
-    let rows = [
-        ("Ctrl+O", catalogue("Ctrl+O").unwrap_or_default()),
-        ("RMB drag", catalogue("RMB drag").unwrap_or_default()),
-        ("MMB drag", catalogue("MMB drag").unwrap_or_default()),
-        ("Wheel / pinch", catalogue("Wheel").unwrap_or_default()),
-        ("MMB click", catalogue("MMB click").unwrap_or_default()),
-        (
-            "E / A / C",
-            locale.tr(crate::i18n::message_id!("help-basic-tools")),
-        ),
-        ("Ctrl+Z", catalogue("Ctrl+Z").unwrap_or_default()),
-        (
-            "Ctrl+Y / Ctrl+Shift+Z",
-            catalogue("Ctrl+Y / Ctrl+Shift+Z").unwrap_or_default(),
-        ),
-        (
-            "Delete",
-            catalogue("Delete / Backspace").unwrap_or_default(),
-        ),
-        (
-            "1 / 2",
-            locale.tr(crate::i18n::message_id!("help-basic-sculpt")),
-        ),
-        (
-            "F6 / Shift+F6",
-            catalogue("F6 / Shift+F6").unwrap_or_default(),
-        ),
-        (
-            "MMB: scene tab",
-            locale.tr(crate::i18n::message_id!("help-basic-close-scene")),
-        ),
-    ];
-    let row_height = ((ui.ctx().content_rect().height() - 110.0) / rows.len() as f32 - 3.0)
+    let row_height = ((ui.ctx().content_rect().height() - 110.0) / HELP_ROWS.len() as f32 - 3.0)
         .clamp(18.0, HELP_ROW_HEIGHT);
-    for (gesture, action) in rows {
+    for (label, action) in HELP_ROWS {
+        let action = match action {
+            HelpAction::Gesture(gesture) => catalogue(*gesture).unwrap_or_default(),
+            HelpAction::Message(id) => locale.text(*id),
+        };
         ui.allocate_ui_with_layout(
             egui::vec2(ui.available_width(), row_height),
             egui::Layout::left_to_right(egui::Align::Center),
@@ -134,7 +127,7 @@ fn draw_help_rows(
                 ui.add_sized(
                     egui::vec2(HELP_GESTURE_WIDTH, row_height),
                     egui::Label::new(
-                        egui::RichText::new(crate::i18n::platform_shortcut_text(gesture))
+                        egui::RichText::new(crate::i18n::platform_shortcut_text(label))
                             .strong()
                             .size(11.5)
                             .color(ui_theme::ThemeTokens::from_ui(ui).text()),
@@ -152,5 +145,26 @@ fn draw_help_rows(
                 );
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HelpAction, HELP_ROWS};
+    use crate::ui::interaction_hints::ALL_SECTIONS;
+
+    #[test]
+    fn help_gesture_rows_resolve_in_the_hint_catalog() {
+        for (label, action) in HELP_ROWS {
+            if let HelpAction::Gesture(gesture) = action {
+                assert!(
+                    ALL_SECTIONS
+                        .iter()
+                        .flat_map(|section| section.rows)
+                        .any(|row| row.gesture == *gesture),
+                    "help row {label} refers to a gesture missing from ALL_SECTIONS"
+                );
+            }
+        }
     }
 }

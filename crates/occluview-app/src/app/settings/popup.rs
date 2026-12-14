@@ -69,7 +69,10 @@ pub(in crate::app) enum SettingsAction {
 
 /// Scrollable Settings popup with a fixed width, anchored below `trigger`.
 /// Returns at most one `SettingsAction` per frame.
-#[allow(clippy::too_many_lines)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one form mixes appearance, language, files, scene, mesh, and update sections"
+)]
 #[expect(
     clippy::too_many_arguments,
     reason = "the UI boundary needs settings, locale, and persistence status"
@@ -154,27 +157,16 @@ pub(in crate::app) fn settings_popup(
                         ui,
                         &locale.tr(crate::i18n::message_id!("settings-section-files")),
                     );
-                    let mut remember = settings.remember_export_dir;
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), ROW_HEIGHT),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            if ui
-                                .checkbox(
-                                    &mut remember,
-                                    locale.tr(crate::i18n::message_id!("settings-remember-export")),
-                                )
-                                .on_hover_text(
-                                    locale.tr(crate::i18n::message_id!(
-                                        "settings-remember-export-hint"
-                                    )),
-                                )
-                                .changed()
-                            {
-                                action = Some(SettingsAction::SetRememberExportDir(remember));
-                            }
-                        },
-                    );
+                    if let Some(remember) = checkbox_row(
+                        ui,
+                        &locale.tr(crate::i18n::message_id!("settings-remember-export")),
+                        Some(locale.tr(crate::i18n::message_id!(
+                            "settings-remember-export-hint"
+                        ))),
+                        settings.remember_export_dir,
+                    ) {
+                        action = Some(SettingsAction::SetRememberExportDir(remember));
+                    }
                     section_rule(ui);
                     section_label(
                         ui,
@@ -190,25 +182,14 @@ pub(in crate::app) fn settings_popup(
                         &mut action,
                         SettingsAction::SetViewportBackground,
                     );
-                    let mut ghost = settings.show_cut_ghost;
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), ROW_HEIGHT),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            if ui
-                                .checkbox(
-                                    &mut ghost,
-                                    locale.tr(crate::i18n::message_id!("settings-ghost")),
-                                )
-                                .on_hover_text(
-                                    locale.tr(crate::i18n::message_id!("settings-ghost-hint")),
-                                )
-                                .changed()
-                            {
-                                action = Some(SettingsAction::SetShowCutGhost(ghost));
-                            }
-                        },
-                    );
+                    if let Some(ghost) = checkbox_row(
+                        ui,
+                        &locale.tr(crate::i18n::message_id!("settings-ghost")),
+                        Some(locale.tr(crate::i18n::message_id!("settings-ghost-hint"))),
+                        settings.show_cut_ghost,
+                    ) {
+                        action = Some(SettingsAction::SetShowCutGhost(ghost));
+                    }
                     segmented_row(
                         ui,
                         locale,
@@ -229,48 +210,26 @@ pub(in crate::app) fn settings_popup(
                         &mut action,
                         SettingsAction::SetRulerLineAngle,
                     );
-                    let mut frame_on_open = settings.frame_scene_on_open;
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), ROW_HEIGHT),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            if ui
-                                .checkbox(
-                                    &mut frame_on_open,
-                                    locale.tr(crate::i18n::message_id!("settings-frame-on-open")),
-                                )
-                                .on_hover_text(
-                                    locale.tr(crate::i18n::message_id!(
-                                        "settings-frame-on-open-hint"
-                                    )),
-                                )
-                                .changed()
-                            {
-                                action = Some(SettingsAction::SetFrameSceneOnOpen(frame_on_open));
-                            }
-                        },
-                    );
-                    let mut double_click_focus = settings.double_click_resets_camera;
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), ROW_HEIGHT),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            if ui
-                                .checkbox(
-                                    &mut double_click_focus,
-                                    locale.tr(crate::i18n::message_id!("settings-double-click")),
-                                )
-                                .on_hover_text(
-                                    locale
-                                        .tr(crate::i18n::message_id!("settings-double-click-hint")),
-                                )
-                                .changed()
-                            {
-                                action =
-                                    Some(SettingsAction::SetDoubleClickFocus(double_click_focus));
-                            }
-                        },
-                    );
+                    if let Some(frame_on_open) = checkbox_row(
+                        ui,
+                        &locale.tr(crate::i18n::message_id!("settings-frame-on-open")),
+                        Some(locale.tr(crate::i18n::message_id!(
+                            "settings-frame-on-open-hint"
+                        ))),
+                        settings.frame_scene_on_open,
+                    ) {
+                        action = Some(SettingsAction::SetFrameSceneOnOpen(frame_on_open));
+                    }
+                    if let Some(double_click_focus) = checkbox_row(
+                        ui,
+                        &locale.tr(crate::i18n::message_id!("settings-double-click")),
+                        Some(locale.tr(crate::i18n::message_id!(
+                            "settings-double-click-hint"
+                        ))),
+                        settings.double_click_resets_camera,
+                    ) {
+                        action = Some(SettingsAction::SetDoubleClickFocus(double_click_focus));
+                    }
                     slider_f32_row(
                         ui,
                         &locale.tr(crate::i18n::message_id!("settings-orbit")),
@@ -308,51 +267,30 @@ pub(in crate::app) fn settings_popup(
                         ui,
                         &locale.tr(crate::i18n::message_id!("settings-section-mesh")),
                     );
-                    let mut remember_brush = settings.remember_sculpt_brush;
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), ROW_HEIGHT),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            if ui
-                                .checkbox(
-                                    &mut remember_brush,
-                                    locale.tr(crate::i18n::message_id!("settings-remember-brush")),
-                                )
-                                .on_hover_text(
-                                    locale.tr(crate::i18n::message_id!(
-                                        "settings-remember-brush-hint"
-                                    )),
-                                )
-                                .changed()
-                            {
-                                action =
-                                    Some(SettingsAction::SetRememberSculptBrush(remember_brush));
-                            }
-                        },
-                    );
+                    if let Some(remember_brush) = checkbox_row(
+                        ui,
+                        &locale.tr(crate::i18n::message_id!("settings-remember-brush")),
+                        Some(locale.tr(crate::i18n::message_id!(
+                            "settings-remember-brush-hint"
+                        ))),
+                        settings.remember_sculpt_brush,
+                    ) {
+                        action = Some(SettingsAction::SetRememberSculptBrush(remember_brush));
+                    }
 
                     section_rule(ui);
                     section_label(
                         ui,
                         &locale.tr(crate::i18n::message_id!("settings-section-updates")),
                     );
-                    let mut check_on_start = settings.update_check_on_start;
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), ROW_HEIGHT),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            if ui
-                                .checkbox(
-                                    &mut check_on_start,
-                                    locale.tr(crate::i18n::message_id!("settings-check-auto")),
-                                )
-                                .changed()
-                            {
-                                action =
-                                    Some(SettingsAction::SetUpdateCheckOnStart(check_on_start));
-                            }
-                        },
-                    );
+                    if let Some(check_on_start) = checkbox_row(
+                        ui,
+                        &locale.tr(crate::i18n::message_id!("settings-check-auto")),
+                        None,
+                        settings.update_check_on_start,
+                    ) {
+                        action = Some(SettingsAction::SetUpdateCheckOnStart(check_on_start));
+                    }
                     update::update_row(ui, update_status, locale, &mut action);
                 });
 
@@ -444,12 +382,35 @@ fn section_rule(ui: &mut egui::Ui) {
     ui.add_space(1.0);
 }
 
+/// Checkbox on a fixed-height row; returns the new value when it changes.
+fn checkbox_row(ui: &mut egui::Ui, label: &str, hint: Option<String>, value: bool) -> Option<bool> {
+    let mut value = value;
+    let mut changed = None;
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), ROW_HEIGHT),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            let mut response = ui.checkbox(&mut value, label);
+            if let Some(hint) = hint {
+                response = response.on_hover_text(hint);
+            }
+            if response.changed() {
+                changed = Some(value);
+            }
+        },
+    );
+    changed
+}
+
 const NUMERIC_VALUE_WIDTH: f32 = 48.0;
 const SLIDER_END_ROOM: f32 = 10.0;
 const NUMERIC_LABEL_HEIGHT: f32 = 16.0;
 
 /// Numeric slider row with immediate preview.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "label, value, range, suffix, tooltip, action slot, and setter describe one row"
+)]
 fn slider_f32_row(
     ui: &mut egui::Ui,
     label: &str,
@@ -474,7 +435,10 @@ fn slider_f32_row(
 }
 
 /// Preview UI scale during drag; persist after release so widgets stay stable.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "label, value, range, suffix, tooltip, action slot, and setter describe one row"
+)]
 fn slider_row_deferred_commit(
     ui: &mut egui::Ui,
     label: &str,
@@ -497,7 +461,10 @@ fn slider_row_deferred_commit(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a row needs its label, value, range, suffix, tooltip, action slot, commit policy, and setter"
+)]
 fn slider_f32_row_inner(
     ui: &mut egui::Ui,
     label: &str,
@@ -597,7 +564,10 @@ fn scroll_behavior_key(option: ScrollBehavior) -> crate::i18n::MessageId {
 }
 
 /// Label plus right-aligned enum selector.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a row needs its label, current option, option list, labeler, action slot, and setter"
+)]
 fn segmented_row<T: Copy + PartialEq>(
     ui: &mut egui::Ui,
     locale: &LocaleManager,

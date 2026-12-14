@@ -119,6 +119,7 @@ fn mesh_editor_session_actions_apply_and_restore_every_layer() {
         assert_eq!(context.document.unsaved_edit_layer_ids, edited_ids);
     }
 }
+
 /// Object pick marks the whole layer, and Delete removes it in one history step.
 #[test]
 fn deleting_a_whole_object_removes_its_layer() {
