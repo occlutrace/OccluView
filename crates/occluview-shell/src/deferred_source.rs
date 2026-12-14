@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-/// Identity of one activation; a loader checks it before installing a result.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceToken(u64);
 
@@ -33,7 +32,6 @@ impl<S> DeferredSource<S> {
         self.generation = self.generation.wrapping_add(1);
     }
 
-    /// Stage a stream activation; returns the retired stream to release after the borrow.
     pub(crate) fn initialize_stream(&mut self, stream: S) -> Option<S> {
         self.advance_generation();
         let retired = self.pending_stream.replace(stream);

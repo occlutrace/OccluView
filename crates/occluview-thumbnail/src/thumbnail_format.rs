@@ -7,8 +7,7 @@ use occluview_formats::{FormatError, FormatKind, probe};
 
 /// Infer the format of a thumbnail render from an optional extension and bytes.
 ///
-/// `extension` may be uppercase and start with a dot; `bytes` is the whole file.
-/// [`FormatKind::Gltf`] means GLB.
+/// `extension` may be uppercase and start with a dot; `bytes` is the whole file; [`FormatKind::Gltf`] means GLB.
 ///
 /// # Errors
 /// [`FormatError::Unsupported`] when nothing matches, and for 3MF and JSON glTF.
@@ -42,7 +41,6 @@ fn unsupported(extension: &str) -> Result<FormatKind, FormatError> {
     })
 }
 
-/// Whether the first non-comment line starts with an OBJ keyword.
 fn looks_like_obj_text(bytes: &[u8]) -> bool {
     const MAX_RECORD_BYTES: usize = 4096;
     const PROBE_WINDOW_BYTES: usize = 64 * 1024;

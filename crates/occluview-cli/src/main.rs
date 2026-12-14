@@ -1,8 +1,6 @@
-//! Headless OccluView CLI: render thumbnails, convert meshes, close holes, and print
-//! mesh statistics. Each subcommand takes its file first.
+//! Headless OccluView CLI: thumbnails, conversion, hole closing, and mesh statistics;
 //!
 //! `stdout` carries results and usage; `stderr` carries progress, warnings, and errors.
-//! Exit status is 0 on success and 1 on failure.
 
 // CLI tool: stdout and stderr are its output.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -29,7 +27,6 @@ fn main() {
     std::process::exit(exit_code);
 }
 
-/// Initialize diagnostics on stderr at `warn`, overridable with `RUST_LOG`.
 fn install_tracing() {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn"));

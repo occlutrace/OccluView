@@ -9,7 +9,6 @@ use super::native_mesh::manifold_from_closed_shell;
 use super::solid_compose::{subtract_contained_voids, union_overlapping_clusters};
 use super::{invalid_input, position_bounds, RobustCsgError, RobustMesh};
 
-/// Positions after merging coincident vertices, with remapped triangles.
 type CanonicalMesh = (Vec<[f64; 3]>, Vec<[u64; 3]>);
 
 #[derive(Clone)]
@@ -183,7 +182,6 @@ fn extract_shell(
     })
 }
 
-/// Merges bit-identical positions, folding `-0.0` into `+0.0`.
 fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError> {
     let mut positions = Vec::new();
     let mut position_ids = BTreeMap::new();
@@ -226,7 +224,6 @@ fn canonicalize_mesh(mesh: &RobustMesh) -> Result<CanonicalMesh, RobustCsgError>
     ))
 }
 
-/// Union outward shells and subtract contained voids.
 pub(super) fn build_oriented_solids(shells: &[Shell]) -> Result<Vec<Manifold>, RobustCsgError> {
     let mut additives = Vec::new();
     let mut voids = Vec::new();

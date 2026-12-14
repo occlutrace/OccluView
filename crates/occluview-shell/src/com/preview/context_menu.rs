@@ -71,7 +71,6 @@ impl PreviewHandler {
                 }
                 PreviewMenuEntry::Command(command) => {
                     let command = *command;
-                    // A stream attachment has no path the desktop application could open.
                     if (command == PreviewMenuCommand::Open && !can_open)
                         || (command != PreviewMenuCommand::Open && !has_scene)
                     {
@@ -139,7 +138,6 @@ impl PreviewHandler {
             let _ = unsafe { DeleteObject(HGDIOBJ(bitmap.0)) };
         }
 
-        // Unload can destroy the window during the modal pump; act only if it points here.
         if !window_owns_handler(hwnd, std::ptr::from_ref(self)) {
             return;
         }

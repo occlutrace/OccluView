@@ -44,7 +44,6 @@ pub fn probe(extension: Option<&str>, magic: &[u8]) -> Result<FormatKind, Format
         if &magic[..4] == b"glTF" {
             return Ok(FormatKind::Gltf);
         }
-        // ZIP local-file magic, shared by 3MF packages.
         if magic[..4] == [0x50, 0x4B, 0x03, 0x04] {
             return Ok(FormatKind::Threemf);
         }

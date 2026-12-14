@@ -46,7 +46,6 @@ pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
 
 pub(super) struct TrimmedRim {
     pub(super) vertices: Vec<usize>,
-    /// Faces in the input mesh removed with this rim.
     pub(super) removed_faces: Vec<usize>,
 }
 

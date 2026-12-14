@@ -1,5 +1,4 @@
-//! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records.
-//! Refuses trailing bytes and partial records; tolerates an overstated count.
+//! Binary STL reader: 80-byte header, LE `u32` count, then 50-byte records; refuses trailing or partial data and tolerates an overstated count.
 
 use super::ESTIMATED_BYTES_PER_TRIANGLE;
 use crate::error::FormatError;
@@ -85,7 +84,6 @@ pub(super) fn read_admitted(
     read_triangles(bytes, triangle_count, shading)
 }
 
-/// Decode one 50-byte record into its normal and three vertices.
 fn decode_triangle_record(bytes: &[u8], start: usize) -> Result<(Vec3, [Vec3; 3]), FormatError> {
     let rec = bytes
         .get(start..start + TRIANGLE_SIZE)
@@ -165,7 +163,6 @@ fn check_geometry_memory(count: usize, source_bytes: usize) -> Result<(), Format
     crate::memory::check_estimate(source_bytes.saturating_add(geometry_bytes))
 }
 
-/// Source bytes plus the declared count's per-triangle estimate.
 pub(super) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     if bytes.len() < FIRST_TRIANGLE_OFFSET {
         return Ok(u64::try_from(bytes.len()).unwrap_or(u64::MAX));

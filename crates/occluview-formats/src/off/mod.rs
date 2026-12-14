@@ -1,7 +1,7 @@
 //! OFF reader: ASCII OFF and `OFF BINARY`.
 //!
-//! Both readers fan-triangulate polygons with more than three corners, skip faces with
-//! fewer than three, and reject bytes after the declared elements.
+//! Fan-triangulates larger polygons, skips faces with fewer than three corners, and
+//! rejects bytes after the declared elements.
 
 // Counts and coordinates are bounded by the admitted input before casting.
 #![allow(clippy::cast_possible_truncation)]
@@ -17,7 +17,6 @@ use self::ascii::read_ascii;
 use self::binary::read_binary;
 use crate::error::FormatError;
 
-/// Cap a declared element count at what `available_bytes` can hold; bounds the reservation only.
 fn bounded_capacity<T>(declared: usize, available_bytes: usize) -> usize {
     declared.min(available_bytes / size_of::<T>().max(1))
 }

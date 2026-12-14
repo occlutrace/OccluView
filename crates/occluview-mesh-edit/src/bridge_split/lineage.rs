@@ -1,6 +1,5 @@
-//! Source lineage for clipped bridge parts.
-//!
-//! Each emitted triangle corner maps to the canonical corner or edge it came from.
+//! Source lineage for clipped bridge parts; each emitted triangle corner maps to the
+//! canonical corner or edge it came from.
 
 use std::collections::{BTreeMap, BTreeSet};
 

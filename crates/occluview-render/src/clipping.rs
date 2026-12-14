@@ -3,8 +3,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3: a 32-byte buffer
-/// where `dot(p, normal) - distance < 0` is cut away.
+/// Half-space clip plane mirroring the WGSL `ClipPlane` at group 3; `dot(p, normal) - distance < 0` is cut away.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Pod, Zeroable)]
 pub struct ClipPlane {
@@ -29,8 +28,7 @@ impl ClipPlane {
         }
     }
 
-    /// Enable a plane from an unnormalized `normal`; `distance` is along the normalized
-    /// normal. A near-zero normal falls back to `+Z`.
+    /// Enable a plane from an unnormalized `normal`; `distance` is along the normalized normal, and a near-zero normal falls back to `+Z`.
     #[must_use]
     pub fn new(normal: [f32; 3], distance: f32) -> Self {
         let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
@@ -74,8 +72,7 @@ impl Default for CutViewSpec {
     }
 }
 
-/// Square cap of side `2 * half_extent` in `plane`, centered on the projection of
-/// `center`, as four vertices and two triangles. `plane.normal` must be unit length.
+/// Square cap of side `2 * half_extent` in `plane`, centered on `center`'s projection; `plane.normal` must be unit length.
 #[must_use]
 pub fn cap_quad(
     plane: &ClipPlane,
