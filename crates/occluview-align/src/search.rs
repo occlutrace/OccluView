@@ -5,11 +5,11 @@
 use glam::DQuat;
 
 use crate::registration::{register, SearchResult};
+use crate::search_input::{AlignmentInput, AlignmentInputError, InputField, SearchSettings};
 use crate::search_result::{
-    AlignmentCandidate, AlignmentInput, AlignmentInputError, AlignmentSearchResult,
-    CandidateEvidence, CandidateId, Completion, Confidence, EvidenceReason, FamilyEvidence,
-    InputCheck, InputField, Metric, RefinementTermination, SearchProvenance, SearchSettings,
-    SearchWork, SeedOrigin,
+    AlignmentCandidate, AlignmentSearchResult, CandidateEvidence, CandidateId, Completion,
+    Confidence, EvidenceReason, FamilyEvidence, InputCheck, Metric, RefinementTermination,
+    SearchProvenance, SearchWork, SeedOrigin,
 };
 use crate::{Rigid, SearchControl};
 
