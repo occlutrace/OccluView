@@ -4,9 +4,9 @@ use super::commands::SplitSide;
 use super::id::PaneId;
 use eframe::egui::{pos2, vec2, Rect};
 
-const MIN_RATIO: f32 = 0.05;
-const MAX_RATIO: f32 = 0.95;
-const DEFAULT_RATIO: f32 = 0.5;
+pub(super) const MIN_RATIO: f32 = 0.05;
+pub(super) const MAX_RATIO: f32 = 0.95;
+pub(super) const DEFAULT_RATIO: f32 = 0.5;
 /// Width fraction from each outer edge that creates a new scene on release.
 const EDGE_DROP_ZONE_FRACTION: f32 = 0.4;
 
@@ -25,6 +25,8 @@ pub(super) fn edge_drop_band(workspace_rect: Rect, side: SplitSide) -> Rect {
     }
 }
 
+/// Requested pane arrangement: one pane, or two panes at a stored width ratio.
+/// `effective_rects` may show a single pane while the frame is too narrow for both.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum WorkspaceLayout {
     Single {
@@ -73,7 +75,7 @@ impl WorkspaceLayout {
     }
 
     /// Replace a single layout with `active_pane`; returns whether the layout changed.
-    pub(crate) fn collapse_to_active_pane(&mut self, active_pane: PaneId) -> bool {
+    pub(super) fn collapse_to_active_pane(&mut self, active_pane: PaneId) -> bool {
         let Self::Single { pane } = self else {
             return false;
         };
@@ -87,7 +89,7 @@ impl WorkspaceLayout {
     /// Pane rectangles for this frame; a narrow frame falls back to the active pane without changing `self`.
     /// The rectangle and both constraint values are sanitized against non-finite and negative values.
     #[must_use]
-    pub(crate) fn effective_rects(
+    pub(super) fn effective_rects(
         self,
         available: Rect,
         active_pane: PaneId,
@@ -139,29 +141,20 @@ impl WorkspaceLayout {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct LayoutConstraints {
-    pub(crate) divider_width: f32,
-    pub(crate) minimum_pane_width: f32,
-}
-
-impl Default for LayoutConstraints {
-    fn default() -> Self {
-        Self {
-            divider_width: 8.0,
-            minimum_pane_width: 320.0,
-        }
-    }
+pub(super) struct LayoutConstraints {
+    pub(super) divider_width: f32,
+    pub(super) minimum_pane_width: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct PaneRect {
-    pub(crate) pane: PaneId,
-    pub(crate) rect: Rect,
+pub(super) struct PaneRect {
+    pub(super) pane: PaneId,
+    pub(super) rect: Rect,
 }
 
 /// Frame geometry, which falls back to one pane when the width is too small.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum EffectiveLayout {
+pub(super) enum EffectiveLayout {
     Single {
         pane: PaneId,
         rect: Rect,
@@ -175,7 +168,7 @@ pub(crate) enum EffectiveLayout {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SingleViewReason {
+pub(super) enum SingleViewReason {
     Requested,
     InsufficientWidth,
 }
@@ -346,5 +339,32 @@ mod tests {
             left.width() >= workspace.width() * 0.35,
             "the create target must be far wider than a sliver: {left:?}"
         );
+    }
+
+    #[test]
+    fn non_finite_and_negative_frame_inputs_are_sanitized_before_layout() {
+        let layout = WorkspaceLayout::side_by_side(pane(1), pane(2), 0.5).unwrap();
+        let frame = layout.effective_rects(
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(f32::NAN, 400.0)),
+            pane(1),
+            LayoutConstraints {
+                divider_width: f32::NAN,
+                minimum_pane_width: -320.0,
+            },
+        );
+        let EffectiveLayout::SideBySide {
+            left,
+            divider,
+            right,
+        } = frame
+        else {
+            panic!("zero width after sanitation still yields the requested split");
+        };
+        for rect in [left.rect, divider, right.rect] {
+            assert!(rect.left().is_finite() && rect.right().is_finite(), "{rect:?}");
+            assert!(rect.width() >= 0.0 && rect.height() >= 0.0, "{rect:?}");
+        }
+        assert_eq!(left.rect.left(), 0.0, "a NaN origin becomes zero");
+        assert_eq!(left.rect.width(), 0.0, "a NaN width becomes zero");
     }
 }

@@ -7,7 +7,7 @@ use super::commands::{LayerDragPayload, LayerDropTarget, WorkspaceCommand};
 use super::history::{WorkspaceHistory, WorkspaceHistoryHandle};
 use super::id::{IdAllocator, PaneId, SceneId, SceneKey};
 use super::input::{InputArbiter, PaneTarget};
-use super::layout::WorkspaceLayout;
+use super::layout::{DEFAULT_RATIO, WorkspaceLayout};
 use super::session::{SceneSession, SceneSummary};
 use crate::live_viewport::SharedLiveViewport;
 
@@ -115,7 +115,7 @@ impl WorkspaceState {
         WorkspaceLayout::SideBySide {
             left: left.pane,
             right: right.pane,
-            ratio: 0.5,
+            ratio: DEFAULT_RATIO,
         }
     }
 }
