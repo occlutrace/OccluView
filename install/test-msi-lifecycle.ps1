@@ -505,6 +505,14 @@ function Assert-LegacyPreviewHostRegistration {
     Assert-Equals (Get-RegistryNamedValue "HKLM:\Software\Classes\CLSID\$previewClsid" "AppID") $prevhostAppId "legacy preview CLSID AppID"
 }
 
+# A second preview smoke in the same session must reuse the compiled type.
+function Assert-PreviewSmokeReentry {
+    $output = & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid 6>&1 | Out-String
+    if ($output -notmatch "Preview smoke:") {
+        throw "Second preview smoke in one session produced no 'Preview smoke:' line."
+    }
+}
+
 function Assert-UninstalledRegistry {
     Assert-PathAbsent $installDir
     Assert-PathAbsent $startMenuDir
@@ -593,6 +601,7 @@ try {
     }
     & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
     & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -PreviewClsid $previewClsid
+    Assert-PreviewSmokeReentry
     $productCode = Assert-OneInstalledProduct
     if ($null -ne $legacyProductCode -and $productCode -eq $legacyProductCode) {
         throw "Legacy MSI upgrade kept product code $productCode instead of completing a major upgrade."

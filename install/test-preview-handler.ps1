@@ -1,3 +1,7 @@
+# Windows Shell preview handler smoke test. Exercises the file, stream and
+# shell-item initialization routes in-process and the file and stream routes
+# through the low-integrity Prevhost surrogate. Requires the registered shell DLL.
+# Usage: .\test-preview-handler.ps1 [-PreviewClsid <clsid>] [-SamplePath <file>]
 [CmdletBinding()]
 param(
     [string]$SamplePath = "",
@@ -57,6 +61,8 @@ function New-SmokeStl {
     return $path
 }
 
+# Add-Type keeps one type per name per session; the MSI lifecycle test runs this script twice.
+if (-not ("OccluViewShellPreviewSmoke" -as [type])) {
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -82,6 +88,7 @@ public static class OccluViewShellPreviewSmoke
     private const int SW_SHOWNOACTIVATE = 4;
     private const uint WM_KEYDOWN = 0x0100;
     private const uint VK_F6 = 0x75;
+    private const uint STGM_READ_SHARE_DENY_WRITE = 0x00000020; // STGM_READ with STGM_SHARE_DENY_WRITE
 
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT
@@ -424,9 +431,8 @@ public static class OccluViewShellPreviewSmoke
             "Prevhost file first frame");
     }
 
-    // Explorer initializes preview handlers with IStream. Keep this separate
-    // from the file probe so both initialization contracts cross the actual
-    // low-integrity Prevhost boundary before a package is accepted.
+    // Explorer prefers IInitializeWithStream and falls back to a file or shell
+    // item. This probe runs the stream route across the Prevhost boundary.
     public static string ProbePrevhostStream(
         string previewClsid,
         string path,
@@ -483,7 +489,7 @@ public static class OccluViewShellPreviewSmoke
                 var initialRect = new RECT { left = 0, top = 0, right = width, bottom = height };
                 if (useStream)
                 {
-                    int streamHr = SHCreateStreamOnFileEx(path, 0x00000020, 0, false, null, out stream);
+                    int streamHr = SHCreateStreamOnFileEx(path, STGM_READ_SHARE_DENY_WRITE, 0, false, null, out stream);
                     if (streamHr < 0 || stream == null)
                     {
                         Marshal.ThrowExceptionForHR(streamHr);
@@ -584,6 +590,36 @@ public static class OccluViewShellPreviewSmoke
         bool useStream,
         int holdOpenMilliseconds)
     {
+        return ProbeInProcess(
+            previewClsid,
+            path,
+            width,
+            height,
+            resizeWidth,
+            resizeHeight,
+            useStream ? InitRoute.Stream : InitRoute.File,
+            holdOpenMilliseconds,
+            true);
+    }
+
+    private enum InitRoute
+    {
+        File,
+        Stream,
+        Item
+    }
+
+    private static string ProbeInProcess(
+        string previewClsid,
+        string path,
+        int width,
+        int height,
+        int resizeWidth,
+        int resizeHeight,
+        InitRoute route,
+        int holdOpenMilliseconds,
+        bool checkReleaseWithoutUnload)
+    {
         string result = null;
         Exception failure = null;
 
@@ -592,6 +628,7 @@ public static class OccluViewShellPreviewSmoke
             IntPtr parent = IntPtr.Zero;
             object instance = null;
             object stream = null;
+            IShellItem item = null;
             bool coInitialized = false;
             var coinit = CoInitializeEx(IntPtr.Zero, COINIT_APARTMENTTHREADED);
             if (coinit < 0)
@@ -615,19 +652,7 @@ public static class OccluViewShellPreviewSmoke
                 var preview = (IPreviewHandler)instance;
 
                 var initialRect = new RECT { left = 0, top = 0, right = width, bottom = height };
-                if (useStream)
-                {
-                    int streamHr = SHCreateStreamOnFileEx(path, 0x00000020, 0, false, null, out stream);
-                    if (streamHr < 0 || stream == null)
-                    {
-                        Marshal.ThrowExceptionForHR(streamHr);
-                    }
-                    ((IInitializeWithStream)instance).Initialize(stream, 0);
-                }
-                else
-                {
-                    ((IInitializeWithFile)instance).Initialize(path, 0);
-                }
+                InitializeInProcess(preview, route, path, ref stream, ref item);
                 preview.SetWindow(parent, ref initialRect);
                 preview.DoPreview();
 
@@ -697,54 +722,46 @@ public static class OccluViewShellPreviewSmoke
                     throw new InvalidOperationException("Preview handler left the child preview window alive after Unload.");
                 }
 
-                // Unload is host etiquette, not a COM requirement, and a host
-                // that skips it -- or that releases from inside a modal loop
-                // the handler itself is pumping -- must not leave a child
-                // window pointing at a freed object. Build a second handler,
-                // give it a window, release it WITHOUT Unload, and check the
-                // child is gone.
-                object orphan = CreateInProcessPreviewHandler(previewClsid);
-                try
+                if (checkReleaseWithoutUnload)
                 {
-                    var orphanPreview = (IPreviewHandler)orphan;
-                    if (useStream)
+                    // Unload is host etiquette, not a COM requirement, and a host
+                    // that skips it -- or that releases from inside a modal loop
+                    // the handler itself is pumping -- must not leave a child
+                    // window pointing at a freed object. Build a second handler,
+                    // give it a window, release it WITHOUT Unload, and check the
+                    // child is gone.
+                    object orphan = CreateInProcessPreviewHandler(previewClsid);
+                    try
                     {
-                        object orphanStream;
-                        int orphanHr = SHCreateStreamOnFileEx(path, 0x00000020, 0, false, null, out orphanStream);
-                        if (orphanHr < 0 || orphanStream == null)
+                        var orphanPreview = (IPreviewHandler)orphan;
+                        object orphanStream = null;
+                        IShellItem orphanItem = null;
+                        InitializeInProcess(orphanPreview, route, path, ref orphanStream, ref orphanItem);
+                        var orphanRect = new RECT { left = 0, top = 0, right = width, bottom = height };
+                        orphanPreview.SetWindow(parent, ref orphanRect);
+                        orphanPreview.DoPreview();
+                        var orphanChild = FindWindowExW(parent, IntPtr.Zero, PreviewChildClass, null);
+                        if (orphanChild == IntPtr.Zero)
                         {
-                            Marshal.ThrowExceptionForHR(orphanHr);
+                            throw new InvalidOperationException("Second preview handler created no child window.");
                         }
-                        ((IInitializeWithStream)orphan).Initialize(orphanStream, 0);
-                    }
-                    else
-                    {
-                        ((IInitializeWithFile)orphan).Initialize(path, 0);
-                    }
-                    var orphanRect = new RECT { left = 0, top = 0, right = width, bottom = height };
-                    orphanPreview.SetWindow(parent, ref orphanRect);
-                    orphanPreview.DoPreview();
-                    var orphanChild = FindWindowExW(parent, IntPtr.Zero, PreviewChildClass, null);
-                    if (orphanChild == IntPtr.Zero)
-                    {
-                        throw new InvalidOperationException("Second preview handler created no child window.");
-                    }
-                    Marshal.FinalReleaseComObject(orphan);
-                    orphan = null;
-                    if (IsWindow(orphanChild))
-                    {
-                        throw new InvalidOperationException("Release without Unload left the child preview window alive, pointing at a freed COM object.");
-                    }
-                }
-                finally
-                {
-                    if (orphan != null && Marshal.IsComObject(orphan))
-                    {
                         Marshal.FinalReleaseComObject(orphan);
+                        orphan = null;
+                        if (IsWindow(orphanChild))
+                        {
+                            throw new InvalidOperationException("Release without Unload left the child preview window alive, pointing at a freed COM object.");
+                        }
+                    }
+                    finally
+                    {
+                        if (orphan != null && Marshal.IsComObject(orphan))
+                        {
+                            Marshal.FinalReleaseComObject(orphan);
+                        }
                     }
                 }
 
-                result = (useStream ? "stream " : "file ")
+                result = (route == InitRoute.Item ? "item " : (route == InitRoute.Stream ? "stream " : "file "))
                     + width + "x" + height + " -> " + resizeWidth + "x" + resizeHeight
                     + " child " + PreviewChildClass
                     + " initial[" + initialFrame.Summary() + "]"
@@ -757,6 +774,10 @@ public static class OccluViewShellPreviewSmoke
             }
             finally
             {
+                if (item != null && Marshal.IsComObject(item))
+                {
+                    Marshal.FinalReleaseComObject(item);
+                }
                 if (stream != null && Marshal.IsComObject(stream))
                 {
                     Marshal.FinalReleaseComObject(stream);
@@ -779,7 +800,7 @@ public static class OccluViewShellPreviewSmoke
         thread.SetApartmentState(ApartmentState.STA);
         thread.IsBackground = true;
         thread.Start();
-        JoinOrThrow(thread, "preview");
+        JoinOrThrow(thread, route == InitRoute.Item ? "shell-item preview" : "preview");
 
         if (failure != null)
         {
@@ -801,153 +822,48 @@ public static class OccluViewShellPreviewSmoke
         int resizeWidth,
         int resizeHeight)
     {
-        string result = null;
-        Exception failure = null;
+        return ProbeInProcess(
+            previewClsid,
+            path,
+            width,
+            height,
+            resizeWidth,
+            resizeHeight,
+            InitRoute.Item,
+            0,
+            false);
+    }
 
-        var thread = new Thread(() =>
+    private static void InitializeInProcess(
+        IPreviewHandler preview,
+        InitRoute route,
+        string path,
+        ref object stream,
+        ref IShellItem item)
+    {
+        switch (route)
         {
-            IntPtr parent = IntPtr.Zero;
-            object instance = null;
-            IShellItem item = null;
-            bool coInitialized = false;
-            var coinit = CoInitializeEx(IntPtr.Zero, COINIT_APARTMENTTHREADED);
-            if (coinit < 0)
-            {
-                Marshal.ThrowExceptionForHR(coinit);
-            }
-            coInitialized = true;
-
-            try
-            {
-                parent = CreateWindowExW(0, "Static", "OccluViewPreviewSmoke", WS_POPUP | WS_VISIBLE, 0, 0, width, height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-                if (parent == IntPtr.Zero)
+            case InitRoute.File:
+                ((IInitializeWithFile)preview).Initialize(path, 0);
+                break;
+            case InitRoute.Stream:
+                int streamHr = SHCreateStreamOnFileEx(path, STGM_READ_SHARE_DENY_WRITE, 0, false, null, out stream);
+                if (streamHr < 0 || stream == null)
                 {
-                    throw new InvalidOperationException("CreateWindowExW failed for preview smoke host parent window.");
+                    Marshal.ThrowExceptionForHR(streamHr);
                 }
-                ShowWindow(parent, SW_SHOWNOACTIVATE);
-                UpdateWindow(parent);
-
-                instance = CreateInProcessPreviewHandler(previewClsid);
-
-                var preview = (IPreviewHandler)instance;
-                var initialRect = new RECT { left = 0, top = 0, right = width, bottom = height };
+                ((IInitializeWithStream)preview).Initialize(stream, 0);
+                break;
+            case InitRoute.Item:
                 Guid shellItemIid = typeof(IShellItem).GUID;
                 SHCreateShellItemFromParsingName(path, IntPtr.Zero, ref shellItemIid, out item);
                 if (item == null)
                 {
                     throw new InvalidOperationException("SHCreateItemFromParsingName returned a null shell item.");
                 }
-                ((IInitializeWithItem)instance).Initialize(item, 0);
-                preview.SetWindow(parent, ref initialRect);
-                preview.DoPreview();
-
-                var child = FindWindowExW(parent, IntPtr.Zero, PreviewChildClass, null);
-                if (child == IntPtr.Zero)
-                {
-                    throw new InvalidOperationException("Preview handler created no child preview window.");
-                }
-
-                if (!UpdateWindow(child))
-                {
-                    throw new InvalidOperationException("UpdateWindow failed for initial preview child.");
-                }
-
-                EnsurePreviewChild(child, width, height, "initial preview host size");
-
-                preview.SetFocus();
-                var focused = preview.QueryFocus();
-                if (focused == IntPtr.Zero)
-                {
-                    throw new InvalidOperationException("Preview handler QueryFocus returned a null HWND after SetFocus.");
-                }
-                if (focused != child)
-                {
-                    throw new InvalidOperationException("Preview handler QueryFocus returned the wrong HWND after SetFocus. Expected " + child + ", got " + focused + ".");
-                }
-
-                var accelerator = new MSG
-                {
-                    hwnd = child,
-                    message = WM_KEYDOWN,
-                    wParam = new IntPtr(VK_F6),
-                    lParam = IntPtr.Zero,
-                    time = 0,
-                    pt = new POINT { x = 0, y = 0 },
-                    lPrivate = 0
-                };
-                int translateResult = preview.TranslateAccelerator(ref accelerator);
-                if (translateResult != 1)
-                {
-                    throw new InvalidOperationException("Preview handler TranslateAccelerator returned " + translateResult + " instead of S_FALSE.");
-                }
-
-                var resizedRect = new RECT { left = 0, top = 0, right = resizeWidth, bottom = resizeHeight };
-                preview.SetRect(ref resizedRect);
-                if (!UpdateWindow(child))
-                {
-                    throw new InvalidOperationException("UpdateWindow failed for resized preview child.");
-                }
-
-                EnsurePreviewChild(child, resizeWidth, resizeHeight, "resized preview host size");
-
-                var initialFrame = WaitForVisibleFrame(child, "initial resized preview frame");
-                var orbitFrame = OrbitPreview(child, resizeWidth, resizeHeight, initialFrame);
-                var zoomFrame = ZoomPreview(child, orbitFrame);
-
-                preview.Unload();
-
-                if (IsWindow(child))
-                {
-                    throw new InvalidOperationException("Preview handler left the child preview window alive after Unload.");
-                }
-
-                result = "item "
-                    + width + "x" + height + " -> " + resizeWidth + "x" + resizeHeight
-                    + " child " + PreviewChildClass
-                    + " initial[" + initialFrame.Summary() + "]"
-                    + " orbit[" + orbitFrame.Summary() + "]"
-                    + " zoom[" + zoomFrame.Summary() + "]";
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-            finally
-            {
-                if (item != null && Marshal.IsComObject(item))
-                {
-                    Marshal.FinalReleaseComObject(item);
-                }
-                if (instance != null && Marshal.IsComObject(instance))
-                {
-                    Marshal.FinalReleaseComObject(instance);
-                }
-                if (parent != IntPtr.Zero && IsWindow(parent))
-                {
-                    DestroyWindow(parent);
-                }
-                if (coInitialized)
-                {
-                    CoUninitialize();
-                }
-            }
-        });
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.IsBackground = true;
-        thread.Start();
-        JoinOrThrow(thread, "shell-item preview");
-
-        if (failure != null)
-        {
-            throw new InvalidOperationException("Preview smoke failed: " + failure, failure);
+                ((IInitializeWithItem)preview).Initialize(item, 0);
+                break;
         }
-
-        if (result == null)
-        {
-            throw new InvalidOperationException("Preview smoke produced no result.");
-        }
-        return result;
     }
 
     private static IntPtr WaitForPreviewChild(IntPtr parent, string label)
@@ -1344,6 +1260,7 @@ public static class OccluViewShellPreviewSmoke
     }
 }
 "@
+}
 
 if ([string]::IsNullOrWhiteSpace($SamplePath)) {
     $SamplePath = New-SmokeStl
