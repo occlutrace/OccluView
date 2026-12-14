@@ -2,11 +2,10 @@
 //! cap may read, its map back into the scan, and the unmarked pieces left inside
 //! a rim.
 
-use std::collections::HashMap;
-
 use glam::Vec3;
 
 use super::CappedSurface;
+use crate::holes_walk::DirectedEdgeOwners;
 use crate::topology::canonical_position_key;
 use crate::{EditVertex, FaceSelection, MeshEditBuffers};
 
@@ -88,6 +87,45 @@ fn corners_of(mesh: &MeshEditBuffers, wanted: impl Iterator<Item = bool>) -> Vec
     corners
 }
 
+/// Position of a mesh vertex; `NaN` when the index is out of range.
+pub(super) fn vertex_position_or_nan(mesh: &MeshEditBuffers, vertex: usize) -> Vec3 {
+    mesh.vertices
+        .get(vertex)
+        .map_or(Vec3::NAN, |vertex| Vec3::from_array(vertex.position))
+}
+
+/// Bounding box of the marked faces, grown by [`MARK_REACH_MEAN_EDGES`] plus
+/// [`EDGE_RINGS`] mean marked edge lengths; unbounded when that growth is not
+/// positive and finite.
+fn marked_box(mesh: &MeshEditBuffers, marked: &[bool]) -> (Vec3, Vec3) {
+    let corners = mesh.indices.as_chunks::<3>().0;
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    let (mut edge_sum, mut edge_count) = (0.0_f64, 0.0_f64);
+    for (triangle, _) in corners.iter().zip(marked).filter(|(_, &marked)| marked) {
+        let points = triangle.map(|vertex| vertex_position_or_nan(mesh, vertex as usize));
+        for (corner, point) in points.iter().enumerate() {
+            // `f32::min`/`f32::max` ignore a NaN corner, so it does not grow the box.
+            lo = lo.min(*point);
+            hi = hi.max(*point);
+            let length = point.distance(points[(corner + 1) % 3]);
+            if length.is_finite() {
+                edge_sum += f64::from(length);
+                edge_count += 1.0;
+            }
+        }
+    }
+    // The mean edge length only scales the box margin, so f32 is enough here.
+    #[allow(clippy::cast_possible_truncation)]
+    let mean_edge = (edge_sum / edge_count.max(1.0)) as f32;
+    let mut margin = mean_edge * (MARK_REACH_MEAN_EDGES + f32::from(EDGE_RINGS));
+    // A zero or non-finite margin cannot guarantee ring support; an unbounded margin
+    // admits every face with a finite corner.
+    if !(margin.is_finite() && margin > 0.0) {
+        margin = f32::INFINITY;
+    }
+    (lo - margin, hi + margin)
+}
+
 /// A mesh cut out around a selection: the marked faces and the surface within a
 /// cap's reach, kept with the map back into the source mesh.
 pub(super) struct MarkedRegion {
@@ -108,42 +146,14 @@ impl MarkedRegion {
     ) -> (Self, MarkedFaces) {
         let corners = mesh.indices.as_chunks::<3>().0;
         let marked = selection.as_slice();
-        let position = |vertex: u32| {
-            mesh.vertices
-                .get(vertex as usize)
-                .map_or(Vec3::NAN, |vertex| Vec3::from_array(vertex.position))
-        };
-
-        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
-        let (mut edge_sum, mut edge_count) = (0.0_f64, 0.0_f64);
-        for (triangle, _) in corners.iter().zip(marked).filter(|(_, &marked)| marked) {
-            let points = triangle.map(position);
-            for (corner, point) in points.iter().enumerate() {
-                // `f32::min`/`f32::max` ignore a NaN corner, so it does not grow the box.
-                lo = lo.min(*point);
-                hi = hi.max(*point);
-                let length = point.distance(points[(corner + 1) % 3]);
-                if length.is_finite() {
-                    edge_sum += f64::from(length);
-                    edge_count += 1.0;
-                }
-            }
-        }
-        // The mean edge length only scales the box margin, so f32 is enough here.
-        #[allow(clippy::cast_possible_truncation)]
-        let mean_edge = (edge_sum / edge_count.max(1.0)) as f32;
-        let mut margin = mean_edge * (MARK_REACH_MEAN_EDGES + f32::from(EDGE_RINGS));
-        // No finite marked edge length: an unbounded margin makes every face qualify.
-        if !(margin.is_finite() && margin > 0.0) {
-            margin = f32::INFINITY;
-        }
-        let (box_lo, box_hi) = (lo - margin, hi + margin);
+        let (box_lo, box_hi) = marked_box(mesh, marked);
         let inside = |point: Vec3| point.cmpge(box_lo).all() && point.cmple(box_hi).all();
 
         let (mut triangles, mut region_marked, mut at_edge) = (Vec::new(), Vec::new(), Vec::new());
         for (index, triangle) in corners.iter().enumerate() {
             let is_marked = marked.get(index).copied().unwrap_or(false);
-            let within = triangle.map(|vertex| inside(position(vertex)));
+            let within =
+                triangle.map(|vertex| inside(vertex_position_or_nan(mesh, vertex as usize)));
             if is_marked || within.contains(&true) {
                 triangles.push(index);
                 region_marked.push(is_marked);
@@ -228,6 +238,8 @@ impl MarkedRegion {
             if !survived {
                 continue;
             }
+            // A border face keeps its scan triangle; boundary splitting can duplicate
+            // one of its corners into a vertex the scan does not have.
             match rewritten.next() {
                 Some(_) if self.at_edge[slot] => indices.extend_from_slice(triangle),
                 Some(triangle) => indices.extend(triangle.iter().map(|&local| scan_index(local))),
@@ -319,26 +331,21 @@ pub(super) struct HoleLeftovers {
     pub(super) piece_count: usize,
 }
 
-/// Unmarked pieces hanging inside one of `holes`; `mesh` must be welded. A piece is a
-/// leftover when it joins a marked face over at least one edge, stays off the region
-/// border, has at least as many open edges as joins, and lies inside one hole's box.
+/// Unmarked pieces hanging inside one of `holes`, inclusive `(lo, hi)` boxes; `mesh` must
+/// be welded and `owner_by_edge` is its directed-edge owner map. A piece is a leftover
+/// when it joins a marked face over at least one edge, stays off the region border, has
+/// at least as many open edges as joins, and lies inside one hole's box.
 pub(super) fn hole_leftovers(
     mesh: &MeshEditBuffers,
     mark: &MarkedFaces,
     holes: &[(Vec3, Vec3)],
+    owner_by_edge: &DirectedEdgeOwners,
 ) -> HoleLeftovers {
     let mut leftovers = HoleLeftovers::default();
     if holes.is_empty() {
         return leftovers;
     }
     let triangles = mesh.indices.as_chunks::<3>().0;
-    let mut owner: HashMap<(u32, u32), usize> = HashMap::with_capacity(mesh.indices.len());
-    for (face, triangle) in triangles.iter().enumerate() {
-        for side in 0..3 {
-            owner.insert((triangle[side], triangle[(side + 1) % 3]), face);
-        }
-    }
-
     let mut seen = vec![false; triangles.len()];
     for start in 0..triangles.len() {
         if seen[start] || mark.is_marked(start) {
@@ -357,10 +364,12 @@ pub(super) fn hole_leftovers(
             for side in 0..3 {
                 let corner = Vec3::from_array(mesh.vertices[triangle[side] as usize].position);
                 (lo, hi) = (lo.min(corner), hi.max(corner));
-                match owner.get(&(triangle[(side + 1) % 3], triangle[side])) {
+                match owner_by_edge
+                    .owner(triangle[(side + 1) % 3] as usize, triangle[side] as usize)
+                {
                     None => open += 1,
-                    Some(&across) if mark.is_marked(across) => joined += 1,
-                    Some(&across) => {
+                    Some(across) if mark.is_marked(across) => joined += 1,
+                    Some(across) => {
                         if !std::mem::replace(&mut seen[across], true) {
                             piece.push(across);
                         }

@@ -225,7 +225,7 @@ fn cap_rims(
                 .iter()
                 .map(|&rim| rim_box(walked_on, &walked.loops[rim].0))
                 .collect();
-            let leftovers = hole_leftovers(walked_on, mark, &holes);
+            let leftovers = hole_leftovers(walked_on, mark, &holes, &walked.owner_by_edge);
             (!leftovers.faces.is_empty()).then(|| {
                 drop_triangles(&mut kept, triangles, &leftovers.faces);
                 healed_rims += leftovers.piece_count;

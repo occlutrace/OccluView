@@ -12,7 +12,9 @@ use crate::delete_crop::crop_to_selected_faces;
 use crate::fill_holes;
 use crate::test_support::open_edge_count;
 use crate::topology::weld_soup_topology;
-use crate::{EditVertex, FaceSelection, MeshEditBuffers, MeshEditOptions, MeshTopology};
+use crate::{
+    EditVertex, FaceSelection, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshTopology,
+};
 
 fn torus(nu: usize, nv: usize, big_r: f32, small_r: f32) -> MeshEditBuffers {
     let mut vertices = Vec::with_capacity(nu * nv);
@@ -322,4 +324,20 @@ fn color_seam_fuses_into_closed_topology_instead_of_growing_membranes() {
         added < nv,
         "seam must fuse, not grow membrane walls (added {added} triangles)"
     );
+}
+
+#[test]
+fn unwelded_soup_without_healing_is_refused() {
+    let soup = explode_to_soup(&torus(150, 70, 10.0, 3.0));
+    // 150 x 70 quads, two triangles each.
+    assert_eq!(soup.triangle_count(), 21_000);
+    let options = MeshEditOptions {
+        heal_boundary_rims: false,
+        protect_scan_border: false,
+        ..MeshEditOptions::default()
+    };
+    assert!(matches!(
+        fill_holes(&soup, None, options),
+        Err(MeshEditError::InvalidOptions { .. })
+    ));
 }

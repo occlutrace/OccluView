@@ -3,7 +3,7 @@
 
 use glam::Vec3;
 
-use super::region::MarkedFaces;
+use super::region::{vertex_position_or_nan, MarkedFaces};
 use crate::holes_walk::DirectedEdgeOwners;
 use crate::MeshEditBuffers;
 
@@ -37,10 +37,7 @@ pub(super) fn mesh_without_faces(
 pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for &vertex in rim {
-        let point = mesh
-            .vertices
-            .get(vertex)
-            .map_or(Vec3::NAN, |vertex| Vec3::from_array(vertex.position));
+        let point = vertex_position_or_nan(mesh, vertex);
         (lo, hi) = (lo.min(point), hi.max(point));
     }
     (lo, hi)
@@ -173,10 +170,7 @@ fn debris_by_rim(
         goes_on[piece] |= mark.is_at_edge(face);
         loose[piece] = !goes_on[piece];
         for &vertex in triangle {
-            let point = mesh
-                .vertices
-                .get(vertex as usize)
-                .map_or(Vec3::NAN, |vertex| Vec3::from_array(vertex.position));
+            let point = vertex_position_or_nan(mesh, vertex as usize);
             boxes[piece] = (boxes[piece].0.min(point), boxes[piece].1.max(point));
         }
     }

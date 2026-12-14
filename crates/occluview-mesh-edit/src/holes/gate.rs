@@ -56,6 +56,8 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
                     marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
+                // An open chain joins the rim that owns its stop vertex, or a new slot at
+                // the region edge; `rim_counted` charges each rim's partial skip once.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
                     None if at_edge => {
@@ -108,6 +110,8 @@ pub(super) fn border_perimeter_threshold(
     (largest * BORDER_RIM_RATIO).max(diagonal * BORDER_BBOX_FRACTION)
 }
 
+/// Bounding-box diagonal of the vertices the indices reference, in millimeters; `0.0`
+/// when none is referenced or the diagonal is not finite.
 fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     let mut referenced = vec![false; mesh.vertices.len()];
     for &index in &mesh.indices {

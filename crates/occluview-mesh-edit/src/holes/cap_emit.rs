@@ -25,10 +25,13 @@ use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
 use super::earclip::ear_clip_cap;
 
-/// Rims at least this long take a shaped cap; shorter rims start with a plain lid.
+/// Rims at least this long are tried as a shaped cap first; shorter rims start with a
+/// plain lid.
 const MIN_SHAPED_LOOP: usize = 8;
 
-/// Rims longer than this skip the planar shaped base and use the membrane.
+/// Rims longer than this skip the planar shaped base and start from the 3D membrane:
+/// the planar base measures in the projection onto the rim plane, which folds for a rim
+/// spanning a large curved region.
 const MAX_PLANAR_LOOP: usize = 4096;
 
 /// Neighbor rings that give way when a vertex runs into something.
@@ -68,9 +71,9 @@ struct Rim<'a> {
 }
 
 /// Triangulate and emit one boundary loop. Candidates are tried in the order stated in
-/// the module doc; one that duplicates a surface triangle or pierces the surface is not
-/// emitted. Appends only a complete cap to `caps`; `false` when every candidate was
-/// refused.
+/// the module doc; one that duplicates a surface triangle or pierces itself or the
+/// surface is not emitted. Appends only a complete cap to `caps`; `false` when every
+/// candidate was refused.
 pub(super) fn triangulate_loop(
     context: &LoopFillContext<'_>,
     boundary_loop: &[usize],
@@ -147,7 +150,7 @@ pub(super) fn triangulate_loop(
     Ok(false)
 }
 
-/// Whether a cap doubles a surface triangle or pierces the surface.
+/// Whether a cap doubles a surface triangle or pierces itself or the surface.
 fn cap_collides(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
