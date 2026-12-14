@@ -303,14 +303,16 @@ fn whole_mesh_layer_noop_discards_snapshot_and_stays_clean() {
     let Some(token) = edit_mode.begin_layer_edit(&layer, EditModeCommand::CloseHoles) else {
         panic!("required test setup or expected result was missing");
     };
-    let apply = apply_layer_mesh_edit(&mut scene, request, None);
+    let selection = FaceSelection::new(vec![true; scene.meshes()[0].mesh.triangle_count()]);
+    let apply = apply_layer_mesh_edit(&mut scene, request, Some(&selection));
     assert!(
         apply.is_ok(),
         "closing holes on a watertight mesh must not error"
     );
-    let Ok((apply, _report)) = apply else {
+    let Ok((apply, report)) = apply else {
         panic!("required test setup or expected result was missing");
     };
+    assert!(report.is_some(), "a content no-op still returns the report");
 
     assert!(!apply.scene_changed);
     assert_eq!(scene.meshes()[0].mesh.triangle_count(), 4);
