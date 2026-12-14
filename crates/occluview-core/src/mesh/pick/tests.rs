@@ -96,3 +96,28 @@ fn the_nearest_of_two_hit_triangles_wins() {
     assert_eq!(triangle, 1, "the upper triangle is nearer the ray origin");
     assert!((point.z - 1.0).abs() < 1e-5, "hit at {point:?}");
 }
+
+#[test]
+fn an_unnormalized_direction_reports_the_same_hit() {
+    let mesh = stacked_triangles();
+    let (triangle, point) = mesh
+        .pick_ray_local(Vec3::new(0.25, 0.25, 10.0), -Vec3::Z * 5.0, |_| true)
+        .expect("both triangles are hit");
+    assert_eq!(triangle, 1, "direction scale must not change the nearest hit");
+    assert!((point.z - 1.0).abs() < 1e-5, "hit at {point:?}");
+}
+
+#[test]
+fn an_out_of_range_dirty_triangle_does_not_hide_the_tree_hit() {
+    let mesh = stacked_triangles();
+    mesh.warm_bvh();
+    let live = mesh.vertices().to_vec();
+    let (triangle, point) = mesh
+        .pick_ray_local_with_vertices(
+            LiveRayPick::new(&live, &[usize::MAX / 3], Vec3::new(0.25, 0.25, 10.0), -Vec3::Z),
+            |_| true,
+        )
+        .expect("the warm tree still hits the upper triangle");
+    assert_eq!(triangle, 1, "an out-of-range dirty ordinal must not hide tree hits");
+    assert!((point.z - 1.0).abs() < 1e-5, "hit at {point:?}");
+}

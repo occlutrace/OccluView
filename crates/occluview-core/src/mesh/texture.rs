@@ -41,3 +41,6 @@ impl MeshTexture {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

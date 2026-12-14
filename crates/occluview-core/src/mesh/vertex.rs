@@ -60,3 +60,6 @@ impl Vertex {
         self
     }
 }
+
+#[cfg(test)]
+mod tests;
