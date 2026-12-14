@@ -1,5 +1,8 @@
-//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f` and `usemtl`. A second used material
-//! is refused; `p` is not read, so a face-less file becomes a point cloud.
+//! Wavefront OBJ reader: `v`, `vn`, `vt`, `f`, and `usemtl`. A face that uses a
+//! material other than the first face's material is refused; polygons are
+//! fan-triangulated, so a concave face is approximated. `p` and free-form
+//! directives are ignored; a file without `f` becomes a point cloud of its `v`
+//! lines.
 
 use crate::error::FormatError;
 use glam::Vec3;
@@ -7,11 +10,13 @@ use occluview_core::{Mesh, MeshBuilder};
 
 mod parse;
 
-/// Read an OBJ; a malformed line or out-of-range face index errors.
+/// Read an OBJ.
 ///
 /// # Errors
-/// [`FormatError`] for malformed syntax, a face index out of range, a second
-/// material used by faces, an exceeded memory budget, or a mesh build failure.
+///
+/// [`FormatError`] for a malformed `v`, `vn`, `vt`, or `f` line, a face index
+/// out of range, a face whose material differs from the first face's, an
+/// exceeded memory budget, or a mesh build failure.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }

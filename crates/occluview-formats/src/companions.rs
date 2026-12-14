@@ -10,14 +10,22 @@ use std::path::{Path, PathBuf};
 /// Largest material library read, in bytes.
 const MAX_MATERIAL_LIBRARY_BYTES: u64 = 1 << 20;
 
+/// Material libraries tried for one OBJ, in file order. Later `mtllib` lines are
+/// ignored so a crafted file cannot force unbounded library reads.
+const MAX_MATERIAL_LIBRARIES: usize = 64;
+
 /// Largest companion image read, in bytes.
 pub(crate) const MAX_COMPANION_IMAGE_BYTES: u64 = 64 << 20;
 
 /// Image extensions tried when a mesh names no image. Matched case-insensitively.
 const SAME_STEM_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 
-/// Find and decode the texture this mesh file points at beside itself, before
-/// the mesh is read; a missing or undecodable image yields `None`.
+/// Find and decode the texture this mesh file names beside itself; a mesh with
+/// no named or same-stem image, a missing image, or an undecodable image yields
+/// `Ok(None)`.
+///
+/// # Errors
+/// [`FormatError::Deferred`] for an OBJ material property this reader cannot preserve.
 pub(crate) fn find(
     path: &Path,
     kind: LocateKind,
@@ -92,10 +100,11 @@ impl LocateKind {
 }
 
 /// The image of the material the first face uses; for an OBJ with no `usemtl`,
-/// the first library section that names an existing image.
+/// the first library section that names an existing image. At most
+/// `MAX_MATERIAL_LIBRARIES` libraries are read.
 fn material_image(directory: &Path, obj: &[u8]) -> Result<Option<PathBuf>, FormatError> {
     let used = used_face_material(obj);
-    for library in directives(obj, "mtllib") {
+    for library in directive_values(obj, "mtllib").take(MAX_MATERIAL_LIBRARIES) {
         let Some(library) = confined_path(directory, directory, &library) else {
             continue;
         };
@@ -231,30 +240,29 @@ fn used_face_material(obj: &[u8]) -> Option<String> {
 
 /// Values of `keyword` in an OBJ or MTL file, in file order. Leading `-` options
 /// are removed and whitespace inside a value is collapsed.
-fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
+fn directive_values<'a>(bytes: &'a [u8], keyword: &'a str) -> impl Iterator<Item = String> + 'a {
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    let Some(text) = std::str::from_utf8(bytes).ok() else {
-        return Vec::new();
-    };
-    let mut values = Vec::new();
-    for line in text.lines() {
-        let line = line.trim();
-        let Some(rest) = line.strip_prefix(keyword) else {
-            continue;
-        };
-        // `mtllib` must not match `mtllibfoo`.
-        if !rest.starts_with(char::is_whitespace) {
-            continue;
-        }
-        let rest = without_inline_comment(rest).trim();
-        let mut tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
-        strip_options(&mut tokens);
-        let value = tokens.join(" ").trim_matches('"').trim().to_string();
-        if !value.is_empty() {
-            values.push(value);
-        }
-    }
-    values
+    std::str::from_utf8(bytes)
+        .into_iter()
+        .flat_map(str::lines)
+        .filter_map(move |line| {
+            let line = line.trim();
+            let rest = line.strip_prefix(keyword)?;
+            // `mtllib` must not match `mtllibfoo`.
+            if !rest.starts_with(char::is_whitespace) {
+                return None;
+            }
+            let rest = without_inline_comment(rest).trim();
+            let mut tokens: Vec<&str> = rest.split_ascii_whitespace().collect();
+            strip_options(&mut tokens);
+            let value = tokens.join(" ").trim_matches('"').trim().to_string();
+            (!value.is_empty()).then_some(value)
+        })
+}
+
+/// All [`directive_values`] for `keyword`.
+fn directives(bytes: &[u8], keyword: &str) -> Vec<String> {
+    directive_values(bytes, keyword).collect()
 }
 
 /// Remove the leading `-` options and their arguments from a `map_Kd` file name.
@@ -852,6 +860,74 @@ mod tests {
         assert!(
             directives(b"mtllibfoo bar.mtl\n", "mtllib").is_empty(),
             "a keyword must not match a longer word"
+        );
+    }
+
+    #[test]
+    fn material_library_lookups_stop_after_the_cap() {
+        let directory = tempfile::tempdir().expect("directory");
+        std::fs::write(directory.path().join("atlas.png"), textured_png()).expect("image");
+        std::fs::write(directory.path().join("cap.mtl"), "newmtl used\nmap_Kd atlas.png\n")
+            .expect("MTL");
+        let mut within_cap = String::new();
+        for index in 0..MAX_MATERIAL_LIBRARIES - 1 {
+            within_cap.push_str(&format!("mtllib missing{index}.mtl\n"));
+        }
+        within_cap.push_str("mtllib cap.mtl\n");
+        assert!(
+            material_image(directory.path(), within_cap.as_bytes())
+                .expect("lookup")
+                .is_some(),
+            "the library at the cap must be read"
+        );
+        let mut past_cap = String::new();
+        for index in 0..MAX_MATERIAL_LIBRARIES {
+            past_cap.push_str(&format!("mtllib missing{index}.mtl\n"));
+        }
+        past_cap.push_str("mtllib cap.mtl\n");
+        assert!(
+            material_image(directory.path(), past_cap.as_bytes())
+                .expect("lookup")
+                .is_none(),
+            "a library past the cap must not be read"
+        );
+    }
+
+    #[test]
+    fn two_same_stem_images_attach_none() {
+        let directory = tempfile::tempdir().expect("directory");
+        std::fs::write(directory.path().join("scan.png"), textured_png()).expect("PNG");
+        std::fs::write(directory.path().join("scan.jpg"), textured_png()).expect("JPG");
+        let obj = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+        let path = directory.path().join("scan.obj");
+        std::fs::write(&path, obj).expect("OBJ");
+
+        let mut mesh = triangle();
+        attach_beside(&mut mesh, &path, LocateKind::Obj, obj).expect("companion attachment");
+        assert!(
+            mesh.texture().is_none(),
+            "two matching images must not be guessed"
+        );
+
+        std::fs::remove_file(directory.path().join("scan.jpg")).expect("remove JPG");
+        attach_beside(&mut mesh, &path, LocateKind::Obj, obj).expect("companion attachment");
+        assert!(mesh.texture().is_some(), "one matching image is used");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_material_library_symlinked_outside_the_mesh_folder_is_ignored() {
+        let directory = tempfile::tempdir().expect("directory");
+        let mesh = directory.path().join("mesh");
+        std::fs::create_dir(&mesh).expect("mesh folder");
+        let outside = tempfile::tempdir().expect("outside directory");
+        let secret = outside.path().join("secret.mtl");
+        std::fs::write(&secret, "newmtl scan\nKd 0.5 1 1\n").expect("MTL");
+        std::os::unix::fs::symlink(&secret, mesh.join("scan.mtl")).expect("link");
+        let obj = b"mtllib scan.mtl\nusemtl scan\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+        assert!(
+            material_image(&mesh, obj).expect("material lookup").is_none(),
+            "a library symlinked outside the mesh folder must not be read"
         );
     }
 }
