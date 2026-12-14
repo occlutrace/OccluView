@@ -1,7 +1,6 @@
 //! Pointer focus and gesture ownership for scene panes.
 
 use super::id::{PaneId, SceneKey};
-use occluview_core::SceneMeshId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct PaneTarget {
@@ -45,7 +44,6 @@ impl GestureKind {
 pub(crate) struct GestureOwner {
     pub(crate) target: PaneTarget,
     pub(crate) kind: GestureKind,
-    pub(crate) layer: Option<SceneMeshId>,
     start: GestureStart,
 }
 
@@ -169,7 +167,6 @@ impl InputArbiter {
         &mut self,
         target: PaneTarget,
         kind: GestureKind,
-        layer: Option<SceneMeshId>,
     ) -> PressResult {
         if !self.focused || self.pointer_is_suppressed() {
             return PressResult::Suppressed;
@@ -185,7 +182,6 @@ impl InputArbiter {
         let owner = GestureOwner {
             target,
             kind,
-            layer,
             start: GestureStart::PrimaryPress,
         };
         self.capture = Some(owner);
@@ -198,7 +194,7 @@ impl InputArbiter {
         target: PaneTarget,
         initial_ratio: f32,
     ) -> PressResult {
-        match self.primary_pressed(target, GestureKind::DividerResize, None) {
+        match self.primary_pressed(target, GestureKind::DividerResize) {
             PressResult::Begin(mut owner) => {
                 owner.start = GestureStart::DividerResize {
                     initial_ratio_bits: initial_ratio.to_bits(),
@@ -226,7 +222,6 @@ impl InputArbiter {
         let owner = GestureOwner {
             target,
             kind,
-            layer: None,
             start: GestureStart::SafeGesture,
         };
         self.capture = Some(owner);

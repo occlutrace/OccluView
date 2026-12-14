@@ -14,7 +14,7 @@ fn captured_owner(kind: GestureKind) -> crate::app::workspace::input::GestureOwn
         pane: PaneId::from_raw_for_test(1).expect("test pane key"),
     };
     let mut input = InputArbiter::new(target);
-    match input.primary_pressed(target, kind, None) {
+    match input.primary_pressed(target, kind) {
         PressResult::Begin(owner) => owner,
         other => panic!("expected captured press, got {other:?}"),
     }
@@ -44,7 +44,7 @@ fn canceling_manual_alignment_restores_pose_and_clears_pointer_state() {
     scene.tools.align.drag_pose_changed = true;
     scene.document.unsaved_drag_pose = true;
 
-    crate::app::align::drag::rollback_align_drag(&mut scene);
+    scene.rollback_align_drag();
 
     assert_eq!(
         scene.document.scene.as_ref().expect("scene").meshes()[0].transform,
@@ -132,7 +132,7 @@ fn deferred_activation_reconciles_the_single_visible_pane_after_release() {
     };
     let mut input = InputArbiter::new(first);
     let mut layout = WorkspaceLayout::single(first.pane);
-    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::CameraPan, None)
+    let PressResult::Begin(owner) = input.primary_pressed(first, GestureKind::CameraPan)
     else {
         panic!("the active scene should own the camera gesture");
     };

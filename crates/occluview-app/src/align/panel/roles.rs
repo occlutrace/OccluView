@@ -6,8 +6,10 @@ use crate::align::markings::AlignSide;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
+/// Characters kept from a scan name, ellipsis included.
 const NAME_BUDGET: usize = 13;
 
+/// Scan names for the role row and whether the operator chose them.
 #[derive(Clone)]
 pub(crate) struct AlignRoles {
     pub(crate) moving: String,
@@ -17,7 +19,8 @@ pub(crate) struct AlignRoles {
 }
 
 impl AlignRoles {
-    pub(crate) fn sentence(&self, locale: &crate::i18n::LocaleManager) -> String {
+    /// One line naming the moving and fixed scan, with names shortened for the row.
+    fn sentence(&self, locale: &crate::i18n::LocaleManager) -> String {
         let moving = shorten_tail(&self.moving);
         let fixed = shorten_tail(&self.fixed);
         let key = if self.implied {
@@ -28,7 +31,8 @@ impl AlignRoles {
         locale.tr_with(key, &[("moving", &moving), ("fixed", &fixed)])
     }
 
-    pub(crate) fn hint(&self, locale: &crate::i18n::LocaleManager) -> String {
+    /// Hover text with both full names and how the roles were decided.
+    fn hint(&self, locale: &crate::i18n::LocaleManager) -> String {
         let key = if self.implied {
             crate::i18n::message_id!("align-pair-hint-guessed")
         } else {
@@ -40,6 +44,7 @@ impl AlignRoles {
         )
     }
 
+    /// Shortened name of one side, for labels that name the mesh.
     pub(crate) fn side_name(&self, side: AlignSide) -> String {
         match side {
             AlignSide::Moving => shorten_tail(&self.moving),
@@ -62,7 +67,7 @@ pub(crate) fn shorten_tail(name: &str) -> String {
 }
 
 /// Draw the row; returns whether the operator asked to swap.
-pub(crate) fn show(
+pub(super) fn show(
     ui: &mut egui::Ui,
     roles: Option<&AlignRoles>,
     enabled: bool,
@@ -111,4 +116,3 @@ pub(crate) fn show(
 #[cfg(test)]
 #[path = "roles_tests.rs"]
 mod tests;
-

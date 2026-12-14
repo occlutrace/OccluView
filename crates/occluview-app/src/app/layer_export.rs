@@ -18,6 +18,7 @@ pub(in crate::app) use self::naming::{
 };
 use self::naming::default_layer_export_name;
 
+/// What Save should do with the edited layers: export this snapshot, nothing to save, or wait for a landing stroke.
 pub(in crate::app) enum PendingLayerExports {
     Ready {
         scene: Arc<Scene>,
@@ -199,6 +200,7 @@ impl SceneContext<'_> {
         PendingLayerExports::Ready { scene, pending }
     }
 
+    /// Export each edited layer through its own dialog; the first cancel or failed write aborts the rest.
     pub(in crate::app) fn save_edited_layers_flow(&mut self) -> SaveEditedLayersOutcome {
         let (scene, pending) = match self.pending_layer_exports() {
             PendingLayerExports::Ready { scene, pending } => (scene, pending),
@@ -426,14 +428,14 @@ pub(in crate::app) fn automatic_export_format(
 }
 
 /// Whether this scan carries anything STL cannot hold.
-fn carries_colour_payload(mesh: &Mesh) -> bool {
+fn stl_loses_payload(mesh: &Mesh) -> bool {
     mesh.texture().is_some() || mesh.has_vertex_colors() || mesh.has_uvs()
 }
 
-/// PLY when the scan has color or is not a triangle mesh, STL for plain geometry.
+/// PLY when the scan holds color, UVs or a texture atlas, or is not a triangle mesh, STL for plain geometry.
 /// The writer refuses a point cloud as STL.
 pub(in crate::app) fn format_for_mesh_payload(mesh: &Mesh) -> MeshWriteFormat {
-    if mesh.kind() != MeshKind::TriangleMesh || carries_colour_payload(mesh) {
+    if mesh.kind() != MeshKind::TriangleMesh || stl_loses_payload(mesh) {
         MeshWriteFormat::PlyBinaryLittleEndian
     } else {
         MeshWriteFormat::StlBinary

@@ -5,7 +5,7 @@ use eframe::egui;
 use occluview_core::{Scene, SceneMesh};
 use std::sync::Arc;
 
-use super::bar::contact_bar_rect;
+use super::bar::{LEGEND_MIN_WIDTH, contact_bar_legend_width, contact_bar_rect};
 use super::details::contact_details_rect;
 use super::tests::{open_contacts_on, triangle};
 use crate::app::app_test_support::test_app;
@@ -25,6 +25,23 @@ fn contact_bar_stays_clear_of_layers_and_inside_the_viewport() {
             "bar overlaps layers at {width}px: {bar:?}"
         );
     }
+}
+
+#[test]
+fn contact_bar_legend_drops_before_it_crowds_the_actions() {
+    // Narrow failed-state bar: the left chrome, depth slider and action group
+    // leave less than the legend's minimum width.
+    let crowded = contact_bar_legend_width(682.0, 228.0, 220.0);
+    assert!(
+        crowded < LEGEND_MIN_WIDTH,
+        "the legend must drop before it overlaps the actions: {crowded}"
+    );
+
+    let roomy = contact_bar_legend_width(920.0, 228.0, 220.0);
+    assert!(
+        roomy >= LEGEND_MIN_WIDTH,
+        "a wide bar still shows the legend: {roomy}"
+    );
 }
 
 #[test]

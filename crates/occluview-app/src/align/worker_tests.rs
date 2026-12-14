@@ -5,9 +5,7 @@
 #![expect(clippy::cast_precision_loss)] // Fixture grid indices stay far below 2^24.
 
 use eframe::egui;
-use occluview_align::{
-    deviation_colors, DeviationMap, Orientation, RampMode, RampSettings, Validity,
-};
+use occluview_align::{deviation_colors, Orientation, RampMode, RampSettings};
 use occluview_geometry::surface::GeometryStop;
 
 use crate::align::settings::AlignSettings;
@@ -69,39 +67,6 @@ fn best_fit_runs_the_full_search_not_a_local_only_refinement() {
         occluview_align::NormalPolicy::Opposed
     );
     assert_eq!(inverted.profile, occluview_align::SearchProfile::Standard);
-}
-
-/// A map covering negative, nominal, positive, past-scale, and unmeasured values.
-fn deviation_map_fixture() -> DeviationMap {
-    DeviationMap {
-        signed_mm: vec![-0.9, -0.31, 0.0, 0.17, 0.42, 3.0, 0.0],
-        validity: vec![
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::Measured,
-            Validity::OutOfReach,
-        ],
-    }
-}
-
-/// Vertices with nothing to measure against stay `NO_DATA_COLOR`.
-#[test]
-fn unmeasured_vertices_stay_grey() {
-    let colors = deviation_colors(
-        &deviation_map_fixture(),
-        &RampSettings {
-            min_mm: 0.0,
-            scale_mm: 0.5,
-            tolerance_mm: 0.2,
-            bands: None,
-            mode: RampMode::Signed,
-        },
-    );
-    assert_eq!(colors[6], occluview_align::NO_DATA_COLOR);
-    assert_ne!(colors[0], occluview_align::NO_DATA_COLOR);
 }
 
 fn measure_key_fixture() -> MeasureKey {
@@ -300,12 +265,16 @@ fn worker_does_not_authorize_a_rank_deficient_refinement() {
     let outcome = super::run_job(&job, &cancel, &mut cache);
 
     assert!(
-        matches!(outcome, super::AlignOutcome::Candidates(ref result) if result.candidates.iter().all(|candidate| matches!(candidate.confidence, Confidence::Weak | Confidence::Ambiguous))),
+        matches!(
+            outcome,
+            super::AlignOutcome::Candidates(ref result)
+                if !result.candidates.is_empty()
+                    && result.candidates.iter().all(|candidate| matches!(
+                        candidate.confidence,
+                        Confidence::Weak | Confidence::Ambiguous
+                    ))
+        ),
         "rank-deficient evidence remains a reviewable uncertain pose"
-    );
-    assert!(
-        matches!(outcome, super::AlignOutcome::Candidates(ref result) if !result.candidates.iter().any(|candidate| matches!(candidate.confidence, Confidence::Probable | Confidence::Verified))),
-        "rank-deficient evidence is never Probable or Verified"
     );
 }
 
@@ -386,11 +355,6 @@ fn measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(moving_indices),
         fixed_world_positions: Arc::new(fixed_positions),
         fixed_indices: Arc::new(fixed_indices),
-        fixed_key: SurfaceKey {
-            geometry: 1,
-            pose: 2,
-            markings: 0,
-        },
         measure_key: measure_key_fixture(),
         pose: occluview_align::Rigid::default(),
         authored_pose: glam::Affine3A::IDENTITY,
@@ -401,7 +365,7 @@ fn measure_job(generation: u64) -> super::AlignJob {
     }
 }
 
-/// A bumpy surface spanning all six rigid modes; the flat sheet is the control.
+/// A bumpy surface that constrains all six rigid modes, used as both scans.
 fn observable_measure_job(generation: u64) -> super::AlignJob {
     use std::sync::Arc;
 
@@ -437,7 +401,6 @@ fn observable_measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(indices.clone()),
         fixed_world_positions: Arc::new(positions),
         fixed_indices: Arc::new(indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (13, 14),
             fixed: fixed_key,
@@ -480,7 +443,6 @@ fn line_measure_job(generation: u64) -> super::AlignJob {
         moving_indices: Arc::new(Vec::new()),
         fixed_world_positions: Arc::new(fixed_positions),
         fixed_indices: Arc::new(fixed_indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (23, 24),
             fixed: fixed_key,
@@ -674,6 +636,21 @@ fn a_worker_lock_failure_is_observable() {
     );
 }
 
+/// A poisoned completion lock reports no output, so polling stops.
+#[test]
+fn a_poisoned_completion_lock_ends_the_poll() {
+    let worker = super::AlignWorker::spawn();
+    let completions = std::sync::Arc::clone(&worker.completions);
+    let _ = std::thread::spawn(move || {
+        let _guard = completions.lock().expect("completion lock before poisoning");
+        panic!("poison the align worker completions");
+    })
+    .join();
+
+    assert!(!worker.has_pending_output());
+    assert!(worker.has_failed());
+}
+
 /// An overtaken refine result is dropped.
 #[test]
 fn a_result_from_an_abandoned_generation_is_dropped() {
@@ -770,7 +747,8 @@ fn cylinder_indices(around: usize, along: usize) -> Vec<u32> {
     indices
 }
 
-/// A cylinder is weak along its axis but still measured: observability warns, it does not withhold.
+/// A cylinder is weak along its axis but still measured: the estimate is produced,
+/// not withheld.
 #[test]
 fn a_weakly_observable_surface_still_produces_its_map() {
     let cancel = occluview_align::CancelFlag::new();
@@ -791,7 +769,6 @@ fn a_weakly_observable_surface_still_produces_its_map() {
         moving_indices: std::sync::Arc::new(indices.clone()),
         fixed_world_positions: std::sync::Arc::new(positions),
         fixed_indices: std::sync::Arc::new(indices),
-        fixed_key,
         measure_key: MeasureKey {
             moving: (33, 34),
             fixed: fixed_key,

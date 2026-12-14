@@ -55,14 +55,14 @@ fn language_selector_keeps_its_open_state_across_a_catalog_switch() -> anyhow::R
     let mut russian = crate::i18n::LocaleManager::for_tests();
     russian.set_preference(UiLanguagePreference::Explicit("ru"));
 
-    let initial = run_tall_toolbar_frame_in(&ctx, Vec::new(), &english)?;
-    let _ = click_tall_screen_in(&ctx, &english, initial.settings_trigger.center())?;
-    let visible = run_tall_toolbar_frame_in(&ctx, Vec::new(), &english)?;
+    let initial = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &english)?;
+    let _ = click_tall_screen_with_locale(&ctx, &english, initial.settings_trigger.center())?;
+    let visible = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &english)?;
     let selector =
         text_center_containing(&visible.output, &["Language", "System language"])?;
-    let _ = click_tall_screen_in(&ctx, &english, selector)?;
+    let _ = click_tall_screen_with_locale(&ctx, &english, selector)?;
 
-    let localized = run_tall_toolbar_frame_in(&ctx, Vec::new(), &russian)?;
+    let localized = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &russian)?;
     assert!(egui::Popup::is_id_open(&ctx, settings_popup_id()));
     assert!(text_center(&localized.output, "Deutsch").is_ok());
     Ok(())
@@ -78,13 +78,13 @@ fn system_language_fallback_is_visible_for_an_unavailable_system_catalog() -> an
         &[("tag", "ja")],
     );
 
-    let initial = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
-    let _ = click_tall_screen_in(&ctx, &manager, initial.settings_trigger.center())?;
-    let visible = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
+    let initial = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
+    let _ = click_tall_screen_with_locale(&ctx, &manager, initial.settings_trigger.center())?;
+    let visible = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
     let selector =
         text_center_containing(&visible.output, &["Language", "System language"])?;
-    let _ = click_tall_screen_in(&ctx, &manager, selector)?;
-    let expanded = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
+    let _ = click_tall_screen_with_locale(&ctx, &manager, selector)?;
+    let expanded = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
 
     assert!(text_center(&expanded.output, &expected_notice).is_ok());
     Ok(())
@@ -101,12 +101,12 @@ fn explicit_language_hides_an_unrelated_system_fallback() -> anyhow::Result<()> 
         &[("tag", "ja")],
     );
 
-    let initial = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
-    let _ = click_tall_screen_in(&ctx, &manager, initial.settings_trigger.center())?;
-    let visible = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
+    let initial = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
+    let _ = click_tall_screen_with_locale(&ctx, &manager, initial.settings_trigger.center())?;
+    let visible = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
     let selector = text_center_containing(&visible.output, &["Sprache", "Deutsch"])?;
-    let _ = click_tall_screen_in(&ctx, &manager, selector)?;
-    let expanded = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
+    let _ = click_tall_screen_with_locale(&ctx, &manager, selector)?;
+    let expanded = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
 
     assert!(text_center(&expanded.output, &unrelated_notice).is_err());
     Ok(())
@@ -123,12 +123,12 @@ fn explicit_language_fallback_is_visible_for_an_unavailable_catalog() -> anyhow:
         &[("tag", "ja")],
     );
 
-    let initial = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
-    let _ = click_tall_screen_in(&ctx, &manager, initial.settings_trigger.center())?;
-    let visible = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
+    let initial = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
+    let _ = click_tall_screen_with_locale(&ctx, &manager, initial.settings_trigger.center())?;
+    let visible = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
     let selector = text_center_containing(&visible.output, &["Language", "English"])?;
-    let _ = click_tall_screen_in(&ctx, &manager, selector)?;
-    let expanded = run_tall_toolbar_frame_in(&ctx, Vec::new(), &manager)?;
+    let _ = click_tall_screen_with_locale(&ctx, &manager, selector)?;
+    let expanded = run_tall_toolbar_frame_with_locale(&ctx, Vec::new(), &manager)?;
 
     assert!(text_center(&expanded.output, &expected_notice).is_ok());
     Ok(())

@@ -1,6 +1,9 @@
 #![allow(clippy::expect_used)]
 
-use super::offscreen::{OFFSCREEN_RENDER_TIMEOUT, OFFSCREEN_RETRY_DELAY, RenderError};
+use occluview_render::RenderError;
+
+use super::device::OFFSCREEN_RETRY_DELAY;
+use super::offscreen::OFFSCREEN_RENDER_TIMEOUT;
 use crate::app::app_test_support::{named_scene, test_app};
 use crate::app::OccluViewApp;
 
@@ -370,4 +373,93 @@ fn the_offscreen_viewport_replays_overlay_vertices_after_scene_upload() {
         rebuilt_frame, measured_frame,
         "the rebuild must replay the measured colours; falling back to the scan's own colours shows the operator an unmeasured scan"
     );
+}
+
+#[test]
+fn a_second_viewport_frame_does_not_log_at_info() {
+    use tracing_subscriber::prelude::*;
+
+    let mut app = test_app("offscreen-repaint-does-not-log-info");
+    let ctx = egui::Context::default();
+    app.workspace.scenes[0].document.scene =
+        Some(named_scene("scan", 0.0).into());
+    app.workspace.scenes[0]
+        .render
+        .invalidation
+        .scene_geometry_changed();
+    if render_frame(&mut app, &ctx).is_none() {
+        occluview_core::test_support::report_gpu_test_skip(
+            "a_second_viewport_frame_does_not_log_at_info",
+            "no GPU adapter",
+        );
+        return;
+    }
+
+    let captured = InfoCapture::default();
+    let subscriber = tracing_subscriber::registry().with(captured.clone());
+    tracing::subscriber::with_default(subscriber, || {
+        app.active_context()
+            .expect("live test scene")
+            .render_now(&ctx);
+    });
+
+    let events = captured.events();
+    assert!(
+        events.is_empty(),
+        "a repaint must not write an info line per frame, captured {events:?}"
+    );
+}
+
+#[derive(Clone, Default)]
+struct InfoCapture(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl InfoCapture {
+    fn events(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .map(|events| events.clone())
+            .unwrap_or_default()
+    }
+}
+
+#[derive(Default)]
+struct MessageVisitor(String);
+
+impl tracing::field::Visit for MessageVisitor {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+
+    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+        if field.name() == "message" {
+            self.0 = value.to_owned();
+        }
+    }
+}
+
+impl<S> tracing_subscriber::Layer<S> for InfoCapture
+where
+    S: tracing::Subscriber,
+{
+    fn on_event(
+        &self,
+        event: &tracing::Event<'_>,
+        _context: tracing_subscriber::layer::Context<'_, S>,
+    ) {
+        let level = *event.metadata().level();
+        if !matches!(
+            level,
+            tracing::Level::INFO | tracing::Level::WARN | tracing::Level::ERROR
+        ) {
+            return;
+        }
+        let mut visitor = MessageVisitor::default();
+        event.record(&mut visitor);
+        let message = visitor.0;
+        if let Ok(mut events) = self.0.lock() {
+            events.push(format!("{level}: {message}"));
+        }
+    }
 }

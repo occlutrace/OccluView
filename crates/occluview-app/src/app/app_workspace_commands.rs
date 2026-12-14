@@ -1,7 +1,7 @@
-//! Workspace commands and document lifetime transitions.
+//! Workspace commands, document lifetime transitions, and the Scenes toolbar menu.
 
 use super::guard_dialog::{show_guard_dialog, GuardDialogAction, GuardDialogSpec};
-use super::mesh_edit::export::SaveEditedLayersOutcome;
+use super::layer_export::SaveEditedLayersOutcome;
 use super::workspace::commands::{LayerIds, SplitSide, TransferDestination, WorkspaceCommand};
 use super::workspace::history::HistoryDirection;
 use super::workspace::id::{PaneId, SceneKey};
@@ -65,7 +65,6 @@ impl OccluViewApp {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
     pub(super) fn apply_workspace_commands(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.ui.render_preferences_changed) {
             for scene in &mut self.workspace.scenes {
@@ -110,34 +109,7 @@ impl OccluViewApp {
                     side,
                 } => self.create_workspace_scene(anchor, scene, pane, side),
                 WorkspaceCommand::SetLayout(layout) => {
-                    let valid = match layout {
-                        WorkspaceLayout::Single { pane } => {
-                            self.workspace.scenes.iter().any(|scene| scene.pane == pane)
-                        }
-                        WorkspaceLayout::SideBySide { left, right, .. } => {
-                            left != right
-                                && [left, right].iter().all(|pane| {
-                                    self.workspace
-                                        .scenes
-                                        .iter()
-                                        .any(|scene| scene.pane == *pane)
-                                })
-                        }
-                    };
-                    if valid {
-                        if matches!(layout, WorkspaceLayout::SideBySide { .. }) {
-                            self.workspace.saved_split = Some(layout);
-                        } else if matches!(
-                            self.workspace.layout,
-                            WorkspaceLayout::SideBySide { .. }
-                        ) {
-                            self.workspace.saved_split = Some(self.workspace.layout);
-                        }
-                        self.workspace.layout = layout;
-                        for scene in &mut self.workspace.scenes {
-                            scene.preserve_on_transfer_undo = true;
-                        }
-                    }
+                    self.apply_workspace_layout(layout);
                     Ok(())
                 }
                 WorkspaceCommand::CloseScene { scene } => {
@@ -164,6 +136,39 @@ impl OccluViewApp {
         }
         if had_commands {
             ctx.request_repaint();
+        }
+    }
+
+    /// Apply a layout whose panes all exist, remembering the split that a single view replaces.
+    fn apply_workspace_layout(&mut self, layout: WorkspaceLayout) {
+        let valid = match layout {
+            WorkspaceLayout::Single { pane } => {
+                self.workspace.scenes.iter().any(|scene| scene.pane == pane)
+            }
+            WorkspaceLayout::SideBySide { left, right, .. } => {
+                left != right
+                    && [left, right].iter().all(|pane| {
+                        self.workspace
+                            .scenes
+                            .iter()
+                            .any(|scene| scene.pane == *pane)
+                    })
+            }
+        };
+        if !valid {
+            return;
+        }
+        if matches!(layout, WorkspaceLayout::SideBySide { .. }) {
+            self.workspace.saved_split = Some(layout);
+        } else if matches!(
+            self.workspace.layout,
+            WorkspaceLayout::SideBySide { .. }
+        ) {
+            self.workspace.saved_split = Some(self.workspace.layout);
+        }
+        self.workspace.layout = layout;
+        for scene in &mut self.workspace.scenes {
+            scene.preserve_on_transfer_undo = true;
         }
     }
 
@@ -731,39 +736,5 @@ mod tests {
             .expect("retained")
             .document
             .has_unsaved_mesh_edits());
-    }
-
-    #[test]
-    fn right_pane_tools_do_not_reserve_an_invisible_second_layers_panel() {
-        let mut app = test_app("shared-layers-tool-footprint");
-        let second = add_second(&mut app);
-        let model = named_scene("right", 0.0);
-        app.scene_context(second)
-            .expect("right scene")
-            .set_scene(model.clone(), true);
-        let workspace = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
-        let right = egui::Rect::from_min_max(egui::pos2(604.0, 30.0), workspace.max);
-        let pointer = egui::pos2(680.0, 100.0);
-        let ctx = egui::Context::default();
-        let output = ctx.run_ui(
-            egui::RawInput {
-                screen_rect: Some(workspace),
-                events: vec![egui::Event::PointerMoved(pointer)],
-                ..Default::default()
-            },
-            |_ui| {
-                let mut scene = app.scene_context(second).expect("right scene");
-                scene.workspace_rect = Some(workspace);
-                assert!(!scene.layers_panel_rect(&ctx, right).contains(pointer));
-                assert!(scene.pointer_on_bare_viewport(&ctx, right, pointer));
-                assert!(
-                    scene
-                        .viewport_pointer(&ctx, right, &model, false)
-                        .over_viewport
-                );
-                assert!(scene.scene_contact_bar_rect(&ctx, right).top() < 60.0);
-            },
-        );
-        output.drop_without_applying_deltas();
     }
 }

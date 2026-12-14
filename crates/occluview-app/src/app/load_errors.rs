@@ -55,6 +55,7 @@ fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Opti
     ))
 }
 
+/// Dialog for a failed open or add; `details` keeps the verbatim payload for support.
 pub(super) fn load_error_dialog(
     locale: &crate::i18n::LocaleManager,
     action: LoadAction,
@@ -101,6 +102,8 @@ pub(super) fn redact_paths_from_failure(error: &anyhow::Error, paths: &[PathBuf]
     text
 }
 
+/// Localized one-line summary for a failed load; the memory-budget and too-large
+/// failures get dedicated text, everything else names the failed action.
 pub(super) fn load_failure_summary(
     locale: &crate::i18n::LocaleManager,
     action: LoadAction,
@@ -221,5 +224,66 @@ mod tests {
             summary_without_directional_marks.contains("1 GiB"),
             "the file limit is expressed in GiB: {summary}"
         );
+    }
+
+    #[test]
+    fn a_failed_load_reaches_the_log_without_the_path_it_failed_on() {
+        // This text goes into the crash log ring operators attach to issues.
+        let path = PathBuf::from("/mnt/cases/Ivanov 2026-08-23/upper.stl");
+        let error = anyhow::anyhow!("{}: {}", path.display(), "unexpected end of file");
+
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
+
+        assert!(
+            !logged.contains("Ivanov"),
+            "the case name must not survive into the log: {logged}"
+        );
+        assert!(
+            !logged.contains("/mnt/cases"),
+            "no part of the path may survive: {logged}"
+        );
+        assert!(
+            logged.contains("unexpected end of file"),
+            "the line must keep the failure reason: {logged}"
+        );
+        assert!(
+            logged.contains("<stl>"),
+            "the format is what a reader needs instead of the name: {logged}"
+        );
+    }
+
+    #[test]
+    fn a_path_that_prefixes_another_does_not_leave_its_tail_behind() {
+        let folder = PathBuf::from("/mnt/cases/Ivanov 2026");
+        let scan = folder.join("upper.stl");
+        let error = anyhow::anyhow!("{}: {}", scan.display(), "unexpected end of file");
+
+        let logged = redact_paths_from_failure(&error, &[folder, scan]);
+
+        assert!(!logged.contains("Ivanov"), "{logged}");
+        assert!(!logged.contains("upper"), "{logged}");
+        assert!(logged.contains("unexpected end of file"), "{logged}");
+    }
+
+    #[test]
+    fn an_extension_that_is_really_part_of_the_name_is_not_echoed_back() {
+        let path = PathBuf::from("/mnt/cases/scan.Ivanov");
+        let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
+
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
+
+        assert!(!logged.to_lowercase().contains("ivanov"), "{logged}");
+        assert!(logged.contains("<file>"), "{logged}");
+    }
+
+    #[test]
+    fn a_file_with_no_extension_is_still_redacted() {
+        let path = PathBuf::from("/mnt/cases/Ivanov/scan");
+        let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
+
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
+
+        assert!(!logged.contains("Ivanov"), "{logged}");
+        assert!(logged.contains("<file>"), "{logged}");
     }
 }

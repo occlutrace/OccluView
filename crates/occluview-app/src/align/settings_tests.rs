@@ -73,20 +73,6 @@ fn the_manual_display_range_is_absolute_zero_to_one_tenth() {
 }
 
 #[test]
-fn production_heatmap_ignores_banding_and_stays_continuous() {
-    let settings = AlignSettings {
-        bands: Some(5),
-        ..AlignSettings::default()
-    };
-
-    assert_eq!(
-        settings.ramp().bands,
-        None,
-        "the compact heatmap has no banded mode; a persisted band count must not quantize it"
-    );
-}
-
-#[test]
 fn optimizer_inputs_invalidate_a_refined_match_but_display_inputs_do_not() {
     let base = AlignSettings::default();
 

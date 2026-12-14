@@ -42,6 +42,8 @@ const STARTUP_JOURNAL_CAPACITY: usize = 64;
 const STARTUP_JOURNAL_MAX_BYTES: u64 = 64 * 1024;
 const STARTUP_JOURNAL_FILE: &str = "startup-journal.log";
 const SCENE_LOAD_LOG_ENV: &str = "OCCLUVIEW_SCENE_LOAD_LOG";
+/// Ceiling for the 2D texture side requested from a device; also the layout
+/// fallback when no device handle is available.
 pub(crate) const MAX_RENDER_TEXTURE_DIMENSION: u32 = 8192;
 /// Binary entry behind the library boundary: install the panic hook, then run
 /// startup. A failure writes a crash report, shows a notice, and exits 1.
@@ -150,7 +152,6 @@ fn run_startup() -> Result<()> {
             single_instance::install_open_files();
             append_startup_stage("window-ready");
             let raise_target = single_instance::RaiseTarget::from_handles(cc, cc);
-            // Reached only when live viewport construction fails on a working device.
             if let Some(state) = cc.wgpu_render_state.as_ref() {
                 crate::desktop::system_info::note_graphics(&state.adapter.get_info());
             }
@@ -190,12 +191,12 @@ fn run_startup() -> Result<()> {
 
 /// `--version` for scripts and packaging checks, printed before the
 /// single-instance handshake so it never focuses a running viewer.
-#[allow(clippy::print_stdout)]
+#[expect(clippy::print_stdout)]
 fn print_version_line() {
     println!("occluview {}", env!("CARGO_PKG_VERSION"));
 }
 
-#[allow(clippy::print_stdout)]
+#[expect(clippy::print_stdout)]
 fn print_help() {
     println!(
         "OccluView {}\n\nUsage: occluview [OPTIONS] [FILE ...]\n\nOptions:\n  -h, --help       Show this help\n  -V, --version    Show the installed version\n      --diagnostics  Check graphics adapters without opening a window",

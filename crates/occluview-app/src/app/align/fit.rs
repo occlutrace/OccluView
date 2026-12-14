@@ -8,7 +8,7 @@ const UNIT_QUATERNION_TOLERANCE: f64 = 2e-12;
 
 impl SceneContext<'_> {
     /// Everything a fit depends on; `None` until both roles name live, distinct layers.
-    pub(super) fn current_fit_key(&self) -> Option<FitKey> {
+    pub(in crate::app::align) fn current_fit_key(&self) -> Option<FitKey> {
         let scene = self.document.scene.as_ref()?;
         let roles = [
             self.tools.align.tool.moving_layer()?,
@@ -34,7 +34,7 @@ impl SceneContext<'_> {
     /// Apply the pending fit's correction as one undo step. False when none is
     /// pending, the key is stale, the correction or resulting pose is not finite,
     /// the rotation is not unit length, or the edit is refused.
-    pub(super) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
+    pub(in crate::app::align) fn apply_fit_correction(&mut self, correction: Rigid) -> bool {
         let Some(key) = self.tools.align.pending_fit.take() else {
             return false;
         };
@@ -58,7 +58,7 @@ impl SceneContext<'_> {
 
     /// True when the landed fit's key still matches the scene, so its measurement
     /// describes this pair.
-    pub(super) fn alignment_measurement_ready(&self) -> bool {
+    pub(in crate::app::align) fn alignment_measurement_ready(&self) -> bool {
         self.tools
             .align
             .fitted

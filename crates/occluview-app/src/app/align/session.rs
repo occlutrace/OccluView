@@ -1,5 +1,6 @@
-//! Align session commit and rollback: Cancel restores the session poses as one
-//! undo step; Done keeps them.
+//! Align session commit and rollback: Cancel restores every scan to its session
+//! pose as one undo step, or refuses while another edit owns history; Done keeps
+//! the poses and commits an open drag first.
 
 use eframe::egui;
 use glam::Affine3A;
@@ -64,7 +65,8 @@ impl SceneContext<'_> {
         });
     }
 
-    /// Whether a layer's pose differs from its session pose, or has none recorded.
+    /// Whether any live layer's pose differs from its session pose or has none
+    /// recorded; false without a scene.
     pub(super) fn align_session_moved(&self) -> bool {
         let Some(scene) = self.document.scene.as_ref() else {
             return false;

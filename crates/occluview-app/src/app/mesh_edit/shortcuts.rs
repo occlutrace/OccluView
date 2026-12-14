@@ -24,16 +24,7 @@ impl SceneContext<'_> {
                 });
         if selected_all {
             self.render.invalidation.selection_changed();
-            self.scene_ui.status_message = self.document.scene.as_ref().map(|scene| {
-                self.ui.locale.tr_plural(
-                    crate::i18n::message_id!("edit-selected-faces"),
-                    &[],
-                    &[(
-                        "faces",
-                        self.document.edit_mode.visible_selected_face_count(scene),
-                    )],
-                )
-            });
+            self.update_visible_selection_status();
             ctx.request_repaint();
             return;
         }

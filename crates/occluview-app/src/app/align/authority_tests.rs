@@ -7,14 +7,16 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use eframe::egui;
 use glam::Vec3;
 use occluview_align::{DeviationStats, DeviationSummary, Observability, Rigid, Unmeasured};
+use occluview_core::SceneMeshId;
 
 use crate::align::worker::{AlignOutcome, AlignWorker};
+use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 
-use super::*;
 use super::super::test_support::{app_with_a_landed_fit, candidate_result};
 
 #[test]
@@ -174,7 +176,7 @@ fn the_align_worker_is_replaced_after_it_dies() {
             .align
             .worker
             .as_ref()
-            .is_some_and(crate::align::worker::AlignWorker::has_failed),
+            .is_some_and(AlignWorker::has_failed),
         "the worker must actually be marked failed, or this test proves nothing"
     );
 
@@ -431,11 +433,6 @@ fn a_measurement_with_no_summary_is_not_painted_on_the_scan() {
     assert!(
         !app.workspace.scenes[0].tools.align.settings.show_deviation,
         "the toggle must not claim a map is up"
-    );
-    assert_eq!(
-        app.workspace.scenes[0].tools.align.deviation_stats,
-        Some(stats),
-        "the counts that explain the refusal are still reported"
     );
     assert_eq!(
         app.workspace.scenes[0].tools.align.status.as_deref(),

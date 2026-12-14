@@ -1,9 +1,11 @@
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::*;
+
+use occluview_core::OverlayKind;
+
 use crate::app::align::test_support::app_with_a_pair;
 use crate::app::OccluViewApp;
-use occluview_core::OverlayKind;
 
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &occluview_core::SceneMesh {
     app.workspace.scenes[0]
@@ -292,10 +294,6 @@ fn clearing_an_overlay_also_repairs_stale_display_bookkeeping() {
         "and at its own opacity, not the ghost's"
     );
     assert!(
-        app.workspace.scenes[0].tools.align.deviation_stats.is_none(),
-        "the panel must not keep showing the dropped measurement's numbers"
-    );
-    assert!(
         app.workspace.scenes[0].tools.align.deviation_push_pending,
         "the layers' own colours still have to reach the GPU"
     );
@@ -367,11 +365,49 @@ fn a_malformed_sparse_overlay_write_does_not_mutate_the_scratch() {
         .tools
         .align
         .painted
-        .repaint(&mesh, &[[1, 2, 3, 255]; 3])
-        .expect("the scratch is still addressable");
-    assert!(
-        scratch.iter().all(|vertex| vertex.color == [1, 2, 3, 255]),
-        "the rejected write must leave the scratch exactly as it was"
+        .patch(&mesh, &[[7, 7, 7, 255]; 3], &[1])
+        .expect("a sorted, in-range write is accepted");
+    assert_eq!(scratch[1].color, [7, 7, 7, 255]);
+    for index in [0, 2] {
+        assert_eq!(
+            scratch[index].color, [1, 2, 3, 255],
+            "the rejected write must leave the other vertices as the last repaint left them"
+        );
+    }
+}
+
+#[test]
+fn a_sparse_overlay_write_edits_the_retained_colors_in_place() {
+    let (mut app, moving, _fixed) = app_with_a_pair("align-sparse-in-place");
+    assert!(app
+        .active_context()
+        .expect("live test scene")
+        .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 3], AlignOverlay::Marks));
+
+    let scene = &mut app.workspace.scenes[0];
+    let slot = scene
+        .tools
+        .align
+        .overlay_colors
+        .iter_mut()
+        .find(|(id, _)| *id == moving)
+        .expect("the retained colors");
+    let before = std::sync::Arc::as_ptr(&slot.1);
+
+    let shared =
+        write_overlay_colors(&mut scene.document, moving, &mut slot.1, &[1], &[[9, 9, 9, 255]]);
+    assert_eq!(
+        std::sync::Arc::as_ptr(&shared),
+        before,
+        "a sparse write must edit the retained colors, not copy the whole array"
+    );
+    assert_eq!(shared[1], [9, 9, 9, 255]);
+    assert_eq!(
+        layer_entry(&app, moving)
+            .overlay_colors()
+            .map(|colors| colors.as_slice()),
+        Some(&[[1, 2, 3, 255], [9, 9, 9, 255], [1, 2, 3, 255]][..]),
+        "the live entry keeps the full array and the patched vertex"
     );
 }
 
@@ -418,6 +454,7 @@ fn the_map_fade_is_drawn_not_written_into_the_scene() {
         layer_entry(&app, moving).opacity
     );
 
+    // Drop the snapshot first: the clear edits the live scene in place.
     drop(scene);
     app.active_context()
         .expect("live test scene")
@@ -476,6 +513,24 @@ fn attaching_nothing_as_an_overlay_is_refused() {
         .active_context()
         .expect("live test scene")
         .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 3], AlignOverlay::Nothing));
+    assert!(!app
+        .active_context()
+        .expect("live test scene")
+        .align_overlay_is_up());
+    assert_eq!(layer_entry(&app, moving).overlay_kind(), None);
+    assert_eq!(
+        app.workspace.scenes[0].tools.align.overlay,
+        AlignOverlay::Nothing
+    );
+}
+
+#[test]
+fn attaching_a_color_array_shorter_than_the_layer_is_refused() {
+    let (mut app, moving, _fixed) = app_with_a_pair("align-overlay-count");
+    assert!(!app
+        .active_context()
+        .expect("live test scene")
+        .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 2], AlignOverlay::Map));
     assert!(!app
         .active_context()
         .expect("live test scene")

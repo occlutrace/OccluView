@@ -69,11 +69,8 @@ impl OccluViewApp {
                 return Some(LayerDropTarget::SplitEdge { side, rect });
             }
         }
-        match (
-            self.workspace.layer_drag.is_some(),
-            self.workspace.layer_drop_target,
-        ) {
-            (true, Some(LayerDropTarget::SplitEdge { side, rect }))
+        match self.workspace.layer_drop_target {
+            Some(LayerDropTarget::SplitEdge { side, rect })
                 if rect.expand(EDGE_DROP_ZONE_RELEASE_MARGIN).contains(pointer) =>
             {
                 Some(LayerDropTarget::SplitEdge { side, rect })
@@ -234,11 +231,12 @@ impl OccluViewApp {
     ) {
         const PAD: f32 = 8.0;
         const BADGE: f32 = 34.0;
+        let tokens = crate::ui::ui_theme::ThemeTokens::from_painter(painter);
         let tint = crate::layers_overlay::color32_from_tint(payload.tint);
         let galley = painter.layout_no_wrap(
             payload.label.clone(),
             egui::FontId::proportional(13.0),
-            crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
+            tokens.text(),
         );
         let chip = Rect::from_min_size(
             at + vec2(16.0, 18.0),
@@ -248,11 +246,11 @@ impl OccluViewApp {
             ),
         );
         let stroke = if accepted {
-            crate::ui::ui_theme::ThemeTokens::from_painter(painter).accent()
+            tokens.accent()
         } else {
-            crate::ui::ui_theme::ThemeTokens::from_painter(painter).hairline()
+            tokens.hairline()
         };
-        painter.rect_filled(chip, 8.0, crate::ui::ui_theme::ThemeTokens::from_painter(painter).panel_fill());
+        painter.rect_filled(chip, 8.0, tokens.panel_fill());
         painter.rect_stroke(
             chip,
             8.0,
@@ -277,7 +275,7 @@ impl OccluViewApp {
                 chip.center().y - galley.size().y * 0.5,
             ),
             galley,
-            crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
+            tokens.text(),
         );
     }
 
@@ -287,6 +285,7 @@ impl OccluViewApp {
         target: LayerDropTarget,
         workspace_rect: Rect,
     ) {
+        let tokens = crate::ui::ui_theme::ThemeTokens::from_painter(painter);
         let rect = target.rect();
         // A short target (tab or thin band) cannot hold the label pill.
         if rect.height() <= 60.0 {
@@ -295,11 +294,7 @@ impl OccluViewApp {
         let Some(label) = self.layer_drop_label(target) else {
             return;
         };
-        let galley = painter.layout_no_wrap(
-            label,
-            egui::FontId::proportional(14.0),
-            crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
-        );
+        let galley = painter.layout_no_wrap(label, egui::FontId::proportional(14.0), tokens.text());
         // Shift the pill back inside the workspace so the panel cannot clip it.
         let wanted = Rect::from_center_size(rect.center(), galley.size() + vec2(24.0, 16.0));
         let shift = vec2(
@@ -309,12 +304,8 @@ impl OccluViewApp {
                 - (wanted.bottom() - workspace_rect.bottom()).max(0.0),
         );
         let label_rect = wanted.translate(shift);
-        painter.rect_filled(label_rect, 6.0, crate::ui::ui_theme::ThemeTokens::from_painter(painter).panel_fill());
-        painter.galley(
-            label_rect.min + vec2(12.0, 8.0),
-            galley,
-            crate::ui::ui_theme::ThemeTokens::from_painter(painter).text(),
-        );
+        painter.rect_filled(label_rect, 6.0, tokens.panel_fill());
+        painter.galley(label_rect.min + vec2(12.0, 8.0), galley, tokens.text());
     }
 
     /// Name of the scene a drop would land in.

@@ -2,10 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use super::command::navigation_error_text;
 use super::record::MoveDirection;
 use crate::app::workspace::history::{
-    AutoCreatedDestination, HistoryDirection, HistoryStepKind, TransferRecord,
+    AutoCreatedDestination, HistoryDirection, HistoryNavigateError, HistoryStepKind, TransferRecord,
 };
 use crate::app::workspace::id::SceneKey;
 use crate::app::workspace::state::SceneSession;
@@ -488,4 +487,21 @@ fn auto_created_destination_was_touched(
             .keys()
             .any(|layer_id| !moved.contains(layer_id))
         || scene.document.current_paths != recorded_paths
+}
+
+fn navigation_error_text(
+    error: HistoryNavigateError,
+    locale: &crate::i18n::LocaleManager,
+) -> String {
+    match error {
+        HistoryNavigateError::EditSessionActive(_) => {
+            locale.tr(crate::i18n::message_id!("workspace-wait-edit"))
+        }
+        HistoryNavigateError::SceneClosed(_) | HistoryNavigateError::UnknownCommand(_) => {
+            locale.tr(crate::i18n::message_id!("workspace-stale-target"))
+        }
+        HistoryNavigateError::CommandNotAtHead(_) => {
+            locale.tr(crate::i18n::message_id!("workspace-history-order"))
+        }
+    }
 }

@@ -19,7 +19,8 @@ impl Mesh {
         {
             return None;
         }
-        let mut mesh = Self::new(self.name.clone(), vertices, indices).ok()?;
+        let mut mesh =
+            Self::new_preserving_sculpt_normals(self.name.clone(), vertices, indices).ok()?;
         mesh.has_uvs |= self.has_uvs;
         if mesh.has_uvs {
             if let Some(texture) = self.texture.as_ref() {

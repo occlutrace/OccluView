@@ -1,6 +1,5 @@
 //! Application state, input, rendering and dialogs.
 
-use super::app_files::{recent_scene_hover, recent_scene_label};
 use super::cut::cut_tool::CutTool;
 use super::edit_mode::{EditModeCommand, EditModeController, ScreenPolygonSelectionRequest};
 use super::layer_actions::{self, LayerContextAction, LayerContextApply, LayerContextRequest};
@@ -68,6 +67,7 @@ mod disc_frame;
 mod guard_dialog;
 mod help;
 mod information_dialog;
+mod layer_export;
 mod layer_interaction;
 mod load_errors;
 mod loading;

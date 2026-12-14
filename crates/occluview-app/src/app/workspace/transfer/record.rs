@@ -5,6 +5,7 @@ use std::mem::size_of;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::app::scene::commit::reconcile_scene_paths;
 use crate::app::state_document::DocumentState;
 use crate::app::workspace::commands::LayerIds;
 use crate::app::workspace::history::{AutoCreatedDestination, TransferRecord, TransferredLayer};
@@ -58,11 +59,7 @@ impl DocumentDraft {
             .as_deref()
             .cloned()
             .unwrap_or_else(Scene::new);
-        let paths = crate::app::scene::commit::reconcile_scene_paths(
-            &scene,
-            &document.current_paths,
-            &scene,
-        );
+        let paths = reconcile_scene_paths(&scene, &document.current_paths, &scene);
         Self {
             scene,
             was_uninitialized,
@@ -128,7 +125,7 @@ impl OccluViewApp {
             .scene
             .as_deref()
             .ok_or_else(|| "The source scene has no layers to move.".to_owned())?;
-        let source_paths = crate::app::scene::commit::reconcile_scene_paths(
+        let source_paths = reconcile_scene_paths(
             source_scene,
             &source_session.document.current_paths,
             source_scene,

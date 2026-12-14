@@ -1,7 +1,12 @@
 #![allow(clippy::expect_used)]
 
-use super::*;
-use occluview_core::{Mesh, SceneMesh, SceneMeshId, Vertex};
+use super::{OccluViewApp, SceneContext};
+use crate::scene_loading::{PendingSceneLoad, SceneLoadMode};
+use eframe::egui;
+use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, Vertex};
+use std::path::PathBuf;
+use std::sync::mpsc;
+use std::time::Instant;
 
 pub(super) fn test_app(name: &str) -> OccluViewApp {
     let _ = name;
@@ -19,8 +24,8 @@ fn test_state_dir() -> PathBuf {
     root
 }
 
-pub(super) fn named_scene(name: &str, x_offset: f32) -> Scene {
-    let mesh = Mesh::new(
+fn named_mesh(name: &str, x_offset: f32) -> Mesh {
+    Mesh::new(
         Some(name.to_string()),
         vec![
             Vertex::at(glam::Vec3::new(x_offset, 0.0, 0.0)),
@@ -29,24 +34,17 @@ pub(super) fn named_scene(name: &str, x_offset: f32) -> Scene {
         ],
         vec![0, 1, 2],
     )
-    .expect("test mesh");
+    .expect("test mesh")
+}
+
+pub(super) fn named_scene(name: &str, x_offset: f32) -> Scene {
     let mut scene = Scene::new();
-    scene.add(SceneMesh::new(mesh));
+    scene.add(SceneMesh::new(named_mesh(name, x_offset)));
     scene
 }
 
 pub(super) fn push_named_layer(scene: &mut Scene, name: &str, x_offset: f32) -> SceneMeshId {
-    let mesh = Mesh::new(
-        Some(name.to_string()),
-        vec![
-            Vertex::at(glam::Vec3::new(x_offset, 0.0, 0.0)),
-            Vertex::at(glam::Vec3::new(x_offset + 1.0, 0.0, 0.0)),
-            Vertex::at(glam::Vec3::new(x_offset, 1.0, 0.0)),
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("test mesh");
-    let entry = SceneMesh::new(mesh);
+    let entry = SceneMesh::new(named_mesh(name, x_offset));
     let id = entry.id();
     scene.add(entry);
     id
@@ -67,8 +65,39 @@ pub(super) fn scene_names(app: &OccluViewApp) -> Vec<String> {
         .unwrap_or_default()
 }
 
+pub(super) fn scene_names_for_context(context: &SceneContext<'_>) -> Vec<String> {
+    context
+        .document
+        .scene
+        .as_ref()
+        .map(|scene| {
+            scene
+                .meshes()
+                .iter()
+                .map(|entry| entry.mesh.name().unwrap_or_default().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(super) fn delivered_load(
     app: &OccluViewApp,
+    scene: Scene,
+    mode: SceneLoadMode,
+    path: &str,
+) -> PendingSceneLoad {
+    delivered_load_for(
+        app.workspace.scenes[0].key,
+        app.workspace.scenes[0].document.content_revision,
+        scene,
+        mode,
+        path,
+    )
+}
+
+pub(super) fn delivered_load_for(
+    scene_key: super::workspace::id::SceneKey,
+    content_revision_at_request: u64,
     scene: Scene,
     mode: SceneLoadMode,
     path: &str,
@@ -89,8 +118,8 @@ pub(super) fn delivered_load(
         receiver,
         requested_at: Instant::now(),
         superseded: false,
-        scene_key: app.workspace.scenes[0].key,
-        content_revision_at_request: app.workspace.scenes[0].document.content_revision,
+        scene_key,
+        content_revision_at_request,
         dirty_at_request: false,
     }
 }

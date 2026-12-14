@@ -20,12 +20,15 @@ pub(crate) struct AlignPair {
     pub(crate) fixed: AlignPoint,
 }
 
+/// Result of one click; the app maps each outcome to status text and invalidation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ClickOutcome {
     Ignored,
     StartedPair,
+    /// A pair was added; holds its zero-based index in `AlignTool::pairs`.
     CompletedPair(usize),
     MovedPending,
+    /// A scan other than the two named roles was clicked; nothing changed.
     RefusedThirdLayer,
 }
 
@@ -81,6 +84,8 @@ impl AlignTool {
         self.moving.is_some() && self.fixed.is_some()
     }
 
+    /// Name the first eligible layer moving and the second fixed when exactly two
+    /// are eligible and no role is set.
     pub(crate) fn imply_pair(&mut self, eligible: &[SceneMeshId]) {
         if !self.armed || self.moving.is_some() || eligible.len() != 2 {
             return;
@@ -95,6 +100,7 @@ impl AlignTool {
         self.implied
     }
 
+    /// Swap both roles and both halves of every pair; false until both roles are named.
     pub(crate) fn swap_roles(&mut self) -> bool {
         if self.moving.is_none() || self.fixed.is_none() {
             return false;
@@ -117,6 +123,13 @@ impl AlignTool {
         }
         let layer = point.layer;
 
+        // A click on a third layer is refused before it can settle or swap the arm-time guess.
+        if let (Some(moving), Some(fixed)) = (self.moving, self.fixed) {
+            if layer != moving && layer != fixed {
+                return ClickOutcome::RefusedThirdLayer;
+            }
+        }
+
         // The first layer touched overrides the arm-time guess.
         if self.implied {
             self.implied = false;
@@ -137,18 +150,15 @@ impl AlignTool {
             return ClickOutcome::MovedPending;
         }
 
-        let Some(fixed) = self.fixed else {
+        if self.fixed.is_none() {
             if layer == moving {
                 self.pending = Some(point);
                 return ClickOutcome::StartedPair;
             }
             self.fixed = Some(layer);
             return self.close_pair(point);
-        };
-
-        if layer != moving && layer != fixed {
-            return ClickOutcome::RefusedThirdLayer;
         }
+
         match self.pending {
             None => {
                 self.pending = Some(point);

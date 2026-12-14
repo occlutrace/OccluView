@@ -1,5 +1,6 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
+use super::app_test_support::named_scene;
 use super::workspace::commands::SplitSide;
 use super::workspace::layout::WorkspaceLayout;
 use super::{egui, OccluViewApp};
@@ -15,7 +16,7 @@ fn key_event(key: egui::Key) -> egui::Event {
     }
 }
 
-// AccessKit reports f64 bounds for a UI that egui positions in f32 coordinates.
+// AccessKit reports f64 bounds while egui positions widgets in f32.
 #[allow(clippy::cast_possible_truncation)]
 fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     egui::pos2(
@@ -24,6 +25,9 @@ fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     )
 }
 
+/// Drive the workspace layer of one frame. The toolbar, modal dialogs and GPU
+/// frame rendering are not run; texture deltas are dropped because no texture
+/// manager is installed.
 fn run_frame(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
@@ -432,4 +436,42 @@ fn focused_divider_cancels_with_escape_and_defers_f6_until_release() {
         }],
     );
     assert_ne!(app.workspace.active_id(), original_active);
+}
+
+#[test]
+fn right_pane_tools_do_not_reserve_an_invisible_second_layers_panel() {
+    let mut app = super::app_test_support::test_app("shared-layers-tool-footprint");
+    if let Some(mut scene) = app.active_context() {
+        scene.queue_new_scene(SplitSide::Right);
+    }
+    app.apply_workspace_commands(&egui::Context::default());
+    let second = app.workspace.input.active().scene;
+    let model = named_scene("right", 0.0);
+    app.scene_context(second)
+        .expect("right scene")
+        .set_scene(model.clone(), true);
+    let workspace = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
+    let right = egui::Rect::from_min_max(egui::pos2(604.0, 30.0), workspace.max);
+    let pointer = egui::pos2(680.0, 100.0);
+    let ctx = egui::Context::default();
+    let output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(workspace),
+            events: vec![egui::Event::PointerMoved(pointer)],
+            ..Default::default()
+        },
+        |_ui| {
+            let mut scene = app.scene_context(second).expect("right scene");
+            scene.workspace_rect = Some(workspace);
+            assert!(!scene.layers_panel_rect(&ctx, right).contains(pointer));
+            assert!(scene.pointer_on_bare_viewport(&ctx, right, pointer));
+            assert!(
+                scene
+                    .viewport_pointer(&ctx, right, &model, false)
+                    .over_viewport
+            );
+            assert!(scene.scene_contact_bar_rect(&ctx, right).top() < 60.0);
+        },
+    );
+    output.drop_without_applying_deltas();
 }

@@ -8,7 +8,7 @@ use crate::ui::icons::AppIcon;
 use crate::{align::overlay, ui::ui_theme};
 
 /// Show the Heatmap block; returns what the operator asked for.
-pub(crate) fn show(
+pub(super) fn show(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
     fit_ready: bool,
@@ -20,7 +20,7 @@ pub(crate) fn show(
     if !fit_ready {
         settings.show_deviation = false;
     }
-    let mut action = heatmap_toggle(ui, settings, enabled && fit_ready, fit_ready, locale);
+    let mut action = heatmap_toggle(ui, settings, fit_ready, enabled && fit_ready, locale);
     if !fit_ready || !settings.show_deviation {
         return action;
     }
@@ -32,8 +32,8 @@ pub(crate) fn show(
 fn heatmap_toggle(
     ui: &mut egui::Ui,
     settings: &mut AlignSettings,
-    enabled: bool,
     fit_ready: bool,
+    enabled: bool,
     locale: &crate::i18n::LocaleManager,
 ) -> Option<AlignPanelAction> {
     let mut action = None;
@@ -134,4 +134,3 @@ fn display_range(
 #[cfg(test)]
 #[path = "map_tests.rs"]
 mod tests;
-
