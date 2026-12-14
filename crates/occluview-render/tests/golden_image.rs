@@ -1,8 +1,10 @@
 //! Golden-image and feature tests for the offscreen renderer.
 //!
-//! `golden_triangle_matches_baseline` fails when more than one channel sample in
-//! twenty differs from the committed baseline by more than `TOLERANCE`;
-//! regenerate the committed PNG with `regenerate_golden_triangle`.
+//! `golden_triangle_matches_baseline` fails when the number of channel samples
+//! that differ from the committed baseline by more than `TOLERANCE` exceeds one
+//! twentieth of the pixel count. `regenerate_golden_triangle` is `#[ignore]`d;
+//! run `cargo test -p occluview-render --test golden_image -- --ignored
+//! regenerate_golden_triangle` after an intentional shader change.
 
 #![allow(clippy::expect_used)]
 
@@ -16,6 +18,10 @@ use occluview_render::{Offscreen, ThumbnailSpec};
 
 const TOLERANCE: u8 = 8; // per-channel diff allowed
 const TRANSPARENT_THUMBNAIL_BACKGROUND: [f64; 4] = [0.0, 0.0, 0.0, 0.0];
+
+/// Committed triangle baseline.
+const TRIANGLE_BASELINE: &str =
+    concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/baselines/triangle.png");
 
 fn render_to_pixels() -> Vec<u8> {
     let _gpu = gpu_test_lock();
@@ -48,19 +54,15 @@ fn default_thumbnail_background_is_transparent() {
 #[ignore = "regenerates the committed golden baseline; run only after an intentional shader change"]
 fn regenerate_golden_triangle() {
     let pixels = render_to_pixels();
-    let baseline_dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/baselines");
-    let baseline_path = format!("{baseline_dir}/triangle.png");
     let img =
         image::RgbaImage::from_raw(u32::from(SIZE), u32::from(SIZE), pixels).expect("rgba buffer");
-    img.save(&baseline_path).expect("write golden baseline");
+    img.save(TRIANGLE_BASELINE).expect("write golden baseline");
 }
 
 #[test]
 fn golden_triangle_matches_baseline() {
     let pixels = render_to_pixels();
-    let baseline_dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/baselines");
-    let baseline_path = format!("{baseline_dir}/triangle.png");
-    let baseline_bytes = std::fs::read(&baseline_path).expect("golden baseline is committed");
+    let baseline_bytes = std::fs::read(TRIANGLE_BASELINE).expect("golden baseline is committed");
     let baseline = image::load_from_memory(&baseline_bytes)
         .expect("baseline PNG decodes")
         .to_rgba8()
