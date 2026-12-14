@@ -20,7 +20,7 @@ impl Cancellation for CancelAfterPathRaycasts {
     }
 }
 
-fn cancellable_path_grid() -> SculptSession {
+pub(super) fn cancellable_path_grid() -> SculptSession {
     let side = 5usize;
     let spacing = 1.0f64;
     let half = (side - 1) as f64 * spacing * 0.5;
@@ -50,12 +50,17 @@ fn cancellable_path_grid() -> SculptSession {
     SculptSession::new(verts, tris).expect("valid grid fixture")
 }
 
-#[test]
-fn cancellable_path_cancels_between_path_raycasts_without_a_returned_journal() {
+fn stroke_ready_grid() -> SculptSession {
     let mut session = cancellable_path_grid();
     session.start_stroke();
     session.remesh_armed = false;
     session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    session
+}
+
+#[test]
+fn cancellable_path_cancels_between_path_raycasts_without_a_returned_journal() {
+    let mut session = stroke_ready_grid();
     session
         .dab_at_ray_visible_with_cancel(
             DVec3::new(0.0, 0.0, 5.0),
@@ -148,253 +153,13 @@ fn cancellable_ray_call_separates_cancellation_from_a_true_miss() {
 }
 
 #[test]
-fn ray_grid_walk_does_not_overflow_at_the_cell_index_limit() {
-    let mut session = SculptSession::new(
-        vec![
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            1.0,
-            0.0,
-            0.0,
-            0.0,
-            1.0,
-            -4_294_967_296.0,
-            0.0,
-            0.0,
-        ],
-        vec![0, 1, 2],
-    )
-    .expect("valid mesh fixture");
-    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        session.raycast(DVec3::new(1.0, 0.25, 0.25), -DVec3::X)
-    }));
-    assert!(
-        outcome.is_ok(),
-        "an isolated distant vertex must not overflow ray bounds"
-    );
-    let (hit, _) = outcome.expect("no panic").expect("visible triangle");
-    assert!((hit - DVec3::new(0.0, 0.25, 0.25)).length() < 1e-9);
-}
-
-#[test]
-fn empty_surface_rays_return_no_hit_without_overflow() {
-    for verts in [Vec::new(), vec![0.0, 0.0, 0.0]] {
-        let mut session = SculptSession::new(verts, Vec::new()).expect("valid mesh fixture");
-        for direction in [DVec3::X, DVec3::Z, DVec3::ONE] {
-            assert!(session.raycast(DVec3::ZERO, direction).is_none());
-        }
-    }
-}
-
-#[test]
-fn spilled_broad_triangle_obeys_near_far_and_clip_constraints() {
-    let mut session = SculptSession::new(
-        vec![
-            0.0, 0.0, 0.0, 20_000.0, 0.0, 0.0, 0.0, 20_000.0, 0.0,
-            0.0, 0.0, 100.0, 1.0, 0.0, 100.0, 0.0, 1.0, 100.0,
-        ],
-        vec![0, 1, 2, 3, 4, 5],
-    )
-    .expect("finite broad face remains a valid sculpt surface");
-    assert_eq!(session.rays.spilled_triangles, vec![0]);
-    assert!(!session.rays.cell_triangles.is_empty());
-    let origin = DVec3::new(6_000.0, 6_000.0, 10.0);
-    let direction = -DVec3::Z;
-
-    let keep_x_from_five_thousand = [[1.0, 0.0, 0.0, -5_000.0]];
-    let hit = session
-        .raycast_visible(
-            origin,
-            direction,
-            SculptRayConstraints {
-                near: 9.0,
-                far: 10.0,
-                clip_planes: &keep_x_from_five_thousand,
-            },
-        )
-        .expect("the spill scan keeps a hit on the visible ray interval");
-    assert!((hit.0 - DVec3::new(6_000.0, 6_000.0, 0.0)).length() < 1e-9);
-
-    assert!(session
-        .raycast_visible(
-            origin,
-            direction,
-            SculptRayConstraints {
-                near: 0.0,
-                far: 9.0,
-                clip_planes: &[],
-            },
-        )
-        .is_none());
-
-    let clip_that_excludes_hit = [[1.0, 0.0, 0.0, -7_000.0]];
-    assert!(session
-        .raycast_visible(
-            origin,
-            direction,
-            SculptRayConstraints {
-                near: 0.0,
-                far: 20.0,
-                clip_planes: &clip_that_excludes_hit,
-            },
-        )
-        .is_none());
-}
-
-#[test]
-fn dda_cutover_exactly_checks_unvisited_regular_faces() {
-    let mut session = SculptSession::new(
-        vec![
-            0.0, -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0,
-            1_000.0, -1.0, -1.0, 1_000.0, 1.0, -1.0, 1_000.0, 0.0, 1.0,
-        ],
-        vec![0, 1, 2, 3, 4, 5],
-    )
-    .expect("valid sparse mesh fixture");
-    assert!(session.rays.spilled_triangles.is_empty());
-
-    let (hit, _) = session
-        .raycast(DVec3::ZERO, DVec3::X)
-        .expect("the distant regular face is found after DDA cutover");
-    assert!((hit - DVec3::new(1_000.0, 0.0, 0.0)).length() < 1e-9);
-    assert_eq!(session.hit_triangle, Some(1));
-}
-
-#[test]
-fn opposite_normal_coincident_faces_choose_the_lower_triangle_id() {
-    let mut session = SculptSession::new(
-        vec![
-            -1.0, -1.0, 0.0, 1.0, -1.0, 0.0, 0.0, 1.0, 0.0,
-            -1.0, -1.0, 0.0, 0.0, 1.0, 0.0, 1.0, -1.0, 0.0,
-        ],
-        vec![0, 1, 2, 3, 4, 5],
-    )
-    .expect("opposite winding faces remain valid");
-    for triangles in session.rays.cell_triangles.values_mut() {
-        triangles.reverse();
-    }
-    let (_, normal) = session
-        .raycast(DVec3::Z, -DVec3::Z)
-        .expect("the coincident faces are hit");
-
-    assert_eq!(session.hit_triangle, Some(0));
-    assert!(normal.z > 0.9, "lower-id face normal should win: {normal:?}");
-}
-
-#[test]
-fn raycast_visible_rejects_invalid_constraints() {
+fn a_miss_clears_the_cached_hit_face() {
     let mut session = cancellable_path_grid();
     let origin = DVec3::new(0.0, 0.0, 5.0);
-    let direction = -DVec3::Z;
-    assert!(session
-        .raycast_visible(origin, direction, SculptRayConstraints::default())
-        .is_some());
-    let inverted = SculptRayConstraints {
-        near: 2.0,
-        far: 1.0,
-        clip_planes: &[],
-    };
-    assert!(session.raycast_visible(origin, direction, inverted).is_none());
-    assert_eq!(
-        session.hit_triangle, None,
-        "an invalid interval must clear the recorded face"
-    );
-    assert!(session
-        .raycast_visible(origin, DVec3::ZERO, SculptRayConstraints::default())
-        .is_none());
-    let nan_origin = DVec3::new(f64::NAN, 0.0, 5.0);
-    assert!(session
-        .raycast_visible(nan_origin, direction, SculptRayConstraints::default())
-        .is_none());
-}
-
-#[test]
-fn raycast_visible_rejects_invalid_planes_and_bounds() {
-    let mut session = cancellable_path_grid();
-    let origin = DVec3::new(0.0, 0.0, 5.0);
-    let direction = -DVec3::Z;
-
-    let zero_normal = [[0.0, 0.0, 0.0, 1.0]];
-    assert!(session
-        .raycast_visible(
-            origin,
-            direction,
-            SculptRayConstraints {
-                near: 0.0,
-                far: f64::INFINITY,
-                clip_planes: &zero_normal,
-            },
-        )
-        .is_none());
-
-    let non_finite_plane = [[f64::NAN, 0.0, 0.0, 0.0]];
-    assert!(session
-        .raycast_visible(
-            origin,
-            direction,
-            SculptRayConstraints {
-                near: 0.0,
-                far: f64::INFINITY,
-                clip_planes: &non_finite_plane,
-            },
-        )
-        .is_none());
-
-    assert!(session
-        .raycast_visible(
-            origin,
-            direction,
-            SculptRayConstraints {
-                near: -1.0,
-                far: 10.0,
-                clip_planes: &[],
-            },
-        )
-        .is_none());
-
-    assert!(session
-        .raycast_visible(
-            origin,
-            direction,
-            SculptRayConstraints {
-                near: 0.0,
-                far: f64::NEG_INFINITY,
-                clip_planes: &[],
-            },
-        )
-        .is_none());
-
-    let excluding_plane = [[0.0, 0.0, 1.0, -1.0]];
-    assert!(session
-        .raycast_visible(
-            origin,
-            direction,
-            SculptRayConstraints {
-                near: 0.0,
-                far: f64::INFINITY,
-                clip_planes: &excluding_plane,
-            },
-        )
-        .is_none());
-}
-
-#[test]
-fn raycast_visible_hits_the_surface_at_a_zero_length_interval() {
-    let mut session = cancellable_path_grid();
-    let hit = session
-        .raycast_visible(
-            DVec3::new(0.0, 0.0, 5.0),
-            -DVec3::Z,
-            SculptRayConstraints {
-                near: 5.0,
-                far: 5.0,
-                clip_planes: &[],
-            },
-        )
-        .expect("a hit on the near limit is visible");
-    assert!((hit.0 - DVec3::ZERO).length() < 1e-9);
+    assert!(session.raycast(origin, -DVec3::Z).is_some());
+    assert!(session.hit_triangle.is_some());
+    assert!(session.raycast(origin, DVec3::Z).is_none());
+    assert_eq!(session.hit_triangle, None);
 }
 
 #[test]
@@ -413,10 +178,7 @@ fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
     };
     // Row 2, column 2 of the 5x5 fixture grid sits at (0, 0, 0).
     let centre = 12;
-    let mut kept = cancellable_path_grid();
-    kept.start_stroke();
-    kept.remesh_armed = false;
-    kept.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut kept = stroke_ready_grid();
     let centre_before = kept.group_v(centre);
     let _ = kept.dab_at_ray_visible(
         DVec3::new(-1.5, 0.5, 5.0),
@@ -441,10 +203,7 @@ fn changed_clip_planes_restart_the_sweep_at_the_endpoint() {
         "unchanged planes must sweep through the centre vertex"
     );
 
-    let mut dropped = cancellable_path_grid();
-    dropped.start_stroke();
-    dropped.remesh_armed = false;
-    dropped.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut dropped = stroke_ready_grid();
     let centre_before = dropped.group_v(centre);
     let _ = dropped.dab_at_ray_visible(
         DVec3::new(-1.5, 0.5, 5.0),
@@ -477,10 +236,7 @@ fn changed_near_with_an_infinite_far_restarts_the_sweep() {
         far: f64::INFINITY,
         clip_planes: &[],
     };
-    let mut session = cancellable_path_grid();
-    session.start_stroke();
-    session.remesh_armed = false;
-    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut session = stroke_ready_grid();
     let centre = 12;
     let centre_before = session.group_v(centre);
     let _ = session.dab_at_ray_visible(
@@ -509,6 +265,48 @@ fn changed_near_with_an_infinite_far_restarts_the_sweep() {
         session.group_v(centre) == centre_before,
         "a near change with an infinite far must restart as a press"
     );
+}
+
+#[test]
+fn a_miss_drops_the_carried_sweep_path() {
+    let mut session = cancellable_path_grid();
+    session.start_stroke();
+    session.remesh_armed = false;
+    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let _ = session.dab_at_ray_visible(
+        DVec3::new(-1.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints::default(),
+    );
+    let swept = session.dab_at_ray_visible(
+        DVec3::new(-0.5, 0.5, 5.0),
+        -DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints::default(),
+    );
+    assert!(swept.hit.is_some());
+    assert!(session.stroke_path.is_some());
+    assert!(session.dab_axis.is_some());
+    let miss = session.dab_at_ray_visible(
+        DVec3::new(-0.5, 0.5, 5.0),
+        DVec3::Z,
+        1.0,
+        0.5,
+        BrushMode::Deposit,
+        false,
+        SculptRayConstraints::default(),
+    );
+    assert!(miss.hit.is_none());
+    assert!(miss.moved.is_empty());
+    assert!(session.stroke_path.is_none());
+    assert!(session.dab_axis.is_none());
 }
 
 #[test]
@@ -549,10 +347,7 @@ impl Cancellation for CancelAfterTheDab {
 
 #[test]
 fn a_stop_after_the_dab_reports_err_and_leaves_the_edit_unpublished() {
-    let mut session = cancellable_path_grid();
-    session.start_stroke();
-    session.remesh_armed = false;
-    session.set_dab_elapsed_ms(crate::DWELL_FULL_DOSE_MS);
+    let mut session = stroke_ready_grid();
     let _ = session
         .dab_at_ray_visible_with_cancel(
             DVec3::new(-1.5, 0.5, 5.0),
@@ -617,4 +412,18 @@ fn non_positive_or_non_finite_brush_arguments_leave_the_surface_unchanged() {
         assert!(result.moved.is_empty());
         assert_eq!(session.verts, before);
     }
+}
+
+#[test]
+fn a_back_facing_face_is_hit_with_its_winding_normal() {
+    let mut session = SculptSession::new(
+        vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh fixture");
+    let (hit, normal) = session
+        .raycast(DVec3::new(0.2, 0.2, 1.0), -DVec3::Z)
+        .expect("a back-facing triangle is visible to raycast");
+    assert!((hit - DVec3::new(0.2, 0.2, 0.0)).length() < 1e-9);
+    assert!(normal.z < -0.99, "the winding normal must face -Z: {normal:?}");
 }

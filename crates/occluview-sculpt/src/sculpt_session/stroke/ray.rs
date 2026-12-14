@@ -9,7 +9,8 @@ fn mesh_vertex(verts: &[f32], index: u32) -> DVec3 {
     )
 }
 
-/// Möller–Trumbore, front and back faces; returns t along the ray.
+/// Möller–Trumbore, front and back faces; `dir` is unit length and `t` is the
+/// distance along it. Near-parallel faces and hits with `t <= 1e-9` return `None`.
 fn ray_triangle(origin: DVec3, dir: DVec3, a: DVec3, b: DVec3, c: DVec3) -> Option<f64> {
     let e1 = b - a;
     let e2 = c - a;
@@ -80,15 +81,19 @@ impl RayTest<'_, '_, '_> {
 }
 
 impl SculptSession {
-    /// Raycast the live surface: mesh-local hit point and shading normal. The direction is
-    /// normalized internally; an invalid ray returns `None` and a miss clears the cached face.
+    /// Raycast the live surface: mesh-local hit point in millimeters and shading
+    /// normal, blended from the hit face's shading normals with a face-normal
+    /// fallback. `dir` is normalized internally. An invalid ray (non-finite value,
+    /// or a direction length not finite or at most 1e-12) returns `None`; any call
+    /// returning `None` clears the cached face.
     pub fn raycast(&mut self, origin: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
         self.raycast_visible(origin, dir, SculptRayConstraints::default())
     }
 
     /// [`Self::raycast`] restricted to the visible interval `near..=far` and the clip
-    /// halfspaces. Invalid constraints (`near < 0`, `near > far`, a non-finite
-    /// coefficient or a zero plane normal) return `None`.
+    /// halfspaces. An invalid ray, a non-finite or negative `near`, `near > far`, a NaN
+    /// or negative-infinite `far`, a non-finite plane coefficient, or a non-finite or
+    /// zero plane normal returns `None`.
     pub fn raycast_visible(
         &mut self,
         origin: DVec3,
@@ -234,8 +239,8 @@ impl SculptSession {
                 intersects_grid = false;
             }
             if intersects_grid {
-                // A start at the near limit stays exact; nudge only past a farther
-                // box entry so the first cell lookup lands inside.
+                // A start at the near limit is not nudged; a farther box entry gets
+                // 1e-9 so the first cell lookup lands inside.
                 let nudge = if t0 > constraints.near { 1e-9 } else { 0.0 };
                 let start = origin + (dir * (t0 + nudge));
                 let mut cx = ((start.x - lo.x) / cell).floor() as i64;
@@ -261,7 +266,7 @@ impl SculptSession {
                     (cell / dir.y.abs()).abs(),
                     (cell / dir.z.abs()).abs(),
                 );
-                // Capped at a few times the face count; a cutover exact-tests every unmarked face.
+                // Bounded by cell span and face count; a cutover tests every unmarked face.
                 let cell_span = (max_cell.0 - min_cell.0)
                     .max(max_cell.1 - min_cell.1)
                     .max(max_cell.2 - min_cell.2);
@@ -380,3 +385,6 @@ impl SculptSession {
         Ok(Some((hit, normal)))
     }
 }
+
+#[cfg(test)]
+mod tests;

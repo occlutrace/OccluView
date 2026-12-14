@@ -208,10 +208,12 @@ impl SculptSession {
         self.topo_revision.0
     }
 
+    /// Number of live vertices.
     pub fn vertex_count(&self) -> usize {
         self.verts.len() / 3
     }
 
+    /// Set the tip stamp used by subsequent dabs.
     pub fn set_brush_tip(&mut self, tip: TipStamp) {
         self.brush_tip = tip;
     }
@@ -460,8 +462,8 @@ impl SculptSession {
         self.ensure_wall_probe();
     }
 
-    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing at most
-    /// `budget` uncached groups and returning the number of fresh readings.
+    /// Warm the wall-thickness memo for groups within `radius` of `center`, probing
+    /// at most `budget` uncached groups; invalid arguments return 0. Returns the fresh count.
     pub fn prime_wall_region(&mut self, center: DVec3, radius: f64, budget: usize) -> usize {
         self.ensure_wall_probe();
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 || budget == 0 {
@@ -605,7 +607,7 @@ impl SculptSession {
         reaches
     }
 
-    /// True when every live face passes [`Self::triangle_final_is_safe`] against its baseline.
+    /// True when every live face passes `triangle_final_is_safe` against its baseline.
     pub fn is_apply_safe(&self) -> bool {
         let point = |verts: &[f32], vertex: u32| {
             let offset = vertex as usize * 3;
@@ -656,21 +658,11 @@ fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     component
 }
 
+#[derive(Clone)]
 pub(super) struct GroupPositionIter<'a> {
     verts: &'a [f32],
     topology: &'a SurfaceTopology,
     next: u32,
-}
-
-/// Restarts at the first group; `GroupGrid::build` clones before consuming.
-impl Clone for GroupPositionIter<'_> {
-    fn clone(&self) -> Self {
-        GroupPositionIter {
-            verts: self.verts,
-            topology: self.topology,
-            next: 0,
-        }
-    }
 }
 
 impl Iterator for GroupPositionIter<'_> {

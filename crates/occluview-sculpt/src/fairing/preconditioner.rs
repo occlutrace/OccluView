@@ -12,6 +12,7 @@ pub(super) struct ModifiedIncompleteCholesky {
 }
 
 impl ModifiedIncompleteCholesky {
+    /// Factor `operator` with `diagonal`; each pivot square is floored at `1e-12` of its diagonal.
     pub(super) fn new(operator: &FreeOperator, diagonal: &[f64]) -> Self {
         let mut factor = Self {
             row_start: Vec::with_capacity(diagonal.len() + 1),

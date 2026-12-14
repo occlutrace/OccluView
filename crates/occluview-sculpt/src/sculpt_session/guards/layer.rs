@@ -66,7 +66,7 @@ impl SculptSession {
         }
     }
 
-    /// Propagate rollback caps from `seeds` through snapshot corners: a neighbor
+    /// Propagate rollback caps from `seeds` across snapshot neighbors: a neighbor
     /// is capped at its parent's factor plus `ROLLBACK_FACTOR_STEP`, at most 1.
     fn taper_layer_factors(&mut self, seeds: &[u32]) {
         const ROLLBACK_FACTOR_STEP: f32 = 0.125;
@@ -204,54 +204,46 @@ impl SculptSession {
 
         apply(self);
         self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
-        if unsafe_triangles.is_empty() {
-            self.layer_triangles = triangles;
-            self.layer_origins = origins;
-            self.layer_groups = groups;
-            self.layer_unsafe = unsafe_triangles;
-            self.layer_controls = controls;
-            self.layer_affected = affected;
-            return;
-        }
-
-        diag::bump(|diag| diag.rollback_resets += 1);
-        for _ in 0..MAX_ROLLBACK_WAVES {
-            if unsafe_triangles.is_empty() {
-                break;
-            }
-            affected.clear();
-            for &triangle in &unsafe_triangles {
-                self.snapshot_controls(triangle, &mut controls);
-                for &group in &controls {
-                    if self.rollback_factor[group as usize] > 0.0 {
-                        self.rollback_factor[group as usize] =
-                            if matches!(mode, BrushMode::Smooth | BrushMode::Relax) {
-                                self.rollback_factor[group as usize] * 0.5
-                            } else {
-                                0.0
-                            };
-                        affected.push(group);
+        if !unsafe_triangles.is_empty() {
+            diag::bump(|diag| diag.rollback_resets += 1);
+            for _ in 0..MAX_ROLLBACK_WAVES {
+                if unsafe_triangles.is_empty() {
+                    break;
+                }
+                affected.clear();
+                for &triangle in &unsafe_triangles {
+                    self.snapshot_controls(triangle, &mut controls);
+                    for &group in &controls {
+                        if self.rollback_factor[group as usize] > 0.0 {
+                            self.rollback_factor[group as usize] =
+                                if matches!(mode, BrushMode::Smooth | BrushMode::Relax) {
+                                    self.rollback_factor[group as usize] * 0.5
+                                } else {
+                                    0.0
+                                };
+                            affected.push(group);
+                        }
                     }
                 }
+                if affected.is_empty() {
+                    break;
+                }
+                self.taper_layer_factors(&affected);
+                apply(self);
+                self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
             }
-            if affected.is_empty() {
-                break;
+            if !unsafe_triangles.is_empty() {
+                for &(group, _) in proposals {
+                    self.rollback_factor[group as usize] = 0.0;
+                }
+                apply(self);
+                self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
             }
-            self.taper_layer_factors(&affected);
-            apply(self);
-            self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
+            debug_assert!(
+                unsafe_triangles.is_empty(),
+                "restoring the dab controls clears every rejecting face"
+            );
         }
-        if !unsafe_triangles.is_empty() {
-            for &(group, _) in proposals {
-                self.rollback_factor[group as usize] = 0.0;
-            }
-            apply(self);
-            self.unsafe_triangles(&triangles, mode, &mut unsafe_triangles);
-        }
-        debug_assert!(
-            unsafe_triangles.is_empty(),
-            "restoring the dab controls clears every rejecting face"
-        );
         self.layer_triangles = triangles;
         self.layer_origins = origins;
         self.layer_groups = groups;
