@@ -1,11 +1,11 @@
 use windows::core::{h, HSTRING};
 
-use super::paths::{path_exists, sibling_path, utf16_to_string};
+use super::paths::{path_exists, utf16_to_string};
 use super::registry::{
     create_key, delete_default_value_if, delete_tree, delete_value, delete_value_if_matches,
     key_default_matches, set_dword, set_string,
 };
-use crate::com::{OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
+use crate::com::{sibling_path, OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_THUMBNAIL_CLSID};
 use crate::{APP_EXE_NAME, PREVIEW_HANDLER_CATEGORY, THUMBNAIL_PROVIDER_CATEGORY};
 
 pub(super) const LEGACY_OCCLUVIEW_PROGID: &str = "OccluView.Mesh";

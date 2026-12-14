@@ -15,8 +15,8 @@ use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::{
     bridge_split_mesh_in_world, bridge_split_prepared_mesh_in_world, mesh_edit_buffers_from_mesh,
-    normalize_bridge_split_input, prepare_bridge_split_source, BridgeSplitError,
-    BridgeSplitRequest, CoreBridgeSplitError, PreparedBridgeSplitSource,
+    normalize_bridge_split_input, prepare_bridge_split_source, validate_bridge_split_part,
+    BridgeSplitError, BridgeSplitRequest, CoreBridgeSplitError, PreparedBridgeSplitSource,
 };
 
 use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
@@ -162,15 +162,11 @@ fn robust_split_unions_overlaps_and_preserves_logical_side_components() {
         .expect("overlapping dental shells split");
 
     assert_eq!(
-        occluview_mesh_edit::validate_bridge_split_part(&mesh_edit_buffers_from_mesh(
-            &result.part_a
-        )),
+        validate_bridge_split_part(&mesh_edit_buffers_from_mesh(&result.part_a)),
         Ok(2)
     );
     assert_eq!(
-        occluview_mesh_edit::validate_bridge_split_part(&mesh_edit_buffers_from_mesh(
-            &result.part_b
-        )),
+        validate_bridge_split_part(&mesh_edit_buffers_from_mesh(&result.part_b)),
         Ok(1)
     );
     assert!(

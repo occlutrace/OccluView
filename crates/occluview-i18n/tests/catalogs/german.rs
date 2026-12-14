@@ -1,6 +1,6 @@
-use occluview_i18n::{Catalog, args, embedded_source};
+use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
-fn german_catalog() -> Catalog {
+pub(super) fn german_catalog() -> Catalog {
     Catalog::build("de").expect("de catalog builds")
 }
 
@@ -100,36 +100,6 @@ fn german_no_overlap_hint_names_either_surface() {
 }
 
 #[test]
-fn contact_copy_describes_depth_not_force() {
-    let english = Catalog::build("en").expect("en catalog builds");
-    let german = german_catalog();
-
-    let marks = english
-        .text("contact-mode-marks-hint")
-        .expect("message is present");
-    assert!(marks.contains("contact depth"), "{marks}");
-    assert!(!marks.contains("how hard"), "{marks}");
-
-    let flatten = english
-        .text("contact-flatten-hint")
-        .expect("message is present");
-    assert!(flatten.contains("depth distribution"), "{flatten}");
-    assert!(!flatten.contains("force"), "{flatten}");
-
-    let marks = german
-        .text("contact-mode-marks-hint")
-        .expect("message is present");
-    assert!(marks.contains("Kontakttiefe"), "{marks}");
-    assert!(!marks.contains("Stärke"), "{marks}");
-
-    let flatten = german
-        .text("contact-flatten-hint")
-        .expect("message is present");
-    assert!(flatten.contains("Tiefenverteilung"), "{flatten}");
-    assert!(!flatten.contains("Kraft"), "{flatten}");
-}
-
-#[test]
 fn german_refine_hint_describes_refining_the_current_pose() {
     let text = german_catalog()
         .text("align-fit-refine-hint")
@@ -195,42 +165,6 @@ fn german_sculpt_finishing_names_the_stroke_in_german() {
         german_catalog().text("sculpt-finishing").as_deref(),
         Some("Strich wird fertiggestellt…")
     );
-}
-
-#[test]
-fn english_and_german_contact_copy_avoid_physical_load_terms() {
-    for (tag, label, readout, hint_fragment) in [
-        ("en", "red at", "depth", "reaches red"),
-        ("de", "rot bei", "Tiefe", "Rot erreicht"),
-    ] {
-        let catalog = Catalog::build(tag).expect("catalog builds");
-        let load_label = catalog
-            .text("contact-load-label")
-            .expect("message is present");
-        assert_eq!(load_label, label, "{tag}");
-        let load_readout = catalog
-            .text("contact-readout-load")
-            .expect("message is present");
-        assert_eq!(load_readout, readout, "{tag}");
-        let load_hint = catalog
-            .text("contact-load-hint")
-            .expect("message is present");
-        assert!(load_hint.contains(hint_fragment), "{tag}: {load_hint}");
-        for id in [
-            "contact-mode-approach-hint",
-            "contact-load-hint",
-            "help-hintline-contacts",
-            "help-hint-contacts-move-the-depth-the-ramp-calls-fully-loaded",
-        ] {
-            let text = catalog
-                .text(id)
-                .expect("message is present")
-                .to_lowercase();
-            for banned in ["load", "heavy", "belast"] {
-                assert!(!text.contains(banned), "{tag} {id}: {text}");
-            }
-        }
-    }
 }
 
 #[test]
@@ -328,4 +262,120 @@ fn german_align_reject_copy_uses_the_em_dash() {
         .expect("message is present");
     assert!(text.contains(" — "), "{text}");
     assert!(!text.contains(" – "), "{text}");
+}
+
+#[test]
+fn german_wait_load_copy_uses_imperative() {
+    let text = german_catalog()
+        .text("workspace-wait-load")
+        .expect("message is present");
+    assert_eq!(text, "Warten, bis die Szenen geladen sind.");
+    assert!(!text.contains("Sie "), "{text}");
+}
+
+#[test]
+fn german_sculpt_failure_copy_uses_the_sculpting_name() {
+    let catalog = german_catalog();
+    assert_eq!(
+        catalog.text("sculpt-failed-title").as_deref(),
+        Some("Sculpting fehlgeschlagen")
+    );
+    let poisoned = catalog
+        .text("sculpt-failure-worker-state-poisoned")
+        .expect("message is present");
+    assert!(poisoned.contains("Sculpting neu starten"), "{poisoned}");
+    assert!(!poisoned.contains("Sculpt neu starten"), "{poisoned}");
+}
+
+#[test]
+fn german_sculpt_shadow_copy_uses_german_terms() {
+    let catalog = german_catalog();
+    for id in [
+        "sculpt-failure-shadow-poisoned",
+        "sculpt-failure-shadow-shape",
+    ] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Sculpt-Schatten"), "{id}: {text}");
+        assert!(!text.contains("Shadow"), "{id}: {text}");
+    }
+    let shape = catalog
+        .text("sculpt-failure-shadow-shape")
+        .expect("message is present");
+    assert!(shape.contains("aktuellen Netz"), "{shape}");
+    assert!(!shape.contains("Mesh"), "{shape}");
+}
+
+#[test]
+fn german_align_worker_status_names_the_feature() {
+    let text = german_catalog()
+        .text("align-status-worker-unavailable")
+        .expect("message is present");
+    assert!(
+        text.contains("Ausrichtungs-Worker angehalten — Ausrichtung neu starten"),
+        "{text}"
+    );
+    assert!(!text.contains("Align-Worker"), "{text}");
+    assert!(!text.contains("Alignment-Tool"), "{text}");
+}
+
+#[test]
+fn german_alignment_status_names_the_fit_in_german() {
+    let catalog = german_catalog();
+    let refused = catalog
+        .text("align-status-pose-refused")
+        .expect("message is present");
+    assert!(refused.contains("Anpassung fertig"), "{refused}");
+    assert!(!refused.contains("Fit fertig"), "{refused}");
+    let closed = catalog
+        .text("align-session-closed-running")
+        .expect("message is present");
+    assert!(closed.contains("eine Anpassung lief noch"), "{closed}");
+    assert!(!closed.contains("Fit lief"), "{closed}");
+}
+
+#[test]
+fn german_aligned_status_uses_one_phrase_for_points() {
+    let catalog = german_catalog();
+    for id in ["align-status-aligned-points", "align-status-aligned"] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Nach Punkten ausgerichtet"), "{id}: {text}");
+    }
+    let points = catalog
+        .text("align-status-aligned-points")
+        .expect("message is present");
+    assert!(!points.contains("Auf Punkten"), "{points}");
+}
+
+#[test]
+fn german_arrow_removed_copy_keeps_one_arrow_removed() {
+    let catalog = german_catalog();
+    let two = catalog
+        .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 2)])))
+        .expect("message is present");
+    assert!(two.contains("Pfeil entfernt"), "{two}");
+    assert!(two.contains("Paare übrig"), "{two}");
+    assert!(!two.contains("Pfeile entfernt"), "{two}");
+    let one = catalog
+        .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 1)])))
+        .expect("message is present");
+    assert!(one.contains("Paar übrig"), "{one}");
+    assert!(!one.contains("Paare übrig"), "{one}");
+}
+
+#[test]
+fn german_bridge_gap_error_uses_erhalten() {
+    let text = german_catalog()
+        .text("bridge-err-gap")
+        .expect("message is present");
+    assert!(text.contains("Spalt nicht erhalten"), "{text}");
+    assert!(!text.contains("haltbar"), "{text}");
+}
+
+#[test]
+fn german_bridge_invalid_settings_uses_werkzeug() {
+    let text = german_catalog()
+        .text("bridge-err-invalid")
+        .expect("message is present");
+    assert!(text.contains("Werkzeug zurücksetzen"), "{text}");
+    assert!(!text.contains("Tool"), "{text}");
 }

@@ -188,6 +188,24 @@ fn append_keeps_existing_lines_when_the_file_has_room() {
 }
 
 #[test]
+fn append_rejects_a_line_when_the_file_is_already_at_the_cap() {
+    let (root, log) = temporary_log("at_cap");
+    std::fs::create_dir_all(&root).expect("temporary diagnostic directory");
+    let cap_len =
+        usize::try_from(MAX_DIAGNOSTIC_LOG_BYTES).expect("diagnostic log ceiling fits in usize");
+    let seed = vec![b'c'; cap_len];
+    std::fs::write(&log, &seed).expect("seed full diagnostic log");
+
+    append_diagnostic_line(&log, "x").expect("full log is a no-op");
+
+    assert_eq!(
+        std::fs::read(&log).expect("read full diagnostic log"),
+        seed
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn error_class_separates_deadline_renderer_format_and_platform_errors() {
     let cases = [
         (

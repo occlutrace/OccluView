@@ -135,8 +135,8 @@ impl PreviewHandler {
     fn preview_size(&self) -> (u32, u32) {
         let rect = *self.rect.borrow();
         (
-            (rect.right - rect.left).unsigned_abs().max(1),
-            (rect.bottom - rect.top).unsigned_abs().max(1),
+            rect.right.abs_diff(rect.left).max(1),
+            rect.bottom.abs_diff(rect.top).max(1),
         )
     }
 
@@ -184,19 +184,9 @@ impl PreviewHandler {
                 if let Some(byte_len) = self.oversize_stream_len.get() {
                     oversize_preview_placeholder(width, height, byte_len, theme.canvas_rgba())
                 } else {
-                    let preview_edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
-                    let spec = ThumbnailSpec {
-                        size_px: preview_edge_px,
-                        background: [0.0, 0.0, 0.0, 0.0],
-                    };
-                    let square = occluview_thumbnail::placeholder::placeholder_thumbnail(spec);
-                    center_square_on_canvas(
-                        &square,
-                        preview_edge_px,
-                        width,
-                        height,
-                        theme.canvas_rgba(),
-                    )
+                    centered_preview_placeholder(width, height, theme.canvas_rgba(), |spec| {
+                        occluview_thumbnail::placeholder::placeholder_thumbnail(spec)
+                    })
                 }
             }
         };
@@ -599,19 +589,29 @@ fn uncovered_preview_rects(
     rects
 }
 
-fn oversize_preview_placeholder(
+fn centered_preview_placeholder(
     width: u32,
     height: u32,
-    byte_len: usize,
     canvas_rgba: [u8; 4],
+    square: impl FnOnce(ThumbnailSpec) -> Vec<u8>,
 ) -> Vec<u8> {
     let edge_px = width.min(height).clamp(1, MAX_OFFSCREEN_EDGE) as u16;
     let spec = ThumbnailSpec {
         size_px: edge_px,
         background: [0.0, 0.0, 0.0, 0.0],
     };
-    let square = placeholder_for_oversize_input(spec, byte_len);
-    center_square_on_canvas(&square, edge_px, width, height, canvas_rgba)
+    center_square_on_canvas(&square(spec), edge_px, width, height, canvas_rgba)
+}
+
+fn oversize_preview_placeholder(
+    width: u32,
+    height: u32,
+    byte_len: usize,
+    canvas_rgba: [u8; 4],
+) -> Vec<u8> {
+    centered_preview_placeholder(width, height, canvas_rgba, |spec| {
+        placeholder_for_oversize_input(spec, byte_len)
+    })
 }
 
 impl Default for PreviewHandler {

@@ -9,7 +9,8 @@ use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 /// Camera-facing cosine magnitude below which the footprint audit counts a face as edge-on.
 const EDGE_ON_COS: f64 = 0.15;
 
-/// Packed live dab evidence in wire order.
+/// Packed live dab evidence in wire order; the slot layout is frozen.
+/// `words[1]` counts applied dabs, `words[39]` holds [`SCULPT_LIVE_KERNEL`].
 #[derive(Clone, Copy, Debug)]
 pub struct LiveTrace {
     /// Integer counters and flags in wire order.
@@ -21,11 +22,12 @@ pub struct LiveTrace {
 impl LiveTrace {
     /// Number of integer slots.
     pub const WORDS: usize = 51;
+
     /// Number of float slots.
     pub const FLOATS: usize = 24;
 }
 
-/// Version stamped into every live trace; bump when brush or remesh changes.
+/// Version written to `words[39]` of each session trace; bump when brush or remesh changes.
 pub const SCULPT_LIVE_KERNEL: u32 = 523;
 
 impl Default for LiveTrace {
@@ -37,7 +39,7 @@ impl Default for LiveTrace {
     }
 }
 
-/// Accumulators for one pointer call: last-dab pose plus call-union counters.
+/// Accumulators for one pointer call: brush parameters, last-dab pose and counters.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct LiveKinematics {
     pub(super) mode: u32,
@@ -97,7 +99,8 @@ impl SculptSession {
         let after = diag::peek();
         let delta = |now: u32, then: u32| now.saturating_sub(then);
         let kin = self.live_kin;
-        // Flag values 4 and 64 stay clear; 32 and 1024 follow the reserved zero counters.
+        // Bits 4 and 64 stay clear; 32 and 1024 mirror the reserved zero fields
+        // `pre_densify_ops`, `keep_restored` and `keep_candidates`.
         let mut flags = 0u32;
         if self.remesh_armed {
             flags |= 1;
@@ -178,6 +181,7 @@ impl SculptSession {
             1
         };
 
+        // Words 16 and 17 are reserved and stay zero.
         let mut words = [0u32; LiveTrace::WORDS];
         words[0] = flags;
         words[1] = dabs_in_call;

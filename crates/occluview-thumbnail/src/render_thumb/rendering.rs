@@ -63,7 +63,7 @@ pub(super) fn render_mesh_thumbnail_with_adapter_policy(
 }
 
 /// Render one RGBA8 frame, supersampled and downsampled to `spec.size_px`.
-pub(super) fn render_mesh_thumbnail_with_offscreen(
+fn render_mesh_thumbnail_with_offscreen(
     mesh: &Mesh,
     spec: ThumbnailSpec,
     deadline: RenderDeadline,

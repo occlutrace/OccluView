@@ -43,9 +43,10 @@ pub struct RobustSplitReport {
 /// Two logical parts left after removing a finite cylindrical separator disc.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RobustSplit {
-    /// Geometry on the side the disc normal points towards.
+    /// Geometry on the side the separator disc normal points towards. A component the
+    /// disc does not cut joins the side of its projection midpoint, with zero joining part A.
     pub part_a: RobustMeshPart,
-    /// Geometry on the side opposite the disc normal.
+    /// Geometry on the side opposite the separator disc normal under the same rule.
     pub part_b: RobustMeshPart,
     /// Component and cut-loop counts for both parts.
     pub report: RobustSplitReport,

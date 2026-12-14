@@ -1,3 +1,5 @@
+//! Fixtures and the projection-gap helper shared by the bridge-split integration tests.
+
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::CoreBridgeSplitResult;

@@ -50,6 +50,7 @@ fn closed_cube() -> MeshEditBuffers {
     }
 }
 
+/// Closed cube with one unshared vertex per triangle corner, a unique UV per corner and a color per triangle.
 fn exploded_cube_with_payload_seams() -> MeshEditBuffers {
     let indexed = closed_cube();
     let mut vertices = Vec::with_capacity(indexed.indices.len());
@@ -69,6 +70,7 @@ fn exploded_cube_with_payload_seams() -> MeshEditBuffers {
     }
 }
 
+/// Closed cube with one unshared vertex per triangle corner and identical vertex attributes.
 fn exploded_cube_with_uniform_payload() -> MeshEditBuffers {
     let indexed = closed_cube();
     let mut vertices = Vec::with_capacity(indexed.indices.len());
@@ -93,49 +95,6 @@ fn translated_cube(offset: Vec3) -> MeshEditBuffers {
     cube
 }
 
-fn concatenated(first: MeshEditBuffers, second: MeshEditBuffers) -> MeshEditBuffers {
-    let offset = u32::try_from(first.vertices.len()).expect("small fixture");
-    let mut vertices = first.vertices;
-    vertices.extend(second.vertices);
-    let mut indices = first.indices;
-    indices.extend(second.indices.into_iter().map(|index| index + offset));
-    MeshEditBuffers {
-        vertices,
-        indices,
-        topology: MeshTopology::TriangleMesh,
-    }
-}
-
-fn disconnected_cubes() -> MeshEditBuffers {
-    concatenated(
-        translated_cube(Vec3::new(-3.0, 0.0, 0.0)),
-        translated_cube(Vec3::new(3.0, 0.0, 0.0)),
-    )
-}
-
-fn point_touching_cubes_with_separate_topology() -> MeshEditBuffers {
-    concatenated(closed_cube(), translated_cube(Vec3::splat(2.0)))
-}
-
-fn closed_tetrahedra_sharing_only_one_vertex() -> MeshEditBuffers {
-    let positions = [
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [0.0, 0.0, 1.0],
-        [-1.0, 0.0, 0.0],
-        [0.0, -1.0, 0.0],
-        [0.0, 0.0, -1.0],
-    ];
-    let first = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3];
-    let second = [0, 5, 4, 0, 4, 6, 0, 6, 5, 4, 5, 6];
-    MeshEditBuffers {
-        vertices: positions.into_iter().map(EditVertex::at).collect(),
-        indices: first.into_iter().chain(second).collect(),
-        topology: MeshTopology::TriangleMesh,
-    }
-}
-
 fn closed_u_prism() -> MeshEditBuffers {
     closed_voxel_union([
         (-2, -2, 0),
@@ -147,17 +106,6 @@ fn closed_u_prism() -> MeshEditBuffers {
         (-1, 0, 0),
         (0, 0, 0),
         (1, 0, 0),
-    ])
-}
-
-fn closed_l_prism() -> MeshEditBuffers {
-    closed_voxel_union([
-        (-1, 0, 0),
-        (-1, 1, 0),
-        (-1, 0, 1),
-        (0, 0, 0),
-        (0, 1, 0),
-        (0, 0, 1),
     ])
 }
 

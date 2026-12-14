@@ -1,11 +1,13 @@
 //! Robustness against unusual inputs: outlier, non-finite, and degenerate
 //! meshes, named pipes, and files that change between metadata and read.
 
-use super::*;
+use occluview_formats::FormatKind;
+
 use crate::fast_thumb::try_read_fast_thumbnail_mesh_for_kind;
 use crate::fidelity::THUMBNAIL_FULL_FIDELITY_FILE_BYTES;
-use crate::placeholder::{placeholder_thumbnail_kind, PlaceholderKind};
-use occluview_formats::FormatKind;
+use crate::placeholder::PlaceholderKind;
+
+use super::*;
 
 #[test]
 fn canonical_file_reader_rechecks_thumbnail_cap_after_preflight() {

@@ -14,7 +14,7 @@ const PREVIEW_DARK_BACKGROUND_SRGB: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
 
 impl PreviewSceneState {
     #[cfg(test)]
-    pub(crate) fn render_rgba(&self, size_px: [u16; 2]) -> Result<Vec<u8>, ShellError> {
+    pub(super) fn render_rgba(&self, size_px: [u16; 2]) -> Result<Vec<u8>, ShellError> {
         self.render_rgba_with_background(size_px, PREVIEW_DARK_BACKGROUND_SRGB)
     }
 

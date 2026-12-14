@@ -12,6 +12,7 @@ use windows::Win32::System::Com::{IStream, STATFLAG, STATSTG, STREAM_SEEK_SET};
 const MIN_STREAM_BUFFER_BYTES: usize = 16 * 1024;
 const STREAM_READ_CHUNK_BYTES: usize = 1024 * 1024;
 
+/// Seek `stream` back to its start.
 pub(super) fn rewind(stream: &IStream) -> windows::core::Result<()> {
     // SAFETY: the caller holds a valid COM IStream reference.
     unsafe { stream.Seek(0, STREAM_SEEK_SET, None)? };

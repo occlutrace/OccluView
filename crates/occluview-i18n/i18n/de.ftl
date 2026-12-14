@@ -543,8 +543,8 @@ align-status-wrong-scan = Dieser Scan gehört nicht zum Paar — Leeren und von 
 align-status-one-scan = Einer der Scans
 align-status-place-first = Erst je einen Punkt pro Scan setzen
 align-status-scaled = Dieser Scan trägt eine skalierte Platzierung, nicht ausrichtbar
-align-status-pose-refused = Fit fertig, aber der Scan dafür ist nicht mehr verfügbar
-align-status-worker-unavailable = Align-Worker angehalten — Alignment-Tool neu starten
+align-status-pose-refused = Anpassung fertig, aber der Scan dafür ist nicht mehr verfügbar
+align-status-worker-unavailable = Ausrichtungs-Worker angehalten — Ausrichtung neu starten
 align-fit-busy = Eine Anpassung läuft bereits — das Fenster wird frei, sobald sie fertig ist
 align-status-measure-dropped = Messung verworfen — Pinsel besitzt die Farben
 align-status-measure-unavailable = Messung nicht angewendet — Scan geändert; Best-Fit-Matching erneut ausführen
@@ -553,7 +553,7 @@ align-status-map-elsewhere = Heatmap entfernt: hier kann sich die Lage ändern �
 ## Align result status lines.
 
 align-status-measured = Heatmap aktualisiert
-align-status-aligned-points = Auf Punkten ausgerichtet
+align-status-aligned-points = Nach Punkten ausgerichtet
 align-status-aligned = Nach Punkten ausgerichtet — zuerst „Best-Fit-Matching“ ausführen.
 align-status-refined = Best-Fit-Matching bereit
 align-status-remeasure = { $reason } — Best-Fit-Matching erneut laufen lassen
@@ -569,7 +569,7 @@ align-status-scan-changed = Der Scan hat sich geändert
 align-status-hidden = { $name } ist ausgeblendet — einblenden, um danach auszurichten
 align-arrow-removed = { $n ->
     [one] Pfeil entfernt — { $n } Paar übrig
-   *[other] Pfeile entfernt — { $n } Paare übrig
+   *[other] Pfeil entfernt — { $n } Paare übrig
 }
 align-status-markings-changed = Markierungen geändert
 align-status-place-arrow-first = Erst mindestens einen Pfeil setzen, dann automatisch markieren
@@ -674,7 +674,7 @@ sculpt-armed-smooth = Glätten: ziehen zum Entspannen, Shift verstärkt die Glä
 sculpt-off = Sculpting aus
 sculpt-applied-undo = Sculpting angewendet (Strg+Z macht rückgängig)
 sculpt-applied-locked = Sculpting angewendet (nicht rückgängig: Snapshot zu groß)
-sculpt-failed-title = Sculpt fehlgeschlagen
+sculpt-failed-title = Sculpting fehlgeschlagen
 sculpt-failed = Diese Ebene lässt sich nicht sculpten: { $detail }
 sculpt-worker-stopped = Sculpt-Worker angehalten: { $detail }
 sculpt-preparing = Sculpting wird vorbereitet…
@@ -683,10 +683,10 @@ sculpt-failure-worker-panicked = Sculpt-Worker abgestürzt: { $detail }
 sculpt-failure-spawn = Sculpt-Worker konnte nicht gestartet werden: { $detail }
 sculpt-failure-kernel-pool = Sculpt-Kernel-Pool konnte nicht erstellt werden: { $detail }
 sculpt-failure-missing-undo-baseline = Für den Sculpt-Strich gibt es keine Undo-Basis
-sculpt-failure-shadow-poisoned = Sculpt-Shadow-Sperre ist vergiftet
-sculpt-failure-shadow-shape = Sculpt-Shadow entspricht nicht mehr dem Live-Mesh
+sculpt-failure-shadow-poisoned = Sculpt-Schatten-Sperre ist vergiftet
+sculpt-failure-shadow-shape = Sculpt-Schatten entspricht nicht mehr dem aktuellen Netz
 sculpt-failure-invalid-vertex-index = Sculpt-Worker lieferte einen ungültigen Vertex-Index
-sculpt-failure-worker-state-poisoned = Sculpt-Workerstatus beschädigt — Sculpt neu starten
+sculpt-failure-worker-state-poisoned = Sculpt-Workerstatus beschädigt — Sculpting neu starten
 sculpt-failure-vertex-count-changed = Das Sculpt-Ergebnis hat die Vertex-Anzahl verändert
 sculpt-failure-topology-rebuild = Wiederherstellung der Sculpt-Topologie fehlgeschlagen: { $detail }
 sculpt-worker-unavailable = Sculpt-Worker nicht verfügbar
@@ -759,14 +759,14 @@ bridge-err-limit = Dieser Schnitt braucht eine { $need }-mm-Scheibe, über dem {
 bridge-err-no-result = Trennung mit erhaltener Quellfläche versucht, kein brauchbares Ergebnis. Originalnetz behalten.
 bridge-err-invalid-cut = Trennung versucht, aber Schnitt nicht validierbar. Originalnetz behalten.
 bridge-err-invalid-side = Trennung versucht, aber { $side } nicht validierbar. Originalnetz behalten.
-bridge-err-gap = Trennung versucht, aber Spalt nicht haltbar. Originalnetz behalten.
+bridge-err-gap = Trennung versucht, aber Spalt nicht erhalten. Originalnetz behalten.
 bridge-err-empty = Gewählte Ebene hat kein Dreiecksnetz zum Trennen.
-bridge-err-invalid = Scheibeneinstellungen ungültig. Tool zurücksetzen und erneut versuchen.
+bridge-err-invalid = Scheibeneinstellungen ungültig. Werkzeug zurücksetzen und erneut versuchen.
 bridge-err-unusable = Trennung ohne brauchbares Ergebnis. Originalnetz behalten.
 
 align-session-canceled = Ausrichtung abgebrochen — alle Scans zurück (Strg+Z holt sie zurück)
 align-session-closed = Ausrichtung geschlossen
-align-session-closed-running = Ausrichtung geschlossen — Fit lief noch und wurde verworfen, Scans wie zuletzt gesehen
+align-session-closed-running = Ausrichtung geschlossen — eine Anpassung lief noch und wurde verworfen, Scans wie zuletzt gesehen
 align-session-kept = Ausrichtung behalten — Scan speichern für die Platte
 
 recent-clear = Zuletzt verwendete löschen
@@ -1000,7 +1000,7 @@ help-workspace-drag = Ebene in eine andere Szene verschieben oder am linken oder
 help-workspace-divider = Szenenbreite ändern; Pos1 stellt gleiche Breiten wieder her
 
 workspace-wait-edit = Zuerst die Bearbeitung in beiden Szenen beenden oder verwerfen.
-workspace-wait-load = Warten Sie, bis die Szenen geladen sind.
+workspace-wait-load = Warten, bis die Szenen geladen sind.
 workspace-wait-gesture = Zuerst die aktuelle Mausgeste beenden.
 workspace-history-order = Zuerst die späteren Änderungen in der anderen Szene rückgängig machen.
 workspace-history-budget = Für diese Aktion reicht der Speicher der Rückgängig-Historie nicht aus.

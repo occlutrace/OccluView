@@ -274,6 +274,37 @@ fn core_edit_drops_texture_when_surviving_uvs_are_all_zero() {
 }
 
 #[test]
+fn core_edit_drops_texture_when_the_only_non_zero_uv_face_is_removed() {
+    let mut mesh = Mesh::new(
+        Some("removed-uv".into()),
+        vec![
+            vertex_at(0.0, 0.0, 0.0).with_uv([0.5, 0.5]),
+            vertex_at(1.0, 0.0, 0.0),
+            vertex_at(0.0, 1.0, 0.0),
+            vertex_at(5.0, 0.0, 0.0),
+            vertex_at(6.0, 0.0, 0.0),
+            vertex_at(5.0, 1.0, 0.0),
+        ],
+        vec![0, 1, 2, 3, 4, 5],
+    )
+    .expect("valid mesh");
+    mesh.set_texture(MeshTexture::new(1, 1, vec![3, 4, 5, 255]));
+
+    let output = delete_selected_faces_in_mesh(
+        &mesh,
+        &FaceSelection::new(vec![true, false]),
+        MeshEditOptions {
+            compact_vertices: true,
+            ..MeshEditOptions::default()
+        },
+    )
+    .expect("delete through core");
+
+    assert_eq!(output.mesh.vertices().len(), 3);
+    assert!(output.mesh.texture().is_none());
+}
+
+#[test]
 fn core_edit_keeps_texture_when_one_surviving_uv_is_non_zero() {
     let mut mesh = Mesh::new(
         Some("mixed-uv".into()),
