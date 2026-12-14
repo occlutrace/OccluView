@@ -28,6 +28,19 @@ fn prepare_rejects_a_point_cloud() {
 }
 
 #[test]
+fn prepare_rejects_a_triangle_mesh_without_triangles() {
+    let buffers = MeshEditBuffers {
+        vertices: vec![EditVertex::at([0.0, 0.0, 0.0])],
+        indices: Vec::new(),
+        topology: MeshTopology::TriangleMesh,
+    };
+    assert!(matches!(
+        BrushSession::prepare(&buffers),
+        Err(MeshEditError::MalformedMesh { .. })
+    ));
+}
+
+#[test]
 fn prepare_rejects_an_index_count_that_is_not_whole_triangles() {
     let buffers = MeshEditBuffers {
         vertices: vec![
