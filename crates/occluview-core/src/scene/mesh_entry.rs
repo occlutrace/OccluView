@@ -100,7 +100,6 @@ impl SceneMesh {
         self.import_bbox.unwrap_or_else(|| self.mesh.bbox())
     }
 
-    /// Copy unit interpretation and import bounds from `source`.
     #[must_use]
     pub fn with_import_provenance(mut self, source: &Self) -> Self {
         self.import_units = source.import_units;
@@ -157,7 +156,6 @@ impl SceneMesh {
         self.overlay = colors.map(|colors| MeshOverlay { kind, colors });
     }
 
-    /// Set overlay colors and return the layer.
     #[inline]
     #[must_use]
     pub fn with_overlay(mut self, kind: OverlayKind, colors: Option<Arc<Vec<[u8; 4]>>>) -> Self {
@@ -170,7 +168,6 @@ impl SceneMesh {
         self.overlay = None;
     }
 
-    /// Overlay RGBA values, if an overlay is set.
     #[inline]
     #[must_use]
     pub fn overlay_colors(&self) -> Option<&Arc<Vec<[u8; 4]>>> {
@@ -195,7 +192,6 @@ impl SceneMesh {
         self.overlay.as_ref().map(|overlay| overlay.kind)
     }
 
-    /// Stable identity assigned when the layer is created.
     #[inline]
     #[must_use]
     pub fn id(&self) -> SceneMeshId {

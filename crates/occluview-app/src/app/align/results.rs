@@ -408,7 +408,6 @@ mod tests {
 
     use occluview_align::Rigid;
 
-    /// Each typed failure resolves to its intended catalog key.
     #[test]
     fn typed_failures_resolve_to_their_catalog_keys() {
         let cases = [

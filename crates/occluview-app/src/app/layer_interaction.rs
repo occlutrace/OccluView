@@ -207,7 +207,6 @@ impl SceneContext<'_> {
         self.apply_layer_edits_to_scene(scene, paths, changes, ctx);
     }
 
-    /// Queue the drag and the scene command that the panel or menu requested.
     fn apply_layer_overlay_intents(&mut self, changes: &mut LayerOverlayChanges) {
         if self.is_active && !self.ui.modal_dialog_open() {
             if let Some(source) = changes.drag_started.take() {
@@ -280,7 +279,6 @@ impl SceneContext<'_> {
         }
     }
 
-    /// Apply the context request and row edits to a draft, then install it.
     fn apply_layer_edits_to_scene(
         &mut self,
         scene: Arc<Scene>,
