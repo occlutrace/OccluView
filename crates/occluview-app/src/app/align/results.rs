@@ -3,8 +3,6 @@
 
 use eframe::egui;
 use occluview_align::FitRejection;
-#[cfg(test)]
-use occluview_align::Rigid;
 use occluview_core::SceneMeshId;
 
 use super::super::SceneContext;
@@ -319,8 +317,6 @@ impl SceneContext<'_> {
             || !self.tools.align.ghosted.is_empty();
         if had_derived_overlay {
             self.clear_deviation_overlay();
-        }
-        if had_derived_overlay {
             self.tools.align.status = Some(
                 self.ui
                     .locale
@@ -351,11 +347,6 @@ impl SceneContext<'_> {
         // An aligned scan is unsaved work; the close guard reads this flag.
         self.document.mark_mesh_edits_unsaved(moving_id);
         true
-    }
-
-    #[cfg(test)]
-    fn commit_align_pose(&mut self, pose: Rigid) -> bool {
-        self.commit_align_affine(pose.to_affine())
     }
 
     /// Forget the fit: outlier marks, map, and in-flight jobs.
@@ -413,27 +404,6 @@ fn fit_rejection_parts(rejection: FitRejection) -> (crate::i18n::MessageId, Stri
     (key, String::new(), String::new())
 }
 
-impl SceneContext<'_> {
-    /// The align worker; a failed one refuses every job, so it is respawned.
-    pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
-        if self
-            .tools
-            .align
-            .worker
-            .as_ref()
-            .is_some_and(AlignWorker::has_failed)
-        {
-            // Dropping it stops the thread and clears its queue.
-            self.tools.align.worker = None;
-        }
-        let repaint_ctx = self.ui.repaint_ctx.clone();
-        self.tools
-            .align
-            .worker
-            .get_or_insert_with(|| AlignWorker::spawn_with_repaint(repaint_ctx))
-    }
-}
-
 #[cfg(test)]
 #[path = "authority_tests.rs"]
 mod authority_tests;
@@ -446,7 +416,7 @@ mod pose_tests;
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use super::Rigid;
+    use occluview_align::Rigid;
 
     /// Each typed failure resolves to its intended catalog key.
     #[test]
@@ -547,7 +517,7 @@ mod tests {
         assert!(
             app.active_context()
                 .expect("live test scene")
-                .commit_align_pose(pose),
+                .commit_align_affine(pose.to_affine()),
             "a fit on a live scene commits"
         );
 
