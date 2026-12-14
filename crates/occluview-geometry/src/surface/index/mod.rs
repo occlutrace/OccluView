@@ -184,7 +184,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Build in the query frame `local_to_query`. A stop or non-finite input is `Partial`.
+    /// Build in `local_to_query`; stop or non-finite transform is `Partial`, no kept facet `Empty`.
     pub fn build_controlled(
         soup: Soup<'_>,
         local_to_query: DAffine3,
@@ -217,7 +217,7 @@ impl SurfaceIndex {
         self.query_control.as_ref()
     }
 
-    /// Iterate `(source, corners, normal)` per indexed triangle.
+    /// Iterate `(source, corners, normal)` per indexed triangle in build order, in the query frame.
     pub fn triangles(&self) -> impl Iterator<Item = (u32, [DVec3; 3], DVec3)> + '_ {
         self.sources
             .iter()
@@ -227,7 +227,7 @@ impl SurfaceIndex {
             .map(|((source, points), normal)| (source, points, normal))
     }
 
-    /// Whether kept edges are used at most twice and agree in direction.
+    /// Whether kept edges are used at most twice with zero net direction and all facet normals map.
     pub fn orientation_coherent(&self) -> bool {
         self.topology.orientation_coherent && self.normal_frame_valid
     }
@@ -244,7 +244,7 @@ impl SurfaceIndex {
         self.corners.len()
     }
 
-    /// Summed area of the indexed triangles in the build frame.
+    /// Summed query-frame area of the indexed triangles; square millimeters in a millimeter frame.
     #[must_use]
     pub fn surface_area_mm2(&self) -> f64 {
         self.surface_area_mm2
@@ -262,7 +262,7 @@ impl SurfaceIndex {
         &self.components
     }
 
-    /// Closest surface point within `radius` (inclusive), or `None` outside reach.
+    /// Closest point within `radius` (inclusive); `None` outside reach, invalid input, interrupted.
     #[must_use]
     pub fn nearest(&self, point: DVec3, radius: f64) -> Option<SurfaceHit> {
         let control = self.query_control.as_ref().unwrap_or(&self.default_control);
@@ -272,7 +272,7 @@ impl SurfaceIndex {
         }
     }
 
-    /// Exact answer or interrupted best-so-far; `Complete(None)` for invalid input.
+    /// Use `control`; `Complete(None)` for invalid input or no hit; `Interrupted` keeps best hit.
     pub fn nearest_controlled(
         &self,
         point: DVec3,
@@ -286,7 +286,7 @@ impl SurfaceIndex {
         self.nearest_with_scratch(point, radius, &mut scratch)
     }
 
-    /// Nearest query that reuses `scratch` and records the hit facet in it.
+    /// Reuse `scratch` (and its control); records the best facet in it as the next default hint.
     pub fn nearest_with_scratch(
         &self,
         point: DVec3,
@@ -319,7 +319,7 @@ impl SurfaceIndex {
         match outcome {
             Ok(()) => QueryOutcome::Complete(hit),
             Err(reason) => {
-                // Only an index-level control records stops; a per-query limit stays local.
+                // WorkLimit and Numerical stay local; others record on scratch.control if attached.
                 if self.query_control.is_some()
                     && !matches!(reason, GeometryStop::WorkLimit | GeometryStop::Numerical)
                 {
@@ -573,7 +573,7 @@ impl SurfaceIndex {
         Ok(())
     }
 
-    /// Grid cell containing `point`, clamped to the grid.
+    /// Grid cell coordinate of `point`, clamped to `[0, dims - 1]` on each axis.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     fn cell_of(&self, point: DVec3) -> [i64; 3] {
         let local = (point - self.min) / self.cell;

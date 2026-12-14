@@ -28,7 +28,7 @@ pub struct FeaturePoint {
 #[doc(hidden)]
 pub const FEATURE_VOXEL_MM: f64 = 0.7;
 
-/// Voxel key for the feature grid; a non-finite or huge coordinate yields `None`.
+/// Voxel key of `point`; `None` if non-finite or |floored voxel index| >= 1,000,000.
 #[doc(hidden)]
 #[allow(clippy::cast_possible_truncation)]
 pub fn feature_voxel_key(point: DVec3) -> Option<(i32, i32, i32)> {
