@@ -22,9 +22,9 @@ pub(super) struct PreparedBridgeSplit {
     pub(super) topology: CanonicalTopology,
 }
 
-/// Validate that a separator-disc request targets a single closed, oriented, manifold mesh.
+/// Validate a separator-disc request and that the mesh is one non-empty closed, oriented manifold without zero-area faces.
 /// # Errors
-/// Returns [`BridgeSplitError`] for any invalid, open, non-manifold or disconnected input.
+/// Returns [`BridgeSplitError`] for malformed buffers, a non-finite position or UV, an invalid request, or an empty, degenerate, open, non-manifold, misoriented or disconnected mesh.
 pub fn validate_bridge_split(
     mesh: &MeshEditBuffers,
     request: BridgeSplitRequest,
@@ -32,9 +32,9 @@ pub fn validate_bridge_split(
     prepare_bridge_split(mesh, request).map(|_| ())
 }
 
-/// Validate separator geometry without a source mesh; the CSG disc has no radius ceiling.
+/// Validate separator geometry without a source mesh; the supplied fields and `disc_radius_mm <= max_disc_radius_mm` are checked.
 /// # Errors
-/// Returns [`BridgeSplitError::InvalidRequest`] for non-finite, zero or out-of-range geometry.
+/// Returns [`BridgeSplitError::InvalidRequest`] for a non-finite center, an invalid normal, a non-positive or non-finite kerf or radius, or a selected radius above `max_disc_radius_mm`.
 pub fn validate_bridge_split_request(request: BridgeSplitRequest) -> Result<(), BridgeSplitError> {
     normalize_request(request).map(|_| ())
 }
