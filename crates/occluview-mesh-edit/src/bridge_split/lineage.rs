@@ -1,9 +1,10 @@
 //! Source lineage for clipped bridge parts.
 //!
 //! Each emitted triangle corner maps to the canonical-topology corner or edge it
-//! came from, and each cut-edge endpoint carries its source lineage. A cap uses
-//! that identity to alias coincident rim vertices without welding vertices whose
-//! payload or fan differs.
+//! came from, and each cut-edge endpoint carries its source lineage. A cap aliases
+//! coincident rim vertices that share a position and source lineage; a different
+//! fan keeps its own index, but two rim vertices with the same position and lineage
+//! are aliased even when their payloads differ.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,9 +34,11 @@ pub(super) struct VertexLineage {
 pub(super) struct ClipProvenance {
     /// Source-fan lineage of each emitted triangle corner.
     pub(super) corner_lineages: Vec<VertexLineage>,
+    /// Source lineage of both endpoints of each emitted cut edge, in emission order.
     pub(super) cut_edge_lineages: Vec<[VertexLineage; 2]>,
 }
 
+/// Per-corner and per-edge source lineage, indexed by canonical corner (three per face).
 pub(super) struct SourceLineage {
     pub(super) corners: Vec<VertexLineage>,
     pub(super) edges: Vec<VertexLineage>,

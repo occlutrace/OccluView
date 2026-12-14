@@ -1,24 +1,27 @@
-//! PLY binary data reader for little- and big-endian files; matches [`super::ascii`].
+//! PLY binary data reader for little- and big-endian files. Vertex and face
+//! properties are routed as in [`super::ascii`]; an unknown element is refused
+//! because its rows have no known width.
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
 
-use super::plan::FieldPlan;
-use super::header::{Element, ParsedHeader, Property, ScalarType};
-use super::FaceTexCoords;
-use crate::error::FormatError;
 use glam::Vec3;
 use occluview_core::{Mesh, MeshBuilder, Vertex};
 
+use super::header::{Element, ParsedHeader, Property, ScalarType};
+use super::plan::FieldPlan;
+use super::FaceTexCoords;
+use crate::error::FormatError;
+
 /// Read a little-endian binary PLY.
-pub fn read_le(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+pub(super) fn read_le(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
     read_le_shaded(parsed, crate::MeshShading::Reconstructed)
 }
 
 /// As [`read_le`], choosing how vertex normals are produced. Errors as [`read_le`].
-pub fn read_le_shaded(
+pub(super) fn read_le_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
@@ -26,12 +29,12 @@ pub fn read_le_shaded(
 }
 
 /// Read a big-endian binary PLY. Errors as [`read_le`].
-pub fn read_be(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
+pub(super) fn read_be(parsed: &ParsedHeader<'_>) -> Result<Mesh, FormatError> {
     read_be_shaded(parsed, crate::MeshShading::Reconstructed)
 }
 
 /// As [`read_be`], choosing how vertex normals are produced. Errors as [`read_le`].
-pub fn read_be_shaded(
+pub(super) fn read_be_shaded(
     parsed: &ParsedHeader<'_>,
     shading: crate::MeshShading,
 ) -> Result<Mesh, FormatError> {
@@ -60,7 +63,7 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    fn take(&mut self, n: usize, ctx: &str) -> Result<&'a [u8], FormatError> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], FormatError> {
         if self.pos + n > self.bytes.len() {
             return Err(FormatError::Truncated {
                 format: "PLY (binary)",
@@ -70,7 +73,6 @@ impl<'a> Cursor<'a> {
         }
         let slice = &self.bytes[self.pos..self.pos + n];
         self.pos += n;
-        let _ = ctx;
         Ok(slice)
     }
 
@@ -120,7 +122,7 @@ impl<'a> Cursor<'a> {
     /// Read exactly one byte.
     fn take_byte(&mut self) -> Result<u8, FormatError> {
         Ok(*self
-            .take(1, "byte")?
+            .take(1)?
             .first()
             .ok_or(FormatError::Malformed {
                 format: "PLY (binary)",
@@ -131,7 +133,7 @@ impl<'a> Cursor<'a> {
 
     /// Read exactly N bytes as a fixed-size array.
     fn take_array<const N: usize>(&mut self) -> Result<[u8; N], FormatError> {
-        self.take(N, "array")?
+        self.take(N)?
             .try_into()
             .map_err(|_| FormatError::Malformed {
                 format: "PLY (binary)",
@@ -316,6 +318,19 @@ fn read_faces(
         .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
         .unwrap_or(usize::MAX);
 
+    if indices_prop_idx == usize::MAX
+        && element
+            .properties
+            .iter()
+            .any(|p| matches!(p, Property::List { .. }))
+    {
+        return Err(FormatError::Malformed {
+            format: "PLY (binary)",
+            offset: cursor.pos,
+            reason: "face element has no vertex_indices list".to_string(),
+        });
+    }
+
     // A row must consume at least one byte, so a nonzero count with no property
     // is refused.
     if element.properties.is_empty() {
@@ -383,7 +398,7 @@ fn read_faces(
             }
         }
         // Coordinates are `u v` per corner, in corner order.
-        if texcoord_prop_idx.is_some() && indices_prop_idx != usize::MAX {
+        if texcoord_prop_idx.is_some() {
             uvs.face(&corners, &coords)?;
         }
     }

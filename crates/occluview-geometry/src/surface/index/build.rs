@@ -1,15 +1,31 @@
-//! Construction pass for `SurfaceIndex`: welding, component grouping, the cell
-//! grid, triangle buckets and the coarse gap map.
+//! Construction entry point for `SurfaceIndex`: frame mapping, welding, facet
+//! filtering, component grouping and the initial allocation. Bucket and gap-map
+//! storage are filled by `with_buckets` and `with_gaps` below.
 
 use std::collections::HashMap;
 
 use glam::{DAffine3, DVec3};
 
-use super::{bounded_grid, mapped_normal, GeometryControl, GeometryStop, Soup, SurfaceIndex, MIN_DOUBLE_AREA};
+use super::{
+    mapped_normal, GeometryControl, GeometryStop, Soup, SurfaceIndex, CELL_EDGE_FACTOR, MAX_CELLS,
+    MIN_DOUBLE_AREA,
+};
 use crate::surface::control::allocated_vec;
+use crate::surface::grid::{block_count, cell_count, flat_index, grid_dims, sweep, COARSE_BLOCK};
+use crate::surface::topology::TopologyBuilder;
 use crate::surface::triangle::{canonical_bits, longest_edge, read_triangle};
 use crate::surface::union_find::{join_components, root_of};
-use crate::surface::topology::TopologyBuilder;
+
+fn bounded_grid(extent: DVec3, mean_edge: f64) -> (f64, [i64; 3]) {
+    let diagonal = extent.length().max(1e-3);
+    let mut cell = (mean_edge * CELL_EDGE_FACTOR).clamp(1e-3, diagonal);
+    let mut dims = grid_dims(extent, cell);
+    while cell_count(dims) > MAX_CELLS {
+        cell *= 2.0;
+        dims = grid_dims(extent, cell);
+    }
+    (cell, dims)
+}
 
 impl SurfaceIndex {
     /// Weld triangle corners by exact position bits, keep non-degenerate facets, group
@@ -202,5 +218,131 @@ impl SurfaceIndex {
             normal_frame_valid,
         };
         Ok(Some(index.with_buckets(control)?.with_gaps(control)?))
+    }
+
+    fn with_buckets(mut self, control: &GeometryControl) -> Result<Self, GeometryStop> {
+        let cells = cell_count(self.dims);
+        let bytes = cells
+            .checked_add(1)
+            .and_then(|n| n.checked_mul(12))
+            .ok_or(GeometryStop::ResourceLimit)?;
+        let temporary = control.reserve(bytes)?;
+        let mut counts = allocated_vec(cells + 1, control)?;
+        for _ in 0..=cells {
+            control.charge_operations(1)?;
+            counts.push(0u32);
+        }
+        for &bounds in &self.facet_bounds {
+            self.for_each_cell(bounds, control, |cell| {
+                counts[cell + 1] = counts[cell + 1]
+                    .checked_add(1)
+                    .ok_or(GeometryStop::ResourceLimit)?;
+                Ok(())
+            })?;
+        }
+        for slot in 1..counts.len() {
+            control.charge_operations(1)?;
+            counts[slot] = counts[slot]
+                .checked_add(counts[slot - 1])
+                .ok_or(GeometryStop::ResourceLimit)?;
+        }
+        let total = counts.last().copied().unwrap_or(0) as usize;
+        let resident = control.reserve(
+            total
+                .checked_add(cells + 1)
+                .and_then(|n| n.checked_mul(4))
+                .ok_or(GeometryStop::ResourceLimit)?,
+        )?;
+        let mut items = allocated_vec(total, control)?;
+        for _ in 0..total {
+            control.charge_operations(1)?;
+            items.push(0u32);
+        }
+        let mut cursor = allocated_vec(counts.len(), control)?;
+        for &count in &counts {
+            control.charge_operations(1)?;
+            cursor.push(count);
+        }
+        for (triangle, &bounds) in self.facet_bounds.iter().enumerate() {
+            let triangle = u32::try_from(triangle).map_err(|_| GeometryStop::ResourceLimit)?;
+            self.for_each_cell(bounds, control, |cell| {
+                let slot = cursor[cell] as usize;
+                if let Some(item) = items.get_mut(slot) {
+                    *item = triangle;
+                }
+                cursor[cell] = cursor[cell]
+                    .checked_add(1)
+                    .ok_or(GeometryStop::ResourceLimit)?;
+                Ok(())
+            })?;
+        }
+        self.starts = counts;
+        self.items = items;
+        self.memory.push(resident);
+        drop(cursor);
+        drop(temporary);
+        Ok(self)
+    }
+
+    fn for_each_cell(
+        &self,
+        bounds: (DVec3, DVec3),
+        control: &GeometryControl,
+        mut visit: impl FnMut(usize) -> Result<(), GeometryStop>,
+    ) -> Result<(), GeometryStop> {
+        let low = self.cell_of(bounds.0);
+        let high = self.cell_of(bounds.1);
+        for z in low[2]..=high[2] {
+            for y in low[1]..=high[1] {
+                for x in low[0]..=high[0] {
+                    control.charge_operations(1)?;
+                    if let Some(cell) = self.cell_index([x, y, z]) {
+                        visit(cell)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn with_gaps(mut self, control: &GeometryControl) -> Result<Self, GeometryStop> {
+        let blocks = [
+            block_count(self.dims[0]),
+            block_count(self.dims[1]),
+            block_count(self.dims[2]),
+        ];
+        let count = cell_count(blocks);
+        let memory = control.reserve(count)?;
+        let mut gaps = allocated_vec(count, control)?;
+        for _ in 0..count {
+            control.charge_operations(1)?;
+            gaps.push(u8::MAX);
+        }
+        let mut cell = 0usize;
+        for z in 0..self.dims[2] {
+            for y in 0..self.dims[1] {
+                for x in 0..self.dims[0] {
+                    control.charge_operations(1)?;
+                    let occupied = self.starts.get(cell) != self.starts.get(cell + 1);
+                    cell += 1;
+                    if occupied {
+                        if let Some(entry) = flat_index(
+                            blocks,
+                            [x / COARSE_BLOCK, y / COARSE_BLOCK, z / COARSE_BLOCK]
+                        )
+                        .and_then(|flat| gaps.get_mut(flat))
+                        {
+                            *entry = 0;
+                        }
+                    }
+                }
+            }
+        }
+        sweep(blocks, &mut gaps, true, control)?;
+        sweep(blocks, &mut gaps, false, control)?;
+        self.blocks = blocks;
+        self.gaps = gaps;
+        self.memory.push(memory);
+        Ok(self)
     }
 }

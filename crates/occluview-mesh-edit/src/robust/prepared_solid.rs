@@ -6,8 +6,8 @@ use super::disc_split::split_prepared_with_separator_disc;
 use super::native_mesh::{
     manifold_from_closed_shell, part_from_manifold, validate_indexed_triangles,
 };
-use super::placement::{placement_handedness, transform_mesh};
-use super::shell_recovery::{build_oriented_solids, recover_shells, shell_ordering};
+use super::placement::{checked_placement_determinant, transform_mesh};
+use super::shell_recovery::{build_oriented_solids, recover_shells};
 use super::{
     invalid_input, kernel_error, position_bounds, RobustCsgError, RobustMesh, SeparatorDisc,
 };
@@ -49,7 +49,6 @@ impl PreparedRobustSolid {
     pub fn new(mesh: &RobustMesh) -> Result<Self, RobustCsgError> {
         validate_indexed_triangles(mesh)?;
         let mut shells = recover_shells(mesh)?;
-        shells.sort_by(shell_ordering);
         let solids = match build_oriented_solids(&shells) {
             Ok(solids) => solids,
             Err(original_error) => {
@@ -87,7 +86,7 @@ impl PreparedRobustSolid {
         })
     }
 
-    /// Sum of the enclosed volumes of the prepared solids, in local coordinates.
+    /// Total enclosed volume of the prepared solids in cubic millimeters of local space.
     #[must_use]
     pub fn local_volume(&self) -> f64 {
         self.inner.solids.iter().map(Manifold::volume).sum()
@@ -105,11 +104,13 @@ impl PreparedRobustSolid {
         split_prepared_with_separator_disc(self, transform, disc)
     }
 
-    pub(crate) fn transformed_manifolds(
+    /// Native solids placed by `transform`; a mirrored placement rebuilds them
+    /// from the local meshes with reversed winding.
+    pub(super) fn transformed_manifolds(
         &self,
         transform: &[f64; 12],
     ) -> Result<Vec<Manifold>, RobustCsgError> {
-        let determinant = placement_handedness(transform)?;
+        let determinant = checked_placement_determinant(transform)?;
         let transformed = if determinant < 0.0 {
             self.inner
                 .local_meshes

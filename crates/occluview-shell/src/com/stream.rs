@@ -44,13 +44,7 @@ fn read_inner(stream: &IStream, deadline: Option<Instant>) -> windows::core::Res
     // SAFETY: zeroed valid STATSTG; `stat` is a writable out-parameter.
     let mut stat: STATSTG = unsafe { std::mem::zeroed() };
     unsafe { stream.Stat(&mut stat, STATFLAG(1))? };
-    let declared = if stat.cbSize > 0 {
-        #[allow(clippy::cast_possible_truncation)]
-        let n = stat.cbSize as u64;
-        n
-    } else {
-        0
-    };
+    let declared = if stat.cbSize > 0 { stat.cbSize } else { 0 };
     let bounds = StreamReadBounds {
         declared_len: (declared != 0).then_some(declared),
         max_bytes: MAX_THUMBNAIL_INPUT_BYTES,

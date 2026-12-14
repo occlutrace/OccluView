@@ -4,8 +4,9 @@ use crate::error::FormatError;
 use crate::texture_decode::decode_embedded_raster;
 use occluview_core::MeshTexture;
 
-/// Decode a material's base-colour texture from the GLB binary chunk, or `None`.
-/// An unsupported colour factor, UV transform or external image is an error.
+/// Decode a material's base-color texture from the GLB binary chunk, or `None`.
+/// An unsupported color factor, UV transform or external image is an error.
+/// The declared image mimeType is not consulted; the raster bytes must carry a PNG or JPEG signature.
 pub(super) fn resolve_material_texture(
     doc: &schema::Document,
     material_idx: usize,
@@ -130,6 +131,24 @@ mod tests {
         let (mut doc, png) = image_document();
         doc.buffers[0].byte_length = 1;
         assert!(resolve_material_texture(&doc, 0, &png).is_err());
+    }
+
+    #[test]
+    fn external_image_references_are_refused() {
+        let (mut doc, png) = image_document();
+        doc.images[0].buffer_view = None;
+        doc.images[0].uri = Some("atlas.png".to_string());
+        let Err(error) = resolve_material_texture(&doc, 0, &png) else {
+            panic!("an image with only a uri must be refused");
+        };
+        assert!(format!("{error}").contains("external URI"));
+
+        let (mut doc, png) = image_document();
+        doc.buffers[0].uri = Some("scan.bin".to_string());
+        let Err(error) = resolve_material_texture(&doc, 0, &png) else {
+            panic!("a buffer with a uri must be refused");
+        };
+        assert!(format!("{error}").contains("GLB only"));
     }
 
     #[test]

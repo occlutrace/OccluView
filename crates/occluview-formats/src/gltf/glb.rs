@@ -7,11 +7,11 @@ const MAGIC: &[u8; 4] = b"glTF";
 const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
 const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 
-/// Split a GLB into its JSON bytes and the optional BIN chunk.
+/// Split a GLB into its JSON bytes and the optional BIN chunk; both borrow `bytes`.
 ///
 /// # Errors
 /// [`FormatError`] on a bad header, chunk layout or length.
-pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
+pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
     if bytes.len() < 12 || &bytes[..4] != MAGIC {
         return Err(FormatError::BadSignature {
             format: "glTF (GLB)",
@@ -34,12 +34,12 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
             got: bytes.len(),
         });
     }
-    if total_len < 12 || total_len != bytes.len() {
+    if total_len != bytes.len() {
         return Err(malformed("GLB length does not match the complete file"));
     }
 
     let mut cursor = 12usize;
-    let mut json_chunk: Option<Vec<u8>> = None;
+    let mut json_chunk: Option<&[u8]> = None;
     let mut bin_chunk: Option<&[u8]> = None;
     let mut chunk_index = 0;
     while cursor < total_len {
@@ -79,7 +79,7 @@ pub fn split(bytes: &[u8]) -> Result<(Vec<u8>, &[u8]), FormatError> {
                         "GLB contains a duplicate or misplaced JSON chunk",
                     ));
                 }
-                json_chunk = Some(bytes[payload_start..payload_end].to_vec());
+                json_chunk = Some(&bytes[payload_start..payload_end]);
             }
             BIN_CHUNK_TYPE => {
                 if bin_chunk.is_some() || chunk_index != 1 {
@@ -111,7 +111,7 @@ fn u32_from(b: &[u8]) -> u32 {
 
 /// Build a minimal valid GLB.
 #[cfg(test)]
-pub fn build_glb(json: &[u8], bin: &[u8]) -> Vec<u8> {
+pub(super) fn build_glb(json: &[u8], bin: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&2u32.to_le_bytes());
@@ -200,6 +200,16 @@ mod tests {
         let (json, bin) = split(&glb).expect("valid");
         assert_eq!(json, b"{}  ");
         assert_eq!(bin, &[1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+
+    #[test]
+    fn split_borrows_the_json_chunk_from_the_input() {
+        let glb = build_glb(b"{}", &[]);
+        let (json, _) = split(&glb).expect("valid");
+        assert!(
+            (glb.as_ptr() as usize..glb.as_ptr() as usize + glb.len())
+                .contains(&(json.as_ptr() as usize))
+        );
     }
 
     #[test]

@@ -2,12 +2,11 @@ use super::*;
 
 use super::admission::{decoded_element_bytes, DecodedChannel, estimate_peak_bytes_with_limit};
 
-#[cfg(test)]
 mod fixtures;
 
 use fixtures::{
     assert_vec3_close, assert_whitelist_rejection, chain_glb, one_triangle_glb, solid_raster,
-    textured_triangle_glb, two_primitive_glb_with_index,
+    textured_triangle_glb, two_primitive_glb_with_index, unit_triangle_bin,
 };
 
 #[test]
@@ -42,14 +41,43 @@ fn unrepresented_glb_base_color_properties_are_refused() {
     let (json, bin) = occluview_core::test_support::minimal_triangle_glb_chunks();
     let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
     doc["meshes"][0]["primitives"][0]["material"] = serde_json::json!(0);
-    for pbr in [
-        serde_json::json!({"baseColorFactor":[0.2,0.3,0.4,1.0]}),
-        serde_json::json!({"baseColorTexture":{"index":0,"texCoord":1}}),
-        serde_json::json!({"baseColorTexture":{"index":0,"extensions":{"KHR_texture_transform":{"offset":[0.5,0.0]}}}}),
-    ] {
-        doc["materials"] = serde_json::json!([{"pbrMetallicRoughness":pbr}]);
-        let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin);
-        assert!(read(&bytes).is_err(), "discarded base color properties");
+    doc["materials"] =
+        serde_json::json!([{"pbrMetallicRoughness":{"baseColorFactor":[0.2,0.3,0.4,1.0]}}]);
+    let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), &bin);
+    assert!(read(&bytes).is_err(), "discarded base color properties");
+}
+
+/// Explicit default-valued base-color fields are representable, not a lost material.
+#[test]
+fn default_valued_base_color_fields_are_accepted() {
+    let glb = textured_triangle_glb(&solid_raster(image::ImageFormat::Png), "image/png");
+    let (json, bin) = glb::split(&glb).expect("valid GLB fixture");
+    let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+    let pbr = &mut doc["materials"][0]["pbrMetallicRoughness"];
+    pbr["baseColorFactor"] = serde_json::json!([1.0, 1.0, 1.0, 1.0]);
+    pbr["baseColorTexture"]["texCoord"] = serde_json::json!(0);
+    pbr["baseColorTexture"]["extensions"] = serde_json::json!({});
+    let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), bin);
+    let mesh = read(&bytes).expect("default-valued fields are representable");
+    assert_eq!(mesh.texture().expect("texture").width, 1);
+}
+
+/// A base-color texture that resolves must still be refused for unsupported coordinates.
+#[test]
+fn unsupported_base_color_coordinates_are_refused() {
+    let glb = textured_triangle_glb(&solid_raster(image::ImageFormat::Png), "image/png");
+    assert!(read(&glb).is_ok());
+    for field in ["texCoord", "extensions"] {
+        let (json, bin) = glb::split(&glb).expect("valid GLB fixture");
+        let mut doc: serde_json::Value = serde_json::from_slice(json).expect("JSON");
+        let texture = if field == "texCoord" {
+            serde_json::json!(1)
+        } else {
+            serde_json::json!({"KHR_texture_transform": {"offset": [0.5, 0.0]}})
+        };
+        doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"][field] = texture;
+        let bytes = glb::build_glb(&serde_json::to_vec(&doc).expect("JSON"), bin);
+        assert!(read(&bytes).is_err(), "accepted {field}");
     }
 }
 
@@ -542,13 +570,7 @@ fn tolerates_material_without_pbr_base_color_texture() {
   {"buffer":0,"byteOffset":36,"byteLength":12}
 ],
 "buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
+    let bin = unit_triangle_bin();
 
     let mesh = read(&glb::build_glb(json, &bin)).expect("valid GLB");
     assert_eq!(mesh.triangle_count(), 1);
@@ -582,7 +604,7 @@ fn rejects_index_count_not_divisible_by_three() {
     assert!(matches!(err, FormatError::Malformed { .. }));
 }
 
-/// A self-child must be refused before recursion; a stack overflow is a guard-page fault.
+/// A node that lists itself as a child is malformed, and the error names the cycle.
 #[test]
 fn rejects_a_node_that_is_its_own_child() {
     let json = br#"{"asset":{"version":"2.0"},
@@ -598,13 +620,7 @@ fn rejects_a_node_that_is_its_own_child() {
   {"buffer":0,"byteOffset":36,"byteLength":12}
 ],
 "buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
+    let bin = unit_triangle_bin();
 
     let error = read(&glb::build_glb(json, &bin)).expect_err("a cyclic node graph is malformed");
     assert!(
@@ -628,13 +644,7 @@ fn rejects_a_two_node_cycle() {
   {"buffer":0,"byteOffset":36,"byteLength":12}
 ],
 "buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
+    let bin = unit_triangle_bin();
 
     assert!(read(&glb::build_glb(json, &bin)).is_err());
 }
@@ -658,13 +668,7 @@ fn accepts_a_parent_with_two_distinct_children() {
   {"buffer":0,"byteOffset":36,"byteLength":12}
 ],
 "buffers":[{"byteLength":48}]}"#;
-    let mut bin = Vec::new();
-    for f in [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0] {
-        bin.extend_from_slice(&f.to_le_bytes());
-    }
-    for i in 0u32..3 {
-        bin.extend_from_slice(&i.to_le_bytes());
-    }
+    let bin = unit_triangle_bin();
 
     let mesh = read(&glb::build_glb(json, &bin)).expect("a tree is valid");
     assert_eq!(mesh.triangle_count(), 2);

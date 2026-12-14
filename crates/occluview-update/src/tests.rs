@@ -4,10 +4,12 @@ use super::*;
 
 mod download;
 mod errors;
+mod install;
+mod manifest;
 mod support;
-mod verify;
+mod signature_verification;
 
-use crate::download::verify_signature;
+use crate::signature::verify_signature;
 use self::support::{sign, test_keypair};
 
 #[test]

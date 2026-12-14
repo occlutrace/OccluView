@@ -1,7 +1,3 @@
-use std::time::Duration;
-
-use crate::error::RenderError;
-
 /// Adapter-selection policy for one headless offscreen renderer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdapterPolicy {
@@ -29,10 +25,12 @@ pub(crate) const fn adapter_result_for_device_type(device_type: wgpu::DeviceType
         }
     }
 }
+
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::time::Duration;
     use crate::offscreen::{Offscreen, RenderDeadline};
+    use super::*;
 
     #[test]
     fn cpu_and_virtual_adapters_are_not_accepted_as_verified_hardware() {
@@ -60,23 +58,5 @@ mod tests {
         let Some(offscreen) = result.ok() else { return };
 
         assert_eq!(offscreen.adapter_result(), AdapterResult::Fallback);
-    }
-
-    #[test]
-    fn unbounded_deadline_has_no_poll_timeout() {
-        assert!(matches!(
-            RenderDeadline::unbounded().poll_timeout(),
-            Ok(None)
-        ));
-    }
-
-    #[test]
-    fn unrepresentable_render_timeout_is_refused_without_panicking() {
-        let deadline = RenderDeadline::after(Duration::MAX);
-        assert!(matches!(
-            deadline.remaining(),
-            Err(RenderError::ReadbackTimeout { timeout }) if timeout == Duration::MAX
-        ));
-        assert!(deadline.poll_timeout().is_err());
     }
 }

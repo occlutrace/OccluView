@@ -65,7 +65,7 @@ struct MeshUniform {
     // Texels per row of the packed field texture, so a vertex index becomes a
     // texture coordinate without `textureDimensions`.
     contact_field_width: f32,
-    // (widest painted gap mm, far-edge feather mm, 0, 0)
+    // (paint gate far edge mm, feather width mm, 0, 0)
     contact_gap: vec4<f32>,
     // (mm, L, a, b) per stop in Oklab, descending in mm. Produced on the CPU by
     // occluview_contact::stop_table.

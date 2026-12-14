@@ -1,7 +1,9 @@
+use super::slice::{TopoSliceBase, TopoSliceMark};
 use super::*;
 
 impl TopoJournal {
-    /// Encoded size in 32-bit words, matching both encoders.
+    /// Encoded size of the full journal in 32-bit words, equal to
+    /// `encode_u32().len() + encode_f32().len()`.
     pub fn encoded_size_words(&self) -> usize {
         if self.is_empty() {
             return 0;
@@ -25,7 +27,7 @@ impl TopoJournal {
 
     /// Flat wire layout: 11-word header, rewired triples, appended corners and
     /// origins, collapsed slots, retired ids, events, then optional material.
-    /// Header word 4 is the row count, always zero.
+    /// Header word 4 is reserved and always zero; `decode` rejects a nonzero value.
     pub fn encode_u32(&self) -> Vec<u32> {
         if self.is_empty() {
             return Vec::new();
@@ -97,8 +99,9 @@ impl TopoJournal {
         out
     }
 
-    /// Encode only the records past `mark` as a standalone journal based at
-    /// `base`, with event indexes rebased onto the slice's own streams.
+    /// Encode the records past `mark` as a standalone journal based at `base`, with event
+    /// indexes rebased onto the slice streams. `live_tris` is the end live-face count; the
+    /// result is empty when no record lies past `mark` and the revision is unchanged.
     pub fn encode_slice_u32(
         &self,
         mark: &TopoSliceMark,
@@ -205,7 +208,7 @@ impl TopoJournal {
         if words[0].checked_add(words[5]).is_none() || base_groups.checked_add(words[5]).is_none() {
             return None;
         }
-        let (n_rewired, row_count, n_added_verts, n_added_tris) = (
+        let (n_rewired, reserved_word, n_added_verts, n_added_tris) = (
             words[3] as usize,
             words[4] as usize,
             words[5] as usize,
@@ -241,7 +244,7 @@ impl TopoJournal {
                 after: [head[4], head[5], head[6]],
             });
         }
-        if row_count != 0 {
+        if reserved_word != 0 {
             return None;
         }
         for _ in 0..n_added_tris {

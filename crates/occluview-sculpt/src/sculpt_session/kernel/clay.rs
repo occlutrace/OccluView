@@ -4,6 +4,11 @@
 use super::*;
 use crate::hash::FxHashMap;
 
+const AUTOSMOOTH_RIM_SHARE: f64 = 0.35;
+const CLAY_AUTOSMOOTH_PASSES: usize = 2;
+const TAUBIN_LAMBDA: f64 = 0.36;
+const TAUBIN_MU: f64 = -0.38;
+
 struct LiveGroupSurface<'s> {
     session: &'s SculptSession,
 }
@@ -50,7 +55,20 @@ impl Ord for SkirtFrontier {
 }
 
 impl SculptSession {
-    /// Ctrl shape-preserve skirt: smoothstep falloff over `0.75 * radius` mm; skirt vertices join `weighted`.
+    /// Snapshot `groups` for change detection and rollback unless this dab already stamped them.
+    fn snapshot_groups(&mut self, groups: &[(u32, DVec3)]) {
+        for &(group, _) in groups {
+            if self.snapshot_stamp[group as usize] != self.snapshot_generation {
+                let p = self.group_v(group);
+                self.pre_pos[group as usize] = [p.x as f32, p.y as f32, p.z as f32];
+                self.snapshot_stamp[group as usize] = self.snapshot_generation;
+                self.dab_groups.push(group);
+            }
+        }
+    }
+
+    /// Shape-preserve skirt: smoothstep falloff over the preserve rings out to `0.75 * radius` mm.
+    /// Skirt groups join `weighted` with the weight inherited along the shortest path.
     fn extend_preserve_skirt(&mut self, weighted: &mut Vec<(u32, f64)>, radius: f64) {
         if !self.preserve_skirt || weighted.is_empty() || !(radius > 0.0) {
             return;
@@ -60,7 +78,7 @@ impl SculptSession {
         // Settle at pop time: a shorter path re-pushes, a beaten pop is skipped.
         let mut frontier: BinaryHeap<std::cmp::Reverse<SkirtFrontier>> =
             BinaryHeap::with_capacity(weighted.len() * 2);
-        let mut best: FxHashMap<u32, (f64, f64)> = FxHashMap::default();
+        let mut best: FxHashMap<u32, f64> = FxHashMap::default();
         best.reserve(weighted.len() * 2);
         let mut slots: FxHashMap<u32, usize> = weighted
             .iter()
@@ -68,7 +86,7 @@ impl SculptSession {
             .map(|(slot, &(group, _))| (group, slot))
             .collect();
         for &(group, weight) in weighted.iter() {
-            best.insert(group, (0.0, weight));
+            best.insert(group, 0.0);
             if weight.is_finite() {
                 frontier.push(std::cmp::Reverse(SkirtFrontier {
                     order: (0u64, group),
@@ -81,7 +99,7 @@ impl SculptSession {
             let group = (entry.order).1;
             let dist = entry.dist;
             let inherited = entry.inherited;
-            if best.get(&group).is_some_and(|&(d, _)| dist > d) {
+            if best.get(&group).is_some_and(|&d| dist > d) {
                 continue;
             }
             let here = self.group_v(group);
@@ -100,7 +118,7 @@ impl SculptSession {
                 if !(share > 0.0) {
                     continue;
                 }
-                if best.get(&neighbor).is_some_and(|&(d, _)| ndist >= d) {
+                if best.get(&neighbor).is_some_and(|&d| ndist >= d) {
                     continue;
                 }
                 if self.sheet_axis_mark[neighbor as usize] != self.sheet_axis_epoch {
@@ -119,7 +137,7 @@ impl SculptSession {
                         weighted.push((neighbor, share * sheet));
                     }
                 }
-                best.insert(neighbor, (ndist, share));
+                best.insert(neighbor, ndist);
                 frontier.push(std::cmp::Reverse(SkirtFrontier {
                     order: (ndist.to_bits(), neighbor),
                     dist: ndist,
@@ -247,15 +265,7 @@ impl SculptSession {
             .unwrap_or(0.0) as f32;
         self.live_kin.flood_mm = dab.radius as f32;
         self.live_kin.n_spread_deg = self.live_kin.n_spread_deg.max(spread_deg as f32);
-        // Skirt proposals can lie outside the ray footprint; snapshot them before any early return.
-        for &(group, _) in &proposals {
-            if self.snapshot_stamp[group as usize] != self.snapshot_generation {
-                let p = self.group_v(group);
-                self.pre_pos[group as usize] = [p.x as f32, p.y as f32, p.z as f32];
-                self.snapshot_stamp[group as usize] = self.snapshot_generation;
-                self.dab_groups.push(group);
-            }
-        }
+        self.snapshot_groups(&proposals);
         // Post-smoothing would erase the knife's depth, so the knife skips denoise.
         if self.brush_tip == TipStamp::Knife {
             if erode {

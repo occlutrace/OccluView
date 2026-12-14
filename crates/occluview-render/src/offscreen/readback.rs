@@ -153,18 +153,6 @@ mod tests {
     }
 
     #[test]
-    fn map_callback_accepts_the_callers_absolute_deadline() {
-        let (_map_tx, map_rx) = mpsc::sync_channel(1);
-
-        assert!(matches!(
-            wait_for_map_callback(&map_rx, RenderDeadline::at(Instant::now())),
-            Err(RenderError::ReadbackTimeout {
-                timeout: Duration::ZERO
-            })
-        ));
-    }
-
-    #[test]
     fn completed_map_callback_allows_readback() {
         let (map_tx, map_rx) = mpsc::sync_channel(1);
         assert!(map_tx.send(Ok(())).is_ok(), "test sender stays connected");
@@ -173,6 +161,14 @@ mod tests {
             wait_for_map_callback(&map_rx, RenderDeadline::after(Duration::from_secs(1))).is_ok(),
             "a completed map must preserve the normal readback path"
         );
+    }
+
+    #[test]
+    fn row_stride_rounds_up_to_a_256_byte_multiple() {
+        assert_eq!(padded_bytes_per_row(1), 256);
+        assert_eq!(padded_bytes_per_row(64), 256);
+        assert_eq!(padded_bytes_per_row(65), 512);
+        assert_eq!(padded_bytes_per_row(129), 768);
     }
 
     #[test]

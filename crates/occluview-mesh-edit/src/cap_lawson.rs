@@ -11,6 +11,8 @@ use super::cap_delaunay::{
 };
 use super::cap_support::TakenTriangles;
 
+/// Flip budget per triangle present when the repair starts; a small cap gets a
+/// fixed floor of flips so it can still settle.
 const FLIP_BUDGET_PER_TRIANGLE: usize = 32;
 
 #[inline]
@@ -60,6 +62,8 @@ impl CapMesh {
         edges
     }
 
+    /// The two triangle slots sharing `edge`; `None` when the edge is absent, on
+    /// the boundary, or not owned by exactly two triangles.
     pub(super) fn owner_pair(&self, edge: (usize, usize)) -> Option<[usize; 2]> {
         match self.owners.get(&edge).map(Vec::as_slice) {
             Some(&[t1, t2]) => Some([t1, t2]),

@@ -1,7 +1,8 @@
-use super::{
-    header, sample_stride, FormatError, Mesh, MeshBuilder, PlyFormat, Property, ScalarType, Vertex,
-    FAST_POINT_CLOUD_TARGET,
-};
+use occluview_core::{Mesh, MeshBuilder, Vertex};
+use occluview_formats::ply::header::{self, Format as PlyFormat, Property, ScalarType};
+use occluview_formats::FormatError;
+
+use super::cluster::{sample_stride, FAST_POINT_CLOUD_TARGET};
 
 pub(super) fn fast_ply_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let parsed = header::parse(bytes)?;
@@ -157,7 +158,10 @@ fn fast_ply_ascii_vertices(
         if let Some(color) = parse_ply_ascii_color(tokens.as_slice(), layout)? {
             vertex = vertex.with_color(color);
         }
-        let _ = builder.push_vertex(vertex);
+        // A non-finite position would poison framing, so keep only finite points.
+        if vertex.position.iter().all(|value| value.is_finite()) {
+            let _ = builder.push_vertex(vertex);
+        }
     }
     Ok(())
 }
@@ -196,6 +200,8 @@ fn parse_ply_ascii_color(
     Ok(Some([r, g, b, 255]))
 }
 
+/// PLY ASCII color tokens are byte values in `0..=255` or normalized floats in
+/// `0.0..=1.0`, and both become one RGBA8 channel.
 fn parse_color_field(token: Option<&str>) -> Result<u8, FormatError> {
     let Some(token) = token else {
         return Err(FormatError::Malformed {
@@ -255,7 +261,10 @@ fn fast_ply_binary_vertices(
                 255,
             ]);
         }
-        let _ = builder.push_vertex(vertex);
+        // A non-finite position would poison framing, so keep only finite points.
+        if vertex.position.iter().all(|value| value.is_finite()) {
+            let _ = builder.push_vertex(vertex);
+        }
     }
     Ok(())
 }

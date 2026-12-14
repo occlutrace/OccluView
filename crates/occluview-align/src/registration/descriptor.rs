@@ -9,12 +9,13 @@ use rayon::prelude::*;
 
 const BINS: usize = 12;
 const PER_SCALE: usize = 3 * BINS;
-pub(super) const SCALES: usize = 2;
+const SCALES: usize = 2;
 pub(super) const DESCRIPTOR_LEN: usize = PER_SCALE * SCALES;
 
 pub(super) type Descriptor = [f32; DESCRIPTOR_LEN];
 
-/// The three angles of one ordered pair, each mapped onto `0..1`.
+/// The three angles of one point pair, each mapped onto `0..1`; the frame is
+/// chosen so the triple reads the same from either end.
 fn pair_angles(p: DVec3, n: DVec3, q: DVec3, m: DVec3) -> Option<[f64; 3]> {
     let line = q - p;
     let length = line.length();
@@ -79,13 +80,15 @@ fn neighbours(cloud: &Cloud, radius: f64) -> Vec<Vec<(u32, f64)>> {
                     found.push((other, squared.sqrt()));
                 }
             });
+            // Sorted by ordinal so the blended sums add in a fixed order.
             found.sort_unstable_by_key(|&(other, _)| other);
             found
         })
         .collect()
 }
 
-/// One radius: each point's histograms blended with its neighbours' by distance.
+/// One radius: each point's histograms blended with its neighbours', weighted by
+/// neighbour area and distance, with `sign` choosing the side read.
 fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SCALE]> {
     let near = neighbours(cloud, radius);
     let own: Vec<[f64; PER_SCALE]> = near

@@ -1,6 +1,6 @@
-//! Connected components over 3D points: patches, marks, and contacts.
-//! Points join when a chain of hops, each at most the radius, links them;
-//! grouping is distance-based, not mesh-topological.
+//! Connected components over 3D points: penetration patches and contact
+//! clusters. Points join when a chain of hops, each at most the radius,
+//! links them; grouping is distance-based, not mesh-topological.
 
 use std::collections::HashMap;
 
@@ -51,6 +51,8 @@ pub(crate) fn connected_components(points: &[DVec3], radius_mm: f64) -> (Vec<usi
     (labels, total)
 }
 
+/// Whether `delta` is within `radius` in Euclidean distance. The axis bound
+/// also keeps the squared length finite at extreme coordinates.
 fn within_radius(delta: DVec3, radius: f64) -> bool {
     delta.abs().max_element() <= radius && (delta / radius).length_squared() <= 1.0
 }

@@ -1,10 +1,11 @@
-//! Corner-weighted contact area, clustered patches, and deepest normal-projected
+//! Corner-weighted contact area, contact clusters, and deepest normal-projected
 //! penetration. The X split is against the subject's finite-vertex mean, not an
 //! anatomical axis.
 
 use glam::DVec3;
 
 use crate::components::connected_components;
+use crate::narrow::to_u32;
 use crate::NO_CONTACT_MM;
 
 /// A finite corner value at or below this counts as touching, in millimeters;
@@ -141,11 +142,6 @@ fn deepest_penetration(values: &[f32]) -> f64 {
 #[allow(clippy::cast_precision_loss)]
 fn to_f64(value: usize) -> f64 {
     value as f64
-}
-
-/// A count narrowed for the panel, saturating rather than wrapping.
-fn to_u32(value: usize) -> u32 {
-    u32::try_from(value).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

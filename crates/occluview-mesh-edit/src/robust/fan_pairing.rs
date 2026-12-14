@@ -8,11 +8,16 @@ const FAN_PAIRING_TIE_TOLERANCE: f64 = 1.0e-10;
 /// Caps the permutation search at 8! pairings per fan edge.
 const MAX_EDGE_FAN_PAIRS: usize = 8;
 
+/// One triangle's use of a directed edge.
 #[derive(Clone, Copy)]
 pub(super) struct EdgeUse {
+    /// Triangle index in the recovered mesh.
     pub(super) triangle: usize,
+    /// Start vertex of the directed edge.
     pub(super) from: u64,
+    /// End vertex of the directed edge.
     pub(super) to: u64,
+    /// Vertex of this triangle opposite the edge.
     pub(super) opposite: u64,
 }
 
@@ -31,7 +36,9 @@ pub(super) fn pair_edge(
     Ok(())
 }
 
-/// Pairs a non-manifold edge fan by minimum radial cost; a tie is an error.
+/// Pairs a non-manifold edge fan, preferring uses that already share a recovered
+/// component and otherwise minimizing radial cost; a tie in cost is an error.
+/// Returns the chosen pairs; the caller unions each pair.
 pub(super) fn pair_edge_fan(
     edge: (u64, u64),
     uses: &[EdgeUse],
@@ -90,6 +97,9 @@ pub(super) fn pair_edge_fan(
         .collect())
 }
 
+/// Pairs forward and reverse uses that already share a recovered component.
+/// Returns `None` when a forward use has no unused reverse use in its component
+/// or more than one (lines 113-124).
 fn pair_fan_by_existing_components(
     forward: &[EdgeUse],
     reverse: &[EdgeUse],

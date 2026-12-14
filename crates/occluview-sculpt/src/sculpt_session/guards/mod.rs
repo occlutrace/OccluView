@@ -9,8 +9,9 @@ mod triangle;
 const MAX_ROLLBACK_WAVES: usize = 24;
 pub(super) const MIN_SESSION_AREA_RATIO: f64 = 0.15;
 /// One-sided draw floor, in mm squared of doubled area.
-pub(crate) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
-pub(crate) const EDGE_ON_COS: f64 = 0.15;
+pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
+/// Face-normal/view cosine magnitude below which a face counts as edge-on.
+pub(super) const EDGE_ON_COS: f64 = 0.15;
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {

@@ -19,6 +19,18 @@ fn a_readout_is_spelled_in_the_units_a_technician_writes() {
 }
 
 #[test]
+fn the_millimeter_unit_keeps_the_micrometer_switch() {
+    assert_eq!(
+        format_contact_value_in(0.082, ContactLengthUnit::Millimeters),
+        "82 µm"
+    );
+    assert_eq!(
+        format_contact_value_in(1.25, ContactLengthUnit::Millimeters),
+        "1.25 mm"
+    );
+}
+
+#[test]
 fn the_micrometer_display_rounds_to_the_nearest_micrometer() {
     assert_eq!(format_contact_value(0.0826), "83 µm");
     assert_eq!(format_contact_value(0.0006), "1 µm");

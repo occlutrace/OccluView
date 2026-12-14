@@ -1,10 +1,11 @@
+use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
+
 use crate::{
     component_at_triangle, crop_to_selected_faces, delete_selected_faces, fill_holes,
     fill_selected_holes, invert_orientation, repair_mesh, selected_connected_components,
     EditVertex, FaceSelection, MeshEditBuffers, MeshEditError, MeshEditOptions, MeshEditReport,
     MeshEditResult as KernelEditResult, MeshTopology, RepairOptions, RepairReport,
 };
-use occluview_core::{CoreError, Mesh, MeshKind, MeshTexture, Vertex};
 
 /// A core mesh rebuilt after a face edit, with its report.
 #[derive(Clone, Debug)]
@@ -32,7 +33,8 @@ enum RebuildPolicy {
 }
 
 impl RebuildPolicy {
-    fn preserves_source_texture(self) -> bool {
+    /// Whether the rebuild keeps the source texture even when every UV is zero.
+    fn keeps_texture_without_uvs(self) -> bool {
         matches!(self, Self::PreserveTexture)
     }
 
@@ -63,6 +65,9 @@ impl From<&EditVertex> for Vertex {
     }
 }
 
+/// Whether any output vertex carries a non-zero UV. `[0.0, 0.0]` is the absent-UV
+/// sentinel of the format loaders; without compaction, unreferenced vertices still
+/// count toward the texture decision.
 fn mesh_has_uvs(buffers: &MeshEditBuffers) -> bool {
     buffers
         .vertices
@@ -93,6 +98,9 @@ pub fn mesh_edit_buffers_from_mesh(mesh: &Mesh) -> MeshEditBuffers {
 
 /// Rebuild a core mesh from edit buffers, keeping the source name.
 ///
+/// The source texture is kept when any output vertex has a non-zero UV; a
+/// non-compacting edit keeps unreferenced vertices, so their UVs still count.
+///
 /// # Errors
 /// Returns `CoreError` when the buffers hold invalid indices or a point cloud carries indices.
 pub fn mesh_from_edit_buffers_like(
@@ -103,6 +111,10 @@ pub fn mesh_from_edit_buffers_like(
 }
 
 /// Vertex and index slices of a live sculpt session.
+///
+/// Implementors return the session's current buffers. The adapter clones them,
+/// keeps every authored normal, and mints a fresh `topology_id` for the rebuilt
+/// mesh.
 pub trait SculptSessionBuffers {
     /// Vertices currently held by the session.
     fn sculpt_vertices(&self) -> &[EditVertex];
@@ -110,7 +122,11 @@ pub trait SculptSessionBuffers {
     fn sculpt_indices(&self) -> &[u32];
 }
 
-/// Rebuild a core mesh from a live sculpt session; mints a fresh `topology_id`.
+/// Rebuild a core mesh from a live sculpt session.
+///
+/// Clones the session buffers, keeps every authored normal, keeps the source name,
+/// and mints a fresh `topology_id`. The source texture is kept when any vertex has
+/// a non-zero UV.
 ///
 /// # Errors
 /// Returns `CoreError` when the session indices do not form a valid triangle mesh.
@@ -130,7 +146,7 @@ pub fn mesh_from_sculpt_session_like<S: SculptSessionBuffers + ?Sized>(
     )
 }
 
-pub(crate) fn mesh_from_edit_buffers_with_name(
+fn mesh_from_edit_buffers_with_name(
     source: &Mesh,
     buffers: MeshEditBuffers,
     name: Option<String>,
@@ -183,7 +199,7 @@ fn rebuild_mesh_from_edit_buffers(
         }
     };
 
-    if let Some(texture) = texture.filter(|_| policy.preserves_source_texture() || has_uvs) {
+    if let Some(texture) = texture.filter(|_| policy.keeps_texture_without_uvs() || has_uvs) {
         mesh.set_texture(texture);
     }
 
@@ -218,7 +234,10 @@ pub fn crop_mesh_to_selected_faces(
     })
 }
 
-/// Fill conservative boundary holes in a core mesh; `None` selects every face.
+/// Fill boundary holes in a core mesh that pass the loop and perimeter limits.
+///
+/// `None` runs the whole-mesh fill, which protects the scan border when
+/// `protect_scan_border` is set; `Some` fills only rims the selection holds.
 ///
 /// # Errors
 /// Returns `CoreError` when the mesh, selection, or options fail validation, or the rebuild fails.

@@ -2,23 +2,20 @@
 //! shared prepared sources, and the disc safety ceiling.
 
 #![cfg(feature = "robust-csg")]
-#![allow(
-    clippy::unwrap_used,
+#![expect(
     clippy::expect_used,
-    clippy::panic,
-    clippy::float_cmp,
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_lossless,
-    clippy::cast_possible_wrap
+    reason = "fixtures use expect for setup"
 )]
 
+mod common;
+
+use common::{extruded_u_bridge, world_gap};
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::{
     bridge_split_mesh_in_world, bridge_split_prepared_mesh_in_world, mesh_edit_buffers_from_mesh,
     normalize_bridge_split_input, prepare_bridge_split_source, CoreBridgeSplitError,
-    CoreBridgeSplitResult, PreparedBridgeSplitSource,
+    PreparedBridgeSplitSource,
 };
 use occluview_mesh_edit::{BridgeSplitError, BridgeSplitRequest};
 use std::sync::Arc;
@@ -127,43 +124,6 @@ fn overlapping_shell_bridge() -> Mesh {
     .expect("closed multi-shell fixture")
 }
 
-fn extruded_u_bridge() -> Mesh {
-    let outline = [
-        [-10.0, -10.0],
-        [10.0, -10.0],
-        [10.0, 10.0],
-        [6.0, 10.0],
-        [6.0, -6.0],
-        [-6.0, -6.0],
-        [-6.0, 10.0],
-        [-10.0, 10.0],
-    ];
-    let mut vertices = Vec::with_capacity(outline.len() * 2);
-    for z in [-1.0, 1.0] {
-        vertices.extend(outline.iter().map(|&[x, y]| Vertex::at(Vec3::new(x, y, z))));
-    }
-    let faces = [
-        [1, 2, 3],
-        [1, 3, 4],
-        [0, 1, 4],
-        [0, 4, 5],
-        [0, 5, 6],
-        [0, 6, 7],
-    ];
-    let count = u32::try_from(outline.len()).expect("small fixture");
-    let mut indices = Vec::new();
-    for [a, b, c] in faces {
-        indices.extend([c, b, a, a + count, b + count, c + count]);
-    }
-    for edge in 0..outline.len() {
-        let next = (edge + 1) % outline.len();
-        let a = u32::try_from(edge).expect("small fixture");
-        let b = u32::try_from(next).expect("small fixture");
-        indices.extend([a, b, b + count, a, b + count, a + count]);
-    }
-    Mesh::new(Some("U bridge".to_string()), vertices, indices).expect("closed U bridge")
-}
-
 fn split_request(center: Vec3, normal: Vec3, radius_mm: f32) -> BridgeSplitRequest {
     BridgeSplitRequest {
         center,
@@ -172,33 +132,6 @@ fn split_request(center: Vec3, normal: Vec3, radius_mm: f32) -> BridgeSplitReque
         disc_radius_mm: radius_mm,
         max_disc_radius_mm: radius_mm,
     }
-}
-
-fn world_gap(
-    result: &CoreBridgeSplitResult,
-    transform: Affine3A,
-    request: BridgeSplitRequest,
-) -> f32 {
-    let normal = request.normal.normalize();
-    let positive_min = result
-        .part_a
-        .vertices()
-        .iter()
-        .map(|vertex| {
-            (transform.transform_point3(Vec3::from_array(vertex.position)) - request.center)
-                .dot(normal)
-        })
-        .fold(f32::INFINITY, f32::min);
-    let negative_max = result
-        .part_b
-        .vertices()
-        .iter()
-        .map(|vertex| {
-            (transform.transform_point3(Vec3::from_array(vertex.position)) - request.center)
-                .dot(normal)
-        })
-        .fold(f32::NEG_INFINITY, f32::max);
-    positive_min - negative_max
 }
 
 #[test]
@@ -213,7 +146,10 @@ fn robust_fallback_handles_centering_induced_f32_collapse() {
     let result = bridge_split_mesh_in_world(&source, transform, request)
         .expect("robust split after f32 collapse");
 
-    assert!((world_gap(&result, transform, request) - request.kerf_mm).abs() < 1e-4);
+    assert!(
+        (world_gap(&result, transform, request.center, request.normal) - request.kerf_mm).abs()
+            < 1e-4
+    );
 }
 
 #[test]
@@ -238,7 +174,11 @@ fn robust_split_unions_overlaps_and_preserves_logical_side_components() {
         )),
         Ok(1)
     );
-    assert!((world_gap(&result, Affine3A::IDENTITY, request) - request.kerf_mm).abs() < 1e-4);
+    assert!(
+        (world_gap(&result, Affine3A::IDENTITY, request.center, request.normal) - request.kerf_mm)
+            .abs()
+            < 1e-4
+    );
     assert_eq!(source.vertices(), source_vertices);
     assert_eq!(source.indices(), source_indices);
 }

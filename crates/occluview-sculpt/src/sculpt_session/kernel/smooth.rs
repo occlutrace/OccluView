@@ -2,12 +2,13 @@
 
 use super::*;
 
-/// Off-tangent offset, as a fraction of neighbour distance, that marks a crease.
+/// Absolute normal offset of one neighbor, as a fraction of its distance, above which the group is held as a crease.
 const CREASE_OFFSET_RATIO: f64 = 0.25;
 
-/// Cap on one group's travel per stroke, as a multiple of the local smoothing scale.
+/// Cap on one group's travel per stroke, as a multiple of the local smoothing scale, scaled by the group's stamp weight.
 const SMOOTH_STROKE_TRAVEL_SHARE: f64 = 2.0;
 
+/// Presents live groups as fairing vertices; a vertex id is a group id.
 struct GroupSurface<'a> {
     session: &'a SculptSession,
 }
@@ -35,6 +36,8 @@ impl crate::FairingSurface for GroupSurface<'_> {
 }
 
 impl SculptSession {
+    /// Smooth: weighted implicit fairing of the footprint with boundary and one-ring groups held;
+    /// crease groups keep the fairing target, other groups move along the normal; travel is capped per stroke.
     pub(super) fn dab_smooth(&mut self, dab: &Dab, region: &[SurfacePoint]) {
         let mut weighted = std::mem::take(&mut self.weights);
         Self::weigh_region_into(region, &mut weighted, |point| {
@@ -63,9 +66,35 @@ impl SculptSession {
             return;
         }
 
+        let selection = self.build_smooth_selection(&weighted, rate);
+
+        let mut targets: Vec<(u32, DVec3)> = Vec::new();
+        let mut scratch = std::mem::take(&mut self.fairing_scratch);
+        crate::fair_selection_preserving(
+            &GroupSurface { session: &*self },
+            &selection,
+            feature_size_mm,
+            &mut scratch,
+            &mut targets,
+        );
+        self.fairing_scratch = scratch;
+
+        let proposals = self.plan_smooth_targets(&targets, &weighted, feature_size_mm);
+        self.commit_even_layer(&proposals, BrushMode::Smooth);
+        for &(group, _) in &proposals {
+            let moved = (self.group_v(group) - self.pre_group(group)).length();
+            if let Some(slot) = self.smooth_stroke_travel.get_mut(group as usize) {
+                *slot += moved as f32;
+            }
+        }
+        self.proposals = proposals;
+        self.weights = weighted;
+    }
+
+    fn build_smooth_selection(&mut self, weighted: &[(u32, f64)], rate: f64) -> Vec<(u32, f64)> {
         let mut selection: Vec<(u32, f64)> = Vec::with_capacity(weighted.len() * 3);
         let generation = self.next_selection_stamp();
-        for &(group, weight) in &weighted {
+        for &(group, weight) in weighted {
             self.selection_stamp[group as usize] = generation;
             let fair_share = if self.group_is_boundary(group) {
                 0.0
@@ -88,28 +117,25 @@ impl SculptSession {
                 selection.push((neighbor, 0.0));
             }
         }
+        selection
+    }
 
-        let mut targets: Vec<(u32, DVec3)> = Vec::new();
-        let mut scratch = std::mem::take(&mut self.fairing_scratch);
-        crate::fair_selection_preserving(
-            &GroupSurface { session: &*self },
-            &selection,
-            feature_size_mm,
-            &mut scratch,
-            &mut targets,
-        );
-        self.fairing_scratch = scratch;
-
+    fn plan_smooth_targets(
+        &mut self,
+        targets: &[(u32, DVec3)],
+        weighted: &[(u32, f64)],
+        feature_size_mm: f64,
+    ) -> Vec<(u32, DVec3)> {
         // Smooth changes shape only; tangential motion belongs to live remesh.
         let travel_scale = SMOOTH_STROKE_TRAVEL_SHARE * feature_size_mm;
-        let mut rim_bound_weight: crate::hash::FxHashMap<u32, f64> =
+        let mut travel_weight: crate::hash::FxHashMap<u32, f64> =
             crate::hash::FxHashMap::default();
-        for &(group, weight) in &weighted {
-            rim_bound_weight.entry(group).or_insert(weight.clamp(0.0, 1.0));
+        for &(group, weight) in weighted {
+            travel_weight.entry(group).or_insert(weight.clamp(0.0, 1.0));
         }
         let mut proposals = std::mem::take(&mut self.proposals);
         proposals.clear();
-        for &(group, target) in &targets {
+        for &(group, target) in targets {
             let here = self.group_v(group);
             let normal = self.group_n(group).normalize_or_zero();
             let target = if normal.length_squared() <= 1e-24 || self.is_crease(group, here, normal)
@@ -118,7 +144,7 @@ impl SculptSession {
             } else {
                 here + normal * (target - here).dot(normal)
             };
-            let weight = rim_bound_weight.get(&group).copied().unwrap_or(1.0);
+            let weight = travel_weight.get(&group).copied().unwrap_or(1.0);
             let travelled = self
                 .smooth_stroke_travel
                 .get(group as usize)
@@ -137,15 +163,7 @@ impl SculptSession {
                 proposals.push((group, here + step));
             }
         }
-        self.commit_even_layer(&proposals, BrushMode::Smooth);
-        for &(group, _) in &proposals {
-            let moved = (self.group_v(group) - self.pre_group(group)).length();
-            if let Some(slot) = self.smooth_stroke_travel.get_mut(group as usize) {
-                *slot += moved as f32;
-            }
-        }
-        self.proposals = proposals;
-        self.weights = weighted;
+        proposals
     }
 
     fn is_crease(&self, group: u32, here: DVec3, normal: DVec3) -> bool {

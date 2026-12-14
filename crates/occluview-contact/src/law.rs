@@ -2,6 +2,7 @@
 
 use std::sync::OnceLock;
 
+use crate::narrow::{to_f32, to_u32};
 use crate::oklab::{
     linear_to_oklab, linear_to_srgb, oklab_to_linear, srgb_to_linear, to_u8, Oklab,
 };
@@ -28,8 +29,9 @@ pub struct ContactLaw {
     /// Penetration depth mapped to the red stop, in millimeters;
     /// [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Deepest penetration depth among the law's own stops, in millimeters.
-    /// [`ContactScale`] scales each negative stop from `stops` directly.
+    /// Magnitude of the deepest stop in `stops`, in millimeters. Runtime
+    /// scaling can move or cap that stop; [`ContactScale::stop_mm`] is the
+    /// authoritative value.
     pub clamp_mm: f64,
     /// `(mm, display sRGB)` per stop, descending from the far edge to the
     /// deepest stop.
@@ -90,7 +92,9 @@ pub struct StopTable {
     pub stops: [[f32; 4]; MAX_CONTACT_STOPS],
     /// Number of valid stops in `stops`.
     pub count: u32,
-    /// `(far stop mm, span mm, paint gate far edge mm, feather width mm)`.
+    /// `(far stop mm, span mm, paint gate far edge mm, feather width mm)`;
+    /// the renderer reads only the paint gate and feather. The first two are
+    /// derived from the end stops.
     pub ramp: [f32; 4],
     /// Reserved; written as zero and not read by the renderer.
     pub gap: [f32; 2],
