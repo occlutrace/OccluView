@@ -90,9 +90,10 @@ fn an_unopenable_input_exits_non_zero_and_still_writes_a_png() {
         .status()
         .expect("run occluview-cli thumbnail");
 
-    assert!(
-        !status.success(),
-        "thumbnailing a file that does not exist must not report success: {status:?}"
+    assert_eq!(
+        status.code(),
+        Some(1),
+        "thumbnailing a file that does not exist must report exit code 1: {status:?}"
     );
     let bytes = std::fs::read(&output_path).expect("a placeholder PNG is still written");
     assert!(bytes.starts_with(b"\x89PNG"), "the output must be a PNG");
