@@ -112,7 +112,7 @@ impl SceneContext<'_> {
         ctx.request_repaint();
     }
 
-    /// Change the patch rule; the stored fields no longer describe the measurement.
+    /// Change the patch rule; stored fields are dropped and the reading is measured again.
     pub(super) fn set_contacts_flatten_patches(&mut self, next: bool) {
         if !self.tools.contacts.set_flatten_patches(next) {
             return;
@@ -452,7 +452,7 @@ fn contact_length_unit(unit: UnitDisplay) -> ContactLengthUnit {
 pub(super) fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
     match status {
         ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
-        // A held drag defers measurement until the pose is stable.
+        // A drag, a moved scene, or a discarded answer leaves a measurement owed.
         ContactStatus::Remeasuring => {
             crate::i18n::message_id!("contact-status-remeasuring-hint")
         }
