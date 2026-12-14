@@ -1,9 +1,11 @@
-//! Incremental vertex, index and wireframe writes for a sculpt topology delta.
+//! Sculpt buffer writes: incremental application of a [`SculptTopologyDelta`] and
+//! full vertex, index and wireframe replacement, with growth of the device
+//! buffers behind them.
+//!
 //! A delta carries appended and moved vertices, rewired faces and the live index
 //! count. `GpuMesh` validates it against the live buffer counts before any bytes
-//! move, and a stale, unsorted or out-of-range delta is rejected.
-//! The delta types themselves are the input contract and are re-exported by
-//! `gpu` beside `GpuMesh`.
+//! move, and a stale, unsorted or out-of-range delta is rejected. The delta types
+//! are the input contract and are re-exported by `gpu` beside `GpuMesh`.
 
 use std::mem::size_of;
 
@@ -255,6 +257,9 @@ impl GpuMesh {
     /// Replace the full vertex and index buffers from a published sculpt pose and,
     /// when `draw_wireframe` is set, rebuild the wireframe indices.
     ///
+    /// Without `draw_wireframe` the wireframe index count is reset to 0 while the
+    /// buffer is kept, so the entry reports no wireframe indices until a rebuild.
+    ///
     /// Returns `None` when the indices are empty, not a multiple of three or out
     /// of range, or a buffer cannot grow within the device limit.
     pub(crate) fn write_sculpt_geometry(
@@ -328,18 +333,16 @@ impl GpuMesh {
         if required_bytes <= self.vertex_capacity_bytes {
             return Some((0, 0));
         }
-        let (buffer, capacity, copied) = grow_buffer(
+        let copied = ensure_capacity(
             device,
             queue,
-            &self.vertex_buffer,
-            self.vertex_capacity_bytes,
+            &mut self.vertex_buffer,
+            &mut self.vertex_capacity_bytes,
             required_bytes,
             copy_bytes,
             "occluview vertex buffer",
             wgpu::BufferUsages::VERTEX,
         )?;
-        self.vertex_buffer = buffer;
-        self.vertex_capacity_bytes = capacity;
         Some((1, copied))
     }
 
@@ -353,18 +356,16 @@ impl GpuMesh {
         if required_bytes <= self.index_capacity_bytes {
             return Some((0, 0));
         }
-        let (buffer, capacity, copied) = grow_buffer(
+        let copied = ensure_capacity(
             device,
             queue,
-            &self.index_buffer,
-            self.index_capacity_bytes,
+            &mut self.index_buffer,
+            &mut self.index_capacity_bytes,
             required_bytes,
             copy_bytes,
             "occluview index buffer",
             wgpu::BufferUsages::INDEX,
         )?;
-        self.index_buffer = buffer;
-        self.index_capacity_bytes = capacity;
         Some((1, copied))
     }
 
@@ -375,22 +376,20 @@ impl GpuMesh {
         required_bytes: u64,
         copy_bytes: u64,
     ) -> Option<(u8, u64)> {
-        let buffer = self.wireframe_index_buffer.as_ref()?;
+        let buffer = self.wireframe_index_buffer.as_mut()?;
         if required_bytes <= self.wireframe_index_capacity_bytes {
             return Some((0, 0));
         }
-        let (buffer, capacity, copied) = grow_buffer(
+        let copied = ensure_capacity(
             device,
             queue,
             buffer,
-            self.wireframe_index_capacity_bytes,
+            &mut self.wireframe_index_capacity_bytes,
             required_bytes,
             copy_bytes,
             "occluview wireframe index buffer",
             wgpu::BufferUsages::INDEX,
         )?;
-        self.wireframe_index_buffer = Some(buffer);
-        self.wireframe_index_capacity_bytes = capacity;
         Some((1, copied))
     }
 }
@@ -414,7 +413,7 @@ fn delta_updates_are_ordered_and_in_range(
         })
 }
 
-/// Every triangle slot added after the base index count carries an update.
+/// Every triangle slot added after the base index count carries an update; `face_updates` must be strictly ascending.
 fn every_new_triangle_has_an_update(
     delta: &SculptTopologyDelta,
     base_triangles: usize,
@@ -462,6 +461,33 @@ fn grow_buffer(
         queue.submit(Some(encoder.finish()));
     }
     Some((buffer, capacity, copied))
+}
+
+/// Grow `buffer` and `capacity_bytes` to hold `required_bytes`, copying live bytes.
+#[allow(clippy::too_many_arguments)]
+fn ensure_capacity(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    buffer: &mut wgpu::Buffer,
+    capacity_bytes: &mut u64,
+    required_bytes: u64,
+    copy_bytes: u64,
+    label: &'static str,
+    usage: wgpu::BufferUsages,
+) -> Option<u64> {
+    let (grown, capacity, copied) = grow_buffer(
+        device,
+        queue,
+        buffer,
+        *capacity_bytes,
+        required_bytes,
+        copy_bytes,
+        label,
+        usage,
+    )?;
+    *buffer = grown;
+    *capacity_bytes = capacity;
+    Some(copied)
 }
 
 fn write_face_updates(

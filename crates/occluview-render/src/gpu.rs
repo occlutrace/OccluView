@@ -14,11 +14,14 @@ pub use sculpt_buffers::{
 pub struct GpuMesh {
     pub(crate) vertex_buffer: wgpu::Buffer,
     pub(crate) index_buffer: wgpu::Buffer,
+    /// Index count to draw; may exceed `live_index_count` because collapsed
+    /// triangle rows stay allocated.
     pub(crate) index_count: u32,
     pub(crate) wireframe_index_buffer: Option<wgpu::Buffer>,
     pub(crate) wireframe_index_count: u32,
     /// Vertex count, for point-cloud draws.
     pub(crate) vertex_count: u32,
+    /// Index count of live triangles.
     pub(crate) live_index_count: u32,
     vertex_capacity_bytes: u64,
     index_capacity_bytes: u64,
@@ -136,12 +139,6 @@ impl GpuMesh {
                 },
             ],
         }
-    }
-
-    /// Index count to draw; saturates at `u32::MAX`.
-    #[must_use]
-    pub fn index_count(&self) -> u32 {
-        self.index_count
     }
 
     /// Issue the draw: indexed for triangle meshes, plain for point clouds.
