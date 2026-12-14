@@ -67,6 +67,29 @@ test_empty_shell_crates_is_rejected() {
   grep -q "lists no shell crates" "$work/stderr" || fail "stderr does not name the empty shell_crates list"
 }
 
+test_missing_pin_field_is_rejected() {
+  cat > "$fixture/install/shell-pin.json" <<JSON
+{
+  "revision": "$revision",
+  "tag": "",
+  "shell_crates": ["occluview-core"],
+  "retire_when": "",
+  "backport": ""
+}
+JSON
+  if (cd "$fixture" && bash scripts/report-shell-pin.sh) > "$work/stdout" 2> "$work/stderr"; then
+    fail "a pin without why was accepted"
+  else
+    status=$?
+  fi
+  [[ $status -eq 1 ]] || fail "exit status was $status, expected 1"
+  grep -q 'is missing the "why" field' "$work/stderr" || fail "stderr does not name the missing why field"
+  if grep -q "Traceback" "$work/stderr"; then
+    fail "stderr contains a Python traceback"
+  fi
+}
+
 test_lightweight_tag_is_reported
 test_empty_shell_crates_is_rejected
+test_missing_pin_field_is_rejected
 echo "report-shell-pin tests passed."

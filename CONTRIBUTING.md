@@ -20,6 +20,13 @@ cargo test --workspace --doc --all-features --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features --locked
 ```
 
+The script tests run from the repository root and need no Rust toolchain:
+
+```bash
+bash scripts/tests/test-report-shell-pin.sh
+python3 -m unittest discover --start-directory scripts/tests --verbose
+```
+
 The `Manual verification` GitHub Actions workflow is started on demand. It is
 not a pull-request or release gate and adds Windows and macOS checks, parser
 fuzz smoke tests, and package builds. The minimum supported Rust version is
