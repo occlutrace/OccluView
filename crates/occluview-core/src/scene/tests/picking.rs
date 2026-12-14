@@ -186,3 +186,39 @@ fn picking_ignores_point_cloud_layers() {
         .pick_layer_ray_hit(origin, Vec3::NEG_Z, cloud_id)
         .is_none());
 }
+
+#[test]
+fn pick_ray_hit_measures_distance_along_a_non_unit_direction() {
+    let mut scene = Scene::new();
+    scene.add(
+        SceneMesh::new(simple_triangle_mesh(None).expect("valid mesh"))
+            .with_transform(Affine3A::from_translation(Vec3::Z * 5.0)),
+    );
+
+    let hit = scene
+        .pick_ray_hit(Vec3::new(0.25, 0.25, 10.0), Vec3::NEG_Z * 4.0)
+        .expect("expected surface hit");
+
+    assert!((hit.point.z - 5.0).abs() < 1e-5, "hit={hit:?}");
+    assert!((hit.distance - 5.0).abs() < 1e-5, "hit={hit:?}");
+}
+
+#[test]
+fn pick_ray_hit_selects_the_lowest_layer_index_on_equal_distances() {
+    let mut scene = Scene::new();
+    scene.add(SceneMesh::new(
+        simple_triangle_mesh(None).expect("valid mesh"),
+    ));
+    scene.add(SceneMesh::new(
+        simple_triangle_mesh(None).expect("valid mesh"),
+    ));
+    let second_id = scene.meshes()[1].id();
+
+    let hit = scene
+        .pick_ray_hit(Vec3::new(0.25, 0.25, 10.0), Vec3::NEG_Z)
+        .expect("expected surface hit");
+
+    assert_eq!(hit.layer_index, 0);
+    assert_eq!(hit.layer_id, scene.meshes()[0].id());
+    assert_ne!(hit.layer_id, second_id);
+}
