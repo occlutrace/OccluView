@@ -9,6 +9,7 @@ use crate::error::FormatError;
 /// Nodes already entered; a repeat is malformed, bounding cycles and shared children.
 struct VisitedNodes(Vec<bool>);
 
+/// Exclusive node nesting bound; a node at this depth is rejected.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {
@@ -36,6 +37,7 @@ enum SceneMaterial {
     Assigned(usize),
 }
 
+/// Walks the scene nodes and appends their triangle primitives to one builder.
 pub(super) struct SceneWalk<'a> {
     doc: &'a schema::Document,
     bin_chunk: &'a [u8],

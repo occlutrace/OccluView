@@ -7,7 +7,7 @@ const MAGIC: &[u8; 4] = b"glTF";
 const JSON_CHUNK_TYPE: u32 = 0x4E4F_534A;
 const BIN_CHUNK_TYPE: u32 = 0x004E_4942;
 
-/// Split a GLB into its JSON chunk and the optional BIN chunk, both borrowed from `bytes`.
+/// Split a GLB into its JSON chunk and the optional BIN chunk, borrowed from `bytes` when present.
 pub(crate) fn split(bytes: &[u8]) -> Result<(&[u8], &[u8]), FormatError> {
     if bytes.len() < 12 || &bytes[..4] != MAGIC {
         return Err(FormatError::BadSignature {
