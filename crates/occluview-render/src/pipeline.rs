@@ -507,6 +507,7 @@ impl Renderer {
 
     /// Multisample count used by this renderer.
     #[must_use]
+    #[cfg(test)]
     pub(crate) fn sample_count(&self) -> u32 {
         self.sample_count
     }
