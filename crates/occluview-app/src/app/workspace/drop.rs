@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use eframe::egui::vec2;
 
-use crate::app::app_loading::native_drop_paths;
+use crate::app::loading::native_drop_paths;
 use crate::app::workspace::id::SceneKey;
 use crate::app::{egui, OccluViewApp};
 

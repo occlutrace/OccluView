@@ -33,12 +33,15 @@ impl SceneContext<'_> {
             || self.tools.sculpt.is_busy()
             || self.align_active()
         {
-            return super::refuse_busy_layer_edit(
-                self.scene_ui,
-                &self.ui.locale,
-            );
+            return super::refuse_busy_layer_edit(self.scene_ui, &self.ui.locale);
         }
-        if !confirm_source_units(self.document, scene, source, request.layer_id, interpretation) {
+        if !confirm_source_units(
+            self.document,
+            scene,
+            source,
+            request.layer_id,
+            interpretation,
+        ) {
             return LayerContextApply::default();
         }
         let status = self
@@ -81,9 +84,10 @@ fn confirm_source_units(
         {
             continue;
         }
-        if !matches!(units.confidence,
-            UnitConfidence::Ambiguous | UnitConfidence::ConfirmedByOperator)
-        {
+        if !matches!(
+            units.confidence,
+            UnitConfidence::Ambiguous | UnitConfidence::ConfirmedByOperator
+        ) {
             continue;
         }
         let mut updated = entry.clone();
@@ -92,11 +96,11 @@ fn confirm_source_units(
         }
         updates.push((index, updated));
     }
-    let Some(token) = document.edit_mode.begin_scene_edit(
-        scene,
-        clicked_layer_id,
-        EditModeCommand::MoveLayer,
-    ) else {
+    let Some(token) =
+        document
+            .edit_mode
+            .begin_scene_edit(scene, clicked_layer_id, EditModeCommand::MoveLayer)
+    else {
         return false;
     };
     for (index, updated) in updates {
@@ -120,10 +124,14 @@ mod tests {
     fn ambiguous_layer() -> SceneMesh {
         let mesh = Mesh::new(
             None,
-            vec![Vertex::at(Vec3::ZERO), Vertex::at(Vec3::new(0.12, 0.0, 0.0)),
-                Vertex::at(Vec3::new(0.0, 0.08, 0.0))],
+            vec![
+                Vertex::at(Vec3::ZERO),
+                Vertex::at(Vec3::new(0.12, 0.0, 0.0)),
+                Vertex::at(Vec3::new(0.0, 0.08, 0.0)),
+            ],
             vec![0, 1, 2],
-        ).expect("finite triangle");
+        )
+        .expect("finite triangle");
         SceneMesh::new(mesh).with_import_units(UnitInterpretation::ambiguous_gltf())
     }
 
@@ -131,8 +139,8 @@ mod tests {
     fn explicit_units_preserve_placement_and_restore_through_history() {
         let mut app = test_app("explicit-layer-units");
         let mut scene = Scene::new();
-        let layer = ambiguous_layer()
-            .with_transform(Affine3A::from_translation(Vec3::new(7.0, 8.0, 9.0)));
+        let layer =
+            ambiguous_layer().with_transform(Affine3A::from_translation(Vec3::new(7.0, 8.0, 9.0)));
         let id = layer.id();
         let original_pose = layer.transform;
         let original_bounds = layer.import_bbox();
@@ -150,33 +158,68 @@ mod tests {
         scene.add(ambiguous_layer());
         app.workspace.scenes[0].document.scene = Some(std::sync::Arc::new(scene.clone()));
         let mut context = app.active_context().expect("scene");
-        let request = LayerContextRequest { index: 0, layer_id: id,
-            action: LayerContextAction::ConfirmMeters };
-        assert!(context.confirm_layer_units(&mut scene, request).scene_changed);
+        let request = LayerContextRequest {
+            index: 0,
+            layer_id: id,
+            action: LayerContextAction::ConfirmMeters,
+        };
+        assert!(
+            context
+                .confirm_layer_units(&mut scene, request)
+                .scene_changed
+        );
         let confirmed = &scene.meshes()[0];
         assert_eq!(confirmed.transform.translation, original_pose.translation);
         assert_eq!(confirmed.import_bbox(), original_bounds);
-        assert_eq!(confirmed.import_units().confidence, UnitConfidence::ConfirmedByOperator);
+        assert_eq!(
+            confirmed.import_units().confidence,
+            UnitConfidence::ConfirmedByOperator
+        );
         assert_eq!(scene.meshes()[1].transform, confirmed.transform);
         assert_eq!(scene.meshes()[1].import_units(), confirmed.import_units());
-        assert_eq!(scene.meshes()[2].import_units().confidence, UnitConfidence::Ambiguous);
+        assert_eq!(
+            scene.meshes()[2].import_units().confidence,
+            UnitConfidence::Ambiguous
+        );
         let pose = confirmed.transform;
-        assert!(!context.confirm_layer_units(&mut scene, request).scene_changed);
+        assert!(
+            !context
+                .confirm_layer_units(&mut scene, request)
+                .scene_changed
+        );
         assert_eq!(scene.meshes()[0].transform, pose);
         assert!(context.document.unsaved_edit_layer_ids.contains(&id));
-        assert!(context.document.unsaved_edit_layer_ids.contains(&sibling_id));
+        assert!(context
+            .document
+            .unsaved_edit_layer_ids
+            .contains(&sibling_id));
         let StructuralHistoryStep::Restored(restored) =
             context.document.edit_mode.undo_last_scene_edit(&scene, id)
-        else { panic!("unit decision must be undoable"); };
+        else {
+            panic!("unit decision must be undoable");
+        };
         assert_eq!(restored.meshes()[0].transform, original_pose);
-        assert_eq!(restored.meshes()[0].import_units().confidence, UnitConfidence::Ambiguous);
+        assert_eq!(
+            restored.meshes()[0].import_units().confidence,
+            UnitConfidence::Ambiguous
+        );
         assert_eq!(restored.meshes()[1].transform, original_pose);
-        assert_eq!(restored.meshes()[1].import_units().confidence, UnitConfidence::Ambiguous);
-        let StructuralHistoryStep::Restored(redone) =
-            context.document.edit_mode.redo_last_scene_edit(&restored, id)
-        else { panic!("unit decision must be redoable"); };
+        assert_eq!(
+            restored.meshes()[1].import_units().confidence,
+            UnitConfidence::Ambiguous
+        );
+        let StructuralHistoryStep::Restored(redone) = context
+            .document
+            .edit_mode
+            .redo_last_scene_edit(&restored, id)
+        else {
+            panic!("unit decision must be redoable");
+        };
         assert_eq!(redone.meshes()[0].transform, pose);
-        assert_eq!(redone.meshes()[0].import_units().confidence, UnitConfidence::ConfirmedByOperator);
+        assert_eq!(
+            redone.meshes()[0].import_units().confidence,
+            UnitConfidence::ConfirmedByOperator
+        );
     }
 
     #[test]
@@ -207,7 +250,11 @@ mod tests {
             action: LayerContextAction::ConfirmMeters,
         };
 
-        assert!(!context.confirm_layer_units(&mut scene, request).scene_changed);
+        assert!(
+            !context
+                .confirm_layer_units(&mut scene, request)
+                .scene_changed
+        );
 
         let after: Vec<_> = scene
             .meshes()
@@ -227,12 +274,17 @@ mod tests {
         let original = layer.import_bbox();
         let mut mixed = Scene::new();
         mixed.add(layer.clone());
-        mixed.add(SceneMesh::new(layer.mesh.clone())
-            .with_transform(Affine3A::from_scale(Vec3::splat(1000.0))));
+        mixed.add(
+            SceneMesh::new(layer.mesh.clone())
+                .with_transform(Affine3A::from_scale(Vec3::splat(1000.0))),
+        );
         assert!(mixed.bbox().size().max_element() > 10.0);
-        assert_eq!(occluview_formats::units::recommend_glb_scale(
-            mixed.meshes()[0].import_bbox().size().max_element()),
-            occluview_formats::units::GlbScaleRecommendation::MetersToMillimeters);
+        assert_eq!(
+            occluview_formats::units::recommend_glb_scale(
+                mixed.meshes()[0].import_bbox().size().max_element()
+            ),
+            occluview_formats::units::GlbScaleRecommendation::MetersToMillimeters
+        );
         let extracted = super::super::clone_layer_with_mesh(&layer, Mesh::empty());
         assert_eq!(extracted.import_bbox(), original);
         assert_eq!(extracted.import_units(), layer.import_units());
@@ -251,7 +303,11 @@ mod tests {
             action: LayerContextAction::ConfirmMeters,
         };
 
-        assert!(context.confirm_layer_units(&mut scene, request).scene_changed);
+        assert!(
+            context
+                .confirm_layer_units(&mut scene, request)
+                .scene_changed
+        );
         assert_eq!(
             scene.meshes()[0].import_units().confidence,
             UnitConfidence::ConfirmedByOperator
