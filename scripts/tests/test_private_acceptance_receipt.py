@@ -82,6 +82,20 @@ class PrivateAcceptanceReceiptTests(unittest.TestCase):
             "private acceptance manifest has an invalid asset path; no receipt was written",
         )
 
+    def test_result_that_is_not_an_object_is_reported(self):
+        completed, receipt = self.run_receipt(
+            '{"schema_version": 1, "cases": [{"id": "case_0123456789ab", '
+            '"moving": {"file": "moving.stl", "scale_to_mm": 1.0}, '
+            '"fixed": {"file": "fixed.stl", "scale_to_mm": 1.0}}]}',
+            result_text="[]",
+            assets={"moving.stl": "a", "fixed.stl": "b"},
+        )
+        self.assert_rejected(
+            completed,
+            receipt,
+            "private acceptance result is invalid; no receipt was written",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,11 +1,8 @@
-import importlib.util
-from pathlib import Path
 import unittest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "check-layer-ranks.py"
-spec = importlib.util.spec_from_file_location("check_layer_ranks", SCRIPT)
-check_layer_ranks = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(check_layer_ranks)
+from script_under_test import load
+
+check_layer_ranks = load("check-layer-ranks.py", "check_layer_ranks")
 
 
 def package(name, *dependencies):

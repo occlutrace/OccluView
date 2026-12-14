@@ -145,6 +145,8 @@ try:
     result = json.loads(pathlib.Path(os.environ["PRIVATE_RESULT"]).read_bytes())
 except ValueError:
     raise SystemExit("private acceptance result is invalid; no receipt was written") from None
+if not isinstance(result, dict):
+    raise SystemExit("private acceptance result is invalid; no receipt was written")
 if result.get("schema_version") != 1 or result.get("all_passed") is not True:
     raise SystemExit("private acceptance result is incomplete or failed; no receipt was written")
 if result.get("manifest_sha256") != manifest_sha.hex():
