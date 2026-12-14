@@ -5,6 +5,7 @@
 
 use occluview_core::SceneMesh;
 
+use crate::contact::contact_job_keys;
 use crate::contact::test_fixtures::{field, request, scene_of, slab};
 use super::*;
 

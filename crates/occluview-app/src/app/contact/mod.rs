@@ -26,9 +26,9 @@ use crate::app_settings::UnitDisplay;
 use crate::contact::worker::{ContactCompletion, ContactFailure, ContactJob, ContactOutcome};
 use crate::layer_actions::{LayerContextAction, LayerContextRequest};
 use crate::contact::state::{
-    can_read_contacts, contact_job_keys, ContactLayerField, ContactPair, ContactRequest,
-    ContactState, ContactStatus, CONTACT_FIELD_TEXTURE_WIDTH,
+    ContactLayerField, ContactPair, ContactRequest, ContactState, ContactStatus,
 };
+use crate::contact::{can_read_contacts, contact_job_keys, CONTACT_FIELD_TEXTURE_WIDTH};
 
 impl SceneContext<'_> {
     pub(super) fn apply_contact_context_action(
@@ -73,7 +73,7 @@ impl SceneContext<'_> {
     }
 
     pub(super) fn begin_contacts_from_layer(&mut self, scene: &Scene, layer: SceneMeshId) -> bool {
-        let Some(antagonist) = crate::contact::state::antagonist_for(scene, layer) else {
+        let Some(antagonist) = crate::contact::antagonist_for(scene, layer) else {
             // The scene may have changed since the menu was drawn.
             self.scene_ui.status_message = Some(
                 self.ui
@@ -507,7 +507,7 @@ fn field_texel_width(field: Option<&ContactLayerField>) -> u32 {
 
 /// Pack one field. `texture_limit` is the granted `max_texture_dimension_2d`.
 fn pack_contact_field(values: &[f32], texture_limit: u32) -> Option<Arc<ContactFieldTexels>> {
-    let width = crate::contact::state::contact_field_width(values.len(), texture_limit)?;
+    let width = crate::contact::contact_field_width(values.len(), texture_limit)?;
     let packed = occluview_contact::pack_field_texels(values, width);
     ContactFieldTexels::new(packed.rgba, packed.width, packed.height).map(Arc::new)
 }
