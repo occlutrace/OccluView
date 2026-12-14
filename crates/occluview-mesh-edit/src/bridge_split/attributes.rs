@@ -20,8 +20,7 @@ impl From<EditVertex> for VertexAttributeKey {
     }
 }
 
-/// Blend normal, color and UV at `t` clamped to 0..1; the caller supplies the position.
-/// A cancelled normal becomes zero and color channels round to the nearest `u8`.
+/// Blend normal, color and UV at `t` clamped to 0..1; a cancelled normal becomes zero.
 pub(super) fn interpolate_vertex(
     first: EditVertex,
     second: EditVertex,

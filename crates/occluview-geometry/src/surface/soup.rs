@@ -1,5 +1,4 @@
-/// A borrowed triangle mesh: xyz triples, u32 indices and an optional exclusion mask.
-/// Slices are not validated; index construction skips unusable triangles.
+/// A borrowed triangle mesh of xyz triples and u32 indices; slices are not validated.
 #[derive(Clone, Copy, Debug)]
 pub struct Soup<'a> {
     /// Interleaved xyz coordinates, three floats per vertex.

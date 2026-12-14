@@ -10,7 +10,6 @@ pub const MAX_THUMBNAIL_INPUT_BYTES: usize = 192 * 1024 * 1024;
 /// Largest thumbnail source file accepted from disk, in bytes.
 pub const MAX_THUMBNAIL_FILE_BYTES: usize = 512 * 1024 * 1024;
 
-/// Error for an in-memory input above [`MAX_THUMBNAIL_INPUT_BYTES`].
 pub(in crate::render_thumb) fn input_too_large_error(byte_len: usize) -> ThumbnailError {
     ThumbnailError::Format(FormatError::TooLarge {
         bytes: u64::try_from(byte_len).unwrap_or(u64::MAX),
@@ -18,7 +17,6 @@ pub(in crate::render_thumb) fn input_too_large_error(byte_len: usize) -> Thumbna
     })
 }
 
-/// Error for a file above [`MAX_THUMBNAIL_FILE_BYTES`].
 pub(in crate::render_thumb) fn file_too_large_error(byte_len: usize) -> ThumbnailError {
     ThumbnailError::Format(FormatError::TooLarge {
         bytes: u64::try_from(byte_len).unwrap_or(u64::MAX),

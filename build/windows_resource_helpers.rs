@@ -50,7 +50,6 @@ pub(crate) fn program_files_roots() -> Vec<PathBuf> {
         .collect()
 }
 
-/// Major, minor and patch; a missing or non-numeric part becomes 0.
 pub(crate) fn version_tuple(version: &str) -> (u16, u16, u16) {
     let mut parts = version.split('.');
     let major = parse_version_part(parts.next());

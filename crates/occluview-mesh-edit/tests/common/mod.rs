@@ -42,7 +42,6 @@ pub fn extruded_u_bridge() -> Mesh {
     Mesh::new(Some("U bridge".to_string()), vertices, indices).expect("closed U bridge")
 }
 
-/// Subdivided octahedron with a tiny closed tetrahedron far away.
 pub fn dense_octahedron_with_tetrahedron_debris() -> Mesh {
     let mut vertices = vec![
         Vertex::at([0.0, 0.0, 10.0].into()),

@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use crate::png_output::{implicit_path, normalize_path, write_atomically};
 use crate::{take_file_or_usage, take_path_argument, take_utf8_argument};
 
-/// Largest `--size` edge length, in pixels.
 const MAX_CLI_THUMBNAIL_SIZE: u16 = 4096;
 
 pub(crate) fn validate_thumbnail_size(arguments: &str) -> Result<u16> {

@@ -1,5 +1,4 @@
-//! Plane-mesh cross-sections: cuts indexed triangles with a plane and stitches
-//! the crossing segments into polylines. Contour points are `f64` mesh units.
+//! Plane-mesh cross-sections: cuts indexed triangles into polyline contours.
 
 mod kernel;
 mod plane;
