@@ -53,7 +53,8 @@ impl Default for RepairOptions {
 }
 
 impl RepairOptions {
-    /// Validate option values.
+    /// Check that `weld_epsilon` is finite and positive, `tiny_hole_max_edges`
+    /// is nonzero, and both debris fractions are finite and within `0.0..=1.0`.
     ///
     /// # Errors
     /// [`MeshEditError::InvalidOptions`] when a value is out of range.

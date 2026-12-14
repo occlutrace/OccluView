@@ -21,14 +21,14 @@ pub enum SectionError {
 /// A plane `normal · p = distance`, in any coordinate space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SectionPlane {
-    /// Unit-length plane normal.
+    /// Plane normal, unit length within the tolerance enforced by [`SectionPlane::new`].
     pub normal: Vec3,
     /// Signed offset along `normal`.
     pub distance: f32,
 }
 
 impl SectionPlane {
-    /// Construct from an already unit-length `normal`.
+    /// Construct from a normal that is unit length within the accepted tolerance.
     ///
     /// # Errors
     ///

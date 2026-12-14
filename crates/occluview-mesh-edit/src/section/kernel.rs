@@ -42,8 +42,9 @@ pub fn plane_section(
     )
 }
 
-/// Intersect with `normal · p = offset` in `f64`; `normal` must be unit length.
-/// Triangles with an out-of-range index or a non-finite position are skipped.
+/// Intersect with `normal · p = offset` in `f64`; `normal` is used as given and is
+/// unit length within the tolerance enforced by [`SectionPlane::new`]. Triangles
+/// with an out-of-range index or a non-finite position are skipped.
 pub(crate) fn plane_section_f64(
     positions: &[[f32; 3]],
     indices: &[u32],
@@ -113,7 +114,9 @@ fn minority_index(positive: [bool; 3], kept: usize) -> usize {
         .unwrap_or(0)
 }
 
-/// Plane crossing on edge `from -> to`; on-plane endpoints return the stored vertex.
+/// Plane crossing on edge `from -> to`; an on-plane endpoint returns the stored
+/// vertex. Endpoints are ordered by [`cmp_point`] before interpolation, so either
+/// endpoint order yields the same point.
 #[expect(clippy::float_cmp)] // exact equality intentionally detects on-plane vertices
 fn edge_point(from: DVec3, to: DVec3, proj_from: f64, proj_to: f64, offset: f64) -> DVec3 {
     if proj_from == offset {

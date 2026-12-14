@@ -143,6 +143,18 @@ fn inside_out_cube_is_flipped_outward() {
 }
 
 #[test]
+fn mixed_component_winding_is_reported_as_one_component_flip() {
+    let mut mixed = cube();
+    for triangle in (0..12).filter(|&triangle| triangle != 5) {
+        flip_triangle(&mut mixed, triangle);
+    }
+    let result = repair(&mixed);
+    assert_eq!(result.report.flipped_components, 1);
+    assert_eq!(result.report.reoriented_triangles, 0);
+    assert!(signed_volume(&result.mesh) > 0.0);
+}
+
+#[test]
 fn open_sheet_gets_majority_fix_but_never_volume_flip() {
     let mut sheet = grid(10);
     flip_triangle(&mut sheet, 0);

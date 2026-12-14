@@ -10,3 +10,11 @@ fn pinhole_is_filled_and_natural_boundary_stays_open() {
     assert_eq!(result.mesh.triangle_count(), cup.triangle_count() + 1);
     assert_eq!(one_face_edge_count(&result.mesh), 40);
 }
+
+#[test]
+fn pinhole_fill_is_idempotent() {
+    let once = repair(&cup_with_pinhole(40));
+    let twice = repair(&once.mesh);
+    assert!(!twice.report.changed_content());
+    assert_eq!(twice.mesh, once.mesh);
+}
