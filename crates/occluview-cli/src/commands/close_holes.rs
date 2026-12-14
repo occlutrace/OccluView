@@ -24,8 +24,8 @@ pub(crate) fn cmd_close_holes(args: &mut impl Iterator<Item = OsString>) -> Resu
     let mut limit_mm: Option<f32> = None;
     while let Some(arg) = args.next() {
         match arg.to_str() {
-            Some("-o" | "--output") => {
-                output = Some(take_path_argument(args, "-o")?);
+            Some(flag @ ("-o" | "--output")) => {
+                output = Some(take_path_argument(args, flag)?);
             }
             Some("--limit-mm") => {
                 limit_mm = Some(parse_limit_mm(&take_utf8_argument(args, "--limit-mm")?)?);

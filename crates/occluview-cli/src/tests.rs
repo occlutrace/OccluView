@@ -1,8 +1,9 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 use super::{FileArgument, take_file_argument};
-use crate::commands::close_holes::parse_limit_mm;
-use crate::commands::thumbnail::validate_thumbnail_size;
+use crate::commands::close_holes::{cmd_close_holes, parse_limit_mm};
+use crate::commands::convert::cmd_convert;
+use crate::commands::thumbnail::{cmd_thumbnail, validate_thumbnail_size};
 use crate::png_output::{implicit_path, normalize_path, write_atomically};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -45,6 +46,30 @@ fn a_missing_file_is_reported_against_the_subcommand_that_wanted_it() {
     let error =
         take_file_argument(&mut args, "close-holes").expect_err("close-holes needs a file");
     assert!(error.to_string().contains("close-holes"));
+}
+
+#[test]
+fn a_missing_output_value_names_the_flag_that_was_typed() {
+    let mut args = ["scan.stl", "--output"].into_iter().map(OsString::from);
+    let error = cmd_thumbnail(&mut args).expect_err("thumbnail needs the --output path");
+    assert!(
+        error.to_string().contains("--output requires a path"),
+        "{error}"
+    );
+
+    let mut args = ["scan.obj", "--output"].into_iter().map(OsString::from);
+    let error = cmd_convert(&mut args).expect_err("convert needs the --output path");
+    assert!(
+        error.to_string().contains("--output requires a path"),
+        "{error}"
+    );
+
+    let mut args = ["scan.stl", "--output"].into_iter().map(OsString::from);
+    let error = cmd_close_holes(&mut args).expect_err("close-holes needs the --output path");
+    assert!(
+        error.to_string().contains("--output requires a path"),
+        "{error}"
+    );
 }
 
 #[test]

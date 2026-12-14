@@ -1,4 +1,4 @@
-//! Integration contract for placeholder output from `occluview-cli thumbnail`.
+//! Integration contract for `occluview-cli thumbnail`: placeholder and real renders.
 
 #![allow(clippy::expect_used)]
 

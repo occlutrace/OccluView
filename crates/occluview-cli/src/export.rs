@@ -75,6 +75,15 @@ impl ExportFormat {
             Self::Stl => MeshWriteFormat::StlBinary,
         }
     }
+
+    /// Lowercase file extension for this format, without the dot.
+    pub(crate) fn extension(self) -> &'static str {
+        match self {
+            Self::Obj => "obj",
+            Self::Ply => "ply",
+            Self::Stl => "stl",
+        }
+    }
 }
 
 pub(crate) fn convert_file(input: &Path, output: &Path) -> Result<(ExportFormat, MeshWriteReport)> {

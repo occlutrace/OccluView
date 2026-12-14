@@ -28,8 +28,8 @@ pub(crate) fn cmd_thumbnail(args: &mut impl Iterator<Item = OsString>) -> Result
     let mut size: u16 = 256;
     while let Some(arg) = args.next() {
         match arg.to_str() {
-            Some("-o" | "--output") => {
-                output = Some(take_path_argument(args, "-o")?);
+            Some(flag @ ("-o" | "--output")) => {
+                output = Some(take_path_argument(args, flag)?);
             }
             Some("--size") => {
                 size = validate_thumbnail_size(&take_utf8_argument(args, "--size")?)?;

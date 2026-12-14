@@ -247,6 +247,24 @@ fn convert_collapses_a_repeated_terminal_extension_before_writing() {
 }
 
 #[test]
+fn convert_reports_the_output_format_as_its_extension() {
+    let directory = scratch("convert-format");
+    std::fs::write(directory.join("scan.obj"), triangle_obj()).expect("write OBJ fixture");
+
+    let output = run(&directory, &["convert", "scan.obj", "-o", "scan.stl"]);
+
+    assert!(
+        output.status.success(),
+        "convert should succeed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("(stl)"), "{stderr}");
+
+    std::fs::remove_dir_all(&directory).ok();
+}
+
+#[test]
 fn close_holes_writes_the_repaired_mesh_and_prints_the_aligned_report() {
     let directory = tempfile::tempdir().expect("temporary directory");
     std::fs::write(directory.path().join("tetra.obj"), tetrahedron_obj())
