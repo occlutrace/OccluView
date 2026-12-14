@@ -82,7 +82,8 @@ fn install_open_selectors(class: &AnyClass) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Run [`install`] as `NSApplication` finishes launching. Call before the event loop.
+/// Run [`install`] when `NSApplication` posts its will-finish-launching
+/// notification. Call before the event loop.
 pub(super) fn install_when_launching() {
     OBSERVER_REGISTRATION.call_once(register_launch_observer);
 }
@@ -108,6 +109,7 @@ fn register_launch_observer() {
     std::mem::forget(observer);
 }
 
+/// Install the Finder document handlers once, on the main thread.
 pub(super) fn install() {
     INSTALL.call_once(install_now);
 }
@@ -166,6 +168,8 @@ fn path_representation(path: &NSString) -> Option<NonNull<c_char>> {
     Some(path.fileSystemRepresentation())
 }
 
+/// Queue the paths as a disk request; false when the list is empty or the write
+/// fails.
 fn queue_open_paths(paths: Vec<PathBuf>) -> bool {
     if paths.is_empty() {
         return false;

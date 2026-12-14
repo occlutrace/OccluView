@@ -5,22 +5,24 @@ mod menu;
 mod row;
 mod scene_menu;
 
+use std::path::PathBuf;
+
+use eframe::egui;
+use occluview_core::{Scene, SceneMeshId};
+
 use crate::layer_actions::LayerContextRequest;
 use crate::ui::ui_theme;
+
 pub(crate) use color::color32_from_tint;
-use eframe::egui;
+use label::layer_hover_text;
+pub(crate) use label::{ascii_layer_stem, layer_label};
+use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
 pub(crate) use layout::{
     layer_overlay_desired_height, layer_overlay_rect, LAYER_OVERLAY_BOTTOM_RESERVE_PX,
     LAYER_OVERLAY_TOP_OFFSET_PX,
 };
-use layout::{LAYER_OVERLAY_CHROME_HEIGHT_PX, LAYER_SCENE_FOOTER_BUTTON_HEIGHT_PX};
-use occluview_core::{Scene, SceneMeshId};
-use row::{show_layer_row, LayerRowIds, LayerRowView};
-use std::path::PathBuf;
-
-use label::layer_hover_text;
-pub(crate) use label::{ascii_layer_stem, layer_label};
 pub(crate) use menu::{show_layer_context_menu, LayerMenuTarget};
+use row::{show_layer_row, LayerRowIds, LayerRowView};
 pub(crate) use row::LayerRowChange;
 pub(crate) use scene_menu::{show_scene_context_menu, SceneContextAction};
 
@@ -44,6 +46,7 @@ pub(crate) fn current_panel_rect(
     layout::layer_overlay_rect_for_state(viewport_rect, layer_count, expanded)
 }
 
+/// Row edits and scene actions collected in one panel pass, for the owner to apply after drawing.
 #[derive(Default)]
 pub(crate) struct LayerOverlayChanges {
     pub(crate) context_request: Option<LayerContextRequest>,
@@ -71,6 +74,7 @@ pub(crate) struct LayerSceneTabs<'a> {
     pub(crate) can_create: bool,
 }
 
+/// Action from the scene-tab footer: activate, close, create, or move a layer between scenes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerOverlaySceneAction {
     Activate(u64),
@@ -103,6 +107,7 @@ pub(crate) struct LayerContactRows<'a> {
     pub(crate) readable: &'a [bool],
 }
 
+/// Draw the Layers panel and scene footer; returns edits and actions without changing the scene.
 #[expect(clippy::too_many_arguments)]
 #[allow(clippy::too_many_lines)]
 pub(crate) fn show_panel(

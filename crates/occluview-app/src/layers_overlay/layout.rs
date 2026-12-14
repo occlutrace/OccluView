@@ -19,7 +19,7 @@ pub(super) const LAYER_ROW_CONTROL_WIDTH_PX: f32 = LAYER_ROW_EYE_WIDTH_PX
     + LAYER_ROW_REMOVE_GAP_PX;
 
 /// Fixed chrome: frame margins, heading and footer. Rows get the remaining height.
-pub(crate) const LAYER_OVERLAY_CHROME_HEIGHT_PX: f32 =
+pub(super) const LAYER_OVERLAY_CHROME_HEIGHT_PX: f32 =
     16.0 + LAYER_OVERLAY_HEADER_HEIGHT_PX + LAYER_SCENE_FOOTER_HEIGHT_PX;
 /// Top offset of the panel inside the viewport.
 pub(crate) const LAYER_OVERLAY_TOP_OFFSET_PX: f32 = 14.0;
@@ -148,6 +148,16 @@ mod tests {
     }
 
     #[test]
+    fn collapsed_panel_keeps_only_the_chrome_height() {
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
+
+        let rect = layer_overlay_rect_for_state(viewport, 30, false);
+
+        assert_near(rect.height(), LAYER_OVERLAY_CHROME_HEIGHT_PX);
+        assert!(viewport.contains_rect(rect));
+    }
+
+    #[test]
     fn a_tiny_viewport_keeps_the_panel_inside_instead_of_honoring_the_floors() {
         let viewport = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(120.0, 60.0));
 
@@ -157,15 +167,15 @@ mod tests {
     }
 
     #[test]
-    fn layer_name_width_fills_the_space_left_by_fixed_controls() {
-        assert_near(layer_name_width(280.0), 280.0 - LAYER_ROW_CONTROL_WIDTH_PX);
-        assert_near(layer_name_width(216.0), 216.0 - LAYER_ROW_CONTROL_WIDTH_PX);
-        assert_near(layer_name_width(LAYER_ROW_CONTROL_WIDTH_PX - 20.0), 0.0);
-    }
-
-    #[test]
     fn the_name_column_takes_what_the_controls_leave() {
-        for row_width in [120.0, 216.0, 260.0, 320.0] {
+        for row_width in [
+            120.0,
+            216.0,
+            260.0,
+            280.0,
+            320.0,
+            LAYER_ROW_CONTROL_WIDTH_PX - 20.0,
+        ] {
             let name = layer_name_width(row_width);
             let expected = (row_width - LAYER_ROW_CONTROL_WIDTH_PX).max(0.0);
             assert_near(name, expected);

@@ -7,7 +7,7 @@ use occluview_core::SceneMeshId;
 use super::{LayerOverlaySceneAction, LayerSceneTabs, CONTEXT_MENU_WIDTH};
 
 /// What the layer context menu needs about one layer.
-// Five independent display/state flags, not a state machine, see SceneMesh.
+// Independent per-layer menu flags, not a state machine; see SceneMesh.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone)]
 pub(crate) struct LayerMenuTarget {
@@ -19,13 +19,13 @@ pub(crate) struct LayerMenuTarget {
     pub(crate) wireframe: bool,
     pub(crate) face_editable: bool,
     pub(crate) can_export: bool,
-    /// Scan colours shown instead of the flat neutral material.
+    /// Scan colors shown instead of the flat neutral material.
     pub(crate) show_vertex_colors: bool,
     pub(crate) show_texture: bool,
     pub(crate) contacts: bool,
     /// Needs a visible triangle surface plus a second visible surface to measure.
     pub(crate) can_read_contacts: bool,
-    /// The toggle is disabled on a plain uncoloured scan.
+    /// The toggle is disabled on a plain uncolored scan.
     pub(crate) has_color_data: bool,
     pub(crate) has_texture: bool,
     /// Raw import extent when units still need an explicit choice.
@@ -227,66 +227,9 @@ fn show_mesh_edit_actions(
     context_request: &mut Option<LayerContextRequest>,
     locale: &crate::i18n::LocaleManager,
 ) {
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
-            AppIcon::EditMesh,
-            crate::i18n::message_id!("layer-menu-mesh-editing"),
-            target.face_editable,
-            LayerContextAction::EditMesh,
-        ),
-        context_request,
-        locale,
-    );
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
-            AppIcon::BridgeSplit,
-            crate::i18n::message_id!("layer-menu-split-bridge"),
-            target.visible && target.face_editable,
-            LayerContextAction::BridgeSplit,
-        ),
-        context_request,
-        locale,
-    );
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
-            AppIcon::Repair,
-            crate::i18n::message_id!("layer-menu-repair"),
-            target.face_editable,
-            LayerContextAction::RepairMesh,
-        ),
-        context_request,
-        locale,
-    );
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
-            AppIcon::FlipNormals,
-            crate::i18n::message_id!("layer-menu-flip-normals"),
-            target.face_editable,
-            LayerContextAction::InvertNormals,
-        ),
-        context_request,
-        locale,
-    );
-    layer_menu_button(
-        ui,
-        target,
-        MenuButton::new(
-            AppIcon::Export,
-            crate::i18n::message_id!("layer-menu-export"),
-            target.can_export,
-            LayerContextAction::ExportLayer,
-        ),
-        context_request,
-        locale,
-    );
+    for (icon, key, enabled, action) in [(AppIcon::EditMesh, crate::i18n::message_id!("layer-menu-mesh-editing"), target.face_editable, LayerContextAction::EditMesh), (AppIcon::BridgeSplit, crate::i18n::message_id!("layer-menu-split-bridge"), target.visible && target.face_editable, LayerContextAction::BridgeSplit), (AppIcon::Repair, crate::i18n::message_id!("layer-menu-repair"), target.face_editable, LayerContextAction::RepairMesh), (AppIcon::FlipNormals, crate::i18n::message_id!("layer-menu-flip-normals"), target.face_editable, LayerContextAction::InvertNormals), (AppIcon::Export, crate::i18n::message_id!("layer-menu-export"), target.can_export, LayerContextAction::ExportLayer)] {
+        layer_menu_button(ui, target, MenuButton::new(icon, key, enabled, action), context_request, locale);
+    }
 }
 
 /// The occlusal contact reading, placed before the destructive entries.
