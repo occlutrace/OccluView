@@ -1,12 +1,12 @@
 //! Independent reference metrics, after Gelfand et al. (2003),
 //! <https://pixl.cs.princeton.edu/pubs/Gelfand_2003_GSS/stabicp.pdf>.
-//! Units are millimetres and degrees; scores and eigenvalues are unitless.
+//! Units are millimeters and degrees; scores and eigenvalues are unitless.
 
 use glam::DVec3;
 
 use occluview_align::Rigid;
 
-/// Pose error as `[degrees, millimetres]`.
+/// Pose error as `[degrees, millimeters]`.
 pub fn pose_error(estimated: Rigid, truth: Rigid) -> [f64; 2] {
     [
         2. * estimated
@@ -20,7 +20,7 @@ pub fn pose_error(estimated: Rigid, truth: Rigid) -> [f64; 2] {
     ]
 }
 
-/// Probe error as `[rms, max]` in millimetres; empty input returns zeros.
+/// Probe error as `[rms, max]` in millimeters; empty input returns zeros.
 pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2] {
     let mut squared = 0.;
     let mut max = 0f64;
@@ -32,7 +32,7 @@ pub fn probe_error(estimated: Rigid, truth: Rigid, probes: &[DVec3]) -> [f64; 2]
     [(squared / probes.len().max(1) as f64).sqrt(), max]
 }
 
-/// Exact-derivative, deterministic analytic probes; never supplied to search.
+/// Deterministic probes sampled on the analytic band surface; never supplied to search.
 pub fn analytic_probes(spec: &super::arch::ArchSpec) -> Vec<DVec3> {
     (0..1024)
         .map(|i| {
@@ -45,6 +45,7 @@ pub fn analytic_probes(spec: &super::arch::ArchSpec) -> Vec<DVec3> {
         .collect()
 }
 
+/// Eigenvalues for unweighted point/normal pairs, ascending.
 pub fn information_eigenvalues(pairs: &[(DVec3, DVec3)]) -> [f64; 6] {
     weighted_information(&pairs.iter().map(|&(p, n)| (p, n, 1.)).collect::<Vec<_>>())
 }
