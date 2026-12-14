@@ -1,16 +1,19 @@
 //! Ruler and thickness measurement input and overlay handling. A thickness
-//! probe may drive the passive Cut View owned by the measure tool.
+//! probe may drive the passive Cut View.
 
-use super::{egui, pick_scene_hit, Scene, SceneContext};
+use eframe::egui;
+use occluview_core::{Scene, ScenePickHit};
+
+use super::{pick_scene_hit, SceneContext};
 use crate::app_settings::RulerLineAngle;
 use crate::cut::probe_section;
 use crate::measure::measure_overlay;
 use crate::measure::measure_tool::{self, MeasureMode, ThicknessProbe, ThicknessReading};
-use occluview_core::ScenePickHit;
 
 impl SceneContext<'_> {
     /// Advance the armed measure tool one frame; returns whether the pointer
-    /// was consumed. Drags fall through to the camera.
+    /// was consumed. Camera drags fall through; a drag that grabs a ruler
+    /// anchor is consumed.
     pub(super) fn show_measure_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -102,7 +105,7 @@ impl SceneContext<'_> {
         if !viewport_rect.contains(pos) {
             return false;
         }
-        // The probe-linked Section panel is chrome, not bare viewport.
+        // A cut view reserves the Section panel area, probe-linked or not.
         if self.tools.cut_view.is_active()
             && crate::cut::cut_ruler::section_panel_contains(viewport_rect, pos)
         {
@@ -354,8 +357,8 @@ impl SceneContext<'_> {
     }
 
     /// Open or re-aim the probe-linked Cut View from a thickness reading. A
-    /// `Wall` with a buildable plane plants a disc through the chord; anything
-    /// else plants nothing.
+    /// `Wall` with a buildable plane plants a disc through the chord; any other
+    /// reading closes a view planted earlier.
     fn drive_probe_cut_view(&mut self, scene: &Scene, probe: &ThicknessProbe) {
         let planned = if let ThicknessReading::Wall { exit, thickness_mm } = probe.reading {
             let scale_hint = scene.bbox().half_diagonal();

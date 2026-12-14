@@ -1,5 +1,4 @@
-//! Fill gating: loop collection with pinch splitting, the scan-border guard, size caps,
-//! rim ownership, and the triangle-soup guard.
+//! Fill gating: loop collection, the scan-border guard, size caps, rim ownership, soup guard.
 
 use std::collections::{HashMap, HashSet};
 
@@ -14,16 +13,12 @@ use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
 use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
 use crate::holes_earclip::vertex_position;
 
-/// A rim must reach this share of the largest rim's perimeter to count as border.
 const BORDER_RIM_RATIO: f64 = 0.5;
 
-/// Share of the bbox diagonal a border rim must also reach.
 const BORDER_BBOX_FRACTION: f64 = 0.5;
 
-/// With one rim, the diagonal test alone decides.
 const SOLE_RIM_BBOX_FRACTION: f64 = 1.0;
 
-/// Per-vertex flags for the marked faces and for faces at the region edge.
 pub(super) struct MarkedCorners {
     pub(super) marked_corners: Vec<bool>,
     pub(super) edge_corners: Vec<bool>,
@@ -57,8 +52,7 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
                     marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
-                // Chains that end on a vertex already mapped to a rim share that rim's
-                // slot, so the partial rim is counted once however many chains reach it.
+                // Partial chains reaching an already mapped rim share its slot and are counted once.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
                     None if at_edge => {
@@ -86,7 +80,6 @@ pub(super) fn collect_boundary_loops(
             stats.skipped_degenerate += usize::from(pointed_at);
             continue;
         }
-        // A pinched loop merges with the border; split it.
         for part in split_loop_at_coincident_positions(mesh, boundary_loop) {
             let perimeter = rim_perimeter_mm(mesh, &part)?;
             loops.push((part, perimeter));
@@ -95,7 +88,6 @@ pub(super) fn collect_boundary_loops(
     Ok(loops)
 }
 
-/// Perimeter at or above which a rim counts as the scan border.
 pub(super) fn border_perimeter_threshold(
     mesh: &MeshEditBuffers,
     loops: &[(Vec<usize>, f64)],
@@ -140,8 +132,7 @@ fn referenced_bbox_diagonal(mesh: &MeshEditBuffers) -> f32 {
     }
 }
 
-/// Whether a rim is over the edge cap or the optional perimeter cap. With a selection
-/// the edge cap is at least `CLOSE_HOLES_EDGE_CEILING`.
+/// Whether a rim is over the edge cap or the optional perimeter cap.
 pub(super) fn rim_exceeds_size_cap(
     boundary_loop: &[usize],
     perimeter_mm: f64,

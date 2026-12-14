@@ -1,22 +1,14 @@
-//! Canonical weld keys and topology recovery for triangle meshes, including STL-style soups.
-//!
-//! A weld key is the position bits, with `-0.0` folded to `+0.0`, plus the sRGBA
-//! color for full-payload keys. `canonical_topology` maps every vertex to the
-//! lowest-index representative of its key and rewrites the indices; the vertex
-//! array and its order are unchanged, so merged duplicates stay in place and
-//! unreferenced. `weld_soup_topology` returns `Ok(None)` when no vertex shares a key.
+//! Canonical weld keys and topology recovery for triangle meshes, including STL-style
+//! soups. `canonical_topology` maps vertices to their lowest-index representative.
 
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 
 /// Weld key: exact position bits and sRGBA color; normals and UVs are excluded.
 type SoupWeldKey = ([u32; 3], [u8; 4]);
 
-/// Which vertex payload fields decide that two vertices share a weld key.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TopologyWeldPolicy {
-    /// Position bits and sRGBA color; normals and UVs are ignored.
     FullPayload,
-    /// Position bits only; for connectivity checks that must ignore attributes.
     PositionOnly,
 }
 
@@ -26,8 +18,6 @@ enum TopologyWeldKey {
     PositionOnly([u32; 3]),
 }
 
-/// Rewritten index buffer and the number of vertex entries merged into an earlier
-/// representative.
 #[derive(Clone, Debug)]
 pub(crate) struct CanonicalTopology {
     indices: Vec<u32>,
@@ -72,9 +62,8 @@ fn topology_weld_key(vertex: &EditVertex, policy: TopologyWeldPolicy) -> Topolog
     }
 }
 
-/// Map every vertex to the representative of its weld key and rewrite the indices.
-/// The vertex array is not changed, so merged duplicates stay unreferenced. Errors
-/// on an out-of-range index or a representative above `u32::MAX`.
+/// Map every vertex to its weld-key representative and rewrite the indices; the vertex
+/// array is unchanged. Errors on an out-of-range index.
 pub(crate) fn canonical_topology(
     mesh: &MeshEditBuffers,
     policy: TopologyWeldPolicy,
@@ -133,9 +122,8 @@ pub(crate) fn canonical_topology(
     })
 }
 
-/// Weld an STL-style triangle soup by rewriting the indices; the vertex array keeps
-/// its order, so merged duplicates stay unreferenced and the representative's normal
-/// and UV win. `Ok(None)` when nothing merges; malformed indices return `MalformedMesh`.
+/// Weld an STL-style soup by rewriting the indices; merged duplicates stay unreferenced
+/// and `Ok(None)` means nothing merged.
 pub(crate) fn weld_soup_topology(
     mesh: &MeshEditBuffers,
 ) -> Result<Option<MeshEditBuffers>, MeshEditError> {

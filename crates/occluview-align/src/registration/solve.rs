@@ -4,27 +4,21 @@ use glam::{DMat3, DQuat, DVec3};
 
 use crate::Rigid;
 
-/// First diagonal load, added as a share of each diagonal entry.
 const DAMPING: f64 = 1e-9;
 
-/// Factor by which a rejected solve raises the diagonal load.
 const DAMPING_GROWTH: f64 = 100.;
 
-/// Damped solve attempts before `step` gives up.
 const DAMPING_TRIES: usize = 5;
 
-/// Sweep upper bound for the cyclic Jacobi eigen decomposition.
 const JACOBI_SWEEPS: usize = 64;
 
-/// True when `value` is greater than zero; false for zero, negative, or NaN.
+/// True only for a finite, strictly positive value.
 pub(super) fn positive(value: f64) -> bool {
     value > 0.
 }
 
 /// Weighted rigid motion carrying the moving points onto their fixed partners.
-///
-/// Returns `None` for fewer than three pairs, a non-positive total weight, or a
-/// non-finite pose.
+/// `None` for fewer than three pairs, non-positive total weight, or a non-finite pose.
 pub(super) fn rigid_from_pairs(
     pairs: impl Iterator<Item = (DVec3, DVec3, f64)> + Clone,
 ) -> Option<Rigid> {
@@ -49,10 +43,7 @@ pub(super) fn rigid_from_pairs(
     pose.is_finite().then_some(pose)
 }
 
-/// Normal equations of weighted squared plane offsets, linear in a small rotation
-/// about `pivot` followed by a shift.
-///
-/// The six unknowns are the rotation vector and the shift, in that order.
+/// Normal equations of weighted squared plane offsets about `pivot`: rotation then shift.
 #[derive(Clone, Copy)]
 pub(super) struct PlaneSystem {
     pivot: DVec3,
@@ -62,7 +53,6 @@ pub(super) struct PlaneSystem {
 }
 
 impl PlaneSystem {
-    /// Start an empty system about `pivot`.
     pub(super) fn new(pivot: DVec3) -> Self {
         Self {
             pivot,
@@ -72,8 +62,7 @@ impl PlaneSystem {
         }
     }
 
-    /// Add one point at signed `offset` along a plane with unit `normal`, weighted
-    /// by `weight`.
+    /// Add one point at signed `offset` along a unit `normal`, weighted by `weight`.
     pub(super) fn add(&mut self, point: DVec3, normal: DVec3, offset: f64, weight: f64) {
         let torque = (point - self.pivot).cross(normal);
         let row = [torque.x, torque.y, torque.z, normal.x, normal.y, normal.z];
@@ -86,9 +75,7 @@ impl PlaneSystem {
         self.weight += weight;
     }
 
-    /// Linearized step that lowers the weighted squared offsets, applied after the
-    /// pose the points were read in. `None` when no damping yields a finite
-    /// solution.
+    /// Linearized step lowering the weighted squared offsets; `None` when no damping is finite.
     pub(super) fn step(&self) -> Option<Rigid> {
         if !positive(self.weight) {
             return None;
@@ -97,8 +84,7 @@ impl PlaneSystem {
         for _ in 0..DAMPING_TRIES {
             let mut damped = self.matrix;
             for (index, row) in damped.iter_mut().enumerate() {
-                // Load each diagonal by `damping` times its own value, floored at
-                // `damping` times 1e-12 of the total weight.
+                // Diagonal load: `damping` times the diagonal, floored at 1e-12 of the weight.
                 row[index] += damping * row[index].max(self.weight * 1e-12);
             }
             if let Some(found) = solve_symmetric(&damped, &self.gradient) {
@@ -115,10 +101,8 @@ impl PlaneSystem {
     }
 }
 
-/// Finite solution of a symmetric positive definite system by Cholesky factors.
-///
-/// Returns `None` when a pivot is at most `f64::MIN_POSITIVE`, is NaN, or the
-/// result is not finite.
+/// Finite Cholesky solution of a symmetric positive definite system. `None` when a
+/// pivot is not above `f64::MIN_POSITIVE`, is NaN, or the result is not finite.
 pub(super) fn solve_symmetric<const N: usize>(
     matrix: &[[f64; N]; N],
     right: &[f64; N],
@@ -162,11 +146,7 @@ pub(super) fn solve_symmetric<const N: usize>(
 }
 
 /// Eigenvalues in rising order and their unit vectors, by cyclic Jacobi rotations.
-///
-/// `matrix` must be symmetric. `vectors[mode][component]` belongs to `values[mode]`.
-/// Each sweep visits every upper-triangle pair once. The loop stops after a
-/// sweep in which every off-diagonal entry it read was at most 1e-15, or after
-/// [`JACOBI_SWEEPS`] sweeps.
+/// `matrix` must be symmetric; `vectors[mode][component]` belongs to `values[mode]`.
 pub(super) fn eigen<const N: usize>(mut matrix: [[f64; N]; N]) -> ([f64; N], [[f64; N]; N]) {
     let mut vectors = [[0f64; N]; N];
     for (index, row) in vectors.iter_mut().enumerate() {

@@ -7,7 +7,7 @@ use glam::Vec3;
 pub struct Vertex {
     /// Position in millimeters.
     pub position: [f32; 3],
-    /// Zero when the file supplied none; triangle meshes are repaired by `Mesh::new`.
+    /// Zero when the file supplied none.
     pub normal: [f32; 3],
     /// RGBA bytes; opaque white when the file supplied none.
     pub color: [u8; 4],
@@ -16,7 +16,7 @@ pub struct Vertex {
 }
 
 impl Vertex {
-    /// Vertex at `position` with a zero normal, white color and zero texture coordinate.
+    /// Vertex at `position` with a zero normal, white color and zero UV.
     #[inline]
     #[must_use]
     pub fn at(position: Vec3) -> Self {
@@ -36,7 +36,7 @@ impl Vertex {
         self
     }
 
-    /// Replace the RGBA color.
+    /// Replace the color.
     #[inline]
     #[must_use]
     pub fn with_color(mut self, rgba: [u8; 4]) -> Self {
@@ -44,7 +44,7 @@ impl Vertex {
         self
     }
 
-    /// Replace the texture coordinate.
+    /// Replace the UV coordinates.
     #[inline]
     #[must_use]
     pub fn with_uv(mut self, uv: [f32; 2]) -> Self {

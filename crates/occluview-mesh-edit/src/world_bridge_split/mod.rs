@@ -42,42 +42,38 @@ pub struct PreparedBridgeSplitSource {
 /// Core adaptation failures; reasons carry no geometry.
 #[derive(Debug, Error)]
 pub enum CoreBridgeSplitError {
-    /// The layer transform cannot be used for editing.
+    /// Layer-to-world transform rejected before splitting.
     #[error("invalid layer transform: {reason}")]
     InvalidTransform {
-        /// Why the transform was refused.
+        /// Why the transform was rejected.
         reason: String,
     },
 
-    /// A transformed value cannot be represented in the target precision.
+    /// Coordinate or normal could not be converted without loss.
     #[error("bridge split transform conversion failed: {reason}")]
     Conversion {
-        /// Which value failed conversion.
+        /// Which value failed and why.
         reason: String,
     },
 
-    /// The split kernel rejected the input or its output.
+    /// Split kernel rejected the input or the request.
     #[error(transparent)]
     Kernel(#[from] BridgeSplitError),
 
-    /// Mesh construction or validation failed.
+    /// A core mesh operation failed.
     #[error(transparent)]
     Core(#[from] CoreError),
 
-    /// The robust CSG path failed.
+    /// Robust CSG fallback failed.
     #[error("bridge split robust CSG fallback failed: {reason}")]
     RobustCsg {
-        /// Why the robust path failed.
+        /// Failure reported by the fallback.
         reason: String,
     },
 }
 
-/// Prepare and cache all placement-independent Bridge Split work. A source that
-/// normalizes to neither form is returned unchanged for the surface fallback.
-///
-/// # Errors
-///
-/// Returns an error when validation fails for a reason repair cannot address.
+/// Prepare and cache placement-independent Bridge Split work; a source that normalizes to
+/// neither form returns unchanged for the surface fallback.
 pub fn prepare_bridge_split_source(
     source: Arc<Mesh>,
 ) -> Result<PreparedBridgeSplitSource, CoreBridgeSplitError> {
@@ -127,13 +123,8 @@ fn normalized_source(source: Arc<Mesh>) -> Result<Arc<Mesh>, CoreBridgeSplitErro
     normalize_bridge_split_input(&source).map(|normalized| normalized.map_or(source, Arc::new))
 }
 
-/// Prepare one imported mesh for a Bridge Split session. Healthy input returns
-/// `Ok(None)`, repaired input `Ok(Some(mesh))`; closed components are never
-/// removed by size. Errors keep the original input error when repair fails.
-///
-/// # Errors
-///
-/// Returns an error when the input fails validation and repair cannot produce valid geometry.
+/// Prepare one imported mesh for a Bridge Split session: `Ok(None)` for healthy input,
+/// `Ok(Some(mesh))` for repaired input, and an error when repair cannot validate it.
 pub fn normalize_bridge_split_input(source: &Mesh) -> Result<Option<Mesh>, CoreBridgeSplitError> {
     normalize_bridge_split_input_with_policy(source, false)
 }
@@ -156,7 +147,7 @@ fn normalize_bridge_split_input_with_policy(
             // Hole capping happens below with both an edge and mm limit.
             tiny_hole_max_edges: 1,
             exact_weld_only: true,
-            // Never treat a valid closed shell as debris; explicit Repair owns that policy.
+            // A valid closed shell is never debris; explicit Repair owns that policy.
             debris_face_fraction: 0.0,
             debris_diameter_fraction: 0.0,
             ..RepairOptions::default()
@@ -186,12 +177,8 @@ fn normalize_bridge_split_input_with_policy(
     .map_err(Into::into)
 }
 
-/// Apply a circular separator disc to one locally stored mesh; both parts come
-/// back in source-local coordinates. Errors cover singular transforms and bad output.
-///
-/// # Errors
-///
-/// Returns an error when the request is invalid, the split fails, or a coordinate is unrepresentable.
+/// Apply a circular separator disc to one locally stored mesh; both parts come back in
+/// source-local coordinates. Errors on a bad request, a failed split or an unrepresentable one.
 pub fn bridge_split_mesh_in_world(
     source: &Mesh,
     transform: Affine3A,
@@ -203,11 +190,6 @@ pub fn bridge_split_mesh_in_world(
 }
 
 /// Apply one world-space separator placement to a cached prepared source.
-/// Errors cover invalid transforms, a missed or ambiguous separator, and bad topology.
-///
-/// # Errors
-///
-/// Returns an error for an invalid transform, a missed or ambiguous separator, or bad output topology.
 pub fn bridge_split_prepared_mesh_in_world(
     prepared: &PreparedBridgeSplitSource,
     transform: Affine3A,
@@ -222,8 +204,7 @@ pub fn bridge_split_prepared_mesh_in_world(
         match robust::split(robust, source, affine, request) {
             Ok(result) => return Ok(result),
             Err(robust_error) => {
-                // A direct result is finite-disc equivalent: the clipper proves the
-                // slab fits the disc.
+                // The direct result is finite-disc equivalent: the clipper proves the slab fits.
                 return match bridge_split_mesh_fast(source, affine, request) {
                     Ok(result) => Ok(result),
                     Err(_) => {
@@ -580,8 +561,7 @@ fn restored_gap_tolerance(
 ) -> f64 {
     let nominal = requested_gap * MIN_RESTORED_GAP_RELATIVE_TOLERANCE;
     let cap = requested_gap * MAX_RESTORED_GAP_RELATIVE_TOLERANCE;
-    // `restore_local_buffers` narrows to f32; allow for that projection error but
-    // cap it, so a gap lost at huge local coordinates is still refused.
+    // Allow for the f32 narrowing, capped, so a gap lost at huge coordinates is refused.
     nominal
         .max(restored_projection_resolution(
             part_a,
@@ -720,7 +700,6 @@ pub(super) fn conversion(reason: String) -> CoreBridgeSplitError {
 mod error_contract {
     use super::*;
 
-    /// Keeps the match exhaustive.
     fn variant_name(error: &CoreBridgeSplitError) -> &'static str {
         match error {
             CoreBridgeSplitError::InvalidTransform { .. } => "InvalidTransform",

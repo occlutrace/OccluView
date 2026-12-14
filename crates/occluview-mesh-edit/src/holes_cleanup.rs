@@ -1,5 +1,4 @@
-//! Rim pre-cleaning: heal dangling triangles and near-coincident boundary
-//! vertices before the hole-fill walk. Opt-in, topology only.
+//! Rim pre-cleaning before the hole-fill walk: dangling triangles and near-coincident rim vertices.
 
 use std::collections::{HashMap, HashSet};
 
@@ -7,24 +6,20 @@ use glam::Vec3;
 
 use super::{FaceSelection, MeshEditBuffers};
 
-/// Needle test: a triangle whose shortest altitude is below this fraction of its longest edge.
 const NEEDLE_ALTITUDE_FRACTION: f32 = 0.02;
 
 /// Weld tolerance as a fraction of the median boundary edge length.
 const RIM_WELD_FRACTION: f32 = 0.05;
 
-/// Healed mesh, a mask of the input triangles it keeps, and the number of repairs.
+/// Healed mesh, kept-triangle mask and repair count.
 pub(crate) struct RimHealOutcome {
     pub(crate) mesh: MeshEditBuffers,
-    /// One flag per input triangle.
     pub(crate) keep: Vec<bool>,
-    /// Dangling triangles removed plus boundary vertices welded.
     pub(crate) healed: usize,
 }
 
-/// Heal dangling needle/lone triangles and near-coincident boundary vertices.
-/// `selection`, when given, has one entry per triangle; only its triangles are dropped
-/// and vertices of unselected faces are protected. `None` when nothing was healed.
+/// Heal dangling triangles and near-coincident boundary vertices; `Some` only when something was healed.
+/// `selection` has one entry per triangle and protects vertices of unselected faces.
 pub(crate) fn heal_boundary_rims(
     mesh: &MeshEditBuffers,
     selection: Option<&FaceSelection>,
@@ -147,8 +142,6 @@ fn is_needle(mesh: &MeshEditBuffers, tri: &[u32]) -> bool {
     }
 }
 
-/// Weld boundary vertices within the median-edge fraction; vertices of unselected faces
-/// are left in place. Returns the remap and merge count.
 fn weld_boundary_vertices(
     mesh: &MeshEditBuffers,
     alive: &[bool],
@@ -234,7 +227,6 @@ fn weld_boundary_vertices(
                             continue;
                         }
                         let pw = Vec3::from_array(mesh.vertices[w as usize].position);
-                        // Coincident seam copies fuse into one rim.
                         if (pw - pv).length_squared() <= tol_sq {
                             uf_union(&mut parent, v, w);
                         }
@@ -255,7 +247,6 @@ fn weld_boundary_vertices(
     (remap, welded)
 }
 
-/// Integer grid cell of a position at side `tol`; distant coordinates saturate.
 #[allow(clippy::cast_possible_truncation)]
 fn grid_cell(p: Vec3, tol: f32) -> [i64; 3] {
     [

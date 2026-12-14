@@ -40,7 +40,7 @@ pub(crate) fn field_value_at(
     )
 }
 
-/// Barycentric coordinates of `point`; `None` for a degenerate triangle.
+/// Barycentric coordinates of `point`; `None` for a degenerate triangle or non-finite input.
 fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)> {
     let v0 = b - a;
     let v1 = c - a;
@@ -51,7 +51,7 @@ fn barycentric(point: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)
     let d20 = v2.dot(v0);
     let d21 = v2.dot(v1);
     let denominator = d00 * d11 - d01 * d01;
-    if denominator.abs() <= f32::EPSILON {
+    if !denominator.is_finite() || denominator.abs() <= f32::EPSILON * d00 * d11 {
         return None;
     }
     let along_b = (d11 * d20 - d01 * d21) / denominator;

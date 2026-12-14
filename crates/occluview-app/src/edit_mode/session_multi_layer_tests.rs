@@ -1,9 +1,9 @@
 //! Multi-layer edit-session tests: cached marks per layer, retargeting, and the Cancel baseline.
 
+use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Mesh, Scene, SceneMesh, SceneMeshId, ScenePickHit, Vertex};
 
 use super::*;
-use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 
 fn pick_hit(layer_index: usize, layer_id: SceneMeshId, triangle_index: usize) -> ScenePickHit {
     ScenePickHit {

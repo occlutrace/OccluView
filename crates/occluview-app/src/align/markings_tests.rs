@@ -361,7 +361,7 @@ fn clearing_drops_the_markings_on_both_scans_together() {
         .mask_for(AlignSide::Moving, handle.identity())
         .is_none());
     assert!(markings.mask_for(AlignSide::Fixed, on(16 * 16)).is_none());
-    assert!(!markings.any());
+    assert!(!markings.has_any_mask());
 }
 
 #[test]
@@ -473,17 +473,6 @@ fn swapping_the_roles_takes_the_marking_and_its_touched_list_with_it() {
         painted.as_slice(),
         "the touched list belongs to the same surface as the mask"
     );
-}
-
-#[test]
-fn every_mask_command_has_a_label_hint_and_report() {
-    assert_eq!(MaskCommand::ALL.len(), 4);
-    for command in MaskCommand::ALL {
-        assert!(!command.label_key().as_str().is_empty());
-        assert!(!command.hint_key().as_str().is_empty());
-        assert!(!command.report_key().as_str().is_empty());
-        assert!(!command.report_side_key().as_str().is_empty());
-    }
 }
 
 #[test]

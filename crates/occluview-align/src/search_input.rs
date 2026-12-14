@@ -1,4 +1,4 @@
-//! The search request: both meshes with their authored frames, optional landmarks and seeds, and the settings.
+//! Search request: both meshes with their frames, optional landmarks and seeds, and the settings.
 
 use std::time::Duration;
 
@@ -61,8 +61,7 @@ pub enum SearchProfile {
     /// All seed families with full verification.
     #[default]
     Standard,
-    /// Only the caller's seeds and landmarks (identity when no seed is given),
-    /// with no look-alike or principal-frame starts; never Verified.
+    /// Only the caller's seeds and landmarks; never Verified.
     Local,
 }
 
@@ -72,8 +71,7 @@ pub enum RegionPolicy {
     /// Every unmasked triangle.
     #[default]
     AllEligible,
-    /// Selects every unmasked triangle, like `AllEligible`; no separate region
-    /// input exists.
+    /// Selects every unmasked triangle; there is no separate region input.
     ReferenceRoi,
 }
 
@@ -114,26 +112,25 @@ impl Default for SearchSettings {
     }
 }
 
-/// A borrowed mesh and its authored local-to-world frame; non-finite scalars
-/// are rejected by input validation. Geometry is never mutated.
+/// A borrowed mesh and its authored local-to-world frame.
 #[derive(Clone, Copy, Debug)]
 pub struct MeshInput<'a> {
     /// Borrowed geometry; never mutated.
     pub soup: Soup<'a>,
     /// Authored local-to-world frame.
     pub world_from_local: DAffine3,
-    /// Caller revision counter for this geometry.
+    /// Caller revision counter.
     pub revision: u64,
 }
 
 /// One landmark correspondence in the two local frames.
 #[derive(Clone, Copy, Debug)]
 pub struct PointPair {
-    /// Moving point in the moving local frame, in mm.
+    /// Moving point in its local frame, mm.
     pub moving_local: DVec3,
-    /// Matching fixed point in the fixed local frame, in mm.
+    /// Fixed point in its local frame, mm.
     pub fixed_local: DVec3,
-    /// Optional outward normals in each local frame, moving then fixed.
+    /// Outward normals in each local frame, moving then fixed.
     pub normals_local: Option<[DVec3; 2]>,
 }
 

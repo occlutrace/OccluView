@@ -21,26 +21,20 @@ pub const MAX_CONTACT_STOPS: usize = 16;
 pub struct ContactLaw {
     /// Stable short identifier, such as `"clinical"`.
     pub id: &'static str,
-    /// Widest gap in the paint gate, in millimeters; the far edge fades to zero
-    /// opacity and farther gaps are unpainted.
+    /// Widest gap in the paint gate, mm; farther gaps are unpainted.
     pub paint_far_mm: f64,
     /// Width over which paint fades in from the far edge, in millimeters.
     pub far_fade_mm: f64,
-    /// Penetration depth mapped to the red stop, in millimeters;
-    /// [`ContactScale`] can rescale it.
+    /// Penetration depth mapped to the red stop, mm; [`ContactScale`] can rescale it.
     pub load_mm: f64,
-    /// Magnitude of the deepest stop in `stops`, in millimeters. Runtime
-    /// scaling can move or cap that stop; [`ContactScale::stop_mm`] is the
-    /// authoritative value.
+    /// Magnitude of the deepest stop in `stops`, mm; [`ContactScale::stop_mm`] is authoritative.
     pub clamp_mm: f64,
-    /// `(mm, display sRGB)` per stop, descending from the far edge to the
-    /// deepest stop.
+    /// `(mm, display sRGB)` per stop, descending.
     pub stops: &'static [(f64, [u8; 3])],
     oklab: OnceLock<Vec<Oklab>>,
 }
 
-/// Digital articulating paper: paints only the contact band, colored by
-/// penetration depth.
+/// Digital articulating paper: paints only the contact band, colored by depth.
 pub static TIGHTNESS: ContactLaw = ContactLaw {
     id: "tightness",
     paint_far_mm: 0.01,
@@ -48,8 +42,8 @@ pub static TIGHTNESS: ContactLaw = ContactLaw {
     load_mm: 0.22,
     clamp_mm: 0.5,
     stops: &[
-        (0.01, [29, 78, 216]), // far edge of the proximity band
-        (0.0, [29, 78, 216]), // zero-gap stop; same blue as the far edge
+        (0.01, [29, 78, 216]),
+        (0.0, [29, 78, 216]),
         (-0.03, [21, 149, 201]),
         (-0.06, [18, 171, 143]),
         (-0.09, [64, 192, 87]),
@@ -84,8 +78,7 @@ pub static CLINICAL: ContactLaw = ContactLaw {
     oklab: OnceLock::new(),
 };
 
-/// A law compiled to scaled stop positions and Oklab colors for the renderer's
-/// GPU uniform.
+/// A law compiled to scaled stops and Oklab colors for the GPU uniform.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StopTable {
     /// `(mm, L, a, b)` per stop, descending; unused slots zeroed.
@@ -93,8 +86,7 @@ pub struct StopTable {
     /// Number of valid stops in `stops`.
     pub count: u32,
     /// `(far stop mm, span mm, paint gate far edge mm, feather width mm)`;
-    /// the renderer reads only the paint gate and feather. The first two are
-    /// derived from the end stops.
+    /// the renderer reads only the paint gate and feather.
     pub ramp: [f32; 4],
     /// Reserved; written as zero and not read by the renderer.
     pub gap: [f32; 2],
@@ -108,9 +100,8 @@ pub struct ContactScale {
 }
 
 impl ContactScale {
-    /// Scale for `law` that maps the law's default depth to the requested depth,
-    /// clamped to the range from [`LOAD_MIN_MM`] to [`LOAD_MAX_MM`]; a non-finite
-    /// request uses the law's default.
+    /// Scale mapping the law's default depth to `load_mm`, clamped to
+    /// [`LOAD_MIN_MM`]..[`LOAD_MAX_MM`]; a non-finite request uses the default.
     pub fn new(law: &'static ContactLaw, load_mm: f64) -> Self {
         let load = if load_mm.is_finite() {
             load_mm.clamp(LOAD_MIN_MM, LOAD_MAX_MM)
@@ -128,15 +119,13 @@ impl ContactScale {
         self.law
     }
 
-    /// Clamped penetration depth the scale maps the law's red stop to, in
-    /// millimeters.
+    /// Clamped penetration depth the law's red stop maps to, mm.
     pub fn load_mm(&self) -> f64 {
         self.law.load_mm * self.load_scale
     }
 
-    /// Position of stop `index` after scaling, in millimeters; a negative stop
-    /// is clamped no deeper than `-SEARCH_RADIUS_MM`, and an index past the end
-    /// reads the deepest stop.
+    /// Position of stop `index` after scaling, mm; a negative stop is capped at
+    /// `-SEARCH_RADIUS_MM`, and an index past the end reads the deepest stop.
     pub fn stop_mm(&self, index: usize) -> f64 {
         let index = index.min(self.law.stops.len().saturating_sub(1));
         self.law.stops.get(index).map_or(0.0, |(mm, _)| {
@@ -257,7 +246,7 @@ impl ContactLaw {
             return 1.0;
         }
         let t = ((self.paint_far_mm - signed_mm) / self.far_fade_mm).clamp(0.0, 1.0);
-        // t*t*(3 - 2t), the smoothstep the shader mirrors.
+        // Smoothstep, matching the shader.
         t * t * t.mul_add(-2.0, 3.0)
     }
 }
@@ -268,7 +257,6 @@ mod tests {
 
     use super::*;
 
-    /// Seventeen stops, one more than the shader payload carries.
     static SEVENTEEN_STOPS: ContactLaw = ContactLaw {
         id: "seventeen-stop-test-law",
         paint_far_mm: 0.2,

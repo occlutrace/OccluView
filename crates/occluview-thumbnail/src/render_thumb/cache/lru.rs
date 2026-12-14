@@ -5,9 +5,7 @@ use std::sync::Mutex;
 use super::super::rendering;
 use super::keys::{ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailStreamCacheKey};
 
-/// Keys kept per cache. One key may hold several sizes before the least recently used key is evicted.
 const MAX_CACHED_THUMBNAILS: usize = 96;
-/// Packed RGBA bytes held by one cache, across all keys and sizes.
 const MAX_CACHED_THUMBNAIL_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
@@ -17,9 +15,6 @@ struct CachedThumbnail {
     pixels: Vec<u8>,
 }
 
-/// LRU map from a cache key to its bitmaps at several sizes and backgrounds.
-/// A missing size reuses the smallest larger one that divides evenly; when the key
-/// count or RGBA byte total exceeds budget, the least recently used key is evicted.
 pub(in crate::render_thumb) struct ThumbnailCache<K> {
     order: VecDeque<K>,
     entries: HashMap<K, Vec<CachedThumbnail>>,
@@ -52,8 +47,7 @@ where
         self.get_with_background(key, size_px, [0; 4])
     }
 
-    /// Exact size and background hit, otherwise the smallest larger cached size that
-    /// divides evenly, downsampled with alpha-weighted color. A hit refreshes recency.
+    /// Exact hit, else the smallest larger cached size that divides evenly, downsampled.
     pub(in crate::render_thumb) fn get_with_background(
         &mut self,
         key: &K,
@@ -90,8 +84,7 @@ where
     }
 
     /// Store `pixels` as `size_px` square RGBA8, replacing the same size and background.
-    /// `pixels` must hold `size_px * size_px * 4` bytes; a downsampling lookup indexes it
-    /// as that size.
+    /// `pixels` must hold `size_px * size_px * 4` bytes.
     pub(in crate::render_thumb) fn insert_with_background(
         &mut self,
         key: K,

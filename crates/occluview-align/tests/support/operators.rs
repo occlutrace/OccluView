@@ -1,6 +1,6 @@
-//! Synthetic geometry operators for registration fixtures. Areas are the
-//! fixture triangle sums, not values reported by the solver. Clipping follows
-//! Sutherland and Hodgman <https://doi.org/10.1145/360767.360802>.
+//! Synthetic geometry operators for registration fixtures. Areas are fixture
+//! triangle sums, not solver values. Clipping follows Sutherland and Hodgman
+//! <https://doi.org/10.1145/360767.360802>.
 
 use glam::DVec3;
 use occluview_align::Rigid;
@@ -11,11 +11,8 @@ use super::{NoiseSpec, Rng, SyntheticMesh};
 /// Parameter windows for [`crop_by_area`]; each keeps `fraction` of the total area.
 #[derive(Clone, Copy)]
 pub enum CropWindow {
-    /// Window around the midpoint of the parameter range.
     Centered,
-    /// Window anchored at the smallest parameter.
     OneSided,
-    /// Two windows of half the fraction, one at each end of the range.
     TwoIslands,
 }
 
@@ -164,9 +161,7 @@ pub fn rigid_offset(mesh: &SyntheticMesh, truth: Rigid) -> SyntheticMesh {
     out
 }
 
-/// Rebuild with cell counts scaled by `sqrt(factor)` and clamped as in
-/// `arch::dental_arch`; `factor == 1` returns a fixed 193x47 remesh, and a mesh
-/// without `spec` is rebuilt as the default arch.
+/// Rebuild with cell counts scaled by `sqrt(factor)`; `factor == 1` returns the fixed 193x47 remesh.
 pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     let mut spec = mesh.spec.clone().unwrap_or_default();
     if (factor - 1.).abs() < 1e-12 {
@@ -183,10 +178,8 @@ pub fn resample_density(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     arch::dental_arch(&spec)
 }
 
-/// Gaussian displacement along the analytic normal from `mesh.spec`, or +z
-/// without one; each sample is clamped to three sigma before scaling by
-/// `sigma_mm`. `mesh.parameters` and region tags must describe `spec`; appended
-/// geometry can mix in another surface.
+/// Gaussian displacement along the analytic normal from `mesh.spec`, or +z without
+/// one; samples clamp to three sigma. `mesh.parameters` and region tags must describe `spec`.
 pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     let mut out = mesh.clone();
     let mut rng = Rng(noise.seed ^ mesh.positions.len() as u64);
@@ -217,8 +210,8 @@ pub fn normal_noise(mesh: &SyntheticMesh, noise: NoiseSpec) -> SyntheticMesh {
     out
 }
 
-/// Trilinear interpolation of a seeded Gaussian lattice at `p / length`,
-/// normalized to unit variance. `length` must be positive.
+/// Trilinear interpolation of a seeded Gaussian lattice at `p / length`, unit variance;
+/// `length` must be positive.
 fn correlated(p: DVec3, length: f64, seed: u64) -> f64 {
     let p = p / length;
     let base = p.floor();
@@ -263,9 +256,7 @@ pub fn scale_geometry(mesh: &SyntheticMesh, factor: f64) -> SyntheticMesh {
     out
 }
 
-/// Per-vertex mask in the `Soup` polarity: zero includes a vertex, nonzero
-/// excludes it. Every vertex is nonzero except those touched by a triangle in
-/// `regions`, so a vertex shared with another region is included.
+/// Per-vertex mask in the `Soup` polarity: zero includes a vertex, nonzero excludes it.
 pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     let mut mask = vec![1; mesh.positions.len() / 3];
     for (t, r) in mesh
@@ -284,7 +275,7 @@ pub fn reference_roi(mesh: &SyntheticMesh, regions: &[u16]) -> Vec<u8> {
     mask
 }
 
-/// Lift the one-sided `fraction` region by `lift_mm` along +z.
+/// Lift the one-sided region by `lift_mm` along +z.
 pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> SyntheticMesh {
     let patch = crop_by_area(mesh, fraction, CropWindow::OneSided);
     let cutoff = patch
@@ -301,7 +292,7 @@ pub fn change_region(mesh: &SyntheticMesh, fraction: f64, lift_mm: f64) -> Synth
     out
 }
 
-/// Append `copies - 1` translated copies along x at `pitch_mm`.
+/// Append translated copies along x.
 pub fn repeat_patch(mesh: &SyntheticMesh, copies: usize, pitch_mm: f64) -> SyntheticMesh {
     let mut out = mesh.clone();
     for i in 1..copies {

@@ -73,7 +73,6 @@ impl RayTest<'_, '_, '_> {
         {
             return;
         }
-        // Equal hit distances resolve to the lower triangle id.
         if (*self.best).is_none_or(|(best_t, best_triangle)| {
             hit_t < best_t || (hit_t == best_t && triangle < best_triangle)
         }) {
@@ -83,16 +82,14 @@ impl RayTest<'_, '_, '_> {
 }
 
 impl SculptSession {
-    /// Raycast the live surface: mesh-local hit point and shading normal. The
-    /// direction is normalized internally; an invalid ray returns `None`. The
-    /// normal blends the hit face's shading normals, else the face normal; a miss
-    /// clears the cached face.
+    /// Raycast the live surface: mesh-local hit point and shading normal. The direction is
+    /// normalized internally; an invalid ray returns `None` and a miss clears the cached face.
     pub fn raycast(&mut self, orig: DVec3, dir: DVec3) -> Option<(DVec3, DVec3)> {
         self.raycast_visible(orig, dir, SculptRayConstraints::default())
     }
 
-    /// [`Self::raycast`] restricted to a visible ray interval and clip halfspaces.
-    /// A hit exactly on the near or far limit is visible.
+    /// [`Self::raycast`] restricted to a visible ray interval and clip halfspaces; a hit exactly
+    /// on the near or far limit is visible.
     pub fn raycast_visible(
         &mut self,
         orig: DVec3,
@@ -102,8 +99,7 @@ impl SculptSession {
         self.raycast_visible_with_normal(orig, dir, constraints, false)
     }
 
-    /// [`Self::raycast_visible`] whose hit normal is blended from the welded
-    /// brush normals; test-only.
+    /// [`Self::raycast_visible`] with the hit normal blended from welded brush normals; test-only.
     #[cfg(test)]
     pub(in crate::sculpt_session) fn raycast_visible_for_brush(
         &mut self,
@@ -133,9 +129,8 @@ impl SculptSession {
         }
     }
 
-    /// Cancellable form of [`Self::raycast_visible`] whose hit normal uses the
-    /// welded brush normals; `Ok(None)` is a miss or an invalid ray, and `Err` is
-    /// the stop reported by `cancel`.
+    /// Cancellable form of [`Self::raycast_visible`] with welded brush normals; `Ok(None)` is a
+    /// miss or an invalid ray, and `Err` is the stop reported by `cancel`.
     pub(super) fn raycast_visible_for_brush_with_cancel<C: Cancellation>(
         &mut self,
         orig: DVec3,
@@ -371,8 +366,7 @@ impl SculptSession {
                 + corner_normal(tris[k + 1]) * wb
                 + corner_normal(tris[k + 2]) * wc)
                 .normalize_or_zero();
-            // Reject a zero blend or one whose cosine with the face normal is at
-            // most 0.2.
+            // Reject a zero blend or one whose cosine with the face normal is at most 0.2.
             if smooth.length() > 0.5 && smooth.dot(face_normal) > 0.2 {
                 smooth
             } else {

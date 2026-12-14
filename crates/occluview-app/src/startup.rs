@@ -7,10 +7,15 @@ use std::path::PathBuf;
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StartupArgs {
+    /// Usage output requested with `--help` or `-h`.
     pub help: bool,
+    /// A shell refresh requested with `--shell-refresh`.
     pub shell_refresh: bool,
+    /// Version output requested with `--version` or `-V`.
     pub version: bool,
+    /// Diagnostics output requested with `--diagnostics`.
     pub diagnostics: bool,
+    /// Candidate file paths in argument order.
     pub files: Vec<PathBuf>,
 }
 
@@ -36,6 +41,7 @@ where
     parsed
 }
 
+/// Parse the process arguments, skipping the executable name.
 pub fn parse_args() -> StartupArgs {
     parse_args_from(std::env::args_os().skip(1))
 }

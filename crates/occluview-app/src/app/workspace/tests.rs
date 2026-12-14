@@ -44,7 +44,7 @@ fn canceling_manual_alignment_restores_pose_and_clears_pointer_state() {
     scene.tools.align.drag_pose_changed = true;
     scene.document.unsaved_drag_pose = true;
 
-    crate::app::align::drag::rollback_align_drag(&mut scene);
+    scene.rollback_align_drag();
 
     assert_eq!(
         scene.document.scene.as_ref().expect("scene").meshes()[0].transform,

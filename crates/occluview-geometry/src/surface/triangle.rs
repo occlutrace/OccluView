@@ -1,5 +1,4 @@
-//! Triangle input helpers for index construction: welded position bits, validated
-//! corner reads and longest-edge measurement.
+//! Triangle input helpers: welded position bits, validated corner reads, longest-edge measurement.
 
 use glam::DVec3;
 
@@ -12,9 +11,7 @@ pub(super) fn canonical_bits(value: f64) -> u64 {
     }
 }
 
-/// Read one triangle's three vertices. Returns `None` unless `ids` holds exactly
-/// three entries, each below `vertex_count` with a finite xyz triple at
-/// `3 * index` in `positions`.
+/// Read one triangle's three vertices; `None` unless `ids` has three in-range indices with finite positions.
 pub(super) fn read_triangle(
     positions: &[f32],
     vertex_count: usize,
@@ -39,7 +36,6 @@ pub(super) fn read_triangle(
     Some(corners)
 }
 
-/// Longest of the three triangle edge lengths.
 pub(super) fn longest_edge(corners: &[DVec3; 3]) -> f64 {
     let a = (corners[1] - corners[0]).length();
     let b = (corners[2] - corners[1]).length();

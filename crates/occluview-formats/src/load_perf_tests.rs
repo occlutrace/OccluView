@@ -39,7 +39,6 @@ fn time_parse(triangles: usize) -> Duration {
     elapsed
 }
 
-/// Compare a release run to the baseline; debug builds only report timing.
 fn assert_within_baseline(what: &str, elapsed: Duration, ceiling: Duration) {
     if cfg!(debug_assertions) {
         println!(

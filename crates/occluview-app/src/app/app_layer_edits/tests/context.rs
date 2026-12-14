@@ -64,10 +64,6 @@ fn visible_selection_context_action_refuses_stale_request() {
 
 #[test]
 fn selection_context_refuses_hidden_or_replaced_mesh() {
-    use super::super::apply_layer_context_action_with_status;
-    use crate::app::OccluViewApp;
-    use std::sync::Arc;
-
     for action in [
         LayerContextAction::DeleteSelectedFaces,
         LayerContextAction::CropToSelectedFaces,
@@ -129,10 +125,6 @@ fn selection_context_refuses_hidden_or_replaced_mesh() {
 
 #[test]
 fn layer_context_mesh_edit_waits_for_pending_sculpt() {
-    use super::super::apply_layer_context_action_with_status;
-    use crate::app::OccluViewApp;
-    use std::sync::Arc;
-
     let mut scene = commit_scene().expect("valid scene");
     let before = scene.meshes()[0].mesh.clone();
     let request = LayerContextRequest {

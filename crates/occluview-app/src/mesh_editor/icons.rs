@@ -1,4 +1,4 @@
-//! Shared icon-button control for mesh and alignment tools.
+//! Icon-and-caption cell shared by the mesh editor panels.
 
 use eframe::egui::{self, FontId, Pos2, Rect, Response, Sense, Ui, Vec2};
 
@@ -8,6 +8,9 @@ use crate::ui::ui_theme;
 /// Shared corner radius for tool cells and commit buttons.
 pub(crate) const CELL_ROUNDING: f32 = 4.0;
 
+/// Draw one icon-over-caption cell and return its response.
+///
+/// A disabled cell keeps hover feedback and its tooltip but ignores clicks.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn icon_button(
     ui: &mut Ui,
@@ -35,19 +38,41 @@ pub(crate) fn icon_button(
 
     let painter = ui.painter();
     if active {
-        painter.rect_filled(rect, CELL_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.20));
+        painter.rect_filled(
+            rect,
+            CELL_ROUNDING,
+            ui_theme::ThemeTokens::from_ui(ui)
+                .accent()
+                .gamma_multiply(0.20),
+        );
         painter.rect_stroke(
             rect,
             CELL_ROUNDING,
-            egui::Stroke::new(1.2_f32, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.90)),
+            egui::Stroke::new(
+                1.2_f32,
+                ui_theme::ThemeTokens::from_ui(ui)
+                    .accent()
+                    .gamma_multiply(0.90),
+            ),
             egui::StrokeKind::Middle,
         );
     } else if enabled && response.hovered() {
-        painter.rect_filled(rect, CELL_ROUNDING, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.12));
+        painter.rect_filled(
+            rect,
+            CELL_ROUNDING,
+            ui_theme::ThemeTokens::from_ui(ui)
+                .accent()
+                .gamma_multiply(0.12),
+        );
         painter.rect_stroke(
             rect,
             CELL_ROUNDING,
-            egui::Stroke::new(1.0_f32, ui_theme::ThemeTokens::from_ui(ui).accent().gamma_multiply(0.30)),
+            egui::Stroke::new(
+                1.0_f32,
+                ui_theme::ThemeTokens::from_ui(ui)
+                    .accent()
+                    .gamma_multiply(0.30),
+            ),
             egui::StrokeKind::Middle,
         );
     }

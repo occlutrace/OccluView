@@ -8,7 +8,7 @@ use occluview_align::Rigid;
 use crate::edit_mode::EditModeCommand;
 
 use super::*;
-use super::super::test_support::app_with_a_landed_fit;
+use super::super::test_support::{app_with_a_landed_fit, candidate_result};
 
 #[test]
 fn a_pose_equal_to_the_current_one_records_nothing() {
@@ -166,7 +166,7 @@ fn resetting_the_align_state_discards_a_queued_completion() {
     let worker = scene.align_worker_mut();
     worker.publish_for_tests(
         stale_generation,
-        AlignOutcome::Candidates(fit_tests::candidate_result(Rigid::new(
+        AlignOutcome::Candidates(candidate_result(Rigid::new(
             glam::DQuat::IDENTITY,
             glam::DVec3::X,
         ))),

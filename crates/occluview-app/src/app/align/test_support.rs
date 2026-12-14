@@ -1,17 +1,22 @@
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::sync::Arc;
 
 use eframe::egui;
+use glam::DAffine3;
+use occluview_align::{
+    search_alignment, AlignmentInput, AlignmentSearchResult, MeshInput, Rigid, SearchControl,
+    SearchSettings, Soup,
+};
 use occluview_core::SceneMeshId;
 
-use crate::align::align_worker::AlignOutcome;
+use crate::align::worker::AlignOutcome;
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 use crate::app::SceneContext;
 
-/// A live scene with an armed tool, one named pair, and a landed refined match.
-pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
+/// A live scene with an armed tool and one implied moving/fixed pair.
+pub(super) fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let mut app = test_app(name);
     let mut scene = named_scene("lower", 0.0);
     let fixed_id = scene.meshes()[0].id();
@@ -23,6 +28,13 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
         .align
         .tool
         .imply_pair(&[moving_id, fixed_id]);
+    (app, moving_id, fixed_id)
+}
+
+/// A live scene with an armed tool, one named pair, a `Weak` fit claim, and the
+/// heatmap toggle on; no pose is applied and no measurement is running.
+pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
+    let (mut app, moving_id, fixed_id) = app_with_a_pair(name);
     app.active_context()
         .expect("live test scene")
         .mark_fitted_for_tests();
@@ -34,6 +46,35 @@ pub(super) fn app_with_a_landed_fit(name: &str) -> (OccluViewApp, SceneMeshId, S
     (app, moving_id, fixed_id)
 }
 
+/// A search result whose first candidate carries `pose`; its confidence and
+/// evidence remain those of the empty-mesh search.
+pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
+    let soup = Soup {
+        positions: &[],
+        indices: &[],
+        mask: None,
+    };
+    let mesh = MeshInput {
+        soup,
+        world_from_local: DAffine3::IDENTITY,
+        revision: 1,
+    };
+    let input = AlignmentInput {
+        moving: mesh,
+        fixed: mesh,
+        landmarks: &[],
+        seeds: &[],
+    };
+    let mut result = search_alignment(
+        &input,
+        &SearchSettings::default(),
+        &SearchControl::default(),
+    )
+    .unwrap();
+    result.candidates[0].pose = pose;
+    result
+}
+
 impl SceneContext<'_> {
     pub(in crate::app::align) fn land_fit_for_tests(&mut self, outcome: AlignOutcome) {
         self.tools.align.pending_fit = self.current_fit_key();
@@ -42,10 +83,11 @@ impl SceneContext<'_> {
         self.drain_align_worker(&egui::Context::default());
     }
 
+    /// Record a `Weak` fit claim for the current pair without applying a pose.
     pub(in crate::app) fn mark_fitted_for_tests(&mut self) {
         self.tools.align.fitted =
             self.current_fit_key()
-                .map(|key| crate::align::align_state::FittedAlignment {
+                .map(|key| crate::align::state::FittedAlignment {
                     key,
                     confidence: occluview_align::Confidence::Weak,
                 });

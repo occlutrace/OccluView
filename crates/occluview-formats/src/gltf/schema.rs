@@ -1,9 +1,4 @@
-//! Typed glTF 2.0 document for the GLB reader.
-//!
-//! Rust field names are snake_case; serde renames give the glTF JSON spelling
-//! (camelCase, or the uppercase attribute keys).
-//! `animations`, morph `targets` and `sparse` accessors are opaque JSON and are
-//! rejected; `materials` is opaque because only its base color is read.
+//! Typed glTF 2.0 document for the GLB reader; animations, morph targets and sparse accessors are rejected.
 
 use serde::Deserialize;
 
@@ -116,7 +111,7 @@ pub struct Accessor {
     pub count: usize,
     #[serde(rename = "type")]
     pub element_type: String,
-    /// Readers accept 5121, 5123, 5125 and 5126.
+    /// Component type: 5121, 5123, 5125 or 5126.
     pub component_type: u32,
     #[serde(default)]
     pub normalized: Option<bool>,
@@ -133,7 +128,7 @@ pub struct BufferView {
     pub byte_stride: Option<usize>,
 }
 
-/// A buffer. Only the embedded GLB BIN chunk (buffer 0, no URI) is supported.
+/// Only the embedded GLB BIN chunk (buffer 0, no URI) is supported.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Buffer {
@@ -152,7 +147,7 @@ pub struct Asset {
     pub generator: Option<String>,
 }
 
-/// Encoded PNG/JPEG bytes in a buffer view; an image with only a `uri` is rejected.
+/// Encoded PNG/JPEG bytes in a buffer view; a URI-only image is rejected.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Image {

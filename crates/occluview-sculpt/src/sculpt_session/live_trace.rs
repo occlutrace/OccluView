@@ -9,16 +9,16 @@ use crate::hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 /// Packed live dab evidence. Native operator diagnostics consume this wire order.
 #[derive(Clone, Copy, Debug)]
 pub struct LiveTrace {
-    /// Integer counters and flags in the order diagnostics decode them.
+    /// Integer counters and flags in wire order.
     pub words: [u32; Self::WORDS],
-    /// Float measurements in the order diagnostics decode them.
+    /// Float measurements in wire order.
     pub floats: [f32; Self::FLOATS],
 }
 
 impl LiveTrace {
-    /// Length of the fixed integer half of the record.
+    /// Number of integer slots.
     pub const WORDS: usize = 51;
-    /// Length of the fixed float half of the record.
+    /// Number of float slots.
     pub const FLOATS: usize = 24;
 }
 
@@ -40,12 +40,9 @@ pub(super) struct LiveKinematics {
     pub mode: u32,
     pub radius: f32,
     pub strength: f32,
-    /// Always zero; reserved wire slot.
     pub pre_densify_ops: u32,
     pub remesh_ops: u32,
-    /// Always zero; reserved wire slot.
     pub keep_restored: u32,
-    /// Always zero; reserved wire slot.
     pub keep_candidates: u32,
     pub weighted: u32,
     pub proposals: u32,
@@ -79,9 +76,7 @@ pub(super) struct LiveKinematics {
 }
 
 impl SculptSession {
-    /// Build the fixed wire record for one pointer call.
-    /// `before` is the counter snapshot taken at entry; `dabs_in_call` counts the
-    /// applied dabs; the journal arguments count this call's entries.
+    /// Build the fixed wire record for one pointer call; `before` is the counter snapshot.
     // The wire record keeps every per-call measurement in one call.
     #[expect(clippy::too_many_arguments)]
     // One fixed-order write per wire slot.
@@ -101,7 +96,7 @@ impl SculptSession {
         let after = diag::peek();
         let delta = |now: u32, then: u32| now.saturating_sub(then);
         let kin = self.live_kin;
-        // Bits 5 and 10 stay clear: the reserved counters that would set them are never written.
+        // Bits 5 and 10 stay clear; the reserved counters never write them.
         let mut flags = 0u32;
         if self.remesh_armed {
             flags |= 1;
@@ -118,7 +113,7 @@ impl SculptSession {
         if kin.keep_candidates > 0 {
             flags |= 32;
         }
-        // Densify and re-triangulate run in one pass, so either sets both bits.
+        // Densify and re-triangulate share a pass, so either sets both bits.
         if kin.remesh_ops > 0 {
             flags |= 128;
             flags |= 256;
@@ -172,7 +167,7 @@ impl SculptSession {
             FootprintAudit::default()
         };
         let (mode, radius, strength) = (kin.mode, kin.radius, kin.strength);
-        // Word 45 is the stroke's measured journal size, not this call's delta.
+        // Word 45 is the stroke's journal total, not this call's delta.
         let journal_bytes = self.stroke_topo_bytes.min(u32::MAX as u64) as u32;
         let facing_code = if kin.facing < 0.0 {
             0
@@ -182,7 +177,7 @@ impl SculptSession {
             1
         };
 
-        // Words 16 and 17 are unused and stay zero; every other slot is fixed.
+        // 16 and 17 are reserved and stay zero.
         let mut words = [0u32; LiveTrace::WORDS];
         words[0] = flags;
         words[1] = dabs_in_call;
@@ -197,7 +192,7 @@ impl SculptSession {
         words[10] = delta(after.clamp_zero, before.clamp_zero);
         words[11] = delta(after.clamp_truncated, before.clamp_truncated);
         words[12] = delta(after.gain_scaled_dabs, before.gain_scaled_dabs);
-        // Word 13 is the absolute permille value, not a delta like its neighbors.
+        // Word 13 is absolute permille, not a delta like its neighbors.
         words[13] = after.gain_min_permille;
         words[14] = delta(after.rollback_resets, before.rollback_resets);
         words[15] = delta(after.already_unsafe_dabs, before.already_unsafe_dabs);
@@ -231,7 +226,6 @@ impl SculptSession {
         words[45] = journal_bytes;
         words[46] = facing_code;
         words[47] = (kin.front_mean * 1000.0).round().clamp(0.0, 1000.0) as u32;
-        // Camera-hidden faces stay in the index, so count them here.
         words[48] = audit.camera_back;
         words[49] = audit.camera_edge;
         words[50] = audit.camera_hid;
@@ -271,7 +265,6 @@ impl SculptSession {
         }
         let mut seen: HashSet<u32> = HashSet::default();
         let mut edges: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::default();
-        // Same draw floor Smooth and Add enforce; smaller faces are holes.
         for &group in groups {
             if self
                 .group_retired
@@ -373,8 +366,7 @@ struct FootprintAudit {
     smallest_area: f64,
 }
 
-/// Counters start at zero; a run that sees no face reports `max_edge_ratio` 0 and
-/// `smallest_area` +inf, both carried into the wire record unchanged.
+/// Counters start at zero; `smallest_area` starts at infinity.
 impl Default for FootprintAudit {
     fn default() -> Self {
         Self {

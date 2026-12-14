@@ -1,21 +1,17 @@
-//! STL reading. The binary reader is chosen when the file length equals the sum of
-//! an 80-byte header, a 4-byte little-endian count, and that many 50-byte records;
-//! otherwise the ASCII reader when the first 512 bytes contain no ASCII control
-//! byte other than whitespace and start with `solid` followed by whitespace;
-//! otherwise the binary reader, which accepts an overstated count while every
-//! record is complete. The fallback layout checks run after a leading UTF-8 BOM.
+//! STL reading. Binary when the length is exactly an 80-byte header, a 4-byte
+//! count and that many 50-byte records; ASCII when the first bytes look textual;
+//! otherwise binary, which tolerates an overstated count.
 
 use crate::error::FormatError;
 use occluview_core::Mesh;
 
-/// Estimated retained bytes per triangle used by the STL memory estimates.
+/// Estimated retained bytes per triangle for memory estimates.
 const ESTIMATED_BYTES_PER_TRIANGLE: u64 = 240;
 
 pub mod ascii;
 pub mod binary;
 
-/// Peak bytes for an STL import: source bytes plus the per-triangle estimate for
-/// the chosen binary or ASCII layout.
+/// Peak bytes for an STL import: source bytes plus the per-triangle estimate.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
     let stripped = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
     if binary_layout_matches(bytes) {
@@ -31,21 +27,15 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
 }
 
 /// Read an STL, detecting binary or ASCII layout from the bytes.
-///
 /// # Errors
-/// [`FormatError::Truncated`] or [`FormatError::Malformed`] when the bytes match no
-/// STL layout or break the chosen one, [`FormatError::MemoryBudgetExceeded`] for an
-/// over-budget estimate, and [`FormatError::Core`] when the mesh build fails.
+/// [`FormatError`] when the bytes match no STL layout, the estimate is over budget, or the mesh build fails.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
 /// Read an STL with the requested normal handling.
-///
 /// # Errors
-/// [`FormatError::Truncated`] or [`FormatError::Malformed`] when the bytes match no
-/// STL layout or break the chosen one, [`FormatError::MemoryBudgetExceeded`] for an
-/// over-budget estimate, and [`FormatError::Core`] when the mesh build fails.
+/// [`FormatError`] when the bytes match no STL layout, the estimate is over budget, or the mesh build fails.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {
     crate::memory::check_estimate(estimate_peak_bytes(bytes)?)?;
     read_admitted(bytes, shading)
@@ -71,8 +61,7 @@ pub(crate) fn read_admitted(
     }
 }
 
-/// Whether `bytes` is exactly an 80-byte header, a 4-byte little-endian count,
-/// and that many 50-byte records.
+/// Whether `bytes` is exactly a binary STL: header, count, and 50-byte records.
 pub(crate) fn binary_layout_matches(bytes: &[u8]) -> bool {
     const HEADER: usize = 80;
     const COUNT: usize = 4;

@@ -1,6 +1,5 @@
 //! OBJ line parsers, one helper per directive, used by `super::read`. Malformed syntax
-//! carries the byte offset of the offending line; an index past the end of its array
-//! surfaces as `CoreError::IndexOutOfRange` with the face corner position.
+//! carries the byte offset of the offending line.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -16,9 +15,7 @@ use occluview_core::MeshBuilder;
 
 use crate::error::FormatError;
 
-/// Parse a `v` line into a position and an optional RGB color. Three extra
-/// tokens are channels: integers `0..=255` or floats `0.0..=1.0`, clamped to
-/// that range; one or two extra tokens are ignored.
+/// Parse a `v` line into a position and an optional RGB color; extra tokens are ignored.
 pub(super) fn vertex_line<'a, I>(
     tokens: &mut I,
     offset: usize,
@@ -61,9 +58,7 @@ where
     Ok(Vec3::new(nx, ny, nz))
 }
 
-/// Parse a `vt` line into `[u, 1 - v]`, flipping OBJ's bottom-left origin to the
-/// mesh's top-left origin; a missing V defaults to 0 before the flip. A bad
-/// entry is refused because dropping it would renumber later texcoords.
+/// Parse a `vt` line into `[u, 1 - v]`, flipping to the mesh's top-left origin; a missing V is 0.
 pub(super) fn texcoord_line<'a, I>(
     tokens: &mut I,
     offset: usize,
@@ -90,10 +85,7 @@ pub(super) struct MeshArrays<'a> {
     pub(super) texcoords: &'a [[f32; 2]],
 }
 
-/// Parse an `f` line, fan-triangulating polygons with more than 3 corners.
-/// Malformed for a bad, zero or too-negative index, a reference with more than
-/// three `/`-separated components, or a face under 3 corners;
-/// `occluview_core::CoreError::IndexOutOfRange` for an index past the end of its array.
+/// Parse an `f` line, fan-triangulating polygons over 3 corners; malformed under 3 corners.
 pub(super) fn face_line<'a, I>(
     tokens: &mut I,
     data: &MeshArrays<'_>,
@@ -169,8 +161,6 @@ where
     Ok(())
 }
 
-/// Resolve an OBJ index (1-based, or negative relative to the end) to a 0-based
-/// index into a `len`-sized array.
 fn resolve_obj_index(
     s: &str,
     len: usize,
@@ -183,9 +173,8 @@ fn resolve_obj_index(
         offset,
         reason: format!("bad index {s:?} in: {raw:?}"),
     })?;
-    // `usize` is 32 bits on some targets: narrowing `i64` would wrap to a
-    // small value and slip past the `idx >= len` check below, silently
-    // selecting the wrong vertex. Refuse anything that cannot fit first.
+    // `usize` can be 32 bits: narrowing `i64` would wrap past the `idx >= len` check
+    // and select the wrong vertex, so refuse values that do not fit.
     if usize::try_from(n.unsigned_abs()).is_err() {
         return Err(FormatError::Malformed {
             format: "OBJ",

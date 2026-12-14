@@ -1,11 +1,11 @@
 //! Align Scans: click routing, painting, and worker job submission; heavy
-//! geometry runs in [`crate::align::align_worker`], results apply in [`results`].
+//! geometry runs in [`crate::align::worker`], results apply in [`results`].
 
 mod brush;
 pub(crate) mod display;
 pub(crate) mod drag;
 mod fit;
-mod mutation;
+mod pose_mutation;
 mod panel;
 mod results;
 mod session;
@@ -17,16 +17,18 @@ use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 use self::display::AlignOverlay;
 use super::SceneContext;
-use crate::align::align_geometry::transform_key;
-use crate::align::align_markings::{AlignSide, MaskIdentity};
-use crate::align::align_tool::{AlignPoint, ClickOutcome};
-use crate::align::align_worker::{
+use crate::align::geometry_cache::transform_key;
+use crate::align::markings::{AlignSide, MaskIdentity};
+use crate::align::tool::{AlignPoint, ClickOutcome};
+use crate::align::worker::{
     AlignJob, AlignJobKind, AlignWorker, MeasureKey, SurfaceKey, WorldPair,
 };
 use crate::viewer::pick_scene_hit;
 
 impl SceneContext<'_> {
     /// One frame of the tool; returns whether it consumed viewport input.
+    /// `suppress_click` reports a press another overlay already claimed, so the
+    /// tool consumes the click without acting on it.
     pub(super) fn show_align_tool_overlay(
         &mut self,
         ui: &mut egui::Ui,
@@ -49,9 +51,9 @@ impl SceneContext<'_> {
 
         let hover = ctx.input(|input| input.pointer.hover_pos());
         if let Some((camera, scene)) = self.render.camera.zip(self.document.scene.clone()) {
-            crate::align::align_overlay::paint_pairs(
+            crate::align::overlay::paint_pairs(
                 ui.painter(),
-                &crate::align::align_overlay::PairPaint {
+                &crate::align::overlay::PairPaint {
                     camera: &camera,
                     viewport_rect: response.rect,
                     scene: &scene,
@@ -86,7 +88,7 @@ impl SceneContext<'_> {
         self.handle_align_click(response, ctx)
     }
 
-    /// Drop a pair whose layer has left the scene.
+    /// Revoke tool state when a named layer is no longer in the scene.
     fn forget_removed_align_layers(&mut self) {
         let Some(scene) = self.document.scene.as_ref() else {
             self.tools.align.tool.clear();
@@ -102,7 +104,7 @@ impl SceneContext<'_> {
         .collect();
         for layer in named {
             if !live.contains(&layer) {
-                // Revoke the fit, mask, target, outliers and pending jobs of this layer.
+                // Revoke the pair's fit, both masks, brush target, outliers, and pending jobs.
                 self.tools.align.tool.forget_layer(layer);
                 self.tools.align.fitted = None;
                 self.tools.align.settings.show_deviation = false;
@@ -110,7 +112,6 @@ impl SceneContext<'_> {
                 self.tools.align.brush.reset_target();
                 self.tools.align.rejected.clear();
                 self.clear_deviation_overlay();
-                self.tools.align.deviation_stats = None;
                 self.abandon_align_jobs();
             }
         }
@@ -146,13 +147,14 @@ impl SceneContext<'_> {
     }
 
     /// Disarm and drop all tool state; an open drag is committed first.
-    pub(super) fn disarm_align_tool(&mut self, ctx: &egui::Context) {
+    pub(in crate::app::align) fn disarm_align_tool(&mut self, ctx: &egui::Context) {
         self.finish_align_drag();
         self.reset_align_state_for_scene_clear();
         ctx.request_repaint();
     }
 
-    /// Clear every alignment claim before the scene is replaced.
+    /// Clear every alignment claim and tool selection; used before a scene is
+    /// replaced and when the tool is disarmed.
     pub(super) fn reset_align_state_for_scene_clear(&mut self) {
         self.discard_align_drag();
         self.clear_deviation_overlay();
@@ -160,17 +162,14 @@ impl SceneContext<'_> {
         self.tools.align.fitted = None;
         self.tools.align.geometry.clear();
         self.tools.align.tool.disarm();
-        if let Some(worker) = self.tools.align.worker.as_ref() {
-            worker.bump_generation();
-        }
+        self.abandon_align_jobs();
         self.tools.align.status = None;
-        self.tools.align.deviation_stats = None;
         self.tools.align.rejected.clear();
         self.tools.align.session_poses.clear();
         self.tools.align.brush.set_armed(false);
         self.tools.align.brush.reset_target();
-        self.tools.align.tab = crate::align::align_panel::AlignTab::default();
-        self.tools.align.constraint = crate::align::align_drag::DragConstraint::default();
+        self.tools.align.tab = crate::align::panel::AlignTab::default();
+        self.tools.align.constraint = crate::align::drag::DragConstraint::default();
     }
 
     pub(super) fn layer_display_name(&self, layer: SceneMeshId) -> Option<String> {
@@ -204,8 +203,8 @@ impl SceneContext<'_> {
         self.tools.align.tool.imply_pair(&eligible);
     }
 
-    /// Route one primary click onto a surface.
-    pub(super) fn handle_align_click(
+    /// Route one primary click onto a surface; true when the armed tool consumed it.
+    pub(in crate::app::align) fn handle_align_click(
         &mut self,
         response: &egui::Response,
         ctx: &egui::Context,
@@ -213,8 +212,8 @@ impl SceneContext<'_> {
         if !response.clicked_by(egui::PointerButton::Primary) {
             return false;
         }
-        // Arrows exist only on the Automatically tab.
-        if self.tools.align.tab != crate::align::align_panel::AlignTab::Automatically {
+        // Only the Automatically tab places landmarks; the other tabs still consume the click.
+        if self.tools.align.tab != crate::align::panel::AlignTab::Automatically {
             return true;
         }
         let Some(pointer) = response.interact_pointer_pos() else {
@@ -286,7 +285,7 @@ impl SceneContext<'_> {
         true
     }
 
-    pub(super) fn run_align_fit(&mut self) {
+    pub(in crate::app::align) fn run_align_fit(&mut self) {
         if self.tools.align.tool.pairs().len() > occluview_align::MAX_PAIRS {
             self.tools.align.status = Some(
                 self.ui
@@ -302,18 +301,19 @@ impl SceneContext<'_> {
         self.submit_align_job(AlignJobKind::Align, pairs);
     }
 
-    pub(super) fn run_align_refine(&mut self) {
+    pub(in crate::app::align) fn run_align_refine(&mut self) {
         self.submit_align_job(AlignJobKind::Refine, Vec::new());
     }
 
-    pub(super) fn run_align_measure(&mut self) {
+    pub(in crate::app::align) fn run_align_measure(&mut self) {
         if !self.alignment_measurement_ready() || !self.tools.align.settings.show_deviation {
             return;
         }
         self.submit_align_job(AlignJobKind::Measure, Vec::new());
     }
 
-    /// Keep a queued measurement tied to the visible, currently authorized map.
+    /// Whether a job of `kind` is still authorized: only a measurement needs a
+    /// visible, authorized map.
     fn align_measure_allowed(&self, kind: AlignJobKind) -> bool {
         kind != AlignJobKind::Measure
             || (self.alignment_measurement_ready() && self.tools.align.settings.show_deviation)
@@ -349,7 +349,10 @@ impl SceneContext<'_> {
     }
 
     /// Build and queue one job.
-    #[expect(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Job preconditions, surface keys, and submission must read one scene snapshot."
+    )]
     fn submit_align_job(&mut self, kind: AlignJobKind, pairs: Vec<WorldPair>) {
         let Some(scene) = self.document.scene.clone() else {
             return;
@@ -357,7 +360,7 @@ impl SceneContext<'_> {
         if !self.align_measure_allowed(kind) {
             return;
         }
-        // A worker that still reports failure refuses this job.
+        // A failed worker is replaced first; only a failed spawn refuses this job.
         let worker_alive = !self.align_worker_mut().has_failed();
         if !worker_alive {
             return;
@@ -443,7 +446,6 @@ impl SceneContext<'_> {
             moving_indices,
             fixed_world_positions,
             fixed_indices,
-            fixed_key,
             measure_key: MeasureKey {
                 moving: moving_key,
                 fixed: fixed_key,
@@ -473,7 +475,6 @@ impl SceneContext<'_> {
             // The previous heatmap belongs to the previous fit.
             self.tools.align.fitted = None;
             self.tools.align.settings.show_deviation = false;
-            self.tools.align.deviation_stats = None;
             // Clear only a map overlay; the brush preview still applies.
             if self.tools.align.overlay == AlignOverlay::Map {
                 self.clear_deviation_overlay();
@@ -504,7 +505,7 @@ impl SceneContext<'_> {
     }
 
     /// The align worker; a failed one refuses every job, so it is respawned.
-    pub(in crate::app) fn align_worker_mut(&mut self) -> &mut AlignWorker {
+    pub(in crate::app::align) fn align_worker_mut(&mut self) -> &mut AlignWorker {
         if self
             .tools
             .align
@@ -528,43 +529,29 @@ pub(super) fn layer_of(scene: &Scene, id: SceneMeshId) -> Option<&SceneMesh> {
 }
 
 /// The geometry id and vertex count that key a painted mask.
-pub(super) fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
+pub(in crate::app::align) fn mask_identity(entry: &SceneMesh) -> MaskIdentity {
     MaskIdentity {
         geometry: entry.mesh.geometry_id(),
         vertex_count: entry.mesh.vertices().len(),
     }
 }
 
-/// The geometric normal of one triangle, in the layer's local frame.
+/// The geometric normal of one triangle, in the layer's local frame. Falls back
+/// to +Z when the triangle index is out of range, the triangle is degenerate, or
+/// the computed normal is not finite.
 fn triangle_normal(entry: &SceneMesh, triangle: usize) -> Vec3 {
-    let indices = entry.mesh.indices();
-    let vertices = entry.mesh.vertices();
-    let Some(slice) = indices.get(triangle * 3..triangle * 3 + 3) else {
-        return Vec3::Z;
-    };
-    let corner = |slot: usize| -> Option<Vec3> {
-        let index = usize::try_from(slice[slot]).ok()?;
-        vertices
-            .get(index)
-            .map(|vertex| Vec3::from_array(vertex.position))
-    };
-    let (Some(a), Some(b), Some(c)) = (corner(0), corner(1), corner(2)) else {
-        return Vec3::Z;
-    };
-    let normal = (b - a).cross(c - a);
-    if normal.length_squared() > 0.0 {
-        normal.normalize()
-    } else {
-        Vec3::Z
-    }
+    entry
+        .mesh
+        .triangle_normal_local_with_vertices(entry.mesh.vertices(), triangle)
+        .unwrap_or(Vec3::Z)
 }
 
 fn to_dvec3(value: Vec3) -> DVec3 {
     DVec3::new(f64::from(value.x), f64::from(value.y), f64::from(value.z))
 }
 
-/// World form of a normal under a possibly scaled instance (inverse transpose);
-/// a singular transform yields zero.
+/// World form of a normal under a possibly scaled instance (inverse transpose),
+/// normalized; zero when the transformed normal is zero or non-finite.
 fn transform_world_normal(transform: Affine3A, local: Vec3) -> Vec3 {
     let world = Vec3::from(transform.matrix3.inverse().transpose() * Vec3A::from(local));
     world.normalize_or_zero()
@@ -575,3 +562,6 @@ mod test_support;
 
 #[cfg(test)]
 mod click_tests;
+
+#[cfg(test)]
+mod triangle_tests;

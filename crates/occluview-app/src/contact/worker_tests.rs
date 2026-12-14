@@ -1,12 +1,16 @@
 //! Tests for the contact worker's queue, generations, and refusals.
 
-#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+#![allow(clippy::expect_used)]
+
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{mpsc, Arc};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use occluview_align::CancelFlag;
+use occluview_contact::ContactSettings;
 
 use super::*;
-use occluview_contact::ContactSettings;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
-use std::time::{Duration, Instant};
 
 /// A flat square, two triangles, all vertices on `z`, in world coordinates.
 fn plate(z: f32, size: f32) -> (Arc<Vec<f32>>, Arc<Vec<u32>>) {

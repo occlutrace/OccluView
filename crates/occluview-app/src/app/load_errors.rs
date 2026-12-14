@@ -1,14 +1,42 @@
-use super::{AppErrorAction, AppErrorDialog, Error, PathBuf};
+//! Load failure dialogs and log redaction.
+//!
+//! Builds the localized summary for a failed open or add, including the
+//! too-large and memory-budget variants, and the error dialog payload. The
+//! crash-log text has every input path replaced by its format tag.
+
+use std::path::PathBuf;
+
+use anyhow::Error;
+
+use super::{AppErrorAction, AppErrorDialog};
 
 const BYTES_PER_GIBIBYTE: f64 = 1_073_741_824.0;
 
-#[allow(clippy::cast_precision_loss)]
+/// The user action a failed load belongs to; selects the title and summary wording.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum LoadAction {
+    Open,
+    Add,
+}
+
+impl LoadAction {
+    fn label(self) -> &'static str {
+        match self {
+            LoadAction::Open => "Open",
+            LoadAction::Add => "Add",
+        }
+    }
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Byte counts above 2^53 lose precision only in the displayed GiB value."
+)]
 fn gibibytes(bytes: u64) -> f64 {
     bytes as f64 / BYTES_PER_GIBIBYTE
 }
 
 /// Localized GiB summary for a file above the import limit.
-#[allow(clippy::cast_precision_loss)]
 fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Option<String> {
     let occluview_formats::FormatError::TooLarge { bytes, limit } =
         error.downcast_ref::<occluview_formats::FormatError>()?
@@ -27,17 +55,17 @@ fn too_large_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Opti
     ))
 }
 
+/// Dialog for a failed open or add; `details` keeps the verbatim payload for support.
 pub(super) fn load_error_dialog(
     locale: &crate::i18n::LocaleManager,
-    action: &str,
+    action: LoadAction,
     error: &Error,
     paths: &[PathBuf],
 ) -> AppErrorDialog {
-    let title = if action == "Add" {
-        locale.text(crate::i18n::message_id!("error-add-title"))
-    } else {
-        locale.text(crate::i18n::message_id!("error-open-title"))
-    };
+    let title = locale.text(match action {
+        LoadAction::Add => crate::i18n::message_id!("error-add-title"),
+        LoadAction::Open => crate::i18n::message_id!("error-open-title"),
+    });
     let summary = load_failure_summary(locale, action, error);
     let files = paths
         .iter()
@@ -48,7 +76,7 @@ pub(super) fn load_error_dialog(
         title,
         summary,
         // Support payload stays verbatim for `AppErrorDialog.details`.
-        details: format!("{action} failed\n\nFiles:\n{files}\n\nError:\n{error:#}"),
+        details: format!("{} failed\n\nFiles:\n{files}\n\nError:\n{error:#}", action.label()),
         action: AppErrorAction::None,
     }
 }
@@ -74,9 +102,11 @@ pub(super) fn redact_paths_from_failure(error: &anyhow::Error, paths: &[PathBuf]
     text
 }
 
+/// Localized one-line summary for a failed load; the memory-budget and too-large
+/// failures get dedicated text, everything else names the failed action.
 pub(super) fn load_failure_summary(
     locale: &crate::i18n::LocaleManager,
-    action: &str,
+    action: LoadAction,
     error: &Error,
 ) -> String {
     if let Some(summary) = memory_budget_summary(locale, error) {
@@ -85,7 +115,7 @@ pub(super) fn load_failure_summary(
     if let Some(summary) = too_large_summary(locale, error) {
         return summary;
     }
-    if action == "Add" {
+    if action == LoadAction::Add {
         locale.tr_with(
             crate::i18n::message_id!("load-action-failed-add"),
             &[("detail", &format!("{error:#}"))],
@@ -98,7 +128,6 @@ pub(super) fn load_failure_summary(
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
 fn memory_budget_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> Option<String> {
     let occluview_formats::FormatError::MemoryBudgetExceeded {
         estimated_bytes,
@@ -107,6 +136,7 @@ fn memory_budget_summary(locale: &crate::i18n::LocaleManager, error: &Error) -> 
     else {
         return None;
     };
+    // Round up so a value above the limit can never display as the limit.
     let size_gib = (gibibytes(*estimated_bytes) * 10.0).ceil() / 10.0;
     Some(locale.tr_with(
         crate::i18n::message_id!("load-memory-budget-exceeded"),
@@ -139,7 +169,7 @@ mod tests {
         );
         let locale = crate::i18n::LocaleManager::for_tests();
 
-        let summary = load_failure_summary(&locale, "Add", &error);
+        let summary = load_failure_summary(&locale, LoadAction::Add, &error);
         let summary_without_directional_marks: String = summary
             .chars()
             .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
@@ -161,7 +191,8 @@ mod tests {
             estimated_bytes: (2_u64 << 30) + 1,
             limit: occluview_formats::SCENE_IMPORT_MEMORY_BUDGET_BYTES,
         });
-        let just_over_limit_summary = load_failure_summary(&locale, "Open", &just_over_limit);
+        let just_over_limit_summary =
+            load_failure_summary(&locale, LoadAction::Open, &just_over_limit);
         let just_over_limit_without_directional_marks: String = just_over_limit_summary
             .chars()
             .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
@@ -180,7 +211,7 @@ mod tests {
         });
         let locale = crate::i18n::LocaleManager::for_tests();
 
-        let summary = load_failure_summary(&locale, "Open", &error);
+        let summary = load_failure_summary(&locale, LoadAction::Open, &error);
         let summary_without_directional_marks: String = summary
             .chars()
             .filter(|character| !matches!(character, '\u{2068}' | '\u{2069}'))
@@ -193,5 +224,66 @@ mod tests {
             summary_without_directional_marks.contains("1 GiB"),
             "the file limit is expressed in GiB: {summary}"
         );
+    }
+
+    #[test]
+    fn a_failed_load_reaches_the_log_without_the_path_it_failed_on() {
+        // This text goes into the crash log ring operators attach to issues.
+        let path = PathBuf::from("/mnt/cases/Ivanov 2026-08-23/upper.stl");
+        let error = anyhow::anyhow!("{}: {}", path.display(), "unexpected end of file");
+
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
+
+        assert!(
+            !logged.contains("Ivanov"),
+            "the case name must not survive into the log: {logged}"
+        );
+        assert!(
+            !logged.contains("/mnt/cases"),
+            "no part of the path may survive: {logged}"
+        );
+        assert!(
+            logged.contains("unexpected end of file"),
+            "the line must keep the failure reason: {logged}"
+        );
+        assert!(
+            logged.contains("<stl>"),
+            "the format is what a reader needs instead of the name: {logged}"
+        );
+    }
+
+    #[test]
+    fn a_path_that_prefixes_another_does_not_leave_its_tail_behind() {
+        let folder = PathBuf::from("/mnt/cases/Ivanov 2026");
+        let scan = folder.join("upper.stl");
+        let error = anyhow::anyhow!("{}: {}", scan.display(), "unexpected end of file");
+
+        let logged = redact_paths_from_failure(&error, &[folder, scan]);
+
+        assert!(!logged.contains("Ivanov"), "{logged}");
+        assert!(!logged.contains("upper"), "{logged}");
+        assert!(logged.contains("unexpected end of file"), "{logged}");
+    }
+
+    #[test]
+    fn an_extension_that_is_really_part_of_the_name_is_not_echoed_back() {
+        let path = PathBuf::from("/mnt/cases/scan.Ivanov");
+        let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
+
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
+
+        assert!(!logged.to_lowercase().contains("ivanov"), "{logged}");
+        assert!(logged.contains("<file>"), "{logged}");
+    }
+
+    #[test]
+    fn a_file_with_no_extension_is_still_redacted() {
+        let path = PathBuf::from("/mnt/cases/Ivanov/scan");
+        let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
+
+        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
+
+        assert!(!logged.contains("Ivanov"), "{logged}");
+        assert!(logged.contains("<file>"), "{logged}");
     }
 }

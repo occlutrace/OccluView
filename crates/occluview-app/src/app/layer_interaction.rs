@@ -1,9 +1,20 @@
+//! Layers panel and viewport layer gestures.
+//!
+//! Draws the workspace-wide Layers panel, applies its row edits and scene tab
+//! commands, and runs the viewport layer gestures: right-click menu, Ctrl+middle-click
+//! hide, Shift+middle-click translucency, and Shift+Ctrl+middle-click restore.
+//! The panel is drawn once, by the active scene, and row edits commit through
+//! the same paths as the context menu.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use eframe::egui;
+use occluview_core::{Scene, ScenePickHit};
+
 use super::workspace::commands::{LayerDragPayload, SplitSide, WorkspaceCommand};
 use super::workspace::input::PaneTarget;
-use super::{
-    egui, layers_overlay, pick_scene_hit, Arc, LayerOverlayChanges, MeshSelectionDrag, PathBuf,
-    Scene, SceneContext,
-};
+use super::{layers_overlay, pick_scene_hit, LayerOverlayChanges, MeshSelectionDrag, SceneContext};
 use crate::layers_overlay::LayerRowChange;
 
 fn discard_lasso_outline(drag: &mut Option<MeshSelectionDrag>) -> bool {
@@ -141,27 +152,20 @@ impl SceneContext<'_> {
         self.apply_layer_overlay_changes_to_scene(Some(scene), paths, changes, ctx);
     }
 
-    #[allow(clippy::too_many_lines)]
     fn apply_layer_overlay_changes_to_scene(
         &mut self,
         scene: Option<Arc<Scene>>,
         paths: &[PathBuf],
-        changes: LayerOverlayChanges,
+        mut changes: LayerOverlayChanges,
         ctx: &egui::Context,
     ) {
         if let Some(layer_id) = changes.focused_layer_id {
-            if self
-                .document
-                .scene
-                .as_ref()
-                .is_some_and(|scene| scene.meshes().iter().any(|entry| entry.id() == layer_id))
-            {
+            if self.layer_exists_in_live_scene(layer_id) {
                 self.document.focused_layer_id = Some(layer_id);
             }
         }
 
-        let tab_rects = changes
-            .scene_tab_rects
+        let tab_rects = std::mem::take(&mut changes.scene_tab_rects)
             .into_iter()
             .filter_map(|(scene_id, rect)| {
                 self.scene_summaries
@@ -173,14 +177,44 @@ impl SceneContext<'_> {
         *self.scene_tab_rects = tab_rects;
         *self.scene_create_rect = changes.scene_create_rect;
 
+        self.apply_layer_overlay_intents(&mut changes);
+
+        if changes.context_request.is_none() && changes.layer_edits.is_empty() {
+            return;
+        }
+        let Some(scene) = scene else {
+            return;
+        };
+        if changes.context_request.is_none() {
+            drop(scene);
+            self.apply_layer_material_edits(&changes.layer_edits, ctx);
+            return;
+        }
+
+        // Contact actions and EditMesh clear an align overlay, so drop `scene` first: `live_scene_mut`
+        // must hold the only `Arc`.
+        if let Some(request) = changes.context_request {
+            if matches!(
+                request.action,
+                crate::layer_actions::LayerContextAction::Contacts
+                    | crate::layer_actions::LayerContextAction::HideContacts
+                    | crate::layer_actions::LayerContextAction::EditMesh
+            ) {
+                let mut draft = scene.as_ref().clone();
+                drop(scene);
+                super::apply_layer_context_action_with_status(self, &mut draft, paths, request);
+                self.apply_layer_material_edits(&changes.layer_edits, ctx);
+                return;
+            }
+        }
+        self.apply_layer_edits_to_scene(scene, paths, changes, ctx);
+    }
+
+    /// Queue the drag and the scene command that the panel or menu requested.
+    fn apply_layer_overlay_intents(&mut self, changes: &mut LayerOverlayChanges) {
         if self.is_active && !self.ui.modal_dialog_open() {
-            if let Some(source) = changes.drag_started {
-                let layer_is_live = self.document.scene.as_ref().is_some_and(|scene| {
-                    scene
-                        .meshes()
-                        .iter()
-                        .any(|entry| entry.id() == source.layer_id)
-                });
+            if let Some(source) = changes.drag_started.take() {
+                let layer_is_live = self.layer_exists_in_live_scene(source.layer_id);
                 if source.scene_id == self.scene_key.id.get()
                     && self.layer_drag.is_none()
                     && layer_is_live
@@ -197,7 +231,7 @@ impl SceneContext<'_> {
 
         // A context-menu item stays valid while its menu is open, though `modal_dialog_open()` counts popups.
         if self.is_active {
-            if let Some(action) = changes.scene_action {
+            if let Some(action) = changes.scene_action.take() {
                 match action {
                     layers_overlay::LayerOverlaySceneAction::Activate(scene_id) => {
                         if let Some(summary) = self
@@ -247,35 +281,16 @@ impl SceneContext<'_> {
                 }
             }
         }
+    }
 
-        if changes.context_request.is_none() && changes.layer_edits.is_empty() {
-            return;
-        }
-        let Some(scene) = scene else {
-            return;
-        };
-        if changes.context_request.is_none() {
-            drop(scene);
-            self.apply_layer_material_edits(&changes.layer_edits, ctx);
-            return;
-        }
-
-        // Contact actions and EditMesh clear an align overlay, so drop `scene` first: `live_scene_mut`
-        // must hold the only `Arc`.
-        if let Some(request) = changes.context_request {
-            if matches!(
-                request.action,
-                crate::layer_actions::LayerContextAction::Contacts
-                    | crate::layer_actions::LayerContextAction::HideContacts
-                    | crate::layer_actions::LayerContextAction::EditMesh
-            ) {
-                let mut draft = scene.as_ref().clone();
-                drop(scene);
-                super::apply_layer_context_action_with_status(self, &mut draft, paths, request);
-                self.apply_layer_material_edits(&changes.layer_edits, ctx);
-                return;
-            }
-        }
+    /// Apply the context request and row edits to a draft, then install it.
+    fn apply_layer_edits_to_scene(
+        &mut self,
+        scene: Arc<Scene>,
+        paths: &[PathBuf],
+        changes: LayerOverlayChanges,
+        ctx: &egui::Context,
+    ) {
         let mut draft = scene.as_ref().clone();
         let mut scene_changed = false;
         let mut structural_scene_change = false;
@@ -401,15 +416,21 @@ impl SceneContext<'_> {
         egui::Id::new(("occluview_viewport_layer_menu_target", self.scene_key))
     }
 
+    /// Scene and surface hit under the viewport pointer; `None` over empty space.
+    fn pointer_scene_hit(&self, response: &egui::Response) -> Option<(Arc<Scene>, ScenePickHit)> {
+        let camera = self.render.camera?;
+        let scene = self.document.scene.clone()?;
+        let pointer = response.interact_pointer_pos()?;
+        let hit = pick_scene_hit(&camera, response.rect, pointer, &scene)?;
+        Some((scene, hit))
+    }
+
     /// Layer under the pointer for a viewport right-click; `None` over empty space.
     fn pick_viewport_menu_target(
         &self,
         response: &egui::Response,
     ) -> Option<layers_overlay::LayerMenuTarget> {
-        let camera = self.render.camera?;
-        let scene = self.document.scene.as_ref()?;
-        let pointer = response.interact_pointer_pos()?;
-        let hit = pick_scene_hit(&camera, response.rect, pointer, scene)?;
+        let (scene, hit) = self.pointer_scene_hit(response)?;
         let entry = scene.meshes().get(hit.layer_index)?;
         if entry.id() != hit.layer_id {
             return None;
@@ -438,7 +459,7 @@ impl SceneContext<'_> {
             contacts: self.tools.contacts.pair().is_some_and(|pair| {
                 pair.subject == hit.layer_id || pair.antagonist == hit.layer_id
             }),
-            can_read_contacts: crate::contact::state::can_read_contacts(scene, hit.layer_id),
+            can_read_contacts: crate::contact::can_read_contacts(&scene, hit.layer_id),
         })
     }
 
@@ -456,7 +477,7 @@ impl SceneContext<'_> {
         let readable = scene
             .meshes()
             .iter()
-            .map(|entry| crate::contact::state::can_read_contacts(scene, entry.id()))
+            .map(|entry| crate::contact::can_read_contacts(scene, entry.id()))
             .collect();
         (marked, readable)
     }
@@ -582,13 +603,7 @@ impl SceneContext<'_> {
         if self.tools.bridge_split_active() {
             return;
         }
-        let camera = self.render.camera;
-        let scene = self.document.scene.clone();
-        let pointer = response.interact_pointer_pos();
-        let Some(((camera, scene), pointer)) = camera.zip(scene).zip(pointer) else {
-            return;
-        };
-        let Some(hit) = pick_scene_hit(&camera, response.rect, pointer, &scene) else {
+        let Some((scene, hit)) = self.pointer_scene_hit(response) else {
             return;
         };
         let mut draft = scene.as_ref().clone();
@@ -628,13 +643,7 @@ impl SceneContext<'_> {
         if self.tools.bridge_split_active() {
             return;
         }
-        let camera = self.render.camera;
-        let scene = self.document.scene.clone();
-        let pointer = response.interact_pointer_pos();
-        let Some(((camera, scene), pointer)) = camera.zip(scene).zip(pointer) else {
-            return;
-        };
-        let Some(hit) = pick_scene_hit(&camera, response.rect, pointer, &scene) else {
+        let Some((scene, hit)) = self.pointer_scene_hit(response) else {
             return;
         };
         let mut draft = scene.as_ref().clone();

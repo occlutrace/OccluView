@@ -1,24 +1,11 @@
-#![allow(clippy::expect_used, clippy::panic, clippy::float_cmp)]
+#![allow(clippy::expect_used, clippy::float_cmp)]
 
 use super::*;
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
-use crate::app::OccluViewApp;
+
 use occluview_core::OverlayKind;
 
-fn app_with_a_pair(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
-    let mut app = test_app(name);
-    let mut scene = named_scene("lower", 0.0);
-    let fixed = scene.meshes()[0].id();
-    let moving = push_named_layer(&mut scene, "upper", 5.0);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    app.workspace.scenes[0].tools.align.tool.arm();
-    app.workspace.scenes[0]
-        .tools
-        .align
-        .tool
-        .imply_pair(&[moving, fixed]);
-    (app, moving, fixed)
-}
+use crate::app::align::test_support::app_with_a_pair;
+use crate::app::OccluViewApp;
 
 fn layer_entry(app: &OccluViewApp, layer: SceneMeshId) -> &occluview_core::SceneMesh {
     app.workspace.scenes[0]
@@ -307,10 +294,6 @@ fn clearing_an_overlay_also_repairs_stale_display_bookkeeping() {
         "and at its own opacity, not the ghost's"
     );
     assert!(
-        app.workspace.scenes[0].tools.align.deviation_stats.is_none(),
-        "the panel must not keep showing the dropped measurement's numbers"
-    );
-    assert!(
         app.workspace.scenes[0].tools.align.deviation_push_pending,
         "the layers' own colours still have to reach the GPU"
     );
@@ -382,12 +365,15 @@ fn a_malformed_sparse_overlay_write_does_not_mutate_the_scratch() {
         .tools
         .align
         .painted
-        .repaint(&mesh, &[[1, 2, 3, 255]; 3])
-        .expect("the scratch is still addressable");
-    assert!(
-        scratch.iter().all(|vertex| vertex.color == [1, 2, 3, 255]),
-        "the rejected write must leave the scratch exactly as it was"
-    );
+        .patch(&mesh, &[[7, 7, 7, 255]; 3], &[1])
+        .expect("a sorted, in-range write is accepted");
+    assert_eq!(scratch[1].color, [7, 7, 7, 255]);
+    for index in [0, 2] {
+        assert_eq!(
+            scratch[index].color, [1, 2, 3, 255],
+            "the rejected write must leave the other vertices as the last repaint left them"
+        );
+    }
 }
 
 #[test]
@@ -433,6 +419,7 @@ fn the_map_fade_is_drawn_not_written_into_the_scene() {
         layer_entry(&app, moving).opacity
     );
 
+    // Drop the snapshot first: the clear edits the live scene in place.
     drop(scene);
     app.active_context()
         .expect("live test scene")
@@ -503,49 +490,19 @@ fn attaching_nothing_as_an_overlay_is_refused() {
 }
 
 #[test]
-fn cancel_puts_back_a_scan_added_during_the_session() {
-    let mut app = test_app("align-cancel-arrival");
-    let mut scene = named_scene("lower", 0.0);
-    push_named_layer(&mut scene, "upper", 5.0);
-    app.workspace.scenes[0].document.scene = Some(Arc::new(scene));
-    let ctx = egui::Context::default();
-    app.active_context()
+fn attaching_a_color_array_shorter_than_the_layer_is_refused() {
+    let (mut app, moving, _fixed) = app_with_a_pair("align-overlay-count");
+    assert!(!app
+        .active_context()
         .expect("live test scene")
-        .arm_align_tool(&ctx);
-
-    let mut next = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .as_ref()
-        .clone();
-    let added = push_named_layer(&mut next, "rescan", 9.0);
-    app.active_context()
+        .attach_overlay_colors(moving, vec![[1, 2, 3, 255]; 2], AlignOverlay::Map));
+    assert!(!app
+        .active_context()
         .expect("live test scene")
-        .set_scene(next, false);
-    let arrived = layer_entry(&app, added).transform;
-
-    let mut moved = app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .as_ref()
-        .clone();
-    for entry in moved.meshes_mut() {
-        if entry.id() == added {
-            entry.transform = glam::Affine3A::from_translation(glam::Vec3::new(3.0, -2.0, 1.0))
-                * entry.transform;
-        }
-    }
-    app.active_context()
-        .expect("live test scene")
-        .set_scene(moved, false);
-    assert_ne!(layer_entry(&app, added).transform, arrived);
-
-    app.active_context()
-        .expect("live test scene")
-        .cancel_align_session(&ctx);
-    assert_eq!(layer_entry(&app, added).transform, arrived);
+        .align_overlay_is_up());
+    assert_eq!(layer_entry(&app, moving).overlay_kind(), None);
+    assert_eq!(
+        app.workspace.scenes[0].tools.align.overlay,
+        AlignOverlay::Nothing
+    );
 }

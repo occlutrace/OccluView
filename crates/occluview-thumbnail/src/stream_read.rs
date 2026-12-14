@@ -1,10 +1,6 @@
-//! Bounded copies of shell-provided streams into memory.
-//!
-//! Reading stops at `max_bytes`, or one byte past it when the stream continues; a
-//! crossing is reported as [`StreamRead::OverCap`]. A source that declares a length
-//! above `max_bytes` is reported as `OverCap` without reading, with the declared
-//! length. [`read_capped_stream_until`] checks its deadline before each chunk, so a
-//! read in progress may finish after it.
+//! Bounded copies of shell-provided streams into memory. Reading stops at
+//! `max_bytes`, or one byte past it when the stream continues; a crossing is
+//! [`StreamRead::OverCap`]. A read in progress may finish after the deadline.
 
 use std::time::Instant;
 
@@ -27,21 +23,17 @@ pub enum StreamRead {
 /// Size policy and allocation limits for one stream copy.
 #[derive(Clone, Copy, Debug)]
 pub struct StreamReadBounds {
-    /// Length reported by the source; sizes the initial allocation and rejects a
-    /// declaration above `max_bytes` before the first read.
+    /// Length reported by the source; sizes the initial allocation and rejects an over-cap declaration.
     pub declared_len: Option<u64>,
-    /// Largest payload returned in `Complete`; one further byte is requested at
-    /// the cap to detect a crossing.
+    /// Largest payload returned in `Complete`; one further byte is requested to detect a crossing.
     pub max_bytes: usize,
     /// Floor for the initial allocation, capped at `max_bytes`.
     pub min_buffer_bytes: usize,
-    /// Upper bound on bytes requested per read; zero returns `ReadFailed` before
-    /// any read and before `declared_len` is checked.
+    /// Upper bound on bytes requested per read; zero returns `ReadFailed` before any read.
     pub chunk_bytes: usize,
 }
 
-/// Read at most `max_bytes` in `chunk_bytes` increments. `declared_len` is a hint:
-/// an over-cap declaration is rejected before any read, and `None` reads to EOF.
+/// Read at most `max_bytes` in `chunk_bytes` increments; `declared_len` is a hint and `None` reads to EOF.
 pub fn read_capped_stream(
     bounds: StreamReadBounds,
     read_chunk: impl FnMut(&mut [u8]) -> Result<usize, ()>,
@@ -49,8 +41,7 @@ pub fn read_capped_stream(
     read_capped_stream_inner(bounds, None, read_chunk)
 }
 
-/// Read in bounded chunks until `deadline`; the deadline is checked before
-/// each chunk, so an in-flight read may finish after it.
+/// Read in bounded chunks until `deadline`; an in-flight read may finish after it.
 pub fn read_capped_stream_until(
     bounds: StreamReadBounds,
     deadline: Instant,

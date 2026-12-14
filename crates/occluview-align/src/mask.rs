@@ -1,9 +1,4 @@
-//! The per-vertex exclusion mask: one byte per vertex, nonzero keeps a vertex
-//! out of matching and deviation statistics, 0 keeps it in. A mask shorter than
-//! the position array leaves the remaining vertices included.
-//!
-//! Brushes are applied in the posed frame and report changed indices in ascending
-//! vertex order.
+//! Per-vertex exclusion mask: one byte per vertex, nonzero excludes it from matching and statistics.
 
 use glam::DVec3;
 use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
@@ -11,9 +6,9 @@ use rayon::prelude::{IndexedParallelIterator, ParallelIterator, ParallelSlice};
 use crate::sample::vertex_at;
 use crate::Rigid;
 
-/// Mask value that keeps a vertex out of matching and deviation statistics.
+/// Mask value that excludes a vertex from matching and statistics.
 pub const EXCLUDED: u8 = 1;
-/// Mask value that keeps a vertex in matching and deviation statistics.
+/// Mask value that includes a vertex in matching and statistics.
 pub const INCLUDED: u8 = 0;
 
 /// One brush dab applied by [`apply_brush`].
@@ -21,7 +16,7 @@ pub const INCLUDED: u8 = 0;
 pub struct MaskEdit {
     /// Brush center in the posed (world) frame; a non-finite value makes the dab a no-op.
     pub center: DVec3,
-    /// Brush radius in millimeters; the dab does nothing unless it is finite and positive.
+    /// Brush radius in millimeters.
     pub radius_mm: f64,
     /// True includes vertices inside the brush, false excludes them.
     pub erase: bool,
@@ -29,13 +24,8 @@ pub struct MaskEdit {
 
 const VERTICES_PER_CHUNK: usize = 8_192;
 
-/// Applies one dab in the posed frame, appends the indices of vertices that
-/// changed to `touched` in ascending order, and returns their count.
-///
-/// The brush radius is inclusive. A non-finite center or radius, or a radius at
-/// or below zero, changes nothing. Vertices without a finite posed position are
-/// skipped; vertices already holding the target value are not reported. `touched`
-/// is appended to, not cleared.
+/// Applies one dab in the posed frame; returns the changed-vertex count and appends their
+/// indices to `touched` in ascending order. A non-finite or non-positive radius changes nothing.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

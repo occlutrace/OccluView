@@ -1,12 +1,12 @@
-//! Painting for Align Scans: clicked pairs and the deviation legend.
-//! Markers re-project from local coordinates, so a fit leaves them on their surface.
+//! Painting for Align Scans: clicked pairs, the Ctrl-drag turn ball, and the deviation legend.
+//! Pair markers re-project from local coordinates, so a fit leaves them on their surface.
 
 use eframe::egui;
 use glam::Affine3A;
 use occluview_align::RampMode;
 use occluview_core::{Camera, Scene, SceneMeshId};
 
-use crate::align::align_tool::AlignTool;
+use crate::align::tool::AlignTool;
 use crate::align::settings::AlignSettings;
 use crate::i18n::catalog::NumberFormat;
 use crate::measure::measure_draw;
@@ -96,7 +96,7 @@ pub(crate) fn paint_pairs(painter: &egui::Painter, view: &PairPaint<'_>) {
     }
 }
 
-/// Paint the Ctrl-drag turn ball and its centre dot.
+/// Paint the Ctrl-drag turn ball and its center dot.
 pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radius_px: f32) {
     painter.circle_stroke(
         centre,
@@ -113,6 +113,7 @@ pub(crate) fn paint_turn_ball(painter: &egui::Painter, centre: egui::Pos2, radiu
 
 fn arrowhead(painter: &egui::Painter, from: egui::Pos2, to: egui::Pos2, stroke: egui::Stroke) {
     const BARB_PX: f32 = 7.0;
+    /// Half-angle between the shaft and each barb, in radians.
     const SPREAD: f32 = 0.45;
 
     let along = to - from;
@@ -154,10 +155,12 @@ fn marker(
 /// Swatches drawn across the legend bar.
 const LEGEND_STEPS: usize = 64;
 
-/// Value at `step` of `steps` along the legend bar, in mm; `steps` below 2 are read as 2.
-/// Magnitude runs from zero to `scale_mm`, signed from `-scale_mm` to `+scale_mm`. The
-/// painted magnitude bar starts at `min_mm` instead.
-pub(crate) fn legend_value_mm(step: usize, steps: usize, mode: RampMode, scale_mm: f64) -> f64 {
+/// Value at `step` of `steps` along the legend bar, in millimeters; `steps` below 2 are
+/// read as 2. Magnitude runs from zero to `scale_mm`; signed from `-scale_mm` to `+scale_mm`.
+/// `legend_color_at` stretches the magnitude values over `min_mm..scale_mm`.
+pub(in crate::align) fn legend_value_mm(
+    step: usize, steps: usize, mode: RampMode, scale_mm: f64,
+) -> f64 {
     #[allow(clippy::cast_precision_loss)]
     let fraction = step as f64 / (steps.max(2) - 1) as f64;
     match mode {
@@ -184,9 +187,9 @@ fn legend_bounds(mode: RampMode, scale_mm: f64, number_format: NumberFormat) -> 
     }
 }
 
-/// Color of one legend step. With a scale at or below zero there is no gradation: each
-/// step takes the exact-zero color or an infinite end.
-pub(crate) fn legend_color_at(
+/// Color of one legend step. A scale at or below zero has no gradation: each step takes the
+/// exact-zero color or, on the signed bar, the stop of an unbounded deviation on that side.
+fn legend_color_at(
     step: usize,
     steps: usize,
     ramp: &occluview_align::RampSettings,
@@ -222,7 +225,7 @@ pub(crate) fn legend_color_at(
 }
 
 /// Paint the deviation legend and its bounds.
-pub(crate) fn paint_legend(
+pub(in crate::align) fn paint_legend(
     ui: &mut egui::Ui,
     settings: AlignSettings,
     locale: &crate::i18n::LocaleManager,
@@ -233,13 +236,7 @@ pub(crate) fn paint_legend(
 
     let (rect, _) = ui.allocate_exact_size(egui::vec2(WIDTH, HEIGHT), egui::Sense::hover());
     let painter = ui.painter();
-    let ramp = occluview_align::RampSettings {
-        min_mm: settings.min_display_mm,
-        scale_mm: settings.scale_mm,
-        tolerance_mm: settings.tolerance_mm,
-        bands: None,
-        mode: settings.ramp_mode,
-    };
+    let ramp = settings.ramp();
     for step in 0..STEPS {
         let color = legend_color_at(step, STEPS, &ramp);
         #[allow(clippy::cast_precision_loss)]
@@ -265,9 +262,10 @@ pub(crate) fn paint_legend(
             );
         };
         let number_format = locale.number_format();
-        let (mut low, high) = legend_bounds(settings.ramp_mode, settings.scale_mm, number_format);
-        if settings.ramp_mode == RampMode::Magnitude {
-            low = format!("≤ {} mm", number_format.decimal(settings.min_display_mm, 3));
+        let (mut low, high) = legend_bounds(ramp.mode, ramp.scale_mm, number_format);
+        // The painted bar starts at the lower display bound, not at zero.
+        if ramp.mode == RampMode::Magnitude {
+            low = format!("≤ {} mm", number_format.decimal(ramp.min_mm, 3));
         }
         label(ui, low);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

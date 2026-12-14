@@ -1,12 +1,7 @@
-//! Bake an attached texture into per-vertex color for the PLY and OBJ writers, whose
-//! exports carry no image file.
-
 use super::{MeshWriteOptions, Rgba8};
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 
-/// One RGBA per vertex in mesh vertex order, sampled bilinearly from the attached atlas.
-/// `None` unless both `include_vertex_colors` and `include_texture` are set and the mesh is
-/// a triangle mesh with UVs, indices, and a correctly sized, non-empty texture.
+/// One RGBA per vertex in mesh order, bilinear from the atlas; `None` unless colors and texture are requested.
 pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Vec<Rgba8>> {
     if !options.include_vertex_colors || !options.include_texture {
         return None;
@@ -32,9 +27,7 @@ pub(super) fn baked_colors(mesh: &Mesh, options: &MeshWriteOptions) -> Option<Ve
     )
 }
 
-/// Bilinear sample at normalized `uv` with clamp-to-edge addressing; channels interpolate
-/// without sRGB decode, matching the renderer's `Rgba8Unorm` atlas. A non-finite `uv` or a
-/// zero-sized texture returns opaque white; otherwise `rgba` holds `width * height * 4` bytes.
+/// Bilinear sample at `uv` with clamp-to-edge and no sRGB decode; a non-finite `uv` or empty texture is white.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

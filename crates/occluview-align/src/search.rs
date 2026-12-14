@@ -1,6 +1,5 @@
-//! The reviewable search: the input is checked, the search runs, and every pose
-//! is classed by its evidence. A request that passes validation returns at least
-//! one pose.
+//! Reviewable alignment search: validate the input, run the search, and class every
+//! pose by its evidence.
 
 use glam::DQuat;
 
@@ -28,18 +27,11 @@ const CHECK_BLOCK: usize = 4_096;
 const SIZE_CONFLICT: f64 = 0.01;
 
 /// Search for reviewable finite corrections of the authored moving frame.
-///
-/// `settings.top_k` is clamped to one through five. Inputs over the triangle,
-/// vertex, seed, or landmark limits skip validation and search: the pose is the
-/// first seed when it is finite, with its rotation canonicalized, and identity
-/// otherwise. The result also carries `Completion::ResourceLimit` and
-/// `InputCheck::Partial` coverage.
-///
+/// `settings.top_k` is clamped to one through five; inputs over the resource limits
+/// skip the search and keep the first seed pose with `Completion::ResourceLimit`.
 /// # Errors
-/// Returns the field and index of the first non-finite scalar that validation
-/// reaches. Cancellation or the deadline can stop validation before all scalars
-/// are checked; the search then does not run, and the result carries
-/// `InputCheck::Partial`, the stop in `Completion`, and the finite start pose.
+/// Returns the field and index of the first non-finite scalar. A cancelled or expired
+/// validation leaves partial coverage and does not run the search.
 pub fn search_alignment(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -254,7 +246,6 @@ fn scalar_count(input: &AlignmentInput<'_>) -> usize {
         .saturating_add(landmarks)
 }
 
-/// Check every supplied scalar for finiteness; an early stop records partial coverage.
 fn validate(
     input: &AlignmentInput<'_>,
     settings: &SearchSettings,
@@ -333,9 +324,6 @@ fn validate(
     Ok(None)
 }
 
-/// Normalize a seed rotation to unit length; the first nonzero component of
-/// `w`, `z`, `y`, `x` is made positive. Translation is unchanged; a zero
-/// rotation becomes identity and a non-finite one is returned for validation.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     if !q.iter().all(|value| value.is_finite()) {

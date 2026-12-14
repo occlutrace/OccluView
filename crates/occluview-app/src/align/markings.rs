@@ -166,7 +166,8 @@ impl Markings {
         std::mem::take(&mut self.stroke_open)
     }
 
-    pub(crate) fn any(&self) -> bool {
+    /// Whether either side still holds a mask, including one whose last mark was erased.
+    pub(crate) fn has_any_mask(&self) -> bool {
         self.moving.mask.is_some() || self.fixed.mask.is_some()
     }
 
@@ -266,7 +267,7 @@ impl Markings {
     }
 
     pub(crate) fn swap_sides(&mut self) -> bool {
-        if !self.any() {
+        if !self.has_any_mask() {
             return false;
         }
         std::mem::swap(&mut self.moving, &mut self.fixed);
@@ -274,9 +275,9 @@ impl Markings {
         true
     }
 
-    /// Drop every marking; bumps the revision only if there was one.
+    /// Drop every marking; bumps the revision when either side held a mask.
     pub(crate) fn clear(&mut self) -> bool {
-        if !self.any() {
+        if !self.has_any_mask() {
             self.stroke_open = false;
             return false;
         }

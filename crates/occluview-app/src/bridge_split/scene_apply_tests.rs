@@ -48,9 +48,11 @@ fn scene_apply_replaces_source_and_inserts_presentation_matched_part_b() {
             .with_transform(Affine3A::from_translation(Vec3::new(3.0, 4.0, 5.0)))
             .with_tint([0.2, 0.4, 0.6, 1.0])
             .with_opacity(0.45)
-            .with_wireframe(true),
+            .with_wireframe(true)
+            .with_show_vertex_colors(false),
     );
     scene.meshes_mut()[source_index].show_orientation = true;
+    scene.meshes_mut()[source_index].show_texture = true;
     scene.add(SceneMesh::new(tail));
     let source = scene.meshes()[source_index].clone();
     let target = BridgeSplitTarget::capture(&source);
@@ -85,6 +87,8 @@ fn scene_apply_replaces_source_and_inserts_presentation_matched_part_b() {
         assert_eq!(part.visible, source.visible);
         assert_eq!(part.wireframe, source.wireframe);
         assert_eq!(part.show_orientation, source.show_orientation);
+        assert_eq!(part.show_vertex_colors, source.show_vertex_colors);
+        assert_eq!(part.show_texture, source.show_texture);
     }
     assert_eq!(
         applied.scene.meshes()[source_index + 2].mesh.name(),

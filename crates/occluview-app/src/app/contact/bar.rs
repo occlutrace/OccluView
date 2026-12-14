@@ -5,6 +5,7 @@ use occluview_contact::{ContactScale, LOAD_MAX_MM, LOAD_MIN_MM};
 
 use super::super::SceneContext;
 use super::details::DetailsContent;
+use super::status_hint_key;
 use crate::contact::state::{ContactMode, ContactStatus};
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
@@ -23,7 +24,7 @@ const LEGEND_STEPS: usize = 96;
 const MODE_BUTTON_WIDTH: f32 = 88.0;
 const SLIDER_WIDTH: f32 = 196.0;
 const LOAD_VALUE_WIDTH: f32 = 52.0;
-/// Height of one control row, matching `align_panel`'s chip.
+/// Height of one control row, matching `ui::chip::CHIP_HEIGHT`.
 const CHIP_HEIGHT: f32 = 26.0;
 const DETAILS_BUTTON_WIDTH: f32 = 92.0;
 const BAR_MAX_WIDTH: f32 = 940.0;
@@ -46,9 +47,10 @@ struct ContactBarRequest {
 }
 
 impl SceneContext<'_> {
-    /// Paints the strip when a reading is open and, if its details are open, the
-    /// details popover. Publishes both occupied rectangles in egui temp memory for
-    /// viewport click ownership. Returns whether the pointer is over the strip.
+    /// Paints the strip when a reading is open and the details popover when it is
+    /// open. Clears both occupied rectangles in egui temp memory and publishes the
+    /// strip's; the popover publishes its own and viewport click ownership reads
+    /// both. Returns whether the pointer is over the strip.
     pub(in crate::app) fn show_contact_bar(
         &mut self,
         ui: &mut egui::Ui,
@@ -70,7 +72,6 @@ impl SceneContext<'_> {
         let mut load_mm = self.tools.contacts.load_mm();
         let mode = self.tools.contacts.mode();
         let scale = self.tools.contacts.scale();
-        let flatten = self.tools.contacts.flatten_patches();
         let busy = self.tools.contacts.is_busy();
         let status = self.tools.contacts.status();
         let numbers = self.tools.contacts.stats();
@@ -115,7 +116,7 @@ impl SceneContext<'_> {
             );
         });
 
-        self.apply_contact_bar_request(ctx, request, flatten);
+        self.apply_contact_bar_request(ctx, request);
 
         let hovered = response.hovered();
 
@@ -144,12 +145,7 @@ impl SceneContext<'_> {
         )
     }
 
-    fn apply_contact_bar_request(
-        &mut self,
-        ctx: &egui::Context,
-        request: ContactBarRequest,
-        flatten: bool,
-    ) {
+    fn apply_contact_bar_request(&mut self, ctx: &egui::Context, request: ContactBarRequest) {
         if request.close {
             self.close_contacts(ctx);
             return;
@@ -167,11 +163,7 @@ impl SceneContext<'_> {
         }
         // Changing the patch rule requires a new measurement.
         if let Some(next) = request.flatten {
-            if next != flatten && self.tools.contacts.set_flatten_patches(next) {
-                self.tools.contacts.drop_fields();
-                self.mark_scene_materials_changed();
-                self.submit_contacts_job();
-            }
+            self.set_contacts_flatten_patches(next);
         }
         if request.retry {
             self.tools.contacts.forget_failure();
@@ -304,7 +296,7 @@ fn paint_strip(
                 }
                 paint_details_toggle(ui, locale, view.details_open, request);
                 if view.refused
-                    && crate::align::align_panel::chip(
+                    && crate::ui::chip::chip(
                         ui,
                         78.0,
                         None,
@@ -369,7 +361,7 @@ fn paint_mode_pair(
     request: &mut ContactBarRequest,
 ) {
     for choice in ContactMode::ALL {
-        if crate::align::align_panel::chip(
+        if crate::ui::chip::chip(
             ui,
             MODE_BUTTON_WIDTH,
             None,
@@ -448,7 +440,7 @@ fn paint_details_toggle(
     open: bool,
     request: &mut ContactBarRequest,
 ) {
-    if crate::align::align_panel::chip(
+    if crate::ui::chip::chip(
         ui,
         92.0,
         None,
@@ -463,7 +455,7 @@ fn paint_details_toggle(
     }
 }
 
-/// Paint the scale as a ramp and name its gap end and deepest-bite end.
+/// Paint the scale as a ramp and label its gap end and penetration end.
 fn paint_legend(
     ui: &mut egui::Ui,
     scale: ContactScale,
@@ -473,7 +465,8 @@ fn paint_legend(
     let law = scale.law();
     let far = law.paint_far_mm;
     let number_format = locale.number_format();
-    // Read the ramp's own last stop, already clamped to the probe's reach.
+    // The ramp's last stop, clamped no deeper than `SEARCH_RADIUS_MM` and never
+    // above the zero-gap stop.
     let deepest = scale.stop_mm(law.stops.len().saturating_sub(1)).min(0.0);
     let width = width.clamp(LEGEND_MIN_WIDTH, LEGEND_MAX_WIDTH);
     let (rect, response) = ui.allocate_exact_size(
@@ -484,11 +477,11 @@ fn paint_legend(
         crate::i18n::message_id!("contact-legend-gap"),
         &[("mm", &number_format.decimal(far, 2))],
     );
-    let bite_label = locale.tr_with(
+    let penetration_label = locale.tr_with(
         crate::i18n::message_id!("contact-legend-deepest"),
         &[("mm", &number_format.decimal(-deepest, 2))],
     );
-    response.on_hover_text(format!("{gap_label}\n{bite_label}"));
+    response.on_hover_text(format!("{gap_label}\n{penetration_label}"));
     let ramp = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), LEGEND_HEIGHT));
     let rect = ramp;
     let painter = ui.painter();
@@ -532,7 +525,7 @@ fn paint_legend(
     painter.text(
         egui::pos2(ramp.right(), label_y),
         egui::Align2::RIGHT_TOP,
-        bite_label,
+        penetration_label,
         egui::FontId::proportional(9.0),
         ui_theme::ThemeTokens::from_ui(ui).text_muted(),
     );
@@ -543,25 +536,4 @@ pub(in crate::app) fn occupied_contact_bar_rect(
     scene_key: super::super::workspace::id::SceneKey,
 ) -> Option<egui::Rect> {
     ctx.data(|data| data.get_temp(egui::Id::new(("contact_bar_occupied_rect", scene_key))))
-}
-
-pub(super) fn status_hint_key(status: ContactStatus) -> crate::i18n::MessageId {
-    match status {
-        ContactStatus::Measuring => crate::i18n::message_id!("contact-status-measuring-hint"),
-        // A held drag defers measurement until the pose is stable.
-        ContactStatus::Remeasuring => {
-            crate::i18n::message_id!("contact-status-remeasuring-hint")
-        }
-        ContactStatus::NeedsAntagonist => {
-            crate::i18n::message_id!("contact-status-needs-second-hint")
-        }
-        ContactStatus::SubjectUnusable => {
-            crate::i18n::message_id!("contact-status-subject-unusable-hint")
-        }
-        ContactStatus::AntagonistUnusable => {
-            crate::i18n::message_id!("contact-status-antagonist-unusable-hint")
-        }
-        ContactStatus::NoOverlap => crate::i18n::message_id!("contact-status-no-overlap-hint"),
-        ContactStatus::Failed(_) => crate::i18n::message_id!("contact-status-failed-hint"),
-    }
 }

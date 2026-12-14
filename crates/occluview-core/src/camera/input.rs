@@ -8,8 +8,7 @@ const CAD_ORBIT_DRAG_GAIN: f32 = 3.0;
 /// Natural-log zoom per scroll point.
 const CAD_ZOOM_SCROLL_SENSITIVITY: f32 = 0.0024;
 
-/// Multiplicative zoom factor for a wheel scroll in points; below 1 zooms in.
-/// Scroll magnitudes at or below `f32::EPSILON` and non-finite values return 1.0.
+/// Multiplicative zoom factor for a scroll in points; below 1 zooms in.
 pub fn zoom_factor_from_scroll(scroll_y: f32) -> f32 {
     if !scroll_y.is_finite() || scroll_y.abs() <= f32::EPSILON {
         return 1.0;
@@ -17,10 +16,7 @@ pub fn zoom_factor_from_scroll(scroll_y: f32) -> f32 {
     (-scroll_y * CAD_ZOOM_SCROLL_SENSITIVITY).exp()
 }
 
-/// View-relative orbit in radians from a pointer delta; `None` for non-finite
-/// input, a viewport radius at or below `f32::EPSILON`, or a near-zero delta.
-/// The radius is half the smaller viewport dimension. The x component is
-/// negated, so a rightward drag returns a negative yaw delta.
+/// View-relative orbit in radians from a pointer delta; `None` for degenerate input.
 pub fn orbit_delta_from_pointer_motion(delta_px: Vec2, viewport_size_px: Vec2) -> Option<Vec2> {
     if !delta_px.is_finite() || !viewport_size_px.is_finite() {
         return None;

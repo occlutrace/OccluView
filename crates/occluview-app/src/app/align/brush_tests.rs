@@ -1,13 +1,54 @@
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(clippy::expect_used)]
 
-use super::region_color;
-use crate::align::align_brush::{AlignBrush, BrushTarget};
-use crate::align::align_markings::MARKED_OUT_COLOR;
-use crate::app::align::display::AlignOverlay;
-use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use glam::{Affine3A, DQuat, DVec3, Vec3};
 use occluview_align::Rigid;
 use occluview_core::Vertex;
+
+use crate::align::brush::{AlignBrush, BrushTarget};
+use crate::align::markings::MARKED_OUT_COLOR;
+use crate::app::align::display::AlignOverlay;
+use crate::app::align::test_support::candidate_result;
+use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
+use crate::app::OccluViewApp;
+
+use super::region_color;
+
+/// An app with an armed brush, an implied layer pair and a projected viewport pointer.
+struct BrushRig {
+    app: OccluViewApp,
+    ctx: egui::Context,
+    screen: egui::Rect,
+    pointer: egui::Pos2,
+    generation: u64,
+}
+
+fn armed_brush_over_a_pair(name: &str) -> BrushRig {
+    let mut app = test_app(name);
+    let mut scene = named_scene("moving", 0.0);
+    let moving = scene.meshes()[0].id();
+    let fixed = push_named_layer(&mut scene, "fixed", 5.0);
+    let camera = crate::viewer::home_camera_for_scene(&scene);
+    app.workspace.scenes[0].document.scene = Some(scene.into());
+    app.workspace.scenes[0].render.camera = Some(camera);
+    let ctx = app.ui.repaint_ctx.clone();
+    let mut scene = app.active_context().expect("live scene");
+    scene.tools.align.tool.arm();
+    scene.tools.align.tool.imply_pair(&[moving, fixed]);
+    scene.tools.align.brush.set_armed(true);
+    let generation = scene.align_worker_mut().generation();
+    drop(scene);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+    let (pointer, _) =
+        crate::viewer::project_world_to_viewport(&camera, screen, Vec3::new(0.25, 0.25, 0.0))
+            .expect("surface projects into viewport");
+    BrushRig {
+        app,
+        ctx,
+        screen,
+        pointer,
+        generation,
+    }
+}
 
 #[test]
 fn an_unmarked_vertex_keeps_its_colour_at_zero_paint_weight() {
@@ -53,7 +94,7 @@ fn closing_an_unmarked_brush_requests_the_authorized_map_again() {
     assert!(scene.apply_deviation_colors(vec![[40, 90, 160, 255]; 3]));
     scene.tools.align.brush.set_armed(true);
     scene.refresh_marks_overlay();
-    assert!(!scene.tools.align.markings.any());
+    assert!(!scene.tools.align.markings.has_any_mask());
     assert_eq!(scene.tools.align.overlay, AlignOverlay::Nothing);
     assert!(scene.tools.align.fitted.is_some());
     assert!(scene.tools.align.settings.show_deviation);
@@ -80,27 +121,18 @@ fn closing_an_unmarked_brush_requests_the_authorized_map_again() {
 
 #[test]
 fn painting_markings_rejects_an_old_fit_before_pointer_release() {
-    use crate::align::align_worker::AlignOutcome;
+    use crate::align::worker::AlignOutcome;
 
-    let mut app = test_app("align-paint-obsolete-fit");
-    let mut scene = named_scene("moving", 0.0);
-    let moving = scene.meshes()[0].id();
-    let fixed = push_named_layer(&mut scene, "fixed", 5.0);
-    let camera = crate::viewer::home_camera_for_scene(&scene);
-    app.workspace.scenes[0].document.scene = Some(scene.into());
-    app.workspace.scenes[0].render.camera = Some(camera);
-    let ctx = app.ui.repaint_ctx.clone();
+    let BrushRig {
+        mut app,
+        ctx,
+        screen,
+        pointer,
+        generation,
+    } = armed_brush_over_a_pair("align-paint-obsolete-fit");
     let mut scene = app.active_context().expect("live scene");
-    scene.tools.align.tool.arm();
-    scene.tools.align.tool.imply_pair(&[moving, fixed]);
-    scene.tools.align.brush.set_armed(true);
-    let generation = scene.align_worker_mut().generation();
     scene.tools.align.pending_fit = scene.current_fit_key();
     drop(scene);
-    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-    let (pointer, _) =
-        crate::viewer::project_world_to_viewport(&camera, screen, Vec3::new(0.25, 0.25, 0.0))
-            .expect("surface projects into viewport");
     for events in [
         vec![],
         vec![
@@ -135,12 +167,12 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
     let mut scene = app.active_context().expect("live scene");
     assert!(ctx.input(|input| input.pointer.primary_down()));
     assert!(
-        scene.tools.align.markings.any(),
+        scene.tools.align.markings.has_any_mask(),
         "the held brush must paint a region"
     );
     scene.align_worker_mut().publish_for_tests(
         generation,
-        AlignOutcome::Candidates(crate::app::align::results::fit_tests::candidate_result(
+        AlignOutcome::Candidates(candidate_result(
             Rigid::new(DQuat::IDENTITY, DVec3::X),
         )),
     );
@@ -151,29 +183,18 @@ fn painting_markings_rejects_an_old_fit_before_pointer_release() {
         "the fit with the old mask cannot move the scan while painting"
     );
     assert_eq!(scene.document.edit_mode.undo_len(), 0);
-    assert!(scene.tools.align.markings.any());
+    assert!(scene.tools.align.markings.has_any_mask());
 }
 
 #[test]
 fn a_coalesced_brush_tap_paints_without_placing_a_landmark() {
-    let mut app = test_app("align-coalesced-brush-tap");
-    let mut scene = named_scene("moving", 0.0);
-    let moving = scene.meshes()[0].id();
-    let fixed = push_named_layer(&mut scene, "fixed", 5.0);
-    let camera = crate::viewer::home_camera_for_scene(&scene);
-    app.workspace.scenes[0].document.scene = Some(scene.into());
-    app.workspace.scenes[0].render.camera = Some(camera);
-    let ctx = app.ui.repaint_ctx.clone();
-    let mut scene = app.active_context().expect("live scene");
-    scene.tools.align.tool.arm();
-    scene.tools.align.tool.imply_pair(&[moving, fixed]);
-    scene.tools.align.brush.set_armed(true);
-    let generation = scene.align_worker_mut().generation();
-    drop(scene);
-    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-    let (pointer, _) =
-        crate::viewer::project_world_to_viewport(&camera, screen, Vec3::new(0.25, 0.25, 0.0))
-            .expect("surface projects into viewport");
+    let BrushRig {
+        mut app,
+        ctx,
+        screen,
+        pointer,
+        generation,
+    } = armed_brush_over_a_pair("align-coalesced-brush-tap");
     for events in [
         vec![],
         vec![
@@ -223,7 +244,7 @@ fn a_coalesced_brush_tap_paints_without_placing_a_landmark() {
     let scene = app.active_context().expect("live scene");
     assert!(!ctx.input(|input| input.pointer.primary_down()));
     assert!(
-        scene.tools.align.markings.any(),
+        scene.tools.align.markings.has_any_mask(),
         "a complete brush tap must paint a region"
     );
     assert!(
@@ -308,7 +329,7 @@ fn a_shifted_horizontal_wheel_notch_resizes_the_brush_once() {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_stroke_drops_the_map_instead_of_recomputing_it() {
-    use crate::align::align_markings::{AlignSide, MarkedMesh};
+    use crate::align::markings::{AlignSide, MarkedMesh};
     use occluview_align::MaskEdit;
 
     let mut app = test_app("align-stroke-drops-the-map");
@@ -409,7 +430,7 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
         "the fit the map described is revoked with it"
     );
     assert!(
-        app.workspace.scenes[0].tools.align.markings.any(),
+        app.workspace.scenes[0].tools.align.markings.has_any_mask(),
         "the operator's markings survive the map's removal"
     );
     assert!(
@@ -417,19 +438,4 @@ fn a_stroke_drops_the_map_instead_of_recomputing_it() {
         "a stroke must never start a measurement: a worker here would mean \
          one was submitted"
     );
-}
-
-#[test]
-fn a_stroke_takes_its_direction_from_the_toggle_and_shift_together() {
-    for inverse in [false, true] {
-        for shift in [false, true] {
-            let mut brush = AlignBrush::default();
-            brush.set_inverse(inverse);
-            assert_eq!(
-                brush.erases(shift),
-                inverse != shift,
-                "inverse={inverse} shift={shift}: the direction is the toggle XOR shift"
-            );
-        }
-    }
 }

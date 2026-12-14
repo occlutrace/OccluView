@@ -1,18 +1,31 @@
-//! Workspace-scoped scene loading: one coordinator serializes every decode, and requests carry the scene lifetime they were accepted for.
+//! Workspace-scoped scene loading.
+//!
+//! The one `LoadCoordinator` holds the active decode, the parked result and the
+//! request queue. Every request carries its scene key plus the content revision
+//! and dirty flag seen at acceptance, so a Replace is authorized twice. Decoding
+//! runs on a `scene-load` thread; a result is parked while a modal dialog is open
+//! or while an Edit session blocks an Append, and the workspace memory budget is
+//! rechecked before a scene is installed.
 
-use super::workspace::loading::DecoderPoll;
-use super::{
-    AppErrorAction, AppErrorDialog, FOREGROUND_PULSE_DURATION, LoadQueueCameraReset, PathBuf,
-    PendingReplaceOpen, Scene, SceneContext, SceneLoadMode, combine_loaded_scene, egui,
-    load_error_dialog, load_failure_summary, load_status_message,
-};
-use super::app_load_errors::redact_paths_from_failure;
-use crate::desktop::single_instance;
-use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
-use anyhow::Result;
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Instant;
 
+use anyhow::Result;
+use eframe::egui;
+use occluview_core::Scene;
+
+use super::workspace::loading::DecoderPoll;
+use super::{
+    AppErrorAction, AppErrorDialog, FOREGROUND_PULSE_DURATION, LoadQueueCameraReset,
+    PendingReplaceOpen, SceneContext, SceneLoadMode, combine_loaded_scene, load_error_dialog,
+    load_failure_summary, load_status_message,
+};
+use super::load_errors::{LoadAction, redact_paths_from_failure};
+use crate::desktop::single_instance;
+use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
+
+/// Facts frozen when the user asks for a load, before the request reaches the queue.
 #[derive(Clone, Copy)]
 struct LoadAuthorization {
     mode: SceneLoadMode,
@@ -28,6 +41,8 @@ fn load_scene(paths: &[PathBuf], retained_scene_bytes: u64) -> Result<Scene> {
     )
 }
 
+/// Projected retained bytes after `mode` commits: a Replace subtracts the scene it
+/// replaces, an Append keeps the workspace. Returns the budget error above the limit.
 fn workspace_memory_error(
     retained_scene_bytes: u64,
     replaced_scene_bytes: u64,
@@ -47,7 +62,8 @@ fn workspace_memory_error(
     )
 }
 
-pub(crate) fn native_drop_paths(files: &[egui::DroppedFileHandle]) -> Vec<PathBuf> {
+/// Native drop paths in the order the backend reported them.
+pub(super) fn native_drop_paths(files: &[egui::DroppedFileHandle]) -> Vec<PathBuf> {
     files.iter().map(|file| file.path().to_path_buf()).collect()
 }
 
@@ -66,14 +82,7 @@ impl SceneContext<'_> {
             .as_ref()
             .is_some_and(|pending| pending.scene_key == self.scene_key)
         {
-            self.loader.supersede_scene(self.scene_key);
-            self.ui.pending_replace_open = Some(PendingReplaceOpen {
-                scene_key: self.scene_key,
-                paths: paths.to_vec(),
-                source,
-                requested_at,
-            });
-            self.scene_ui.status_message = None;
+            self.park_pending_replace(paths, source, requested_at);
             return;
         }
 
@@ -82,14 +91,7 @@ impl SceneContext<'_> {
             && !self.ui.modal_dialog_open()
             && self.document.replacement_needs_guard()
         {
-            self.loader.supersede_scene(self.scene_key);
-            self.ui.pending_replace_open = Some(PendingReplaceOpen {
-                scene_key: self.scene_key,
-                paths: paths.to_vec(),
-                source,
-                requested_at,
-            });
-            self.scene_ui.status_message = None;
+            self.park_pending_replace(paths, source, requested_at);
             return;
         }
 
@@ -105,6 +107,23 @@ impl SceneContext<'_> {
                 dirty_at_request: !defer_guard && self.document.replacement_needs_guard(),
             },
         );
+    }
+
+    /// Park a Replace behind the unsaved-work guard; the confirmation starts it.
+    fn park_pending_replace(
+        &mut self,
+        paths: &[PathBuf],
+        source: &'static str,
+        requested_at: Instant,
+    ) {
+        self.loader.supersede_scene(self.scene_key);
+        self.ui.pending_replace_open = Some(PendingReplaceOpen {
+            scene_key: self.scene_key,
+            paths: paths.to_vec(),
+            source,
+            requested_at,
+        });
+        self.scene_ui.status_message = None;
     }
 
     /// Start the Replace the scene-keyed guard authorized, or park it while an Edit session is busy.
@@ -332,12 +351,11 @@ impl SceneContext<'_> {
         else {
             return;
         };
-        if request.mode == SceneLoadMode::Replace
-            && self.document.replace_request_requires_guard(
-                request.content_revision_at_request,
-                request.dirty_at_request,
-            )
-        {
+        if self.replace_load_requires_guard(
+            request.mode,
+            request.content_revision_at_request,
+            request.dirty_at_request,
+        ) {
             self.ui.pending_replace_open = Some(PendingReplaceOpen {
                 scene_key: self.scene_key,
                 paths: request.paths,
@@ -348,6 +366,23 @@ impl SceneContext<'_> {
             return;
         }
         self.start_scene_load(request);
+    }
+
+    /// Error dialog for a loader failure that carries no format error.
+    fn loader_error_dialog(&self, append: bool, details: String) -> AppErrorDialog {
+        AppErrorDialog {
+            title: self.ui.locale.tr(if append {
+                crate::i18n::message_id!("error-add-title")
+            } else {
+                crate::i18n::message_id!("error-open-title")
+            }),
+            summary: self
+                .ui
+                .locale
+                .tr(crate::i18n::message_id!("load-loader-failed-summary")),
+            details,
+            action: AppErrorAction::None,
+        }
     }
 
     fn start_scene_load(&mut self, request: SceneLoadRequest) {
@@ -379,19 +414,10 @@ impl SceneContext<'_> {
             } else {
                 crate::i18n::message_id!("load-open-failed-start")
             }));
-            self.ui.app_error = Some(AppErrorDialog {
-                title: self.ui.locale.tr(if append {
-                    crate::i18n::message_id!("error-add-title")
-                } else {
-                    crate::i18n::message_id!("error-open-title")
-                }),
-                summary: self
-                    .ui
-                    .locale
-                    .tr(crate::i18n::message_id!("load-loader-failed-summary")),
-                details: format!("Loader thread start failed\n\n{error:#}"),
-                action: AppErrorAction::None,
-            });
+            self.ui.app_error = Some(self.loader_error_dialog(
+                append,
+                format!("Loader thread start failed\n\n{error:#}"),
+            ));
             tracing::error!(?error, source, "scene loader thread spawn failed");
             return;
         }
@@ -498,7 +524,10 @@ impl SceneContext<'_> {
 
     /// Install a decoded scene as one ordered transaction: memory recheck, epoch,
     /// document and camera install, lifetime advance, recent list.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One ordered commit: memory recheck, epoch, scene install, lifetime advance, recent list."
+    )]
     fn commit_loaded_scene(
         &mut self,
         pending: PendingSceneLoad,
@@ -532,18 +561,7 @@ impl SceneContext<'_> {
             match self.ids.allocate_scene_epoch() {
                 Ok(epoch) => Some(epoch),
                 Err(error) => {
-                    self.ui.app_error = Some(AppErrorDialog {
-                        title: self
-                            .ui
-                            .locale
-                            .tr(crate::i18n::message_id!("error-open-title")),
-                        summary: self
-                            .ui
-                            .locale
-                            .tr(crate::i18n::message_id!("load-loader-failed-summary")),
-                        details: error.to_string(),
-                        action: AppErrorAction::None,
-                    });
+                    self.ui.app_error = Some(self.loader_error_dialog(append, error.to_string()));
                     return;
                 }
             }
@@ -624,7 +642,7 @@ impl SceneContext<'_> {
 
     fn report_scene_load_failure(&mut self, pending: &PendingSceneLoad, error: anyhow::Error) {
         let append = pending.mode == SceneLoadMode::Append;
-        let action = if append { "Add" } else { "Open" };
+        let action = if append { LoadAction::Add } else { LoadAction::Open };
         if !append {
             self.document.load_queue_camera_reset = LoadQueueCameraReset::Idle;
         } else if self.document.load_queue_camera_reset == LoadQueueCameraReset::WhenQueueDrains
@@ -773,7 +791,7 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{redact_paths_from_failure, native_drop_paths, workspace_memory_error};
+    use super::{native_drop_paths, workspace_memory_error};
     use crate::scene_loading::SceneLoadMode;
     use eframe::egui;
     use std::{
@@ -847,86 +865,5 @@ mod tests {
                 limit: error_limit,
             }) if estimated_bytes == limit + 56 && error_limit == limit
         ));
-    }
-
-    #[test]
-    fn a_failed_load_reaches_the_log_without_the_path_it_failed_on() {
-        // This text goes into the crash log ring operators attach to issues.
-        let path = PathBuf::from("/mnt/cases/Ivanov 2026-08-23/upper.stl");
-        let error = anyhow::anyhow!("{}: {}", path.display(), "unexpected end of file");
-
-        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
-
-        assert!(
-            !logged.contains("Ivanov"),
-            "the case name must not survive into the log: {logged}"
-        );
-        assert!(
-            !logged.contains("/mnt/cases"),
-            "no part of the path may survive: {logged}"
-        );
-        assert!(
-            logged.contains("unexpected end of file"),
-            "the line must keep the failure reason: {logged}"
-        );
-        assert!(
-            logged.contains("<stl>"),
-            "the format is what a reader needs instead of the name: {logged}"
-        );
-    }
-
-    #[test]
-    fn a_path_that_prefixes_another_does_not_leave_its_tail_behind() {
-        let folder = PathBuf::from("/mnt/cases/Ivanov 2026");
-        let scan = folder.join("upper.stl");
-        let error = anyhow::anyhow!("{}: {}", scan.display(), "unexpected end of file");
-
-        let logged = redact_paths_from_failure(&error, &[folder, scan]);
-
-        assert!(!logged.contains("Ivanov"), "{logged}");
-        assert!(!logged.contains("upper"), "{logged}");
-        assert!(logged.contains("unexpected end of file"), "{logged}");
-    }
-
-    #[test]
-    fn an_extension_that_is_really_part_of_the_name_is_not_echoed_back() {
-        let path = PathBuf::from("/mnt/cases/scan.Ivanov");
-        let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
-
-        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
-
-        assert!(!logged.to_lowercase().contains("ivanov"), "{logged}");
-        assert!(logged.contains("<file>"), "{logged}");
-    }
-
-    #[test]
-    fn a_file_with_no_extension_is_still_redacted() {
-        let path = PathBuf::from("/mnt/cases/Ivanov/scan");
-        let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
-
-        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
-
-        assert!(!logged.contains("Ivanov"), "{logged}");
-        assert!(logged.contains("<file>"), "{logged}");
-    }
-
-    #[test]
-    fn incoming_open_state_prefers_append_when_scene_or_load_exists() {
-        assert!(
-            !crate::should_append_incoming_open_state(false, false, 0),
-            "empty app state should replace the scene on external open"
-        );
-        assert!(
-            crate::should_append_incoming_open_state(true, false, 0),
-            "an existing scene should append new external opens"
-        );
-        assert!(
-            crate::should_append_incoming_open_state(false, true, 0),
-            "an active background load should append new external opens"
-        );
-        assert!(
-            crate::should_append_incoming_open_state(false, false, 2),
-            "queued loads should append new external opens"
-        );
     }
 }

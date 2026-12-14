@@ -1,44 +1,17 @@
 //! Outcome application and fit invalidation, using synthetic meshes.
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::float_cmp)]
+#![allow(clippy::unwrap_used)]
 
-use glam::{Affine3A, DAffine3, DQuat, DVec3, Mat3, Vec3};
+use glam::{Affine3A, DQuat, DVec3, Mat3, Vec3};
 use occluview_align::{
-    search_alignment, AlignmentInput, AlignmentInputError, AlignmentSearchResult, Confidence,
-    FitRejection, InputField, MeshInput, Orientation, Rigid, SearchControl, SearchSettings, Soup,
+    AlignmentInputError, Confidence, FitRejection, InputField, Orientation, Rigid,
 };
 use occluview_core::SceneMeshId;
 
-use crate::align::align_worker::{AlignFailure, AlignOutcome};
+use crate::align::worker::{AlignFailure, AlignOutcome};
 use crate::app::app_test_support::{named_scene, push_named_layer, test_app};
 use crate::app::OccluViewApp;
 
-/// A search result whose best pose is `pose`.
-pub(in crate::app::align) fn candidate_result(pose: Rigid) -> AlignmentSearchResult {
-    let soup = Soup {
-        positions: &[],
-        indices: &[],
-        mask: None,
-    };
-    let mesh = MeshInput {
-        soup,
-        world_from_local: DAffine3::IDENTITY,
-        revision: 1,
-    };
-    let input = AlignmentInput {
-        moving: mesh,
-        fixed: mesh,
-        landmarks: &[],
-        seeds: &[],
-    };
-    let mut result = search_alignment(
-        &input,
-        &SearchSettings::default(),
-        &SearchControl::default(),
-    )
-    .unwrap();
-    result.candidates[0].pose = pose;
-    result
-}
+use super::super::test_support::candidate_result;
 
 fn fixture(name: &str) -> (OccluViewApp, SceneMeshId, SceneMeshId) {
     let mut app = test_app(name);
@@ -221,7 +194,7 @@ fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
         assert!(scene.tools.align.settings.show_deviation);
         match change {
             0 => scene
-                .apply_align_mask_command(crate::align::align_markings::MaskCommand::FitNowhere),
+                .apply_align_mask_command(crate::align::markings::MaskCommand::FitNowhere),
             1 => {
                 scene.nudge_align_layer(moving, Affine3A::from_translation(Vec3::Y));
                 scene.forget_align_fit("manual pose changed");
@@ -231,7 +204,7 @@ fn every_pair_change_and_tab_switch_drops_the_landed_fit() {
         }
         assert!(scene.tools.align.fitted.is_none());
         assert!(!scene.tools.align.settings.show_deviation);
-        scene.tools.align.tab = crate::align::align_panel::AlignTab::Automatically;
+        scene.tools.align.tab = crate::align::panel::AlignTab::Automatically;
         scene.settle_align_tab_change();
         assert!(!scene.alignment_measurement_ready());
     }
@@ -251,8 +224,8 @@ fn the_heatmap_does_not_survive_a_trip_to_adjust_pose() {
         "the measurement that paints the heatmap is submitted with the fit"
     );
     for tab in [
-        crate::align::align_panel::AlignTab::Manually,
-        crate::align::align_panel::AlignTab::Automatically,
+        crate::align::panel::AlignTab::Manually,
+        crate::align::panel::AlignTab::Automatically,
     ] {
         scene.tools.align.tab = tab;
         scene.settle_align_tab_change();
@@ -310,4 +283,46 @@ fn an_invalid_result_cannot_move_the_scan() {
         &app,
         crate::i18n::message_id!("align-reject-toofew")
     ));
+}
+
+/// A correction whose quaternion is not unit length must be refused before it moves the scan.
+#[test]
+fn a_scaled_correction_quaternion_cannot_move_the_scan() {
+    let (mut app, moving, _) = fixture("scaled-correction-refused");
+    let mut scene = app.active_context().unwrap();
+    let correction = Rigid {
+        rotation: DQuat::from_xyzw(0., 0., 0., 2.),
+        translation: DVec3::ZERO,
+    };
+    scene.land_fit_for_tests(AlignOutcome::Candidates(candidate_result(correction)));
+    assert_eq!(scene.document.edit_mode.undo_len(), 0);
+    assert!(scene.tools.align.fitted.is_none());
+    assert_eq!(moving_transform(&app, moving), Affine3A::IDENTITY);
+    assert!(status_is(
+        &app,
+        crate::i18n::message_id!("align-reject-nonfinite")
+    ));
+}
+
+/// A correction that leaves the pose where it is must not add a history step.
+#[test]
+fn a_correction_that_matches_the_pose_records_no_history() {
+    let (mut app, moving, _) = fixture("unchanged-correction");
+    let before = moving_transform(&app, moving);
+    let mut scene = app.active_context().unwrap();
+    scene.tools.align.pending_fit = scene.current_fit_key();
+    assert!(scene.apply_fit_correction(Rigid::IDENTITY));
+    assert_eq!(scene.document.edit_mode.undo_len(), 0);
+    assert_eq!(moving_transform(&app, moving), before);
+}
+
+/// A scene reset must not leave a fit key for a job it has just discarded.
+#[test]
+fn a_scene_reset_clears_the_pending_fit() {
+    let (mut app, _, _) = fixture("reset-clears-pending-fit");
+    let mut scene = app.active_context().unwrap();
+    scene.tools.align.pending_fit = scene.current_fit_key();
+    assert!(scene.tools.align.pending_fit.is_some());
+    scene.reset_align_state_for_scene_clear();
+    assert!(scene.tools.align.pending_fit.is_none());
 }
