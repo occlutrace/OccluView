@@ -23,7 +23,7 @@ const LEGEND_STEPS: usize = 96;
 const MODE_BUTTON_WIDTH: f32 = 88.0;
 const SLIDER_WIDTH: f32 = 196.0;
 const LOAD_VALUE_WIDTH: f32 = 52.0;
-/// Height of one control row, matching `align::panel`'s chip.
+/// Height of one control row, matching `ui::chip::CHIP_HEIGHT`.
 const CHIP_HEIGHT: f32 = 26.0;
 const DETAILS_BUTTON_WIDTH: f32 = 92.0;
 const BAR_MAX_WIDTH: f32 = 940.0;
@@ -304,7 +304,7 @@ fn paint_strip(
                 }
                 paint_details_toggle(ui, locale, view.details_open, request);
                 if view.refused
-                    && crate::align::panel::chip(
+                    && crate::ui::chip::chip(
                         ui,
                         78.0,
                         None,
@@ -369,7 +369,7 @@ fn paint_mode_pair(
     request: &mut ContactBarRequest,
 ) {
     for choice in ContactMode::ALL {
-        if crate::align::panel::chip(
+        if crate::ui::chip::chip(
             ui,
             MODE_BUTTON_WIDTH,
             None,
@@ -448,7 +448,7 @@ fn paint_details_toggle(
     open: bool,
     request: &mut ContactBarRequest,
 ) {
-    if crate::align::panel::chip(
+    if crate::ui::chip::chip(
         ui,
         92.0,
         None,

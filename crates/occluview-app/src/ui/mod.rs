@@ -2,6 +2,7 @@
 
 pub(crate) mod accessibility;
 pub(crate) mod app_chrome;
+pub(crate) mod chip;
 pub(crate) mod icons;
 pub(crate) mod interaction_hints;
 pub(crate) mod modal_surface;

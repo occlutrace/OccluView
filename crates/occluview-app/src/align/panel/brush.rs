@@ -6,8 +6,8 @@ use eframe::egui;
 
 use crate::align::brush::{AlignBrush, BrushTarget, MAX_RADIUS_MM, MIN_RADIUS_MM};
 use crate::align::markings::{AlignSide, MaskCommand};
-use crate::align::panel::chip;
 use crate::align::panel::roles::AlignRoles;
+use crate::ui::chip::chip;
 use crate::ui::icons::AppIcon;
 use crate::ui::ui_theme;
 
@@ -29,14 +29,18 @@ pub(crate) struct BrushPanelView<'a> {
     pub(crate) locale: &'a crate::i18n::LocaleManager,
 }
 
+/// Top-left at first open, 16 points left of the Align window's default corner.
+fn brush_default_pos(viewport_rect: egui::Rect) -> egui::Pos2 {
+    let align_left = crate::align::panel::panel_default_pos(viewport_rect, 0).x;
+    egui::pos2(align_left - 16.0 - WINDOW_WIDTH, viewport_rect.top() + 16.0)
+}
+
 /// Show the Brush tool window; returns what the operator asked for.
 pub(crate) fn show(
     ctx: &egui::Context,
     scope: egui::Id,
     view: BrushPanelView<'_>,
 ) -> Option<BrushPanelAction> {
-    // Left of the main window's default corner, so the two do not overlap at first open.
-    let default_pos = view.viewport_rect.right_top() + egui::vec2(-WINDOW_WIDTH - 300.0, 16.0);
     let mut action = None;
     let mut open = true;
     ui_theme::window(
@@ -47,7 +51,7 @@ pub(crate) fn show(
     )
     .id(scope.with("occluview_align_brush_window"))
     .open(&mut open)
-    .default_pos(default_pos)
+    .default_pos(brush_default_pos(view.viewport_rect))
     .constrain_to(view.viewport_rect)
     .resizable(false)
     .collapsible(false)
@@ -242,3 +246,7 @@ fn auto_radius(
         brush.set_auto_radius_mm(radius);
     }
 }
+
+#[cfg(test)]
+#[path = "brush_tests.rs"]
+mod tests;

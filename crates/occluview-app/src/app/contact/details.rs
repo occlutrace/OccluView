@@ -6,10 +6,10 @@ use occluview_contact::{format_contact_value_in, ContactStats};
 use super::super::SceneContext;
 use super::bar::status_hint_key;
 use super::contact_length_unit;
-use crate::align::panel::chip;
 use crate::app_settings::UnitDisplay;
 use crate::contact::state::{antagonist_candidates, ContactStatus};
 use crate::i18n::message_id;
+use crate::ui::chip::chip;
 use crate::ui::ui_theme;
 
 pub(in crate::app) fn contact_details_rect(
@@ -162,7 +162,7 @@ fn paint_antagonist_picker(
             ui,
             ui.available_width(),
             None,
-            &crate::align::panel::roles::shorten(name),
+            &crate::align::panel::roles::shorten_tail(name),
             !busy,
             false,
         )
