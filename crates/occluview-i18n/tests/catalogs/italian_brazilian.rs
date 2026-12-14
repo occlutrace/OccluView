@@ -1,6 +1,7 @@
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
 use super::mentions_word;
+use super::strip_bidi_isolation;
 
 #[test]
 fn italian_and_brazilian_refine_hint_describes_the_current_pose() {
@@ -469,25 +470,29 @@ fn brazilian_export_failure_reports_files_not_written() {
         "export-layers-saved-failed",
         "export-layers-saved-failed-renamed",
     ] {
-        let one = catalog
-            .format(
-                id,
-                Some(&plural_args(
-                    &[("dir", "D")],
-                    &[("written", 1), ("failed", 1), ("renamed", 1)],
-                )),
-            )
-            .expect("message is present");
+        let one = strip_bidi_isolation(
+            catalog
+                .format(
+                    id,
+                    Some(&plural_args(
+                        &[("dir", "D")],
+                        &[("written", 1), ("failed", 1), ("renamed", 1)],
+                    )),
+                )
+                .expect("message is present"),
+        );
         assert!(one.contains("1 não foi gravado"), "{id}: {one}");
-        let other = catalog
-            .format(
-                id,
-                Some(&plural_args(
-                    &[("dir", "D")],
-                    &[("written", 1), ("failed", 3), ("renamed", 1)],
-                )),
-            )
-            .expect("message is present");
+        let other = strip_bidi_isolation(
+            catalog
+                .format(
+                    id,
+                    Some(&plural_args(
+                        &[("dir", "D")],
+                        &[("written", 1), ("failed", 3), ("renamed", 1)],
+                    )),
+                )
+                .expect("message is present"),
+        );
         assert!(other.contains("3 não foram gravados"), "{id}: {other}");
         for text in [one, other] {
             assert!(!text.contains("não gravou"), "{id}: {text}");
@@ -647,4 +652,23 @@ fn italian_load_units_suggest_meters_agrees_with_dimensione() {
         .expect("message is present");
     assert!(text.contains("più piccola"), "{text}");
     assert!(!text.contains("più piccolo"), "{text}");
+}
+
+#[test]
+fn italian_and_brazilian_markings_dropped_names_the_painting() {
+    let italian = Catalog::build("it")
+        .expect("it catalog builds")
+        .text("align-markings-dropped")
+        .expect("message is present");
+    assert!(italian.contains("da quando sono state dipinte"), "{italian}");
+    assert!(!italian.contains("cambiata dopo"), "{italian}");
+    let brazilian = Catalog::build("pt-BR")
+        .expect("pt-BR catalog builds")
+        .text("align-markings-dropped")
+        .expect("message is present");
+    assert!(
+        brazilian.contains("desde que foram pintadas"),
+        "{brazilian}"
+    );
+    assert!(!brazilian.contains("mudou depois"), "{brazilian}");
 }

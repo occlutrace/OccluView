@@ -202,3 +202,13 @@ fn french_contact_marks_hint_does_not_repeat_reste() {
     assert!(text.contains("le reste demeure nu"), "{text}");
     assert!(!text.contains("reste reste"), "{text}");
 }
+
+#[test]
+fn french_pose_refused_status_names_a_finished_fit() {
+    let text = Catalog::build("fr")
+        .expect("fr catalog builds")
+        .text("align-status-pose-refused")
+        .expect("message is present");
+    assert!(text.contains("Ajustement terminé"), "{text}");
+    assert!(!text.contains("Ajustement fini"), "{text}");
+}

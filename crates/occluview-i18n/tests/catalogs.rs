@@ -66,13 +66,3 @@ fn settings_changed_status_uses_the_localized_matching_term() {
         assert!(!lower.contains("matching"), "{tag}: {text}");
     }
 }
-
-#[test]
-fn french_pose_refused_status_names_a_finished_fit() {
-    let text = Catalog::build("fr")
-        .expect("fr catalog builds")
-        .text("align-status-pose-refused")
-        .expect("message is present");
-    assert!(text.contains("Ajustement terminé"), "{text}");
-    assert!(!text.contains("Ajustement fini"), "{text}");
-}
