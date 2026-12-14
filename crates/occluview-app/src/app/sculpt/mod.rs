@@ -26,6 +26,7 @@ mod geometry_tests;
 mod samples;
 mod session;
 mod stroke;
+mod wheel;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

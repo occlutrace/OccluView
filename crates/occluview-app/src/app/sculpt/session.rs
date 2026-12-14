@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use super::super::SceneContext;
 use super::geometry::is_sculptable;
-use super::stroke;
-use super::stroke::apply_sculpt_wheel_settings;
+use super::wheel;
+use super::wheel::apply_sculpt_wheel_settings;
 use crate::sculpt::sculpt_tool::uniform_scale_factor;
 use crate::sculpt::sculpt_worker::SculptWorker;
 use eframe::egui;
@@ -28,11 +28,7 @@ impl SceneContext<'_> {
             return false;
         }
         if uniform_scale_factor(&entry.transform).is_none() {
-            self.scene_ui.status_message = Some(
-                self.ui
-                    .locale
-                    .tr(crate::i18n::message_id!("sculpt-nonuniform-scale")),
-            );
+            self.set_nonuniform_scale_status();
             return false;
         }
         if self
@@ -82,11 +78,7 @@ impl SceneContext<'_> {
                 .get(index)
                 .is_some_and(|entry| uniform_scale_factor(&entry.transform).is_none())
             {
-                self.scene_ui.status_message = Some(
-                    self.ui
-                        .locale
-                        .tr(crate::i18n::message_id!("sculpt-nonuniform-scale")),
-                );
+                self.set_nonuniform_scale_status();
             } else {
                 self.scene_ui.status_message = Some(
                     self.ui
@@ -178,7 +170,7 @@ impl SceneContext<'_> {
         }
         // A finishing stroke still owns the wheel until its history lands.
         if self.tools.sculpt.is_busy() {
-            return stroke::has_sculpt_settings_wheel(ctx, self.scene_key);
+            return wheel::has_modified_sculpt_wheel(ctx, self.scene_key);
         }
         if !apply_sculpt_wheel_settings(ctx, self.scene_key, Some(kind)) {
             return false;
@@ -186,5 +178,14 @@ impl SceneContext<'_> {
         self.render.invalidation.overlay_tools_changed();
         ctx.request_repaint();
         true
+    }
+
+    /// Put the non-uniform scale refusal in the status line.
+    fn set_nonuniform_scale_status(&mut self) {
+        self.scene_ui.status_message = Some(
+            self.ui
+                .locale
+                .tr(crate::i18n::message_id!("sculpt-nonuniform-scale")),
+        );
     }
 }

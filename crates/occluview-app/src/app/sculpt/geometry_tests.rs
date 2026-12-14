@@ -114,3 +114,40 @@ fn sculpt_target_never_substitutes_an_unavailable_edit_layer() -> anyhow::Result
     assert_eq!(sculpt_target(&scene, Some(edited_id)), None);
     Ok(())
 }
+
+#[test]
+fn sculpt_target_rejects_a_point_cloud_or_empty_preferred_layer() -> anyhow::Result<()> {
+    let mut scene = Scene::new();
+    let cloud = scene.add(SceneMesh::new(Mesh::point_cloud(
+        None,
+        vec![Vertex::at(Vec3::ZERO)],
+    )));
+    let empty = scene.add(SceneMesh::new(Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        Vec::new(),
+    )?));
+    let cloud_id = scene.meshes()[cloud].id();
+    let empty_id = scene.meshes()[empty].id();
+
+    assert_eq!(
+        sculpt_target(&scene, Some(cloud_id)),
+        None,
+        "a point cloud is not sculptable"
+    );
+    assert_eq!(
+        sculpt_target(&scene, Some(empty_id)),
+        None,
+        "a layer with no triangles is not sculptable"
+    );
+    assert_eq!(
+        sculpt_target(&scene, None),
+        None,
+        "no fallback target exists"
+    );
+    Ok(())
+}
