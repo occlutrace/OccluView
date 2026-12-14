@@ -464,7 +464,7 @@ mod tests {
 
     fn parse_glb(glb: &[u8]) -> (Value, &[u8]) {
         let (json, bin) = crate::gltf::glb::split(glb).expect("writer must emit valid GLB");
-        let document = serde_json::from_slice(&json).expect("writer JSON must parse");
+        let document = serde_json::from_slice(json).expect("writer JSON must parse");
         (document, bin)
     }
 

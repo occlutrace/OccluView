@@ -319,7 +319,8 @@ fn the_sensitivity_is_identical_whatever_thread_count_computed_it() {
     assert_eq!(run(1), run(9));
 }
 
-/// Rigid motion with displacement field `ω × (p − pivot) + v`.
+/// Rigid motion turning by `rotation` about `pivot` and translating by
+/// `translation`; to first order its displacement is `ω × (p − pivot) + v`.
 fn twist(pivot: DVec3, rotation: DVec3, translation: DVec3) -> Rigid {
     let angle = rotation.length();
     let turn = if angle > 0.0 {

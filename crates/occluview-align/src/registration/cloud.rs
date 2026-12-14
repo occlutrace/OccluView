@@ -15,6 +15,7 @@ pub(super) struct Point {
     pub normal: DVec3,
     /// Area the patch stands for, in square millimetres.
     pub area: f64,
+    /// Position of the largest sample piece in the bin, in mm; probes are placed here.
     pub anchor: DVec3,
 }
 

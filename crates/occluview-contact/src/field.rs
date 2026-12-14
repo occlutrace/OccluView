@@ -15,11 +15,13 @@ use crate::{NO_CONTACT_MM, PENETRATION_EPS_MM, SEARCH_RADIUS_MM};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContactSettings {
     /// Largest gap reported, in millimeters; farther gaps read as
-    /// [`NO_CONTACT_MM`]. Non-positive or non-finite values use
-    /// [`SEARCH_RADIUS_MM`], and a value above `SEARCH_RADIUS_MM` also widens
-    /// the index reach used to find penetration.
+    /// [`NO_CONTACT_MM`]. A smaller positive value narrows only this gap gate;
+    /// penetration is searched to at least [`SEARCH_RADIUS_MM`]. Non-positive
+    /// or non-finite values use [`SEARCH_RADIUS_MM`], and a value above it also
+    /// widens the penetration search.
     pub search_radius_mm: f64,
-    /// Replace each penetration patch with its peak depth when true.
+    /// Replace each penetration patch with the signed value of its deepest
+    /// vertex when true.
     pub flatten_patches: bool,
 }
 
@@ -51,7 +53,7 @@ pub struct ContactDiagnostics {
     pub subject_penetrating: u32,
     /// Antagonist vertices penetrating past `PENETRATION_EPS_MM`.
     pub antagonist_penetrating: u32,
-    /// Contact patches counted by the statistics pass.
+    /// Contact clusters counted by the statistics pass.
     pub contacts: u32,
 }
 
@@ -78,9 +80,9 @@ pub struct ContactField {
 /// opposite surface. It does not filter that surface's own vertices from the
 /// field or the subject's triangles from the statistics.
 ///
-/// A run cancelled before it starts measures nothing; cancellation during a
-/// probe returns a partial field whose statistics cover only the measured
-/// values.
+/// Cancellation is advisory. A run cancelled before it starts measures
+/// nothing; a run cancelled during probing returns whatever was measured,
+/// sometimes a complete field, and statistics cover only finite values.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -205,6 +207,8 @@ fn search_reach(search_radius_mm: f64) -> f64 {
     }
 }
 
+/// The gap limit: `search_radius_mm` when positive and finite, otherwise
+/// [`SEARCH_RADIUS_MM`].
 fn gap_gate(search_radius_mm: f64) -> f64 {
     if search_radius_mm.is_finite() && search_radius_mm > 0.0 {
         search_radius_mm

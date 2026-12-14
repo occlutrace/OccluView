@@ -39,11 +39,13 @@ pub const CYLINDER_PLATEAU: f64 = 0.8;
 /// Transverse semi-axis of the knife ellipse as a share of the tip radius.
 pub const KNIFE_CROSS_RADIUS_SHARE: f64 = 0.55;
 
-/// Axis length at or below which the knife falls back to a ball.
+/// Axis length, in the caller's length unit, at or below which the knife falls
+/// back to a ball.
 pub const KNIFE_AXIS_MIN_LENGTH: f64 = 1e-12;
 
 /// Spherical falloff `t^2`; zero at or beyond the radius, for a non-positive or
-/// non-finite radius, or for a non-finite distance.
+/// non-finite radius, or for a non-finite distance. `distance_mm` is a length; a
+/// negative finite value with a positive radius is treated as zero.
 #[must_use]
 pub fn ball_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
@@ -81,7 +83,8 @@ pub fn knife_weight(offset: DVec3, axis: Option<DVec3>, radius_mm: f64) -> f64 {
 }
 
 /// Cylinder falloff: full weight to the plateau, then smoothstep to zero at the
-/// radius; zero for a non-positive or non-finite radius or distance.
+/// radius; zero for a non-positive or non-finite radius or distance. A negative
+/// finite distance with a positive radius is treated as zero.
 #[must_use]
 pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
     if distance_mm >= radius_mm
@@ -100,7 +103,8 @@ pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
 }
 
 /// Weight of the selected tip at `offset` and `distance_mm`, zero at or beyond the
-/// tip radius. The knife tip reads `offset` and `axis`; `distance_mm` is unused.
+/// tip radius. `distance_mm` is a non-negative length; the knife tip reads `offset`
+/// and `axis` and ignores `distance_mm`.
 #[must_use]
 pub fn stamp_weight(
     tip: TipStamp,
