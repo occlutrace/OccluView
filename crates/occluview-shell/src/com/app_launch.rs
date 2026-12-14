@@ -32,6 +32,8 @@ fn quoted_path_parameter(path: &Path) -> HSTRING {
     HSTRING::from_wide(&wide)
 }
 
+/// Open path in occluview.exe beside this DLL; a missing executable or a
+/// ShellExecuteW failure is logged and not returned.
 pub(super) fn launch_in_app(hwnd: HWND, path: &Path) {
     let Some(exe) = resolve_app_exe() else {
         tracing::warn!("could not resolve occluview.exe next to the shell DLL");

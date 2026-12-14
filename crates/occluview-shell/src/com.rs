@@ -52,10 +52,7 @@ const OCCLUVIEW_THUMBNAIL_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b
 const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9c0d1e2f3046);
 
 /// Largest edge in pixels that a thumbnail or preview frame may render.
-pub(super) const MAX_OFFSCREEN_EDGE: u32 = 2048;
-
-const ERROR_SUCCESS: u32 = 0;
-const ERROR_FILE_NOT_FOUND: u32 = 2;
+pub(in crate::com) const MAX_OFFSCREEN_EDGE: u32 = 2048;
 
 static ACTIVE_COM_OBJECTS: AtomicUsize = AtomicUsize::new(0);
 static SERVER_LOCKS: AtomicUsize = AtomicUsize::new(0);
@@ -131,7 +128,7 @@ fn s_false() -> windows::core::Error {
 }
 
 /// Run a COM entry body, turning a panic into `fallback`; a panic through the vtable aborts.
-pub(super) fn com_entry<T>(
+pub(crate) fn com_entry<T>(
     context: &'static str,
     fallback: impl FnOnce() -> T,
     body: impl FnOnce() -> T,
@@ -146,6 +143,7 @@ pub(super) fn com_entry<T>(
 ///
 /// Returns a class factory for the requested thumbnail or preview CLSID, and
 /// `CLASS_E_CLASSNOTAVAILABLE` for any other class.
+/// A null rclsid, riid or ppv returns E_POINTER; a caught panic in the body returns E_FAIL.
 #[no_mangle]
 pub extern "system" fn DllGetClassObject(
     rclsid: *const std::ffi::c_void,

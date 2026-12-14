@@ -95,4 +95,10 @@ mod tests {
         assert!(pixels_to_hbitmap(&[], u32::MAX, u32::MAX).is_err());
         assert!(create_top_down_bgra_dib(u32::MAX, u32::MAX, &[]).is_err());
     }
+
+    #[test]
+    fn pixel_buffer_that_does_not_match_the_dimensions_is_rejected() {
+        assert!(pixels_to_hbitmap(&[0_u8; 15], 2, 2).is_err());
+        assert!(create_top_down_bgra_dib(2, 2, &[0_u8; 15]).is_err());
+    }
 }
