@@ -41,8 +41,6 @@ use crate::shell_diagnostics::{
     elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
     ShellDiagnosticAdapter, ShellDiagnosticComponent, ShellDiagnosticOutcome, ShellDiagnosticStage,
 };
-#[cfg(test)]
-use super::super::ThumbnailProvider;
 use super::theme::preview_theme;
 use super::window::ensure_preview_window_class;
 
@@ -104,6 +102,9 @@ pub struct PreviewHandler {
 }
 
 impl PreviewHandler {
+    /// Create a handler with no staged source.
+    ///
+    /// The object counts toward `DllCanUnloadNow` until it is dropped.
     pub fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
@@ -160,7 +161,7 @@ impl PreviewHandler {
         let theme = preview_theme();
         let pixels = match self.render_preview_pixels(
             [width as u16, height as u16],
-            theme.background_linear(),
+            theme.background_srgb(),
             theme.canvas_rgba(),
         ) {
             Ok(pixels) => {
@@ -204,12 +205,12 @@ impl PreviewHandler {
         pixels_to_hbitmap(&pixels, width, height)
     }
 
-    /// Pixels of one frame over `background_linear`; an over-cap stream yields
+    /// Pixels of one frame over `background_srgb`; an over-cap stream yields
     /// its placeholder instead of a scene.
     fn render_preview_pixels(
         &self,
         size_px: [u16; 2],
-        background_linear: [f64; 4],
+        background_srgb: [f64; 4],
         canvas_rgba: [u8; 4],
     ) -> Result<Vec<u8>, ShellError> {
         if let Some(byte_len) = self.oversize_stream_len.get() {
@@ -261,7 +262,7 @@ impl PreviewHandler {
         let state = preview
             .as_ref()
             .ok_or_else(|| ShellError::Platform("preview scene unavailable".to_string()))?;
-        let rendered = state.render_rgba_with_background(size_px, background_linear);
+        let rendered = state.render_rgba_with_background(size_px, background_srgb);
         #[cfg(feature = "diagnostic-logs")]
         if let Err(error) = &rendered {
             record_shell_error(
@@ -589,5 +590,4 @@ pub(super) fn shell_error_to_hresult(error: ShellError) -> windows::core::Error 
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
 mod tests;

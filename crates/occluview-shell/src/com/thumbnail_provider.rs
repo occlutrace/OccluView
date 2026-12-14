@@ -1,5 +1,9 @@
-//! The `IThumbnailProvider` COM class: the provider's state machine from
-//! `Initialize` through `GetThumbnail`. Shared COM plumbing lives in the parent module.
+//! `IThumbnailProvider` for one Explorer thumbnail request.
+//!
+//! Follows the shell's `IInitializeWith*` calls and renders a square RGBA frame in
+//! `GetThumbnail`. Stream bytes are read once per activation for that request; a
+//! reentrant `Initialize` or stream release retires the old activation and its
+//! in-flight result. Shared COM plumbing lives in the parent module.
 
 use std::os::windows::ffi::OsStringExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -41,7 +45,8 @@ use crate::shell_diagnostics::{
     record_event, record_shell_failure,
 };
 
-// Not agile: the fields are RefCell/Cell, so the type is !Sync.
+/// COM thumbnail provider for one shell request; the `RefCell`/`Cell` fields
+/// make it not agile, so a caller keeps it on one apartment thread.
 #[implement(
     IThumbnailProvider,
     IInitializeWithFile,
@@ -54,6 +59,7 @@ pub struct ThumbnailProvider {
     /// Stream bytes read at `GetThumbnail` time; empty for file-backed paths.
     bytes: std::cell::RefCell<Arc<[u8]>>,
     source: std::cell::RefCell<DeferredSource<IStream>>,
+    /// Length of an over-cap stream; `Some` renders a placeholder instead of the mesh.
     oversize_stream_len: std::cell::Cell<Option<usize>>,
 }
 
@@ -97,6 +103,7 @@ impl Drop for ThumbnailStreamBytesGuard<'_> {
 }
 
 impl ThumbnailProvider {
+    /// Create a provider with no staged source; it counts toward `DllCanUnloadNow` until dropped.
     pub fn new() -> Self {
         ACTIVE_COM_OBJECTS.fetch_add(1, Ordering::AcqRel);
         Self {
@@ -120,7 +127,7 @@ impl Default for ThumbnailProvider {
 }
 
 impl ThumbnailProvider {
-    /// Render at `size` px (square, clamped to 1..=2048); a failure returns an error HRESULT.
+    /// Render a square of edge `size` clamped to `1..=MAX_OFFSCREEN_EDGE`; a failure returns an error HRESULT.
     fn render_to_hbitmap(
         &self,
         size: u32,
@@ -168,7 +175,7 @@ impl ThumbnailProvider {
         }
     }
 
-    /// Cacheable pixels of exactly `spec.size_px`, or a transient failure; a panic does not unwind.
+    /// RGBA pixels for a `spec.size_px` square, or a transient failure; a render panic is caught.
     fn thumbnail_attempt(&self, spec: ThumbnailSpec) -> ThumbnailAttempt {
         let produced = catch_unwind(AssertUnwindSafe(|| self.render_attempt(spec)));
         let attempt = produced.unwrap_or_else(|_panic| {
@@ -195,7 +202,7 @@ impl ThumbnailProvider {
         }
     }
 
-    /// Produces the verdict, reading the shell stream if needed; a read failure is transient.
+    /// Produce a thumbnail from the staged path or stream; a read failure is transient.
     fn render_attempt(&self, spec: ThumbnailSpec) -> ThumbnailAttempt {
         let request = ThumbnailRenderRequest::new(DEFAULT_THUMBNAIL_TIMEOUT);
         if let Some(byte_len) = self.oversize_stream_len.get() {
@@ -287,6 +294,7 @@ impl ThumbnailProvider {
                 Ok(Some(bytes))
             }
             StreamRead::OverCap { byte_len } => {
+                // Empty bytes plus the stored length send the caller to the placeholder.
                 *self.bytes.borrow_mut() = Arc::<[u8]>::from([]);
                 self.oversize_stream_len.set(Some(byte_len));
                 Ok(Some(Arc::<[u8]>::from([])))
@@ -381,6 +389,7 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
 }
 
 impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
+    /// Stage the stream; its bytes are read at the first `GetThumbnail`.
     fn Initialize(&self, pstream: Ref<'_, IStream>, _grfmode: u32) -> windows::core::Result<()> {
         com_entry(
             "thumbnail IInitializeWithStream",
@@ -411,6 +420,9 @@ impl IInitializeWithFile_Impl for ThumbnailProvider_Impl {
             "thumbnail IInitializeWithFile",
             || Err(e_fail()),
             || {
+                if pszfilepath.is_null() {
+                    return Err(e_pointer());
+                }
                 // SAFETY: an OS string keeps the path where `to_string()` would return E_FAIL.
                 let path = std::ffi::OsString::from_wide(unsafe { pszfilepath.as_wide() });
                 self.this.initialize_path(PathBuf::from(path));
@@ -475,8 +487,23 @@ impl IClassFactory_Impl for ThumbnailProvider_Impl {
         )
     }
 
-    fn LockServer(&self, _flock: BOOL) -> windows::core::Result<()> {
-        // No-op: this factory does not add to the server lock count.
+    fn LockServer(&self, flock: BOOL) -> windows::core::Result<()> {
+        super::lock_server(flock.as_bool());
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::core::{ComObject, Interface};
+
+    #[test]
+    fn thumbnail_initialize_with_file_rejects_a_null_path() {
+        let provider = ComObject::new(ThumbnailProvider::new());
+        let initialize: IInitializeWithFile = provider.to_interface();
+        // SAFETY: null is the rejected input under test.
+        assert!(unsafe { initialize.Initialize(&PCWSTR::null(), 0) }.is_err());
+        assert!(provider.source.borrow().path().is_none());
     }
 }
