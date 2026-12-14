@@ -1,8 +1,9 @@
-//! Repository contract tests: the Debian package checker, workflow secret
-//! handling and the macOS LaunchServices sample inputs.
+//! Repository contract tests.
 #![allow(clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;
+
+use roxmltree::Document;
 
 fn repo_file(path: &str) -> String {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -241,4 +242,66 @@ fn assert_environment_is_free(env: &serde_yaml_ng::Value, file: &str, scope: &st
             "{file}: the {scope} environment must not carry {key}"
         );
     }
+}
+
+#[test]
+fn linux_mime_metadata_preserves_supported_types() {
+    let source = repo_file("install/linux/occluview-mime.xml");
+    let mime = Document::parse(&source).expect("shared MIME metadata is well-formed XML");
+    let wavefront = mime
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "mime-type"
+                && node.attribute("type") == Some("model/obj")
+        })
+        .expect("the Wavefront MIME type is declared");
+    for pattern in ["*.obj", "*.OBJ"] {
+        assert!(wavefront.children().any(|node| {
+            node.is_element()
+                && node.tag_name().name() == "glob"
+                && node.attribute("pattern") == Some(pattern)
+                && node.attribute("weight") == Some("60")
+        }));
+    }
+
+    let ply = mime
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "mime-type"
+                && node.attribute("type") == Some("application/x-ply")
+        })
+        .expect("the PLY MIME type is declared");
+    for pattern in ["*.ply", "*.PLY"] {
+        assert!(ply.children().any(|node| {
+            node.is_element()
+                && node.tag_name().name() == "glob"
+                && node.attribute("pattern") == Some(pattern)
+        }));
+    }
+
+    let off = mime
+        .descendants()
+        .find(|node| {
+            node.is_element()
+                && node.tag_name().name() == "mime-type"
+                && node.attribute("type") == Some("application/x-off")
+        })
+        .expect("the OFF MIME type is declared");
+    for pattern in ["*.off", "*.OFF"] {
+        assert!(off.children().any(|node| {
+            node.is_element()
+                && node.tag_name().name() == "glob"
+                && node.attribute("pattern") == Some(pattern)
+        }));
+    }
+}
+
+#[test]
+fn workspace_repository_is_the_public_repository() {
+    assert_eq!(
+        env!("CARGO_PKG_REPOSITORY"),
+        "https://github.com/occlutrace/OccluView"
+    );
 }

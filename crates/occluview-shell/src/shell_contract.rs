@@ -16,7 +16,7 @@ pub const DEDICATED_FILE_ICON_EXTENSIONS: &[&str] = &["stl", "ply", "obj", "glb"
 /// Extensions offered for opening but not owned.
 pub const OFFERED_ONLY_EXTENSIONS: &[&str] = &[];
 
-/// Whether `extension`, without a dot, is supported and owned.
+/// Whether lowercase `extension`, without a dot, is supported and owned.
 #[must_use]
 pub fn owns_extension(extension: &str) -> bool {
     SUPPORTED_EXTENSIONS.contains(&extension) && !OFFERED_ONLY_EXTENSIONS.contains(&extension)
