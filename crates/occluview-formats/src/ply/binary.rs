@@ -318,6 +318,19 @@ fn read_faces(
         .position(|p| matches!(p, Property::List { name, .. } if name == "vertex_indices"))
         .unwrap_or(usize::MAX);
 
+    if indices_prop_idx == usize::MAX
+        && element
+            .properties
+            .iter()
+            .any(|p| matches!(p, Property::List { .. }))
+    {
+        return Err(FormatError::Malformed {
+            format: "PLY (binary)",
+            offset: cursor.pos,
+            reason: "face element has no vertex_indices list".to_string(),
+        });
+    }
+
     // A row must consume at least one byte, so a nonzero count with no property
     // is refused.
     if element.properties.is_empty() {
@@ -385,7 +398,7 @@ fn read_faces(
             }
         }
         // Coordinates are `u v` per corner, in corner order.
-        if texcoord_prop_idx.is_some() && indices_prop_idx != usize::MAX {
+        if texcoord_prop_idx.is_some() {
             uvs.face(&corners, &coords)?;
         }
     }

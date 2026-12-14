@@ -162,3 +162,11 @@ end_header\n";
         assert_eq!(texture.format.as_deref(), Some("png"));
         assert_eq!(texture.encoded.as_deref(), Some("QUJD"));
     }
+
+    #[test]
+    fn bom_prefixed_header_parses() {
+        let header = "\u{feff}ply\nformat ascii 1.0\nelement vertex 0\nend_header\n";
+        let parsed = parse(header.as_bytes()).expect("a leading BOM is accepted");
+        assert_eq!(parsed.format, Format::Ascii);
+        assert!(parsed.data.is_empty());
+    }

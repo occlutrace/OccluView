@@ -199,3 +199,22 @@ fn a_face_element_with_no_property_and_no_rows_reads_as_empty() {
     let mesh = read_le(&parsed).expect("an empty face element is not an error");
     assert_eq!(mesh.triangle_count(), 0);
 }
+
+#[test]
+fn a_binary_face_element_without_vertex_indices_is_refused() {
+    let mut bytes = b"ply\nformat binary_little_endian 1.0\n\
+                      element face 1\n\
+                      property list uchar float texcoord\n\
+                      end_header\n"
+        .to_vec();
+    bytes.push(1);
+    bytes.extend_from_slice(&0.25_f32.to_le_bytes());
+    bytes.extend_from_slice(&0.75_f32.to_le_bytes());
+
+    let parsed = header::parse(&bytes).expect("header");
+    let error = read_le(&parsed).expect_err("a face list without vertex_indices is refused");
+    assert!(
+        error.to_string().contains("vertex_indices"),
+        "the reason must name the missing list: {error}"
+    );
+}

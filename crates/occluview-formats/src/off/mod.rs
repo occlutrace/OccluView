@@ -1,11 +1,7 @@
 //! OFF reader: binary and ASCII Princeton OFF, n-gons fan-triangulated.
 
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_wrap
-)]
+// Counts come from checked i32 values; coordinates are checked in f32 range before narrowing.
+#![allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 
 mod ascii;
 mod binary;
@@ -36,6 +32,7 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_admitted(bytes)
 }
 
+/// Read OFF bytes whose memory estimate has already been checked.
 pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     if bytes.starts_with(b"OFF BINARY") {
