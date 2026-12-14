@@ -18,6 +18,10 @@ mod session_tests;
 mod state;
 #[cfg(test)]
 mod state_tests;
+#[cfg(test)]
+mod test_accessors;
+#[cfg(test)]
+mod test_fixtures;
 mod undo;
 
 use crate::app::workspace::history::{
@@ -169,21 +173,6 @@ impl EditModeController {
         }
         self.through_mesh = through_mesh;
         true
-    }
-
-    #[cfg(test)]
-    pub(crate) fn state(&self) -> &EditModeState {
-        &self.state
-    }
-
-    #[cfg(test)]
-    pub(crate) fn active_layer(&self) -> Option<LayerKey> {
-        self.state.active_layer()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn undo_len(&self) -> usize {
-        self.history.borrow().undo_len(self.history_scope)
     }
 
     pub(crate) fn next_history_step(&self, direction: HistoryDirection) -> Option<HistoryStepInfo> {

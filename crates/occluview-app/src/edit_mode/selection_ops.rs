@@ -7,11 +7,6 @@ use super::selection::ScreenPolygonSelectionRequest;
 use super::EditModeController;
 
 impl EditModeController {
-    #[cfg(test)]
-    pub(crate) fn select_face_hit(&mut self, scene: &Scene, hit: ScenePickHit) -> bool {
-        self.select_face_hit_with_mode(scene, hit, false)
-    }
-
     pub(crate) fn select_face_hit_with_mode(
         &mut self,
         scene: &Scene,
@@ -48,33 +43,11 @@ impl EditModeController {
         self.active_layer_id
     }
 
-    #[cfg(test)]
-    pub(crate) fn selected_face_count(&self) -> usize {
-        self.active_layer_id
-            .and_then(|layer_id| self.selections.selection_for_layer(layer_id))
-            .map_or(0, |selection| selection.selected_count())
-    }
-
     pub(crate) fn selected_faces_for_layer(
         &self,
         layer_id: SceneMeshId,
     ) -> Option<FaceSelection> {
         self.selections.selection_for_layer(layer_id)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn clear_face_selection(&mut self) -> bool {
-        self.selections.clear_layer(self.active_layer_id)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn select_all_faces(&mut self) -> bool {
-        self.selections.select_all_layer(self.active_layer_id)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn invert_face_selection(&mut self) -> bool {
-        self.selections.invert_layer(self.active_layer_id)
     }
 
     pub(crate) fn clear_visible_selections(&mut self, scene: &Scene) -> bool {
@@ -96,24 +69,6 @@ impl EditModeController {
             return false;
         }
         self.selections.invert_visible(scene)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn total_selected_face_count(&self) -> usize {
-        self.selections.total_selected_face_count()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn total_selected_layer_count(&self) -> usize {
-        self.selections.total_selected_layer_count()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn visible_selections<'a>(
-        &'a self,
-        scene: &'a Scene,
-    ) -> impl Iterator<Item = &'a super::selection::FaceSelectionState> + 'a {
-        self.selections.visible_selections(scene)
     }
 
     pub(crate) fn visible_selected_face_count(&self, scene: &Scene) -> usize {

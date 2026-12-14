@@ -1,40 +1,15 @@
 //! Canonical multi-layer selection behavior.
 
+use super::test_fixtures::{ortho_camera, pick_hit, viewport_rect};
 use super::*;
 use crate::app::app_layer_edits::apply_visible_selected_face_mesh_edit_action_with_limit;
 use crate::layer_actions::LayerContextAction;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
-use occluview_core::{Camera, CameraProjection, Scene, SceneMesh, SceneMeshId, ScenePickHit};
-
-fn hit(layer_index: usize, layer_id: SceneMeshId, triangle_index: usize) -> ScenePickHit {
-    ScenePickHit {
-        layer_index,
-        layer_id,
-        triangle_index,
-        point: glam::Vec3::ZERO,
-        distance: 1.0,
-    }
-}
-
-fn camera() -> Camera {
-    Camera {
-        target: glam::Vec3::ZERO,
-        orbit_pivot: glam::Vec3::ZERO,
-        distance: 100.0,
-        yaw: 0.0,
-        pitch: 0.0,
-        orientation: None,
-        projection: CameraProjection::Orthographic,
-        orthographic_height: 100.0,
-        fovy: 45.0_f32.to_radians(),
-        near: 0.1,
-        far: 10_000.0,
-    }
-}
+use occluview_core::{Scene, SceneMesh, SceneMeshId};
 
 fn full_viewport_request(polygon_px: &[egui::Pos2]) -> ScreenPolygonSelectionRequest<'_> {
     ScreenPolygonSelectionRequest {
-        viewport_rect: egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 400.0)),
+        viewport_rect: viewport_rect(),
         polygon_px,
         unmark: false,
         through_mesh: true,
@@ -51,7 +26,7 @@ fn hidden_selection_is_retained_but_visible_plan_excludes_it() {
     let id = scene.meshes()[index].id();
     let mut controller = EditModeController::new(4, 1_000_000);
 
-    assert!(controller.select_face_hit(&scene, hit(index, id, 0)));
+    assert!(controller.select_face_hit(&scene, pick_hit(index, id, 0)));
     assert_eq!(controller.total_selected_face_count(), 1);
     assert_eq!(controller.total_selected_layer_count(), 1);
 
@@ -90,7 +65,7 @@ fn lasso_accumulates_selection_across_two_visible_layers() {
 
     assert!(controller.select_faces_in_screen_polygon(
         &scene,
-        &camera(),
+        &ortho_camera(),
         full_viewport_request(&polygon),
     ));
 
@@ -115,8 +90,8 @@ fn face_clicks_accumulate_by_hit_layer_without_switching_state() {
     let id_b = scene.meshes()[index_b].id();
     let mut controller = EditModeController::new(4, 1_000_000);
 
-    assert!(controller.select_face_hit(&scene, hit(index_a, id_a, 0)));
-    assert!(controller.select_face_hit(&scene, hit(index_b, id_b, 1)));
+    assert!(controller.select_face_hit(&scene, pick_hit(index_a, id_a, 0)));
+    assert!(controller.select_face_hit(&scene, pick_hit(index_b, id_b, 1)));
 
     let plan = controller.visible_selection_plan(&scene);
     assert_eq!(plan.len(), 2);
@@ -141,8 +116,8 @@ fn object_picks_accumulate_components_across_two_visible_layers() {
     let id_b = scene.meshes()[index_b].id();
     let mut controller = EditModeController::new(4, 1_000_000);
 
-    assert!(controller.select_component_hit(&scene, hit(index_a, id_a, 0), false));
-    assert!(controller.select_component_hit(&scene, hit(index_b, id_b, 1), false));
+    assert!(controller.select_component_hit(&scene, pick_hit(index_a, id_a, 0), false));
+    assert!(controller.select_component_hit(&scene, pick_hit(index_b, id_b, 1), false));
 
     let plan = controller.visible_selection_plan(&scene);
     assert_eq!(plan.len(), 2);
@@ -170,8 +145,8 @@ fn topology_sync_invalidates_only_the_affected_layer() {
     let id_b = scene.meshes()[index_b].id();
     let mut controller = EditModeController::new(4, 1_000_000);
 
-    assert!(controller.select_face_hit(&scene, hit(index_a, id_a, 0)));
-    assert!(controller.select_face_hit(&scene, hit(index_b, id_b, 1)));
+    assert!(controller.select_face_hit(&scene, pick_hit(index_a, id_a, 0)));
+    assert!(controller.select_face_hit(&scene, pick_hit(index_b, id_b, 1)));
     scene.meshes_mut()[index_a].mesh = std::sync::Arc::new(rebuilt_a);
     controller.sync_to_scene(&scene);
 
@@ -220,8 +195,8 @@ fn a_menu_action_targets_every_marked_visible_layer() {
     let id_b = scene.meshes()[index_b].id();
     let mut controller = EditModeController::new(4, 1_000_000);
 
-    assert!(controller.select_face_hit(&scene, hit(index_a, id_a, 0)));
-    assert!(controller.select_face_hit(&scene, hit(index_b, id_b, 1)));
+    assert!(controller.select_face_hit(&scene, pick_hit(index_a, id_a, 0)));
+    assert!(controller.select_face_hit(&scene, pick_hit(index_b, id_b, 1)));
 
     let targets: Vec<SceneMeshId> = controller
         .visible_selection_plan(&scene)
