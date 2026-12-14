@@ -119,3 +119,24 @@ pub(crate) fn toolbar_toggle(ui: &mut egui::Ui, control: ToolbarToggle<'_>) -> e
         .on_hover_text(tooltip)
         .on_disabled_hover_text(tooltip)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toolbar_toggle_renders_in_every_state() {
+        egui::__run_test_ui(|ui| {
+            for icon in [AppIcon::Ruler, AppIcon::Thickness] {
+                for enabled in [false, true] {
+                    for active in [false, true] {
+                        let _ = toolbar_toggle(
+                            ui,
+                            ToolbarToggle::new(icon, "Label", enabled, active, "tooltip"),
+                        );
+                    }
+                }
+            }
+        });
+    }
+}

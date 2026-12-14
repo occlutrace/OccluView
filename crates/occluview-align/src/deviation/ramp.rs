@@ -34,8 +34,8 @@ pub fn deviation_colors(map: &DeviationMap, ramp: &RampSettings) -> Vec<[u8; 4]>
         .collect()
 }
 
-/// Display sRGB color for one deviation value in millimeters. `ramp.tolerance_mm`
-/// is ignored; a non-finite value clamps to a ramp end.
+/// Display opaque sRGB color for one deviation value in millimeters. `ramp.tolerance_mm` is ignored;
+/// a non-finite value clamps to a ramp end; the fields of [`RampSettings`] map the magnitude fraction.
 #[must_use]
 pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     let magnitude = value_mm.abs();
@@ -62,7 +62,7 @@ pub fn ramp_color(value_mm: f64, ramp: &RampSettings) -> [u8; 4] {
     [red, green, blue, 255]
 }
 
-/// Piecewise-linear sRGB lookup in the stop table; a position outside `0..=1` reads the end stops.
+/// Piecewise-linear sRGB lookup in an ascending stop table with at least one stop; positions outside `0..=1` read the end stops.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn sample_ramp(stops: &[(f64, [u8; 3])], position: f64) -> [u8; 3] {
     let mut low = stops[0];

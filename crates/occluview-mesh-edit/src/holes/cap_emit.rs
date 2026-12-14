@@ -14,7 +14,8 @@ use crate::cap_support::{
     rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
     VertexTriangleIncidence,
 };
-use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
+use crate::holes_earclip::ear_clip_cap;
+use crate::holes_walk::vertex_position;
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 
@@ -36,6 +37,18 @@ const MAX_RELAX_SWEEPS: usize = 400;
 pub(super) struct Caps {
     pub(super) indices: Vec<u32>,
     pub(super) vertices: Vec<EditVertex>,
+}
+
+fn push_cap_index(
+    new_indices: &mut Vec<u32>,
+    global: usize,
+) -> Result<(), MeshEditError> {
+    new_indices.push(
+        u32::try_from(global).map_err(|_| MeshEditError::MalformedMesh {
+            reason: "boundary loop vertex index exceeds u32::MAX".to_string(),
+        })?,
+    );
+    Ok(())
 }
 
 pub(super) struct LoopFillContext<'a> {

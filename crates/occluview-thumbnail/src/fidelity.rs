@@ -40,20 +40,26 @@ mod tests {
         FormatKind::Off,
     ];
 
+    fn variant_index(kind: FormatKind) -> usize {
+        match kind {
+            FormatKind::Stl => 0,
+            FormatKind::Ply => 1,
+            FormatKind::Obj => 2,
+            FormatKind::Gltf => 3,
+            FormatKind::Threemf => 4,
+            FormatKind::Off => 5,
+        }
+    }
+
     #[test]
     fn every_kind_table_covers_every_variant() {
-        let every_kind = EVERY_KIND;
-        assert_eq!(every_kind.len(), 6);
-        for kind in [
-            FormatKind::Stl,
-            FormatKind::Ply,
-            FormatKind::Obj,
-            FormatKind::Gltf,
-            FormatKind::Threemf,
-            FormatKind::Off,
-        ] {
-            assert!(every_kind.contains(&kind), "{kind:?}");
+        let mut seen = [false; 6];
+        for kind in EVERY_KIND {
+            let index = variant_index(kind);
+            assert!(!seen[index], "duplicate kind {kind:?}");
+            seen[index] = true;
         }
+        assert!(seen.iter().all(|covered| *covered), "missing variant");
     }
 
     #[test]

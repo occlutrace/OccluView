@@ -3,7 +3,7 @@
 
 #![allow(clippy::expect_used)]
 
-use occluview_update::check_with;
+use occluview_update::{check_with, UpdateError};
 use std::io::Read;
 use std::net::TcpListener;
 use std::sync::mpsc;
@@ -40,7 +40,7 @@ fn the_shipped_update_agent_refuses_to_reach_a_plain_http_manifest() {
          redirect the updater onto it and SECURITY.md's promise is broken"
     );
     assert!(
-        outcome.is_err(),
+        matches!(outcome, Err(UpdateError::Http(_))),
         "and the refusal must surface as an error rather than a silent None"
     );
 }

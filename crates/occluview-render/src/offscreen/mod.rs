@@ -8,10 +8,11 @@ use glam::Vec3;
 use occluview_core::{MeshBuilder, Vertex};
 
 use crate::camera::GpuCamera;
-use crate::contact_texture::{inert_field_texture, white_base};
+use crate::contact_texture::inert_field_texture;
 use crate::error::RenderError;
 use crate::mesh_uniform::GpuMeshUniform;
 use crate::pipeline::Renderer;
+use crate::texture::white_base;
 
 mod adapter;
 mod deadline;

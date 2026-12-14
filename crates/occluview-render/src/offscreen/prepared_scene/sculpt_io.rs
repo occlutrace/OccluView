@@ -108,7 +108,11 @@ impl PreparedScene {
             .write_sculpt_delta(renderer.device(), renderer.queue(), delta, entry.wireframe)
     }
 
-    /// Replace sculpt buffers from the live arrays; `None` on no match or invalid data.
+    /// Replace the vertex and index buffers of the first entry matching
+    /// `topology` from the live sculpt arrays; rebuilds its wireframe rows when
+    /// the entry draws wireframe and resets the wireframe index count otherwise.
+    /// Returns `None` when no entry matches, the entry is not a triangle mesh,
+    /// or the validation rejects the geometry.
     pub fn write_entry_sculpt_geometry(
         &mut self,
         renderer: &Renderer,

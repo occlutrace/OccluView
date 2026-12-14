@@ -38,6 +38,16 @@ fn spec_256() -> ThumbnailSpec {
     }
 }
 
+/// 2x2 RGBA8 with two opaque `(200, 100, 50)` pixels and two transparent black pixels.
+fn transparent_edge_pixels_2x2() -> Vec<u8> {
+    vec![200, 100, 50, 255, 0, 0, 0, 0, 200, 100, 50, 255, 0, 0, 0, 0]
+}
+
+/// 1x1 alpha-weighted downsample of `transparent_edge_pixels_2x2`.
+fn transparent_edge_pixels_1x1() -> Vec<u8> {
+    vec![200, 100, 50, 127]
+}
+
 /// Fully transparent, fully opaque, and visible pixel counts of `spec`-sized RGBA8 output.
 fn thumbnail_alpha_counts(pixels: &[u8], spec: ThumbnailSpec) -> (usize, usize, usize) {
     let pixel_count = usize::from(spec.size_px) * usize::from(spec.size_px);

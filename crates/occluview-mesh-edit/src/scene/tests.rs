@@ -125,6 +125,22 @@ fn cache_reuses_across_material_only_change() {
 }
 
 #[test]
+fn hiding_a_layer_invalidates_the_cached_section() {
+    let mut scene = scene_with(cube());
+    let mut cache = SectionCache::new();
+    let visible = cache.get_or_compute(&scene, xplane(0.5));
+    assert_eq!(visible.per_layer.len(), 1);
+
+    scene.meshes_mut()[0].visible = false;
+    let hidden = cache.get_or_compute(&scene, xplane(0.5));
+    assert!(
+        !Arc::ptr_eq(&visible, &hidden),
+        "visibility change invalidates the cache"
+    );
+    assert!(hidden.per_layer.is_empty());
+}
+
+#[test]
 fn cache_invalidates_on_sculpted_vertices() {
     let scene = scene_with(cube());
     let mut cache = SectionCache::new();

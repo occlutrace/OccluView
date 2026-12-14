@@ -8,6 +8,7 @@ use crate::Rigid;
 
 /// Mask value that excludes a vertex from matching and statistics.
 pub const EXCLUDED: u8 = 1;
+
 /// Mask value that includes a vertex in matching and statistics.
 pub const INCLUDED: u8 = 0;
 
@@ -16,16 +17,17 @@ pub const INCLUDED: u8 = 0;
 pub struct MaskEdit {
     /// Brush center in the posed (world) frame; a non-finite value makes the dab a no-op.
     pub center: DVec3,
-    /// Brush radius in millimeters.
+    /// Brush radius in millimeters; the dab does nothing unless it is finite and positive.
     pub radius_mm: f64,
-    /// True includes vertices inside the brush, false excludes them.
+    /// True clears exclusion for vertices at or inside the brush, false excludes them.
     pub erase: bool,
 }
 
 const VERTICES_PER_CHUNK: usize = 8_192;
 
-/// Applies one dab in the posed frame; returns the changed-vertex count and appends their
-/// indices to `touched` in ascending order. A non-finite or non-positive radius changes nothing.
+/// Applies one dab in the posed frame; appends the indices of changed vertices to
+/// `touched` in ascending order without clearing it, and returns their count. The radius
+/// is inclusive; a non-finite center or radius, or a radius at or below zero, changes nothing.
 pub fn apply_brush(
     mask: &mut [u8],
     positions: &[f32],

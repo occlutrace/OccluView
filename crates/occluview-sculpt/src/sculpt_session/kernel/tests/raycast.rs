@@ -141,13 +141,14 @@ fn stroke_ray_uses_welded_normals_while_public_ray_keeps_the_crease() {
     let wa = (c - b).cross(display_hit - b).dot(face) / area_squared;
     let wb = (a - c).cross(display_hit - c).dot(face) / area_squared;
     let wc = 1.0 - wa - wb;
-    let expected_display = (session.display_n(corners[0]) * wa
-        + session.display_n(corners[1]) * wb
-        + session.display_n(corners[2]) * wc)
+    let raw = &session.tris[triangle as usize * 3..triangle as usize * 3 + 3];
+    let expected_display = (session.display_n(raw[0]) * wa
+        + session.display_n(raw[1]) * wb
+        + session.display_n(raw[2]) * wc)
         .normalize_or_zero();
-    let expected_brush = (session.group_n(session.topology.group_of(corners[0])) * wa
-        + session.group_n(session.topology.group_of(corners[1])) * wb
-        + session.group_n(session.topology.group_of(corners[2])) * wc)
+    let expected_brush = (session.group_n(corners[0]) * wa
+        + session.group_n(corners[1]) * wb
+        + session.group_n(corners[2]) * wc)
         .normalize_or_zero();
     let (brush_hit, brush_normal) = session
         .raycast_visible_for_brush(origin, direction, SculptRayConstraints::default())

@@ -600,3 +600,29 @@ fn the_overlap_allowance_sits_exactly_at_touching_spheres() {
         "past the floor is a miss even for tiny scans"
     );
 }
+
+#[test]
+fn negative_bounds_extent_is_refused_as_non_finite() {
+    let moving = spread();
+    let fixed = posed(&moving);
+    for bounds in [
+        FitBounds {
+            moving_center: centre(&moving),
+            moving_extent: -1.0,
+            fixed_center: centre(&fixed),
+            fixed_extent: 40.0,
+        },
+        FitBounds {
+            moving_center: centre(&moving),
+            moving_extent: 40.0,
+            fixed_center: centre(&fixed),
+            fixed_extent: -1.0,
+        },
+    ] {
+        assert_eq!(
+            fit_pairs(&moving, &fixed, None, &bounds),
+            Err(FitRejection::NonFinite),
+            "a negative bound diagonal cannot validate a pose: {bounds:?}"
+        );
+    }
+}

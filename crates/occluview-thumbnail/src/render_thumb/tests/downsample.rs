@@ -4,9 +4,9 @@ use super::*;
 
 #[test]
 fn supersampled_thumbnail_downsample_preserves_transparent_edge_color() {
-    let pixels = vec![200, 100, 50, 255, 0, 0, 0, 0, 200, 100, 50, 255, 0, 0, 0, 0];
+    let pixels = transparent_edge_pixels_2x2();
     let out = rendering::downsample_rgba_alpha_weighted(&pixels, 2, 1);
-    assert_eq!(out, vec![200, 100, 50, 127]);
+    assert_eq!(out, transparent_edge_pixels_1x1());
 }
 
 #[test]
@@ -21,4 +21,10 @@ fn non_divisible_sizes_and_upscale_return_source_pixels() {
     assert_eq!(rendering::downsample_rgba_alpha_weighted(&odd, 3, 2), odd);
     let small = vec![7_u8; 2 * 2 * 4];
     assert_eq!(rendering::downsample_rgba_alpha_weighted(&small, 2, 4), small);
+}
+
+#[test]
+fn fully_transparent_source_downscales_to_zero_without_dividing_by_zero() {
+    let out = rendering::downsample_rgba_alpha_weighted(&vec![0_u8; 4 * 4 * 4], 4, 1);
+    assert_eq!(out, vec![0_u8; 4]);
 }
