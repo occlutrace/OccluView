@@ -31,7 +31,8 @@ fn information_blocked_by_foreground(
     close_guard_open || pending_replace_open || app_error_open
 }
 
-#[allow(clippy::struct_excessive_bools)]
+// Each flag is an independent dialog or presentation state.
+#[expect(clippy::struct_excessive_bools)]
 pub(super) struct UiState {
     pub(super) repaint_ctx: egui::Context,
     pub(super) scene_report_open: bool,

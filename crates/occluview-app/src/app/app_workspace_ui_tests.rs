@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
 use super::app_test_support::named_scene;
 use super::workspace::commands::SplitSide;
@@ -16,7 +16,7 @@ fn key_event(key: egui::Key) -> egui::Event {
     }
 }
 
-// AccessKit reports f64 bounds for a UI that egui positions in f32 coordinates.
+// AccessKit reports f64 bounds while egui positions widgets in f32.
 #[allow(clippy::cast_possible_truncation)]
 fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     egui::pos2(
@@ -25,6 +25,9 @@ fn accessible_center(bounds: egui::accesskit::Rect) -> egui::Pos2 {
     )
 }
 
+/// Drive the workspace layer of one frame. The toolbar, modal dialogs and GPU
+/// frame rendering are not run; texture deltas are dropped because no texture
+/// manager is installed.
 fn run_frame(
     app: &mut OccluViewApp,
     ctx: &egui::Context,
