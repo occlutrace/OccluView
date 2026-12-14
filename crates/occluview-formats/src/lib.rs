@@ -55,10 +55,10 @@ pub trait FormatReader {
 /// How a reader produces vertex normals.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum MeshShading {
-    /// Fill absent normals and build editing caches.
+    /// Repair absent or unusable normals and compute the principal frame.
     #[default]
     Reconstructed,
-    /// Keep authored normals; skip the editing caches.
+    /// Keep authored normals when any are usable, else smooth; skip the principal frame.
     AsWritten,
 }
 
