@@ -41,7 +41,8 @@ fn centre(points: &[DVec3]) -> DVec3 {
     points.iter().fold(DVec3::ZERO, |sum, point| sum + *point) / count
 }
 
-/// Fit with each mesh on its own points, `extent` millimetres across.
+/// Fit `moving` onto `fixed` with each side's point centroid as its bounds
+/// center and `extent`, in millimeters, as both bounding diagonals.
 fn fit(
     moving: &[DVec3],
     fixed: &[DVec3],

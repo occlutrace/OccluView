@@ -4,14 +4,18 @@
 use glam::DVec3;
 use std::collections::HashMap;
 
+/// Upper bound on lookup-grid cells; the cell size grows until the grid fits.
 const MAX_GRID_CELLS: usize = 4_000_000;
+/// Most steps each triangle edge is cut into when sampling.
 const MAX_SPLIT: usize = 64;
 /// Double area at or below this is treated as no surface.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Point {
+    /// Area-weighted mean position of the patch, in millimeters.
     pub position: DVec3,
+    /// Unit normal of the patch.
     pub normal: DVec3,
     /// Area the patch stands for, in square millimeters.
     pub area: f64,
@@ -339,6 +343,8 @@ impl Cloud {
         best
     }
 
+    /// Visit every representative at or within `radius`, in millimeters, with its
+    /// squared distance; order is unspecified.
     #[allow(clippy::cast_possible_truncation)]
     pub(super) fn within(&self, position: DVec3, radius: f64, mut visit: impl FnMut(u32, f64)) {
         if self.outside(position, radius) {
