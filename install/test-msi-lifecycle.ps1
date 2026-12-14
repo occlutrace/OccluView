@@ -37,7 +37,10 @@ if (-not [Environment]::Is64BitProcess) {
 $supportedExtensions = @("stl", "ply", "obj", "glb", "off")
 # Extensions whose associations and ShellEx keys the installer owns machine-wide.
 $ownedExtensions = @("stl", "ply", "obj", "glb", "off")
+# Empty while every supported extension is owned; the branch below keeps the
+# check for offered-only extensions when one returns.
 $offeredOnlyExtensions = @()
+# Extensions checked to stay unregistered: no ShellEx, preview or OpenWith entry.
 $deferredExtensions = @("gltf", "3mf")
 $formatProgIds = @{
     stl = "MeshFile.STL"
@@ -88,7 +91,11 @@ function Resolve-MsiPath {
     }
 
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    $candidate = Get-ChildItem -Path (Join-Path $repoRoot "dist") -Filter "*.msi" -File |
+    $distDir = Join-Path $repoRoot "dist"
+    if (-not (Test-Path $distDir)) {
+        throw "No MSI found under dist/. Pass -MsiPath explicitly."
+    }
+    $candidate = Get-ChildItem -Path $distDir -Filter "*.msi" -File |
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
     if ($null -eq $candidate) {
