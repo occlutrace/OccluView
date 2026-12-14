@@ -1,5 +1,28 @@
-use super::*;
+use std::collections::VecDeque;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+
 use glam::Vec3;
+use occluview_core::test_support::coarse_ridge_mesh;
+use occluview_core::Vertex;
+use occluview_render::{SculptFaceUpdate, SculptTopologyDelta};
+
+use super::*;
+
+fn queue_face_delta(worker: &SculptWorker, triangle: u32, indices: [u32; 3]) {
+    let pick = worker.state.pick.read().expect("pick state");
+    let delta = SculptTopologyDelta {
+        base_vertex_count: pick.shadow.read().expect("display shadow").len(),
+        appended_vertices: Vec::new(),
+        updated_vertices: Vec::new(),
+        base_index_count: pick.indices.len(),
+        live_index_count: pick.indices.len(),
+        face_updates: vec![occluview_render::SculptFaceUpdate { triangle, indices }],
+        dirty_triangles: vec![triangle as usize],
+    };
+    drop(pick);
+    worker.queue_topology_delta_for_tests(delta);
+}
 
 fn append_triangle_delta(worker: &SculptWorker) -> SculptTopologyDelta {
     let appended = Vertex::at(Vec3::new(0.0, 0.0, 1.0));
@@ -14,7 +37,7 @@ fn append_triangle_delta(worker: &SculptWorker) -> SculptTopologyDelta {
         updated_vertices: Vec::new(),
         base_index_count: 6,
         live_index_count: 9,
-        face_updates: vec![occluview_render::SculptFaceUpdate {
+        face_updates: vec![SculptFaceUpdate {
             triangle: 2,
             indices: [1, 4, 2],
         }],
@@ -53,8 +76,7 @@ fn quiescence_counts_undrained_sparse_and_topology_outputs() {
     let _ = worker.take_update();
     assert!(worker.is_quiescent());
 
-    let delta = append_triangle_delta(&worker);
-    assert_eq!(delta.live_index_count, 9);
+    append_triangle_delta(&worker);
     assert!(!worker.is_quiescent());
     assert!(worker
         .try_take_topology_delta()
