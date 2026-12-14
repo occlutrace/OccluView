@@ -1,8 +1,10 @@
 //! Shared fixtures for the [`crate::deviation`] tests.
 #![allow(clippy::expect_used)]
 
-use super::{deviation, DeviationMap, DeviationSettings, Validity};
-use crate::{CancelFlag, Orientation, Rigid, Soup, SurfaceIndex};
+use occluview_geometry::surface::{CancelFlag, Soup, SurfaceIndex};
+
+use super::{deviation, DeviationMap, DeviationSettings, Orientation, Validity};
+use crate::Rigid;
 
 pub(super) const ZERO_RGBA: [u8; 4] = [49, 111, 216, 255];
 pub(super) const HOT_RGBA: [u8; 4] = [222, 77, 57, 255];
