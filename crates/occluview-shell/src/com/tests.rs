@@ -1,9 +1,12 @@
 use std::sync::atomic::Ordering;
 
-use windows::core::BOOL;
+use windows::core::{BOOL, GUID};
 use windows::Win32::System::Com::IClassFactory;
 
-use super::{SERVER_LOCKS, ThumbnailProvider, com_entry};
+use super::{
+    OCCLUVIEW_PREVIEW_CLSID, OCCLUVIEW_PREVIEW_GUID, OCCLUVIEW_THUMBNAIL_CLSID,
+    OCCLUVIEW_THUMBNAIL_GUID, SERVER_LOCKS, ThumbnailProvider, com_entry,
+};
 
 #[test]
 fn com_entry_returns_the_fallback_when_the_body_panics() {
@@ -12,6 +15,24 @@ fn com_entry_returns_the_fallback_when_the_body_panics() {
 
     let caught = com_entry("test::body_panics", || 0_u32, || panic!("boom"));
     assert_eq!(caught, 0, "a COM entry converts a panic into its fallback");
+}
+
+#[test]
+fn clsid_strings_match_the_guids_the_server_answers() {
+    fn guid_from_clsid(clsid: &str) -> GUID {
+        let digits: String = clsid.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+        GUID::from_u128(u128::from_str_radix(&digits, 16).expect("32 hex digits"))
+    }
+
+    assert_eq!(
+        guid_from_clsid(OCCLUVIEW_THUMBNAIL_CLSID),
+        OCCLUVIEW_THUMBNAIL_GUID
+    );
+    assert_eq!(
+        guid_from_clsid(OCCLUVIEW_PREVIEW_CLSID),
+        OCCLUVIEW_PREVIEW_GUID
+    );
+    assert_ne!(OCCLUVIEW_THUMBNAIL_GUID, OCCLUVIEW_PREVIEW_GUID);
 }
 
 #[test]
