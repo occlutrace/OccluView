@@ -30,7 +30,9 @@ mod error_contract {
             let message = variant.to_string();
             assert!(!message.trim().is_empty(), "empty message for {variant:?}");
             assert!(
-                !message.contains("occlu-") && !message.contains("occlu_"),
+                !message.contains("occluview")
+                    && !message.contains("occlu-")
+                    && !message.contains("occlu_"),
                 "operator message names an internal crate: {message:?}"
             );
         }

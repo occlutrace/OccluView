@@ -691,7 +691,7 @@ sculpt-worker-unavailable = Sculpture indisponible
 sculpt-input-overflow = Trait de sculpture annulé : trop de changements rapides du pinceau. Recommencez le trait.
 sculpt-finishing = Finition du trait…
 sculpt-finishing-history = Finition avant l’historique…
-sculpt-lasso-armed = Lasso armé : clic ou glisser trace ; Entrée, double-clic ou départ ferme
+sculpt-lasso-armed = Lasso armé : clic ou glisser trace ; Entrée, double-clic ou clic sur le point de départ ferme
 sculpt-lasso-off = Lasso désarmé
 sculpt-object-on = Choisir objet : clic pour le prendre entier
 sculpt-object-off = Choisir objet désactivé
@@ -968,7 +968,7 @@ load-units-ambiguous = Unités non vérifiées : le format déclare des mètres 
 load-units-suggest-meters = la taille suggère des mètres, il est donc environ 1000x plus petit qu’il ne devrait
 load-units-suggest-millimeters = la taille suggère des nombres en millimètres, c’est ainsi qu’il a été lu
 load-units-unclear = la taille ne tranche pas ; vérifiez avec une mesure connue
-contact-stats-balance-hover = Aire de contact divisé par la ligne médiane : avant / après la ligne
+contact-stats-balance-hover = Surface de contact divisée par la ligne médiane : avant / après la ligne
 mesh-warning-vertex-alpha = l’alpha des sommets n’a pas été écrit
 load-superseded-parked-open = Une ouverture plus récente attend : répondez d’abord à son invite
 

@@ -222,3 +222,20 @@ fn fit_clip_planes_ignores_a_partially_non_finite_bbox() {
 
     assert_eq!((camera.near, camera.far), planes);
 }
+
+#[test]
+fn fit_clip_planes_keeps_planes_finite_when_the_bbox_radius_overflows() {
+    let bbox = Aabb::from_min_max(Vec3::splat(-1.0e38), Vec3::splat(1.0e38));
+    let mut camera = Camera::default();
+    let planes = (camera.near, camera.far);
+
+    camera.fit_clip_planes_to_bbox(bbox);
+
+    assert!(
+        camera.near.is_finite() && camera.far.is_finite(),
+        "clip planes must stay finite: near={} far={}",
+        camera.near,
+        camera.far
+    );
+    assert_eq!((camera.near, camera.far), planes);
+}

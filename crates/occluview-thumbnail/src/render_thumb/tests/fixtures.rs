@@ -193,7 +193,6 @@ pub(super) fn dense_binary_stl_huge_coordinate_range(min_bytes: usize) -> Vec<u8
 }
 
 /// Zero-area triangles along a line plus non-finite triangles; nothing rasterizes.
-#[allow(clippy::cast_precision_loss)]
 pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     let mut out = vec![0u8; 84];
     let header = b"OccluView all-degenerate STL";

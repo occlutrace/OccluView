@@ -5,22 +5,29 @@ use super::remesh::LocalSurface;
 use super::*;
 use crate::RemeshPolicy;
 
+/// Maximum respace passes per dab.
 const LIVE_RESPACE_PASSES: usize = 2;
+
 /// Settle when the largest accepted move is at most 2% of the target spacing.
 const LIVE_RESPACE_SETTLED_SHARE: f64 = 0.02;
+
 /// Skip a vertex whose pull is at most 5% of the target spacing.
 const LIVE_RESPACE_VERTEX_SETTLED_SHARE: f64 = 0.05;
 
 impl SculptSession {
+    /// Whether live remeshing may run: armed, journal under budget, footprint non-empty.
     pub(super) fn live_topology_open(&self) -> bool {
         self.remesh_armed && self.topo_budget_open && !self.region_points.is_empty()
     }
 
+    /// Split, collapse and flip the footprint under one per-dab operation budget, then
+    /// respace it.
     pub(super) fn isotropic_cycle(&mut self, dab: &Dab, policy: &RemeshPolicy, target: f64) {
         if !self.live_topology_open() || !(target > 0.0) {
             return;
         }
         let tolerance = Self::tolerance_for_target_mm(target);
+        // Split and collapse each get up to a third of the per-dab budget; flip takes the rest.
         let share = policy.max_operations_per_dab / 3;
         let mut journal = std::mem::take(&mut self.topo_journal);
         self.begin_op_stage(share);
@@ -66,6 +73,8 @@ impl SculptSession {
     }
 
     #[allow(clippy::too_many_lines)]
+    /// Respace the footprint for up to two passes; each accepted vertex lands on the
+    /// local star it replaces.
     fn respace_dab(&mut self, target_mm: f64, tolerance: f64, journal: &mut TopoJournal) {
         if self.region_points.is_empty() {
             return;

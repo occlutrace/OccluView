@@ -355,6 +355,8 @@ impl SculptSession {
             && self.topology.neighbors(existing).contains(&b)
     }
 
+    /// Split footprint edges longer than the dab target, longest first, within the
+    /// per-dab operation and journal budgets; minted groups join the footprint.
     #[allow(clippy::too_many_lines)]
     pub(super) fn split_footprint_edges(
         &mut self,
@@ -369,7 +371,8 @@ impl SculptSession {
         if target <= 1e-9 {
             return;
         }
-        // The stroke ceiling re-arms per stroke, so the session ceiling also applies.
+        // Groups retired before this stroke stay in the array; offset them so growth
+        // counts only live groups added since stroke start.
         let stroke_base = journal.base_groups.saturating_sub(self.stroke_retired_base);
         if policy.remaining_group_growth(
             self.live_group_count(),
@@ -432,7 +435,7 @@ impl SculptSession {
                     {
                         continue;
                     }
-                    // The shared topology budget is tested once per sweep.
+                    // The budget is checked before each split; only the length test runs in this scan.
                     let length = (self.group_v(group) - self.group_v(neighbor)).length();
                     if !policy.should_split(length, target) {
                         continue;

@@ -1,9 +1,10 @@
 //! Mesh data model: vertices, triangle indices, an optional texture, and the
-//! lazily built bounds, principal frame and picking tree that travel with it.
+//! bounds, principal frame and lazily built picking tree cached with them.
 //!
 //! File parsing, GPU upload and rendering live in other crates. Triangle meshes
-//! built through [`Mesh::new`] get missing or flat normals repaired here in
-//! `normals`; point clouds keep the normals they arrived with.
+//! built through [`Mesh::new`] get absent normals filled and, when every normal is
+//! usable, a mostly flat facet field on a large mesh smoothed in `normals`; point
+//! clouds keep the normals they arrived with.
 
 mod builder;
 mod bvh;
@@ -36,6 +37,7 @@ pub use texture::MeshTexture;
 pub use vertex::Vertex;
 
 static NEXT_MESH_TOPOLOGY_ID: AtomicU64 = AtomicU64::new(1);
+
 static NEXT_MESH_GEOMETRY_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy)]
@@ -96,7 +98,7 @@ impl<'a> LiveRayPick<'a> {
     }
 }
 
-/// Triangle mesh or point cloud with lazily built bounds, principal frame and BVH.
+/// Triangle mesh or point cloud with cached bounds and principal frame, plus a lazy picking tree.
 #[derive(Clone, Debug)]
 pub struct Mesh {
     name: Option<String>,
@@ -104,7 +106,8 @@ pub struct Mesh {
     /// Indices into `vertices`; length is a multiple of 3.
     indices: Vec<u32>,
     has_vertex_colors: bool,
-    /// True when the source supplies UVs, including an all-zero channel.
+    /// True when any vertex has a nonzero texture coordinate, or the builder was
+    /// told the source declares a UV channel (even an all-zero one).
     has_uvs: bool,
     kind: MeshKind,
     texture: Option<MeshTexture>,
@@ -159,8 +162,10 @@ impl Mesh {
         }
     }
 
-    /// Build an editable triangle mesh. Normals are repaired for editing: missing
-    /// ones are filled and flat facet normals replaced.
+    /// Build an editable triangle mesh. When the index list is non-empty, normals
+    /// are repaired for editing: absent ones are filled, usable ones normalized and
+    /// coincident ones averaged. When every normal is usable, a mostly flat facet
+    /// field on a mesh above 100 vertices is smoothed.
     ///
     /// # Errors
     /// [`CoreError::IndexCountNotMultipleOfThree`] when the index count is not a
@@ -218,7 +223,8 @@ impl Mesh {
     }
 
     /// Build a render-only triangle mesh: no principal frame is computed, and
-    /// normals are kept as authored unless no vertex has a usable one.
+    /// normals are kept as authored unless the index list is non-empty and no
+    /// vertex has a usable normal.
     ///
     /// # Errors
     /// Same shape errors as [`Mesh::new`].
@@ -300,7 +306,8 @@ impl Mesh {
         self.has_vertex_colors
     }
 
-    /// True when the source supplies UVs, including an all-zero channel.
+    /// True when any vertex has a nonzero texture coordinate, or the builder was
+    /// told the source declares a UV channel (even an all-zero one).
     #[inline]
     #[must_use]
     pub fn has_uvs(&self) -> bool {
@@ -366,7 +373,7 @@ impl Mesh {
         Aabb::enclose_points(self.vertices.iter().map(|v| Vec3::from_array(v.position)))
     }
 
-    /// Enclosing box read through the shared cache, equal to [`Mesh::bbox`].
+    /// Alias of [`Mesh::bbox`]: computes the box on first use and shares it with clones.
     #[must_use]
     pub fn bbox_cached(&self) -> Aabb {
         self.bbox()

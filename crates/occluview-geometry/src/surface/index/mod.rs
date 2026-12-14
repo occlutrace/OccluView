@@ -354,8 +354,10 @@ impl SurfaceIndex {
             Ok(()) => QueryOutcome::Complete(hit),
             Err(reason) => {
                 // Only an index-level control records stops for later `nearest` calls;
-                // the per-query test cap returns `WorkLimit` without stopping it.
-                if self.query_control.is_some() && reason != GeometryStop::WorkLimit {
+                // a per-query test cap or a query-local numerical failure stays local.
+                if self.query_control.is_some()
+                    && !matches!(reason, GeometryStop::WorkLimit | GeometryStop::Numerical)
+                {
                     scratch.control.stop(reason);
                 }
                 QueryOutcome::Interrupted { best: hit, reason }
@@ -416,7 +418,7 @@ impl SurfaceIndex {
         for ring in self.first_ring(query.home)..=query.rings() {
             traversal.control.charge_operations(1)?;
             let ceiling = traversal.best.map_or(query.limit_sq, |found| found.distance_sq);
-            if self.ring_floor(&query, ring) > ceiling {
+            if self.ring_floor(&query, ring) > ceiling + 32. * f64::EPSILON * ceiling.max(1.) {
                 break;
             }
             self.visit_ring(&query, ring, traversal)?;
@@ -548,7 +550,9 @@ impl SurfaceIndex {
         traversal: &mut Traversal<'_>,
     ) -> Result<(), GeometryStop> {
         let ceiling = traversal.best.map_or(query.limit_sq, |found| found.distance_sq);
-        if self.cell_distance_squared(query.point, cell) > ceiling {
+        if self.cell_distance_squared(query.point, cell)
+            > ceiling + 32. * f64::EPSILON * ceiling.max(1.)
+        {
             return Ok(());
         }
         let Some(bucket) = self.items.get(bucket.start as usize..bucket.end as usize) else {

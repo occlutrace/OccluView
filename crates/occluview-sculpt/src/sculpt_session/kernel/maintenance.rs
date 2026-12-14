@@ -1,5 +1,5 @@
 //! Per-dab upkeep of ray buckets, step budgets, normal caches and the dirty list.
-//! Also holds the group-area and position-based normal helpers used at open and before respace.
+//! Also holds the group-area pass used at open and the position-based normal refresh run before respace.
 
 use super::*;
 
@@ -7,7 +7,8 @@ use super::*;
 const NO_FACE_SLOT: u32 = u32::MAX;
 
 impl SculptSession {
-    /// Post-dab upkeep bounded to the dab footprint; returns the dirty vertex groups.
+    /// Post-dab upkeep bounded to the dab footprint; returns the sorted vertex ids
+    /// in and around the footprint whose normals were refreshed.
     pub(super) fn after_dab_maintenance(&mut self) -> Vec<u32> {
         let mut changed = std::mem::take(&mut self.region_candidates);
         changed.clear();

@@ -2,6 +2,7 @@ use crate::mesh::Mesh;
 
 /// Warm Type IV stone; default RGBA multiplier for untextured scans.
 pub const DEFAULT_UNTEXTURED_MESH_TINT: [f32; 4] = [0.82, 0.68, 0.42, 1.0];
+
 /// Neutral white; default RGBA multiplier for colored or textured meshes.
 pub const DEFAULT_COLORED_MESH_TINT: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 

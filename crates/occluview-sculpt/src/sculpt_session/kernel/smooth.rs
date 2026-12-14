@@ -126,7 +126,8 @@ impl SculptSession {
         weighted: &[(u32, f64)],
         feature_size_mm: f64,
     ) -> Vec<(u32, DVec3)> {
-        // Smooth changes shape only; tangential motion belongs to live remesh.
+        // A non-crease target keeps only its normal component; tangential
+        // motion belongs to live remesh.
         let travel_scale = SMOOTH_STROKE_TRAVEL_SHARE * feature_size_mm;
         let mut travel_weight: crate::hash::FxHashMap<u32, f64> =
             crate::hash::FxHashMap::default();

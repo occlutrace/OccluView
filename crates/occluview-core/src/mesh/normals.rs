@@ -1,9 +1,9 @@
 use glam::Vec3;
+use rayon::prelude::*;
+
 use occluview_geometry::{accumulate_smooth_normals, average_duplicate_normal_group};
 #[cfg(test)]
 use occluview_geometry::{DUPLICATE_NORMAL_DOT, MAX_PAIRWISE_DUPLICATE_GROUP};
-use rayon::prelude::*;
-
 // Shared with `occluview-mesh-edit` so one key decides which vertices share a normal.
 use occluview_geometry::coincident_position_key as position_key;
 
@@ -42,8 +42,8 @@ pub(super) fn repair_missing_normals(vertices: &mut [Vertex], indices: &[u32]) {
         .iter()
         .all(|vertex| normal_is_usable(vertex.normal))
     {
-        // STL writers emit one flat normal per facet; replace it when more than a
-        // quarter of the vertices sit more than about 32 degrees off the smoothed field.
+        // STL writers emit one flat normal per facet; above 100 vertices, replace
+        // it when over a quarter sit more than about 32 degrees off the smoothed field.
         if vertices.len() > 100 {
             let smooth = smooth_normals(vertices, indices);
             let mut disagree = 0usize;
@@ -100,9 +100,9 @@ fn smooth_normals(vertices: &[Vertex], indices: &[u32]) -> Vec<Vec3> {
     })
 }
 
-/// Average the normals of vertices that share a position key, in place.
-/// Each key run is averaged into its own slot slice; a zero slot keeps the
-/// member's own normal. Runs are independent, so they average in parallel.
+/// Normalize every usable normal and average the normals of vertices that share
+/// a position key, in place. Neighbors within the shared direction threshold are
+/// averaged; an over-split group and a zero slot keep the member's own direction.
 fn smooth_duplicate_position_normals(vertices: &mut [Vertex]) {
     if vertices.is_empty() {
         return;

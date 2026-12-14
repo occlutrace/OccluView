@@ -1,4 +1,10 @@
-//! One dab: prepare, deform, remesh, then maintain rows, budgets and normals.
+//! One dab of a stroke: prepare the footprint, run the brush solver, remesh and
+//! run per-dab maintenance.
+//!
+//! Stage modules: `smooth`, `clay` and `relax` run the brush; `densify`,
+//! `remesh` and `isotropic` edit topology; `maintenance` refreshes derived data;
+//! `dose` holds the strength law, `path` the swept-dab support, and
+//! `topology_journal` with `topology_rows` the journal and adjacency rows.
 
 use super::*;
 use occluview_geometry::closest_point_on_triangle;
@@ -21,10 +27,6 @@ pub use topology_journal::{TopoJournal, TopoSlice};
 pub(super) use remesh::input_spacing_mm;
 
 use dose::{compounded_share, layer_depth_mm, smooth_rate};
-
-/// Minimum item count before a loop switches to the parallel path.
-#[cfg(feature = "parallel")]
-pub(crate) const PAR_FLOOR: usize = 8192;
 
 /// Grid cells across one brush radius.
 const CELLS_PER_BRUSH_RADIUS: f64 = 4.0;

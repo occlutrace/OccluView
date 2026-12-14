@@ -16,12 +16,15 @@ use super::loading::{
 use super::outcome::{
     thumbnail_attempt_for_file_worker_outcome, thumbnail_attempt_for_job_outcome,
 };
-use super::preflight::{path_has_supported_thumbnail_extension, prepare_file_thumbnail_render};
+use super::preflight::{
+    FileThumbnailPreflightError, path_has_supported_thumbnail_extension,
+    prepare_file_thumbnail_render,
+};
 #[cfg(test)]
 use super::tests::support::notify_thumbnail_file_cache_changed;
 use super::{
-    DEFAULT_THUMBNAIL_TIMEOUT, FileThumbnailPreflightError, MAX_THUMBNAIL_FILE_BYTES,
-    ThumbnailAttempt, ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
+    DEFAULT_THUMBNAIL_TIMEOUT, MAX_THUMBNAIL_FILE_BYTES, ThumbnailAttempt,
+    ThumbnailFileCacheKey, ThumbnailFileContentKey, ThumbnailFileMetadata,
     ThumbnailJobOutcome, ThumbnailJobProgress, ThumbnailRenderRequest, ThumbnailRequestKey, cache,
     render_coalesced_thumbnail_by, rendering, thumbnail_background_key, thumbnail_file_cache,
     thumbnail_file_content_cache, thumbnail_file_content_key, run_thumbnail_job_by_deadline,

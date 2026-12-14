@@ -45,3 +45,54 @@ fn live_geometry_queries_reject_short_vertices_and_malformed_indices() {
         .triangle_normal_local_with_geometry(&flat, &[0, 1, 2], 0)
         .is_none());
 }
+
+#[test]
+fn an_out_of_range_dirty_triangle_index_is_ignored() {
+    let mesh = Mesh::new(
+        None,
+        vec![
+            Vertex::at(Vec3::ZERO),
+            Vertex::at(Vec3::X),
+            Vertex::at(Vec3::Y),
+        ],
+        vec![0, 1, 2],
+    )
+    .expect("valid mesh");
+    mesh.warm_bvh();
+    let live = mesh.vertices().to_vec();
+    let hit = mesh.pick_ray_local_with_vertices(
+        LiveRayPick::new(
+            &live,
+            &[usize::MAX / 3],
+            Vec3::new(10.0, 10.0, 10.0),
+            Vec3::X,
+        ),
+        |_| true,
+    );
+    assert!(hit.is_none(), "an out-of-range dirty index must be skipped");
+}
+
+/// Two unit right triangles, the second 1 mm above the first.
+fn stacked_triangles() -> Mesh {
+    let mut vertices = Vec::new();
+    for z in [0.0, 1.0] {
+        for position in [
+            Vec3::new(0.0, 0.0, z),
+            Vec3::new(1.0, 0.0, z),
+            Vec3::new(0.0, 1.0, z),
+        ] {
+            vertices.push(Vertex::at(position));
+        }
+    }
+    Mesh::new(None, vertices, vec![0, 1, 2, 3, 4, 5]).expect("valid mesh")
+}
+
+#[test]
+fn the_nearest_of_two_hit_triangles_wins() {
+    let mesh = stacked_triangles();
+    let (triangle, point) = mesh
+        .pick_ray_local(Vec3::new(0.25, 0.25, 10.0), -Vec3::Z, |_| true)
+        .expect("both triangles are hit");
+    assert_eq!(triangle, 1, "the upper triangle is nearer the ray origin");
+    assert!((point.z - 1.0).abs() < 1e-5, "hit at {point:?}");
+}

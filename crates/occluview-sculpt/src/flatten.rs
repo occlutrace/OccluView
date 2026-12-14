@@ -1,4 +1,4 @@
-//! Flatten (Minus) dab displacement; selection, protection and undo belong to the caller.
+//! Flatten dab displacement; selection, protection and undo belong to the caller.
 
 use glam::DVec3;
 

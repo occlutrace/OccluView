@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use glam::DVec3;
 
 use super::clip::{ClipProvenance, LineageKey};
-use super::planar_cap::{triangulate_regions, triangulate_regions_best_effort};
+use super::planar_cap::{triangulate_regions, triangulate_regions_best_effort, CapPlan};
 use super::rims::{
     build_closed_cut_loops_with_provenance, build_cut_loops_with_provenance, CutLoop,
 };
@@ -56,7 +56,7 @@ pub(super) fn cap_surface_part_best_effort_with_provenance(
 }
 
 fn cap_open_part_from_loops(
-    mut mesh: MeshEditBuffers,
+    mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,
     provenance: Option<&ClipProvenance>,
     expected_normal: DVec3,
@@ -68,18 +68,14 @@ fn cap_open_part_from_loops(
     }
     let rings = loop_vertices(&loops);
     let plan = triangulate_regions(&mesh, &rings, expected_normal)?;
-    apply_cut_rim_aliases(&mut mesh, &loops, &plan.accepted_loop_indices, provenance)?;
-    mesh.indices.extend(plan.indices);
-    crate::attributes::remove_unreferenced_vertices(&mut mesh)?;
-    recompute_all_normals(&mut mesh.vertices, &mesh.indices)?;
-    Ok((mesh, plan.accepted_loop_indices.len()))
+    apply_cap_plan(mesh, &loops, plan, provenance)
 }
 
 /// Cap every region whose rims project and nest cleanly; a region that cannot be
 /// triangulated is skipped, but an empty result, a containment error or a bounds
 /// failure fails the whole part.
 fn cap_open_part_from_loops_best_effort(
-    mut mesh: MeshEditBuffers,
+    mesh: MeshEditBuffers,
     loops: Vec<CutLoop>,
     provenance: Option<&ClipProvenance>,
     expected_normal: DVec3,
@@ -96,11 +92,25 @@ fn cap_open_part_from_loops_best_effort(
         &rejected_geometry,
         expected_normal,
     )?;
-    apply_cut_rim_aliases(&mut mesh, &loops, &plan.accepted_loop_indices, provenance)?;
-    mesh.indices.extend(plan.indices);
+    apply_cap_plan(mesh, &loops, plan, provenance)
+}
+
+/// Apply an accepted cap plan and return the part with its capped rim count.
+fn apply_cap_plan(
+    mut mesh: MeshEditBuffers,
+    loops: &[CutLoop],
+    plan: CapPlan,
+    provenance: Option<&ClipProvenance>,
+) -> Result<(MeshEditBuffers, usize), BridgeSplitError> {
+    let CapPlan {
+        indices,
+        accepted_loop_indices,
+    } = plan;
+    apply_cut_rim_aliases(&mut mesh, loops, &accepted_loop_indices, provenance)?;
+    mesh.indices.extend(indices);
     crate::attributes::remove_unreferenced_vertices(&mut mesh)?;
     recompute_all_normals(&mut mesh.vertices, &mesh.indices)?;
-    Ok((mesh, plan.accepted_loop_indices.len()))
+    Ok((mesh, accepted_loop_indices.len()))
 }
 
 #[cfg(test)]

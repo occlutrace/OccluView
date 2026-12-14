@@ -3,7 +3,7 @@
 #![allow(clippy::panic)]
 
 #[cfg(unix)]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
@@ -14,21 +14,17 @@ pub(crate) const SIZE: u16 = 64;
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
 /// Create a private runtime dir and export it as `XDG_RUNTIME_DIR` when unset.
+///
+/// A pre-existing symlink at the path is refused before anything is created or
+/// chmodded.
 pub(crate) fn ensure_test_runtime_dir() {
     #[cfg(unix)]
     {
         static RUNTIME_DIR: OnceLock<PathBuf> = OnceLock::new();
+        let dir = std::env::temp_dir().join("occluview-wgpu-runtime");
+        refuse_symlinked_runtime_dir(&dir);
         let runtime_dir = RUNTIME_DIR.get_or_init(|| {
-            let dir = std::env::temp_dir().join("occluview-wgpu-runtime");
-            std::fs::create_dir_all(&dir)
-                .unwrap_or_else(|error| panic!("create test runtime dir: {error}"));
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-
-                std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
-                    .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
-            }
+            create_private_runtime_dir(&dir);
             dir
         });
 
@@ -36,6 +32,28 @@ pub(crate) fn ensure_test_runtime_dir() {
             std::env::set_var("XDG_RUNTIME_DIR", runtime_dir);
         }
     }
+}
+
+/// Refuse a symlink at `dir` so the create and chmod below cannot follow it.
+#[cfg(unix)]
+fn refuse_symlinked_runtime_dir(dir: &Path) {
+    if std::fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
+        panic!("{dir:?} is a symlink; refusing to use it as the test runtime dir");
+    }
+}
+
+/// Create `dir` with mode `0o700` from the start.
+#[cfg(unix)]
+fn create_private_runtime_dir(dir: &Path) {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)
+        .unwrap_or_else(|error| panic!("create test runtime dir: {error}"));
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+        .unwrap_or_else(|error| panic!("set test runtime dir permissions: {error}"));
 }
 
 pub(crate) fn gpu_test_lock() -> MutexGuard<'static, ()> {
@@ -84,5 +102,36 @@ pub(crate) fn identity_uniform(tint: [f32; 4], opacity: f32) -> GpuMeshUniform {
         show_texture: 1,
         measured_map: 0,
         ..GpuMeshUniform::identity()
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    #![allow(clippy::expect_used)]
+
+    use super::refuse_symlinked_runtime_dir;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_symlinked_test_runtime_dir_is_refused_without_touching_the_target() {
+        let unique = format!("occluview-runtime-symlink-{}", std::process::id());
+        let victim = std::env::temp_dir().join(format!("{unique}-victim"));
+        let link = std::env::temp_dir().join(format!("{unique}-link"));
+        std::fs::create_dir_all(&victim).expect("create victim dir");
+        std::fs::set_permissions(&victim, std::fs::Permissions::from_mode(0o750))
+            .expect("set victim mode");
+        std::os::unix::fs::symlink(&victim, &link).expect("create symlink");
+
+        let outcome = std::panic::catch_unwind(|| refuse_symlinked_runtime_dir(&link));
+        let mode = std::fs::metadata(&victim)
+            .expect("read victim metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_dir(&victim);
+
+        assert!(outcome.is_err(), "a symlinked runtime dir must be refused");
+        assert_eq!(mode, 0o750, "the symlink target must keep its mode");
     }
 }
