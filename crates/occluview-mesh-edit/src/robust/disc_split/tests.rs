@@ -561,7 +561,6 @@ fn operator_kerf_and_disc_bounds_remain_valid_and_precise() {
     let mut mesh = empty_mesh();
     append_box(&mut mesh, [-1.0; 3], [1.0; 3]);
     let prepared = prepare_robust_solid(&mesh).expect("prepared box");
-    // Mirrors the app slider bounds: kerf 0.01 to 1.0 mm, disc radius up to 60 mm.
     for (kerf_mm, radius_mm) in [(0.01, 4.0), (1.0, 60.0)] {
         let disc = SeparatorDisc {
             center: [0.0; 3],
