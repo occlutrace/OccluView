@@ -5,6 +5,7 @@
     clippy::expect_used
 )]
 
+use super::test_support::{densifying_stroke, layer_mesh};
 use crate::app::align::display::AlignOverlay;
 use crate::app::app_test_support::test_app;
 use crate::app::OccluViewApp;
@@ -44,15 +45,6 @@ fn a_stroke_that_moves_geometry() -> BrushStroke {
     BrushStroke {
         center: [0.0, 0.0, 4.0],
         radius_mm: 3.0,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    }
-}
-
-fn densifying_stroke() -> BrushStroke {
-    BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
         strength: 1.0,
         view_dir: [0.0, 0.0, -1.0],
     }
@@ -102,20 +94,6 @@ fn app_with_a_sculpt_worker(name: &str) -> (OccluViewApp, SceneMeshId) {
     app.workspace.scenes[0].tools.sculpt.armed = Some(SculptToolKind::AddRemove);
     app.workspace.scenes[0].tools.sculpt.worker = Some(worker_for(&base, layer_id));
     (app, layer_id)
-}
-
-fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
-    app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .meshes()
-        .iter()
-        .find(|entry| entry.id() == layer_id)
-        .expect("the layer")
-        .mesh
-        .clone()
 }
 
 fn pump_sculpt_worker(app: &mut OccluViewApp) {

@@ -1,5 +1,6 @@
 #![allow(clippy::expect_used)]
 
+use super::test_support::{densifying_stroke, layer_mesh};
 use crate::app::OccluViewApp;
 use crate::app::app_test_support::test_app;
 use crate::sculpt::sculpt_kernel::{BrushMode, BrushSession, BrushStroke};
@@ -13,15 +14,6 @@ use occluview_render::PreparedSceneTopology;
 use std::collections::VecDeque;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
-
-fn densifying_stroke() -> BrushStroke {
-    BrushStroke {
-        center: [0.0, 0.0, 4.0],
-        radius_mm: 3.5,
-        strength: 1.0,
-        view_dir: [0.0, 0.0, -1.0],
-    }
-}
 
 fn additive_stroke() -> BrushStroke {
     BrushStroke {
@@ -147,20 +139,6 @@ fn lay_dab_mid_stroke(app: &mut OccluViewApp, stroke: BrushStroke, mode: BrushMo
         assert!(worker.try_apply(stroke, mode), "the dab must be queued");
     }
     pump_until_quiescent(app);
-}
-
-fn layer_mesh(app: &OccluViewApp, layer_id: SceneMeshId) -> Arc<Mesh> {
-    app.workspace.scenes[0]
-        .document
-        .scene
-        .as_ref()
-        .expect("a scene")
-        .meshes()
-        .iter()
-        .find(|entry| entry.id() == layer_id)
-        .expect("the layer")
-        .mesh
-        .clone()
 }
 
 fn layer_id_of(app: &OccluViewApp) -> SceneMeshId {

@@ -1,4 +1,4 @@
-//! Sculpt session preparation and teardown.
+//! Sculpt session preparation, teardown, and modified-wheel brush settings.
 
 use std::sync::Arc;
 
@@ -12,6 +12,9 @@ use eframe::egui;
 use occluview_core::SceneMeshId;
 
 impl SceneContext<'_> {
+    /// Ensures a worker session: `true` when one is ready; otherwise starts preparation
+    /// and returns `false` until it lands. A stale index, a mismatched layer, an unsculptable
+    /// mesh, or a transform that is not a positive uniform scale also returns `false`.
     pub(super) fn ensure_sculpt_session_for_layer(
         &mut self,
         scene: &Arc<occluview_core::Scene>,
@@ -44,7 +47,8 @@ impl SceneContext<'_> {
             .queue_preparation(Arc::clone(scene), index)
     }
 
-    /// Prepare the active edit layer in the background before the first brush press.
+    /// Prepares the edit layer in the background before the first brush press, falling
+    /// back to the only sculptable layer when no session layer resolves.
     pub(in crate::app) fn prepare_armed_sculpt_session(&mut self) {
         let Some(scene) = self.document.scene.clone() else {
             return;
@@ -93,6 +97,8 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Installs a finished preparation when it still matches the open scene and session,
+    /// otherwise drops pending presses. A failure is shown in the status line.
     pub(in crate::app) fn poll_sculpt_preparation(&mut self, ctx: &egui::Context) {
         let Some(result) = self.tools.sculpt.poll_preparation() else {
             return;
@@ -127,6 +133,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Stroke-in-flight marker read by the save, export, close, and scene-load guards.
     pub(in crate::app) fn sculpt_has_live_work(&self) -> bool {
         self.document.unsaved_sculpt_stroke
     }
@@ -141,6 +148,7 @@ impl SceneContext<'_> {
         }
     }
 
+    /// Drops the worker and the stroke marker, then invalidates sculpt topology.
     pub(super) fn invalidate_sculpt_session_silent(&mut self) {
         self.document.unsaved_sculpt_stroke = false;
         // Drop workers prepared from the pre-edit scene so a stale result cannot activate.
@@ -148,7 +156,9 @@ impl SceneContext<'_> {
         self.render.invalidation.sculpt_topology_changed();
     }
 
-    /// Shift/Ctrl + wheel resizes or re-intensifies the brush. Returns true when consumed.
+    /// Ctrl + wheel changes strength, Shift + wheel changes the radius; Ctrl wins when
+    /// both are held. Returns `true` when the gesture is consumed, including while a
+    /// finishing stroke owns the wheel.
     pub(in crate::app) fn adjust_sculpt_brush_from_wheel(
         &mut self,
         ctx: &egui::Context,

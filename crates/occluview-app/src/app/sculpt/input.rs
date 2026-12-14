@@ -46,6 +46,7 @@ impl SculptRaySample {
     }
 }
 
+/// Shift, and Control or Command folded into one flag.
 pub(super) fn modifier_flags(modifiers: egui::Modifiers) -> (bool, bool) {
     (modifiers.shift, modifiers.ctrl || modifiers.command)
 }
@@ -103,6 +104,8 @@ pub(super) enum SculptSampleAdmission {
     Overflow,
 }
 
+/// Pairs each pointer event with the modifier state in force at that point. Without a
+/// `ModifiersChanged` event the frame's final modifiers seed the sequence.
 pub(super) fn collect_sculpt_pointer_events(
     events: &[egui::Event],
     previous_modifiers: egui::Modifiers,
