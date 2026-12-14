@@ -329,6 +329,8 @@ fn validate(
     Ok(None)
 }
 
+/// Normalized quaternion with the first nonzero of w, z, y, x made positive and the
+/// translation kept; zero rotation becomes identity with `InvalidSeed`, non-finite unchanged.
 fn canonical_seed(seed: Rigid, reasons: &mut Vec<EvidenceReason>) -> Rigid {
     let q = seed.rotation.to_array();
     if !q.iter().all(|value| value.is_finite()) {
