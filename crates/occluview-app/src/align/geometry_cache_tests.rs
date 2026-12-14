@@ -1,9 +1,10 @@
 #![allow(clippy::expect_used, clippy::float_cmp)]
 
-use super::{transform_key, AlignGeometry, PaintedVertexCache, SLOTS};
 use glam::{Affine3A, Vec3};
-use occluview_core::test_support::simple_triangle_mesh;
-use occluview_core::SceneMesh;
+
+use occluview_core::{test_support::simple_triangle_mesh, SceneMesh};
+
+use super::{transform_key, AlignGeometry, PaintedVertexCache, SLOTS};
 
 #[test]
 fn unchanged_geometry_is_handed_out_without_being_rebuilt() {

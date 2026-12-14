@@ -2,9 +2,11 @@
 
 #![allow(clippy::expect_used)]
 
-use super::{Markings, AlignSide, AutomaticKeep, MarkedMesh, MaskIdentity, MaskCommand};
 use glam::DVec3;
+
 use occluview_align::{MaskEdit, Rigid, EXCLUDED, INCLUDED};
+
+use super::{AlignSide, AutomaticKeep, MaskCommand, MarkedMesh, MaskIdentity, Markings};
 
 const SUBJECT: u64 = 7;
 
