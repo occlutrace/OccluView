@@ -31,6 +31,10 @@ pub struct ThumbnailJobReservation {
 }
 
 /// Reserve one bounded stream thumbnail job for a prepared render request.
+///
+/// Returns `None` when no lane frees up before `request.response_deadline()`, including
+/// a deadline that has already passed; no render is queued and the caller answers the
+/// request itself.
 #[must_use]
 pub fn reserve_thumbnail_stream_job_for_request(
     request: ThumbnailRenderRequest,
