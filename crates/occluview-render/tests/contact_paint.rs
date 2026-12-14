@@ -35,6 +35,7 @@ const SAMPLE_ROW: usize = HEIGHT / 2;
 // Stop colors are copied into the uniform table by hand: the render crate
 // itself has no contact dependency, and only this test reads that crate.
 
+/// A stop is `(position mm, Oklab L, a, b)`; index 0 is the signed field position.
 const TOUCH_STOP_OKLAB: [f32; 4] = [0.0, 0.488_198_3, -0.021_281_0, -0.216_120_2];
 /// Expected sRGB of `TOUCH_STOP_OKLAB`.
 const TOUCH_STOP_SRGB: [u8; 3] = [29, 78, 216];

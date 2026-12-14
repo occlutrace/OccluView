@@ -14,7 +14,8 @@ use occluview_render::{GpuCamera, GpuMeshUniform, RenderDeadline, ThumbnailSpec}
 pub(crate) const SIZE: u16 = 64;
 pub(crate) const DARK_TEST_BACKGROUND: [f64; 4] = [0.039, 0.039, 0.039, 1.0];
 
-/// Create a private runtime dir and export it as `XDG_RUNTIME_DIR` when unset.
+/// On Unix, create a private runtime dir and export it as `XDG_RUNTIME_DIR`
+/// when unset; other platforms do nothing.
 ///
 /// A pre-existing symlink at the path is refused before anything is created or
 /// chmodded.

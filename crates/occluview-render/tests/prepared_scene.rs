@@ -312,31 +312,25 @@ fn renderer_from_shared_handles(owner: &Renderer) -> Renderer {
     .expect("renderer from shared device and queue")
 }
 
-fn backend_from_name(name: &str) -> Option<wgpu::Backend> {
-    match name.trim().to_ascii_lowercase().as_str() {
-        "noop" => Some(wgpu::Backend::Noop),
-        "vulkan" => Some(wgpu::Backend::Vulkan),
-        "metal" => Some(wgpu::Backend::Metal),
-        "dx12" => Some(wgpu::Backend::Dx12),
-        "gl" => Some(wgpu::Backend::Gl),
-        "webgpu" => Some(wgpu::Backend::BrowserWebGpu),
-        _ => None,
-    }
+/// Parse `WGPU_BACKEND` the way wgpu does: a comma-separated backend list.
+fn backends_from_env_value(value: &str) -> Option<wgpu::Backends> {
+    let backends = wgpu::Backends::from_comma_list(value);
+    (!backends.is_empty()).then_some(backends)
 }
 
 fn assert_adapter_matches_test_environment(device: &wgpu::Device) {
     let info = device.adapter_info();
     if let Ok(expected) = std::env::var("WGPU_BACKEND") {
         if !expected.trim().is_empty() {
-            let expected_backend = backend_from_name(&expected);
+            let expected_backends = backends_from_env_value(&expected);
             assert!(
-                expected_backend.is_some(),
-                "unsupported WGPU_BACKEND test expectation {expected:?}; supported names: noop, vulkan, metal, dx12, gl, webgpu"
+                expected_backends.is_some(),
+                "WGPU_BACKEND={expected:?} selects no known backend; use wgpu's comma-separated backend names"
             );
-            let expected_backend =
-                expected_backend.expect("the supported backend expectation was checked above");
-            assert_eq!(
-                info.backend, expected_backend,
+            let expected_backends =
+                expected_backends.expect("the backend expectation was checked above");
+            assert!(
+                expected_backends.contains(wgpu::Backends::from(info.backend)),
                 "WGPU_BACKEND={expected:?} is a test expectation, but the production renderer selected backend {:?} on adapter {:?}",
                 info.backend, info.name
             );
@@ -547,7 +541,7 @@ fn studio_material_lights_opposite_normals_evenly() {
 
     let front = pixel_at(&pixels, 96, 29, 36);
     let back = pixel_at(&pixels, 96, 66, 36);
-    // Both normals face the same inspection light, so both surfaces stay visible.
+    // The shader flips each normal toward the viewer, so both surfaces light evenly.
     assert!(
         pixel_luma(front) > 520 && pixel_luma(back) > 520,
         "opposite-normal triangles must both stay brightly, evenly lit: front={front:?} back={back:?}"
@@ -660,4 +654,12 @@ fn prepared_scene_point_cloud_uses_readable_splats() {
         non_bg < 500,
         "prepared point cloud splats grew too large ({non_bg} non-bg pixels)"
     );
+}
+
+#[test]
+fn backend_expectation_accepts_a_comma_separated_list() {
+    let both = backends_from_env_value("vulkan,gl").expect("a comma-separated list is valid");
+    assert!(both.contains(wgpu::Backends::from(wgpu::Backend::Vulkan)));
+    assert!(both.contains(wgpu::Backends::from(wgpu::Backend::Gl)));
+    assert!(backends_from_env_value("not-a-backend").is_none());
 }
