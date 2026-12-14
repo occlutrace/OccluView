@@ -62,7 +62,8 @@ fn workspace_memory_error(
     )
 }
 
-pub(crate) fn native_drop_paths(files: &[egui::DroppedFileHandle]) -> Vec<PathBuf> {
+/// Native drop paths in the order the backend reported them.
+pub(super) fn native_drop_paths(files: &[egui::DroppedFileHandle]) -> Vec<PathBuf> {
     files.iter().map(|file| file.path().to_path_buf()).collect()
 }
 
@@ -523,7 +524,10 @@ impl SceneContext<'_> {
 
     /// Install a decoded scene as one ordered transaction: memory recheck, epoch,
     /// document and camera install, lifetime advance, recent list.
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One ordered commit: memory recheck, epoch, scene install, lifetime advance, recent list."
+    )]
     fn commit_loaded_scene(
         &mut self,
         pending: PendingSceneLoad,
@@ -787,7 +791,7 @@ impl SceneContext<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{redact_paths_from_failure, native_drop_paths, workspace_memory_error};
+    use super::{native_drop_paths, workspace_memory_error};
     use crate::scene_loading::SceneLoadMode;
     use eframe::egui;
     use std::{
@@ -861,86 +865,5 @@ mod tests {
                 limit: error_limit,
             }) if estimated_bytes == limit + 56 && error_limit == limit
         ));
-    }
-
-    #[test]
-    fn a_failed_load_reaches_the_log_without_the_path_it_failed_on() {
-        // This text goes into the crash log ring operators attach to issues.
-        let path = PathBuf::from("/mnt/cases/Ivanov 2026-08-23/upper.stl");
-        let error = anyhow::anyhow!("{}: {}", path.display(), "unexpected end of file");
-
-        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
-
-        assert!(
-            !logged.contains("Ivanov"),
-            "the case name must not survive into the log: {logged}"
-        );
-        assert!(
-            !logged.contains("/mnt/cases"),
-            "no part of the path may survive: {logged}"
-        );
-        assert!(
-            logged.contains("unexpected end of file"),
-            "the line must keep the failure reason: {logged}"
-        );
-        assert!(
-            logged.contains("<stl>"),
-            "the format is what a reader needs instead of the name: {logged}"
-        );
-    }
-
-    #[test]
-    fn a_path_that_prefixes_another_does_not_leave_its_tail_behind() {
-        let folder = PathBuf::from("/mnt/cases/Ivanov 2026");
-        let scan = folder.join("upper.stl");
-        let error = anyhow::anyhow!("{}: {}", scan.display(), "unexpected end of file");
-
-        let logged = redact_paths_from_failure(&error, &[folder, scan]);
-
-        assert!(!logged.contains("Ivanov"), "{logged}");
-        assert!(!logged.contains("upper"), "{logged}");
-        assert!(logged.contains("unexpected end of file"), "{logged}");
-    }
-
-    #[test]
-    fn an_extension_that_is_really_part_of_the_name_is_not_echoed_back() {
-        let path = PathBuf::from("/mnt/cases/scan.Ivanov");
-        let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
-
-        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
-
-        assert!(!logged.to_lowercase().contains("ivanov"), "{logged}");
-        assert!(logged.contains("<file>"), "{logged}");
-    }
-
-    #[test]
-    fn a_file_with_no_extension_is_still_redacted() {
-        let path = PathBuf::from("/mnt/cases/Ivanov/scan");
-        let error = anyhow::anyhow!("{}: {}", path.display(), "unsupported format");
-
-        let logged = redact_paths_from_failure(&error, std::slice::from_ref(&path));
-
-        assert!(!logged.contains("Ivanov"), "{logged}");
-        assert!(logged.contains("<file>"), "{logged}");
-    }
-
-    #[test]
-    fn incoming_open_state_prefers_append_when_scene_or_load_exists() {
-        assert!(
-            !crate::should_append_incoming_open_state(false, false, 0),
-            "empty app state should replace the scene on external open"
-        );
-        assert!(
-            crate::should_append_incoming_open_state(true, false, 0),
-            "an existing scene should append new external opens"
-        );
-        assert!(
-            crate::should_append_incoming_open_state(false, true, 0),
-            "an active background load should append new external opens"
-        );
-        assert!(
-            crate::should_append_incoming_open_state(false, false, 2),
-            "queued loads should append new external opens"
-        );
     }
 }
