@@ -232,6 +232,11 @@ pub(super) fn all_degenerate_binary_stl() -> Vec<u8> {
     out
 }
 
+/// Minimal ASCII OBJ with one triangle facing +Z.
+pub(super) fn triangle_obj() -> &'static [u8] {
+    b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+}
+
 pub(super) fn obj_grid_surface_with_far_outlier(side: usize) -> Vec<u8> {
     let mut out = String::with_capacity(side * side * 24);
     let step = 20.0 / side as f32;
@@ -437,10 +442,14 @@ pub(super) fn noisy_obj_with_early_faces(min_bytes: usize) -> Vec<u8> {
     out
 }
 
-pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
-    let unique = SystemTime::now()
+pub(super) fn unique_nanos() -> u128 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
+        .map_or(0, |duration| duration.as_nanos())
+}
+
+pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
+    let unique = unique_nanos();
     let path = std::env::temp_dir().join(format!(
         "occluview-shell-full-fidelity-{unique}.{extension}"
     ));
@@ -449,9 +458,7 @@ pub(super) fn write_temp_fixture(extension: &str, bytes: &[u8]) -> PathBuf {
 }
 
 pub(super) fn write_mixed_folder_fixture(name: &str, bytes: &[u8]) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
+    let unique = unique_nanos();
     let path = std::env::temp_dir().join(format!("occluview-mixed-folder-{unique}-{name}"));
     fs::write(&path, bytes).expect("write mixed folder fixture");
     path

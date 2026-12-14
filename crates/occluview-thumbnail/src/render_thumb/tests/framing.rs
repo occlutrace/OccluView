@@ -68,6 +68,29 @@ fn thumbnail_mesh_frame_ignores_sparse_outliers() {
 }
 
 #[test]
+fn planar_mesh_edge_on_to_occlusal_falls_back_to_a_side_preset() {
+    let mesh = Mesh::new(
+        Some("edge-on".into()),
+        vec![
+            Vertex::at(Vec3::new(0.0, -5.0, -5.0)),
+            Vertex::at(Vec3::new(0.0, 5.0, -5.0)),
+            Vertex::at(Vec3::new(0.0, 5.0, 5.0)),
+            Vertex::at(Vec3::new(0.0, -5.0, 5.0)),
+        ],
+        vec![0, 1, 2, 0, 2, 3],
+    )
+    .expect("the edge-on fixture mesh must build");
+    let occlusal = rendering::thumbnail_camera_for_bbox(mesh.bbox());
+    let camera = rendering::thumbnail_camera_for_mesh(&mesh);
+
+    assert_ne!(
+        camera.yaw.to_bits(),
+        occlusal.yaw.to_bits(),
+        "a mesh seen edge-on by the occlusal preset must switch to a side preset"
+    );
+}
+
+#[test]
 fn thumbnail_projection_uses_orthographic_when_camera_is_orthographic() {
     let camera = Camera::default().frame_occlusal(
         Aabb::from_min_max(Vec3::new(-10.0, -2.0, -8.0), Vec3::new(10.0, 2.0, 8.0)),

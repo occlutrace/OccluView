@@ -1,12 +1,11 @@
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 #[cfg(test)]
 use std::time::Duration;
 
 use super::lock_recover;
-use super::super::THUMBNAIL_JOB_GATE;
 
 // Explorer requests about twelve thumbnails at once.
 const MAX_THUMBNAIL_JOB_LANES: usize = 12;
@@ -39,6 +38,8 @@ impl ThumbnailJobGateState {
 pub(in crate::render_thumb) struct ThumbnailJobPermit {
     gate: Arc<ThumbnailJobGateInner>,
 }
+
+static THUMBNAIL_JOB_GATE: OnceLock<ThumbnailJobGate> = OnceLock::new();
 
 impl ThumbnailJobGate {
     pub(in crate::render_thumb) fn shared() -> &'static Self {

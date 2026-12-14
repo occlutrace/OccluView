@@ -1,5 +1,5 @@
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
 
 #[cfg(test)]
 use std::time::Duration;
@@ -9,7 +9,7 @@ use occluview_render::{AdapterPolicy, Offscreen, RenderDeadline};
 use crate::offscreen_factory::create_thumbnail_offscreen;
 
 use super::lock_recover;
-use super::super::{THUMBNAIL_RENDERER_POOL, ThumbnailError};
+use super::super::ThumbnailError;
 
 // Each Offscreen owns a wgpu device; concurrent D3D creation contends.
 const MAX_THUMBNAIL_RENDERERS: usize = 1;
@@ -20,6 +20,8 @@ pub(in crate::render_thumb) struct ThumbnailRendererPool {
     max_renderers: usize,
     create_renderer: fn(RenderDeadline, AdapterPolicy) -> Result<Offscreen, ThumbnailError>,
 }
+
+static THUMBNAIL_RENDERER_POOL: OnceLock<ThumbnailRendererPool> = OnceLock::new();
 
 #[derive(Default)]
 pub(super) struct ThumbnailRendererPoolState {
@@ -108,11 +110,11 @@ impl ThumbnailRendererPool {
                 })) {
                     Ok(Ok(offscreen)) => return Ok(offscreen),
                     Ok(Err(error)) => {
-                        self.release_reservation();
+                        self.discard_renderer();
                         return Err(error);
                     }
                     Err(payload) => {
-                        self.release_reservation();
+                        self.discard_renderer();
                         panic::resume_unwind(payload);
                     }
                 }
@@ -128,13 +130,6 @@ impl ThumbnailRendererPool {
                 }
             }
         }
-    }
-
-    fn release_reservation(&self) {
-        let mut state = lock_recover(&self.state);
-        state.total_renderers = state.total_renderers.saturating_sub(1);
-        drop(state);
-        self.ready.notify_one();
     }
 
     fn return_renderer(&self, offscreen: Offscreen) {
