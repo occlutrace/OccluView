@@ -5,7 +5,7 @@ use crate::{BridgeSplitError, EditVertex, MeshEditBuffers, MeshTopology};
 
 #[test]
 fn many_disjoint_cut_loops_are_refused_by_the_containment_budget() {
-    // Strictly increasing areas send every loop pair through the containment walk;
+    // Areas increase with the index, so each loop probes every larger loop;
     // 1600 loops exceed the 5e6 vertex-test budget before any region is filled.
     const LOOP_COUNT: usize = 1600;
     let mut vertices = Vec::with_capacity(LOOP_COUNT * 4);

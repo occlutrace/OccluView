@@ -104,17 +104,12 @@ fn validate_closed_topology(
     Ok((position_topology, components))
 }
 
+/// Return the edge-connected component count of a closed, oriented manifold; rejects open,
+/// non-manifold or misoriented edges and vertices.
 fn closed_manifold_component_count(
     topology: &CanonicalTopology,
 ) -> Result<usize, BridgeSplitError> {
     let incidence = edge_incidence(topology.indices());
-
-    let repeated_index_faces = repeated_index_face_count(topology);
-    if repeated_index_faces > 0 {
-        return Err(BridgeSplitError::DegenerateInput {
-            faces: repeated_index_faces,
-        });
-    }
 
     let defects = topology_defects(topology.indices(), &incidence);
     let boundary_edges = defects.boundary_edges;
@@ -138,16 +133,6 @@ fn closed_manifold_component_count(
         .members
         .len();
     Ok(components)
-}
-
-fn repeated_index_face_count(topology: &CanonicalTopology) -> usize {
-    topology
-        .indices()
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .filter(|face| face[0] == face[1] || face[1] == face[2] || face[2] == face[0])
-        .count()
 }
 
 pub(super) fn validate_vertex_attributes(mesh: &MeshEditBuffers) -> Result<(), BridgeSplitError> {
