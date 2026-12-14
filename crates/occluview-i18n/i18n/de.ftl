@@ -553,7 +553,7 @@ align-status-map-elsewhere = Heatmap entfernt: hier kann sich die Lage ändern �
 ## Align result status lines.
 
 align-status-measured = Heatmap aktualisiert
-align-status-aligned-points = Auf Punkten ausgerichtet
+align-status-aligned-points = Nach Punkten ausgerichtet
 align-status-aligned = Nach Punkten ausgerichtet — zuerst „Best-Fit-Matching“ ausführen.
 align-status-refined = Best-Fit-Matching bereit
 align-status-remeasure = { $reason } — Best-Fit-Matching erneut laufen lassen
@@ -569,7 +569,7 @@ align-status-scan-changed = Der Scan hat sich geändert
 align-status-hidden = { $name } ist ausgeblendet — einblenden, um danach auszurichten
 align-arrow-removed = { $n ->
     [one] Pfeil entfernt — { $n } Paar übrig
-   *[other] Pfeile entfernt — { $n } Paare übrig
+   *[other] Pfeil entfernt — { $n } Paare übrig
 }
 align-status-markings-changed = Markierungen geändert
 align-status-place-arrow-first = Erst mindestens einen Pfeil setzen, dann automatisch markieren
@@ -759,9 +759,9 @@ bridge-err-limit = Dieser Schnitt braucht eine { $need }-mm-Scheibe, über dem {
 bridge-err-no-result = Trennung mit erhaltener Quellfläche versucht, kein brauchbares Ergebnis. Originalnetz behalten.
 bridge-err-invalid-cut = Trennung versucht, aber Schnitt nicht validierbar. Originalnetz behalten.
 bridge-err-invalid-side = Trennung versucht, aber { $side } nicht validierbar. Originalnetz behalten.
-bridge-err-gap = Trennung versucht, aber Spalt nicht haltbar. Originalnetz behalten.
+bridge-err-gap = Trennung versucht, aber Spalt nicht erhalten. Originalnetz behalten.
 bridge-err-empty = Gewählte Ebene hat kein Dreiecksnetz zum Trennen.
-bridge-err-invalid = Scheibeneinstellungen ungültig. Tool zurücksetzen und erneut versuchen.
+bridge-err-invalid = Scheibeneinstellungen ungültig. Werkzeug zurücksetzen und erneut versuchen.
 bridge-err-unusable = Trennung ohne brauchbares Ergebnis. Originalnetz behalten.
 
 align-session-canceled = Ausrichtung abgebrochen — alle Scans zurück (Strg+Z holt sie zurück)

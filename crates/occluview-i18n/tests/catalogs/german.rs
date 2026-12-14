@@ -1,4 +1,4 @@
-use occluview_i18n::{Catalog, args, embedded_source};
+use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
 pub(super) fn german_catalog() -> Catalog {
     Catalog::build("de").expect("de catalog builds")
@@ -331,4 +331,51 @@ fn german_alignment_status_names_the_fit_in_german() {
         .expect("message is present");
     assert!(closed.contains("eine Anpassung lief noch"), "{closed}");
     assert!(!closed.contains("Fit lief"), "{closed}");
+}
+
+#[test]
+fn german_aligned_status_uses_one_phrase_for_points() {
+    let catalog = german_catalog();
+    for id in ["align-status-aligned-points", "align-status-aligned"] {
+        let text = catalog.text(id).expect("message is present");
+        assert!(text.contains("Nach Punkten ausgerichtet"), "{id}: {text}");
+    }
+    let points = catalog
+        .text("align-status-aligned-points")
+        .expect("message is present");
+    assert!(!points.contains("Auf Punkten"), "{points}");
+}
+
+#[test]
+fn german_arrow_removed_copy_keeps_one_arrow_removed() {
+    let catalog = german_catalog();
+    let two = catalog
+        .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 2)])))
+        .expect("message is present");
+    assert!(two.contains("Pfeil entfernt"), "{two}");
+    assert!(two.contains("Paare übrig"), "{two}");
+    assert!(!two.contains("Pfeile entfernt"), "{two}");
+    let one = catalog
+        .format("align-arrow-removed", Some(&plural_args(&[], &[("n", 1)])))
+        .expect("message is present");
+    assert!(one.contains("Paar übrig"), "{one}");
+    assert!(!one.contains("Paare übrig"), "{one}");
+}
+
+#[test]
+fn german_bridge_gap_error_uses_erhalten() {
+    let text = german_catalog()
+        .text("bridge-err-gap")
+        .expect("message is present");
+    assert!(text.contains("Spalt nicht erhalten"), "{text}");
+    assert!(!text.contains("haltbar"), "{text}");
+}
+
+#[test]
+fn german_bridge_invalid_settings_uses_werkzeug() {
+    let text = german_catalog()
+        .text("bridge-err-invalid")
+        .expect("message is present");
+    assert!(text.contains("Werkzeug zurücksetzen"), "{text}");
+    assert!(!text.contains("Tool"), "{text}");
 }
