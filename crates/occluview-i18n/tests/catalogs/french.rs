@@ -1,5 +1,7 @@
 use occluview_i18n::{Catalog, args, embedded_source};
 
+use super::assert_no_ascii_apostrophes;
+
 #[test]
 fn french_uses_calque_for_a_layer() {
     let catalog = Catalog::build("fr").expect("fr catalog builds");
@@ -18,12 +20,7 @@ fn french_uses_calque_for_a_layer() {
 #[test]
 fn french_messages_use_typographic_apostrophes() {
     let source = embedded_source("fr").expect("fr catalog is embedded");
-    for line in source.lines() {
-        if line.trim_start().starts_with('#') {
-            continue;
-        }
-        assert!(!line.contains('\''), "{line}");
-    }
+    assert_no_ascii_apostrophes(source);
 }
 
 #[test]

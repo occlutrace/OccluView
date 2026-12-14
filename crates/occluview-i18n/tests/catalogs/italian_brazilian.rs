@@ -1,5 +1,7 @@
 use occluview_i18n::{Catalog, args, embedded_source, plural_args};
 
+use super::assert_no_ascii_apostrophes;
+use super::assert_off_state_is_translated;
 use super::mentions_word;
 use super::strip_bidi_isolation;
 
@@ -31,7 +33,10 @@ fn italian_and_brazilian_refine_hint_describes_the_current_pose() {
 
 #[test]
 fn italian_and_brazilian_catalogs_name_the_refine_control() {
-    for (tag, refined) in [("it", "Matching preciso pronto"), ("pt-BR", "Ajuste fino pronto")] {
+    for (tag, control, refined) in [
+        ("it", "Matching preciso", "Matching preciso pronto"),
+        ("pt-BR", "Ajuste fino", "Ajuste fino pronto"),
+    ] {
         let catalog = Catalog::build(tag).expect("catalog builds");
         for id in [
             "align-map-requires-refine",
@@ -41,6 +46,7 @@ fn italian_and_brazilian_catalogs_name_the_refine_control() {
         ] {
             let text = catalog.text(id).expect("message is present");
             assert!(!text.contains("Best fit"), "{tag} {id}: {text}");
+            assert!(text.contains(control), "{tag} {id}: {text}");
         }
         let text = catalog.text("align-status-refined").expect("message is present");
         assert_eq!(text, refined, "{tag}");
@@ -162,28 +168,13 @@ fn italian_and_brazilian_repair_limit_includes_the_boundary() {
 #[test]
 fn italian_messages_use_typographic_apostrophes() {
     let source = embedded_source("it").expect("it catalog is embedded");
-    for line in source.lines() {
-        if line.trim_start().starts_with('#') {
-            continue;
-        }
-        assert!(!line.contains('\''), "{line}");
-    }
+    assert_no_ascii_apostrophes(source);
 }
 
 #[test]
 fn italian_and_brazilian_catalogs_translate_the_off_state() {
     for (tag, translated) in [("it", "disattivat"), ("pt-BR", "desativad")] {
-        let catalog = Catalog::build(tag).expect("catalog builds");
-        for id in [
-            "meshedit-limit-drag-hint",
-            "sculpt-off",
-            "sculpt-object-off",
-        ] {
-            let text = catalog.text(id).expect("message is present");
-            let lower = text.to_lowercase();
-            assert!(!mentions_word(&lower, "off"), "{tag} {id}: {text}");
-            assert!(lower.contains(translated), "{tag} {id}: {text}");
-        }
+        assert_off_state_is_translated(tag, translated);
     }
 }
 
