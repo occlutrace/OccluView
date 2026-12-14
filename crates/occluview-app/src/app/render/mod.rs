@@ -6,6 +6,4 @@ mod scene;
 mod uniform;
 
 #[cfg(test)]
-mod characterization_tests;
-#[cfg(test)]
-mod tests;
+mod offscreen_tests;

@@ -1,11 +1,13 @@
-use super::super::information_dialog::InformationDialog;
-use super::super::SceneContext;
+use eframe::egui;
+
+use crate::app::information_dialog::InformationDialog;
+use crate::app::SceneContext;
 use crate::desktop::system_info;
 use crate::i18n::message_id;
+use crate::i18n::LocaleManager;
 use crate::ui::icons::AppIcon;
 use crate::ui::modal_surface::show_information_modal;
 use crate::ui::ui_theme;
-use eframe::egui;
 
 /// Egui area id of the About card, also used by its layout test.
 pub(super) const ABOUT_DIALOG_ID: &str = "occluview-about-dialog-v2";
@@ -97,7 +99,7 @@ impl SceneContext<'_> {
 /// The logo, the name, what the program is for, and what it runs on.
 fn about_header(
     ui: &mut egui::Ui,
-    locale: &crate::i18n::LocaleManager,
+    locale: &LocaleManager,
     logo: Option<&egui::TextureHandle>,
     graphics: Option<&str>,
 ) {

@@ -177,7 +177,7 @@ fn surface_selects_dome_front_but_not_back() {
 
 #[test]
 fn surface_selects_by_geometry_ignoring_stored_vertex_normals() {
-    // Mesh::new repairs authored -z normals to +z at this mesh size.
+    // Authored -z normals survive this constructor, so only winding can decide facing.
     let side: u32 = 16;
     let side_f = f32::from(u16::try_from(side).unwrap_or(1)).max(1.0);
     let extent = 20.0_f32;
@@ -198,7 +198,8 @@ fn surface_selects_by_geometry_ignoring_stored_vertex_normals() {
             indices.extend_from_slice(&[base + 1, base + stride + 1, base + stride]);
         }
     }
-    let Ok(plane) = Mesh::new(Some("hostile".into()), vertices, indices) else {
+    let Ok(plane) = Mesh::new_preserving_sculpt_normals(Some("hostile".into()), vertices, indices)
+    else {
         panic!("required test setup or expected result was missing");
     };
     let (sel, total) = polygon_selected(
@@ -207,8 +208,9 @@ fn surface_selects_by_geometry_ignoring_stored_vertex_normals() {
         &box_polygon(egui::pos2(5.0, 5.0), egui::pos2(395.0, 395.0)),
         false,
     );
-    assert!(
-        total > 0 && sel > total * 3 / 4,
-        "flat plane must mostly select from geometry despite hostile stored normals: {sel}/{total}"
+    assert_eq!(
+        sel, total,
+        "winding, not stored vertex normals, must decide surface selection: {sel}/{total}"
     );
+    assert!(total > 0, "hostile fixture must have faces");
 }

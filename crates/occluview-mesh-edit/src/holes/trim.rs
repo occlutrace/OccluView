@@ -48,13 +48,13 @@ pub(super) fn rim_box(mesh: &MeshEditBuffers, rim: &[usize]) -> (Vec3, Vec3) {
 pub(super) struct TrimmedRim {
     /// Rim vertices after tip removal.
     pub(super) vertices: Vec<usize>,
-    /// Input face indices removed with this rim.
+    /// Face indices in the mesh passed to [`trim_rim_teeth`], removed with this rim.
     pub(super) removed_faces: Vec<usize>,
 }
 
 /// The rims about to be capped, and the mesh with their teeth and debris gone.
 pub(super) struct TrimmedRims {
-    /// The input mesh with every removed face dropped.
+    /// The mesh passed to [`trim_rim_teeth`] with every removed face dropped.
     pub(super) mesh: MeshEditBuffers,
     /// One entry per rim that is still capped.
     pub(super) rims: Vec<TrimmedRim>,
@@ -244,7 +244,7 @@ fn debris_by_rim(
     (debris, parent_of)
 }
 
-/// Record that `dropped` (ascending) of the surviving triangles are gone.
+/// Mark the `dropped` positions, ascending among the currently kept triangles, as gone.
 pub(super) fn drop_triangles(kept: &mut Option<Vec<bool>>, original: usize, dropped: &[usize]) {
     if dropped.is_empty() {
         return;

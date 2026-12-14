@@ -86,8 +86,8 @@ pub(in crate::app) fn normalize_layer_export_path(
     collapse_repeated_terminal_extension(path)
 }
 
-/// Collapse adjacent copies of the final extension a native dialog appended
-/// (`scan.stl` -> `scan.stl.stl`). `scan.stl.obj` still selects OBJ.
+/// Collapse a terminal extension that a native dialog appended twice
+/// (`scan.stl.stl` -> `scan.stl`); `scan.stl.obj` still selects OBJ.
 fn collapse_repeated_terminal_extension(path: PathBuf) -> PathBuf {
     let Some(extension) = path.extension().map(OsStr::to_os_string) else {
         return path;

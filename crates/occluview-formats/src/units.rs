@@ -1,14 +1,14 @@
 //! Import units: the initial [`UnitInterpretation`] per [`FormatKind`], and an
 //! advisory scale suggestion for glTF.
 //!
-//! Unitless formats are assumed millimeters and are not scaled. glTF is marked
-//! ambiguous and kept unscaled; the operator confirms the final factor.
-//! [`recommend_glb_scale`] only reports which reading fits the extent.
+//! Every format except glTF starts on the assumed-millimeter policy with scale 1.0 and
+//! no conversion; glTF is kept unscaled and marked ambiguous so the operator confirms
+//! the final factor. [`recommend_glb_scale`] only reports which reading fits the extent.
 
 use crate::probe::FormatKind;
 pub use occluview_core::units::UnitInterpretation;
 
-/// Import-unit policy for `kind`; unitless formats are assumed millimeters and glTF stays ambiguous.
+/// Import-unit policy for `kind`; assumed millimeters, except glTF which stays ambiguous.
 #[inline]
 #[must_use]
 pub fn policy_for(kind: FormatKind) -> UnitInterpretation {

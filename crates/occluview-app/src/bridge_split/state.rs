@@ -16,7 +16,9 @@ pub(crate) const MAX_BRIDGE_SPLIT_KERF_MM: f32 = 1.0;
 const MAX_BRIDGE_SPLIT_DISC_RADIUS_MM: f32 =
     crate::cut::cut_manipulator::MAX_DISC_RADIUS_MM;
 
-/// Clamp a requested kerf to the supported range; a non-finite value becomes the default.
+/// Clamps a requested kerf, in millimeters, to the inclusive range
+/// `MIN_BRIDGE_SPLIT_KERF_MM..=MAX_BRIDGE_SPLIT_KERF_MM`; a non-finite value
+/// becomes the default.
 pub(super) fn clamp_bridge_split_kerf_mm(value: f32) -> f32 {
     if !value.is_finite() {
         return DEFAULT_BRIDGE_SPLIT_KERF_MM;
@@ -85,6 +87,7 @@ pub(crate) struct BridgeSplitWarmGuard {
 pub(crate) enum BridgeSplitToolError {
     /// The worker stopped, the job was cancelled, the job body panicked, or a worker lock was poisoned.
     WorkerStopped,
+    /// The layer transform cannot be used for editing.
     InvalidTransform { reason: String },
     /// A transformed value cannot be represented in the kernel precision.
     Conversion { reason: String },
@@ -92,6 +95,7 @@ pub(crate) enum BridgeSplitToolError {
     Kernel(BridgeSplitError),
     /// Mesh construction or validation failed; `reason` holds the message.
     Core { reason: String },
+    /// The robust CSG fallback failed.
     RobustCsg { reason: String },
 }
 

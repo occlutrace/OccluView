@@ -20,7 +20,7 @@ use crate::cap_refine::{refine_cap, CapDomain};
 use crate::cap_support::{
     rim_neighbourhood, rim_outside_support, rim_taken_triangles, TakenTriangles,
 };
-use crate::holes_walk::{ear_clip_cap, push_cap_index, vertex_position};
+use crate::holes_earclip::{ear_clip_cap, push_cap_index, vertex_position};
 use crate::numeric::count_as_f32;
 use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 

@@ -1,3 +1,4 @@
+use std::mem::size_of;
 use std::path::PathBuf;
 
 use occluview_core::{Mesh, Scene, SceneMesh};
@@ -442,7 +443,7 @@ fn scene_snapshots_count_shared_mesh_allocations_once() {
     assert!(history.commit_pending_edit(b));
     assert_eq!(
         history.used_bytes() - bytes,
-        std::mem::size_of::<SceneMesh>()
+        size_of::<SceneMesh>()
     );
 }
 
@@ -536,7 +537,7 @@ fn a_checkpoint_and_a_committed_snapshot_share_one_mesh_allocation() {
     assert!(history.commit_pending_edit(command));
     assert_eq!(
         history.used_bytes() - bytes,
-        std::mem::size_of::<SceneMesh>(),
+        size_of::<SceneMesh>(),
         "the shared mesh is counted once across the checkpoint and the command"
     );
 }

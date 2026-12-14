@@ -1,6 +1,6 @@
 //! Evenly spaced point clouds of a surface and bounded nearest-point lookup.
-//! At most one representative per grid cell and facing; input order fixes the
-//! representative ordinals.
+//! Each cell and facing holds at most one representative, and cells keep the
+//! order in which they were first filled.
 
 use std::collections::HashMap;
 
@@ -317,8 +317,9 @@ impl Cloud {
             || position.cmpgt(self.max + radius).any()
     }
 
-    /// The nearest representative within `radius` and its squared distance;
-    /// equal distances resolve to the lower ordinal.
+    /// The nearest representative within `radius` and its squared distance; equal
+    /// distances resolve to the lower ordinal. `None` when the cloud is empty,
+    /// `position` is not finite, or no representative lies within `radius`.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub(super) fn nearest(&self, position: DVec3, radius: f64) -> Option<(u32, f64)> {
         if self.outside(position, radius) {
@@ -364,7 +365,8 @@ impl Cloud {
     }
 
     /// Visit every representative at or within `radius`, in millimeters, with its
-    /// squared distance; order is unspecified.
+    /// squared distance; the order is unspecified. A non-finite `position` visits
+    /// nothing.
     #[allow(clippy::cast_possible_truncation)]
     pub(super) fn within(&self, position: DVec3, radius: f64, mut visit: impl FnMut(u32, f64)) {
         if self.outside(position, radius) {

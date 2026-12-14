@@ -25,12 +25,12 @@ fn consumer_wheel_section_drain_prevents_camera_zoom() {
     let mut camera_changed = true;
 
     ctx.run_ui(input, |ui| {
-        section = Some(super::super::disc_frame::section_panel_wheel(
+        section = Some(super::disc_frame::section_panel_wheel(
             ui.ctx(),
             true,
             false,
         ));
-        camera_changed = super::super::app_viewport::zoom_camera_from_wheel(
+        camera_changed = super::app_viewport::zoom_camera_from_wheel(
             &mut camera,
             ui.ctx(),
             1.0,

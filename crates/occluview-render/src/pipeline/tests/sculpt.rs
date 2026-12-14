@@ -1,4 +1,10 @@
+use glam::{Mat4, Vec3};
+use occluview_core::{Mesh, Vertex};
+
 use crate::pipeline::SculptSurfaceFeedbackBindings;
+use crate::{
+    GpuCamera, GpuMesh, SculptBrushUniform, SculptToolShape, SculptToolUniform,
+};
 
 use super::readback::{
     different_pixels, read_sculpt_profile_pixels, SculptProfileTarget,
@@ -8,6 +14,7 @@ use super::readback::{
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_tool_actions_render_distinct_body_profiles() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
@@ -31,8 +38,6 @@ fn sculpt_tool_actions_render_distinct_body_profiles() {
 }
 
 fn render_sculpt_tool_profile(renderer: &crate::Renderer, action: [f32; 2]) -> Vec<[u8; 4]> {
-    use crate::{GpuCamera, SculptToolShape, SculptToolUniform};
-    use glam::{Mat4, Vec3};
     let target = SculptProfileTarget::new(renderer);
 
     let eye = Vec3::new(3.0, 0.0, 0.4);
@@ -139,6 +144,7 @@ fn render_profile_target(
 #[test]
 #[allow(clippy::expect_used)]
 fn sculpt_footprint_tints_light_and_dark_surfaces_without_changing_alpha() {
+    let _gpu = occluview_core::test_support::acquire_render_test_guard("render");
     let renderer = pollster::block_on(crate::Renderer::new_headless(
         wgpu::TextureFormat::Rgba8Unorm,
     ))
@@ -220,10 +226,6 @@ fn prepare_sculpt_feedback_ground(
     renderer: &crate::Renderer,
     visible: bool,
 ) -> (crate::GpuMesh, wgpu::BindGroup) {
-    use crate::{GpuCamera, GpuMesh, SculptBrushUniform};
-    use glam::{Mat4, Vec3};
-    use occluview_core::{Mesh, Vertex};
-
     let device = renderer.device();
     let mesh = Mesh::new(
         None,

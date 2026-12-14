@@ -257,16 +257,14 @@ impl WorkspaceHistory {
                     &mut candidate_timelines,
                     HashSet::from([candidate]),
                 );
-                if !exclude.is_some_and(|id| ids.contains(&id)) {
-                    projected = candidate_timelines;
+                if exclude.is_some_and(|id| ids.contains(&id)) {
+                    blocked.insert(candidate);
+                    continue;
                 }
+                projected = candidate_timelines;
                 ids
             };
 
-            if exclude.is_some_and(|id| ids.contains(&id)) {
-                blocked.insert(candidate);
-                continue;
-            }
             for id in ids {
                 if self.entries.contains_key(&id) && planned.insert(id) {
                     memory.remove_command(id);

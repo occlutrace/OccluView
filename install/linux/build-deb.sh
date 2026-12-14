@@ -241,7 +241,7 @@ chmod 0755 "$pkg_root/DEBIAN/postinst" "$pkg_root/DEBIAN/postrm"
 
 out_dir="target/deb"
 mkdir -p "$out_dir"
-# Use xz so the package installs on older dpkg-deb versions.
+# xz compresses smaller than gzip and dpkg-deb has read it since 1.15.6.
 dpkg-deb --build --root-owner-group -Zxz \
   "$pkg_root" "$out_dir/occluview_${version}_${arch}.deb"
 # Last stdout line is the path of the built package.

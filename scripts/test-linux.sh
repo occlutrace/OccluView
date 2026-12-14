@@ -17,8 +17,12 @@ if [ -z "$icd" ]; then
   icd="$(find /usr/share/vulkan/icd.d -name '*lvp*.json' -print -quit 2>/dev/null || true)"
 fi
 if [ -z "$icd" ] || [ ! -f "$icd" ]; then
-  echo "test-linux: no Lavapipe ICD found under /usr/share/vulkan/icd.d." >&2
-  echo "test-linux: install mesa-vulkan-drivers or set OCCLUVIEW_VK_ICD." >&2
+  if [ -n "${OCCLUVIEW_VK_ICD:-}" ]; then
+    echo "test-linux: OCCLUVIEW_VK_ICD is not a file: $OCCLUVIEW_VK_ICD" >&2
+  else
+    echo "test-linux: no Lavapipe ICD found under /usr/share/vulkan/icd.d." >&2
+    echo "test-linux: install mesa-vulkan-drivers or set OCCLUVIEW_VK_ICD." >&2
+  fi
   exit 2
 fi
 

@@ -524,7 +524,7 @@ impl SceneContext<'_> {
         let mut request = None;
         let mut scene_request = None;
         // Empty space still gets a menu: saving the scene is the only way a moved scan survives.
-        let (has_layers, any_moved) = self.scene_menu_state();
+        let menu_state = self.scene_menu_state();
         egui::Popup::context_menu(&response)
             .open_memory(open_requested.then_some(egui::SetOpenCommand::Bool(true)))
             .show(|ui| match target {
@@ -538,8 +538,8 @@ impl SceneContext<'_> {
                 }
                 None => layers_overlay::show_scene_context_menu(
                     ui,
-                    has_layers,
-                    any_moved,
+                    menu_state.has_layers,
+                    menu_state.any_moved,
                     &mut scene_request,
                     &self.ui.locale,
                 ),

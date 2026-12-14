@@ -38,7 +38,6 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
             }
             let counted = counted.max(1);
             for sum in sums {
-                #[allow(clippy::cast_possible_truncation)]
                 rgba.push((sum / counted) as u8);
             }
         }
@@ -62,7 +61,7 @@ pub(crate) fn texture_bind_group(
 ) -> wgpu::BindGroup {
     renderer.device().create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
-        layout: renderer.texture_layout(),
+        layout: renderer.texture_bind_group_layout(),
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -235,6 +234,7 @@ impl GpuTexture {
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
+
     #[test]
     fn an_oversized_texture_is_boxed_down_to_the_device_limit() {
         let mut rgba = Vec::new();

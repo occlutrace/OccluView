@@ -4,7 +4,7 @@ use super::{edge_incidence, triangle_area_f64, RepairReport};
 use crate::pinch::{push_duplicate_vertex, split_vertex_fans};
 use crate::{MeshEditBuffers, MeshEditError};
 
-/// Split each edge with more than two faces, keeping the two largest.
+/// Split each edge with more than two faces, keeping the two largest by area.
 pub(super) fn split_edges(
     mesh: &mut MeshEditBuffers,
     report: &mut RepairReport,

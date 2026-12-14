@@ -1,5 +1,5 @@
 //! Fill gating: loop collection with pinch splitting, the scan-border guard, size caps,
-//! and rim ownership.
+//! rim ownership, and the triangle-soup guard.
 
 use std::collections::{HashMap, HashSet};
 
@@ -7,11 +7,12 @@ use glam::Vec3;
 
 use super::holes_region::MarkedFaces;
 use super::holes_walk::{
-    split_loop_at_coincident_positions, vertex_position, walk_boundary_loop, BoundaryNextMap,
-    DirectedEdgeOwners, BoundaryWalk,
+    split_loop_at_coincident_positions, walk_boundary_loop, BoundaryNextMap, DirectedEdgeOwners,
+    BoundaryWalk,
 };
 use super::{MeshEditBuffers, MeshEditError, MeshEditOptions};
 use crate::holes::{FillLoopStats, CLOSE_HOLES_EDGE_CEILING};
+use crate::holes_earclip::vertex_position;
 
 /// A rim must reach this share of the largest rim's perimeter to count as border.
 const BORDER_RIM_RATIO: f64 = 0.5;
@@ -56,6 +57,8 @@ pub(super) fn collect_boundary_loops(
             BoundaryWalk::Open { path, stopped_at } => {
                 let at_edge =
                     marked.is_some_and(|marked| flagged(&marked.edge_corners, stopped_at));
+                // Chains that end on a vertex already mapped to a rim share that rim's
+                // slot, so the partial rim is counted once however many chains reach it.
                 let rim_slot = match rim_for_vertex.get(&stopped_at) {
                     Some(&rim_slot) => Some(rim_slot),
                     None if at_edge => {

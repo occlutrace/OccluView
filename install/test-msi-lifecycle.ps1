@@ -492,7 +492,6 @@ function Assert-DiagnosticCollectionLeavesNoProfileDirectories {
 }
 
 function Assert-CollectorDoesNotReusePreexistingStagingDirectory {
-    Write-Host "collector_does_not_reuse_preexisting_staging_directory"
     $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
     $productDirectory = Join-Path $localLow "OccluView"
     $logDirectory = Join-Path $productDirectory "diagnostics"
@@ -508,7 +507,8 @@ function Assert-CollectorDoesNotReusePreexistingStagingDirectory {
     $stagingRoot = [IO.Path]::GetTempPath()
     $now = Get-Date
     $markers = @(
-        foreach ($stamp in @($now.ToString("yyyyMMdd-HHmmss"), $now.AddSeconds(1).ToString("yyyyMMdd-HHmmss"))) {
+        foreach ($offset in -5..60) {
+            $stamp = $now.AddSeconds($offset).ToString("yyyyMMdd-HHmmss")
             $directory = Join-Path $stagingRoot "occluview-shell-diagnostics-$stamp"
             $marker = Join-Path $directory "keep-$stamp.txt"
             New-Item -ItemType Directory -Path $directory -Force | Out-Null
@@ -610,7 +610,7 @@ function Assert-InstalledExecutableStarts {
     }
 }
 
-function Assert-InstalledRegistry {
+function Assert-InstalledPayload {
     Assert-PathExists $appExe
     Assert-PathExists $shellDll
     Assert-PathAbsent (Join-Path $installDir "occluview-cli.exe")
@@ -619,6 +619,9 @@ function Assert-InstalledRegistry {
     Assert-PathExists (Join-Path $installDir "THIRD-PARTY-NOTICES.md")
     Assert-PathExists (Join-Path $installDir "THIRD-PARTY-NOTICES-NATIVE.md")
     Assert-PathExists (Join-Path $startMenuDir "$productName.lnk")
+}
+
+function Assert-InstalledRegistry {
     Assert-Equals (Get-RegistryNamedValue "HKLM:\Software\OccluTrace\OccluView" "StartMenuShortcut") "1" "StartMenuShortcut"
 
     Assert-Equals (Get-RegistryDefault "HKLM:\Software\Classes\CLSID\$shellClsid") "OccluView Thumbnail Provider" "CLSID friendly name"
@@ -724,6 +727,25 @@ function Assert-PreviewSmokeCleansTemporarySample {
     }
 }
 
+# An invalid dimension must fail without leaving a temporary sample behind.
+function Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample {
+    $before = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $threw = $false
+    try {
+        & (Join-Path $PSScriptRoot "test-preview-handler.ps1") -Width 10
+    } catch {
+        $threw = $true
+    }
+    if (-not $threw) {
+        throw "Preview smoke accepted a width below 64 px."
+    }
+    $after = @(Get-ChildItem -LiteralPath $env:TEMP -Filter "occluview-preview-smoke*" | ForEach-Object { $_.FullName })
+    $left = @($after | Where-Object { $before -notcontains $_ })
+    if ($left.Count -ne 0) {
+        throw "Rejected preview smoke left temporary entries under `$env:TEMP`: $($left -join ', ')"
+    }
+}
+
 # A second thumbnail smoke in the same session must reuse the compiled type.
 function Assert-ThumbnailSmokeReentry {
     $output = & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1") 6>&1 | Out-String
@@ -812,6 +834,7 @@ try {
         Write-Host "Installing MSI: $resolvedMsi"
     }
     Invoke-MsiExec -Arguments "/i `"$resolvedMsi`" /qn /norestart" -LogPath $installLog
+    Assert-InstalledPayload
     Assert-InstalledRegistry
     Assert-InstalledExecutableStarts
     if ($Diagnostic) {
@@ -824,6 +847,7 @@ try {
     }
     & (Join-Path $PSScriptRoot "test-thumbnail-provider.ps1")
     Assert-PreviewSmokeCleansTemporarySample
+    Assert-PreviewSmokeRejectsInvalidDimensionsWithoutTemporarySample
     Assert-PreviewSmokeReentry
     $productCode = Assert-OneInstalledProduct
     Assert-InstalledArpMetadata $productCode
@@ -842,6 +866,7 @@ try {
         } finally {
             Stop-ActivePreviewHost $previewHolder
         }
+        Assert-InstalledPayload
         Assert-InstalledRegistry
         Assert-InstalledExecutableStarts
         Assert-ThumbnailSmokeReentry
@@ -857,6 +882,7 @@ try {
         Write-Host "Attempting blocked downgrade MSI: $resolvedDowngradeMsi"
         $productCodeBeforeDowngrade = $productCode
         Invoke-MsiExecExpectFailure -Arguments "/i `"$resolvedDowngradeMsi`" /qn /norestart" -LogPath $downgradeLog
+        Assert-InstalledPayload
         Assert-InstalledRegistry
         $productCode = Assert-OneInstalledProduct
         if ($productCode -ne $productCodeBeforeDowngrade) {

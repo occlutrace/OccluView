@@ -140,7 +140,11 @@ pub(super) fn match_descriptions(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    #![expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        reason = "synthetic descriptors are built from small integer seeds"
+    )]
     use super::*;
 
     fn description(seed: u32) -> Descriptor {

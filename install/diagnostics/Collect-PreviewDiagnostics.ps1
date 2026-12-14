@@ -10,8 +10,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-# No elevation: the only reads are OccluView's LocalLow logs and its own
-# registration keys.
+# No elevation: the only reads are OccluView's LocalLow logs, its CLSID keys,
+# and the extension ShellEx keys that can list any registered handler.
 $localLow = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)) "AppData\LocalLow"
 $diagnosticDirectory = Join-Path $localLow "OccluView\diagnostics"
 $eventLog = Join-Path $diagnosticDirectory "shell-events.jsonl"

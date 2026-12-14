@@ -549,6 +549,21 @@ fn the_overlap_allowance_sits_exactly_at_touching_spheres() {
         "just inside touching must pass"
     );
     assert!(
+        fit_pairs(
+            &points,
+            &points,
+            None,
+            &FitBounds {
+                moving_center: DVec3::ZERO,
+                moving_extent: 40.0,
+                fixed_center: DVec3::X * 40.0,
+                fixed_extent: 40.0,
+            },
+        )
+        .is_ok(),
+        "touching bounds are still within the overlap allowance"
+    );
+    assert!(
         matches!(
             fit_pairs(&points, &points, None, &bounds_at(40.1, 40.0)),
             Err(FitRejection::Apart { .. })

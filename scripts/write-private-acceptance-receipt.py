@@ -192,6 +192,8 @@ for planned, observed in zip(cases, actual, strict=True):
             )
         ):
             raise SystemExit("private acceptance candidate evidence is malformed; no receipt was written")
+        if set(candidate) != {"family", "proposal", "confidence", "reasons"}:
+            raise SystemExit("private acceptance candidate evidence is malformed; no receipt was written")
     selected = candidates[0]
     if (
         type(observed.get("candidate_family")) is not int
@@ -247,6 +249,10 @@ for planned, observed in zip(cases, actual, strict=True):
             raise SystemExit("private acceptance rejection reason is missing; no receipt was written")
     else:
         raise SystemExit("private acceptance manifest has an unknown expectation; no receipt was written")
+    for field in ("examined_poses", "iterations"):
+        value = observed.get(field)
+        if value is not None and (type(value) is not int or value < 0):
+            raise SystemExit("private acceptance contains an invalid counter; no receipt was written")
     receipt_cases.append({"case_id": observed["case_id"], **{field: observed.get(field) for field in (
         "completion",
         "input_check_complete",

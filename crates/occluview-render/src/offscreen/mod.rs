@@ -134,7 +134,7 @@ impl Offscreen {
         );
         let mesh_bind_group = renderer.mesh_bind_group(&mesh_uniform_buffer);
         let texture_bind_group =
-            make_fallback_texture_bind_group(device, queue, renderer.texture_layout());
+            make_fallback_texture_bind_group(device, queue, renderer.texture_bind_group_layout());
 
         Self {
             renderer,

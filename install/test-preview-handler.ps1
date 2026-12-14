@@ -70,22 +70,22 @@ if (-not ("OccluViewShellPreviewSmoke" -as [type])) {
 }
 
 $tempDirectory = $null
-if ([string]::IsNullOrWhiteSpace($SamplePath)) {
-    $tempDirectory = Join-Path $env:TEMP ("occluview-preview-smoke-" + [guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Path $tempDirectory -Force | Out-Null
-    $SamplePath = New-SmokeStl -Directory $tempDirectory
-} else {
-    $SamplePath = (Resolve-Path $SamplePath).Path
-}
-
-if ($Width -lt 64 -or $Height -lt 64 -or $ResizeWidth -lt 64 -or $ResizeHeight -lt 64) {
-    throw "Preview smoke dimensions must be at least 64 px."
-}
-if ($HoldOpenSeconds -lt 0) {
-    throw "HoldOpenSeconds must not be negative."
-}
-
 try {
+    if ([string]::IsNullOrWhiteSpace($SamplePath)) {
+        $tempDirectory = Join-Path $env:TEMP ("occluview-preview-smoke-" + [guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory -Path $tempDirectory -Force | Out-Null
+        $SamplePath = New-SmokeStl -Directory $tempDirectory
+    } else {
+        $SamplePath = (Resolve-Path $SamplePath).Path
+    }
+
+    if ($Width -lt 64 -or $Height -lt 64 -or $ResizeWidth -lt 64 -or $ResizeHeight -lt 64) {
+        throw "Preview smoke dimensions must be at least 64 px."
+    }
+    if ($HoldOpenSeconds -lt 0) {
+        throw "HoldOpenSeconds must not be negative."
+    }
+
     $prevhostFileResult = [OccluViewShellPreviewSmoke]::ProbePrevhost(
         $PreviewClsid,
         $SamplePath,

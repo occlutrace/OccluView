@@ -1,7 +1,7 @@
 {
   "revision": "6c64acaa2df43e48bb7497a75a433d928ad0c5ca",
   "tag": "",
-  "why": "Public release uses the current supported geometry readers. Explorer lifecycle validation is pending.",
+  "why": "The release MSI builds occluview_shell.dll from this revision; shell_crates lists the workspace crates the shell links, which scopes the delta reported by scripts/report-shell-pin.sh.",
   "shell_crates": [
     "occluview-shell",
     "occluview-thumbnail",
