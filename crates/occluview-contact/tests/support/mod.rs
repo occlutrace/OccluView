@@ -16,6 +16,7 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Build a mesh from `points` in millimeters, narrowing each coordinate to f32.
     pub fn new(points: &[[f64; 3]], indices: &[u32]) -> Self {
         let mut positions = Vec::with_capacity(points.len() * 3);
         for point in points {
@@ -42,6 +43,8 @@ impl Mesh {
         self.positions.len() / 3
     }
 
+    /// Vertex `index` as `[x, y, z]` in millimeters. Panics when the index has
+    /// no three-position entry.
     pub fn vertex(&self, index: usize) -> [f64; 3] {
         let offset = index * 3;
         [
