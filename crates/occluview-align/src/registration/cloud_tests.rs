@@ -114,3 +114,12 @@ fn a_coarser_cloud_stands_for_the_same_area() {
     assert!((coarse.area() - fine.area()).abs() < 1e-9);
     assert_eq!(coarse.points.len(), 100);
 }
+
+#[test]
+fn non_finite_samples_are_dropped() {
+    let mut gather = CloudBuilder::new(1.);
+    gather.add(DVec3::new(f64::NAN, 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    gather.add(DVec3::new(f64::INFINITY, 0., 0.), DVec3::Z, 1., DVec3::ZERO);
+    assert_eq!(gather.area(), 0.);
+    assert!(gather.finish().points.is_empty());
+}
