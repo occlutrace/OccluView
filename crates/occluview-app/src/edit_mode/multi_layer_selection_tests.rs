@@ -1,11 +1,13 @@
 //! Canonical multi-layer selection behavior.
 
-use super::test_fixtures::{ortho_camera, pick_hit, viewport_rect};
-use super::*;
-use crate::app::app_layer_edits::apply_visible_selected_face_mesh_edit_action_with_limit;
-use crate::layer_actions::LayerContextAction;
 use occluview_core::test_support::{simple_triangle_mesh, two_triangle_mesh};
 use occluview_core::{Scene, SceneMesh, SceneMeshId};
+
+use crate::app::app_layer_edits::apply_visible_selected_face_mesh_edit_action_with_limit;
+use crate::layer_actions::LayerContextAction;
+
+use super::test_fixtures::{ortho_camera, pick_hit, viewport_rect};
+use super::*;
 
 fn full_viewport_request(polygon_px: &[egui::Pos2]) -> ScreenPolygonSelectionRequest<'_> {
     ScreenPolygonSelectionRequest {
