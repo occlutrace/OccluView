@@ -6,7 +6,7 @@ use super::super::{
 };
 use super::resolve_layer;
 use crate::i18n::LocaleManager;
-use super::cut_separate::structural_apply;
+use super::structural_apply;
 use occluview_core::CoreError;
 use occluview_mesh_edit::{repair_mesh_in_mesh, RepairOptions, RepairReport};
 use std::path::PathBuf;

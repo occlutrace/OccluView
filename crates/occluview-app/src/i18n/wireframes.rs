@@ -98,6 +98,7 @@ fn paint_wireframe(
         let egui::epaint::Primitive::Mesh(mesh) = &primitive.primitive else {
             continue;
         };
+        // The font atlas holds glyph quads; text is drawn as magenta boxes.
         if mesh.texture_id == egui::TextureId::Managed(0) {
             continue;
         }

@@ -6,8 +6,9 @@ use super::super::{
 };
 use super::selection_ops::run_face_edit;
 use super::cut_separate::{
-    cut_selection_meshes, split_selection_into_meshes, structural_apply, MAX_SEPARATE_COMPONENTS,
+    cut_selection_meshes, split_selection_into_meshes, MAX_SEPARATE_COMPONENTS,
 };
+use super::structural_apply;
 use super::whole_mesh::{
     close_holes_changes_content, close_holes_in_mesh, edit_command_for_layer_action,
 };
@@ -124,13 +125,7 @@ pub(crate) fn apply_visible_selected_face_mesh_edit_action_with_limit(
             SelectionBatchRefusal::StaleSelection,
         ));
     };
-    if !matches!(
-        action,
-        LayerContextAction::DeleteSelectedFaces
-            | LayerContextAction::CropToSelectedFaces
-            | LayerContextAction::CutSelectionToNewLayer
-            | LayerContextAction::SeparateSelectedComponents
-    ) {
+    if !action.acts_on_selection() {
         return Ok(SelectionBatchOutcome::refused(
             SelectionBatchRefusal::StaleSelection,
         ));
