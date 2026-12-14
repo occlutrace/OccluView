@@ -1,4 +1,19 @@
 use super::*;
+use crate::app::mesh_edit::export::naming::sanitize_filename_stem;
+
+#[test]
+fn export_directory_candidates_list_each_folder_once() {
+    let paths = vec![
+        PathBuf::from("/case/upper/upper.stl"),
+        PathBuf::from("/case/lower/lower.ply"),
+    ];
+
+    assert_eq!(
+        export_directory_candidates(&paths, 0, Some(Path::new("/case/upper"))),
+        vec![PathBuf::from("/case/upper"), PathBuf::from("/case/lower")],
+        "the remembered export folder repeats the exact source folder"
+    );
+}
 
 #[test]
 fn batch_export_stem_prefers_the_source_name_and_removes_its_format_suffix() -> Result<()> {
