@@ -271,4 +271,21 @@ mod tests {
         assert_eq!(SourceUnit::Meters.millimeters_per_unit(), Some(1000.0));
         assert_eq!(SourceUnit::Unitless.millimeters_per_unit(), None);
     }
+
+    #[test]
+    fn operator_confirmed_display_states_the_applied_scale() {
+        let meters = UnitInterpretation {
+            declared: SourceUnit::Meters,
+            scale_to_mm: 1000.0,
+            confidence: UnitConfidence::ConfirmedByOperator,
+        };
+        let millimeters = UnitInterpretation {
+            declared: SourceUnit::Meters,
+            scale_to_mm: 1.0,
+            confidence: UnitConfidence::ConfirmedByOperator,
+        };
+
+        assert_eq!(format!("{meters}"), "operator confirmed (x1000 to mm)");
+        assert_eq!(format!("{millimeters}"), "operator confirmed (x1 to mm)");
+    }
 }
