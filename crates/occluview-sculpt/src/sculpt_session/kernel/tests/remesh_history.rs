@@ -200,7 +200,7 @@ fn long_remeshing_stroke_stays_manifold_and_restores_exact_history() {
     let before_tris = session.faces().to_vec();
     run_long_remesh_stroke(&mut session);
     assert!(session.topology_revision() > 0, "the stroke must remesh");
-    assert_live_surface_invariants(&session, 2.0);
+    assert_flat_sheet_invariants(&session, 2.0);
     let after_verts = session.verts.clone();
     let after_tris = session.faces().to_vec();
     let record = session.end_stroke();

@@ -2,9 +2,9 @@
 //! shared prepared sources, and the disc safety ceiling.
 
 #![cfg(feature = "robust-csg")]
-#![allow(
+#![expect(
     clippy::expect_used,
-    reason = "fixtures use expect for setup; allow rather than expect because the crate body disappears without robust-csg"
+    reason = "fixtures use expect for setup"
 )]
 
 mod common;

@@ -4,7 +4,9 @@
 //! and beyond its radius; a knife weight is zero at and beyond the tip radius in
 //! its elliptical metric. Distances and radii use the caller's length unit
 //! (millimeters in the application). A knife tip without a usable axis falls
-//! back to an equal-area ball.
+//! back to an equal-area ball. The same falloffs are evaluated in
+//! `occluview-render`'s `shaders/sculpt_field.wgsl` with the same constants;
+//! change both together.
 
 use glam::DVec3;
 

@@ -1,41 +1,53 @@
-use super::super::{
-    center_square_on_canvas, com_entry, e_fail, e_notimpl, e_pointer, implement,
-    own_pinned_dll_module, path_extension, placeholder_for_oversize_input,
-    s_false, w, BeginPaint, BitBlt, CoTaskMemFree, CreateCompatibleDC, CreateWindowExW,
-    DeferredSource, DeleteDC, DeleteObject, DestroyWindow, EndPaint, GetKeyboardFocus,
-    IClassFactory, IInitializeWithFile, IInitializeWithFile_Impl, IInitializeWithItem,
-    IInitializeWithItem_Impl, IInitializeWithStream, IInitializeWithStream_Impl, IObjectWithSite,
-    IObjectWithSite_Impl, IOleWindow, IOleWindow_Impl, IPreviewHandler, IPreviewHandler_Impl,
-    IShellItem, IStream, IUnknown, Interface, MoveWindow, Ordering, PathBuf, PreviewSceneState,
-    RedrawWindow, Ref, SelectObject, SetKeyboardFocus, SetParent, ShellError, StreamRead,
-    ThumbnailSpec, Vec2, ACTIVE_COM_OBJECTS, BOOL, GUID, GWLP_USERDATA, HBITMAP,
-    HGDIOBJ, HINSTANCE, HRESULT, HWND, MAX_OFFSCREEN_EDGE, MSG, PAINTSTRUCT, PCWSTR, POINT,
-    PREVIEW_WINDOW_CLASS_NAME, RDW_INVALIDATE, RDW_UPDATENOW, RECT, SIGDN_FILESYSPATH, SRCCOPY,
-    WINDOW_EX_STYLE, WS_CHILD, WS_CLIPSIBLINGS, WS_VISIBLE,
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::atomic::Ordering;
+#[cfg(feature = "diagnostic-logs")]
+use std::time::Instant;
+
+use glam::Vec2;
+use windows::core::{implement, w, HRESULT, IUnknown};
+use windows::Win32::Foundation::{HINSTANCE, HWND, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, BitBlt, CreateCompatibleDC, DeleteDC, DeleteObject, EndPaint, HGDIOBJ, HBITMAP,
+    PAINTSTRUCT, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow, SRCCOPY, SelectObject,
+};
+use windows::Win32::System::Com::{IClassFactory, IStream};
+use windows::Win32::System::Ole::{IObjectWithSite, IOleWindow};
+use windows::Win32::UI::Shell::PropertiesSystem::{IInitializeWithFile, IInitializeWithStream};
+use windows::Win32::UI::Shell::{IInitializeWithItem, IPreviewHandler};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DestroyWindow, GWLP_USERDATA, MoveWindow, WINDOW_EX_STYLE, WS_CHILD,
+    WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 
-#[path = "interfaces.rs"]
-mod interfaces;
+#[cfg(feature = "diagnostic-logs")]
+use occluview_render::AdapterResult;
+use occluview_render::ThumbnailSpec;
+use occluview_thumbnail::render_thumb::placeholder_for_oversize_input;
 
-use super::super::dib::pixels_to_hbitmap;
-use super::super::stream;
-#[cfg(test)]
-use super::super::ThumbnailProvider;
-use super::theme::preview_theme;
-use super::window::ensure_preview_window_class;
-
+use crate::com::dib::pixels_to_hbitmap;
+use crate::com::module::own_pinned_dll_module;
+use crate::com::{
+    ACTIVE_COM_OBJECTS, MAX_OFFSCREEN_EDGE, PREVIEW_WINDOW_CLASS_NAME, e_fail, path_extension,
+    stream,
+};
+use crate::deferred_source::DeferredSource;
+use crate::preview_canvas::center_square_on_canvas;
+use crate::preview_scene::PreviewSceneState;
+use crate::ShellError;
 #[cfg(feature = "diagnostic-logs")]
 use crate::shell_diagnostics::{
     elapsed_ms_since, prepare_shell_diagnostics, record_event, record_shell_error,
     ShellDiagnosticAdapter, Component, ShellDiagnosticOutcome, ShellDiagnosticStage,
 };
-#[cfg(feature = "diagnostic-logs")]
-use occluview_render::AdapterResult;
-use std::os::windows::ffi::OsStringExt;
-use std::rc::Rc;
-#[cfg(feature = "diagnostic-logs")]
-use std::time::Instant;
-use windows::core::IUnknownImpl;
+use crate::stream_read::StreamRead;
+
+#[cfg(test)]
+use super::super::ThumbnailProvider;
+use super::theme::preview_theme;
+use super::window::ensure_preview_window_class;
+
+mod interfaces;
 
 #[cfg(feature = "diagnostic-logs")]
 const fn diagnostic_adapter(result: AdapterResult) -> ShellDiagnosticAdapter {

@@ -106,3 +106,24 @@
         };
         assert_eq!(run(), run());
     }
+
+    #[test]
+    fn lawson_does_not_flip_to_a_taken_diagonal() {
+        let uv = [
+            Vec2::new(0.0, 0.0),
+            Vec2::new(4.0, 0.0),
+            Vec2::new(4.0, 3.0),
+            Vec2::new(0.5, 1.0),
+        ];
+        let mut free = CapMesh::new(vec![[0, 1, 2], [0, 2, 3]]);
+        free.lawson(&uv, free.edges_sorted().into_iter().collect());
+        assert!(free.owner_pair((1, 3)).is_some());
+
+        let mut taken = CapMesh::with_taken(
+            vec![[0, 1, 2], [0, 2, 3]],
+            TakenTriangles::from([[1, 2, 3]]),
+        );
+        taken.lawson(&uv, taken.edges_sorted().into_iter().collect());
+        assert!(taken.owner_pair((0, 2)).is_some());
+        assert!(taken.owner_pair((1, 3)).is_none());
+    }
