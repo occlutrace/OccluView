@@ -11,8 +11,7 @@ use crate::cut::section_view::SectionView;
 use crate::measure::measure_tool::MeasureTool;
 use crate::mesh_editor::overlay::EditorTab;
 use crate::sculpt::tool::SculptTool;
-
-use super::SceneContext;
+use occluview_core::SceneMeshId;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum ViewportTool {
