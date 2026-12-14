@@ -138,6 +138,7 @@ fn blended_histograms(cloud: &Cloud, sign: f64, radius: f64) -> Vec<[f64; PER_SC
             let mut histogram = [0f64; PER_SCALE];
             let mut total = 0.;
             for &(other, distance) in found {
+                // The half spacing keeps the weight finite for a neighbor at the same position.
                 let weight = cloud.points[other as usize].area / (distance + cloud.spacing * 0.5);
                 total += weight;
                 for (value, &theirs) in histogram.iter_mut().zip(&own[other as usize]) {
