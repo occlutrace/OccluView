@@ -274,21 +274,17 @@ fn cap_triangle_indices(
     let tolerance = separator_extent_tolerance(disc);
     let mut cap_triangles = Vec::new();
     for (triangle_index, triangle) in part.indices.as_chunks::<3>().0.iter().enumerate() {
-        let Some(vertices) = triangle
-            .iter()
-            .map(|&index| {
-                usize::try_from(index)
-                    .ok()
-                    .and_then(|index| part.positions.get(index))
-            })
-            .collect::<Option<Vec<_>>>()
-        else {
+        let [Some(a), Some(b), Some(c)] = (*triangle).map(|index| {
+            usize::try_from(index)
+                .ok()
+                .and_then(|index| part.positions.get(index))
+        }) else {
             return Err(kernel_error(
                 "native CSG returned an out-of-range triangle index",
             ));
         };
-        let on_cap = vertices.iter().all(|&&position| {
-            let offset = DVec3::from_array(position) - center;
+        let on_cap = [a, b, c].into_iter().all(|position| {
+            let offset = DVec3::from_array(*position) - center;
             let axial = offset.dot(normal);
             let radial = offset - normal * axial;
             (axial - cap).abs() <= tolerance && radial.length() <= disc.radius_mm + tolerance
@@ -365,6 +361,7 @@ fn component_ordering_key(part: &RobustMeshPart) -> [f64; 6] {
     ]
 }
 
+/// Order components by bounding-box minimum, then maximum, then triangle count; exact ties keep kernel order.
 fn physical_ordering(left: &PhysicalComponent, right: &PhysicalComponent) -> std::cmp::Ordering {
     left.ordering_key
         .iter()

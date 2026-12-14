@@ -240,4 +240,23 @@ mod tests {
                 if reason == "non-manifold edge fan pairing is ambiguous"
         ));
     }
+
+    #[test]
+    fn same_direction_edge_uses_are_refused_as_inconsistent_winding() {
+        let mut components = DisjointSet::new(2);
+
+        let error = pair_edge(
+            &mut components,
+            use_along_edge(0, 0, 1, 2),
+            use_along_edge(1, 0, 1, 3),
+        )
+        .expect_err("same-direction uses must be refused");
+
+        assert!(matches!(
+            error,
+            RobustCsgError::InvalidInput { reason }
+                if reason == "shell winding is inconsistent across an edge"
+        ));
+        assert_ne!(components.root(0), components.root(1));
+    }
 }

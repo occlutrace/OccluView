@@ -1,5 +1,5 @@
-//! Robust-CSG bridge-split tests (feature `robust-csg`): overlap unioning,
-//! shared prepared sources, import-residue repair, and the disc safety ceiling.
+//! Robust-CSG bridge-split tests (feature `robust-csg`): f32-collapse fallback,
+//! overlap unioning, shared prepared sources, finite-disc bounds, and import-residue repair.
 
 #![cfg(feature = "robust-csg")]
 #![expect(
@@ -11,7 +11,6 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 use glam::{Affine3A, Vec3};
 use occluview_core::{Mesh, Vertex};
 use occluview_mesh_edit::{
@@ -19,6 +18,8 @@ use occluview_mesh_edit::{
     normalize_bridge_split_input, prepare_bridge_split_source, BridgeSplitError,
     BridgeSplitRequest, CoreBridgeSplitError, PreparedBridgeSplitSource,
 };
+
+use common::{dense_octahedron_with_tetrahedron_debris, extruded_u_bridge, world_gap};
 
 fn cube_with_precision_sliver() -> Mesh {
     let positions = [
