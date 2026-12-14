@@ -45,8 +45,6 @@ pub fn verify_and_launch_installer(
 }
 
 /// Build the `/usr/bin/open` command for a `.pkg` payload.
-/// # Errors
-/// [`UpdateError::UnsupportedInstallerFormat`] for any other extension.
 #[cfg(target_os = "macos")]
 pub(super) fn macos_installer_command(
     installer: &Path,
@@ -65,8 +63,6 @@ pub(super) fn macos_installer_command(
 }
 
 /// Hand an installer to the OS: `msiexec /i`, `xdg-open`, or `open`.
-/// # Errors
-/// Spawn failure, a non-`.pkg` macOS payload, or [`UpdateError::Unsupported`].
 fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
     #[cfg(target_os = "windows")]
     {
@@ -98,8 +94,6 @@ fn launch_installer(installer: &Path) -> Result<(), UpdateError> {
 }
 
 /// Build the installer command from `%SystemRoot%\System32`, not a `PATH` lookup.
-/// # Errors
-/// [`UpdateError::Unsupported`] when `SystemRoot` is not set.
 #[cfg(target_os = "windows")]
 pub(super) fn windows_installer_command(
     installer: &Path,

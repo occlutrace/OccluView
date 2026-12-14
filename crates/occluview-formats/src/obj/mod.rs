@@ -17,7 +17,6 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_shaded(bytes, crate::MeshShading::Reconstructed)
 }
 
-/// Parse-time byte estimate for an OBJ input, excluding companion images.
 pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> u64 {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return u64::try_from(bytes.len()).unwrap_or(u64::MAX);

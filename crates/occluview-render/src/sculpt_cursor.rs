@@ -1,5 +1,5 @@
 //! Sculpt brush cursor: display-only uniform blocks, the open tool profile mesh, and CPU
-//! counterparts of the shader falloff and strength curve. Never scene geometry.
+//! falloff helpers. Never scene geometry.
 
 use std::f32::consts::TAU;
 
@@ -224,8 +224,7 @@ fn normalized_strength(strength: f32) -> f32 {
     }
 }
 
-/// Tool length as a multiple of the brush radius. `strength` clamps to `0..=1`;
-/// NaN maps low and positive infinity high.
+/// Tool length as a multiple of the brush radius; `strength` clamps to `0..=1` and NaN maps low.
 #[must_use]
 pub fn sculpt_tool_length(strength: f32) -> f32 {
     const MIN: f32 = 0.65;

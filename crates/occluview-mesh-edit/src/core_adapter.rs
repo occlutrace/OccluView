@@ -188,7 +188,6 @@ fn rebuild_mesh_from_edit_buffers(
 }
 
 /// Delete selected faces from a core mesh.
-///
 /// # Errors
 /// Returns `CoreError` when the selection, mesh, or options fail validation, or the rebuild fails.
 pub fn delete_selected_faces_in_mesh(
@@ -202,7 +201,6 @@ pub fn delete_selected_faces_in_mesh(
 }
 
 /// Keep only selected faces from a core mesh.
-///
 /// # Errors
 /// Returns `CoreError` when the selection, mesh, or options fail validation, or the rebuild fails.
 pub fn crop_mesh_to_selected_faces(
@@ -215,8 +213,7 @@ pub fn crop_mesh_to_selected_faces(
     })
 }
 
-/// Fill boundary holes that pass the loop and perimeter limits; `None` runs the
-/// whole-mesh fill.
+/// Fill boundary holes that pass the loop and perimeter limits.
 /// # Errors
 /// Returns `CoreError` when the mesh, selection, or options fail validation, or the rebuild fails.
 pub fn fill_holes_in_mesh(
@@ -228,7 +225,6 @@ pub fn fill_holes_in_mesh(
 }
 
 /// Close only holes covered by an explicit face selection.
-///
 /// # Errors
 /// Returns `CoreError` when the mesh, selection, or options fail validation, or the rebuild fails.
 pub fn fill_selected_holes_in_mesh(
@@ -242,7 +238,6 @@ pub fn fill_selected_holes_in_mesh(
 }
 
 /// Flip selected triangle winding, or the whole mesh when no selection is given.
-///
 /// # Errors
 /// Returns `CoreError` when the mesh or optional selection fails validation, or the rebuild fails.
 pub fn invert_mesh_orientation(
@@ -263,8 +258,7 @@ pub fn selected_connected_components_in_mesh(
     selected_connected_components(&buffers, selection).map_err(mesh_edit_error_to_core)
 }
 
-/// Triangle indices of the connected component owning `triangle_index`, ascending;
-/// out-of-range or faceless input gives `Ok(None)`.
+/// Triangle indices of the component owning `triangle_index`; `None` when out of range.
 /// # Errors
 /// Returns `CoreError` when the mesh is a point cloud or malformed.
 pub fn component_at_triangle_in_mesh(

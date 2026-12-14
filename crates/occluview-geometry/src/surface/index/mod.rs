@@ -15,7 +15,6 @@ mod samples;
 
 pub use samples::{feature_voxel_key, FeaturePoint, SurfaceSample, FEATURE_VOXEL_MM};
 
-/// Facets at or below this cross-product length (twice the area) are only connectors.
 const MIN_DOUBLE_AREA: f64 = 1e-12;
 
 /// Grid cell edge relative to the mean longest triangle edge.

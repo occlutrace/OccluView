@@ -13,7 +13,6 @@ const STL_COUNT_SIZE: usize = 4;
 
 const STL_TRIANGLE_SIZE: usize = 50;
 
-/// Offset of the first triangle record.
 pub(super) const STL_FIRST_TRIANGLE_OFFSET: usize = STL_HEADER_SIZE + STL_COUNT_SIZE;
 
 /// Read a binary STL surrogate; a cluster with no surface returns `Err(Deferred)`.
@@ -69,7 +68,6 @@ pub(super) fn fast_binary_stl_thumbnail_mesh(bytes: &[u8]) -> Result<Mesh, Forma
     cluster.build()
 }
 
-/// A decoded STL triangle: face normal plus three corners.
 type StlTriangle = ([f32; 3], [f32; 3], [f32; 3], [f32; 3]);
 
 /// Decode one triangle. `triangle_index` must be `< actual_count`.

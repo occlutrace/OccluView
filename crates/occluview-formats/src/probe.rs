@@ -8,9 +8,7 @@ pub enum FormatKind {
     Stl,
     Ply,
     Obj,
-    /// glTF JSON or the GLB binary container.
     Gltf,
-    /// Recognized but not read by this build.
     Threemf,
     Off,
 }
@@ -29,8 +27,7 @@ pub fn by_extension(ext: &str) -> Option<FormatKind> {
     }
 }
 
-/// Detect the format, preferring `magic` over `extension`; `magic` must be the whole
-/// file because binary STL is recognized by exact size.
+/// Detect the format, preferring `magic` over `extension`; `magic` must be the whole file.
 ///
 /// # Errors
 /// Returns [`FormatError::Unsupported`] when neither names a known format.

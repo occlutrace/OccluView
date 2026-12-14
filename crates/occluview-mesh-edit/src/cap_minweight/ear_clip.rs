@@ -75,7 +75,6 @@ pub(super) fn clip_ears(
     triangles: &mut Vec<[usize; 3]>,
 ) {
     let target = target.max(3);
-    // A neighbour clipped this round leaves stale data.
     let mut touched = vec![usize::MAX; points.len()];
     let mut round = 0_usize;
     while ring.len > target {

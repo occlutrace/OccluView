@@ -56,14 +56,12 @@ pub struct SculptBufferUpdateStats {
     pub faces_written: u32,
 }
 
-/// Full vertex and index arrays for one triangle mesh plus the wireframe flag.
 pub(crate) struct SculptGeometry<'a> {
     pub(crate) vertices: &'a [Vertex],
     pub(crate) indices: &'a [u32],
     pub(crate) draw_wireframe: bool,
 }
 
-/// Counts and byte sizes validated against one `SculptTopologyDelta`.
 struct SculptDeltaLayout {
     vertex_count: u32,
     live_index_count: u32,
@@ -366,7 +364,6 @@ impl GpuMesh {
     }
 }
 
-/// Both update lists are strictly ascending and in range, and every index is below `vertex_count`.
 fn delta_updates_are_ordered_and_in_range(
     delta: &SculptTopologyDelta,
     vertex_count: usize,

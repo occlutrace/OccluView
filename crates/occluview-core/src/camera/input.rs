@@ -17,7 +17,6 @@ pub fn zoom_factor_from_scroll(scroll_y: f32) -> f32 {
 }
 
 /// View-relative orbit in radians from a pointer delta; `None` for degenerate input.
-/// Radius is half the smaller viewport dimension; a rightward drag yaws negative.
 pub fn orbit_delta_from_pointer_motion(delta_px: Vec2, viewport_size_px: Vec2) -> Option<Vec2> {
     if !delta_px.is_finite() || !viewport_size_px.is_finite() {
         return None;

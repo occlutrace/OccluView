@@ -29,9 +29,7 @@ use obj::fast_obj_thumbnail_mesh;
 use ply::fast_ply_thumbnail_mesh;
 use stl::fast_binary_stl_thumbnail_mesh;
 
-/// Read a thumbnail mesh, inferring the format from the content and file extension.
-/// Returns `None` when inference fails, the format is not handled here, or no surrogate
-/// can be built.
+/// Read a thumbnail mesh, inferring the format from content and extension; `None` when unsupported.
 pub fn try_read_fast_thumbnail_mesh(extension: Option<&str>, bytes: &[u8]) -> Option<Mesh> {
     let kind = infer_thumbnail_format(extension, bytes).ok()?;
     try_read_fast_thumbnail_mesh_for_kind(kind, bytes)

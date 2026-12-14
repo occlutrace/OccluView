@@ -40,12 +40,9 @@ pub(super) struct LiveKinematics {
     pub mode: u32,
     pub radius: f32,
     pub strength: f32,
-    /// Always zero; reserved wire slot.
     pub pre_densify_ops: u32,
     pub remesh_ops: u32,
-    /// Always zero; reserved wire slot.
     pub keep_restored: u32,
-    /// Always zero; reserved wire slot.
     pub keep_candidates: u32,
     pub weighted: u32,
     pub proposals: u32,
@@ -269,7 +266,7 @@ impl SculptSession {
         }
         let mut seen: HashSet<u32> = HashSet::default();
         let mut edges: HashMap<(u32, u32), Vec<(u32, u32)>> = HashMap::default();
-        // Same draw floor Smooth and Add enforce; smaller faces are holes.
+        // Same draw floor Smooth and Add enforce.
         for &group in groups {
             if self
                 .group_retired

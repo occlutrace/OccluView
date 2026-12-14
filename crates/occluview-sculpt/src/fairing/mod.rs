@@ -1,7 +1,6 @@
 //! Implicit fairing over a selected surface.
 //!
-//! Weights in `0..=1` set each vertex's share of its displacement; zero-weight
-//! vertices hold the boundary.
+//! Weights in `0..=1` set each vertex's share of its displacement.
 
 mod contact;
 mod job;
@@ -15,13 +14,10 @@ pub use preserving::fair_selection_preserving;
 pub use system::{fair_selection, smoothing_scale_mm, FairingScratch, FairingSurface};
 use system::{fair_selection_bounded, FairingSolveBounds};
 
-/// Smoothing scale as a fraction of the brush radius.
 const SMOOTH_SCALE_FRACTION: f64 = 0.35;
 
-/// Diffusion time per call, as a multiple of the squared smoothing scale.
 const TIME_PER_SCALE_SQUARED: f64 = 1.0;
 
-/// Relative residual norm at which the linear solve stops.
 const SOLVE_TOLERANCE: f64 = 1e-4;
 
 /// Settlement threshold in mm for the scaled residual and the largest projected step.

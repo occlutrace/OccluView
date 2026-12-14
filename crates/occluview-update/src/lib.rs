@@ -1,13 +1,8 @@
 //! Signed, offer-only update checks.
 //!
-//! [`check_for_update`] fetches `latest.json` and its minisign signature, verifies
-//! it against [`UPDATE_PUBKEYS`], and offers a release only above the running
-//! semver. [`download_update`] streams the [`PLATFORM`] artifact under a byte cap,
-//! checks SHA-256 and signature, then renames it into place.
-//! [`verify_and_launch_installer`] repeats those checks and hands the file to the OS.
-//!
-//! Plain HTTP is refused, including redirect hops. The `_with` variants take an
-//! explicit URL or key list.
+//! Fetches `latest.json`, verifies its minisign signature and the artifact hash,
+//! and offers a release only above the running semver. Nothing is installed
+//! without an explicit handoff call, and plain HTTP is refused.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(

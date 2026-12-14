@@ -1,22 +1,18 @@
-//! Session construction, capacity reservation, accessors, scratch helpers, the wall-thickness
-//! memo, and the dab reach and apply-safety checks. Stroke and undo logic live in `history.rs`.
+//! Session construction, accessors, scratch helpers, the wall-thickness memo, and dab reach and
+//! apply-safety checks. Stroke and undo logic live in `history.rs`.
 
 use super::*;
 use crate::TopologyRevision;
 
 /// Fallback and maximum opposing-wall thickness reading, in millimeters.
 const WALL_PROBE_CAP_MM: f64 = 10.0;
-/// Cone rays sampled per probe point.
 const WALL_PROBE_RAYS: usize = 8;
-/// Maximum tilt of a cone ray from the surface normal, in degrees.
 const WALL_PROBE_CONE_DEG: f64 = 30.0;
 /// Drift beyond which a memoized wall reading is re-probed, millimetres.
 const WALL_REPROBE_DRIFT_MM: f64 = 0.25;
 
 impl SculptSession {
     /// Open a session over a welded triangle mesh in millimetres.
-    /// # Errors
-    /// Returns [`crate::SculptInputError`] for malformed mesh buffers.
     #[expect(
         clippy::too_many_lines,
         reason = "one constructor fills every session field in one place"
@@ -158,7 +154,6 @@ impl SculptSession {
         Ok(s)
     }
 
-    /// Reserve the per-group and per-face arrays for the session growth budget.
     fn reserve_session_growth(&mut self) {
         let groups = RemeshPolicy::standard().max_added_groups_per_session;
         let faces = 2 * groups;
@@ -629,7 +624,6 @@ impl SculptSession {
     }
 }
 
-/// Path-connected sheet identity per welded group, flooded once at open.
 fn flood_sheet_components(topology: &SurfaceTopology) -> Vec<u32> {
     let count = topology.group_count();
     let mut component = vec![u32::MAX; count];

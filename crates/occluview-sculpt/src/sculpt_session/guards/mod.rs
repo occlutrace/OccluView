@@ -8,7 +8,6 @@ mod layer;
 mod step;
 mod triangle;
 
-/// Rollback waves attempted before the fallback that zeroes every proposal.
 const MAX_ROLLBACK_WAVES: usize = 24;
 
 /// Smallest allowed area ratio in rollback, split and remesh checks.
@@ -20,11 +19,9 @@ pub(super) const LIVE_PAINTABLE_AREA: f64 = 1e-6;
 /// Face-normal/view cosine magnitude below which a face counts as edge-on.
 pub(super) const EDGE_ON_COS: f64 = 0.15;
 
-/// Smallest remaining share of the pre-step distance to a neighbor.
 const MIN_NEIGHBOUR_APPROACH_SHARE: f64 = 0.35;
 
 impl SculptSession {
-    /// Pre-dab position: the snapshot where this dab stamped the group, else current.
     pub(super) fn pre_group(&self, group: u32) -> DVec3 {
         if self.snapshot_stamp[group as usize] == self.snapshot_generation {
             let p = self.pre_pos[group as usize];
@@ -78,7 +75,6 @@ impl SculptSession {
     }
 }
 
-/// Estimated doubled-area error from `f32` positions, in square millimeters.
 fn area_roundoff_mm2(a: triangle::TriangleMeasure, b: triangle::TriangleMeasure) -> f64 {
     let mut coordinate = 0.0f64;
     let mut edge = 0.0f64;

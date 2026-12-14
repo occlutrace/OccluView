@@ -11,8 +11,7 @@ use occluview_mesh_edit::{
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Load `input`, close holes over the whole mesh, and write `output`; `limit_mm`
-/// caps the rim perimeter.
+/// Load `input`, close holes, and write `output`; `limit_mm` caps the rim perimeter.
 pub(crate) fn close_holes_file(
     input: &Path,
     output: &Path,
@@ -144,7 +143,6 @@ fn os_str_ascii_case_equal(left: &OsStr, right: &OsStr) -> bool {
     }
 }
 
-/// Print non-fatal lossy-write warnings on stderr, keeping stdout machine-readable.
 pub(crate) fn print_write_warnings(report: &MeshWriteReport) {
     for warning in &report.warnings {
         let message = match warning {

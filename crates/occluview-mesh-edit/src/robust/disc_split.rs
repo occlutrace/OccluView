@@ -21,8 +21,8 @@ struct PhysicalComponent {
 }
 
 /// Split a prepared solid at one placement without rebuilding its shell union.
-/// `transform` is a column-major 4x3 local-to-world matrix; a negative determinant mirrors.
 ///
+/// `transform` is a column-major 4x3 local-to-world matrix; a negative determinant mirrors.
 /// # Errors
 /// Invalid placement, missed or ambiguous cut, or ungroupable components.
 pub fn split_prepared_with_separator_disc(
@@ -123,8 +123,7 @@ pub fn split_with_separator_disc(
     split_prepared_with_separator_disc(&prepared, &identity_transform(), disc)
 }
 
-/// Rebuild a closed mesh after storage-position quantization; errors if the mesh cannot
-/// be converted to a kernel manifold.
+/// Rebuild a closed mesh after storage-position quantization.
 pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, RobustCsgError> {
     let manifold = manifold_from_mesh(mesh)?;
     part_from_manifold(manifold)
@@ -132,7 +131,6 @@ pub fn normalize_closed_mesh(mesh: &RobustMesh) -> Result<RobustMeshPart, Robust
 
 /// Verify that a closed world-space mesh does not enter the separator body.
 /// `tolerance_mm` shrinks the tested cylinder on every side.
-///
 /// # Errors
 /// Malformed input, a rejected tolerance, or [`RobustCsgError::SeparatorClearanceLost`].
 pub fn validate_separator_clearance(
@@ -259,9 +257,6 @@ fn cap_boundary_loop_count(
 }
 
 /// Triangles whose vertices all lie on one cap plane inside the disc radius.
-///
-/// # Errors
-/// An incomplete triangle list or an index outside `positions`.
 fn cap_triangle_indices(
     part: &RobustMeshPart,
     disc: SeparatorDisc,

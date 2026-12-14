@@ -23,7 +23,6 @@ pub struct SceneDrawEntry<'a> {
 /// Mesh and display state used to upload one layer of a prepared scene.
 pub struct PreparedSceneSource<'a> {
     pub mesh: &'a Mesh,
-    /// Model transform, tint, opacity, and styling.
     pub uniform: GpuMeshUniform,
     pub visible: bool,
     pub wireframe: bool,
@@ -70,8 +69,7 @@ pub struct PreparedSceneUpdate {
     pub contact: Option<ContactPaintSource>,
 }
 
-/// Identity of one GPU-resident layer; any difference from an entry's identity
-/// requires a rebuild.
+/// Identity of one GPU-resident layer; any difference requires a rebuild.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PreparedSceneTopology {
     mesh_topology_id: u64,

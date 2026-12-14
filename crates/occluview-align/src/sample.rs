@@ -22,7 +22,6 @@ pub(crate) fn sample_vertices(soup: Soup<'_>, budget: usize) -> Vec<u32> {
     if count == 0 || budget == 0 {
         return Vec::new();
     }
-    // Stride over usable vertices so a periodic mask cannot alias every sample away.
     let usable = (0..count)
         .filter(|&vertex| !soup.is_excluded(vertex) && vertex_at(soup.positions, vertex).is_some())
         .count();

@@ -151,7 +151,6 @@ pub fn dispatch_by_extension_loaded(
     dispatch_by_extension_loaded_inner(extension, bytes, shading, None)
 }
 
-/// Read `bytes` with the companion image admitted to the same budget; `find_atlas` runs once.
 fn dispatch_by_extension_loaded_with_companion_budget(
     extension: &str,
     bytes: &[u8],
@@ -161,7 +160,6 @@ fn dispatch_by_extension_loaded_with_companion_budget(
     dispatch_by_extension_loaded_inner(extension, bytes, shading, Some(find_atlas))
 }
 
-/// [`dispatch_by_extension_loaded`] with an optional companion lookup that runs before the reader.
 fn dispatch_by_extension_loaded_inner(
     extension: &str,
     bytes: &[u8],

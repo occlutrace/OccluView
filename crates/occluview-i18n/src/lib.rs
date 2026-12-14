@@ -1,10 +1,8 @@
 #![forbid(unsafe_code)]
 
 //! Shared Fluent catalogs and locale resolution for the viewer and the shell.
-//!
-//! `en.ftl` is canonical; [`EMBEDDED_TAGS`] and [`EMBEDDED_SOURCES`] must agree.
-//! [`Catalog`] parses one catalog, [`LocalizedCatalog`] adds an English fallback per
-//! message, and [`NumberFormat`] gives separators.
+//! `en.ftl` is canonical; [`Catalog`] parses a catalog, [`LocalizedCatalog`] adds an English
+//! fallback per message, and [`NumberFormat`] gives separators.
 
 pub mod tags;
 
@@ -147,8 +145,7 @@ impl Catalog {
         NumberFormat::for_tag(self.tag)
     }
 
-    /// Format the message `id`, written as `key` or `key.attribute`; `None` when absent
-    /// or on any Fluent error, including an argument the message requires but lacks.
+    /// Format the message `id` (`key` or `key.attribute`); `None` when absent or on a Fluent error.
     #[must_use]
     pub fn format(&self, id: &str, args: Option<&FluentArgs<'_>>) -> Option<String> {
         let (head, attribute) = match id.split_once('.') {
@@ -186,8 +183,7 @@ impl LocalizedCatalog {
         Self::for_tag(tags::resolve(&preferred))
     }
 
-    /// Build a catalog for a requested language tag, falling back to English for unlisted
-    /// tags and for missing messages.
+    /// Build a catalog for a requested language tag; unlisted tags and missing messages use English.
     #[must_use]
     pub fn for_tag(tag: &str) -> Self {
         let resolved = tags::resolve(&[tag]);

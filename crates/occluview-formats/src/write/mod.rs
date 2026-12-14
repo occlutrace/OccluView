@@ -109,7 +109,6 @@ impl MeshWriteReport {
     }
 }
 
-/// One RGBA pixel, as stored in a baked atlas.
 type Rgba8 = [u8; 4];
 
 fn append_omission_warnings(

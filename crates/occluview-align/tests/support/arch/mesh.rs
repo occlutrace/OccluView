@@ -7,7 +7,6 @@ use glam::DVec3;
 use super::super::SyntheticMesh;
 use super::surface::{band, palate, ArchSpec};
 
-/// Triangulate the band and optional palate.
 pub fn dental_arch(spec: &ArchSpec) -> SyntheticMesh {
     let [nt, nv] = spec.grid;
     let nt = nt.clamp(2, 300);

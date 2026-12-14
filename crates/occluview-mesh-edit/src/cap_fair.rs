@@ -16,7 +16,6 @@ const COTANGENT_LIMIT: f32 = 1.0e3;
 pub(super) struct RimSupport {
     /// Cotangent-weighted conormal across the rim edge; not normalized.
     pub(super) conormal: Vec3,
-    /// Area of the scan triangle in mm²; zero when there is none.
     area: f32,
 }
 

@@ -19,8 +19,7 @@ impl PreparedScene {
         self.entries.iter_mut().find(|entry| entry.topology == *topology)
     }
 
-    /// Overwrite the vertex buffer of the first entry matching `topology`; `false` if
-    /// no match or count differs.
+    /// Overwrite the vertex buffer of the first entry matching `topology`; `false` if no match or count differs.
     pub fn write_entry_vertices(
         &self,
         renderer: &Renderer,
@@ -39,10 +38,9 @@ impl PreparedScene {
         true
     }
 
-    /// Overwrite the vertex ids in `touched` of the first entry matching `topology`;
-    /// `touched` must be strictly ascending. Contiguous runs coalesce into one write;
-    /// more than `SPARSE_WRITE_MAX_TOUCHED_VERTICES` writes the whole buffer. Returns
-    /// `false` on an unsorted or out-of-range id, no match, or a count mismatch.
+    /// Write the vertex ids in `touched`, which must be strictly ascending, to the first
+    /// entry matching `topology`. Returns `false` on an unsorted or out-of-range id, no
+    /// match, or a count mismatch.
     pub fn write_entry_vertices_sparse(
         &self,
         renderer: &Renderer,
@@ -95,9 +93,8 @@ impl PreparedScene {
         true
     }
 
-    /// Apply appended and moved vertices and rewired faces from `delta` to the first
-    /// entry matching `topology`. `None` if no entry matches, the entry is not a
-    /// triangle mesh, or the buffer validation rejects the delta.
+    /// Apply `delta` to the first entry matching `topology`; `None` if no match, not a
+    /// triangle mesh, or invalid.
     pub fn write_entry_sculpt_delta(
         &mut self,
         renderer: &Renderer,
@@ -113,10 +110,8 @@ impl PreparedScene {
             .write_sculpt_delta(renderer.device(), renderer.queue(), delta, entry.wireframe)
     }
 
-    /// Replace the buffers of the first entry matching `topology` from the live sculpt
-    /// arrays, rebuilding wireframe rows when the entry draws wireframe. `None` if no
-    /// entry matches, the entry is not a triangle mesh, or the buffer validation rejects
-    /// the geometry.
+    /// Replace the entry's sculpt buffers from the live arrays, rebuilding wireframe;
+    /// `None` if no match, not a triangle mesh, or invalid.
     pub fn write_entry_sculpt_geometry(
         &mut self,
         renderer: &Renderer,

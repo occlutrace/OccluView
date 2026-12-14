@@ -34,16 +34,13 @@ pub const fn live_depth_format() -> wgpu::TextureFormat {
 }
 
 impl Renderer {
-    /// Create a renderer on a headless device, forcing the fallback (software or virtual) adapter.
-    /// # Errors
-    /// [`RenderError::NoAdapter`] without a fallback adapter, [`RenderError::Surface`] on device failure.
+    /// Create a headless renderer on the fallback (software or virtual) adapter; errors without
+    /// one or when the device cannot be created.
     pub async fn new_headless(target_format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         Self::new_headless_with(target_format, true, None).await
     }
 
-    /// Create a headless renderer on one explicit adapter kind.
-    /// # Errors
-    /// [`RenderError::NoAdapter`] when no adapter is available or its kind differs.
+    /// Create a headless renderer on one explicit adapter kind; errors when it is missing or differs.
     pub(crate) async fn new_headless_on_adapter(
         target_format: wgpu::TextureFormat,
         expected: crate::offscreen::AdapterResult,
@@ -97,10 +94,7 @@ impl Renderer {
         Self::with_device(device, queue, target_format)
     }
 
-    /// Create a renderer on an owned device and queue.
-    /// `target_format` must match the color attachment.
-    /// # Errors
-    /// [`RenderError::Surface`] if the camera uniform size is zero.
+    /// Create a renderer on an owned device and queue; `target_format` must match the color attachment.
     pub fn with_device(
         device: wgpu::Device,
         queue: wgpu::Queue,
@@ -110,8 +104,6 @@ impl Renderer {
     }
 
     /// Create a renderer on a device and queue shared behind `Arc`.
-    /// # Errors
-    /// [`RenderError::Surface`] if the camera uniform size is zero.
     pub fn with_shared_device(
         device: Arc<wgpu::Device>,
         queue: Arc<wgpu::Queue>,
@@ -123,8 +115,6 @@ impl Renderer {
     /// Create a renderer with an explicit render-pass sample count.
     /// `sample_count` must match the pass eframe creates; 0 is treated as 1.
     /// A second call on one device replaces the first renderer's fault handlers.
-    /// # Errors
-    /// [`RenderError::Surface`] only if the camera uniform size is zero.
     #[allow(clippy::too_many_lines)]
     pub fn with_shared_device_sample_count(
         device: Arc<wgpu::Device>,
@@ -371,9 +361,7 @@ impl Renderer {
         })
     }
 
-    /// Create a sibling viewport renderer on the same device and queue.
-    /// # Errors
-    /// [`RenderError::Surface`] if the shared device is faulted.
+    /// Create a sibling viewport renderer on the same device and queue; errors if it is faulted.
     pub fn new_peer(&self) -> Result<Self, RenderError> {
         if self.is_gpu_faulted() {
             return Err(RenderError::Surface(

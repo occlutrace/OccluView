@@ -133,7 +133,7 @@ pub enum EvidenceReason {
     CloseRival,
     /// Too little nearby surface faces as the policy asks.
     PolicyConflict,
-    /// Size trend exceeds one percent, suggesting units or deformation.
+    /// Size trend exceeds one percent.
     SuspectedUnitsOrDeformation,
     /// Some normals are missing or inconsistent.
     MissingNormals,

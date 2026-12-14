@@ -19,7 +19,6 @@ pub enum ThumbnailAttempt {
 }
 
 impl ThumbnailAttempt {
-    /// Collapse to pixels, substituting the deterministic placeholder for a transient failure.
     #[must_use]
     pub fn into_pixels_or_placeholder(self, spec: ThumbnailSpec) -> Vec<u8> {
         match self {
@@ -29,8 +28,8 @@ impl ThumbnailAttempt {
     }
 }
 
-/// Map a worker outcome to an attempt. A late `Finished`, a timeout and a worker
-/// failure all report `TransientFailure`; `source` labels the warning.
+/// Map a worker outcome to an attempt; a late `Finished`, a timeout and a worker
+/// failure all report `TransientFailure`.
 pub(super) fn thumbnail_attempt_for_worker_outcome(
     outcome: ThumbnailJobOutcome<ThumbnailAttempt>,
     request: super::ThumbnailRenderRequest,

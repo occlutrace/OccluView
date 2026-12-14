@@ -22,7 +22,6 @@ const MATCH_LIMIT: usize = 6_000;
 
 const MOTION_LIMIT: usize = 12;
 
-/// Probes over which two poses are compared.
 const COMPARED: usize = 512;
 
 /// A motion to seat, in the work frame.
@@ -58,7 +57,6 @@ impl Starts {
         });
     }
 
-    /// Ordinal for the next start of `origin`.
     pub(super) fn next_proposal(&self, origin: SeedOrigin) -> u32 {
         let count = self.0.iter().filter(|start| start.origin == origin).count();
         u32::try_from(count).unwrap_or(u32::MAX)
@@ -143,7 +141,6 @@ pub(super) fn principal(moving: &Cloud, fixed: &Cloud) -> Vec<Rigid> {
     .collect()
 }
 
-/// A cloud with its shape descriptions at the two search radii.
 pub(super) struct Described<'a> {
     cloud: &'a Cloud,
     descriptions: Vec<Descriptor>,

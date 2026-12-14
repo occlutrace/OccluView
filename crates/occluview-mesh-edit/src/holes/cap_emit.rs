@@ -1,10 +1,6 @@
 //! Cap construction for one admitted rim: choose a base triangulation, refine and shape
-//! it against the scan, relax it clear of the surrounding surface, and emit the result.
-//!
-//! Order of attempts: a plain ear-clip lid below `MIN_SHAPED_LOOP` edges; a refined cap
-//! from the planar ear clip up to `MAX_PLANAR_LOOP`; a refined membrane from the
-//! hierarchical minimum-weight triangulation; then a plain membrane or ear-clip lid. A
-//! candidate that duplicates a surface triangle or pierces the surface is refused.
+//! it against the scan, relax it clear of the surface, and emit it. A candidate that
+//! duplicates a surface triangle or pierces the surface is refused.
 
 use std::collections::HashSet;
 
@@ -27,18 +23,13 @@ use crate::{EditVertex, MeshEditBuffers, MeshEditError, MeshEditOptions};
 /// Rims at least this long try a shaped cap; shorter rims start with a plain lid.
 const MIN_SHAPED_LOOP: usize = 8;
 
-/// Rims longer than this skip the planar shaped base: a long rim's planar projection can
-/// fold over itself, so the 3D membrane is tried instead.
+/// Rims longer than this skip the planar base, whose projection can fold over itself.
 const MAX_PLANAR_LOOP: usize = 4096;
 
-/// Neighbor rings that give way when a vertex runs into something.
 const RELAX_RINGS: usize = 2;
 
-/// Relaxation rounds before the cap is refused.
 const MAX_RELAX_ROUNDS: usize = 8;
 
-/// Smoothing sweeps per round; a round stops early once no vertex moves more than the
-/// tolerance.
 const MAX_RELAX_SWEEPS: usize = 400;
 
 /// Indices and generated vertices appended by the caps of one fill run.
@@ -48,28 +39,24 @@ pub(super) struct Caps {
     pub(super) vertices: Vec<EditVertex>,
 }
 
-/// The mesh being capped and the adjacency and incidence shared by every rim.
 pub(super) struct LoopFillContext<'a> {
     pub(super) mesh: &'a MeshEditBuffers,
     pub(super) adjacency: &'a [Vec<usize>],
     pub(super) incidence: &'a VertexTriangleIncidence,
 }
 
-/// One rim under triangulation: ring vertices, positions, guard neighborhood and taken surface triangles.
+/// One rim under triangulation: ring vertices, positions, guard neighborhood, support.
 struct Rim<'a> {
     vertices: &'a [usize],
     positions: Vec<Vec3>,
     neighbourhood: HashSet<usize>,
-    /// Support of the scan triangle across each rim edge.
     support: Vec<RimSupport>,
     /// Surface triangles on the rim, as sorted local triples.
     taken: TakenTriangles,
 }
 
-/// Triangulate and emit one boundary loop. Candidates are tried in the order stated in
-/// the module doc; one that duplicates a surface triangle or pierces the surface is not
-/// emitted. Appends only a complete cap to `caps`; `false` when every candidate was
-/// refused.
+/// Triangulate and emit one boundary loop. Appends only a complete cap to `caps`;
+/// `false` when every candidate was refused.
 pub(super) fn triangulate_loop(
     context: &LoopFillContext<'_>,
     boundary_loop: &[usize],
@@ -146,7 +133,6 @@ pub(super) fn triangulate_loop(
     Ok(false)
 }
 
-/// Whether a cap doubles a surface triangle or pierces the surface.
 fn cap_collides(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
@@ -180,7 +166,6 @@ fn plain_cap_collides(
     )
 }
 
-/// Append `cap_triangles`, in local rim indices, to `caps`.
 fn emit_plain_cap(
     caps: &mut Caps,
     boundary_loop: &[usize],
@@ -194,8 +179,7 @@ fn emit_plain_cap(
     Ok(())
 }
 
-/// Relax a shaped cap clear of itself and the surface within two rings of the rim;
-/// `None` when it cannot settle.
+/// Relax a shaped cap clear of the surface; `None` when it cannot settle.
 fn settle_cap(
     context: &LoopFillContext<'_>,
     rim: &Rim<'_>,
@@ -205,7 +189,6 @@ fn settle_cap(
 ) -> Option<Vec<Vec3>> {
     let rim_len = rim.vertices.len();
     let mut gave_way = vec![false; interior.len()];
-    // Built lazily: most caps never run into anything.
     let mut neighbours: Vec<Vec<usize>> = Vec::new();
     for round in 0..=MAX_RELAX_ROUNDS {
         let piercing = piercing_cap_triangles(
@@ -244,7 +227,6 @@ fn settle_cap(
                 }
             }
         }
-        // Vertices of piercing triangles give way, with surrounding rings.
         let mut front: Vec<usize> = piercing
             .iter()
             .flat_map(|&triangle| triangles[triangle])

@@ -1,8 +1,6 @@
 //! `IThumbnailProvider` for one Explorer thumbnail request.
 //!
-//! Stream bytes are read once at `GetThumbnail` and released before it returns, so
-//! one stream activation answers one request. Shared COM plumbing lives in the
-//! parent module.
+//! Stream bytes are read once at `GetThumbnail`; one activation answers one request.
 
 use std::os::windows::ffi::OsStringExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -313,7 +311,6 @@ impl Default for ThumbnailProvider {
 }
 
 impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
-    /// Explorer calls this after `Initialize` with the requested square edge in pixels.
     fn GetThumbnail(
         &self,
         cx: u32,
@@ -383,7 +380,6 @@ impl IThumbnailProvider_Impl for ThumbnailProvider_Impl {
 }
 
 impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
-    /// Stage the stream; its bytes are read at the first `GetThumbnail`.
     fn Initialize(&self, pstream: Ref<'_, IStream>, _grfmode: u32) -> windows::core::Result<()> {
         com_entry(
             "thumbnail IInitializeWithStream",
@@ -408,7 +404,6 @@ impl IInitializeWithStream_Impl for ThumbnailProvider_Impl {
 }
 
 impl IInitializeWithFile_Impl for ThumbnailProvider_Impl {
-    /// Called by the shell with a filesystem path; keeps the file extension hint.
     fn Initialize(&self, pszfilepath: &PCWSTR, _grfmode: u32) -> windows::core::Result<()> {
         com_entry(
             "thumbnail IInitializeWithFile",
@@ -427,7 +422,6 @@ impl IInitializeWithFile_Impl for ThumbnailProvider_Impl {
 }
 
 impl IInitializeWithItem_Impl for ThumbnailProvider_Impl {
-    /// Called by the shell with an item; supplies the filesystem path where `IInitializeWithFile` is not used.
     fn Initialize(&self, psi: Ref<'_, IShellItem>, _grfmode: u32) -> windows::core::Result<()> {
         com_entry(
             "thumbnail IInitializeWithItem",

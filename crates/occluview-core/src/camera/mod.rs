@@ -1,8 +1,6 @@
 //! Orbit camera shared by the app, the shell preview and the thumbnail renderer.
 //!
-//! `target` is the view center; `orbit_pivot` is what orbit gestures rotate
-//! around, so the two differ after a pan or an anchored zoom. Positions are in
-//! millimeters, angles in radians, and the only projection is orthographic.
+//! Positions are millimeters and angles radians; the only projection is orthographic.
 
 mod framing;
 mod input;
@@ -47,7 +45,6 @@ pub struct Camera {
     pub pitch: f32,
     /// Free-orbit orientation; absent means derive from `yaw`/`pitch`.
     pub orientation: Option<Quat>,
-    /// Projection mode used to render the view.
     pub projection: CameraProjection,
     /// Visible height of the orthographic view in millimeters.
     pub orthographic_height: f32,

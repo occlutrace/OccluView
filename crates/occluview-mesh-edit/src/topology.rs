@@ -1,6 +1,5 @@
 //! Canonical weld keys and topology recovery for triangle meshes, including STL-style
-//! soups. `canonical_topology` maps every vertex to the lowest-index representative of
-//! its key and rewrites the indices; the vertex array and its order are unchanged.
+//! soups. `canonical_topology` maps vertices to their lowest-index representative.
 
 use super::{EditVertex, MeshEditBuffers, MeshEditError};
 

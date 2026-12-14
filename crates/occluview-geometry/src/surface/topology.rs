@@ -79,7 +79,6 @@ impl Topology {
     }
 }
 
-/// Incidence of one undirected edge: uses, summed kept face normals and signed traversal.
 #[derive(Clone, Copy, Default)]
 struct EdgeUse {
     /// Uses by kept and connector triangles.
@@ -90,7 +89,6 @@ struct EdgeUse {
     direction_sum: i32,
 }
 
-/// Accumulates edge incidence and weld ids, then builds the finished [`Topology`].
 #[derive(Default)]
 pub(super) struct TopologyBuilder {
     dense_ids: HashMap<usize, u32>,

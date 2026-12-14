@@ -219,7 +219,6 @@ impl TriangleBvh {
         best
     }
 
-    /// Pick with a live vertex array; moved triangles are checked directly.
     pub(super) fn pick_with_dirty_vertices<K>(
         &self,
         ray: DirtyVertexRay<'_>,
@@ -340,8 +339,7 @@ fn vertex_position(vertices: &[Vertex], raw: u32) -> Vec3 {
     Vec3::from_array(vertices[raw as usize].position)
 }
 
-/// Reciprocal of a ray-direction component, finite for near-zero values; an infinite
-/// one would make the slab test NaN.
+/// Reciprocal finite at zero; an infinite value would make the slab test NaN.
 fn finite_inverse(value: f32) -> f32 {
     const NEAR_ZERO_RECIPROCAL: f32 = 1.0e30;
     if value.abs() > f32::EPSILON {

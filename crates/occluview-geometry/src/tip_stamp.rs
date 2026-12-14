@@ -1,9 +1,7 @@
 //! Sculpt tip kinds and their falloff weights.
 //!
 //! Weights are dimensionless in `[0, 1]` and zero at or beyond the tip radius.
-//! Distances and radii use the caller's length unit. A knife tip without a
-//! usable axis falls back to an equal-area ball. `shaders/sculpt_field.wgsl`
-//! evaluates the same falloffs; change both together.
+//! `shaders/sculpt_field.wgsl` evaluates the same falloffs; change both together.
 
 use glam::DVec3;
 
@@ -96,7 +94,6 @@ pub fn cylinder_weight(distance_mm: f64, radius_mm: f64) -> f64 {
 }
 
 /// Weight of the selected tip at `offset`, zero at or beyond the tip radius.
-/// The knife tip reads `offset` and `axis` and ignores `distance_mm`.
 #[must_use]
 pub fn stamp_weight(
     tip: TipStamp,

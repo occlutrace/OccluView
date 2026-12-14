@@ -1,7 +1,7 @@
 //! OFF reader: ASCII OFF and `OFF BINARY`.
 //!
-//! Both readers fan-triangulate polygons with more than three corners, skip faces
-//! with fewer than three, and reject bytes after the declared elements.
+//! Both readers fan-triangulate polygons with more than three corners, skip smaller faces,
+//! and reject bytes after the declared elements.
 
 // Counts and coordinates are bounded by the admitted input before casting.
 #![allow(clippy::cast_possible_truncation)]
@@ -35,7 +35,6 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
     read_admitted(bytes)
 }
 
-/// Read OFF bytes whose memory estimate has already been checked.
 pub(crate) fn read_admitted(bytes: &[u8]) -> Result<Mesh, FormatError> {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     if bytes.starts_with(b"OFF BINARY") {

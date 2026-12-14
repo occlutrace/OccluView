@@ -185,7 +185,6 @@ pub(super) struct Cloud {
     /// Lookup cell side in millimeters; at least twice the spacing.
     cell: f64,
     dims: [usize; 3],
-    /// Start of every cell's run in `order`, plus one past the last.
     starts: Vec<u32>,
     /// Point ordinals grouped by grid cell; the runs are in `starts`.
     order: Vec<u32>,
@@ -258,7 +257,6 @@ impl Cloud {
         cloud
     }
 
-    /// Rebuild the cloud at `spacing` from the representatives.
     pub(super) fn coarser(&self, spacing: f64) -> Self {
         let mut gather = CloudBuilder::new(spacing);
         for point in &self.points {

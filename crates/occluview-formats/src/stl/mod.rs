@@ -27,7 +27,6 @@ pub(crate) fn estimate_peak_bytes(bytes: &[u8]) -> Result<u64, FormatError> {
 }
 
 /// Read an STL, detecting binary or ASCII layout from the bytes.
-///
 /// # Errors
 /// [`FormatError`] when the bytes match no STL layout, the estimate is over budget, or the mesh build fails.
 pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
@@ -35,7 +34,6 @@ pub fn read(bytes: &[u8]) -> Result<Mesh, FormatError> {
 }
 
 /// Read an STL with the requested normal handling.
-///
 /// # Errors
 /// [`FormatError`] when the bytes match no STL layout, the estimate is over budget, or the mesh build fails.
 pub fn read_shaded(bytes: &[u8], shading: crate::MeshShading) -> Result<Mesh, FormatError> {

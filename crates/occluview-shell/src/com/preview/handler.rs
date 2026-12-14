@@ -337,7 +337,6 @@ impl PreviewHandler {
         Ok(())
     }
 
-    /// Render at the current pane size and repaint the preview window.
     pub(super) fn render_preview_now(&self) -> windows::core::Result<()> {
         let hwnd = self.preview_hwnd.get();
         if hwnd.0.is_null() {
@@ -477,7 +476,6 @@ impl PreviewHandler {
         self.drag_mode.set(PreviewDragMode::None);
     }
 
-    /// Apply `change` to the loaded scene and repaint when it reports a change.
     pub(super) fn apply_scene_change(
         &self,
         change: impl FnOnce(&mut PreviewSceneState) -> bool,
@@ -507,7 +505,6 @@ impl PreviewHandler {
         })
     }
 
-    /// Blit the cached bitmap into `hwnd`'s paint cycle.
     pub(super) fn paint_preview(&self, hwnd: HWND) {
         let mut paint = PAINTSTRUCT::default();
         // SAFETY: `hwnd` is this object's preview child window and `paint` is valid.

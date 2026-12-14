@@ -1,6 +1,5 @@
-//! Mesh data model: vertices, triangle indices, an optional texture, and the
-//! bounds, principal frame and lazily built picking tree cached with them.
-//! File parsing, GPU upload and rendering live in other crates.
+//! Mesh data model: vertices, triangle indices, optional texture, and cached bounds,
+//! principal frame and picking tree. File parsing, GPU upload and rendering live elsewhere.
 
 mod builder;
 mod bvh;
@@ -102,7 +101,6 @@ pub struct Mesh {
     has_uvs: bool,
     kind: MeshKind,
     texture: Option<MeshTexture>,
-    /// Computed once and shared with clones.
     cached_bbox: Arc<OnceLock<Aabb>>,
     cached_principal_frame: Option<PrincipalFrame>,
     topology_id: u64,

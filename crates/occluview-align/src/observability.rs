@@ -185,7 +185,6 @@ fn accumulate(hits: &[Option<(DVec3, DVec3)>], pivot: DVec3) -> (Matrix6, Matrix
     (normal_metric, motion_metric)
 }
 
-/// Lower-triangular `L` with `L Lᵀ = matrix`, or `None` when not positive definite.
 fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     let mut lower = [[0.0f64; 6]; 6];
     for row in 0..6 {
@@ -211,7 +210,6 @@ fn cholesky(matrix: &Matrix6) -> Option<Matrix6> {
     Some(lower)
 }
 
-/// Form `L⁻¹ C L⁻ᵀ` for the Cholesky factor `lower` of the motion metric.
 #[expect(
     clippy::needless_range_loop,
     reason = "fixed 6x6 triangular solve indices preserve bit-repeatability"
@@ -239,7 +237,6 @@ fn whiten(lower: &Matrix6, matrix: &Matrix6) -> Matrix6 {
     work
 }
 
-/// Map a whitened eigenvector back to a twist by solving `Lᵀ w = z`.
 fn unwhiten(lower: &Matrix6, whitened: &[f64; 6]) -> [f64; 6] {
     let mut out = *whitened;
     for row in (0..6).rev() {

@@ -166,7 +166,6 @@ impl Offscreen {
             .await
     }
 
-    /// Borrow the underlying renderer.
     pub fn renderer(&self) -> &Renderer {
         &self.renderer
     }

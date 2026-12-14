@@ -18,7 +18,6 @@ pub struct SearchControl {
 }
 
 impl SearchControl {
-    /// Start the clock with the given cancellation flag and maximum wall time.
     pub fn new(cancel: CancelFlag, wall_limit: Duration) -> Self {
         Self {
             cancel,
@@ -27,7 +26,6 @@ impl SearchControl {
         }
     }
 
-    /// Request cancellation; poses already found remain reviewable.
     pub fn cancel(&self) {
         self.cancel.cancel();
     }
@@ -48,8 +46,7 @@ impl SearchControl {
         self.started.elapsed()
     }
 
-    /// Geometry admission for one scan's index: no work ceilings, the shared
-    /// deadline, and `SURFACE_MEMORY_BYTES` of resident memory.
+    /// Geometry admission for one scan's index: shared deadline, limited resident memory.
     pub(crate) fn surface_control(&self, settings: &SearchSettings) -> GeometryControl {
         GeometryControl::from_start(
             self.cancel.clone(),

@@ -1,5 +1,6 @@
 //! Bake an attached texture into per-vertex color for the PLY and OBJ writers, whose
 //! exports carry no image file.
+
 use super::{MeshWriteOptions, Rgba8};
 use occluview_core::{Mesh, MeshKind, MeshTexture};
 

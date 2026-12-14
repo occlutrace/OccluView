@@ -58,10 +58,8 @@ pub struct ContactField {
     pub diagnostics: ContactDiagnostics,
 }
 
-/// Measure `subject` against `antagonist`, both posed in world space.
-/// Normals come from triangle winding; `Soup::mask` drops triangles from the index only.
-///
-/// Cancellation is advisory.
+/// Measure `subject` against `antagonist`, both posed in world space. Normals come from
+/// triangle winding; `Soup::mask` drops triangles from the index only. Cancellation is advisory.
 pub fn compute_contact_field(
     subject: Soup<'_>,
     antagonist: Soup<'_>,
@@ -129,8 +127,7 @@ pub fn compute_contact_field(
 /// Vertex-index interval at which a probe item consults the cancellation flag.
 const CANCEL_CHECK_STRIDE: usize = 4096;
 
-/// Measure every vertex of `positions` against `index`; slots are independent, and only
-/// indices divisible by [`CANCEL_CHECK_STRIDE`] consult the flag.
+/// Measure every vertex of `positions` against `index`; slots are independent.
 fn probe(
     positions: &[f32],
     index: &SurfaceIndex,

@@ -42,8 +42,8 @@ pub static TIGHTNESS: ContactLaw = ContactLaw {
     load_mm: 0.22,
     clamp_mm: 0.5,
     stops: &[
-        (0.01, [29, 78, 216]), // far edge of the band
-        (0.0, [29, 78, 216]), // same blue as the far edge
+        (0.01, [29, 78, 216]),
+        (0.0, [29, 78, 216]),
         (-0.03, [21, 149, 201]),
         (-0.06, [18, 171, 143]),
         (-0.09, [64, 192, 87]),

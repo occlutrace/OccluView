@@ -9,7 +9,6 @@ use crate::error::FormatError;
 /// Nodes already entered; a repeat is malformed, bounding cycles and shared children.
 struct VisitedNodes(Vec<bool>);
 
-/// Nesting limit, root at 0; a node at this depth is rejected before it recurses.
 pub(super) const MAX_NODE_DEPTH: u32 = 256;
 
 impl VisitedNodes {

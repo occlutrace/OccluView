@@ -58,8 +58,7 @@ where
     Ok(Vec3::new(nx, ny, nz))
 }
 
-/// Parse a `vt` line into `[u, 1 - v]`, flipping OBJ's bottom-left origin to the mesh's
-/// top-left origin; a missing V defaults to 0. A bad entry is refused, not dropped.
+/// Parse a `vt` line into `[u, 1 - v]`, flipping to the mesh's top-left origin; a missing V is 0.
 pub(super) fn texcoord_line<'a, I>(
     tokens: &mut I,
     offset: usize,

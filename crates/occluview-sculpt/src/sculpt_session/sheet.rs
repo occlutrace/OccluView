@@ -100,7 +100,6 @@ impl SculptSession {
         normal
     }
 
-    /// A remesh split inherits its parents' stroke-start normal when both were reached.
     pub(super) fn inherit_stroke_normal(&mut self, group: u32, a: u32, b: u32) {
         let epoch = self.stroke_epoch;
         if self.stroke_normal_mark[a as usize] != epoch
@@ -137,12 +136,10 @@ impl SculptSession {
         self.sheet_axis_of(group) * facing
     }
 
-    /// Axis under the pointer, for the Flatten fallback plane and the direction report.
     pub(super) fn pointer_sheet_axis(&self) -> DVec3 {
         self.spine.last().map_or(DVec3::ZERO, |sample| sample.axis)
     }
 
-    /// Invalidate geometry-derived state: stroke start, stroke end and history restore.
     pub(super) fn invalidate_sheet_state(&mut self, invalidate_stroke_normals: bool) {
         self.sheet_axis_epoch = self.sheet_axis_epoch.wrapping_add(1);
         if self.sheet_axis_epoch == 0 {

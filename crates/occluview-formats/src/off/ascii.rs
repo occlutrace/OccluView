@@ -1,5 +1,4 @@
-//! ASCII OFF reader: `OFF` header, counts (same or next line), vertices, and
-//! fan-triangulated faces.
+//! ASCII OFF reader: header, counts, vertices, and fan-triangulated faces.
 
 use glam::Vec3;
 

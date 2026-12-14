@@ -49,7 +49,6 @@ fn fit_to_device(tex: &MeshTexture, limit: u32) -> Option<MeshTexture> {
     Some(MeshTexture::new(width, height, rgba))
 }
 
-/// Group-2 bind group: base view, sampler, and contact field view.
 pub(crate) fn texture_bind_group(
     renderer: &Renderer,
     label: &'static str,
@@ -105,7 +104,6 @@ pub struct GpuTexture {
 }
 
 impl GpuTexture {
-    /// Build a resident texture from its base texture, view and sampler.
     #[allow(clippy::too_many_arguments)]
     fn with_base_texture(
         renderer: &Renderer,
