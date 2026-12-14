@@ -1,4 +1,11 @@
-//! Workspace-scoped scene loading: one coordinator serializes every decode, and requests carry the scene lifetime they were accepted for.
+//! Workspace-scoped scene loading.
+//!
+//! The one `LoadCoordinator` holds the active decode, the parked result and the
+//! request queue. Every request carries its scene key plus the content revision
+//! and dirty flag seen at acceptance, so a Replace is authorized twice. Decoding
+//! runs on a `scene-load` thread; a result is parked while a modal dialog is open
+//! or while an Edit session blocks an Append, and the workspace memory budget is
+//! rechecked before a scene is installed.
 
 use super::workspace::loading::DecoderPoll;
 use super::{
@@ -6,7 +13,7 @@ use super::{
     PendingReplaceOpen, Scene, SceneContext, SceneLoadMode, combine_loaded_scene, egui,
     load_error_dialog, load_failure_summary, load_status_message,
 };
-use super::app_load_errors::redact_paths_from_failure;
+use super::load_errors::redact_paths_from_failure;
 use crate::desktop::single_instance;
 use crate::scene_loading::{DecodedSceneLoad, PendingSceneLoad, SceneLoadRequest};
 use anyhow::Result;

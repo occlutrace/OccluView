@@ -2,11 +2,13 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use glam::Vec3;
+use occluview_core::test_support::two_triangle_mesh;
 use occluview_core::{Mesh, SceneMesh, ScenePickHit, Vertex};
 
 use super::super::selection_batch::apply_visible_selected_face_mesh_edit_action_with_limit;
 use super::*;
 use crate::app::OccluViewApp;
+use crate::edit_mode::{BusyFinish, EditModeCommand};
 
 #[test]
 fn scene_history_marks_every_restored_mesh_unsaved() {
@@ -70,15 +72,61 @@ fn scene_history_marks_every_restored_mesh_unsaved() {
 
         // A completed export clears dirty flags, but keeps the history.
         context.document.clear_unsaved_mesh_edits();
-        assert!(
-            apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]).scene_changed
-        );
+        assert!(apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]).scene_changed);
         assert_eq!(context.document.unsaved_edit_layer_ids, original_ids);
 
         context.document.clear_unsaved_mesh_edits();
-        assert!(
-            apply_last_mesh_edit_redo_with_status(&mut context, &mut scene, &[]).scene_changed
-        );
+        assert!(apply_last_mesh_edit_redo_with_status(&mut context, &mut scene, &[]).scene_changed);
         assert_eq!(context.document.unsaved_edit_layer_ids, edited_ids);
     }
+}
+
+#[test]
+fn layer_edit_redo_installs_the_undone_mesh_and_marks_the_layer_unsaved() {
+    let mut scene = Scene::new();
+    let Some(mesh) = two_triangle_mesh(Some("invert")) else {
+        panic!("a two-triangle fixture is a valid mesh");
+    };
+    scene.add(SceneMesh::new(mesh));
+    let layer_id = scene.meshes()[0].id();
+    let mut app = OccluViewApp::new_for_tests(egui::Context::default());
+    let Some(mut context) = app.active_context() else {
+        panic!("active scene");
+    };
+    let Some(token) = context
+        .document
+        .edit_mode
+        .begin_layer_edit(&scene.meshes()[0], EditModeCommand::InvertNormals)
+    else {
+        panic!("the layer edit starts");
+    };
+    let request = LayerContextRequest {
+        index: 0,
+        layer_id,
+        action: LayerContextAction::InvertNormals,
+    };
+    let Ok((apply, _)) =
+        super::super::whole_mesh::apply_layer_mesh_edit(&mut scene, request, None, None)
+    else {
+        panic!("inverting normals succeeds");
+    };
+    assert!(apply.scene_changed);
+    assert_eq!(
+        context.document.edit_mode.finish_layer_edit_success(token),
+        BusyFinish::Applied
+    );
+    let edited = scene.meshes()[0].mesh.indices().to_vec();
+
+    assert!(apply_last_mesh_edit_undo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_ne!(scene.meshes()[0].mesh.indices(), edited.as_slice());
+
+    context.document.clear_unsaved_mesh_edits();
+    assert!(apply_last_mesh_edit_redo_with_status(&mut context, &mut scene, &[]).scene_changed);
+    assert_eq!(scene.meshes()[0].mesh.indices(), edited.as_slice());
+    assert_eq!(
+        context.document.unsaved_edit_layer_ids,
+        BTreeSet::from([layer_id])
+    );
+    assert_eq!(context.document.edit_mode.redo_layer_id(), None);
+    assert!(context.scene_ui.status_message.is_some());
 }

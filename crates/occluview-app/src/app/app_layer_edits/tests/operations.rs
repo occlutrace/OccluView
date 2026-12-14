@@ -513,7 +513,7 @@ fn selected_face_mesh_separate_splits_components_into_multiple_layers_and_undo_r
             distance: 10.0,
         },
     ));
-    // Plain click accumulates into the highlight (dental CAD convention).
+    // A plain click adds to the highlight instead of replacing it;
     assert!(edit_mode.select_face_hit_with_mode(
         &scene,
         ScenePickHit {

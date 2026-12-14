@@ -47,11 +47,6 @@ mod app_input;
 #[cfg(test)]
 mod app_input_ownership_tests;
 pub(crate) mod app_layer_edits;
-mod app_layer_interaction;
-mod app_load_errors;
-mod app_loading;
-#[cfg(test)]
-mod app_loading_tests;
 mod app_measure;
 #[cfg(test)]
 mod app_provenance_tests;
@@ -73,6 +68,11 @@ mod disc_frame;
 mod guard_dialog;
 mod help;
 mod information_dialog;
+mod layer_interaction;
+mod load_errors;
+mod loading;
+#[cfg(test)]
+mod loading_tests;
 mod mesh_edit;
 mod open_dialogs;
 mod render;
@@ -96,7 +96,7 @@ use app_layer_edits::{
     apply_layer_context_action_with_status,
     apply_visible_selected_face_mesh_edit_action_with_limit,
 };
-use app_load_errors::{load_error_dialog, load_failure_summary};
+use load_errors::{load_error_dialog, load_failure_summary};
 use app_scale_bar::paint_scale_bar;
 pub(crate) use state::{OccluViewApp, SceneContext};
 use state_document::MeshSelectionDrag;

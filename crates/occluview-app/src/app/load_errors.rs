@@ -1,3 +1,9 @@
+//! Load failure dialogs and log redaction.
+//!
+//! Builds the localized summary for a failed open or add, including the
+//! too-large and memory-budget variants, and the error dialog payload. The
+//! crash-log text has every input path replaced by its format tag.
+
 use super::{AppErrorAction, AppErrorDialog, Error, PathBuf};
 
 const BYTES_PER_GIBIBYTE: f64 = 1_073_741_824.0;
