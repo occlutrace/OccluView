@@ -1,3 +1,16 @@
+//! Hole filling for triangle meshes: walk the boundary rims, admit the ones that pass
+//! the gates, cap them, and report what was skipped.
+//!
+//! Vocabulary: a rim is one closed chain of boundary edges; a cap is the triangles that
+//! close it; a mark is a face selection. A mark holds a rim when at least half the rim
+//! edges are marked and every owning face is inside the marked region. The scan border
+//! is the outermost rim of a scan, left open by default. A dangling triangle has three
+//! boundary edges, or two and a needle shape, and is removed when `heal_boundary_rims`
+//! is set. A tooth is a face owning two consecutive rim edges with surface behind it; a
+//! rag is a loose unmarked piece inside a hole. Teeth go when their rim closes; rags
+//! are removed with the marked-region cleanup. `holes_gate` admits rims, `holes_cleanup`
+//! pre-cleans them, and `cap_emit` builds caps.
+
 mod cap_emit;
 mod holes_report;
 mod holes_trim;
@@ -22,7 +35,10 @@ use self::holes_report::{finalize_fill_result, surviving_vertex_indices, unchang
 use self::holes_trim::{drop_triangles, mesh_without_faces, rim_box, trim_rim_teeth, TrimmedRims};
 use glam::Vec3;
 
-/// Edge-count floor for face-selection fills; whole-mesh fills use the option alone.
+/// Edge-count floor for face-selection fills: the limit is
+/// `max(MeshEditOptions::max_boundary_loop, CLOSE_HOLES_EDGE_CEILING)`. Whole-mesh
+/// fills use `max_boundary_loop` alone. Also the rim-edge ceiling of the
+/// hierarchical min-weight cap.
 pub const CLOSE_HOLES_EDGE_CEILING: usize = 20_000;
 
 #[derive(Copy, Clone)]
@@ -37,6 +53,8 @@ pub(crate) struct FillLoopStats {
     pub(crate) filled: usize,
     pub(crate) skipped_border: usize,
     pub(crate) skipped_oversize: usize,
+    /// Rims under three edges, open chains that start at the mark, and caps refused as
+    /// degenerate; reported as `MeshEditReport::skipped_damaged_rims`.
     pub(crate) skipped_degenerate: usize,
     pub(crate) skipped_partial: usize,
 }
@@ -141,15 +159,22 @@ fn recompute_used_normals(
     Ok(())
 }
 
+/// A mesh after capping, with a mask of the triangles it was built from.
 pub(super) struct CappedSurface {
     pub(super) vertices: Vec<EditVertex>,
     pub(super) indices: Vec<u32>,
+    /// One flag per triangle of the mesh this surface was built from, in that order;
+    /// `false` marks triangles removed by healing or trimming. `None` when none was
+    /// removed.
     pub(super) kept: Option<Vec<bool>>,
 }
 
+/// One fill run: the capped surface, the loop tallies, and the repair count.
 struct FillRun {
     surface: CappedSurface,
     stats: FillLoopStats,
+    /// Dangling triangles removed, boundary vertices welded and loose pieces dropped;
+    /// reported as `MeshEditReport::healed_rims`.
     healed_rims: usize,
 }
 
