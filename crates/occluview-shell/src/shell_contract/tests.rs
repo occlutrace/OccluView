@@ -421,6 +421,7 @@ fn check_deb_reports_missing_readme() {
         "model-obj.svg",
         "model-gltf-binary.svg",
         "application-x-ply.svg",
+        "application-x-off.svg",
     ] {
         write_file(
             &package.join(format!("usr/share/icons/hicolor/scalable/mimetypes/{icon}")),

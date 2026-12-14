@@ -8,7 +8,7 @@ Icon=occluview
 Terminal=false
 Categories=Graphics;3DGraphics;Viewer;
 Keywords=dental;dentistry;scan;intraoral;occlusion;mesh;model;STL;PLY;OBJ;GLB;3D;CAD;
-# Forward the launch token so a file-manager launch activates the window.
+# The launcher sets a startup token; the app clears the notification after startup.
 StartupNotify=true
 StartupWMClass=ai.occlutrace.OccluView
 MimeType=model/stl;model/obj;model/gltf-binary;application/x-ply;application/x-off;

@@ -354,7 +354,11 @@ function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
     }
     $destination = Join-Path $env:TEMP ("occluview-shell-collection-" + [guid]::NewGuid().ToString("N"))
     try {
-        & (Join-Path $diagnosticDir "Collect-PreviewDiagnostics.ps1") -DestinationDirectory $destination
+        Assert-PathAbsent "HKCU:\Software\Classes\CLSID\$shellClsid"
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $diagnosticDir "Collect-PreviewDiagnostics.ps1") -DestinationDirectory $destination
+        if ($LASTEXITCODE -ne 0) {
+            throw "Diagnostics collection exited with code $LASTEXITCODE."
+        }
         $archive = @(Get-ChildItem -Path $destination -Filter "OccluView-shell-diagnostics-*.zip" -File)
         if ($archive.Count -ne 1) {
             throw "Expected one diagnostics archive in $destination, found $($archive.Count)."
@@ -364,6 +368,11 @@ function Assert-DiagnosticCollectionCoversEveryRegisteredExtension {
         $snapshot = Join-Path $expanded "shell-registration.txt"
         Assert-PathExists $snapshot
         $content = Get-Content -LiteralPath $snapshot -Raw
+        # The per-machine MSI leaves the per-user CLSID keys absent; the
+        # snapshot must still name them and the run must finish with an archive.
+        if (-not $content.Contains("=== HKCU : HKCU\Software\Classes\CLSID\$shellClsid")) {
+            throw "Diagnostics snapshot is missing the HKCU CLSID header for $shellClsid."
+        }
         foreach ($ext in $ownedExtensions) {
             if (-not $content.Contains("SystemFileAssociations\.$ext\ShellEx")) {
                 throw "Diagnostics snapshot is missing SystemFileAssociations\.$ext\ShellEx."
