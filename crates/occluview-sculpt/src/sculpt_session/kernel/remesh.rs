@@ -51,6 +51,7 @@ fn replacement_preserves_boundary(before: &[[u32; 3]], after: &[[u32; 3]]) -> bo
     )
 }
 
+/// Edge count up to which link_edges_are_one_fan uses fixed-size stack buffers.
 const LINK_EDGES_INLINE_CAPACITY: usize = 32;
 
 fn union_root(parent: &mut [usize], mut node: usize) -> usize {
@@ -139,7 +140,7 @@ pub(in crate::sculpt_session::kernel) fn link_edges_are_one_fan(edges: &[(u32, u
 }
 
 impl SculptSession {
-    /// Largest distance in millimetres a new remesh sample may lie from the pre-edit local surface.
+    /// Largest distance in millimeters a new remesh sample may lie from the pre-edit local surface.
     pub(in crate::sculpt_session::kernel) fn tolerance_for_target_mm(target: f64) -> f64 {
         (0.25 * target).clamp(0.010, 0.100)
     }
