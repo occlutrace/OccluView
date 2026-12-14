@@ -39,7 +39,7 @@ impl PreviewMenuCommand {
     pub(crate) const fn icon(self) -> PreviewMenuIcon {
         match self {
             Self::Open => PreviewMenuIcon::Open,
-            Self::FitView => PreviewMenuIcon::FitFrame,
+            Self::FitView => PreviewMenuIcon::FitView,
             Self::ToggleWireframe => PreviewMenuIcon::Wireframe,
         }
     }

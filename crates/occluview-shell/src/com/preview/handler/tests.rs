@@ -89,6 +89,7 @@ fn initialize_with_file_rejects_a_null_path() {
 }
 
 struct Apartment;
+
 impl Drop for Apartment {
     fn drop(&mut self) {
         // SAFETY: the guard is created only after successful COM initialization.
