@@ -211,3 +211,14 @@ fn fit_clip_planes_ignores_empty_and_non_finite_input() {
     camera.fit_clip_planes_to_bbox(cube_bbox());
     assert_eq!((camera.near, camera.far), planes);
 }
+
+#[test]
+fn fit_clip_planes_ignores_a_partially_non_finite_bbox() {
+    let mut camera = Camera::default();
+    let planes = (camera.near, camera.far);
+    let bbox = Aabb::from_min_max(Vec3::new(f32::NAN, -1.0, -1.0), Vec3::splat(1.0));
+
+    camera.fit_clip_planes_to_bbox(bbox);
+
+    assert_eq!((camera.near, camera.far), planes);
+}
