@@ -20,16 +20,7 @@ fn resolve_app_exe() -> Option<HSTRING> {
         return None;
     }
     let dll_path = HSTRING::from_wide(&buffer[..len]);
-    sibling_file(&dll_path, crate::APP_EXE_NAME)
-}
-
-/// Build `filename` in the directory that contains `path`.
-fn sibling_file(path: &HSTRING, filename: &str) -> Option<HSTRING> {
-    let wide: &[u16] = path;
-    let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
-    let mut full: Vec<u16> = wide[..=sep].to_vec();
-    full.extend(filename.encode_utf16());
-    Some(HSTRING::from_wide(&full))
+    super::sibling_path(&dll_path, crate::APP_EXE_NAME)
 }
 
 /// Quoted `ShellExecuteW` parameter that keeps every UTF-16 unit of `path`.

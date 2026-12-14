@@ -1,3 +1,6 @@
+use std::sync::OnceLock;
+
+use windows::core::{w, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, SetFocus as SetKeyboardFocus,
@@ -10,13 +13,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::com::module::own_pinned_dll_module;
-use crate::com::{com_entry, e_fail, PREVIEW_WINDOW_CLASS, PREVIEW_WINDOW_CLASS_NAME};
+use crate::com::{com_entry, e_fail};
 
 use super::handler::PreviewDragMode;
 use super::PreviewHandler;
 
 const VK_F: u32 = 0x46;
 const VK_W: u32 = 0x57;
+
+pub(super) const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
+
+static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 
 pub(super) fn ensure_preview_window_class() -> windows::core::Result<()> {
     let init = PREVIEW_WINDOW_CLASS.get_or_init(|| {

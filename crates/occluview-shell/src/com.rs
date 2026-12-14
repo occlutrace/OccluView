@@ -25,7 +25,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
-use windows::core::{w, IUnknown, Interface, GUID, HRESULT, PCWSTR};
+use windows::core::{HSTRING, IUnknown, Interface, GUID, HRESULT};
 use windows::Win32::Foundation::{
     CLASS_E_CLASSNOTAVAILABLE, E_FAIL, E_NOTIMPL, E_POINTER, S_FALSE, S_OK,
 };
@@ -39,7 +39,7 @@ mod thumbnail_provider;
 
 use preview::PreviewHandler;
 
-pub(crate) use module::{own_module_handle, own_pinned_dll_module};
+pub(crate) use module::{own_pinned_dll_module, own_unpinned_dll_module};
 pub(crate) use thumbnail_provider::ThumbnailProvider;
 
 /// CLSID string of the thumbnail provider as registered under `HKCR\CLSID`.
@@ -54,15 +54,12 @@ const OCCLUVIEW_PREVIEW_GUID: GUID = GUID::from_u128(0x9f3a1b2c_4d5e_4f60_8a7b_9
 /// Largest edge in pixels that a thumbnail or preview frame may render.
 pub(super) const MAX_OFFSCREEN_EDGE: u32 = 2048;
 
-const PREVIEW_WINDOW_CLASS_NAME: PCWSTR = w!("OccluViewPreviewPane");
-
 const ERROR_SUCCESS: u32 = 0;
 const ERROR_FILE_NOT_FOUND: u32 = 2;
 
 static ACTIVE_COM_OBJECTS: AtomicUsize = AtomicUsize::new(0);
 static SERVER_LOCKS: AtomicUsize = AtomicUsize::new(0);
 
-static PREVIEW_WINDOW_CLASS: OnceLock<Result<(), HRESULT>> = OnceLock::new();
 static THUMBNAIL_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 static PREVIEW_RENDERER_WARMUP: OnceLock<()> = OnceLock::new();
 
@@ -94,6 +91,17 @@ fn path_extension(path: &Path) -> Option<String> {
         .and_then(|ext| ext.to_str())
         .map(|ext| ext.trim_start_matches('.').to_ascii_lowercase())
         .filter(|ext| !ext.is_empty())
+}
+
+/// Replace the final component of path with filename; None without a backslash.
+pub(crate) fn sibling_path(path: &HSTRING, filename: &str) -> Option<HSTRING> {
+    let wide: &[u16] = path;
+    let sep = wide.iter().rposition(|&c| c == u16::from(b'\\'))?;
+    let dir = &wide[..=sep];
+    let filename: Vec<u16> = filename.encode_utf16().collect();
+    let mut full = dir.to_vec();
+    full.extend_from_slice(&filename);
+    Some(HSTRING::from_wide(&full))
 }
 
 /// Add or remove one server lock.
