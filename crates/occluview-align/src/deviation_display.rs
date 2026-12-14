@@ -1,5 +1,5 @@
-//! Operator-visible softened copy of a deviation map.
-//! Smoothing changes colors only; statistics and pass/fail use the raw map.
+//! Softened copy of a deviation map for display.
+//! The copy changes only the values used for coloring; statistics use the raw map.
 
 use occluview_geometry::coincident_position_key;
 use rayon::prelude::*;
@@ -13,8 +13,8 @@ pub const DISPLAY_PASSES: usize = 3;
 /// measured triangle-edge neighbors, [`DISPLAY_PASSES`] times; coincident positions
 /// are welded and unmeasured values are kept.
 ///
-/// This entry point passes a fresh, uncancelled flag; a cancelled internal pass
-/// falls back to the raw copy.
+/// This entry point cannot observe cancellation; use [`display_map_cancellable`]
+/// with the caller's flag.
 #[must_use]
 pub fn display_map(map: &DeviationMap, moving: Soup<'_>) -> DeviationMap {
     display_map_cancellable(map, moving, &CancelFlag::new()).unwrap_or_else(|| map.clone())
@@ -84,6 +84,7 @@ pub fn display_map_cancellable(
     (!cancel.is_cancelled()).then_some(displayed)
 }
 
+/// Welded vertex sites, one displayed value per site, and triangle-edge adjacency.
 struct PositionSites {
     vertex_site: Vec<u32>,
     values: Vec<f32>,
