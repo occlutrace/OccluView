@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use super::download::sha256_hex;
+use super::download::{read_artifact, sha256_hex};
 use super::signature::verify_signature;
-use super::{AvailableUpdate, UpdateError, UPDATE_PUBKEYS};
+use super::{AvailableUpdate, UpdateError, MAX_ARTIFACT_BYTES, UPDATE_PUBKEYS};
 
 /// Verify an installer on disk against the signed manifest.
 ///
@@ -12,6 +12,7 @@ use super::{AvailableUpdate, UpdateError, UPDATE_PUBKEYS};
 ///
 /// [`UpdateError::NoPlatformAsset`] when the release has no artifact for this
 /// platform, [`UpdateError::Io`] when the file cannot be read,
+/// [`UpdateError::ArtifactTooLarge`] when it exceeds the installer size limit,
 /// [`UpdateError::BadHash`] when its SHA-256 differs, and
 /// [`UpdateError::BadSignature`] when its signature does not verify.
 pub fn verify_installer(update: &AvailableUpdate, installer: &Path) -> Result<(), UpdateError> {
@@ -34,7 +35,7 @@ pub fn verify_installer_with(
         .artifact
         .as_ref()
         .ok_or(UpdateError::NoPlatformAsset)?;
-    let payload = std::fs::read(installer)?;
+    let payload = read_artifact(installer, MAX_ARTIFACT_BYTES)?;
 
     if sha256_hex(&payload) != artifact.sha256 {
         return Err(UpdateError::BadHash);
@@ -42,8 +43,12 @@ pub fn verify_installer_with(
     verify_signature(pubkeys, &payload, artifact.signature.as_bytes())
 }
 
-/// Verify the installer again, then hand it to the OS.
+/// Verify the installer, then hand it to the OS.
+///
+/// Returns after spawning the installer; the process is not waited for.
+///
 /// # Errors
+///
 /// See [`verify_installer`] and [`launch_installer`].
 pub fn verify_and_launch_installer(
     update: &AvailableUpdate,

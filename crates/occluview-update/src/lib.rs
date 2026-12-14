@@ -33,9 +33,11 @@ pub use install::{
 /// Location of the signed `latest.json` release manifest.
 pub const MANIFEST_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json";
+
 /// Detached minisign signature for [`MANIFEST_URL`].
 pub const MANIFEST_SIG_URL: &str =
     "https://github.com/occlutrace/OccluView/releases/latest/download/latest.json.minisig";
+
 /// Minisign public key used to verify release manifests.
 pub const UPDATE_PUBKEY: &str = "RWRoIIL40qxwrFOI5OeCx0Fcf1ClUksy36PrIZrdKkGhQq2kFOtITQnq";
 
@@ -62,6 +64,7 @@ pub const PLATFORM: &str = "windows-x86_64";
 pub const PLATFORM: &str = "linux-x86_64";
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub const PLATFORM: &str = "macos-aarch64";
+/// Manifest platform key for a build with no published artifact.
 #[cfg(not(any(
     all(target_os = "windows", target_arch = "x86_64"),
     all(target_os = "linux", target_arch = "x86_64"),
@@ -69,10 +72,17 @@ pub const PLATFORM: &str = "macos-aarch64";
 )))]
 pub const PLATFORM: &str = "unsupported";
 
-/// Upper bound on the time one `ureq` call may take.
+/// End-to-end bound for one HTTP call, including reading the response body.
 const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
-/// Largest installer the updater accepts, in bytes.
+
+/// Largest installer the updater downloads or verifies, in bytes.
 const MAX_ARTIFACT_BYTES: u64 = 512 * 1024 * 1024;
+
+/// Largest `latest.json` body the updater accepts, in bytes.
+const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
+
+/// Largest detached signature body the updater accepts, in bytes.
+const MAX_SIGNATURE_BYTES: u64 = 64 * 1024;
 
 /// Failures raised while checking, downloading, verifying, or launching an update.
 #[derive(Debug, thiserror::Error)]
@@ -86,6 +96,9 @@ pub enum UpdateError {
     /// Downloaded artifact does not match the SHA-256 in the manifest.
     #[error("update artifact hash mismatch")]
     BadHash,
+    /// Installer on disk exceeds the size limit.
+    #[error("update installer exceeds the size limit")]
+    ArtifactTooLarge,
     /// Manifest content is invalid or unsupported; holds the reason.
     #[error("malformed update manifest: {0}")]
     BadManifest(String),

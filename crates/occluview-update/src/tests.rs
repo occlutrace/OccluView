@@ -4,6 +4,8 @@ use super::*;
 
 mod download;
 mod errors;
+mod install;
+mod manifest;
 mod support;
 mod verify;
 
